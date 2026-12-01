@@ -34,6 +34,12 @@ The source-side candidate set is implemented under
   the animation graph and is rejected as a default design;
 - candidate E adds the direct `AnimationCurveControlTrack` negative control.
 
+The selected support classes (`ControlCurveBinding`, `ControlCurveRuntime`,
+`ControlCurveValues` and `ControlCurveParameterBank`) now live directly in the
+Timeline package `Runtime` folder. Rejected candidate classes are isolated in
+`Runtime/Rejected`; their namespace remains unchanged to preserve Unity asset
+serialization during the comparison.
+
 Automated EditMode coverage verifies 16 serializable fields, an actual
 `template.values.channel15` AnimationClip binding, save/reimport, duplicate
 binding validation, unavailable signals, default mapping and weighted
