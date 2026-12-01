@@ -24,6 +24,13 @@ specific consumers are later adapters, not Phase 8 architecture owners.
 
 Phase 8 is implemented with the documented provider-neutral typed graph
 runtime, a separate Timeline integration package and a live hybrid scene.
+Its typed graph, XAS/provider and routing work is retained.
+
+The `ManualControlTrack` completion slice is postponed from Phase 8. Its
+one-value-per-clip behavior is functional and remains useful as a baseline,
+but the authoring workflow is not usable enough for the intended control
+surface. Phase 9 compares alternate Timeline curve-authoring models and keeps
+`ControlSignalTarget` fixed as their destination.
 
 The Unity 6000.6 multi-channel list binding spike was executed during
 implementation. Direct list-element AnimationClip bindings did not survive the
@@ -1303,7 +1310,12 @@ all previous suites remain green.
 
 ## 17. Definition of done
 
-Phase 8 is complete when:
+The completion requirements for a usable multi-variable manual authoring
+surface are deferred to Phase 9 because the current clip-per-variable
+workflow is not considered complete. The destination and graph contracts
+remain stable while Phase 9 evaluates replacement authoring models.
+
+The Phase 8 typed/provider slice is complete when:
 
 1. existing Phase 7 float and pulse graphs still import and run unchanged;
 2. Vector2, Vector3 and Color graph outputs exist and are type validated;
@@ -1311,31 +1323,27 @@ Phase 8 is complete when:
    generators pass reference tests;
 4. gradient, HSV, palette and tint/intensity generators are available and
    bounded;
-5. arbitrary named manual curve clips can be edited in Timeline Curves View
-   and independently reused with any provider track;
-6. manual and XAS values remain distinct graph inputs and combine only through
-   authored graph operations;
-7. overlapping manual animation clips use normalized Timeline weighting;
-8. multiple manual tracks may target the same object; distinct IDs coexist and
-   same-name IDs use normalized cross-track blending;
-9. the graph and routes evaluate once per provider-complete Timeline frame;
-10. typed values route through allocation-free integer handles;
-11. one hybrid Timeline scene drives Vector2, Vector3 and Color outputs, with
-   the Color value visibly changing a URP Lit material `_BaseColor`;
-12. the URP Lit adapter uses a `MaterialPropertyBlock` by default and does not
-    mutate a shared material asset during Play Mode;
-13. arbitrary typed consumers can implement slot interfaces without depending
-    on XAS, Timeline or procedural geometry;
-14. deterministic seek/reverse-scrub behavior is tested;
-15. warmed hybrid evaluation and routing allocate zero managed bytes;
-16. Phase 1-8 EditMode/PlayMode suites pass;
-17. performance and memory results are documented.
+5. the XAS/provider path retains deterministic graph and route evaluation;
+6. typed values route through allocation-free integer handles;
+7. one provider-driven Timeline scene drives Vector2, Vector3 and Color outputs,
+   with the Color value visibly changing a URP Lit material `_BaseColor`;
+8. the existing one-value manual clip remains as a measured, non-gating Phase 9
+   baseline;
+9. the URP Lit adapter uses a `MaterialPropertyBlock` by default and does not
+   mutate a shared material asset during Play Mode;
+10. arbitrary typed consumers can implement slot interfaces without depending
+   on XAS, Timeline or procedural geometry;
+11. deterministic seek/reverse-scrub behavior is tested;
+12. warmed hybrid evaluation and routing allocate zero managed bytes;
+13. Phase 1-8 EditMode/PlayMode suites pass;
+14. performance and memory results are documented.
 
 ## 18. Later work
 
 The Phase 8 contracts should allow, but do not include:
 
 - custom Timeline keyframe/curve editor UI;
+- a final multi-variable manual Timeline authoring workflow (Phase 9);
 - Quaternion/Matrix/Texture/object signals;
 - runtime-authored curves;
 - spatial path or spline signal types;
@@ -1343,5 +1351,5 @@ The Phase 8 contracts should allow, but do not include:
 - graph live visualization;
 - automatic material or component reflection bindings;
 - dynamically generated C# fields or list-element binding paths;
-- Phase 9 XR/provider interaction.
+- Phase 10 XR/provider interaction.
 

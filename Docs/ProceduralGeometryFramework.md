@@ -588,7 +588,7 @@ cost, GPU work where available, dispatch count, buffer sizes, allocation churn,
 substep count and dropped simulation time. Regression is measured against the
 same representative scenes and presets.
 
-Performance work is not deferred until Phase 10. Phase 10 consolidates
+Performance work is not deferred until Phase 11. Phase 11 consolidates
 cross-backend baselines, tooling and final polish; each earlier phase must prove
 that its new runtime path is viable at real time. Quality controls that add
 work must be bounded, preset-based or LOD-aware rather than allowing unchecked
@@ -723,22 +723,35 @@ slice, is in
 Extend the control graph with Vector2, Vector3 and Color values. Add
 parameterized scalar-to-vector and scalar-to-color generators, including
 polar, cylindrical, spherical, direction/length, oscillator/noise/Brownian and
-gradient/HSV/palette/tint operations. Use a custom `ManualControlTrack` whose
-clips expose named float values through Timeline's built-in Curves View,
-keeping manual signals separate from XAS/provider values so the graph controls
-combination semantics.
+gradient/HSV/palette/tint operations. A custom `ManualControlTrack` provides a
+baseline named-float clip, but its one-clip/one-variable workflow is postponed
+to Phase 9 for replacement or redesign.
 
-The completion slice is one Timeline with XAS and manual-control curve clips
-driving Vector2, Vector3 and Color outputs into a generic typed consumer.
+The Phase 8 completion slice retains typed XAS/provider control and a baseline
+manual-control prototype. A final usable multi-variable manual curve workflow
+is evaluated in Phase 9.
 
 See the detailed implementation plan in
 [Phase8-HybridTimelineVectorColorControls.md](Implementation/Phase8-HybridTimelineVectorColorControls.md).
 
-### Phase 9 — VR interaction
+### Phase 9 — Timeline control curve authoring
+
+Compare supported Timeline curve-authoring approaches because the Phase 8
+one-clip/one-variable manual-control prototype is not usable enough. Evaluate
+custom serializable playables, fixed-field behaviour banks and
+`AnimationTrack` workflows driven by dedicated serializable `MonoBehaviour`
+parameter banks. Every prototype must use Unity's native curve editor and
+submit named values to `ControlSignalTarget`; this phase selects a model
+rather than committing to one premature implementation.
+
+See the detailed experimentation plan in
+[Phase9-TimelineControlCurveAuthoring.md](Implementation/Phase9-TimelineControlCurveAuthoring.md).
+
+### Phase 10 — VR interaction
 
 Introduce provider-independent interaction sources, fields, events and grab constraints. Start with one fingertip touching/pushing a grid, then add pinch, hit, grab and two-hand interaction, with a spatial broad phase and haptics/feedback.
 
-### Phase 10 — Hardening and visual development
+### Phase 11 — Hardening and visual development
 
 Complete cross-backend tests, performance baselines, memory reports, render-graph integration, motion vectors, CI/GPU-agent coverage, samples, reference captures and user-facing editor tools.
 
@@ -761,11 +774,13 @@ Phase 6: Branching graphs and branch path deformation
     |
 Phase 7: Audio control
     |
-Phase 8: Hybrid manual/audio vector and color control
+Phase 8: Typed provider/vector and color control
     |
-Phase 9: VR interaction
+Phase 9: Timeline control curve authoring
     |
-Phase 10: Hardening, performance and polish
+Phase 10: VR interaction
+    |
+Phase 11: Hardening, performance and polish
 ```
 
 Do not add a later generator merely to provide a test for an unfinished solver. Use the simplest existing topology that proves the next architectural capability:
