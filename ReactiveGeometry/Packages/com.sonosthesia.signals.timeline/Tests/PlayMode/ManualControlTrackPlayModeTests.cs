@@ -74,7 +74,7 @@ namespace Sonosthesia.Signals.Timeline.Tests
             director.time = 0.1;
             director.Play();
             yield return null;
-            yield return new WaitForEndOfFrame();
+            yield return null;
 
             Assert.That(
                 target.TryGetOutput(0, out float value, out _),

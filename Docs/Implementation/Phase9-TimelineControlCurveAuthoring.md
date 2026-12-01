@@ -15,6 +15,45 @@ No implementation in this phase should be considered final. The purpose is to
 build several small, isolated prototypes, compare them under the same
 acceptance tests and select or combine the smallest supported approach.
 
+## Implementation status
+
+The source-side candidate set is implemented under
+`Sonosthesia.Signals.Timeline.Experimental`:
+
+- candidate A remains the existing `ManualControlTrack` baseline;
+- candidate B adds `FixedControlCurveTrack`, a serializable 16-channel
+  `PlayableBehaviour` template, stable channel bindings, overlap normalization
+  and direct `ControlSignalTarget` submission. On Unity 6000.6.9f1 its real
+  AnimationClip binding serializes and reloads, but Play Mode evaluates the
+  template defaults instead of the authored curves, so the approach is
+  rejected;
+- candidates C/D add `ControlCurveParameterBank`, an `AnimationTrack`-compatible
+  serializable parameter component, optional direct submission and the
+  `ControlCurveParameterTrack` coordinator. The direct component path applies
+  the authored curves correctly. The coordinator reads values one frame behind
+  the animation graph and is rejected as a default design;
+- candidate E adds the direct `AnimationCurveControlTrack` negative control.
+
+Automated EditMode coverage verifies 16 serializable fields, an actual
+`template.values.channel15` AnimationClip binding, save/reimport, duplicate
+binding validation, unavailable signals, default mapping and weighted
+normalization. Automated PlayMode coverage verifies fixed-track delivery and
+the 16-channel parameter-bank path through `ControlSignalTarget`.
+
+The recommended direction is candidate C: a dedicated `AnimationTrack` bound
+to a flat, 16-field `ControlCurveParameterBank`, with
+`OnDidApplyAnimationProperties` submitting the sampled fields to
+`ControlSignalTarget`. This preserves native Timeline curves, stable field
+binding identity, Edit Mode scrubbing and the existing target/graph contract.
+Nested `values.channelNN` properties were also tested and rejected: Unity
+applied defaults rather than the authored curves for both custom playables and
+the component animation bank.
+
+An interactive Unity editor check remains for final visual polish: confirm
+the labels in Timeline's Curves View and manually exercise keyframe/tangent
+edits and clip operations. The generated Phase 9 comparison scene is available
+from `Assets/TestScenes/Phase9/Phase9-CurveAuthoringComparison.unity`.
+
 ## 1. Objective
 
 Find a Timeline control-curve authoring model which:
@@ -308,6 +347,16 @@ Score each prototype after evidence is captured:
 No candidate with a failing native-editor, save/reload, target-routing or
 deterministic-scrubbing criterion may be selected, regardless of total score.
 
+Provisional selection:
+
+| Candidate | Result |
+| --- | --- |
+| A. clip-per-variable custom track | Usable baseline, rejected for authoring ergonomics |
+| B. fixed-field custom playable bank | Rejected: serialized curves evaluate template defaults on Unity 6000.6.9f1 |
+| C. `AnimationTrack` + parameter `MonoBehaviour` | Selected: native curves evaluate correctly and submit after animation application |
+| D. `AnimationTrack` + coordinator track | Rejected: coordinator observes the previous animation frame |
+| E. direct `AnimationCurve` evaluation | Auxiliary fallback only; does not provide Timeline Curves View authoring |
+
 The expected output is not necessarily one class set. A successful result may
 combine a Timeline-supported animation source, a generated binding profile and
 a small custom mixer/bridge. The preferred solution is the one with the least
@@ -325,6 +374,10 @@ custom Timeline behavior.
 **Gate:** the same harness can run candidate A and at least one other
 candidate with only fixture configuration changes.
 
+**Implementation:** shared runtime, fixed-track fixture and parameter-bank
+fixture are implemented. The automated suite shares the same target/identity
+graph contracts and records save/reload, routing and availability behavior.
+
 ### M2 - Fixed-field custom playable spike
 
 - implement a disposable fixed-field behaviour/asset prototype;
@@ -334,6 +387,11 @@ candidate with only fixture configuration changes.
 
 **Gate:** either several fields pass native Curves View editing and reload
 tests, or a reproducible failure report rejects the approach.
+
+**Implementation:** a flattened 16-field template is implemented and its
+actual animation binding survives save/import. Live Unity 6000.6.9f1 Play Mode
+shows the binding evaluates template defaults instead of curve values, so
+candidate B is rejected despite passing serialization tests.
 
 ### M3 - AnimationTrack component spikes
 
@@ -345,6 +403,12 @@ tests, or a reproducible failure report rejects the approach.
 **Gate:** the component/clip path either drives a target correctly or records
 the exact lifecycle/evaluation limitation that prevents adoption.
 
+**Implementation:** the serializable parameter component, direct submission
+path and custom coordinator track are implemented. Live Play Mode shows the
+direct `OnDidApplyAnimationProperties` path evaluates current curves, while
+the coordinator observes the previous animation frame. Candidate C is
+recommended and candidate D is retained only as ordering evidence.
+
 ### M4 - Direct AnimationCurve fallback
 
 - spike direct `AnimationCurve` evaluation with a custom asset;
@@ -353,6 +417,10 @@ the exact lifecycle/evaluation limitation that prevents adoption.
   fallback.
 
 **Gate:** no fallback is accepted solely because it is easy to implement.
+
+**Implementation:** the direct curve evaluator is implemented as an automated
+negative-control/runtime fallback and is not selected for native Timeline
+authoring.
 
 ### M5 - Selection and implementation decision
 
@@ -365,6 +433,10 @@ the exact lifecycle/evaluation limitation that prevents adoption.
 
 **Gate:** one evidence-backed model is recommended, including explicit
 rejected alternatives and known Unity-version constraints.
+
+**Status:** candidate C is selected based on Unity 6000.6.9f1 live evidence.
+Final interactive Curves View polish and the removal of rejected experimental
+classes are the remaining cleanup work.
 
 ## 10. Testing
 

@@ -1,0 +1,470 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8be28839ce1690144b83fb10171f1c5a, type: 3}
+  m_Name: Phase9-CurveIdentity
+  m_EditorClassIdentifier: Sonosthesia.Signals.Runtime::Sonosthesia.Signals.CompiledControlGraph
+  profile:
+    displayName: Phase 9 Curve Comparison
+    continuous:
+    - Name: phase9.channel00
+      Type: 0
+    - Name: phase9.channel01
+      Type: 0
+    - Name: phase9.channel02
+      Type: 0
+    - Name: phase9.channel03
+      Type: 0
+    - Name: phase9.channel04
+      Type: 0
+    - Name: phase9.channel05
+      Type: 0
+    - Name: phase9.channel06
+      Type: 0
+    - Name: phase9.channel07
+      Type: 0
+    - Name: phase9.channel08
+      Type: 0
+    - Name: phase9.channel09
+      Type: 0
+    - Name: phase9.channel10
+      Type: 0
+    - Name: phase9.channel11
+      Type: 0
+    - Name: phase9.channel12
+      Type: 0
+    - Name: phase9.channel13
+      Type: 0
+    - Name: phase9.channel14
+      Type: 0
+    - Name: phase9.channel15
+      Type: 0
+    pulses: []
+  operations:
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 0
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 1
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 2
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 3
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 4
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 5
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 6
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 7
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 8
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 9
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 10
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 11
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 12
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 13
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 14
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  - Kind: 0
+    OutputType: 0
+    InputA: -1
+    InputB: -1
+    InputC: -1
+    InputD: -1
+    SourceIndex: 15
+    StateOffset: 0
+    StateComponentCount: 0
+    DelayCapacity: 0
+    ParameterA: 0
+    ParameterB: 0
+    ParameterC: 0
+    ParameterD: 0
+    ParameterColorA: {r: 0, g: 0, b: 0, a: 0}
+    ParameterColorB: {r: 0, g: 0, b: 0, a: 0}
+    Palette: []
+    Gradient:
+      Keys: []
+      WrapMode: 0
+  outputs:
+  - Name: output.phase9.channel00
+    Id: -3929064327684685983
+    OperationIndex: 0
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel01
+    Id: -3929065427196314194
+    OperationIndex: 1
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel02
+    Id: -3929066526707942405
+    OperationIndex: 2
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel03
+    Id: -3929067626219570616
+    OperationIndex: 3
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel04
+    Id: -3929059929638173139
+    OperationIndex: 4
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel05
+    Id: -3929061029149801350
+    OperationIndex: 5
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel06
+    Id: -3929062128661429561
+    OperationIndex: 6
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel07
+    Id: -3929063228173057772
+    OperationIndex: 7
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel08
+    Id: -3929073123777711671
+    OperationIndex: 8
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel09
+    Id: -3929074223289339882
+    OperationIndex: 9
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel10
+    Id: -3930056087173143080
+    OperationIndex: 10
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel11
+    Id: -3930054987661514869
+    OperationIndex: 11
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel12
+    Id: -3930053888149886658
+    OperationIndex: 12
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel13
+    Id: -3930052788638258447
+    OperationIndex: 13
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel14
+    Id: -3930051689126630236
+    OperationIndex: 14
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  - Name: output.phase9.channel15
+    Id: -3930050589615002025
+    OperationIndex: 15
+    Type: 0
+    Minimum: 0
+    Maximum: 0
+  floatStateCount: 0
+  integerStateCount: 0
