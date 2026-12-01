@@ -60,6 +60,13 @@ the labels in Timeline's Curves View and manually exercise keyframe/tangent
 edits and clip operations. The generated Phase 9 comparison scene is available
 from `Assets/TestScenes/Phase9/Phase9-CurveAuthoringComparison.unity`.
 
+A functional demo scene is also available at
+`Assets/TestScenes/Phase9/Phase9-CubeHeights.unity`. Four native
+`AnimationTrack` curves feed `ControlCurveParameterBank`, pass through remap
+and smoothstep graph operations, and route to generic
+`TransformHeightControlSlot` components on cubes. The slots update Y scale
+while preserving the transform's grounded bottom edge.
+
 ## 1. Objective
 
 Find a Timeline control-curve authoring model which:
