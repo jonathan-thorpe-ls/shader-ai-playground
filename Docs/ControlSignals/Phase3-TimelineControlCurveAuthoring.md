@@ -1,19 +1,19 @@
-# Phase 9 - Timeline Control Curve Authoring
+# Control Signals Phase 3 - Timeline Control Curve Authoring
 
 ## Status
 
-Planning and experimentation phase for
-[GPU Audio-Reactive Procedural Geometry Framework](../ProceduralGeometryFramework.md).
+Implementation and experimentation plan for Control Signals Phase 3 in the
+[Control Signals Framework](Overview.md).
 
-Phase 8 established typed control graphs, XAS/provider Timeline ingestion and
-typed routing. Phase 9 explores a simpler provider model: one serializable
-16-channel `ParameterBank` is the authoring/data surface. It can be changed by
-Inspector, code or `AnimationTrack`; the data source does not participate in
-graph evaluation.
+Control Signals Phase 2 established typed control graphs, XAS/provider Timeline
+ingestion and typed routing. Control Signals Phase 3 explores a simpler
+provider model: one serializable 16-channel `ParameterBank` is the
+authoring/data surface. It can be changed by Inspector, code or
+`AnimationTrack`; the data source does not participate in graph evaluation.
 
 ## Implementation status
 
-The selected Phase 9 design is:
+The selected Control Signals Phase 3 design is:
 
 - `ParameterBank` is a data-only `MonoBehaviour` with channels 1-16;
 - `ControlSignalTarget` stores the bank reference and optional serialized
@@ -76,7 +76,7 @@ component and serialized metadata may vary.
 
 ## 2. Scope
 
-Phase 9 may add experimental classes under an explicitly experimental
+Control Signals Phase 3 may add experimental classes under an explicitly experimental
 namespace, for example `Sonosthesia.Signals.Timeline.Experimental`.
 
 Experiments may use:
@@ -102,14 +102,14 @@ the track coordinator or bridge must submit its sampled values to
 
 ## 3. Non-goals
 
-Phase 9 does not:
+Control Signals Phase 3 does not:
 
 - replace Unity's curve/keyframe editor;
 - route arbitrary reflected component properties;
 - permit arbitrary runtime object references as control signals;
 - add procedural geometry consumers;
 - implement XR/provider interaction;
-- complete broad Phase 8 multi-provider aggregation unless an experiment
+- complete broad Control Signals Phase 2 multi-provider aggregation unless an experiment
   proves it is required to test curve authoring correctly;
 - commit to the experimental classes as the final public API;
 - duplicate XAS controls or vector/color graph operations.
@@ -175,7 +175,7 @@ Keep the existing `ManualControlBehaviour`/`ManualControlPlayableAsset`/
 - signal name stored on the clip asset;
 - mixer blending and direct submission to `ControlSignalTarget`.
 
-This approach is retained for comparison, not as the selected Phase 9
+This approach is retained for comparison, not as the selected Control Signals Phase 3
 solution.
 
 **Questions**
@@ -268,7 +268,7 @@ Store one or more `AnimationCurve` objects on a custom `PlayableAsset` and
 evaluate them directly from local clip time in a `PlayableBehaviour`.
 
 This spike validates the fallback if no supported Timeline curve UI can show
-the curves. It is not expected to satisfy the Phase 9 goal because
+the curves. It is not expected to satisfy the Control Signals Phase 3 goal because
 `AnimationCurve` serialization and custom inspectors may not expose Timeline's
 Curves View.
 
@@ -368,7 +368,7 @@ custom Timeline behavior.
 
 ### M1 - Baseline and harness
 
-- preserve the existing Phase 8 `ManualControlTrack` as candidate A;
+- preserve the existing Control Signals Phase 2 `ManualControlTrack` as candidate A;
 - add the candidate-neutral identity graph, sink and Timeline fixture;
 - define editor screenshots/checklists for the native curve UI;
 - establish save/reload, seek and overlap baseline measurements.
@@ -430,7 +430,7 @@ authoring.
 - define the selected public authoring model;
 - specify any narrowly required changes to `ControlSignalTarget`;
 - split implementation-ready work into a future phase;
-- update examples and Phase 8 status to reference the decision.
+- update examples and Control Signals Phase 2 status to reference the decision.
 
 **Gate:** one evidence-backed model is recommended, including explicit
 rejected alternatives and known Unity-version constraints.
@@ -487,7 +487,7 @@ evaluator and aggregation point. Rejected playable-based approaches remain in
 
 ## 12. Definition of done
 
-Phase 9 is complete when:
+Control Signals Phase 3 is complete when:
 
 1. all listed candidate approaches are tested or explicitly rejected with a
    reproducible Unity 6000.6 reason;

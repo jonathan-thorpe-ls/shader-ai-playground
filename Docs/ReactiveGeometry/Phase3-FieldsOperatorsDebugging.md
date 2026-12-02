@@ -1,6 +1,6 @@
 # Phase 3 - Fields, Operators and Debugging
 
-Implementation plan for the third phase of the GPU procedural-geometry framework described in [ProceduralGeometryFramework.md](../ProceduralGeometryFramework.md).
+Implementation plan for the third phase of the GPU procedural-geometry framework described in [Reactive Geometry overview](Overview.md).
 
 | Item | Decision |
 | --- | --- |

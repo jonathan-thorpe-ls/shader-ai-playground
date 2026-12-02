@@ -2,7 +2,7 @@
 
 Implementation plan for deterministic, deformable branching geometry in the
 GPU procedural-geometry framework described in
-[ProceduralGeometryFramework.md](../ProceduralGeometryFramework.md).
+[Reactive Geometry overview](Overview.md).
 
 | Item | Decision |
 | --- | --- |
@@ -83,8 +83,10 @@ same deformation primitives.
 - Runtime CSG, per-frame remeshing or subdivision surfaces.
 - Physical collision, self-collision or full torsion/rod dynamics.
 - Particle networks, spatial grids, Voronoi and cyclic arbitrary graphs.
-- Audio mapping; Phase 7 supplies controls to the path deformers.
-- XR/provider interaction; Phase 10 supplies spatial inputs and constraints.
+- Audio mapping; [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md)
+  supplies controls to the path deformers.
+- XR/provider interaction; [Control Signals Phase 4](../ControlSignals/Overview.md#13-phase-roadmap)
+  supplies spatial inputs and constraints.
 - A dedicated runtime control panel. Test scenes use component inspectors.
 - Per-frame GPU-to-CPU position, hierarchy or neighbour readback.
 
@@ -676,5 +678,5 @@ Phase 6 is complete when:
 13. every generated edge belongs to exactly two triangles and default meshes
     have no boundary vertices;
 14. no runtime branch update performs readback or topology rebuilding;
-15. audio remains an input to branch path controls for Phase 7, while XR remains
-    an input for Phase 10.
+15. audio remains an input to branch path controls through Control Signals
+    Phase 1, while XR remains a planned Control Signals Phase 4 input.

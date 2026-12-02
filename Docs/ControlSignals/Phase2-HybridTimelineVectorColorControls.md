@@ -1,13 +1,14 @@
-# Phase 8 - Hybrid Timeline, Vector and Color Controls
+# Control Signals Phase 2 - Hybrid Timeline, Vector and Color Controls
 
 ## Status
 
-Planning document for Phase 8 of
-[GPU Audio-Reactive Procedural Geometry Framework](../ProceduralGeometryFramework.md).
+Implementation plan for Control Signals Phase 2 in the
+[Control Signals Framework](Overview.md).
 
-Phase 7 established provider-neutral control signals, XAS Timeline ingestion,
-Graph Toolkit compilation and typed float/pulse control-slot routing. Phase 8
-extends that foundation without changing its dependency direction:
+Control Signals Phase 1 established provider-neutral control signals, XAS
+Timeline ingestion, Graph Toolkit compilation, and typed float/pulse
+control-slot routing. Control Signals Phase 2 extends that foundation without
+changing its dependency direction:
 
 - `com.sonosthesia.signals` remains independent of XAS and Timeline;
 - `com.sonosthesia.signals.xas` remains the XAS integration layer;
@@ -18,24 +19,25 @@ extends that foundation without changing its dependency direction:
 The completion slice is one Timeline containing an XAS control track and a
 manual-control curve track, both feeding one control graph. The graph produces Vector2,
 Vector3 and Color outputs into a generic test consumer. Procedural geometry
-specific consumers are later adapters, not Phase 8 architecture owners.
+specific consumers are later adapters, not Control Signals Phase 2 architecture owners.
 
 ## Implementation status
 
-Phase 8 is implemented with the documented provider-neutral typed graph
+Control Signals Phase 2 is implemented with the documented provider-neutral typed graph
 runtime, a separate Timeline integration package and a live hybrid scene.
 Its typed graph, XAS/provider and routing work is retained.
 
-The `ManualControlTrack` completion slice is postponed from Phase 8. Its
-one-value-per-clip behavior is functional and remains useful as a baseline,
-but the authoring workflow is not usable enough for the intended control
-surface. Phase 9 compares alternate Timeline curve-authoring models and keeps
-`ControlSignalTarget` fixed as their destination.
+The `ManualControlTrack` completion slice is postponed from Control Signals
+Phase 2. Its one-value-per-clip behavior is functional and remains useful as a
+baseline, but the authoring workflow is not usable enough for the intended
+control surface. Control Signals Phase 3 compares alternate Timeline
+curve-authoring models and keeps `ControlSignalTarget` fixed as their
+destination.
 
 The Unity 6000.6 multi-channel list binding spike was executed during
 implementation. Direct list-element AnimationClip bindings did not survive the
 public serialized-playable curve path (`binding.type`/`Invalid type` failures).
-Phase 8 therefore uses the approved fallback:
+Control Signals Phase 2 therefore uses the approved fallback:
 
 - one native Timeline clip curve per named signal;
 - unlimited named clips on `ManualControlTrack`;
@@ -66,13 +68,13 @@ It does **not** yet guarantee complete multi-track frame aggregation:
 - stateful nodes can advance more than once for the same Timeline frame.
 
 These limitations are implementation gaps, not the intended final behavior.
-The provider-frame aggregation requirements below are required for Phase 8
-completion.
+The provider-frame aggregation requirements below are required for Control
+Signals Phase 2 completion.
 
 Verification covers typed graph import/execution, deterministic vector
 generators, XAS/manual provider merging, native template-value serialization,
 ManualControlTrack Play Mode evaluation, zero-allocation warmed scalar graphs,
-URP `_BaseColor` property-block updates and the existing Phase 1-7 suites.
+URP `_BaseColor` property-block updates and the existing Reactive Geometry Phases 1-6 and Control Signals Phase 1 suites.
 
 ## 1. Decisions
 
@@ -86,22 +88,22 @@ URP `_BaseColor` property-block updates and the existing Phase 1-7 suites.
   add, multiply, override, mix or modulation semantics.
 - Overlapping manual clips with the same signal name use normalized Timeline
   input-weight blending.
-- Phase 8 adds Vector2, Vector3 and Color graph values, operations, outputs
-  and slots.
+- Control Signals Phase 2 adds Vector2, Vector3 and Color graph values,
+  operations, outputs and slots.
 - Initial scalar-to-vector generators include polar, cylindrical, spherical,
   direction-with-length and deterministic oscillator/noise/Brownian paths.
 - Initial scalar-to-color generators include gradient lookup, HSV, palette
   interpolation and intensity/tint.
 - Brownian nodes are deterministic functions of Timeline time, so seeks and
   reverse scrubs produce the same output without replaying an event history.
-- The Phase 8 gate is a hybrid XAS/manual graph driving one generic Vector2,
+- The Control Signals Phase 2 gate is a hybrid XAS/manual graph driving one generic Vector2,
   Vector3 and Color consumer.
 
 ## 2. Goals
 
-Phase 8 will:
+Control Signals Phase 2 will:
 
-1. preserve Phase 7 float and pulse assets and slot consumers;
+1. preserve Control Signals Phase 1 float and pulse assets and slot consumers;
 2. add Vector2, Vector3 and Color to the control graph and routing contracts;
 3. add typed vector and color operations;
 4. add parameterized scalar-to-vector and scalar-to-color generators;
@@ -118,7 +120,7 @@ Phase 8 will:
 
 ## 3. Non-goals
 
-Phase 8 does not:
+Control Signals Phase 2 does not:
 
 - add live audio analysis;
 - implement a second curve/keyframe editor;
@@ -133,7 +135,7 @@ Phase 8 does not:
 
 ## 4. Architecture
 
-The Phase 8 data path is:
+The Control Signals Phase 2 data path is:
 
 ```text
 XAS Timeline track ----------------+
@@ -218,10 +220,10 @@ Its dependencies are `com.sonosthesia.signals` and `com.unity.timeline`. It
 does not depend on XAS, a particular audio package, or procedural geometry.
 
 `com.sonosthesia.signals.xas` remains unchanged in dependency direction. It
-may gain Phase 8 interoperability tests, but it does not depend on vector,
+may gain Control Signals Phase 2 interoperability tests, but it does not depend on vector,
 color or manual-curve semantics.
 
-`com.sonosthesia.procgeo` does not need to change for the Phase 8 gate. Any
+`com.sonosthesia.procgeo` does not need to change for the Control Signals Phase 2 gate. Any
 geometry consumer is an adapter added later and depends on the expanded
 provider-neutral contracts.
 
@@ -244,7 +246,7 @@ serialized graph/output data.
 
 ### Internal value representation
 
-Replace the Phase 7 float-only operation value array with a fixed
+Replace the Control Signals Phase 1 float-only operation value array with a fixed
 four-component `ControlValue` representation:
 
 ```csharp
@@ -289,7 +291,7 @@ it must never reinterpret components silently.
 
 ### Adapting the current node/compiler/dataflow architecture
 
-The Phase 7 architecture is retained, but its scalar assumptions are removed:
+The Control Signals Phase 1 architecture is retained, but its scalar assumptions are removed:
 
 ```text
 authoring node type
@@ -444,9 +446,9 @@ struct ControlOperation
 }
 ```
 
-Four runtime input references are sufficient for the planned Phase 8 nodes.
+Four runtime input references are sufficient for the planned Control Signals Phase 2 nodes.
 A node needing more declares multiple operations or is rejected by import.
-The Phase 7 two-input operations continue to compile with unused inputs set to
+The Control Signals Phase 1 two-input operations continue to compile with unused inputs set to
 `-1`.
 
 The importer still walks upstream ports recursively and produces topological
@@ -500,7 +502,7 @@ State is allocated in scalar components:
 - Vector3 filter: 3 components;
 - Color filter: 4 components.
 
-Phase 8 Brownian generators are stateless deterministic absolute-time
+Control Signals Phase 2 Brownian generators are stateless deterministic absolute-time
 functions, so they require no historical state. Delay remains the only
 operation requiring a ring. If Vector3/Color delay is added later, the
 delay capacity is measured in values and storage length is
@@ -519,11 +521,11 @@ TryGetOutput(int outputIndex, out Color value);
 ```
 
 Each overload verifies `ControlGraphOutput.Type` before reading components.
-The existing combined float/pulse method remains for Phase 7 compatibility.
+The existing combined float/pulse method remains for Control Signals Phase 1 compatibility.
 
 `IControlSlotTarget` still provides stable slot lookup and type discovery.
 Vector and Color transport is added through optional sink interfaces while
-keeping all Phase 7 consumers source-compatible:
+keeping all Control Signals Phase 1 consumers source-compatible:
 
 ```csharp
 IControlVector2SlotTarget
@@ -548,7 +550,7 @@ On Unity 6000.6:
   authoring time.
 
 If a future Unity upgrade enables polymorphic ports, that may reduce the
-number of visible node classes, but it is not a Phase 8 requirement.
+number of visible node classes, but it is not a Control Signals Phase 2 requirement.
 
 ## 7. Manual named-curve track
 
@@ -602,7 +604,7 @@ scrubbing for each channel's `value` curve.
 Unity's Timeline package demonstrates the same mechanism in its Time Dilation
 custom-track sample: a serializable `PlayableBehaviour` template exposes one
 float (`timeScale`), the custom track mixer reads the animated clone and the
-normal Curves View edits the field. Phase 8 generalizes that pattern to an
+normal Curves View edits the field. Control Signals Phase 2 generalizes that pattern to an
 named single-value clip template.
 
 Implementation difficulty is moderate, not high:
@@ -666,7 +668,7 @@ The M2 Unity 6000.6 spike verified:
 
 List-element binding attempts failed with `Invalid type`/null binding data in
 the public Unity 6000.6 curve path, so the approved one-value-per-clip fallback
-is the implementation used for Phase 8.
+is the implementation used for Control Signals Phase 2.
 
 ### Mixer behavior
 
@@ -698,7 +700,7 @@ part of that blend: the current target receives one frame per track and a later
 submission overwrites the shared input index. This behavior must not be
 treated as a supported cross-track blend policy.
 
-Phase 8 completion therefore requires provider-frame aggregation in
+Control Signals Phase 2 completion therefore requires provider-frame aggregation in
 `ControlSignalTarget`, not merely persistent input arrays.
 
 ### Combining with XAS
@@ -747,11 +749,11 @@ For the same stable signal ID submitted by multiple tracks:
 
 - normalized weighted blend is the default policy for continuous values;
 - availability contributes only when at least one active provider has the ID;
-- pulse strength/magnitude/start use merge semantics equivalent to Phase 7;
+- pulse strength/magnitude/start use merge semantics equivalent to Control Signals Phase 1;
 - an explicit per-route/target priority policy may be added later, but is not
   silently selected by track order.
 
-The current Phase 8 demo uses distinct IDs across XAS and manual tracks and
+The current Control Signals Phase 2 demo uses distinct IDs across XAS and manual tracks and
 therefore works before this aggregation is complete. It does not prove
 same-name cross-track blending.
 
@@ -763,7 +765,7 @@ implementation.
 
 ### Input nodes
 
-Phase 8 retains existing XAS and generic provider input nodes and adds:
+Control Signals Phase 2 retains existing XAS and generic provider input nodes and adds:
 
 - `Manual Signal Input`, configured with a stable signal name.
 
@@ -1011,7 +1013,7 @@ Additional options provide saturation, clamp and gamma/linear interpretation.
 
 ## 11. Typed control slots
 
-Preserve the Phase 7 `IControlSlotTarget` API for float and pulse consumers.
+Preserve the Control Signals Phase 1 `IControlSlotTarget` API for float and pulse consumers.
 Add additive interfaces:
 
 ```csharp
@@ -1049,10 +1051,10 @@ Route transforms use value types and do not allocate.
 
 ## 12. Hybrid XAS/manual demo
 
-Create a Phase 8 test scene:
+Create a Control Signals Phase 2 test scene:
 
 - one `PlayableDirector`;
-- one Phase 7 `XasTrack`;
+- one Control Signals Phase 1 `XasTrack`;
 - one `ManualControlTrack` bound to `ControlSignalTarget`;
 - one named manual curve clip per required manual signal;
 - one `.controlgraph` asset;
@@ -1135,7 +1137,7 @@ The UI remains a simple UI Toolkit component inspector:
 
 ## 13. Performance and memory plan
 
-For the Phase 8 gate:
+For the Control Signals Phase 2 gate:
 
 - one XAS track;
 - one manual curve track;
@@ -1212,8 +1214,8 @@ objects.
 
 ### Regression
 
-- Run Phase 7 XAS tests;
-- run Phase 1-7 EditMode and PlayMode suites;
+- Run Control Signals Phase 1 XAS tests;
+- run Reactive Geometry Phases 1-6 and Control Signals Phase 1 EditMode and PlayMode suites;
 - verify no extra GPU buffers, geometry readbacks or resource lifetime changes;
 - profile XAS plus the manual curve track plus typed graph execution together.
 
@@ -1226,7 +1228,7 @@ objects.
 - Preserve existing float/pulse APIs and serialized data.
 - Add typed output and route APIs.
 
-**Gate:** legacy Phase 7 graph tests and a typed arithmetic test pass.
+**Gate:** legacy Control Signals Phase 1 graph tests and a typed arithmetic test pass.
 
 ### M2 - Manual Timeline inputs
 
@@ -1270,7 +1272,7 @@ boundedness.
 - Add additive Vector2/Vector3/Color slot interfaces.
 - Add generic `HybridControlConsumer`.
 - Add `UrpLitColorControlSlot` and a visible URP Lit test object.
-- Add Phase 8 ManualControl/XAS/typed-output Timeline demo.
+- Add Control Signals Phase 2 ManualControl/XAS/typed-output Timeline demo.
 - Add UI Toolkit inspectors.
 
 **Gate:** one Timeline drives three typed outputs: a Vector2 marker, a Vector3
@@ -1282,7 +1284,7 @@ inputs remain independently inspectable.
 - Validate malformed bindings, missing graph outputs and unsupported consumer
   types.
 - Test PlayableGraph stop/rebuild, clip overlap, reverse scrub and seek.
-- Run Phase 1-8 regression suites.
+- Run Reactive Geometry Phases 1-6 and Control Signals Phases 1-2 regression suites.
 - Publish 120 Hz allocation/timing/cache and Brownian determinism results.
 
 **Gate:** warmed hybrid evaluation and typed routing allocate zero bytes and
@@ -1297,27 +1299,27 @@ all previous suites remain green.
 | Same signal ID arrives from two tracks | normalized weighted blend with explicit availability/pulse merge policy; never track-order overwrite |
 | Several provider submissions advance stateful nodes repeatedly | evaluate and route at most once per Timeline frame |
 | Dynamic channel names create fragile serialized AnimationClip paths | stable list indices are binding identities; names live in separate metadata and channel insertion is append-only |
-| Typed runtime values cause broad Phase 7 breakage | retain float/pulse enum values, APIs and tests; add typed operations incrementally |
+| Typed runtime values cause broad Control Signals Phase 1 breakage | retain float/pulse enum values, APIs and tests; add typed operations incrementally |
 | Graph types are connected incorrectly | explicit typed GTK ports plus importer validation on Unity 6000.6 |
 | Brownian output depends on frame history | use deterministic absolute-time noise, not a random walk |
 | Gradient storage requires Editor/runtime coupling | compact importer-owned runtime keys; no `AnimationCurve`/Editor graph dependency |
 | Vector/Color boxing occurs at route dispatch | direct typed value storage and additive typed sink interfaces |
 | Manual IDs collide with XAS/provider IDs | target validation rejects duplicate stable IDs |
 | Multiple clips claim the same manual signal unintentionally | same-name overlap is a supported normalized blend; duplicate clip validation remains visible |
-| Existing procedural targets must understand vectors/colors | slot interfaces are additive; no Phase 7 consumer is forced to implement them |
+| Existing procedural targets must understand vectors/colors | slot interfaces are additive; no Control Signals Phase 1 consumer is forced to implement them |
 | URP material color update mutates a shared asset | use a cached `MaterialPropertyBlock` by default and require explicit opt-in for instancing |
 | Color-space conversion produces inconsistent output | define and test linear/RGB/HSV policy explicitly |
 
 ## 17. Definition of done
 
 The completion requirements for a usable multi-variable manual authoring
-surface are deferred to Phase 9 because the current clip-per-variable
+surface are deferred to Control Signals Phase 3 because the current clip-per-variable
 workflow is not considered complete. The destination and graph contracts
-remain stable while Phase 9 evaluates replacement authoring models.
+remain stable while Control Signals Phase 3 evaluates replacement authoring models.
 
-The Phase 8 typed/provider slice is complete when:
+The Control Signals Phase 2 typed/provider slice is complete when:
 
-1. existing Phase 7 float and pulse graphs still import and run unchanged;
+1. existing Control Signals Phase 1 float and pulse graphs still import and run unchanged;
 2. Vector2, Vector3 and Color graph outputs exist and are type validated;
 3. polar, cylindrical, spherical, direction/length, oscillator and Brownian
    generators pass reference tests;
@@ -1327,7 +1329,7 @@ The Phase 8 typed/provider slice is complete when:
 6. typed values route through allocation-free integer handles;
 7. one provider-driven Timeline scene drives Vector2, Vector3 and Color outputs,
    with the Color value visibly changing a URP Lit material `_BaseColor`;
-8. the existing one-value manual clip remains as a measured, non-gating Phase 9
+8. the existing one-value manual clip remains as a measured, non-gating Control Signals Phase 3
    baseline;
 9. the URP Lit adapter uses a `MaterialPropertyBlock` by default and does not
    mutate a shared material asset during Play Mode;
@@ -1335,15 +1337,15 @@ The Phase 8 typed/provider slice is complete when:
    on XAS, Timeline or procedural geometry;
 11. deterministic seek/reverse-scrub behavior is tested;
 12. warmed hybrid evaluation and routing allocate zero managed bytes;
-13. Phase 1-8 EditMode/PlayMode suites pass;
+13. Reactive Geometry Phases 1-6 and Control Signals Phases 1-2 EditMode/PlayMode suites pass;
 14. performance and memory results are documented.
 
 ## 18. Later work
 
-The Phase 8 contracts should allow, but do not include:
+The Control Signals Phase 2 contracts should allow, but do not include:
 
 - custom Timeline keyframe/curve editor UI;
-- a final multi-variable manual Timeline authoring workflow (Phase 9);
+- a final multi-variable manual Timeline authoring workflow (Control Signals Phase 3);
 - Quaternion/Matrix/Texture/object signals;
 - runtime-authored curves;
 - spatial path or spline signal types;
@@ -1351,5 +1353,5 @@ The Phase 8 contracts should allow, but do not include:
 - graph live visualization;
 - automatic material or component reflection bindings;
 - dynamically generated C# fields or list-element binding paths;
-- Phase 10 XR/provider interaction.
+- Control Signals Phase 4 XR/provider interaction.
 

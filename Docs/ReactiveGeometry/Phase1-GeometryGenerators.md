@@ -1,6 +1,7 @@
 # Phase 1 — GPU Geometry Generators, Metadata and Visualisation
 
-Implementation plan for the first phase of the GPU audio-reactive procedural geometry framework described in [Docs/Stubs](../Stubs/).
+Implementation plan for Reactive Geometry Phase 1 in the
+[Reactive Geometry Framework](Overview.md), informed by [Docs/Stubs](../Stubs/).
 
 | Item | Decision |
 | --- | --- |

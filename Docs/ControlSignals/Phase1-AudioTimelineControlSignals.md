@@ -1,28 +1,29 @@
-# Phase 7 - XAS Timeline and Control Signals
+# Control Signals Phase 1 - XAS Timeline and Control Signals
 
 ## Status
 
-Planning document for Phase 7 of
-[GPU Audio-Reactive Procedural Geometry Framework](../ProceduralGeometryFramework.md).
+Implementation plan for Control Signals Phase 1 in the
+[Control Signals Framework](Overview.md).
 
-Phase 7 uses `.xas` files produced by `sonosthesia-audio analysis` as the
-initial audio source. It intentionally does not add live FFT/RMS analysis in
-this phase. The public source and control contracts must nevertheless allow a
-live provider to be added later without changing graph or target code.
+Control Signals Phase 1 uses `.xas` files produced by
+`sonosthesia-audio analysis` as the initial audio source. It intentionally
+does not add live FFT/RMS analysis in this phase. The public source and
+control contracts must nevertheless allow a live provider to be added later
+without changing graph or target code.
 
 The initial completion slice is one Unity Timeline track driving one
 `ProceduralMeshRenderer` through an authored control-signal graph. Future work
 must not require a geometry-specific Timeline track or graph executor.
 
-This intentionally establishes the Phase 7 architecture with one vertical
-slice instead of making four geometry-specific demonstrations the first
-delivery. Once the graph and adapter path is proven, the same controls can be
-bound to Phase 4 surfaces, Phase 5 paths and Phase 6 branches without changing
-the Timeline or graph runtime.
+This intentionally establishes the Control Signals Phase 1 architecture with
+one vertical slice instead of making four geometry-specific demonstrations
+the first delivery. Once the graph and adapter path is proven, the same
+controls can be bound to Reactive Geometry Phase 4 surfaces, Phase 5 paths,
+and Phase 6 branches without changing the Timeline or graph runtime.
 
 ## Implementation status
 
-The Phase 7 vertical slice is implemented:
+The Control Signals Phase 1 vertical slice is implemented:
 
 - `com.sonosthesia.signals` supplies provider-neutral profiles, frames,
   Graph Toolkit compilation, fixed-buffer execution and control-slot routing;
@@ -35,9 +36,10 @@ The Phase 7 vertical slice is implemented:
   demo input.
 
 The graph importer, XAS bridge, zero-allocation warmed evaluator, procedural
-adapter and existing Phase 1-6 EditMode/PlayMode regression suites are tested.
-Live Play Mode verification showed the Timeline graph updating procedural
-field amplitude and simulation stiffness through typed routes.
+adapter and existing Reactive Geometry Phases 1-6 EditMode/PlayMode regression
+suites are tested. Live Play Mode verification showed the Timeline graph
+updating procedural field amplitude and simulation stiffness through typed
+routes.
 
 ## 1. Decisions
 
@@ -57,7 +59,7 @@ extensions.
 
 ## 2. Goals
 
-Phase 7 will:
+Control Signals Phase 1 will:
 
 1. expose XAS continuous and peak data through a Timeline clip and track;
 2. support deterministic seeking and scrubbing;
@@ -74,7 +76,7 @@ Phase 7 will:
 
 ## 3. Non-goals
 
-Phase 7 does not:
+Control Signals Phase 1 does not:
 
 - execute Graph Toolkit assets directly at runtime;
 - generate or analyze audio in realtime;
@@ -255,7 +257,7 @@ The asset stores:
 - a player-safe path under `StreamingAssets`;
 - an editor-only absolute/project-relative source path.
 
-For Phase 7, runtime XAS files must live under `Assets/StreamingAssets`. The
+For Control Signals Phase 1, runtime XAS files must live under `Assets/StreamingAssets`. The
 asset importer or validator rejects files that cannot be resolved at player
 runtime. It does not load the frame/event payload while importing.
 
@@ -307,7 +309,7 @@ The source sample time is:
 sourceTime = trim + localClipTime * playbackSpeed
 ```
 
-Looping is not part of the Phase 7 gate. Out-of-range source time returns
+Looping is not part of the Control Signals Phase 1 gate. Out-of-range source time returns
 unavailable and contributes no continuous value. Events outside the clip are
 not emitted.
 
@@ -622,7 +624,7 @@ earlier Timeline time. The delay is rejected at import when its upstream
 contains a stateful filter unless the graph explicitly selects a stateful
 history mode.
 
-Stateful history mode is not part of the Phase 7 minimum gate.
+Stateful history mode is not part of the Control Signals Phase 1 minimum gate.
 
 ### Stateful filter semantics
 
@@ -702,7 +704,7 @@ skipped as success.
 
 ### Procedural geometry adapter
 
-Phase 7 adds `ProceduralMeshControlSlots` with initial slots:
+Control Signals Phase 1 adds `ProceduralMeshControlSlots` with initial slots:
 
 ```text
 procgeo.field.pulseAmplitude       float
@@ -746,14 +748,14 @@ Lookup overloads returning by integer output index are provided for hot paths.
 Authoring convenience lookup happens outside the per-frame loop.
 
 No callback is required for continuous data. Pulse callbacks may later be added
-as an optional event stream, but Phase 7's primary transport remains a
+as an optional event stream, but Control Signals Phase 1's primary transport remains a
 caller-owned current-frame struct.
 
 ## 14. Performance and memory plan
 
 ### Required budgets
 
-For the Phase 7 completion slice:
+For the Control Signals Phase 1 completion slice:
 
 - one active XAS track;
 - one compiled graph with up to 32 float operations;
@@ -836,14 +838,14 @@ or compiled out when not selected.
 
 ### Phase regression
 
-- Run Phase 1-6 EditMode and PlayMode suites.
+- Run Reactive Geometry Phases 1-6 EditMode and PlayMode suites.
 - Add a GPU lifecycle assertion proving the adapter introduces no extra
   buffers, readbacks, or topology rebuilds.
 - Verify geometry remains bounded at maximum configured audio signal values.
 
 ## 16. Test scene and tooling
 
-Create one Phase 7 scene:
+Create one Control Signals Phase 1 scene:
 
 - one audio source or timeline reference for synchronization;
 - one `PlayableDirector`;
@@ -926,7 +928,7 @@ types.
 
 - Implement `ProceduralMeshControlSlots`.
 - Route RMS/pulse examples into field, simulation and impulse controls.
-- Add one Phase 7 Timeline scene and tests.
+- Add one Control Signals Phase 1 Timeline scene and tests.
 
 **Gate:** one graph-controlled XAS track visibly drives one
 `ProceduralMeshRenderer` while simulation remains stable.
@@ -936,7 +938,7 @@ types.
 - Test corruption, missing files, build path resolution, invalid bindings,
   graph changes, Timeline stop/rebuild and repeated enable/disable.
 - Publish baseline timing, allocation and cache-miss results.
-- Run Phase 1-7 regression suites.
+- Run Reactive Geometry Phases 1-6 and Control Signals Phase 1 regression suites.
 
 **Gate:** the documented 120 Hz slice meets its CPU/allocation limits and no
 pre-existing geometry tests regress.
@@ -960,7 +962,7 @@ pre-existing geometry tests regress.
 
 ## 19. Definition of done
 
-Phase 7 is complete when:
+Control Signals Phase 1 is complete when:
 
 1. XAS Timeline clips read only bounded chunks during playback and seek;
 2. overlapping continuous clips blend with normalized weights;
@@ -975,13 +977,13 @@ Phase 7 is complete when:
 10. the warmed signal and route loop allocates zero managed bytes;
 11. XAS target enable/disable and Timeline rebuild have no reader or GPU
     lifecycle leaks;
-12. the Phase 7 scene exposes functional UI Toolkit component inspectors;
-13. Phase 1-7 EditMode/PlayMode suites pass;
+12. the Control Signals Phase 1 scene exposes functional UI Toolkit component inspectors;
+13. Reactive Geometry Phases 1-6 and Control Signals Phase 1 EditMode/PlayMode suites pass;
 14. performance, memory and allocation results are documented.
 
 ## 20. Later work
 
-The Phase 7 contracts should allow, but do not include:
+The Control Signals Phase 1 contracts should allow, but do not include:
 
 - live audio providers implementing the same source contract;
 - vector, quaternion and colour graph values;
@@ -991,5 +993,5 @@ The Phase 7 contracts should allow, but do not include:
 - variable XAS event types beyond peak channels;
 - automatic graph input discovery from future XAS streams;
 - runtime graph visualization and per-wire previews;
-- Phase 10 XR targets and mixed audio/interaction graphs;
+- Control Signals Phase 4 XR targets and mixed audio/interaction graphs;
 - custom Timeline clip/track visuals.

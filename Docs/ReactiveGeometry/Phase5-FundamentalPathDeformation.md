@@ -1,7 +1,7 @@
 # Phase 5 - Fundamental Path Deformation
 
 Implementation plan for path-based deformation in the GPU procedural-geometry
-framework described in [ProceduralGeometryFramework.md](../ProceduralGeometryFramework.md).
+framework described in [Reactive Geometry overview](Overview.md).
 
 | Item | Decision |
 | --- | --- |
@@ -79,8 +79,10 @@ paths must all use the same runtime path resource and deformation pipeline.
 
 ### 2.2 Explicitly out of scope
 
-- Audio analysis or mappings; Phase 7 consumes path controls.
-- XR/provider interaction; Phase 10 supplies controls and constraints.
+- Audio analysis or mappings; [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md)
+  consumes path controls.
+- XR/provider interaction; [Control Signals Phase 4](../ControlSignals/Overview.md#13-phase-roadmap)
+  supplies controls and constraints.
 - Branching junction deformation; Phase 6 generalises the resource to a
   graph-of-paths.
 - Regenerating path topology, sample count or tube connectivity per frame.
