@@ -104,5 +104,84 @@ namespace Sonosthesia.Signals.Tests
                 Is.EqualTo(ControlSignalType.Color));
             AssetDatabase.DeleteAsset(path);
         }
+
+        [Test]
+        public void Importer_CompilesPulseEnvelopeCurveAndVoiceState()
+        {
+            string path = Root + "/PulseEnvelope.controlgraph";
+            string shapePath = Root + "/PulseEnvelopeShape.asset";
+            var shape = ScriptableObject.CreateInstance<PulseEnvelopeShape>();
+            shape.Configure(new AnimationCurve(
+                new Keyframe(0f, 0f),
+                new Keyframe(0.5f, 1f),
+                new Keyframe(1f, 0f)));
+            AssetDatabase.CreateAsset(shape, shapePath);
+            ControlSignalGraph graph =
+                GraphDatabase.CreateGraph<ControlSignalGraph>(path);
+            graph.UndoBeginRecordGraph("Build pulse envelope test graph");
+
+            var source = new PulseStrengthInputNode
+            {
+                Position = new Vector2(0, 0)
+            };
+            var envelope = new PulseEnvelopeNode
+            {
+                Position = new Vector2(280, 0)
+            };
+            var output = new FloatControlOutputNode
+            {
+                Position = new Vector2(560, 0)
+            };
+            graph.AddNode(source);
+            graph.AddNode(envelope);
+            graph.AddNode(output);
+
+            source.GetNodeOptionByName("Signal").TrySetValue("provider.pulse");
+            envelope.GetNodeOptionByName("Mode")
+                .TrySetValue(PulseEnvelopeMode.CustomCurve);
+            envelope.GetNodeOptionByName("Shape").TrySetValue(shape);
+            envelope.GetNodeOptionByName("Duration").TrySetValue(0.75f);
+            envelope.GetNodeOptionByName("Overlap")
+                .TrySetValue(PulseEnvelopeOverlap.Add);
+            envelope.GetNodeOptionByName("Scale")
+                .TrySetValue(PulseEnvelopeScale.Magnitude);
+            envelope.GetNodeOptionByName("Maximum Voices").TrySetValue(8);
+            output.GetNodeOptionByName("Name").TrySetValue("consumer.envelope");
+
+            graph.Connect(
+                source.GetOutputPortByName("Value"),
+                envelope.GetInputPortByName("A"));
+            graph.Connect(
+                envelope.GetOutputPortByName("Value"),
+                output.GetInputPortByName("Value"));
+
+            GraphDatabase.SaveGraph(graph);
+            graph.UndoEndRecordGraph();
+            AssetDatabase.ImportAsset(
+                path,
+                ImportAssetOptions.ForceSynchronousImport);
+
+            var runtime = AssetDatabase.LoadMainAssetAtPath(path)
+                as CompiledControlGraph;
+            Assert.That(runtime, Is.Not.Null);
+            Assert.That(runtime.OperationCount, Is.EqualTo(2));
+            Assert.That(runtime.FloatStateCount, Is.EqualTo(16));
+            Assert.That(runtime.TotalStateComponentCount, Is.EqualTo(16));
+
+            ControlOperation operation = runtime.GetOperation(1);
+            Assert.That(operation.Kind, Is.EqualTo(ControlOperationKind.PulseEnvelope));
+            Assert.That(operation.PulseEnvelope, Is.Not.Null);
+            Assert.That(operation.PulseEnvelope.Mode,
+                Is.EqualTo(PulseEnvelopeMode.CustomCurve));
+            Assert.That(operation.PulseEnvelope.Overlap,
+                Is.EqualTo(PulseEnvelopeOverlap.Add));
+            Assert.That(operation.PulseEnvelope.Scale,
+                Is.EqualTo(PulseEnvelopeScale.Magnitude));
+            Assert.That(operation.PulseEnvelope.CurveSamples,
+                Has.Length.EqualTo(PulseEnvelopeNode.CurveSampleCount));
+            Assert.That(operation.PulseEnvelope.CurveSamples[0], Is.Zero.Within(0.0001f));
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.DeleteAsset(shapePath);
+        }
     }
 }

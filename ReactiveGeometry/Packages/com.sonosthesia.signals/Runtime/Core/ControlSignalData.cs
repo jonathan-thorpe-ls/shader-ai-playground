@@ -186,6 +186,26 @@ namespace Sonosthesia.Signals
 
     }
 
+    public readonly struct PulseEnvelopeDebugInfo
+    {
+        public readonly int ActiveVoices;
+        public readonly int StolenVoices;
+        public readonly double LastTriggerTime;
+        public readonly float Output;
+
+        public PulseEnvelopeDebugInfo(
+            int activeVoices,
+            int stolenVoices,
+            double lastTriggerTime,
+            float output)
+        {
+            ActiveVoices = activeVoices;
+            StolenVoices = stolenVoices;
+            LastTriggerTime = lastTriggerTime;
+            Output = output;
+        }
+    }
+
     [Serializable]
     public struct ControlValue
     {

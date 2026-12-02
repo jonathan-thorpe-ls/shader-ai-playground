@@ -15,6 +15,20 @@ namespace Sonosthesia.Signals.Editor
             var graph = GraphDatabase.LoadGraphForImporter<ControlSignalGraph>(context.assetPath);
             if (graph == null)
                 return;
+            foreach (PulseEnvelopeNode envelope in
+                     graph.GetNodes().OfType<PulseEnvelopeNode>())
+            {
+                PulseEnvelopeShape shape =
+                    envelope.GetNodeOptionByName("Shape") is INodeOption option
+                    && option.TryGetValue(out PulseEnvelopeShape value)
+                        ? value
+                        : null;
+                if (shape == null)
+                    continue;
+                string shapePath = UnityEditor.AssetDatabase.GetAssetPath(shape);
+                if (!string.IsNullOrEmpty(shapePath))
+                    context.DependsOnArtifact(shapePath);
+            }
             if (!graph.GetNodes().OfType<ControlOutputNode>().Any())
                 return;
 

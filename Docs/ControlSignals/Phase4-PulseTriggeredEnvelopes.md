@@ -2,8 +2,7 @@
 
 ## Status
 
-Planned implementation phase for the
-[Control Signals Framework](Overview.md).
+Implemented phase for the [Control Signals Framework](Overview.md).
 
 Control Signals Phases 1-3 established provider-neutral pulse frames, XAS
 Timeline playback, a compiled control graph, typed float routing, frame
@@ -16,6 +15,34 @@ pulse events. The test scene routes one XAS pulse channel through a graph
 `Pulse Envelope` node and routes the resulting float to
 `TransformHeightControlSlot`, raising a cube while one or more envelopes are
 active.
+
+## Implementation status
+
+The required Phase 4 path is implemented:
+
+- `PulseEnvelope` provides bounded multi-voice ADSR and compiled custom-curve
+  evaluation;
+- graph options configure `Max`/`Add` overlap and no/strength/magnitude
+  scaling;
+- Unity 6000.6 uses a graph-referenced `PulseEnvelopeShape` asset because
+  direct `AnimationCurve` node options did not persist their assigned value;
+- the shape is baked into 64 fixed runtime samples and the graph importer
+  tracks the shape artifact;
+- `ControlSignalTarget` exposes live envelope diagnostics in its UI Toolkit
+  Inspector;
+- the Editor builder creates the deterministic 11-event XAS fixture, graph,
+  Timeline, shape, and two-cube comparison scene;
+- the generated scene routes Max and Add results through
+  `TransformHeightControlSlot`;
+- EditMode coverage verifies envelope math, overlap, scaling, graph import,
+  zero-allocation evaluation, XAS parsing, and zero-duration trigger values;
+- 123 EditMode tests and 12 PlayMode regression tests pass;
+- live Play Mode verification advanced the Editor and observed distinct Max
+  and Add cube heights.
+
+Runtime wire/node illumination remains deferred. The available phase
+implementation was verified without adding an Editor/runtime visualization
+bridge or a second graph evaluator.
 
 ## 1. Objective
 
@@ -237,14 +264,11 @@ Custom curve semantics:
   only where the node's documented policy permits it;
 - editing the graph curve invalidates/reimports the compiled graph.
 
-Graph Toolkit feasibility is the only implementation spike required:
-
-- prefer a directly editable curve option owned by the graph node;
-- if Unity 6000.6 cannot persist or edit that option reliably, use one
-  graph-node-referenced `PulseEnvelopeShape` ScriptableObject containing the
-  curve;
-- in either case, the envelope shape, duration, overlap strategy, and scaling
-  choice remain visibly configured from the graph/node Inspector.
+Unity 6000.6's `AnimationCurve` graph option did not retain an authored curve
+during the implementation spike. Custom mode therefore uses one graph-node-
+referenced `PulseEnvelopeShape` ScriptableObject containing the editable
+curve. The shape reference, duration, overlap strategy, and scaling choice
+remain visibly configured from the graph/node Inspector.
 
 Do not add a runtime dependency on Timeline or the previous phase's curve-bank
 classes.

@@ -105,6 +105,11 @@ namespace Sonosthesia.Signals.Xas
                     && peak.StartSeconds > previousTime
                     && peak.StartSeconds <= time)
                 {
+                    if (peak.Strength >= pulseStrengths[channel])
+                        pulseMagnitudes[channel] = peak.Magnitude;
+                    pulseStrengths[channel] = Math.Max(
+                        pulseStrengths[channel],
+                        peak.Strength);
                     pulseStarted[channel] = 1;
                 }
             }

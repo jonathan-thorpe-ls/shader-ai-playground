@@ -10,6 +10,8 @@ namespace Sonosthesia.Signals
         private readonly byte[] _pulseStarted;
         private readonly float[] _states;
         private readonly int[] _integerStates;
+        private readonly int[] _pulseEnvelopeActiveVoices;
+        private readonly int[] _pulseEnvelopeStolenVoices;
         private bool _stateValid;
 
         public ControlGraphExecutor(CompiledControlGraph graph)
@@ -17,17 +19,26 @@ namespace Sonosthesia.Signals
             _graph = graph ?? throw new ArgumentNullException(nameof(graph));
             _values = new ControlValue[Math.Max(1, graph.OperationCount)];
             _pulseStarted = new byte[Math.Max(1, graph.OperationCount)];
-            _states = new float[Math.Max(1, graph.TotalStateComponentCount)];
+            _states = new float[Math.Max(1, Math.Max(
+                graph.TotalStateComponentCount,
+                graph.FloatStateCount))];
             _integerStates = new int[Math.Max(1, graph.IntegerStateCount)];
+            _pulseEnvelopeActiveVoices = new int[Math.Max(1, graph.OperationCount)];
+            _pulseEnvelopeStolenVoices = new int[Math.Max(1, graph.OperationCount)];
         }
 
         public int OperationCount => _graph.OperationCount;
+        public int OutputCount => _graph.OutputCount;
 
         public void Reset()
         {
             Array.Clear(_states, 0, _states.Length);
             Array.Clear(_integerStates, 0, _integerStates.Length);
             Array.Clear(_pulseStarted, 0, _pulseStarted.Length);
+            Array.Clear(_pulseEnvelopeActiveVoices, 0, _pulseEnvelopeActiveVoices.Length);
+            Array.Clear(_pulseEnvelopeStolenVoices, 0, _pulseEnvelopeStolenVoices.Length);
+            for (int operationIndex = 0; operationIndex < _graph.OperationCount; operationIndex++)
+                ResetPulseEnvelope(_graph.GetOperation(operationIndex));
             _stateValid = false;
         }
 
@@ -92,6 +103,39 @@ namespace Sonosthesia.Signals
                 return false;
             }
             value = ControlValue.ToColor(result);
+            return true;
+        }
+
+        public bool TryGetPulseEnvelopeDebug(
+            int outputIndex,
+            out PulseEnvelopeDebugInfo debug)
+        {
+            debug = default;
+            if ((uint)outputIndex >= (uint)_graph.OutputCount)
+                return false;
+            ControlGraphOutput output = _graph.GetOutput(outputIndex);
+            if ((uint)output.OperationIndex >= (uint)_graph.OperationCount)
+                return false;
+            ControlOperation operation = _graph.GetOperation(output.OperationIndex);
+            if (operation.Kind != ControlOperationKind.PulseEnvelope)
+                return false;
+
+            int maximumVoices = Mathf.Clamp(
+                operation.PulseEnvelope?.MaximumVoices ?? 0,
+                1,
+                operation.StateComponentCount / 2);
+            float lastTrigger = -1f;
+            for (int voice = 0; voice < maximumVoices; voice++)
+            {
+                float trigger = _states[
+                    operation.StateOffset + voice * 2];
+                lastTrigger = Mathf.Max(lastTrigger, trigger);
+            }
+            debug = new PulseEnvelopeDebugInfo(
+                _pulseEnvelopeActiveVoices[output.OperationIndex],
+                _pulseEnvelopeStolenVoices[output.OperationIndex],
+                lastTrigger,
+                _values[output.OperationIndex].X);
             return true;
         }
 
@@ -181,6 +225,13 @@ namespace Sonosthesia.Signals
                 case ControlOperationKind.PulseDecay:
                     return EvaluatePulseDecay(operation, a.X, PulseStarted(operation.InputB),
                         frame.DeltaTime, resetState, outputIndex);
+                case ControlOperationKind.PulseEnvelope:
+                    return EvaluatePulseEnvelope(
+                        outputIndex,
+                        operation,
+                        a,
+                        PulseStarted(operation.InputA),
+                        frame.TimelineTime);
                 case ControlOperationKind.PulseMerge:
                     _pulseStarted[outputIndex] =
                         (byte)(PulseStarted(operation.InputA) | PulseStarted(operation.InputB));
@@ -391,6 +442,177 @@ namespace Sonosthesia.Signals
                     Mathf.Max(0f, operation.ParameterA) * (float)deltaTime);
             _pulseStarted[outputIndex] = started;
             return _states[operation.StateOffset];
+        }
+
+        private float EvaluatePulseEnvelope(
+            int outputIndex,
+            in ControlOperation operation,
+            in ControlValue pulse,
+            byte started,
+            double timelineTime)
+        {
+            PulseEnvelopeRuntimeData envelope = operation.PulseEnvelope;
+            if (envelope == null)
+                return 0f;
+
+            int maximumVoices = Mathf.Clamp(
+                envelope.MaximumVoices,
+                1,
+                operation.StateComponentCount / 2);
+            float merged = 0f;
+            int activeVoices = 0;
+            int stateOffset = operation.StateOffset;
+
+            for (int voice = 0; voice < maximumVoices; voice++)
+            {
+                int voiceOffset = stateOffset + voice * 2;
+                if (!IsPulseEnvelopeVoiceActive(
+                        envelope,
+                        _states[voiceOffset],
+                        timelineTime))
+                    _states[voiceOffset] = -1f;
+            }
+
+            if (started != 0)
+            {
+                int targetVoice = FindInactivePulseEnvelopeVoice(stateOffset, maximumVoices);
+                if (targetVoice < 0)
+                {
+                    targetVoice = FindOldestPulseEnvelopeVoice(stateOffset, maximumVoices);
+                    _pulseEnvelopeStolenVoices[outputIndex]++;
+                }
+                int voiceOffset = stateOffset + targetVoice * 2;
+                _states[voiceOffset] = (float)timelineTime;
+                _states[voiceOffset + 1] = ResolvePulseEnvelopeScale(envelope.Scale, pulse);
+            }
+
+            for (int voice = 0; voice < maximumVoices; voice++)
+            {
+                int voiceOffset = stateOffset + voice * 2;
+                float triggerTime = _states[voiceOffset];
+                if (!IsPulseEnvelopeVoiceActive(envelope, triggerTime, timelineTime))
+                    continue;
+
+                float elapsed = Mathf.Max(0f, (float)(timelineTime - triggerTime));
+                float voiceValue = EvaluatePulseEnvelopeValue(envelope, elapsed)
+                    * _states[voiceOffset + 1];
+                if (envelope.Overlap == PulseEnvelopeOverlap.Add)
+                    merged += voiceValue;
+                else
+                    merged = Mathf.Max(merged, voiceValue);
+                activeVoices++;
+            }
+
+            _pulseEnvelopeActiveVoices[outputIndex] = activeVoices;
+            return merged;
+        }
+
+        private void ResetPulseEnvelope(in ControlOperation operation)
+        {
+            if (operation.Kind != ControlOperationKind.PulseEnvelope)
+                return;
+            for (int component = operation.StateOffset;
+                 component < operation.StateOffset + operation.StateComponentCount;
+                 component += 2)
+            {
+                _states[component] = -1f;
+            }
+        }
+
+        private static bool IsPulseEnvelopeVoiceActive(
+            PulseEnvelopeRuntimeData envelope,
+            float triggerTime,
+            double timelineTime)
+        {
+            if (triggerTime < 0f || timelineTime < triggerTime)
+                return false;
+            return timelineTime - triggerTime <
+                   GetPulseEnvelopeDuration(envelope);
+        }
+
+        private static float GetPulseEnvelopeDuration(PulseEnvelopeRuntimeData envelope)
+        {
+            return envelope.Mode == PulseEnvelopeMode.CustomCurve
+                ? envelope.Duration
+                : envelope.Attack + envelope.Decay + envelope.Sustain + envelope.Release;
+        }
+
+        private int FindInactivePulseEnvelopeVoice(int stateOffset, int maximumVoices)
+        {
+            for (int voice = 0; voice < maximumVoices; voice++)
+            {
+                if (_states[stateOffset + voice * 2] < 0f)
+                    return voice;
+            }
+            return -1;
+        }
+
+        private int FindOldestPulseEnvelopeVoice(int stateOffset, int maximumVoices)
+        {
+            int oldest = 0;
+            float oldestTime = _states[stateOffset];
+            for (int voice = 1; voice < maximumVoices; voice++)
+            {
+                float triggerTime = _states[stateOffset + voice * 2];
+                if (triggerTime < oldestTime)
+                {
+                    oldest = voice;
+                    oldestTime = triggerTime;
+                }
+            }
+            return oldest;
+        }
+
+        private static float ResolvePulseEnvelopeScale(
+            PulseEnvelopeScale scale,
+            in ControlValue pulse)
+        {
+            float result = scale == PulseEnvelopeScale.Strength
+                ? pulse.X
+                : scale == PulseEnvelopeScale.Magnitude ? pulse.Y : 1f;
+            return float.IsFinite(result) ? Mathf.Max(0f, result) : 0f;
+        }
+
+        private static float EvaluatePulseEnvelopeValue(
+            PulseEnvelopeRuntimeData envelope,
+            float elapsed)
+        {
+            if (envelope.Mode == PulseEnvelopeMode.CustomCurve)
+                return EvaluatePulseEnvelopeCurve(envelope, elapsed);
+
+            if (envelope.Attack > 0f && elapsed < envelope.Attack)
+                return elapsed / envelope.Attack;
+            elapsed -= envelope.Attack;
+            if (envelope.Decay > 0f && elapsed < envelope.Decay)
+                return Mathf.Lerp(
+                    1f,
+                    envelope.SustainLevel,
+                    elapsed / envelope.Decay);
+            elapsed -= envelope.Decay;
+            if (elapsed < envelope.Sustain)
+                return envelope.SustainLevel;
+            elapsed -= envelope.Sustain;
+            if (envelope.Release > 0f && elapsed < envelope.Release)
+                return envelope.SustainLevel * (1f - elapsed / envelope.Release);
+            return 0f;
+        }
+
+        private static float EvaluatePulseEnvelopeCurve(
+            PulseEnvelopeRuntimeData envelope,
+            float elapsed)
+        {
+            float[] samples = envelope.CurveSamples;
+            if (samples == null || samples.Length == 0 || envelope.Duration <= 0f)
+                return 0f;
+            if (samples.Length == 1)
+                return samples[0];
+
+            float position = Mathf.Clamp01(elapsed / envelope.Duration)
+                * (samples.Length - 1);
+            int left = Mathf.FloorToInt(position);
+            if (left >= samples.Length - 1)
+                return samples[samples.Length - 1];
+            return Mathf.Lerp(samples[left], samples[left + 1], position - left);
         }
 
         private ControlValue InputValue(int index)

@@ -313,6 +313,18 @@ namespace Sonosthesia.Signals
             return _executor.TryGetOutput(outputIndex, out value, out pulse);
         }
 
+        public int OutputCount => graph?.OutputCount ?? 0;
+
+        public bool TryGetPulseEnvelopeDebug(
+            int outputIndex,
+            out PulseEnvelopeDebugInfo debug)
+        {
+            if (_executor != null)
+                return _executor.TryGetPulseEnvelopeDebug(outputIndex, out debug);
+            debug = default;
+            return false;
+        }
+
         public bool TryGetOutput(ControlSignalId id, out float value, out ControlPulse pulse)
         {
             if (graph == null

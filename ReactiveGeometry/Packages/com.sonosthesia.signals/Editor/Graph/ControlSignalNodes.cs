@@ -614,6 +614,162 @@ namespace Sonosthesia.Signals.Editor
     }
 
     [Serializable]
+    [Node("Signals/Pulses", null, "Pulse Envelope")]
+    public sealed class PulseEnvelopeNode : ControlRuntimeNode
+    {
+        public const int CurveSampleCount = 64;
+        public const int MaximumSupportedVoices = 64;
+
+        public override ControlOperationKind Kind => ControlOperationKind.PulseEnvelope;
+        public override int FloatStateCount =>
+            Mathf.Clamp(ReadOption("Maximum Voices", 16), 1, MaximumSupportedVoices) * 2;
+        public override int ControlStateComponentCount => FloatStateCount;
+
+        protected override void OnDefineOptions(IOptionDefinitionContext context)
+        {
+            context.AddOption<PulseEnvelopeMode>("Mode")
+                .WithDefaultValue(PulseEnvelopeMode.Adsr)
+                .Build();
+            context.AddOption<float>("Attack")
+                .WithDefaultValue(0.05f)
+                .Build();
+            context.AddOption<float>("Decay")
+                .WithDefaultValue(0.15f)
+                .Build();
+            context.AddOption<float>("Sustain Level")
+                .WithDefaultValue(0.35f)
+                .Build();
+            context.AddOption<float>("Sustain")
+                .WithDefaultValue(0.1f)
+                .Build();
+            context.AddOption<float>("Release")
+                .WithDefaultValue(0.4f)
+                .Build();
+            context.AddOption<PulseEnvelopeShape>("Shape")
+                .WithDefaultValue(null)
+                .Build();
+            context.AddOption<float>("Duration")
+                .WithDefaultValue(0.8f)
+                .Build();
+            context.AddOption<PulseEnvelopeOverlap>("Overlap")
+                .WithDefaultValue(PulseEnvelopeOverlap.Max)
+                .Build();
+            context.AddOption<PulseEnvelopeScale>("Scale")
+                .WithDefaultValue(PulseEnvelopeScale.None)
+                .Build();
+            context.AddOption<int>("Maximum Voices")
+                .WithDefaultValue(16)
+                .Build();
+        }
+
+        protected override void OnDefinePorts(IPortDefinitionContext context)
+        {
+            context.AddInputPort<PulsePort>(InputAName).WithCapacity(PortCapacity.Single).Build();
+            context.AddOutputPort<float>(OutputName).WithCapacity(PortCapacity.Multi).Build();
+        }
+
+        public override IEnumerable<IPort> GetRequiredInputs()
+        {
+            yield return GetInputPortByName(InputAName);
+        }
+
+        public override ControlOperation CreateOperation(
+            int inputA,
+            int inputB,
+            int sourceIndex,
+            int stateOffset,
+            int integerStateOffset)
+        {
+            PulseEnvelopeMode mode = ReadOption("Mode", PulseEnvelopeMode.Adsr);
+            float attack = ReadOption("Attack", 0.05f);
+            float decay = ReadOption("Decay", 0.15f);
+            float sustainLevel = ReadOption("Sustain Level", 0.35f);
+            float sustain = ReadOption("Sustain", 0.1f);
+            float release = ReadOption("Release", 0.4f);
+            float duration = ReadOption("Duration", 0.8f);
+            int maximumVoices = Mathf.Clamp(
+                ReadOption("Maximum Voices", 16),
+                1,
+                MaximumSupportedVoices);
+
+            if (IsInvalidDuration(attack)
+                || IsInvalidDuration(decay)
+                || IsInvalidDuration(sustain)
+                || IsInvalidDuration(release)
+                || float.IsNaN(sustainLevel)
+                || float.IsInfinity(sustainLevel)
+                || sustainLevel < 0f
+                || sustainLevel > 1f)
+            {
+                throw new ControlGraphCompileException(
+                    "Pulse Envelope ADSR values must be finite, non-negative, and " +
+                    "the sustain level must be between 0 and 1.",
+                    this);
+            }
+
+            if (mode == PulseEnvelopeMode.CustomCurve
+                && (float.IsNaN(duration) || float.IsInfinity(duration) || duration <= 0f))
+            {
+                throw new ControlGraphCompileException(
+                    "Pulse Envelope custom duration must be finite and greater than zero.",
+                    this);
+            }
+
+            PulseEnvelopeShape shape = ReadOption<PulseEnvelopeShape>("Shape", null);
+            float[] samples = Array.Empty<float>();
+            if (mode == PulseEnvelopeMode.CustomCurve)
+            {
+                if (shape == null || shape.Curve == null || shape.Curve.length == 0)
+                {
+                    throw new ControlGraphCompileException(
+                        "Pulse Envelope custom mode requires a Pulse Envelope Shape.",
+                        this);
+                }
+                samples = new float[CurveSampleCount];
+                for (int index = 0; index < samples.Length; index++)
+                {
+                    float value = shape.Curve.Evaluate(
+                        (float)index / (samples.Length - 1));
+                    if (float.IsNaN(value) || float.IsInfinity(value))
+                    {
+                        throw new ControlGraphCompileException(
+                            "Pulse Envelope custom curve contains a non-finite value.",
+                            this);
+                    }
+                    samples[index] = value;
+                }
+            }
+
+            ControlOperation operation = base.CreateOperation(
+                inputA,
+                inputA,
+                sourceIndex,
+                stateOffset,
+                integerStateOffset);
+            operation.PulseEnvelope = new PulseEnvelopeRuntimeData
+            {
+                Mode = mode,
+                Overlap = ReadOption("Overlap", PulseEnvelopeOverlap.Max),
+                Scale = ReadOption("Scale", PulseEnvelopeScale.None),
+                Attack = attack,
+                Decay = decay,
+                SustainLevel = sustainLevel,
+                Sustain = sustain,
+                Release = release,
+                Duration = duration,
+                MaximumVoices = maximumVoices,
+                CurveSamples = samples
+            };
+            return operation;
+        }
+
+        private static bool IsInvalidDuration(float value)
+        {
+            return float.IsNaN(value) || float.IsInfinity(value) || value < 0f;
+        }
+    }
+
+    [Serializable]
     [Node("Signals/Pulses", null, "Pulse Decay")]
     public sealed class PulseDecayNode : ControlRuntimeNode
     {

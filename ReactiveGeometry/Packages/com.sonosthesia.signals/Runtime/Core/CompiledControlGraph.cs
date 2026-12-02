@@ -29,6 +29,7 @@ namespace Sonosthesia.Signals
         PulseStartedSource = 22,
         PulseDecay = 23,
         PulseMerge = 24,
+        PulseEnvelope = 25,
         Vector2Constant = 30,
         Vector2Add = 31,
         Vector2Subtract = 32,
@@ -85,6 +86,7 @@ namespace Sonosthesia.Signals
         public Color ParameterColorB;
         public Color[] Palette;
         public GradientRuntimeData Gradient;
+        public PulseEnvelopeRuntimeData PulseEnvelope;
     }
 
     [Serializable]
@@ -99,6 +101,41 @@ namespace Sonosthesia.Signals
     {
         public GradientRuntimeKey[] Keys = Array.Empty<GradientRuntimeKey>();
         public int WrapMode;
+    }
+
+    public enum PulseEnvelopeMode : byte
+    {
+        Adsr = 0,
+        CustomCurve = 1
+    }
+
+    public enum PulseEnvelopeOverlap : byte
+    {
+        Max = 0,
+        Add = 1
+    }
+
+    public enum PulseEnvelopeScale : byte
+    {
+        None = 0,
+        Strength = 1,
+        Magnitude = 2
+    }
+
+    [Serializable]
+    public sealed class PulseEnvelopeRuntimeData
+    {
+        public PulseEnvelopeMode Mode;
+        public PulseEnvelopeOverlap Overlap;
+        public PulseEnvelopeScale Scale;
+        public float Attack;
+        public float Decay;
+        public float SustainLevel;
+        public float Sustain;
+        public float Release;
+        public float Duration;
+        public int MaximumVoices;
+        public float[] CurveSamples = Array.Empty<float>();
     }
 
     [Serializable]
@@ -126,7 +163,8 @@ namespace Sonosthesia.Signals
         public int OutputCount => outputs.Length;
         public int FloatStateCount => floatStateCount;
         public int IntegerStateCount => integerStateCount;
-        public int TotalStateComponentCount => totalStateComponentCount;
+        public int TotalStateComponentCount =>
+            Math.Max(totalStateComponentCount, floatStateCount);
 
         public void Configure(
             ControlSignalProfile sourceProfile,
@@ -149,7 +187,8 @@ namespace Sonosthesia.Signals
                         || operations[index].Kind == ControlOperationKind.Slew
                         || operations[index].Kind == ControlOperationKind.Threshold
                         || operations[index].Kind == ControlOperationKind.SampleAndHold
-                        || operations[index].Kind == ControlOperationKind.PulseDecay))
+                        || operations[index].Kind == ControlOperationKind.PulseDecay
+                        || operations[index].Kind == ControlOperationKind.PulseEnvelope))
                 {
                     operations[index].StateComponentCount = 1;
                 }
