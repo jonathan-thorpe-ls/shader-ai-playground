@@ -85,7 +85,7 @@ same deformation primitives.
 - Particle networks, spatial grids, Voronoi and cyclic arbitrary graphs.
 - Audio mapping; [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md)
   supplies controls to the path deformers.
-- XR/provider interaction; [Control Signals Phase 4](../ControlSignals/Overview.md#13-phase-roadmap)
+- XR/provider interaction; [Control Signals Phase 5](../ControlSignals/Overview.md#13-phase-roadmap)
   supplies spatial inputs and constraints.
 - A dedicated runtime control panel. Test scenes use component inspectors.
 - Per-frame GPU-to-CPU position, hierarchy or neighbour readback.
@@ -679,4 +679,4 @@ Phase 6 is complete when:
     have no boundary vertices;
 14. no runtime branch update performs readback or topology rebuilding;
 15. audio remains an input to branch path controls through Control Signals
-    Phase 1, while XR remains a planned Control Signals Phase 4 input.
+    Phase 1, while XR remains a planned Control Signals Phase 5 input.

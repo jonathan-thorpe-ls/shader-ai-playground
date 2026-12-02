@@ -285,7 +285,8 @@ Control Signals phases are numbered independently from Reactive Geometry.
 1. [Phase 1 — XAS Timeline and Control Signals](Phase1-AudioTimelineControlSignals.md)
 2. [Phase 2 — Hybrid Timeline, Vector, and Color Controls](Phase2-HybridTimelineVectorColorControls.md)
 3. [Phase 3 — Timeline Control Curve Authoring](Phase3-TimelineControlCurveAuthoring.md)
-4. **Planned — XR and interaction providers:** introduce provider-independent
+4. [Phase 4 — Pulse-Triggered Envelopes](Phase4-PulseTriggeredEnvelopes.md)
+5. **Planned — XR and interaction providers:** introduce provider-independent
    interaction sources, reusable volumes/events, grab constraints, and one
    fingertip-to-grid vertical slice.
 
@@ -302,7 +303,9 @@ Phase 2: Typed vector/color graph and provider aggregation
     |
 Phase 3: Native manual curve authoring through ParameterBank
     |
-Phase 4: XR and interaction providers
+Phase 4: Pulse-triggered continuous envelopes
+    |
+Phase 5: XR and interaction providers
 ```
 
 The geometry vertical slice in Phase 1 integrates with Reactive Geometry
