@@ -6,66 +6,55 @@ Planning and experimentation phase for
 [GPU Audio-Reactive Procedural Geometry Framework](../ProceduralGeometryFramework.md).
 
 Phase 8 established typed control graphs, XAS/provider Timeline ingestion and
-typed routing. Its `ManualControlTrack` experiment also established an
-authoring limitation: one serializable `template.value` per clip is usable in
-the native Timeline Curves View, but the resulting clip-per-variable workflow
-is not acceptable as the framework's general manual-control authoring surface.
-
-No implementation in this phase should be considered final. The purpose is to
-build several small, isolated prototypes, compare them under the same
-acceptance tests and select or combine the smallest supported approach.
+typed routing. Phase 9 explores a simpler provider model: one serializable
+16-channel `ParameterBank` is the authoring/data surface. It can be changed by
+Inspector, code or `AnimationTrack`; the data source does not participate in
+graph evaluation.
 
 ## Implementation status
 
-The source-side candidate set is implemented under
-`Sonosthesia.Signals.Timeline.Experimental`:
+The selected Phase 9 design is:
 
-- candidate A remains the existing `ManualControlTrack` baseline;
-- candidate B adds `FixedControlCurveTrack`, a serializable 16-channel
-  `PlayableBehaviour` template, stable channel bindings, overlap normalization
-  and direct `ControlSignalTarget` submission. On Unity 6000.6.9f1 its real
-  AnimationClip binding serializes and reloads, but Play Mode evaluates the
-  template defaults instead of the authored curves, so the approach is
-  rejected;
-- candidates C/D add `ControlCurveParameterBank`, an `AnimationTrack`-compatible
-  serializable parameter component, optional direct submission and the
-  `ControlCurveParameterTrack` coordinator. The direct component path applies
-  the authored curves correctly. The coordinator reads values one frame behind
-  the animation graph and is rejected as a default design;
-- candidate E adds the direct `AnimationCurveControlTrack` negative control.
+- `ParameterBank` is a data-only `MonoBehaviour` with channels 1-16;
+- `ControlSignalTarget` stores the bank reference and optional serialized
+  `ParameterBinding` entries that remap channels to stable graph input names;
+- bindings are configured in one Inspector on `ControlSignalTarget`;
+- when no explicit binding exists for a channel, it automatically maps to the
+  same-named graph input (`channel01` through `channel16`);
+- `AnimationTrack` is the only Timeline curve track needed by the test scene;
+- `ControlSignalTarget` holds a `ParameterBank` reference;
+- Timeline providers such as XAS submit provider frames to the target;
+- the target aggregates all provider submissions and ParameterBank channels,
+  then evaluates and routes the graph once in `LateUpdate`;
+- `Process` remains available for synchronous/direct callers, while provider
+  tracks use `Submit` to participate in frame aggregation.
 
-The selected support classes (`ControlCurveBinding`, `ControlCurveRuntime`,
-`ControlCurveValues` and `ControlCurveParameterBank`) now live directly in the
-Timeline package `Runtime` folder. Rejected candidate classes are isolated in
-`Runtime/Rejected`; their namespace remains unchanged to preserve Unity asset
-serialization during the comparison.
+Earlier clip-template, coordinator-track and direct-`AnimationCurve`
+prototypes are retained only under `Runtime/Rejected` as implementation
+evidence. They are not part of the selected authoring model.
 
-Automated EditMode coverage verifies 16 serializable fields, an actual
-`template.values.channel15` AnimationClip binding, save/reimport, duplicate
-binding validation, unavailable signals, default mapping and weighted
-normalization. Automated PlayMode coverage verifies fixed-track delivery and
-the 16-channel parameter-bank path through `ControlSignalTarget`.
+Automated EditMode coverage verifies that ParameterBank and provider frames
+merge into one graph evaluation. Live Unity verification checks that the
+evaluation count advances at most once per Unity frame.
 
-The recommended direction is candidate C: a dedicated `AnimationTrack` bound
-to a flat, 16-field `ControlCurveParameterBank`, with
-`OnDidApplyAnimationProperties` submitting the sampled fields to
-`ControlSignalTarget`. This preserves native Timeline curves, stable field
-binding identity, Edit Mode scrubbing and the existing target/graph contract.
-Nested `values.channelNN` properties were also tested and rejected: Unity
-applied defaults rather than the authored curves for both custom playables and
-the component animation bank.
-
-An interactive Unity editor check remains for final visual polish: confirm
-the labels in Timeline's Curves View and manually exercise keyframe/tangent
-edits and clip operations. The generated Phase 9 comparison scene is available
-from `Assets/TestScenes/Phase9/Phase9-CurveAuthoringComparison.unity`.
+The recommended path is a plain `AnimationTrack` bound to `ParameterBank`.
+The bank performs no graph work and has no Timeline dependency. The target
+reads the latest animated/code/manual values at the end of the frame, so all
+update sources have equal semantics.
 
 A functional demo scene is also available at
-`Assets/TestScenes/Phase9/Phase9-CubeHeights.unity`. Four native
-`AnimationTrack` curves feed `ControlCurveParameterBank`, pass through remap
-and smoothstep graph operations, and route to generic
-`TransformHeightControlSlot` components on cubes. The slots update Y scale
-while preserving the transform's grounded bottom edge.
+`Assets/TestScenes/Phase9/Phase9-ParameterBankCubeHeights.unity`. Four native
+`AnimationTrack` curves update `ParameterBank` channels 1-4. The
+`ControlSignalTarget` references that bank, merges any submitted provider
+frames with the current channel values, evaluates once, and routes the graph
+outputs to generic `TransformHeightControlSlot` components. The slots update Y
+scale while preserving the transform's grounded bottom edge.
+
+The scene's visible authoring graph is
+`Assets/TestScenes/Phase9/Phase9-ParameterBankCubeGraph.controlgraph`. Its importer
+produces the `CompiledControlGraph` object used at runtime by the scene target.
+Regenerating the demo rebuilds the authored nodes and connections rather than
+constructing a runtime-only compiled asset.
 
 ## 1. Objective
 
@@ -366,8 +355,8 @@ Provisional selection:
 | --- | --- |
 | A. clip-per-variable custom track | Usable baseline, rejected for authoring ergonomics |
 | B. fixed-field custom playable bank | Rejected: serialized curves evaluate template defaults on Unity 6000.6.9f1 |
-| C. `AnimationTrack` + parameter `MonoBehaviour` | Selected: native curves evaluate correctly and submit after animation application |
-| D. `AnimationTrack` + coordinator track | Rejected: coordinator observes the previous animation frame |
+| C. `AnimationTrack` + data-only `ParameterBank` | Selected: native curves update data; target samples it at end of frame |
+| D. `AnimationTrack` + coordinator track | Superseded: target-owned aggregation removes the publishing track |
 | E. direct `AnimationCurve` evaluation | Auxiliary fallback only; does not provide Timeline Curves View authoring |
 
 The expected output is not necessarily one class set. A successful result may
@@ -406,21 +395,20 @@ actual animation binding survives save/import. Live Unity 6000.6.9f1 Play Mode
 shows the binding evaluates template defaults instead of curve values, so
 candidate B is rejected despite passing serialization tests.
 
-### M3 - AnimationTrack component spikes
+### M3 - AnimationTrack ParameterBank spike
 
-- implement the smallest fixed-field `MonoBehaviour` control-curve bank;
+- implement a data-only fixed-field `ParameterBank`;
 - bind a scalar-only AnimationClip through `AnimationTrack`;
-- test direct and custom-track-assisted submission to `ControlSignalTarget`;
+- make `ControlSignalTarget` sample the bank during end-of-frame aggregation;
 - measure same-frame visibility and Edit Mode behavior.
 
 **Gate:** the component/clip path either drives a target correctly or records
 the exact lifecycle/evaluation limitation that prevents adoption.
 
-**Implementation:** the serializable parameter component, direct submission
-path and custom coordinator track are implemented. Live Play Mode shows the
-direct `OnDidApplyAnimationProperties` path evaluates current curves, while
-the coordinator observes the previous animation frame. Candidate C is
-recommended and candidate D is retained only as ordering evidence.
+**Implementation:** `ParameterBank` contains only serialized channel values and
+name mappings. It has no Timeline references, graph logic or update callbacks.
+`ControlSignalTarget` reads it in `LateUpdate` after Timeline providers have
+submitted. Live Play Mode confirmed the graph evaluates once per Unity frame.
 
 ### M4 - Direct AnimationCurve fallback
 
@@ -447,29 +435,32 @@ authoring.
 **Gate:** one evidence-backed model is recommended, including explicit
 rejected alternatives and known Unity-version constraints.
 
-**Status:** candidate C is selected based on Unity 6000.6.9f1 live evidence.
-Final interactive Curves View polish and the removal of rejected experimental
-classes are the remaining cleanup work.
+**Status:** the data-only `ParameterBank` model is selected. Timeline authors
+edit one ordinary `AnimationTrack`; `ControlSignalTarget` is the sole graph
+evaluator and aggregation point. Rejected playable-based approaches remain in
+`Runtime/Rejected` as evidence.
 
 ## 10. Testing
 
 ### Edit Mode
 
-- serialized binding survives `AssetDatabase` save/import;
+- ParameterBank fields and bindings survive `AssetDatabase` save/import;
 - fixed field/property paths are stable;
 - duplicate and missing signal names fail visibly;
-- clip configuration creates no invalid AnimationClip bindings;
+- AnimationTrack clip configuration creates no invalid bindings;
 - graph profile compatibility is validated by stable IDs.
+- provider submissions and ParameterBank channels evaluate once when flushed.
 
 ### Play Mode
 
-- each candidate writes the expected values to `ControlSignalTarget`;
+- AnimationTrack updates ParameterBank channels;
+- the target merges ParameterBank and submitted XAS/manual provider values;
 - overlap and extrapolation match Timeline;
 - seeks update stateless outputs exactly;
 - stop, disable, mute, rebuild and replay clear stale values;
 - target evaluation count and ordering are recorded;
-- warmed evaluation stays within the allocation budget selected by the
-  comparison harness.
+- graph evaluation count does not exceed one per Unity frame;
+- warmed evaluation stays within the selected budget.
 
 ### Manual/editor verification
 
@@ -511,6 +502,6 @@ Phase 9 is complete when:
 7. warmed runtime performance and allocation evidence is recorded;
 8. experimental code is either classified as retained foundation or marked
    for removal;
-9. a concrete implementation phase selects the public classes, scene workflow
-   and migration from the existing Phase 8 manual track.
+9. `ControlSignalTarget` evaluates no more than once per Unity frame while
+   merging submitted providers and the current ParameterBank.
 

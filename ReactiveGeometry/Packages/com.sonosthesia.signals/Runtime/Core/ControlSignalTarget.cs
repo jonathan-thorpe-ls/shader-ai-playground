@@ -4,9 +4,15 @@ using UnityEngine;
 namespace Sonosthesia.Signals
 {
     [DisallowMultipleComponent]
+    [ExecuteAlways]
     public sealed class ControlSignalTarget : MonoBehaviour
     {
         [SerializeField] private CompiledControlGraph graph;
+        [SerializeField, Tooltip("Data-only source containing animated or manually updated float channels.")]
+        private ParameterBank parameterBank;
+        [SerializeField, Tooltip("Optional remaps. Channels without an entry use channel01 through channel16.")]
+        private ParameterBinding[] parameterBindings =
+            Array.Empty<ParameterBinding>();
         [SerializeField] private ControlRouteBinding[] routes = Array.Empty<ControlRouteBinding>();
 
         private ControlGraphExecutor _executor;
@@ -19,11 +25,22 @@ namespace Sonosthesia.Signals
         private ControlSignalFrame _lastFrame;
         private bool _hasFrame;
         private bool _bindingsValid;
+        private bool _hasPendingFrame;
+        private bool _hasPendingProviderFrame;
+        private int _pendingFrame = -1;
+        private int _lastEvaluatedFrame = -1;
+        private double _latestTimelineTime;
+        private double _latestDeltaTime;
+        private ControlPlaybackDirection _latestDirection =
+            ControlPlaybackDirection.Stationary;
+        private bool _latestDiscontinuous;
 
         public CompiledControlGraph Graph => graph;
         public int ResolvedRouteCount => _resolvedRoutes?.Length ?? 0;
         public int EvaluationCount { get; private set; }
         public bool HasFrame => _hasFrame;
+        public ParameterBank ParameterBank => parameterBank;
+        public ParameterBinding[] ParameterBindings => parameterBindings;
 
         public void BindGraph(CompiledControlGraph compiledGraph)
         {
@@ -35,6 +52,33 @@ namespace Sonosthesia.Signals
         {
             routes = value ?? Array.Empty<ControlRouteBinding>();
             Rebuild();
+        }
+
+        public void SetParameterBank(ParameterBank value)
+        {
+            parameterBank = value;
+        }
+
+        public void SetParameterBindings(ParameterBinding[] value)
+        {
+            parameterBindings = value ?? Array.Empty<ParameterBinding>();
+        }
+
+        public void Submit(in ControlSignalFrame frame)
+        {
+            if (graph == null)
+                throw new InvalidOperationException("ControlSignalTarget has no compiled graph.");
+            if (_executor == null || !_bindingsValid)
+                Rebuild();
+
+            BeginPendingFrame(Time.frameCount);
+            MergeFrame(frame);
+            _latestTimelineTime = frame.TimelineTime;
+            _latestDeltaTime = frame.DeltaTime;
+            _latestDirection = frame.Direction;
+            _latestDiscontinuous |= frame.IsDiscontinuous;
+            _hasPendingFrame = true;
+            _hasPendingProviderFrame = true;
         }
 
         public void Process(in ControlSignalFrame frame)
@@ -56,6 +100,163 @@ namespace Sonosthesia.Signals
         {
             _executor?.Reset();
             _hasFrame = false;
+            _hasPendingFrame = false;
+            _hasPendingProviderFrame = false;
+            _hasPendingProviderFrame = false;
+            _pendingFrame = -1;
+            _lastEvaluatedFrame = -1;
+        }
+
+        private void LateUpdate()
+        {
+            if (_lastEvaluatedFrame == Time.frameCount)
+                return;
+            if (parameterBank != null)
+            {
+                BeginPendingFrame(Time.frameCount);
+                if (!_hasPendingProviderFrame)
+                {
+                    _latestTimelineTime = Time.timeAsDouble;
+                    _latestDeltaTime = Time.deltaTime;
+                    _latestDirection = ControlPlaybackDirection.Forward;
+                    _latestDiscontinuous = false;
+                }
+                _hasPendingFrame = true;
+            }
+            EvaluatePendingFrame();
+        }
+
+        public bool EvaluatePendingFrame()
+        {
+            if (_lastEvaluatedFrame == Time.frameCount)
+                return false;
+            if (parameterBank != null)
+            {
+                BeginPendingFrame(Time.frameCount);
+                _hasPendingFrame = true;
+            }
+            if (!_hasPendingFrame || graph == null)
+                return false;
+            if (_executor == null || !_bindingsValid)
+                Rebuild();
+            if (parameterBank != null)
+                ApplyParameterBank();
+
+            var executorFrame = new ControlSignalFrame(
+                graph.Profile,
+                _latestTimelineTime,
+                _latestDeltaTime,
+                _latestDirection,
+                _latestDiscontinuous,
+                _continuousInput,
+                _continuousAvailable,
+                _pulseStrengths,
+                _pulseMagnitudes,
+                _pulseStarted);
+            _lastFrame = executorFrame;
+            _hasFrame = true;
+            _executor.Evaluate(executorFrame);
+            EvaluationCount++;
+            WriteRoutes();
+            _hasPendingFrame = false;
+            _lastEvaluatedFrame = Time.frameCount;
+            return true;
+        }
+
+        private void BeginPendingFrame(int frameCount)
+        {
+            if (_pendingFrame == frameCount)
+                return;
+            _pendingFrame = frameCount;
+            _hasPendingFrame = false;
+            _hasPendingProviderFrame = false;
+            Array.Clear(_continuousInput, 0, _continuousInput.Length);
+            Array.Clear(_continuousAvailable, 0, _continuousAvailable.Length);
+            Array.Clear(_pulseStrengths, 0, _pulseStrengths.Length);
+            Array.Clear(_pulseMagnitudes, 0, _pulseMagnitudes.Length);
+            Array.Clear(_pulseStarted, 0, _pulseStarted.Length);
+            _latestDiscontinuous = false;
+        }
+
+        private void ApplyParameterBank()
+        {
+            Span<bool> explicitlyBound =
+                stackalloc bool[ParameterBank.ChannelCount + 1];
+            foreach (ParameterBinding binding in parameterBindings)
+            {
+                if (binding == null || !binding.Enabled
+                    || string.IsNullOrWhiteSpace(binding.SignalName)
+                    || !parameterBank.TryGet(binding.Channel, out float value)
+                    || !graph.Profile.TryGetContinuousIndex(
+                        ControlSignalId.FromString(binding.SignalName),
+                        out int outputIndex))
+                {
+                    continue;
+                }
+                _continuousInput[outputIndex] = value;
+                _continuousAvailable[outputIndex] = 1;
+                explicitlyBound[binding.Channel] = true;
+            }
+
+            for (int channel = 1;
+                 channel <= ParameterBank.ChannelCount;
+                 channel++)
+            {
+                if (explicitlyBound[channel]
+                    || !parameterBank.TryGet(channel, out float value)
+                    || !graph.Profile.TryGetContinuousIndex(
+                        ControlSignalId.FromString($"channel{channel:00}"),
+                        out int outputIndex))
+                {
+                    continue;
+                }
+                _continuousInput[outputIndex] = value;
+                _continuousAvailable[outputIndex] = 1;
+            }
+        }
+
+        private void MergeFrame(in ControlSignalFrame source)
+        {
+            if (source.Profile == null)
+                return;
+            for (int index = 0; index < graph.Profile.ContinuousCount; index++)
+            {
+                ControlSignalDescriptor descriptor = graph.Profile.GetContinuous(index);
+                if (!source.Profile.TryGetContinuousIndex(
+                        descriptor.Id,
+                        out int sourceIndex)
+                    || (uint)sourceIndex >=
+                    (uint)(source.ContinuousValues?.Length ?? 0))
+                {
+                    continue;
+                }
+                _continuousInput[index] = source.ContinuousValues[sourceIndex];
+                _continuousAvailable[index] = sourceIndex <
+                    (source.ContinuousAvailable?.Length ?? 0)
+                    ? source.ContinuousAvailable[sourceIndex]
+                    : (byte)1;
+            }
+
+            for (int index = 0; index < graph.Profile.PulseCount; index++)
+            {
+                ControlSignalDescriptor descriptor = graph.Profile.GetPulse(index);
+                if (!source.Profile.TryGetPulseIndex(
+                        descriptor.Id,
+                        out int sourceIndex))
+                {
+                    continue;
+                }
+                if (sourceIndex < (source.PulseStrengths?.Length ?? 0))
+                    _pulseStrengths[index] = Mathf.Max(
+                        _pulseStrengths[index],
+                        source.PulseStrengths[sourceIndex]);
+                if (sourceIndex < (source.PulseMagnitudes?.Length ?? 0))
+                    _pulseMagnitudes[index] = Mathf.Max(
+                        _pulseMagnitudes[index],
+                        source.PulseMagnitudes[sourceIndex]);
+                if (sourceIndex < (source.PulseStarted?.Length ?? 0))
+                    _pulseStarted[index] |= source.PulseStarted[sourceIndex];
+            }
         }
 
         public bool TryGetRawContinuous(ControlSignalId id, out float value)

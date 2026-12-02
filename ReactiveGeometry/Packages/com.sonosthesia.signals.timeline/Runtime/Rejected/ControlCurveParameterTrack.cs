@@ -27,6 +27,7 @@ namespace Sonosthesia.Signals.Timeline.Experimental
     {
         private ControlSignalTarget _target;
         private ControlCurveParameterBank _bank;
+        private bool _missingBankReported;
 
         public override void ProcessFrame(
             Playable playable,
@@ -36,9 +37,31 @@ namespace Sonosthesia.Signals.Timeline.Experimental
             _target ??= playerData as ControlSignalTarget;
             if (_target == null)
                 return;
-            _bank ??= _target.GetComponent<ControlCurveParameterBank>();
+            _bank = null;
+            for (int inputIndex = 0;
+                 inputIndex < playable.GetInputCount();
+                 inputIndex++)
+            {
+                if (playable.GetInputWeight(inputIndex) <= 0f)
+                    continue;
+                var input =
+                    (ScriptPlayable<ControlCurveParameterPlaybackBehaviour>)
+                    playable.GetInput(inputIndex);
+                _bank = input.GetBehaviour().Bank;
+                if (_bank != null)
+                    break;
+            }
             if (_bank == null)
+            {
+                if (!_missingBankReported)
+                {
+                    Debug.LogError(
+                        "ControlCurveParameterPlayableAsset has no parameter bank reference.",
+                        playerData as UnityEngine.Object);
+                    _missingBankReported = true;
+                }
                 return;
+            }
 
             _bank.TrySubmit(_target, playable.GetTime(), info.deltaTime);
         }
@@ -46,6 +69,8 @@ namespace Sonosthesia.Signals.Timeline.Experimental
         public override void OnGraphStop(Playable playable)
         {
             _bank?.ResetEvaluationState();
+            _bank = null;
+            _missingBankReported = false;
         }
     }
 
@@ -54,27 +79,47 @@ namespace Sonosthesia.Signals.Timeline.Experimental
         PlayableAsset,
         ITimelineClipAsset
     {
+        [SerializeField] private ExposedReference<ControlCurveParameterBank>
+            parameterBank;
         [SerializeField, Min(0.001f)] private double clipDuration = 1;
 
         public ClipCaps clipCaps => ClipCaps.None;
         public override double duration => Math.Max(0.001, clipDuration);
+        public PropertyName ParameterBankProperty => parameterBank.exposedName;
 
-        public void Configure(double duration)
+        public void Configure(
+            double duration,
+            string exposedName = null)
         {
             clipDuration = Math.Max(0.001, duration);
+            if (parameterBank.exposedName == default
+                && !string.IsNullOrWhiteSpace(exposedName))
+            {
+                parameterBank.exposedName = new PropertyName(exposedName);
+            }
         }
 
         public override Playable CreatePlayable(
             PlayableGraph graph,
             GameObject owner)
         {
-            return ScriptPlayable<ControlCurveParameterPlaybackBehaviour>.Create(
+            ScriptPlayable<ControlCurveParameterPlaybackBehaviour> playable =
+                ScriptPlayable<ControlCurveParameterPlaybackBehaviour>.Create(
                 graph);
+            playable.GetBehaviour().Initialize(
+                parameterBank.Resolve(graph.GetResolver()));
+            return playable;
         }
     }
 
     public sealed class ControlCurveParameterPlaybackBehaviour :
         PlayableBehaviour
     {
+        public ControlCurveParameterBank Bank { get; private set; }
+
+        public void Initialize(ControlCurveParameterBank bank)
+        {
+            Bank = bank;
+        }
     }
 }

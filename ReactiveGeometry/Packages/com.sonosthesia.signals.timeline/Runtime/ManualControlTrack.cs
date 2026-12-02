@@ -133,7 +133,7 @@ namespace Sonosthesia.Signals.Timeline
                 _emptyFloats,
                 _emptyFloats,
                 _emptyBytes);
-            _target.Process(frame);
+            _target.Submit(frame);
             _previousTime = time;
         }
 

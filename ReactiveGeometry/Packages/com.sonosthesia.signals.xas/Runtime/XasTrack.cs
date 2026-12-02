@@ -128,7 +128,7 @@ namespace Sonosthesia.Signals.Xas
                 _pulseStrengths,
                 _pulseMagnitudes,
                 _pulseStarted);
-            _target.Process(frame);
+            _target.Submit(frame);
             _previousTime = time;
             _previousDirection = direction;
         }

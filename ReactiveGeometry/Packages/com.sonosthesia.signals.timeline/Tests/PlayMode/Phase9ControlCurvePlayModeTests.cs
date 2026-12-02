@@ -19,7 +19,14 @@ namespace Sonosthesia.Signals.Timeline.Tests
             var targetObject = new GameObject("Fixed Curve Target");
             ControlSignalTarget target =
                 targetObject.AddComponent<ControlSignalTarget>();
+            ControlCurveParameterBank bank =
+                targetObject.AddComponent<ControlCurveParameterBank>();
             target.BindGraph(graph);
+            bank.Configure(new[]
+            {
+                new ControlCurveBinding(0, "phase9.track.radius")
+            });
+            bank.TrySet(0, 1.75f);
             var director = targetObject.AddComponent<PlayableDirector>();
             var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
             FixedControlCurveTrack track =
@@ -87,6 +94,64 @@ namespace Sonosthesia.Signals.Timeline.Tests
                 Is.True);
             Assert.That(lastValue, Is.EqualTo(15.5f));
 
+            UnityEngine.Object.Destroy(graph);
+            UnityEngine.Object.Destroy(targetObject);
+        }
+
+        [UnityTest]
+        public IEnumerator ParameterTrack_SubmitsBankSignalsToTarget()
+        {
+            CompiledControlGraph graph =
+                CreateIdentityGraph("phase9.track.radius");
+            var targetObject = new GameObject("Parameter Track Target");
+            ControlSignalTarget target =
+                targetObject.AddComponent<ControlSignalTarget>();
+            ControlCurveParameterBank parameterBank =
+                targetObject.AddComponent<ControlCurveParameterBank>();
+            target.BindGraph(graph);
+            parameterBank.Configure(new[]
+            {
+                new ControlCurveBinding(0, "phase9.track.radius")
+            });
+            parameterBank.TrySet(0, 1.75f);
+
+            var director = targetObject.AddComponent<PlayableDirector>();
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            ControlCurveParameterTrack track =
+                timeline.CreateTrack<ControlCurveParameterTrack>();
+            TimelineClip clip =
+                track.CreateClip<ControlCurveParameterPlayableAsset>();
+            clip.duration = 1;
+            var parameterAsset =
+                clip.asset as ControlCurveParameterPlayableAsset;
+            parameterAsset.Configure(1, "ParameterTrackBank");
+            director.playableAsset = timeline;
+            foreach (PlayableBinding output in timeline.outputs)
+            {
+                director.SetGenericBinding(output.sourceObject, target);
+                director.SetReferenceValue(
+                    parameterAsset.ParameterBankProperty,
+                    parameterBank);
+            }
+            director.time = 0.5;
+            director.Play();
+            yield return null;
+            yield return null;
+            director.Evaluate();
+
+            Assert.That(target.EvaluationCount, Is.GreaterThan(0));
+            Assert.That(
+                target.TryGetRawContinuous(
+                    ControlSignalId.FromString("phase9.track.radius"),
+                    out float raw),
+                Is.True);
+            Assert.That(raw, Is.EqualTo(1.75f));
+            Assert.That(
+                target.TryGetOutput(0, out float graphOutput, out _),
+                Is.True);
+            Assert.That(graphOutput, Is.EqualTo(1.75f));
+
+            UnityEngine.Object.Destroy(timeline);
             UnityEngine.Object.Destroy(graph);
             UnityEngine.Object.Destroy(targetObject);
         }

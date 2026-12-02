@@ -736,13 +736,12 @@ See the detailed implementation plan in
 
 ### Phase 9 — Timeline control curve authoring
 
-Compare supported Timeline curve-authoring approaches because the Phase 8
-one-clip/one-variable manual-control prototype is not usable enough. Evaluate
-custom serializable playables, fixed-field behaviour banks and
-`AnimationTrack` workflows driven by dedicated serializable `MonoBehaviour`
-parameter banks. Every prototype must use Unity's native curve editor and
-submit named values to `ControlSignalTarget`; this phase selects a model
-rather than committing to one premature implementation.
+Use a simple data-only `ParameterBank` with 16 serialized float channels that
+can be changed by code, Inspector or a normal `AnimationTrack`.
+`ControlSignalTarget` references the bank, merges its named channel bindings
+with XAS/manual provider submissions and evaluates the graph once per frame
+after all inputs are current. The native `AnimationTrack` remains the curve
+editor; no publisher track or custom clip inspector is required.
 
 See the detailed experimentation plan in
 [Phase9-TimelineControlCurveAuthoring.md](Implementation/Phase9-TimelineControlCurveAuthoring.md).

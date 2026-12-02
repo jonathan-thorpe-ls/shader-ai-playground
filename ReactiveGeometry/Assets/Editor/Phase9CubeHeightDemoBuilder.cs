@@ -1,7 +1,10 @@
 using System;
+using System.Linq;
 using Sonosthesia.Signals;
-using Sonosthesia.Signals.Timeline;
 using Sonosthesia.Signals.Timeline.Experimental;
+using Sonosthesia.Signals.Editor;
+using Sonosthesia.Signals.Timeline;
+using Unity.GraphToolkit.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -17,6 +20,8 @@ namespace Sonosthesia.Editor
         private const string ScenePath =
             Folder + "/Phase9-CubeHeights.unity";
         private const string GraphPath =
+            Folder + "/Phase9-CubeHeightGraph.controlgraph";
+        private const string ObsoleteGraphPath =
             Folder + "/Phase9-CubeHeightGraph.asset";
         private const string TimelinePath =
             Folder + "/Phase9-CubeHeightTimeline.playable";
@@ -30,6 +35,7 @@ namespace Sonosthesia.Editor
         {
             Selection.activeObject = null;
             EnsureFolder();
+            AssetDatabase.DeleteAsset(ObsoleteGraphPath);
             CompiledControlGraph graph = CreateGraph();
             AnimationClip curves = CreateCurves();
             TimelineAsset timeline = CreateTimeline(curves);
@@ -47,84 +53,66 @@ namespace Sonosthesia.Editor
 
         private static CompiledControlGraph CreateGraph()
         {
-            CompiledControlGraph graph =
-                AssetDatabase.LoadAssetAtPath<CompiledControlGraph>(GraphPath);
-            if (graph == null)
-            {
-                graph = ScriptableObject.CreateInstance<CompiledControlGraph>();
-                AssetDatabase.CreateAsset(graph, GraphPath);
-            }
+            ControlSignalGraph graph =
+                GraphDatabase.LoadGraph<ControlSignalGraph>(GraphPath)
+                ?? GraphDatabase.CreateGraph<ControlSignalGraph>(GraphPath);
+            graph.UndoBeginRecordGraph("Build Phase 9 cube height graph");
+            foreach (INode node in graph.GetNodes().ToArray())
+                graph.RemoveNode(node);
 
-            var descriptors = new ControlSignalDescriptor[CubeCount];
-            var operations = new ControlOperation[CubeCount * 3];
-            var outputs = new ControlGraphOutput[CubeCount];
             for (int index = 0; index < CubeCount; index++)
             {
-                string signalName = SignalName(index);
-                descriptors[index] = new ControlSignalDescriptor
+                float y = index * 180f;
+                var input = new ContinuousSignalInputNode
                 {
-                    Name = signalName,
-                    Type = ControlSignalType.Continuous
+                    Position = new Vector2(0, y)
                 };
+                var remap = new RemapNode
+                {
+                    Position = new Vector2(280, y)
+                };
+                var smooth = new SmoothstepNode
+                {
+                    Position = new Vector2(560, y)
+                };
+                var output = new FloatControlOutputNode
+                {
+                    Position = new Vector2(840, y)
+                };
+                graph.AddNode(input);
+                graph.AddNode(remap);
+                graph.AddNode(smooth);
+                graph.AddNode(output);
 
-                int source = index * 3;
-                int remap = source + 1;
-                int smooth = source + 2;
-                operations[source] = new ControlOperation
-                {
-                    Kind = ControlOperationKind.ContinuousSource,
-                    OutputType = ControlSignalType.Continuous,
-                    InputA = -1,
-                    InputB = -1,
-                    InputC = -1,
-                    InputD = -1,
-                    SourceIndex = index
-                };
-                operations[remap] = new ControlOperation
-                {
-                    Kind = ControlOperationKind.Remap,
-                    OutputType = ControlSignalType.Continuous,
-                    InputA = source,
-                    InputB = -1,
-                    InputC = -1,
-                    InputD = -1,
-                    ParameterA = 0f,
-                    ParameterB = 1f,
-                    ParameterC = 0.35f + index * 0.1f,
-                    ParameterD = 2.2f + index * 0.35f
-                };
-                operations[smooth] = new ControlOperation
-                {
-                    Kind = ControlOperationKind.Smoothstep,
-                    OutputType = ControlSignalType.Continuous,
-                    InputA = remap,
-                    InputB = -1,
-                    InputC = -1,
-                    InputD = -1,
-                    ParameterA = 0.15f,
-                    ParameterB = 3.25f
-                };
-                string outputName = $"cube.{index}.height";
-                outputs[index] = new ControlGraphOutput
-                {
-                    Name = outputName,
-                    Id = ControlSignalId.FromString(outputName).Value,
-                    OperationIndex = smooth,
-                    Type = ControlSignalType.Continuous
-                };
+                input.GetNodeOptionByName("Signal")
+                    .TrySetValue(SignalName(index));
+                remap.GetNodeOptionByName("Input Min").TrySetValue(0f);
+                remap.GetNodeOptionByName("Input Max").TrySetValue(1f);
+                remap.GetNodeOptionByName("Output Min").TrySetValue(0f);
+                remap.GetNodeOptionByName("Output Max").TrySetValue(1f);
+                smooth.GetNodeOptionByName("Minimum").TrySetValue(0f);
+                smooth.GetNodeOptionByName("Maximum").TrySetValue(1f);
+                output.GetNodeOptionByName("Name")
+                    .TrySetValue($"cube.{index}.height");
+
+                graph.Connect(
+                    input.GetOutputPortByName("Value"),
+                    remap.GetInputPortByName("A"));
+                graph.Connect(
+                    remap.GetOutputPortByName("Value"),
+                    smooth.GetInputPortByName("A"));
+                graph.Connect(
+                    smooth.GetOutputPortByName("Value"),
+                    output.GetInputPortByName("Value"));
             }
 
-            graph.Configure(
-                new ControlSignalProfile(
-                    "Phase 9 Cube Height Controls",
-                    descriptors,
-                    Array.Empty<ControlSignalDescriptor>()),
-                operations,
-                outputs,
-                0,
-                0);
-            EditorUtility.SetDirty(graph);
-            return graph;
+            GraphDatabase.SaveGraph(graph);
+            graph.UndoEndRecordGraph();
+            AssetDatabase.ImportAsset(
+                GraphPath,
+                ImportAssetOptions.ForceSynchronousImport);
+            return AssetDatabase.LoadMainAssetAtPath(
+                GraphPath) as CompiledControlGraph;
         }
 
         private static AnimationClip CreateCurves()
@@ -177,14 +165,27 @@ namespace Sonosthesia.Editor
             foreach (TrackAsset existingTrack in timeline.GetRootTracks())
                 timeline.DeleteTrack(existingTrack);
 
-            AnimationTrack track =
+            AnimationTrack animationTrack =
                 timeline.CreateTrack<AnimationTrack>(
                     null,
                     "Cube Height Manual Curves");
-            TimelineClip clip = track.CreateClip(curves);
-            clip.displayName = "Four Cubes";
-            clip.start = 0;
-            clip.duration = Duration;
+            TimelineClip animationClip = animationTrack.CreateClip(curves);
+            animationClip.displayName = "Four Cubes";
+            animationClip.start = 0;
+            animationClip.duration = Duration;
+
+            ControlCurveParameterTrack submissionTrack =
+                timeline.CreateTrack<ControlCurveParameterTrack>(
+                    null,
+                    "Publish Manual Signals");
+            TimelineClip submissionClip =
+                submissionTrack.CreateClip<
+                    ControlCurveParameterPlayableAsset>();
+            submissionClip.displayName = "Publish Four Control Signals";
+            submissionClip.start = 0;
+            submissionClip.duration = Duration;
+            (submissionClip.asset as ControlCurveParameterPlayableAsset)
+                .Configure(Duration, "Phase9CubeHeightParameterBank");
             EditorUtility.SetDirty(timeline);
             return timeline;
         }
@@ -243,17 +244,33 @@ namespace Sonosthesia.Editor
                 binding.Configure(
                     $"cube.{index}.height",
                     slot,
-                    "height");
+                    "height",
+                    2.4f + index * 0.2f);
                 routes[index] = binding;
             }
             target.SetRoutes(routes);
 
-            bank.Configure(CreateBindings(), target, true, director);
+            bank.Configure(CreateBindings(), target, false, director);
             director.playableAsset = timeline;
             director.extrapolationMode = DirectorWrapMode.Loop;
             director.playOnAwake = true;
-            foreach (PlayableBinding output in timeline.outputs)
-                director.SetGenericBinding(output.sourceObject, animator);
+            foreach (TrackAsset timelineTrack in timeline.GetRootTracks())
+            {
+                if (timelineTrack is AnimationTrack)
+                    director.SetGenericBinding(timelineTrack, animator);
+                else if (timelineTrack is ControlCurveParameterTrack)
+                {
+                    director.SetGenericBinding(timelineTrack, target);
+                    foreach (TimelineClip clip in timelineTrack.GetClips())
+                    {
+                        var asset =
+                            clip.asset as ControlCurveParameterPlayableAsset;
+                        director.SetReferenceValue(
+                            asset.ParameterBankProperty,
+                            bank);
+                    }
+                }
+            }
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
