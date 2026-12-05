@@ -81,7 +81,7 @@ paths must all use the same runtime path resource and deformation pipeline.
 
 - Audio analysis or mappings; [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md)
   consumes path controls.
-- XR/provider interaction; [Control Signals Phase 5](../ControlSignals/Overview.md#13-phase-roadmap)
+- XR/provider interaction; [Control Signals Phase 6](../ControlSignals/Overview.md#13-phase-roadmap)
   supplies controls and constraints.
 - Branching junction deformation; Phase 6 generalises the resource to a
   graph-of-paths.

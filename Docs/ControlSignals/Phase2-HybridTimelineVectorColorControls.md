@@ -1353,5 +1353,5 @@ The Control Signals Phase 2 contracts should allow, but do not include:
 - graph live visualization;
 - automatic material or component reflection bindings;
 - dynamically generated C# fields or list-element binding paths;
-- Control Signals Phase 5 XR/provider interaction.
+- Control Signals Phase 6 XR/provider interaction.
 

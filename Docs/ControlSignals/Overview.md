@@ -208,6 +208,11 @@ parameter bank. The selected shared authoring direction is a data-only bank:
 The `AnimationTrack` remains Unity's curve editor. The bank is the animated
 data surface, and the target remains the graph destination.
 
+[Phase 5](Phase5-TypedSignalGraphAndControlCurves.md) replaces the bank. Its
+`ControlCurveTrack` holds named, typed channels that authors create on the
+fly and that blend across clips. A `ControlInputs` source takes over
+Inspector and code input.
+
 ## 9. Aggregation and frame semantics
 
 `ControlSignalTarget` is responsible for:
@@ -286,13 +291,19 @@ Control Signals phases are numbered independently from Reactive Geometry.
 2. [Phase 2 — Hybrid Timeline, Vector, and Color Controls](Phase2-HybridTimelineVectorColorControls.md)
 3. [Phase 3 — Timeline Control Curve Authoring](Phase3-TimelineControlCurveAuthoring.md)
 4. [Phase 4 — Pulse-Triggered Envelopes](Phase4-PulseTriggeredEnvelopes.md)
-5. **Planned — XR and interaction providers:** introduce provider-independent
+5. [Phase 5 — Typed Signal Graph, Sources and Control Curves](Phase5-TypedSignalGraphAndControlCurves.md)
+6. **Planned — XR and interaction providers:** introduce provider-independent
    interaction sources, reusable volumes/events, grab constraints, and one
    fingertip-to-grid vertical slice.
 
+A [code review of Phases 1-4](Review.md) records the findings that Phase 5
+resolves.
+
 Existing Unity asset and test-scene directories retain historical names such
 as `Assets/TestScenes/Phase7`, `Phase8`, and `Phase9`. These are implementation
-artifact names, not the Control Signals phase numbers.
+artifact names, not the Control Signals phase numbers. Phase 5 recreates
+those scenes under `Assets/TestScenes/ControlSignalsPhaseN` and removes the
+historical folders.
 
 Dependency order is:
 
@@ -305,7 +316,9 @@ Phase 3: Native manual curve authoring through ParameterBank
     |
 Phase 4: Pulse-triggered continuous envelopes
     |
-Phase 5: XR and interaction providers
+Phase 5: Typed kind/value graph, source contract, control-curve track
+    |
+Phase 6: XR and interaction providers
 ```
 
 The geometry vertical slice in Phase 1 integrates with Reactive Geometry

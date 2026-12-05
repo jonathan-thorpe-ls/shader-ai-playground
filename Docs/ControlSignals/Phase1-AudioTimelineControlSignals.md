@@ -993,5 +993,5 @@ The Control Signals Phase 1 contracts should allow, but do not include:
 - variable XAS event types beyond peak channels;
 - automatic graph input discovery from future XAS streams;
 - runtime graph visualization and per-wire previews;
-- Control Signals Phase 5 XR targets and mixed audio/interaction graphs;
+- Control Signals Phase 6 XR targets and mixed audio/interaction graphs;
 - custom Timeline clip/track visuals.
