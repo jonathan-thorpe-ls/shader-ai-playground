@@ -7,13 +7,14 @@ namespace Sonosthesia.Signals.Xas.Tests
 {
     public sealed class PulseEnvelopeXasFixtureTests
     {
+        private static string FixturePath => Path.Combine(
+            Application.streamingAssetsPath,
+            "ControlSignalsPhase4/PulseEnvelopes.xas");
+
         [Test]
         public void GeneratedFixture_ContainsExpectedPulseSequence()
         {
-            string path = Path.Combine(
-                Application.streamingAssetsPath,
-                "ControlSignalsPhase4/PulseEnvelopes.xas");
-            using var reader = new XasReader(path);
+            using var reader = new XasReader(FixturePath);
             var events = new XasPeakEvent[16];
 
             int count = reader.GetEventsOverlapping(0, 8, events);
@@ -21,42 +22,30 @@ namespace Sonosthesia.Signals.Xas.Tests
             Assert.That(reader.DurationSeconds, Is.EqualTo(8).Within(0.0001));
             Assert.That(reader.ContinuousChunkCount, Is.EqualTo(1));
             Assert.That(reader.EventChunkCount, Is.EqualTo(1));
-            Assert.That(count, Is.EqualTo(11));
-            Assert.That(events[0].StartSeconds, Is.EqualTo(0.5).Within(0.0001));
-            Assert.That(events[0].Strength, Is.EqualTo(1f).Within(0.0001f));
-            Assert.That(events[2].Magnitude, Is.EqualTo(1.2f).Within(0.0001f));
-            Assert.That(events[5].StartSeconds, Is.EqualTo(3.45).Within(0.0001));
-            Assert.That(events[10].StartSeconds, Is.EqualTo(7.25).Within(0.0001));
+            Assert.That(count, Is.EqualTo(12));
+            Assert.That(events[0].StartSeconds, Is.EqualTo(0).Within(0.0001));
+            Assert.That(events[1].StartSeconds, Is.EqualTo(0.5).Within(0.0001));
+            Assert.That(events[1].Strength, Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(events[3].Magnitude, Is.EqualTo(1.2f).Within(0.0001f));
+            Assert.That(events[3].DurationSeconds, Is.EqualTo(0.4).Within(0.0001));
+            Assert.That(events[4].StartSeconds, Is.EqualTo(2.7).Within(0.0001));
+            Assert.That(
+                events[4].StartSeconds,
+                Is.LessThan(events[3].StartSeconds + events[3].DurationSeconds));
+            Assert.That(events[6].StartSeconds, Is.EqualTo(3.45).Within(0.0001));
+            Assert.That(events[11].StartSeconds, Is.EqualTo(7.25).Within(0.0001));
         }
 
         [Test]
-        public void GeneratedFixture_ZeroDurationPulseRetainsTriggerStrength()
+        public void GeneratedFixture_RmsLaneCrossesThreshold()
         {
-            string relativePath =
-                "ControlSignalsPhase4/PulseEnvelopes.xas";
-            var asset = ScriptableObject.CreateInstance<XasAnalysisAsset>();
-            asset.Configure(relativePath, "Pulse Fixture", 8);
-            using var provider = new XasControlSignalProvider(asset);
-            var continuous = new float[XasControlSignalProfile.ContinuousCount];
-            var available = new byte[XasControlSignalProfile.ContinuousCount];
-            var strengths = new float[XasControlSignalProfile.PulseCount];
-            var magnitudes = new float[XasControlSignalProfile.PulseCount];
-            var started = new byte[XasControlSignalProfile.PulseCount];
+            using var reader = new XasReader(FixturePath);
 
-            bool sampled = provider.TrySample(
-                0.52,
-                0.49,
-                true,
-                continuous,
-                available,
-                strengths,
-                magnitudes,
-                started);
+            Assert.That(reader.TryEvaluateContinuous(1.0, out XasContinuousFrame high), Is.True);
+            Assert.That(reader.TryEvaluateContinuous(3.0, out XasContinuousFrame low), Is.True);
 
-            Assert.That(sampled, Is.True);
-            Assert.That(started[0], Is.EqualTo(1));
-            Assert.That(strengths[0], Is.EqualTo(1f).Within(0.0001f));
-            Assert.That(magnitudes[0], Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(high.Rms, Is.EqualTo(-20f).Within(0.1f));
+            Assert.That(low.Rms, Is.EqualTo(-45f).Within(0.1f));
         }
     }
 }

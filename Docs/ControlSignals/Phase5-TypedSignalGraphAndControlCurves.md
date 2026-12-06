@@ -5,6 +5,30 @@
 Implementation plan for Control Signals Phase 5 in the
 [Control Signals Framework](Overview.md).
 
+**Implementation (2026-12-06, `dev`, uncommitted):** M1-M6 are implemented,
+and the project compiles. All EditMode suites pass:
+
+| Suite | Tests |
+| --- | --- |
+| Signals | 43 |
+| Spikes | 8 |
+| XAS reader | 4 |
+| XAS fixture | 2 |
+| Timeline | 1 |
+| ProcGeo regression | 85 |
+| Control Signals scene checks | 7 |
+
+The demo builders are
+`Assets/Editor/ControlSignalsPhase{1..5}DemoBuilder.cs`, under the menu
+*Sonosthesia/Control Signals/Phase N*. They replace the old `Phase7/8/9`
+scenes, which have been deleted.
+
+Remaining work:
+
+- M7 performance budgets.
+- The `ControlSignalsPhase3/CurveAuthoringSpikes.unity` comparison scene is
+  not recreated; the S1/S2 spike tests cover it.
+
 Phases 1-4 proved the end-to-end path: provider frames, XAS Timeline
 playback, Graph Toolkit authoring compiled to an engine-free runtime graph,
 typed routing, frame aggregation, native curve authoring, and pulse
@@ -32,6 +56,31 @@ Phase 5 is a deliberate, breaking migration. Phase 1-4 graph assets,
 `ParameterBank`, `ManualControlTrack` and the rejected Phase 3 prototypes
 are not kept for compatibility. Every Phase 1-4 test scene is recreated with
 equivalent or better functionality from regenerated builders (§15).
+
+## Spike results (M0)
+
+Run on Unity 6000.6.9f1 / Timeline 6.6.0. The spike tests remain in
+`com.sonosthesia.signals/Tests/Spikes` and
+`com.sonosthesia.signals.timeline/Tests/Spikes`, so the results can be
+re-checked after an upgrade.
+
+| Spike | Result | Evidence |
+| --- | --- | --- |
+| S1 fixed-slot template | **Pass.** 1, 4 and 16 animated template fields reach the mixer's behaviour clones, in memory and after save/reload | `FixedSlotTemplateSpikeTests` |
+| S1 root cause of the Phase 3 rejection | Timeline binds a template field by the field name alone (`channel00`), because `AnimatedParameterUtility.GetAnimatedParameterBindingName` strips the template field. The Phase 3 builder wrote `template.channel00`, which never binds, so the clones kept their defaults. A binding type from a test-only assembly is rejected with `Invalid type`, so slot clips must live in a runtime assembly | same |
+| S2 mirrored curves | Not run: not needed once S1 passed (§11.2 decision table) | — |
+| S3a option-driven ports | **Pass.** Setting an option redefines ports automatically, both data type and port count | `GraphToolkitTypingSpikeTests` |
+| S3b connections across count changes | **Pass.** Connections on unchanged ports survive a count change and save/reload; connections on removed ports are dropped | same |
+| S3c generic marker port types | **Pass.** `SpikeEvent<Vector3>` connects only to the same closed type; not to `SpikeEvent<float>` or `float` | same |
+| S3d `AnimationCurve` node option | **Fail.** `TrySetValue` returns false and the default is kept after reload. `PulseEnvelopeShape` stays | same |
+
+Decisions:
+
+- `ControlCurveTrack` uses **V1 fixed slots**: 64 float template fields plus
+  a per-clip channel table.
+- Nodes use one class per operation with a `Type` option and option-driven
+  port counts.
+- Event ports use `ControlEvent<T>` marker types.
 
 ## 1. Objective
 
@@ -497,9 +546,9 @@ every source:
 
 | `ControlCombine` | Continuous | Event |
 | --- | --- | --- |
-| `Blend` (default) | registry blend rule with the given weights | union |
-| `Max` | component-wise maximum (float and vectors only) | union |
-| `Sum` | component-wise sum | union |
+| `Blend` (default) | registry blend rule with the given weights; normalised, so a lone contribution is not attenuated | union |
+| `Max` | component-wise maximum of the values (float and vectors only); weights are ignored | union |
+| `Sum` | component-wise sum of value × weight | union |
 | `Last` | last submitter in deterministic source order | union |
 
 Event unions are time-ordered and capacity-bounded (§6). Source order is
@@ -666,12 +715,17 @@ readonly struct ControlTimeStep
 | Stationary (pause, redraw) | 0 | no | hold; history buffers do not advance |
 | Reverse, continuous | 0 | no | hold |
 | Direction change (including reverse → pause → forward) | 0 | yes | reset to the current input |
-| Seek, loop, rebuild, clip-set change, clock change | 0 | yes | reset to the current input |
+| Seek, loop, rebuild, clock change | 0 | yes | reset to the current input |
 
 Rules:
 
 - Sources record the last *non-stationary* direction, so reverse → pause →
   forward is reported as a discontinuity.
+- A change in the set of active clips (a clip starting or ending, or two
+  clips starting to overlap) is **not** a discontinuity. Clip weights already
+  blend the change, and a reset there would make every stateful node jump at
+  each clip boundary. A clip that starts during forward playback still
+  detects events from its start (§10.3).
 - No operation reads `DeltaTime` from the header directly. A unit test
   checks this by reflecting over the opcodes.
 - Fixes review B1 for Slew, Decay, Delay and every new integrating node.

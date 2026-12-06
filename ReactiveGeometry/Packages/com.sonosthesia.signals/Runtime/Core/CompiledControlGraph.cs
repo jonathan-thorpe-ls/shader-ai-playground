@@ -3,209 +3,194 @@ using UnityEngine;
 
 namespace Sonosthesia.Signals
 {
-    public enum ControlOperationKind : byte
-    {
-        ContinuousSource = 0,
-        Constant = 1,
-        Add = 2,
-        Multiply = 3,
-        Clamp = 4,
-        Remap = 5,
-        Smoothstep = 6,
-        LowPass = 7,
-        AttackRelease = 8,
-        Slew = 9,
-        Delay = 10,
-        Subtract = 11,
-        Divide = 12,
-        Invert = 13,
-        Minimum = 14,
-        Maximum = 15,
-        Mix = 16,
-        Threshold = 17,
-        SampleAndHold = 18,
-        PulseStrengthSource = 20,
-        PulseMagnitudeSource = 21,
-        PulseStartedSource = 22,
-        PulseDecay = 23,
-        PulseMerge = 24,
-        PulseEnvelope = 25,
-        Vector2Constant = 30,
-        Vector2Add = 31,
-        Vector2Subtract = 32,
-        Vector2Scale = 33,
-        Vector2Normalize = 34,
-        Vector2Lerp = 35,
-        Vector2Length = 36,
-        Vector2FromScalars = 37,
-        Polar = 38,
-        Vector3Constant = 50,
-        Vector3Add = 51,
-        Vector3Subtract = 52,
-        Vector3Scale = 53,
-        Vector3Normalize = 54,
-        Vector3Lerp = 55,
-        Vector3Length = 56,
-        Vector3FromScalars = 57,
-        Cylindrical = 58,
-        Spherical = 59,
-        DirectionWithLength = 60,
-        Vector2Oscillator = 61,
-        Vector3Oscillator = 62,
-        Vector2Brownian = 63,
-        Vector3Brownian = 64,
-        ColorConstant = 70,
-        ColorLerp = 71,
-        ColorMultiplyScalar = 72,
-        ColorMultiply = 73,
-        ColorToHsv = 74,
-        HsvToColor = 75,
-        Gradient = 76,
-        Palette = 77,
-        ColorTint = 78
-    }
-
+    /// <summary>A graph input: one named signal the graph reads from sources.</summary>
     [Serializable]
-    public struct ControlOperation
+    public struct ControlGraphInput
     {
-        public ControlOperationKind Kind;
-        public ControlSignalType OutputType;
-        public int InputA;
-        public int InputB;
-        public int InputC;
-        public int InputD;
-        public int SourceIndex;
-        public int StateOffset;
-        public int StateComponentCount;
-        public int DelayCapacity;
-        public float ParameterA;
-        public float ParameterB;
-        public float ParameterC;
-        public float ParameterD;
-        public Color ParameterColorA;
-        public Color ParameterColorB;
-        public Color[] Palette;
-        public GradientRuntimeData Gradient;
-        public PulseEnvelopeRuntimeData PulseEnvelope;
+        public string Name;
+        public long Id;
+        public ControlSignalKind Kind;
+        public int ValueType;
+        public ControlCombine Combine;
+        /// <summary>Register base for continuous inputs, event port for event inputs.</summary>
+        public int Location;
+
+        public ControlSignalId SignalId => new(Id);
     }
 
-    [Serializable]
-    public struct GradientRuntimeKey
-    {
-        public float Time;
-        public Color Color;
-    }
-
-    [Serializable]
-    public sealed class GradientRuntimeData
-    {
-        public GradientRuntimeKey[] Keys = Array.Empty<GradientRuntimeKey>();
-        public int WrapMode;
-    }
-
-    public enum PulseEnvelopeMode : byte
-    {
-        Adsr = 0,
-        CustomCurve = 1
-    }
-
-    public enum PulseEnvelopeOverlap : byte
-    {
-        Max = 0,
-        Add = 1
-    }
-
-    public enum PulseEnvelopeScale : byte
-    {
-        None = 0,
-        Strength = 1,
-        Magnitude = 2
-    }
-
-    [Serializable]
-    public sealed class PulseEnvelopeRuntimeData
-    {
-        public PulseEnvelopeMode Mode;
-        public PulseEnvelopeOverlap Overlap;
-        public PulseEnvelopeScale Scale;
-        public float Attack;
-        public float Decay;
-        public float SustainLevel;
-        public float Sustain;
-        public float Release;
-        public float Duration;
-        public int MaximumVoices;
-        public float[] CurveSamples = Array.Empty<float>();
-    }
-
+    /// <summary>A graph output: one named signal routes can read.</summary>
     [Serializable]
     public struct ControlGraphOutput
     {
         public string Name;
         public long Id;
-        public int OperationIndex;
-        public ControlSignalType Type;
-        public float Minimum;
-        public float Maximum;
+        public ControlSignalKind Kind;
+        public int ValueType;
+        /// <summary>Register base for continuous outputs, event port for event outputs.</summary>
+        public int Location;
+
+        public ControlSignalId SignalId => new(Id);
+    }
+
+    /// <summary>A bounded per-frame event buffer.</summary>
+    [Serializable]
+    public struct ControlEventPort
+    {
+        public int ValueType;
+        public int Width;
+        /// <summary>Offset of this port's payloads in the shared payload array (capacity × width floats).</summary>
+        public int PayloadOffset;
+    }
+
+    /// <summary>
+    /// One compiled operation. Operands and results live in the graph's
+    /// operand and result tables, parameters in its constant table.
+    /// </summary>
+    [Serializable]
+    public struct ControlOp
+    {
+        public ushort Opcode;
+        public byte ValueType;
+        public byte Width;
+        public ushort Count;
+        public int OperandOffset;
+        public int OperandCount;
+        public int ResultOffset;
+        public int ResultCount;
+        public int ConstantOffset;
+        public int ConstantCount;
+        public int StateOffset;
+        public int StateCount;
+        public int DoubleStateOffset;
+        public int DoubleStateCount;
+        public int IntStateOffset;
+        public int IntStateCount;
+
+        public ControlOpcode Code => (ControlOpcode)Opcode;
+    }
+
+    /// <summary>Operand and result encoding: <c>(kind &lt;&lt; 28) | index</c>.</summary>
+    public static class ControlOperand
+    {
+        public const int None = 0;
+        public const int RegisterKind = 1;
+        public const int EventKind = 2;
+        private const int IndexMask = (1 << 28) - 1;
+
+        public static int Register(int index) => (RegisterKind << 28) | index;
+        public static int Event(int port) => (EventKind << 28) | port;
+        public static int KindOf(int operand) => (int)((uint)operand >> 28);
+        public static int IndexOf(int operand) => operand & IndexMask;
+        public static bool IsRegister(int operand) => KindOf(operand) == RegisterKind;
+        public static bool IsEvent(int operand) => KindOf(operand) == EventKind;
+    }
+
+    /// <summary>Plain data produced by <see cref="ControlGraphBuilder"/>.</summary>
+    public sealed class ControlGraphData
+    {
+        public ControlGraphInput[] Inputs = Array.Empty<ControlGraphInput>();
+        public ControlGraphOutput[] Outputs = Array.Empty<ControlGraphOutput>();
+        public ControlEventPort[] EventPorts = Array.Empty<ControlEventPort>();
+        public ControlOp[] Operations = Array.Empty<ControlOp>();
+        public string[] OperationLabels = Array.Empty<string>();
+        public int[] Operands = Array.Empty<int>();
+        public int[] Results = Array.Empty<int>();
+        public float[] Constants = Array.Empty<float>();
+        public float[] InitialRegisters = Array.Empty<float>();
+        public int EventCapacity = CompiledControlGraph.DefaultEventCapacity;
+        public int EventPayloadCount;
+        public int StateCount;
+        public int DoubleStateCount;
+        public int IntStateCount;
     }
 
     public sealed class CompiledControlGraph : ScriptableObject
     {
-        [SerializeField] private ControlSignalProfile profile;
-        [SerializeField] private ControlOperation[] operations = Array.Empty<ControlOperation>();
+        public const int CurrentFormatVersion = 5;
+        public const int DefaultEventCapacity = 8;
+        public const int MaximumEventCapacity = 32;
+
+        [SerializeField] private int formatVersion;
+        [SerializeField] private ControlGraphInput[] inputs = Array.Empty<ControlGraphInput>();
         [SerializeField] private ControlGraphOutput[] outputs = Array.Empty<ControlGraphOutput>();
-        [SerializeField] private int floatStateCount;
-        [SerializeField] private int integerStateCount;
-        private int totalStateComponentCount;
+        [SerializeField] private ControlEventPort[] eventPorts = Array.Empty<ControlEventPort>();
+        [SerializeField] private ControlOp[] operations = Array.Empty<ControlOp>();
+        [SerializeField] private string[] operationLabels = Array.Empty<string>();
+        [SerializeField] private int[] operands = Array.Empty<int>();
+        [SerializeField] private int[] results = Array.Empty<int>();
+        [SerializeField] private float[] constants = Array.Empty<float>();
+        [SerializeField] private float[] initialRegisters = Array.Empty<float>();
+        [SerializeField] private int eventCapacity = DefaultEventCapacity;
+        [SerializeField] private int eventPayloadCount;
+        [SerializeField] private int stateCount;
+        [SerializeField] private int doubleStateCount;
+        [SerializeField] private int intStateCount;
 
-        public ControlSignalProfile Profile => profile;
-        public int OperationCount => operations.Length;
+        public int FormatVersion => formatVersion;
+        public int InputCount => inputs.Length;
         public int OutputCount => outputs.Length;
-        public int FloatStateCount => floatStateCount;
-        public int IntegerStateCount => integerStateCount;
-        public int TotalStateComponentCount =>
-            Math.Max(totalStateComponentCount, floatStateCount);
+        public int EventPortCount => eventPorts.Length;
+        public int OperationCount => operations.Length;
+        public int RegisterCount => initialRegisters.Length;
+        public int EventCapacity => eventCapacity;
+        public int EventPayloadCount => eventPayloadCount;
+        public int StateCount => stateCount;
+        public int DoubleStateCount => doubleStateCount;
+        public int IntStateCount => intStateCount;
 
-        public void Configure(
-            ControlSignalProfile sourceProfile,
-            ControlOperation[] compiledOperations,
-            ControlGraphOutput[] compiledOutputs,
-            int compiledFloatStateCount,
-            int compiledIntegerStateCount)
+        internal ControlOp[] Operations => operations;
+        internal int[] Operands => operands;
+        internal int[] Results => results;
+        internal float[] Constants => constants;
+        internal float[] InitialRegisters => initialRegisters;
+        internal ControlEventPort[] EventPorts => eventPorts;
+
+        public static CompiledControlGraph Create(ControlGraphData data)
         {
-            profile = sourceProfile ?? throw new ArgumentNullException(nameof(sourceProfile));
-            operations = compiledOperations ?? Array.Empty<ControlOperation>();
-            outputs = compiledOutputs ?? Array.Empty<ControlGraphOutput>();
-            floatStateCount = Math.Max(0, compiledFloatStateCount);
-            integerStateCount = Math.Max(0, compiledIntegerStateCount);
-            totalStateComponentCount = 0;
-            for (int index = 0; index < operations.Length; index++)
-            {
-                if (operations[index].StateComponentCount <= 0
-                    && (operations[index].Kind == ControlOperationKind.LowPass
-                        || operations[index].Kind == ControlOperationKind.AttackRelease
-                        || operations[index].Kind == ControlOperationKind.Slew
-                        || operations[index].Kind == ControlOperationKind.Threshold
-                        || operations[index].Kind == ControlOperationKind.SampleAndHold
-                        || operations[index].Kind == ControlOperationKind.PulseDecay
-                        || operations[index].Kind == ControlOperationKind.PulseEnvelope))
-                {
-                    operations[index].StateComponentCount = 1;
-                }
-                if (operations[index].StateComponentCount <= 0
-                    && operations[index].Kind == ControlOperationKind.Delay)
-                {
-                    operations[index].StateComponentCount =
-                        Math.Max(2, operations[index].DelayCapacity);
-                }
-                totalStateComponentCount = Math.Max(
-                    totalStateComponentCount,
-                    operations[index].StateOffset + operations[index].StateComponentCount);
-            }
+            var graph = CreateInstance<CompiledControlGraph>();
+            graph.Configure(data);
+            return graph;
         }
 
-        public ControlOperation GetOperation(int index) => operations[index];
+        public void Configure(ControlGraphData data)
+        {
+            if (data == null)
+                throw new ArgumentNullException(nameof(data));
+            formatVersion = CurrentFormatVersion;
+            inputs = data.Inputs ?? Array.Empty<ControlGraphInput>();
+            outputs = data.Outputs ?? Array.Empty<ControlGraphOutput>();
+            eventPorts = data.EventPorts ?? Array.Empty<ControlEventPort>();
+            operations = data.Operations ?? Array.Empty<ControlOp>();
+            operationLabels = data.OperationLabels ?? Array.Empty<string>();
+            operands = data.Operands ?? Array.Empty<int>();
+            results = data.Results ?? Array.Empty<int>();
+            constants = data.Constants ?? Array.Empty<float>();
+            initialRegisters = data.InitialRegisters ?? Array.Empty<float>();
+            eventCapacity = data.EventCapacity;
+            eventPayloadCount = data.EventPayloadCount;
+            stateCount = data.StateCount;
+            doubleStateCount = data.DoubleStateCount;
+            intStateCount = data.IntStateCount;
+        }
+
+        public ControlGraphInput GetInput(int index) => inputs[index];
         public ControlGraphOutput GetOutput(int index) => outputs[index];
+        public ControlOp GetOperation(int index) => operations[index];
+        public ControlEventPort GetEventPort(int index) => eventPorts[index];
+
+        public string GetOperationLabel(int index) =>
+            (uint)index < (uint)operationLabels.Length ? operationLabels[index] : ((ControlOpcode)operations[index].Opcode).ToString();
+
+        public bool TryGetInputIndex(ControlSignalId id, out int index)
+        {
+            for (index = 0; index < inputs.Length; index++)
+            {
+                if (inputs[index].Id == id.Value)
+                    return true;
+            }
+            index = -1;
+            return false;
+        }
 
         public bool TryGetOutputIndex(ControlSignalId id, out int index)
         {
@@ -217,5 +202,11 @@ namespace Sonosthesia.Signals
             index = -1;
             return false;
         }
+
+        public bool TryGetOutputIndex(string name, out int index) =>
+            TryGetOutputIndex(ControlSignalId.FromString(name), out index);
+
+        public bool TryGetInputIndex(string name, out int index) =>
+            TryGetInputIndex(ControlSignalId.FromString(name), out index);
     }
 }

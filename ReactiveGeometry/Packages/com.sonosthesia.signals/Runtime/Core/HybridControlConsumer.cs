@@ -7,8 +7,8 @@ namespace Sonosthesia.Signals
     public sealed class HybridControlConsumer :
         MonoBehaviour,
         IControlSlotTarget,
-        IControlVector2SlotTarget,
-        IControlVector3SlotTarget
+        IControlSlotWriter<Vector2>,
+        IControlSlotWriter<Vector3>
     {
         private static readonly ControlSignalId Position2Id =
             ControlSignalId.FromString("hybrid.position2");
@@ -22,42 +22,26 @@ namespace Sonosthesia.Signals
         public Vector2 LastVector2 { get; private set; }
         public Vector3 LastVector3 { get; private set; }
 
-        public bool TryGetControlSlot(ControlSignalId id, out int slotHandle)
+        public bool TryGetControlSlot(ControlSignalId id, out int slotHandle, out ControlSlotInfo info)
         {
             if (id == Position2Id)
             {
                 slotHandle = 0;
+                info = ControlSlotInfo.Continuous<Vector2>();
                 return true;
             }
             if (id == Position3Id)
             {
                 slotHandle = 1;
+                info = ControlSlotInfo.Continuous<Vector3>();
                 return true;
             }
             slotHandle = -1;
+            info = default;
             return false;
         }
 
-        public ControlSignalType GetControlSlotType(int slotHandle)
-        {
-            return slotHandle == 0
-                ? ControlSignalType.Vector2
-                : slotHandle == 1
-                    ? ControlSignalType.Vector3
-                    : throw new ArgumentOutOfRangeException(nameof(slotHandle));
-        }
-
-        public void WriteFloat(int slotHandle, float value)
-        {
-            throw new InvalidOperationException("This consumer accepts typed vector signals only.");
-        }
-
-        public void WritePulse(int slotHandle, in ControlPulse pulse)
-        {
-            throw new InvalidOperationException("This consumer accepts typed vector signals only.");
-        }
-
-        public void WriteVector2(int slotHandle, Vector2 value)
+        public void Write(int slotHandle, in Vector2 value)
         {
             if (slotHandle != 0)
                 throw new ArgumentOutOfRangeException(nameof(slotHandle));
@@ -71,7 +55,7 @@ namespace Sonosthesia.Signals
             }
         }
 
-        public void WriteVector3(int slotHandle, Vector3 value)
+        public void Write(int slotHandle, in Vector3 value)
         {
             if (slotHandle != 1)
                 throw new ArgumentOutOfRangeException(nameof(slotHandle));

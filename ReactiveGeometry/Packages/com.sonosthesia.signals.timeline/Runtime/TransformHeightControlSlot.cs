@@ -6,7 +6,8 @@ namespace Sonosthesia.Signals.Timeline
     [DisallowMultipleComponent]
     public sealed class TransformHeightControlSlot :
         MonoBehaviour,
-        IControlSlotTarget
+        IControlSlotTarget,
+        IControlSlotWriter<float>
     {
         private static readonly ControlSignalId HeightId =
             ControlSignalId.FromString("height");
@@ -29,37 +30,18 @@ namespace Sonosthesia.Signals.Timeline
             Apply(minimumHeight);
         }
 
-        public bool TryGetControlSlot(
-            ControlSignalId id,
-            out int slotHandle)
+        public bool TryGetControlSlot(ControlSignalId id, out int slotHandle, out ControlSlotInfo info)
         {
-            if (id == HeightId)
-            {
-                slotHandle = 0;
-                return true;
-            }
-            slotHandle = -1;
-            return false;
+            info = ControlSlotInfo.Continuous<float>();
+            slotHandle = id == HeightId ? 0 : -1;
+            return slotHandle == 0;
         }
 
-        public ControlSignalType GetControlSlotType(int slotHandle)
-        {
-            if (slotHandle != 0)
-                throw new ArgumentOutOfRangeException(nameof(slotHandle));
-            return ControlSignalType.Continuous;
-        }
-
-        public void WriteFloat(int slotHandle, float value)
+        public void Write(int slotHandle, in float value)
         {
             if (slotHandle != 0)
                 throw new ArgumentOutOfRangeException(nameof(slotHandle));
             Apply(value);
-        }
-
-        public void WritePulse(int slotHandle, in ControlPulse pulse)
-        {
-            throw new InvalidOperationException(
-                "Cube height accepts continuous control only.");
         }
 
         private void OnValidate()

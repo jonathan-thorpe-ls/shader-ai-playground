@@ -7,7 +7,7 @@ namespace Sonosthesia.ProcGeo.Tests
     public sealed class ProceduralMeshControlSlotTests
     {
         [Test]
-        public void Adapter_ExposesStableFloatAndPulseSlots()
+        public void Adapter_ExposesStableFloatAndEventSlots()
         {
             var gameObject = new GameObject("Procedural Mesh Controls");
             ProceduralMeshControlSlots adapter =
@@ -17,19 +17,19 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(
                 adapter.TryGetControlSlot(
                     ControlSignalId.FromString("procgeo.field.pulseAmplitude"),
-                    out int pulseAmplitude),
+                    out _,
+                    out ControlSlotInfo amplitude),
                 Is.True);
-            Assert.That(
-                adapter.GetControlSlotType(pulseAmplitude),
-                Is.EqualTo(ControlSignalType.Continuous));
+            Assert.That(amplitude.Kind, Is.EqualTo(ControlSignalKind.Continuous));
+            Assert.That(amplitude.ValueType, Is.EqualTo(ControlValueType.Float));
             Assert.That(
                 adapter.TryGetControlSlot(
                     ControlSignalId.FromString("procgeo.impulse.trigger"),
-                    out int impulse),
+                    out _,
+                    out ControlSlotInfo impulse),
                 Is.True);
-            Assert.That(
-                adapter.GetControlSlotType(impulse),
-                Is.EqualTo(ControlSignalType.Pulse));
+            Assert.That(impulse.Kind, Is.EqualTo(ControlSignalKind.Event));
+            Assert.That(impulse.ValueType, Is.EqualTo(ControlValueType.Float));
 
             Object.DestroyImmediate(gameObject);
         }
@@ -44,12 +44,13 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(
                 adapter.TryGetControlSlot(
                     ControlSignalId.FromString("procgeo.unknown"),
+                    out _,
                     out _),
                 Is.False);
             Assert.Throws<System.ArgumentOutOfRangeException>(() =>
-                adapter.WriteFloat(4, 1f));
+                adapter.Write(4, 1f));
             Assert.Throws<System.ArgumentOutOfRangeException>(() =>
-                adapter.WritePulse(0, new ControlPulse(1f, 1f, true)));
+                adapter.WriteEvent(0, 0f, 1f));
 
             Object.DestroyImmediate(gameObject);
         }

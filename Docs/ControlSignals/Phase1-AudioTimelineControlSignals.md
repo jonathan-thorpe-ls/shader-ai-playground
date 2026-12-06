@@ -613,6 +613,11 @@ multi-capacity. Single-value math inputs use single capacity.
 
 ### Delay semantics
 
+> **Superseded by Phase 5 (§12, Delay).** Phase 5 replaces exact
+> `upstream(t - delay)` reconstruction with a time-stamped history buffer,
+> which works for every source (code API and live inputs included) and
+> resets on seeks. The text below records the original Phase 1 design.
+
 `Delay` is exact during seeks for a stateless upstream subgraph:
 
 ```text

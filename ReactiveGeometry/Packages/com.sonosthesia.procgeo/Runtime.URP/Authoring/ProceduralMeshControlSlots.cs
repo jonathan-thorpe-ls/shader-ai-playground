@@ -4,7 +4,11 @@ using UnityEngine;
 namespace Sonosthesia.ProcGeo
 {
     [DisallowMultipleComponent]
-    public sealed class ProceduralMeshControlSlots : MonoBehaviour, IControlSlotTarget
+    public sealed class ProceduralMeshControlSlots :
+        MonoBehaviour,
+        IControlSlotTarget,
+        IControlSlotWriter<float>,
+        IControlEventSlotWriter<float>
     {
         private static readonly ControlSignalId PulseAmplitudeId =
             ControlSignalId.FromString("procgeo.field.pulseAmplitude");
@@ -42,8 +46,11 @@ namespace Sonosthesia.ProcGeo
             _hasAuthoringState = target != null;
         }
 
-        public bool TryGetControlSlot(ControlSignalId id, out int slotHandle)
+        public bool TryGetControlSlot(ControlSignalId id, out int slotHandle, out ControlSlotInfo info)
         {
+            info = id == ImpulseTriggerId
+                ? ControlSlotInfo.Event<float>()
+                : ControlSlotInfo.Continuous<float>();
             if (id == PulseAmplitudeId)
             {
                 slotHandle = 0;
@@ -74,14 +81,7 @@ namespace Sonosthesia.ProcGeo
             return false;
         }
 
-        public ControlSignalType GetControlSlotType(int slotHandle)
-        {
-            return slotHandle == 4
-                ? ControlSignalType.Pulse
-                : ControlSignalType.Continuous;
-        }
-
-        public void WriteFloat(int slotHandle, float value)
+        public void Write(int slotHandle, in float value)
         {
             if ((uint)slotHandle >= 4)
                 throw new System.ArgumentOutOfRangeException(
@@ -111,13 +111,14 @@ namespace Sonosthesia.ProcGeo
             }
         }
 
-        public void WritePulse(int slotHandle, in ControlPulse pulse)
+        /// <summary>Each event with a positive payload triggers one impulse.</summary>
+        public void WriteEvent(int slotHandle, float timeOffset, in float payload)
         {
             if (slotHandle != 4)
                 throw new System.ArgumentOutOfRangeException(
                     nameof(slotHandle),
-                    "The procedural control slot is not a pulse.");
-            if (pulse.Started && pulse.Strength > 0f)
+                    "The procedural control slot is not an event slot.");
+            if (payload > 0f)
                 impulseSource?.TriggerImpulse();
         }
 

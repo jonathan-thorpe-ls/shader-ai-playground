@@ -1,8 +1,6 @@
 using System;
-using System.Linq;
 using Unity.GraphToolkit.Editor;
 using UnityEditor;
-using UnityEngine;
 
 namespace Sonosthesia.Signals.Editor
 {
@@ -18,28 +16,12 @@ namespace Sonosthesia.Signals.Editor
             GraphDatabase.PromptInProjectBrowserToCreateNewAsset<ControlSignalGraph>();
         }
 
+        /// <summary>Runs the same compiler as the importer and marks errors on nodes and ports.</summary>
         public override void OnGraphChanged(GraphLogger logger)
         {
-            var outputs = GetNodes().OfType<ControlOutputNode>().ToArray();
-            if (outputs.Length == 0)
-                logger.LogError("Add at least one control output.");
-
-            foreach (ControlOutputNode output in outputs)
-            {
-                if (string.IsNullOrWhiteSpace(output.ReadOutputName()))
-                    logger.LogError("Control output names cannot be empty.", output);
-            }
-
-            foreach (IControlRuntimeNode node in GetNodes().OfType<IControlRuntimeNode>())
-            {
-                foreach (IPort input in node.GetRequiredInputs())
-                {
-                    if (!input.IsConnected)
-                        logger.LogError(
-                            $"Input '{input.DisplayName}' is not connected.",
-                            input);
-                }
-            }
+            ControlSignalGraphCompilation compilation = ControlSignalGraphCompiler.Compile(this);
+            foreach (ControlSignalGraphMessage error in compilation.Errors)
+                logger.LogError(error.Message, error.Context);
         }
     }
 }

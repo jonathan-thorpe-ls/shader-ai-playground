@@ -1,4 +1,3 @@
-using System;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -6,276 +5,172 @@ namespace Sonosthesia.Signals.Tests
 {
     public sealed class ControlGraphExecutorTests
     {
-        private const string InputName = "test.provider.value";
-        private const string OutputName = "test.consumer.value";
+        private ControlTestGraphs _graphs;
+
+        [SetUp]
+        public void SetUp() => _graphs = new ControlTestGraphs();
+
+        [TearDown]
+        public void TearDown() => _graphs.Dispose();
 
         [Test]
-        public void Executor_EvaluatesProviderNeutralOperations()
+        public void Remap_UsesUnconnectedInputDefaults()
         {
-            ControlSignalProfile profile = Profile();
-            CompiledControlGraph graph = ScriptableObject.CreateInstance<CompiledControlGraph>();
-            graph.Configure(
-                profile,
-                new[]
-                {
-                    new ControlOperation
-                    {
-                        Kind = ControlOperationKind.ContinuousSource,
-                        InputA = -1,
-                        InputB = -1,
-                        SourceIndex = 0
-                    },
-                    new ControlOperation
-                    {
-                        Kind = ControlOperationKind.Remap,
-                        InputA = 0,
-                        InputB = -1,
-                        ParameterA = 0f,
-                        ParameterB = 10f,
-                        ParameterC = 1f,
-                        ParameterD = 3f
-                    }
-                },
-                new[]
-                {
-                    new ControlGraphOutput
-                    {
-                        Name = OutputName,
-                        Id = ControlSignalId.FromString(OutputName).Value,
-                        OperationIndex = 1,
-                        Type = ControlSignalType.Continuous
-                    }
-                },
-                0,
-                0);
+            var builder = new ControlGraphBuilder();
+            int input = builder.AddInput("in", ControlSignalKind.Continuous, ControlValueType.Float);
+            int remap = builder.AddOperation(ControlOpcode.Remap, ControlValueType.Float);
+            int output = builder.AddOutput("out", ControlSignalKind.Continuous, ControlValueType.Float);
+            builder.Connect(input, remap, "In");
+            builder.SetInputDefault(remap, "In Min", -45f);
+            builder.SetInputDefault(remap, "In Max", -15f);
+            builder.SetInputDefault(remap, "Out Min", 1f);
+            builder.SetInputDefault(remap, "Out Max", 4f);
+            builder.Connect(remap, 0, output, 0);
+            ControlGraphExecutor executor = _graphs.Executor(builder);
 
-            var executor = new ControlGraphExecutor(graph);
-            var continuous = new[] { 5f };
-            var available = new byte[] { 1 };
-            var pulses = Array.Empty<float>();
-            var pulseStarted = Array.Empty<byte>();
-            var frame = new ControlSignalFrame(
-                profile,
-                1,
-                1f / 60f,
-                ControlPlaybackDirection.Forward,
-                true,
-                continuous,
-                available,
-                pulses,
-                pulses,
-                pulseStarted);
+            executor.SetInput(0, -30f);
+            executor.Evaluate(ControlTestGraphs.Initial());
 
-            executor.Evaluate(frame);
-
-            Assert.That(executor.TryGetOutput(0, out float value, out _), Is.True);
-            Assert.That(value, Is.EqualTo(2f).Within(0.0001f));
+            Assert.That(executor.GetFloat(0), Is.EqualTo(2.5f).Within(1e-5f));
         }
 
         [Test]
-        public void Executor_WarmEvaluationAllocatesNoManagedMemory()
+        public void VectorAdd_AddsComponentWise()
         {
-            ControlSignalProfile profile = Profile();
-            CompiledControlGraph graph = ScriptableObject.CreateInstance<CompiledControlGraph>();
-            graph.Configure(
-                profile,
-                new[]
-                {
-                    new ControlOperation
-                    {
-                        Kind = ControlOperationKind.ContinuousSource,
-                        InputA = -1,
-                        InputB = -1,
-                        SourceIndex = 0
-                    },
-                    new ControlOperation
-                    {
-                        Kind = ControlOperationKind.LowPass,
-                        InputA = 0,
-                        InputB = -1,
-                        StateOffset = 0,
-                        ParameterA = 0.1f
-                    }
-                },
-                new[]
-                {
-                    new ControlGraphOutput
-                    {
-                        Name = OutputName,
-                        Id = ControlSignalId.FromString(OutputName).Value,
-                        OperationIndex = 1,
-                        Type = ControlSignalType.Continuous
-                    }
-                },
-                1,
-                0);
-            var executor = new ControlGraphExecutor(graph);
-            var continuous = new[] { 4f };
-            var available = new byte[] { 1 };
-            var empty = Array.Empty<float>();
-            var emptyBytes = Array.Empty<byte>();
-            var frame = new ControlSignalFrame(
-                profile,
-                0,
-                1f / 120f,
-                ControlPlaybackDirection.Forward,
-                false,
-                continuous,
-                available,
-                empty,
-                empty,
-                emptyBytes);
+            var builder = new ControlGraphBuilder();
+            int a = builder.AddInput("a", ControlSignalKind.Continuous, ControlValueType.Vector3);
+            int b = builder.AddInput("b", ControlSignalKind.Continuous, ControlValueType.Vector3);
+            int add = builder.AddOperation(ControlOpcode.Add, ControlValueType.Vector3);
+            int output = builder.AddOutput("out", ControlSignalKind.Continuous, ControlValueType.Vector3);
+            builder.Connect(a, 0, add, 0);
+            builder.Connect(b, 0, add, 1);
+            builder.Connect(add, 0, output, 0);
+            ControlGraphExecutor executor = _graphs.Executor(builder);
 
-            executor.Evaluate(frame);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int index = 0; index < 100; index++)
-                executor.Evaluate(frame);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            executor.SetInput(0, new Vector3(1, 2, 3));
+            executor.SetInput(1, new Vector3(10, 20, 30));
+            executor.Evaluate(ControlTestGraphs.Initial());
 
-            Assert.That(allocated, Is.Zero);
+            Assert.That(executor.GetOutput<Vector3>(0), Is.EqualTo(new Vector3(11, 22, 33)));
         }
 
         [Test]
-        public void Target_RemapsProviderProfilesByStableId()
+        public void SplitThenCompose_RoundTripsColor()
         {
-            ControlSignalProfile graphProfile = Profile();
-            CompiledControlGraph graph = ScriptableObject.CreateInstance<CompiledControlGraph>();
-            graph.Configure(
-                graphProfile,
-                new[]
-                {
-                    new ControlOperation
-                    {
-                        Kind = ControlOperationKind.ContinuousSource,
-                        InputA = -1,
-                        InputB = -1,
-                        SourceIndex = 0
-                    }
-                },
-                new[]
-                {
-                    new ControlGraphOutput
-                    {
-                        Name = OutputName,
-                        Id = ControlSignalId.FromString(OutputName).Value,
-                        OperationIndex = 0,
-                        Type = ControlSignalType.Continuous
-                    }
-                },
-                0,
-                0);
+            var builder = new ControlGraphBuilder();
+            int input = builder.AddInput("c", ControlSignalKind.Continuous, ControlValueType.Color);
+            int split = builder.AddOperation(ControlOpcode.Split, ControlValueType.Color);
+            int compose = builder.AddOperation(ControlOpcode.Compose, ControlValueType.Color);
+            int output = builder.AddOutput("out", ControlSignalKind.Continuous, ControlValueType.Color);
+            builder.Connect(input, 0, split, 0);
+            for (int c = 0; c < 4; c++)
+                builder.Connect(split, 3 - c, compose, c);
+            builder.Connect(compose, 0, output, 0);
+            ControlGraphExecutor executor = _graphs.Executor(builder);
 
-            var objectWithTarget = new GameObject("Control Target");
-            ControlSignalTarget target = objectWithTarget.AddComponent<ControlSignalTarget>();
-            target.BindGraph(graph);
+            executor.SetInput(0, new Color(0.1f, 0.2f, 0.3f, 0.4f));
+            executor.Evaluate(ControlTestGraphs.Initial());
 
-            var providerProfile = new ControlSignalProfile(
-                "Other Provider",
-                new[]
-                {
-                    new ControlSignalDescriptor
-                    {
-                        Name = "other.unused",
-                        Type = ControlSignalType.Continuous
-                    },
-                    new ControlSignalDescriptor
-                    {
-                        Name = InputName,
-                        Type = ControlSignalType.Continuous
-                    }
-                },
-                Array.Empty<ControlSignalDescriptor>());
-            var frame = new ControlSignalFrame(
-                providerProfile,
-                1,
-                1f / 60f,
-                ControlPlaybackDirection.Forward,
-                false,
-                new[] { 999f, 7f },
-                new byte[] { 1, 1 },
-                Array.Empty<float>(),
-                Array.Empty<float>(),
-                Array.Empty<byte>());
-
-            target.Process(frame);
-
-            Assert.That(target.TryGetOutput(0, out float value, out _), Is.True);
-            Assert.That(value, Is.EqualTo(7f));
-            UnityEngine.Object.DestroyImmediate(objectWithTarget);
+            Color result = executor.GetOutput<Color>(0);
+            Assert.That(result.r, Is.EqualTo(0.4f).Within(1e-6f));
+            Assert.That(result.a, Is.EqualTo(0.1f).Within(1e-6f));
         }
 
         [Test]
-        public void Executor_PreservesPulseStartAcrossSourceAndOutput()
+        public void FromEuler_MatchesUnity()
         {
-            var profile = new ControlSignalProfile(
-                "Pulse Provider",
-                Array.Empty<ControlSignalDescriptor>(),
-                new[]
-                {
-                    new ControlSignalDescriptor
-                    {
-                        Name = "test.pulse",
-                        Type = ControlSignalType.Pulse
-                    }
-                });
-            CompiledControlGraph graph = ScriptableObject.CreateInstance<CompiledControlGraph>();
-            graph.Configure(
-                profile,
-                new[]
-                {
-                    new ControlOperation
-                    {
-                        Kind = ControlOperationKind.PulseStrengthSource,
-                        InputA = -1,
-                        InputB = -1,
-                        SourceIndex = 0
-                    }
-                },
-                new[]
-                {
-                    new ControlGraphOutput
-                    {
-                        Name = "test.output",
-                        Id = ControlSignalId.FromString("test.output").Value,
-                        OperationIndex = 0,
-                        Type = ControlSignalType.Pulse
-                    }
-                },
-                0,
-                0);
-            var executor = new ControlGraphExecutor(graph);
-            var frame = new ControlSignalFrame(
-                profile,
-                0,
-                1f / 60f,
-                ControlPlaybackDirection.Forward,
-                false,
-                Array.Empty<float>(),
-                Array.Empty<byte>(),
-                new[] { 0.8f },
-                new[] { -12f },
-                new byte[] { 1 });
+            var builder = new ControlGraphBuilder();
+            int input = builder.AddInput("euler", ControlSignalKind.Continuous, ControlValueType.Vector3);
+            int fromEuler = builder.AddOperation(ControlOpcode.FromEuler, ControlValueType.Quaternion);
+            int output = builder.AddOutput("rotation", ControlSignalKind.Continuous, ControlValueType.Quaternion);
+            builder.Connect(input, 0, fromEuler, 0);
+            builder.Connect(fromEuler, 0, output, 0);
+            ControlGraphExecutor executor = _graphs.Executor(builder);
 
-            executor.Evaluate(frame);
+            var euler = new Vector3(30, 45, 60);
+            executor.SetInput(0, euler);
+            executor.Evaluate(ControlTestGraphs.Initial());
 
-            Assert.That(executor.TryGetOutput(0, out _, out ControlPulse pulse), Is.True);
-            Assert.That(pulse.Strength, Is.EqualTo(0.8f));
-            Assert.That(pulse.Started, Is.True);
+            Quaternion result = executor.GetOutput<Quaternion>(0);
+            Assert.That(Quaternion.Angle(result, Quaternion.Euler(euler)), Is.LessThan(0.01f));
         }
 
-        private static ControlSignalProfile Profile()
+        [Test]
+        public void Smooth_IntegratesOnlyOnForwardFramesAndResetsOnSeek()
         {
-            return new ControlSignalProfile(
-                "Mock Provider",
-                new[]
-                {
-                    new ControlSignalDescriptor
-                    {
-                        Name = InputName,
-                        Type = ControlSignalType.Continuous
-                    }
-                },
-                Array.Empty<ControlSignalDescriptor>());
+            var builder = new ControlGraphBuilder();
+            int input = builder.AddInput("in", ControlSignalKind.Continuous, ControlValueType.Float);
+            int smooth = builder.AddOperation(ControlOpcode.Smooth, ControlValueType.Float, 0, new[] { 0.5f });
+            int output = builder.AddOutput("out", ControlSignalKind.Continuous, ControlValueType.Float);
+            builder.Connect(input, 0, smooth, 0);
+            builder.Connect(smooth, 0, output, 0);
+            ControlGraphExecutor executor = _graphs.Executor(builder);
+
+            executor.SetInput(0, 0f);
+            executor.Evaluate(ControlTestGraphs.Initial());
+            executor.SetInput(0, 1f);
+            executor.Evaluate(ControlTestGraphs.Forward(0.1, 0.1));
+            float afterForward = executor.GetFloat(0);
+            Assert.That(afterForward, Is.EqualTo(1f - Mathf.Exp(-0.1f / 0.5f)).Within(1e-5f));
+
+            executor.Evaluate(ControlTestGraphs.Reverse(0.05, -0.05));
+            Assert.That(executor.GetFloat(0), Is.EqualTo(afterForward), "reverse frames do not integrate");
+
+            executor.Evaluate(ControlTestGraphs.Seek(3));
+            Assert.That(executor.GetFloat(0), Is.EqualTo(1f), "a seek snaps to the input");
+            Assert.That(executor.LastResetReason, Is.EqualTo(ControlDiscontinuity.Seek));
+        }
+
+        [Test]
+        public void Delay_ReturnsValueFromDelayTimeAgo()
+        {
+            var builder = new ControlGraphBuilder();
+            int input = builder.AddInput("in", ControlSignalKind.Continuous, ControlValueType.Float);
+            int delay = builder.AddOperation(ControlOpcode.Delay, ControlValueType.Float, 0, new[] { 0.25f, 120f });
+            int output = builder.AddOutput("out", ControlSignalKind.Continuous, ControlValueType.Float);
+            builder.Connect(input, 0, delay, 0);
+            builder.Connect(delay, 0, output, 0);
+            ControlGraphExecutor executor = _graphs.Executor(builder);
+
+            const double dt = 1.0 / 60.0;
+            executor.SetInput(0, 0f);
+            executor.Evaluate(ControlTestGraphs.Initial());
+            for (int frame = 1; frame <= 60; frame++)
+            {
+                double time = frame * dt;
+                executor.SetInput(0, (float)time);
+                executor.Evaluate(ControlTestGraphs.Forward(time, dt));
+            }
+
+            Assert.That(executor.GetFloat(0), Is.EqualTo(0.75f).Within(0.02f));
+        }
+
+        [Test]
+        public void SwitchN_RoutesToIndexedOutputAndHoldsOthers()
+        {
+            var builder = new ControlGraphBuilder();
+            int input = builder.AddInput("in", ControlSignalKind.Continuous, ControlValueType.Float);
+            int index = builder.AddInput("index", ControlSignalKind.Continuous, ControlValueType.Float);
+            int switchN = builder.AddOperation(ControlOpcode.SwitchN, ControlValueType.Float, 3);
+            builder.Connect(input, switchN, "In");
+            builder.Connect(index, switchN, "Index");
+            for (int o = 0; o < 3; o++)
+            {
+                int output = builder.AddOutput($"out{o}", ControlSignalKind.Continuous, ControlValueType.Float);
+                builder.Connect(switchN, o, output, 0);
+            }
+            ControlGraphExecutor executor = _graphs.Executor(builder);
+
+            executor.SetInput(0, 5f);
+            executor.SetInput(1, 1f);
+            executor.Evaluate(ControlTestGraphs.Initial());
+            executor.SetInput(0, 7f);
+            executor.SetInput(1, 2f);
+            executor.Evaluate(ControlTestGraphs.Forward(0.1, 0.1));
+
+            Assert.That(executor.GetFloat(0), Is.EqualTo(5f), "a reset seeds every held output with the input");
+            Assert.That(executor.GetFloat(1), Is.EqualTo(5f), "deselected outputs hold");
+            Assert.That(executor.GetFloat(2), Is.EqualTo(7f));
         }
     }
 }

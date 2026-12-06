@@ -11,13 +11,16 @@ namespace Sonosthesia.Signals.Xas
         [SerializeField] private XasAnalysisAsset source;
         [SerializeField] private double sourceTrimSeconds;
         [SerializeField, Min(0.001f)] private double playbackSpeed = 1;
-        [SerializeField, Range(0f, 1f)] private float gain = 1f;
+        [SerializeField, Min(0f), Tooltip("Multiplies continuous values and event strengths. The Timeline weight only normalises the blend.")]
+        private float gain = 1f;
         [SerializeField] private bool includeEvents = true;
 
         public ClipCaps clipCaps => ClipCaps.Blending;
         public XasAnalysisAsset Source => source;
         public float Gain => gain;
         public bool IncludeEvents => includeEvents;
+        public double SourceTrimSeconds => sourceTrimSeconds;
+        public double PlaybackSpeed => playbackSpeed;
 
         public void Configure(
             XasAnalysisAsset analysis,
@@ -29,101 +32,40 @@ namespace Sonosthesia.Signals.Xas
             source = analysis;
             sourceTrimSeconds = trimSeconds;
             playbackSpeed = Math.Max(speed, 0.001);
-            gain = Mathf.Clamp01(clipGain);
+            gain = Mathf.Max(0f, clipGain);
             includeEvents = events;
         }
 
         public override double duration =>
             source != null
-                ? Math.Max(source.DurationSeconds / playbackSpeed, 0.001)
+                ? Math.Max((source.DurationSeconds - sourceTrimSeconds) / playbackSpeed, 0.001)
                 : 1;
 
         public override Playable CreatePlayable(PlayableGraph graph, GameObject owner)
         {
-            ScriptPlayable<XasPlayableBehaviour> playable =
-                ScriptPlayable<XasPlayableBehaviour>.Create(graph);
-            XasPlayableBehaviour behaviour = playable.GetBehaviour();
-            behaviour.Asset = source;
-            behaviour.SourceTrimSeconds = sourceTrimSeconds;
-            behaviour.PlaybackSpeed = playbackSpeed;
-            behaviour.Gain = gain;
-            behaviour.IncludeEvents = includeEvents;
+            ScriptPlayable<XasPlayableBehaviour> playable = ScriptPlayable<XasPlayableBehaviour>.Create(graph);
+            playable.GetBehaviour().Clip = this;
             return playable;
         }
     }
 
+    /// <summary>Per-clip playback state. Sampling is done by the track mixer with a shared reader.</summary>
     public sealed class XasPlayableBehaviour : PlayableBehaviour
     {
-        private XasControlSignalProvider _provider;
-        private bool _hasPreviousTime;
-        private double _previousTime;
+        public XasPlayableAsset Clip;
 
-        public XasAnalysisAsset Asset;
-        public double SourceTrimSeconds;
-        public double PlaybackSpeed = 1;
-        public float Gain = 1f;
-        public bool IncludeEvents = true;
+        internal bool HasPrevious;
+        internal double PreviousSourceTime;
+        internal bool ErrorLogged;
 
-        public readonly float[] Continuous = new float[XasControlSignalProfile.ContinuousCount];
-        public readonly byte[] ContinuousAvailable = new byte[XasControlSignalProfile.ContinuousCount];
-        public readonly float[] PulseStrengths = new float[XasControlSignalProfile.PulseCount];
-        public readonly float[] PulseMagnitudes = new float[XasControlSignalProfile.PulseCount];
-        public readonly byte[] PulseStarted = new byte[XasControlSignalProfile.PulseCount];
-
-        public bool IsValid => Asset != null && Asset.IsValid();
-
-        public bool Sample(Playable playable, bool forward)
+        public void ResetPlayback()
         {
-            if (!IsValid)
-                return false;
-
-            try
-            {
-                _provider ??= new XasControlSignalProvider(Asset);
-                double sourceTime = SourceTrimSeconds + playable.GetTime() * PlaybackSpeed;
-                double previous = _hasPreviousTime ? _previousTime : sourceTime;
-                bool sampled = _provider.TrySample(
-                    sourceTime,
-                    previous,
-                    forward,
-                    Continuous,
-                    ContinuousAvailable,
-                    PulseStrengths,
-                    PulseMagnitudes,
-                    PulseStarted);
-                if (!IncludeEvents)
-                {
-                    Array.Clear(PulseStrengths, 0, PulseStrengths.Length);
-                    Array.Clear(PulseMagnitudes, 0, PulseMagnitudes.Length);
-                    Array.Clear(PulseStarted, 0, PulseStarted.Length);
-                }
-                _previousTime = sourceTime;
-                _hasPreviousTime = true;
-                return sampled;
-            }
-            catch (Exception exception)
-            {
-                Debug.LogError(
-                    $"Failed to sample XAS asset '{Asset.DisplayName}': {exception.Message}");
-                return false;
-            }
+            HasPrevious = false;
         }
 
         public override void OnGraphStop(Playable playable)
         {
-            Reset();
-        }
-
-        public override void OnPlayableDestroy(Playable playable)
-        {
-            _provider?.Dispose();
-            _provider = null;
-        }
-
-        public void Reset()
-        {
-            _provider?.ResetEvaluationState();
-            _hasPreviousTime = false;
+            ResetPlayback();
         }
     }
 }

@@ -1,667 +1,525 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Sonosthesia.Signals
 {
+    public enum ControlClock : byte
+    {
+        /// <summary>Timeline once any source has submitted a Timeline frame, Game before that.</summary>
+        Auto = 0,
+        Timeline = 1,
+        Game = 2,
+        Unscaled = 3
+    }
+
+    /// <summary>
+    /// Runs one compiled control graph. Sources bind to the target and write
+    /// named inputs; the target combines them, evaluates the graph at most
+    /// once per frame in Play Mode, and writes outputs to slots through
+    /// typed routes.
+    /// </summary>
     [DisallowMultipleComponent]
     [ExecuteAlways]
+    [DefaultExecutionOrder(1000)]
     public sealed class ControlSignalTarget : MonoBehaviour
     {
         [SerializeField] private CompiledControlGraph graph;
-        [SerializeField, Tooltip("Data-only source containing animated or manually updated float channels.")]
-        private ParameterBank parameterBank;
-        [SerializeField, Tooltip("Optional remaps. Channels without an entry use channel01 through channel16.")]
-        private ParameterBinding[] parameterBindings =
-            Array.Empty<ParameterBinding>();
-        [SerializeField] private ControlRouteBinding[] routes = Array.Empty<ControlRouteBinding>();
+        [SerializeField] private ControlClock clock = ControlClock.Auto;
+        [SerializeField] private ControlRoute[] routes = Array.Empty<ControlRoute>();
 
+        private readonly List<ControlSourceBinding> _bindings = new();
+        private readonly List<string> _problems = new();
         private ControlGraphExecutor _executor;
-        private ResolvedRoute[] _resolvedRoutes;
-        private float[] _continuousInput;
-        private byte[] _continuousAvailable;
-        private float[] _pulseStrengths;
-        private float[] _pulseMagnitudes;
-        private byte[] _pulseStarted;
-        private ControlSignalFrame _lastFrame;
-        private bool _hasFrame;
-        private bool _bindingsValid;
-        private bool _hasPendingFrame;
-        private bool _hasPendingProviderFrame;
-        private int _pendingFrame = -1;
+        private IControlRouteWriter[] _routeWriters = Array.Empty<IControlRouteWriter>();
+
+        // Aggregation scratch, one block per graph input.
+        private int[] _inputOffsets = Array.Empty<int>();
+        private float[] _accumulators = Array.Empty<float>();
+        private float[] _weights = Array.Empty<float>();
+        private byte[] _available = Array.Empty<byte>();
+
+        private ControlPlaybackTracker _gameTracker;
+        private bool _hasTimeline;
+        private bool _timelinePending;
+        private ControlFrameHeader _timelineHeader;
+        private double _timelineTime;
+        private ControlClock _lastEffectiveClock = ControlClock.Auto;
+        private bool _hasEvaluated;
         private int _lastEvaluatedFrame = -1;
-        private double _latestTimelineTime;
-        private double _latestDeltaTime;
-        private ControlPlaybackDirection _latestDirection =
-            ControlPlaybackDirection.Stationary;
-        private bool _latestDiscontinuous;
+        private bool _evaluationRequested;
+        private bool _rebuildPending = true;
 
         public CompiledControlGraph Graph => graph;
-        public int ResolvedRouteCount => _resolvedRoutes?.Length ?? 0;
-        public int EvaluationCount { get; private set; }
-        public bool HasFrame => _hasFrame;
-        public ParameterBank ParameterBank => parameterBank;
-        public ParameterBinding[] ParameterBindings => parameterBindings;
+        public ControlClock Clock => clock;
+        public ControlGraphExecutor Executor
+        {
+            get
+            {
+                EnsureBuilt();
+                return _executor;
+            }
+        }
 
-        public void BindGraph(CompiledControlGraph compiledGraph)
+        public int EvaluationCount { get; private set; }
+        public ControlFrameHeader LastHeader { get; private set; }
+        public ControlClock EffectiveClock => _lastEffectiveClock;
+        public int BindingCount => _bindings.Count;
+        public int ResolvedRouteCount => _routeWriters.Length;
+        public IReadOnlyList<ControlRoute> Routes => routes;
+        /// <summary>Binding, routing and type problems found by the last rebuild.</summary>
+        public IReadOnlyList<string> Problems => _problems;
+
+        public ControlSourceBinding GetBinding(int index) => _bindings[index];
+
+        public void SetGraph(CompiledControlGraph compiledGraph)
         {
             graph = compiledGraph;
             Rebuild();
         }
 
-        public void SetRoutes(ControlRouteBinding[] value)
+        public void SetRoutes(params ControlRoute[] value)
         {
-            routes = value ?? Array.Empty<ControlRouteBinding>();
+            routes = value ?? Array.Empty<ControlRoute>();
             Rebuild();
         }
 
-        public void SetParameterBank(ParameterBank value)
+        public void SetClock(ControlClock value)
         {
-            parameterBank = value;
+            clock = value;
         }
 
-        public void SetParameterBindings(ParameterBinding[] value)
+        // ---- Binding --------------------------------------------------------
+
+        public ControlSourceBinding Bind(IControlSource source)
         {
-            parameterBindings = value ?? Array.Empty<ParameterBinding>();
+            if (source == null)
+                throw new ArgumentNullException(nameof(source));
+            EnsureBuilt();
+            var binding = new ControlSourceBinding(this, source, _bindings.Count);
+            _bindings.Add(binding);
+            binding.Remap(graph, _problems);
+            return binding;
         }
 
-        public void Submit(in ControlSignalFrame frame)
+        internal void Unbind(ControlSourceBinding binding)
         {
-            if (graph == null)
-                throw new InvalidOperationException("ControlSignalTarget has no compiled graph.");
-            if (_executor == null || !_bindingsValid)
-                Rebuild();
-
-            BeginPendingFrame(Time.frameCount);
-            MergeFrame(frame);
-            _latestTimelineTime = frame.TimelineTime;
-            _latestDeltaTime = frame.DeltaTime;
-            _latestDirection = frame.Direction;
-            _latestDiscontinuous |= frame.IsDiscontinuous;
-            _hasPendingFrame = true;
-            _hasPendingProviderFrame = true;
+            int index = _bindings.IndexOf(binding);
+            if (index < 0)
+                return;
+            _bindings.RemoveAt(index);
+            for (int order = 0; order < _bindings.Count; order++)
+                _bindings[order].Order = order;
+            RequestEvaluation();
         }
 
-        public void Process(in ControlSignalFrame frame)
+        internal void OnBindingSchemaChanged(ControlSourceBinding binding)
         {
-            if (graph == null)
-                throw new InvalidOperationException("ControlSignalTarget has no compiled graph.");
-            if (_executor == null || !_bindingsValid)
-                Rebuild();
-
-            BuildExecutorFrame(frame, out ControlSignalFrame executorFrame);
-            _lastFrame = executorFrame;
-            _hasFrame = true;
-            _executor.Evaluate(executorFrame);
-            EvaluationCount++;
-            WriteRoutes();
+            binding.Remap(graph, _problems);
+            RequestEvaluation();
         }
 
-        public void ResetEvaluationState()
+        /// <summary>Asks for an evaluation at the next opportunity (Edit Mode included).</summary>
+        public void RequestEvaluation()
         {
-            _executor?.Reset();
-            _hasFrame = false;
-            _hasPendingFrame = false;
-            _hasPendingProviderFrame = false;
-            _hasPendingProviderFrame = false;
-            _pendingFrame = -1;
-            _lastEvaluatedFrame = -1;
+            _evaluationRequested = true;
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+                UnityEditor.EditorApplication.QueuePlayerLoopUpdate();
+#endif
+        }
+
+        internal void ReceiveTimelineFrame(in ControlFrameHeader header)
+        {
+            if (_timelinePending)
+            {
+                // Several Timeline sources in one frame: keep the first discontinuity reason.
+                ControlDiscontinuity reason = _timelineHeader.Discontinuity != ControlDiscontinuity.None
+                    ? _timelineHeader.Discontinuity
+                    : header.Discontinuity;
+                _timelineHeader = new ControlFrameHeader(header.Time, header.DeltaTime, header.Direction, reason);
+            }
+            else
+            {
+                _timelineHeader = header;
+                _timelinePending = true;
+            }
+            _hasTimeline = true;
+            RequestEvaluation();
+        }
+
+        // ---- Evaluation -----------------------------------------------------
+
+        /// <summary>Evaluates now, with the frame time taken from the clock.</summary>
+        public bool Evaluate()
+        {
+            if (!EnsureBuilt())
+                return false;
+            ControlFrameHeader header = NextHeader();
+            EvaluateInternal(header);
+            return true;
+        }
+
+        /// <summary>Evaluates now with an explicit frame header, ignoring the clock. For tests and custom drivers.</summary>
+        public bool Evaluate(in ControlFrameHeader header)
+        {
+            if (!EnsureBuilt())
+                return false;
+            _timelinePending = false;
+            EvaluateInternal(header);
+            return true;
         }
 
         private void LateUpdate()
         {
-            if (_lastEvaluatedFrame == Time.frameCount)
-                return;
-            if (parameterBank != null)
+            if (Application.isPlaying)
             {
-                BeginPendingFrame(Time.frameCount);
-                if (!_hasPendingProviderFrame)
-                {
-                    _latestTimelineTime = Time.timeAsDouble;
-                    _latestDeltaTime = Time.deltaTime;
-                    _latestDirection = ControlPlaybackDirection.Forward;
-                    _latestDiscontinuous = false;
-                }
-                _hasPendingFrame = true;
+                if (_lastEvaluatedFrame == Time.frameCount)
+                    return;
+                Evaluate();
             }
-            EvaluatePendingFrame();
+            else if (_evaluationRequested || _timelinePending || HasContributors())
+            {
+                Evaluate();
+            }
         }
 
-        public bool EvaluatePendingFrame()
+        private void EvaluateInternal(in ControlFrameHeader header)
         {
-            if (_lastEvaluatedFrame == Time.frameCount)
-                return false;
-            if (parameterBank != null)
+            _evaluationRequested = false;
+            for (int index = 0; index < _bindings.Count; index++)
             {
-                BeginPendingFrame(Time.frameCount);
-                _hasPendingFrame = true;
+                ControlSourceBinding binding = _bindings[index];
+                if (binding.Source is IControlFrameContributor contributor)
+                {
+                    contributor.Contribute(binding);
+                    binding.Close();
+                }
             }
-            if (!_hasPendingFrame || graph == null)
-                return false;
-            if (_executor == null || !_bindingsValid)
-                Rebuild();
-            if (parameterBank != null)
-                ApplyParameterBank();
 
-            var executorFrame = new ControlSignalFrame(
-                graph.Profile,
-                _latestTimelineTime,
-                _latestDeltaTime,
-                _latestDirection,
-                _latestDiscontinuous,
-                _continuousInput,
-                _continuousAvailable,
-                _pulseStrengths,
-                _pulseMagnitudes,
-                _pulseStarted);
-            _lastFrame = executorFrame;
-            _hasFrame = true;
-            _executor.Evaluate(executorFrame);
+            AggregateInputs();
+            _executor.Evaluate(header);
+            for (int index = 0; index < _routeWriters.Length; index++)
+                _routeWriters[index].Write(_executor);
+
+            LastHeader = header;
             EvaluationCount++;
-            WriteRoutes();
-            _hasPendingFrame = false;
+            _hasEvaluated = true;
             _lastEvaluatedFrame = Time.frameCount;
-            return true;
         }
 
-        private void BeginPendingFrame(int frameCount)
+        private bool HasContributors()
         {
-            if (_pendingFrame == frameCount)
-                return;
-            _pendingFrame = frameCount;
-            _hasPendingFrame = false;
-            _hasPendingProviderFrame = false;
-            Array.Clear(_continuousInput, 0, _continuousInput.Length);
-            Array.Clear(_continuousAvailable, 0, _continuousAvailable.Length);
-            Array.Clear(_pulseStrengths, 0, _pulseStrengths.Length);
-            Array.Clear(_pulseMagnitudes, 0, _pulseMagnitudes.Length);
-            Array.Clear(_pulseStarted, 0, _pulseStarted.Length);
-            _latestDiscontinuous = false;
-        }
-
-        private void ApplyParameterBank()
-        {
-            Span<bool> explicitlyBound =
-                stackalloc bool[ParameterBank.ChannelCount + 1];
-            foreach (ParameterBinding binding in parameterBindings)
-            {
-                if (binding == null || !binding.Enabled
-                    || string.IsNullOrWhiteSpace(binding.SignalName)
-                    || !parameterBank.TryGet(binding.Channel, out float value)
-                    || !graph.Profile.TryGetContinuousIndex(
-                        ControlSignalId.FromString(binding.SignalName),
-                        out int outputIndex))
-                {
-                    continue;
-                }
-                _continuousInput[outputIndex] = value;
-                _continuousAvailable[outputIndex] = 1;
-                explicitlyBound[binding.Channel] = true;
-            }
-
-            for (int channel = 1;
-                 channel <= ParameterBank.ChannelCount;
-                 channel++)
-            {
-                if (explicitlyBound[channel]
-                    || !parameterBank.TryGet(channel, out float value)
-                    || !graph.Profile.TryGetContinuousIndex(
-                        ControlSignalId.FromString($"channel{channel:00}"),
-                        out int outputIndex))
-                {
-                    continue;
-                }
-                _continuousInput[outputIndex] = value;
-                _continuousAvailable[outputIndex] = 1;
-            }
-        }
-
-        private void MergeFrame(in ControlSignalFrame source)
-        {
-            if (source.Profile == null)
-                return;
-            for (int index = 0; index < graph.Profile.ContinuousCount; index++)
-            {
-                ControlSignalDescriptor descriptor = graph.Profile.GetContinuous(index);
-                if (!source.Profile.TryGetContinuousIndex(
-                        descriptor.Id,
-                        out int sourceIndex)
-                    || (uint)sourceIndex >=
-                    (uint)(source.ContinuousValues?.Length ?? 0))
-                {
-                    continue;
-                }
-                _continuousInput[index] = source.ContinuousValues[sourceIndex];
-                _continuousAvailable[index] = sourceIndex <
-                    (source.ContinuousAvailable?.Length ?? 0)
-                    ? source.ContinuousAvailable[sourceIndex]
-                    : (byte)1;
-            }
-
-            for (int index = 0; index < graph.Profile.PulseCount; index++)
-            {
-                ControlSignalDescriptor descriptor = graph.Profile.GetPulse(index);
-                if (!source.Profile.TryGetPulseIndex(
-                        descriptor.Id,
-                        out int sourceIndex))
-                {
-                    continue;
-                }
-                if (sourceIndex < (source.PulseStrengths?.Length ?? 0))
-                    _pulseStrengths[index] = Mathf.Max(
-                        _pulseStrengths[index],
-                        source.PulseStrengths[sourceIndex]);
-                if (sourceIndex < (source.PulseMagnitudes?.Length ?? 0))
-                    _pulseMagnitudes[index] = Mathf.Max(
-                        _pulseMagnitudes[index],
-                        source.PulseMagnitudes[sourceIndex]);
-                if (sourceIndex < (source.PulseStarted?.Length ?? 0))
-                    _pulseStarted[index] |= source.PulseStarted[sourceIndex];
-            }
-        }
-
-        public bool TryGetRawContinuous(ControlSignalId id, out float value)
-        {
-            value = 0f;
-            if (!_hasFrame
-                || graph?.Profile == null
-                || !graph.Profile.TryGetContinuousIndex(id, out int index)
-                || (uint)index >= (uint)_lastFrame.ContinuousValues.Length)
-            {
-                return false;
-            }
-
-            if ((uint)index < (uint)_lastFrame.ContinuousAvailable.Length
-                && _lastFrame.ContinuousAvailable[index] == 0)
-            {
-                return false;
-            }
-
-            value = _lastFrame.ContinuousValues[index];
-            return true;
-        }
-
-        public bool TryGetRawPulse(ControlSignalId id, out ControlPulse pulse)
-        {
-            pulse = default;
-            if (!_hasFrame
-                || graph?.Profile == null
-                || !graph.Profile.TryGetPulseIndex(id, out int index)
-                || (uint)index >= (uint)_lastFrame.PulseStrengths.Length)
-            {
-                return false;
-            }
-
-            pulse = new ControlPulse(
-                _lastFrame.PulseStrengths[index],
-                (uint)index < (uint)_lastFrame.PulseMagnitudes.Length
-                    ? _lastFrame.PulseMagnitudes[index]
-                    : 0f,
-                (uint)index < (uint)_lastFrame.PulseStarted.Length
-                && _lastFrame.PulseStarted[index] != 0);
-            return true;
-        }
-
-        public bool TryGetOutput(int outputIndex, out float value, out ControlPulse pulse)
-        {
-            if (_executor == null)
-            {
-                value = 0f;
-                pulse = default;
-                return false;
-            }
-
-            return _executor.TryGetOutput(outputIndex, out value, out pulse);
-        }
-
-        public int OutputCount => graph?.OutputCount ?? 0;
-
-        public bool TryGetPulseEnvelopeDebug(
-            int outputIndex,
-            out PulseEnvelopeDebugInfo debug)
-        {
-            if (_executor != null)
-                return _executor.TryGetPulseEnvelopeDebug(outputIndex, out debug);
-            debug = default;
+            for (int index = 0; index < _bindings.Count; index++)
+                if (_bindings[index].Source is IControlFrameContributor)
+                    return true;
             return false;
         }
 
-        public bool TryGetOutput(ControlSignalId id, out float value, out ControlPulse pulse)
+        private ControlFrameHeader NextHeader()
         {
-            if (graph == null
-                || !graph.TryGetOutputIndex(id, out int outputIndex))
-            {
-                value = 0f;
-                pulse = default;
-                return false;
-            }
+            ControlClock effective = clock == ControlClock.Auto
+                ? _hasTimeline ? ControlClock.Timeline : ControlClock.Game
+                : clock;
+            bool clockChanged = _hasEvaluated && effective != _lastEffectiveClock;
+            _lastEffectiveClock = effective;
 
-            return TryGetOutput(outputIndex, out value, out pulse);
+            ControlFrameHeader header;
+            if (effective == ControlClock.Timeline)
+            {
+                if (_timelinePending)
+                {
+                    header = _timelineHeader;
+                    _timelineTime = header.Time;
+                }
+                else
+                {
+                    header = new ControlFrameHeader(_timelineTime, 0, ControlPlaybackDirection.Stationary, ControlDiscontinuity.None);
+                }
+                _gameTracker.Clear();
+            }
+            else
+            {
+                double now;
+                double delta;
+                if (effective == ControlClock.Unscaled || !Application.isPlaying)
+                {
+                    now = Application.isPlaying ? Time.unscaledTimeAsDouble : Time.realtimeSinceStartupAsDouble;
+                    delta = Application.isPlaying ? Time.unscaledDeltaTime : 0.0;
+                }
+                else
+                {
+                    now = Time.timeAsDouble;
+                    delta = Time.deltaTime;
+                }
+                header = _gameTracker.Advance(now, delta);
+            }
+            _timelinePending = false;
+
+            if (clockChanged)
+                header = new ControlFrameHeader(header.Time, header.DeltaTime, header.Direction, ControlDiscontinuity.ClockChange);
+            return header;
         }
 
-        public bool TryGetOutput(int outputIndex, out Vector2 value)
+        private void AggregateInputs()
         {
-            if (_executor == null)
+            int inputCount = graph.InputCount;
+            Array.Clear(_available, 0, _available.Length);
+            Array.Clear(_weights, 0, _weights.Length);
+
+            for (int index = 0; index < _bindings.Count; index++)
             {
-                value = default;
-                return false;
+                ControlSourceBinding binding = _bindings[index];
+                int entries = binding.EntryCount;
+                for (int entry = 0; entry < entries; entry++)
+                {
+                    int input = binding.MapOf(entry);
+                    if (input < 0 || !binding.IsSet(entry))
+                        continue;
+                    ControlGraphInput descriptor = graph.GetInput(input);
+                    if (descriptor.Kind != ControlSignalKind.Continuous)
+                        continue;
+                    Merge(descriptor, input, binding.ValueOf(entry), binding.WeightOf(entry));
+                }
             }
-            return _executor.TryGetOutput(outputIndex, out value);
+
+            _executor.ClearInputEvents();
+            for (int index = 0; index < _bindings.Count; index++)
+            {
+                ControlSourceBinding binding = _bindings[index];
+                int events = binding.EventCount;
+                for (int e = 0; e < events; e++)
+                {
+                    ReadOnlySpan<float> payload = binding.EventAt(e, out int input, out float timeOffset);
+                    if (input < 0)
+                        continue;
+                    _executor.AddInputEvent(input, timeOffset, payload);
+                    _available[input] = 1;
+                }
+                binding.ConsumeEvents();
+            }
+
+            for (int input = 0; input < inputCount; input++)
+            {
+                ControlGraphInput descriptor = graph.GetInput(input);
+                if (descriptor.Kind != ControlSignalKind.Continuous)
+                    continue;
+                int width = ControlValueTypes.Width(descriptor.ValueType);
+                Span<float> destination = _executor.InputRegisters(input);
+                if (_available[input] == 0)
+                {
+                    ControlValueTypes.Get(descriptor.ValueType).Default.CopyTo(destination);
+                    continue;
+                }
+                Span<float> accumulator = _accumulators.AsSpan(_inputOffsets[input], width);
+                ControlAggregation.Resolve(descriptor.Combine, descriptor.ValueType, accumulator, _weights[input]);
+                accumulator.CopyTo(destination);
+            }
         }
 
-        public bool TryGetOutput(int outputIndex, out Vector3 value)
+        private void Merge(in ControlGraphInput descriptor, int input, ReadOnlySpan<float> value, float weight)
         {
-            if (_executor == null)
+            int width = value.Length;
+            Span<float> accumulator = _accumulators.AsSpan(_inputOffsets[input], width);
+            bool first = _available[input] == 0;
+            switch (descriptor.Combine)
             {
-                value = default;
-                return false;
+                case ControlCombine.Max:
+                    if (first) value.CopyTo(accumulator);
+                    else for (int c = 0; c < width; c++) accumulator[c] = Mathf.Max(accumulator[c], value[c]);
+                    break;
+                case ControlCombine.Sum:
+                    if (first) value.CopyTo(accumulator);
+                    else for (int c = 0; c < width; c++) accumulator[c] += value[c];
+                    break;
+                case ControlCombine.Last:
+                    value.CopyTo(accumulator);
+                    break;
+                default:
+                    {
+                        // Binding accumulators already hold weighted sums.
+                        float sign = 1f;
+                        if (!first && ControlValueTypes.Get(descriptor.ValueType).Blend == ControlBlendRule.QuaternionNlerp)
+                        {
+                            float dot = 0f;
+                            for (int c = 0; c < width; c++) dot += accumulator[c] * value[c];
+                            if (dot < 0f) sign = -1f;
+                        }
+                        if (first) accumulator.Clear();
+                        for (int c = 0; c < width; c++) accumulator[c] += value[c] * sign;
+                        _weights[input] += weight;
+                        break;
+                    }
             }
-            return _executor.TryGetOutput(outputIndex, out value);
+            _available[input] = 1;
         }
 
-        public bool TryGetOutput(int outputIndex, out Color value)
-        {
-            if (_executor == null)
-            {
-                value = default;
-                return false;
-            }
-            return _executor.TryGetOutput(outputIndex, out value);
-        }
-
-        public bool TryGetOutput(ControlSignalId id, out Vector2 value) =>
-            TryGetTypedOutput(id, out value);
-
-        public bool TryGetOutput(ControlSignalId id, out Vector3 value) =>
-            TryGetTypedOutput(id, out value);
-
-        public bool TryGetOutput(ControlSignalId id, out Color value) =>
-            TryGetTypedOutput(id, out value);
+        // ---- Lifecycle ------------------------------------------------------
 
         private void OnEnable()
         {
-            Rebuild();
+            _rebuildPending = true;
+            EnsureBuilt();
+            RequestEvaluation();
         }
 
         private void OnDisable()
         {
-            _executor = null;
-            _resolvedRoutes = null;
-            _bindingsValid = false;
-            _hasFrame = false;
+            _hasEvaluated = false;
         }
 
         private void OnValidate()
         {
-            if (isActiveAndEnabled)
-                Rebuild();
+            _rebuildPending = true;
+            RequestEvaluation();
         }
 
-        private void Rebuild()
+        private bool EnsureBuilt()
         {
-            _bindingsValid = false;
-            _resolvedRoutes = Array.Empty<ResolvedRoute>();
+            if (_rebuildPending || (_executor == null && graph != null) || (_executor != null && _executor.Graph != graph))
+                Rebuild();
+            return _executor != null;
+        }
+
+        /// <summary>Recreates the executor, re-resolves every binding and route.</summary>
+        public void Rebuild()
+        {
+            _rebuildPending = false;
+            _problems.Clear();
+            _executor = null;
+            _routeWriters = Array.Empty<IControlRouteWriter>();
             if (graph == null)
             {
-                _executor = null;
+                foreach (ControlSourceBinding binding in _bindings)
+                    binding.Remap(null, null);
                 return;
             }
 
-            _executor = new ControlGraphExecutor(graph);
-            int continuousCount = graph.Profile?.ContinuousCount ?? 0;
-            int pulseCount = graph.Profile?.PulseCount ?? 0;
-            _continuousInput = new float[continuousCount];
-            _continuousAvailable = new byte[continuousCount];
-            _pulseStrengths = new float[pulseCount];
-            _pulseMagnitudes = new float[pulseCount];
-            _pulseStarted = new byte[pulseCount];
-            Array.Clear(_continuousInput, 0, _continuousInput.Length);
-            Array.Clear(_continuousAvailable, 0, _continuousAvailable.Length);
-            Array.Clear(_pulseStrengths, 0, _pulseStrengths.Length);
-            Array.Clear(_pulseMagnitudes, 0, _pulseMagnitudes.Length);
-            Array.Clear(_pulseStarted, 0, _pulseStarted.Length);
-            int routeCapacity = routes?.Length ?? 0;
-            if (routeCapacity == 0)
+            try
             {
-                _bindingsValid = true;
+                _executor = new ControlGraphExecutor(graph);
+            }
+            catch (InvalidOperationException exception)
+            {
+                _problems.Add(exception.Message);
+                Debug.LogError(exception.Message, this);
                 return;
             }
+            _executor.Reset(ControlDiscontinuity.Rebuild);
 
-            var resolved = new ResolvedRoute[routeCapacity];
-            int count = 0;
-            for (int index = 0; index < routeCapacity; index++)
+            int inputCount = graph.InputCount;
+            _inputOffsets = new int[inputCount];
+            int total = 0;
+            for (int input = 0; input < inputCount; input++)
             {
-                ControlRouteBinding binding = routes[index];
-                if (binding == null || !binding.Enabled)
-                    continue;
+                _inputOffsets[input] = total;
+                total += ControlValueTypes.Width(graph.GetInput(input).ValueType);
+            }
+            _accumulators = new float[total];
+            _weights = new float[inputCount];
+            _available = new byte[inputCount];
 
-                ControlSignalId outputId = ControlSignalId.FromString(binding.OutputName);
-                if (!graph.TryGetOutputIndex(outputId, out int outputIndex))
+            foreach (ControlSourceBinding binding in _bindings)
+                binding.Remap(graph, _problems);
+
+            ResolveRoutes();
+            foreach (string problem in _problems)
+                Debug.LogWarning($"{name}: {problem}", this);
+        }
+
+        private void ResolveRoutes()
+        {
+            var writers = new List<IControlRouteWriter>();
+            foreach (ControlRoute route in routes)
+            {
+                if (route == null || !route.Enabled)
+                    continue;
+                if (!graph.TryGetOutputIndex(route.Output, out int outputIndex))
                 {
-                    Debug.LogError(
-                        $"Control graph has no output named '{binding.OutputName}'.",
-                        this);
+                    _problems.Add($"Route: the graph has no output named '{route.Output}'.");
                     continue;
                 }
-
-                var target = binding.Target as IControlSlotTarget;
-                if (target == null
-                    || !target.TryGetControlSlot(
-                        ControlSignalId.FromString(binding.SlotName),
-                        out int slotHandle))
-                {
-                    Debug.LogError(
-                        $"Control slot '{binding.SlotName}' is unavailable on " +
-                        $"{binding.Target?.name ?? "the route target"}.",
-                        this);
-                    continue;
-                }
-
                 ControlGraphOutput output = graph.GetOutput(outputIndex);
-                ControlSignalType targetType = target.GetControlSlotType(slotHandle);
-                if (output.Type != targetType)
+                ControlSignalId slotId = ControlSignalId.FromString(route.Slot);
+                if (!TryFindSlot(route.Target, slotId, out IControlSlotTarget slot, out int handle, out ControlSlotInfo info))
                 {
-                    Debug.LogError(
-                        $"Control route type mismatch from '{binding.OutputName}' to " +
-                        $"'{binding.SlotName}'.",
-                        this);
+                    _problems.Add($"Route '{route.Output}': slot '{route.Slot}' is unavailable on {(route.Target ? route.Target.name : "<none>")}.");
                     continue;
                 }
-                if ((output.Type == ControlSignalType.Vector2
-                     && target is not IControlVector2SlotTarget)
-                    || (output.Type == ControlSignalType.Vector3
-                        && target is not IControlVector3SlotTarget)
-                    || (output.Type == ControlSignalType.Color
-                        && target is not IControlColorSlotTarget))
+                if (info.Kind != output.Kind || info.ValueType != output.ValueType)
                 {
-                    Debug.LogError(
-                        $"Control target for '{binding.SlotName}' does not implement " +
-                        $"the required {output.Type} writer.",
-                        this);
+                    _problems.Add(
+                        $"Route '{route.Output}' → '{route.Slot}': output is {output.Kind} {ControlValueTypes.NameOf(output.ValueType)}, " +
+                        $"slot is {info}.");
                     continue;
                 }
-
-                resolved[count++] = new ResolvedRoute(
-                    target,
-                    slotHandle,
-                    outputIndex,
-                    output.Type,
-                    binding.Gain,
-                    binding.Bias);
+                IControlRouteWriter writer = ControlValueTypes.CreateRouteWriter(output.ValueType, slot, handle, output.Location, output.Kind);
+                if (writer == null)
+                {
+                    _problems.Add($"Route '{route.Output}' → '{route.Slot}': the slot does not implement the {output.Kind} {ControlValueTypes.NameOf(output.ValueType)} writer.");
+                    continue;
+                }
+                writers.Add(writer);
             }
-
-            _resolvedRoutes = count == resolved.Length
-                ? resolved
-                : TrimRoutes(resolved, count);
-            _bindingsValid = true;
+            _routeWriters = writers.ToArray();
         }
 
-        private void WriteRoutes()
+        private static bool TryFindSlot(
+            UnityEngine.Object target,
+            ControlSignalId slotId,
+            out IControlSlotTarget slot,
+            out int handle,
+            out ControlSlotInfo info)
         {
-            for (int index = 0; index < _resolvedRoutes.Length; index++)
+            slot = null;
+            handle = -1;
+            info = default;
+            if (target is IControlSlotTarget direct)
             {
-                ResolvedRoute route = _resolvedRoutes[index];
-                if (route.Type == ControlSignalType.Continuous
-                    || route.Type == ControlSignalType.Pulse)
+                slot = direct;
+                return direct.TryGetControlSlot(slotId, out handle, out info);
+            }
+            GameObject gameObject = target as GameObject ?? (target as Component)?.gameObject;
+            if (gameObject == null)
+                return false;
+            foreach (MonoBehaviour behaviour in gameObject.GetComponents<MonoBehaviour>())
+            {
+                if (behaviour is IControlSlotTarget candidate && candidate.TryGetControlSlot(slotId, out handle, out info))
                 {
-                    if (!_executor.TryGetOutput(route.OutputIndex, out float value, out ControlPulse pulse))
-                        continue;
-                    if (route.Type == ControlSignalType.Continuous)
-                    {
-                        route.Target.WriteFloat(
-                            route.SlotHandle,
-                            value * route.Gain + route.Bias);
-                    }
-                    else
-                    {
-                        var routedPulse = new ControlPulse(
-                            pulse.Strength * route.Gain + route.Bias,
-                            pulse.Magnitude * route.Gain + route.Bias,
-                            pulse.Started);
-                        route.Target.WritePulse(route.SlotHandle, routedPulse);
-                    }
-                }
-                else if (route.Type == ControlSignalType.Vector2)
-                {
-                    if (_executor.TryGetOutput(route.OutputIndex, out Vector2 value)
-                        && route.Target is IControlVector2SlotTarget target)
-                    {
-                        target.WriteVector2(
-                            route.SlotHandle,
-                            value * route.Gain + Vector2.one * route.Bias);
-                    }
-                }
-                else if (route.Type == ControlSignalType.Vector3)
-                {
-                    if (_executor.TryGetOutput(route.OutputIndex, out Vector3 value)
-                        && route.Target is IControlVector3SlotTarget target)
-                    {
-                        target.WriteVector3(
-                            route.SlotHandle,
-                            value * route.Gain + Vector3.one * route.Bias);
-                    }
-                }
-                else if (route.Type == ControlSignalType.Color)
-                {
-                    if (_executor.TryGetOutput(route.OutputIndex, out Color value)
-                        && route.Target is IControlColorSlotTarget target)
-                    {
-                        value = new Color(
-                            value.r * route.Gain + route.Bias,
-                            value.g * route.Gain + route.Bias,
-                            value.b * route.Gain + route.Bias,
-                            value.a);
-                        target.WriteColor(route.SlotHandle, value);
-                    }
+                    slot = candidate;
+                    return true;
                 }
             }
+            return false;
         }
 
-        private bool TryGetTypedOutput(ControlSignalId id, out Vector2 value)
+        // ---- Reading ----------------------------------------------------------
+
+        /// <summary>True if any source provided the input in the last evaluation.</summary>
+        public bool IsInputAvailable(int input) => (uint)input < (uint)_available.Length && _available[input] != 0;
+
+        public bool TryGetOutput<T>(string name, out T value) where T : unmanaged
         {
             value = default;
-            return graph != null
-                   && graph.TryGetOutputIndex(id, out int index)
-                   && TryGetOutput(index, out value);
+            if (!EnsureBuilt() || !graph.TryGetOutputIndex(name, out int index))
+                return false;
+            ControlGraphOutput output = graph.GetOutput(index);
+            if (output.Kind != ControlSignalKind.Continuous || output.ValueType != ControlValueTypes.IdOf<T>())
+                return false;
+            value = _executor.GetOutput<T>(index);
+            return true;
         }
 
-        private bool TryGetTypedOutput(ControlSignalId id, out Vector3 value)
+        public bool TryGetInputValue<T>(string name, out T value) where T : unmanaged
         {
             value = default;
-            return graph != null
-                   && graph.TryGetOutputIndex(id, out int index)
-                   && TryGetOutput(index, out value);
-        }
-
-        private bool TryGetTypedOutput(ControlSignalId id, out Color value)
-        {
-            value = default;
-            return graph != null
-                   && graph.TryGetOutputIndex(id, out int index)
-                   && TryGetOutput(index, out value);
-        }
-
-        private void BuildExecutorFrame(
-            in ControlSignalFrame source,
-            out ControlSignalFrame executorFrame)
-        {
-            if (source.Profile != null)
-            {
-                for (int index = 0; index < graph.Profile.ContinuousCount; index++)
-                {
-                    ControlSignalDescriptor descriptor = graph.Profile.GetContinuous(index);
-                    if (!source.Profile.TryGetContinuousIndex(descriptor.Id, out int sourceIndex)
-                        || sourceIndex < 0
-                        || (uint)sourceIndex >= (uint)(source.ContinuousValues?.Length ?? 0))
-                    {
-                        continue;
-                    }
-
-                    _continuousInput[index] = source.ContinuousValues[sourceIndex];
-                    _continuousAvailable[index] =
-                        sourceIndex < (source.ContinuousAvailable?.Length ?? 0)
-                            ? source.ContinuousAvailable[sourceIndex]
-                            : (byte)1;
-                }
-
-                for (int index = 0; index < graph.Profile.PulseCount; index++)
-                {
-                    ControlSignalDescriptor descriptor = graph.Profile.GetPulse(index);
-                    if (!source.Profile.TryGetPulseIndex(descriptor.Id, out int sourceIndex)
-                        || sourceIndex < 0)
-                        continue;
-                    if (sourceIndex < (source.PulseStrengths?.Length ?? 0))
-                        _pulseStrengths[index] = source.PulseStrengths[sourceIndex];
-                    if (sourceIndex < (source.PulseMagnitudes?.Length ?? 0))
-                        _pulseMagnitudes[index] = source.PulseMagnitudes[sourceIndex];
-                    if (sourceIndex < (source.PulseStarted?.Length ?? 0))
-                        _pulseStarted[index] = source.PulseStarted[sourceIndex];
-                }
-            }
-
-            executorFrame = new ControlSignalFrame(
-                graph.Profile,
-                source.TimelineTime,
-                source.DeltaTime,
-                source.Direction,
-                source.IsDiscontinuous,
-                _continuousInput,
-                _continuousAvailable,
-                _pulseStrengths,
-                _pulseMagnitudes,
-                _pulseStarted);
-        }
-
-        private static ResolvedRoute[] TrimRoutes(ResolvedRoute[] routes, int count)
-        {
-            var result = new ResolvedRoute[count];
-            Array.Copy(routes, result, count);
-            return result;
-        }
-
-        private readonly struct ResolvedRoute
-        {
-            public readonly IControlSlotTarget Target;
-            public readonly int SlotHandle;
-            public readonly int OutputIndex;
-            public readonly ControlSignalType Type;
-            public readonly float Gain;
-            public readonly float Bias;
-
-            public ResolvedRoute(
-                IControlSlotTarget target,
-                int slotHandle,
-                int outputIndex,
-                ControlSignalType type,
-                float gain,
-                float bias)
-            {
-                Target = target;
-                SlotHandle = slotHandle;
-                OutputIndex = outputIndex;
-                Type = type;
-                Gain = gain;
-                Bias = bias;
-            }
+            if (!EnsureBuilt() || !graph.TryGetInputIndex(name, out int index))
+                return false;
+            ControlGraphInput input = graph.GetInput(index);
+            if (input.Kind != ControlSignalKind.Continuous || input.ValueType != ControlValueTypes.IdOf<T>() || !IsInputAvailable(index))
+                return false;
+            value = ControlValueTypes.Read<T>(_executor.InputRegisters(index));
+            return true;
         }
     }
 }

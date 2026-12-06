@@ -1,468 +1,532 @@
 using System;
+using System.Collections.Generic;
 using Unity.GraphToolkit.Editor;
 using UnityEngine;
 
 namespace Sonosthesia.Signals.Editor
 {
+    // One node class per operation. Ports and named parameters come from
+    // ControlOpSignatures; classes only choose a menu entry, default type and
+    // option types, and build tail data (constants, colours, curves).
+
+    // ---- Constants ------------------------------------------------------------
+
     [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 Constant")]
-    public sealed class Vector2ConstantNode : ControlRuntimeNode
+    public abstract class ConstantNodeBase : ControlOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Constant;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
+        public const string ValueOption = "Value";
+        public override ControlOpcode Opcode => ControlOpcode.Constant;
+        protected override bool HasTypeOption => false;
+        protected override bool IsParameterOption(string parameter) => false;
+    }
 
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
-        {
-            context.AddOption<Vector2>("Value").WithDefaultValue(Vector2.zero).Build();
-        }
+    [Serializable, Node("Signals/Constants", null, "Float Constant"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class FloatConstantNode : ConstantNodeBase
+    {
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<float>(ValueOption).WithDefaultValue(0f).Build();
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddOutputPort<Vector2>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-
-        public override System.Collections.Generic.IEnumerable<IPort> GetRequiredInputs()
-        {
-            yield break;
-        }
-
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
-        {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            Vector2 value = ReadOption("Value", Vector2.zero);
-            operation.ParameterA = value.x;
-            operation.ParameterB = value.y;
-            return operation;
+            parameters = new[] { ReadOption(ValueOption, 0f) };
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 Add")]
-    public sealed class Vector2AddNode : BinaryControlNode<Vector2>
+    [Serializable, Node("Signals/Constants", null, "Vector2 Constant"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class Vector2ConstantNode : ConstantNodeBase
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Add;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
-    }
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector2;
 
-    [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 Subtract")]
-    public sealed class Vector2SubtractNode : BinaryControlNode<Vector2>
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Subtract;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
-    }
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<Vector2>(ValueOption).WithDefaultValue(Vector2.zero).Build();
 
-    [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 Scale")]
-    public sealed class Vector2ScaleNode : ControlRuntimeNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Scale;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddInputPort<Vector2>("Value").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<float>("Scale").WithDefaultValue(1f).Build();
-            context.AddOutputPort<Vector2>(OutputName).WithCapacity(PortCapacity.Multi).Build();
+            Vector2 value = ReadOption(ValueOption, Vector2.zero);
+            parameters = new[] { value.x, value.y };
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 Normalize")]
-    public sealed class Vector2NormalizeNode : UnaryControlNode<Vector2>
+    [Serializable, Node("Signals/Constants", null, "Vector3 Constant"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class Vector3ConstantNode : ConstantNodeBase
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Normalize;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
-    }
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector3;
 
-    [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 Lerp")]
-    public sealed class Vector2LerpNode : ControlRuntimeNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Lerp;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<Vector3>(ValueOption).WithDefaultValue(Vector3.zero).Build();
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddInputPort<Vector2>("A").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<Vector2>("B").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<float>("Amount").WithDefaultValue(0.5f).Build();
-            context.AddOutputPort<Vector2>(OutputName).WithCapacity(PortCapacity.Multi).Build();
+            Vector3 value = ReadOption(ValueOption, Vector3.zero);
+            parameters = new[] { value.x, value.y, value.z };
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 Length")]
-    public sealed class Vector2LengthNode : ControlRuntimeNode
+    [Serializable, Node("Signals/Constants", null, "Rotation Constant"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class RotationConstantNode : ConstantNodeBase
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Length;
+        public const string EulerOption = "Euler";
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Quaternion;
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<Vector3>(EulerOption).WithDefaultValue(Vector3.zero).Build();
+
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddInputPort<Vector2>("Value").WithCapacity(PortCapacity.Single).Build();
-            context.AddOutputPort<float>(OutputName).WithCapacity(PortCapacity.Multi).Build();
+            Quaternion value = Quaternion.Euler(ReadOption(EulerOption, Vector3.zero));
+            parameters = new[] { value.x, value.y, value.z, value.w };
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Vector2", null, "Vector2 From Scalars")]
-    public sealed class Vector2FromScalarsNode : ControlRuntimeNode
+    [Serializable, Node("Signals/Constants", null, "Color Constant"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ColorConstantNode : ConstantNodeBase
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2FromScalars;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Color;
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<Color>(ValueOption).WithDefaultValue(Color.white).Build();
+
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddInputPort<float>("X").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<float>("Y").WithCapacity(PortCapacity.Single).Build();
-            context.AddOutputPort<Vector2>(OutputName).WithCapacity(PortCapacity.Multi).Build();
+            Color value = ReadOption(ValueOption, Color.white);
+            parameters = new[] { value.r, value.g, value.b, value.a };
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Generators/Vector2", null, "Polar")]
-    public sealed class PolarVector2Node : ControlRuntimeNode
+    // ---- Width-generic math ---------------------------------------------------
+
+    [Serializable, Node("Signals/Math", null, "Add"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class AddNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Add; }
+
+    [Serializable, Node("Signals/Math", null, "Subtract"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SubtractNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Subtract; }
+
+    [Serializable, Node("Signals/Math", null, "Multiply"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class MultiplyNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Multiply; }
+
+    [Serializable, Node("Signals/Math", null, "Divide"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class DivideNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Divide; }
+
+    [Serializable, Node("Signals/Math", null, "Scale"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ScaleNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Scale; }
+
+    [Serializable, Node("Signals/Math", null, "Minimum"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class MinNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Min; }
+
+    [Serializable, Node("Signals/Math", null, "Maximum"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class MaxNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Max; }
+
+    [Serializable, Node("Signals/Math", null, "Clamp"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ClampNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Clamp; }
+
+    [Serializable, Node("Signals/Math", null, "Remap"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class RemapNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Remap; }
+
+    [Serializable, Node("Signals/Math", null, "Lerp"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class LerpNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Lerp; }
+
+    [Serializable, Node("Signals/Math", null, "Select"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SelectNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Select; }
+
+    [Serializable, Node("Signals/Routing", null, "Select N"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SelectNNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.SelectN; }
+
+    [Serializable, Node("Signals/Routing", null, "Switch N"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SwitchNNode : ControlOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Polar;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
+        public override ControlOpcode Opcode => ControlOpcode.SwitchN;
+        protected override Type ParameterOptionType(string parameter) => parameter == "Rest" ? typeof(ControlSwitchRest) : typeof(float);
+    }
 
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
+    [Serializable, Node("Signals/Math", null, "Split"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SplitNode : ControlOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Split;
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector3;
+    }
+
+    [Serializable, Node("Signals/Math", null, "Compose"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ComposeNode : ControlOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Compose;
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector3;
+    }
+
+    // ---- Filters (stateful) -----------------------------------------------------
+
+    [Serializable, Node("Signals/Filters", null, "Smooth"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SmoothNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Smooth; }
+
+    [Serializable, Node("Signals/Filters", null, "Attack Release"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class AttackReleaseNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.AttackRelease; }
+
+    [Serializable, Node("Signals/Filters", null, "Slew"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SlewNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Slew; }
+
+    [Serializable, Node("Signals/Filters", null, "Delay"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class DelayNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Delay; }
+
+    [Serializable, Node("Signals/Filters", null, "Threshold"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ThresholdNode : ControlOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Threshold;
+        protected override bool HasTypeOption => false;
+    }
+
+    // ---- Float ------------------------------------------------------------------
+
+    [Serializable]
+    public abstract class FloatOpNode : ControlOpNode
+    {
+        protected override bool HasTypeOption => false;
+    }
+
+    [Serializable, Node("Signals/Float", null, "Smoothstep"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SmoothstepNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Smoothstep; }
+
+    [Serializable, Node("Signals/Float", null, "Invert"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class InvertNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Invert; }
+
+    [Serializable, Node("Signals/Float", null, "Abs"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class AbsNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Abs; }
+
+    [Serializable, Node("Signals/Float", null, "Power"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class PowNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Pow; }
+
+    [Serializable, Node("Signals/Float", null, "Sin"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SinNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Sin; }
+
+    [Serializable, Node("Signals/Float", null, "Cos"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class CosNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Cos; }
+
+    // ---- Vector -------------------------------------------------------------------
+
+    [Serializable]
+    public abstract class VectorOpNode : ControlOpNode
+    {
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector3;
+        protected override Type ParameterOptionType(string parameter) =>
+            parameter == "Degrees" ? typeof(bool) : parameter == "Octaves" || parameter == "Seed" ? typeof(int) : typeof(float);
+    }
+
+    [Serializable, Node("Signals/Vector", null, "Normalize"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class NormalizeNode : VectorOpNode { public override ControlOpcode Opcode => ControlOpcode.Normalize; }
+
+    [Serializable, Node("Signals/Vector", null, "Length"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class LengthNode : VectorOpNode { public override ControlOpcode Opcode => ControlOpcode.Length; }
+
+    [Serializable, Node("Signals/Vector", null, "Dot"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class DotNode : VectorOpNode { public override ControlOpcode Opcode => ControlOpcode.Dot; }
+
+    [Serializable, Node("Signals/Vector", null, "Cross"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class CrossNode : VectorOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Cross;
+        protected override bool HasTypeOption => false;
+    }
+
+    [Serializable, Node("Signals/Vector", null, "Polar"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class PolarNode : VectorOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Polar;
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector2;
+        protected override bool HasTypeOption => false;
+    }
+
+    [Serializable, Node("Signals/Vector", null, "Cylindrical"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class CylindricalNode : VectorOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Cylindrical;
+        protected override bool HasTypeOption => false;
+    }
+
+    [Serializable, Node("Signals/Vector", null, "Spherical"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SphericalNode : VectorOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Spherical;
+        protected override bool HasTypeOption => false;
+    }
+
+    [Serializable, Node("Signals/Vector", null, "Direction With Length"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class DirectionWithLengthNode : VectorOpNode { public override ControlOpcode Opcode => ControlOpcode.DirectionWithLength; }
+
+    [Serializable, Node("Signals/Vector", null, "Oscillator"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class OscillatorNode : VectorOpNode { public override ControlOpcode Opcode => ControlOpcode.Oscillator; }
+
+    [Serializable, Node("Signals/Vector", null, "Brownian"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class BrownianNode : VectorOpNode { public override ControlOpcode Opcode => ControlOpcode.Brownian; }
+
+    // ---- Rotation -------------------------------------------------------------------
+
+    [Serializable]
+    public abstract class RotationOpNode : ControlOpNode
+    {
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Quaternion;
+        protected override bool HasTypeOption => false;
+    }
+
+    [Serializable, Node("Signals/Rotation", null, "From Euler"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class FromEulerNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.FromEuler; }
+
+    [Serializable, Node("Signals/Rotation", null, "To Euler"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ToEulerNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.ToEuler; }
+
+    [Serializable, Node("Signals/Rotation", null, "Axis Angle"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class AxisAngleNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.AxisAngle; }
+
+    [Serializable, Node("Signals/Rotation", null, "Look Rotation"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class LookRotationNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.LookRotation; }
+
+    [Serializable, Node("Signals/Rotation", null, "Rotation Multiply"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class RotationMultiplyNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.RotationMultiply; }
+
+    [Serializable, Node("Signals/Rotation", null, "Inverse"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class InverseNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.Inverse; }
+
+    [Serializable, Node("Signals/Rotation", null, "Slerp"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SlerpNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.Slerp; }
+
+    [Serializable, Node("Signals/Rotation", null, "Rotate Vector"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class RotateNode : RotationOpNode { public override ControlOpcode Opcode => ControlOpcode.Rotate; }
+
+    // ---- Colour ---------------------------------------------------------------------
+
+    [Serializable]
+    public abstract class ColorOpNode : ControlOpNode
+    {
+        protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Color;
+        protected override bool HasTypeOption => false;
+    }
+
+    [Serializable, Node("Signals/Color", null, "From HSV"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class FromHsvNode : ColorOpNode { public override ControlOpcode Opcode => ControlOpcode.FromHsv; }
+
+    [Serializable, Node("Signals/Color", null, "To HSV"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ToHsvNode : ColorOpNode { public override ControlOpcode Opcode => ControlOpcode.ToHsv; }
+
+    [Serializable, Node("Signals/Color", null, "Multiply Scalar"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class MultiplyScalarNode : ColorOpNode { public override ControlOpcode Opcode => ControlOpcode.MultiplyScalar; }
+
+    [Serializable, Node("Signals/Color", null, "Gradient"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class GradientNode : ColorOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Gradient;
+        protected override bool IsParameterOption(string parameter) => parameter == "Wrap";
+        protected override Type ParameterOptionType(string parameter) => typeof(ControlGradientWrap);
+
+        protected override void DefineExtraOptions(IOptionDefinitionContext context)
         {
-            context.AddOption<bool>("Degrees").WithDefaultValue(false).Build();
+            context.AddOption<Color>("Start").WithDefaultValue(Color.black).Build();
+            context.AddOption<Color>("End").WithDefaultValue(Color.white).Build();
         }
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddInputPort<float>("Angle").WithDefaultValue(0f).Build();
-            context.AddInputPort<float>("Radius").WithDefaultValue(1f).Build();
-            context.AddOutputPort<Vector2>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
-        {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            operation.ParameterA = ReadOption("Degrees", false) ? 1f : 0f;
-            return operation;
+            TryReadNumber("Wrap", out float wrap);
+            Color start = ReadOption("Start", Color.black);
+            Color end = ReadOption("End", Color.white);
+            parameters = new[] { wrap, 2f, 0f, start.r, start.g, start.b, start.a, 1f, end.r, end.g, end.b, end.a };
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 Constant")]
-    public sealed class Vector3ConstantNode : ControlRuntimeNode
+    [Serializable, Node("Signals/Color", null, "Palette"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class PaletteNode : ColorOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Constant;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
+        private static readonly Color[] Defaults = { Color.black, Color.red, Color.blue, Color.white };
 
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
+        public override ControlOpcode Opcode => ControlOpcode.Palette;
+        protected override bool IsParameterOption(string parameter) => false;
+
+        protected override void DefineExtraOptions(IOptionDefinitionContext context)
         {
-            context.AddOption<Vector3>("Value").WithDefaultValue(Vector3.zero).Build();
+            for (int index = 0; index < Defaults.Length; index++)
+                context.AddOption<Color>($"Color {index}").WithDefaultValue(Defaults[index]).Build();
         }
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-
-        public override System.Collections.Generic.IEnumerable<IPort> GetRequiredInputs()
-        {
-            yield break;
-        }
-
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
-        {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            Vector3 value = ReadOption("Value", Vector3.zero);
-            operation.ParameterA = value.x;
-            operation.ParameterB = value.y;
-            operation.ParameterC = value.z;
-            return operation;
+            parameters = new float[1 + Defaults.Length * 4];
+            parameters[0] = Defaults.Length;
+            for (int index = 0; index < Defaults.Length; index++)
+            {
+                Color color = ReadOption($"Color {index}", Defaults[index]);
+                parameters[1 + index * 4] = color.r;
+                parameters[2 + index * 4] = color.g;
+                parameters[3 + index * 4] = color.b;
+                parameters[4 + index * 4] = color.a;
+            }
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 Add")]
-    public sealed class Vector3AddNode : BinaryControlNode<Vector3>
+    [Serializable, Node("Signals/Color", null, "Tint"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class TintNode : ColorOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Add;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
-    }
+        public override ControlOpcode Opcode => ControlOpcode.Tint;
+        protected override bool IsParameterOption(string parameter) => false;
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 Subtract")]
-    public sealed class Vector3SubtractNode : BinaryControlNode<Vector3>
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Subtract;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
-    }
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<Color>("Tint").WithDefaultValue(Color.white).Build();
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 Scale")]
-    public sealed class Vector3ScaleNode : ControlRuntimeNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Scale;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            context.AddInputPort<Vector3>("Value").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<float>("Scale").WithDefaultValue(1f).Build();
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
+            Color tint = ReadOption("Tint", Color.white);
+            parameters = new[] { tint.r, tint.g, tint.b, tint.a };
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 Normalize")]
-    public sealed class Vector3NormalizeNode : UnaryControlNode<Vector3>
+    // ---- Kind conversion --------------------------------------------------------------
+
+    [Serializable, Node("Signals/Conversion", null, "Threshold Crossing"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ThresholdCrossingNode : FloatOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Normalize;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
+        public override ControlOpcode Opcode => ControlOpcode.ThresholdCrossing;
+        protected override Type ParameterOptionType(string parameter) =>
+            parameter == "Edge" ? typeof(ControlEdge) : parameter == "Payload" ? typeof(ControlCrossingPayload) : typeof(float);
     }
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 Lerp")]
-    public sealed class Vector3LerpNode : ControlRuntimeNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Lerp;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
+    [Serializable, Node("Signals/Conversion", null, "Change"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ChangeNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Change; }
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            context.AddInputPort<Vector3>("A").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<Vector3>("B").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<float>("Amount").WithDefaultValue(0.5f).Build();
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
+    [Serializable, Node("Signals/Conversion", null, "Peak Pick"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class PeakPickNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.PeakPick; }
+
+    [Serializable, Node("Signals/Conversion", null, "Clock"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ClockNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Clock; }
+
+    [Serializable, Node("Signals/Conversion", null, "Sample And Hold"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class SampleAndHoldNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.SampleAndHold; }
+
+    [Serializable, Node("Signals/Conversion", null, "Hold Payload"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class HoldNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Hold; }
+
+    [Serializable, Node("Signals/Conversion", null, "Decay"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class DecayNode : FloatOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Decay;
+        protected override Type ParameterOptionType(string parameter) => parameter == "Mode" ? typeof(ControlDecayMode) : typeof(float);
     }
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 Length")]
-    public sealed class Vector3LengthNode : ControlRuntimeNode
+    [Serializable, Node("Signals/Conversion", null, "Counter"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class CounterNode : ControlOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Length;
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            context.AddInputPort<Vector3>("Value").WithCapacity(PortCapacity.Single).Build();
-            context.AddOutputPort<float>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
+        public override ControlOpcode Opcode => ControlOpcode.Counter;
+        protected override Type ParameterOptionType(string parameter) => typeof(int);
     }
 
-    [Serializable]
-    [Node("Signals/Vector3", null, "Vector3 From Scalars")]
-    public sealed class Vector3FromScalarsNode : ControlRuntimeNode
+    [Serializable, Node("Signals/Conversion", null, "Toggle"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ToggleNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Toggle; }
+
+    [Serializable, Node("Signals/Conversion", null, "Gate"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class GateNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Gate; }
+
+    [Serializable, Node("Signals/Conversion", null, "Rate"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class RateNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Rate; }
+
+    [Serializable, Node("Signals/Conversion", null, "Envelope"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class EnvelopeNode : FloatOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3FromScalars;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
+        public const int CurveSampleCount = 64;
+        public const string ShapeOption = "Shape";
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
+        public override ControlOpcode Opcode => ControlOpcode.Envelope;
+        protected override bool IsParameterOption(string parameter) => parameter != "Sample Count";
+
+        protected override Type ParameterOptionType(string parameter) => parameter switch
         {
-            context.AddInputPort<float>("X").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<float>("Y").WithCapacity(PortCapacity.Single).Build();
-            context.AddInputPort<float>("Z").WithCapacity(PortCapacity.Single).Build();
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-    }
+            "Mode" => typeof(ControlEnvelopeMode),
+            "Overlap" => typeof(ControlEnvelopeOverlap),
+            "Scale" => typeof(ControlEnvelopeScale),
+            "Voices" => typeof(int),
+            _ => typeof(float)
+        };
 
-    [Serializable]
-    [Node("Signals/Generators/Vector3", null, "Cylindrical")]
-    public sealed class CylindricalNode : ControlRuntimeNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Cylindrical;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<PulseEnvelopeShape>(ShapeOption).WithDefaultValue(null).Build();
 
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
+        public PulseEnvelopeShape Shape => ReadOption<PulseEnvelopeShape>(ShapeOption, null);
+
+        public override IEnumerable<UnityEngine.Object> Dependencies
         {
-            context.AddOption<bool>("Degrees").WithDefaultValue(false).Build();
-        }
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            context.AddInputPort<float>("Angle").WithDefaultValue(0f).Build();
-            context.AddInputPort<float>("Radius").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Height").WithDefaultValue(0f).Build();
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
+            get
+            {
+                PulseEnvelopeShape shape = Shape;
+                if (shape)
+                    yield return shape;
+            }
         }
 
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            operation.ParameterA = ReadOption("Degrees", false) ? 1f : 0f;
-            return operation;
-        }
-    }
+            base.BuildParameters(signature, errors, out float[] fixedParameters);
+            fixedParameters[ControlOpSignatures.EnvelopeSampleCount] = 0f;
+            if ((int)fixedParameters[ControlOpSignatures.EnvelopeMode] != (int)ControlEnvelopeMode.CustomCurve)
+            {
+                parameters = fixedParameters;
+                return true;
+            }
 
-    [Serializable]
-    [Node("Signals/Generators/Vector3", null, "Spherical")]
-    public sealed class SphericalNode : ControlRuntimeNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Spherical;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
-
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
-        {
-            context.AddOption<bool>("Degrees").WithDefaultValue(false).Build();
-        }
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            context.AddInputPort<float>("Azimuth").WithDefaultValue(0f).Build();
-            context.AddInputPort<float>("Elevation").WithDefaultValue(0f).Build();
-            context.AddInputPort<float>("Radius").WithDefaultValue(1f).Build();
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
-        {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            operation.ParameterA = ReadOption("Degrees", false) ? 1f : 0f;
-            return operation;
+            PulseEnvelopeShape shape = Shape;
+            if (!shape || shape.Curve == null || shape.Curve.length == 0)
+            {
+                errors.Add("Custom curve mode needs a Pulse Envelope Shape.");
+                parameters = null;
+                return false;
+            }
+            parameters = new float[ControlOpSignatures.EnvelopeFixedCount + CurveSampleCount];
+            Array.Copy(fixedParameters, parameters, ControlOpSignatures.EnvelopeFixedCount);
+            parameters[ControlOpSignatures.EnvelopeSampleCount] = CurveSampleCount;
+            for (int index = 0; index < CurveSampleCount; index++)
+                parameters[ControlOpSignatures.EnvelopeFixedCount + index] =
+                    shape.Curve.Evaluate((float)index / (CurveSampleCount - 1));
+            return true;
         }
     }
 
-    [Serializable]
-    [Node("Signals/Generators/Vector3", null, "Direction With Length")]
-    public sealed class DirectionWithLengthNode : ControlRuntimeNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.DirectionWithLength;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
+    // ---- Event to event ------------------------------------------------------------------
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            context.AddInputPort<Vector3>("Direction").WithDefaultValue(Vector3.forward).Build();
-            context.AddInputPort<float>("Length").WithDefaultValue(1f).Build();
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
+    [Serializable, Node("Signals/Events", null, "Merge"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class MergeNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Merge; }
+
+    [Serializable, Node("Signals/Events", null, "Filter"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class FilterNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Filter; }
+
+    [Serializable, Node("Signals/Events", null, "Every Nth"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class EveryNthNode : ControlOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.EveryNth;
+        protected override Type ParameterOptionType(string parameter) => typeof(int);
     }
 
-    [Serializable]
-    [Node("Signals/Generators/Vector2", null, "Oscillator")]
-    public sealed class Vector2OscillatorNode : ControlRuntimeNode
+    [Serializable, Node("Signals/Events", null, "Probability"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ProbabilityNode : ControlOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Oscillator;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
-
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
-        {
-            context.AddOption<float>("Phase Offset").WithDefaultValue(0f).Build();
-        }
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            context.AddInputPort<float>("Frequency").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Amplitude").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Excitation").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Phase").WithDefaultValue(0f).Build();
-            context.AddOutputPort<Vector2>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
-        {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            operation.ParameterA = ReadOption("Phase Offset", 0f);
-            return operation;
-        }
+        public override ControlOpcode Opcode => ControlOpcode.Probability;
+        protected override Type ParameterOptionType(string parameter) => parameter == "Seed" ? typeof(int) : typeof(float);
     }
 
-    [Serializable]
-    [Node("Signals/Generators/Vector3", null, "Oscillator")]
-    public sealed class Vector3OscillatorNode : ControlRuntimeNode
+    [Serializable, Node("Signals/Events", null, "Delay Events"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class DelayEventsNode : ControlOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Oscillator;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
-
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
-        {
-            context.AddOption<float>("Y Phase").WithDefaultValue(1f).Build();
-            context.AddOption<float>("Z Phase").WithDefaultValue(2f).Build();
-        }
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            context.AddInputPort<float>("Frequency").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Amplitude").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Excitation").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Phase").WithDefaultValue(0f).Build();
-            context.AddOutputPort<Vector3>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
-        {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            operation.ParameterA = ReadOption("Y Phase", 1f);
-            operation.ParameterB = ReadOption("Z Phase", 2f);
-            return operation;
-        }
+        public override ControlOpcode Opcode => ControlOpcode.DelayEvents;
+        protected override Type ParameterOptionType(string parameter) => parameter == "Capacity" ? typeof(int) : typeof(float);
     }
 
-    [Serializable]
-    [Node("Signals/Generators/Vector2", null, "Brownian")]
-    public sealed class Vector2BrownianNode : BrownianNode
+    [Serializable, Node("Signals/Events", null, "Map Payload"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class MapPayloadNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.MapPayload; }
+
+    [Serializable, Node("Signals/Events", null, "Dispatch"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class DispatchNode : ControlOpNode
     {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector2Brownian;
-        public override ControlSignalType OutputType => ControlSignalType.Vector2;
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            DefineControlPorts<Vector2>(context);
-        }
-    }
-
-    [Serializable]
-    [Node("Signals/Generators/Vector3", null, "Brownian")]
-    public sealed class Vector3BrownianNode : BrownianNode
-    {
-        public override ControlOperationKind Kind => ControlOperationKind.Vector3Brownian;
-        public override ControlSignalType OutputType => ControlSignalType.Vector3;
-
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            DefineControlPorts<Vector3>(context);
-        }
-    }
-
-    [Serializable]
-    public abstract class BrownianNode : ControlRuntimeNode
-    {
-        protected override void OnDefineOptions(IOptionDefinitionContext context)
-        {
-            context.AddOption<float>("Seed").WithDefaultValue(1f).Build();
-            context.AddOption<int>("Octaves").WithDefaultValue(3).Build();
-            context.AddOption<float>("Persistence").WithDefaultValue(0.5f).Build();
-            context.AddOption<float>("Lacunarity").WithDefaultValue(2f).Build();
-        }
-
-        protected void DefineControlPorts<T>(IPortDefinitionContext context)
-        {
-            context.AddInputPort<float>("Amplitude").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Frequency").WithDefaultValue(1f).Build();
-            context.AddInputPort<float>("Excitation").WithDefaultValue(1f).Build();
-            context.AddOutputPort<T>(OutputName).WithCapacity(PortCapacity.Multi).Build();
-        }
-
-        public override ControlOperation CreateOperation(
-            int inputA, int inputB, int sourceIndex, int stateOffset, int integerStateOffset)
-        {
-            ControlOperation operation = base.CreateOperation(
-                inputA, inputB, sourceIndex, stateOffset, integerStateOffset);
-            operation.ParameterA = ReadOption("Seed", 1f);
-            operation.ParameterB = Mathf.Clamp(ReadOption("Octaves", 3), 1, 8);
-            operation.ParameterC = Mathf.Clamp01(ReadOption("Persistence", 0.5f));
-            operation.ParameterD = Mathf.Max(ReadOption("Lacunarity", 2f), 1f);
-            return operation;
-        }
+        public override ControlOpcode Opcode => ControlOpcode.Dispatch;
+        protected override Type ParameterOptionType(string parameter) =>
+            parameter == "Mode" ? typeof(ControlDispatchMode) : typeof(int);
     }
 }

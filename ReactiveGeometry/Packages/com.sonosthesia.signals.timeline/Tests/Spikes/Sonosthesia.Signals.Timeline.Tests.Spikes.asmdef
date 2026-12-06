@@ -1,0 +1,25 @@
+{
+  "name": "Sonosthesia.Signals.Timeline.Tests.Spikes",
+  "rootNamespace": "Sonosthesia.Signals.Timeline.Tests.Spikes",
+  "references": [
+    "Unity.Timeline",
+    "Unity.Timeline.Editor",
+    "Sonosthesia.Signals.Timeline.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

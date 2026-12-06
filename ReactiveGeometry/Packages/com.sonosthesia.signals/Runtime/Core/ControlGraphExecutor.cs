@@ -1,811 +1,311 @@
 using System;
-using UnityEngine;
 
 namespace Sonosthesia.Signals
 {
-    public sealed class ControlGraphExecutor
+    /// <summary>
+    /// Evaluates a <see cref="CompiledControlGraph"/>. All storage is
+    /// allocated in the constructor; <see cref="Evaluate"/> does not allocate.
+    /// </summary>
+    public sealed partial class ControlGraphExecutor
     {
         private readonly CompiledControlGraph _graph;
-        private readonly ControlValue[] _values;
-        private readonly byte[] _pulseStarted;
-        private readonly float[] _states;
-        private readonly int[] _integerStates;
-        private readonly int[] _pulseEnvelopeActiveVoices;
-        private readonly int[] _pulseEnvelopeStolenVoices;
-        private bool _stateValid;
+        private readonly ControlOp[] _operations;
+        private readonly int[] _operands;
+        private readonly int[] _results;
+        private readonly float[] _constants;
+        private readonly ControlEventPort[] _eventPorts;
+        private readonly int _capacity;
+
+        private readonly float[] _registers;
+        private readonly float[] _eventTimes;
+        private readonly float[] _eventPayloads;
+        private readonly int[] _eventCounts;
+        private readonly int[] _eventDropped;
+        private readonly bool[] _inputEventPort;
+        private readonly float[] _state;
+        private readonly double[] _doubleState;
+        private readonly int[] _intState;
+        private readonly int[] _activity;
+        private readonly int[] _counters;
+
+        private ControlTimeStep _step;
+        private bool _initialized;
+        private ControlDiscontinuity _pendingReset = ControlDiscontinuity.Initial;
 
         public ControlGraphExecutor(CompiledControlGraph graph)
         {
-            _graph = graph ?? throw new ArgumentNullException(nameof(graph));
-            _values = new ControlValue[Math.Max(1, graph.OperationCount)];
-            _pulseStarted = new byte[Math.Max(1, graph.OperationCount)];
-            _states = new float[Math.Max(1, Math.Max(
-                graph.TotalStateComponentCount,
-                graph.FloatStateCount))];
-            _integerStates = new int[Math.Max(1, graph.IntegerStateCount)];
-            _pulseEnvelopeActiveVoices = new int[Math.Max(1, graph.OperationCount)];
-            _pulseEnvelopeStolenVoices = new int[Math.Max(1, graph.OperationCount)];
+            _graph = graph ? graph : throw new ArgumentNullException(nameof(graph));
+            if (graph.FormatVersion != CompiledControlGraph.CurrentFormatVersion)
+                throw new InvalidOperationException(
+                    $"Compiled control graph '{graph.name}' has format version {graph.FormatVersion}; " +
+                    $"version {CompiledControlGraph.CurrentFormatVersion} is required. Reimport the graph.");
+
+            _operations = graph.Operations;
+            _operands = graph.Operands;
+            _results = graph.Results;
+            _constants = graph.Constants;
+            _eventPorts = graph.EventPorts;
+            _capacity = Math.Max(1, graph.EventCapacity);
+
+            _registers = (float[])graph.InitialRegisters.Clone();
+            _eventTimes = new float[_eventPorts.Length * _capacity];
+            _eventPayloads = new float[graph.EventPayloadCount];
+            _eventCounts = new int[_eventPorts.Length];
+            _eventDropped = new int[_eventPorts.Length];
+            _inputEventPort = new bool[_eventPorts.Length];
+            for (int index = 0; index < graph.InputCount; index++)
+            {
+                ControlGraphInput input = graph.GetInput(index);
+                if (input.Kind == ControlSignalKind.Event)
+                    _inputEventPort[input.Location] = true;
+            }
+            _state = new float[graph.StateCount];
+            _doubleState = new double[graph.DoubleStateCount];
+            _intState = new int[graph.IntStateCount];
+            _activity = new int[_operations.Length];
+            _counters = new int[_operations.Length];
         }
 
-        public int OperationCount => _graph.OperationCount;
+        public CompiledControlGraph Graph => _graph;
+        public int EvaluationCount { get; private set; }
+        public ControlDiscontinuity LastResetReason { get; private set; }
+        public double LastTime => _step.Time;
+        public ControlTimeStep LastStep => _step;
+
+        /// <summary>Forces state to reset on the next evaluation.</summary>
+        public void Reset(ControlDiscontinuity reason = ControlDiscontinuity.Reset)
+        {
+            _pendingReset = reason;
+        }
+
+        // ---- Inputs -------------------------------------------------------
+
+        /// <summary>Writable registers of a continuous graph input.</summary>
+        public Span<float> InputRegisters(int inputIndex)
+        {
+            ControlGraphInput input = _graph.GetInput(inputIndex);
+            if (input.Kind != ControlSignalKind.Continuous)
+                throw new InvalidOperationException($"Input '{input.Name}' is not continuous.");
+            return _registers.AsSpan(input.Location, ControlValueTypes.Width(input.ValueType));
+        }
+
+        public void SetInput<T>(int inputIndex, in T value) where T : unmanaged
+        {
+            ControlValueTypes.Write(value, InputRegisters(inputIndex));
+        }
+
+        /// <summary>Restores every continuous input to its type default and clears input events.</summary>
+        public void ClearInputs()
+        {
+            for (int index = 0; index < _graph.InputCount; index++)
+            {
+                ControlGraphInput input = _graph.GetInput(index);
+                if (input.Kind == ControlSignalKind.Continuous)
+                    ControlValueTypes.Get(input.ValueType).Default.CopyTo(_registers.AsSpan(input.Location));
+                else
+                    _eventCounts[input.Location] = 0;
+            }
+        }
+
+        public void ClearInputEvents()
+        {
+            for (int index = 0; index < _eventCounts.Length; index++)
+            {
+                if (_inputEventPort[index])
+                    _eventCounts[index] = 0;
+            }
+        }
+
+        /// <summary>Adds an event to an event graph input; returns false if it was dropped.</summary>
+        public bool AddInputEvent(int inputIndex, float timeOffset, ReadOnlySpan<float> payload)
+        {
+            ControlGraphInput input = _graph.GetInput(inputIndex);
+            if (input.Kind != ControlSignalKind.Event)
+                throw new InvalidOperationException($"Input '{input.Name}' is not an event input.");
+            return AddEvent(input.Location, timeOffset, payload);
+        }
+
+        public bool AddInputEvent<T>(int inputIndex, float timeOffset, in T payload) where T : unmanaged
+        {
+            Span<float> buffer = stackalloc float[ControlValueType.MaximumWidth];
+            ControlGraphInput input = _graph.GetInput(inputIndex);
+            int width = ControlValueTypes.Width(input.ValueType);
+            ControlValueTypes.Write(payload, buffer);
+            return AddInputEvent(inputIndex, timeOffset, buffer.Slice(0, width));
+        }
+
+        // ---- Evaluation ---------------------------------------------------
+
+        public void Evaluate(in ControlFrameHeader header)
+        {
+            ControlFrameHeader effective = header;
+            if (!_initialized || _pendingReset != ControlDiscontinuity.None)
+            {
+                ControlDiscontinuity reason = header.Discontinuity != ControlDiscontinuity.None
+                    ? header.Discontinuity
+                    : _pendingReset != ControlDiscontinuity.None ? _pendingReset : ControlDiscontinuity.Initial;
+                effective = new ControlFrameHeader(header.Time, header.DeltaTime, header.Direction, reason);
+                _pendingReset = ControlDiscontinuity.None;
+                _initialized = true;
+            }
+
+            _step = ControlTimeStep.From(effective);
+            if (_step.Reset)
+            {
+                LastResetReason = _step.Reason;
+                ResetState();
+            }
+
+            for (int index = 0; index < _eventCounts.Length; index++)
+            {
+                if (!_inputEventPort[index])
+                    _eventCounts[index] = 0;
+            }
+
+            for (int index = 0; index < _operations.Length; index++)
+                Execute(index, ref _operations[index]);
+            EvaluationCount++;
+        }
+
+        private void ResetState()
+        {
+            Array.Clear(_state, 0, _state.Length);
+            Array.Clear(_doubleState, 0, _doubleState.Length);
+            Array.Clear(_intState, 0, _intState.Length);
+            Array.Clear(_activity, 0, _activity.Length);
+        }
+
+        // ---- Outputs ------------------------------------------------------
+
         public int OutputCount => _graph.OutputCount;
 
-        public void Reset()
-        {
-            Array.Clear(_states, 0, _states.Length);
-            Array.Clear(_integerStates, 0, _integerStates.Length);
-            Array.Clear(_pulseStarted, 0, _pulseStarted.Length);
-            Array.Clear(_pulseEnvelopeActiveVoices, 0, _pulseEnvelopeActiveVoices.Length);
-            Array.Clear(_pulseEnvelopeStolenVoices, 0, _pulseEnvelopeStolenVoices.Length);
-            for (int operationIndex = 0; operationIndex < _graph.OperationCount; operationIndex++)
-                ResetPulseEnvelope(_graph.GetOperation(operationIndex));
-            _stateValid = false;
-        }
+        public ReadOnlySpan<float> ReadRegisters(int location, int width) =>
+            new(_registers, location, width);
 
-        public void Evaluate(in ControlSignalFrame frame)
+        public ReadOnlySpan<float> GetOutputValue(int outputIndex)
         {
-            bool resetState = !_stateValid || frame.IsDiscontinuous;
-            if (resetState)
-            {
-                Reset();
-                _stateValid = true;
-            }
-
-            for (int index = 0; index < _graph.OperationCount; index++)
-            {
-                ControlOperation operation = _graph.GetOperation(index);
-                _values[index] = EvaluateOperation(index, operation, frame, resetState);
-            }
-        }
-
-        public bool TryGetOutput(int outputIndex, out float value, out ControlPulse pulse)
-        {
-            pulse = default;
-            if (!TryGetOutputValue(outputIndex, ControlSignalType.Continuous, out ControlValue result)
-                && !TryGetOutputValue(outputIndex, ControlSignalType.Pulse, out result))
-            {
-                value = 0f;
-                return false;
-            }
-            value = result.X;
             ControlGraphOutput output = _graph.GetOutput(outputIndex);
-            pulse = new ControlPulse(result.X, result.Y, _pulseStarted[output.OperationIndex] != 0);
-            return true;
+            if (output.Kind != ControlSignalKind.Continuous)
+                throw new InvalidOperationException($"Output '{output.Name}' is not continuous.");
+            return ReadRegisters(output.Location, ControlValueTypes.Width(output.ValueType));
         }
 
-        public bool TryGetOutput(int outputIndex, out Vector2 value)
-        {
-            if (!TryGetOutputValue(outputIndex, ControlSignalType.Vector2, out ControlValue result))
-            {
-                value = default;
-                return false;
-            }
-            value = ControlValue.ToVector2(result);
-            return true;
-        }
+        public T GetOutput<T>(int outputIndex) where T : unmanaged =>
+            ControlValueTypes.Read<T>(GetOutputValue(outputIndex));
 
-        public bool TryGetOutput(int outputIndex, out Vector3 value)
-        {
-            if (!TryGetOutputValue(outputIndex, ControlSignalType.Vector3, out ControlValue result))
-            {
-                value = default;
-                return false;
-            }
-            value = ControlValue.ToVector3(result);
-            return true;
-        }
+        public float GetFloat(int outputIndex) => GetOutputValue(outputIndex)[0];
 
-        public bool TryGetOutput(int outputIndex, out Color value)
-        {
-            if (!TryGetOutputValue(outputIndex, ControlSignalType.Color, out ControlValue result))
-            {
-                value = default;
-                return false;
-            }
-            value = ControlValue.ToColor(result);
-            return true;
-        }
+        public bool TryGetOutputIndex(string name, out int index) => _graph.TryGetOutputIndex(name, out index);
 
-        public bool TryGetPulseEnvelopeDebug(
-            int outputIndex,
-            out PulseEnvelopeDebugInfo debug)
+        public int GetOutputEventCount(int outputIndex)
         {
-            debug = default;
-            if ((uint)outputIndex >= (uint)_graph.OutputCount)
-                return false;
             ControlGraphOutput output = _graph.GetOutput(outputIndex);
-            if ((uint)output.OperationIndex >= (uint)_graph.OperationCount)
-                return false;
-            ControlOperation operation = _graph.GetOperation(output.OperationIndex);
-            if (operation.Kind != ControlOperationKind.PulseEnvelope)
-                return false;
-
-            int maximumVoices = Mathf.Clamp(
-                operation.PulseEnvelope?.MaximumVoices ?? 0,
-                1,
-                operation.StateComponentCount / 2);
-            float lastTrigger = -1f;
-            for (int voice = 0; voice < maximumVoices; voice++)
-            {
-                float trigger = _states[
-                    operation.StateOffset + voice * 2];
-                lastTrigger = Mathf.Max(lastTrigger, trigger);
-            }
-            debug = new PulseEnvelopeDebugInfo(
-                _pulseEnvelopeActiveVoices[output.OperationIndex],
-                _pulseEnvelopeStolenVoices[output.OperationIndex],
-                lastTrigger,
-                _values[output.OperationIndex].X);
-            return true;
+            return output.Kind == ControlSignalKind.Event ? _eventCounts[output.Location] : 0;
         }
 
-        private bool TryGetOutputValue(
-            int outputIndex,
-            ControlSignalType type,
-            out ControlValue value)
+        public ReadOnlySpan<float> GetOutputEvent(int outputIndex, int eventIndex, out float timeOffset)
         {
-            value = default;
-            if ((uint)outputIndex >= (uint)_graph.OutputCount)
-                return false;
             ControlGraphOutput output = _graph.GetOutput(outputIndex);
-            if (output.Type != type || (uint)output.OperationIndex >= (uint)_values.Length)
-                return false;
-            value = _values[output.OperationIndex];
-            return true;
+            if (output.Kind != ControlSignalKind.Event)
+                throw new InvalidOperationException($"Output '{output.Name}' is not an event output.");
+            return EventPayload(output.Location, eventIndex, out timeOffset);
         }
 
-        private ControlValue EvaluateOperation(
-            int outputIndex,
-            ControlOperation operation,
-            in ControlSignalFrame frame,
-            bool resetState)
+        public int EventCount(int port) => port >= 0 ? _eventCounts[port] : 0;
+
+        public ReadOnlySpan<float> EventPayload(int port, int index, out float timeOffset)
         {
-            ControlValue a = InputValue(operation.InputA);
-            ControlValue b = InputValue(operation.InputB);
-            ControlValue c = InputValue(operation.InputC);
-            ControlValue d = InputValue(operation.InputD);
-            _pulseStarted[outputIndex] = 0;
+            if ((uint)index >= (uint)_eventCounts[port])
+                throw new ArgumentOutOfRangeException(nameof(index));
+            timeOffset = _eventTimes[port * _capacity + index];
+            ControlEventPort info = _eventPorts[port];
+            return new ReadOnlySpan<float>(_eventPayloads, info.PayloadOffset + index * info.Width, info.Width);
+        }
 
-            switch (operation.Kind)
+        // ---- Diagnostics --------------------------------------------------
+
+        /// <summary>Events dropped on a port because its buffer was full, since creation.</summary>
+        public int GetDroppedEvents(int port) => _eventDropped[port];
+
+        public int GetOutputDroppedEvents(int outputIndex)
+        {
+            ControlGraphOutput output = _graph.GetOutput(outputIndex);
+            return output.Kind == ControlSignalKind.Event ? _eventDropped[output.Location] : 0;
+        }
+
+        public int TotalDroppedEvents
+        {
+            get
             {
-                case ControlOperationKind.ContinuousSource:
-                    return Read(frame.ContinuousValues, frame.ContinuousAvailable, operation.SourceIndex);
-                case ControlOperationKind.Constant:
-                    return operation.ParameterA;
-                case ControlOperationKind.Add:
-                    return a.X + b.X;
-                case ControlOperationKind.Multiply:
-                    return a.X * b.X;
-                case ControlOperationKind.Clamp:
-                    return Mathf.Clamp(a.X, operation.ParameterA, operation.ParameterB);
-                case ControlOperationKind.Remap:
-                    return Remap(a.X, operation.ParameterA, operation.ParameterB,
-                        operation.ParameterC, operation.ParameterD);
-                case ControlOperationKind.Smoothstep:
-                    return Mathf.SmoothStep(operation.ParameterA, operation.ParameterB, a.X);
-                case ControlOperationKind.LowPass:
-                    return EvaluateLowPass(operation, a.X, frame.DeltaTime, resetState);
-                case ControlOperationKind.AttackRelease:
-                    return EvaluateAttackRelease(operation, a.X, frame.DeltaTime, resetState);
-                case ControlOperationKind.Slew:
-                    return EvaluateSlew(operation, a.X, frame.DeltaTime, resetState);
-                case ControlOperationKind.Delay:
-                    return EvaluateDelay(operation, a.X, frame.DeltaTime, resetState);
-                case ControlOperationKind.Subtract:
-                    return a.X - b.X;
-                case ControlOperationKind.Divide:
-                    return b.X == 0f ? operation.ParameterA : a.X / b.X;
-                case ControlOperationKind.Invert:
-                    return 1f - a.X;
-                case ControlOperationKind.Minimum:
-                    return Mathf.Min(a.X, b.X);
-                case ControlOperationKind.Maximum:
-                    return Mathf.Max(a.X, b.X);
-                case ControlOperationKind.Mix:
-                    return Mathf.Lerp(a.X, b.X, Mathf.Clamp01(operation.ParameterA));
-                case ControlOperationKind.Threshold:
-                    return EvaluateThreshold(operation, a.X, resetState);
-                case ControlOperationKind.SampleAndHold:
-                    return EvaluateSampleAndHold(operation, a.X, PulseStarted(operation.InputB), resetState);
-                case ControlOperationKind.PulseStrengthSource:
-                    _pulseStarted[outputIndex] = Read(frame.PulseStarted, operation.SourceIndex);
-                    return new ControlValue(
-                        ReadFloat(frame.PulseStrengths, operation.SourceIndex),
-                        ReadFloat(frame.PulseMagnitudes, operation.SourceIndex));
-                case ControlOperationKind.PulseMagnitudeSource:
-                    _pulseStarted[outputIndex] = Read(frame.PulseStarted, operation.SourceIndex);
-                    return new ControlValue(
-                        ReadFloat(frame.PulseStrengths, operation.SourceIndex),
-                        ReadFloat(frame.PulseMagnitudes, operation.SourceIndex));
-                case ControlOperationKind.PulseStartedSource:
-                    _pulseStarted[outputIndex] = Read(frame.PulseStarted, operation.SourceIndex);
-                    return new ControlValue(
-                        ReadFloat(frame.PulseStrengths, operation.SourceIndex),
-                        ReadFloat(frame.PulseMagnitudes, operation.SourceIndex));
-                case ControlOperationKind.PulseDecay:
-                    return EvaluatePulseDecay(operation, a.X, PulseStarted(operation.InputB),
-                        frame.DeltaTime, resetState, outputIndex);
-                case ControlOperationKind.PulseEnvelope:
-                    return EvaluatePulseEnvelope(
-                        outputIndex,
-                        operation,
-                        a,
-                        PulseStarted(operation.InputA),
-                        frame.TimelineTime);
-                case ControlOperationKind.PulseMerge:
-                    _pulseStarted[outputIndex] =
-                        (byte)(PulseStarted(operation.InputA) | PulseStarted(operation.InputB));
-                    return new ControlValue(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y));
-
-                case ControlOperationKind.Vector2Constant:
-                    return new ControlValue(operation.ParameterA, operation.ParameterB);
-                case ControlOperationKind.Vector2Add:
-                    return new ControlValue(a.X + b.X, a.Y + b.Y);
-                case ControlOperationKind.Vector2Subtract:
-                    return new ControlValue(a.X - b.X, a.Y - b.Y);
-                case ControlOperationKind.Vector2Scale:
-                    return new ControlValue(a.X * b.X, a.Y * b.X);
-                case ControlOperationKind.Vector2Normalize:
-                    return ControlValue.From(NormalizeSafe(ControlValue.ToVector2(a)));
-                case ControlOperationKind.Vector2Lerp:
-                    return ControlValue.From(Vector2.Lerp(
-                        ControlValue.ToVector2(a), ControlValue.ToVector2(b),
-                        Mathf.Clamp01(c.X)));
-                case ControlOperationKind.Vector2Length:
-                    return ControlValue.ToVector2(a).magnitude;
-                case ControlOperationKind.Vector2FromScalars:
-                    return new ControlValue(a.X, b.X);
-                case ControlOperationKind.Polar:
-                    {
-                        float angle = a.X * (operation.ParameterA != 0f ? Mathf.Deg2Rad : 1f);
-                        return new ControlValue(
-                            Mathf.Cos(angle) * b.X,
-                            Mathf.Sin(angle) * b.X);
-                    }
-
-                case ControlOperationKind.Vector3Constant:
-                    return new ControlValue(
-                        operation.ParameterA, operation.ParameterB, operation.ParameterC);
-                case ControlOperationKind.Vector3Add:
-                    return ControlValue.From(ControlValue.ToVector3(a) + ControlValue.ToVector3(b));
-                case ControlOperationKind.Vector3Subtract:
-                    return ControlValue.From(ControlValue.ToVector3(a) - ControlValue.ToVector3(b));
-                case ControlOperationKind.Vector3Scale:
-                    return ControlValue.From(ControlValue.ToVector3(a) * b.X);
-                case ControlOperationKind.Vector3Normalize:
-                    return ControlValue.From(NormalizeSafe(ControlValue.ToVector3(a)));
-                case ControlOperationKind.Vector3Lerp:
-                    return ControlValue.From(Vector3.Lerp(
-                        ControlValue.ToVector3(a), ControlValue.ToVector3(b),
-                        Mathf.Clamp01(c.X)));
-                case ControlOperationKind.Vector3Length:
-                    return ControlValue.ToVector3(a).magnitude;
-                case ControlOperationKind.Vector3FromScalars:
-                    return new ControlValue(a.X, b.X, c.X);
-                case ControlOperationKind.Cylindrical:
-                    {
-                        float angle = a.X * (operation.ParameterA != 0f ? Mathf.Deg2Rad : 1f);
-                        return new ControlValue(
-                            Mathf.Cos(angle) * b.X,
-                            c.X,
-                            Mathf.Sin(angle) * b.X);
-                    }
-                case ControlOperationKind.Spherical:
-                    {
-                        float azimuth = a.X * (operation.ParameterA != 0f ? Mathf.Deg2Rad : 1f);
-                        float elevation = b.X * (operation.ParameterA != 0f ? Mathf.Deg2Rad : 1f);
-                        return new ControlValue(
-                            Mathf.Cos(elevation) * Mathf.Cos(azimuth) * c.X,
-                            Mathf.Sin(elevation) * c.X,
-                            Mathf.Cos(elevation) * Mathf.Sin(azimuth) * c.X);
-                    }
-                case ControlOperationKind.DirectionWithLength:
-                    return ControlValue.From(NormalizeSafe(ControlValue.ToVector3(a)) * b.X);
-                case ControlOperationKind.Vector2Oscillator:
-                    return Oscillator2(frame.TimelineTime, a.X, b.X, c.X, d.X, operation);
-                case ControlOperationKind.Vector3Oscillator:
-                    return Oscillator3(frame.TimelineTime, a.X, b.X, c.X, d.X, operation);
-                case ControlOperationKind.Vector2Brownian:
-                    return Brownian2(frame.TimelineTime, a.X, b.X, c.X, operation);
-                case ControlOperationKind.Vector3Brownian:
-                    return Brownian3(frame.TimelineTime, a.X, b.X, c.X, operation);
-
-                case ControlOperationKind.ColorConstant:
-                    return ControlValue.From(operation.ParameterColorA);
-                case ControlOperationKind.ColorLerp:
-                    return ControlValue.From(Color.Lerp(
-                        ControlValue.ToColor(a), ControlValue.ToColor(b),
-                        Mathf.Clamp01(c.X)));
-                case ControlOperationKind.ColorMultiplyScalar:
-                    return ScaleColor(a, b.X);
-                case ControlOperationKind.ColorMultiply:
-                    return new ControlValue(a.X * b.X, a.Y * b.Y, a.Z * b.Z, a.W * b.W);
-                case ControlOperationKind.HsvToColor:
-                    return ControlValue.From(Color.HSVToRGB(
-                        Mathf.Repeat(a.X, 1f), Mathf.Clamp01(b.X), Mathf.Clamp01(c.X), true));
-                case ControlOperationKind.ColorToHsv:
-                    {
-                        Color color = ControlValue.ToColor(a);
-                        Color.RGBToHSV(color, out float hue, out float saturation, out float value);
-                        return new ControlValue(hue, saturation, value, color.a);
-                    }
-                case ControlOperationKind.Gradient:
-                    return ControlValue.From(EvaluateGradient(operation.Gradient, a.X));
-                case ControlOperationKind.Palette:
-                    return ControlValue.From(EvaluatePalette(operation.Palette, a.X));
-                case ControlOperationKind.ColorTint:
-                    return ColorTint(a, operation.ParameterColorA, b.X);
-                default:
-                    throw new InvalidOperationException($"Unsupported control operation {operation.Kind}.");
+                int total = 0;
+                for (int index = 0; index < _eventDropped.Length; index++)
+                    total += _eventDropped[index];
+                return total;
             }
         }
 
-        private float EvaluateLowPass(ControlOperation operation, float input, double deltaTime, bool resetState)
+        /// <summary>Operation-specific activity, such as active envelope voices.</summary>
+        public int GetOperationActivity(int operationIndex) => _activity[operationIndex];
+
+        /// <summary>Operation-specific cumulative counter, such as stolen envelope voices.</summary>
+        public int GetOperationCounter(int operationIndex) => _counters[operationIndex];
+
+        public int FindOperation(ControlOpcode opcode, int occurrence = 0)
         {
-            if (resetState)
+            for (int index = 0; index < _operations.Length; index++)
             {
-                _states[operation.StateOffset] = input;
-                return input;
-            }
-            float alpha = 1f - Mathf.Exp(-(float)deltaTime / Mathf.Max(operation.ParameterA, 0.0001f));
-            float value = Mathf.Lerp(_states[operation.StateOffset], input, alpha);
-            _states[operation.StateOffset] = value;
-            return value;
-        }
-
-        private float EvaluateAttackRelease(ControlOperation operation, float input, double deltaTime, bool resetState)
-        {
-            if (resetState)
-            {
-                _states[operation.StateOffset] = input;
-                return input;
-            }
-            float previous = _states[operation.StateOffset];
-            float time = input >= previous ? operation.ParameterA : operation.ParameterB;
-            float value = Mathf.Lerp(previous, input,
-                1f - Mathf.Exp(-(float)deltaTime / Mathf.Max(time, 0.0001f)));
-            _states[operation.StateOffset] = value;
-            return value;
-        }
-
-        private float EvaluateSlew(ControlOperation operation, float input, double deltaTime, bool resetState)
-        {
-            if (resetState)
-            {
-                _states[operation.StateOffset] = input;
-                return input;
-            }
-            float previous = _states[operation.StateOffset];
-            float maxDelta = Mathf.Max(operation.ParameterA, 0f) * (float)deltaTime;
-            float value = previous + Mathf.Clamp(input - previous, -maxDelta, maxDelta);
-            _states[operation.StateOffset] = value;
-            return value;
-        }
-
-        private float EvaluateDelay(ControlOperation operation, float input, double deltaTime, bool resetState)
-        {
-            int capacity = Mathf.Max(2, operation.DelayCapacity);
-            int stateIndex = operation.StateOffset;
-            int integerIndex = Mathf.Max(operation.InputB, 0);
-            if (resetState)
-            {
-                for (int index = 0; index < capacity; index++)
-                    _states[stateIndex + index] = input;
-                _integerStates[integerIndex] = 0;
-                return input;
-            }
-            int delaySamples = Mathf.Clamp(
-                Mathf.RoundToInt(operation.ParameterA / Mathf.Max((float)deltaTime, 0.0001f)),
-                0,
-                capacity - 1);
-            int write = _integerStates[integerIndex] % capacity;
-            _states[stateIndex + write] = input;
-            float result = _states[stateIndex + (write - delaySamples + capacity) % capacity];
-            _integerStates[integerIndex] = (write + 1) % capacity;
-            return result;
-        }
-
-        private float EvaluateThreshold(ControlOperation operation, float input, bool resetState)
-        {
-            if (resetState)
-                _states[operation.StateOffset] = input >= operation.ParameterA ? 1f : 0f;
-            else if (_states[operation.StateOffset] > 0.5f)
-            {
-                if (input <= operation.ParameterA - operation.ParameterB)
-                    _states[operation.StateOffset] = 0f;
-            }
-            else if (input >= operation.ParameterA + operation.ParameterB)
-                _states[operation.StateOffset] = 1f;
-            return _states[operation.StateOffset];
-        }
-
-        private float EvaluateSampleAndHold(ControlOperation operation, float input, byte started, bool resetState)
-        {
-            if (resetState || started != 0)
-                _states[operation.StateOffset] = input;
-            return _states[operation.StateOffset];
-        }
-
-        private float EvaluatePulseDecay(
-            ControlOperation operation,
-            float input,
-            byte started,
-            double deltaTime,
-            bool resetState,
-            int outputIndex)
-        {
-            if (started != 0 || resetState)
-                _states[operation.StateOffset] = input;
-            else
-                _states[operation.StateOffset] = Mathf.Max(
-                    0f, _states[operation.StateOffset] -
-                    Mathf.Max(0f, operation.ParameterA) * (float)deltaTime);
-            _pulseStarted[outputIndex] = started;
-            return _states[operation.StateOffset];
-        }
-
-        private float EvaluatePulseEnvelope(
-            int outputIndex,
-            in ControlOperation operation,
-            in ControlValue pulse,
-            byte started,
-            double timelineTime)
-        {
-            PulseEnvelopeRuntimeData envelope = operation.PulseEnvelope;
-            if (envelope == null)
-                return 0f;
-
-            int maximumVoices = Mathf.Clamp(
-                envelope.MaximumVoices,
-                1,
-                operation.StateComponentCount / 2);
-            float merged = 0f;
-            int activeVoices = 0;
-            int stateOffset = operation.StateOffset;
-
-            for (int voice = 0; voice < maximumVoices; voice++)
-            {
-                int voiceOffset = stateOffset + voice * 2;
-                if (!IsPulseEnvelopeVoiceActive(
-                        envelope,
-                        _states[voiceOffset],
-                        timelineTime))
-                    _states[voiceOffset] = -1f;
-            }
-
-            if (started != 0)
-            {
-                int targetVoice = FindInactivePulseEnvelopeVoice(stateOffset, maximumVoices);
-                if (targetVoice < 0)
-                {
-                    targetVoice = FindOldestPulseEnvelopeVoice(stateOffset, maximumVoices);
-                    _pulseEnvelopeStolenVoices[outputIndex]++;
-                }
-                int voiceOffset = stateOffset + targetVoice * 2;
-                _states[voiceOffset] = (float)timelineTime;
-                _states[voiceOffset + 1] = ResolvePulseEnvelopeScale(envelope.Scale, pulse);
-            }
-
-            for (int voice = 0; voice < maximumVoices; voice++)
-            {
-                int voiceOffset = stateOffset + voice * 2;
-                float triggerTime = _states[voiceOffset];
-                if (!IsPulseEnvelopeVoiceActive(envelope, triggerTime, timelineTime))
-                    continue;
-
-                float elapsed = Mathf.Max(0f, (float)(timelineTime - triggerTime));
-                float voiceValue = EvaluatePulseEnvelopeValue(envelope, elapsed)
-                    * _states[voiceOffset + 1];
-                if (envelope.Overlap == PulseEnvelopeOverlap.Add)
-                    merged += voiceValue;
-                else
-                    merged = Mathf.Max(merged, voiceValue);
-                activeVoices++;
-            }
-
-            _pulseEnvelopeActiveVoices[outputIndex] = activeVoices;
-            return merged;
-        }
-
-        private void ResetPulseEnvelope(in ControlOperation operation)
-        {
-            if (operation.Kind != ControlOperationKind.PulseEnvelope)
-                return;
-            for (int component = operation.StateOffset;
-                 component < operation.StateOffset + operation.StateComponentCount;
-                 component += 2)
-            {
-                _states[component] = -1f;
-            }
-        }
-
-        private static bool IsPulseEnvelopeVoiceActive(
-            PulseEnvelopeRuntimeData envelope,
-            float triggerTime,
-            double timelineTime)
-        {
-            if (triggerTime < 0f || timelineTime < triggerTime)
-                return false;
-            return timelineTime - triggerTime <
-                   GetPulseEnvelopeDuration(envelope);
-        }
-
-        private static float GetPulseEnvelopeDuration(PulseEnvelopeRuntimeData envelope)
-        {
-            return envelope.Mode == PulseEnvelopeMode.CustomCurve
-                ? envelope.Duration
-                : envelope.Attack + envelope.Decay + envelope.Sustain + envelope.Release;
-        }
-
-        private int FindInactivePulseEnvelopeVoice(int stateOffset, int maximumVoices)
-        {
-            for (int voice = 0; voice < maximumVoices; voice++)
-            {
-                if (_states[stateOffset + voice * 2] < 0f)
-                    return voice;
+                if (_operations[index].Opcode == (ushort)opcode && occurrence-- == 0)
+                    return index;
             }
             return -1;
         }
 
-        private int FindOldestPulseEnvelopeVoice(int stateOffset, int maximumVoices)
+        // ---- Event buffers ------------------------------------------------
+
+        /// <summary>
+        /// Inserts an event in time order. When the buffer is full the
+        /// earliest events are kept and the drop counter is incremented.
+        /// </summary>
+        private bool AddEvent(int port, float timeOffset, ReadOnlySpan<float> payload)
         {
-            int oldest = 0;
-            float oldestTime = _states[stateOffset];
-            for (int voice = 1; voice < maximumVoices; voice++)
+            int count = _eventCounts[port];
+            int timeBase = port * _capacity;
+            ControlEventPort info = _eventPorts[port];
+            int width = info.Width;
+
+            int position = count;
+            while (position > 0 && _eventTimes[timeBase + position - 1] > timeOffset)
+                position--;
+
+            if (count == _capacity)
             {
-                float triggerTime = _states[stateOffset + voice * 2];
-                if (triggerTime < oldestTime)
-                {
-                    oldest = voice;
-                    oldestTime = triggerTime;
-                }
+                _eventDropped[port]++;
+                if (position == count)
+                    return false;
+                count--; // drop the latest event to make room
             }
-            return oldest;
-        }
 
-        private static float ResolvePulseEnvelopeScale(
-            PulseEnvelopeScale scale,
-            in ControlValue pulse)
-        {
-            float result = scale == PulseEnvelopeScale.Strength
-                ? pulse.X
-                : scale == PulseEnvelopeScale.Magnitude ? pulse.Y : 1f;
-            return float.IsFinite(result) ? Mathf.Max(0f, result) : 0f;
-        }
-
-        private static float EvaluatePulseEnvelopeValue(
-            PulseEnvelopeRuntimeData envelope,
-            float elapsed)
-        {
-            if (envelope.Mode == PulseEnvelopeMode.CustomCurve)
-                return EvaluatePulseEnvelopeCurve(envelope, elapsed);
-
-            if (envelope.Attack > 0f && elapsed < envelope.Attack)
-                return elapsed / envelope.Attack;
-            elapsed -= envelope.Attack;
-            if (envelope.Decay > 0f && elapsed < envelope.Decay)
-                return Mathf.Lerp(
-                    1f,
-                    envelope.SustainLevel,
-                    elapsed / envelope.Decay);
-            elapsed -= envelope.Decay;
-            if (elapsed < envelope.Sustain)
-                return envelope.SustainLevel;
-            elapsed -= envelope.Sustain;
-            if (envelope.Release > 0f && elapsed < envelope.Release)
-                return envelope.SustainLevel * (1f - elapsed / envelope.Release);
-            return 0f;
-        }
-
-        private static float EvaluatePulseEnvelopeCurve(
-            PulseEnvelopeRuntimeData envelope,
-            float elapsed)
-        {
-            float[] samples = envelope.CurveSamples;
-            if (samples == null || samples.Length == 0 || envelope.Duration <= 0f)
-                return 0f;
-            if (samples.Length == 1)
-                return samples[0];
-
-            float position = Mathf.Clamp01(elapsed / envelope.Duration)
-                * (samples.Length - 1);
-            int left = Mathf.FloorToInt(position);
-            if (left >= samples.Length - 1)
-                return samples[samples.Length - 1];
-            return Mathf.Lerp(samples[left], samples[left + 1], position - left);
-        }
-
-        private ControlValue InputValue(int index)
-        {
-            return index >= 0 && index < _values.Length ? _values[index] : default;
-        }
-
-        private byte PulseStarted(int operationIndex)
-        {
-            return operationIndex >= 0 && operationIndex < _pulseStarted.Length
-                ? _pulseStarted[operationIndex]
-                : (byte)0;
-        }
-
-        private static ControlValue ScaleColor(ControlValue color, float scale)
-        {
-            return new ControlValue(color.X * scale, color.Y * scale, color.Z * scale, color.W);
-        }
-
-        private static ControlValue ColorTint(ControlValue color, Color tint, float strength)
-        {
-            float amount = Mathf.Clamp01(strength);
-            return ControlValue.From(Color.Lerp(
-                ControlValue.ToColor(color),
-                tint,
-                amount));
-        }
-
-        private static Color EvaluatePalette(Color[] palette, float time)
-        {
-            if (palette == null || palette.Length == 0)
-                return Color.clear;
-            float scaled = Mathf.Repeat(time, 1f) * (palette.Length - 1);
-            int index = Mathf.FloorToInt(scaled);
-            int next = Mathf.Min(index + 1, palette.Length - 1);
-            return Color.Lerp(palette[index], palette[next], scaled - index);
-        }
-
-        private static Color EvaluateGradient(GradientRuntimeData gradient, float time)
-        {
-            if (gradient?.Keys == null || gradient.Keys.Length == 0)
-                return Color.clear;
-            if (gradient.Keys.Length == 1)
-                return gradient.Keys[0].Color;
-
-            time = Wrap(time, gradient.WrapMode);
-            for (int index = 0; index < gradient.Keys.Length - 1; index++)
+            for (int index = count; index > position; index--)
             {
-                GradientRuntimeKey left = gradient.Keys[index];
-                GradientRuntimeKey right = gradient.Keys[index + 1];
-                if (time > right.Time)
-                    continue;
-                float range = Mathf.Max(right.Time - left.Time, 0.000001f);
-                return Color.Lerp(left.Color, right.Color, Mathf.Clamp01((time - left.Time) / range));
+                _eventTimes[timeBase + index] = _eventTimes[timeBase + index - 1];
+                Array.Copy(_eventPayloads, info.PayloadOffset + (index - 1) * width,
+                    _eventPayloads, info.PayloadOffset + index * width, width);
             }
-            return gradient.Keys[gradient.Keys.Length - 1].Color;
+            _eventTimes[timeBase + position] = timeOffset;
+            Span<float> destination = _eventPayloads.AsSpan(info.PayloadOffset + position * width, width);
+            int copy = Math.Min(width, payload.Length);
+            payload.Slice(0, copy).CopyTo(destination);
+            for (int component = copy; component < width; component++)
+                destination[component] = 0f;
+            _eventCounts[port] = count + 1;
+            return true;
         }
 
-        private static float Wrap(float value, int mode)
+        private void AddEvent(int port, float timeOffset, float payload)
         {
-            return mode == 1
-                ? Mathf.Repeat(value, 1f)
-                : mode == 2
-                    ? Mathf.PingPong(value, 1f)
-                    : Mathf.Clamp01(value);
-        }
-
-        private static ControlValue Oscillator2(
-            double time, float frequency, float amplitude, float excitation, float phase,
-            ControlOperation operation)
-        {
-            float t = (float)time * Mathf.Max(frequency, 0f) * Mathf.PI * 2f + phase;
-            float scale = Mathf.Max(amplitude, 0f) * Mathf.Max(excitation, 0f);
-            return new ControlValue(
-                Mathf.Sin(t) * scale,
-                Mathf.Cos(t + operation.ParameterA) * scale);
-        }
-
-        private static ControlValue Oscillator3(
-            double time, float frequency, float amplitude, float excitation, float phase,
-            ControlOperation operation)
-        {
-            float t = (float)time * Mathf.Max(frequency, 0f) * Mathf.PI * 2f + phase;
-            float scale = Mathf.Max(amplitude, 0f) * Mathf.Max(excitation, 0f);
-            return new ControlValue(
-                Mathf.Sin(t) * scale,
-                Mathf.Sin(t * 2f + operation.ParameterA) * scale,
-                Mathf.Cos(t + operation.ParameterB) * scale);
-        }
-
-        private static ControlValue Brownian2(
-            double time, float amplitude, float frequency, float excitation,
-            ControlOperation operation)
-        {
-            float strength = Mathf.Max(amplitude, 0f) * Mathf.Max(excitation, 0f);
-            return new ControlValue(
-                FractalNoise1D((float)time * frequency, operation) * strength,
-                FractalNoise1D(
-                    (float)time * frequency,
-                    operation,
-                    operation.ParameterA + 17.13f) * strength);
-        }
-
-        private static ControlValue Brownian3(
-            double time, float amplitude, float frequency, float excitation,
-            ControlOperation operation)
-        {
-            float strength = Mathf.Max(amplitude, 0f) * Mathf.Max(excitation, 0f);
-            float t = (float)time * frequency;
-            return new ControlValue(
-                FractalNoise1D(t, operation) * strength,
-                FractalNoise1D(t, operation, operation.ParameterA + 17.13f) * strength,
-                FractalNoise1D(t, operation, operation.ParameterA + 41.71f) * strength);
-        }
-
-        private static float FractalNoise1D(
-            float x,
-            ControlOperation operation,
-            float seedOverride = float.NaN)
-        {
-            int octaves = Mathf.Clamp(Mathf.RoundToInt(operation.ParameterB), 1, 8);
-            float amplitude = 1f;
-            float frequency = 1f;
-            float sum = 0f;
-            float normalization = 0f;
-            float seed = float.IsNaN(seedOverride)
-                ? operation.ParameterA
-                : seedOverride;
-            for (int octave = 0; octave < octaves; octave++)
-            {
-                sum += Noise1D(x * frequency, seed + octave * 9.37f) * amplitude;
-                normalization += amplitude;
-                amplitude *= Mathf.Clamp01(operation.ParameterC);
-                frequency *= Mathf.Max(operation.ParameterD, 1f);
-            }
-            return normalization > 0f ? sum / normalization : 0f;
-        }
-
-        private static float Noise1D(float x, float seed)
-        {
-            float left = Mathf.Floor(x);
-            float amount = Mathf.SmoothStep(0f, 1f, x - left);
-            return Mathf.Lerp(Hash(left + seed), Hash(left + 1f + seed), amount);
-        }
-
-        private static float Hash(float value)
-        {
-            float result = Mathf.Sin(value * 12.9898f + 78.233f) * 43758.5453f;
-            return (result - Mathf.Floor(result)) * 2f - 1f;
-        }
-
-        private static Vector2 NormalizeSafe(Vector2 value)
-        {
-            return value.sqrMagnitude > 0.0000001f ? value.normalized : Vector2.right;
-        }
-
-        private static Vector3 NormalizeSafe(Vector3 value)
-        {
-            return value.sqrMagnitude > 0.0000001f ? value.normalized : Vector3.forward;
-        }
-
-        private static ControlValue Read(float[] values, int index)
-        {
-            return (uint)index < (uint)(values?.Length ?? 0) ? values[index] : default;
-        }
-
-        private static ControlValue Read(float[] values, byte[] availability, int index)
-        {
-            if ((uint)index >= (uint)(values?.Length ?? 0))
-                return default;
-            return availability != null
-                   && (uint)index < (uint)availability.Length
-                   && availability[index] == 0
-                ? default
-                : values[index];
-        }
-
-        private static float ReadFloat(float[] values, int index)
-        {
-            return (uint)index < (uint)(values?.Length ?? 0) ? values[index] : 0f;
-        }
-
-        private static byte Read(byte[] values, int index)
-        {
-            return (uint)index < (uint)(values?.Length ?? 0) ? values[index] : (byte)0;
-        }
-
-        private static float Remap(float value, float inputMinimum, float inputMaximum,
-            float outputMinimum, float outputMaximum)
-        {
-            float range = inputMaximum - inputMinimum;
-            float amount = Mathf.Abs(range) < 0.000001f ? 0f : (value - inputMinimum) / range;
-            return Mathf.Lerp(outputMinimum, outputMaximum, amount);
+            Span<float> one = stackalloc float[1];
+            one[0] = payload;
+            AddEvent(port, timeOffset, one);
         }
     }
 }

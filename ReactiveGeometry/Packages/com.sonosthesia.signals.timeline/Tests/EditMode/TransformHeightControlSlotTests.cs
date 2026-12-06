@@ -14,7 +14,7 @@ namespace Sonosthesia.Signals.Timeline.Tests
                 cube.AddComponent<TransformHeightControlSlot>();
             slot.Configure(cube.transform, 0.1f, 6f);
 
-            slot.WriteFloat(0, 3f);
+            slot.Write(0, 3f);
 
             Assert.That(slot.LastHeight, Is.EqualTo(3f));
             Assert.That(

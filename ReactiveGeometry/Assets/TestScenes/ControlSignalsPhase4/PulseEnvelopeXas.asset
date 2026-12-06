@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: PulseEnvelopeXas
   m_EditorClassIdentifier: Sonosthesia.Signals.Xas.Runtime::Sonosthesia.Signals.Xas.XasAnalysisAsset
   streamingAssetsRelativePath: ControlSignalsPhase4/PulseEnvelopes.xas
-  displayName: Control Signals Phase 4 Pulse Fixture
+  displayName: Pulse Envelope Fixture
   durationSeconds: 8

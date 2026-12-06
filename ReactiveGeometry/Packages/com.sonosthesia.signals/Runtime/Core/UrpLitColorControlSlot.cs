@@ -8,7 +8,7 @@ namespace Sonosthesia.Signals
     public sealed class UrpLitColorControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
-        IControlColorSlotTarget
+        IControlSlotWriter<Color>
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly ControlSignalId ColorSlotId =
@@ -33,30 +33,14 @@ namespace Sonosthesia.Signals
             Rebuild();
         }
 
-        public bool TryGetControlSlot(ControlSignalId id, out int slotHandle)
+        public bool TryGetControlSlot(ControlSignalId id, out int slotHandle, out ControlSlotInfo info)
         {
             slotHandle = id == ColorSlotId ? 0 : -1;
+            info = ControlSlotInfo.Continuous<Color>();
             return slotHandle == 0;
         }
 
-        public ControlSignalType GetControlSlotType(int slotHandle)
-        {
-            return slotHandle == 0
-                ? ControlSignalType.Color
-                : throw new ArgumentOutOfRangeException(nameof(slotHandle));
-        }
-
-        public void WriteFloat(int slotHandle, float value)
-        {
-            throw new InvalidOperationException("The URP Lit adapter accepts Color only.");
-        }
-
-        public void WritePulse(int slotHandle, in ControlPulse pulse)
-        {
-            throw new InvalidOperationException("The URP Lit adapter accepts Color only.");
-        }
-
-        public void WriteColor(int slotHandle, Color value)
+        public void Write(int slotHandle, in Color value)
         {
             if (slotHandle != 0)
                 throw new ArgumentOutOfRangeException(nameof(slotHandle));

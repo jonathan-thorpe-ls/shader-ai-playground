@@ -1,5 +1,4 @@
 using System.IO;
-using Sonosthesia.Signals;
 using UnityEngine;
 
 namespace Sonosthesia.Signals.Xas
@@ -18,7 +17,6 @@ namespace Sonosthesia.Signals.Xas
             : displayName;
         public string StreamingAssetsRelativePath => streamingAssetsRelativePath;
         public double DurationSeconds => durationSeconds;
-        public ControlSignalProfile Profile => XasControlSignalProfile.Instance;
 
         public bool IsValid()
         {

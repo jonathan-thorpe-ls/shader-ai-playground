@@ -99,11 +99,12 @@ namespace Sonosthesia.Editor
             {
                 for (int index = 0; index < frameCount; index++)
                 {
-                    payloadWriter.Write(0f);
-                    payloadWriter.Write(0f);
-                    payloadWriter.Write(0f);
-                    payloadWriter.Write(0f);
-                    payloadWriter.Write(0f);
+                    double time = (double)index * Period / SampleRate;
+                    payloadWriter.Write(Rms(time));
+                    payloadWriter.Write(Lows(time));
+                    payloadWriter.Write(-45f);
+                    payloadWriter.Write(Highs(time));
+                    payloadWriter.Write(1500f);
                 }
                 payloadWriter.Flush();
                 payload = payloadStream.ToArray();
@@ -125,20 +126,7 @@ namespace Sonosthesia.Editor
             BinaryWriter writer,
             List<ChunkEntry> entries)
         {
-            PulseEvent[] events =
-            {
-                new PulseEvent(0.50f, 1.00f, 1.00f),
-                new PulseEvent(1.50f, 0.55f, 0.55f),
-                new PulseEvent(2.50f, 0.80f, 1.20f),
-                new PulseEvent(2.70f, 0.35f, 0.50f),
-                new PulseEvent(3.30f, 0.65f, 0.80f),
-                new PulseEvent(3.45f, 0.70f, 0.90f),
-                new PulseEvent(3.60f, 0.90f, 1.10f),
-                new PulseEvent(5.00f, 1.00f, 1.80f),
-                new PulseEvent(6.20f, 0.50f, 0.25f),
-                new PulseEvent(7.10f, 0.75f, 0.75f),
-                new PulseEvent(7.25f, 0.40f, 0.65f)
-            };
+            PulseEvent[] events = Events;
 
             byte[] payload;
             using (var payloadStream = new MemoryStream())
@@ -149,8 +137,8 @@ namespace Sonosthesia.Editor
                     payloadWriter.Write((byte)0);
                     payloadWriter.Write((byte)0);
                     payloadWriter.Write((ushort)0);
-                    payloadWriter.Write((uint)(pulse.Time * SampleRate));
-                    payloadWriter.Write(0u);
+                    payloadWriter.Write(ToTicks(pulse.Time));
+                    payloadWriter.Write(ToTicks(pulse.Duration));
                     payloadWriter.Write(pulse.Magnitude);
                     payloadWriter.Write(pulse.Strength);
                 }
@@ -167,7 +155,51 @@ namespace Sonosthesia.Editor
                 payload,
                 (uint)events.Length,
                 0,
-                (ulong)(events[events.Length - 1].Time * SampleRate));
+                LastEventTick(events));
+        }
+
+        // Main-channel pulses, sorted by start. Covers an event at t = 0 and
+        // two events with durations where the second starts inside the first.
+        internal static readonly PulseEvent[] Events =
+        {
+            new PulseEvent(0.00f, 0.60f, 0.60f),
+            new PulseEvent(0.50f, 1.00f, 1.00f),
+            new PulseEvent(1.50f, 0.55f, 0.55f),
+            new PulseEvent(2.50f, 0.80f, 1.20f, 0.40f),
+            new PulseEvent(2.70f, 0.35f, 0.50f, 0.30f),
+            new PulseEvent(3.30f, 0.65f, 0.80f),
+            new PulseEvent(3.45f, 0.70f, 0.90f),
+            new PulseEvent(3.60f, 0.90f, 1.10f),
+            new PulseEvent(5.00f, 1.00f, 1.80f),
+            new PulseEvent(6.20f, 0.50f, 0.25f),
+            new PulseEvent(7.10f, 0.75f, 0.75f),
+            new PulseEvent(7.25f, 0.40f, 0.65f)
+        };
+
+        // RMS in dB oscillates around -32.5 with a 4 s period, so a threshold
+        // at -32.5 crosses upwards at t = 0 and 4 and downwards at t = 2 and 6.
+        internal static float Rms(double time)
+            => (float)(-32.5 + 12.5 * System.Math.Sin(2.0 * System.Math.PI * time / 4.0));
+
+        private static float Lows(double time)
+            => (float)(-35.0 + 12.0 * System.Math.Sin(2.0 * System.Math.PI * time / 3.0));
+
+        private static float Highs(double time)
+            => (float)(-45.0 + 10.0 * System.Math.Sin(2.0 * System.Math.PI * time / 2.0));
+
+        private static uint ToTicks(float seconds)
+            => (uint)System.Math.Round((double)seconds * SampleRate);
+
+        private static ulong LastEventTick(PulseEvent[] events)
+        {
+            ulong last = 0;
+            foreach (PulseEvent pulse in events)
+            {
+                ulong end = (ulong)ToTicks(pulse.Time) + ToTicks(pulse.Duration);
+                if (end > last)
+                    last = end;
+            }
+            return last;
         }
 
         private static void WriteChunk(
@@ -283,17 +315,19 @@ namespace Sonosthesia.Editor
             return crc ^ uint.MaxValue;
         }
 
-        private readonly struct PulseEvent
+        internal readonly struct PulseEvent
         {
             public readonly float Time;
             public readonly float Strength;
             public readonly float Magnitude;
+            public readonly float Duration;
 
-            public PulseEvent(float time, float strength, float magnitude)
+            public PulseEvent(float time, float strength, float magnitude, float duration = 0f)
             {
                 Time = time;
                 Strength = strength;
                 Magnitude = magnitude;
+                Duration = duration;
             }
         }
 

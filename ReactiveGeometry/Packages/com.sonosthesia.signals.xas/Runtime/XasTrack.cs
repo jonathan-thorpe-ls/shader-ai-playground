@@ -1,5 +1,6 @@
 using System;
-using Sonosthesia.Signals;
+using System.Collections.Generic;
+using Sonosthesia.Xas;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
@@ -11,133 +12,230 @@ namespace Sonosthesia.Signals.Xas
     [TrackBindingType(typeof(ControlSignalTarget))]
     public sealed class XasTrack : TrackAsset
     {
-        public override Playable CreateTrackMixer(
-            PlayableGraph graph,
-            GameObject go,
-            int inputCount)
+        public override Playable CreateTrackMixer(PlayableGraph graph, GameObject go, int inputCount)
         {
-            ScriptPlayable<XasTrackMixerBehaviour> mixer =
-                ScriptPlayable<XasTrackMixerBehaviour>.Create(graph, inputCount);
-            return mixer;
+            return ScriptPlayable<XasTrackMixerBehaviour>.Create(graph, inputCount);
         }
     }
 
-    public sealed class XasTrackMixerBehaviour : PlayableBehaviour
+    /// <summary>
+    /// XAS source. Blends continuous values across clips with the Timeline
+    /// weights (clip gain scales values), reports peak starts as events with
+    /// sub-frame offsets, and shares one reader per XAS asset.
+    /// </summary>
+    public sealed class XasTrackMixerBehaviour : PlayableBehaviour, IControlSource
     {
-        private readonly float[] _continuous =
-            new float[XasControlSignalProfile.ContinuousCount];
-        private readonly byte[] _available =
-            new byte[XasControlSignalProfile.ContinuousCount];
-        private readonly float[] _continuousWeights =
-            new float[XasControlSignalProfile.ContinuousCount];
-        private readonly float[] _pulseStrengths =
-            new float[XasControlSignalProfile.PulseCount];
-        private readonly float[] _pulseMagnitudes =
-            new float[XasControlSignalProfile.PulseCount];
-        private readonly byte[] _pulseStarted =
-            new byte[XasControlSignalProfile.PulseCount];
+        private const int EventBufferCapacity = 2048;
 
-        private double _previousTime = double.NaN;
-        private ControlPlaybackDirection _previousDirection =
-            ControlPlaybackDirection.Stationary;
+        private readonly Dictionary<XasAnalysisAsset, XasReader> _readers = new();
+        private readonly HashSet<XasAnalysisAsset> _failedAssets = new();
+        private readonly XasPeakEvent[] _events = new XasPeakEvent[EventBufferCapacity];
+        private readonly float[] _active = new float[XasControlSignals.ChannelCount];
+        private readonly ControlInputHandle[] _handles =
+            new ControlInputHandle[XasControlSignals.ContinuousCount + XasControlSignals.ChannelCount * XasControlSignals.EntriesPerChannel];
+
         private ControlSignalTarget _target;
+        private ControlSourceBinding _binding;
+        private ControlPlaybackTracker _tracker;
 
-        public override void ProcessFrame(
-            Playable playable,
-            FrameData info,
-            object playerData)
+        public ReadOnlySpan<ControlInputDescriptor> Schema => XasControlSignals.Schema;
+        public ControlSourceBinding Binding => _binding;
+        public int ReaderCount => _readers.Count;
+
+        public override void ProcessFrame(Playable playable, FrameData info, object playerData)
         {
-            _target ??= playerData as ControlSignalTarget;
-            if (_target == null)
+            var target = playerData as ControlSignalTarget;
+            if (target != _target)
+                Bind(target);
+            if (_binding == null)
                 return;
 
-            XasSignalBlend.ResetContinuous(
-                _continuous,
-                _continuousWeights,
-                _available);
-            Array.Clear(_pulseStrengths, 0, _pulseStrengths.Length);
-            Array.Clear(_pulseMagnitudes, 0, _pulseMagnitudes.Length);
-            Array.Clear(_pulseStarted, 0, _pulseStarted.Length);
-
-            double time = playable.GetTime();
-            double delta = double.IsNaN(_previousTime) ? info.deltaTime : time - _previousTime;
-            ControlPlaybackDirection direction = delta > 0
-                ? ControlPlaybackDirection.Forward
-                : delta < 0
-                    ? ControlPlaybackDirection.Reverse
-                    : ControlPlaybackDirection.Stationary;
-            bool discontinuous = double.IsNaN(_previousTime)
-                                 || Math.Abs(delta) > Math.Max(
-                                     Math.Abs(info.deltaTime) * 4,
-                                     0.05)
-                                 || (_previousDirection == ControlPlaybackDirection.Forward
-                                     && direction == ControlPlaybackDirection.Reverse)
-                                 || (_previousDirection == ControlPlaybackDirection.Reverse
-                                     && direction == ControlPlaybackDirection.Forward);
-
-            for (int inputIndex = 0; inputIndex < playable.GetInputCount(); inputIndex++)
+            ControlFrameHeader header = _tracker.Advance(playable.GetTime(), info.deltaTime);
+            _binding.BeginFrame();
+            int inputCount = playable.GetInputCount();
+            for (int inputIndex = 0; inputIndex < inputCount; inputIndex++)
             {
-                float weight = playable.GetInputWeight(inputIndex);
-                if (weight <= 0f)
-                    continue;
-
                 Playable input = playable.GetInput(inputIndex);
-                var scriptPlayable = (ScriptPlayable<XasPlayableBehaviour>)input;
-                XasPlayableBehaviour behaviour = scriptPlayable.GetBehaviour();
-                if (behaviour == null
-                    || !behaviour.Sample(
-                        input,
-                        direction == ControlPlaybackDirection.Forward && !discontinuous))
+                var clipPlayable = (ScriptPlayable<XasPlayableBehaviour>)input;
+                XasPlayableBehaviour behaviour = clipPlayable.GetBehaviour();
+                float weight = playable.GetInputWeight(inputIndex);
+                if (behaviour == null || behaviour.Clip == null || weight <= 0f)
                 {
+                    behaviour?.ResetPlayback();
                     continue;
                 }
-
-                float effectiveWeight = weight * behaviour.Gain;
-                XasSignalBlend.AddContinuous(
-                    behaviour.Continuous,
-                    behaviour.ContinuousAvailable,
-                    effectiveWeight,
-                    _continuous,
-                    _continuousWeights,
-                    _continuous.Length);
-                XasSignalBlend.AddPulses(
-                    behaviour.PulseStrengths,
-                    behaviour.PulseMagnitudes,
-                    behaviour.PulseStarted,
-                    effectiveWeight,
-                    _pulseStrengths,
-                    _pulseMagnitudes,
-                    _pulseStarted,
-                    _pulseStrengths.Length);
+                Sample(behaviour, input.GetTime(), weight, header);
             }
 
-            XasSignalBlend.FinishContinuous(
-                _continuous,
-                _continuousWeights,
-                _available,
-                _continuous.Length);
+            _binding.Submit(header);
+        }
 
-            var frame = new ControlSignalFrame(
-                XasControlSignalProfile.Instance,
-                time,
-                delta,
-                discontinuous ? ControlPlaybackDirection.Discontinuous : direction,
-                discontinuous,
-                _continuous,
-                _available,
-                _pulseStrengths,
-                _pulseMagnitudes,
-                _pulseStarted);
-            _target.Submit(frame);
-            _previousTime = time;
-            _previousDirection = direction;
+        private bool Sample(XasPlayableBehaviour behaviour, double clipTime, float weight, in ControlFrameHeader header)
+        {
+            XasPlayableAsset clip = behaviour.Clip;
+            XasReader reader = GetReader(clip.Source, behaviour);
+            if (reader == null)
+                return false;
+
+            double speed = Math.Max(clip.PlaybackSpeed, 0.001);
+            double sourceTime = clip.SourceTrimSeconds + clipTime * speed;
+            float gain = clip.Gain;
+
+            try
+            {
+                if (reader.TryEvaluateContinuous(sourceTime, out XasContinuousFrame frame))
+                {
+                    _binding.SetContinuous(_handles[0], frame.Rms * gain, weight);
+                    _binding.SetContinuous(_handles[1], frame.Lows * gain, weight);
+                    _binding.SetContinuous(_handles[2], frame.Mids * gain, weight);
+                    _binding.SetContinuous(_handles[3], frame.Highs * gain, weight);
+                    _binding.SetContinuous(_handles[4], frame.Centroid * gain, weight);
+                }
+
+                if (clip.IncludeEvents)
+                    SampleEvents(reader, behaviour, sourceTime, speed, gain, weight, header);
+            }
+            catch (Exception exception)
+            {
+                if (!behaviour.ErrorLogged)
+                {
+                    behaviour.ErrorLogged = true;
+                    Debug.LogError($"Failed to sample XAS asset '{clip.Source.DisplayName}': {exception.Message}");
+                }
+                return false;
+            }
+
+            behaviour.PreviousSourceTime = sourceTime;
+            behaviour.HasPrevious = true;
+            return true;
+        }
+
+        private void SampleEvents(
+            XasReader reader,
+            XasPlayableBehaviour behaviour,
+            double sourceTime,
+            double speed,
+            float gain,
+            float weight,
+            in ControlFrameHeader header)
+        {
+            // Start detection window. Forward, continuous: (previous, time].
+            // Discontinuity: [time, time] inclusive, so events at clip start,
+            // t = 0 and the first frame after a loop fire (review B7).
+            bool forward = header.Direction == ControlPlaybackDirection.Forward;
+            bool detectStarts;
+            bool inclusive;
+            double windowStart;
+            if (header.IsDiscontinuous)
+            {
+                detectStarts = true;
+                inclusive = true;
+                windowStart = sourceTime;
+            }
+            else if (!forward)
+            {
+                detectStarts = false;
+                inclusive = false;
+                windowStart = sourceTime;
+            }
+            else if (behaviour.HasPrevious)
+            {
+                detectStarts = true;
+                inclusive = false;
+                windowStart = behaviour.PreviousSourceTime;
+            }
+            else
+            {
+                // The clip became active during forward playback.
+                detectStarts = true;
+                inclusive = true;
+                windowStart = Math.Max(behaviour.Clip.SourceTrimSeconds, sourceTime - header.DeltaTime * speed);
+            }
+
+            double queryStart = Math.Min(windowStart, sourceTime);
+            int count = reader.GetEventsOverlapping(queryStart, sourceTime, _events);
+            Array.Clear(_active, 0, _active.Length);
+            float maximumOffset = (float)Math.Max(header.DeltaTime, 0);
+            for (int index = 0; index < count; index++)
+            {
+                XasPeakEvent peak = _events[index];
+                int channel = (int)peak.Channel;
+                if ((uint)channel >= XasControlSignals.ChannelCount)
+                    continue;
+                if (peak.StartSeconds <= sourceTime && peak.EndSeconds > sourceTime)
+                    _active[channel] = Math.Max(_active[channel], peak.Strength * gain);
+
+                if (!detectStarts || peak.StartSeconds > sourceTime)
+                    continue;
+                bool started = inclusive ? peak.StartSeconds >= windowStart : peak.StartSeconds > windowStart;
+                if (!started)
+                    continue;
+                // A started event's payload comes only from that event (review B6).
+                float offset = Mathf.Clamp((float)((peak.StartSeconds - sourceTime) / speed), -maximumOffset, 0f);
+                int entry = XasControlSignals.FirstChannelEntry + channel * XasControlSignals.EntriesPerChannel;
+                _binding.AddEvent(_handles[entry], offset, peak.Strength * gain);
+                _binding.AddEvent(_handles[entry + 1], offset, peak.Magnitude);
+            }
+
+            for (int channel = 0; channel < XasControlSignals.ChannelCount; channel++)
+            {
+                int entry = XasControlSignals.FirstChannelEntry + channel * XasControlSignals.EntriesPerChannel;
+                _binding.SetContinuous(_handles[entry + 2], _active[channel], weight);
+            }
+        }
+
+        private XasReader GetReader(XasAnalysisAsset asset, XasPlayableBehaviour behaviour)
+        {
+            if (asset == null || !asset.IsValid())
+                return null;
+            if (_readers.TryGetValue(asset, out XasReader reader))
+                return reader;
+            if (_failedAssets.Contains(asset))
+                return null;
+            try
+            {
+                reader = new XasReader(asset.ResolvePath());
+                _readers.Add(asset, reader);
+                return reader;
+            }
+            catch (Exception exception)
+            {
+                // Read errors are latched: one message per asset per graph.
+                _failedAssets.Add(asset);
+                behaviour.ErrorLogged = true;
+                Debug.LogError($"Failed to open XAS asset '{asset.DisplayName}': {exception.Message}");
+                return null;
+            }
+        }
+
+        private void Bind(ControlSignalTarget target)
+        {
+            _binding?.Dispose();
+            _binding = null;
+            _target = target;
+            _tracker.Clear();
+            if (target == null)
+                return;
+            _binding = target.Bind(this);
+            for (int entry = 0; entry < _handles.Length; entry++)
+                _binding.TryGetHandle(XasControlSignals.Schema[entry].Id, out _handles[entry]);
         }
 
         public override void OnGraphStop(Playable playable)
         {
-            _target?.ResetEvaluationState();
-            _previousTime = double.NaN;
-            _previousDirection = ControlPlaybackDirection.Stationary;
+            _binding?.Clear();
+            _tracker.Clear();
+        }
+
+        public override void OnPlayableDestroy(Playable playable)
+        {
+            _binding?.Dispose();
+            _binding = null;
+            _target = null;
+            foreach (XasReader reader in _readers.Values)
+                reader.Dispose();
+            _readers.Clear();
+            _failedAssets.Clear();
         }
     }
 }
