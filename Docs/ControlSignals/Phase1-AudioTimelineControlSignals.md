@@ -84,7 +84,8 @@ Control Signals Phase 1 does not:
 - embed Timeline types in Graph Toolkit authoring nodes;
 - provide an arbitrary reflection-based property binding system;
 - create a runtime control panel or custom visual track;
-- implement XR, haptics, or interaction routing;
+- implement XR, haptics, or interaction routing (now the
+  [XR Interaction](../XRInteraction/Overview.md) area);
 - replace the existing simulation, deformation, path, or branch APIs.
 
 ## 4. Architecture
@@ -154,8 +155,9 @@ on both `com.sonosthesia.signals` and `com.sonosthesia.xas`.
 
 The procedural geometry package depends only on `com.sonosthesia.signals` and
 implements control-slot adapters. XAS file details and Timeline types therefore
-cannot leak into graph execution or geometry consumers. Future live-audio,
-interaction and XR providers can use the same contracts without referencing
+cannot leak into graph execution or geometry consumers. Future live-audio
+providers, and the interaction providers planned in
+[XR Interaction](../XRInteraction/Overview.md), can use the same contracts without referencing
 XAS.
 
 ## 5. Package and assembly layout
@@ -508,7 +510,7 @@ public interface IControlSignalProvider
 }
 ```
 
-Timeline, live analysis, interaction, XR, generated envelopes and test fixtures
+Timeline, live analysis, interaction providers, generated envelopes and test fixtures
 can each implement this contract or use an equivalent mixer adapter. The core
 signal package does not name XAS, peak channels, audio files or an audio sample
 rate. XAS-to-control ID mapping belongs to `com.sonosthesia.signals.xas` as a
@@ -567,7 +569,7 @@ to recover by compiling or interpreting Editor graph nodes.
 `com.sonosthesia.signals.xas` adds authoring conveniences such as `XAS RMS`,
 `XAS Lows` and `XAS Pulse Main`. Those nodes compile to the same generic source
 IDs and operations as any other provider; the runtime graph contains no XAS
-node kind. A live analyser, XR provider or test fixture can expose its own
+node kind. A live analyser, interaction provider or test fixture can expose its own
 profile and either use the generic input node or provide equivalent authoring
 shortcuts.
 
@@ -998,5 +1000,6 @@ The Control Signals Phase 1 contracts should allow, but do not include:
 - variable XAS event types beyond peak channels;
 - automatic graph input discovery from future XAS streams;
 - runtime graph visualization and per-wire previews;
-- Control Signals Phase 6 XR targets and mixed audio/interaction graphs;
+- XR targets and mixed audio/interaction graphs (moved to
+  [XR Interaction](../XRInteraction/Overview.md));
 - custom Timeline clip/track visuals.

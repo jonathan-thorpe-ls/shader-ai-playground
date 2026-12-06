@@ -48,8 +48,9 @@ remaining problems come from the internal representations, not the pipeline:
   stateful nodes misbehave on reverse scrub and on pause.
 
 Phase 5 replaces the graph type system, operation model, source contract and
-Timeline curve authoring before the XR phase. The XR phase needs vector and
-rotation events, which the current pulse model cannot carry. Phase 5 keeps
+Timeline curve authoring before XR work. XR interaction (now the
+[XR Interaction](../XRInteraction/Overview.md) area) needs vector and rotation events, which
+the current pulse model cannot carry. Phase 5 keeps
 the Phase 1 pipeline and package boundaries.
 
 Phase 5 is a deliberate, breaking migration. Phase 1-4 graph assets,
@@ -94,7 +95,7 @@ Deliver a control graph and source model in which:
 3. nodes convert between kinds: threshold and edge detection, envelopes,
    sample-and-hold, counters, gates and clocks;
 4. every source uses one schema-and-handle contract: XAS, a new Timeline
-   control-curve track, a code API, and later XR;
+   control-curve track, a code API, and later interaction providers;
 5. a custom Timeline track holds named, typed variables that authors create
    on the fly, and blends them across clips and tracks;
 6. the time step, direction and time base follow one shared rule;
@@ -145,7 +146,7 @@ Deliver a control graph and source model in which:
 
 ### Explicitly out of scope
 
-- XR providers and interaction volumes (Phase 6).
+- XR providers and interaction volumes (moved to [XR Interaction](../XRInteraction/Overview.md)).
 - Live audio analysis.
 - Runtime graph authoring or runtime curve editing.
 - Additive or override clip layering on `ControlCurveTrack` (§19).
@@ -161,7 +162,7 @@ Deliver a control graph and source model in which:
  XAS clips ─┐
  ControlCurveTrack clips ─┤   IControlSource schema + handles
  code API (ControlInputs) ─┤   ─────────────────────────────►  ControlSignalTarget
- (Phase 6: XR) ───────────┘                                    - one clock
+ (later: other sources) ───┘                                    - one clock
                                                                - per-input combine
                                                                - event buffers
                                                                - evaluate ≤ once per frame
@@ -1214,4 +1215,6 @@ Control Signals Phase 5 is complete when:
 - Burst-compiled executor.
 - `int`, `bool` and matrix value types.
 - Graph Toolkit live value inspection or wire highlighting.
-- Phase 6: XR and interaction providers on the §10 source contract.
+- XR and interaction providers on the §10 source contract, in
+  [XR Interaction](../XRInteraction/Overview.md).
+- Usability follow-ups in [Phase 6](Phase6-AuthoringUsability.md).

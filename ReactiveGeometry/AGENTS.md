@@ -12,7 +12,8 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | --- | --- |
 | Architecture, data model, invariants, extension recipes | `../Docs/ControlSignals/Design.md` |
 | User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
-| Current plan and status | `../Docs/ControlSignals/Phase5-TypedSignalGraphAndControlCurves.md` |
+| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (Phase 5 M7 still open in `Phase5-TypedSignalGraphAndControlCurves.md`) |
+| XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
 | Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
 
 ## Layout
@@ -147,6 +148,15 @@ Breaking any of these is a bug even if tests pass.
 - **Stale node types.** Graphs saved with node types that no longer exist
   load with `null` nodes that cannot be removed. Delete and recreate the
   asset (`NewGraph` does this).
+- **Layout (required).** Generated graphs must be readable in the Graph
+  Toolkit window. Follow the layout rules in `Design.md` §15.5: no
+  overlapping nodes (40 px margin), no wire passing behind a node, flow
+  left to right with inputs first and outputs last, one band per chain,
+  80 px between bands. Once Phase 6 M1 lands, call
+  `ControlGraphLayout.Apply(graph)` after connecting nodes and never pass
+  coordinates; `ControlGraphLayoutTests` must pass. Until then, space
+  nodes by their real size (Remap and Envelope nodes are tall), not a
+  fixed 200-260 px grid, and check the graph visually.
 - **Spike graphs.** The spike tests use their own `SpikeGraph` type so the
   control-graph importer does not reject spike nodes. Don't put
   non-control nodes in a `ControlSignalGraph`.

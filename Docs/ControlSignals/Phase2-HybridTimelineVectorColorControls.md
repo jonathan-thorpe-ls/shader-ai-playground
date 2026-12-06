@@ -131,7 +131,7 @@ Control Signals Phase 2 does not:
 - add a runtime graph editor or runtime animation clip authoring;
 - redesign Timeline;
 - require procedural geometry or a particular renderer;
-- add spatial/XR interaction.
+- add spatial/XR interaction (see [XR Interaction](../XRInteraction/Overview.md)).
 
 ## 4. Architecture
 
@@ -1353,5 +1353,5 @@ The Control Signals Phase 2 contracts should allow, but do not include:
 - graph live visualization;
 - automatic material or component reflection bindings;
 - dynamically generated C# fields or list-element binding paths;
-- Control Signals Phase 6 XR/provider interaction.
+- XR/provider interaction (moved to [XR Interaction](../XRInteraction/Overview.md)).
 

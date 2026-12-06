@@ -1,13 +1,15 @@
 # Control Signals Framework
 
 Design and implementation roadmap for source-independent audio, Timeline,
-manual, and interaction control signals in the `ReactiveGeometry` Unity
-project.
+and manual control signals in the `ReactiveGeometry` Unity project.
 
 This area owns signal acquisition, Timeline authoring, typed graph processing,
 provider aggregation, and routing. Geometry generation, simulation,
 deformation, and rendering are owned by the
-[Reactive Geometry overview](../ReactiveGeometry/Overview.md).
+[Reactive Geometry overview](../ReactiveGeometry/Overview.md). XR and
+spatial interaction sources, volumes and constraints are owned by the
+[XR Interaction overview](../XRInteraction/Overview.md); they plug into the
+source and slot contracts described here.
 
 For the implemented system, see the [Manual](Manual.md) (usage) and
 [Design](Design.md) (architecture and extension).
@@ -15,7 +17,7 @@ For the implemented system, see the [Manual](Manual.md) (usage) and
 ## 1. Vision
 
 Build one provider-neutral control path for precomputed audio, live audio,
-manual values, authored curves, gestures, and other control sources. Inputs
+manual values, authored curves, and other control sources. Inputs
 are normalised, merged, processed by a compiled graph, and routed to named
 slots without coupling providers to consumers.
 
@@ -36,8 +38,8 @@ how an audio or Timeline source acquires its values.
 - Provider-frame aggregation and one graph evaluation per target frame.
 - Low-allocation warmed evaluation.
 - Generic adapters for procedural geometry, transforms, and material values.
-- Provider-independent XR interaction sources, volumes, events, and
-  constraints.
+- Editor usability: channel authoring, asset summaries, Timeline clip
+  previews, and readable generated graphs.
 
 ### Out of scope
 
@@ -45,7 +47,8 @@ how an audio or Timeline source acquires its values.
 - Geometry generation or simulation implementation.
 - A custom replacement for Unity's curve/keyframe editor.
 - Arbitrary reflection-based property binding.
-- Provider-specific gesture or geometry code in the generic signal layer.
+- Provider-specific geometry code in the generic signal layer.
+- XR and spatial interaction (see [XR Interaction](../XRInteraction/Overview.md)).
 - Runtime graph authoring unless introduced by a future dedicated phase.
 
 ## 3. Design principles
@@ -74,7 +77,7 @@ XAS clip ----+
              |
 manual bank -+---- provider-neutral ControlSignalFrame
              |                  |
-live / XR ---+                  v
+live / code -+                  v
                         ControlSignalTarget
                          - aggregate sources
                          - retain named values
@@ -104,7 +107,7 @@ consumer packages
 com.sonosthesia.signals
         ^
         |
-integration packages (XAS, Timeline, live audio, XR)
+integration packages (XAS, Timeline, live audio, other providers)
 ```
 
 `com.sonosthesia.signals` depends on neither XAS nor procedural geometry.
@@ -141,8 +144,7 @@ Examples include:
 - scalar field amplitude or simulation stiffness;
 - Vector2/Vector3 positions or directions;
 - color and intensity;
-- transform scale or position;
-- future XR constraints and interaction fields.
+- transform scale or position.
 
 Arbitrary reflected component properties are intentionally not part of the
 core API.
@@ -242,31 +244,14 @@ This separation enables the same graph to drive:
 - a path or branch control;
 - a transform;
 - a material property;
-- a debug or test consumer;
-- a future XR interaction target.
+- a debug or test consumer.
 
 Geometry response profiles decide how routed values affect deformation. The
 same normalised control can therefore influence force, stiffness, damping,
 excitation, visual intensity, path parameters, or branch behavior without
 being owned by the source.
 
-## 11. XR and manual interaction
-
-Future XR integration keeps provider tracking separate from response:
-
-- hands/controllers expose position, velocity, orientation, stable source ID,
-  and trigger/pinch/grab strengths;
-- gestures are interpreted as point/sphere, capsule, cone, box, grab, or
-  impulse volumes;
-- touch, push, pinch, hit, grab, and two-hand stretch/twist are reusable
-  interaction controls;
-- continuous sources, discrete events, and persistent grab constraints remain
-  distinct;
-- spatial broad/narrow queries belong to the interaction adapter rather than
-  the provider-neutral graph;
-- geometry consumes generic response fields and attributes, not XR APIs.
-
-## 12. Validation and performance
+## 11. Validation and performance
 
 Validate:
 
@@ -286,7 +271,7 @@ Record graph node count, buffer sizes, target count, submissions per frame,
 evaluation count, warm and cold CPU cost, managed allocation, and source
 read/buffering cost.
 
-## 13. Phase roadmap
+## 12. Phase roadmap
 
 Control Signals phases are numbered independently from Reactive Geometry.
 
@@ -295,9 +280,12 @@ Control Signals phases are numbered independently from Reactive Geometry.
 3. [Phase 3 — Timeline Control Curve Authoring](Phase3-TimelineControlCurveAuthoring.md)
 4. [Phase 4 — Pulse-Triggered Envelopes](Phase4-PulseTriggeredEnvelopes.md)
 5. [Phase 5 — Typed Signal Graph, Sources and Control Curves](Phase5-TypedSignalGraphAndControlCurves.md)
-6. **Planned — XR and interaction providers:** introduce provider-independent
-   interaction sources, reusable volumes/events, grab constraints, and one
-   fingertip-to-grid vertical slice.
+6. [Phase 6 — Authoring Usability](Phase6-AuthoringUsability.md):
+   channel authoring in the Control Curve clip Inspector, XAS asset
+   summaries and Timeline previews, and readable generated graphs.
+
+XR and interaction providers, previously planned as Phase 6, moved to the
+[XR Interaction](../XRInteraction/Overview.md) area on 2026-12-06.
 
 A [code review of Phases 1-4](Review.md) records the findings that Phase 5
 resolves.
@@ -321,13 +309,13 @@ Phase 4: Pulse-triggered continuous envelopes
     |
 Phase 5: Typed kind/value graph, source contract, control-curve track
     |
-Phase 6: XR and interaction providers
+Phase 6: Authoring usability (channels, XAS previews, graph layout)
 ```
 
 The geometry vertical slice in Phase 1 integrates with Reactive Geometry
 without moving source-specific dependencies into the geometry package.
 
-## 14. Shared hardening
+## 13. Shared hardening
 
 Cross-area hardening remains a shared future gate rather than another geometry
 or signal phase:
@@ -341,7 +329,7 @@ or signal phase:
 - representative sample captures;
 - user-facing editor tooling.
 
-## 15. Definition of done
+## 14. Definition of done
 
 A Control Signals phase is complete only when:
 
