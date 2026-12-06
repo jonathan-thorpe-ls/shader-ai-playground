@@ -6,6 +6,7 @@ using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
 using Sonosthesia.Signals.Timeline.Editor;
 using Sonosthesia.Signals.Xas;
+using Sonosthesia.Signals.Xas.Editor;
 using Unity.GraphToolkit.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -58,6 +59,8 @@ namespace Sonosthesia.Editor
         {
             XasAnalysisAsset analysis = LoadOrCreate<XasAnalysisAsset>(path);
             analysis.Configure(streamingRelativePath, displayName, duration);
+            // Fills the Inspector summary and the Timeline preview; the duration comes from the file.
+            XasAnalysisScanner.Scan(analysis);
             EditorUtility.SetDirty(analysis);
             return analysis;
         }
@@ -80,11 +83,11 @@ namespace Sonosthesia.Editor
         }
 
         /// <summary>Adds a node, sets its options (option name, value pairs) and redefines its ports.</summary>
-        public static T Add<T>(ControlSignalGraph graph, float x, float y, params object[] options) where T : Node, new()
+        public static T Add<T>(ControlSignalGraph graph, params object[] options) where T : Node, new()
         {
             if (options.Length % 2 != 0)
                 throw new ArgumentException("Options are name, value pairs.", nameof(options));
-            var node = new T { Position = new Vector2(x, y) };
+            var node = new T();
             graph.AddNode(node);
             for (int index = 0; index < options.Length; index += 2)
                 SetOption(node, (string)options[index], options[index + 1]);
@@ -94,21 +97,21 @@ namespace Sonosthesia.Editor
         }
 
         public static ControlInputNode Input(
-            ControlSignalGraph graph, float x, float y, string name,
+            ControlSignalGraph graph, string name,
             ControlSignalKind kind = ControlSignalKind.Continuous,
             ControlValueTypeOption type = ControlValueTypeOption.Float,
             ControlCombine combine = ControlCombine.Blend) =>
-            Add<ControlInputNode>(graph, x, y,
+            Add<ControlInputNode>(graph,
                 ControlInputNode.NameOption, name,
                 ControlInputNode.KindOption, kind,
                 ControlInputNode.TypeOption, type,
                 ControlInputNode.CombineOption, combine);
 
         public static ControlOutputNode Output(
-            ControlSignalGraph graph, float x, float y, string name,
+            ControlSignalGraph graph, string name,
             ControlSignalKind kind = ControlSignalKind.Continuous,
             ControlValueTypeOption type = ControlValueTypeOption.Float) =>
-            Add<ControlOutputNode>(graph, x, y,
+            Add<ControlOutputNode>(graph,
                 ControlOutputNode.NameOption, name,
                 ControlOutputNode.KindOption, kind,
                 ControlOutputNode.TypeOption, type);
@@ -163,9 +166,11 @@ namespace Sonosthesia.Editor
             graph.Connect(output, input);
         }
 
-        /// <summary>Saves, imports and returns the compiled graph; logs compiler errors and throws on failure.</summary>
+        /// <summary>Lays out, saves, imports and returns the compiled graph; throws on compiler errors.</summary>
+        /// <remarks>Builders never place nodes themselves; see Design.md §15.5.</remarks>
         public static CompiledControlGraph Compile(ControlSignalGraph graph, string path)
         {
+            ControlGraphLayout.Apply(graph);
             GraphDatabase.SaveGraph(graph);
             ControlSignalGraphCompilation compilation = ControlSignalGraphCompiler.Compile(graph);
             if (compilation.Errors.Count > 0)

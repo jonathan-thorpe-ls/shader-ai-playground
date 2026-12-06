@@ -4,7 +4,9 @@
   "references": [
     "Sonosthesia.Signals.Runtime",
     "Sonosthesia.Signals.Timeline.Runtime",
-    "Unity.Timeline"
+    "Sonosthesia.Signals.Timeline.Editor",
+    "Unity.Timeline",
+    "Unity.Timeline.Editor"
   ],
   "includePlatforms": [
     "Editor"

@@ -88,10 +88,100 @@ namespace Sonosthesia.Signals.Timeline
             return channel;
         }
 
+        /// <summary>Removes a channel and resets its slots to 0. Curves are removed by the editor utility.</summary>
         public bool RemoveChannel(string channelName)
         {
             ControlCurveChannel channel = FindChannel(channelName);
-            return channel != null && channels.Remove(channel);
+            if (channel == null)
+                return false;
+            for (int component = 0; component < channel.Width; component++)
+            {
+                int slot = channel.Slot + component;
+                if ((uint)slot < ControlCurveBehaviour.SlotCount)
+                    template.Set(slot, 0f);
+            }
+            return channels.Remove(channel);
+        }
+
+        public int IndexOf(string channelName)
+        {
+            for (int index = 0; index < channels.Count; index++)
+            {
+                if (channels[index].Name == channelName)
+                    return index;
+            }
+            return -1;
+        }
+
+        /// <summary>Renames a channel. Its slots, and therefore its curves, are kept.</summary>
+        public void RenameChannel(string channelName, string newName)
+        {
+            ControlCurveChannel channel = FindChannel(channelName)
+                ?? throw new ArgumentException($"No channel '{channelName}'.", nameof(channelName));
+            if (string.IsNullOrWhiteSpace(newName))
+                throw new ArgumentException("A channel needs a name.", nameof(newName));
+            if (newName != channelName && FindChannel(newName) != null)
+                throw new ArgumentException($"Channel '{newName}' already exists.", nameof(newName));
+            channel.Name = newName;
+        }
+
+        /// <summary>Moves a channel in the list. Order is cosmetic: slots do not move.</summary>
+        public void MoveChannel(int from, int to)
+        {
+            if ((uint)from >= (uint)channels.Count)
+                throw new ArgumentOutOfRangeException(nameof(from));
+            to = Math.Clamp(to, 0, channels.Count - 1);
+            ControlCurveChannel channel = channels[from];
+            channels.RemoveAt(from);
+            channels.Insert(to, channel);
+        }
+
+        /// <summary>
+        /// Changes a channel's type: frees its slots, allocates slots of the new
+        /// width and sets their rest values. The list position is kept.
+        /// </summary>
+        public ControlCurveChannel ChangeChannelType(string channelName, ControlValueTypeOption type, params float[] rest)
+        {
+            int index = IndexOf(channelName);
+            if (index < 0)
+                throw new ArgumentException($"No channel '{channelName}'.", nameof(channelName));
+            ControlCurveChannel old = channels[index];
+            bool enabled = old.Enabled;
+            var oldRest = new float[old.Width];
+            for (int component = 0; component < oldRest.Length; component++)
+                oldRest[component] = GetRestValue(old, component);
+            RemoveChannel(channelName);
+            ControlCurveChannel channel;
+            try
+            {
+                channel = AddChannel(channelName, type, rest);
+            }
+            catch
+            {
+                // Not enough room: restore the old channel in its old slots.
+                channels.Insert(index, old);
+                for (int component = 0; component < oldRest.Length; component++)
+                    template.Set(old.Slot + component, oldRest[component]);
+                throw;
+            }
+            channel.Enabled = enabled;
+            MoveChannel(channels.Count - 1, index);
+            return channel;
+        }
+
+        public float GetRestValue(ControlCurveChannel channel, int component) =>
+            (uint)component < (uint)channel.Width ? template.Get(channel.Slot + component) : 0f;
+
+        /// <summary>Number of slots not used by any channel.</summary>
+        public int FreeSlotCount
+        {
+            get
+            {
+                int used = 0;
+                foreach (ControlCurveChannel channel in channels)
+                    used += channel.Width;
+                return Math.Max(0, ControlCurveBehaviour.SlotCount - used);
+            }
         }
 
         public ControlCurveChannel FindChannel(string channelName)

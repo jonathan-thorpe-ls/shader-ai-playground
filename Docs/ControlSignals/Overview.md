@@ -160,6 +160,9 @@ XAS is the initial audio source. The XAS integration:
 - merges discrete events;
 - shares reader lifetime rather than opening per-frame;
 - submits provider-neutral frames without exposing file details to consumers.
+- describes each analysis in the editor (duration, stream ranges, peak
+  statistics) and previews RMS, bands and peaks on Timeline clips, with a
+  per-asset display mode that can turn previews off.
 
 Timeline is a source and authoring layer, not a graph executor or geometry
 owner. A XAS track, manual track, or native animation track terminates at a
@@ -283,6 +286,8 @@ Control Signals phases are numbered independently from Reactive Geometry.
 6. [Phase 6 — Authoring Usability](Phase6-AuthoringUsability.md):
    channel authoring in the Control Curve clip Inspector, XAS asset
    summaries and Timeline previews, and readable generated graphs.
+   Implemented 2026-12-07; Timeline's Curves view still shows slot names
+   (spike S2 failed).
 
 XR and interaction providers, previously planned as Phase 6, moved to the
 [XR Interaction](../XRInteraction/Overview.md) area on 2026-12-06.

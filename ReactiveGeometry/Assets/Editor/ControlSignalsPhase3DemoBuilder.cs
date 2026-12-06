@@ -44,17 +44,16 @@ namespace Sonosthesia.Editor
             var names = new List<string>(Channels) { InspectorChannel };
             for (int index = 0; index < names.Count; index++)
             {
-                float y = index * 160;
                 string channel = names[index];
-                var input = Input(graph, 0, y, channel);
-                var remap = Add<RemapNode>(graph, 260, y);
+                var input = Input(graph, channel);
+                var remap = Add<RemapNode>(graph);
                 SetPort(remap, "Out Min", 0.2f);
                 SetPort(remap, "Out Max", 4f);
-                var output = Output(graph, 760, y, HeightOutput(channel));
+                var output = Output(graph, HeightOutput(channel));
                 if (channel == InspectorChannel)
                 {
                     // Inspector edits are stepped; smooth them so the cube eases.
-                    var smooth = Add<SmoothNode>(graph, 500, y, "Time", 0.15f);
+                    var smooth = Add<SmoothNode>(graph, "Time", 0.15f);
                     Connect(graph, input, remap, "In");
                     Connect(graph, remap, smooth, "In");
                     Connect(graph, smooth, output, ControlOutputNode.ValuePort);

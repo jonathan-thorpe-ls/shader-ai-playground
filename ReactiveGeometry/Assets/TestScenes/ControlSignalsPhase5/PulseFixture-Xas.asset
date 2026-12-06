@@ -15,3 +15,79 @@ MonoBehaviour:
   streamingAssetsRelativePath: ControlSignalsPhase4/PulseEnvelopes.xas
   displayName: Pulse Fixture
   durationSeconds: 8
+  previewMode: 3
+  previewPeakChannels: 1
+  previewMinimumPeakStrength: 0
+  summary:
+    valid: 1
+    error: 
+    fileSize: 15968
+    fileWriteTimeUtcTicks: 639321952014770354
+    formatVersion: 1
+    sampleRate: 48000
+    analysisHop: 512
+    ticksPerSecond: 48000
+    framePeriodSeconds: 0.010666666666666666
+    frameCount: 751
+    continuousChunkCount: 1
+    eventChunkCount: 1
+    timelineOriginSeconds: 0
+    durationSeconds: 8
+    streams:
+    - present: 1
+      min: -44.99989
+      max: -20.000109
+      mean: -32.5
+    - present: 1
+      min: -46.99999
+      max: -23.000105
+      mean: -33.934097
+    - present: 1
+      min: -45
+      max: -45
+      mean: -45
+    - present: 1
+      min: -54.999912
+      max: -35.000088
+      mean: -45
+    - present: 1
+      min: 1500
+      max: 1500
+      mean: 1500
+    peaks:
+    - count: 12
+      perSecond: 1.5
+      strengthMin: 0.35
+      strengthMax: 1
+      strengthMean: 0.68333334
+      magnitudeMax: 1.8
+      first: 0
+      last: 7.25
+      longestDuration: 0.4
+    - count: 0
+      perSecond: 0
+      strengthMin: 0
+      strengthMax: 0
+      strengthMean: 0
+      magnitudeMax: 0
+      first: 0
+      last: 0
+      longestDuration: 0
+    - count: 0
+      perSecond: 0
+      strengthMin: 0
+      strengthMax: 0
+      strengthMean: 0
+      magnitudeMax: 0
+      first: 0
+      last: 0
+      longestDuration: 0
+    - count: 0
+      perSecond: 0
+      strengthMin: 0
+      strengthMax: 0
+      strengthMean: 0
+      magnitudeMax: 0
+      first: 0
+      last: 0
+      longestDuration: 0

@@ -800,7 +800,11 @@ classDiagram
         List~ControlCurveChannel~ channels
         +AddChannel(name, type, rest) ControlCurveChannel
         +RemoveChannel(name) bool
+        +RenameChannel(old, new)
+        +ChangeChannelType(name, type, rest) ControlCurveChannel
+        +MoveChannel(from, to)
         +FindChannel(name) ControlCurveChannel
+        +FreeSlotCount int
         +Validate() string
         +SlotProperty(slot)$ string
     }
@@ -845,8 +849,32 @@ channel with the clip weight; then `Submit(header)`. Overlapping clips
 therefore blend through the target's `Blend` aggregation. Muting the track
 stops all writes, so its inputs become unavailable.
 
-`ControlCurveClipUtility` (editor) sets and reads channel curves and removes
-channels with their curves.
+**Editor authoring.** `ControlCurveClipUtility` (editor) holds every
+channel operation the Inspectors use. Clip operations are `AddChannel`,
+`DuplicateChannel`, `RemoveChannel`, `RenameChannel`, `ChangeChannelType`,
+`MoveChannel`, `SetEnabled` and `SetRestValue`. Track operations are
+`AddChannelToAllClips`, `RenameChannelEverywhere`, `RemoveChannelEverywhere`
+and `AddChannelsFromInputs`. Each operation:
+
+1. records undo on the clip asset and on `TimelineClip.curves`, creating
+   the curves clip first, and collapses multi-clip changes into one undo
+   group;
+2. allocates or frees slots itself; slots are never chosen by hand, and
+   freed slots are reset to 0;
+3. creates a flat one-key curve per component at the rest value when a
+   channel is added, and deletes the slot curves when it is removed;
+4. calls `TimelineEditor.Refresh(ContentsAddedOrRemoved | ContentsModified)`.
+   The mixer builds its schema when the graph is created, so the rebuild is
+   what lets a new channel reach the target (Phase 6 spike S4).
+
+`ControlCurveClipInspector` and `ControlCurveTrackInspector` (UI Toolkit)
+are thin views over these operations. They suggest names from the bound
+graph's inputs, found through
+`TimelineEditor.inspectedDirector.GetGenericBinding(track)`, and report name,
+type and track conflicts. The clip Inspector edits each component's curve
+directly, because Timeline's Curves view cannot show channel names (§17).
+`ControlCurveClipEditor` (a `ClipEditor`) puts the channel-to-slot mapping
+in the clip tooltip.
 
 ## 12. XAS integration
 
@@ -868,6 +896,10 @@ classDiagram
         streaming-assets relative path
         display name
         duration
+        XasPreviewMode previewMode
+        XasPeakChannelMask previewPeakChannels
+        float previewMinimumPeakStrength
+        XasAnalysisSummary summary
         +ResolvePath() string
     }
     class XasTrackMixerBehaviour {
@@ -911,6 +943,20 @@ flowchart TD
 
 Each started peak carries only its own payload. Errors opening a reader are
 logged once per asset.
+
+**Editor summary and preview.** The runtime never opens the file to
+describe it. The editor does it in three layers:
+
+| Layer | Type | Lifetime |
+| --- | --- | --- |
+| Scan | `XasAnalysisScanner.Scan(asset)` reads every frame and peak once and fills `XasAnalysisSummary`: file details, min/mean/max per stream, and per-channel peak statistics. It also sets `durationSeconds` | runs on create, on path change, on *Rescan*, and when an inspected asset is stale (`IsStale` compares file size and last-write time) |
+| Cache | `XasPreviewCache` holds an `XasPreviewData` per file: a min/max pyramid (`XasMinMaxPyramid`) per stream and sorted peak arrays | static and editor only, keyed by path, size and mtime, capped at 32 MB (LRU), cleared by domain reload; built only when the mode is not `Off` |
+| Draw | `XasPreviewRenderer` computes one envelope column per pixel from a single pyramid level, and the strongest peak per column, then draws GL quads | Repaint only; shared by the Inspector strip and `XasPlayableAssetEditor.DrawBackground` |
+
+The clip maps local time to source time as `trim + t × speed`, as the
+mixer does. Values are normalised to the file's min..max, not scaled by
+gain. The summary is serialized on the asset, so builds and the clip
+tooltip use it without the file.
 
 ## 13. Frame lifecycle end to end
 
@@ -1049,11 +1095,24 @@ opened in the Graph Toolkit window:
 4. **One band per chain.** Nodes feeding one output form a horizontal
    band; bands are at least 80 px apart.
 5. **Stable layout.** Building twice gives identical positions.
-6. **No hand-placed coordinates.** Use the layout helper
-   (`ControlGraphLayout.Apply`, added in
-   [Phase 6](Phase6-AuthoringUsability.md) §7) after connecting nodes.
+6. **No hand-placed coordinates.** Call `ControlGraphLayout.Apply(graph)`
+   after adding and connecting nodes. `ControlSignalsDemoUtility.Compile`
+   does this for the demo builders.
 
-`ControlGraphLayoutTests` checks rules 1-3 for every generated graph.
+`ControlGraphLayout` (`Sonosthesia.Signals.Editor`) estimates node sizes
+from port and option counts. Graph Toolkit does not expose rendered sizes,
+so the constants were measured from its node view (Phase 6 spike L1).
+Columns are assigned by longest path: Input nodes in the first column,
+other sources beside their first consumer, and Output nodes in the last
+column. Bands come from connected components, and rows are ordered by the
+mean position of their predecessors. Nodes are then pushed down until no
+wire, modelled as Graph Toolkit's horizontal cubic Bézier, passes behind
+them.
+
+`ControlGraphLayout.Check(graph)` returns the rule 1-3 violations as text.
+`ControlGraphLayoutTests` asserts it is empty for every generated graph,
+and that a deliberately overlapping fixture fails and then passes after
+`Apply`. Re-measure the constants after a Graph Toolkit upgrade.
 
 ## 16. Testing
 
@@ -1061,9 +1120,9 @@ opened in the Graph Toolkit window:
 | --- | --- | --- |
 | `Sonosthesia.Signals.Tests.EditMode` | `com.sonosthesia.signals/Tests/EditMode` | ops, events and overflow, envelope frame-rate independence, clock, dispatch, time-step table, tracker, builder errors, aggregation, handles across graph changes, zero allocation |
 | `Sonosthesia.Signals.Tests.Spikes` | `.../Tests/Spikes` | Graph Toolkit typed ports and variable counts (S3) |
-| `Sonosthesia.Signals.Timeline.Tests.*` | `com.sonosthesia.signals.timeline/Tests` | fixed-slot curves reach the mixer (S1), slots |
-| `Sonosthesia.Signals.Xas.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests` | Phase 4 XAS fixture contents |
-| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references |
+| `Sonosthesia.Signals.Timeline.Tests.*` | `com.sonosthesia.signals.timeline/Tests` | fixed-slot curves reach the mixer (S1), slots, channel operations with undo and refresh |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests` | Phase 4 XAS fixture contents, summary scan, staleness, preview pyramid and column mapping |
+| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules |
 
 Shared helpers: `ControlTestGraphs` (build, dispose, frame headers, ADSR
 parameters) and `ControlSignalsSceneDriver` (additive scene, director
@@ -1075,9 +1134,15 @@ slots; missing scenes are reported as ignored.
 
 ## 17. Known limitations
 
-- **Limited Timeline curve editing.** Curve channels are edited as
-  `slotNN` properties in Timeline's curve view; the channel name appears
-  only in the clip Inspector and tooltip.
+- **Slot names in the Curves view.** Timeline's Curves view lists clip
+  parameters from the template's fields, so it shows all 64 slots as
+  `Slot 00`…`Slot 63`. It has no display-name hook for clip parameters,
+  and it hides curves on properties that don't exist (Phase 6 spike S2
+  failed). Channel names appear in the clip Inspector, which also edits
+  each curve, and in the tooltip.
+- **XAS preview budget.** With dense peaks (thousands visible), a clip
+  preview costs about 0.26 ms in a Debug-optimised Editor, above the
+  0.2 ms target. Use mode `Off` or `Rms` for such files.
 - **`Max` ignores weights.** Under `Max`, a fading clip can dominate. `Sum`
   multiplies by weight, and `Blend` normalises.
 - **No warm-up.** Stateful history (Delay, filters) restarts on seeks;

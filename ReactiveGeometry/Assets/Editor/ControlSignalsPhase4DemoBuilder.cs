@@ -72,22 +72,22 @@ namespace Sonosthesia.Editor
         {
             ControlSignalGraph graph = NewGraph(GraphPath);
 
-            var peak = Add<XasMainPeakNode>(graph, 0, 120);
-            CurveBranch(graph, peak, shape, ControlEnvelopeOverlap.Max, MaxOutput, 0);
-            CurveBranch(graph, peak, shape, ControlEnvelopeOverlap.Add, AddOutput, 200);
+            var peak = Add<XasMainPeakNode>(graph);
+            CurveBranch(graph, peak, shape, ControlEnvelopeOverlap.Max, MaxOutput);
+            CurveBranch(graph, peak, shape, ControlEnvelopeOverlap.Add, AddOutput);
 
             // The magnitude event carries the peak magnitude instead of its strength.
-            var magnitude = Add<XasMainPeakMagnitudeNode>(graph, 0, 440);
-            CurveBranch(graph, magnitude, shape, ControlEnvelopeOverlap.Max, MagnitudeOutput, 400);
+            var magnitude = Add<XasMainPeakMagnitudeNode>(graph);
+            CurveBranch(graph, magnitude, shape, ControlEnvelopeOverlap.Max, MagnitudeOutput);
 
-            var rms = Add<XasRmsNode>(graph, 0, 640);
-            var crossing = Add<ThresholdCrossingNode>(graph, 240, 640,
+            var rms = Add<XasRmsNode>(graph);
+            var crossing = Add<ThresholdCrossingNode>(graph,
                 "Threshold", RmsThreshold,
                 "Hysteresis", 1f,
                 "Edge", ControlEdge.Rising,
                 "Payload", ControlCrossingPayload.Fixed,
                 "Fixed Value", 1f);
-            var envelope = Add<EnvelopeNode>(graph, 500, 640,
+            var envelope = Add<EnvelopeNode>(graph,
                 "Mode", ControlEnvelopeMode.Adsr,
                 "Attack", 0.05f,
                 "Decay", 0.3f,
@@ -96,16 +96,16 @@ namespace Sonosthesia.Editor
                 "Release", 0.8f);
             Connect(graph, rms, crossing, "In");
             Connect(graph, crossing, envelope, "Trigger");
-            ToHeight(graph, envelope, ThresholdOutput, 640);
+            ToHeight(graph, envelope, ThresholdOutput);
 
             return Compile(graph, GraphPath);
         }
 
         private static void CurveBranch(
             ControlSignalGraph graph, INode trigger, PulseEnvelopeShape shape,
-            ControlEnvelopeOverlap overlap, string output, float y)
+            ControlEnvelopeOverlap overlap, string output)
         {
-            var envelope = Add<EnvelopeNode>(graph, 260, y,
+            var envelope = Add<EnvelopeNode>(graph,
                 "Mode", ControlEnvelopeMode.CustomCurve,
                 "Overlap", overlap,
                 "Scale", ControlEnvelopeScale.Payload,
@@ -113,16 +113,16 @@ namespace Sonosthesia.Editor
                 "Voices", 16,
                 EnvelopeNode.ShapeOption, shape);
             Connect(graph, trigger, envelope, "Trigger");
-            ToHeight(graph, envelope, output, y);
+            ToHeight(graph, envelope, output);
         }
 
         /// <summary>Envelope 0..1 to a height; replaces the old route gain of 3.5.</summary>
-        private static void ToHeight(ControlSignalGraph graph, INode envelope, string name, float y)
+        private static void ToHeight(ControlSignalGraph graph, INode envelope, string name)
         {
-            var remap = Add<RemapNode>(graph, 560, y);
+            var remap = Add<RemapNode>(graph);
             SetPort(remap, "Out Min", 0.1f);
             SetPort(remap, "Out Max", 3.6f);
-            var output = Output(graph, 800, y, name);
+            var output = Output(graph, name);
             Connect(graph, envelope, remap, "In");
             Connect(graph, remap, output, ControlOutputNode.ValuePort);
         }

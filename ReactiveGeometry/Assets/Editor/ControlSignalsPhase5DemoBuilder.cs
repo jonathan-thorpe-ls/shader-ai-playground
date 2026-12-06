@@ -48,24 +48,24 @@ namespace Sonosthesia.Editor
             ControlSignalGraph graph = NewGraph(GraphPath);
 
             // Quaternion: blended Euler curves -> From Euler -> rotation.
-            var euler = Input(graph, 0, 0, EulerChannel, ControlSignalKind.Continuous, ControlValueTypeOption.Vector3);
-            var fromEuler = Add<FromEulerNode>(graph, 260, 0);
-            var rotation = Output(graph, 520, 0, RotationOutput, ControlSignalKind.Continuous, ControlValueTypeOption.Quaternion);
+            var euler = Input(graph, EulerChannel, ControlSignalKind.Continuous, ControlValueTypeOption.Vector3);
+            var fromEuler = Add<FromEulerNode>(graph);
+            var rotation = Output(graph, RotationOutput, ControlSignalKind.Continuous, ControlValueTypeOption.Quaternion);
             Connect(graph, euler, fromEuler, "Euler");
             Connect(graph, fromEuler, rotation, ControlOutputNode.ValuePort);
 
             // Vector3: a clock samples Brownian motion; Inspector nudges (Vector3 events) are held and added.
-            var clock = Add<ClockNode>(graph, 0, 180);
+            var clock = Add<ClockNode>(graph);
             SetPort(clock, "Interval", 1f);
-            var brownian = Add<BrownianNode>(graph, 0, 280, "Seed", 7f);
+            var brownian = Add<BrownianNode>(graph, "Seed", 7f);
             SetPort(brownian, "Amplitude", 1.2f);
             SetPort(brownian, "Frequency", 0.35f);
-            var sample = Add<SampleAndHoldNode>(graph, 260, 200, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3);
-            var nudge = Input(graph, 0, 400, NudgeEvent, ControlSignalKind.Event, ControlValueTypeOption.Vector3);
-            var hold = Add<HoldNode>(graph, 260, 400, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3);
-            var sum = Add<AddNode>(graph, 500, 260, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3);
-            var smooth = Add<SmoothNode>(graph, 720, 260, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3, "Time", 0.2f);
-            var position = Output(graph, 960, 260, PositionOutput, ControlSignalKind.Continuous, ControlValueTypeOption.Vector3);
+            var sample = Add<SampleAndHoldNode>(graph, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3);
+            var nudge = Input(graph, NudgeEvent, ControlSignalKind.Event, ControlValueTypeOption.Vector3);
+            var hold = Add<HoldNode>(graph, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3);
+            var sum = Add<AddNode>(graph, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3);
+            var smooth = Add<SmoothNode>(graph, ControlOpNode.TypeOption, ControlValueTypeOption.Vector3, "Time", 0.2f);
+            var position = Output(graph, PositionOutput, ControlSignalKind.Continuous, ControlValueTypeOption.Vector3);
             Connect(graph, brownian, sample, "Value");
             Connect(graph, clock, sample, "Trigger");
             Connect(graph, nudge, hold, "Trigger");
@@ -75,51 +75,50 @@ namespace Sonosthesia.Editor
             Connect(graph, smooth, position, ControlOutputNode.ValuePort);
 
             // Conversions: RMS crossings count through a palette; a clock toggles a scale.
-            var rms = Add<XasRmsNode>(graph, 0, 560);
-            var crossing = Add<ThresholdCrossingNode>(graph, 240, 560,
+            var rms = Add<XasRmsNode>(graph);
+            var crossing = Add<ThresholdCrossingNode>(graph,
                 "Threshold", ControlSignalsPhase4DemoBuilder.RmsThreshold,
                 "Hysteresis", 1f,
                 "Edge", ControlEdge.Both,
                 "Payload", ControlCrossingPayload.Fixed);
-            var counter = Add<CounterNode>(graph, 480, 560, "Modulo", 4);
-            var counterRemap = Add<RemapNode>(graph, 700, 560);
+            var counter = Add<CounterNode>(graph, "Modulo", 4);
+            var counterRemap = Add<RemapNode>(graph);
             SetPort(counterRemap, "In Max", 4f);
-            var palette = Add<PaletteNode>(graph, 920, 560,
+            var palette = Add<PaletteNode>(graph,
                 "Color 0", new Color(0.95f, 0.3f, 0.2f),
                 "Color 1", new Color(0.95f, 0.8f, 0.2f),
                 "Color 2", new Color(0.2f, 0.8f, 0.5f),
                 "Color 3", new Color(0.3f, 0.4f, 0.95f));
-            var color = Output(graph, 1160, 560, ColorOutput, ControlSignalKind.Continuous, ControlValueTypeOption.Color);
+            var color = Output(graph, ColorOutput, ControlSignalKind.Continuous, ControlValueTypeOption.Color);
             Connect(graph, rms, crossing, "In");
             Connect(graph, crossing, counter, "Trigger");
             Connect(graph, counter, counterRemap, "In");
             Connect(graph, counterRemap, palette, "Time");
             Connect(graph, palette, color, ControlOutputNode.ValuePort);
 
-            var blinkClock = Add<ClockNode>(graph, 0, 720);
+            var blinkClock = Add<ClockNode>(graph);
             SetPort(blinkClock, "Interval", 0.5f);
-            var toggle = Add<ToggleNode>(graph, 240, 720);
-            var blinkRemap = Add<RemapNode>(graph, 480, 720);
+            var toggle = Add<ToggleNode>(graph);
+            var blinkRemap = Add<RemapNode>(graph);
             SetPort(blinkRemap, "Out Min", 0.4f);
             SetPort(blinkRemap, "Out Max", 1f);
-            var blink = Output(graph, 720, 720, BlinkOutput);
+            var blink = Output(graph, BlinkOutput);
             Connect(graph, blinkClock, toggle, "Trigger");
             Connect(graph, toggle, blinkRemap, "In");
             Connect(graph, blinkRemap, blink, ControlOutputNode.ValuePort);
 
             // Dispatch: successive XAS peaks move across four envelopes.
-            var peak = Add<XasMainPeakNode>(graph, 0, 900);
-            var dispatch = Add<DispatchNode>(graph, 240, 900, ControlOpNode.CountOption, DispatchCount);
+            var peak = Add<XasMainPeakNode>(graph);
+            var dispatch = Add<DispatchNode>(graph, ControlOpNode.CountOption, DispatchCount);
             Connect(graph, peak, dispatch, "In");
             for (int index = 0; index < DispatchCount; index++)
             {
-                float y = 860 + index * 140;
-                var envelope = Add<EnvelopeNode>(graph, 500, y,
+                var envelope = Add<EnvelopeNode>(graph,
                     "Attack", 0.02f, "Decay", 0.2f, "Sustain Level", 0.5f, "Sustain", 0.1f, "Release", 0.6f);
-                var remap = Add<RemapNode>(graph, 740, y);
+                var remap = Add<RemapNode>(graph);
                 SetPort(remap, "Out Min", 0.1f);
                 SetPort(remap, "Out Max", 3f);
-                var output = Output(graph, 980, y, DispatchOutput(index));
+                var output = Output(graph, DispatchOutput(index));
                 Connect(graph, dispatch, $"Out {index}", envelope, "Trigger");
                 Connect(graph, envelope, remap, "In");
                 Connect(graph, remap, output, ControlOutputNode.ValuePort);

@@ -15,3 +15,79 @@ MonoBehaviour:
   streamingAssetsRelativePath: ControlSignalsPhase1/Synthetic.xas
   displayName: Synthetic XAS
   durationSeconds: 1.9946666666666666
+  previewMode: 3
+  previewPeakChannels: 1
+  previewMinimumPeakStrength: 0
+  summary:
+    valid: 1
+    error: 
+    fileSize: 5584
+    fileWriteTimeUtcTicks: 639310414830949484
+    formatVersion: 1
+    sampleRate: 48000
+    analysisHop: 512
+    ticksPerSecond: 48000
+    framePeriodSeconds: 0.010666666666666666
+    frameCount: 188
+    continuousChunkCount: 1
+    eventChunkCount: 1
+    timelineOriginSeconds: 0
+    durationSeconds: 1.9946666666666666
+    streams:
+    - present: 1
+      min: -40
+      max: -20
+      mean: -30
+    - present: 1
+      min: -45
+      max: -20
+      mean: -32.5
+    - present: 1
+      min: -50
+      max: -35
+      mean: -42.5
+    - present: 1
+      min: -55
+      max: -45
+      mean: -50
+    - present: 1
+      min: 500
+      max: 3500
+      mean: 2000
+    peaks:
+    - count: 4
+      perSecond: 2.0053475
+      strengthMin: 0.7
+      strengthMax: 0.7
+      strengthMean: 0.7
+      magnitudeMax: -20
+      first: 0.3
+      last: 1.5
+      longestDuration: 0.04
+    - count: 4
+      perSecond: 2.0053475
+      strengthMin: 0.6
+      strengthMax: 0.6
+      strengthMean: 0.6
+      magnitudeMax: -18
+      first: 0.33
+      last: 1.53
+      longestDuration: 0.04
+    - count: 4
+      perSecond: 2.0053475
+      strengthMin: 0.5
+      strengthMax: 0.5
+      strengthMean: 0.5
+      magnitudeMax: -16
+      first: 0.36
+      last: 1.56
+      longestDuration: 0.04
+    - count: 4
+      perSecond: 2.0053475
+      strengthMin: 0.4
+      strengthMax: 0.4
+      strengthMean: 0.4
+      magnitudeMax: -14
+      first: 0.39
+      last: 1.59
+      longestDuration: 0.04

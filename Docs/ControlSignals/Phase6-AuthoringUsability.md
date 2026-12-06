@@ -3,8 +3,10 @@
 ## Status
 
 Implementation plan for Control Signals Phase 6 in the
-[Control Signals Framework](Overview.md). Not started (plan written
-2026-12-06).
+[Control Signals Framework](Overview.md). Plan written 2026-12-06;
+**M0-M6 implemented 2026-12-07** (not yet committed). Spike S2 failed, so
+the Curves view keeps V1 slot labels (§4.4). Results, measurements and
+deviations from this plan are in §14.
 
 Phase 6 was previously reserved for XR and interaction providers. That work
 moved to its own area, [XR Interaction](../XRInteraction/Overview.md), and
@@ -465,3 +467,95 @@ Control Signals Phase 6 is complete when:
   helper.
 - Live value overlays on graph wires (Phase 5 later work).
 - Additive and override layers on `ControlCurveTrack`.
+- Channel names in the Curves view. This needs a Timeline change: a
+  display-name hook for clip parameters, or a curve source that lists only
+  keyed bindings (§14.1).
+
+## 14. Results (2026-12-07)
+
+### 14.1 Spikes
+
+| Spike | Result | Evidence |
+| --- | --- | --- |
+| **S2** mirrored curves | **Failed. V1 kept.** Timeline's Curves view for clip parameters (`CurvesProxy`, `ClipParametersCurveDataSource`) lists every animatable field of the clip's template, so it always shows all 64 slots as `Slot 00`…`Slot 63`, whether or not they have curves. Curves bound to properties that do not exist on the template are never shown. Clip parameters have no display-name hook (`ModifyPropertyDisplayName` is not overridden for them) | Timeline source (`com.unity.timeline@da5138fccaf6`, `Editor/Animation`); Timeline window capture of the Phase 3 clip |
+| **S4** refresh | **Passed.** `TimelineEditor.Refresh(ContentsAddedOrRemoved)` refreshes the window state; `ContentsModified` sets `rebuildGraph`. The channel operations pass both by default. After a rebuild, a newly added channel reaches the target | `ControlCurveChannelOperationTests.AddedChannel_ReachesTheTargetAfterGraphRebuild` |
+| **S5** clip background | **Passed, with a caveat** (§14.3). `DrawBackground` is called per clip on repaint, with the visible region. Drawing uses GL quads with one cached material | timings in §14.3 |
+| **L1** node sizes | **Measured.** Node size cannot be read back from the public Graph Toolkit API. The `CollapsibleInOutNodeView` layout gives height = 69 + 24 × max(inputs, outputs) + (options > 0 ? 12 + 22 × options : 0). Width is 200 px; 270 px when an unconnected input shows a value field; nodes with an object field grow by about 11.5 px per character of the field's text. Rendered heights have fractions (127.33), so the estimate adds 2 px | measured against the five demo graphs: 0 real overlaps after layout |
+
+Because S2 failed, the clip Inspector itself is where curves are named.
+Each component has a curve field labelled `X (Slot NN)`, and editing it
+writes the slot curve. The Curves view stays available for detailed key
+editing, with the slot mapping shown in the Inspector and the clip tooltip.
+
+### 14.2 Deviations from the plan
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| §7.2: helper in `Assets/Editor` | `ControlGraphLayout` is in `Packages/com.sonosthesia.signals/Editor/Graph` (`Sonosthesia.Signals.Editor`), with `Apply`, `Check` and `EstimateSize` public | `Assets/Editor` has no asmdef that the scene test assembly can reference; it also makes a later *Arrange* command trivial |
+| §7.2: columns by longest path from any source | `ControlInputNode`s stay in column 0. Other source nodes (constants, XAS presets) are pulled next to their first consumer. Outputs go in the last column. After placement, nodes are pushed down until no wire passes behind them | Keeps constants and presets beside the node they feed, so their wires stay short |
+| §7.3: Bézier sampled at 16 points | 24 points | Denser sampling for the crossing check |
+| §4.1: drag handle to reorder | ↑ / ↓ buttons per row | Simpler; order is cosmetic |
+| §4.1: rest value as one typed field | One row per component, showing a curve field when a curve exists, or a rest value field plus **Add Curve** when not | Curves cannot be named in the Curves view (S2), so they are edited here |
+| §4.3: curves are needed for the Curves view to list a channel | The Curves view lists every slot anyway (S2). Flat curves are still created so that a new channel plays and keys at its rest value | — |
+| §6: values scaled by `gain` | The preview normalises each stream to the file's own min..max (dB for RMS and bands) and ignores clip gain | The preview shows the shape of the analysis itself, which is what authors place clips and curves against |
+| §5.4: progress bar for long scans | Not built. A scan reads the whole file once, when the asset is inspected and stale or on **Rescan** | Not needed at the current fixture sizes; revisit for long files |
+
+### 14.3 Measurements
+
+The preview work was timed on a synthetic 10-minute analysis (56 250
+frames) at 1 920 columns. The Editor ran with Debug code optimisation and a
+warm cache. The times cover computing the columns (envelope and peaks), not
+the GL submission:
+
+| Work | Time per draw |
+| --- | --- |
+| RMS envelope, whole file | 0.093 ms |
+| RMS envelope, zoomed in | 0.061 ms |
+| Peaks, 6 000 visible | 0.168 ms |
+| Worst case (RMS and dense peaks) | about 0.26 ms |
+
+Dense peaks put the worst case slightly over the 0.2 ms budget (§6).
+Typical files with tens to hundreds of visible peaks are inside it. Release
+code optimisation was not measured. The cache is capped at 32 MB. Mode
+`Off` builds no data and draws nothing.
+
+### 14.4 Layout baseline
+
+Problems found by `ControlGraphLayout.Check` before and after regeneration:
+
+| Graph | Before | After |
+| --- | --- | --- |
+| Phase 1 `XasProceduralMesh` | 5 | 0 |
+| Phase 2 `HybridTypedControls` | 15 | 0 |
+| Phase 3 `CurveCubeHeights` | 15 | 0 |
+| Phase 4 `PulseEnvelopeGraph` | 32 | 0 |
+| Phase 5 `TypedEventsShowcase` | 76 | 0 |
+
+Each graph was also captured in the Graph Toolkit window and checked by
+eye.
+
+### 14.5 Tests
+
+| Assembly | Count | New in Phase 6 |
+| --- | --- | --- |
+| `Sonosthesia.Signals.Tests.EditMode` | 43 | — |
+| `Sonosthesia.Signals.Tests.Spikes` | 4 | — |
+| `Sonosthesia.Signals.Timeline.Tests.EditMode` | 11 | `ControlCurveChannelOperationTests` (10) |
+| `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 | — |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 8 | `XasSummaryAndPreviewTests` (6) |
+| `Sonosthesia.Xas.Tests.EditMode` | 4 | — |
+| `Sonosthesia.ControlSignals.SceneTests` | 9 | `ControlGraphLayoutTests` (2) |
+| `Sonosthesia.ProcGeo.Tests.EditMode` | 85 | — |
+
+All 168 pass. The Inspectors were checked by building them from code and
+reading their fields back. The Timeline clip drawing was checked from
+window captures (RMS and peaks, Bands).
+
+### 14.6 Not done
+
+- The Phase 3 and Phase 5 builders were not rewritten to use the channel
+  operations (M6, optional). They already add each channel in one line
+  through the `Channel` helper.
+- Capturing the Inspector window through the Unity CLI crashed the Editor
+  twice (D3D12 fault in `GrabIntoRenderTexture`), so the Inspector layout
+  has not been checked from a screenshot. Check it by eye.

@@ -49,17 +49,17 @@ namespace Sonosthesia.Editor
             ControlSignalGraph graph = NewGraph(GraphPath);
 
             // Vector2: (RMS remap + manual radius, manual angle) -> Polar.
-            var rms = Add<XasRmsNode>(graph, 0, 0);
-            var rmsRemap = Add<RemapNode>(graph, 240, 0);
+            var rms = Add<XasRmsNode>(graph);
+            var rmsRemap = Add<RemapNode>(graph);
             SetPort(rmsRemap, "In Min", -45f);
             SetPort(rmsRemap, "In Max", -15f);
             SetPort(rmsRemap, "Out Min", 0f);
             SetPort(rmsRemap, "Out Max", 0.75f);
-            var radius = Input(graph, 240, 140, Radius);
-            var addRadius = Add<AddNode>(graph, 480, 40);
-            var angle = Input(graph, 480, 180, Angle);
-            var polar = Add<PolarNode>(graph, 720, 60);
-            var position2 = Output(graph, 960, 60, "hybrid.position2", ControlSignalKind.Continuous, ControlValueTypeOption.Vector2);
+            var radius = Input(graph, Radius);
+            var addRadius = Add<AddNode>(graph);
+            var angle = Input(graph, Angle);
+            var polar = Add<PolarNode>(graph);
+            var position2 = Output(graph, "hybrid.position2", ControlSignalKind.Continuous, ControlValueTypeOption.Vector2);
             Connect(graph, rms, rmsRemap, "In");
             Connect(graph, rmsRemap, addRadius, "A");
             Connect(graph, radius, addRadius, "B");
@@ -68,16 +68,16 @@ namespace Sonosthesia.Editor
             Connect(graph, polar, position2, ControlOutputNode.ValuePort);
 
             // Vector3: (Lows remap, manual angle3, manual height) -> Cylindrical.
-            var lows = Add<XasLowsNode>(graph, 0, 340);
-            var lowsRemap = Add<RemapNode>(graph, 240, 340);
+            var lows = Add<XasLowsNode>(graph);
+            var lowsRemap = Add<RemapNode>(graph);
             SetPort(lowsRemap, "In Min", -50f);
             SetPort(lowsRemap, "In Max", -15f);
             SetPort(lowsRemap, "Out Min", 0.2f);
             SetPort(lowsRemap, "Out Max", 2f);
-            var angle3 = Input(graph, 240, 480, Angle3);
-            var height = Input(graph, 240, 560, Height);
-            var cylindrical = Add<CylindricalNode>(graph, 600, 420);
-            var position3 = Output(graph, 900, 420, "hybrid.position3", ControlSignalKind.Continuous, ControlValueTypeOption.Vector3);
+            var angle3 = Input(graph, Angle3);
+            var height = Input(graph, Height);
+            var cylindrical = Add<CylindricalNode>(graph);
+            var position3 = Output(graph, "hybrid.position3", ControlSignalKind.Continuous, ControlValueTypeOption.Vector3);
             Connect(graph, lows, lowsRemap, "In");
             Connect(graph, lowsRemap, cylindrical, "Radius");
             Connect(graph, angle3, cylindrical, "Angle");
@@ -85,15 +85,15 @@ namespace Sonosthesia.Editor
             Connect(graph, cylindrical, position3, ControlOutputNode.ValuePort);
 
             // Color: (manual hue, Highs remap as value) -> HSV.
-            var hue = Input(graph, 240, 720, Hue);
-            var highs = Add<XasHighsNode>(graph, 0, 820);
-            var highsRemap = Add<RemapNode>(graph, 240, 820);
+            var hue = Input(graph, Hue);
+            var highs = Add<XasHighsNode>(graph);
+            var highsRemap = Add<RemapNode>(graph);
             SetPort(highsRemap, "In Min", -60f);
             SetPort(highsRemap, "In Max", -25f);
             SetPort(highsRemap, "Out Min", 0.2f);
             SetPort(highsRemap, "Out Max", 1f);
-            var hsv = Add<FromHsvNode>(graph, 600, 760);
-            var color = Output(graph, 900, 760, "material.color", ControlSignalKind.Continuous, ControlValueTypeOption.Color);
+            var hsv = Add<FromHsvNode>(graph);
+            var color = Output(graph, "material.color", ControlSignalKind.Continuous, ControlValueTypeOption.Color);
             Connect(graph, hue, hsv, "Hue");
             Connect(graph, highs, highsRemap, "In");
             Connect(graph, highsRemap, hsv, "Value");

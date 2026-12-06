@@ -245,9 +245,12 @@ Float, Vector2, Vector3, Rotation (Euler), Color.
 ### 5.1 XAS track (audio analysis)
 
 1. Put the `.xas` file under `Assets/StreamingAssets/`.
-2. Create an **XAS Analysis Asset** (*Assets > Create > Sonosthesia > XAS
-   Analysis Asset*) that points to it (relative path, display name,
-   duration).
+2. Create an **XAS Analysis Asset**. Select the `.xas` file and use
+   *Assets > Create > Sonosthesia > XAS Analysis Asset From File*, or use
+   *Assets > Create > Sonosthesia > XAS Analysis Asset* and drag the file
+   onto its *XAS File* field. The path is stored relative to
+   `StreamingAssets`, and you can type a path to a file outside the
+   project.
 3. In a Timeline, add an **XAS Track** and bind it to the Control Signal
    Target.
 4. Add a clip and assign the analysis asset. Clip settings:
@@ -256,6 +259,35 @@ Float, Vector2, Vector3, Rotation (Euler), Color.
    - *Source Trim* skips into the analysis.
    - *Playback Speed* changes the rate.
    - *Include Events* turns peaks on or off.
+
+**The analysis asset Inspector** reads the file for you:
+
+- *Duration* comes from the file and is read-only. The status line says
+  whether the file was found, and **Rescan** reads it again. The asset
+  rescans by itself when the file's size or date changes.
+- *Summary* lists the file details (format, sample rate, hop, frame count,
+  timeline origin, size). It also gives the min, mean and max of each
+  continuous stream (`rms`, `lows`, `mids`, `highs` in dB, `centroid`),
+  and per peak channel the count, peaks per second, strength range, largest
+  magnitude, first and last peak, and longest duration.
+- *Timeline Preview* sets what XAS clips draw on the Timeline:
+
+  | Setting | Values |
+  | --- | --- |
+  | *Mode* | `Off`, `Rms`, `Peaks`, `RmsAndPeaks` (default), `Bands` (lows, mids and highs in three lanes) |
+  | *Peak Channels* | any of main (default), lows, mids, highs |
+  | *Minimum Peak Strength* | hides weaker peak markers (0-1) |
+
+  A strip under the settings shows the whole file as it will be drawn. Use
+  `Off` for long files when you don't need the preview: nothing is loaded
+  or drawn.
+
+On the Timeline, each XAS clip draws its RMS (or bands) as a filled curve,
+and each peak as a tick whose height follows its strength. Dense passages
+show the strongest peak per pixel. The drawing follows the clip's trim and
+speed. Values are scaled to the file's own range and ignore the clip's
+gain. Peaks are dimmed when *Include Events* is off. Hover a clip for a
+summary; a missing or unreadable file shows as a clip error.
 
 Peaks fire once when playback passes their start, including at the start
 of a clip and right after a seek or loop. They never fire while playing
@@ -267,27 +299,55 @@ A **Control Curve Track** holds clips of named curves, such as `cube.a` or
 `light.colour`. Clips that overlap blend their channels.
 
 1. Add a **Control Curve Track** to the Timeline and bind it to the target.
-2. Add a **Control Curve Clip**. In its Inspector, add **channels**: a
-   *name*, a *type* and a *slot*. Each clip has 64 numbered slots; a Float
-   uses one, a Vector3 three, a Color four, and a rotation three (Euler
-   degrees). Channels in one clip must not share slots. Hover the clip to
-   see its channels and any error.
-3. Animate the clip's `Slot NN` properties in Timeline's curve view: open
-   the clip's curves and record keys.
-4. In the graph, add Input nodes with the channel names and matching types.
+2. Add a **Control Curve Clip** and select it. In its Inspector:
+   - **Add Channel** adds a Float channel with a free name, or **Add From
+     Graph ▾** adds the bound graph's inputs that the clip lacks (or all of
+     them at once).
+   - Each channel row has an *enabled* toggle, a *name* (the ▾ menu
+     suggests graph inputs and names used on the track), and a *type*.
+     Changing the type asks first, because it replaces the curves.
+   - Each component has a **curve field** labelled with its slot, for
+     example `X (Slot 03)`. Click it to edit the curve. A component without
+     a curve shows its rest value and an **Add Curve** button.
+   - ↑ / ↓ reorder channels, **Duplicate** copies a channel with its curves,
+     and **Remove** deletes it and its curves.
+   - Warnings show a name with no graph input, a type that differs from the
+     graph input, and a name used with another type elsewhere on the track.
+3. In the graph, add Input nodes with the channel names and matching types,
+   or start from the graph and use **Add From Graph**.
+
+Slots are assigned for you: each clip has 64; a Float uses one, a Vector3
+three, a Color four, and a rotation three (Euler degrees). Every operation
+can be undone. A new channel starts with a flat curve at its rest value, so
+it plays at once.
+
+**Timeline's Curves view** can also edit the curves, with keys and
+tangents. It lists properties by slot (`Slot 00` … `Slot 63`), not by
+channel name, and shows all 64 slots. The clip Inspector and the clip
+tooltip (`cube.a → Slot 00`) tell you which slot is which.
+
+**The track Inspector** (select the track) lists every channel used by its
+clips, with its type (or *mixed types*), how many clips have it, and
+whether the bound graph has a matching input. From there you can:
+
+- rename a channel in every clip at once (channels match by name across
+  clips, so renaming one clip alone splits the signal);
+- **Add To All** clips that lack it, or **Remove** it from every clip;
+- **Add Channel To All Clips** or **Add From Graph ▾** for the whole track.
 
 Tips:
 
 - **Keep names consistent across clips.** The same channel name in several
   clips is one signal; it blends across overlaps. A clip that does not have
   a channel leaves it to the other clips.
-- **Renaming is safe.** Renaming a channel keeps its curve, because curves
-  belong to slots, not names. Rename the graph Input to match.
+- **Renaming keeps curves.** Rename the graph Input to match.
 - **Muting releases the inputs.** Muting the track makes its inputs
   unavailable: they fall back to defaults or to other sources.
-- **Scripts can author curves.** Build clips from scripts with
-  `ControlCurveClip.AddChannel(name, type)` and
-  `ControlCurveClipUtility.SetCurve(clip, name, component, curve)`.
+- **Scripts can author curves.** The Inspector's operations are public in
+  `ControlCurveClipUtility` (`AddChannel`, `RemoveChannel`,
+  `RenameChannel`, `ChangeChannelType`, `AddChannelToAllClips`, ...), with
+  undo. `ControlCurveClipUtility.SetCurve(clip, name, component, curve)`
+  writes a curve.
 
 ### 5.3 Control Inputs (Inspector and code)
 
@@ -460,7 +520,8 @@ Each builder creates its assets and scene under
 | Phase 5 / Create Typed Events Showcase | `TypedEventsShowcase` | blended rotation curves, Vector3 events (use the *Trigger 'showcase.nudge'* button on Control Inputs), RMS crossings through a palette, a blinking clock, and peaks dispatched round-robin across four cubes |
 
 Running a builder again regenerates the scene and its assets, overwriting
-any edits.
+any edits. The builders lay out their graphs automatically, so nodes never
+overlap and wires never run behind nodes.
 
 ## 11. Troubleshooting
 
@@ -474,6 +535,9 @@ any edits.
 | Envelopes cut off | raise *Voices*; stolen voices are counted in the Inspector |
 | Values jump after scrubbing | expected: filters reset on seeks (§8) |
 | A graph change has no effect | the graph failed to compile; check the Console and the node errors |
+| A new curve channel does nothing | the Curve clip Inspector warns if no graph input has that name or type; add the Input node, or use **Add From Graph** |
+| The Curves view shows `Slot NN`, not channel names | expected (§5.2); the clip Inspector shows which slot belongs to which channel |
+| An XAS clip draws nothing | the analysis asset's *Mode* is `Off`, or its status shows the file is missing |
 
 ## 12. Limits
 
@@ -483,5 +547,6 @@ any edits.
 | Events per port per frame | 8 by default, up to 32 |
 | Queued events per source between evaluations | 64 (Control Inputs: 32) |
 | Envelope voices per node | 64 |
-| Curve slots per Control Curve clip | 64 |
+| Curve slots per Control Curve clip | 64 (free count shown in the clip Inspector) |
+| XAS preview cache (editor) | 32 MB, least recently used dropped first |
 | Operations per graph | 4096 |

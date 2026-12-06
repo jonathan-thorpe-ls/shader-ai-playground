@@ -4,6 +4,7 @@
   "references": [
     "Sonosthesia.Signals.Runtime",
     "Sonosthesia.Signals.Xas.Runtime",
+    "Sonosthesia.Signals.Xas.Editor",
     "Sonosthesia.Xas.Runtime"
   ],
   "includePlatforms": [

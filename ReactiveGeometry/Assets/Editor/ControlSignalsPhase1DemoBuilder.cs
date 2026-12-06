@@ -42,31 +42,31 @@ namespace Sonosthesia.Editor
         {
             ControlSignalGraph graph = NewGraph(GraphPath);
 
-            var rms = Add<XasRmsNode>(graph, 0, 0);
-            var rmsRemap = Add<RemapNode>(graph, 260, 0);
+            var rms = Add<XasRmsNode>(graph);
+            var rmsRemap = Add<RemapNode>(graph);
             SetPort(rmsRemap, "In Min", -45f);
             SetPort(rmsRemap, "In Max", -15f);
             SetPort(rmsRemap, "Out Min", 1f);
             SetPort(rmsRemap, "Out Max", 18f);
-            var amplitude = Output(graph, 560, 0, "procgeo.field.pulseAmplitude");
+            var amplitude = Output(graph, "procgeo.field.pulseAmplitude");
             Connect(graph, rms, rmsRemap, "In");
             Connect(graph, rmsRemap, amplitude, ControlOutputNode.ValuePort);
 
             // The old route gain of 3 now lives in the remap range (40..180 x 3).
-            var lows = Add<XasLowsNode>(graph, 0, 200);
-            var lowsRemap = Add<RemapNode>(graph, 260, 200);
+            var lows = Add<XasLowsNode>(graph);
+            var lowsRemap = Add<RemapNode>(graph);
             SetPort(lowsRemap, "In Min", -50f);
             SetPort(lowsRemap, "In Max", -15f);
             SetPort(lowsRemap, "Out Min", 120f);
             SetPort(lowsRemap, "Out Max", 540f);
-            var envelope = Add<AttackReleaseNode>(graph, 560, 200, "Attack", 0.03f, "Release", 0.25f);
-            var stiffness = Output(graph, 820, 200, "procgeo.simulation.stiffness");
+            var envelope = Add<AttackReleaseNode>(graph, "Attack", 0.03f, "Release", 0.25f);
+            var stiffness = Output(graph, "procgeo.simulation.stiffness");
             Connect(graph, lows, lowsRemap, "In");
             Connect(graph, lowsRemap, envelope, "In");
             Connect(graph, envelope, stiffness, ControlOutputNode.ValuePort);
 
-            var peak = Add<XasMainPeakNode>(graph, 0, 400);
-            var impulse = Output(graph, 560, 400, "procgeo.impulse.trigger", ControlSignalKind.Event);
+            var peak = Add<XasMainPeakNode>(graph);
+            var impulse = Output(graph, "procgeo.impulse.trigger", ControlSignalKind.Event);
             Connect(graph, peak, impulse, ControlOutputNode.ValuePort);
 
             return Compile(graph, GraphPath);
