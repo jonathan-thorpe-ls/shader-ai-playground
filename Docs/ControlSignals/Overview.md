@@ -9,6 +9,9 @@ provider aggregation, and routing. Geometry generation, simulation,
 deformation, and rendering are owned by the
 [Reactive Geometry overview](../ReactiveGeometry/Overview.md).
 
+For the implemented system, see the [Manual](Manual.md) (usage) and
+[Design](Design.md) (architecture and extension).
+
 ## 1. Vision
 
 Build one provider-neutral control path for precomputed audio, live audio,

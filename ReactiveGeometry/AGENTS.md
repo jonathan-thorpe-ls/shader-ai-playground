@@ -1,0 +1,172 @@
+# Agent guide: ReactiveGeometry
+
+A Unity 6000.6 (URP) project. Most code lives in local packages under
+`Packages/com.sonosthesia.*`. This guide covers how to build and test from
+the command line and the rules for the **Control Signals** packages. For
+geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
+`../Docs/ReactiveGeometry/` first.
+
+## Read first
+
+| Need | Document |
+| --- | --- |
+| Architecture, data model, invariants, extension recipes | `../Docs/ControlSignals/Design.md` |
+| User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
+| Current plan and status | `../Docs/ControlSignals/Phase5-TypedSignalGraphAndControlCurves.md` |
+| Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `Packages/com.sonosthesia.signals/Runtime/Core` | value types, frames, compiled graph, executor (`ControlGraphExecutor*.cs`), sources, target, slots |
+| `Packages/com.sonosthesia.signals/Runtime/Compilation` | `ControlOpcode`, `ControlOpSignatures` (single source of truth), `ControlGraphBuilder` |
+| `Packages/com.sonosthesia.signals/Editor/Graph` | Graph Toolkit nodes, adapter (`ControlSignalGraphCompiler`), `.controlgraph` importer |
+| `Packages/com.sonosthesia.signals.xas` | XAS Timeline track and preset nodes |
+| `Packages/com.sonosthesia.signals.timeline` | Control Curve track, clip and fixed-slot behaviour; editor curve utility |
+| `Packages/com.sonosthesia.xas` | XAS file reader (format owned by `sonosthesia-audio-pipeline`) |
+| `Assets/Editor/ControlSignalsPhase{1..5}DemoBuilder.cs` | demo scene builders + `ControlSignalsDemoUtility`, `PulseEnvelopeXasWriter` (fixture) |
+| `Assets/Tests/EditMode` | scene-check tests for the generated demo scenes |
+| `Assets/TestScenes/ControlSignalsPhaseN` | generated; Control Signals demos |
+| `Assets/TestScenes/Phase1..6` | **Reactive Geometry** demos: unrelated to Control Signals phase numbers; do not touch for signals work |
+
+## Build and test (Unity CLI against a running Editor)
+
+The CLI is at `~/AppData/Local/Unity/bin/unity`; run it from
+`ReactiveGeometry/`. It talks to the open Editor through the Pipeline
+package.
+
+```bash
+U=~/AppData/Local/Unity/bin/unity
+$U status                                   # is an Editor running? (port 7800)
+$U open . --until-ready                     # launch if not
+
+# Compile after editing C#; poll until completed/up_to_date. Errors come back as JSON.
+$U command script recompile --json
+$U command script recompile_status --json   # {"status":"completed","failed":false,"errors":[...]}
+
+# EditMode tests (output is JSON lines, one object per test with "status")
+$U command test run --mode editor --filter Sonosthesia.Signals.Tests.EditMode --filter-type Assembly --json
+$U command test run --mode editor --filter <Full.Test.Name> --filter-type TestName --json
+
+# Run a menu item (e.g. regenerate a demo scene), then read new warnings/errors
+$U command editor invoke_menu --path "Sonosthesia/Control Signals/Phase 4/Create Pulse Envelope Demo"
+$U command console get --level warn --tail 50 --json
+```
+
+Notes:
+
+- **Reloads.** During a domain reload the Pipeline is briefly unreachable
+  (`PIPELINE_UNREACHABLE`, or "closed the connection"). Wait for
+  `recompile_status` to answer, then retry. Don't treat this as a failure.
+- **`unity recompile`** refuses while compile errors exist; use
+  `command script recompile` plus `recompile_status` instead.
+- **`unity test`** starts its own Editor and refuses while the project is
+  open. With `-nographics`, the ProcGeo GPU tests fail ("Kernel not
+  found"), so use the running, graphics-enabled Editor.
+- **PlayMode tests** need `--mode playmode --async-tests` and polling,
+  because entering Play Mode reloads the domain.
+- **No sleep loops.** Use `until <check>; do sleep 3; done` rather than
+  long `sleep`s.
+
+Test assemblies to run after Control Signals changes:
+
+| Assembly | Count (2026-12-06) |
+| --- | --- |
+| `Sonosthesia.Signals.Tests.EditMode` | 43 |
+| `Sonosthesia.Signals.Tests.Spikes` | 4 |
+| `Sonosthesia.Signals.Timeline.Tests.EditMode` | 1 |
+| `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 2 |
+| `Sonosthesia.Xas.Tests.EditMode` | 4 |
+| `Sonosthesia.ControlSignals.SceneTests` | 7 |
+| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 85 |
+
+## Control Signals invariants
+
+Breaking any of these is a bug even if tests pass.
+
+1. **`ControlOpSignatures.TryCreate` is the only definition of an op's
+   ports, parameters and state.** The builder, executor and editor nodes
+   read it. Never hard-code port lists in nodes or the executor.
+2. **No allocation in steady state.** Nothing in `Evaluate`, aggregation,
+   `SetContinuous`, `AddEvent`, route writes or mixer `ProcessFrame`
+   allocates: no LINQ, closures, boxing, strings or `new`. Use spans and
+   `stackalloc float[ControlValueType.MaximumWidth]`.
+   `SteadyStateEvaluation_DoesNotAllocate` must stay at 0 bytes.
+3. **Time goes through `ControlTimeStep`.** Ops integrate only by
+   `Integrate`/`dt`, which is > 0 only on forward continuous frames, and
+   reset on `Reset`. Never read `header.DeltaTime` or `Time.*` in an op.
+4. **Events are `(timeOffset ≤ 0, payload)` relative to the frame time.**
+   Keep offsets exact where the time is known, and keep buffers sorted.
+   Overflow keeps the earliest events and counts drops.
+5. **Strings resolve at setup only.** Names become `ControlSignalId` or
+   handles at bind or rebuild time. Handles are schema indices and survive
+   graph changes.
+6. **Clip-set changes are not discontinuities.** Only seeks, loops,
+   direction changes, rebuilds, and clock or graph changes reset state.
+7. **Dependencies flow one way.** The signals runtime has no dependency on
+   Graph Toolkit, Timeline, XAS or procgeo. Those packages depend on it.
+8. **Problems are reported, not thrown.** Binding and route problems go to
+   `ControlSignalTarget.Problems`; build errors become `ControlGraphError`s
+   with node and port context. One bad route must not disable the others.
+
+## Recipes
+
+- **New op:** follow `Design.md` §15.1 (opcode → signature → executor
+  case → editor node → tests). Add a frame-rate-independence test for
+  anything time-based.
+- **New slot component:** `IControlSlotTarget` plus
+  `IControlSlotWriter<T>` and/or `IControlEventSlotWriter<T>`, with a
+  static `ControlSlotDefinition[]` table (`Design.md` §15.4). Add a row to
+  the slot table in `Manual.md` §7.
+- **New source:** `IControlSource` (push, call `Submit`) or
+  `IControlFrameContributor` (pull). Track time with a
+  `ControlPlaybackTracker` (`Design.md` §15.3).
+- **Compiled-format change:** bump `CompiledControlGraph.CurrentFormatVersion`
+  **and** the importer version in `[ScriptedImporter(N, ...)]` so assets
+  reimport.
+- **Docs:** update `Design.md` and `Manual.md` in the same change when
+  behaviour, node names or slots change. Keep the node reference in
+  `Manual.md` §4 in sync with the `[Node(...)]` attributes.
+
+## Graph Toolkit gotchas (building graphs from code)
+
+- **Setting options.** Create the node, `graph.AddNode(node)`, set options
+  with `node.GetNodeOptionByName(name).TrySetValue<T>(value)`, then call
+  `node.DefineNode()` so ports reflect Type and Count. `T` must be the
+  option's exact type: `int` vs `float` and enums matter. A wrong type
+  returns `false` silently. `ControlSignalsDemoUtility.SetOption` converts
+  values to the option's `DataType`.
+- **Unconnected port values.** Set them with
+  `node.GetInputPortByName(name).TrySetValue<T>(value)`.
+- **Port names.** They come from the signature: binary ops `A`, `B` → `Out`;
+  unary ops `In` → `Out`; Remap `In`, `In Min`, `In Max`, `Out Min`,
+  `Out Max`; event conversions `Trigger`; N-port ops `In N`/`Out N`;
+  Input and Output nodes use `Value`.
+- **Stale node types.** Graphs saved with node types that no longer exist
+  load with `null` nodes that cannot be removed. Delete and recreate the
+  asset (`NewGraph` does this).
+- **Spike graphs.** The spike tests use their own `SpikeGraph` type so the
+  control-graph importer does not reject spike nodes. Don't put
+  non-control nodes in a `ControlSignalGraph`.
+
+## Demo scenes and scene tests
+
+- **Regenerate after changes.** Scenes are generated; after changing
+  nodes, slots, builders or the XAS fixture, rerun the builder menus.
+  Builders overwrite their folder's assets.
+- **Scene tests.** `Sonosthesia.ControlSignals.SceneTests` opens scenes
+  additively and steps the director at 1/60 s. It reports itself as ignored
+  if a scene is missing.
+- **XAS test fixture.** The Phase 4 fixture
+  (`StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas`) is written by
+  `PulseEnvelopeXasWriter` and asserted by
+  `PulseEnvelopeXasFixtureTests`. Change both together.
+
+## Housekeeping
+
+- **`.meta` files.** Unity creates `.meta` files for new assets and scripts
+  under `Assets/` and `Packages/`. Commit them with their files; delete them
+  with their files.
+- **Git.** Work happens on `dev`. Commit or push only when asked.
