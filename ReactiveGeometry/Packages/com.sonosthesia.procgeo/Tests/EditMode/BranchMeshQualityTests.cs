@@ -82,11 +82,27 @@ namespace Sonosthesia.ProcGeo.Tests
             PathSkinningData skinning = generator.CreatePathSkinning();
             float[] radii = Attribute<float>(generator.Geometry, AttributeIds.BranchRadius);
             uint[] branchIds = Attribute<uint>(generator.Geometry, AttributeIds.BranchId);
+            int[] junctions = generator.DebugJunctions;
             int rings = 0;
+            int junctionVertices = 0;
             for (int v = 0; v < generator.VertexCount; v++)
             {
                 SkinInfluences indices = skinning.Skin.Indices[v];
                 Vector4 weights = skinning.Skin.Weights[v];
+                if (junctions[v] >= 0)
+                {
+                    // Junction vertices bind only to branches meeting at their junction.
+                    junctionVertices++;
+                    for (int slot = 0; slot < 4; slot++)
+                    {
+                        if (weights[slot] <= 0f) continue;
+                        uint branch = plan.Samples[indices[slot]].BranchId;
+                        bool incident = branch == junctions[v] ||
+                            plan.Branches[branch].ParentId == (uint)junctions[v];
+                        Assert.That(incident, Is.True, $"Junction vertex {v} binds to branch {branch}");
+                    }
+                    continue;
+                }
                 for (int slot = 0; slot < 4; slot++)
                 {
                     if (weights[slot] > 0f)
@@ -101,6 +117,67 @@ namespace Sonosthesia.ProcGeo.Tests
                 Assert.That(radius, Is.EqualTo(radii[v]).Within(1e-4f + radii[v] * 1e-4f), $"Vertex {v}");
             }
             Assert.That(rings, Is.GreaterThan(generator.VertexCount / 2));
+            bool hasJunctions = false;
+            foreach (BranchRecord branch in plan.Branches)
+                hasJunctions |= branch.ParentId != PathRecord.NoParent;
+            if (hasJunctions)
+                Assert.That(junctionVertices, Is.GreaterThan(0), "Junction patches are refined");
+        }
+
+        /// <summary>
+        /// The surface is regular and smooth: neighbouring triangles have similar sizes and
+        /// meet at shallow angles, including across the rings where junctions meet tubes.
+        /// </summary>
+        [TestCaseSource(nameof(Presets))]
+        public void SurfaceIsRegularAndSmooth(BranchGenerationSettings settings)
+        {
+            BranchGeometryGenerator generator = Generate(settings);
+            Vector3[] p = generator.DebugPositions;
+            Vector3Int[] triangles = generator.DebugTriangles;
+            Dictionary<long, int> firstTriangle = new();
+            float worstAreaRatio = 1f;
+            float worstAngle = 0f;
+            float meanQuality = 0f;
+            string where = string.Empty;
+            for (int t = 0; t < triangles.Length; t++)
+            {
+                Vector3Int tri = triangles[t];
+                meanQuality += Quality(p[tri.x], p[tri.y], p[tri.z]);
+                Visit(tri.x, tri.y, t);
+                Visit(tri.y, tri.z, t);
+                Visit(tri.z, tri.x, t);
+            }
+            meanQuality /= triangles.Length;
+            TestContext.WriteLine(
+                $"mean quality {meanQuality:F3}, worst area ratio {worstAreaRatio:F2}, worst dihedral {worstAngle:F1} deg {where}");
+            Assert.That(meanQuality, Is.GreaterThan(0.85f), "Mean triangle quality");
+            Assert.That(worstAreaRatio, Is.LessThan(4f), "Neighbouring triangle area ratio " + where);
+            Assert.That(worstAngle, Is.LessThan(40f), "Angle between neighbouring faces " + where);
+
+            void Visit(int a, int b, int t)
+            {
+                long key = a < b ? Key(a, b) : Key(b, a);
+                if (!firstTriangle.TryGetValue(key, out int other))
+                {
+                    firstTriangle[key] = t;
+                    return;
+                }
+                Vector3 n0 = Cross(triangles[t]);
+                Vector3 n1 = Cross(triangles[other]);
+                float a0 = n0.magnitude;
+                float a1 = n1.magnitude;
+                float ratio = Mathf.Max(a0, a1) / Mathf.Max(Mathf.Min(a0, a1), 1e-12f);
+                if (ratio > worstAreaRatio)
+                    worstAreaRatio = ratio;
+                float angle = Vector3.Angle(n0, n1);
+                if (angle > worstAngle)
+                {
+                    worstAngle = angle;
+                    where = $"(edge {a}-{b}, junction {generator.DebugJunctions[a]}/{generator.DebugJunctions[b]})";
+                }
+            }
+
+            Vector3 Cross(Vector3Int t) => Vector3.Cross(p[t.y] - p[t.x], p[t.z] - p[t.x]);
         }
 
         [Test]

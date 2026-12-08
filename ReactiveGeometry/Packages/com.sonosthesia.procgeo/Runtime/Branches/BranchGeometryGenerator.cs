@@ -36,6 +36,8 @@ namespace Sonosthesia.ProcGeo
         public Vector3[] DebugPositions => _data.Positions;
         public Vector3[] DebugNormals => _data.Normals;
         public Vector3Int[] DebugTriangles => _data.Triangles;
+        /// <summary>Per vertex: the parent branch of its junction for junction vertices, otherwise -1.</summary>
+        public int[] DebugJunctions => _data.Junctions;
         public int VertexCount => _data.Positions.Length;
         public int PrimitiveCount => _data.Triangles.Length;
         public override CpuGeometryData Geometry => _geometry;

@@ -11,8 +11,13 @@ namespace Sonosthesia.ProcGeo
         public float targetEdgeLength;
         public int minimumRingVertices;
         public int maximumRingVertices;
-        /// <summary>Largest ring spacing along a branch, as a multiple of the ring edge length.</summary>
-        public float maximumRingSpacing;
+        /// <summary>
+        /// Ring spacing along a branch as a multiple of the local ring edge length. With
+        /// alternate rings turned by half a step, 0.87 (sqrt(3)/2) gives equilateral triangles.
+        /// </summary>
+        public float ringSpacing;
+        /// <summary>Remeshing rounds per junction or cap patch; 0 keeps the initial hull or fan.</summary>
+        public int junctionRounds;
         /// <summary>Clearance between a junction ring plane and the other rings, as a fraction of the ring radius.</summary>
         public float supportMargin;
         /// <summary>Largest cut-back at the start of a branch, as a fraction of its length.</summary>
@@ -25,7 +30,8 @@ namespace Sonosthesia.ProcGeo
             targetEdgeLength = Mathf.Max(0.005f, edgeLength),
             minimumRingVertices = 6,
             maximumRingVertices = 32,
-            maximumRingSpacing = 1.5f,
+            ringSpacing = 0.87f,
+            junctionRounds = 3,
             supportMargin = 0.03f,
             maximumStartCutBack = 0.75f,
             minimumTube = 0.1f
@@ -40,10 +46,13 @@ namespace Sonosthesia.ProcGeo
     /// until every ring plane is a supporting plane of the other rings, with a margin;</item>
     /// <item>the junction patch is the convex hull of those rings plus one apex just outside
     /// each ring, with the apex faces removed, so the hole left is exactly each ring;</item>
-    /// <item>the root and the tips are closed with rings shrinking to a pole.</item>
+    /// <item>the root and the tips are closed with rings shrinking to a pole;</item>
+    /// <item>each junction patch is remeshed to the local ring edge length and faired so it
+    /// meets every tube tangentially (<see cref="JunctionRemesher"/>).</item>
     /// </list>
-    /// Every vertex is a ring vertex of one branch and binds to the two samples either side
-    /// of its ring, so no binding crosses branches.
+    /// Ring vertices bind to the two samples either side of their ring. Junction vertices
+    /// blend the bindings of the junction's rings by distance, so they never bind outside
+    /// the branches meeting at their junction.
     /// </summary>
     internal static class BranchRingHullMesher
     {
@@ -79,6 +88,40 @@ namespace Sonosthesia.ProcGeo
                 Normal = normal;
                 Binormal = binormal;
                 Radius = radius;
+            }
+        }
+
+        /// <summary>A tapered tube around a sample polyline; distance is negative inside.</summary>
+        private readonly struct Capsule
+        {
+            private readonly Vector3[] _points;
+            private readonly float[] _radii;
+
+            public Capsule(Vector3[] points, float[] radii)
+            {
+                _points = points;
+                _radii = radii;
+            }
+
+            public float Distance(Vector3 point, out Vector3 gradient)
+            {
+                float best = float.MaxValue;
+                gradient = Vector3.up;
+                for (int i = 0; i + 1 < _points.Length; i++)
+                {
+                    Vector3 a = _points[i];
+                    Vector3 ab = _points[i + 1] - a;
+                    float t = Mathf.Clamp01(Vector3.Dot(point - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-12f));
+                    Vector3 offset = point - (a + t * ab);
+                    float length = offset.magnitude;
+                    float distance = length - Mathf.Lerp(_radii[i], _radii[i + 1], t);
+                    if (distance < best)
+                    {
+                        best = distance;
+                        if (length > 1e-9f) gradient = offset / length;
+                    }
+                }
+                return best;
             }
         }
 
@@ -132,6 +175,7 @@ namespace Sonosthesia.ProcGeo
 
             public BranchMeshData Build()
             {
+                var dbg = System.Diagnostics.Stopwatch.StartNew(); long d0, d1, d2, d3;
                 // Cut-backs first: parents before children, so limits use final values.
                 for (int b = 0; b < _plan.BranchCount; b++)
                 {
@@ -140,11 +184,31 @@ namespace Sonosthesia.ProcGeo
                 }
                 for (int b = 0; b < _plan.BranchCount; b++)
                     BuildBranch(b);
+                // Caps and junction patches are prepared in order (the hull checks may throw),
+                // remeshed independently in parallel, then committed in order so the result
+                // does not depend on scheduling.
+                d0 = dbg.ElapsedMilliseconds;
+                List<PendingPatch> pending = new();
+                for (int b = 0; b < _plan.BranchCount; b++)
+                {
+                    if (_plan.Branches[b].ParentId == PathRecord.NoParent)
+                        pending.Add(BuildCap(b, atStart: true));
+                    if (_children[b].Count == 0)
+                        pending.Add(BuildCap(b, atStart: false));
+                }
                 for (int b = 0; b < _plan.BranchCount; b++)
                 {
                     if (_children[b].Count > 0)
-                        BuildJunction(b);
+                        pending.Add(BuildJunction(b));
                 }
+                d1 = dbg.ElapsedMilliseconds;
+                int rounds = _settings.junctionRounds;
+                System.Threading.Tasks.Parallel.For(0, pending.Count, i => pending[i].Remesher.Run(rounds));
+                d2 = dbg.ElapsedMilliseconds;
+                foreach (PendingPatch patch in pending)
+                    patch.Commit();
+                d3 = dbg.ElapsedMilliseconds;
+                Debug.Log($"TDBG tubes {d0} prepare {d1 - d0} remesh {d2 - d1} commit {d3 - d2} cpus {Environment.ProcessorCount}");
                 return _mesh.ToData(_plan.BranchCount);
             }
 
@@ -160,7 +224,7 @@ namespace Sonosthesia.ProcGeo
                 {
                     int branch = IncidentBranch(parent, children, i);
                     float length = Length(branch);
-                    distance[i] = 0.75f * NodeRadius(parent, children, i);
+                    distance[i] = 1.25f * NodeRadius(parent, children, i);
                     // A child's start may take most of it; the parent's end gets what its own
                     // start cut-back (solved earlier, parents first) leaves above a minimum tube.
                     limit[i] = i == 0
@@ -249,78 +313,131 @@ namespace Sonosthesia.ProcGeo
                 if (end - start < 1e-4f)
                     throw new GeometryGenerationException($"Branch {b} is shorter than its junction cut-backs.");
 
-                float minimumRadius = float.MaxValue;
-                for (int i = 0; i < branch.SampleCount; i++)
-                    minimumRadius = Mathf.Min(minimumRadius, SampleRadius(b, i));
-                float spacing = _settings.maximumRingSpacing * 2f * Mathf.PI * Mathf.Max(minimumRadius, 1e-4f) / n;
-                int steps = Mathf.Max(1, Mathf.CeilToInt((end - start) / spacing));
+                // Ring positions follow the local edge length: the parameter t(s) counts
+                // ring spacings, ds / (ringSpacing * chord(r(s))), and rings sit at whole steps.
+                const int Table = 64;
+                float[] arc = new float[Table + 1];
+                float[] steps = new float[Table + 1];
+                for (int i = 0; i <= Table; i++)
+                {
+                    arc[i] = Mathf.Lerp(start, end, i / (float)Table);
+                    if (i > 0)
+                    {
+                        float mid = 0.5f * (arc[i] + arc[i - 1]);
+                        float spacing = _settings.ringSpacing * Chord(RadiusAt(b, mid), n);
+                        steps[i] = steps[i - 1] + (arc[i] - arc[i - 1]) / Mathf.Max(spacing, 1e-5f);
+                    }
+                }
+                int count = Mathf.Max(1, Mathf.RoundToInt(steps[Table]));
 
                 List<int> rings = new();
-                int startPole = -1;
-                int endPole = -1;
-                if (root)
-                    startPole = AddCap(b, rings, atStart: true);
-                for (int step = 0; step <= steps; step++)
+                List<bool> halves = new();
+                int cursor = 0;
+                for (int step = 0; step <= count; step++)
                 {
-                    float s = Mathf.Lerp(start, end, step / (float)steps);
-                    int first = AddRing(b, Frame(b, s), n, s);
+                    float wanted = steps[Table] * step / count;
+                    while (cursor < Table - 1 && steps[cursor + 1] < wanted) cursor++;
+                    float span = steps[cursor + 1] - steps[cursor];
+                    float s = span > 0f
+                        ? Mathf.Lerp(arc[cursor], arc[cursor + 1], (wanted - steps[cursor]) / span)
+                        : arc[cursor];
+                    if (step == 0) s = start;
+                    if (step == count) s = end;
+                    bool half = (halves.Count & 1) == 1;
+                    int first = AddRing(b, Frame(b, s), n, s, half);
                     rings.Add(first);
+                    halves.Add(half);
                     if (step == 0) _startRing[b] = first;
-                    if (step == steps) _endRing[b] = first;
+                    if (step == count) _endRing[b] = first;
                 }
-                if (tip)
-                    endPole = AddCap(b, rings, atStart: false);
-
                 for (int r = 0; r + 1 < rings.Count; r++)
-                    Stitch(rings[r], rings[r + 1], n, b);
-                if (startPole >= 0)
-                    Fan(startPole, rings[0], n, b, poleFirst: true);
-                if (endPole >= 0)
-                    Fan(endPole, rings[^1], n, b, poleFirst: false);
+                    Stitch(rings[r], halves[r], rings[r + 1], halves[r + 1], n, b);
             }
 
-            // Adds cap rings (ordered by arc length) and returns the pole vertex.
-            private int AddCap(int b, List<int> rings, bool atStart)
+            // Closes the root (start) or a tip (end) with a dome: a fan from the pole,
+            // remeshed onto the hemisphere that ends the branch capsule.
+            private readonly struct PendingPatch
+            {
+                public readonly JunctionRemesher Remesher;
+                public readonly Action Commit;
+
+                public PendingPatch(JunctionRemesher remesher, Action commit)
+                {
+                    Remesher = remesher;
+                    Commit = commit;
+                }
+            }
+
+            private PendingPatch BuildCap(int b, bool atStart)
             {
                 int n = _ringVertices[b];
-                float length = Length(b);
-                RingFrame end = Frame(b, atStart ? 0f : length);
+                int ring = atStart ? _startRing[b] : _endRing[b];
+                float sEnd = atStart ? 0f : Length(b);
+                RingFrame end = Frame(b, sEnd);
                 Vector3 axis = atStart ? -end.Tangent : end.Tangent;
-                int capRings = Mathf.Max(1, n / 4);
-                float sEnd = atStart ? 0f : length;
-                if (atStart)
-                {
-                    int pole = AddVertex(b, end, end.Centre + axis * end.Radius, axis, sEnd - end.Radius, 0f);
-                    for (int i = capRings; i >= 1; i--)
-                        rings.Add(AddCapRing(b, end, axis, n, i, capRings, sEnd, -1f));
-                    return pole;
-                }
-                for (int i = 1; i <= capRings; i++)
-                    rings.Add(AddCapRing(b, end, axis, n, i, capRings, sEnd, 1f));
-                return AddVertex(b, end, end.Centre + axis * end.Radius, axis, sEnd + end.Radius, 0f);
-            }
 
-            private int AddCapRing(int b, RingFrame end, Vector3 axis, int n, int i, int capRings, float sEnd, float sign)
-            {
-                float phi = i / (float)(capRings + 1) * 0.5f * Mathf.PI;
-                float lift = end.Radius * Mathf.Sin(phi);
-                float radius = end.Radius * Mathf.Cos(phi);
-                int first = _mesh.Count;
+                List<Vector3> local = new(n + 1);
+                for (int k = 0; k < n; k++)
+                    local.Add(_mesh.Positions[ring + k]);
+                local.Add(end.Centre + axis * end.Radius);
+                List<Vector3Int> fan = new(n);
                 for (int k = 0; k < n; k++)
                 {
-                    float angle = 2f * Mathf.PI * k / n;
-                    Vector3 radial = end.Normal * Mathf.Cos(angle) + end.Binormal * Mathf.Sin(angle);
-                    Vector3 position = end.Centre + axis * lift + radial * radius;
-                    Vector3 normal = (position - end.Centre).normalized;
-                    AddVertex(b, end, position, normal, sEnd + sign * lift, k / (float)n);
+                    int k1 = (k + 1) % n;
+                    fan.Add(atStart ? new Vector3Int(n, k1, k) : new Vector3Int(k, k1, n));
                 }
-                return first;
+
+                Capsule capsule = atStart
+                    ? BranchCapsule(b, 0f, 3f * end.Radius)
+                    : BranchCapsule(b, Length(b) - 3f * end.Radius, Length(b));
+                float chord = Chord(end.Radius, n);
+                JunctionRemesher remesher = new(
+                    local, fan, n, _ => chord,
+                    (Vector3 point, out Vector3 gradient) => capsule.Distance(point, out gradient));
+                return new PendingPatch(remesher, () =>
+                {
+                    IReadOnlyList<Vector3> refined = remesher.Positions;
+                    int[] map = new int[refined.Count];
+                    for (int k = 0; k < n; k++)
+                        map[k] = ring + k;
+                    for (int p = n; p < refined.Count; p++)
+                    {
+                        capsule.Distance(refined[p], out Vector3 normal);
+                        float lift = Vector3.Dot(refined[p] - end.Centre, axis);
+                        map[p] = AddVertex(b, end, refined[p], normal, atStart ? -lift : sEnd + lift, 0f);
+                    }
+                    foreach (Vector3Int face in remesher.Triangles)
+                        _mesh.AddTriangle(map[face.x], map[face.y], map[face.z], (uint)b);
+                });
             }
 
-            private int AddRing(int b, RingFrame frame, int n, float s)
+            // The tapered tube around the samples of branch b between arc lengths from and to.
+            private Capsule BranchCapsule(int b, float from, float to)
+            {
+                BranchRecord branch = _plan.Branches[b];
+                int offset = (int)branch.SampleOffset;
+                int count = (int)branch.SampleCount;
+                int first = 0;
+                int last = count - 1;
+                while (first < count - 2 && _plan.Samples[offset + first + 1].LocalDistance < from)
+                    first++;
+                while (last > first + 1 && _plan.Samples[offset + last - 1].LocalDistance > to)
+                    last--;
+                Vector3[] points = new Vector3[last - first + 1];
+                float[] radii = new float[points.Length];
+                for (int i = 0; i < points.Length; i++)
+                {
+                    BranchSample sample = _plan.Samples[offset + first + i];
+                    points[i] = sample.Position;
+                    radii[i] = sample.Radius;
+                }
+                return new Capsule(points, radii);
+            }
+
+            private int AddRing(int b, RingFrame frame, int n, float s, bool half)
             {
                 int first = _mesh.Count;
-                Vector3[] positions = RingPositions(frame, n);
+                Vector3[] positions = RingPositions(frame, n, half);
                 for (int k = 0; k < n; k++)
                 {
                     Vector3 radial = (positions[k] - frame.Centre) / Mathf.Max(frame.Radius, 1e-8f);
@@ -329,44 +446,47 @@ namespace Sonosthesia.ProcGeo
                 return first;
             }
 
-            private static Vector3[] RingPositions(RingFrame frame, int n)
+            private static Vector3[] RingPositions(RingFrame frame, int n, bool half = false)
             {
                 Vector3[] positions = new Vector3[n];
                 for (int k = 0; k < n; k++)
                 {
-                    float angle = 2f * Mathf.PI * k / n;
+                    float angle = 2f * Mathf.PI * (k + (half ? 0.5f : 0f)) / n;
                     positions[k] = frame.Centre +
                         (frame.Normal * Mathf.Cos(angle) + frame.Binormal * Mathf.Sin(angle)) * frame.Radius;
                 }
                 return positions;
             }
 
-            // Quads between ring a (smaller arc length) and ring b, outward-wound.
-            private void Stitch(int a, int b, int n, int branch)
+            // Triangles between ring a (smaller arc length) and ring b, outward-wound. A ring
+            // turned by half a step sits between the vertices of its neighbours, which gives
+            // near-equilateral triangles instead of split quads.
+            private void Stitch(int a, bool aHalf, int b, bool bHalf, int n, int branch)
             {
                 for (int k = 0; k < n; k++)
                 {
                     int k1 = (k + 1) % n;
-                    _mesh.AddTriangle(a + k, a + k1, b + k1, (uint)branch);
-                    _mesh.AddTriangle(a + k, b + k1, b + k, (uint)branch);
-                }
-            }
-
-            private void Fan(int pole, int ring, int n, int branch, bool poleFirst)
-            {
-                for (int k = 0; k < n; k++)
-                {
-                    int k1 = (k + 1) % n;
-                    if (poleFirst)
-                        _mesh.AddTriangle(pole, ring + k1, ring + k, (uint)branch);
+                    if (aHalf == bHalf)
+                    {
+                        _mesh.AddTriangle(a + k, a + k1, b + k1, (uint)branch);
+                        _mesh.AddTriangle(a + k, b + k1, b + k, (uint)branch);
+                    }
+                    else if (bHalf)
+                    {
+                        _mesh.AddTriangle(a + k, a + k1, b + k, (uint)branch);
+                        _mesh.AddTriangle(a + k1, b + k1, b + k, (uint)branch);
+                    }
                     else
-                        _mesh.AddTriangle(ring + k, ring + k1, pole, (uint)branch);
+                    {
+                        _mesh.AddTriangle(a + k, b + k1, b + k, (uint)branch);
+                        _mesh.AddTriangle(a + k, a + k1, b + k1, (uint)branch);
+                    }
                 }
             }
 
             // ---- Junction patch -----------------------------------------------------
 
-            private void BuildJunction(int parent)
+            private PendingPatch BuildJunction(int parent)
             {
                 List<int> children = _children[parent];
                 int count = children.Count + 1;
@@ -440,11 +560,222 @@ namespace Sonosthesia.ProcGeo
                     if (!used[p])
                         throw JunctionFailure(parent, "a ring vertex is not on the junction hull");
                 }
-                foreach (Vector3Int face in patch)
-                    _mesh.AddTriangle(globals[face.x], globals[face.y], globals[face.z], (uint)parent);
+                RingFrame[] frames = new RingFrame[count];
+                int[] branches = new int[count];
+                float[] chords = new float[count];
+                float[] cuts = new float[count];
+                for (int i = 0; i < count; i++)
+                {
+                    branches[i] = IncidentBranch(parent, children, i);
+                    cuts[i] = i == 0 ? Length(parent) - _endCut[parent] : _startCut[branches[i]];
+                    frames[i] = Frame(branches[i], cuts[i]);
+                    chords[i] = Chord(frames[i].Radius, ringSize[i]);
+                }
+
+                List<Vector3> local = new(apexBase);
+                for (int p = 0; p < apexBase; p++)
+                    local.Add(_mesh.Positions[globals[p]]);
+
+                // The junction surface is the smooth union of the incident capsules: the minimum
+                // of their pairwise smooth unions. Each pair's blend radius stays below both
+                // rings' clearance from the other capsule, so the surface is exactly each tube
+                // at its ring and leaves it tangentially.
+                Capsule[] capsules = new Capsule[count];
+                for (int i = 0; i < count; i++)
+                {
+                    // Each capsule runs from the junction node to a little past its ring.
+                    float reach = 2f * frames[i].Radius + 2f * chords[i];
+                    capsules[i] = i == 0
+                        ? BranchCapsule(branches[i], cuts[i] - reach, Length(branches[i]))
+                        : BranchCapsule(branches[i], 0f, cuts[i] + reach);
+                }
+                float[,] blend = new float[count, count];
+                for (int i = 0; i < count; i++)
+                {
+                    for (int j = 0; j < count; j++)
+                        blend[i, j] = Mathf.Min(frames[i].Radius, frames[j].Radius);
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    for (int k = 0; k < ringSize[i]; k++)
+                    {
+                        Vector3 point = local[ringStart[i] + k];
+                        for (int j = 0; j < count; j++)
+                        {
+                            if (j == i) continue;
+                            float gap = 0.9f * capsules[j].Distance(point, out _);
+                            blend[i, j] = Mathf.Min(blend[i, j], gap);
+                            blend[j, i] = Mathf.Min(blend[j, i], gap);
+                        }
+                    }
+                }
+                float[] values = new float[count];
+                Vector3[] gradients = new Vector3[count];
+
+                JunctionRemesher remesher = new(local, patch, apexBase, Sizing, UnionField);
+                return new PendingPatch(remesher, () =>
+                {
+                    IReadOnlyList<Vector3> refined = remesher.Positions;
+                    int[] map = new int[refined.Count];
+                    for (int p = 0; p < apexBase; p++)
+                        map[p] = globals[p];
+                    for (int p = apexBase; p < refined.Count; p++)
+                    {
+                        UnionField(refined[p], out Vector3 normal);
+                        map[p] = AddJunctionVertex(parent, refined[p], normal.normalized, frames, branches, cuts);
+                    }
+                    foreach (Vector3Int face in remesher.Triangles)
+                        _mesh.AddTriangle(map[face.x], map[face.y], map[face.z], (uint)parent);
+                });
+
+                float UnionField(Vector3 point, out Vector3 gradient)
+                {
+                    for (int i = 0; i < count; i++)
+                        values[i] = capsules[i].Distance(point, out gradients[i]);
+                    float best = float.MaxValue;
+                    gradient = Vector3.up;
+                    for (int i = 0; i < count; i++)
+                    {
+                        for (int j = i + 1; j < count; j++)
+                        {
+                            // Polynomial smooth minimum; its gradient blends with weight h.
+                            float k = Mathf.Max(blend[i, j], 1e-5f);
+                            float h = Mathf.Clamp01(0.5f + 0.5f * (values[j] - values[i]) / k);
+                            float value = Mathf.Lerp(values[j], values[i], h) - k * h * (1f - h);
+                            if (value < best)
+                            {
+                                best = value;
+                                gradient = h * gradients[i] + (1f - h) * gradients[j];
+                            }
+                        }
+                    }
+                    return best;
+                }
+
+                float Sizing(Vector3 point)
+                {
+                    float weighted = 0f;
+                    float total = 0f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float w = RingWeight(point, frames[i], Outward(i, frames[i]));
+                        weighted += w * chords[i];
+                        total += w;
+                    }
+                    return weighted / total;
+                }
 
                 bool InRing(int point, int ring) =>
                     point >= ringStart[ring] && point < ringStart[ring] + ringSize[ring];
+            }
+
+            // Inverse squared distance from a point to a ring's circle.
+            private static float RingWeight(Vector3 point, RingFrame frame, Vector3 axis)
+            {
+                Vector3 q = point - frame.Centre;
+                float along = Vector3.Dot(q, axis);
+                float radial = (q - along * axis).magnitude - frame.Radius;
+                float epsilon = 0.05f * frame.Radius;
+                return 1f / (along * along + radial * radial + epsilon * epsilon);
+            }
+
+            // A junction vertex blends the bindings and attributes of the junction's rings,
+            // weighted by inverse squared distance, so it follows the nearest ring's branch.
+            private int AddJunctionVertex(
+                int parent, Vector3 position, Vector3 normal,
+                RingFrame[] frames, int[] branches, float[] cuts)
+            {
+                int count = frames.Length;
+                float[] weights = new float[count];
+                float total = 0f;
+                int dominant = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    weights[i] = RingWeight(position, frames[i], Outward(i, frames[i]));
+                    total += weights[i];
+                    if (weights[i] > weights[dominant]) dominant = i;
+                }
+                Dictionary<uint, float> influences = new();
+                VertexValues blended = default;
+                Vector3 tangent = Vector3.zero;
+                for (int i = 0; i < count; i++)
+                {
+                    float w = weights[i] / total;
+                    weights[i] = w;
+                    RingFrame frame = frames[i];
+                    Accumulate(frame.Indices.A, frame.Weights.x * w);
+                    Accumulate(frame.Indices.B, frame.Weights.y * w);
+                    VertexValues values = Values(branches[i], frame);
+                    blended.RootDistance += w * values.RootDistance;
+                    blended.TipDistance += w * values.TipDistance;
+                    blended.LocalDistance += w * values.LocalDistance;
+                    blended.LocalPosition += w * values.LocalPosition;
+                    blended.Radius += w * values.Radius;
+                    blended.TipWeight += w * values.TipWeight;
+                    blended.Flexibility += w * values.Flexibility;
+                    blended.Stiffness += w * values.Stiffness;
+                    tangent += w * frame.Tangent;
+                }
+                VertexValues main = Values(branches[dominant], frames[dominant]);
+
+                List<KeyValuePair<uint, float>> sorted = new(influences);
+                sorted.Sort((p, q) => q.Value.CompareTo(p.Value));
+                int used = Mathf.Min(4, sorted.Count);
+                float kept = 0f;
+                for (int k = 0; k < used; k++) kept += sorted[k].Value;
+                uint first = sorted[0].Key;
+                SkinInfluences indices = new(
+                    first,
+                    used > 1 ? sorted[1].Key : first,
+                    used > 2 ? sorted[2].Key : first,
+                    used > 3 ? sorted[3].Key : first);
+                Vector4 skinWeights = new(
+                    sorted[0].Value / kept,
+                    used > 1 ? sorted[1].Value / kept : 0f,
+                    used > 2 ? sorted[2].Value / kept : 0f,
+                    used > 3 ? sorted[3].Value / kept : 0f);
+
+                tangent = tangent.sqrMagnitude > 1e-12f ? tangent.normalized : frames[0].Tangent;
+                return _mesh.AddVertex(
+                    position, normal, new Vector4(tangent.x, tangent.y, tangent.z, 1f),
+                    new Vector2(0f, cuts[dominant]), (uint)branches[dominant],
+                    blended.RootDistance, blended.TipDistance, blended.LocalDistance,
+                    blended.LocalPosition, main.Depth, blended.Radius, blended.TipWeight,
+                    blended.Flexibility, blended.Stiffness, indices, skinWeights, parent);
+
+                void Accumulate(uint sample, float weight)
+                {
+                    if (weight <= 0f) return;
+                    influences[sample] = influences.TryGetValue(sample, out float existing)
+                        ? existing + weight
+                        : weight;
+                }
+            }
+
+            private struct VertexValues
+            {
+                public float RootDistance, TipDistance, LocalDistance, LocalPosition;
+                public float Radius, TipWeight, Flexibility, Stiffness;
+                public uint Depth;
+            }
+
+            private VertexValues Values(int b, RingFrame frame)
+            {
+                BranchSample a = _plan.Samples[frame.Indices.A];
+                BranchSample c = _plan.Samples[frame.Indices.B];
+                float w = frame.Blend;
+                return new VertexValues
+                {
+                    RootDistance = Mathf.Lerp(a.DistanceFromRoot, c.DistanceFromRoot, w),
+                    TipDistance = Mathf.Lerp(a.DistanceToTip, c.DistanceToTip, w),
+                    LocalDistance = Mathf.Lerp(a.LocalDistance, c.LocalDistance, w),
+                    LocalPosition = Mathf.Lerp(a.LocalPosition, c.LocalPosition, w),
+                    Radius = Mathf.Lerp(a.Radius, c.Radius, w),
+                    TipWeight = Mathf.Lerp(a.TipWeight, c.TipWeight, w),
+                    Flexibility = Mathf.Lerp(a.Flexibility, c.Flexibility, w),
+                    Stiffness = Mathf.Lerp(a.Stiffness, c.Stiffness, w),
+                    Depth = a.GenerationDepth
+                };
             }
 
             private static GeometryGenerationException JunctionFailure(int parent, string reason) =>
@@ -456,6 +787,24 @@ namespace Sonosthesia.ProcGeo
             {
                 BranchRecord branch = _plan.Branches[b];
                 return _plan.Samples[branch.SampleOffset + branch.SampleCount - 1].LocalDistance;
+            }
+
+            private static float Chord(float radius, int n) => 2f * radius * Mathf.Sin(Mathf.PI / n);
+
+            private float RadiusAt(int b, float s)
+            {
+                BranchRecord branch = _plan.Branches[b];
+                int offset = (int)branch.SampleOffset;
+                int last = (int)branch.SampleCount - 1;
+                int segment = 0;
+                while (segment < last - 1 && _plan.Samples[offset + segment + 1].LocalDistance < s)
+                    segment++;
+                BranchSample a = _plan.Samples[offset + segment];
+                BranchSample c = _plan.Samples[offset + segment + 1];
+                float blend = c.LocalDistance > a.LocalDistance
+                    ? Mathf.Clamp01((s - a.LocalDistance) / (c.LocalDistance - a.LocalDistance))
+                    : 0f;
+                return Mathf.Lerp(a.Radius, c.Radius, blend);
             }
 
             private float SampleRadius(int b, int local) =>
@@ -528,16 +877,19 @@ namespace Sonosthesia.ProcGeo
             private readonly List<float> _stiffnesses = new();
             private readonly List<SkinInfluences> _skinIndices = new();
             private readonly List<Vector4> _skinWeights = new();
+            private readonly List<int> _junctions = new();
             private readonly List<Vector3Int> _triangles = new();
             private readonly List<uint> _regions = new();
 
             public int Count => Positions.Count;
+            public IReadOnlyList<Vector3Int> Triangles => _triangles;
 
             public int AddVertex(
                 Vector3 position, Vector3 normal, Vector4 tangent, Vector2 coordinate,
                 uint branchId, float rootDistance, float tipDistance, float localDistance,
                 float localPosition, uint depth, float radius, float tipWeight,
-                float flexibility, float stiffness, SkinInfluences skinIndices, Vector4 skinWeights)
+                float flexibility, float stiffness, SkinInfluences skinIndices, Vector4 skinWeights,
+                int junction = -1)
             {
                 int index = Positions.Count;
                 Positions.Add(position);
@@ -556,6 +908,7 @@ namespace Sonosthesia.ProcGeo
                 _stiffnesses.Add(stiffness);
                 _skinIndices.Add(skinIndices);
                 _skinWeights.Add(skinWeights);
+                _junctions.Add(junction);
                 return index;
             }
 
@@ -575,7 +928,7 @@ namespace Sonosthesia.ProcGeo
                     _rootDistances.ToArray(), _tipDistances.ToArray(), _localDistances.ToArray(),
                     _localPositions.ToArray(), _depths.ToArray(), _radii.ToArray(),
                     _tipWeights.ToArray(), _flexibilities.ToArray(), _stiffnesses.ToArray(),
-                    _skinIndices.ToArray(), _skinWeights.ToArray(),
+                    _skinIndices.ToArray(), _skinWeights.ToArray(), _junctions.ToArray(),
                     _triangles.Count * 3 / 2);
             }
         }
@@ -590,8 +943,9 @@ namespace Sonosthesia.ProcGeo
             float[] rootDistances, float[] tipDistances, float[] localDistances,
             float[] localPositions, uint[] depths, float[] radii, float[] tipWeights,
             float[] flexibilities, float[] stiffnesses,
-            SkinInfluences[] skinIndices, Vector4[] skinWeights, int edgeCount)
+            SkinInfluences[] skinIndices, Vector4[] skinWeights, int[] junctions, int edgeCount)
         {
+            Junctions = junctions;
             Positions = positions;
             Normals = normals;
             Tangents = tangents;
@@ -631,6 +985,8 @@ namespace Sonosthesia.ProcGeo
         public float[] Stiffnesses { get; }
         public SkinInfluences[] SkinIndices { get; }
         public Vector4[] SkinWeights { get; }
+        /// <summary>Per vertex: the parent branch of the junction a junction vertex belongs to, or -1.</summary>
+        public int[] Junctions { get; }
         public int EdgeCount { get; }
     }
 }
