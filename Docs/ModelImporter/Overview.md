@@ -353,8 +353,9 @@ Two rules:
   and `.glb` are build outputs. Hand-modelled or hand-painted models keep
   their `.blend` under `models/` and a recipe that only annotates and exports.
 
-Model files (`.glb`, `.rglb`) and `.blend` should be added to Git LFS in
-`.gitattributes`.
+`.rglb` files are in Git LFS (`.gitattributes`, since 2026-12-08). `.glb` and
+`.blend` are not: none is committed yet, and each needs its own rule when
+the first one is.
 
 ### 6.3 Authoring loop
 
@@ -850,9 +851,10 @@ Still open, none of them blocking:
 - **Where exported models live** in the Unity project. `Assets/Models` is in
   use and still a placeholder; test fixtures live inside the importer
   package.
-- **Git LFS for model files.** `.rglb` files are not in `.gitattributes`
-  yet (the two that exist total about 350 KB). Adding the rule changes how
-  they are committed, so it is left for you to decide.
+- **Git LFS for model files. Decided 2026-12-08:** `*.rglb` is in
+  `.gitattributes`. The first commit of the models (`df0323c`) holds them
+  as ordinary files, about 3.6 MB in all; from the next commit on they are
+  LFS pointers.
 
 ## 13. Sources
 
