@@ -1,0 +1,31 @@
+{
+  "name": "Sonosthesia.ModelImporter.Tests.EditMode",
+  "rootNamespace": "Sonosthesia.ModelImporter.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Sonosthesia.ModelImporter.Format",
+    "Sonosthesia.ModelImporter.Runtime",
+    "Sonosthesia.ModelImporter.Editor",
+    "Sonosthesia.ProcGeo.Runtime",
+    "Sonosthesia.ProcGeo.Generators",
+    "Sonosthesia.ProcGeo.Runtime.URP",
+    "Sonosthesia.Signals.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

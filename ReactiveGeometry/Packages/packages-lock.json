@@ -1,5 +1,15 @@
 {
   "dependencies": {
+    "com.sonosthesia.modelimporter": {
+      "version": "file:com.sonosthesia.modelimporter",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.procgeo": "0.1.0",
+        "com.unity.nuget.newtonsoft-json": "3.2.2",
+        "com.unity.test-framework": "1.8.0"
+      }
+    },
     "com.sonosthesia.procgeo": {
       "version": "file:com.sonosthesia.procgeo",
       "depth": 0,

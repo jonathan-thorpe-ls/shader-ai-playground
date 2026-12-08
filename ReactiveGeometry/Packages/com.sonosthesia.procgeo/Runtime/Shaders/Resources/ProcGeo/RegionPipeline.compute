@@ -1,0 +1,54 @@
+#pragma kernel ClearRegions
+#pragma kernel ApplyRegions
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/RegionSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
+
+// ---- Clear: every region back to rest, once per frame, before any deformer.
+
+[numthreads(64, 1, 1)]
+void ClearRegions(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint region = dispatchId.x;
+    if (region >= _RegionCount)
+        return;
+    _RegionOffsets[region] = 0.0;
+    _RegionRotations[region] = float4(0.0, 0.0, 0.0, 1.0);
+    _RegionScales[region] = 1.0;
+    _RegionActivity[region] = 0.0;
+}
+
+// ---- Apply: each vertex placed by the transform of its region, about the
+// region's centre: scaled, turned, then moved.
+
+StructuredBuffer<uint> _VertexRegions;
+StructuredBuffer<float3> _RegionRestPositions;
+StructuredBuffer<float3> _RegionRestNormals;
+StructuredBuffer<float4> _RegionRestTangents;
+RWByteAddressBuffer _DynamicVertices;
+RWByteAddressBuffer _StaticVertices;
+uint _RegionVertexCount;
+float _RegionMaximumOffset;
+float _RegionMaximumScale;
+
+[numthreads(64, 1, 1)]
+void ApplyRegions(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _RegionVertexCount)
+        return;
+    uint region = min(_VertexRegions[vertex], _RegionCount - 1);
+    float3 centre = _RegionCentres[region];
+    float4 rotation = PG_QuaternionOrIdentity(_RegionRotations[region]);
+    float scale = _RegionScales[region];
+    scale = (isnan(scale) || isinf(scale)) ? 1.0 : clamp(scale, 0.0, _RegionMaximumScale);
+    float3 offset = PG_ClampLength(PG_FiniteOrZero(_RegionOffsets[region]), _RegionMaximumOffset);
+
+    float3 rest = _RegionRestPositions[vertex];
+    float3 position = centre + PG_QuaternionRotate(rotation, (rest - centre) * scale) + offset;
+    float3 normal = PG_QuaternionRotate(rotation, _RegionRestNormals[vertex]);
+    float4 tangent = _RegionRestTangents[vertex];
+    PG_StoreDynamicVertex(_DynamicVertices, vertex, position, normal);
+    PG_StoreStaticTangent(
+        _StaticVertices, vertex, float4(PG_QuaternionRotate(rotation, tangent.xyz), tangent.w));
+}

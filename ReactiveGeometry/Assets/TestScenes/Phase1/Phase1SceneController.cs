@@ -12,6 +12,11 @@ namespace Sonosthesia.ProcGeo
             "Inspect generation, metadata, and committed topology.";
 
         private ProceduralMeshRenderer _renderer;
+
+        private IcosphereGeneratorSettings Icosphere =>
+            _renderer.GeneratorSettings as IcosphereGeneratorSettings;
+        private int Frequency => Icosphere?.frequency ?? 0;
+        private float Radius => Icosphere?.radius ?? 1f;
         private UIDocument _document;
         private Label _sceneTitle;
         private Label _sceneSubtitle;
@@ -40,7 +45,8 @@ namespace Sonosthesia.ProcGeo
         {
             if (_frequency == null || _radius == null)
                 return;
-            _renderer.SetIcosphereSettings(_frequency.value, _radius.value);
+            _renderer.SetGeneratorSettings(
+                new IcosphereGeneratorSettings(_frequency.value, _radius.value));
             UpdateDiagnostics();
         }
 
@@ -63,8 +69,8 @@ namespace Sonosthesia.ProcGeo
 
             _sceneTitle.text = sceneTitle;
             _sceneSubtitle.text = sceneSubtitle;
-            _frequency.SetValueWithoutNotify(_renderer.Frequency);
-            _radius.SetValueWithoutNotify(_renderer.Radius);
+            _frequency.SetValueWithoutNotify(Frequency);
+            _radius.SetValueWithoutNotify(Radius);
             root.Q<Button>("regenerateButton").clicked += Regenerate;
             root.Q<Button>("baseButton").clicked += UseBase;
             root.Q<Button>("mediumButton").clicked += UseMedium;

@@ -17,6 +17,7 @@ namespace Sonosthesia.ProcGeo
     public sealed class CpuGeometryData
     {
         private readonly List<ExtraAttribute> _extras = new();
+        private readonly List<StaticChannel> _staticChannels = new();
 
         public CpuGeometryData(
             string name,
@@ -96,6 +97,44 @@ namespace Sonosthesia.ProcGeo
         public float[] DeformationWeights { get; private set; }
 
         public IReadOnlyList<ExtraAttribute> ExtraAttributes => _extras;
+        /// <summary>Per-vertex values uploaded once to the mesh's static channel stream.</summary>
+        public IReadOnlyList<StaticChannel> StaticChannels => _staticChannels;
+
+        /// <summary>
+        /// Adds a static channel: values the material reads from a vertex attribute
+        /// (<see cref="ChannelSlot"/>). <paramref name="values"/> holds the channel's
+        /// components vertex by vertex, <c>width</c> floats each.
+        /// </summary>
+        public CpuGeometryData AddStaticChannel(ChannelDeclaration declaration, float[] values)
+        {
+            if (values == null) throw new ArgumentNullException(nameof(values));
+            ChannelDescriptor descriptor = declaration.ToDescriptor(ChannelRate.Static);
+            if (values.Length != VertexCount * descriptor.Width)
+                throw new ArgumentException(
+                    $"Channel '{descriptor.Name}' has {values.Length} values; {VertexCount} vertices of " +
+                    $"width {descriptor.Width} need {VertexCount * descriptor.Width}.", nameof(values));
+            _staticChannels.Add(new StaticChannel(descriptor, values));
+            try
+            {
+                StaticChannelLayout();
+            }
+            catch
+            {
+                _staticChannels.RemoveAt(_staticChannels.Count - 1);
+                throw;
+            }
+            return this;
+        }
+
+        private ChannelLayout StaticChannelLayout()
+        {
+            if (_staticChannels.Count == 0)
+                return ChannelLayout.Empty;
+            ChannelDescriptor[] descriptors = new ChannelDescriptor[_staticChannels.Count];
+            for (int i = 0; i < descriptors.Length; i++)
+                descriptors[i] = _staticChannels[i].Descriptor;
+            return new ChannelLayout(descriptors);
+        }
 
         public CpuGeometryData WithMasses(float[] masses)
         {
@@ -117,6 +156,64 @@ namespace Sonosthesia.ProcGeo
             AddExtra(new AttributeDescriptor(id, AttributeDomain.Vertex, AttributeFormat.UInt,
                     AttributeInterpolation.Flat),
                 RequireVertexArray(values, nameof(values)));
+
+        public CpuGeometryData AddVertexAttribute(AttributeId id, Vector2[] values) =>
+            AddExtra(new AttributeDescriptor(id, AttributeDomain.Vertex, AttributeFormat.Float2),
+                RequireVertexArray(values, nameof(values)));
+
+        public CpuGeometryData AddVertexAttribute(AttributeId id, Vector3[] values) =>
+            AddExtra(new AttributeDescriptor(id, AttributeDomain.Vertex, AttributeFormat.Float3),
+                RequireVertexArray(values, nameof(values)));
+
+        public CpuGeometryData AddVertexAttribute(AttributeId id, Vector4[] values) =>
+            AddExtra(new AttributeDescriptor(id, AttributeDomain.Vertex, AttributeFormat.Float4),
+                RequireVertexArray(values, nameof(values)));
+
+        /// <summary>
+        /// Adds an attribute of any format in any domain. The array's element type must
+        /// match the format (<see cref="ElementType"/>) and its length the domain's
+        /// element count (<see cref="DomainCount"/>).
+        /// </summary>
+        public CpuGeometryData AddAttribute(AttributeDescriptor descriptor, Array values)
+        {
+            if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));
+            if (values == null) throw new ArgumentNullException(nameof(values));
+            Type expected = ElementType(descriptor.Format);
+            if (values.GetType().GetElementType() != expected)
+                throw new ArgumentException(
+                    $"Attribute '{descriptor.Id}' is {descriptor.Format} and needs {expected.Name} values, " +
+                    $"not {values.GetType().GetElementType()?.Name}.", nameof(values));
+            int count = DomainCount(descriptor.Domain);
+            if (values.Length != count)
+                throw new ArgumentException(
+                    $"Attribute '{descriptor.Id}' has {values.Length} values; its {descriptor.Domain} " +
+                    $"domain has {count} elements.", nameof(values));
+            return AddExtra(descriptor, values);
+        }
+
+        /// <summary>The array element type that holds one value of <paramref name="format"/>.</summary>
+        public static Type ElementType(AttributeFormat format) => format switch
+        {
+            AttributeFormat.Float => typeof(float),
+            AttributeFormat.Float2 => typeof(Vector2),
+            AttributeFormat.Float3 => typeof(Vector3),
+            AttributeFormat.Float4 => typeof(Vector4),
+            AttributeFormat.UInt => typeof(uint),
+            AttributeFormat.UInt2 => typeof(Vector2Int),
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, null)
+        };
+
+        /// <summary>Number of elements this geometry has in <paramref name="domain"/>.</summary>
+        public int DomainCount(AttributeDomain domain) => domain switch
+        {
+            AttributeDomain.Vertex => VertexCount,
+            AttributeDomain.Corner => PrimitiveCount * 3,
+            AttributeDomain.Edge => EdgeCount,
+            AttributeDomain.Primitive => PrimitiveCount,
+            AttributeDomain.Region => RegionCount,
+            AttributeDomain.Geometry => 1,
+            _ => throw new ArgumentOutOfRangeException(nameof(domain), domain, null)
+        };
 
         /// <summary>The layout: standard attributes first, then the extra ones in order.</summary>
         public GeometryLayout CreateLayout()
@@ -147,7 +244,8 @@ namespace Sonosthesia.ProcGeo
                 EdgeCount,
                 RegionCount,
                 MaximumDegree,
-                attributes.ToArray());
+                attributes.ToArray(),
+                channels: StaticChannelLayout());
         }
 
         private CpuGeometryData AddExtra(AttributeDescriptor descriptor, Array values)
@@ -176,6 +274,19 @@ namespace Sonosthesia.ProcGeo
             return values;
         }
 
+        public readonly struct StaticChannel
+        {
+            public StaticChannel(ChannelDescriptor descriptor, float[] values)
+            {
+                Descriptor = descriptor;
+                Values = values;
+            }
+
+            public ChannelDescriptor Descriptor { get; }
+            /// <summary><see cref="ChannelDescriptor.Width"/> floats per vertex.</summary>
+            public float[] Values { get; }
+        }
+
         public readonly struct ExtraAttribute
         {
             public ExtraAttribute(AttributeDescriptor descriptor, Array values)
@@ -192,6 +303,40 @@ namespace Sonosthesia.ProcGeo
     /// <summary>Records the upload of <see cref="CpuGeometryData"/> into a resource.</summary>
     public static class CpuGeometryUpload
     {
+        // The resource may declare more channels than the data (a host adds its dynamic
+        // ones), but every static channel of the data must be in the resource's layout,
+        // and the stream is laid out by that layout.
+        private static void RecordStaticChannels(
+            CommandBuffer command, GeometryResource resource, CpuGeometryData data)
+        {
+            if (data.StaticChannels.Count == 0)
+                return;
+            ChannelLayout layout = resource.Layout.Channels;
+            if (resource.StaticChannels == null)
+                throw new ArgumentException(
+                    "The geometry has static channels but the target resource has no static channel stream.",
+                    nameof(resource));
+            int floatsPerVertex = layout.StaticStride / sizeof(float);
+            float[] stream = new float[data.VertexCount * floatsPerVertex];
+            foreach (CpuGeometryData.StaticChannel channel in data.StaticChannels)
+            {
+                if (!layout.TryFind(channel.Descriptor.Name, out ChannelDescriptor target) ||
+                    target.Rate != ChannelRate.Static || target.Width != channel.Descriptor.Width)
+                    throw new ArgumentException(
+                        $"The target resource does not declare static channel '{channel.Descriptor.Name}' " +
+                        "as the geometry does.", nameof(resource));
+                int first = layout.Offset(target) / sizeof(float);
+                int width = target.Width;
+                float[] values = channel.Values;
+                for (int vertex = 0; vertex < data.VertexCount; vertex++)
+                {
+                    for (int component = 0; component < width; component++)
+                        stream[vertex * floatsPerVertex + first + component] = values[vertex * width + component];
+                }
+            }
+            command.SetBufferData(resource.StaticChannels, stream);
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         private struct DynamicVertex
         {
@@ -226,6 +371,7 @@ namespace Sonosthesia.ProcGeo
             command.SetBufferData(resource.Live.DynamicVertices, dynamicVertices);
             command.SetBufferData(resource.StaticVertices, staticVertices);
             command.SetBufferData(resource.Indices, data.Triangles);
+            RecordStaticChannels(command, resource, data);
 
             AttributeSet attributes = resource.Attributes;
             command.SetBufferData(attributes.Require(AttributeIds.RestPosition).Buffer, data.Positions);

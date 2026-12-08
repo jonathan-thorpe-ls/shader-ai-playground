@@ -17,8 +17,9 @@ namespace Sonosthesia.ProcGeo.Tests
             ParametricGeometrySettings settings = ParametricGeometrySettings.Default;
             settings.uSegments = 16;
             settings.vSegments = 8;
-            renderer.SetParametricSettings(
-                ParametricGeometryType.TorusKnotTube, settings);
+            renderer.SetGeneratorSettings(
+                new ParametricGeneratorSettings(
+                    ParametricGeometryType.TorusKnotTube, settings));
 
             GameObject pathObject = new("Path Source");
             PathOffsetDeformer path =

@@ -15,6 +15,7 @@ namespace Sonosthesia.ProcGeo.Tests
             GameObject gameObject = new("Phase 3 Field Rendering");
             ProceduralMeshRenderer renderer =
                 gameObject.AddComponent<ProceduralMeshRenderer>();
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             yield return null;
 
             GeometryFieldSettings fields = GeometryFieldSettings.Default;
@@ -52,6 +53,7 @@ namespace Sonosthesia.ProcGeo.Tests
             GameObject gameObject = new("Phase 3 Field Lifecycle");
             ProceduralMeshRenderer renderer =
                 gameObject.AddComponent<ProceduralMeshRenderer>();
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             yield return null;
             GeometryFieldSettings fields = GeometryFieldSettings.Default;
             fields.fieldsEnabled = true;
@@ -71,12 +73,15 @@ namespace Sonosthesia.ProcGeo.Tests
             GameObject gameObject = new("Runtime Density");
             ProceduralMeshRenderer renderer =
                 gameObject.AddComponent<ProceduralMeshRenderer>();
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             yield return null;
 
-            renderer.SetIcosphereSettings(8, 1f);
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings(8, 1f));
             yield return null;
 
-            Assert.That(renderer.Frequency, Is.EqualTo(8));
+            Assert.That(
+                (renderer.GeneratorSettings as IcosphereGeneratorSettings)?.frequency,
+                Is.EqualTo(8));
             Assert.That(renderer.VertexCount, Is.EqualTo(642));
             Assert.That(renderer.TriangleCount, Is.EqualTo(1280));
             Assert.That(renderer.ReadSimulationStatus().InvalidValueCount, Is.Zero);

@@ -24,7 +24,7 @@ namespace Sonosthesia.ProcGeo.Tests
             settings.maximumSamplesPerBranch = 10;
             settings.maximumBranches = 24;
             settings.maximumPathSamples = 128;
-            renderer.SetBranchSettings(settings);
+            renderer.SetGeneratorSettings(new BranchTreeGeneratorSettings(settings));
 
             GameObject turbulenceObject = new("Branch Turbulence");
             turbulenceObject.AddComponent<PathTurbulenceDeformer>().Target =
@@ -44,7 +44,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(renderer.PathDeformation, Is.Not.Null);
             Assert.That(renderer.Resource, Is.Not.Null);
             Assert.That(renderer.Simulation, Is.Null, "Path-bound geometry does not allocate a simulation.");
-            Assert.That(renderer.BranchCount, Is.EqualTo(7));
+            Assert.That(renderer.PathCount, Is.EqualTo(7));
             Assert.That(renderer.PathDeformation.Paths.LivePositions.count,
                 Is.EqualTo(renderer.PathSampleCount));
             Assert.That(
@@ -64,7 +64,9 @@ namespace Sonosthesia.ProcGeo.Tests
             Assume.That(SystemInfo.supportsComputeShaders);
             GameObject hostObject = new("Stage Allocation");
             ProceduralMeshRenderer renderer = hostObject.AddComponent<ProceduralMeshRenderer>();
-            Assert.That(renderer.GeneratorSettings, Is.TypeOf<IcosphereGeneratorSettings>());
+            Assert.That(renderer.GeneratorSettings, Is.Null, "A new host has no generator.");
+            Assert.That(renderer.IsGenerated, Is.False);
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             Assert.That(renderer.Simulation, Is.Not.Null);
             Assert.That(renderer.PathDeformation, Is.Null);
 
@@ -74,21 +76,23 @@ namespace Sonosthesia.ProcGeo.Tests
             ParametricGeometrySettings tube = ParametricGeometrySettings.Default;
             tube.uSegments = 32;
             tube.vSegments = 8;
-            renderer.SetParametricSettings(ParametricGeometryType.HelixTube, tube);
+            renderer.SetGeneratorSettings(
+                new ParametricGeneratorSettings(ParametricGeometryType.HelixTube, tube));
             Assert.That(renderer.PathDeformation, Is.Not.Null);
             Assert.That(renderer.Simulation, Is.Null);
             Assert.That(renderer.PathSampleCount, Is.GreaterThan(0));
-            Assert.That(renderer.BranchCount, Is.Zero);
+            Assert.That(renderer.PathCount, Is.EqualTo(1), "A tube is one path.");
 
-            renderer.SetParametricSettings(ParametricGeometryType.Torus, tube);
+            renderer.SetGeneratorSettings(
+                new ParametricGeneratorSettings(ParametricGeometryType.Torus, tube));
             Assert.That(renderer.PathDeformation, Is.Null);
 
             BranchGenerationSettings branches = BranchGenerationSettings.Default;
             branches.maximumDepth = 1;
             branches.branchesPerNode = 2;
-            renderer.SetBranchSettings(branches);
+            renderer.SetGeneratorSettings(new BranchTreeGeneratorSettings(branches));
             Assert.That(renderer.PathDeformation, Is.Not.Null);
-            Assert.That(renderer.BranchCount, Is.EqualTo(3));
+            Assert.That(renderer.PathCount, Is.EqualTo(3));
             Assert.That(renderer.PathDeformation.Settings.maximumDisplacement, Is.EqualTo(1.5f));
 
             yield return null;

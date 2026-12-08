@@ -34,12 +34,30 @@ namespace Sonosthesia.ProcGeo
                     indexFormat = IndexFormat.UInt32,
                     hideFlags = HideFlags.DontSave
                 };
-                Mesh.SetVertexBufferParams(
-                    layout.VertexCount,
-                    new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3, 0),
-                    new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3, 0),
-                    new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.Float32, 4, 1),
-                    new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2, 1));
+                // Streams 0 and 1 are fixed. Channels add up to two more: static
+                // channels, written once, then dynamic channels, written every frame.
+                ChannelLayout channels = layout.Channels;
+                int staticChannelStream = channels.HasStatic ? 2 : -1;
+                int dynamicChannelStream = channels.HasDynamic ? (channels.HasStatic ? 3 : 2) : -1;
+                VertexAttributeDescriptor[] descriptors = new VertexAttributeDescriptor[
+                    4 + channels.StaticSlots.Count + channels.DynamicSlots.Count];
+                descriptors[0] = new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3, 0);
+                descriptors[1] = new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3, 0);
+                descriptors[2] = new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.Float32, 4, 1);
+                descriptors[3] = new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2, 1);
+                int next = 4;
+                foreach (ChannelSlot slot in channels.StaticSlots)
+                    descriptors[next++] = new VertexAttributeDescriptor(
+                        ChannelLayout.Attribute(slot), VertexAttributeFormat.Float32,
+                        ChannelDescriptor.SlotWidth, staticChannelStream);
+                foreach (ChannelSlot slot in channels.DynamicSlots)
+                    descriptors[next++] = new VertexAttributeDescriptor(
+                        ChannelLayout.Attribute(slot), VertexAttributeFormat.Float32,
+                        ChannelDescriptor.SlotWidth, dynamicChannelStream);
+                // Unity wants attributes in the order of the VertexAttribute enum,
+                // whichever stream each is in.
+                Array.Sort(descriptors, (a, b) => ((int)a.attribute).CompareTo((int)b.attribute));
+                Mesh.SetVertexBufferParams(layout.VertexCount, descriptors);
                 Mesh.SetIndexBufferParams(layout.IndexCount, Mesh.indexFormat);
                 Mesh.vertexBufferTarget |= GraphicsBuffer.Target.Raw;
                 Mesh.indexBufferTarget |= GraphicsBuffer.Target.Raw;
@@ -51,6 +69,10 @@ namespace Sonosthesia.ProcGeo
                 GraphicsBuffer staticVertices = Mesh.GetVertexBuffer(1);
                 GpuBufferRegistry.Register(staticVertices, $"{layout.Name}.MeshStaticVertices", this, false);
                 StaticVertices = staticVertices;
+                if (staticChannelStream >= 0)
+                    StaticChannels = ChannelStream(staticChannelStream, channels.StaticStride, "MeshStaticChannels");
+                if (dynamicChannelStream >= 0)
+                    DynamicChannels = ChannelStream(dynamicChannelStream, channels.DynamicStride, "MeshDynamicChannels");
                 Mesh.SetSubMesh(
                     0,
                     new SubMeshDescriptor(0, layout.IndexCount, MeshTopology.Triangles),
@@ -73,6 +95,16 @@ namespace Sonosthesia.ProcGeo
         public AttributeSet Attributes { get; }
         public LiveStateBuffers Live { get; }
         public GraphicsBuffer StaticVertices { get; private set; }
+        /// <summary>
+        /// The mesh stream of static channels, <see cref="ChannelLayout.StaticStride"/> bytes
+        /// per vertex, or <c>null</c> when the layout has none.
+        /// </summary>
+        public GraphicsBuffer StaticChannels { get; private set; }
+        /// <summary>
+        /// The mesh stream of dynamic channels, <see cref="ChannelLayout.DynamicStride"/> bytes
+        /// per vertex, or <c>null</c> when the layout has none.
+        /// </summary>
+        public GraphicsBuffer DynamicChannels { get; private set; }
         public Mesh Mesh { get; }
         public Bounds LocalBounds
         {
@@ -80,6 +112,15 @@ namespace Sonosthesia.ProcGeo
             set => Mesh.bounds = value;
         }
         public int Version { get; private set; }
+
+        // A channel stream starts at zero, so a channel nothing writes reads as zero.
+        private GraphicsBuffer ChannelStream(int stream, int stride, string label)
+        {
+            GraphicsBuffer buffer = Mesh.GetVertexBuffer(stream);
+            GpuBufferRegistry.Register(buffer, $"{Layout.Name}.{label}", this, false);
+            buffer.SetData(new float[Layout.VertexCount * (stride / sizeof(float))]);
+            return buffer;
+        }
 
         public void MarkUpdated(Bounds bounds)
         {
@@ -100,6 +141,18 @@ namespace Sonosthesia.ProcGeo
                 GpuBufferRegistry.Unregister(StaticVertices);
                 StaticVertices.Release();
                 StaticVertices = null;
+            }
+            if (StaticChannels != null)
+            {
+                GpuBufferRegistry.Unregister(StaticChannels);
+                StaticChannels.Release();
+                StaticChannels = null;
+            }
+            if (DynamicChannels != null)
+            {
+                GpuBufferRegistry.Unregister(DynamicChannels);
+                DynamicChannels.Release();
+                DynamicChannels = null;
             }
             if (_indices != null)
             {

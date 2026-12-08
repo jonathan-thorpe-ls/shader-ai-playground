@@ -167,7 +167,9 @@ namespace Sonosthesia.ProcGeo.Tests
 
                 Assert.That(live.All(p => float.IsFinite(p.x) && float.IsFinite(p.y) && float.IsFinite(p.z)), Is.True);
                 Assert.That(allocated, Is.Zero, "Steady-state updates must not allocate.");
-                Assert.That(dispatches, Is.EqualTo(6 + pipeline.Paths.Data.MaximumDepth + 1 + DeformerDispatches),
+                // Clear, one resolve per depth, then skin, compose and publish (recomputed normals
+                // with a vertex deformer).
+                Assert.That(dispatches, Is.EqualTo(4 + pipeline.Paths.Data.MaximumDepth + 1 + DeformerDispatches),
                     "Dispatches grow with depth and deformer count, never with branch count.");
                 Assert.That(generationMilliseconds, Is.LessThanOrEqualTo(budget.GenerationMilliseconds), report);
                 Assert.That(updateMilliseconds, Is.LessThanOrEqualTo(budget.UpdateMilliseconds), report);

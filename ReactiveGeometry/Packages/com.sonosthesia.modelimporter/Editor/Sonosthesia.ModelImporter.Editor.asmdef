@@ -1,0 +1,14 @@
+{
+  "name": "Sonosthesia.ModelImporter.Editor",
+  "rootNamespace": "Sonosthesia.ModelImporter.Editor",
+  "references": ["Sonosthesia.ModelImporter.Format", "Sonosthesia.ModelImporter.Runtime", "Sonosthesia.ProcGeo.Runtime", "Sonosthesia.ProcGeo.Runtime.URP"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

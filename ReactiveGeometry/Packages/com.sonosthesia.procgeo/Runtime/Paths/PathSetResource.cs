@@ -24,6 +24,11 @@ namespace Sonosthesia.ProcGeo
         private GraphicsBuffer _liveOffsets;
         private GraphicsBuffer _liveVelocities;
         private GraphicsBuffer _pathIdentity;
+        private GraphicsBuffer _posePositions;
+        private GraphicsBuffer _poseTwists;
+        private GraphicsBuffer _poseTangents;
+        private GraphicsBuffer _poseNormals;
+        private GraphicsBuffer _poseBinormals;
         private bool _disposed;
 
         public PathSetResource(string name, PathSetData data)
@@ -71,6 +76,37 @@ namespace Sonosthesia.ProcGeo
         public GraphicsBuffer LiveVelocities => _liveVelocities;
         public GraphicsBuffer PathIdentity => _pathIdentity;
 
+        /// <summary>
+        /// True while a pose stage has written this update's pose. Deformers and the
+        /// resolve stage then start from the pose where they otherwise start from rest.
+        /// </summary>
+        public bool PoseActive { get; internal set; }
+        public bool HasPose => _posePositions != null;
+        public GraphicsBuffer PosePositions => _posePositions;
+        public GraphicsBuffer PoseTwists => _poseTwists;
+        public GraphicsBuffer PoseTangents => _poseTangents;
+        public GraphicsBuffer PoseNormals => _poseNormals;
+        public GraphicsBuffer PoseBinormals => _poseBinormals;
+
+        /// <summary>The pose while one is active, otherwise the rest samples. Bind these as a path's reference shape.</summary>
+        public GraphicsBuffer ReferencePositions => PoseActive ? _posePositions : _restPositions;
+        public GraphicsBuffer ReferenceTangents => PoseActive ? _poseTangents : _restTangents;
+        public GraphicsBuffer ReferenceNormals => PoseActive ? _poseNormals : _restNormals;
+        public GraphicsBuffer ReferenceBinormals => PoseActive ? _poseBinormals : _restBinormals;
+
+        /// <summary>Allocates the pose buffers. Called by a pose stage; a path set without one never pays for them.</summary>
+        internal void EnablePose()
+        {
+            if (_posePositions != null)
+                return;
+            int samples = SampleCount;
+            _posePositions = GpuBuffers.Structured<Vector3>(samples, $"{Name}.PosePositions", this);
+            _poseTwists = GpuBuffers.Structured<float>(samples, $"{Name}.PoseTwists", this);
+            _poseTangents = GpuBuffers.Structured<Vector3>(samples, $"{Name}.PoseTangents", this);
+            _poseNormals = GpuBuffers.Structured<Vector3>(samples, $"{Name}.PoseNormals", this);
+            _poseBinormals = GpuBuffers.Structured<Vector3>(samples, $"{Name}.PoseBinormals", this);
+        }
+
         /// <summary>Explicit diagnostic readback; never called per frame.</summary>
         public Vector3[] ReadLivePositionsOnce()
         {
@@ -98,6 +134,11 @@ namespace Sonosthesia.ProcGeo
             GpuBufferRegistry.Release(ref _liveOffsets);
             GpuBufferRegistry.Release(ref _liveVelocities);
             GpuBufferRegistry.Release(ref _pathIdentity);
+            GpuBufferRegistry.Release(ref _posePositions);
+            GpuBufferRegistry.Release(ref _poseTwists);
+            GpuBufferRegistry.Release(ref _poseTangents);
+            GpuBufferRegistry.Release(ref _poseNormals);
+            GpuBufferRegistry.Release(ref _poseBinormals);
         }
     }
 

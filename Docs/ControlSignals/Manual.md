@@ -428,12 +428,34 @@ The target Inspector shows, live:
 | Path Attractor Deformer | `procgeo.pathAttractor.strength`, `.power` | Float |
 | | `procgeo.pathAttractor.target` | Vector3, host local space; replaces the attractor transform |
 | Vertex Normal Offset Deformer | `procgeo.vertexNormalOffset.amplitude`, `.frequency`, `.speed`, `.phase` | Float |
+| Region Motion Deformer | `procgeo.regionMotion.amount`, `.position`, `.width`, `.speed`, `.lift`, `.spin` (degrees), `.tumble` (degrees), `.scale` | Float. As with the band effect, the band or front is at position + speed × time, so drive `.position` to place it |
+| | `procgeo.regionMotion.drift` | Vector3, the deformer's local space |
+| Attribute Band Channel Effect | `procgeo.channelBand.amplitude`, `.position`, `.width`, `.speed` | Float. The band's centre is position + speed × time, so drive `.position` to place the band and leave `.speed` for a steady drift |
+| Displacement Channel Effect | `procgeo.channelDisplacement.gain` | Float |
+| Path Sample Channel Effect | `procgeo.channelPathSample.gain` | Float |
+| Region Activity Channel Effect | `procgeo.channelRegion.gain` | Float |
+| Path Clip Player | `procgeo.clip.time`, `.weight`, `.speed` | Float. A value routed to `.time` replaces the player's clock (seconds into the clip), so a curve can scrub the clip; `.weight` 0 is the rest shape |
 
-Deformer slots override the deformer's serialized field while the component is
-enabled; disabling it, or `ClearControlOverrides()`, returns to the serialized
-value. Routed values never change the scene. Non-finite values are ignored.
-Route to the deformer component itself when a GameObject has two deformers of
-the same type.
+Deformer and channel effect slots override the component's serialized field
+while the component is enabled; disabling it, or `ClearControlOverrides()`,
+returns to the serialized value. Routed values never change the scene.
+Non-finite values are ignored. Route to the component itself when a GameObject
+has two of the same type, as the glow demo does with its two band effects.
+
+Channel effects write per-vertex values for a material to read (glow, masks),
+where deformers move the surface. They are described in
+[the model importer log](../ModelImporter/Overview.md#m3-channels-2026-12-08).
+
+A *Path Clip Player* plays an animation that came with the geometry (an imported
+model's Blender actions) as the shape the deformers add to. Its slots override
+its fields in the same way. It is described in
+[the same log](../ModelImporter/Overview.md#m4-clip-playback-2026-12-08).
+
+A *Region Motion Deformer* moves the pieces of a model that was authored in
+regions (the plates of a shell), each as a rigid piece about its own centre,
+and a *Region Activity Channel Effect* gives a material how far each piece has
+been moved. Both need geometry hosted with its regions on, and are described
+in [the same log](../ModelImporter/Overview.md#m5-regions-2026-12-08).
 
 *Transform Control Slot* writes relative to a **rest pose**. After adding
 the component or moving the object by hand, use its context menu *Capture

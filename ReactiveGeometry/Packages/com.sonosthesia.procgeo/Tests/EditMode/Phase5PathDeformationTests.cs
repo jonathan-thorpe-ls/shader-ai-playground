@@ -13,7 +13,7 @@ namespace Sonosthesia.ProcGeo.Tests
             using PathTestContext context = PathTestContext.Build();
             context.Pipeline.Reset();
 
-            Vector3[] positions = Read<Vector3>(context.Pipeline.Buffers.BasePositions);
+            Vector3[] positions = Read<Vector3>(context.Pipeline.Buffers.FinalPositions);
             for (int i = 0; i < positions.Length; i++)
             {
                 Assert.That(
@@ -35,7 +35,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 0f);
 
             Vector3[] path = Read<Vector3>(context.Pipeline.Paths.LivePositions);
-            Vector3[] positions = Read<Vector3>(context.Pipeline.Buffers.BasePositions);
+            Vector3[] positions = Read<Vector3>(context.Pipeline.Buffers.FinalPositions);
             PathGeometryData data = context.Generator.CreatePathGeometryData();
             for (int i = 0; i < positions.Length; i++)
             {
@@ -188,7 +188,7 @@ namespace Sonosthesia.ProcGeo.Tests
 
             Vector3[] path = Read<Vector3>(context.Pipeline.Paths.LivePositions);
             Vector3[] positions = Read<Vector3>(
-                context.Pipeline.Buffers.BasePositions);
+                context.Pipeline.Buffers.FinalPositions);
             PathGeometryData data = context.Generator.CreatePathGeometryData();
             Assert.That(
                 Array.TrueForAll(

@@ -49,7 +49,7 @@ namespace Sonosthesia.ProcGeo
         /// </summary>
         public PathSkinningData CreatePathSkinning(PathFlags pathFlags = PathFlags.None)
         {
-            PathSetData paths = PathSetData.FromBranchPlan(_plan, pathFlags);
+            PathSetData paths = _plan.ToPathSetData(pathFlags);
             SkinBindingData skin = SkinBindingData.FromRestPose(
                 paths, _data.Positions, _data.Normals, _data.SkinIndices, _data.SkinWeights);
             return new PathSkinningData(paths, skin);

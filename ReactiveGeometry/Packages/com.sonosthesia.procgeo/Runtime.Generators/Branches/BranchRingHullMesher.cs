@@ -142,7 +142,7 @@ namespace Sonosthesia.ProcGeo
             {
                 _plan = plan;
                 _settings = settings;
-                _paths = PathSetData.FromBranchPlan(plan);
+                _paths = plan.ToPathSetData();
                 int count = plan.BranchCount;
                 _ringVertices = new int[count];
                 _startCut = new float[count];

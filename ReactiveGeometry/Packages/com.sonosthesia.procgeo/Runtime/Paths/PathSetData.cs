@@ -148,42 +148,6 @@ namespace Sonosthesia.ProcGeo
                 data.Distances);
         }
 
-        public static PathSetData FromBranchPlan(BranchGraphPlan plan, PathFlags extraFlags = PathFlags.None)
-        {
-            if (plan == null) throw new ArgumentNullException(nameof(plan));
-            int sampleCount = plan.SampleCount;
-            Vector3[] positions = new Vector3[sampleCount];
-            Vector3[] tangents = new Vector3[sampleCount];
-            Vector3[] normals = new Vector3[sampleCount];
-            Vector3[] binormals = new Vector3[sampleCount];
-            float[] distances = new float[sampleCount];
-            float[] responses = new float[sampleCount];
-            for (int i = 0; i < sampleCount; i++)
-            {
-                BranchSample sample = plan.Samples[i];
-                positions[i] = sample.Position;
-                tangents[i] = sample.Tangent;
-                normals[i] = sample.Normal;
-                binormals[i] = sample.Binormal;
-                distances[i] = sample.LocalDistance;
-                responses[i] = sample.Flexibility;
-            }
-            PathRecord[] records = new PathRecord[plan.BranchCount];
-            for (int i = 0; i < plan.BranchCount; i++)
-            {
-                BranchRecord branch = plan.Branches[i];
-                records[i] = new PathRecord(
-                    branch.SampleOffset,
-                    branch.SampleCount,
-                    branch.ParentId,
-                    branch.ParentSample,
-                    branch.GenerationDepth,
-                    extraFlags & ~PathFlags.Closed,
-                    branch.RestLength);
-            }
-            return new PathSetData(records, positions, tangents, normals, binormals, distances, responses);
-        }
-
         public PathSetData WithFlags(PathFlags set, PathFlags clear = PathFlags.None)
         {
             PathRecord[] paths = new PathRecord[Paths.Length];
@@ -440,6 +404,18 @@ namespace Sonosthesia.ProcGeo
 
         public PathSetData Paths { get; }
         public SkinBindingData Skin { get; }
+        /// <summary>Clips the path set can play as a pose, or null.</summary>
+        public PathClipSetData Clips { get; private set; }
+
+        public PathSkinningData WithClips(PathClipSetData clips)
+        {
+            if (clips != null && clips.SampleCount != Paths.SampleCount)
+                throw new ArgumentException(
+                    $"The clips have {clips.SampleCount} samples per frame; the path set has {Paths.SampleCount}.",
+                    nameof(clips));
+            Clips = clips;
+            return this;
+        }
 
         public static PathSkinningData FromTube(PathGeometryData data) =>
             new(PathSetData.FromSinglePath(data), SkinBindingData.FromTube(data));

@@ -98,6 +98,38 @@ namespace Sonosthesia.ProcGeo
         public static readonly AttributeId BranchStiffness = new("BranchStiffness");
     }
 
+    /// <summary>
+    /// Optional description of what an attribute's values mean: where they came from,
+    /// their unit and the range they are expected to stay in. Nothing in the pipeline
+    /// depends on it; tools such as the attribute debug view use it to pick defaults.
+    /// </summary>
+    public sealed class AttributeMetadata
+    {
+        public AttributeMetadata(string unit = null, string producer = null)
+        {
+            Unit = unit ?? string.Empty;
+            Producer = producer ?? string.Empty;
+        }
+
+        public AttributeMetadata(float minimum, float maximum, string unit = null, string producer = null)
+            : this(unit, producer)
+        {
+            if (!(maximum >= minimum))
+                throw new ArgumentException("The range maximum must not be below its minimum.");
+            HasRange = true;
+            Minimum = minimum;
+            Maximum = maximum;
+        }
+
+        /// <summary>Free text, for example "metres" or "normalised". Empty when unknown.</summary>
+        public string Unit { get; }
+        /// <summary>What wrote the values, for example a generator or an imported file.</summary>
+        public string Producer { get; }
+        public bool HasRange { get; }
+        public float Minimum { get; }
+        public float Maximum { get; }
+    }
+
     public sealed class AttributeDescriptor
     {
         public AttributeDescriptor(
@@ -105,13 +137,15 @@ namespace Sonosthesia.ProcGeo
             AttributeDomain domain,
             AttributeFormat format,
             AttributeInterpolation interpolation = AttributeInterpolation.Smooth,
-            AttributeLifetime lifetime = AttributeLifetime.Static)
+            AttributeLifetime lifetime = AttributeLifetime.Static,
+            AttributeMetadata metadata = null)
         {
             Id = id;
             Domain = domain;
             Format = format;
             Interpolation = interpolation;
             Lifetime = lifetime;
+            Metadata = metadata;
         }
 
         public AttributeId Id { get; }
@@ -119,6 +153,8 @@ namespace Sonosthesia.ProcGeo
         public AttributeFormat Format { get; }
         public AttributeInterpolation Interpolation { get; }
         public AttributeLifetime Lifetime { get; }
+        /// <summary>Unit, range and producer, or <c>null</c> when none were declared.</summary>
+        public AttributeMetadata Metadata { get; }
         public int Stride => Format switch
         {
             AttributeFormat.Float => sizeof(float),

@@ -4,6 +4,7 @@
   "references": [
     "Sonosthesia.Signals.Runtime",
     "Sonosthesia.ProcGeo.Runtime",
+    "Sonosthesia.ProcGeo.Generators",
     "Sonosthesia.ProcGeo.Runtime.URP"
   ],
   "includePlatforms": [

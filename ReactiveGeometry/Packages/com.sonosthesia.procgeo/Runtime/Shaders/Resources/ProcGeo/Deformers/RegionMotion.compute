@@ -1,0 +1,63 @@
+#pragma kernel AddRegionMotion
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/RegionSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
+// Which regions move: all of them, a band round one value of a per-region scalar,
+// or everything a front has passed. Matches RegionWeightShape.
+static const uint PG_REGION_UNIFORM = 0;
+static const uint PG_REGION_BAND = 1;
+static const uint PG_REGION_FRONT = 2;
+
+StructuredBuffer<float> _MotionAttribute;
+uint _MotionShape;
+float _MotionMinimum;
+float _MotionInverseRange;
+float _MotionPosition;
+float _MotionWidth;
+uint _MotionLoop;
+float _MotionAmount;
+
+// What a region does at weight 1.
+float _MotionLift;
+float3 _MotionDrift;
+float _MotionSpin;
+float _MotionTumble;
+float _MotionScale;
+float _MotionVariation;
+uint _MotionSeed;
+
+float RegionShape(uint region)
+{
+    if (_MotionShape == PG_REGION_UNIFORM)
+        return 1.0;
+    float value = saturate((_MotionAttribute[region] - _MotionMinimum) * _MotionInverseRange);
+    float width = max(_MotionWidth, 1e-5);
+    if (_MotionShape == PG_REGION_FRONT)
+        return 1.0 - smoothstep(_MotionPosition - width, _MotionPosition, value);
+    float distance = abs(value - _MotionPosition);
+    if (_MotionLoop != 0)
+        distance = min(distance, 1.0 - distance);
+    return 1.0 - smoothstep(0.0, width, distance);
+}
+
+[numthreads(64, 1, 1)]
+void AddRegionMotion(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint region = dispatchId.x;
+    if (region >= _RegionCount)
+        return;
+    float weight = RegionShape(region) * _MotionAmount * PG_SpatialFalloff(_RegionCentres[region]);
+    if (weight == 0.0 || isnan(weight) || isinf(weight))
+        return;
+    // Regions differ in how far they go, never in whether they go.
+    float amount = weight * (1.0 - _MotionVariation * PG_RegionHash(region, _MotionSeed));
+    float3 axis = _RegionAxes[region];
+    PG_MoveRegion(region, axis * (_MotionLift * amount) + _MotionDrift * amount);
+    if (_MotionSpin != 0.0)
+        PG_TurnRegion(region, axis, _MotionSpin * amount);
+    if (_MotionTumble != 0.0)
+        PG_TurnRegion(region, PG_RegionDirection(region, _MotionSeed), _MotionTumble * amount);
+    PG_ScaleRegion(region, lerp(1.0, _MotionScale, saturate(abs(weight))));
+    PG_MarkRegion(region, weight);
+}

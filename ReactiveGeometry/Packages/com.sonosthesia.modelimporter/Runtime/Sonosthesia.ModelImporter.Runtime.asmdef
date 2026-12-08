@@ -1,0 +1,14 @@
+{
+  "name": "Sonosthesia.ModelImporter.Runtime",
+  "rootNamespace": "Sonosthesia.ModelImporter",
+  "references": ["Sonosthesia.ProcGeo.Runtime"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

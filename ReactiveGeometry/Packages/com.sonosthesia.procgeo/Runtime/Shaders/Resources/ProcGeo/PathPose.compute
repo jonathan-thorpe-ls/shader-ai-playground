@@ -1,0 +1,141 @@
+#pragma kernel BlendPose
+#pragma kernel BuildPoseFrames
+
+// The pose of a path set: what deformers and the resolve stage treat as rest
+// while a clip plays. Order per update, before the path deformers:
+//   BlendPose -> BuildPoseFrames (once per depth, root first)
+// Both run over path samples, not vertices.
+//
+// BuildPoseFrames must give the frames ResolvePaths (PathPipeline.compute,
+// steps 3 to 5) gives for the same positions and twists with nothing
+// contributing: the resolve stage copies pose frames while nothing contributes
+// and recomputes them as soon as something does. PathFrames.BuildPose is the
+// same rule on the CPU.
+
+#define PG_PATH_PIPELINE
+#define PG_PATH_DEFORMER_OUTPUTS_READ_ONLY
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+
+// Every clip's frames end to end: one float4 per sample, position and twist.
+StructuredBuffer<float4> _ClipFrames;
+RWStructuredBuffer<float3> _PosePositions;
+RWStructuredBuffer<float> _PoseTwists;
+RWStructuredBuffer<float3> _PoseTangents;
+RWStructuredBuffer<float3> _PoseNormals;
+RWStructuredBuffer<float3> _PoseBinormals;
+
+// Two layers, A and B. Each blends two neighbouring frames of one clip, given
+// as element offsets into _ClipFrames. _PoseBlend: frame blend A, weight A,
+// frame blend B, weight B.
+uint _PoseFrameA0;
+uint _PoseFrameA1;
+uint _PoseFrameB0;
+uint _PoseFrameB1;
+float4 _PoseBlend;
+uint _PathRangeStart;
+uint _PathRangeCount;
+
+[numthreads(64, 1, 1)]
+void BlendPose(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint sample = dispatchId.x;
+    if (sample >= _PathSampleCount)
+        return;
+    float3 rest = _RestPathPositions[sample];
+    float3 position = rest;
+    float twist = 0.0;
+    if (_PoseBlend.y != 0.0)
+    {
+        float4 frame = lerp(
+            _ClipFrames[_PoseFrameA0 + sample], _ClipFrames[_PoseFrameA1 + sample], _PoseBlend.x);
+        position += (frame.xyz - rest) * _PoseBlend.y;
+        twist += frame.w * _PoseBlend.y;
+    }
+    if (_PoseBlend.w != 0.0)
+    {
+        float4 frame = lerp(
+            _ClipFrames[_PoseFrameB0 + sample], _ClipFrames[_PoseFrameB1 + sample], _PoseBlend.z);
+        position += (frame.xyz - rest) * _PoseBlend.w;
+        twist += frame.w * _PoseBlend.w;
+    }
+    _PosePositions[sample] = position;
+    _PoseTwists[sample] = twist;
+}
+
+// One thread per path in [_PathRangeStart, _PathRangeStart + _PathRangeCount).
+// Dispatched once per depth so a parent's pose frame is final before its
+// children read it.
+[numthreads(64, 1, 1)]
+void BuildPoseFrames(uint3 dispatchId : SV_DispatchThreadID)
+{
+    if (dispatchId.x >= _PathRangeCount)
+        return;
+    PathHeader path = _PathHeaders[_PathRangeStart + dispatchId.x];
+    uint start = path.sampleOffset;
+    uint count = path.sampleCount;
+    uint end = start + count;
+    bool closed = PG_IsClosed(path);
+
+    // The rest normal and tangents, carried by the parent's posed attachment frame.
+    bool attached = path.parent != PG_NO_INDEX;
+    uint parentSample = attached ? path.parentSample : start;
+    float3 restTangent = _RestPathTangents[parentSample];
+    float3 restNormal = _RestPathNormals[parentSample];
+    float3 restBinormal = _RestPathBinormals[parentSample];
+    float3 poseTangent = attached ? _PoseTangents[parentSample] : restTangent;
+    float3 poseNormal = attached ? _PoseNormals[parentSample] : restNormal;
+    float3 poseBinormal = attached ? _PoseBinormals[parentSample] : restBinormal;
+
+    uint index;
+    for (index = start; index < end; index++)
+    {
+        uint previous = index == start ? (closed ? end - 1 : start) : index - 1;
+        uint next = index + 1 >= end ? (closed ? start : end - 1) : index + 1;
+        float3 tangent = _PosePositions[next] - _PosePositions[previous];
+        _PoseTangents[index] = dot(tangent, tangent) > _Epsilon
+            ? normalize(tangent)
+            : PG_TransferFrame(_RestPathTangents[index],
+                restTangent, restNormal, restBinormal, poseTangent, poseNormal, poseBinormal);
+    }
+
+    for (index = start; index < end; index++)
+    {
+        float3 tangent = _PoseTangents[index];
+        float3 reference = index == start
+            ? PG_TransferFrame(_RestPathNormals[start],
+                restTangent, restNormal, restBinormal, poseTangent, poseNormal, poseBinormal)
+            : _PoseNormals[index - 1];
+        float3 normal = reference - tangent * dot(reference, tangent);
+        if (dot(normal, normal) <= _Epsilon)
+        {
+            float3 helper = abs(dot(tangent, float3(0.0, 1.0, 0.0))) > 0.95
+                ? float3(1.0, 0.0, 0.0)
+                : float3(0.0, 1.0, 0.0);
+            normal = cross(tangent, helper);
+        }
+        normal = normalize(PG_RotateAroundAxis(normalize(normal), tangent, _PoseTwists[index]));
+        _PoseNormals[index] = normal;
+        _PoseBinormals[index] = normalize(cross(tangent, normal));
+    }
+
+    if (closed && count > 2)
+    {
+        float3 tangent = _PoseTangents[start];
+        float3 transported = _PoseNormals[end - 1] - tangent * dot(_PoseNormals[end - 1], tangent);
+        if (dot(transported, transported) > _Epsilon)
+        {
+            transported = normalize(transported);
+            float seamAngle = atan2(
+                dot(tangent, cross(transported, _PoseNormals[start])),
+                dot(transported, _PoseNormals[start]));
+            for (index = start + 1; index < end; index++)
+            {
+                float t = float(index - start) / float(count - 1);
+                float3 corrected = normalize(PG_RotateAroundAxis(
+                    _PoseNormals[index], _PoseTangents[index], seamAngle * t));
+                _PoseNormals[index] = corrected;
+                _PoseBinormals[index] = normalize(cross(_PoseTangents[index], corrected));
+            }
+        }
+    }
+}

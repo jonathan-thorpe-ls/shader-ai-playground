@@ -5,7 +5,23 @@ using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
-    /// <summary>Bounds for direct and dynamic path state.</summary>
+    /// <summary>Where the normals of a path-bound surface come from.</summary>
+    public enum PathNormalMode
+    {
+        /// <summary>
+        /// From the faces around each vertex, after every deformer. Follows any change of
+        /// shape, and replaces whatever normals the geometry was made with.
+        /// </summary>
+        Recomputed,
+        /// <summary>
+        /// The rest normal, turned with the path frames the vertex is bound to. Keeps
+        /// authored normals and costs no pass of its own, but does not see what vertex
+        /// deformers do to the surface.
+        /// </summary>
+        Skinned
+    }
+
+    /// <summary>Bounds for direct and dynamic path state, and how the surface is finished.</summary>
     [Serializable]
     public struct PathDeformationSettings
     {
@@ -15,6 +31,10 @@ namespace Sonosthesia.ProcGeo
         [Min(0f)] public float maximumVelocity;
         [Min(0f)] public float maximumForce;
         [Min(0.001f)] public float maximumDeltaTime;
+        [Tooltip("Recomputed: from the faces around each vertex, every update. Skinned: the model's own " +
+                 "normals, turned with the paths. Skinned is cheaper and keeps authored normals; it does " +
+                 "not follow vertex deformers.")]
+        public PathNormalMode normals;
 
         public static PathDeformationSettings Default => new()
         {
@@ -67,6 +87,8 @@ namespace Sonosthesia.ProcGeo
         private static readonly int VertexFacesId = Shader.PropertyToID("_VertexFaces");
         private static readonly int DynamicVerticesId = Shader.PropertyToID("_DynamicVertices");
         private static readonly int StaticVerticesId = Shader.PropertyToID("_StaticVertices");
+        private static readonly int PoseTwistsId = Shader.PropertyToID("_PoseTwists");
+        private static readonly int PathPoseActiveId = Shader.PropertyToID("_PathPoseActive");
 
         private readonly GeometryResource _geometry;
         private readonly PathSetResource _paths;
@@ -80,7 +102,12 @@ namespace Sonosthesia.ProcGeo
         private readonly int _composeKernel;
         private readonly int _finalNormalsKernel;
         private readonly int _publishKernel;
+        private readonly int _skinForDeformersKernel;
+        private readonly int _skinAndPublishKernel;
+        private readonly int _publishRecomputedKernel;
+        private readonly int _publishSkinnedKernel;
         private PathDeformationSettings _settings;
+        private int _surfaceDispatches;
         private bool _disposed;
 
         public PathDeformationPipeline(
@@ -109,6 +136,8 @@ namespace Sonosthesia.ProcGeo
             _paths = new PathSetResource($"{name}.Paths", data.Paths);
             _skin = new SkinBindingResource(name, data.Skin);
             Buffers = new PathDeformationBuffers(geometry.Layout, _paths.SampleCount, name, this);
+            if (data.Clips != null)
+                Pose = new PathPoseStage(_paths, data.Clips, name);
             _shader = shader != null
                 ? shader
                 : Resources.Load<ComputeShader>("ProcGeo/PathPipeline")
@@ -119,6 +148,10 @@ namespace Sonosthesia.ProcGeo
             _composeKernel = _shader.FindKernel("ComposeVertexPositions");
             _finalNormalsKernel = _shader.FindKernel("RecomputeFinalNormals");
             _publishKernel = _shader.FindKernel("PublishGeometry");
+            _skinForDeformersKernel = _shader.FindKernel("SkinForDeformers");
+            _skinAndPublishKernel = _shader.FindKernel("SkinAndPublish");
+            _publishRecomputedKernel = _shader.FindKernel("PublishRecomputedNormals");
+            _publishSkinnedKernel = _shader.FindKernel("PublishSkinnedNormals");
             _scheduler = new GeometryCommandScheduler($"{name}.PathDeformation");
             Reset();
         }
@@ -126,6 +159,8 @@ namespace Sonosthesia.ProcGeo
         public PathSetResource Paths => _paths;
         public SkinBindingResource Skin => _skin;
         public PathDeformationBuffers Buffers { get; }
+        /// <summary>Plays the path set's clips as its pose; null when it has none.</summary>
+        public PathPoseStage Pose { get; }
         public GeometryResource Geometry => _geometry;
         public PathDeformationSettings Settings
         {
@@ -133,8 +168,33 @@ namespace Sonosthesia.ProcGeo
             set => _settings = PathDeformationSettings.Validate(value);
         }
 
-        /// <summary>Fixed per-update dispatch count excluding deformers.</summary>
-        public int CoreDispatchCount => 6 + _paths.Data.DepthRanges.Length;
+        /// <summary>
+        /// Runs every surface stage as a dispatch of its own (skin, clear, compose, normals,
+        /// publish) and recomputes normals whatever the settings say. This is the order the
+        /// fused kernels were made from; it is kept to test them against and to measure
+        /// what they save.
+        /// </summary>
+        public bool SeparateStages { get; set; }
+
+        /// <summary>
+        /// Dispatches of the last update, excluding the deformers' own: one to clear the
+        /// path contributions, one per hierarchy depth to resolve the paths, and the
+        /// surface stage.
+        /// </summary>
+        public int CoreDispatchCount => 1 + _paths.Data.DepthRanges.Length + _surfaceDispatches;
+
+        /// <summary>
+        /// Dispatches the surface stage takes: 5 with <see cref="SeparateStages"/>, otherwise
+        /// 3 or 2 with recomputed normals and 2 or 1 with skinned normals, the larger number
+        /// when a vertex deformer runs.
+        /// </summary>
+        public int SurfaceDispatchCount(bool vertexDeformers)
+        {
+            if (SeparateStages)
+                return 5;
+            bool skinned = _settings.normals == PathNormalMode.Skinned;
+            return (skinned ? 1 : 2) + (vertexDeformers ? 1 : 0);
+        }
 
         public void Reset() => Execute(
             Array.Empty<IPathDeformer>(), Array.Empty<IVertexDeformer>(), 0f, 0f);
@@ -180,7 +240,14 @@ namespace Sonosthesia.ProcGeo
             }
             float clampedDelta = Mathf.Clamp(deltaTime, 0f, _settings.maximumDeltaTime);
 
-            BindPipelineBuffers(command);
+            // The pose first: everything after it binds the pose where it would bind rest.
+            bool posed = Pose != null && Pose.Record(command);
+
+            BindResolve(command);
+            // The resolve kernel reads the pose twist only when the flag is set; the
+            // other buffer is there so that something is bound.
+            Set(command, _resolveKernel, PoseTwistsId, posed ? _paths.PoseTwists : Buffers.PathTwists);
+            command.SetComputeIntParam(_shader, PathPoseActiveId, posed ? 1 : 0);
             command.BeginSample("ProcGeo.Paths.Deformers");
             PathDeformerContext pathContext = new(_paths, Buffers, clampedDelta, time);
             pathContext.BindInputs(command, ClearPath.Shader, ClearPath.Kernel);
@@ -213,30 +280,109 @@ namespace Sonosthesia.ProcGeo
             }
             command.EndSample("ProcGeo.Paths.Resolve");
 
-            command.BeginSample("ProcGeo.Paths.Skin");
-            int vertexGroups = (_geometry.Layout.VertexCount + 63) / 64;
-            command.SetComputeIntParam(_shader, PathShaderIds.VertexCount, _geometry.Layout.VertexCount);
-            command.DispatchCompute(_shader, _skinKernel, vertexGroups, 1, 1);
-            command.DispatchCompute(_shader, _clearVertexKernel, vertexGroups, 1, 1);
-            command.EndSample("ProcGeo.Paths.Skin");
-
-            command.BeginSample("ProcGeo.Paths.VertexDeformers");
-            VertexDeformerContext vertexContext = new(
-                _geometry, _paths, Buffers, clampedDelta, time);
+            bool deforming = false;
             for (int i = 0; i < vertexDeformers.Count; i++)
             {
                 IVertexDeformer deformer = vertexDeformers[i];
-                if (deformer != null && deformer.Enabled)
-                    deformer.Record(command, vertexContext);
+                deforming |= deformer != null && deformer.Enabled;
             }
-            command.EndSample("ProcGeo.Paths.VertexDeformers");
-
-            command.BeginSample("ProcGeo.Paths.Publish");
+            bool skinned = !SeparateStages && _settings.normals == PathNormalMode.Skinned;
+            _surfaceDispatches = SurfaceDispatchCount(deforming);
+            int vertexGroups = (_geometry.Layout.VertexCount + 63) / 64;
             command.SetComputeIntParam(_shader, PathShaderIds.VertexCount, _geometry.Layout.VertexCount);
             command.SetComputeFloatParam(_shader, PathShaderIds.Epsilon, 1e-6f);
-            command.DispatchCompute(_shader, _composeKernel, vertexGroups, 1, 1);
-            command.DispatchCompute(_shader, _finalNormalsKernel, vertexGroups, 1, 1);
-            command.DispatchCompute(_shader, _publishKernel, vertexGroups, 1, 1);
+
+            if (skinned && !deforming)
+            {
+                // Nothing reads the skin's output but the mesh: one pass does it all.
+                command.BeginSample("ProcGeo.Paths.Skin");
+                BindSkin(command, _skinAndPublishKernel);
+                BindPublish(command, _skinAndPublishKernel);
+                command.DispatchCompute(_shader, _skinAndPublishKernel, vertexGroups, 1, 1);
+                command.EndSample("ProcGeo.Paths.Skin");
+                return;
+            }
+
+            command.BeginSample("ProcGeo.Paths.Skin");
+            if (SeparateStages)
+            {
+                BindSkin(command, _skinKernel);
+                BindBase(command, _skinKernel, Buffers.BasePositions);
+                command.DispatchCompute(_shader, _skinKernel, vertexGroups, 1, 1);
+                Set(command, _clearVertexKernel, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
+                command.DispatchCompute(_shader, _clearVertexKernel, vertexGroups, 1, 1);
+            }
+            else if (deforming)
+            {
+                BindSkin(command, _skinForDeformersKernel);
+                BindBase(command, _skinForDeformersKernel, Buffers.BasePositions);
+                Set(command, _skinForDeformersKernel, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
+                command.DispatchCompute(_shader, _skinForDeformersKernel, vertexGroups, 1, 1);
+            }
+            else
+            {
+                // No vertex deformer: the skinned position is the final position.
+                BindSkin(command, _skinKernel);
+                BindBase(command, _skinKernel, Buffers.FinalPositions);
+                command.DispatchCompute(_shader, _skinKernel, vertexGroups, 1, 1);
+            }
+            command.EndSample("ProcGeo.Paths.Skin");
+
+            if (deforming)
+            {
+                command.BeginSample("ProcGeo.Paths.VertexDeformers");
+                VertexDeformerContext vertexContext = new(
+                    _geometry, _paths, Buffers, clampedDelta, time);
+                for (int i = 0; i < vertexDeformers.Count; i++)
+                {
+                    IVertexDeformer deformer = vertexDeformers[i];
+                    if (deformer != null && deformer.Enabled)
+                        deformer.Record(command, vertexContext);
+                }
+                command.EndSample("ProcGeo.Paths.VertexDeformers");
+            }
+
+            command.BeginSample("ProcGeo.Paths.Publish");
+            // Deformers set these on their own shaders, not on this one.
+            command.SetComputeIntParam(_shader, PathShaderIds.VertexCount, _geometry.Layout.VertexCount);
+            command.SetComputeFloatParam(_shader, PathShaderIds.Epsilon, 1e-6f);
+            if (skinned)
+            {
+                int publish = _publishSkinnedKernel;
+                BindBase(command, publish, Buffers.BasePositions);
+                Set(command, publish, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
+                BindPublish(command, publish);
+                command.DispatchCompute(_shader, publish, vertexGroups, 1, 1);
+            }
+            else
+            {
+                if (deforming || SeparateStages)
+                {
+                    int compose = _composeKernel;
+                    Set(command, compose, PathShaderIds.BasePositions, Buffers.BasePositions);
+                    Set(command, compose, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
+                    Set(command, compose, FinalPositionsId, Buffers.FinalPositions);
+                    command.DispatchCompute(_shader, compose, vertexGroups, 1, 1);
+                }
+                if (SeparateStages)
+                {
+                    BindNormals(command, _finalNormalsKernel);
+                    Set(command, _finalNormalsKernel, FinalPositionsId, Buffers.FinalPositions);
+                    Set(command, _finalNormalsKernel, FinalNormalsId, Buffers.FinalNormals);
+                    command.DispatchCompute(_shader, _finalNormalsKernel, vertexGroups, 1, 1);
+                    Set(command, _publishKernel, PathShaderIds.BaseTangents, Buffers.BaseTangents);
+                    BindPublish(command, _publishKernel);
+                    command.DispatchCompute(_shader, _publishKernel, vertexGroups, 1, 1);
+                }
+                else
+                {
+                    int publish = _publishRecomputedKernel;
+                    BindNormals(command, publish);
+                    Set(command, publish, PathShaderIds.BaseTangents, Buffers.BaseTangents);
+                    BindPublish(command, publish);
+                    command.DispatchCompute(_shader, publish, vertexGroups, 1, 1);
+                }
+            }
             command.EndSample("ProcGeo.Paths.Publish");
         }
 
@@ -245,6 +391,7 @@ namespace Sonosthesia.ProcGeo
             if (_disposed) return;
             _disposed = true;
             _scheduler.Dispose();
+            Pose?.Dispose();
             Buffers.Dispose();
             _skin.Dispose();
             _paths.Dispose();
@@ -252,7 +399,8 @@ namespace Sonosthesia.ProcGeo
 
         // Several pipelines share one ComputeShader object, so every binding is
         // recorded into the command buffer on each update rather than set once.
-        private void BindPipelineBuffers(CommandBuffer command)
+        // Only the kernels an update dispatches are bound.
+        private void BindResolve(CommandBuffer command)
         {
             int resolve = _resolveKernel;
             Set(command, resolve, PathResponsesId, _paths.Responses);
@@ -263,40 +411,44 @@ namespace Sonosthesia.ProcGeo
             Set(command, resolve, PathShaderIds.LivePathOffsets, _paths.LiveOffsets);
             Set(command, resolve, PathShaderIds.LivePathVelocities, _paths.LiveVelocities);
             Set(command, resolve, PathShaderIds.PathIdentity, _paths.PathIdentity);
+        }
 
-            int skin = _skinKernel;
-            Set(command, skin, SkinIndicesId, _skin.Indices);
-            Set(command, skin, SkinWeightsId, _skin.Weights);
-            Set(command, skin, SkinOffsetsId, _skin.Offsets);
-            Set(command, skin, SkinNormalsId, _skin.Normals);
-            Set(command, skin, PathShaderIds.LivePathPositions, _paths.LivePositions);
-            Set(command, skin, PathShaderIds.LivePathTangents, _paths.LiveTangents);
-            Set(command, skin, PathShaderIds.LivePathNormals, _paths.LiveNormals);
-            Set(command, skin, PathShaderIds.BasePositions, Buffers.BasePositions);
-            Set(command, skin, PathShaderIds.BaseNormals, Buffers.BaseNormals);
-            Set(command, skin, PathShaderIds.BaseTangents, Buffers.BaseTangents);
+        /// <summary>What every skinning kernel reads.</summary>
+        private void BindSkin(CommandBuffer command, int kernel)
+        {
+            Set(command, kernel, SkinIndicesId, _skin.Indices);
+            Set(command, kernel, SkinWeightsId, _skin.Weights);
+            Set(command, kernel, SkinOffsetsId, _skin.Offsets);
+            Set(command, kernel, SkinNormalsId, _skin.Normals);
+            Set(command, kernel, PathShaderIds.LivePathPositions, _paths.LivePositions);
+            Set(command, kernel, PathShaderIds.LivePathTangents, _paths.LiveTangents);
+            Set(command, kernel, PathShaderIds.LivePathNormals, _paths.LiveNormals);
+        }
 
-            Set(command, _clearVertexKernel, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
+        /// <summary>The skin's output, with the position going to the buffer given.</summary>
+        private void BindBase(CommandBuffer command, int kernel, GraphicsBuffer positions)
+        {
+            Set(command, kernel, PathShaderIds.BasePositions, positions);
+            Set(command, kernel, PathShaderIds.BaseNormals, Buffers.BaseNormals);
+            Set(command, kernel, PathShaderIds.BaseTangents, Buffers.BaseTangents);
+        }
 
-            int compose = _composeKernel;
-            Set(command, compose, PathShaderIds.BasePositions, Buffers.BasePositions);
-            Set(command, compose, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
-            Set(command, compose, FinalPositionsId, Buffers.FinalPositions);
+        /// <summary>What a kernel that recomputes normals from faces reads.</summary>
+        private void BindNormals(CommandBuffer command, int kernel)
+        {
+            Set(command, kernel, PathShaderIds.BaseNormals, Buffers.BaseNormals);
+            Set(command, kernel, IndicesId, _geometry.Indices);
+            Set(command, kernel, VertexFaceOffsetsId, _geometry.Topology.VertexFaceOffsets);
+            Set(command, kernel, VertexFacesId, _geometry.Topology.VertexFaces);
+        }
 
-            int normals = _finalNormalsKernel;
-            Set(command, normals, FinalPositionsId, Buffers.FinalPositions);
-            Set(command, normals, FinalNormalsId, Buffers.FinalNormals);
-            Set(command, normals, PathShaderIds.BaseNormals, Buffers.BaseNormals);
-            Set(command, normals, IndicesId, _geometry.Indices);
-            Set(command, normals, VertexFaceOffsetsId, _geometry.Topology.VertexFaceOffsets);
-            Set(command, normals, VertexFacesId, _geometry.Topology.VertexFaces);
-
-            int publish = _publishKernel;
-            Set(command, publish, FinalPositionsId, Buffers.FinalPositions);
-            Set(command, publish, FinalNormalsId, Buffers.FinalNormals);
-            Set(command, publish, PathShaderIds.BaseTangents, Buffers.BaseTangents);
-            Set(command, publish, DynamicVerticesId, _geometry.Live.DynamicVertices);
-            Set(command, publish, StaticVerticesId, _geometry.StaticVertices);
+        /// <summary>The final buffers and the mesh's vertex streams.</summary>
+        private void BindPublish(CommandBuffer command, int kernel)
+        {
+            Set(command, kernel, FinalPositionsId, Buffers.FinalPositions);
+            Set(command, kernel, FinalNormalsId, Buffers.FinalNormals);
+            Set(command, kernel, DynamicVerticesId, _geometry.Live.DynamicVertices);
+            Set(command, kernel, StaticVerticesId, _geometry.StaticVertices);
         }
 
         private void Set(CommandBuffer command, int kernel, int id, GraphicsBuffer buffer) =>
@@ -308,7 +460,16 @@ namespace Sonosthesia.ProcGeo
         }
     }
 
-    /// <summary>Per-update path contributions and per-vertex skinning stages.</summary>
+    /// <summary>
+    /// Per-update path contributions and per-vertex skinning stages.
+    /// <para>
+    /// The final positions and normals are written by every update. The base buffers are
+    /// what vertex deformers read, and an update writes only those it needs: with no
+    /// vertex deformer enabled the base position is not written (the skin writes the final
+    /// position directly), and with skinned normals as well none of the three is.
+    /// <see cref="PathDeformationPipeline.SeparateStages"/> writes them all.
+    /// </para>
+    /// </summary>
     public sealed class PathDeformationBuffers : IDisposable
     {
         private GraphicsBuffer _pathContributions;
@@ -351,6 +512,7 @@ namespace Sonosthesia.ProcGeo
         public GraphicsBuffer PathContributions => _pathContributions;
         public GraphicsBuffer PathTwists => _pathTwists;
         public GraphicsBuffer PathForces => _pathForces;
+        /// <summary>Skinned positions before vertex deformers. See the class remarks for when it is current.</summary>
         public GraphicsBuffer BasePositions => _basePositions;
         public GraphicsBuffer BaseNormals => _baseNormals;
         public GraphicsBuffer BaseTangents => _baseTangents;

@@ -3,6 +3,7 @@
   "rootNamespace": "Sonosthesia.ProcGeo.Tests",
   "references": [
     "Sonosthesia.ProcGeo.Runtime",
+    "Sonosthesia.ProcGeo.Generators",
     "Sonosthesia.ProcGeo.Runtime.URP"
   ],
   "includePlatforms": [],

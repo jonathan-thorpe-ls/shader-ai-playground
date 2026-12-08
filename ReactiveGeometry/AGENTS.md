@@ -14,6 +14,7 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
 | Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md` |
 | XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
+| Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Overview.md` (design, then the implementation log in its last section) and `../Blender/README.md` |
 | Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
 
 ## Layout
@@ -26,10 +27,15 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | `Packages/com.sonosthesia.signals.xas` | XAS Timeline track and preset nodes; editor summary scan (`XasAnalysisScanner`), preview cache and renderer, asset Inspector, clip editor |
 | `Packages/com.sonosthesia.signals.timeline` | Control Curve track, clip and fixed-slot behaviour; editor channel operations (`ControlCurveClipUtility`), clip and track Inspectors |
 | `Packages/com.sonosthesia.xas` | XAS file reader (format owned by `sonosthesia-audio-pipeline`) |
+| `Packages/com.sonosthesia.procgeo/Runtime` | ProcGeo core (`Sonosthesia.ProcGeo.Runtime`): resource, attributes, topology, simulation, fields, paths (with clips played as a pose: `PathPoseStage`, `PathClips`), channels (per-vertex values for materials: `Runtime/Channels`), regions (each moved as a rigid piece, the third way to move geometry beside paths and the simulation: `Runtime/Regions`), CPU upload, the generator contract. Names no concrete generator |
+| `Packages/com.sonosthesia.procgeo/Runtime.Generators`, `Editor.Generators` | Procedural generators (icosphere, parametric, branch trees), their settings classes and Inspector sections. Nothing outside them may depend on them except tests and scenes |
+| `Packages/com.sonosthesia.procgeo/Runtime.URP` | The host (`ProceduralMeshRenderer`), authoring components (path, vertex and region deformers, channel effects and the clip player, **one `MonoBehaviour` per file** or scenes cannot refer to them), debug overlays. Knows generators only as `GeometryGeneratorSettings` |
+| `Packages/com.sonosthesia.modelimporter` | `.rglb` importer: `Format` (Editor-only GLB reader, no Unity types), `Runtime` (`ReactiveModelAsset`, `ImportedPathSet`, `ImportedRegionSet`, `ImportedModelGeneratorSettings`), `Editor` (scripted importer, `ModelBaker`, `PathBaker` for bones to paths, `ClipBaker` for actions to clips), tests with fixtures built by `../Blender/build.py` |
 | `Assets/Editor/ControlSignalsPhase{1..5}DemoBuilder.cs` | demo scene builders + `ControlSignalsDemoUtility`, `PulseEnvelopeXasWriter` (fixture) |
 | `Assets/Tests/EditMode` | scene-check tests for the generated demo scenes |
 | `Assets/TestScenes/ControlSignalsPhaseN` | generated; Control Signals demos |
 | `Assets/TestScenes/Phase1..6` | **Reactive Geometry** demos: unrelated to Control Signals phase numbers; do not touch for signals work |
+| `Assets/TestScenes/ModelImporter`, `Assets/Models` | Model importer demo scenes (built by `Assets/Editor/ModelImporterDemoBuilder.cs`, `ModelImporterPathDemoBuilder.cs`, `ModelImporterGlowDemoBuilder.cs`, which also generates a Shader Graph through `ShaderGraphWriter.cs`, `ModelImporterClipDemoBuilder.cs`, `ModelImporterRegionDemoBuilder.cs` and `ModelImporterPerformanceDemoBuilder.cs`) and the `.rglb` models they use (built by `../Blender/build.py`; do not edit by hand) |
 
 ## Build and test (Unity CLI against a running Editor)
 
@@ -67,8 +73,16 @@ Notes:
   found"), so use the running, graphics-enabled Editor.
 - **PlayMode tests** need `--mode playmode --async-tests` and polling,
   because entering Play Mode reloads the domain.
+- **Explicit tests** (the skinning cost spike, `SkinningCostSpike`, which
+  takes minutes) are only selected with `--include-explicit true`.
 - **No sleep loops.** Use `until <check>; do sleep 3; done` rather than
   long `sleep`s.
+- **New package folders.** A new folder under `Packages/` is not seen by a
+  recompile. Run `$U command script eval --code "UnityEditor.PackageManager.Client.Resolve(); return 1;"`
+  and wait for its `.meta` files to appear.
+- **Assets and new scenes.** `EditorSceneManager.NewScene` and `OpenScene`
+  unload assets nothing refers to. In builders, load assets after creating
+  the scene, or a loaded asset compares equal to `null` afterwards.
 
 Test assemblies to run after Control Signals changes:
 
@@ -81,7 +95,9 @@ Test assemblies to run after Control Signals changes:
 | `Sonosthesia.Signals.Xas.Tests.EditMode` | 8 |
 | `Sonosthesia.Xas.Tests.EditMode` | 4 |
 | `Sonosthesia.ControlSignals.SceneTests` | 9 |
-| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 122 |
+| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, of which 14 branch-meshing tests fail as of 2026-12-08 (thresholds from the Phase 6 meshing work, unrelated to other areas). `BranchPerformanceTests.Small` and `.Large` are wall-clock budgets and also fail when the Editor is slow |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 87 |
+| `Sonosthesia.ProcGeo.Tests.PlayMode` (after host or pipeline changes) | 10, plus the explicit spike |
 
 ## Control Signals invariants
 

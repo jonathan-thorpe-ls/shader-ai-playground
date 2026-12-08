@@ -18,6 +18,11 @@ namespace Sonosthesia.ProcGeo
             GeometryFieldSettings.Default;
 
         private ProceduralMeshRenderer _renderer;
+
+        private IcosphereGeneratorSettings Icosphere =>
+            _renderer.GeneratorSettings as IcosphereGeneratorSettings;
+        private int Frequency => Icosphere?.frequency ?? 0;
+        private float Radius => Icosphere?.radius ?? 1f;
         private GeometryDebugOverlay _debug;
         private UIDocument _document;
         private SliderInt _density;
@@ -159,7 +164,7 @@ namespace Sonosthesia.ProcGeo
 
             root.Q<Label>("sceneTitle").text = sceneTitle;
             root.Q<Label>("sceneSubtitle").text = sceneSubtitle;
-            _density.SetValueWithoutNotify(_renderer.Frequency);
+            _density.SetValueWithoutNotify(Frequency);
             _source.highValue = Mathf.Max(0, _renderer.VertexCount - 1);
             _source.SetValueWithoutNotify(fieldSettings.graphSourceVertex);
             _amplitude.SetValueWithoutNotify(fieldSettings.pulseAmplitude);
@@ -233,7 +238,7 @@ namespace Sonosthesia.ProcGeo
 
         private void ApplyConfiguration()
         {
-            bool densityChanged = _density.value != _renderer.Frequency;
+            bool densityChanged = _density.value != Frequency;
             if (_source != null)
             {
                 fieldSettings.graphSourceVertex = _source.value;
@@ -251,7 +256,8 @@ namespace Sonosthesia.ProcGeo
             }
             if (densityChanged)
             {
-                _renderer.SetIcosphereSettings(_density.value, _renderer.Radius);
+                _renderer.SetGeneratorSettings(
+                    new IcosphereGeneratorSettings(_density.value, Radius));
                 _source.highValue = Mathf.Max(0, _renderer.VertexCount - 1);
                 fieldSettings.graphSourceVertex =
                     Mathf.Clamp(fieldSettings.graphSourceVertex, 0, _source.highValue);

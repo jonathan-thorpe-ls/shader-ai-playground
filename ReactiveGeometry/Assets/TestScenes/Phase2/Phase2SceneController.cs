@@ -18,6 +18,11 @@ namespace Sonosthesia.ProcGeo
             "Impulse, recover, and inspect the simulation state.";
 
         private ProceduralMeshRenderer _renderer;
+
+        private IcosphereGeneratorSettings Icosphere =>
+            _renderer.GeneratorSettings as IcosphereGeneratorSettings;
+        private int Frequency => Icosphere?.frequency ?? 0;
+        private float Radius => Icosphere?.radius ?? 1f;
         private UIDocument _document;
         private Label _diagnostics;
         private Label _sceneTitle;
@@ -120,8 +125,8 @@ namespace Sonosthesia.ProcGeo
 
             _sceneTitle.text = sceneTitle;
             _sceneSubtitle.text = sceneSubtitle;
-            _density.SetValueWithoutNotify(_renderer.Frequency);
-            _densityValue.text = _renderer.Frequency.ToString();
+            _density.SetValueWithoutNotify(Frequency);
+            _densityValue.text = Frequency.ToString();
             _stiffness.SetValueWithoutNotify(_renderer.Parameters.stiffness);
             _restoringStiffness.SetValueWithoutNotify(_renderer.Parameters.restoringStiffness);
             _damping.SetValueWithoutNotify(_renderer.Parameters.damping);
@@ -209,7 +214,8 @@ namespace Sonosthesia.ProcGeo
         {
             impulseVertex = Mathf.Clamp(
                 impulseVertex, 0, Mathf.Max(0, 10 * _density.value * _density.value + 1));
-            _renderer.SetIcosphereSettings(_density.value, _renderer.Radius);
+            _renderer.SetGeneratorSettings(
+                new IcosphereGeneratorSettings(_density.value, Radius));
             ResetSimulation();
             UpdateDiagnostics();
         }

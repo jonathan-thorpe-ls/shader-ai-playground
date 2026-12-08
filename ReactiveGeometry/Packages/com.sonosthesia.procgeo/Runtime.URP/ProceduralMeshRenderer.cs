@@ -6,21 +6,31 @@ using UnityEngine.Serialization;
 namespace Sonosthesia.ProcGeo
 {
     /// <summary>
-    /// The single procedural geometry host. What it generates comes from serialized
-    /// <see cref="GeometryGeneratorSettings"/> (icosphere, parametric surface or tube,
-    /// branch tree). Stages are allocated from what the generated geometry needs:
-    /// path-bound geometry (tubes, branch trees) gets the path deformation pipeline;
-    /// other geometry gets the neighbour simulation and fields when simulation is enabled.
+    /// The single geometry host. What it generates comes from serialized
+    /// <see cref="GeometryGeneratorSettings"/>; the host knows only that contract, so
+    /// procedural generators and imported models plug in from their own assemblies.
+    /// Stages are allocated from what the generated geometry needs: path-bound geometry
+    /// (tubes, branch trees, skinned imports) gets the path deformation pipeline;
+    /// region-bound geometry (fractured shells, panels) gets the region deformation
+    /// pipeline; other geometry gets the neighbour simulation and fields when simulation
+    /// is enabled.
+    /// Nothing is generated until settings are assigned.
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
-    public sealed class ProceduralMeshRenderer : MonoBehaviour, IPathDeformerHost
+    public sealed class ProceduralMeshRenderer : MonoBehaviour,
+        IPathDeformerHost, IChannelEffectHost, IPathPoseHost, IRegionDeformerHost
     {
-        [SerializeReference] private GeometryGeneratorSettings generator = new IcosphereGeneratorSettings();
+        [SerializeReference] private GeometryGeneratorSettings generator;
         [SerializeField] private bool autoGenerate;
         [SerializeField] private Color color = new(0.2f, 0.6f, 1f, 1f);
-        [SerializeField, Tooltip("Run the neighbour simulation on geometry that is not path-bound.")]
+        [SerializeField, Tooltip("Material to render with. Leave empty for a URP Lit material in the colour above.")]
+        private Material material;
+        [SerializeField, Tooltip("Per-vertex values that channel effects write every frame and the material reads " +
+            "from a vertex attribute (Shader Graph's Vertex Color and UV nodes).")]
+        private List<ChannelDeclaration> dynamicChannels = new();
+        [SerializeField, Tooltip("Run the neighbour simulation on geometry that is neither path-bound nor region-bound.")]
         private bool simulationEnabled = true;
         [SerializeField] private SimulationParameters simulationParameters = SimulationParameters.Nominal;
         [SerializeField] private GeometryFieldSettings fieldSettings = GeometryFieldSettings.Default;
@@ -30,6 +40,11 @@ namespace Sonosthesia.ProcGeo
         [SerializeField, FormerlySerializedAs("drawRestGraph"),
          Tooltip("Draw the rest paths as gizmos when selected.")]
         private bool drawRestPaths;
+        [SerializeField, Tooltip("Keep running deformers, the simulation and channel effects while no camera " +
+            "sees the mesh. Turn off to skip that work for a mesh out of view: its clocks still advance, so " +
+            "deformers and clips are where they would have been when it is seen again, but the simulation " +
+            "and dynamic path motion stand still meanwhile.")]
+        private bool updateWhenOffscreen = true;
 
         private GeometryResource _resource;
         private IGeometryGenerator _generator;
@@ -40,6 +55,7 @@ namespace Sonosthesia.ProcGeo
         private GraphDistanceOperator _graphDistance;
         private SimulationScheduler _simulationScheduler;
         private PathDeformationPipeline _pathDeformation;
+        private RegionDeformationPipeline _regionDeformation;
         private Material _material;
         private Material _debugMaterial;
         private MeshFilter _filter;
@@ -51,23 +67,33 @@ namespace Sonosthesia.ProcGeo
         private readonly List<IGeometryField> _externalFields = new();
         private readonly List<IPathDeformer> _pathDeformers = new();
         private readonly List<IVertexDeformer> _vertexDeformers = new();
+        private readonly List<IChannelEffect> _channelEffects = new();
+        private readonly List<IPathPoseDriver> _poseDrivers = new();
+        private readonly List<IRegionDeformer> _regionDeformers = new();
+        private readonly List<string> _channelProblems = new();
+        private ChannelPipeline _channels;
+        private float _channelTime;
         private float _simulationTime;
         private float _pathTime;
+        private float _regionTime;
         private string _generationError;
+        private bool _skippedSinceSeen;
+        private int _skippedUpdates;
 
         public int VertexCount => _resource?.Layout.VertexCount ?? 0;
         public int TriangleCount => _resource?.Layout.PrimitiveCount ?? 0;
-        /// <summary>The serialized generator settings. Change them through <see cref="SetGeneratorSettings"/>.</summary>
-        public GeometryGeneratorSettings GeneratorSettings => generator ??= new IcosphereGeneratorSettings();
+        /// <summary>
+        /// The serialized generator settings, or <c>null</c> when none are assigned.
+        /// Change them through <see cref="SetGeneratorSettings"/>.
+        /// </summary>
+        public GeometryGeneratorSettings GeneratorSettings => generator;
         /// <summary>The generator of the current geometry, or <c>null</c> before generation.</summary>
         public IGeometryGenerator Generator => _generator;
-        public int Frequency => (generator as IcosphereGeneratorSettings)?.frequency ?? 0;
-        public float Radius => (generator as IcosphereGeneratorSettings)?.radius ?? 0f;
-        public BranchGraphPlan BranchPlan => (_generator as BranchGeometryGenerator)?.GraphPlan;
-        public int BranchCount => BranchPlan?.BranchCount ?? 0;
         /// <summary>Rest path set of path-bound geometry, or <c>null</c>.</summary>
         public PathSetData PathData => _pathDeformation?.Paths.Data;
         public int PathSampleCount => PathData?.SampleCount ?? 0;
+        /// <summary>Number of paths (one per tube, one per branch); zero when not path-bound.</summary>
+        public int PathCount => PathData?.PathCount ?? 0;
         public bool PathDeformationEnabled
         {
             get => pathDeformationEnabled;
@@ -101,6 +127,59 @@ namespace Sonosthesia.ProcGeo
         /// <summary>Why the last generation failed, or <c>null</c> after a successful one.</summary>
         public string GenerationError => _generationError;
         public PathDeformationPipeline PathDeformation => _pathDeformation;
+        /// <summary>The region pipeline of region-bound geometry, or <c>null</c>.</summary>
+        public RegionDeformationPipeline RegionDeformation => _regionDeformation;
+        /// <summary>Number of regions the region pipeline moves; zero when not region-bound.</summary>
+        public int RegionCount => _regionDeformation?.Regions.RegionCount ?? 0;
+        /// <summary>Clock passed to region deformers; advanced by the host and reset on regeneration.</summary>
+        public float RegionDeformationTime => _regionTime;
+        /// <summary>The channel pipeline, or <c>null</c> when no dynamic channel is declared.</summary>
+        public ChannelPipeline Channels => _channels;
+        /// <summary>The channels of the current geometry: the generator's static ones and the host's dynamic ones.</summary>
+        public ChannelLayout ChannelLayout => _resource?.Layout.Channels ?? ChannelLayout.Empty;
+        /// <summary>Clock passed to channel effects; advances in Play mode and resets on regeneration.</summary>
+        public float ChannelTime => _channelTime;
+
+        /// <summary>
+        /// Whether deformers, the simulation and channel effects run while no camera sees the
+        /// mesh. Off skips that work; clocks still advance.
+        /// </summary>
+        public bool UpdateWhenOffscreen
+        {
+            get => updateWhenOffscreen;
+            set => updateWhenOffscreen = value;
+        }
+
+        /// <summary>Updates skipped so far because the mesh was out of view.</summary>
+        public int SkippedUpdateCount => _skippedUpdates;
+        /// <summary>
+        /// Registered channel effects that cannot run on the current geometry, and why.
+        /// Refreshed when geometry is generated and when an effect registers; call
+        /// <see cref="RefreshChannelProblems"/> after renaming an effect's channel.
+        /// </summary>
+        public IReadOnlyList<string> ChannelProblems => _channelProblems;
+        /// <summary>
+        /// The material to render with, or <c>null</c> for the host's own URP Lit material.
+        /// The host never modifies or destroys an assigned material.
+        /// </summary>
+        public Material Material
+        {
+            get => material;
+            set
+            {
+                material = value;
+                ApplyMaterial();
+            }
+        }
+
+        /// <summary>Replaces the dynamic channel declarations and regenerates when enabled.</summary>
+        public void SetDynamicChannels(IEnumerable<ChannelDeclaration> channels)
+        {
+            if (channels == null) throw new ArgumentNullException(nameof(channels));
+            dynamicChannels = new List<ChannelDeclaration>(channels);
+            if (isActiveAndEnabled)
+                Generate();
+        }
 
         /// <summary>Replaces the generator settings and regenerates when enabled.</summary>
         public void SetGeneratorSettings(GeometryGeneratorSettings value)
@@ -110,19 +189,6 @@ namespace Sonosthesia.ProcGeo
             if (isActiveAndEnabled)
                 Generate();
         }
-
-        public void SetIcosphereSettings(int newFrequency, float newRadius) =>
-            SetGeneratorSettings(new IcosphereGeneratorSettings(newFrequency, newRadius));
-
-        public void SetParametricSettings(
-            ParametricGeometryType type,
-            ParametricGeometrySettings parametric) =>
-            SetGeneratorSettings(new ParametricGeneratorSettings(type, parametric));
-
-        public void SetBranchSettings(
-            BranchGenerationSettings branch,
-            bool preserveLength = true) =>
-            SetGeneratorSettings(new BranchTreeGeneratorSettings(branch, preserveLength));
 
         public void SetColor(Color value)
         {
@@ -147,14 +213,16 @@ namespace Sonosthesia.ProcGeo
 
         private void OnValidate()
         {
-            GeneratorSettings.Validate();
-            bool geometryChanged = _resource != null &&
-                !GeneratorSettings.SameAs(_generatedSettings);
+            generator?.Validate();
+            bool geometryChanged = _resource != null && generator != null &&
+                (!generator.SameAs(_generatedSettings) || DynamicChannelsChanged());
             ValidateSimulationParameters();
             if (isActiveAndEnabled)
                 _pendingRegeneration = autoGenerate && geometryChanged;
             if (_material != null && _material.HasProperty("_BaseColor"))
                 _material.SetColor("_BaseColor", color);
+            if (_resource != null && _renderer != null && !ShowingDebugMaterial())
+                ApplyMaterial();
         }
 
         private void Update()
@@ -166,16 +234,81 @@ namespace Sonosthesia.ProcGeo
                 return;
             }
 
-            if (!Application.isPlaying)
+            if (!Application.isPlaying || _resource == null)
                 return;
 
+            if (!updateWhenOffscreen && _renderer != null && !_renderer.isVisible)
+            {
+                SkipUpdate(Time.deltaTime);
+                return;
+            }
+            _skippedSinceSeen = false;
             if (_pathDeformation != null)
             {
                 if (pathDeformationEnabled)
                     StepPathDeformation(Time.deltaTime);
-                return;
             }
+            else if (_regionDeformation != null)
+            {
+                StepRegionDeformation(Time.deltaTime);
+            }
+            else
+            {
+                StepSimulation();
+            }
+            // After this frame's deformation, so effects read the pose that is drawn.
+            if (_channels != null)
+                StepChannels(Time.deltaTime);
+        }
 
+        /// <summary>
+        /// An update for a mesh nobody sees: the clocks advance and nothing is dispatched.
+        /// The simulation has no clock to advance; it resumes from where it stopped.
+        /// </summary>
+        private void SkipUpdate(float deltaTime)
+        {
+            deltaTime = Mathf.Max(0f, deltaTime);
+            _skippedSinceSeen = true;
+            _skippedUpdates++;
+            if (_pathDeformation != null)
+            {
+                if (pathDeformationEnabled)
+                {
+                    _pathTime += deltaTime;
+                    DrivePose(deltaTime);
+                }
+            }
+            else if (_regionDeformation != null)
+            {
+                _regionTime += deltaTime;
+            }
+            if (_channels != null)
+                _channelTime += deltaTime;
+        }
+
+        // Unity calls this while it culls, before the frame is drawn. A mesh that skipped
+        // updates is brought to the present here, so it is not seen in the pose it had
+        // when it left view.
+        private void OnBecameVisible()
+        {
+            if (!_skippedSinceSeen || !Application.isPlaying || _resource == null)
+                return;
+            _skippedSinceSeen = false;
+            if (_pathDeformation != null)
+            {
+                if (pathDeformationEnabled)
+                    StepPathDeformation(0f);
+            }
+            else if (_regionDeformation != null)
+            {
+                StepRegionDeformation(0f);
+            }
+            if (_channels != null)
+                StepChannels(0f);
+        }
+
+        private void StepSimulation()
+        {
             if (!simulationEnabled || _simulation == null)
                 return;
 
@@ -214,12 +347,17 @@ namespace Sonosthesia.ProcGeo
 
             Release();
             _generationError = null;
+            if (generator == null)
+            {
+                _generationError = "No generator is assigned.";
+                return;
+            }
             try
             {
-                GeometryGeneratorSettings generatorSettings = GeneratorSettings;
+                GeometryGeneratorSettings generatorSettings = generator;
                 generatorSettings.Validate();
                 _generator = generatorSettings.CreateGenerator();
-                _resource = new GeometryResource(_generator.Plan());
+                _resource = new GeometryResource(WithDynamicChannels(_generator.Plan()));
                 _scheduler = new GeometryCommandScheduler($"ProcGeo Generate {name}");
                 TopologyBuilder topology = new();
                 AttributeProcessor attributes = new();
@@ -254,6 +392,14 @@ namespace Sonosthesia.ProcGeo
                 {
                     _pathDeformation = new PathDeformationPipeline(
                         _resource, pathBinding, generatorSettings.PathDeformationSettings);
+                    if (pathBinding.Clips != null)
+                        _restBounds.Encapsulate(PosedBounds(pathBinding, _restBounds));
+                    _resource.MarkUpdated(ExpandedBounds());
+                }
+                else if (generatorSettings.CreateRegionBinding(_generator) is { } regionBinding)
+                {
+                    _regionDeformation = new RegionDeformationPipeline(
+                        _resource, regionBinding, generatorSettings.RegionDeformationSettings);
                     _resource.MarkUpdated(ExpandedBounds());
                 }
                 else if (simulationEnabled)
@@ -264,16 +410,12 @@ namespace Sonosthesia.ProcGeo
                     _resource.MarkUpdated(ExpandedBounds());
                 }
 
+                if (_resource.Layout.Channels.HasDynamic)
+                    _channels = new ChannelPipeline(_resource);
+                RefreshChannelProblems();
+
                 _filter.sharedMesh = _resource.Mesh;
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-                _material = new Material(shader)
-                {
-                    name = $"{name} Procedural Lit",
-                    hideFlags = HideFlags.DontSave
-                };
-                if (_material.HasProperty("_BaseColor"))
-                    _material.SetColor("_BaseColor", color);
-                _renderer.sharedMaterial = _material;
+                ApplyMaterial();
                 Debug.Log(
                     $"Generated {generatorSettings.Describe(_generator, _resource.Layout)} for {name}.",
                     this);
@@ -333,6 +475,21 @@ namespace Sonosthesia.ProcGeo
             RebuildFields();
         }
 
+        /// <summary>
+        /// Shows a vertex scalar over the range its descriptor declares, or over 0 to 1
+        /// when it declares none.
+        /// </summary>
+        public void SetDebugAttribute(AttributeId attribute)
+        {
+            if (_resource == null)
+                throw new InvalidOperationException("Geometry has not been generated.");
+            AttributeMetadata metadata = _resource.Attributes.Require(attribute).Descriptor.Metadata;
+            if (metadata != null && metadata.HasRange)
+                SetDebugAttribute(attribute, metadata.Minimum, metadata.Maximum);
+            else
+                SetDebugAttribute(attribute, 0f, 1f);
+        }
+
         public void SetDebugAttribute(AttributeId attribute, float minimum, float maximum)
         {
             if (_resource == null)
@@ -362,10 +519,119 @@ namespace Sonosthesia.ProcGeo
             _renderer.sharedMaterial = _debugMaterial;
         }
 
-        public void ShowLitMaterial()
+        /// <summary>Returns from the attribute debug view to the assigned or built-in material.</summary>
+        public void ShowLitMaterial() => ApplyMaterial();
+
+        private bool ShowingDebugMaterial() =>
+            _debugMaterial != null && _renderer != null && _renderer.sharedMaterial == _debugMaterial;
+
+        // The assigned material is used as it is. Without one the host owns a URP Lit
+        // material in its colour, created on first need.
+        private void ApplyMaterial()
         {
-            if (_renderer != null && _material != null)
-                _renderer.sharedMaterial = _material;
+            if (_renderer == null || _resource == null)
+                return;
+            if (material != null)
+            {
+                _renderer.sharedMaterial = material;
+                return;
+            }
+            if (_material == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                _material = new Material(shader)
+                {
+                    name = $"{name} Procedural Lit",
+                    hideFlags = HideFlags.DontSave
+                };
+            }
+            if (_material.HasProperty("_BaseColor"))
+                _material.SetColor("_BaseColor", color);
+            _renderer.sharedMaterial = _material;
+        }
+
+        private GeometryLayout WithDynamicChannels(GeometryLayout layout)
+        {
+            if (dynamicChannels == null || dynamicChannels.Count == 0)
+                return layout;
+            List<ChannelDescriptor> added = new(dynamicChannels.Count);
+            try
+            {
+                foreach (ChannelDeclaration declaration in dynamicChannels)
+                    added.Add(declaration.ToDescriptor(ChannelRate.Dynamic));
+                return layout.WithChannels(layout.Channels.With(added));
+            }
+            catch (ArgumentException exception)
+            {
+                throw new GeometryGenerationException($"Dynamic channels: {exception.Message}");
+            }
+        }
+
+        // True when the declared dynamic channels differ from those of the generated mesh.
+        private bool DynamicChannelsChanged()
+        {
+            ChannelLayout layout = _resource.Layout.Channels;
+            int declared = dynamicChannels?.Count ?? 0;
+            int generated = 0;
+            foreach (ChannelDescriptor channel in layout.Channels)
+            {
+                if (channel.Rate == ChannelRate.Dynamic)
+                    generated++;
+            }
+            if (declared != generated)
+                return true;
+            for (int i = 0; i < declared; i++)
+            {
+                ChannelDeclaration declaration = dynamicChannels[i];
+                if (!layout.TryFind(declaration.name, out ChannelDescriptor channel) ||
+                    channel.Rate != ChannelRate.Dynamic || channel.Slot != declaration.slot ||
+                    channel.Component != declaration.component ||
+                    channel.Width != Mathf.Max(1, declaration.width))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>Advances the channel clock and runs the channel effects once.</summary>
+        public void StepChannels(float deltaTime)
+        {
+            if (_channels == null)
+                throw new InvalidOperationException("The generated geometry has no dynamic channel.");
+            deltaTime = Mathf.Max(0f, deltaTime);
+            _channelTime += deltaTime;
+            _channels.Execute(_channelEffects, _pathDeformation, deltaTime, _channelTime, _regionDeformation);
+        }
+
+        public void RegisterChannelEffect(IChannelEffect effect)
+        {
+            if (effect == null) throw new ArgumentNullException(nameof(effect));
+            if (_channelEffects.Contains(effect))
+                return;
+            _channelEffects.Add(effect);
+            RefreshChannelProblems();
+        }
+
+        public void UnregisterChannelEffect(IChannelEffect effect)
+        {
+            if (effect != null && _channelEffects.Remove(effect))
+                RefreshChannelProblems();
+        }
+
+        /// <summary>Rebuilds <see cref="ChannelProblems"/> from the registered effects.</summary>
+        public void RefreshChannelProblems()
+        {
+            _channelProblems.Clear();
+            if (_resource == null)
+                return;
+            foreach (IChannelEffect effect in _channelEffects)
+            {
+                if (effect == null || (effect is UnityEngine.Object unityObject && unityObject == null))
+                    continue;
+                string problem = ChannelPipeline.Problem(
+                    _resource.Layout.Channels, effect, _pathDeformation != null, _regionDeformation != null);
+                if (problem != null)
+                    _channelProblems.Add(problem);
+            }
         }
 
         public void ApplyImpulse(int vertex, Vector3 direction, float magnitude)
@@ -436,6 +702,13 @@ namespace Sonosthesia.ProcGeo
             _pathDeformation?.Dispose();
             _pathDeformation = null;
             _pathTime = 0f;
+            _regionDeformation?.Dispose();
+            _regionDeformation = null;
+            _regionTime = 0f;
+            _channels?.Dispose();
+            _channels = null;
+            _channelTime = 0f;
+            _channelProblems.Clear();
             _fields?.Dispose();
             _fields = null;
             _graphDistance?.Dispose();
@@ -515,6 +788,8 @@ namespace Sonosthesia.ProcGeo
             Bounds bounds = _restBounds;
             if (_pathDeformation != null)
                 bounds.Expand(_pathDeformation.Settings.maximumDisplacement * 2f);
+            else if (_regionDeformation != null)
+                bounds.Expand(_regionDeformation.MaximumReach * 2f);
             else if (simulationEnabled)
                 bounds.Expand(_validatedParameters.maximumDisplacement * 2f);
             return bounds;
@@ -527,8 +802,25 @@ namespace Sonosthesia.ProcGeo
                 throw new InvalidOperationException("The generated geometry is not path-bound.");
             deltaTime = Mathf.Max(0f, deltaTime);
             _pathTime += deltaTime;
+            DrivePose(deltaTime);
             _pathDeformation.Execute(_pathDeformers, _vertexDeformers, deltaTime, _pathTime);
             _resource.MarkUpdated(ExpandedBounds());
+        }
+
+        // Drivers say which clips show this update, and advance their own clocks; none
+        // leaves the paths at rest.
+        private void DrivePose(float deltaTime)
+        {
+            PathPoseStage pose = _pathDeformation.Pose;
+            if (pose == null)
+                return;
+            pose.ClearLayers();
+            for (int index = 0; index < _poseDrivers.Count; index++)
+            {
+                IPathPoseDriver driver = _poseDrivers[index];
+                if (driver != null && driver.Enabled)
+                    driver.Drive(pose, deltaTime);
+            }
         }
 
         public void ResetPathDeformation()
@@ -554,8 +846,8 @@ namespace Sonosthesia.ProcGeo
         /// </summary>
         public void RefreshDeformers()
         {
-            foreach (SpatialDeformerComponent component in
-                     GetComponentsInChildren<SpatialDeformerComponent>())
+            foreach (HostBoundComponent component in
+                     GetComponentsInChildren<HostBoundComponent>())
             {
                 if (!ReferenceEquals(component.Target, this))
                     continue;
@@ -563,7 +855,83 @@ namespace Sonosthesia.ProcGeo
                     RegisterPathDeformer(path);
                 if (component is IVertexDeformer vertex)
                     RegisterVertexDeformer(vertex);
+                if (component is IChannelEffect channel)
+                    RegisterChannelEffect(channel);
+                if (component is IPathPoseDriver poseDriver)
+                    RegisterPoseDriver(poseDriver);
+                if (component is IRegionDeformer region)
+                    RegisterRegionDeformer(region);
             }
+        }
+
+        /// <summary>Advances the region clock and runs the region deformers once.</summary>
+        public void StepRegionDeformation(float deltaTime)
+        {
+            if (_regionDeformation == null)
+                throw new InvalidOperationException("The generated geometry is not region-bound.");
+            deltaTime = Mathf.Max(0f, deltaTime);
+            _regionTime += deltaTime;
+            _regionDeformation.Execute(_regionDeformers, deltaTime, _regionTime);
+            _resource.MarkUpdated(ExpandedBounds());
+        }
+
+        /// <summary>Returns every region to rest and the region clock to zero.</summary>
+        public void ResetRegionDeformation()
+        {
+            if (_regionDeformation == null)
+                throw new InvalidOperationException("The generated geometry is not region-bound.");
+            _regionTime = 0f;
+            _regionDeformation.Reset();
+            _resource.MarkUpdated(ExpandedBounds());
+        }
+
+        public void RegisterRegionDeformer(IRegionDeformer deformer)
+        {
+            if (deformer == null) throw new ArgumentNullException(nameof(deformer));
+            if (!_regionDeformers.Contains(deformer))
+                _regionDeformers.Add(deformer);
+        }
+
+        public void UnregisterRegionDeformer(IRegionDeformer deformer)
+        {
+            if (deformer != null)
+                _regionDeformers.Remove(deformer);
+        }
+
+        /// <summary>The clips the generated geometry can play, or null when it has none.</summary>
+        public PathClipSetData Clips => _pathDeformation?.Pose?.Clips;
+
+        public void RegisterPoseDriver(IPathPoseDriver driver)
+        {
+            if (driver == null) throw new ArgumentNullException(nameof(driver));
+            if (!_poseDrivers.Contains(driver))
+                _poseDrivers.Add(driver);
+        }
+
+        public void UnregisterPoseDriver(IPathPoseDriver driver)
+        {
+            if (driver != null)
+                _poseDrivers.Remove(driver);
+        }
+
+        // Clips move the path samples. The surface keeps, round the posed samples,
+        // the margin it has round them at rest.
+        private static Bounds PosedBounds(PathSkinningData binding, Bounds restSurface)
+        {
+            Vector3 minimum = Vector3.positiveInfinity;
+            Vector3 maximum = Vector3.negativeInfinity;
+            foreach (Vector3 sample in binding.Paths.Positions)
+            {
+                minimum = Vector3.Min(minimum, sample);
+                maximum = Vector3.Max(maximum, sample);
+            }
+            Vector3 margins = Vector3.Max(
+                Vector3.zero, Vector3.Max(restSurface.max - maximum, minimum - restSurface.min));
+            // A pose turns the surface with its path, so the widest margin applies every way.
+            Vector3 margin = Vector3.one * Mathf.Max(margins.x, Mathf.Max(margins.y, margins.z));
+            Bounds posed = binding.Clips.SampleBounds;
+            posed.SetMinMax(posed.min - margin, posed.max + margin);
+            return posed;
         }
 
         public void RegisterPathDeformer(IPathDeformer deformer)

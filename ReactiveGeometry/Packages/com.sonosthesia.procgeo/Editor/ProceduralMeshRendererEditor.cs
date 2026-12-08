@@ -11,47 +11,76 @@ namespace Sonosthesia.ProcGeo.Editor
     [CustomEditor(typeof(ProceduralMeshRenderer))]
     public sealed class ProceduralMeshRendererEditor : UnityEditor.Editor
     {
-        private static readonly (string Label, Func<GeometryGeneratorSettings> Create)[] Generators =
-        {
-            ("Icosphere", () => new IcosphereGeneratorSettings()),
-            ("Parametric", () => new ParametricGeneratorSettings()),
-            ("Branch Tree", () => new BranchTreeGeneratorSettings())
-        };
+        private const string NoGeneratorLabel = "None";
 
-        private static readonly string[] ParametricFieldNames =
-        {
-            "uSegments", "vSegments", "width", "depth", "height", "radius",
-            "tubeRadius", "minorRadius", "frequency", "phase", "twist",
-            "knotP", "knotQ", "curveLength", "lissajousFrequency"
-        };
+        // Every concrete settings type with a default constructor, from any assembly.
+        private static readonly (string Label, Type Type)[] Generators =
+            TypeCache.GetTypesDerivedFrom<GeometryGeneratorSettings>()
+                .Where(type => !type.IsAbstract && type.GetConstructor(Type.EmptyTypes) != null)
+                .Select(type => (((GeometryGeneratorSettings)Activator.CreateInstance(type)).DisplayName, type))
+                .OrderBy(entry => entry.Item1, StringComparer.Ordinal)
+                .ToArray();
+
+        private static readonly Dictionary<Type, Type> SectionTypes =
+            TypeCache.GetTypesDerivedFrom<GeneratorSettingsSection>()
+                .Where(type => !type.IsAbstract && type.GetConstructor(Type.EmptyTypes) != null)
+                .ToDictionary(
+                    type => ((GeneratorSettingsSection)Activator.CreateInstance(type)).SettingsType,
+                    type => type);
 
         public override VisualElement CreateInspectorGUI()
         {
             VisualElement root = new();
             SerializedProperty generator = serializedObject.FindProperty("generator");
 
-            List<string> labels = Generators.Select(g => g.Label).ToList();
+            List<string> labels = new() { NoGeneratorLabel };
+            labels.AddRange(Generators.Select(g => g.Label));
             PopupField<string> generatorType = new("Generator", labels, CurrentGeneratorIndex());
             root.Add(generatorType);
 
             VisualElement generatorFields = new();
             generatorFields.style.marginLeft = 12;
             root.Add(generatorFields);
-            Dictionary<string, PropertyField> parametricFields = new();
+            GeneratorSettingsSection section = null;
 
             root.Add(new PropertyField(serializedObject.FindProperty("autoGenerate")));
             root.Add(new PropertyField(serializedObject.FindProperty("color")));
+            root.Add(new PropertyField(serializedObject.FindProperty("material")));
+            root.Add(new PropertyField(serializedObject.FindProperty("updateWhenOffscreen")));
+
+            Foldout channelStage = new() { text = "Channels", value = false };
+            channelStage.Add(new HelpBox(
+                "A channel is a per-vertex value the material reads from a vertex attribute: " +
+                "Vertex Color, or UV1 to UV3, in Shader Graph. Dynamic channels are declared here " +
+                "and written every frame by channel effect components. Static channels come from " +
+                "the generator. Changing the declarations regenerates the mesh.",
+                HelpBoxMessageType.Info));
+            channelStage.Add(new PropertyField(serializedObject.FindProperty("dynamicChannels")));
+            Label channelSummary = new();
+            channelSummary.style.whiteSpace = WhiteSpace.Normal;
+            channelStage.Add(channelSummary);
+            HelpBox channelProblems = new(string.Empty, HelpBoxMessageType.Warning);
+            channelStage.Add(channelProblems);
+            root.Add(channelStage);
 
             Foldout pathStage = new() { text = "Path Deformation" };
             pathStage.Add(new HelpBox(
-                "Tubes and branch trees are path-bound: path deformers on this object, its " +
-                "children or targeting it act on every path; thick branches respond less and " +
-                "children follow their parent's live frame. Topological changes require " +
-                "regeneration.",
+                "This geometry is path-bound: path deformers on this object, its children " +
+                "or targeting it act on every path; samples with a low response move less " +
+                "and child paths follow their parent's live frame. Topological changes " +
+                "require regeneration.",
                 HelpBoxMessageType.Info));
             pathStage.Add(new PropertyField(serializedObject.FindProperty("pathDeformationEnabled")));
             pathStage.Add(new PropertyField(serializedObject.FindProperty("drawRestPaths")));
             root.Add(pathStage);
+
+            Foldout regionStage = new() { text = "Region Deformation" };
+            regionStage.Add(new HelpBox(
+                "This geometry is region-bound: region deformers on this object, its children " +
+                "or targeting it move each region as a rigid piece about its own centre. " +
+                "Every frame is built from rest, so nothing accumulates.",
+                HelpBoxMessageType.Info));
+            root.Add(regionStage);
 
             Foldout simulationStage = new() { text = "Simulation" };
             simulationStage.Add(new PropertyField(serializedObject.FindProperty("simulationEnabled")));
@@ -60,7 +89,6 @@ namespace Sonosthesia.ProcGeo.Editor
             root.Add(simulationStage);
 
             root.Add(new HelpBox(
-                "Parametric settings are bounded at 256 by 128 segments. " +
                 "Geometry regeneration allocates and rebuilds GPU topology; " +
                 "keep deformation at runtime allocation-free.",
                 HelpBoxMessageType.Info));
@@ -95,9 +123,11 @@ namespace Sonosthesia.ProcGeo.Editor
                 ProceduralMeshRenderer component = (ProceduralMeshRenderer)target;
                 if (component.PathDeformation != null)
                     component.ResetPathDeformation();
+                if (component.RegionDeformation != null)
+                    component.ResetRegionDeformation();
             })
             {
-                text = "Reset Paths"
+                text = "Reset Paths and Regions"
             });
             actions.Add(new Button(() => ((ProceduralMeshRenderer)target).RefreshDeformers())
             {
@@ -110,7 +140,9 @@ namespace Sonosthesia.ProcGeo.Editor
                 int index = labels.IndexOf(change.newValue);
                 if (index < 0 || index == CurrentGeneratorIndex()) return;
                 serializedObject.Update();
-                generator.managedReferenceValue = Generators[index].Create();
+                generator.managedReferenceValue = index == 0
+                    ? null
+                    : Activator.CreateInstance(Generators[index - 1].Type);
                 serializedObject.ApplyModifiedProperties();
                 RebuildGenerator();
             });
@@ -121,39 +153,34 @@ namespace Sonosthesia.ProcGeo.Editor
             root.schedule.Execute(UpdateCounts).Every(500);
             return root;
 
+            // Index into labels: 0 is "None", generators follow.
             int CurrentGeneratorIndex()
             {
                 GeometryGeneratorSettings current = ((ProceduralMeshRenderer)target).GeneratorSettings;
-                return Math.Max(0, Array.FindIndex(
-                    Generators, g => g.Create().GetType() == current.GetType()));
+                if (current == null) return 0;
+                return Array.FindIndex(Generators, g => g.Type == current.GetType()) + 1;
             }
 
             void RebuildGenerator()
             {
                 generatorFields.Clear();
-                parametricFields.Clear();
+                section = null;
                 serializedObject.Update();
                 SerializedProperty property = serializedObject.FindProperty("generator");
-                if (property.managedReferenceValue == null) return;
-                SerializedProperty end = property.GetEndProperty();
-                SerializedProperty child = property.Copy();
-                bool enter = true;
-                while (child.NextVisible(enter) && !SerializedProperty.EqualContents(child, end))
+                object value = property.managedReferenceValue;
+                if (value == null)
                 {
-                    enter = false;
-                    if (child.name == "settings" && property.managedReferenceValue is ParametricGeneratorSettings)
-                    {
-                        Foldout foldout = new() { text = "Parametric Settings" };
-                        foreach (string name in ParametricFieldNames)
-                        {
-                            PropertyField field = new(child.FindPropertyRelative(name));
-                            parametricFields.Add(name, field);
-                            foldout.Add(field);
-                        }
-                        generatorFields.Add(foldout);
-                        continue;
-                    }
-                    generatorFields.Add(new PropertyField(child.Copy()));
+                    UpdateVisibility();
+                    return;
+                }
+                if (SectionTypes.TryGetValue(value.GetType(), out Type sectionType))
+                {
+                    section = (GeneratorSettingsSection)Activator.CreateInstance(sectionType);
+                    section.Build(generatorFields, property);
+                }
+                else
+                {
+                    GeneratorSettingsSection.AddDefaultFields(generatorFields, property);
                 }
                 generatorFields.Bind(serializedObject);
                 UpdateVisibility();
@@ -163,13 +190,13 @@ namespace Sonosthesia.ProcGeo.Editor
             {
                 if (target == null) return;
                 GeometryGeneratorSettings current = ((ProceduralMeshRenderer)target).GeneratorSettings;
-                bool pathBound = current.IsPathBound;
+                bool pathBound = current != null && current.IsPathBound;
+                bool regionBound = current != null && !pathBound && current.IsRegionBound;
                 SetVisible(pathStage, pathBound);
-                SetVisible(simulationStage, !pathBound);
-                if (current is not ParametricGeneratorSettings parametric) return;
-                HashSet<string> visible = VisibleParametricSettings(parametric.type);
-                foreach (KeyValuePair<string, PropertyField> field in parametricFields)
-                    SetVisible(field.Value, visible.Contains(field.Key));
+                SetVisible(regionStage, regionBound);
+                SetVisible(simulationStage, current != null && !pathBound && !regionBound);
+                if (current != null)
+                    section?.Refresh(current);
             }
 
             void UpdateCounts()
@@ -179,99 +206,28 @@ namespace Sonosthesia.ProcGeo.Editor
                 error.text = component.GenerationError ?? string.Empty;
                 SetVisible(error, !string.IsNullOrEmpty(component.GenerationError));
                 string paths = component.PathSampleCount > 0
-                    ? component.BranchCount > 0
-                        ? $", {component.BranchCount} branches, {component.PathSampleCount} path samples"
+                    ? component.PathCount > 1
+                        ? $", {component.PathCount} paths, {component.PathSampleCount} path samples"
                         : $", {component.PathSampleCount} path samples"
                     : string.Empty;
+                if (component.RegionCount > 0)
+                    paths = $", {component.RegionCount} regions";
                 counts.text = component.IsGenerated
                     ? $"{component.VertexCount:n0} vertices, " +
                       $"{component.TriangleCount:n0} triangles{paths}"
-                    : "Geometry not generated.";
+                    : component.GeneratorSettings == null
+                        ? "No generator selected."
+                        : "Geometry not generated.";
+                ChannelLayout channels = component.ChannelLayout;
+                channelSummary.text = channels.IsEmpty
+                    ? "No channels."
+                    : string.Join("\n", channels.Channels.Select(channel => channel.ToString()));
+                channelProblems.text = string.Join("\n", component.ChannelProblems);
+                SetVisible(channelProblems, component.ChannelProblems.Count > 0);
             }
         }
 
-        private static HashSet<string> VisibleParametricSettings(
-            ParametricGeometryType type)
-        {
-            HashSet<string> fields = new()
-            {
-                "uSegments",
-                "vSegments"
-            };
-
-            switch (type)
-            {
-                case ParametricGeometryType.Plane:
-                    fields.UnionWith(new[] { "width", "depth" });
-                    break;
-                case ParametricGeometryType.Sine:
-                    fields.UnionWith(new[]
-                    {
-                        "width",
-                        "depth",
-                        "height",
-                        "frequency",
-                        "phase"
-                    });
-                    break;
-                case ParametricGeometryType.Saddle:
-                    fields.UnionWith(new[] { "width", "depth", "height" });
-                    break;
-                case ParametricGeometryType.Twist:
-                    fields.UnionWith(new[] { "width", "depth", "twist" });
-                    break;
-                case ParametricGeometryType.Cylinder:
-                    fields.UnionWith(new[] { "radius", "depth" });
-                    break;
-                case ParametricGeometryType.Torus:
-                    fields.UnionWith(new[] { "radius", "minorRadius" });
-                    break;
-                case ParametricGeometryType.Mobius:
-                    fields.UnionWith(new[] { "width", "radius" });
-                    break;
-                case ParametricGeometryType.LineTube:
-                    fields.UnionWith(new[] { "tubeRadius", "curveLength" });
-                    break;
-                case ParametricGeometryType.CircleTube:
-                    fields.UnionWith(new[] { "tubeRadius", "radius" });
-                    break;
-                case ParametricGeometryType.HelixTube:
-                    fields.UnionWith(new[]
-                    {
-                        "tubeRadius",
-                        "radius",
-                        "curveLength"
-                    });
-                    break;
-                case ParametricGeometryType.LissajousTube:
-                    fields.UnionWith(new[]
-                    {
-                        "tubeRadius",
-                        "radius",
-                        "phase",
-                        "lissajousFrequency"
-                    });
-                    break;
-                case ParametricGeometryType.TorusKnotTube:
-                    fields.UnionWith(new[]
-                    {
-                        "tubeRadius",
-                        "radius",
-                        "minorRadius",
-                        "knotP",
-                        "knotQ"
-                    });
-                    break;
-            }
-
-            return fields;
-        }
-
-        private static void SetVisible(VisualElement element, bool visible)
-        {
-            element.style.display = visible
-                ? DisplayStyle.Flex
-                : DisplayStyle.None;
-        }
+        private static void SetVisible(VisualElement element, bool visible) =>
+            GeneratorSettingsSection.SetVisible(element, visible);
     }
 }

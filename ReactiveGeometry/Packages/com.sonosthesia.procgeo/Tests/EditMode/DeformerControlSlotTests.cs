@@ -69,7 +69,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     ControlSignalId.FromString("procgeo.unknown.slot"), out _, out _), Is.False);
                 deformers++;
             }
-            Assert.That(deformers, Is.EqualTo(9));
+            Assert.That(deformers, Is.EqualTo(10));
         }
 
         [Test]
@@ -99,7 +99,8 @@ namespace Sonosthesia.ProcGeo.Tests
             ParametricGeometrySettings tube = ParametricGeometrySettings.Default;
             tube.uSegments = 24;
             tube.vSegments = 6;
-            host.SetParametricSettings(ParametricGeometryType.LineTube, tube);
+            host.SetGeneratorSettings(
+                new ParametricGeneratorSettings(ParametricGeometryType.LineTube, tube));
             Assert.That(host.PathDeformation, Is.Not.Null);
             PathOffsetDeformer offset = hostObject.AddComponent<PathOffsetDeformer>();
             Assert.That(ReferenceEquals(offset.Target, host), Is.True);
@@ -147,7 +148,8 @@ namespace Sonosthesia.ProcGeo.Tests
             ParametricGeometrySettings tube = ParametricGeometrySettings.Default;
             tube.uSegments = 24;
             tube.vSegments = 6;
-            host.SetParametricSettings(ParametricGeometryType.LineTube, tube);
+            host.SetGeneratorSettings(
+                new ParametricGeneratorSettings(ParametricGeometryType.LineTube, tube));
             PathOffsetDeformer offset = hostObject.AddComponent<PathOffsetDeformer>();
             host.RefreshDeformers();
 

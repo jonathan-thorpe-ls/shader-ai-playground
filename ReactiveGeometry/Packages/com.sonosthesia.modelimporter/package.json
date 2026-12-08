@@ -1,0 +1,12 @@
+{
+  "name": "com.sonosthesia.modelimporter",
+  "displayName": "Sonosthesia Model Importer",
+  "version": "0.1.0",
+  "unity": "6000.6",
+  "description": "Imports annotated models authored in Blender (.rglb, a profiled GLB) as geometry for the Sonosthesia procedural geometry pipeline.",
+  "dependencies": {
+    "com.sonosthesia.procgeo": "0.1.0",
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "com.unity.test-framework": "1.8.0"
+  }
+}

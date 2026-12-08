@@ -15,6 +15,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Assume.That(SystemInfo.supportsComputeShaders);
             GameObject gameObject = new("Neighbour Simulation");
             ProceduralMeshRenderer renderer = gameObject.AddComponent<ProceduralMeshRenderer>();
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             yield return null;
 
             renderer.ResetSimulation();
@@ -43,6 +44,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Assume.That(SystemInfo.supportsComputeShaders);
             GameObject gameObject = new("Neighbour Simulation Lifecycle");
             ProceduralMeshRenderer renderer = gameObject.AddComponent<ProceduralMeshRenderer>();
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             yield return null;
             int baseline = GpuBufferRegistry.Count;
 

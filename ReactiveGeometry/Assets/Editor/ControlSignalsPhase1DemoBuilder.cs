@@ -78,6 +78,7 @@ namespace Sonosthesia.Editor
 
             var geometry = new GameObject("Procedural Geometry");
             ProceduralMeshRenderer renderer = geometry.AddComponent<ProceduralMeshRenderer>();
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             ImpulseWaveSource impulse = geometry.AddComponent<ImpulseWaveSource>();
             impulse.Configure(renderer);
             ProceduralMeshControlSlots slots = geometry.AddComponent<ProceduralMeshControlSlots>();

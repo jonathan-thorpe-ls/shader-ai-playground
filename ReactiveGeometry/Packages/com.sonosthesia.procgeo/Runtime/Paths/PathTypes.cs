@@ -190,7 +190,11 @@ namespace Sonosthesia.ProcGeo
         public float Time { get; }
         public int SampleThreadGroups { get; }
 
-        /// <summary>Binds the PathSet.hlsl inputs and outputs for a deformer kernel.</summary>
+        /// <summary>
+        /// Binds the PathSet.hlsl inputs and outputs for a deformer kernel. The rest
+        /// buffers a kernel sees are the pose while a clip plays, so a deformer adds to
+        /// the animated shape without knowing about it.
+        /// </summary>
         public void BindInputs(CommandBuffer command, ComputeShader shader, int kernel)
         {
             command.SetComputeIntParam(shader, PathShaderIds.PathSampleCount, Paths.SampleCount);
@@ -200,11 +204,11 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeFloatParam(shader, PathShaderIds.Epsilon, 1e-6f);
             command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathHeaders, Paths.Headers);
             command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathIds, Paths.PathIds);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathPositions, Paths.RestPositions);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathPositions, Paths.ReferencePositions);
             command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathDistances, Paths.RestDistances);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathTangents, Paths.RestTangents);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathNormals, Paths.RestNormals);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathBinormals, Paths.RestBinormals);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathTangents, Paths.ReferenceTangents);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathNormals, Paths.ReferenceNormals);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathBinormals, Paths.ReferenceBinormals);
             command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathContributions, Buffers.PathContributions);
             command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathTwists, Buffers.PathTwists);
             command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathForces, Buffers.PathForces);

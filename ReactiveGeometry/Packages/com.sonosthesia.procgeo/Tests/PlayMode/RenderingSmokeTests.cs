@@ -13,6 +13,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Assume.That(SystemInfo.supportsComputeShaders);
             var gameObject = new GameObject("Rendering Smoke Icosphere");
             ProceduralMeshRenderer renderer = gameObject.AddComponent<ProceduralMeshRenderer>();
+            renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             yield return null;
 
             var filter = gameObject.GetComponent<MeshFilter>();

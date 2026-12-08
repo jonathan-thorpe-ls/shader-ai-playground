@@ -1,0 +1,23 @@
+{
+  "profile": 1,
+  "comment": "Attribute ids shared by the Blender package and the Unity importer. 'framework' ids must exist in Sonosthesia.ProcGeo.AttributeIds; a Unity test checks that. 'role' marks ids the importer consumes itself instead of passing through as an extra attribute.",
+  "attributes": {
+    "PointId":             { "domain": "Vertex",    "format": "UInt",   "interpolation": "Flat", "role": "point_id" },
+    "RegionId":            { "domain": "Primitive", "format": "UInt",   "interpolation": "Flat", "role": "region_id", "framework": true },
+    "Mass":                { "domain": "Vertex",    "format": "Float",  "unit": "relative", "role": "mass", "framework": true },
+    "DeformationWeight":   { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised", "role": "deformation_weight", "framework": true },
+    "Stiffness":           { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised" },
+    "DistanceFromRoot":    { "domain": "Vertex",    "format": "Float",  "unit": "metres", "framework": true },
+    "DistanceToTip":       { "domain": "Vertex",    "format": "Float",  "unit": "metres", "framework": true },
+    "LocalBranchPosition": { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised", "framework": true },
+    "TipWeight":           { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised", "framework": true },
+    "BranchRadius":        { "domain": "Vertex",    "format": "Float",  "unit": "metres", "framework": true },
+    "BranchId":            { "domain": "Vertex",    "format": "UInt",   "interpolation": "Flat", "framework": true },
+    "GenerationDepth":     { "domain": "Vertex",    "format": "UInt",   "interpolation": "Flat", "framework": true },
+    "FlowDirection":       { "domain": "Vertex",    "format": "Float3", "kind": "direction" },
+    "AudioSensitivity":    { "domain": "Vertex",    "format": "Float4", "kind": "data", "range": [0.0, 1.0], "unit": "normalised" },
+    "Tint":                { "domain": "Vertex",    "format": "Float4", "kind": "data", "range": [0.0, 1.0], "unit": "linear colour" },
+    "RegionAxis":          { "domain": "Region",    "format": "Float3", "kind": "direction" },
+    "RegionOrder":         { "domain": "Region",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised" }
+  }
+}

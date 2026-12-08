@@ -1,0 +1,131 @@
+#pragma kernel ClearChannels
+#pragma kernel WriteAttributeBand
+#pragma kernel WriteDisplacement
+#pragma kernel ComputeSampleValues
+#pragma kernel WriteSkinnedSampleValues
+#pragma kernel WriteRegionActivity
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Channels.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
+
+// Every effect scales its scalar result by this, one factor per component.
+float4 _ChannelValue;
+
+// ---- Clear: the whole dynamic stream, once per frame, before any effect.
+
+[numthreads(64, 1, 1)]
+void ClearChannels(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    uint address = vertex * _ChannelStride;
+    [loop]
+    for (uint offset = 0; offset < _ChannelStride; offset += 4)
+        _ChannelStream.Store(address + offset, 0u);
+}
+
+// ---- Attribute band: a soft band centred on one value of a vertex scalar.
+
+StructuredBuffer<float> _BandAttribute;
+float _BandMinimum;
+float _BandInverseRange;
+float _BandCentre;
+float _BandWidth;
+float _BandAmplitude;
+uint _BandLoop;
+
+[numthreads(64, 1, 1)]
+void WriteAttributeBand(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    float value = saturate((_BandAttribute[vertex] - _BandMinimum) * _BandInverseRange);
+    float distance = abs(value - _BandCentre);
+    if (_BandLoop != 0)
+        distance = min(distance, 1.0 - distance);
+    float band = 1.0 - smoothstep(0.0, max(_BandWidth, 1e-5), distance);
+    PG_WriteChannel(vertex, _ChannelValue * (_BandAmplitude * band));
+}
+
+// ---- Displacement: how far each vertex is from its rest position.
+
+ByteAddressBuffer _ChannelDynamicVertices;
+StructuredBuffer<float3> _ChannelRestPositions;
+float _DisplacementGain;
+float _DisplacementMaximum;
+
+[numthreads(64, 1, 1)]
+void WriteDisplacement(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    float3 live = asfloat(_ChannelDynamicVertices.Load3(vertex * PG_DYNAMIC_VERTEX_STRIDE));
+    float moved = length(PG_FiniteOrZero(live - _ChannelRestPositions[vertex]));
+    PG_WriteChannel(vertex, _ChannelValue * min(moved * _DisplacementGain, _DisplacementMaximum));
+}
+
+// ---- Skinned sample values: one scalar per path sample, carried to vertices by
+// the skin's indices and weights, as positions are.
+
+static const uint PG_SAMPLE_DISPLACEMENT = 0;
+static const uint PG_SAMPLE_OWN_OFFSET = 1;
+
+StructuredBuffer<float3> _SampleRestPositions;
+StructuredBuffer<float3> _SampleLivePositions;
+StructuredBuffer<float3> _SampleLiveOffsets;
+RWStructuredBuffer<float> _SampleValuesOut;
+uint _SampleCount;
+uint _SampleSource;
+float _SampleGain;
+float _SampleMaximum;
+
+[numthreads(64, 1, 1)]
+void ComputeSampleValues(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint sample = dispatchId.x;
+    if (sample >= _SampleCount)
+        return;
+    float3 moved = _SampleSource == PG_SAMPLE_OWN_OFFSET
+        ? _SampleLiveOffsets[sample]
+        : _SampleLivePositions[sample] - _SampleRestPositions[sample];
+    _SampleValuesOut[sample] = min(length(PG_FiniteOrZero(moved)) * _SampleGain, _SampleMaximum);
+}
+
+StructuredBuffer<uint4> _SampleSkinIndices;
+StructuredBuffer<float4> _SampleSkinWeights;
+StructuredBuffer<float> _SampleValues;
+
+[numthreads(64, 1, 1)]
+void WriteSkinnedSampleValues(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    uint4 indices = _SampleSkinIndices[vertex];
+    float4 weights = _SampleSkinWeights[vertex];
+    float value = 0.0;
+    [unroll]
+    for (uint slot = 0; slot < 4; slot++)
+        value += _SampleValues[indices[slot]] * weights[slot];
+    PG_WriteChannel(vertex, _ChannelValue * value);
+}
+
+// ---- Region activity: one scalar per region, the same for every vertex of it.
+
+StructuredBuffer<float> _ChannelRegionActivity;
+StructuredBuffer<uint> _ChannelVertexRegions;
+float _RegionActivityGain;
+float _RegionActivityMaximum;
+
+[numthreads(64, 1, 1)]
+void WriteRegionActivity(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    float activity = _ChannelRegionActivity[_ChannelVertexRegions[vertex]];
+    PG_WriteChannel(vertex, _ChannelValue * min(activity * _RegionActivityGain, _RegionActivityMaximum));
+}

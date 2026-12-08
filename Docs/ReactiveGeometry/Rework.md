@@ -116,7 +116,7 @@ is fine at current sizes but does not scale.
 ## 4. Likely correctness problems in Phase 6
 
 All references are to
-[BranchGeometryGenerator.cs](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Branches/BranchGeometryGenerator.cs)
+[BranchGeometryGenerator.cs](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.Generators/Branches/BranchGeometryGenerator.cs)
 and
 [BranchPathDeformation.compute](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/BranchPathDeformation.compute).
 

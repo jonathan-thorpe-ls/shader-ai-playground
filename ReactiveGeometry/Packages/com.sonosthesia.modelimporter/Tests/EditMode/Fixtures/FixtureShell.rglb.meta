@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 17880968c5e31f6448f4cd13052854b7
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: f020772d5f2c2da43b583a2a3725889a, type: 3}
+  options:
+    samplesPerBone: 1
+    clipFrameRate: 30

@@ -6,35 +6,22 @@ using UnityEngine.Rendering;
 namespace Sonosthesia.ProcGeo
 {
     /// <summary>
-    /// Base for deformer components. A component registers with an
-    /// <see cref="IPathDeformerHost"/> (a tube, cable or branch renderer), converts its
-    /// transform-relative settings into the host's local space each frame and records a
-    /// shared plain C# operation. The same operations are used directly by tests.
+    /// Base for components that act on a host: deformers and channel effects. A component
+    /// registers with an <see cref="IPathDeformerHost"/> (the geometry host) while enabled.
     /// <para>
-    /// Each component declares a table of control slots (<c>procgeo.&lt;deformer&gt;.&lt;parameter&gt;</c>)
+    /// Each component declares a table of control slots (<c>procgeo.&lt;component&gt;.&lt;parameter&gt;</c>)
     /// so Control Signals routes can drive it. A written value overrides the serialized one
     /// until <see cref="ClearControlOverrides"/> or until the component is disabled; it never
     /// changes serialized data, so edit-mode previews leave the scene untouched.
     /// </para>
     /// </summary>
-    public abstract class SpatialDeformerComponent : MonoBehaviour,
+    public abstract class HostBoundComponent : MonoBehaviour,
         IControlSlotTarget, IControlSlotWriter<float>, IControlSlotWriter<Vector3>
     {
         private static readonly ControlSlotDefinition[] NoSlots = Array.Empty<ControlSlotDefinition>();
 
         [SerializeField, Tooltip("Renderer implementing IPathDeformerHost. Defaults to the nearest parent.")]
         private MonoBehaviour target;
-        [SerializeField] private SpatialSourceParameters spatialSource = new()
-        {
-            enabled = false,
-            localCenter = Vector3.zero,
-            localForward = Vector3.forward,
-            innerRadius = 0.5f,
-            outerRadius = 2f,
-            weight = 1f,
-            falloff = SpatialFalloffMode.Smoothstep
-        };
-        [SerializeField] private bool drawFalloff = true;
 
         private IPathDeformerHost _registeredHost;
         private Vector3[] _overrides;
@@ -50,12 +37,6 @@ namespace Sonosthesia.ProcGeo
                 if (isActiveAndEnabled)
                     Register();
             }
-        }
-
-        public SpatialSourceParameters SpatialSource
-        {
-            get => spatialSource;
-            set => spatialSource = SpatialDeformationValidation.ValidateSource(value);
         }
 
         protected virtual void OnEnable() => Register();
@@ -126,24 +107,12 @@ namespace Sonosthesia.ProcGeo
 
         protected virtual void OnValidate()
         {
-            spatialSource = SpatialDeformationValidation.ValidateSource(spatialSource);
             if (target != null && target is not IPathDeformerHost)
             {
                 Debug.LogWarning(
                     $"{name}: {target.GetType().Name} is not a path deformer host.", this);
                 target = null;
             }
-        }
-
-        /// <summary>
-        /// The spatial source in the host's local space: the centre is this transform.
-        /// </summary>
-        protected SpatialSourceParameters ResolveSource(IPathDeformerHost host)
-        {
-            SpatialSourceParameters source =
-                SpatialDeformationValidation.ValidateSource(spatialSource);
-            source.localCenter = host.transform.InverseTransformPoint(transform.position);
-            return source;
         }
 
         /// <summary>A direction given in this transform's space, in host local space.</summary>
@@ -164,15 +133,6 @@ namespace Sonosthesia.ProcGeo
             return host;
         }
 
-        protected void DrawSpatialGizmos(Color color)
-        {
-            if (!drawFalloff || !spatialSource.enabled) return;
-            Gizmos.color = color;
-            Gizmos.DrawWireSphere(transform.position, spatialSource.innerRadius);
-            Gizmos.color = new Color(color.r, color.g, color.b, color.a * 0.35f);
-            Gizmos.DrawWireSphere(transform.position, spatialSource.outerRadius);
-        }
-
         protected abstract void RegisterWith(IPathDeformerHost host);
         protected abstract void UnregisterWith(IPathDeformerHost host);
 
@@ -191,6 +151,59 @@ namespace Sonosthesia.ProcGeo
             if (_registeredHost is UnityEngine.Object unityObject && unityObject != null)
                 UnregisterWith(_registeredHost);
             _registeredHost = null;
+        }
+    }
+
+    /// <summary>
+    /// Base for deformer components. A deformer converts its transform-relative settings
+    /// into the host's local space each frame and records a shared plain C# operation;
+    /// the same operations are used directly by tests. Its effect can be limited to a
+    /// region around its transform (the spatial source).
+    /// </summary>
+    public abstract class SpatialDeformerComponent : HostBoundComponent
+    {
+        [SerializeField] private SpatialSourceParameters spatialSource = new()
+        {
+            enabled = false,
+            localCenter = Vector3.zero,
+            localForward = Vector3.forward,
+            innerRadius = 0.5f,
+            outerRadius = 2f,
+            weight = 1f,
+            falloff = SpatialFalloffMode.Smoothstep
+        };
+        [SerializeField] private bool drawFalloff = true;
+
+        public SpatialSourceParameters SpatialSource
+        {
+            get => spatialSource;
+            set => spatialSource = SpatialDeformationValidation.ValidateSource(value);
+        }
+
+        protected override void OnValidate()
+        {
+            base.OnValidate();
+            spatialSource = SpatialDeformationValidation.ValidateSource(spatialSource);
+        }
+
+        /// <summary>
+        /// The spatial source in the host's local space: the centre is this transform.
+        /// </summary>
+        protected SpatialSourceParameters ResolveSource(IPathDeformerHost host)
+        {
+            SpatialSourceParameters source =
+                SpatialDeformationValidation.ValidateSource(spatialSource);
+            source.localCenter = host.transform.InverseTransformPoint(transform.position);
+            return source;
+        }
+
+        protected void DrawSpatialGizmos(Color color)
+        {
+            if (!drawFalloff || !spatialSource.enabled) return;
+            Gizmos.color = color;
+            Gizmos.DrawWireSphere(transform.position, spatialSource.innerRadius);
+            Gizmos.color = new Color(color.r, color.g, color.b, color.a * 0.35f);
+            Gizmos.DrawWireSphere(transform.position, spatialSource.outerRadius);
         }
     }
 

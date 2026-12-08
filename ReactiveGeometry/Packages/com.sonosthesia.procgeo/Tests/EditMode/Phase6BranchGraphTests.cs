@@ -214,7 +214,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Vector3[] path = Read<Vector3>(
                 context.Pipeline.Paths.LivePositions);
             Vector3[] basePositions = Read<Vector3>(
-                context.Pipeline.Buffers.BasePositions);
+                context.Pipeline.Buffers.FinalPositions);
             for (int i = 0; i < path.Length; i++)
             {
                 Assert.That(
@@ -293,7 +293,7 @@ namespace Sonosthesia.ProcGeo.Tests
         public void BranchPlanBecomesParentFirstPathSet()
         {
             BranchGraphPlan plan = new TreeBranchGenerator().Plan(SmallSettings());
-            PathSetData paths = PathSetData.FromBranchPlan(plan);
+            PathSetData paths = plan.ToPathSetData();
             Assert.That(paths.PathCount, Is.EqualTo(plan.BranchCount));
             Assert.That(paths.SampleCount, Is.EqualTo(plan.SampleCount));
             for (int i = 0; i < paths.PathCount; i++)

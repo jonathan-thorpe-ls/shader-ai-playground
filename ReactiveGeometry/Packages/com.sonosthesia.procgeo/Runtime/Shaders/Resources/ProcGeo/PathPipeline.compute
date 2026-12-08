@@ -4,12 +4,27 @@
 #pragma kernel ComposeVertexPositions
 #pragma kernel RecomputeFinalNormals
 #pragma kernel PublishGeometry
+#pragma kernel SkinForDeformers
+#pragma kernel SkinAndPublish
+#pragma kernel PublishRecomputedNormals
+#pragma kernel PublishSkinnedNormals
 
 // Unified path pipeline for single paths and attached path sets (branch graphs).
 // Order per update:
 //   ClearPath (PathClear.compute) -> path deformers
 //   -> ResolvePaths (once per depth, root first)
-//   -> SkinGeometry -> ClearVertexOffsets -> vertex deformers
+//   -> the surface stage, one of (PathDeformationPipeline chooses):
+//
+//   normals     vertex deformers  kernels
+//   recomputed  some              SkinForDeformers -> deformers -> ComposeVertexPositions
+//                                 -> PublishRecomputedNormals
+//   recomputed  none              SkinGeometry (straight into final positions)
+//                                 -> PublishRecomputedNormals
+//   skinned     some              SkinForDeformers -> deformers -> PublishSkinnedNormals
+//   skinned     none              SkinAndPublish
+//
+// The stage-by-stage order the fused kernels were made from is kept as a reference:
+//   SkinGeometry -> ClearVertexOffsets -> vertex deformers
 //   -> ComposeVertexPositions -> RecomputeFinalNormals -> PublishGeometry
 
 #define PG_PATH_PIPELINE
@@ -52,6 +67,11 @@ float _PathRestoring;
 float _PathDamping;
 float _PathMaximumVelocity;
 float _PathMaximumForce;
+// While a clip plays, the rest buffers bound here hold the pose, and this is the
+// pose twist: applied to every sample but a path's first, whose pose normal
+// already has it.
+StructuredBuffer<float> _PoseTwists;
+uint _PathPoseActive;
 
 // Twist after response scaling; zero at a pinned attachment start.
 float ResolvedTwist(uint sample, bool pinned)
@@ -255,9 +275,10 @@ void ResolvePaths(uint3 dispatchId : SV_DispatchThreadID)
                 : float3(0.0, 1.0, 0.0);
             normal = cross(tangent, helper);
         }
-        normal = normalize(PG_RotateAroundAxis(
-            normalize(normal), tangent,
-            ResolvedTwist(frameIndex, attachment.attached && frameIndex == start)));
+        float twist = ResolvedTwist(frameIndex, attachment.attached && frameIndex == start);
+        if (_PathPoseActive != 0 && frameIndex != start)
+            twist += _PoseTwists[frameIndex];
+        normal = normalize(PG_RotateAroundAxis(normalize(normal), tangent, twist));
         _LivePathNormals[frameIndex] = normal;
         _LivePathBinormals[frameIndex] = normalize(cross(tangent, normal));
     }
@@ -289,12 +310,17 @@ void ResolvePaths(uint3 dispatchId : SV_DispatchThreadID)
     }
 }
 
-[numthreads(64, 1, 1)]
-void SkinGeometry(uint3 dispatchId : SV_DispatchThreadID)
+struct SkinnedVertex
 {
-    uint vertex = dispatchId.x;
-    if (vertex >= _VertexCount)
-        return;
+    float3 position;
+    float3 normal;
+    float3 tangent;
+};
+
+// Four samples' frames blended into one, and the vertex's rest offset and normal
+// expressed in it.
+SkinnedVertex SkinVertex(uint vertex)
+{
     uint4 indices = _SkinIndices[vertex];
     float4 weights = _SkinWeights[vertex];
     float3 centre = 0.0;
@@ -318,13 +344,80 @@ void SkinGeometry(uint3 dispatchId : SV_DispatchThreadID)
 
     float3 offset = _SkinOffsets[vertex];
     float3 restNormal = _SkinNormals[vertex];
-    _BasePositions[vertex] = centre +
+    SkinnedVertex skinned;
+    skinned.position = centre +
         tangent * offset.x + normal * offset.y + binormal * offset.z;
-    _BaseNormals[vertex] = PG_SafeNormalize(
+    skinned.normal = PG_SafeNormalize(
         tangent * restNormal.x + normal * restNormal.y + binormal * restNormal.z,
         normal,
         _Epsilon);
-    _BaseTangents[vertex] = tangent;
+    skinned.tangent = tangent;
+    return skinned;
+}
+
+// The mean of the unit normals of the faces around a vertex, from final positions.
+float3 FaceNormal(uint vertex, float3 fallback)
+{
+    uint begin = _VertexFaceOffsets[vertex];
+    uint finish = _VertexFaceOffsets[vertex + 1];
+    float3 sum = 0.0;
+    for (uint cursor = begin; cursor < finish; cursor++)
+    {
+        uint3 tri = PG_LoadTriangle(_Indices, _VertexFaces[cursor]);
+        float3 edgeA = _FinalPositions[tri.y] - _FinalPositions[tri.x];
+        float3 edgeB = _FinalPositions[tri.z] - _FinalPositions[tri.x];
+        float3 faceNormal = cross(edgeA, edgeB);
+        float lengthSquared = dot(faceNormal, faceNormal);
+        if (lengthSquared > _Epsilon)
+            sum += faceNormal * rsqrt(lengthSquared);
+    }
+    return dot(sum, sum) > _Epsilon ? normalize(sum) : fallback;
+}
+
+void Publish(uint vertex, float3 position, float3 normal, float3 tangent)
+{
+    PG_StoreDynamicVertex(_DynamicVertices, vertex, position, normal);
+    PG_StoreStaticTangent(_StaticVertices, vertex, float4(tangent, 1.0));
+}
+
+[numthreads(64, 1, 1)]
+void SkinGeometry(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    SkinnedVertex skinned = SkinVertex(vertex);
+    _BasePositions[vertex] = skinned.position;
+    _BaseNormals[vertex] = skinned.normal;
+    _BaseTangents[vertex] = skinned.tangent;
+}
+
+// SkinGeometry and ClearVertexOffsets in one pass.
+[numthreads(64, 1, 1)]
+void SkinForDeformers(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    SkinnedVertex skinned = SkinVertex(vertex);
+    _BasePositions[vertex] = skinned.position;
+    _BaseNormals[vertex] = skinned.normal;
+    _BaseTangents[vertex] = skinned.tangent;
+    _VertexOffsets[vertex] = 0.0;
+}
+
+// The whole surface stage in one pass, for skinned normals with no vertex deformer:
+// nothing between the skin and the mesh needs a buffer of its own.
+[numthreads(64, 1, 1)]
+void SkinAndPublish(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    SkinnedVertex skinned = SkinVertex(vertex);
+    _FinalPositions[vertex] = skinned.position;
+    _FinalNormals[vertex] = skinned.normal;
+    Publish(vertex, skinned.position, skinned.normal, skinned.tangent);
 }
 
 [numthreads(64, 1, 1)]
@@ -350,22 +443,7 @@ void RecomputeFinalNormals(uint3 dispatchId : SV_DispatchThreadID)
     uint vertex = dispatchId.x;
     if (vertex >= _VertexCount)
         return;
-    uint begin = _VertexFaceOffsets[vertex];
-    uint finish = _VertexFaceOffsets[vertex + 1];
-    float3 sum = 0.0;
-    for (uint cursor = begin; cursor < finish; cursor++)
-    {
-        uint3 tri = PG_LoadTriangle(_Indices, _VertexFaces[cursor]);
-        float3 edgeA = _FinalPositions[tri.y] - _FinalPositions[tri.x];
-        float3 edgeB = _FinalPositions[tri.z] - _FinalPositions[tri.x];
-        float3 faceNormal = cross(edgeA, edgeB);
-        float lengthSquared = dot(faceNormal, faceNormal);
-        if (lengthSquared > _Epsilon)
-            sum += faceNormal * rsqrt(lengthSquared);
-    }
-    _FinalNormals[vertex] = dot(sum, sum) > _Epsilon
-        ? normalize(sum)
-        : _BaseNormals[vertex];
+    _FinalNormals[vertex] = FaceNormal(vertex, _BaseNormals[vertex]);
 }
 
 [numthreads(64, 1, 1)]
@@ -374,7 +452,32 @@ void PublishGeometry(uint3 dispatchId : SV_DispatchThreadID)
     uint vertex = dispatchId.x;
     if (vertex >= _VertexCount)
         return;
-    PG_StoreDynamicVertex(
-        _DynamicVertices, vertex, _FinalPositions[vertex], _FinalNormals[vertex]);
-    PG_StoreStaticTangent(_StaticVertices, vertex, float4(_BaseTangents[vertex], 1.0));
+    Publish(vertex, _FinalPositions[vertex], _FinalNormals[vertex], _BaseTangents[vertex]);
+}
+
+// RecomputeFinalNormals and PublishGeometry in one pass. Every final position is
+// written before this runs, so a thread may read its neighbours'.
+[numthreads(64, 1, 1)]
+void PublishRecomputedNormals(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    float3 normal = FaceNormal(vertex, _BaseNormals[vertex]);
+    _FinalNormals[vertex] = normal;
+    Publish(vertex, _FinalPositions[vertex], normal, _BaseTangents[vertex]);
+}
+
+// ComposeVertexPositions and PublishGeometry in one pass, keeping the skin's normal.
+[numthreads(64, 1, 1)]
+void PublishSkinnedNormals(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    float3 position = _BasePositions[vertex] + PG_FiniteOrZero(_VertexOffsets[vertex]);
+    float3 normal = _BaseNormals[vertex];
+    _FinalPositions[vertex] = position;
+    _FinalNormals[vertex] = normal;
+    Publish(vertex, position, normal, _BaseTangents[vertex]);
 }

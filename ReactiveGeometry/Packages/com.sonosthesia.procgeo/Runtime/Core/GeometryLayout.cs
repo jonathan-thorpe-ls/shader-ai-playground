@@ -17,7 +17,8 @@ namespace Sonosthesia.ProcGeo
             int regionCount,
             int maxSortDegree,
             IReadOnlyList<AttributeDescriptor> attributes,
-            bool useMeshBacking = true)
+            bool useMeshBacking = true,
+            ChannelLayout channels = null)
         {
             if (vertexCount <= 0) throw new ArgumentOutOfRangeException(nameof(vertexCount));
             if (primitiveCount < 0) throw new ArgumentOutOfRangeException(nameof(primitiveCount));
@@ -38,6 +39,7 @@ namespace Sonosthesia.ProcGeo
             MaxSortDegree = maxSortDegree;
             UseMeshBacking = useMeshBacking;
             _attributes = attributes ?? Array.Empty<AttributeDescriptor>();
+            Channels = channels ?? ChannelLayout.Empty;
         }
 
         public string Name { get; }
@@ -51,6 +53,13 @@ namespace Sonosthesia.ProcGeo
         public int MaxSortDegree { get; }
         public bool UseMeshBacking { get; }
         public IReadOnlyList<AttributeDescriptor> Attributes => _attributes;
+        /// <summary>Per-vertex values carried to the material in extra mesh streams.</summary>
+        public ChannelLayout Channels { get; }
+
+        /// <summary>The same layout with other channels.</summary>
+        public GeometryLayout WithChannels(ChannelLayout channels) =>
+            new(Name, Topology, VertexCount, PrimitiveCount, EdgeCapacity, RegionCount, MaxSortDegree,
+                _attributes, UseMeshBacking, channels);
 
         public int AttributeCount(AttributeDomain domain) => domain switch
         {
