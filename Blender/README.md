@@ -1,7 +1,10 @@
 # Blender tooling
 
-Blender-side tooling for the model importer. The design is in
-[Docs/ModelImporter/Overview.md](../Docs/ModelImporter/Overview.md).
+Blender-side tooling for the model importer. The approach and the file
+format are in [Docs/ModelImporter/Overview.md](../Docs/ModelImporter/Overview.md);
+what is built is in [Phase1.md](../Docs/ModelImporter/Phase1.md), and what is
+planned in [Phase2.md](../Docs/ModelImporter/Phase2.md) and
+[Phase3.md](../Docs/ModelImporter/Phase3.md).
 
 ## Layout
 

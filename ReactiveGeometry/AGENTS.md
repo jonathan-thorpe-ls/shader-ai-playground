@@ -14,7 +14,7 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
 | Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md` |
 | XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
-| Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Overview.md` (design, then the implementation log in its last section) and `../Blender/README.md` |
+| Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Overview.md` (approach, format, tooling, the rules every phase follows), `Phase1.md` (what is built: its implementation log is the authority on the code), `Phase2.md` and `Phase3.md` (designs, not built), and `../Blender/README.md` |
 | Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
 
 ## Layout

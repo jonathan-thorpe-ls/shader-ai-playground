@@ -3,7 +3,8 @@
 Builds a small annotated, rigged, animated tentacle, exports it with the
 exporter bundled in the running Blender, then reads the GLB back with a
 plain-Python parser and prints a report of facts the model importer design
-depends on (Docs/ModelImporter/Overview.md, sections 4, 5 and 11).
+depends on (Docs/ModelImporter/Overview.md, sections 4 and 5; the results
+are in Docs/ModelImporter/Phase1.md, entry S1).
 
 Run headless:
 
