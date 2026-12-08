@@ -1,40 +1,34 @@
+using Sonosthesia.Signals;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
+    /// <summary>Translates path samples by an offset in the host's local space.</summary>
     [DisallowMultipleComponent]
-    public sealed class PathOffsetDeformer : SpatialDeformerComponent, IPathDeformer
+    public sealed class PathOffsetDeformer : PathDeformerComponent
     {
-        [SerializeField] private bool deformationEnabled = true;
         [SerializeField] private Vector3 offset = Vector3.zero;
 
-        bool IPathDeformer.Enabled => isActiveAndEnabled && deformationEnabled;
+        private readonly PathOffsetOperation _operation = new();
+
         public Vector3 Offset
         {
             get => offset;
             set => offset = value;
         }
 
-        public void Record(CommandBuffer command, PathDeformerContext context)
+        private const int OffsetSlot = 0;
+        private static readonly ControlSlotDefinition[] Slots =
         {
-            int kernel = context.Shader.FindKernel("AddPathOffset");
-            BindSpatialSource(command, context.Shader);
-            command.SetComputeVectorParam(context.Shader, "_PathOffset", offset);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_PathContributions",
-                context.Buffers.PathContributions);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_RestPathPositions",
-                context.Path.RestPositions);
-            command.DispatchCompute(
-                context.Shader, kernel, context.ThreadGroups, 1, 1);
-        }
+            Vector3Slot("pathOffset", "offset"),
+        };
 
-        protected override void RegisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.RegisterPathDeformer(this);
-        protected override void UnregisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.UnregisterPathDeformer(this);
+        protected override ControlSlotDefinition[] ControlSlots => Slots;
+
+        protected override PathDeformerOperation Operation => _operation;
+
+        protected override void Configure(IPathDeformerHost host) => _operation.Offset = Controlled(OffsetSlot, offset);
+
         private void OnDrawGizmosSelected() => DrawSpatialGizmos(Color.cyan);
     }
 }

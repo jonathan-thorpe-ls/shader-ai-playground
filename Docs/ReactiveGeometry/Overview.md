@@ -375,11 +375,16 @@ substep count; allocation churn; and buffer reuse.
 ## 15. Phase roadmap
 
 1. [Phase 1 — Geometry generators, metadata, and visualisation](Phase1-GeometryGenerators.md) **complete**
-2. [Phase 2 — Dynamic neighbour simulation](Phase2-DynamicNeighbourSimulation.md)
-3. [Phase 3 — Fields, operators, and debugging](Phase3-FieldsOperatorsDebugging.md)
-4. [Phase 4 — Surface generators and dynamic deformation](Phase4-SurfaceGeneratorsDynamicDeformation.md)
-5. [Phase 5 — Fundamental path deformation](Phase5-FundamentalPathDeformation.md)
-6. [Phase 6 — Branching graphs](Phase6-BranchingGraphs.md)
+2. [Phase 2 — Dynamic neighbour simulation](Phase2-DynamicNeighbourSimulation.md) **complete**
+3. [Phase 3 — Fields, operators, and debugging](Phase3-FieldsOperatorsDebugging.md) **complete**
+4. [Phase 4 — Surface generators and dynamic deformation](Phase4-SurfaceGeneratorsDynamicDeformation.md) **complete**
+5. [Phase 5 — Fundamental path deformation](Phase5-FundamentalPathDeformation.md) **complete**
+6. [Phase 6 — Branching graphs](Phase6-BranchingGraphs.md) **complete**, after the [rework](Rework.md)
+
+Phase documents 2 to 6 start with an *Implementation status* section that
+lists where the code departs from its plan. [Rework](Rework.md) records the
+architectural changes made after Phase 6 (one path pipeline, one host
+component, CPU generators, ring-hull branch mesh, deformer control slots).
 
 Dependency order is strict:
 

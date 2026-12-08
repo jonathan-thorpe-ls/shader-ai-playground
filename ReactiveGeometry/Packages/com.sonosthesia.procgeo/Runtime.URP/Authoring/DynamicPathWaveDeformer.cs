@@ -1,12 +1,15 @@
+using Sonosthesia.Signals;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
+    /// <summary>
+    /// Travelling sine force for the bounded path integrator: the path follows with
+    /// inertia, restoring and damping set on the host.
+    /// </summary>
     [DisallowMultipleComponent]
-    public sealed class DynamicPathWaveDeformer : SpatialDeformerComponent, IDynamicPathDeformer
+    public sealed class DynamicPathWaveDeformer : PathDeformerComponent
     {
-        [SerializeField] private bool deformationEnabled = true;
         [SerializeField, Min(0f)] private float forceAmplitude = 2f;
         [SerializeField] private Vector3 localDirection = Vector3.up;
         [SerializeField, Min(0f),
@@ -15,41 +18,38 @@ namespace Sonosthesia.ProcGeo
         [SerializeField] private float speed = 1f;
         [SerializeField] private float phase;
 
-        bool IPathDeformer.Enabled => isActiveAndEnabled && deformationEnabled;
+        private readonly PathWaveOperation _operation = new() { Dynamic = true };
 
-        public void Record(CommandBuffer command, PathDeformerContext context)
+        public float ForceAmplitude
         {
-            int kernel = context.Shader.FindKernel("AddDynamicPathWave");
-            BindSpatialSource(command, context.Shader);
-            command.SetComputeVectorParam(
-                context.Shader, "_WaveDirection",
-                localDirection.sqrMagnitude > 1e-8f
-                    ? localDirection.normalized
-                    : Vector3.up);
-            command.SetComputeFloatParam(
-                context.Shader, "_WaveAmplitude", Mathf.Min(forceAmplitude, 100f));
-            command.SetComputeFloatParam(
-                context.Shader, "_WaveFrequency", Mathf.Abs(spatialFrequency));
-            command.SetComputeFloatParam(context.Shader, "_WaveSpeed", speed);
-            command.SetComputeFloatParam(context.Shader, "_WavePhase", phase);
-            command.SetComputeFloatParam(context.Shader, "_Time", context.Time);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_RestPathDistances",
-                context.Path.RestDistances);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_RestPathPositions",
-                context.Path.RestPositions);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_PathForces",
-                context.Buffers.PathForces);
-            command.DispatchCompute(
-                context.Shader, kernel, context.ThreadGroups, 1, 1);
+            get => forceAmplitude;
+            set => forceAmplitude = Mathf.Max(0f, value);
         }
 
-        protected override void RegisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.RegisterPathDeformer(this);
-        protected override void UnregisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.UnregisterPathDeformer(this);
+        private const int AmplitudeSlot = 0, FrequencySlot = 1, SpeedSlot = 2, PhaseSlot = 3, DirectionSlot = 4;
+        private static readonly ControlSlotDefinition[] Slots =
+        {
+            FloatSlot("dynamicPathWave", "forceAmplitude"),
+            FloatSlot("dynamicPathWave", "frequency"),
+            FloatSlot("dynamicPathWave", "speed"),
+            FloatSlot("dynamicPathWave", "phase"),
+            Vector3Slot("dynamicPathWave", "direction"),
+        };
+
+        protected override ControlSlotDefinition[] ControlSlots => Slots;
+
+        protected override PathDeformerOperation Operation => _operation;
+
+        protected override void Configure(IPathDeformerHost host)
+        {
+            _operation.Dynamic = true;
+            _operation.Direction = Controlled(DirectionSlot, localDirection);
+            _operation.Amplitude = Mathf.Min(Mathf.Abs(Controlled(AmplitudeSlot, forceAmplitude)), 100f);
+            _operation.Frequency = Mathf.Max(0f, Controlled(FrequencySlot, spatialFrequency));
+            _operation.Speed = Controlled(SpeedSlot, speed);
+            _operation.Phase = Controlled(PhaseSlot, phase);
+        }
+
         private void OnDrawGizmosSelected() => DrawSpatialGizmos(Color.cyan);
     }
 }

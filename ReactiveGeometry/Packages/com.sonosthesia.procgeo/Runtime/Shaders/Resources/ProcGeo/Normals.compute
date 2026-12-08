@@ -1,5 +1,7 @@
 #pragma kernel ComputeNormalsAndCurvature
 
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
+
 StructuredBuffer<uint> _Indices;
 StructuredBuffer<float3> _RestPositions;
 StructuredBuffer<float3> _RestNormals;
@@ -12,7 +14,6 @@ RWByteAddressBuffer _DynamicVertices;
 
 uint _VertexCount;
 float _Epsilon;
-static const uint DYNAMIC_VERTEX_STRIDE = 24;
 
 [numthreads(64, 1, 1)]
 void ComputeNormalsAndCurvature(uint3 id : SV_DispatchThreadID)
@@ -51,7 +52,5 @@ void ComputeNormalsAndCurvature(uint3 id : SV_DispatchThreadID)
 
     float3 laplacian = neighbourMean - _RestPositions[vertex];
     _Curvature[vertex] = degree > 0 ? dot(laplacian, normal) : 0.0;
-    _DynamicVertices.Store3(
-        vertex * DYNAMIC_VERTEX_STRIDE + 12,
-        asuint(normal));
+    PG_StoreDynamicNormal(_DynamicVertices, vertex, normal);
 }

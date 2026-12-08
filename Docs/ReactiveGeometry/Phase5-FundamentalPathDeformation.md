@@ -34,6 +34,13 @@ The Phase 5 vertical slice is implemented in `ReactiveGeometry/`:
   `Phase5/02_SpatialDeformerSources` functional test scenes;
 - EditMode invariant/lifecycle tests and a PlayMode renderer integration test.
 
+Since the [rework](Rework.md): the pipeline takes a path *set* (one tube or a
+branch tree) with N-influence skin bindings; each deformer component wraps a
+plain C# operation with its own kernel, so tests run the shipping code; and
+every deformer exposes Control Signals slots
+([Manual §7](../ControlSignals/Manual.md#7-slots)). The host supplies the
+deformer clock (`PathDeformationTime`).
+
 The first implementation intentionally limits the vertex stage to bounded
 normal-relative offsets. More advanced vertex solvers and additional authored
 stress scenes can extend the committed `IVertexDeformer` contract without

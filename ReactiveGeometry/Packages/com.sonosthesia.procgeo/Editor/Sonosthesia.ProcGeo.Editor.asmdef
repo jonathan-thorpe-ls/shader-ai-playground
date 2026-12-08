@@ -2,6 +2,7 @@
   "name": "Sonosthesia.ProcGeo.Editor",
   "rootNamespace": "Sonosthesia.ProcGeo.Editor",
   "references": [
+    "Sonosthesia.Signals.Runtime",
     "Sonosthesia.ProcGeo.Runtime",
     "Sonosthesia.ProcGeo.Runtime.URP"
   ],

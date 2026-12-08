@@ -1,11 +1,29 @@
+using System;
+using Sonosthesia.Signals;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
-    public abstract class SpatialDeformerComponent : MonoBehaviour
+    /// <summary>
+    /// Base for deformer components. A component registers with an
+    /// <see cref="IPathDeformerHost"/> (a tube, cable or branch renderer), converts its
+    /// transform-relative settings into the host's local space each frame and records a
+    /// shared plain C# operation. The same operations are used directly by tests.
+    /// <para>
+    /// Each component declares a table of control slots (<c>procgeo.&lt;deformer&gt;.&lt;parameter&gt;</c>)
+    /// so Control Signals routes can drive it. A written value overrides the serialized one
+    /// until <see cref="ClearControlOverrides"/> or until the component is disabled; it never
+    /// changes serialized data, so edit-mode previews leave the scene untouched.
+    /// </para>
+    /// </summary>
+    public abstract class SpatialDeformerComponent : MonoBehaviour,
+        IControlSlotTarget, IControlSlotWriter<float>, IControlSlotWriter<Vector3>
     {
-        [SerializeField] private ProceduralMeshRenderer target;
+        private static readonly ControlSlotDefinition[] NoSlots = Array.Empty<ControlSlotDefinition>();
+
+        [SerializeField, Tooltip("Renderer implementing IPathDeformerHost. Defaults to the nearest parent.")]
+        private MonoBehaviour target;
         [SerializeField] private SpatialSourceParameters spatialSource = new()
         {
             enabled = false,
@@ -18,69 +36,132 @@ namespace Sonosthesia.ProcGeo
         };
         [SerializeField] private bool drawFalloff = true;
 
-        public ProceduralMeshRenderer Target
+        private IPathDeformerHost _registeredHost;
+        private Vector3[] _overrides;
+        private bool[] _overridden;
+
+        public IPathDeformerHost Target
         {
             get => ResolveTarget();
             set
             {
                 Unregister();
-                target = value;
-                Register();
+                target = value as MonoBehaviour;
+                if (isActiveAndEnabled)
+                    Register();
             }
         }
 
-        protected virtual void OnEnable()
+        public SpatialSourceParameters SpatialSource
         {
-            Register();
+            get => spatialSource;
+            set => spatialSource = SpatialDeformationValidation.ValidateSource(value);
         }
+
+        protected virtual void OnEnable() => Register();
 
         protected virtual void OnDisable()
         {
             Unregister();
+            ClearControlOverrides();
         }
+
+        /// <summary>Controllable parameters; the index in this table is the slot handle.</summary>
+        protected virtual ControlSlotDefinition[] ControlSlots => NoSlots;
+
+        /// <summary>The control slots this deformer exposes, in handle order.</summary>
+        public System.Collections.Generic.IReadOnlyList<ControlSlotDefinition> ControlSlotDefinitions => ControlSlots;
+
+        protected static ControlSlotDefinition FloatSlot(string deformer, string parameter) =>
+            new($"procgeo.{deformer}.{parameter}", ControlSlotInfo.Continuous<float>());
+
+        protected static ControlSlotDefinition Vector3Slot(string deformer, string parameter) =>
+            new($"procgeo.{deformer}.{parameter}", ControlSlotInfo.Continuous<Vector3>());
+
+        public bool TryGetControlSlot(ControlSignalId id, out int handle, out ControlSlotInfo info) =>
+            ControlSlotDefinition.TryFind(ControlSlots, id, out handle, out info);
+
+        public void Write(int handle, in float value)
+        {
+            if (!IsFinite(value)) return;
+            SetOverride(handle, ControlValueTypes.IdOf<float>(), new Vector3(value, 0f, 0f));
+        }
+
+        public void Write(int handle, in Vector3 value)
+        {
+            if (!IsFinite(value.x) || !IsFinite(value.y) || !IsFinite(value.z)) return;
+            SetOverride(handle, ControlValueTypes.IdOf<Vector3>(), value);
+        }
+
+        /// <summary>Returns every controlled parameter to its serialized value.</summary>
+        public void ClearControlOverrides()
+        {
+            if (_overridden != null)
+                Array.Clear(_overridden, 0, _overridden.Length);
+        }
+
+        /// <summary>The control override for <paramref name="handle"/>, or the serialized value.</summary>
+        protected float Controlled(int handle, float authored) =>
+            _overridden != null && _overridden[handle] ? _overrides[handle].x : authored;
+
+        protected Vector3 Controlled(int handle, Vector3 authored) =>
+            _overridden != null && _overridden[handle] ? _overrides[handle] : authored;
+
+        private void SetOverride(int handle, int valueType, Vector3 value)
+        {
+            ControlSlotDefinition[] slots = ControlSlots;
+            if ((uint)handle >= (uint)slots.Length || slots[handle].Info.ValueType != valueType)
+                throw new ArgumentOutOfRangeException(nameof(handle),
+                    $"{GetType().Name} has no {ControlValueTypes.NameOf(valueType)} control slot {handle}.");
+            if (_overrides == null)
+            {
+                _overrides = new Vector3[slots.Length];
+                _overridden = new bool[slots.Length];
+            }
+            _overrides[handle] = value;
+            _overridden[handle] = true;
+        }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         protected virtual void OnValidate()
         {
             spatialSource = SpatialDeformationValidation.ValidateSource(spatialSource);
+            if (target != null && target is not IPathDeformerHost)
+            {
+                Debug.LogWarning(
+                    $"{name}: {target.GetType().Name} is not a path deformer host.", this);
+                target = null;
+            }
         }
 
-        protected void BindSpatialSource(CommandBuffer command, ComputeShader shader)
+        /// <summary>
+        /// The spatial source in the host's local space: the centre is this transform.
+        /// </summary>
+        protected SpatialSourceParameters ResolveSource(IPathDeformerHost host)
         {
             SpatialSourceParameters source =
                 SpatialDeformationValidation.ValidateSource(spatialSource);
-            ProceduralMeshRenderer renderer = ResolveTarget();
-            if (renderer == null)
-            {
-                command.SetComputeIntParam(shader, "_SourceEnabled", 0);
-                command.SetComputeFloatParam(shader, "_SourceWeight", 1f);
-                return;
-            }
-
-            source.localCenter =
-                renderer.transform.InverseTransformPoint(transform.position);
-            command.SetComputeVectorParam(
-                shader, "_SourceCenter", source.localCenter);
-            command.SetComputeFloatParam(
-                shader, "_InnerRadius", source.innerRadius);
-            command.SetComputeFloatParam(
-                shader, "_OuterRadius", source.outerRadius);
-            command.SetComputeFloatParam(
-                shader, "_SourceWeight", source.weight);
-            command.SetComputeIntParam(
-                shader, "_FalloffMode", (int)source.falloff);
-            command.SetComputeIntParam(
-                shader, "_SourceEnabled",
-                source.enabled && source.outerRadius > 0f &&
-                source.weight != 0f
-                    ? 1
-                    : 0);
+            source.localCenter = host.transform.InverseTransformPoint(transform.position);
+            return source;
         }
 
-        protected ProceduralMeshRenderer ResolveTarget()
+        /// <summary>A direction given in this transform's space, in host local space.</summary>
+        protected Vector3 HostDirection(IPathDeformerHost host, Vector3 localDirection, Vector3 fallback)
         {
-            if (target == null)
-                target = GetComponentInParent<ProceduralMeshRenderer>();
-            return target;
+            Vector3 direction = host.transform.InverseTransformDirection(
+                transform.TransformDirection(localDirection));
+            return direction.sqrMagnitude > 1e-8f ? direction.normalized : fallback;
+        }
+
+        protected IPathDeformerHost ResolveTarget()
+        {
+            if (target is IPathDeformerHost host)
+                return host;
+            target = null;
+            host = GetComponentInParent<IPathDeformerHost>();
+            target = host as MonoBehaviour;
+            return host;
         }
 
         protected void DrawSpatialGizmos(Color color)
@@ -92,21 +173,87 @@ namespace Sonosthesia.ProcGeo
             Gizmos.DrawWireSphere(transform.position, spatialSource.outerRadius);
         }
 
-        protected abstract void RegisterWith(ProceduralMeshRenderer renderer);
-        protected abstract void UnregisterWith(ProceduralMeshRenderer renderer);
+        protected abstract void RegisterWith(IPathDeformerHost host);
+        protected abstract void UnregisterWith(IPathDeformerHost host);
 
         private void Register()
         {
-            ProceduralMeshRenderer renderer = ResolveTarget();
-            if (renderer != null)
-                RegisterWith(renderer);
+            IPathDeformerHost host = ResolveTarget();
+            if (host == null || ReferenceEquals(host, _registeredHost)) return;
+            Unregister();
+            RegisterWith(host);
+            _registeredHost = host;
         }
 
         private void Unregister()
         {
-            ProceduralMeshRenderer renderer = ResolveTarget();
-            if (renderer != null)
-                UnregisterWith(renderer);
+            if (_registeredHost == null) return;
+            if (_registeredHost is UnityEngine.Object unityObject && unityObject != null)
+                UnregisterWith(_registeredHost);
+            _registeredHost = null;
         }
+    }
+
+    /// <summary>A component wrapping a <see cref="PathDeformerOperation"/>.</summary>
+    public abstract class PathDeformerComponent : SpatialDeformerComponent, IPathDeformer
+    {
+        [SerializeField] private bool deformationEnabled = true;
+
+        public bool DeformationEnabled
+        {
+            get => deformationEnabled;
+            set => deformationEnabled = value;
+        }
+
+        public bool Enabled => isActiveAndEnabled && deformationEnabled;
+        public bool IsDynamic => Operation.IsDynamic;
+
+        protected abstract PathDeformerOperation Operation { get; }
+
+        /// <summary>Copies serialized settings, converted to host local space, into the operation.</summary>
+        protected abstract void Configure(IPathDeformerHost host);
+
+        public void Record(CommandBuffer command, in PathDeformerContext context)
+        {
+            IPathDeformerHost host = ResolveTarget();
+            if (host == null) return;
+            PathDeformerOperation operation = Operation;
+            operation.Source = ResolveSource(host);
+            Configure(host);
+            operation.Record(command, context);
+        }
+
+        protected override void RegisterWith(IPathDeformerHost host) => host.RegisterPathDeformer(this);
+        protected override void UnregisterWith(IPathDeformerHost host) => host.UnregisterPathDeformer(this);
+    }
+
+    /// <summary>A component wrapping a <see cref="VertexDeformerOperation"/>.</summary>
+    public abstract class VertexDeformerComponent : SpatialDeformerComponent, IVertexDeformer
+    {
+        [SerializeField] private bool deformationEnabled = true;
+
+        public bool DeformationEnabled
+        {
+            get => deformationEnabled;
+            set => deformationEnabled = value;
+        }
+
+        public bool Enabled => isActiveAndEnabled && deformationEnabled;
+
+        protected abstract VertexDeformerOperation Operation { get; }
+        protected abstract void Configure(IPathDeformerHost host);
+
+        public void Record(CommandBuffer command, in VertexDeformerContext context)
+        {
+            IPathDeformerHost host = ResolveTarget();
+            if (host == null) return;
+            VertexDeformerOperation operation = Operation;
+            operation.Source = ResolveSource(host);
+            Configure(host);
+            operation.Record(command, context);
+        }
+
+        protected override void RegisterWith(IPathDeformerHost host) => host.RegisterVertexDeformer(this);
+        protected override void UnregisterWith(IPathDeformerHost host) => host.UnregisterVertexDeformer(this);
     }
 }

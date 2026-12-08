@@ -42,7 +42,7 @@ float _MaximumVelocity;
 float _MaximumDisplacement;
 float _MaximumInwardDisplacement;
 
-static const uint DYNAMIC_VERTEX_STRIDE = 24;
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
 
 [numthreads(64, 1, 1)]
 void InitializeState(uint3 id : SV_DispatchThreadID)
@@ -222,7 +222,5 @@ void PublishDynamicMesh(uint3 id : SV_DispatchThreadID)
         ? _ReadPositions[vertex]
         : _RestPositions[vertex];
 
-    uint offset = vertex * DYNAMIC_VERTEX_STRIDE;
-    _DynamicVertices.Store3(offset, asuint(position));
-    _DynamicVertices.Store3(offset + 12, asuint(normal));
+    PG_StoreDynamicVertex(_DynamicVertices, vertex, position, normal);
 }

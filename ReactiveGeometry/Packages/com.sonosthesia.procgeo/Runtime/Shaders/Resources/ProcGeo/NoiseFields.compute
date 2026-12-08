@@ -1,5 +1,7 @@
 #pragma kernel SpatialNoiseForce
 
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
 RWStructuredBuffer<float3> _ForceBuffer;
 StructuredBuffer<float3> _RestPositions;
 StructuredBuffer<float3> _RestNormals;
@@ -16,12 +18,6 @@ float _NoiseTime;
 float _Amplitude;
 float _Lacunarity;
 float _Gain;
-float3 _SourceCenter;
-float _InnerRadius;
-float _OuterRadius;
-float _SourceWeight;
-int _FalloffMode;
-int _SourceEnabled;
 int _UseDeformationWeights;
 
 float3 mod289(float3 x)
@@ -168,18 +164,6 @@ float sampleNoise(float3 position)
     return normalized;
 }
 
-float spatialFalloff(float distanceFromSource)
-{
-    if (distanceFromSource >= _OuterRadius)
-        return 0.0;
-    float t = saturate((distanceFromSource - _InnerRadius) /
-        max(_OuterRadius - _InnerRadius, 1e-5));
-    if (_FalloffMode == 0)
-        return 1.0;
-    if (_FalloffMode == 1)
-        return 1.0 - smoothstep(0.0, 1.0, t);
-    return 1.0 - smoothstep(_InnerRadius, _OuterRadius, distanceFromSource);
-}
 
 [numthreads(64, 1, 1)]
 void SpatialNoiseForce(uint3 id : SV_DispatchThreadID)
@@ -193,7 +177,8 @@ void SpatialNoiseForce(uint3 id : SV_DispatchThreadID)
         return;
     }
     float3 rest = _RestPositions[vertex];
-    float falloff = spatialFalloff(distance(rest, _SourceCenter));
+    float falloff = PG_FalloffShape(
+        distance(rest, _SourceCenter), _InnerRadius, _OuterRadius, _FalloffMode);
     float weight = _UseDeformationWeights ? _DeformationWeights[vertex] : 1.0;
     _ForceBuffer[vertex] = _RestNormals[vertex] *
         (sampleNoise(rest) * _Amplitude * falloff * _SourceWeight * weight);

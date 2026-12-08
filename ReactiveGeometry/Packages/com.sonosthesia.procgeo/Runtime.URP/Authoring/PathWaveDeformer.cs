@@ -1,12 +1,12 @@
+using Sonosthesia.Signals;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
+    /// <summary>Travelling sine displacement along each path (direction in host space).</summary>
     [DisallowMultipleComponent]
-    public sealed class PathWaveDeformer : SpatialDeformerComponent, IPathDeformer
+    public sealed class PathWaveDeformer : PathDeformerComponent
     {
-        [SerializeField] private bool deformationEnabled = true;
         [SerializeField, Min(0f)] private float amplitude = 0.1f;
         [SerializeField] private Vector3 localDirection = Vector3.up;
         [SerializeField, Min(0f),
@@ -15,40 +15,38 @@ namespace Sonosthesia.ProcGeo
         [SerializeField] private float speed = 1f;
         [SerializeField] private float phase;
 
-        bool IPathDeformer.Enabled => isActiveAndEnabled && deformationEnabled;
+        private readonly PathWaveOperation _operation = new();
 
-        public void Record(CommandBuffer command, PathDeformerContext context)
+        public float Amplitude
         {
-            int kernel = context.Shader.FindKernel("AddPathWave");
-            BindSpatialSource(command, context.Shader);
-            command.SetComputeVectorParam(
-                context.Shader, "_WaveDirection",
-                localDirection.sqrMagnitude > 1e-8f
-                    ? localDirection.normalized
-                    : Vector3.up);
-            command.SetComputeFloatParam(context.Shader, "_WaveAmplitude", Mathf.Abs(amplitude));
-            command.SetComputeFloatParam(
-                context.Shader, "_WaveFrequency", Mathf.Abs(spatialFrequency));
-            command.SetComputeFloatParam(context.Shader, "_WaveSpeed", speed);
-            command.SetComputeFloatParam(context.Shader, "_WavePhase", phase);
-            command.SetComputeFloatParam(context.Shader, "_Time", context.Time);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_RestPathDistances",
-                context.Path.RestDistances);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_RestPathPositions",
-                context.Path.RestPositions);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_PathContributions",
-                context.Buffers.PathContributions);
-            command.DispatchCompute(
-                context.Shader, kernel, context.ThreadGroups, 1, 1);
+            get => amplitude;
+            set => amplitude = Mathf.Max(0f, value);
         }
 
-        protected override void RegisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.RegisterPathDeformer(this);
-        protected override void UnregisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.UnregisterPathDeformer(this);
+        private const int AmplitudeSlot = 0, FrequencySlot = 1, SpeedSlot = 2, PhaseSlot = 3, DirectionSlot = 4;
+        private static readonly ControlSlotDefinition[] Slots =
+        {
+            FloatSlot("pathWave", "amplitude"),
+            FloatSlot("pathWave", "frequency"),
+            FloatSlot("pathWave", "speed"),
+            FloatSlot("pathWave", "phase"),
+            Vector3Slot("pathWave", "direction"),
+        };
+
+        protected override ControlSlotDefinition[] ControlSlots => Slots;
+
+        protected override PathDeformerOperation Operation => _operation;
+
+        protected override void Configure(IPathDeformerHost host)
+        {
+            _operation.Dynamic = false;
+            _operation.Direction = Controlled(DirectionSlot, localDirection);
+            _operation.Amplitude = Mathf.Abs(Controlled(AmplitudeSlot, amplitude));
+            _operation.Frequency = Mathf.Max(0f, Controlled(FrequencySlot, spatialFrequency));
+            _operation.Speed = Controlled(SpeedSlot, speed);
+            _operation.Phase = Controlled(PhaseSlot, phase);
+        }
+
         private void OnDrawGizmosSelected() => DrawSpatialGizmos(Color.cyan);
     }
 }

@@ -1,0 +1,26 @@
+#pragma kernel AddPathTwist
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
+float _Twist;
+float _TwistMaskStart;
+float _TwistMaskEnd;
+
+float SmoothMask(float t, float start, float end)
+{
+    if (end <= start + 0.0001)
+        return 1.0;
+    return 1.0 - smoothstep(start, end, t);
+}
+
+[numthreads(64, 1, 1)]
+void AddPathTwist(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _PathSampleCount)
+        return;
+    PathHeader path = PG_PathOf(id);
+    float mask = SmoothMask(PG_LocalIndex01(path, id), _TwistMaskStart, _TwistMaskEnd);
+    _PathTwists[id] += _Twist * mask * PG_SpatialFalloff(_RestPathPositions[id]);
+}

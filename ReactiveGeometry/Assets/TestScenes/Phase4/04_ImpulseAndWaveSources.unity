@@ -233,26 +233,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 0
-  parametricSettings:
-    uSegments: 40
-    vSegments: 40
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132383
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -264,6 +247,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -277,6 +261,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132383
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 0
+        settings:
+          uSegments: 40
+          vSegments: 40
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &758142337
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -475,7 +484,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1039659230}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 2000196104}
+  m_Script: {fileID: 11500000, guid: 7645059d4e1e31d43bd795b63d0180c3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ImpulseWaveSource
   target: {fileID: 758142336}
@@ -616,7 +625,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1054420239}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 2000196104}
+  m_Script: {fileID: 11500000, guid: 7645059d4e1e31d43bd795b63d0180c3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ImpulseWaveSource
   target: {fileID: 758142336}
@@ -726,21 +735,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!115 &2000196104
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: ImpulseWaveSource
-  m_Namespace: Sonosthesia.ProcGeo
-  m_AssemblyName: Sonosthesia.ProcGeo.Runtime.URP
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

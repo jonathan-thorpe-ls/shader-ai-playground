@@ -1,0 +1,34 @@
+#pragma kernel AddPathTurbulence
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Noise.hlsl"
+
+float3 _WindDirection;
+float _TurbulenceAmplitude;
+float _TurbulenceFrequency;
+float _TurbulenceSpeed;
+float _TurbulencePhase;
+int _TurbulenceSeed;
+int _TurbulenceOctaves;
+float _TurbulenceLacunarity;
+float _TurbulenceGain;
+
+[numthreads(64, 1, 1)]
+void AddPathTurbulence(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _PathSampleCount)
+        return;
+    PathHeader path = PG_PathOf(id);
+    float localPhase = PG_LocalDistance01(path, id) * _TurbulenceFrequency * PG_TAU;
+    float time = _DeformTime * _TurbulenceSpeed + _TurbulencePhase;
+    float noise = PG_Fbm(
+        float2(localPhase + time, float(_PathIds[id]) * 0.173 + time * PG_GOLDEN),
+        _TurbulenceOctaves, _TurbulenceLacunarity, _TurbulenceGain, _TurbulenceSeed);
+    float3 tangent = _RestPathTangents[id];
+    float3 direction = _WindDirection - tangent * dot(_WindDirection, tangent);
+    direction = PG_SafeNormalize(direction, _RestPathNormals[id], _Epsilon);
+    _PathContributions[id] += direction *
+        (noise * _TurbulenceAmplitude * PG_SpatialFalloff(_RestPathPositions[id]));
+}

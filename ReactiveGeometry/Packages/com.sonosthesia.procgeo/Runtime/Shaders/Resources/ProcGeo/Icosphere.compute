@@ -1,6 +1,8 @@
 #pragma kernel GenerateVertices
 #pragma kernel GenerateIndicesAndAttributes
 
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
+
 struct Locator
 {
     uint face;
@@ -47,8 +49,6 @@ uint _EdgeCount;
 uint _RecursiveProjection;
 float _Radius;
 
-static const uint DYNAMIC_VERTEX_STRIDE = 24;
-static const uint STATIC_VERTEX_STRIDE = 24;
 
 float3 ProjectRecursive(uint3 face, uint locatorI, uint locatorJ, uint locatorK)
 {
@@ -137,13 +137,8 @@ void GenerateVertices(uint3 dispatchId : SV_DispatchThreadID)
     _Masses[vertexId] = 1.0;
     _RestTangents[vertexId] = tangentWithHandedness;
 
-    uint dynamicOffset = vertexId * DYNAMIC_VERTEX_STRIDE;
-    _DynamicVertices.Store3(dynamicOffset, asuint(position));
-    _DynamicVertices.Store3(dynamicOffset + 12, asuint(normal));
-
-    uint staticOffset = vertexId * STATIC_VERTEX_STRIDE;
-    _StaticVertices.Store4(staticOffset, asuint(tangentWithHandedness));
-    _StaticVertices.Store2(staticOffset + 16, asuint(uv));
+    PG_StoreDynamicVertex(_DynamicVertices, vertexId, position, normal);
+    PG_StoreStaticVertex(_StaticVertices, vertexId, tangentWithHandedness, uv);
 }
 
 [numthreads(64, 1, 1)]
@@ -154,8 +149,7 @@ void GenerateIndicesAndAttributes(uint3 dispatchId : SV_DispatchThreadID)
         return;
 
     uint3 indices = _Triangles[primitiveId];
-    uint indexOffset = primitiveId * 12;
-    _Indices.Store3(indexOffset, indices);
+    _Indices.Store3(primitiveId * PG_TRIANGLE_STRIDE, indices);
 
     uint cornerOffset = primitiveId * 3;
     _CornerCoords[cornerOffset] = float2(0.0, 0.0);

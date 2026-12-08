@@ -6,6 +6,8 @@ namespace Sonosthesia.ProcGeo
 {
     public sealed class TreeBranchGenerator : IBranchGraphGenerator
     {
+        private const float GoldenAngleDegrees = 137.50777f;
+
         private const uint NoParent = uint.MaxValue;
 
         public BranchGraphPlan Plan(BranchGenerationSettings settings)
@@ -55,19 +57,16 @@ namespace Sonosthesia.ProcGeo
                 Vector3 tangent = branch.Tangents[branch.Tangents.Length - 1];
                 BuildFrame(tangent, out Vector3 normal, out _);
                 uint parentId = branch.Id;
-                for (int child = 0; child < settings.branchesPerNode; child++)
+                // Children are spread symmetrically over azimuthSpread around a base azimuth
+                // that turns by the golden angle from node to node, so forks do not share
+                // a plane and siblings diverge by the full spread.
+                int childCount = settings.branchesPerNode;
+                float baseAzimuth = branch.Id * GoldenAngleDegrees;
+                float step = childCount > 1 ? settings.azimuthSpread / (childCount - 1) : 0f;
+                for (int child = 0; child < childCount; child++)
                 {
-                    float side = settings.branchesPerNode == 1
-                        ? 0f
-                        : Mathf.Lerp(-1f, 1f,
-                            child / (float)(settings.branchesPerNode - 1));
-                    float azimuth = child * settings.azimuthSpread *
-                        Mathf.Deg2Rad / Mathf.Max(1, settings.branchesPerNode - 1);
-                    Quaternion aroundParent =
-                        Quaternion.AngleAxis(azimuth * Mathf.Rad2Deg, tangent);
-                    Vector3 lateral = aroundParent * normal;
-                    lateral = (lateral * side + normal * (1f - Mathf.Abs(side)) * 0.35f)
-                        .normalized;
+                    float azimuth = baseAzimuth + (child - 0.5f * (childCount - 1)) * step;
+                    Vector3 lateral = Quaternion.AngleAxis(azimuth, tangent) * normal;
                     Vector3 childDirection = Vector3.Slerp(
                         tangent,
                         Vector3.ProjectOnPlane(lateral, tangent).normalized,
@@ -350,7 +349,10 @@ namespace Sonosthesia.ProcGeo
             settings.initialRadius = Mathf.Max(settings.initialRadius, 0.001f);
             settings.radiusScale = Mathf.Clamp(settings.radiusScale, 0.1f, 1f);
             settings.branchAngle = Mathf.Clamp(settings.branchAngle, 0f, 85f);
-            settings.azimuthSpread = Mathf.Clamp(settings.azimuthSpread, 0f, 180f);
+            // Beyond 360 (n - 1) / n the last child would wrap onto the first.
+            int children = Mathf.Max(1, settings.branchesPerNode);
+            settings.azimuthSpread = Mathf.Clamp(
+                settings.azimuthSpread, 0f, children > 1 ? 360f * (children - 1) / children : 0f);
             settings.lengthVariation = Mathf.Clamp01(settings.lengthVariation);
             settings.radiusVariation = Mathf.Clamp01(settings.radiusVariation);
             settings.upwardBias = Mathf.Max(0f, settings.upwardBias);

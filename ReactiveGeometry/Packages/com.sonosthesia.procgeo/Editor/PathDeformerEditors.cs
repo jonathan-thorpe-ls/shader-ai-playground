@@ -67,6 +67,28 @@ namespace Sonosthesia.ProcGeo.Editor
             };
     }
 
+    [CustomEditor(typeof(PathTurbulenceDeformer))]
+    public sealed class PathTurbulenceDeformerEditor : PathDeformerEditorBase
+    {
+        protected override string[] Properties =>
+            new[]
+            {
+                "deformationEnabled", "amplitude", "localWindDirection",
+                "spatialFrequency", "temporalSpeed", "phase", "seed",
+                "octaves", "lacunarity", "gain"
+            };
+    }
+
+    [CustomEditor(typeof(PathAttractorDeformer))]
+    public sealed class PathAttractorDeformerEditor : PathDeformerEditorBase
+    {
+        protected override string[] Properties =>
+            new[]
+            {
+                "deformationEnabled", "attractor", "localTarget", "strength", "power"
+            };
+    }
+
     [CustomEditor(typeof(VertexNormalOffsetDeformer))]
     public sealed class VertexNormalOffsetDeformerEditor : PathDeformerEditorBase
     {
@@ -89,7 +111,8 @@ namespace Sonosthesia.ProcGeo.Editor
             VisualElement root = new();
             root.Add(new HelpBox(
                 IsPathDeformer
-                    ? "Path deformer: runs before path skinning and cannot modify vertex buffers."
+                    ? "Path deformer: adds to every path of the host (tube, cable or branch graph) before " +
+                      "attachment and skinning. Per-sample response scales it on branches."
                     : "Vertex deformer: runs after path skinning and uses the committed live normal basis.",
                 HelpBoxMessageType.Info));
             AddField("target");
@@ -105,23 +128,32 @@ namespace Sonosthesia.ProcGeo.Editor
             root.Add(spatial);
             AddField("drawFalloff");
 
-            Button refresh = new(() =>
+            Foldout slots = new() { text = "Control Slots", value = false };
+            foreach (Sonosthesia.Signals.ControlSlotDefinition slot in
+                     ((SpatialDeformerComponent)target).ControlSlotDefinitions)
             {
-                ProceduralMeshRenderer renderer =
-                    ((Component)target).GetComponent<ProceduralMeshRenderer>();
-                if (renderer != null)
-                    renderer.RefreshDeformers();
-            })
+                Label label = new($"{slot.Name}  ({slot.Info})");
+                label.selection.isSelectable = true;
+                slots.Add(label);
+            }
+            slots.Add(new HelpBox(
+                "Route a control graph output to one of these slots. A routed value overrides " +
+                "the field above while this component is enabled; the serialized value is unchanged.",
+                HelpBoxMessageType.None));
+            root.Add(slots);
+
+            Button refresh = new(() =>
+                ((SpatialDeformerComponent)target).Target?.RefreshDeformers())
             {
                 text = "Refresh Deformer Registration"
             };
             root.Add(refresh);
             Button reset = new(() =>
             {
-                ProceduralMeshRenderer renderer =
-                    ((Component)target).GetComponent<ProceduralMeshRenderer>();
-                if (renderer != null && renderer.PathDeformation != null)
-                    renderer.ResetPathDeformation();
+                IPathDeformerHost host = ((SpatialDeformerComponent)target).Target;
+                if (host is ProceduralMeshRenderer mesh && mesh.PathDeformation == null)
+                    return;
+                host?.ResetPathDeformation();
             })
             {
                 text = "Reset Path Base Pose"

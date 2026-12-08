@@ -18,30 +18,40 @@ GPU procedural-geometry framework described in
 
 ## Implementation status
 
-The Phase 6 branching vertical slice is implemented in `ReactiveGeometry/`:
+Implemented in `ReactiveGeometry/` after the [rework](Rework.md) (R0-R10).
+Where the code departs from the plan below, the code is authoritative:
 
-- deterministic tree planning with stable branch identity, topology and
-  root/junction/tip metadata;
-- packed branch-path GPU resources with Phase 5-compatible rest/live frames and
-  unified graph-skin bindings;
-- depth-ordered hierarchy attachment that keeps child starts on live parent
-  junctions;
-- radius/depth/local-tip flexibility with bounded direct path deformation;
-- GPU wind-like `BranchTurbulenceDeformer` and
-  transform/local-target `BranchAttractorDeformer`;
-- a unified closed branch mesh with line/glyph and one-shot live graph
-  overlays;
-- a functional `Phase6/01_BranchGraphs` scene and UI Toolkit component
-  inspectors;
-- EditMode topology, attachment, deformation and lifecycle tests plus a
-  PlayMode rendering smoke test.
+- **One path pipeline.** A branch tree is a parent-first `PathSetData`
+  driven by the same `PathDeformationPipeline` as Phase 5 tubes, with one
+  resolve dispatch per depth. There is no separate branch resource, branch
+  pipeline or branch shader (§4.2-4.3 and §7 describe the earlier plan).
+- **Shared deformers.** Turbulence and attraction are `PathTurbulenceDeformer`
+  and `PathAttractorDeformer`. They, and every Phase 5 deformer, work on
+  tubes and trees alike (DoD #8).
+- **One host.** `ProceduralMeshRenderer` with *Branch Tree* generator
+  settings replaces `ProceduralBranchRenderer`. `PathDebugOverlay` (formerly
+  `BranchGraphDebugOverlay`) draws rest and live paths of any path set.
+- **Length.** Branch segments keep their rest length while deforming
+  (follow-the-leader projection, *Preserve Branch Length*, on by default).
+- **Mesh.** The surface is a ring-hull mesh, not marching tetrahedra (§9.2):
+  rings swept along each branch, convex-hull junction patches, pole caps.
+  It is closed and manifold, and every vertex binds to two samples of its
+  own branch. Siblings too close in angle for their radius and length are
+  rejected with a `GeometryGenerationException` rather than meshed badly
+  ([Rework §8](Rework.md#8-branch-mesh-ring-hull-construction)).
+- **Sibling placement.** Siblings spread symmetrically over
+  `azimuthSpread`, and each node turns by the golden angle. Four children
+  need at least 180 degrees of spread for every seed to mesh.
+- **Controls.** Every deformer exposes Control Signals slots (DoD #15); see
+  the slot table in the Control Signals [Manual §7](../ControlSignals/Manual.md#7-slots).
+- **Not implemented:** §8.4 dynamic branch response is available through the
+  dynamic path mode, but no branch-specific dynamic deformer exists.
+  Simulation and path deformation do not run on the same geometry.
 
-The implemented surface is generated as one immutable marching-tetrahedron mesh
-from the union of all tapered branch capsules. It closes roots, terminal tips
-and one-to-four-way junctions without duplicate branch tubes. Mesh vertices use
-four-sample graph-frame skin bindings, so junction continuity survives live
-deformation. Dynamic path forces, particle networks, arbitrary cyclic graphs and
-Voronoi remain outside the branching phase gate.
+Scene: `Phase6/01_BranchGraphs`. Tests: `Phase6BranchGraphTests`,
+`BranchMeshQualityTests`, `BranchPerformanceTests`,
+`DeformerControlSlotTests` (EditMode), `Phase6BranchRenderingTests`
+(PlayMode). Performance results are under M7 below.
 
 ## 1. Purpose
 
@@ -85,7 +95,7 @@ same deformation primitives.
 - Particle networks, spatial grids, Voronoi and cyclic arbitrary graphs.
 - Audio mapping; [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md)
   supplies controls to the path deformers.
-- XR/provider interaction; [Control Signals Phase 6](../ControlSignals/Overview.md#13-phase-roadmap)
+- XR/provider interaction; [XR Interaction](../XRInteraction/Overview.md)
   supplies spatial inputs and constraints.
 - A dedicated runtime control panel. Test scenes use component inspectors.
 - Per-frame GPU-to-CPU position, hierarchy or neighbour readback.
@@ -441,10 +451,10 @@ at runtime.
 Use UI Toolkit custom inspectors and component separators rather than one
 monolithic authoring class:
 
-- `BranchGraphGenerator` or `ProceduralBranchRenderer`;
-- `BranchTurbulenceDeformer`;
-- `BranchAttractorDeformer`;
-- optional shared branch/path debug component.
+- `ProceduralMeshRenderer` with *Branch Tree* generator settings;
+- `PathTurbulenceDeformer`;
+- `PathAttractorDeformer`;
+- `PathDebugOverlay` for rest and live paths.
 
 Required inspector functionality:
 
@@ -463,55 +473,44 @@ Recommended scenes:
 Phase6/01_BranchGraphs
 ```
 
-## 11. Proposed package layout
+## 11. Package layout (as built)
+
+The layout proposed here originally (separate branch resources, pipeline and
+shaders) was replaced by the shared path stack:
 
 ```text
 Runtime/
   Branches/
-    BranchGraphPlan.cs
-    BranchPlan.cs
-    BranchMetadataBuilder.cs
-    BranchGraphResource.cs
-    BranchTopologyBuilder.cs
-    IBranchGraphGenerator.cs
-    TreeBranchGenerator.cs
+    BranchGraphTypes.cs          settings, plan, samples, records
+    TreeBranchGenerator.cs       deterministic plan
+    BranchTreePresets.cs         Small, Medium, Large (M7)
+    BranchRingHullMesher.cs      ring-hull mesh, binding, attributes
+    ConvexHull3.cs               junction hulls
+    BranchGeometryGenerator.cs   CPU generator + path skinning
+  Generators/
+    CpuGeometry.cs               CPU generator contract and upload
+    GeometryGeneratorSettings.cs icosphere, parametric, branch tree
   Paths/
+    PathSetData.cs               path sets, skin bindings
     PathSetResource.cs
-    PathSetDeformationPipeline.cs
-    BranchPathAttachment.cs
-  Rendering/
-    BranchLineRenderer.cs
-    BranchTubeBindingBuilder.cs
-  Shaders/Resources/ProcGeo/
-    BranchHierarchy.compute
-    BranchTurbulence.compute
-    BranchAttractor.compute
-    BranchGraphLines.compute
+    PathDeformationPipeline.cs
+    PathTypes.cs                 deformer and host interfaces
+    Deformers/PathDeformerOperations.cs
+  Shaders/
+    Includes/PathSet.hlsl, SpatialFalloff.hlsl, Noise.hlsl, ...
+    Resources/ProcGeo/PathPipeline.compute, PathClear.compute
+    Resources/ProcGeo/Deformers/*.compute
 
 Runtime.URP/
-  Authoring/
-    ProceduralBranchRenderer.cs
-    BranchTurbulenceDeformer.cs
-    BranchAttractorDeformer.cs
+  ProceduralMeshRenderer.cs      the single host
+  Authoring/                     deformer components (control slots)
+  Debug/PathDebugOverlay.cs
 
 Editor/
-  Branches/
-    BranchGeneratorEditor.cs
-    BranchDeformerEditors.cs
-
-Tests/
-  EditMode/
-    BranchGraphPlanTests.cs
-    BranchPathResourceTests.cs
-    BranchAttachmentTests.cs
-    BranchTurbulenceTests.cs
-    BranchAttractorTests.cs
-  PlayMode/
-    BranchGraphRenderingTests.cs
+  ProceduralMeshRendererEditor.cs
+  PathDeformerEditors.cs
+  PathDebugOverlayEditor.cs
 ```
-
-Names should follow the package's existing conventions after the runtime spike
-confirms the smallest compatible API change.
 
 ## 12. Validation
 
@@ -636,6 +635,32 @@ and the scene requires no runtime control panel.
 **Gate:** published presets meet real-time budgets and all regression/lifecycle
 tests pass.
 
+**Results (2026-12-08).** Presets are `BranchTreePresets`; budgets are
+enforced by `BranchPerformanceTests`. Baseline: NVIDIA GeForce RTX 3060
+Laptop GPU, Direct3D 12, Unity 6000.6 Editor. One update runs path
+turbulence, attraction and a wave plus one vertex deformer; its time is the
+average of 240 updates closed by one synchronous readback, so it includes
+CPU recording, submission and GPU execution.
+
+| Preset | Branches | Path samples | Vertices | Triangles | Generation | Update | Dispatches | GPU memory |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Small | 7 | 51 | 1,177 | 2,350 | 12 ms | 0.12 ms | 13 | 0.75 MiB |
+| Medium | 21 | 143 | 2,906 | 5,808 | 30 ms | 0.13 ms | 13 | 1.9 MiB |
+| Large | 85 | 452 | 8,007 | 16,010 | 100 ms | 0.14 ms | 14 | 5.1 MiB |
+
+| Budget | Small | Medium | Large |
+| --- | --- | --- | --- |
+| Generation (one-off) | 100 ms | 200 ms | 500 ms |
+| Update | 0.5 ms | 0.5 ms | 0.5 ms |
+| GPU memory | 2 MiB | 4 MiB | 12 MiB |
+| Steady-state managed allocation | 0 B | 0 B | 0 B |
+
+Dispatches are `6 + depth count + one per deformer`. They do not grow with
+the branch count, which is why update cost is flat across presets: at these
+sizes it is bound by submission, not by GPU work. Each preset must also mesh
+for 30 seeds (`PresetMeshes`). Regeneration releases every buffer it
+registers (checked in the same test).
+
 ## 14. Risks and mitigations
 
 | Risk | Mitigation |
@@ -679,4 +704,5 @@ Phase 6 is complete when:
     have no boundary vertices;
 14. no runtime branch update performs readback or topology rebuilding;
 15. audio remains an input to branch path controls through Control Signals
-    Phase 1, while XR remains a planned Control Signals Phase 6 input.
+    Phase 1 (deformer control slots), while XR remains a planned input from
+    [XR Interaction](../XRInteraction/Overview.md).

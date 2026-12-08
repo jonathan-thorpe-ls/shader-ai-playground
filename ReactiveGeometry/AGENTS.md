@@ -72,7 +72,7 @@ Notes:
 
 Test assemblies to run after Control Signals changes:
 
-| Assembly | Count (2026-12-07) |
+| Assembly | Count (2026-12-08) |
 | --- | --- |
 | `Sonosthesia.Signals.Tests.EditMode` | 43 |
 | `Sonosthesia.Signals.Tests.Spikes` | 4 |
@@ -81,7 +81,7 @@ Test assemblies to run after Control Signals changes:
 | `Sonosthesia.Signals.Xas.Tests.EditMode` | 8 |
 | `Sonosthesia.Xas.Tests.EditMode` | 4 |
 | `Sonosthesia.ControlSignals.SceneTests` | 9 |
-| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 85 |
+| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 122 |
 
 ## Control Signals invariants
 

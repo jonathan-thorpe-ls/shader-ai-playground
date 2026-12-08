@@ -13,7 +13,8 @@ namespace Sonosthesia.ProcGeo
         [Min(0.001f)] public float initialRadius;
         [Range(0.1f, 1f)] public float radiusScale;
         [Range(0f, 85f)] public float branchAngle;
-        [Range(0f, 180f)] public float azimuthSpread;
+        [Range(0f, 270f), Tooltip("Azimuth spanned by the children of one node; clamped below 360 (n - 1) / n so siblings never coincide.")]
+        public float azimuthSpread;
         [Range(0f, 1f)] public float lengthVariation;
         [Range(0f, 1f)] public float radiusVariation;
         [Min(0f)] public float upwardBias;

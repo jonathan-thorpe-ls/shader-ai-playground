@@ -1,5 +1,19 @@
 # Phase 2 - Dynamic Neighbour Simulation
 
+## Implementation status
+
+Implemented in `ReactiveGeometry/`: `NeighbourSimulation` (ping-pong GPU
+state, bounded velocity and displacement, smooth inward limit, published
+normals), `SimulationScheduler` (fixed steps, capped catch-up, pause) and
+validated `SimulationParameters`. The host is `ProceduralMeshRenderer`, which
+allocates the simulation only when *Simulation Enabled* is on and the
+geometry is not path-bound.
+
+Scenes: `Phase2/01_RestAndRecovery`, `02_NeighbourPropagation`,
+`03_StabilityStress`. Tests: `NeighbourSimulationTests` (EditMode, including
+a CPU reference step and maximum presets) and
+`NeighbourSimulationPlayModeTests`.
+
 ## 1. Purpose
 
 Phase 2 adds a reusable, GPU-resident simulation pass to the completed Phase 1 geometry pipeline. The first supported geometry remains the icosphere: it already provides deterministic rest positions, triangle incidence, canonical edges and CSR neighbour connectivity.

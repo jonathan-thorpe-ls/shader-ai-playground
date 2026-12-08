@@ -1,5 +1,21 @@
 # Phase 4 - Surface Generators and Dynamic Deformation
 
+## Implementation status
+
+Implemented in `ReactiveGeometry/`: plane, sine, saddle, twist, cylinder,
+torus, Möbius and line, circle, helix, Lissajous and torus-knot tubes;
+simplex and Voronoi noise fields with movable sources and falloff; impulse
+and wave events. Departure from the plan: since the
+[rework](Rework.md) (R5), parametric geometry is generated on the CPU and
+uploaded through `CpuGeometryUpload`, not by a generator compute shader.
+Tubes are path-bound and use the Phase 5 path pipeline instead of the
+simulation.
+
+Scenes: `Phase4/01_ParametricGallery`, `02_KnotAndFrames`,
+`03_NoiseDeformation`, `04_ImpulseAndWaveSources`. Tests:
+`Phase4GeneratorTests` (validated geometry for every type, closed torus knot,
+winding) and `DeformationFieldTests`.
+
 ## 1. Purpose
 
 Phase 4 makes the procedural framework generator-independent and adds the first

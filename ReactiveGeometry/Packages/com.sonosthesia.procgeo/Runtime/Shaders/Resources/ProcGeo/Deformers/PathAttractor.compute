@@ -1,0 +1,34 @@
+#pragma kernel AddPathAttractor
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
+float3 _AttractorTarget;
+float _AttractorStrength;
+float _AttractorPower;
+
+// Pulls each sample towards the target, perpendicular to its tangent. Aims from
+// the previous base pose (rest shape carried by the parents' live frames), so a
+// child re-aims as its parent bends towards the target, without reacting to its
+// own offset: the chain settles within one update per hierarchy level.
+[numthreads(64, 1, 1)]
+void AddPathAttractor(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _PathSampleCount)
+        return;
+    PathHeader path = PG_PathOf(id);
+    float3 base = PG_PreviousBasePosition(id);
+    float3 tangent = PG_PreviousBaseTangent(path, id);
+    float3 toTarget = _AttractorTarget - base;
+    float3 perpendicular = toTarget - tangent * dot(toTarget, tangent);
+    float perpendicularDistance = length(perpendicular);
+    float3 direction = PG_SafeNormalize(perpendicular, _RestPathNormals[id], _Epsilon);
+    float startDistance = max(
+        distance(_AttractorTarget, PG_PreviousBasePosition(path.sampleOffset)), _Epsilon);
+    float proximity = 1.0 - saturate(perpendicularDistance / startDistance);
+    float response = pow(saturate(0.25 + proximity * 0.75), max(_AttractorPower, 0.0001));
+    // Never push past the target: limit the step to the perpendicular distance.
+    float magnitude = min(_AttractorStrength * response, perpendicularDistance);
+    _PathContributions[id] += direction * (magnitude * PG_SpatialFalloff(base));
+}

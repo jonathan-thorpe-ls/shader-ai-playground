@@ -1,0 +1,14 @@
+#pragma kernel AddPathOffset
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
+float3 _PathOffset;
+
+[numthreads(64, 1, 1)]
+void AddPathOffset(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id < _PathSampleCount)
+        _PathContributions[id] += _PathOffset * PG_SpatialFalloff(_RestPathPositions[id]);
+}

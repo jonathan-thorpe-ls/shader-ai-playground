@@ -38,7 +38,8 @@ Current deliberate implementation limits:
   GPU picker;
 - debug topology snapshots are regenerated when the relevant overlay is enabled and are
   not updated every simulation frame;
-- GPU timing and cross-backend baselines remain hardening data for Phase 11.
+- GPU timing and cross-backend baselines remain hardening work; the first
+  measured baselines are the Phase 6 M7 presets.
 
 ---
 

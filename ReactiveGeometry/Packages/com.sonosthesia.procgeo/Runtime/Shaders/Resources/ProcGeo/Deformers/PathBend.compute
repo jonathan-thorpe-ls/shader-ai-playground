@@ -1,0 +1,31 @@
+#pragma kernel AddPathBend
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
+float3 _BendPivot;
+float3 _BendAxis;
+float _BendAngle;
+float _BendFalloffStart;
+float _BendFalloffEnd;
+
+float SmoothMask(float t, float start, float end)
+{
+    if (end <= start + 0.0001)
+        return 1.0;
+    return 1.0 - smoothstep(start, end, t);
+}
+
+[numthreads(64, 1, 1)]
+void AddPathBend(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _PathSampleCount)
+        return;
+    PathHeader path = PG_PathOf(id);
+    float mask = SmoothMask(PG_LocalIndex01(path, id), _BendFalloffStart, _BendFalloffEnd);
+    float3 arm = _RestPathPositions[id] - _BendPivot;
+    float3 bent = PG_RotateAroundAxis(arm, _BendAxis, _BendAngle * mask) + _BendPivot;
+    _PathContributions[id] += (bent - _RestPathPositions[id]) *
+        PG_SpatialFalloff(_RestPathPositions[id]);
+}

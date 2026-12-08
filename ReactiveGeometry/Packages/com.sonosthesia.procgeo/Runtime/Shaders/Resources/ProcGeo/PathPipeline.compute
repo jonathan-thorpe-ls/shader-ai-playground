@@ -1,0 +1,380 @@
+#pragma kernel ResolvePaths
+#pragma kernel SkinGeometry
+#pragma kernel ClearVertexOffsets
+#pragma kernel ComposeVertexPositions
+#pragma kernel RecomputeFinalNormals
+#pragma kernel PublishGeometry
+
+// Unified path pipeline for single paths and attached path sets (branch graphs).
+// Order per update:
+//   ClearPath (PathClear.compute) -> path deformers
+//   -> ResolvePaths (once per depth, root first)
+//   -> SkinGeometry -> ClearVertexOffsets -> vertex deformers
+//   -> ComposeVertexPositions -> RecomputeFinalNormals -> PublishGeometry
+
+#define PG_PATH_PIPELINE
+#define PG_PATH_DEFORMER_OUTPUTS_READ_ONLY
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
+
+StructuredBuffer<float> _PathResponses;
+RWStructuredBuffer<float3> _LivePathPositions;
+RWStructuredBuffer<float3> _LivePathTangents;
+RWStructuredBuffer<float3> _LivePathNormals;
+RWStructuredBuffer<float3> _LivePathBinormals;
+RWStructuredBuffer<float3> _LivePathOffsets;
+RWStructuredBuffer<float3> _LivePathVelocities;
+RWStructuredBuffer<uint> _PathIdentity;
+
+StructuredBuffer<uint4> _SkinIndices;
+StructuredBuffer<float4> _SkinWeights;
+StructuredBuffer<float3> _SkinOffsets;
+StructuredBuffer<float3> _SkinNormals;
+RWStructuredBuffer<float3> _BasePositions;
+RWStructuredBuffer<float3> _BaseNormals;
+RWStructuredBuffer<float3> _BaseTangents;
+RWStructuredBuffer<float3> _VertexOffsets;
+RWStructuredBuffer<float3> _FinalPositions;
+RWStructuredBuffer<float3> _FinalNormals;
+
+ByteAddressBuffer _Indices;
+StructuredBuffer<uint> _VertexFaceOffsets;
+StructuredBuffer<uint> _VertexFaces;
+RWByteAddressBuffer _DynamicVertices;
+RWByteAddressBuffer _StaticVertices;
+
+uint _VertexCount;
+uint _PathRangeStart;
+uint _PathRangeCount;
+uint _PathDynamic;
+float _PathMaximumDisplacement;
+float _PathRestoring;
+float _PathDamping;
+float _PathMaximumVelocity;
+float _PathMaximumForce;
+
+// Twist after response scaling; zero at a pinned attachment start.
+float ResolvedTwist(uint sample, bool pinned)
+{
+    float twist = _PathTwists[sample];
+    if (pinned || isnan(twist) || isinf(twist))
+        return 0.0;
+    return twist * saturate(_PathResponses[sample]);
+}
+
+struct Attachment
+{
+    bool attached;
+    float3 position;
+    float3 restTangent;
+    float3 restNormal;
+    float3 restBinormal;
+    float3 liveTangent;
+    float3 liveNormal;
+    float3 liveBinormal;
+    float3 restStart;
+};
+
+// Hierarchy-transformed rest position: the child's authored shape carried by
+// the rotation of its parent's attachment frame.
+float3 BasePosition(Attachment attachment, uint sample)
+{
+    if (!attachment.attached)
+        return _RestPathPositions[sample];
+    return attachment.position + PG_TransferFrame(
+        _RestPathPositions[sample] - attachment.restStart,
+        attachment.restTangent,
+        attachment.restNormal,
+        attachment.restBinormal,
+        attachment.liveTangent,
+        attachment.liveNormal,
+        attachment.liveBinormal);
+}
+
+float3 BaseDirection(Attachment attachment, float3 restDirection)
+{
+    if (!attachment.attached)
+        return restDirection;
+    return PG_TransferFrame(
+        restDirection,
+        attachment.restTangent,
+        attachment.restNormal,
+        attachment.restBinormal,
+        attachment.liveTangent,
+        attachment.liveNormal,
+        attachment.liveBinormal);
+}
+
+// One thread per path in [_PathRangeStart, _PathRangeStart + _PathRangeCount).
+// Dispatched once per depth so parents are final before children read them.
+[numthreads(64, 1, 1)]
+void ResolvePaths(uint3 dispatchId : SV_DispatchThreadID)
+{
+    if (dispatchId.x >= _PathRangeCount)
+        return;
+    uint pathIndex = _PathRangeStart + dispatchId.x;
+    PathHeader path = _PathHeaders[pathIndex];
+    uint start = path.sampleOffset;
+    uint count = path.sampleCount;
+    uint end = start + count;
+    bool closed = (path.flags & PG_PATH_CLOSED) != 0;
+    bool inextensible = (path.flags & PG_PATH_INEXTENSIBLE) != 0 && !closed;
+
+    Attachment attachment;
+    attachment.attached = path.parent != PG_NO_INDEX;
+    attachment.position = 0.0;
+    attachment.restTangent = float3(0.0, 0.0, 1.0);
+    attachment.restNormal = float3(0.0, 1.0, 0.0);
+    attachment.restBinormal = float3(1.0, 0.0, 0.0);
+    attachment.liveTangent = attachment.restTangent;
+    attachment.liveNormal = attachment.restNormal;
+    attachment.liveBinormal = attachment.restBinormal;
+    attachment.restStart = _RestPathPositions[start];
+    bool identity = _PathDynamic == 0;
+    if (attachment.attached)
+    {
+        uint parentSample = path.parentSample;
+        attachment.position = _LivePathPositions[parentSample];
+        attachment.restTangent = _RestPathTangents[parentSample];
+        attachment.restNormal = _RestPathNormals[parentSample];
+        attachment.restBinormal = _RestPathBinormals[parentSample];
+        attachment.liveTangent = _LivePathTangents[parentSample];
+        attachment.liveNormal = _LivePathNormals[parentSample];
+        attachment.liveBinormal = _LivePathBinormals[parentSample];
+        identity = identity && _PathIdentity[path.parent] != 0;
+    }
+
+    // 1. Contributions: finite, clamped, scaled by response; attached starts are pinned.
+    for (uint i = start; i < end; i++)
+    {
+        float response = saturate(_PathResponses[i]);
+        bool pinned = attachment.attached && i == start;
+        float3 contribution = PG_ClampLength(
+            PG_FiniteOrZero(_PathContributions[i]), _PathMaximumDisplacement) * response;
+        float twist = ResolvedTwist(i, pinned);
+        if (pinned)
+            contribution = 0.0;
+
+        float3 offset;
+        if (_PathDynamic != 0)
+        {
+            float3 force = PG_ClampLength(
+                PG_FiniteOrZero(_PathForces[i]), _PathMaximumForce) * response;
+            float3 previous = _LivePathOffsets[i];
+            float3 velocity = _LivePathVelocities[i];
+            float3 acceleration = force +
+                (contribution - previous) * _PathRestoring -
+                velocity * _PathDamping;
+            velocity = PG_ClampLength(
+                velocity + acceleration * _DeformDeltaTime, _PathMaximumVelocity);
+            offset = PG_ClampLength(
+                previous + velocity * _DeformDeltaTime, _PathMaximumDisplacement);
+            if (pinned)
+            {
+                offset = 0.0;
+                velocity = 0.0;
+            }
+            _LivePathVelocities[i] = velocity;
+        }
+        else
+        {
+            offset = contribution;
+            _LivePathVelocities[i] = 0.0;
+        }
+        _LivePathOffsets[i] = offset;
+        _LivePathPositions[i] = BasePosition(attachment, i) + offset;
+        if (dot(contribution, contribution) > _Epsilon * _Epsilon ||
+            abs(twist) > _Epsilon)
+        {
+            identity = false;
+        }
+    }
+
+    _PathIdentity[pathIndex] = identity ? 1u : 0u;
+    if (identity)
+    {
+        for (uint restIndex = start; restIndex < end; restIndex++)
+        {
+            _LivePathPositions[restIndex] = attachment.attached
+                ? BasePosition(attachment, restIndex)
+                : _RestPathPositions[restIndex];
+            _LivePathTangents[restIndex] = _RestPathTangents[restIndex];
+            _LivePathNormals[restIndex] = _RestPathNormals[restIndex];
+            _LivePathBinormals[restIndex] = _RestPathBinormals[restIndex];
+        }
+        return;
+    }
+
+    // 2. Optional length preservation (follow the leader from the start sample).
+    if (inextensible)
+    {
+        for (uint chain = start + 1; chain < end; chain++)
+        {
+            float restSegment = distance(
+                _RestPathPositions[chain], _RestPathPositions[chain - 1]);
+            float3 fallback = BaseDirection(attachment, _RestPathTangents[chain]);
+            float3 direction = PG_SafeNormalize(
+                _LivePathPositions[chain] - _LivePathPositions[chain - 1],
+                fallback,
+                _Epsilon * _Epsilon);
+            float3 projected = _LivePathPositions[chain - 1] + direction * restSegment;
+            _LivePathPositions[chain] = projected;
+            // Keep live = base + offset: the integrator state in dynamic mode,
+            // and what deformers read as the previous base pose.
+            _LivePathOffsets[chain] = projected - BasePosition(attachment, chain);
+        }
+    }
+
+    // 3. Tangents: central differences, wrapped when closed, clamped when open.
+    for (uint tangentIndex = start; tangentIndex < end; tangentIndex++)
+    {
+        uint previous = tangentIndex == start
+            ? (closed ? end - 1 : start)
+            : tangentIndex - 1;
+        uint next = tangentIndex + 1 >= end
+            ? (closed ? start : end - 1)
+            : tangentIndex + 1;
+        float3 tangent = _LivePathPositions[next] - _LivePathPositions[previous];
+        _LivePathTangents[tangentIndex] = dot(tangent, tangent) > _Epsilon
+            ? normalize(tangent)
+            : BaseDirection(attachment, _RestPathTangents[tangentIndex]);
+    }
+
+    // 4. Transported frames, with per-sample twist.
+    for (uint frameIndex = start; frameIndex < end; frameIndex++)
+    {
+        float3 tangent = _LivePathTangents[frameIndex];
+        float3 reference = frameIndex == start
+            ? BaseDirection(attachment, _RestPathNormals[start])
+            : _LivePathNormals[frameIndex - 1];
+        float3 normal = reference - tangent * dot(reference, tangent);
+        if (dot(normal, normal) <= _Epsilon)
+        {
+            float3 helper = abs(dot(tangent, float3(0.0, 1.0, 0.0))) > 0.95
+                ? float3(1.0, 0.0, 0.0)
+                : float3(0.0, 1.0, 0.0);
+            normal = cross(tangent, helper);
+        }
+        normal = normalize(PG_RotateAroundAxis(
+            normalize(normal), tangent,
+            ResolvedTwist(frameIndex, attachment.attached && frameIndex == start)));
+        _LivePathNormals[frameIndex] = normal;
+        _LivePathBinormals[frameIndex] = normalize(cross(tangent, normal));
+    }
+
+    // 5. Closed seam: distribute the transport mismatch along the loop.
+    if (closed && count > 2)
+    {
+        float3 tangent = _LivePathTangents[start];
+        float3 transported = _LivePathNormals[end - 1] -
+            tangent * dot(_LivePathNormals[end - 1], tangent);
+        if (dot(transported, transported) > _Epsilon)
+        {
+            transported = normalize(transported);
+            float seamAngle = atan2(
+                dot(tangent, cross(transported, _LivePathNormals[start])),
+                dot(transported, _LivePathNormals[start]));
+            for (uint correction = start + 1; correction < end; correction++)
+            {
+                float t = float(correction - start) / float(count - 1);
+                float3 corrected = normalize(PG_RotateAroundAxis(
+                    _LivePathNormals[correction],
+                    _LivePathTangents[correction],
+                    seamAngle * t));
+                _LivePathNormals[correction] = corrected;
+                _LivePathBinormals[correction] = normalize(
+                    cross(_LivePathTangents[correction], corrected));
+            }
+        }
+    }
+}
+
+[numthreads(64, 1, 1)]
+void SkinGeometry(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    uint4 indices = _SkinIndices[vertex];
+    float4 weights = _SkinWeights[vertex];
+    float3 centre = 0.0;
+    float3 tangent = 0.0;
+    float3 normal = 0.0;
+    [unroll]
+    for (uint slot = 0; slot < 4; slot++)
+    {
+        uint sample = indices[slot];
+        float weight = weights[slot];
+        centre += _LivePathPositions[sample] * weight;
+        tangent += _LivePathTangents[sample] * weight;
+        normal += _LivePathNormals[sample] * weight;
+    }
+    tangent = PG_SafeNormalize(tangent, float3(0.0, 0.0, 1.0), 1e-12);
+    normal = PG_SafeNormalize(normal, float3(0.0, 1.0, 0.0), 1e-12);
+    normal = normal - tangent * dot(normal, tangent);
+    float3 helper = abs(tangent.y) > 0.95 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+    normal = PG_SafeNormalize(normal, normalize(cross(tangent, helper)), 1e-12);
+    float3 binormal = normalize(cross(tangent, normal));
+
+    float3 offset = _SkinOffsets[vertex];
+    float3 restNormal = _SkinNormals[vertex];
+    _BasePositions[vertex] = centre +
+        tangent * offset.x + normal * offset.y + binormal * offset.z;
+    _BaseNormals[vertex] = PG_SafeNormalize(
+        tangent * restNormal.x + normal * restNormal.y + binormal * restNormal.z,
+        normal,
+        _Epsilon);
+    _BaseTangents[vertex] = tangent;
+}
+
+[numthreads(64, 1, 1)]
+void ClearVertexOffsets(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex < _VertexCount)
+        _VertexOffsets[vertex] = 0.0;
+}
+
+[numthreads(64, 1, 1)]
+void ComposeVertexPositions(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex < _VertexCount)
+        _FinalPositions[vertex] = _BasePositions[vertex] +
+            PG_FiniteOrZero(_VertexOffsets[vertex]);
+}
+
+[numthreads(64, 1, 1)]
+void RecomputeFinalNormals(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    uint begin = _VertexFaceOffsets[vertex];
+    uint finish = _VertexFaceOffsets[vertex + 1];
+    float3 sum = 0.0;
+    for (uint cursor = begin; cursor < finish; cursor++)
+    {
+        uint3 tri = PG_LoadTriangle(_Indices, _VertexFaces[cursor]);
+        float3 edgeA = _FinalPositions[tri.y] - _FinalPositions[tri.x];
+        float3 edgeB = _FinalPositions[tri.z] - _FinalPositions[tri.x];
+        float3 faceNormal = cross(edgeA, edgeB);
+        float lengthSquared = dot(faceNormal, faceNormal);
+        if (lengthSquared > _Epsilon)
+            sum += faceNormal * rsqrt(lengthSquared);
+    }
+    _FinalNormals[vertex] = dot(sum, sum) > _Epsilon
+        ? normalize(sum)
+        : _BaseNormals[vertex];
+}
+
+[numthreads(64, 1, 1)]
+void PublishGeometry(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    PG_StoreDynamicVertex(
+        _DynamicVertices, vertex, _FinalPositions[vertex], _FinalNormals[vertex]);
+    PG_StoreStaticTangent(_StaticVertices, vertex, float4(_BaseTangents[vertex], 1.0));
+}

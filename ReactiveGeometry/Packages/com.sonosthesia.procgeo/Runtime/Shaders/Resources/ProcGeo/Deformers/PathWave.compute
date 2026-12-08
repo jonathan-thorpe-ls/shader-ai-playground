@@ -1,0 +1,40 @@
+#pragma kernel AddPathWave
+#pragma kernel AddPathWaveForce
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
+float3 _WaveDirection;
+float _WaveAmplitude;
+float _WaveFrequency;
+float _WaveSpeed;
+float _WavePhase;
+
+// Closed paths: _WaveFrequency cycles per loop. Open paths: radians per unit length.
+float3 WaveAt(uint id)
+{
+    PathHeader path = PG_PathOf(id);
+    float arc = _RestPathDistances[id];
+    float spatialPhase = PG_IsClosed(path)
+        ? arc / max(path.restLength, _Epsilon) * _WaveFrequency * PG_TAU
+        : arc * _WaveFrequency;
+    float phase = _WavePhase + _DeformTime * _WaveSpeed - spatialPhase;
+    return _WaveDirection * (sin(phase) * _WaveAmplitude *
+        PG_SpatialFalloff(_RestPathPositions[id]));
+}
+
+[numthreads(64, 1, 1)]
+void AddPathWave(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id < _PathSampleCount)
+        _PathContributions[id] += WaveAt(id);
+}
+
+[numthreads(64, 1, 1)]
+void AddPathWaveForce(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id < _PathSampleCount)
+        _PathForces[id] += WaveAt(id);
+}

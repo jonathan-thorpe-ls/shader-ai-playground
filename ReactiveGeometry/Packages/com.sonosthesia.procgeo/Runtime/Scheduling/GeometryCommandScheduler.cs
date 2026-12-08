@@ -34,6 +34,17 @@ namespace Sonosthesia.ProcGeo
             HasCommands = false;
         }
 
+        /// <summary>
+        /// Returns the command buffer for direct recording and marks it pending.
+        /// Allocation-free alternative to <see cref="Record"/> for per-frame work.
+        /// </summary>
+        public CommandBuffer BeginRecording()
+        {
+            CommandBuffer command = Command;
+            HasCommands = true;
+            return command;
+        }
+
         public void Record(Action<CommandBuffer> record)
         {
             if (record == null) throw new ArgumentNullException(nameof(record));

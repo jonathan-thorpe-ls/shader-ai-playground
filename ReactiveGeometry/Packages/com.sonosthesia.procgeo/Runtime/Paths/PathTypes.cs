@@ -1,8 +1,10 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
+    /// <summary>Single-path data emitted by tube generators (Phase 5 binding form).</summary>
     public sealed class PathGeometryData
     {
         public PathGeometryData(
@@ -55,88 +57,238 @@ namespace Sonosthesia.ProcGeo
         public Vector2[] CrossSectionPositions { get; }
     }
 
-    public readonly struct PathHeader
+    /// <summary>
+    /// A compute kernel in a Resources shader, loaded on first use and cached.
+    /// </summary>
+    public sealed class ComputeKernelReference
     {
-        public readonly uint SampleCount;
-        public readonly uint Closed;
-        public readonly float RestLength;
-        public readonly float Reserved;
+        private readonly string _resourcePath;
+        private readonly string _kernelName;
+        private ComputeShader _shader;
+        private int _kernel = -1;
 
-        public PathHeader(uint sampleCount, bool closed, float restLength)
+        public ComputeKernelReference(string resourcePath, string kernelName)
         {
-            SampleCount = sampleCount;
-            Closed = closed ? 1u : 0u;
-            RestLength = restLength;
-            Reserved = 0f;
+            _resourcePath = resourcePath;
+            _kernelName = kernelName;
+        }
+
+        public ComputeShader Shader
+        {
+            get
+            {
+                if (_shader == null)
+                {
+                    _shader = Resources.Load<ComputeShader>(_resourcePath) ??
+                        throw new InvalidOperationException($"{_resourcePath}.compute was not found.");
+                    _kernel = _shader.FindKernel(_kernelName);
+                }
+                return _shader;
+            }
+        }
+
+        public int Kernel
+        {
+            get
+            {
+                if (_shader == null)
+                    _ = Shader;
+                return _kernel;
+            }
         }
     }
 
+    /// <summary>Binds a <see cref="SpatialSourceParameters"/> to SpatialFalloff.hlsl.</summary>
+    public static class SpatialSourceBinding
+    {
+        private static readonly int SourceCenter = UnityEngine.Shader.PropertyToID("_SourceCenter");
+        private static readonly int InnerRadius = UnityEngine.Shader.PropertyToID("_InnerRadius");
+        private static readonly int OuterRadius = UnityEngine.Shader.PropertyToID("_OuterRadius");
+        private static readonly int SourceWeight = UnityEngine.Shader.PropertyToID("_SourceWeight");
+        private static readonly int FalloffMode = UnityEngine.Shader.PropertyToID("_FalloffMode");
+        private static readonly int SourceEnabled = UnityEngine.Shader.PropertyToID("_SourceEnabled");
+
+        /// <summary>Binds a source whose localCenter is already in geometry local space.</summary>
+        public static void Bind(
+            CommandBuffer command,
+            ComputeShader shader,
+            in SpatialSourceParameters source)
+        {
+            bool enabled = source.enabled && source.outerRadius > 0f && source.weight != 0f;
+            command.SetComputeIntParam(shader, SourceEnabled, enabled ? 1 : 0);
+            command.SetComputeVectorParam(shader, SourceCenter, source.localCenter);
+            command.SetComputeFloatParam(shader, InnerRadius, Mathf.Max(0f, source.innerRadius));
+            command.SetComputeFloatParam(
+                shader, OuterRadius, Mathf.Max(source.outerRadius, source.innerRadius));
+            command.SetComputeFloatParam(shader, SourceWeight, source.weight);
+            command.SetComputeIntParam(shader, FalloffMode, (int)source.falloff);
+        }
+
+        public static void BindUniform(CommandBuffer command, ComputeShader shader)
+        {
+            command.SetComputeIntParam(shader, SourceEnabled, 0);
+            command.SetComputeFloatParam(shader, SourceWeight, 1f);
+        }
+    }
+
+    /// <summary>Shader property IDs shared by the path pipeline and its deformers.</summary>
+    public static class PathShaderIds
+    {
+        public static readonly int PathHeaders = Shader.PropertyToID("_PathHeaders");
+        public static readonly int PathIds = Shader.PropertyToID("_PathIds");
+        public static readonly int RestPathPositions = Shader.PropertyToID("_RestPathPositions");
+        public static readonly int RestPathDistances = Shader.PropertyToID("_RestPathDistances");
+        public static readonly int RestPathTangents = Shader.PropertyToID("_RestPathTangents");
+        public static readonly int RestPathNormals = Shader.PropertyToID("_RestPathNormals");
+        public static readonly int RestPathBinormals = Shader.PropertyToID("_RestPathBinormals");
+        public static readonly int PathResponses = Shader.PropertyToID("_PathResponses");
+        public static readonly int PathContributions = Shader.PropertyToID("_PathContributions");
+        public static readonly int PathTwists = Shader.PropertyToID("_PathTwists");
+        public static readonly int PathForces = Shader.PropertyToID("_PathForces");
+        public static readonly int LivePathPositions = Shader.PropertyToID("_LivePathPositions");
+        public static readonly int LivePathTangents = Shader.PropertyToID("_LivePathTangents");
+        public static readonly int LivePathNormals = Shader.PropertyToID("_LivePathNormals");
+        public static readonly int LivePathBinormals = Shader.PropertyToID("_LivePathBinormals");
+        public static readonly int LivePathOffsets = Shader.PropertyToID("_LivePathOffsets");
+        public static readonly int LivePathVelocities = Shader.PropertyToID("_LivePathVelocities");
+        public static readonly int PathIdentity = Shader.PropertyToID("_PathIdentity");
+        public static readonly int PathSampleCount = Shader.PropertyToID("_PathSampleCount");
+        public static readonly int PathCount = Shader.PropertyToID("_PathCount");
+        public static readonly int Time = Shader.PropertyToID("_DeformTime");
+        public static readonly int DeltaTime = Shader.PropertyToID("_DeformDeltaTime");
+        public static readonly int Epsilon = Shader.PropertyToID("_Epsilon");
+
+        public static readonly int VertexCount = Shader.PropertyToID("_VertexCount");
+        public static readonly int BasePositions = Shader.PropertyToID("_BasePositions");
+        public static readonly int BaseNormals = Shader.PropertyToID("_BaseNormals");
+        public static readonly int BaseTangents = Shader.PropertyToID("_BaseTangents");
+        public static readonly int VertexOffsets = Shader.PropertyToID("_VertexOffsets");
+    }
+
+    /// <summary>
+    /// What a path deformer sees: the path set, its contribution buffers and the clock.
+    /// Deformers dispatch one thread per sample and bind inputs with <see cref="BindInputs"/>.
+    /// </summary>
     public readonly struct PathDeformerContext
     {
         public PathDeformerContext(
-            PathResource path,
+            PathSetResource paths,
             PathDeformationBuffers buffers,
-            ComputeShader shader,
             float deltaTime,
             float time)
         {
-            Path = path;
+            Paths = paths;
             Buffers = buffers;
-            Shader = shader;
             DeltaTime = deltaTime;
             Time = time;
-            ThreadGroups = (path.SampleCount + 63) / 64;
+            SampleThreadGroups = (paths.SampleCount + 63) / 64;
         }
 
-        public PathResource Path { get; }
+        public PathSetResource Paths { get; }
         public PathDeformationBuffers Buffers { get; }
-        public ComputeShader Shader { get; }
         public float DeltaTime { get; }
         public float Time { get; }
-        public int ThreadGroups { get; }
+        public int SampleThreadGroups { get; }
+
+        /// <summary>Binds the PathSet.hlsl inputs and outputs for a deformer kernel.</summary>
+        public void BindInputs(CommandBuffer command, ComputeShader shader, int kernel)
+        {
+            command.SetComputeIntParam(shader, PathShaderIds.PathSampleCount, Paths.SampleCount);
+            command.SetComputeIntParam(shader, PathShaderIds.PathCount, Paths.PathCount);
+            command.SetComputeFloatParam(shader, PathShaderIds.Time, Time);
+            command.SetComputeFloatParam(shader, PathShaderIds.DeltaTime, DeltaTime);
+            command.SetComputeFloatParam(shader, PathShaderIds.Epsilon, 1e-6f);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathHeaders, Paths.Headers);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathIds, Paths.PathIds);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathPositions, Paths.RestPositions);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathDistances, Paths.RestDistances);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathTangents, Paths.RestTangents);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathNormals, Paths.RestNormals);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.RestPathBinormals, Paths.RestBinormals);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathContributions, Buffers.PathContributions);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathTwists, Buffers.PathTwists);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.PathForces, Buffers.PathForces);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.LivePathPositions, Paths.LivePositions);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.LivePathOffsets, Paths.LiveOffsets);
+        }
+
+        public void Dispatch(CommandBuffer command, ComputeShader shader, int kernel) =>
+            command.DispatchCompute(shader, kernel, SampleThreadGroups, 1, 1);
     }
 
+    /// <summary>
+    /// What a vertex deformer sees: the path-skinned base pose and the vertex offset buffer.
+    /// </summary>
     public readonly struct VertexDeformerContext
     {
         public VertexDeformerContext(
             GeometryResource geometry,
-            PathResource path,
+            PathSetResource paths,
             PathDeformationBuffers buffers,
-            ComputeShader shader,
             float deltaTime,
             float time)
         {
             Geometry = geometry;
-            Path = path;
+            Paths = paths;
             Buffers = buffers;
-            Shader = shader;
             DeltaTime = deltaTime;
             Time = time;
-            ThreadGroups = (geometry.Layout.VertexCount + 63) / 64;
+            VertexThreadGroups = (geometry.Layout.VertexCount + 63) / 64;
         }
 
         public GeometryResource Geometry { get; }
-        public PathResource Path { get; }
+        public PathSetResource Paths { get; }
         public PathDeformationBuffers Buffers { get; }
-        public ComputeShader Shader { get; }
         public float DeltaTime { get; }
         public float Time { get; }
-        public int ThreadGroups { get; }
+        public int VertexThreadGroups { get; }
+
+        /// <summary>Binds the VertexDeformer.hlsl inputs and outputs for a deformer kernel.</summary>
+        public void BindInputs(CommandBuffer command, ComputeShader shader, int kernel)
+        {
+            command.SetComputeIntParam(shader, PathShaderIds.VertexCount, Geometry.Layout.VertexCount);
+            command.SetComputeFloatParam(shader, PathShaderIds.Time, Time);
+            command.SetComputeFloatParam(shader, PathShaderIds.DeltaTime, DeltaTime);
+            command.SetComputeFloatParam(shader, PathShaderIds.Epsilon, 1e-6f);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BasePositions, Buffers.BasePositions);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BaseNormals, Buffers.BaseNormals);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BaseTangents, Buffers.BaseTangents);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
+        }
+
+        public void Dispatch(CommandBuffer command, ComputeShader shader, int kernel) =>
+            command.DispatchCompute(shader, kernel, VertexThreadGroups, 1, 1);
     }
 
+    /// <summary>
+    /// Adds a bounded contribution to path samples before hierarchy resolution and frame
+    /// reconstruction. Works on any path set: single tubes, cables and branch graphs.
+    /// </summary>
     public interface IPathDeformer
     {
         bool Enabled { get; }
-        void Record(UnityEngine.Rendering.CommandBuffer command, PathDeformerContext context);
+        /// <summary>True when the deformer writes forces for the dynamic path integrator.</summary>
+        bool IsDynamic { get; }
+        void Record(CommandBuffer command, in PathDeformerContext context);
     }
 
-    public interface IDynamicPathDeformer : IPathDeformer
-    {
-    }
-
+    /// <summary>Adds a bounded offset to vertices after path skinning.</summary>
     public interface IVertexDeformer
     {
         bool Enabled { get; }
-        void Record(UnityEngine.Rendering.CommandBuffer command, VertexDeformerContext context);
+        void Record(CommandBuffer command, in VertexDeformerContext context);
+    }
+
+    /// <summary>A component that runs a path pipeline and accepts deformer registrations.</summary>
+    public interface IPathDeformerHost
+    {
+        Transform transform { get; }
+        void RegisterPathDeformer(IPathDeformer deformer);
+        void UnregisterPathDeformer(IPathDeformer deformer);
+        void RegisterVertexDeformer(IVertexDeformer deformer);
+        void UnregisterVertexDeformer(IVertexDeformer deformer);
+        void ResetPathDeformation();
+        /// <summary>Re-registers deformer components found on the host's GameObject.</summary>
+        void RefreshDeformers();
     }
 }

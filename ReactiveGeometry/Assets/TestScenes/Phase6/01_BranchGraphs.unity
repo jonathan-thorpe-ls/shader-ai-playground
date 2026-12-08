@@ -426,37 +426,70 @@ MonoBehaviour:
   m_GameObject: {fileID: 1074517495}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3b0deee789642184d920cd392c3a488c, type: 3}
+  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralBranchRenderer
-  settings:
-    maximumDepth: 2
-    branchesPerNode: 4
-    initialLength: 2.2
-    lengthScale: 0.72
-    initialRadius: 0.22
-    radiusScale: 0.66
-    branchAngle: 28
-    azimuthSpread: 120
-    lengthVariation: 0.12
-    radiusVariation: 0.06
-    upwardBias: 0.15
-    minimumSamples: 3
-    samplesPerUnitLength: 5
-    maximumSamplesPerBranch: 24
-    meshCellSize: 0.07
-    meshSmoothingRadius: 0.12
-    maximumBranches: 64
-    maximumPathSamples: 512
-    tipInfluenceStart: 0.25
-    depthResponse: 0.55
-    radiusExponent: 0.75
-    baseFlexibility: 0.95
-    seed: 104729
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
+  generator:
+    rid: 8227577520325132386
   autoGenerate: 0
-  deformationEnabled: 1
   color: {r: 0.2, g: 0.55, b: 0.32, a: 1}
-  drawRestGraph: 0
+  simulationEnabled: 1
+  simulationParameters:
+    fixedDeltaTime: 0.016666668
+    maximumSubsteps: 4
+    maximumCatchUpTime: 0.25
+    stiffness: 90
+    restoringStiffness: 12
+    damping: 2.5
+    maximumVelocity: 12
+    maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
+    paused: 0
+  fieldSettings:
+    fieldsEnabled: 0
+    pulseEnabled: 1
+    directionalEnabled: 0
+    graphSourceVertex: 0
+    pulseAmplitude: 24
+    pulseWidth: 0.16
+    pulseFrequency: 0.65
+    directionalStrength: 0
+    directionalDirection: {x: 0, y: 1, z: 0}
+    pulseWeight: 1
+    directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132386
+      type: {class: BranchTreeGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        settings:
+          maximumDepth: 2
+          branchesPerNode: 4
+          initialLength: 2.2
+          lengthScale: 0.72
+          initialRadius: 0.22
+          radiusScale: 0.66
+          branchAngle: 28
+          azimuthSpread: 180
+          lengthVariation: 0.12
+          radiusVariation: 0.06
+          upwardBias: 0.15
+          minimumSamples: 3
+          samplesPerUnitLength: 5
+          maximumSamplesPerBranch: 24
+          meshCellSize: 0.07
+          meshSmoothingRadius: 0.12
+          maximumBranches: 64
+          maximumPathSamples: 512
+          tipInfluenceStart: 0.25
+          depthResponse: 0.55
+          radiusExponent: 0.75
+          baseFlexibility: 0.95
+          seed: 104729
+        preserveBranchLength: 1
 --- !u!114 &1074517497
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -468,7 +501,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a1c1645e054e3ed47b3cce1cf402e70a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.BranchGraphDebugOverlay
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.PathDebugOverlay
   restColor: {r: 0.18, g: 0.95, b: 0.82, a: 0.9}
   liveColor: {r: 1, g: 0.72, b: 0.15, a: 0.9}
   pointSize: 0.035

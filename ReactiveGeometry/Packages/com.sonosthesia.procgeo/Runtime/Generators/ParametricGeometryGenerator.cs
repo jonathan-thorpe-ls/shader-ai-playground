@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -60,135 +59,36 @@ namespace Sonosthesia.ProcGeo
         };
     }
 
-    public sealed class ParametricGeometryGenerator : IGeometryGenerator
+    public sealed class ParametricGeometryGenerator : CpuGeometryGenerator
     {
         private readonly ParametricGeometryType _type;
         private readonly ParametricGeometrySettings _settings;
-        private readonly ComputeShader _shader;
-        private readonly GraphicsBuffer _positions;
-        private readonly GraphicsBuffer _normals;
-        private readonly GraphicsBuffer _tangents;
-        private readonly GraphicsBuffer _coords;
-        private readonly GraphicsBuffer _triangles;
-        private readonly GraphicsBuffer _regions;
         private readonly GeometryPlanData _data;
-        private readonly int _verticesKernel;
-        private readonly int _attributesKernel;
-        private readonly int _topologyKernel;
-        private readonly int _headerKernel;
-        private bool _disposed;
+        private readonly CpuGeometryData _geometry;
 
         public ParametricGeometryGenerator(
             ParametricGeometryType type,
-            ParametricGeometrySettings settings,
-            ComputeShader shader = null)
+            ParametricGeometrySettings settings)
         {
             _type = type;
             _settings = Validate(settings);
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/ParametricCopy")
-                    ?? throw new InvalidOperationException(
-                        "ProcGeo/ParametricCopy.compute was not found.");
-            _verticesKernel = _shader.FindKernel("CopyParametricVertices");
-            _attributesKernel = _shader.FindKernel("CopyParametricAttributes");
-            _topologyKernel = _shader.FindKernel("CopyParametricTopology");
-            _headerKernel = _shader.FindKernel("CopyParametricHeader");
             _data = Build(type, _settings);
-            _positions = Create(_data.Positions, "Parametric.Positions", this);
-            _normals = Create(_data.Normals, "Parametric.Normals", this);
-            _tangents = Create(_data.Tangents, "Parametric.Tangents", this);
-            _coords = Create(_data.Coordinates, "Parametric.Coordinates", this);
-            _triangles = Create(_data.Triangles, "Parametric.Triangles", this);
-            _regions = Create(_data.Regions, "Parametric.Regions", this);
-        }
-
-        public GeometryLayout Plan()
-        {
-            AttributeDescriptor[] attributes =
-            {
-                new(AttributeIds.RestPosition, AttributeDomain.Vertex, AttributeFormat.Float3),
-                new(AttributeIds.RestNormal, AttributeDomain.Vertex, AttributeFormat.Float3),
-                new(AttributeIds.Mass, AttributeDomain.Vertex, AttributeFormat.Float),
-                new(AttributeIds.RestTangent, AttributeDomain.Vertex, AttributeFormat.Float4),
-                new(AttributeIds.LocalCoord, AttributeDomain.Vertex, AttributeFormat.Float2),
-                new(AttributeIds.RegionId, AttributeDomain.Primitive, AttributeFormat.UInt,
-                    AttributeInterpolation.Flat),
-                new(AttributeIds.BoundaryWeight, AttributeDomain.Vertex, AttributeFormat.Float),
-                new(AttributeIds.NeighbourCount, AttributeDomain.Vertex, AttributeFormat.UInt,
-                    AttributeInterpolation.Flat),
-                new(AttributeIds.Curvature, AttributeDomain.Vertex, AttributeFormat.Float),
-                new(AttributeIds.EdgeRestLength, AttributeDomain.Edge, AttributeFormat.Float),
-                new(AttributeIds.DeformationWeight, AttributeDomain.Vertex, AttributeFormat.Float)
-            };
-            return new GeometryLayout(
-                $"Parametric_{_type}",
-                PrimitiveTopology.Triangles,
-                _data.Positions.Length,
-                _data.Triangles.Length,
+            _geometry = new CpuGeometryData(
+                $"Parametric_{type}",
+                _data.Positions,
+                _data.Normals,
+                _data.Tangents,
+                _data.Coordinates,
+                _data.Triangles,
+                _data.Regions,
                 _data.EdgeCount,
                 _data.RegionCount,
                 Mathf.Max(1, _data.MaxDegree * 2),
-                attributes);
+                _data.Bounds,
+                IsClosed(type));
         }
 
-        public void Record(CommandBuffer command, GeometryResource resource)
-        {
-            if (_disposed) throw new ObjectDisposedException(nameof(ParametricGeometryGenerator));
-            if (command == null) throw new ArgumentNullException(nameof(command));
-            if (resource == null) throw new ArgumentNullException(nameof(resource));
-            if (resource.Layout.VertexCount != _data.Positions.Length ||
-                resource.Layout.PrimitiveCount != _data.Triangles.Length)
-                throw new ArgumentException(
-                    "The target resource does not match this generator.", nameof(resource));
-
-            command.SetComputeIntParam(_shader, "_VertexCount", _data.Positions.Length);
-            command.SetComputeIntParam(_shader, "_PrimitiveCount", _data.Triangles.Length);
-            command.SetComputeIntParam(_shader, "_EdgeCount", _data.EdgeCount);
-            command.SetComputeIntParam(_shader, "_RegionCount", _data.RegionCount);
-            command.SetComputeVectorParam(_shader, "_BoundsMin", _data.Bounds.min);
-            command.SetComputeVectorParam(_shader, "_BoundsMax", _data.Bounds.max);
-            command.SetComputeIntParam(_shader, "_Closed", IsClosed(_type) ? 1 : 0);
-            Set(_verticesKernel, "_SourcePositions", _positions);
-            Set(_verticesKernel, "_SourceNormals", _normals);
-            Set(_verticesKernel, "_SourceTangents", _tangents);
-            Set(_verticesKernel, "_SourceCoordinates", _coords);
-            Set(_verticesKernel, "_DynamicVertices", resource.Live.DynamicVertices);
-            Set(_verticesKernel, "_StaticVertices", resource.StaticVertices);
-            Bind(_verticesKernel, AttributeIds.RestPosition, "_RestPositions");
-            Bind(_verticesKernel, AttributeIds.RestNormal, "_RestNormals");
-            Bind(_verticesKernel, AttributeIds.RestTangent, "_RestTangents");
-            Bind(_verticesKernel, AttributeIds.LocalCoord, "_LocalCoordinates");
-            command.DispatchCompute(
-                _shader, _verticesKernel,
-                (_data.Positions.Length + 63) / 64, 1, 1);
-
-            Bind(_attributesKernel, AttributeIds.Mass, "_Masses");
-            Bind(_attributesKernel, AttributeIds.DeformationWeight, "_DeformationWeights");
-            command.DispatchCompute(
-                _shader, _attributesKernel,
-                (_data.Positions.Length + 63) / 64,
-                1, 1);
-
-            Set(_topologyKernel, "_SourceTriangles", _triangles);
-            Set(_topologyKernel, "_SourceRegions", _regions);
-            Set(_topologyKernel, "_Indices", resource.Indices);
-            Bind(_topologyKernel, AttributeIds.RegionId, "_RegionIds");
-            command.DispatchCompute(
-                _shader, _topologyKernel,
-                (_data.Triangles.Length + 63) / 64, 1, 1);
-
-            Set(_headerKernel, "_Header", resource.Header);
-            Set(_headerKernel, "_DrawArgs", resource.DrawArgs);
-            command.DispatchCompute(_shader, _headerKernel, 1, 1, 1);
-            resource.MarkUpdated(_data.Bounds);
-
-            void Set(int kernel, string name, GraphicsBuffer buffer) =>
-                command.SetComputeBufferParam(_shader, kernel, name, buffer);
-            void Bind(int kernel, AttributeId id, string name) =>
-                command.SetComputeBufferParam(
-                    _shader, kernel, name, resource.Attributes.Require(id).Buffer);
-        }
+        public override CpuGeometryData Geometry => _geometry;
 
         public int VertexCount => _data.Positions.Length;
         public int PrimitiveCount => _data.Triangles.Length;
@@ -214,18 +114,6 @@ namespace Sonosthesia.ProcGeo
                 _data.VertexPathIndices,
                 _data.VertexPathBlends,
                 _data.CrossSectionPositions);
-        }
-
-        public void Dispose()
-        {
-            if (_disposed) return;
-            _disposed = true;
-            Release(_positions);
-            Release(_normals);
-            Release(_tangents);
-            Release(_coords);
-            Release(_triangles);
-            Release(_regions);
         }
 
         private static ParametricGeometrySettings Validate(ParametricGeometrySettings settings)
@@ -622,7 +510,7 @@ namespace Sonosthesia.ProcGeo
                 ring * Mathf.Sin(pAngle));
         }
 
-        private static bool IsTube(ParametricGeometryType type) =>
+        public static bool IsTube(ParametricGeometryType type) =>
             type is ParametricGeometryType.LineTube or
             ParametricGeometryType.CircleTube or
                 ParametricGeometryType.HelixTube or
@@ -649,25 +537,6 @@ namespace Sonosthesia.ProcGeo
             foreach (Vector3 position in positions)
                 result.Encapsulate(position);
             return result;
-        }
-
-        private static GraphicsBuffer Create<T>(T[] values, string name, object owner)
-            where T : struct
-        {
-            GraphicsBuffer buffer = new(
-                GraphicsBuffer.Target.Structured,
-                values.Length,
-                System.Runtime.InteropServices.Marshal.SizeOf<T>());
-            buffer.SetData(values);
-            GpuBufferRegistry.Register(buffer, name, owner);
-            return buffer;
-        }
-
-        private static void Release(GraphicsBuffer buffer)
-        {
-            if (buffer == null) return;
-            GpuBufferRegistry.Unregister(buffer);
-            buffer.Release();
         }
 
         private readonly struct Frame

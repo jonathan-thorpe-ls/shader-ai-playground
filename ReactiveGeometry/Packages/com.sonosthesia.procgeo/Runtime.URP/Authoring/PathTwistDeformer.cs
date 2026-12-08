@@ -1,42 +1,43 @@
+using Sonosthesia.Signals;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo
 {
+    /// <summary>Twists path frames about their tangent, masked along each path.</summary>
     [DisallowMultipleComponent]
-    public sealed class PathTwistDeformer : SpatialDeformerComponent, IPathDeformer
+    public sealed class PathTwistDeformer : PathDeformerComponent
     {
-        [SerializeField] private bool deformationEnabled = true;
         [SerializeField, Range(-360f, 360f)] private float angle = 45f;
         [SerializeField, Range(0f, 1f)] private float falloffStart;
         [SerializeField, Range(0f, 1f)] private float falloffEnd = 1f;
 
-        bool IPathDeformer.Enabled => isActiveAndEnabled && deformationEnabled;
+        private readonly PathTwistOperation _operation = new();
 
-        public void Record(CommandBuffer command, PathDeformerContext context)
+        public float Angle
         {
-            int kernel = context.Shader.FindKernel("AddPathTwist");
-            BindSpatialSource(command, context.Shader);
-            command.SetComputeFloatParam(
-                context.Shader, "_Twist", angle * Mathf.Deg2Rad);
-            command.SetComputeFloatParam(
-                context.Shader, "_TwistMaskStart", Mathf.Clamp01(falloffStart));
-            command.SetComputeFloatParam(
-                context.Shader, "_TwistMaskEnd",
-                Mathf.Clamp(falloffEnd, Mathf.Clamp01(falloffStart), 1f));
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_RestPathPositions",
-                context.Path.RestPositions);
-            command.SetComputeBufferParam(
-                context.Shader, kernel, "_PathTwists", context.Buffers.PathTwists);
-            command.DispatchCompute(
-                context.Shader, kernel, context.ThreadGroups, 1, 1);
+            get => angle;
+            set => angle = value;
         }
 
-        protected override void RegisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.RegisterPathDeformer(this);
-        protected override void UnregisterWith(ProceduralMeshRenderer renderer) =>
-            renderer.UnregisterPathDeformer(this);
+        private const int AngleSlot = 0, FalloffStartSlot = 1, FalloffEndSlot = 2;
+        private static readonly ControlSlotDefinition[] Slots =
+        {
+            FloatSlot("pathTwist", "angle"),
+            FloatSlot("pathTwist", "falloffStart"),
+            FloatSlot("pathTwist", "falloffEnd"),
+        };
+
+        protected override ControlSlotDefinition[] ControlSlots => Slots;
+
+        protected override PathDeformerOperation Operation => _operation;
+
+        protected override void Configure(IPathDeformerHost host)
+        {
+            _operation.AngleRadians = Controlled(AngleSlot, angle) * Mathf.Deg2Rad;
+            _operation.MaskStart = Mathf.Clamp01(Controlled(FalloffStartSlot, falloffStart));
+            _operation.MaskEnd = Mathf.Clamp01(Controlled(FalloffEndSlot, falloffEnd));
+        }
+
         private void OnDrawGizmosSelected() => DrawSpatialGizmos(Color.cyan);
     }
 }

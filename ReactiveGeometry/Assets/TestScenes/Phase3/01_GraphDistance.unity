@@ -389,7 +389,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c32a1a0bf8f28a428d0a2deb95952b5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.GeometryDebugOverlay
-  lineWidth: 0.008
 --- !u!114 &1536010097
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -402,8 +401,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
+  generator:
+    rid: 8227577520325132371
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -415,6 +415,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -428,6 +429,16 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132371
+      type: {class: IcosphereGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        frequency: 4
+        radius: 1
 --- !u!23 &1536010098
 MeshRenderer:
   m_ObjectHideFlags: 0

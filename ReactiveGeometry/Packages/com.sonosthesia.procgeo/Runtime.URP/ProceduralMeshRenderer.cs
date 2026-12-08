@@ -1,31 +1,39 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
-using UnityEngine.Rendering;
+using UnityEngine.Serialization;
 
 namespace Sonosthesia.ProcGeo
 {
+    /// <summary>
+    /// The single procedural geometry host. What it generates comes from serialized
+    /// <see cref="GeometryGeneratorSettings"/> (icosphere, parametric surface or tube,
+    /// branch tree). Stages are allocated from what the generated geometry needs:
+    /// path-bound geometry (tubes, branch trees) gets the path deformation pipeline;
+    /// other geometry gets the neighbour simulation and fields when simulation is enabled.
+    /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
-    public sealed class ProceduralMeshRenderer : MonoBehaviour
+    public sealed class ProceduralMeshRenderer : MonoBehaviour, IPathDeformerHost
     {
-        [SerializeField, Min(1)] private int frequency = 4;
-        [SerializeField, Min(0.001f)] private float radius = 1f;
-        [SerializeField] private GeneratorKind generatorKind = GeneratorKind.Icosphere;
+        [SerializeReference] private GeometryGeneratorSettings generator = new IcosphereGeneratorSettings();
         [SerializeField] private bool autoGenerate;
-        [SerializeField] private ParametricGeometryType parametricType =
-            ParametricGeometryType.Plane;
-        [SerializeField] private ParametricGeometrySettings parametricSettings =
-            ParametricGeometrySettings.Default;
         [SerializeField] private Color color = new(0.2f, 0.6f, 1f, 1f);
-        [SerializeField] private bool simulationEnabled = true;
+        [SerializeField, Tooltip("Run the neighbour simulation on geometry that is not path-bound.")]
+        private bool simulationEnabled = true;
         [SerializeField] private SimulationParameters simulationParameters = SimulationParameters.Nominal;
         [SerializeField] private GeometryFieldSettings fieldSettings = GeometryFieldSettings.Default;
+        [SerializeField, FormerlySerializedAs("deformationEnabled"),
+         Tooltip("Run path and vertex deformers on path-bound geometry (tubes, branch trees).")]
+        private bool pathDeformationEnabled = true;
+        [SerializeField, FormerlySerializedAs("drawRestGraph"),
+         Tooltip("Draw the rest paths as gizmos when selected.")]
+        private bool drawRestPaths;
 
         private GeometryResource _resource;
         private IGeometryGenerator _generator;
+        private GeometryGeneratorSettings _generatedSettings;
         private GeometryCommandScheduler _scheduler;
         private NeighbourSimulation _simulation;
         private FieldAccumulator _fields;
@@ -39,27 +47,45 @@ namespace Sonosthesia.ProcGeo
         private bool _pendingRegeneration;
         private string _parameterWarning;
         private SimulationParameters _validatedParameters;
-        private GeneratorConfiguration _generatedConfiguration;
         private Bounds _restBounds;
         private readonly List<IGeometryField> _externalFields = new();
         private readonly List<IPathDeformer> _pathDeformers = new();
         private readonly List<IVertexDeformer> _vertexDeformers = new();
         private float _simulationTime;
+        private float _pathTime;
+        private string _generationError;
 
         public int VertexCount => _resource?.Layout.VertexCount ?? 0;
         public int TriangleCount => _resource?.Layout.PrimitiveCount ?? 0;
-        public int Frequency => frequency;
-        public float Radius => radius;
+        /// <summary>The serialized generator settings. Change them through <see cref="SetGeneratorSettings"/>.</summary>
+        public GeometryGeneratorSettings GeneratorSettings => generator ??= new IcosphereGeneratorSettings();
+        /// <summary>The generator of the current geometry, or <c>null</c> before generation.</summary>
+        public IGeometryGenerator Generator => _generator;
+        public int Frequency => (generator as IcosphereGeneratorSettings)?.frequency ?? 0;
+        public float Radius => (generator as IcosphereGeneratorSettings)?.radius ?? 0f;
+        public BranchGraphPlan BranchPlan => (_generator as BranchGeometryGenerator)?.GraphPlan;
+        public int BranchCount => BranchPlan?.BranchCount ?? 0;
+        /// <summary>Rest path set of path-bound geometry, or <c>null</c>.</summary>
+        public PathSetData PathData => _pathDeformation?.Paths.Data;
+        public int PathSampleCount => PathData?.SampleCount ?? 0;
+        public bool PathDeformationEnabled
+        {
+            get => pathDeformationEnabled;
+            set => pathDeformationEnabled = value;
+        }
         public GeometryResource Resource => _resource;
         public NeighbourSimulation Simulation => _simulation;
         public SimulationParameters Parameters => _validatedParameters;
         public string ParameterWarning => _parameterWarning;
         public GeometryFieldSettings FieldSettings => fieldSettings;
-        public GeneratorKind SelectedGeneratorKind => generatorKind;
-        public ParametricGeometryType ParametricType => parametricType;
         public int LastSimulationStepCount => _simulationScheduler?.LastStepCount ?? 0;
         public float LastDroppedSimulationTime => _simulationScheduler?.LastDroppedTime ?? 0f;
         public float SimulationTime => _simulationTime;
+        /// <summary>
+        /// Clock passed to path and vertex deformers: advanced by the host, reset with the
+        /// path base pose and on regeneration. Deformers never read <c>Time.*</c>.
+        /// </summary>
+        public float PathDeformationTime => _pathTime;
         public bool SimulationEnabled
         {
             get => simulationEnabled;
@@ -72,26 +98,37 @@ namespace Sonosthesia.ProcGeo
             }
         }
         public bool IsGenerated => _resource != null && _resource.Version > 0;
+        /// <summary>Why the last generation failed, or <c>null</c> after a successful one.</summary>
+        public string GenerationError => _generationError;
         public PathDeformationPipeline PathDeformation => _pathDeformation;
 
-        public void SetIcosphereSettings(int newFrequency, float newRadius)
+        /// <summary>Replaces the generator settings and regenerates when enabled.</summary>
+        public void SetGeneratorSettings(GeometryGeneratorSettings value)
         {
-            generatorKind = GeneratorKind.Icosphere;
-            frequency = Mathf.Max(1, newFrequency);
-            radius = Mathf.Max(0.001f, newRadius);
+            generator = value ?? throw new ArgumentNullException(nameof(value));
+            generator.Validate();
             if (isActiveAndEnabled)
                 Generate();
         }
 
+        public void SetIcosphereSettings(int newFrequency, float newRadius) =>
+            SetGeneratorSettings(new IcosphereGeneratorSettings(newFrequency, newRadius));
+
         public void SetParametricSettings(
             ParametricGeometryType type,
-            ParametricGeometrySettings settings)
+            ParametricGeometrySettings parametric) =>
+            SetGeneratorSettings(new ParametricGeneratorSettings(type, parametric));
+
+        public void SetBranchSettings(
+            BranchGenerationSettings branch,
+            bool preserveLength = true) =>
+            SetGeneratorSettings(new BranchTreeGeneratorSettings(branch, preserveLength));
+
+        public void SetColor(Color value)
         {
-            generatorKind = GeneratorKind.Parametric;
-            parametricType = type;
-            parametricSettings = settings;
-            if (isActiveAndEnabled)
-                Generate();
+            color = value;
+            if (_material != null && _material.HasProperty("_BaseColor"))
+                _material.SetColor("_BaseColor", value);
         }
 
         private void Awake()
@@ -110,13 +147,14 @@ namespace Sonosthesia.ProcGeo
 
         private void OnValidate()
         {
-            frequency = Mathf.Max(1, frequency);
-            radius = Mathf.Max(0.001f, radius);
+            GeneratorSettings.Validate();
             bool geometryChanged = _resource != null &&
-                !CurrentConfiguration().Matches(_generatedConfiguration);
+                !GeneratorSettings.SameAs(_generatedSettings);
             ValidateSimulationParameters();
             if (isActiveAndEnabled)
                 _pendingRegeneration = autoGenerate && geometryChanged;
+            if (_material != null && _material.HasProperty("_BaseColor"))
+                _material.SetColor("_BaseColor", color);
         }
 
         private void Update()
@@ -133,9 +171,8 @@ namespace Sonosthesia.ProcGeo
 
             if (_pathDeformation != null)
             {
-                _pathDeformation.Record(
-                    _pathDeformers, _vertexDeformers, Time.deltaTime, Time.time);
-                _resource.MarkUpdated(ExpandedBounds());
+                if (pathDeformationEnabled)
+                    StepPathDeformation(Time.deltaTime);
                 return;
             }
 
@@ -147,7 +184,7 @@ namespace Sonosthesia.ProcGeo
                 _fields.Record(new FieldParameters
                 {
                     phase = Mathf.Repeat(
-                        Time.time * fieldSettings.pulseFrequency, 1f),
+                        _simulationTime * fieldSettings.pulseFrequency, 1f),
                     pulseAmplitude = fieldSettings.pulseAmplitude,
                     pulseWidth = fieldSettings.pulseWidth,
                     directionalStrength = fieldSettings.directionalStrength,
@@ -176,12 +213,12 @@ namespace Sonosthesia.ProcGeo
             }
 
             Release();
+            _generationError = null;
             try
             {
-                _generator = generatorKind == GeneratorKind.Icosphere
-                    ? new IcosphereGenerator(frequency, radius)
-                    : new ParametricGeometryGenerator(
-                        parametricType, parametricSettings);
+                GeometryGeneratorSettings generatorSettings = GeneratorSettings;
+                generatorSettings.Validate();
+                _generator = generatorSettings.CreateGenerator();
                 _resource = new GeometryResource(_generator.Plan());
                 _scheduler = new GeometryCommandScheduler($"ProcGeo Generate {name}");
                 TopologyBuilder topology = new();
@@ -209,14 +246,15 @@ namespace Sonosthesia.ProcGeo
                 }
 
                 ValidateSimulationParameters();
-                _generatedConfiguration = CurrentConfiguration();
+                _generatedSettings = generatorSettings.Clone();
                 _restBounds = _resource.Mesh.bounds;
                 RefreshDeformers();
-                if (_generator is ParametricGeometryGenerator parametric &&
-                    parametric.IsTubeGeometry)
+                PathSkinningData pathBinding = generatorSettings.CreatePathBinding(_generator);
+                if (pathBinding != null)
                 {
                     _pathDeformation = new PathDeformationPipeline(
-                        _resource, parametric.CreatePathGeometryData());
+                        _resource, pathBinding, generatorSettings.PathDeformationSettings);
+                    _resource.MarkUpdated(ExpandedBounds());
                 }
                 else if (simulationEnabled)
                 {
@@ -237,12 +275,12 @@ namespace Sonosthesia.ProcGeo
                     _material.SetColor("_BaseColor", color);
                 _renderer.sharedMaterial = _material;
                 Debug.Log(
-                    $"Generated {_resource.Layout.VertexCount} vertices and " +
-                    $"{_resource.Layout.PrimitiveCount} triangles for {name}.",
+                    $"Generated {generatorSettings.Describe(_generator, _resource.Layout)} for {name}.",
                     this);
             }
-            catch
+            catch (Exception exception)
             {
+                _generationError = exception.Message;
                 Release();
                 throw;
             }
@@ -397,12 +435,14 @@ namespace Sonosthesia.ProcGeo
             _simulationScheduler = null;
             _pathDeformation?.Dispose();
             _pathDeformation = null;
+            _pathTime = 0f;
             _fields?.Dispose();
             _fields = null;
             _graphDistance?.Dispose();
             _graphDistance = null;
             _generator?.Dispose();
             _generator = null;
+            _generatedSettings = null;
             _resource?.Dispose();
             _resource = null;
             if (_debugMaterial != null)
@@ -474,27 +514,56 @@ namespace Sonosthesia.ProcGeo
         {
             Bounds bounds = _restBounds;
             if (_pathDeformation != null)
-                bounds.Expand(2f);
+                bounds.Expand(_pathDeformation.Settings.maximumDisplacement * 2f);
             else if (simulationEnabled)
                 bounds.Expand(_validatedParameters.maximumDisplacement * 2f);
             return bounds;
+        }
+
+        /// <summary>Advances the path clock and runs path and vertex deformers once.</summary>
+        public void StepPathDeformation(float deltaTime)
+        {
+            if (_pathDeformation == null)
+                throw new InvalidOperationException("The generated geometry is not path-bound.");
+            deltaTime = Mathf.Max(0f, deltaTime);
+            _pathTime += deltaTime;
+            _pathDeformation.Execute(_pathDeformers, _vertexDeformers, deltaTime, _pathTime);
+            _resource.MarkUpdated(ExpandedBounds());
         }
 
         public void ResetPathDeformation()
         {
             if (_pathDeformation == null)
                 throw new InvalidOperationException("The generated geometry is not path-bound.");
+            _pathTime = 0f;
             _pathDeformation.Reset();
             _resource.MarkUpdated(ExpandedBounds());
         }
 
+        /// <summary>Live path sample positions, read back synchronously (debugging only).</summary>
+        public Vector3[] CaptureLivePathPositions()
+        {
+            if (_pathDeformation == null)
+                throw new InvalidOperationException("The generated geometry is not path-bound.");
+            return _pathDeformation.Paths.ReadLivePositionsOnce();
+        }
+
+        /// <summary>
+        /// Registers enabled deformer components on this object and its children that
+        /// target this host. Deformers elsewhere register themselves when enabled.
+        /// </summary>
         public void RefreshDeformers()
         {
-            MonoBehaviour[] behaviours = GetComponents<MonoBehaviour>();
-            foreach (IPathDeformer deformer in behaviours.OfType<IPathDeformer>())
-                RegisterPathDeformer(deformer);
-            foreach (IVertexDeformer deformer in behaviours.OfType<IVertexDeformer>())
-                RegisterVertexDeformer(deformer);
+            foreach (SpatialDeformerComponent component in
+                     GetComponentsInChildren<SpatialDeformerComponent>())
+            {
+                if (!ReferenceEquals(component.Target, this))
+                    continue;
+                if (component is IPathDeformer path)
+                    RegisterPathDeformer(path);
+                if (component is IVertexDeformer vertex)
+                    RegisterVertexDeformer(vertex);
+            }
         }
 
         public void RegisterPathDeformer(IPathDeformer deformer)
@@ -523,44 +592,23 @@ namespace Sonosthesia.ProcGeo
                 _vertexDeformers.Remove(deformer);
         }
 
-        public enum GeneratorKind
+        private void OnDrawGizmosSelected()
         {
-            Icosphere,
-            Parametric
-        }
-
-        private GeneratorConfiguration CurrentConfiguration() =>
-            new(generatorKind, frequency, radius, parametricType, parametricSettings);
-
-        private readonly struct GeneratorConfiguration
-        {
-            public readonly GeneratorKind Kind;
-            public readonly int Frequency;
-            public readonly float Radius;
-            public readonly ParametricGeometryType ParametricType;
-            public readonly ParametricGeometrySettings ParametricSettings;
-
-            public GeneratorConfiguration(
-                GeneratorKind generatorKind,
-                int frequency,
-                float radius,
-                ParametricGeometryType parametricType,
-                ParametricGeometrySettings parametricSettings)
+            PathSetData paths = PathData;
+            if (!drawRestPaths || paths == null)
+                return;
+            Gizmos.color = new Color(0.2f, 0.95f, 0.72f, 0.9f);
+            foreach (PathRecord path in paths.Paths)
             {
-                Kind = generatorKind;
-                Frequency = frequency;
-                Radius = radius;
-                ParametricType = parametricType;
-                ParametricSettings = parametricSettings;
+                int start = (int)path.SampleOffset;
+                int end = start + (int)path.SampleCount - 1;
+                for (int i = start; i < end; i++)
+                {
+                    Gizmos.DrawLine(
+                        transform.TransformPoint(paths.Positions[i]),
+                        transform.TransformPoint(paths.Positions[i + 1]));
+                }
             }
-
-            public bool Matches(GeneratorConfiguration other) =>
-                Kind == other.Kind &&
-                (Kind == GeneratorKind.Icosphere
-                    ? Frequency == other.Frequency &&
-                      Mathf.Approximately(Radius, other.Radius)
-                    : ParametricType == other.ParametricType &&
-                      ParametricSettings.Equals(other.ParametricSettings));
         }
     }
 }

@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -30,12 +29,12 @@ namespace Sonosthesia.ProcGeo.Tests
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             using PathTestContext context = PathTestContext.Build();
             context.Pipeline.Record(
-                new IPathDeformer[] { new TestPathOffset(Vector3.up * 0.4f) },
+                new IPathDeformer[] { TestPathOffset(Vector3.up * 0.4f) },
                 Array.Empty<IVertexDeformer>(),
                 0f,
                 0f);
 
-            Vector3[] path = Read<Vector3>(context.Pipeline.Path.LivePositions);
+            Vector3[] path = Read<Vector3>(context.Pipeline.Paths.LivePositions);
             Vector3[] positions = Read<Vector3>(context.Pipeline.Buffers.BasePositions);
             PathGeometryData data = context.Generator.CreatePathGeometryData();
             for (int i = 0; i < positions.Length; i++)
@@ -59,8 +58,8 @@ namespace Sonosthesia.ProcGeo.Tests
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             using PathTestContext context = PathTestContext.Build();
             context.Pipeline.Record(
-                new IPathDeformer[] { new TestPathOffset(Vector3.one * 0.3f) },
-                new IVertexDeformer[] { new TestVertexNormalOffset(0.08f) },
+                new IPathDeformer[] { TestPathOffset(Vector3.one * 0.3f) },
+                new IVertexDeformer[] { TestVertexNormalOffset(0.08f) },
                 0f,
                 0f);
 
@@ -89,14 +88,14 @@ namespace Sonosthesia.ProcGeo.Tests
             context.Pipeline.Record(
                 new IPathDeformer[]
                 {
-                    new TestSpatialPathOffset(
+                    TestSpatialPathOffset(
                         Vector3.up * 0.2f, data.Positions[0], 0.01f)
                 },
                 Array.Empty<IVertexDeformer>(),
                 0f,
                 0f);
 
-            Vector3[] path = Read<Vector3>(context.Pipeline.Path.LivePositions);
+            Vector3[] path = Read<Vector3>(context.Pipeline.Paths.LivePositions);
             Assert.That(
                 Vector3.Distance(
                     path[0], data.Positions[0] + Vector3.up * 0.2f),
@@ -115,14 +114,14 @@ namespace Sonosthesia.ProcGeo.Tests
             context.Pipeline.Record(
                 new IPathDeformer[]
                 {
-                    new TestPathWave(Vector3.up, 0.1f, 2f, 0f)
+                    TestPathWave(Vector3.up, 0.1f, 2f, 0f)
                 },
                 Array.Empty<IVertexDeformer>(),
                 0f,
                 0f);
 
             Vector3[] rest = context.Generator.CreatePathGeometryData().Positions;
-            Vector3[] live = Read<Vector3>(context.Pipeline.Path.LivePositions);
+            Vector3[] live = Read<Vector3>(context.Pipeline.Paths.LivePositions);
             float leftSeam = Vector3.Distance(
                 live[live.Length - 1] - rest[rest.Length - 1],
                 live[0] - rest[0]);
@@ -140,7 +139,7 @@ namespace Sonosthesia.ProcGeo.Tests
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             using PathTestContext context = PathTestContext.Build();
-            TestPathNoise noise = new(3f, 0.2f);
+            PathNoiseOperation noise = TestPathNoise(3f, 0.2f);
             context.Pipeline.Record(
                 new IPathDeformer[] { noise },
                 Array.Empty<IVertexDeformer>(),
@@ -179,7 +178,7 @@ namespace Sonosthesia.ProcGeo.Tests
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             using PathTestContext context = PathTestContext.Build();
-            TestDynamicPathForce force = new(80f);
+            PathWaveOperation force = TestDynamicPathForce(80f);
             for (int step = 0; step < 8; step++)
                 context.Pipeline.Record(
                     new IPathDeformer[] { force },
@@ -187,7 +186,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     1f / 60f,
                     step / 60f);
 
-            Vector3[] path = Read<Vector3>(context.Pipeline.Path.LivePositions);
+            Vector3[] path = Read<Vector3>(context.Pipeline.Paths.LivePositions);
             Vector3[] positions = Read<Vector3>(
                 context.Pipeline.Buffers.BasePositions);
             PathGeometryData data = context.Generator.CreatePathGeometryData();
@@ -249,257 +248,65 @@ namespace Sonosthesia.ProcGeo.Tests
             float.IsFinite(value.y) &&
             float.IsFinite(value.z);
 
-        private sealed class TestPathOffset : IPathDeformer
-        {
-            private readonly Vector3 _offset;
+        private static PathOffsetOperation TestPathOffset(Vector3 offset) =>
+            new() { Offset = offset };
 
-            public TestPathOffset(Vector3 offset)
+        private static PathOffsetOperation TestSpatialPathOffset(
+            Vector3 offset, Vector3 center, float radius) =>
+            new()
             {
-                _offset = offset;
-            }
+                Offset = offset,
+                Source = new SpatialSourceParameters
+                {
+                    enabled = true,
+                    localCenter = center,
+                    localForward = Vector3.forward,
+                    innerRadius = 0f,
+                    outerRadius = radius,
+                    weight = 1f,
+                    falloff = (SpatialFalloffMode)1
+                }
+            };
 
-            public bool Enabled => true;
-
-            public void Record(CommandBuffer command, PathDeformerContext context)
+        private static PathWaveOperation TestPathWave(
+            Vector3 direction, float amplitude, float frequency, float phase) =>
+            new()
             {
-                int kernel = context.Shader.FindKernel("AddPathOffset");
-                command.SetComputeVectorParam(context.Shader, "_PathOffset", _offset);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathPositions",
-                    context.Path.RestPositions);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_PathContributions",
-                    context.Buffers.PathContributions);
-                command.DispatchCompute(
-                    context.Shader, kernel, context.ThreadGroups, 1, 1);
-            }
-        }
+                Direction = direction,
+                Amplitude = amplitude,
+                Frequency = frequency,
+                Speed = 0f,
+                Phase = phase
+            };
 
-        private sealed class TestSpatialPathOffset : IPathDeformer
-        {
-            private readonly Vector3 _offset;
-            private readonly Vector3 _center;
-            private readonly float _radius;
+        private static VertexNormalOffsetOperation TestVertexNormalOffset(float amplitude) =>
+            new() { Amplitude = amplitude, Frequency = 0f, Speed = 0f, Phase = 0.5f * Mathf.PI };
 
-            public TestSpatialPathOffset(
-                Vector3 offset, Vector3 center, float radius)
+        private static PathNoiseOperation TestPathNoise(float frequency, float amplitude) =>
+            new()
             {
-                _offset = offset;
-                _center = center;
-                _radius = radius;
-            }
+                Seed = 37,
+                Octaves = 3,
+                Frequency = frequency,
+                Speed = 0.5f,
+                Phase = 0.2f,
+                Lacunarity = 2f,
+                Gain = 0.5f,
+                Amplitude = amplitude,
+                Basis = new Vector3(0f, 1f, 0.35f)
+            };
 
-            public bool Enabled => true;
-
-            public void Record(CommandBuffer command, PathDeformerContext context)
+        // Constant force: zero frequency with a quarter-turn phase gives sin = 1 everywhere.
+        private static PathWaveOperation TestDynamicPathForce(float amplitude) =>
+            new()
             {
-                int kernel = context.Shader.FindKernel("AddPathOffset");
-                command.SetComputeIntParam(context.Shader, "_SourceEnabled", 1);
-                command.SetComputeVectorParam(
-                    context.Shader, "_SourceCenter", _center);
-                command.SetComputeFloatParam(context.Shader, "_InnerRadius", 0f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_OuterRadius", _radius);
-                command.SetComputeFloatParam(
-                    context.Shader, "_SourceWeight", 1f);
-                command.SetComputeIntParam(context.Shader, "_FalloffMode", 1);
-                command.SetComputeVectorParam(context.Shader, "_PathOffset", _offset);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathPositions",
-                    context.Path.RestPositions);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_PathContributions",
-                    context.Buffers.PathContributions);
-                command.DispatchCompute(
-                    context.Shader, kernel, context.ThreadGroups, 1, 1);
-            }
-        }
-
-        private sealed class TestPathWave : IPathDeformer
-        {
-            private readonly Vector3 _direction;
-            private readonly float _amplitude;
-            private readonly float _frequency;
-            private readonly float _phase;
-
-            public TestPathWave(
-                Vector3 direction,
-                float amplitude,
-                float frequency,
-                float phase)
-            {
-                _direction = direction;
-                _amplitude = amplitude;
-                _frequency = frequency;
-                _phase = phase;
-            }
-
-            public bool Enabled => true;
-
-            public void Record(CommandBuffer command, PathDeformerContext context)
-            {
-                int kernel = context.Shader.FindKernel("AddPathWave");
-                command.SetComputeVectorParam(
-                    context.Shader, "_WaveDirection", _direction);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WaveAmplitude", _amplitude);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WaveFrequency", _frequency);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WaveSpeed", 0f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WavePhase", _phase);
-                command.SetComputeFloatParam(context.Shader, "_Time", 0f);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathDistances",
-                    context.Path.RestDistances);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathPositions",
-                    context.Path.RestPositions);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_PathContributions",
-                    context.Buffers.PathContributions);
-                command.DispatchCompute(
-                    context.Shader, kernel, context.ThreadGroups, 1, 1);
-            }
-        }
-
-        private sealed class TestVertexNormalOffset : IVertexDeformer
-        {
-            private readonly float _amplitude;
-
-            public TestVertexNormalOffset(float amplitude)
-            {
-                _amplitude = amplitude;
-            }
-
-            public bool Enabled => true;
-
-            public void Record(CommandBuffer command, VertexDeformerContext context)
-            {
-                int kernel = context.Shader.FindKernel("AddVertexNormalOffset");
-                command.SetComputeFloatParam(
-                    context.Shader, "_VertexNormalAmplitude", _amplitude);
-                command.SetComputeFloatParam(
-                    context.Shader, "_VertexWaveFrequency", 0f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_VertexWaveSpeed", 0f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_VertexWavePhase", 0.5f * Mathf.PI);
-                command.SetComputeFloatParam(context.Shader, "_Time", 0f);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_BaseNormals",
-                    context.Buffers.BaseNormals);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_BasePositions",
-                    context.Buffers.BasePositions);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_VertexOffsets",
-                    context.Buffers.VertexOffsets);
-                command.DispatchCompute(
-                    context.Shader, kernel, context.ThreadGroups, 1, 1);
-            }
-        }
-
-        private sealed class TestPathNoise : IPathDeformer
-        {
-            private readonly float _frequency;
-            private readonly float _amplitude;
-
-            public TestPathNoise(float frequency, float amplitude)
-            {
-                _frequency = frequency;
-                _amplitude = amplitude;
-            }
-
-            public bool Enabled => true;
-
-            public void Record(CommandBuffer command, PathDeformerContext context)
-            {
-                int kernel = context.Shader.FindKernel("AddPathNoise");
-                command.SetComputeIntParam(
-                    context.Shader, "_PathNoiseSeed", 37);
-                command.SetComputeIntParam(
-                    context.Shader, "_PathNoiseOctaves", 3);
-                command.SetComputeFloatParam(
-                    context.Shader, "_PathNoiseFrequency", _frequency);
-                command.SetComputeFloatParam(
-                    context.Shader, "_PathNoiseSpeed", 0.5f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_PathNoisePhase", 0.2f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_PathNoiseLacunarity", 2f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_PathNoiseGain", 0.5f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_PathNoiseAmplitude", _amplitude);
-                command.SetComputeVectorParam(
-                    context.Shader, "_PathNoiseBasis",
-                    new Vector3(0f, 1f, 0.35f));
-                command.SetComputeFloatParam(
-                    context.Shader, "_Time", context.Time);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathDistances",
-                    context.Path.RestDistances);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathPositions",
-                    context.Path.RestPositions);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathTangents",
-                    context.Path.RestTangents);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathNormals",
-                    context.Path.RestNormals);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathBinormals",
-                    context.Path.RestBinormals);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_PathContributions",
-                    context.Buffers.PathContributions);
-                command.DispatchCompute(
-                    context.Shader, kernel, context.ThreadGroups, 1, 1);
-            }
-        }
-
-        private sealed class TestDynamicPathForce : IDynamicPathDeformer
-        {
-            private readonly float _amplitude;
-
-            public TestDynamicPathForce(float amplitude)
-            {
-                _amplitude = amplitude;
-            }
-
-            public bool Enabled => true;
-
-            public void Record(CommandBuffer command, PathDeformerContext context)
-            {
-                int kernel = context.Shader.FindKernel("AddDynamicPathWave");
-                command.SetComputeVectorParam(
-                    context.Shader, "_WaveDirection", Vector3.up);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WaveAmplitude", _amplitude);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WaveFrequency", 0f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WaveSpeed", 0f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_WavePhase", Mathf.PI * 0.5f);
-                command.SetComputeFloatParam(
-                    context.Shader, "_Time", 0f);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathDistances",
-                    context.Path.RestDistances);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_RestPathPositions",
-                    context.Path.RestPositions);
-                command.SetComputeBufferParam(
-                    context.Shader, kernel, "_PathForces",
-                    context.Buffers.PathForces);
-                command.DispatchCompute(
-                    context.Shader, kernel, context.ThreadGroups, 1, 1);
-            }
-        }
+                Dynamic = true,
+                Direction = Vector3.up,
+                Amplitude = amplitude,
+                Frequency = 0f,
+                Speed = 0f,
+                Phase = 0.5f * Mathf.PI
+            };
 
         private sealed class PathTestContext : IDisposable
         {

@@ -1,0 +1,17 @@
+#pragma kernel ClearPath
+
+// Zeroes the deformer outputs before path deformers run. Kept apart from
+// PathPipeline.compute, where these buffers are read-only.
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+
+[numthreads(64, 1, 1)]
+void ClearPath(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint sample = dispatchId.x;
+    if (sample >= _PathSampleCount)
+        return;
+    _PathContributions[sample] = 0.0;
+    _PathTwists[sample] = 0.0;
+    _PathForces[sample] = 0.0;
+}

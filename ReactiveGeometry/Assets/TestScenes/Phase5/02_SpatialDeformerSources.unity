@@ -146,7 +146,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e54de9d14534a3e44878c6827785a1ce, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.VertexNormalOffsetDeformer
   target: {fileID: 1919000500}
   spatialSource:
@@ -205,7 +205,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 274d347d89af2f641ae1f7a0ecf03852, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.PathNoiseDeformer
   target: {fileID: 1919000500}
   spatialSource:
@@ -410,7 +410,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
   m_UsePipelineSettings: 1
   m_AdditionalLightsShadowResolutionTier: 2
@@ -613,27 +613,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
+  generator:
+    rid: 8227577520325132385
   autoGenerate: 0
-  parametricType: 11
-  parametricSettings:
-    uSegments: 64
-    vSegments: 12
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.4
-    tubeRadius: 0.16
-    minorRadius: 0.45
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -659,6 +641,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132385
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 11
+        settings:
+          uSegments: 64
+          vSegments: 12
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.4
+          tubeRadius: 0.16
+          minorRadius: 0.45
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &1919000501
 MeshRenderer:
   m_ObjectHideFlags: 0

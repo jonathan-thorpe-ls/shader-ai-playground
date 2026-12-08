@@ -1,0 +1,21 @@
+#pragma kernel AddVertexNormalOffset
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexDeformer.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+
+float _VertexNormalAmplitude;
+float _VertexWaveFrequency;
+float _VertexWaveSpeed;
+float _VertexWavePhase;
+
+[numthreads(64, 1, 1)]
+void AddVertexNormalOffset(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _VertexCount)
+        return;
+    float phase = _VertexWavePhase + _DeformTime * _VertexWaveSpeed +
+        float(id) * _VertexWaveFrequency;
+    _VertexOffsets[id] += _BaseNormals[id] *
+        (_VertexNormalAmplitude * sin(phase) * PG_SpatialFalloff(_BasePositions[id]));
+}

@@ -150,26 +150,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 2
-  parametricSettings:
-    uSegments: 16
-    vSegments: 8
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132378
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -181,6 +164,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -194,6 +178,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132378
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 2
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &86456457
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -380,26 +389,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 4
-  parametricSettings:
-    uSegments: 16
-    vSegments: 8
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132376
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -411,6 +403,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -424,6 +417,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132376
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 4
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &336608270
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -624,26 +642,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 3
-  parametricSettings:
-    uSegments: 16
-    vSegments: 8
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132377
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -655,6 +656,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -668,6 +670,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132377
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 3
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &1127485295
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -771,26 +798,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 1
-  parametricSettings:
-    uSegments: 16
-    vSegments: 8
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132379
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -802,6 +812,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -815,6 +826,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132379
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 1
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &1183361335
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -918,26 +954,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 6
-  parametricSettings:
-    uSegments: 16
-    vSegments: 8
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132374
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -949,6 +968,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -962,6 +982,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132374
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 6
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &1342360312
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1065,26 +1110,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 0
-  parametricSettings:
-    uSegments: 16
-    vSegments: 8
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132380
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -1096,6 +1124,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -1109,6 +1138,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132380
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 0
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &1408044470
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1212,26 +1266,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  frequency: 4
-  radius: 1
-  generatorKind: 1
-  parametricType: 5
-  parametricSettings:
-    uSegments: 16
-    vSegments: 8
-    width: 2
-    depth: 2
-    height: 0.4
-    radius: 1.2
-    tubeRadius: 0.25
-    minorRadius: 0.35
-    frequency: 2
-    phase: 0
-    twist: 90
-    knotP: 2
-    knotQ: 3
-    curveLength: 4
-    lissajousFrequency: {x: 2, y: 3, z: 4}
+  generator:
+    rid: 8227577520325132375
+  autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   simulationEnabled: 1
   simulationParameters:
@@ -1243,6 +1280,7 @@ MonoBehaviour:
     damping: 2.5
     maximumVelocity: 12
     maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
     paused: 0
   fieldSettings:
     fieldsEnabled: 0
@@ -1256,6 +1294,31 @@ MonoBehaviour:
     directionalDirection: {x: 0, y: 1, z: 0}
     pulseWeight: 1
     directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577520325132375
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+      data:
+        type: 5
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
 --- !u!23 &1522742781
 MeshRenderer:
   m_ObjectHideFlags: 0

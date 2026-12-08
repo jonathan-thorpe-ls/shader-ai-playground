@@ -415,6 +415,25 @@ The target Inspector shows, live:
 | Hybrid Control Consumer | `hybrid.position2`, `hybrid.position3` | Vector2, Vector3 |
 | Procedural Mesh Control Slots | `procgeo.field.pulseAmplitude`, `procgeo.field.directionalStrength`, `procgeo.simulation.stiffness`, `procgeo.simulation.damping` | Float |
 | | `procgeo.impulse.trigger` | Float **event**; a payload > 0 fires an impulse |
+| Path Offset Deformer | `procgeo.pathOffset.offset` | Vector3, host local space |
+| Path Bend Deformer | `procgeo.pathBend.angle` (degrees), `.falloffStart`, `.falloffEnd` | Float |
+| Path Twist Deformer | `procgeo.pathTwist.angle` (degrees), `.falloffStart`, `.falloffEnd` | Float |
+| Path Wave Deformer | `procgeo.pathWave.amplitude`, `.frequency`, `.speed`, `.phase` | Float |
+| | `procgeo.pathWave.direction` | Vector3 |
+| Dynamic Path Wave Deformer | `procgeo.dynamicPathWave.forceAmplitude`, `.frequency`, `.speed`, `.phase` | Float |
+| | `procgeo.dynamicPathWave.direction` | Vector3 |
+| Path Noise Deformer | `procgeo.pathNoise.amplitude`, `.frequency`, `.speed`, `.phase` | Float |
+| Path Turbulence Deformer | `procgeo.pathTurbulence.amplitude`, `.frequency`, `.speed`, `.phase` | Float |
+| | `procgeo.pathTurbulence.windDirection` | Vector3 |
+| Path Attractor Deformer | `procgeo.pathAttractor.strength`, `.power` | Float |
+| | `procgeo.pathAttractor.target` | Vector3, host local space; replaces the attractor transform |
+| Vertex Normal Offset Deformer | `procgeo.vertexNormalOffset.amplitude`, `.frequency`, `.speed`, `.phase` | Float |
+
+Deformer slots override the deformer's serialized field while the component is
+enabled; disabling it, or `ClearControlOverrides()`, returns to the serialized
+value. Routed values never change the scene. Non-finite values are ignored.
+Route to the deformer component itself when a GameObject has two deformers of
+the same type.
 
 *Transform Control Slot* writes relative to a **rest pose**. After adding
 the component or moving the object by hand, use its context menu *Capture

@@ -1,0 +1,40 @@
+#pragma kernel AddPathNoise
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/PathSet.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Noise.hlsl"
+
+int _PathNoiseSeed;
+int _PathNoiseOctaves;
+float _PathNoiseFrequency;
+float _PathNoiseSpeed;
+float _PathNoisePhase;
+float _PathNoiseLacunarity;
+float _PathNoiseGain;
+float _PathNoiseAmplitude;
+float3 _PathNoiseBasis;
+
+[numthreads(64, 1, 1)]
+void AddPathNoise(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _PathSampleCount)
+        return;
+    PathHeader path = PG_PathOf(id);
+    float u = PG_LocalDistance01(path, id);
+    float time = _PathNoisePhase + _DeformTime * _PathNoiseSpeed;
+    // Closed paths sample a circle so the loop wraps seamlessly.
+    float2 coordinate = PG_IsClosed(path)
+        ? float2(cos(u * PG_TAU), sin(u * PG_TAU)) * _PathNoiseFrequency
+        : float2(u, 0.0) * _PathNoiseFrequency;
+    // Offset each path so separate paths do not move in lockstep.
+    coordinate += float2(time, time * PG_GOLDEN) + float2(0.0, float(_PathIds[id]) * 0.173);
+    float noise = saturate((PG_Fbm(coordinate, _PathNoiseOctaves,
+        _PathNoiseLacunarity, _PathNoiseGain, _PathNoiseSeed) + 1.0) * 0.5) * 2.0 - 1.0;
+    float3 basis = _RestPathTangents[id] * _PathNoiseBasis.x +
+        _RestPathNormals[id] * _PathNoiseBasis.y +
+        _RestPathBinormals[id] * _PathNoiseBasis.z;
+    basis = PG_SafeNormalize(basis, _RestPathNormals[id], _Epsilon);
+    _PathContributions[id] += basis *
+        (noise * _PathNoiseAmplitude * PG_SpatialFalloff(_RestPathPositions[id]));
+}
