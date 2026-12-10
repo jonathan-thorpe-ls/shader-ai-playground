@@ -3,9 +3,12 @@
   "rootNamespace": "Sonosthesia.Signals.Xas.Tests",
   "references": [
     "Sonosthesia.Signals.Runtime",
+    "Sonosthesia.Signals.Editor",
     "Sonosthesia.Signals.Xas.Runtime",
     "Sonosthesia.Signals.Xas.Editor",
-    "Sonosthesia.Xas.Runtime"
+    "Sonosthesia.Xas.Runtime",
+    "Unity.Timeline",
+    "Unity.Timeline.Editor"
   ],
   "includePlatforms": [
     "Editor"

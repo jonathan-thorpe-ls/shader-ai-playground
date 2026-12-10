@@ -1,7 +1,7 @@
 # Control Signals - Design
 
-Developer reference for the Control Signals packages as implemented in
-Phase 5. It describes the architecture, the runtime data model, the frame
+Developer reference for the Control Signals packages as implemented
+through Phase 7. It describes the architecture, the runtime data model, the frame
 lifecycle, and how to extend the system. For usage, see the
 [Manual](Manual.md); for history and rationale, see the
 [Overview](Overview.md), the phase plans and the [Review](Review.md).
@@ -115,7 +115,11 @@ flowchart TB
 | `Sonosthesia.Signals.Editor` | `Editor/Graph` | Graph Toolkit graph, nodes, the adapter (`ControlSignalGraphCompiler`), the `.controlgraph` importer, `PulseEnvelopeShape` |
 | | `Editor` | target and `ControlInputs` Inspectors |
 | `Sonosthesia.Signals.Xas.Runtime` | | `XasAnalysisAsset`, `XasPlayableAsset`, `XasTrack` and its mixer, `XasControlSignals` (signal names and schema) |
+| | `Runtime/V2` | XAS version 2 (§12.1): `Xas2Analysis`, `Xas2Clip`, `Xas2Track` and its mixer, `Xas2Request`, `Xas2RequestSet`, `Xas2Sampler` |
 | `Sonosthesia.Signals.Xas.Editor` | | XAS preset input nodes, analysis asset Inspector |
+| | `Editor/V2` | the `.xas` importer and its catalogue Inspector, the XAS 2 nodes, clip preview, clip request report |
+| `Sonosthesia.Xas.Runtime` | `Runtime` | `XasReader` (version 1) |
+| | `Runtime/V2` | the version 2 reader: `Xas2File`, `Xas2Catalogue`, streams, `Xas2Ops`. No dependency on the signals packages |
 | `Sonosthesia.Signals.Timeline.Runtime` | | `ControlCurveTrack`, `ControlCurveClip`, `ControlCurveBehaviour`, `TransformHeightControlSlot` |
 | `Sonosthesia.Signals.Timeline.Editor` | | `ControlCurveClipUtility` (curve authoring), `ControlCurveClipEditor` |
 
@@ -350,6 +354,15 @@ The adapter also accepts Graph Toolkit **constant nodes** (`IConstantNode`,
 as a `Constant` op) and **variable nodes** (`IVariableNode`, as an input
 named after the variable, combined with `Blend`).
 
+**Source nodes** (`ControlSourceNode`, Phase 7) are nodes with several
+output ports that each compile to a graph input. The adapter asks
+`TryDescribeOutput(port, out ControlSourceOutput, out error)` for every
+**connected** output port and adds one input per answer, so an unused port
+creates nothing and an invalid option on an unused port is not an error.
+Inputs with the same name merge as usual. A source node can also add import
+warnings (`CollectWarnings`) and asset dependencies. The XAS 2 nodes are
+source nodes whose input names are requests (§9.4, §12.1).
+
 ### 5.3 Builder validation
 
 `ControlGraphBuilder.Build()` returns a `ControlGraphBuildResult` with
@@ -520,11 +533,12 @@ in the target Inspector.
 | --- | --- | --- |
 | 1-22 | Generic (any type, arithmetic where noted) | Constant, Add, Subtract, Multiply, Divide, Scale, Min, Max, Clamp, Remap, Lerp, Select, Smooth, AttackRelease, Slew, Delay, SampleAndHold, Change, SwitchN, SelectN, Split, Compose |
 | 40-46 | Float | Smoothstep, Invert, Abs, Pow, Sin, Cos, Threshold |
+| 47-56 | Shaping and float (Phase 7) | Ease, Curve, RampTo, RampFrom, PulseShape, Fract, Floor, Modulo, Quantise, Phase |
 | 60-69 | Vector | Normalize, Length, Dot, Cross, Polar, Cylindrical, Spherical, DirectionWithLength, Oscillator, Brownian |
 | 80-87 | Quaternion | FromEuler, ToEuler, AxisAngle, LookRotation, RotationMultiply, Inverse, Slerp, Rotate |
 | 90-95 | Colour | FromHsv, ToHsv, Gradient, Palette, Tint, MultiplyScalar |
-| 100-109 | Continuous ↔ event | ThresholdCrossing, PeakPick, Clock, Envelope, Decay, Counter, Toggle, Gate, Rate, Hold |
-| 120-126 | Event → event | Merge, Filter, EveryNth, Probability, DelayEvents, MapPayload, Dispatch |
+| 100-110 | Continuous ↔ event | ThresholdCrossing, PeakPick, Clock, Envelope, Decay, Counter, Toggle, Gate, Rate, Hold, GridTrigger |
+| 120-127 | Event → event | Merge, Filter, EveryNth, Probability, DelayEvents, MapPayload, Dispatch, EventGate |
 
 Variable port counts (`SwitchN`, `SelectN`, `Merge`, `Dispatch`) take a
 `Count` from 1 to 16 (`ControlOpSignatures.HasCount`). Port names come from
@@ -541,6 +555,14 @@ Notable semantics:
 | `Clock` | ticks at `offset + k × interval`; the payload is `k`; emits `k` on reset only if exactly on a tick |
 | `Dispatch` | round-robin, seeded random, or by payload, to N event outputs |
 | `Probability` | `Random01(seed, counter)`: deterministic per seed |
+| `Ease`, `RampTo`, `RampFrom`, `PulseShape` | stateless; the maths is `ControlEase`, which is the same as the reader's `Xas2Ops.Rise` and `Fall` (a test asserts it), so a shape made in the graph equals the same recipe baked by the pipeline. `PulseShape` takes the larger of the attack toward the next moment and the hold and decay after the previous one |
+| `Curve` | reads up to 256 samples stored after its `Sample Count` parameter, between `In Min` and `In Max`; the node samples a `PulseEnvelopeShape` to 64 |
+| `Phase` | `fract(position × rate + offset)`, computed in double |
+| `GridTrigger` | keeps the previous position (double) as state; on a forward continuous frame fires each grid line `k × division + offset` in `(previous, position]` at offset `-dt × (1 - fraction)`, payload `k`; nothing on a reset, on a backward move, or when more than `Maximum Per Frame` lines are crossed |
+| `EventGate` | copies the events of `In` to `Out` when `Gate ≥ Threshold` at the frame time; any value type |
+
+The Phase 7 opcodes were appended, so compiled graphs from before them
+stay valid and the format version did not change.
 
 ## 8. Time and discontinuities
 
@@ -685,6 +707,38 @@ An input with no contribution this evaluation is **unavailable**. Its
 registers receive the type default and `IsInputAvailable` returns false.
 Normalisation in `Blend` means a lone clip at weight 0.3 is not attenuated;
 clip gain (XAS) is the attenuation control.
+
+### 9.4 Request sources
+
+A source whose signals are not known in advance (an XAS version 2 file
+holds a different set per file, and a request such as "beats until the next
+snare" has parameters) builds its schema from what the graph asks for:
+
+```csharp
+public interface IControlRequestSource : IControlSource
+{
+    void Resolve(in ControlRequestContext context);   // setup only; may allocate
+    int EventCapacity { get; }                        // queue size for the binding
+}
+```
+
+- **When.** The target calls `Resolve` when the source binds and on every
+  rebuild (graph change, reimport in Edit Mode), **before** `Remap`. The
+  source reads the graph's inputs from the context, claims the ones it can
+  answer and rebuilds its `Schema` with entries named exactly as those
+  inputs. Matching by `ControlSignalId` and handles as schema indices are
+  unchanged (invariant 5).
+- **Names.** A request is the input's name:
+  `<namespace>:<signal>[;key=value]...`. `ControlRequestName` (core) splits
+  and joins the namespace, signal and pairs; what keys mean belongs to the
+  source. Nodes write names in a canonical form (fixed key order, defaults
+  left out), so two nodes with the same settings share an input.
+- **Problems.** `context.Report` and `ControlSignalTarget.ReportProblem`
+  add to `target.Problems` (invariant 8); a problem reported twice is
+  listed once.
+- **Nothing else changes.** A request is an ordinary graph input: other
+  sources can write to it and aggregation applies. A source that does not
+  implement the interface behaves exactly as before.
 
 ## 10. Target and routing
 
@@ -958,6 +1012,98 @@ mixer does. Values are normalised to the file's min..max, not scaled by
 gain. The summary is serialized on the asset, so builds and the clip
 tooltip use it without the file.
 
+### 12.1 XAS version 2
+
+XAS version 2 (specification: `schemas/xas2.md` in
+`sonosthesia-audio-pipeline`) is a container of named streams that differ
+per file: continuous components, point events and segments, with baked
+responses and metadata. Nothing about a file's content is fixed in code.
+The version 1 classes above are untouched and know nothing of version 2.
+
+```mermaid
+flowchart LR
+    F[.xas file] -->|Xas2Importer| A[Xas2Analysis<br/>bytes, summary, preview data]
+    C[Xas2Clip] --> A
+    T[Xas2Track] -->|creates| M[Xas2TrackMixerBehaviour<br/>IControlRequestSource]
+    G["graph inputs<br/>xas:drums.hits;label=kick;op=until"] -->|Resolve| R[Xas2RequestSet]
+    M --> R
+    R -->|Bind per clip| S["Xas2Sampler[]"]
+    A -->|File| X[Xas2File]
+    S --> X
+```
+
+**Reader** (`Sonosthesia.Xas.Runtime`, `Runtime/V2`; plain C#, no signals
+dependency):
+
+| Type | Role |
+| --- | --- |
+| `Xas2File` | opens a byte array: header, descriptor and index, each validated, every structural problem an `InvalidDataException` that says what is wrong. A stream is decoded whole the first time one of its signals is asked for, and kept (`DecodedBytes`, `DecodedStreams`). `Probe` tells version 1, version 2 and other files apart |
+| `Xas2Catalogue` | what the descriptor declares: components, event streams, analysers, metadata. Parsed by the bundled `Xas2JsonValue`, which keeps free-form parts (`metadata`, `recipe`) intact |
+| `Xas2Component` | one continuous signal: `Sample`, `Normalise`, and for position signals `SamplePosition` and `TimeOf` |
+| `Xas2Events`, `Xas2EventView` | the records of a stream, and the records a filter (channels, labels, attribute minimums) keeps. One view per distinct filter, shared |
+| `Xas2Ops` | the operations of specification §6 as functions of a time: `Span` and `Seconds` (musical durations), `Distance`, `SegmentAt`, `Progress`, `SincePrevious`, `UntilNext`, `Rate`, and the curves `Rise` and `Fall` |
+| `Xas2Window`, `Xas2Envelope` | a window and an envelope prepared once (musical durations measured per record) and evaluated without allocation |
+| `Xas2Duration` | seconds or a musical length (`40 ms`, `1/2 beat`, `4 bars`) |
+
+The reader is checked against the reference reader (`XasFile` in the
+pipeline): the pipeline's `conformance` command writes a synthetic fixture
+and an expected-values file, and the tests compare sampling, events,
+proximity, windows and durations with them. Every `baked.*` stream of the
+fixture is recomputed from its recipe and compared with the stored stream.
+
+**Requests** (`Xas2Request`). One class holds every request a graph can
+make, independent of any file. `ToName` writes the canonical name and
+`TryParse` reads any key order. The `op` key selects the operation (absent
+for a plain value): `window`, `trigger`, `since`, `until`, `previous`,
+`next`, `count`, `active`, `progress`, `elapsed`, `remaining`, `current`,
+`index`, `envelope`, `approach`, `rate`, `metadata`. Other keys are the
+operation's parameters (`label`, `channel`, `min.<attribute>`, `unit`,
+`attr`, `lead`, `attack`, `decay`, `width`, ...). Nodes are the only
+writers of names; all parsing happens in `Resolve`.
+
+**Source** (`Xas2TrackMixerBehaviour`):
+
+- `Resolve` parses the inputs in the track's namespace into an
+  `Xas2RequestSet` and builds the schema. It bumps a version.
+- On the first frame after a `Resolve`, the file of every clip of the
+  track is matched once, playing or not: `Xas2RequestSet.Bind(file, range)`
+  creates one `Xas2Sampler` per request (signal, labels and attributes
+  found, streams decoded, views built, trigger times tabulated). A request
+  the file cannot answer has no sampler: its input is unavailable while
+  that clip plays, and the reason goes to `target.Problems` and to the
+  clip's `Problems` for the clip Inspector. This step allocates and costs
+  milliseconds per file (it decodes the streams asked for), which is why
+  it runs when the graph is built and not when a clip starts playing.
+- `ProcessFrame` advances a `ControlPlaybackTracker`, then for each clip
+  with weight evaluates each sampler at the clip's source time
+  (`Playable.GetTime()` of the clip, which has Timeline's clip-in and speed
+  applied) and writes it with the clip's weight. No allocation.
+- **Triggers** use the version 1 detection table above, on a sorted table
+  of fire times (`start − lead`, or the end for `edge=end`). Offsets are
+  exact. The binding's event queue is sized from the number of event
+  requests (`EventCapacity`: 16 per request, 64 to 1024).
+- **Clip range.** `Xas2ClipRange` (start, end, speed) limits proximity,
+  response and trigger requests to the part of the file the clip plays.
+  Durations in seconds are Timeline seconds: the sampler scales them by
+  the clip speed once, at bind.
+
+**Time-aware values hold no state.** Since, until, window, envelope,
+approach and rate are functions of the source time alone. That is what
+makes them exact under scrubbing, and why clip-set changes need no reset
+(invariant 6). Lookahead never puts a future event into the graph
+(invariant 4): the source computes the response, or a trigger fires a lead
+early.
+
+**Editor:**
+
+| Type | Role |
+| --- | --- |
+| `Xas2Importer` | `ScriptedImporter` for `.xas`. Validates with checksums and creates the `Xas2Analysis` (bytes, summary fields, `Xas2PreviewData`: section blocks, bar times, a min/max pyramid of the loudness curve). A version 1 file imports as an inert asset that says so. Unity does not run importers under `StreamingAssets`, so version 1 files there stay `DefaultAsset`s |
+| `Xas2ImporterEditor`, `Xas2CatalogueView` | the catalogue Inspector: header, searchable signals with copy buttons, metadata, baked responses with recipes; the preview mode is an importer setting |
+| `Xas2Nodes.cs` | `Xas2Node : ControlSourceNode` and the ten *XAS 2* nodes. A port maps to an operation; options become request fields; `Xas2ReferenceNode` names a file to validate against |
+| `Xas2ClipEditor`, `Xas2PreviewRenderer` | clip background from the preview data; one pyramid level read per pixel column |
+| `Xas2ClipInspector`, `Xas2ClipReport` | the requests of the bound target's graph against the clip's file |
+
 ## 13. Frame lifecycle end to end
 
 ```mermaid
@@ -1114,6 +1260,11 @@ them.
 and that a deliberately overlapping fixture fails and then passes after
 `Apply`. Re-measure the constants after a Graph Toolkit upgrade.
 
+Positions are snapped to whole units with halves always rounded up
+(`Mathf.Round` rounds halves to even, which could bring two nodes exactly
+40 units apart to 39). Source nodes (`ControlSourceNode`) are placed in the
+first column like Input nodes.
+
 ## 16. Testing
 
 | Assembly | Location | Covers |
@@ -1121,12 +1272,14 @@ and that a deliberately overlapping fixture fails and then passes after
 | `Sonosthesia.Signals.Tests.EditMode` | `com.sonosthesia.signals/Tests/EditMode` | ops, events and overflow, envelope frame-rate independence, clock, dispatch, time-step table, tracker, builder errors, aggregation, handles across graph changes, zero allocation |
 | `Sonosthesia.Signals.Tests.Spikes` | `.../Tests/Spikes` | Graph Toolkit typed ports and variable counts (S3) |
 | `Sonosthesia.Signals.Timeline.Tests.*` | `com.sonosthesia.signals.timeline/Tests` | fixed-slot curves reach the mixer (S1), slots, channel operations with undo and refresh |
-| `Sonosthesia.Signals.Xas.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests` | Phase 4 XAS fixture contents, summary scan, staleness, preview pyramid and column mapping |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests` | Phase 4 XAS fixture contents, summary scan, staleness, preview pyramid and column mapping. XAS version 2: request names, the source against direct reader calls, trigger windows, scrub exactness per request type, clip-in and speed, blending, allocation; nodes and the nine worked examples; importer, catalogue view, clip report, preview. `Xas2CostMeasurements` is explicit and needs real tracks |
+| `Sonosthesia.Xas.Tests.EditMode` | `com.sonosthesia.xas/Tests` | version 1 reader; version 2 container validation and conformance with the reference reader (fixture and expected values written by the pipeline) |
 | `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules |
 
 Shared helpers: `ControlTestGraphs` (build, dispose, frame headers, ADSR
-parameters) and `ControlSignalsSceneDriver` (additive scene, director
-stepping at 1/60 s, output readers).
+parameters), `ControlSignalsSceneDriver` (additive scene, director
+stepping at 1/60 s, output readers) and `Xas2Rig` (a director, an XAS 2
+track on the conformance fixture, a target and a pass-through graph).
 
 The scene tests depend on the generated scenes. Regenerate them with
 *Sonosthesia/Control Signals/Phase N/…* after changing builders, nodes or
@@ -1155,3 +1308,15 @@ slots; missing scenes are reported as ignored.
   `Change` stamp events at the frame time; they do not interpolate the
   crossing within the frame.
 - **Performance budgets (Phase 5 M7)** are not yet measured.
+- **XAS 2 requests stop at the clip.** A request sees only the part of the
+  file its clip plays and never the next clip on the track, so near the end
+  of a song `until` reports the track length.
+- **XAS 2 streams decode whole.** A stream is decoded on first use and
+  kept; there is no chunk cache for very long files.
+- **XAS 2 option pickers are text.** Graph Toolkit's option builder has no
+  hook for a dropdown filled from an asset (Phase 7 spike S5), so signal,
+  label and attribute options are typed or pasted, and checked against an
+  `XAS Reference` file.
+- **Shaping nodes see two events.** `Pulse Shape`, `Ramp To` and
+  `Ramp From` work from the previous and the next event only; overlapping
+  envelopes of events further apart need the source envelope.

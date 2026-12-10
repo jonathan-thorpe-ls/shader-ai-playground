@@ -69,8 +69,13 @@ namespace Sonosthesia.Signals.Editor
             model.AssignColumns();
             model.Place();
             for (int index = 0; index < model.Count; index++)
-                model.Nodes[index].Position = new Vector2(Mathf.Round(model.Rects[index].x), Mathf.Round(model.Rects[index].y));
+                model.Nodes[index].Position = new Vector2(Snap(model.Rects[index].x), Snap(model.Rects[index].y));
         }
+
+        // Halves always round up. Mathf.Round sends them to the nearest even number, so two nodes
+        // exactly NodeGap apart at y = n + 0.5 could end up one unit closer (3799.5 -> 3800, 4012.5 -> 4012).
+        // With one rule and whole heights, a gap that holds before snapping holds after it.
+        private static float Snap(float value) => Mathf.Floor(value + 0.5f);
 
         /// <summary>Readability problems of the graph's current positions: overlaps, wires behind nodes, backward wires.</summary>
         public static List<string> Check(Graph graph)
@@ -176,7 +181,7 @@ namespace Sonosthesia.Signals.Editor
                 _column = new int[Count];
                 foreach (int id in order)
                 {
-                    if (Nodes[id] is ControlInputNode)
+                    if (IsSource(Nodes[id]))
                         continue;
                     foreach (int pred in _preds[id])
                         _column[id] = Math.Max(_column[id], _column[pred] + 1);
@@ -185,7 +190,7 @@ namespace Sonosthesia.Signals.Editor
                 for (int position = order.Length - 1; position >= 0; position--)
                 {
                     int id = order[position];
-                    if (Nodes[id] is ControlInputNode || _preds[id].Count > 0 || _succs[id].Count == 0)
+                    if (IsSource(Nodes[id]) || _preds[id].Count > 0 || _succs[id].Count == 0)
                         continue;
                     int nearest = _succs[id].Min(succ => _column[succ]);
                     _column[id] = Math.Max(0, nearest - 1);
@@ -294,7 +299,9 @@ namespace Sonosthesia.Signals.Editor
                     {
                         if (!memberSet.Contains(wire.From))
                             continue;
-                        int blocker = FirstBlocker(wire);
+                        // Only this band: the bands placed before it are already at their final height,
+                        // which this band, still at its local height, can overlap by coincidence.
+                        int blocker = FirstBlocker(wire, memberSet);
                         if (blocker < 0)
                             continue;
                         float wireBottom = WireBottomWithin(wire, Rects[blocker]);
@@ -351,14 +358,15 @@ namespace Sonosthesia.Signals.Editor
                 return u * u * u * start + 3f * u * u * t * c1 + 3f * u * t * t * c2 + t * t * t * end;
             }
 
-            private int FirstBlocker(Wire wire)
+            /// <summary>The first node a wire passes behind, among <paramref name="among"/> or among all nodes.</summary>
+            private int FirstBlocker(Wire wire, HashSet<int> among = null)
             {
                 for (int sample = 1; sample < Samples; sample++)
                 {
                     Vector2 point = WirePoint(wire, sample / (float)Samples);
                     for (int id = 0; id < Count; id++)
                     {
-                        if (id != wire.From && id != wire.To && Rects[id].Contains(point))
+                        if (id != wire.From && id != wire.To && (among == null || among.Contains(id)) && Rects[id].Contains(point))
                             return id;
                     }
                 }
@@ -432,6 +440,9 @@ namespace Sonosthesia.Signals.Editor
                     : node.GetType().Name.Replace("Node", string.Empty);
                 return $"{title} #{id}";
             }
+
+            /// <summary>Inputs and source nodes stay in the first column.</summary>
+            private static bool IsSource(INode node) => node is ControlInputNode or ControlSourceNode;
 
             private static Rect Grow(Rect rect, float amount) =>
                 new(rect.x - amount, rect.y - amount, rect.width + amount * 2f, rect.height + amount * 2f);

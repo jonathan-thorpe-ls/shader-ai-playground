@@ -91,7 +91,11 @@ The demo builders in §10 generate complete scenes like this one.
   - Several Input nodes with the same name are the same input; they must
     agree on kind, type and combine.
 - **XAS** nodes (*XAS > Continuous*, *XAS > Peaks*) are ready-made inputs
-  with the right names and types.
+  with the right names and types, for XAS version 1 files.
+- **XAS 2** nodes (*XAS 2*) read XAS version 2 files (§5.2). A node can
+  have several outputs; each output you connect becomes an input, and an
+  unconnected output costs nothing. Two nodes with the same settings share
+  one input.
 - **Output** (*Signals > Outputs > Output*): set *Name*, *Kind* and *Type*.
   Routes refer to outputs by name. Output names must be unique.
 - **Graph variables** (the Blackboard) also work as continuous inputs, named
@@ -130,6 +134,12 @@ The graph is checked while you edit and again on import. Common errors:
 | *... cycle* | graphs cannot loop; use *Delay* outside the graph or restructure |
 | *Custom curve mode needs a Pulse Envelope Shape* | assign a shape asset on the Envelope node |
 | *The graph contains a node whose type no longer exists* | the graph was made with an older version; delete the broken node or recreate the graph |
+| *Decay '300 msec' is not a duration* | write seconds (`0.25`, `250 ms`) or a musical length (`1/2 beat`, `4 bars`) |
+| *'Next Value' needs the Value option* | on an XAS 2 node, name the attribute to read (`velocity`, `cluster`) |
+
+An **XAS Reference** node adds warnings (not errors): *the reference file
+'song' cannot answer 'Until': ...* means the file you named lacks a signal,
+label, attribute or musical unit that an XAS 2 node asks for.
 
 A graph with errors produces no compiled graph. Fix the errors and save
 again; targets pick up the new graph automatically.
@@ -173,6 +183,29 @@ Vector3 and Color.
 
 Smoothstep, Invert (1 − x), Abs, Power, Sin, Cos.
 
+| Node | Ports | Notes |
+| --- | --- | --- |
+| Fract | In → Out | the part after the decimal point, 0 to 1: the phase within a beat or bar |
+| Floor | In → Out | the whole number at or below: a bar number from a bar position |
+| Modulo | In, Divisor [1] → Out | the remainder, from 0 up to Divisor even when In is negative; 0 when Divisor is 0 |
+| Quantise | In, Step [1] → Out | snaps to a multiple of Step; *Mode* Floor (default), Round or Ceiling. A Step of 0 or less passes In through |
+
+### Shaping (*Signals > Shaping*)
+
+These nodes have no memory: the output depends on the inputs of this frame
+alone, so it is the same when playing, scrubbing or after a seek. They turn
+the timing outputs of the XAS 2 nodes (§5.2) into shapes, and work with any
+other source.
+
+| Node | Ports | Notes |
+| --- | --- | --- |
+| Ease | In → Out | In clamped to 0..1 through a curve; *Curve* Linear, Ease In, Ease Out, Ease In Out [default] or Exponential; *Direction* Rise (0 → 1) or Fall (1 → 0). The same curves as the audio pipeline's responses |
+| Curve | In, In Min [0], In Max [1] → Out | reads a *Shape* (a Pulse Envelope Shape asset, sampled when the graph is saved) between In Min and In Max |
+| Ramp To | Until, Length [1] → Out | 0 rising to 1 as Until falls from Length to 0: anticipation. *Curve* |
+| Ramp From | Since, Length [1] → Out | 1 falling to 0 as Since grows from 0 to Length: a decay. *Curve* |
+| Pulse Shape | Since, Until, Attack [0.04], Hold [0], Decay [0.2], Previous Strength [1], Next Strength [1] → Out | a whole envelope from two timings: the attack ends on the next moment, the hold and decay follow the previous one. *Rise* and *Fall* curves. Every time is a port, so a slider or a curve can drive it |
+| Phase | Position, Rate [1], Offset [0] → Out | Position × Rate + Offset, wrapped to 0..1: a cycle locked to beats or bars that follows tempo changes. Feed Sin or Curve |
+
 ### Vector (*Signals > Vector*)
 
 | Node | Notes |
@@ -210,6 +243,7 @@ Float, Vector2, Vector3, Rotation (Euler), Color.
 | Peak Pick | continuous → event | local maxima above *Threshold*, at least *Minimum Interval* apart |
 | Change | continuous → event | fires when the value changes by more than *Tolerance* |
 | Clock | → event | ticks every *Interval* seconds of playback time; the payload is the tick number |
+| Grid Trigger | continuous → event | fires each time Position passes a multiple of Division (plus Offset): sixteenths from a beat position with Division 0.25. The payload is the step number, and each event sits at its exact place within the frame. Nothing fires on a seek, backwards, or when a frame crosses more than *Maximum Per Frame* [8] steps (a jump). Output `Step` |
 | Envelope | event → continuous | one shape per event: ADSR or a custom curve (*Shape*: a Pulse Envelope Shape asset, from *Assets > Create > Sonosthesia > Control Signals > Pulse Envelope Shape*; *Duration*); *Overlap* Max or Add; *Scale* by payload; *Voices* |
 | Decay | event → continuous | jumps to the payload, then decays (*Rate*, Linear or Exponential) |
 | Counter | event → continuous | counts events, wrapping at *Modulo* (0 = never) |
@@ -230,6 +264,7 @@ Float, Vector2, Vector3, Rotation (Euler), Color.
 | Delay Events | re-emits events *Delay* seconds later |
 | Map Payload | payload × Gain + Offset |
 | Dispatch | spreads events over N outputs: round robin, random, or by payload |
+| Event Gate | passes the events of `In` while `Gate` is at or above *Threshold* [0.5]: hits in the peak sections only. The gate is read once per frame. Any value type |
 
 ### XAS (*XAS > Continuous*, *XAS > Peaks*)
 
@@ -240,9 +275,71 @@ Float, Vector2, Vector3, Rotation (Euler), Color.
 | ... Peak Magnitude | `xas.peak.<band>.magnitude` | event, payload = magnitude |
 | ... Peak Active | `xas.peak.<band>.active` | continuous, strength of peaks in progress |
 
+These nodes read XAS version 1 files through the XAS track (§5.1).
+
+### XAS 2 (*XAS 2*)
+
+These nodes read XAS version 2 files through the XAS 2 track (§5.2). What
+a file holds differs per file: its Inspector lists the signals, and each
+row has a **Copy** button for the name.
+
+| Node | Options | Outputs |
+| --- | --- | --- |
+| XAS Value | *Signal* [`mix.loudness`]; *Mode* Raw, Normalised (0..1 over the signal's range) or Circle (a wrapping signal as a point on the unit circle, Vector2); *Element* for signals with several values per frame; *Offset* (`2 bars` reads ahead, `-0.5 s` behind); *Type* Float, Vector2, Vector3 or Color; *Combine* (use Last for positions) | `Value` |
+| XAS Window | *Signal*; *Width* [`400 ms`]; *Alignment* Centred [default], Trailing or Leading; *Shape* Box, Triangular or Gaussian; *Statistic* Mean, Maximum, Minimum or Slope; *Offset*; *Element*; *Normalised* | `Value`: the signal smoothed over the window. Centred smoothing has no lag, because the file knows what comes next |
+| XAS Events | *Stream* [`drums.hits`] and filter; *Value* (an attribute, for the value outputs and the Trigger payload); *Unit* for Since and Until; *Lead* for Trigger | `Trigger` (event), `Since` (the previous event), `Until` (the next event), `Previous Value`, `Next Value`, `Count` (events so far), `Active` (the largest value among events sounding now, or 1) |
+| XAS Segment | *Stream* [`structure.sections`] and filter; *Value*; *Unit* for Elapsed and Remaining; *Lead* for Start and End | `Active` (1 inside a segment), `Progress` (0..1 through it), `Elapsed`, `Remaining`, `Value` (held for the segment), `Next Value`, `Previous Value`, `Index`, `Start` and `End` (events) |
+| XAS Envelope | *Stream* and filter; *Attack* [`40 ms`]; *Hold*; *Decay* [`300 ms`]; *Lead* [`attack`: the envelope peaks on the event]; *Rise* and *Fall* curves; *Scale By* (an attribute such as `velocity`), *Scale Low*, *Scale High*; *Combine* Maximum or Sum | `Value`: one envelope per event, exact with overlapping events of different strengths |
+| XAS Approach | *Stream* and filter; *Length* [`4 bars`]; *Curve* [Ease In]; *Release* [`1 beat`] | `Value`: 0 rising to 1 over Length before each event, then released |
+| XAS Rate | *Stream* [`mix.onsets`] and filter; *Width* [`1 s`]; *Alignment* | `Value`: events per second |
+| XAS Musical Time | | `Pulse Position`, `Beat Position`, `Bar Position`, `Phrase Position`, `Section Position` (each counts up through the track), `Pulse Tempo`, `Beat Tempo` |
+| XAS Metadata | *Key* [`metre.tempo`]: a number in the file's metadata, by path | `Value`, constant for the clip |
+| XAS Reference | *Analysis*: a `.xas` file | none. The graph is checked against this file when saved; what the file cannot answer is a warning. Other files can still be played |
+
+Every XAS 2 node also has *Source* [`xas`]: the namespace of the track that
+answers it (§5.2).
+
+**Durations** are text: seconds (`0.25`, `250 ms`, `2 s`) or musical
+lengths (`1/2 beat`, `4 bars`, `1 phrase`). A musical length follows the
+tempo and metre of the file at each moment. Seconds are Timeline seconds:
+they keep their length when a clip plays at another speed.
+
+**Filters.** Event nodes take *Channel* and *Label* (names separated by
+commas, empty for all) and *Minimums* (`velocity=0.5, weight=0.2`: only
+events at or above these values).
+
+**Values.** *Value* names an attribute of the stream, such as `velocity`
+for hits or `cluster` for sections; `@label` and `@channel` give the
+event's label or channel number. A label number belongs to one file. For a
+value that means the same in every file, use an attribute: sections carry
+`cluster` and `intensity`, chords carry `root`, `major` and `fifths`.
+
+**With no previous or next event**, Since and Until give the length of the
+track, so values stay finite, and value outputs give 0. Outside any
+segment, Active and Progress are 0 and Index is −1.
+
+**Combine.** Values and responses default to Blend, so overlapping clips
+crossfade. Positions, timings and segment state default to Last: a mixture
+of two songs' bar positions means nothing.
+
+#### Which response to use
+
+| Need | Use |
+| --- | --- |
+| A fixed shape that is exact with overlapping events of different strengths | XAS Envelope, XAS Approach, XAS Rate or XAS Window |
+| A time driven by another signal (an attack from a curve, a length from a slider) | `Since` and `Until` into Pulse Shape, Ramp To or Ramp From |
+| A custom shape | `Since`, `Until` or `Progress` into Curve |
+| Sustain while a note or section lasts | `Active` into Attack Release |
+| Existing nodes with memory (Envelope, Decay, Counter) that should anticipate | `Trigger` with a *Lead* |
+| A response the audio pipeline already baked into the file | XAS Value on the `baked.*` signal |
+
+The shaping nodes see the previous and the next event only. That is exact
+when envelopes of events further apart cannot overlap, or when all
+strengths are equal. Otherwise use XAS Envelope.
+
 ## 5. Sources
 
-### 5.1 XAS track (audio analysis)
+### 5.1 XAS track (audio analysis, XAS version 1)
 
 1. Put the `.xas` file under `Assets/StreamingAssets/`.
 2. Create an **XAS Analysis Asset**. Select the `.xas` file and use
@@ -293,7 +390,75 @@ Peaks fire once when playback passes their start, including at the start
 of a clip and right after a seek or loop. They never fire while playing
 backwards.
 
-### 5.2 Control Curve track (authored curves)
+### 5.2 XAS 2 track (XAS version 2 files)
+
+XAS version 2 files hold a different set of signals per file: stems,
+musical time, drum hits, notes, sections, chords and more. A graph asks
+for what it needs with the XAS 2 nodes (§4), and the track answers from
+whichever file is playing.
+
+1. **Import the file.** Put the `.xas` file anywhere under `Assets/`
+   except `StreamingAssets`. It imports as an analysis asset, and reimports
+   when the file changes. A broken file shows its error on the asset. A
+   version 1 file imports with a note that points to the XAS track (§5.1);
+   files under `StreamingAssets` are left alone.
+2. **Look at what it holds.** The asset's Inspector shows:
+   - the duration, sample rate, tool, profile, licence mode, stems and
+     source file;
+   - *Signals*: every continuous signal and event stream, with its unit,
+     range, rate, labels and attributes in the tooltip. Type in the search
+     field to filter (every word must match), and press **Copy** to copy a
+     name for a node's *Signal* or *Stream* option;
+   - *Metadata and analysers*: tempo, key and metre summaries by the path
+     an XAS Metadata node takes (`metre.tempo`);
+   - *Baked responses*: responses the audio pipeline computed, each with
+     its recipe. Play one with XAS Value.
+3. **Add the track.** In a Timeline, add an **Xas 2 Track** and bind it to
+   the Control Signal Target. Add a clip and assign the analysis.
+4. **Build the graph** with XAS 2 nodes. Add an **XAS Reference** node
+   naming the file, so that a misspelt signal is a warning when you save.
+
+Clip settings are Timeline's own: *Clip In* skips into the file, *Speed
+Multiplier* changes the rate, and overlapping clips crossfade. There is no
+gain; scale in the graph.
+
+**The clip Inspector** lists the *Requests* of the bound target's graph
+against the clip's file: ✓ answered, ✗ not answered with the reason
+(*the file has no continuous signal 'vocals.loudness'*, *'drums.hits' has
+no label 'clap'*, a musical unit the file lacks). An unanswered request
+leaves its input unavailable while that clip plays; the same line appears
+in the target's *Problems*. The list needs the Timeline window to show the
+Timeline that holds the clip.
+
+**On the Timeline**, a clip draws its sections as blocks coloured by
+repetition letter (A, B, A ...), bar lines when zoomed in far enough, and
+the loudness curve. *Timeline Preview > Mode* on the file's Inspector
+selects `SectionsAndLoudness` (default), `Sections`, `Loudness` or `None`.
+
+**Looking ahead.** The file knows the whole track, so a response can start
+before its event: an XAS Envelope peaks on the hit, an XAS Approach builds
+into a drop, `Until` counts down to the next event. These values depend on
+the playhead position alone. They are the same when playing, scrubbing in
+either direction and after a seek, in Play Mode and in Edit Mode.
+
+**Events.** `Trigger`, `Start` and `End` fire when playback passes the
+event, as XAS version 1 peaks do: once, also at the start of a clip and
+right after a seek onto the event, never backwards. With a *Lead* they
+fire that long before the event, so a node with memory (Envelope with a
+50 ms attack, fed a 50 ms lead) peaks on the hit.
+
+**Clips and several files.**
+
+- A clip's requests see only the part of the file the clip plays. A ramp
+  never leads to an event the clip will not reach.
+- A request does not see into the next clip on the track. Near the end of
+  one song, `Until` gives the length of the track, not the first event of
+  the next song.
+- The track's *Signal Namespace* [`xas`] is the *Source* its nodes name.
+  Give two tracks different namespaces to play two files into one graph,
+  for example a song and a separately analysed vocal take.
+
+### 5.3 Control Curve track (authored curves)
 
 A **Control Curve Track** holds clips of named curves, such as `cube.a` or
 `light.colour`. Clips that overlap blend their channels.
@@ -349,7 +514,7 @@ Tips:
   undo. `ControlCurveClipUtility.SetCurve(clip, name, component, curve)`
   writes a curve.
 
-### 5.3 Control Inputs (Inspector and code)
+### 5.4 Control Inputs (Inspector and code)
 
 Add **Control Inputs** to any GameObject and assign the target. Each
 *entry* has a name, kind, type and value:
@@ -359,7 +524,7 @@ Add **Control Inputs** to any GameObject and assign the target. Each
 - **Event entries** show a **Trigger** button in the Inspector; the
   entry's value is the payload. From code, call `Trigger`.
 
-### 5.4 Several sources on one input
+### 5.5 Several sources on one input
 
 Any number of sources can provide the same input name; the input's
 *Combine* rule merges them (§6.2).
@@ -484,6 +649,11 @@ Consequences:
   start from the current value rather than easing into it.
 - **Overlapping clips don't reset.** Clips starting, ending or overlapping
   blend smoothly.
+- **XAS 2 responses have no memory.** The outputs of the XAS 2 nodes and of
+  the Shaping nodes (§4) are computed from the playhead position, so a
+  scrub into the middle of a decay shows the decay, and a build is at the
+  right height wherever you land. Nodes with memory downstream (Smooth,
+  Envelope, Counter) still reset as in the table.
 
 In Edit Mode the target updates whenever Timeline is scrubbed or an
 Inspector value changes.
@@ -559,6 +729,7 @@ Each builder creates its assets and scene under
 | Phase 3 / Create Curve Cube Heights Demo | `CurveCubeHeights` | four named curves (one overlapping accent clip) drive cube heights; *Control Inputs* drives a fifth cube from the Inspector |
 | Phase 4 / Create Pulse Envelope Demo | `PulseEnvelopeCube` | peaks → envelopes with Max vs Add overlap, a magnitude payload, and an RMS threshold crossing |
 | Phase 5 / Create Typed Events Showcase | `TypedEventsShowcase` | blended rotation curves, Vector3 events (use the *Trigger 'showcase.nudge'* button on Control Inputs), RMS crossings through a palette, a blinking clock, and peaks dispatched round-robin across four cubes |
+| Phase 7 / Create XAS Time-Aware Signals Demo | `XasTimeAwareSignals` | an XAS version 2 file: section colours that blend into the next section two bars early, a kick envelope that peaks on the hit, a four-bar build into each drop, and sixteenth notes strobing in the peak sections only. Scrub the Timeline: every cube but the strobe shows the same as when playing |
 
 Running a builder again regenerates the scene and its assets, overwriting
 any edits. The builders lay out their graphs automatically, so nodes never
@@ -577,8 +748,14 @@ overlap and wires never run behind nodes.
 | Values jump after scrubbing | expected: filters reset on seeks (§8) |
 | A graph change has no effect | the graph failed to compile; check the Console and the node errors |
 | A new curve channel does nothing | the Curve clip Inspector warns if no graph input has that name or type; add the Input node, or use **Add From Graph** |
-| The Curves view shows `Slot NN`, not channel names | expected (§5.2); the clip Inspector shows which slot belongs to which channel |
+| The Curves view shows `Slot NN`, not channel names | expected (§5.3); the clip Inspector shows which slot belongs to which channel |
 | An XAS clip draws nothing | the analysis asset's *Mode* is `Off`, or its status shows the file is missing |
+| An XAS 2 input is *unavailable* | select the clip: its *Requests* list says what the file cannot answer (a signal, label, attribute or musical unit it lacks). Check the track's *Signal Namespace* matches the nodes' *Source*, and that a clip covers the time |
+| A `.xas` file shows as a plain file, with no signal list | it is under `StreamingAssets`, which Unity does not import; move version 2 files elsewhere under `Assets/` |
+| An XAS 2 clip says *is an XAS version 1 file* | play version 1 files on an XAS Track (§5.1) |
+| A ramp or `Until` never reaches an event near the end of a clip | requests see only the part of the file the clip plays, and not the next clip (§5.2) |
+| *... visits up to N records per frame* in Problems | a warning: a long envelope over dense events costs time every frame. Shorten Attack, Hold or Decay, or filter the stream |
+| Grid Trigger fires nothing | it never fires on a seek or backwards, or when one frame crosses more than *Maximum Per Frame* steps |
 
 ## 12. Limits
 
@@ -590,4 +767,7 @@ overlap and wires never run behind nodes.
 | Envelope voices per node | 64 |
 | Curve slots per Control Curve clip | 64 (free count shown in the clip Inspector) |
 | XAS preview cache (editor) | 32 MB, least recently used dropped first |
+| Queued events per XAS 2 track between evaluations | 16 per connected event output, at least 64 and at most 1024; the per-port limit above still applies |
+| Curve node samples | 64, taken when the graph is saved |
+| Grid Trigger steps per frame | 8 by default, up to 256 |
 | Operations per graph | 4096 |

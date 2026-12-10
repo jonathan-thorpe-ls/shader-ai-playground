@@ -44,6 +44,9 @@ namespace Sonosthesia.Signals
         {
             if (slotHandle != 0)
                 throw new ArgumentOutOfRangeException(nameof(slotHandle));
+            // In Edit Mode a scene that was just opened has not run OnEnable: look at the material on the first write.
+            if (_propertyBlock == null)
+                Rebuild();
             if (!_baseColorSupported || targetRenderer == null)
                 return;
 

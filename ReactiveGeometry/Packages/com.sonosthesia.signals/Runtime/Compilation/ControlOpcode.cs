@@ -40,6 +40,16 @@ namespace Sonosthesia.Signals
         Sin = 44,
         Cos = 45,
         Threshold = 46,
+        Ease = 47,
+        Curve = 48,
+        RampTo = 49,
+        RampFrom = 50,
+        PulseShape = 51,
+        Fract = 52,
+        Floor = 53,
+        Modulo = 54,
+        Quantise = 55,
+        Phase = 56,
 
         Normalize = 60,
         Length = 61,
@@ -78,6 +88,7 @@ namespace Sonosthesia.Signals
         Gate = 107,
         Rate = 108,
         Hold = 109,
+        GridTrigger = 110,
 
         Merge = 120,
         Filter = 121,
@@ -85,7 +96,8 @@ namespace Sonosthesia.Signals
         Probability = 123,
         DelayEvents = 124,
         MapPayload = 125,
-        Dispatch = 126
+        Dispatch = 126,
+        EventGate = 127
     }
 
     public enum ControlEdge : byte

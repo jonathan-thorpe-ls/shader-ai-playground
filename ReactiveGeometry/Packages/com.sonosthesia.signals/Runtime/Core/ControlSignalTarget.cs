@@ -96,10 +96,25 @@ namespace Sonosthesia.Signals
             if (source == null)
                 throw new ArgumentNullException(nameof(source));
             EnsureBuilt();
+            if (source is IControlRequestSource requests)
+                requests.Resolve(new ControlRequestContext(_executor != null ? graph : null, _problems));
             var binding = new ControlSourceBinding(this, source, _bindings.Count);
             _bindings.Add(binding);
             binding.Remap(graph, _problems);
             return binding;
+        }
+
+        /// <summary>
+        /// Lets a bound source report a problem it finds after binding, such
+        /// as a signal a file lacks. It is logged once and listed in
+        /// <see cref="Problems"/> until the next rebuild.
+        /// </summary>
+        public void ReportProblem(string problem)
+        {
+            if (string.IsNullOrEmpty(problem) || _problems.Contains(problem))
+                return;
+            _problems.Add(problem);
+            Debug.LogWarning($"{name}: {problem}", this);
         }
 
         internal void Unbind(ControlSourceBinding binding)
@@ -391,7 +406,10 @@ namespace Sonosthesia.Signals
             if (graph == null)
             {
                 foreach (ControlSourceBinding binding in _bindings)
+                {
+                    ResolveRequests(binding, null);
                     binding.Remap(null, null);
+                }
                 return;
             }
 
@@ -420,11 +438,24 @@ namespace Sonosthesia.Signals
             _available = new byte[inputCount];
 
             foreach (ControlSourceBinding binding in _bindings)
+            {
+                ResolveRequests(binding, graph);
                 binding.Remap(graph, _problems);
+            }
 
             ResolveRoutes();
             foreach (string problem in _problems)
                 Debug.LogWarning($"{name}: {problem}", this);
+        }
+
+        // A request source builds its schema from the graph: ask it again
+        // whenever the graph is rebuilt, then re-read the schema.
+        private void ResolveRequests(ControlSourceBinding binding, CompiledControlGraph compiledGraph)
+        {
+            if (binding.Source is not IControlRequestSource requests)
+                return;
+            requests.Resolve(new ControlRequestContext(compiledGraph, _problems));
+            binding.RefreshSchemaForRebuild();
         }
 
         private void ResolveRoutes()

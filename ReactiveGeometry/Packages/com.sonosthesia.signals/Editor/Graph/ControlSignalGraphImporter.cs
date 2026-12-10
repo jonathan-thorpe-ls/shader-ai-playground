@@ -31,6 +31,8 @@ namespace Sonosthesia.Signals.Editor
                     context.LogImportError($"Control signal graph: {error.Message}");
                 return;
             }
+            foreach (ControlSignalGraphMessage warning in compilation.Warnings)
+                context.LogImportWarning($"Control signal graph: {warning.Message}");
 
             CompiledControlGraph runtime = compilation.Result.CreateAsset();
             runtime.name = "Runtime Control Graph";
@@ -62,6 +64,8 @@ namespace Sonosthesia.Signals.Editor
 
         public ControlGraphBuildResult Result { get; internal set; }
         public List<ControlSignalGraphMessage> Errors { get; } = new();
+        /// <summary>Notes that do not stop compilation.</summary>
+        public List<ControlSignalGraphMessage> Warnings { get; } = new();
         public List<UnityEngine.Object> Dependencies { get; } = new();
         public bool Succeeded => Errors.Count == 0 && Result != null && Result.Succeeded;
     }
@@ -78,6 +82,9 @@ namespace Sonosthesia.Signals.Editor
             var compilation = new ControlSignalGraphCompilation();
             var builder = new ControlGraphBuilder();
             var nodeIds = new Dictionary<INode, int>();
+            // Source nodes: one graph input per connected output port.
+            var sourcePorts = new Dictionary<IPort, int>();
+            var warnings = new List<string>();
             var irNodes = new List<INode>();
             var problems = new List<string>();
             int settingsCount = 0;
@@ -103,6 +110,9 @@ namespace Sonosthesia.Signals.Editor
                     case ControlOpNode op:
                         id = AddOperation(builder, op, compilation);
                         break;
+                    case ControlSourceNode source:
+                        AddSource(builder, graph, source, sourcePorts, warnings, compilation);
+                        continue;
                     case IConstantNode constant:
                         id = AddConstant(builder, constant, compilation);
                         break;
@@ -146,6 +156,11 @@ namespace Sonosthesia.Signals.Editor
                     if (input == null || !input.IsConnected)
                         continue;
                     IPort upstreamPort = input.FirstConnectedPort;
+                    if (sourcePorts.TryGetValue(upstreamPort, out int sourceInput))
+                    {
+                        builder.Connect(sourceInput, 0, pair.Value, port);
+                        continue;
+                    }
                     INode upstream = upstreamPort.GetNode();
                     if (upstream == null || !nodeIds.TryGetValue(upstream, out int upstreamId))
                     {
@@ -179,6 +194,44 @@ namespace Sonosthesia.Signals.Editor
                 compilation.Errors.Add(new ControlSignalGraphMessage(error.Message, context));
             }
             return compilation;
+        }
+
+        private static void AddSource(
+            ControlGraphBuilder builder,
+            Graph graph,
+            ControlSourceNode source,
+            Dictionary<IPort, int> sourcePorts,
+            List<string> warnings,
+            ControlSignalGraphCompilation compilation)
+        {
+            bool used = false;
+            for (int port = 0; port < source.OutputPortCount; port++)
+            {
+                IPort output = source.GetOutputPort(port);
+                if (output == null || !output.IsConnected)
+                    continue;
+                used = true;
+                if (!source.TryDescribeOutput(port, out ControlSourceOutput described, out string error))
+                {
+                    compilation.Errors.Add(new ControlSignalGraphMessage($"{source.Title}: {error}", output));
+                    continue;
+                }
+                // The port is the error context, so builder errors point at it.
+                sourcePorts[output] = builder.AddInput(described.Name, described.Kind, described.ValueType,
+                    described.Combine, $"{source.Title} '{output.DisplayName}'", output);
+            }
+            if (!used)
+                return;
+            warnings.Clear();
+            source.CollectWarnings(graph, warnings);
+            foreach (string warning in warnings)
+                compilation.Warnings.Add(new ControlSignalGraphMessage($"{source.Title}: {warning}", source));
+            // After the warnings: validation decides which assets the node read.
+            foreach (UnityEngine.Object dependency in source.Dependencies)
+            {
+                if (!compilation.Dependencies.Contains(dependency))
+                    compilation.Dependencies.Add(dependency);
+            }
         }
 
         private static int AddOperation(ControlGraphBuilder builder, ControlOpNode op, ControlSignalGraphCompilation compilation)

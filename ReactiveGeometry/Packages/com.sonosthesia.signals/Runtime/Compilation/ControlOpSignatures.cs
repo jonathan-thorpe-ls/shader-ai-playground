@@ -335,6 +335,93 @@ namespace Sonosthesia.Signals
                     s.StateCount = 1;
                     if (!NonNegative("Hysteresis", Param(parameters, 1, 0f), ref error)) return false;
                     break;
+                case ControlOpcode.Ease:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("In", 0f));
+                    s.Parameters.Add(new ControlParameterSpec("Curve", (float)ControlEaseCurve.EaseInOut));
+                    s.Parameters.Add(new ControlParameterSpec("Direction", (float)ControlEaseDirection.Rise));
+                    s.Outputs.Add(OutF("Out"));
+                    if (!ValidCurve("Curve", Param(parameters, 0, 0f), ref error)) return false;
+                    break;
+                case ControlOpcode.Curve:
+                    {
+                        if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                        s.Inputs.Add(InF("In", 0f));
+                        s.Inputs.Add(InF("In Min", 0f));
+                        s.Inputs.Add(InF("In Max", 1f));
+                        s.Parameters.Add(new ControlParameterSpec("Sample Count", 0f));
+                        s.Outputs.Add(OutF("Out"));
+                        s.AcceptsTail = true;
+                        int samples = (int)Param(parameters, 0, 0f);
+                        if (samples < 0 || samples == 1 || samples > MaximumCurveSamples)
+                        {
+                            error = $"Curve sample count must be 0 (a straight line) or 2..{MaximumCurveSamples}.";
+                            return false;
+                        }
+                        if (parameters.Length > 0 && parameters.Length != 1 + samples)
+                        {
+                            error = "Curve sample data does not match the sample count.";
+                            return false;
+                        }
+                        break;
+                    }
+                case ControlOpcode.RampTo:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("Until", 1f));
+                    s.Inputs.Add(InF("Length", 1f));
+                    s.Parameters.Add(new ControlParameterSpec("Curve", (float)ControlEaseCurve.Linear));
+                    s.Outputs.Add(OutF("Out"));
+                    if (!ValidCurve("Curve", Param(parameters, 0, 0f), ref error)) return false;
+                    break;
+                case ControlOpcode.RampFrom:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("Since", 1f));
+                    s.Inputs.Add(InF("Length", 1f));
+                    s.Parameters.Add(new ControlParameterSpec("Curve", (float)ControlEaseCurve.Linear));
+                    s.Outputs.Add(OutF("Out"));
+                    if (!ValidCurve("Curve", Param(parameters, 0, 0f), ref error)) return false;
+                    break;
+                case ControlOpcode.PulseShape:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("Since", 1f));
+                    s.Inputs.Add(InF("Until", 1f));
+                    s.Inputs.Add(InF("Attack", 0.04f));
+                    s.Inputs.Add(InF("Hold", 0f));
+                    s.Inputs.Add(InF("Decay", 0.2f));
+                    s.Inputs.Add(InF("Previous Strength", 1f));
+                    s.Inputs.Add(InF("Next Strength", 1f));
+                    s.Parameters.Add(new ControlParameterSpec("Rise", (float)ControlEaseCurve.Linear));
+                    s.Parameters.Add(new ControlParameterSpec("Fall", (float)ControlEaseCurve.Linear));
+                    s.Outputs.Add(OutF("Out"));
+                    if (!ValidCurve("Rise", Param(parameters, 0, 0f), ref error)
+                        || !ValidCurve("Fall", Param(parameters, 1, 0f), ref error)) return false;
+                    break;
+                case ControlOpcode.Fract:
+                case ControlOpcode.Floor:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("In", 0f));
+                    s.Outputs.Add(OutF("Out"));
+                    break;
+                case ControlOpcode.Modulo:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("In", 0f));
+                    s.Inputs.Add(InF("Divisor", 1f));
+                    s.Outputs.Add(OutF("Out"));
+                    break;
+                case ControlOpcode.Quantise:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("In", 0f));
+                    s.Inputs.Add(InF("Step", 1f));
+                    s.Parameters.Add(new ControlParameterSpec("Mode", (float)ControlQuantiseMode.Floor));
+                    s.Outputs.Add(OutF("Out"));
+                    break;
+                case ControlOpcode.Phase:
+                    if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                    s.Inputs.Add(InF("Position", 0f));
+                    s.Inputs.Add(InF("Rate", 1f));
+                    s.Inputs.Add(InF("Offset", 0f));
+                    s.Outputs.Add(OutF("Out"));
+                    break;
 
                 case ControlOpcode.Normalize:
                     if (!RequireVector(isVector, opcode, ref error)) return false;
@@ -615,6 +702,21 @@ namespace Sonosthesia.Signals
                     s.StateCount = w;
                     break;
 
+                case ControlOpcode.GridTrigger:
+                    {
+                        if (!RequireFloat(isFloat, opcode, ref error)) return false;
+                        s.Inputs.Add(InF("Position", 0f));
+                        s.Inputs.Add(InF("Division", 1f));
+                        s.Inputs.Add(InF("Offset", 0f));
+                        s.Parameters.Add(new ControlParameterSpec("Maximum Per Frame", 8f));
+                        s.Outputs.Add(OutEvent("Step", ControlValueType.Float));
+                        s.DoubleStateCount = 1;
+                        s.IntStateCount = 1;
+                        float most = Param(parameters, 0, 8f);
+                        if (!(most >= 1f && most <= 256f)) { error = "Maximum Per Frame must be 1..256."; return false; }
+                        break;
+                    }
+
                 case ControlOpcode.Merge:
                     for (int index = 0; index < count; index++)
                         s.Inputs.Add(InEvent($"In {index}", valueType, false));
@@ -681,6 +783,12 @@ namespace Sonosthesia.Signals
                         error = "Dispatch by payload needs float events.";
                         return false;
                     }
+                    break;
+                case ControlOpcode.EventGate:
+                    s.Inputs.Add(InEvent("In", valueType, true));
+                    s.Inputs.Add(InF("Gate", 1f));
+                    s.Parameters.Add(new ControlParameterSpec("Threshold", 0.5f));
+                    s.Outputs.Add(OutEvent("Out", valueType));
                     break;
                 default:
                     error = $"Unknown opcode {opcode}.";
@@ -825,6 +933,14 @@ namespace Sonosthesia.Signals
             if (value >= 0f && float.IsFinite(value))
                 return true;
             error = $"{name} must be finite and non-negative.";
+            return false;
+        }
+
+        private static bool ValidCurve(string name, float value, ref string error)
+        {
+            if (value >= 0f && value <= (float)ControlEaseCurve.Exponential)
+                return true;
+            error = $"{name} is not a known curve.";
             return false;
         }
 

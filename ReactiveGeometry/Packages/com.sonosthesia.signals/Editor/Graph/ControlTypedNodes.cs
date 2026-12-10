@@ -204,6 +204,95 @@ namespace Sonosthesia.Signals.Editor
     [Serializable, Node("Signals/Float", null, "Cos"), UseWithGraph(typeof(ControlSignalGraph))]
     public sealed class CosNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Cos; }
 
+    [Serializable, Node("Signals/Float", null, "Fract"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class FractNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Fract; }
+
+    [Serializable, Node("Signals/Float", null, "Floor"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class FloorNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Floor; }
+
+    [Serializable, Node("Signals/Float", null, "Modulo"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class ModuloNode : FloatOpNode { public override ControlOpcode Opcode => ControlOpcode.Modulo; }
+
+    [Serializable, Node("Signals/Float", null, "Quantise"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class QuantiseNode : FloatOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.Quantise;
+        protected override Type ParameterOptionType(string parameter) => typeof(ControlQuantiseMode);
+    }
+
+    // ---- Shaping (values from timing inputs; exact under scrubbing) ---------------
+
+    [Serializable]
+    public abstract class ShapingOpNode : FloatOpNode
+    {
+        protected override Type ParameterOptionType(string parameter) => parameter switch
+        {
+            "Curve" or "Rise" or "Fall" => typeof(ControlEaseCurve),
+            "Direction" => typeof(ControlEaseDirection),
+            _ => typeof(float)
+        };
+    }
+
+    [Serializable, Node("Signals/Shaping", null, "Ease"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class EaseNode : ShapingOpNode { public override ControlOpcode Opcode => ControlOpcode.Ease; }
+
+    [Serializable, Node("Signals/Shaping", null, "Ramp To"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class RampToNode : ShapingOpNode { public override ControlOpcode Opcode => ControlOpcode.RampTo; }
+
+    [Serializable, Node("Signals/Shaping", null, "Ramp From"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class RampFromNode : ShapingOpNode { public override ControlOpcode Opcode => ControlOpcode.RampFrom; }
+
+    [Serializable, Node("Signals/Shaping", null, "Pulse Shape"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class PulseShapeNode : ShapingOpNode { public override ControlOpcode Opcode => ControlOpcode.PulseShape; }
+
+    [Serializable, Node("Signals/Shaping", null, "Phase"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class PhaseNode : ShapingOpNode { public override ControlOpcode Opcode => ControlOpcode.Phase; }
+
+    /// <summary>A curve asset sampled at import, read between In Min and In Max.</summary>
+    [Serializable, Node("Signals/Shaping", null, "Curve"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class CurveNode : FloatOpNode
+    {
+        public const int CurveSampleCount = 64;
+        public const string ShapeOption = "Shape";
+
+        public override ControlOpcode Opcode => ControlOpcode.Curve;
+        protected override bool IsParameterOption(string parameter) => false;
+
+        protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
+            context.AddOption<PulseEnvelopeShape>(ShapeOption).WithDefaultValue(null).Build();
+
+        public PulseEnvelopeShape Shape => ReadOption<PulseEnvelopeShape>(ShapeOption, null);
+
+        public override IEnumerable<UnityEngine.Object> Dependencies
+        {
+            get
+            {
+                PulseEnvelopeShape shape = Shape;
+                if (shape)
+                    yield return shape;
+            }
+        }
+
+        public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
+        {
+            PulseEnvelopeShape shape = Shape;
+            if (!shape || shape.Curve == null || shape.Curve.length == 0)
+            {
+                errors.Add("Curve needs a Pulse Envelope Shape asset.");
+                parameters = null;
+                return false;
+            }
+            parameters = new float[1 + CurveSampleCount];
+            parameters[0] = CurveSampleCount;
+            for (int index = 0; index < CurveSampleCount; index++)
+            {
+                float sample = shape.Curve.Evaluate((float)index / (CurveSampleCount - 1));
+                parameters[1 + index] = float.IsFinite(sample) ? sample : 0f;
+            }
+            return true;
+        }
+    }
+
     // ---- Vector -------------------------------------------------------------------
 
     [Serializable]
@@ -490,7 +579,18 @@ namespace Sonosthesia.Signals.Editor
         }
     }
 
+    /// <summary>Events on a grid of a position signal: sixteenths of a beat position, every two bars.</summary>
+    [Serializable, Node("Signals/Conversion", null, "Grid Trigger"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class GridTriggerNode : FloatOpNode
+    {
+        public override ControlOpcode Opcode => ControlOpcode.GridTrigger;
+        protected override Type ParameterOptionType(string parameter) => typeof(int);
+    }
+
     // ---- Event to event ------------------------------------------------------------------
+
+    [Serializable, Node("Signals/Events", null, "Event Gate"), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class EventGateNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.EventGate; }
 
     [Serializable, Node("Signals/Events", null, "Merge"), UseWithGraph(typeof(ControlSignalGraph))]
     public sealed class MergeNode : ControlOpNode { public override ControlOpcode Opcode => ControlOpcode.Merge; }

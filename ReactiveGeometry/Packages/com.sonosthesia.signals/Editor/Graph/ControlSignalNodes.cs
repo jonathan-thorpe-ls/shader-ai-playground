@@ -173,6 +173,51 @@ namespace Sonosthesia.Signals.Editor
         }
     }
 
+    /// <summary>The graph input behind one output port of a <see cref="ControlSourceNode"/>.</summary>
+    public readonly struct ControlSourceOutput
+    {
+        public readonly string Name;
+        public readonly ControlSignalKind Kind;
+        public readonly int ValueType;
+        public readonly ControlCombine Combine;
+
+        public ControlSourceOutput(string name, ControlSignalKind kind, int valueType, ControlCombine combine)
+        {
+            Name = name;
+            Kind = kind;
+            ValueType = valueType;
+            Combine = combine;
+        }
+    }
+
+    /// <summary>
+    /// A node whose output ports are graph inputs: each connected port
+    /// compiles to one input, named by the node from its options. Ports
+    /// nothing is connected to create no input, so they cost nothing.
+    /// Nodes with the same settings share inputs, as the builder merges
+    /// inputs by name.
+    /// </summary>
+    [Serializable]
+    public abstract class ControlSourceNode : ControlNode
+    {
+        /// <summary>
+        /// Describes the input behind an output port. False with a message
+        /// for the node when its options do not make a valid input.
+        /// </summary>
+        public abstract bool TryDescribeOutput(int port, out ControlSourceOutput output, out string error);
+
+        /// <summary>Notes that do not stop compilation (a signal the reference file lacks).</summary>
+        public virtual void CollectWarnings(Graph graph, List<string> warnings)
+        {
+        }
+
+        /// <summary>Asset files the node's validation reads, for importer dependencies.</summary>
+        public virtual IEnumerable<UnityEngine.Object> Dependencies
+        {
+            get { yield break; }
+        }
+    }
+
     /// <summary>Graph output: one named signal routes can read.</summary>
     [Serializable]
     [Node("Signals/Outputs", null, "Output")]

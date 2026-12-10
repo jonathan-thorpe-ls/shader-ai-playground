@@ -44,6 +44,53 @@ namespace Sonosthesia.Signals
         void Contribute(ControlSourceBinding binding);
     }
 
+    /// <summary>
+    /// A source whose schema depends on what the graph asks for. The target
+    /// calls <see cref="Resolve"/> when the source binds and whenever its
+    /// graph is rebuilt, before it reads <see cref="IControlSource.Schema"/>:
+    /// the source inspects the graph's inputs, claims the ones it can provide
+    /// (by namespace, see <see cref="ControlRequestName"/>) and rebuilds its
+    /// schema with entries named as the inputs they answer. Schema entries
+    /// are then matched to inputs by name as for any source.
+    /// </summary>
+    public interface IControlRequestSource : IControlSource
+    {
+        /// <summary>Setup only: may allocate and parse text.</summary>
+        void Resolve(in ControlRequestContext context);
+
+        /// <summary>
+        /// Events the binding can hold per frame, read after
+        /// <see cref="Resolve"/>. 0 or less means
+        /// <see cref="ControlSourceBinding.EventCapacity"/>.
+        /// </summary>
+        int EventCapacity { get; }
+    }
+
+    /// <summary>What a request source sees of the target's graph while it resolves.</summary>
+    public readonly struct ControlRequestContext
+    {
+        private readonly CompiledControlGraph _graph;
+        private readonly System.Collections.Generic.List<string> _problems;
+
+        internal ControlRequestContext(CompiledControlGraph graph, System.Collections.Generic.List<string> problems)
+        {
+            _graph = graph;
+            _problems = problems;
+        }
+
+        /// <summary>Number of inputs of the graph; 0 when the target has no graph.</summary>
+        public int InputCount => _graph != null ? _graph.InputCount : 0;
+
+        public ControlGraphInput GetInput(int index) => _graph.GetInput(index);
+
+        /// <summary>Adds a problem to <see cref="ControlSignalTarget.Problems"/>.</summary>
+        public void Report(string problem)
+        {
+            if (_problems != null && !string.IsNullOrEmpty(problem) && !_problems.Contains(problem))
+                _problems.Add(problem);
+        }
+    }
+
     /// <summary>Index of a schema entry in a binding; stays valid when the target's graph changes.</summary>
     public readonly struct ControlInputHandle : IEquatable<ControlInputHandle>
     {
@@ -81,8 +128,9 @@ namespace Sonosthesia.Signals
         private int[] _map = Array.Empty<int>();
         private ControlCombine[] _combine = Array.Empty<ControlCombine>();
 
-        private readonly int[] _eventEntries = new int[EventCapacity];
-        private readonly float[] _eventOffsets = new float[EventCapacity];
+        private int[] _eventEntries = Array.Empty<int>();
+        private float[] _eventOffsets = Array.Empty<float>();
+        private int _eventCapacity = EventCapacity;
         private float[] _eventPayloads = Array.Empty<float>();
         private int _eventWidth;
         private int _eventCount;
@@ -102,6 +150,12 @@ namespace Sonosthesia.Signals
         public bool IsBound { get; private set; } = true;
         public int DroppedEvents { get; private set; }
         public int SchemaCount => _schema.Length;
+        /// <summary>
+        /// Events this binding holds per frame: <see cref="EventCapacity"/>
+        /// unless the source is an <see cref="IControlRequestSource"/> that
+        /// asks for another size.
+        /// </summary>
+        public int Capacity => _eventCapacity;
         public ControlInputDescriptor GetSchema(int entry) => _schema[entry];
 
         /// <summary>Graph input the entry maps to, or -1.</summary>
@@ -127,6 +181,10 @@ namespace Sonosthesia.Signals
             return handle;
         }
 
+        /// <summary>The handle of a schema entry by its index in the schema; invalid when out of range.</summary>
+        public ControlInputHandle GetHandle(int entry) =>
+            (uint)entry < (uint)_schema.Length ? new ControlInputHandle(entry) : default;
+
         /// <summary>Re-reads the source schema. Existing handles are invalid afterwards.</summary>
         public void RefreshSchema()
         {
@@ -134,8 +192,18 @@ namespace Sonosthesia.Signals
             _target?.OnBindingSchemaChanged(this);
         }
 
+        /// <summary>Re-reads the schema without telling the target, which is about to remap.</summary>
+        internal void RefreshSchemaForRebuild() => RefreshSchemaInternal();
+
         private void RefreshSchemaInternal()
         {
+            int capacity = Source is IControlRequestSource requests ? requests.EventCapacity : 0;
+            _eventCapacity = capacity > 0 ? capacity : EventCapacity;
+            if (_eventEntries.Length != _eventCapacity)
+            {
+                _eventEntries = new int[_eventCapacity];
+                _eventOffsets = new float[_eventCapacity];
+            }
             ReadOnlySpan<ControlInputDescriptor> schema = Source.Schema;
             _schema = schema.ToArray();
             _valueOffsets = new int[_schema.Length];
@@ -156,7 +224,7 @@ namespace Sonosthesia.Signals
             for (int index = 0; index < _map.Length; index++)
                 _map[index] = -1;
             _eventWidth = maximumWidth;
-            _eventPayloads = new float[EventCapacity * maximumWidth];
+            _eventPayloads = new float[_eventCapacity * maximumWidth];
             _eventCount = 0;
         }
 
@@ -260,7 +328,7 @@ namespace Sonosthesia.Signals
             int entry = handle.Entry;
             if (_map[entry] < 0 || _schema[entry].Kind != ControlSignalKind.Event)
                 return;
-            if (_eventCount == EventCapacity)
+            if (_eventCount == _eventCapacity)
             {
                 DroppedEvents++;
                 return;

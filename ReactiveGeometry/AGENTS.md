@@ -12,7 +12,7 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | --- | --- |
 | Architecture, data model, invariants, extension recipes | `../Docs/ControlSignals/Design.md` |
 | User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
-| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md` |
+| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md`. `Phase7-XasV2ReaderAndTimeAwareSignals.md` is implemented (2026-12-10): its §20 holds the results, the deviations from the plan and what was not verified |
 | XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
 | Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Overview.md` (approach, format, tooling, the rules every phase follows), `Phase1.md` (what is built: its implementation log is the authority on the code), `Phase2.md` and `Phase3.md` (designs, not built), and `../Blender/README.md` |
 | Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
@@ -24,14 +24,15 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | `Packages/com.sonosthesia.signals/Runtime/Core` | value types, frames, compiled graph, executor (`ControlGraphExecutor*.cs`), sources, target, slots |
 | `Packages/com.sonosthesia.signals/Runtime/Compilation` | `ControlOpcode`, `ControlOpSignatures` (single source of truth), `ControlGraphBuilder` |
 | `Packages/com.sonosthesia.signals/Editor/Graph` | Graph Toolkit nodes, adapter (`ControlSignalGraphCompiler`), `.controlgraph` importer, `ControlGraphLayout` |
-| `Packages/com.sonosthesia.signals.xas` | XAS Timeline track and preset nodes; editor summary scan (`XasAnalysisScanner`), preview cache and renderer, asset Inspector, clip editor |
+| `Packages/com.sonosthesia.signals.xas` | XAS **version 1** Timeline track and preset nodes; editor summary scan (`XasAnalysisScanner`), preview cache and renderer, asset Inspector, clip editor |
+| `Packages/com.sonosthesia.signals.xas/Runtime/V2`, `Editor/V2` | XAS **version 2**: requests (`Xas2Request`, `Xas2RequestSet`, `Xas2Sampler`), the imported asset (`Xas2Analysis`), track, clip and mixer (`Xas2Track.cs`); the `.xas` importer and its Inspector, the `XAS 2` nodes (`Xas2Nodes.cs`), clip Inspector and preview. Shares no code with version 1 |
 | `Packages/com.sonosthesia.signals.timeline` | Control Curve track, clip and fixed-slot behaviour; editor channel operations (`ControlCurveClipUtility`), clip and track Inspectors |
-| `Packages/com.sonosthesia.xas` | XAS file reader (format owned by `sonosthesia-audio-pipeline`) |
+| `Packages/com.sonosthesia.xas` | XAS file readers (formats owned by `sonosthesia-audio-pipeline`): `XasReader` for version 1, `Runtime/V2` (`Xas2File`, `Xas2Ops`, ...) for version 2. Plain C#, no signals dependency. `Tests/EditMode/Fixtures` holds the pipeline's conformance fixture and expected values |
 | `Packages/com.sonosthesia.procgeo/Runtime` | ProcGeo core (`Sonosthesia.ProcGeo.Runtime`): resource, attributes, topology, simulation, fields, paths (with clips played as a pose: `PathPoseStage`, `PathClips`), channels (per-vertex values for materials: `Runtime/Channels`), regions (each moved as a rigid piece, the third way to move geometry beside paths and the simulation: `Runtime/Regions`), CPU upload, the generator contract. Names no concrete generator |
 | `Packages/com.sonosthesia.procgeo/Runtime.Generators`, `Editor.Generators` | Procedural generators (icosphere, parametric, branch trees), their settings classes and Inspector sections. Nothing outside them may depend on them except tests and scenes |
 | `Packages/com.sonosthesia.procgeo/Runtime.URP` | The host (`ProceduralMeshRenderer`), authoring components (path, vertex and region deformers, channel effects and the clip player, **one `MonoBehaviour` per file** or scenes cannot refer to them), debug overlays. Knows generators only as `GeometryGeneratorSettings` |
 | `Packages/com.sonosthesia.modelimporter` | `.rglb` importer: `Format` (Editor-only GLB reader, no Unity types), `Runtime` (`ReactiveModelAsset`, `ImportedPathSet`, `ImportedRegionSet`, `ImportedModelGeneratorSettings`), `Editor` (scripted importer, `ModelBaker`, `PathBaker` for bones to paths, `ClipBaker` for actions to clips), tests with fixtures built by `../Blender/build.py` |
-| `Assets/Editor/ControlSignalsPhase{1..5}DemoBuilder.cs` | demo scene builders + `ControlSignalsDemoUtility`, `PulseEnvelopeXasWriter` (fixture) |
+| `Assets/Editor/ControlSignalsPhase{1..5,7}DemoBuilder.cs` | demo scene builders + `ControlSignalsDemoUtility`, `PulseEnvelopeXasWriter` (fixture) |
 | `Assets/Tests/EditMode` | scene-check tests for the generated demo scenes |
 | `Assets/TestScenes/ControlSignalsPhaseN` | generated; Control Signals demos |
 | `Assets/TestScenes/Phase1..6` | **Reactive Geometry** demos: unrelated to Control Signals phase numbers; do not touch for signals work |
@@ -49,6 +50,7 @@ $U status                                   # is an Editor running? (port 7800)
 $U open . --until-ready                     # launch if not
 
 # Compile after editing C#; poll until completed/up_to_date. Errors come back as JSON.
+$U command script eval --code "UnityEditor.AssetDatabase.Refresh(); return 1;" --json
 $U command script recompile --json
 $U command script recompile_status --json   # {"status":"completed","failed":false,"errors":[...]}
 
@@ -68,13 +70,24 @@ Notes:
   `recompile_status` to answer, then retry. Don't treat this as a failure.
 - **`unity recompile`** refuses while compile errors exist; use
   `command script recompile` plus `recompile_status` instead.
+- **Refresh first.** `command script recompile` can answer `idle` without
+  compiling files edited outside the Editor. Run `AssetDatabase.Refresh()`
+  through `script eval` first, as above. If in doubt, compare the
+  timestamps in `Library/ScriptAssemblies`.
+- **Compile errors at startup.** An Editor launched while a script has a
+  compile error stops at the Safe Mode prompt, and `unity open
+  --until-ready` never returns. Compile in the running Editor before
+  closing it.
 - **`unity test`** starts its own Editor and refuses while the project is
   open. With `-nographics`, the ProcGeo GPU tests fail ("Kernel not
   found"), so use the running, graphics-enabled Editor.
 - **PlayMode tests** need `--mode playmode --async-tests` and polling,
   because entering Play Mode reloads the domain.
 - **Explicit tests** (the skinning cost spike, `SkinningCostSpike`, which
-  takes minutes) are only selected with `--include-explicit true`.
+  takes minutes, and the XAS version 2 cost measurements,
+  `Xas2CostMeasurements`, which need a real track in `../../music` or in
+  the folder named by `XAS2_MEASUREMENT_FOLDER`) are only selected with
+  `--include-explicit true`.
 - **No sleep loops.** Use `until <check>; do sleep 3; done` rather than
   long `sleep`s.
 - **New package folders.** A new folder under `Packages/` is not seen by a
@@ -86,15 +99,15 @@ Notes:
 
 Test assemblies to run after Control Signals changes:
 
-| Assembly | Count (2026-12-08) |
+| Assembly | Count (2026-12-10) |
 | --- | --- |
-| `Sonosthesia.Signals.Tests.EditMode` | 43 |
+| `Sonosthesia.Signals.Tests.EditMode` | 58 |
 | `Sonosthesia.Signals.Tests.Spikes` | 4 |
 | `Sonosthesia.Signals.Timeline.Tests.EditMode` | 11 |
 | `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 |
-| `Sonosthesia.Signals.Xas.Tests.EditMode` | 8 |
-| `Sonosthesia.Xas.Tests.EditMode` | 4 |
-| `Sonosthesia.ControlSignals.SceneTests` | 9 |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 63, plus 2 explicit |
+| `Sonosthesia.Xas.Tests.EditMode` | 45 |
+| `Sonosthesia.ControlSignals.SceneTests` | 13 |
 | `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, of which 14 branch-meshing tests fail as of 2026-12-08 (thresholds from the Phase 6 meshing work, unrelated to other areas). `BranchPerformanceTests.Small` and `.Large` are wall-clock budgets and also fail when the Editor is slow |
 | `Sonosthesia.ModelImporter.Tests.EditMode` | 87 |
 | `Sonosthesia.ProcGeo.Tests.PlayMode` (after host or pipeline changes) | 10, plus the explicit spike |
@@ -139,7 +152,17 @@ Breaking any of these is a bug even if tests pass.
   the slot table in `Manual.md` §7.
 - **New source:** `IControlSource` (push, call `Submit`) or
   `IControlFrameContributor` (pull). Track time with a
-  `ControlPlaybackTracker` (`Design.md` §15.3).
+  `ControlPlaybackTracker` (`Design.md` §15.3). A source whose signals
+  depend on what the graph asks for implements `IControlRequestSource`
+  (`Design.md` §9.4); its nodes derive from `ControlSourceNode` and write
+  request names (`<namespace>:<signal>[;key=value]...`), one graph input
+  per connected output port.
+- **New XAS 2 request or node:** add the operation to `Xas2Request`
+  (`ToName` and `TryParse` must round-trip), bind it in `Xas2Sampler`,
+  compute it with a function of the time in `Xas2Ops` (no state: playing,
+  scrubbing and seeking must give the same value), then the node in
+  `Xas2Nodes.cs`. Add it to the scrub-exactness and allocation tests in
+  `Xas2SourceTests`, and to `Manual.md` §4.
 - **Compiled-format change:** bump `CompiledControlGraph.CurrentFormatVersion`
   **and** the importer version in `[ScriptedImporter(N, ...)]` so assets
   reimport.
@@ -193,6 +216,18 @@ Breaking any of these is a bug even if tests pass.
 - **XAS analysis assets.** Builders call `XasAnalysisScanner.Scan` (via
   `ControlSignalsDemoUtility.Analysis`) so the summary and duration come
   from the file. After changing a `.xas` file, rescan its asset.
+- **XAS version 2 files.** A `.xas` file outside `StreamingAssets` is
+  imported by `Xas2Importer` as an `Xas2Analysis` (bytes, summary, preview
+  data); errors appear on the asset. Unity imports nothing under
+  `StreamingAssets`, so the version 1 files there are untouched. Don't
+  move them.
+- **XAS version 2 fixture.** `conformance.xas` and
+  `conformance.expected.json` in
+  `Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures` are written by
+  the pipeline (`sonosthesia-audio conformance -o <folder>`). Never edit
+  them; regenerate both together. The Phase 7 demo builder copies the
+  fixture into its folder, so rerun it afterwards. Real tracks are for
+  local measurements only and are never committed.
 - **XAS test fixture.** The Phase 4 fixture
   (`StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas`) is written by
   `PulseEnvelopeXasWriter` and asserted by

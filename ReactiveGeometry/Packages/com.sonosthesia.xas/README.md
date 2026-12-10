@@ -1,11 +1,21 @@
 # Sonosthesia XAS Reader
 
-`com.sonosthesia.xas` reads `.xas` audio-analysis files without loading frame
-and event payloads into memory. It is independent of Timeline and other editor
-APIs so the same reader can back timeline tracks, runtime players, XR
-applications, and tools.
+`com.sonosthesia.xas` reads `.xas` audio-analysis files. It is independent of
+Timeline and other editor APIs so the same reader can back timeline tracks,
+runtime players, XR applications, and tools.
 
-## Usage
+The package holds two readers, one per format version. They share nothing,
+and a file is one version or the other: `Xas2File.Probe` tells them apart.
+
+| Version | Reader | Specification (in `sonosthesia-audio-pipeline`) |
+| --- | --- | --- |
+| 1 | `XasReader` (`Runtime/`) | `schemas/streamingbinary.md` |
+| 2 | `Xas2File` and the `Xas2*` types (`Runtime/V2/`) | `schemas/xas2.md` |
+
+## Version 1
+
+`XasReader` reads a file with two fixed streams without loading frame and
+event payloads into memory.
 
 ```csharp
 using var reader = new XasReader("Assets/Audio/MyTrack.xas");
@@ -30,9 +40,62 @@ the returned count is truncated; use `GetEventCountOverlapping` to size a buffer
 The reader owns its file stream and is not thread-safe. Dispose it when the
 analysis source is unloaded.
 
-Timeline tracks, clips, importers, and assets are intentionally outside this
-package's scope.
+## Version 2
 
-The format specification is maintained in the
-`sonosthesia-audio-pipeline` repository at
-`schemas/streamingbinary.md`.
+A version 2 file is a container of named streams that differ per file:
+continuous components, point events and segments, baked responses and
+metadata. `Xas2File` opens a byte array, validates the header, descriptor and
+index, and decodes a stream whole the first time one of its signals is asked
+for.
+
+```csharp
+Xas2File file = Xas2File.Open(bytes, verifyCrc: true);
+
+// A continuous signal, raw and scaled to its declared range.
+Xas2Component loudness = file.GetComponent("mix.loudness");
+double value = loudness.Sample(playheadSeconds);
+double normalised = loudness.Normalise(value);
+
+// Events, filtered by label. One view per distinct filter.
+Xas2Events hits = file.GetEvents("drums.hits");
+Xas2EventFilter.TryCreate(hits.Info, null, new[] { "kick" }, null,
+    out Xas2EventFilter filter, out string error);
+Xas2EventView kicks = file.GetView("drums.hits", filter);
+
+// Beats until the next kick, and an envelope that peaks on each kick.
+double beats = Xas2Ops.UntilNext(file, kicks, playheadSeconds, Xas2Unit.Beat);
+
+Xas2EnvelopeSpec spec = Xas2EnvelopeSpec.Default;
+spec.Attack = Xas2Duration.Parse("40 ms");
+spec.LeadIsAttack = true;
+spec.Decay = Xas2Duration.Parse("1/2 beat");
+var envelope = new Xas2Envelope(file, kicks, spec);
+double response = envelope.Evaluate(playheadSeconds);
+```
+
+| Type | Role |
+| --- | --- |
+| `Xas2File` | the open file; `Probe`, `Open`, `GetComponent`, `GetEvents`, `GetView`, `GetPosition` |
+| `Xas2Catalogue` | what the descriptor declares: components, event streams, analysers, metadata |
+| `Xas2Component` | one continuous signal: `Sample`, `Normalise`, and for position signals `SamplePosition` and `TimeOf` |
+| `Xas2Events`, `Xas2EventView`, `Xas2EventFilter` | the records of a stream, and the records a filter keeps |
+| `Xas2Ops` | the operations of the specification as functions of a time: musical durations, distance, segment at a time, progress, since, until, rate |
+| `Xas2Window`, `Xas2Envelope` | a window and an envelope, prepared once and evaluated without allocation |
+| `Xas2Duration` | seconds or a musical length (`40 ms`, `1/2 beat`, `4 bars`) |
+
+Every value is a function of the time asked for. Nothing depends on the
+order of calls, so playing, scrubbing in either direction and seeking give
+the same results. Structural problems in a file are reported as an
+`InvalidDataException` that says what is wrong. Evaluation allocates nothing
+once the streams a query needs are decoded.
+
+The reader is checked against the reference reader (`XasFile` in the
+pipeline). `sonosthesia-audio conformance -o <folder>` writes a synthetic
+fixture and an expected-values file; both are in `Tests/EditMode/Fixtures`
+and `Xas2ConformanceTests` compares the reader with them. Regenerate both
+together when the specification changes.
+
+## Scope
+
+Timeline tracks, clips, importers, and assets are intentionally outside this
+package's scope. They are in `com.sonosthesia.signals.xas`.

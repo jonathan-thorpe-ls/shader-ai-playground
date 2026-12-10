@@ -273,6 +273,82 @@ namespace Sonosthesia.Signals
                         OutF(op, 0) = s;
                         break;
                     }
+                case ControlOpcode.Ease:
+                    {
+                        var curve = (ControlEaseCurve)(int)K(op, 0);
+                        OutF(op, 0) = (int)K(op, 1) == (int)ControlEaseDirection.Fall
+                            ? (float)ControlEase.Fall(InF(op, 0), curve)
+                            : (float)ControlEase.Rise(InF(op, 0), curve);
+                        break;
+                    }
+                case ControlOpcode.Curve:
+                    {
+                        float low = InF(op, 1), range = InF(op, 2) - low;
+                        float u = Mathf.Abs(range) < 0.000001f ? (InF(op, 0) >= low ? 1f : 0f) : Mathf.Clamp01((InF(op, 0) - low) / range);
+                        int samples = (int)K(op, 0);
+                        if (samples < 2)
+                        {
+                            OutF(op, 0) = u;
+                            break;
+                        }
+                        int curveBase = op.ConstantOffset + 1;
+                        float position = u * (samples - 1);
+                        int left = (int)position;
+                        OutF(op, 0) = left >= samples - 1
+                            ? _constants[curveBase + samples - 1]
+                            : Mathf.Lerp(_constants[curveBase + left], _constants[curveBase + left + 1], position - left);
+                        break;
+                    }
+                case ControlOpcode.RampTo:
+                    OutF(op, 0) = (float)ControlEase.RampTo(InF(op, 0), InF(op, 1), (ControlEaseCurve)(int)K(op, 0));
+                    break;
+                case ControlOpcode.RampFrom:
+                    OutF(op, 0) = (float)ControlEase.RampFrom(InF(op, 0), InF(op, 1), (ControlEaseCurve)(int)K(op, 0));
+                    break;
+                case ControlOpcode.PulseShape:
+                    OutF(op, 0) = (float)ControlEase.Pulse(
+                        InF(op, 0), InF(op, 1), InF(op, 2), InF(op, 3), InF(op, 4), InF(op, 5), InF(op, 6),
+                        (ControlEaseCurve)(int)K(op, 0), (ControlEaseCurve)(int)K(op, 1));
+                    break;
+                case ControlOpcode.Fract:
+                    {
+                        float v = InF(op, 0);
+                        OutF(op, 0) = v - Mathf.Floor(v);
+                        break;
+                    }
+                case ControlOpcode.Floor:
+                    OutF(op, 0) = Mathf.Floor(InF(op, 0));
+                    break;
+                case ControlOpcode.Modulo:
+                    {
+                        float v = InF(op, 0), divisor = InF(op, 1);
+                        OutF(op, 0) = divisor == 0f ? 0f : v - divisor * Mathf.Floor(v / divisor);
+                        break;
+                    }
+                case ControlOpcode.Quantise:
+                    {
+                        float v = InF(op, 0), step = InF(op, 1);
+                        if (!(step > 0f))
+                        {
+                            OutF(op, 0) = v;
+                            break;
+                        }
+                        float steps = v / step;
+                        steps = (ControlQuantiseMode)(int)K(op, 0) switch
+                        {
+                            ControlQuantiseMode.Round => Mathf.Floor(steps + 0.5f),
+                            ControlQuantiseMode.Ceiling => Mathf.Ceil(steps),
+                            _ => Mathf.Floor(steps)
+                        };
+                        OutF(op, 0) = steps * step;
+                        break;
+                    }
+                case ControlOpcode.Phase:
+                    {
+                        double v = (double)InF(op, 0) * InF(op, 1) + InF(op, 2);
+                        OutF(op, 0) = (float)(v - Math.Floor(v));
+                        break;
+                    }
 
                 case ControlOpcode.Normalize:
                     {
@@ -513,6 +589,9 @@ namespace Sonosthesia.Signals
                         s.CopyTo(Out(op, 0, w));
                         break;
                     }
+                case ControlOpcode.GridTrigger:
+                    ExecuteGridTrigger(op, reset, dt);
+                    break;
 
                 case ControlOpcode.Merge:
                     {
@@ -624,6 +703,19 @@ namespace Sonosthesia.Signals
                                     break;
                             }
                             AddEvent(OutPort(op, target), offset, payload);
+                        }
+                        break;
+                    }
+                case ControlOpcode.EventGate:
+                    {
+                        if (!(InF(op, 1) >= K(op, 0)))
+                            break;
+                        int port = InPort(op, 0), output = OutPort(op, 0);
+                        int count = EventCount(port);
+                        for (int e = 0; e < count; e++)
+                        {
+                            ReadOnlySpan<float> payload = EventPayload(port, e, out float offset);
+                            AddEvent(output, offset, payload);
                         }
                         break;
                     }
@@ -771,6 +863,42 @@ namespace Sonosthesia.Signals
                 }
             }
             previous = now;
+            initialized = 1;
+        }
+
+        /// <summary>
+        /// One event per multiple of Division the position crossed since the
+        /// previous frame, placed within the frame by linear interpolation.
+        /// Nothing on a reset, when the position did not advance, or when
+        /// the frame crossed more grid lines than Maximum Per Frame (a jump).
+        /// </summary>
+        private void ExecuteGridTrigger(in ControlOp op, bool reset, float dt)
+        {
+            ref double previous = ref _doubleState[op.DoubleStateOffset];
+            ref int initialized = ref _intState[op.IntStateOffset];
+            double position = InF(op, 0);
+            double division = InF(op, 1);
+            double offset = InF(op, 2);
+            if (!reset && initialized != 0 && dt > 0f && division > 0.000001 && position > previous)
+            {
+                // Grid line k is at k * division + offset; those in (previous, position] fire.
+                double first = Math.Floor((previous - offset) / division) + 1.0;
+                double last = Math.Floor((position - offset) / division);
+                double crossed = last - first + 1.0;
+                if (crossed >= 1.0 && crossed <= (int)K(op, 0))
+                {
+                    int output = OutPort(op, 0);
+                    double span = position - previous;
+                    for (double k = first; k <= last; k += 1.0)
+                    {
+                        double fraction = (k * division + offset - previous) / span;
+                        fraction = fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
+                        AddEvent(output, (float)(-dt * (1.0 - fraction)), (float)k);
+                    }
+                }
+            }
+            if (!double.IsNaN(position))
+                previous = position;
             initialized = 1;
         }
 

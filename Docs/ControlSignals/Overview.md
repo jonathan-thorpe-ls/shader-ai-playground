@@ -288,6 +288,13 @@ Control Signals phases are numbered independently from Reactive Geometry.
    summaries and Timeline previews, and readable generated graphs.
    Implemented 2026-12-07; Timeline's Curves view still shows slot names
    (spike S2 failed).
+7. [Phase 7 — XAS v2 Reader and Time-Aware Signals](Phase7-XasV2ReaderAndTimeAwareSignals.md):
+   a reader for the audio pipeline's XAS version 2, graph inputs that
+   follow what the graph asks for, and envelopes, anticipation ramps and
+   musical time computed from the file per node. Implemented 2026-12-10;
+   results in its section 20. Signals are picked by typing their names,
+   because Graph Toolkit options cannot list an asset's contents (spike
+   S5 failed), and no player build has been made yet.
 
 XR and interaction providers, previously planned as Phase 6, moved to the
 [XR Interaction](../XRInteraction/Overview.md) area on 2026-12-06.
@@ -315,6 +322,8 @@ Phase 4: Pulse-triggered continuous envelopes
 Phase 5: Typed kind/value graph, source contract, control-curve track
     |
 Phase 6: Authoring usability (channels, XAS previews, graph layout)
+    |
+Phase 7: XAS v2 reader, graph-driven requests, time-aware signals
 ```
 
 The geometry vertical slice in Phase 1 integrates with Reactive Geometry
