@@ -24,7 +24,7 @@ namespace Sonosthesia.Signals.Editor
     public sealed class FloatConstantNode : ConstantNodeBase
     {
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<float>(ValueOption).WithDefaultValue(0f).Build();
+            context.AddOption<float>(ValueOption).WithDefaultValue(0f).WithTooltip(OptionTooltip(ValueOption)).Build();
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
@@ -39,7 +39,7 @@ namespace Sonosthesia.Signals.Editor
         protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector2;
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<Vector2>(ValueOption).WithDefaultValue(Vector2.zero).Build();
+            context.AddOption<Vector2>(ValueOption).WithDefaultValue(Vector2.zero).WithTooltip(OptionTooltip(ValueOption)).Build();
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
@@ -55,7 +55,7 @@ namespace Sonosthesia.Signals.Editor
         protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector3;
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<Vector3>(ValueOption).WithDefaultValue(Vector3.zero).Build();
+            context.AddOption<Vector3>(ValueOption).WithDefaultValue(Vector3.zero).WithTooltip(OptionTooltip(ValueOption)).Build();
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
@@ -72,7 +72,7 @@ namespace Sonosthesia.Signals.Editor
         protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Quaternion;
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<Vector3>(EulerOption).WithDefaultValue(Vector3.zero).Build();
+            context.AddOption<Vector3>(EulerOption).WithDefaultValue(Vector3.zero).WithTooltip(OptionTooltip(EulerOption)).Build();
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
@@ -88,7 +88,7 @@ namespace Sonosthesia.Signals.Editor
         protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Color;
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<Color>(ValueOption).WithDefaultValue(Color.white).Build();
+            context.AddOption<Color>(ValueOption).WithDefaultValue(Color.white).WithTooltip(OptionTooltip(ValueOption)).Build();
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
@@ -259,7 +259,7 @@ namespace Sonosthesia.Signals.Editor
         protected override bool IsParameterOption(string parameter) => false;
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<PulseEnvelopeShape>(ShapeOption).WithDefaultValue(null).Build();
+            context.AddOption<PulseEnvelopeShape>(ShapeOption).WithDefaultValue(null).WithTooltip(OptionTooltip(ShapeOption)).Build();
 
         public PulseEnvelopeShape Shape => ReadOption<PulseEnvelopeShape>(ShapeOption, null);
 
@@ -410,8 +410,8 @@ namespace Sonosthesia.Signals.Editor
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context)
         {
-            context.AddOption<Color>("Start").WithDefaultValue(Color.black).Build();
-            context.AddOption<Color>("End").WithDefaultValue(Color.white).Build();
+            context.AddOption<Color>("Start").WithDefaultValue(Color.black).WithTooltip(OptionTooltip("Start")).Build();
+            context.AddOption<Color>("End").WithDefaultValue(Color.white).WithTooltip(OptionTooltip("End")).Build();
         }
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
@@ -435,7 +435,8 @@ namespace Sonosthesia.Signals.Editor
         protected override void DefineExtraOptions(IOptionDefinitionContext context)
         {
             for (int index = 0; index < Defaults.Length; index++)
-                context.AddOption<Color>($"Color {index}").WithDefaultValue(Defaults[index]).Build();
+                context.AddOption<Color>($"Color {index}").WithDefaultValue(Defaults[index])
+                    .WithTooltip(OptionTooltip($"Color {index}")).Build();
         }
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
@@ -461,7 +462,7 @@ namespace Sonosthesia.Signals.Editor
         protected override bool IsParameterOption(string parameter) => false;
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<Color>("Tint").WithDefaultValue(Color.white).Build();
+            context.AddOption<Color>("Tint").WithDefaultValue(Color.white).WithTooltip(OptionTooltip("Tint")).Build();
 
         public override bool BuildParameters(ControlOpSignature signature, List<string> errors, out float[] parameters)
         {
@@ -538,7 +539,7 @@ namespace Sonosthesia.Signals.Editor
         };
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
-            context.AddOption<PulseEnvelopeShape>(ShapeOption).WithDefaultValue(null).Build();
+            context.AddOption<PulseEnvelopeShape>(ShapeOption).WithDefaultValue(null).WithTooltip(OptionTooltip(ShapeOption)).Build();
 
         public PulseEnvelopeShape Shape => ReadOption<PulseEnvelopeShape>(ShapeOption, null);
 

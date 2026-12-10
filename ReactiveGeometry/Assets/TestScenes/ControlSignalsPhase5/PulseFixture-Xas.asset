@@ -22,7 +22,7 @@ MonoBehaviour:
     valid: 1
     error: 
     fileSize: 15968
-    fileWriteTimeUtcTicks: 639321952014770354
+    fileWriteTimeUtcTicks: 639324928500756944
     formatVersion: 1
     sampleRate: 48000
     analysisHop: 512

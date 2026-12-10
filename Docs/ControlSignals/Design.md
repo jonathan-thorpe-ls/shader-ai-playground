@@ -1170,7 +1170,10 @@ sequenceDiagram
    `[Serializable, Node("Signals/<Group>", null, "<Title>"), UseWithGraph(typeof(ControlSignalGraph))]`
    and the opcode. Override `ParameterOptionType` for enum or int
    parameters.
-5. Add executor tests in `Tests/EditMode`, including a frame-rate test if
+5. Add its entry to `ControlNodeDocs.Build` (§15.6): a summary, and a text
+   for every port and every option. `ControlNodeTooltipTests` fails
+   without it.
+6. Add executor tests in `Tests/EditMode`, including a frame-rate test if
    it is time-dependent.
 
 ### 15.2 Add a value type
@@ -1246,7 +1249,7 @@ opened in the Graph Toolkit window:
    does this for the demo builders.
 
 `ControlGraphLayout` (`Sonosthesia.Signals.Editor`) estimates node sizes
-from port and option counts. Graph Toolkit does not expose rendered sizes,
+from port and option counts, and from whether the node is wide (§15.6). Graph Toolkit does not expose rendered sizes,
 so the constants were measured from its node view (Phase 6 spike L1).
 Columns are assigned by longest path: Input nodes in the first column,
 other sources beside their first consumer, and Output nodes in the last
@@ -1265,6 +1268,45 @@ Positions are snapped to whole units with halves always rounded up
 40 units apart to 39). Source nodes (`ControlSourceNode`) are placed in the
 first column like Input nodes.
 
+### 15.6 Node tooltips and wide nodes
+
+Every node has a tooltip on its header, on each option and on each port.
+This is editor-only text and never reaches the compiled graph.
+
+- **Header.** `ControlNode.Description` is the text. `ControlNode` copies
+  it to Graph Toolkit's `Node.Tooltip` in `OnEnable` and when options are
+  defined (`ApplyDescription`). It only assigns when the text differs, so
+  opening a graph does not mark it as changed.
+- **Operation nodes.** `ControlNodeDocs` (`Editor/Graph/ControlNodeDocs.cs`)
+  holds one `ControlNodeDoc` per `ControlOpcode`: a summary and a text per
+  input, output and option. It is keyed by the names in
+  `ControlOpSignatures`, so the signature stays the only definition of what
+  ports exist; the table only describes them. A name ending in a number
+  falls back to the same name with `#` (`In #`, `Out #`, `Color #`).
+  `ControlOpNode` reads the table for its header, options and ports.
+- **Ports.** `ControlNodeDocs.Port(text, kind, valueType, input, required)`
+  appends a line with the port's kind and type, and for inputs whether the
+  port must be connected. Graph Toolkit shows a port's name and type by
+  default, and a custom tooltip replaces that, which is why the type is
+  written into the text.
+- **Other nodes** (Input, Output, Graph Settings, the XAS presets, the XAS 2
+  nodes) override `Description` and pass `WithTooltip` to their options and
+  ports. An `Xas2Port` carries its own tooltip.
+
+A node with a text option is drawn twice as wide: its `[Node]` attribute
+names `ControlNode.WideStylesheet` (`ControlWideNode.uss`, a minimum width
+of 368 px) as its fourth argument. Graph Toolkit's default node is 184 px
+wide with a 100 px text field, too short for names such as
+`structure.sections`. `ControlGraphLayout.IsWide` reads the attribute and
+estimates such nodes at twice the base width.
+
+`ControlNodeTooltipTests` (scene tests) finds every concrete `ControlNode`
+type by reflection, in any package, and asserts for the node as created and
+for every value of its enum options and Count: a header tooltip, a tooltip
+on each option, and on each port a description followed by the kind and
+type line. It also asserts that the nodes with a text option are exactly
+the wide ones, and that the layout estimate is at least the rendered width.
+
 ## 16. Testing
 
 | Assembly | Location | Covers |
@@ -1274,7 +1316,7 @@ first column like Input nodes.
 | `Sonosthesia.Signals.Timeline.Tests.*` | `com.sonosthesia.signals.timeline/Tests` | fixed-slot curves reach the mixer (S1), slots, channel operations with undo and refresh |
 | `Sonosthesia.Signals.Xas.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests` | Phase 4 XAS fixture contents, summary scan, staleness, preview pyramid and column mapping. XAS version 2: request names, the source against direct reader calls, trigger windows, scrub exactness per request type, clip-in and speed, blending, allocation; nodes and the nine worked examples; importer, catalogue view, clip report, preview. `Xas2CostMeasurements` is explicit and needs real tracks |
 | `Sonosthesia.Xas.Tests.EditMode` | `com.sonosthesia.xas/Tests` | version 1 reader; version 2 container validation and conformance with the reference reader (fixture and expected values written by the pipeline) |
-| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules |
+| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules; tooltips on every node, option and port, and the width of nodes with a text option |
 
 Shared helpers: `ControlTestGraphs` (build, dispose, frame headers, ADSR
 parameters), `ControlSignalsSceneDriver` (additive scene, director

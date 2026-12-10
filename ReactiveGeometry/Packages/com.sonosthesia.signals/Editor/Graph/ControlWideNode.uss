@@ -1,0 +1,4 @@
+/* Nodes with a text option that names a signal: twice the default width, so the name is readable. */
+.ge-node {
+    min-width: 368px;
+}

@@ -27,6 +27,8 @@ namespace Sonosthesia.Signals.Editor
         private const float OptionsPadding = 12f;
         private const float OptionRowHeight = 22f;
         private const float BaseWidth = 200f;
+        // Nodes styled with ControlNode.WideStylesheet render 368 units wide.
+        private const float WideWidth = 2f * BaseWidth;
         private const float FieldPortWidth = 270f;
         // An object field grows with its text, "Name (Type Name)": about 11 units per character.
         private const float ObjectFieldCharacterWidth = 11.5f;
@@ -37,12 +39,28 @@ namespace Sonosthesia.Signals.Editor
         private static readonly System.Reflection.MethodInfo OptionGetter =
             typeof(INodeOption).GetMethod(nameof(INodeOption.TryGetValue));
 
+        private static readonly Dictionary<Type, bool> WideTypes = new();
+
+        /// <summary>True for node types drawn with <see cref="ControlNode.WideStylesheet"/>.</summary>
+        public static bool IsWide(Type nodeType)
+        {
+            if (nodeType == null)
+                return false;
+            if (!WideTypes.TryGetValue(nodeType, out bool wide))
+            {
+                wide = Attribute.GetCustomAttribute(nodeType, typeof(NodeAttribute), false) is NodeAttribute attribute
+                       && attribute.Stylesheet == ControlNode.WideStylesheet;
+                WideTypes[nodeType] = wide;
+            }
+            return wide;
+        }
+
         /// <summary>Estimated rendered size of a node.</summary>
         public static Vector2 EstimateSize(INode node)
         {
             int rows = Math.Max(1, Math.Max(node.InputPortCount, node.OutputPortCount));
             float height = HeaderHeight + PortRowHeight * rows + OptionsHeight(node) + HeightAllowance;
-            float width = BaseWidth;
+            float width = IsWide(node.GetType()) ? WideWidth : BaseWidth;
             foreach (INodeOption option in node.NodeOptions)
             {
                 if (option.DataType != null && typeof(UnityEngine.Object).IsAssignableFrom(option.DataType))

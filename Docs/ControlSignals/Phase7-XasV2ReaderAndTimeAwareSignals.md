@@ -943,6 +943,10 @@ on 2026-12-08, in a package this phase did not change. The 387 cases of the pipe
 by `Xas2ConformanceTests`, and every `baked.*` stream of the fixture is
 recomputed from its recipe.
 
+After the phase, two tests were added to the scene tests
+(`ControlNodeTooltipTests`: tooltips on every node, option and port, and
+wide nodes for signal names; `Design.md` §15.6), which makes 15.
+
 `Xas2CostMeasurements` holds the two explicit tests. They look for the
 largest version 2 file in the folder named by `XAS2_MEASUREMENT_FOLDER`,
 or in `music/` beside the repository, and report themselves ignored when

@@ -79,6 +79,35 @@ namespace Sonosthesia.Signals.Editor
     [Serializable]
     public abstract class ControlNode : Node
     {
+        /// <summary>
+        /// Stylesheet for nodes with a text option that names a signal: twice
+        /// the default width, so the name can be read. Pass it as the fourth
+        /// argument of the node's <see cref="NodeAttribute"/>;
+        /// <see cref="ControlGraphLayout"/> sizes such nodes to match.
+        /// </summary>
+        public const string WideStylesheet = "Packages/com.sonosthesia.signals/Editor/Graph/ControlWideNode.uss";
+
+        /// <summary>What the node does: the tooltip of its header.</summary>
+        public virtual string Description => null;
+
+        public override void OnEnable()
+        {
+            base.OnEnable();
+            ApplyDescription();
+        }
+
+        /// <summary>
+        /// Puts <see cref="Description"/> on the header. Called when the node
+        /// is enabled and each time it is defined, so a graph saved before
+        /// the text changed shows the current one.
+        /// </summary>
+        protected void ApplyDescription()
+        {
+            string description = Description;
+            if (!string.IsNullOrEmpty(description) && Tooltip != description)
+                Tooltip = description;
+        }
+
         protected T ReadOption<T>(string name, T fallback)
         {
             INodeOption option = GetNodeOptionByName(name);
@@ -130,7 +159,7 @@ namespace Sonosthesia.Signals.Editor
 
     /// <summary>Graph input: one named signal read from sources.</summary>
     [Serializable]
-    [Node("Signals/Sources", null, "Input")]
+    [Node("Signals/Sources", null, "Input", WideStylesheet)]
     [UseWithGraph(typeof(ControlSignalGraph))]
     public class ControlInputNode : ControlNode
     {
@@ -152,16 +181,31 @@ namespace Sonosthesia.Signals.Editor
         public int ValueType => IsPreset ? PresetValueType : (int)ReadOption(TypeOption, (ControlValueTypeOption)PresetValueType);
         public ControlCombine Combine => ReadOption(CombineOption, DefaultCombine);
 
+        public override string Description =>
+            "A graph input: one named signal provided by sources, such as an XAS track, a Control Curve track, " +
+            "Control Inputs or your own code.\n\n" +
+            "Input nodes with the same name are one input, and must agree on Kind, Type and Combine. " +
+            "A signal that no source provides holds the type's default value.";
+
+        /// <summary>What the Value port carries; presets say what their signal is.</summary>
+        protected virtual string ValueTooltip =>
+            "The signal this frame, after the values of every source that provides it have been combined.";
+
         protected override void OnDefineOptions(IOptionDefinitionContext context)
         {
+            ApplyDescription();
             if (!IsPreset)
             {
-                context.AddOption<string>(NameOption).WithDefaultValue(PresetName).Delayed();
-                context.AddOption<ControlSignalKind>(KindOption).WithDefaultValue(PresetKind).Build();
+                context.AddOption<string>(NameOption).WithDefaultValue(PresetName)
+                    .WithTooltip("The name of the signal, exactly as a source provides it: cube.a, xas.rms.").Delayed();
+                context.AddOption<ControlSignalKind>(KindOption).WithDefaultValue(PresetKind)
+                    .WithTooltip(ControlNodeDocs.KindOption + "\nIt must match what the source provides.").Build();
                 context.AddOption<ControlValueTypeOption>(TypeOption)
-                    .WithDefaultValue((ControlValueTypeOption)PresetValueType).Build();
+                    .WithDefaultValue((ControlValueTypeOption)PresetValueType)
+                    .WithTooltip("The value type of the signal. It must match what the source provides.").Build();
             }
-            context.AddOption<ControlCombine>(CombineOption).WithDefaultValue(DefaultCombine).Build();
+            context.AddOption<ControlCombine>(CombineOption).WithDefaultValue(DefaultCombine)
+                .WithTooltip(ControlNodeDocs.CombineOption).Build();
         }
 
         protected override void OnDefinePorts(IPortDefinitionContext context)
@@ -169,6 +213,7 @@ namespace Sonosthesia.Signals.Editor
             context.AddOutputPort(ValuePort)
                 .WithDataType(ControlPortTypes.For(SignalKind, ValueType))
                 .WithCapacity(PortCapacity.Multi)
+                .WithTooltip(ControlNodeDocs.Port(ValueTooltip, SignalKind, ValueType, input: false))
                 .Build();
         }
     }
@@ -220,7 +265,7 @@ namespace Sonosthesia.Signals.Editor
 
     /// <summary>Graph output: one named signal routes can read.</summary>
     [Serializable]
-    [Node("Signals/Outputs", null, "Output")]
+    [Node("Signals/Outputs", null, "Output", WideStylesheet)]
     [UseWithGraph(typeof(ControlSignalGraph))]
     public sealed class ControlOutputNode : ControlNode
     {
@@ -233,16 +278,29 @@ namespace Sonosthesia.Signals.Editor
         public ControlSignalKind SignalKind => ReadOption(KindOption, ControlSignalKind.Continuous);
         public int ValueType => (int)ReadOption(TypeOption, ControlValueTypeOption.Float);
 
+        public override string Description =>
+            "A graph output: one named signal that the routes of a Control Signal Target send to slots, " +
+            "such as a transform's height or a material's colour.\n\n" +
+            "Output names must be unique in the graph, and every output must be connected.";
+
         protected override void OnDefineOptions(IOptionDefinitionContext context)
         {
-            context.AddOption<string>(NameOption).WithDefaultValue("control.output").Delayed();
-            context.AddOption<ControlSignalKind>(KindOption).WithDefaultValue(ControlSignalKind.Continuous).Build();
-            context.AddOption<ControlValueTypeOption>(TypeOption).WithDefaultValue(ControlValueTypeOption.Float).Build();
+            ApplyDescription();
+            context.AddOption<string>(NameOption).WithDefaultValue("control.output")
+                .WithTooltip("The name routes refer to. It must be unique among the graph's outputs.").Delayed();
+            context.AddOption<ControlSignalKind>(KindOption).WithDefaultValue(ControlSignalKind.Continuous)
+                .WithTooltip(ControlNodeDocs.KindOption + "\nA route needs a slot of the same kind.").Build();
+            context.AddOption<ControlValueTypeOption>(TypeOption).WithDefaultValue(ControlValueTypeOption.Float)
+                .WithTooltip("The value type of the output. A route needs a slot of the same type.").Build();
         }
 
         protected override void OnDefinePorts(IPortDefinitionContext context)
         {
-            context.AddInputPort(ValuePort).WithDataType(ControlPortTypes.For(SignalKind, ValueType)).Build();
+            context.AddInputPort(ValuePort)
+                .WithDataType(ControlPortTypes.For(SignalKind, ValueType))
+                .WithTooltip(ControlNodeDocs.Port("The value published under this output's name.", SignalKind, ValueType,
+                    input: true, required: true))
+                .Build();
         }
     }
 
@@ -256,11 +314,18 @@ namespace Sonosthesia.Signals.Editor
 
         public int EventCapacity => ReadOption(EventCapacityOption, CompiledControlGraph.DefaultEventCapacity);
 
+        public override string Description =>
+            "Settings for the whole graph. A graph needs this node only to change a setting, and can hold one at most.";
+
         protected override void OnDefineOptions(IOptionDefinitionContext context)
         {
+            ApplyDescription();
             context.AddOption<int>(EventCapacityOption)
                 .WithDefaultValue(CompiledControlGraph.DefaultEventCapacity)
-                .WithTooltip($"Events per port per frame, 1..{CompiledControlGraph.MaximumEventCapacity}.")
+                .WithTooltip(
+                    $"The most events one port can hold in a frame, 1..{CompiledControlGraph.MaximumEventCapacity}. " +
+                    "When more arrive, the earliest are kept and the rest are counted as dropped; " +
+                    "the Control Signal Target shows the count.")
                 .Build();
         }
     }
@@ -289,6 +354,14 @@ namespace Sonosthesia.Signals.Editor
         public bool TryGetSignature(out ControlOpSignature signature, out string error) =>
             ControlOpSignatures.TryCreate(Opcode, ValueType, Count, ReadOnlySpan<float>.Empty, out signature, out error);
 
+        /// <summary>The tooltips of the node, its ports and its options.</summary>
+        protected ControlNodeDoc Doc => ControlNodeDocs.For(Opcode);
+
+        public override string Description => Doc?.Summary;
+
+        /// <summary>The tooltip of an option, for the options a subclass declares itself.</summary>
+        protected string OptionTooltip(string option) => Doc?.OptionText(option) ?? string.Empty;
+
         /// <summary>Option type for a named parameter: float by default; override for enums, ints and flags.</summary>
         protected virtual Type ParameterOptionType(string parameter) => typeof(float);
 
@@ -297,11 +370,14 @@ namespace Sonosthesia.Signals.Editor
 
         protected override void OnDefineOptions(IOptionDefinitionContext context)
         {
+            ApplyDescription();
+            ControlNodeDoc doc = Doc;
             if (HasTypeOption)
-                context.AddOption<ControlValueTypeOption>(TypeOption).WithDefaultValue(DefaultType).Build();
+                context.AddOption<ControlValueTypeOption>(TypeOption).WithDefaultValue(DefaultType)
+                    .WithTooltip(doc?.OptionText(TypeOption) ?? ControlNodeDocs.TypeOption).Build();
             if (HasCount)
                 context.AddOption<int>(CountOption).WithDefaultValue(DefaultCount)
-                    .WithTooltip($"Number of ports, 1..{ControlOpSignatures.MaximumPortCount}.").Build();
+                    .WithTooltip(doc?.OptionText(CountOption) ?? ControlNodeDocs.CountOption).Build();
 
             if (!ControlOpSignatures.TryCreate(Opcode, (int)DefaultType, HasCount ? DefaultCount : 0,
                     ReadOnlySpan<float>.Empty, out ControlOpSignature signature, out _))
@@ -317,7 +393,8 @@ namespace Sonosthesia.Signals.Editor
                     type == typeof(bool) ? parameter.Default != 0f :
                     type.IsEnum ? Enum.ToObject(type, (int)parameter.Default) :
                     null;
-                context.AddOption(parameter.Name, type).WithDefaultValue(defaultValue).Build();
+                context.AddOption(parameter.Name, type).WithDefaultValue(defaultValue)
+                    .WithTooltip(OptionTooltip(parameter.Name)).Build();
             }
             DefineExtraOptions(context);
         }
@@ -331,9 +408,12 @@ namespace Sonosthesia.Signals.Editor
         {
             if (!TryGetSignature(out ControlOpSignature signature, out _))
                 return;
+            ControlNodeDoc doc = Doc;
             foreach (ControlPortSpec input in signature.Inputs)
             {
                 ITypedInputPortBuilder builder = context.AddInputPort(input.Name)
+                    .WithTooltip(ControlNodeDocs.Port(doc?.Input(input.Name), input.Kind, input.ValueType,
+                        input: true, required: input.Required))
                     .WithDataType(ControlPortTypes.For(input.Kind, input.ValueType));
                 object defaultValue = input.Kind == ControlSignalKind.Continuous
                     ? ControlPortTypes.DefaultObject(input.ValueType, input.Default)
@@ -348,6 +428,7 @@ namespace Sonosthesia.Signals.Editor
                 context.AddOutputPort(output.Name)
                     .WithDataType(ControlPortTypes.For(output.Kind, output.ValueType))
                     .WithCapacity(PortCapacity.Multi)
+                    .WithTooltip(ControlNodeDocs.Port(doc?.Output(output.Name), output.Kind, output.ValueType, input: false))
                     .Build();
             }
         }

@@ -144,6 +144,25 @@ label, attribute or musical unit that an XAS 2 node asks for.
 A graph with errors produces no compiled graph. Fix the errors and save
 again; targets pick up the new graph automatically.
 
+### 3.6 Help on the nodes
+
+Every node explains itself in the graph window. Hover:
+
+- **the header** of a node for what the node does and when to use it;
+- **an option's label** for what the option means, with each choice of a
+  dropdown explained;
+- **a port's name** for what the port carries, followed by its kind and
+  type, such as *Input: float events. Must be connected.* or *Output:
+  continuous Color.*
+
+If a node is too narrow for its title, the title is cut short and hovering
+the title text shows the full title; hover the rest of the header for the
+description.
+
+Nodes with a text field that names a signal (Input, Output and the XAS 2
+nodes) are twice as wide as the others, so that names such as
+`structure.sections` can be read in full.
+
 ## 4. Node reference
 
 Defaults are shown in brackets. *Arithmetic types* means Float, Vector2,

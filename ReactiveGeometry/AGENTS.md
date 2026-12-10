@@ -107,7 +107,7 @@ Test assemblies to run after Control Signals changes:
 | `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 |
 | `Sonosthesia.Signals.Xas.Tests.EditMode` | 63, plus 2 explicit |
 | `Sonosthesia.Xas.Tests.EditMode` | 45 |
-| `Sonosthesia.ControlSignals.SceneTests` | 13 |
+| `Sonosthesia.ControlSignals.SceneTests` | 15 |
 | `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, of which 14 branch-meshing tests fail as of 2026-12-08 (thresholds from the Phase 6 meshing work, unrelated to other areas). `BranchPerformanceTests.Small` and `.Large` are wall-clock budgets and also fail when the Editor is slow |
 | `Sonosthesia.ModelImporter.Tests.EditMode` | 87 |
 | `Sonosthesia.ProcGeo.Tests.PlayMode` (after host or pipeline changes) | 10, plus the explicit spike |
@@ -144,8 +144,14 @@ Breaking any of these is a bug even if tests pass.
 ## Recipes
 
 - **New op:** follow `Design.md` §15.1 (opcode → signature → executor
-  case → editor node → tests). Add a frame-rate-independence test for
-  anything time-based.
+  case → editor node → tooltip texts in `ControlNodeDocs` → tests). Add a
+  frame-rate-independence test for anything time-based.
+- **New node, port or option:** each needs a tooltip (`Design.md` §15.6):
+  an entry in `ControlNodeDocs` for an op, otherwise a `Description`
+  override and `WithTooltip` on options and ports. A node with a text
+  option takes `ControlNode.WideStylesheet` as the fourth `[Node]`
+  argument. `ControlNodeTooltipTests` checks all of it for every node type
+  in every package.
 - **New slot component:** `IControlSlotTarget` plus
   `IControlSlotWriter<T>` and/or `IControlEventSlotWriter<T>`, with a
   static `ControlSlotDefinition[]` table (`Design.md` §15.4). Add a row to
