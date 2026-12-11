@@ -245,41 +245,10 @@ namespace Sonosthesia.Signals.Xas.Editor
             return false;
         }
 
-        protected static string[] List(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text))
-                return Array.Empty<string>();
-            var items = new List<string>();
-            foreach (string item in text.Split(','))
-            {
-                string trimmed = item.Trim();
-                if (trimmed.Length > 0 && !items.Contains(trimmed))
-                    items.Add(trimmed);
-            }
-            return items.ToArray();
-        }
+        protected static string[] List(string text) => Xas2FilterText.List(text);
 
-        protected static bool TryMinimums(string text, out KeyValuePair<string, float>[] minimums, ref string error)
-        {
-            var pairs = new List<KeyValuePair<string, float>>();
-            minimums = Array.Empty<KeyValuePair<string, float>>();
-            foreach (string item in List(text))
-            {
-                int split = item.IndexOf('=');
-                if (split < 0)
-                    split = item.IndexOf(' ');
-                if (split <= 0
-                    || !float.TryParse(item.Substring(split + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
-                    || !float.IsFinite(value))
-                {
-                    error = $"Minimums '{item}' is not 'attribute=number' (for example velocity=0.5).";
-                    return false;
-                }
-                pairs.Add(new KeyValuePair<string, float>(item.Substring(0, split).Trim(), value));
-            }
-            minimums = pairs.ToArray();
-            return true;
-        }
+        protected static bool TryMinimums(string text, out KeyValuePair<string, float>[] minimums, ref string error) =>
+            Xas2FilterText.TryMinimums(text, out minimums, ref error);
     }
 
     /// <summary>Base for nodes over an event stream: the stream and its filter.</summary>
@@ -290,6 +259,12 @@ namespace Sonosthesia.Signals.Xas.Editor
         public const string ChannelOption = "Channel";
         public const string LabelOption = "Label";
         public const string MinimumsOption = "Minimums";
+        public const string LabelMapOption = "Label Map";
+
+        protected const string LabelMapTooltip =
+            "Gives each label a number of your choosing, so that a graph means the same with every file: " +
+            "intro=0, main=1, peak=2, *=-1. * is the number of every label not named (−1 when left out). " +
+            "A label the file does not have is not an error: the map is a vocabulary. Needs Value to be @label. Empty: the label's index in this file.";
 
         protected virtual string DefaultStream => "drums.hits";
 
@@ -322,6 +297,35 @@ namespace Sonosthesia.Signals.Xas.Editor
             request.Channels = List(ReadText(ChannelOption));
             request.Labels = List(ReadText(LabelOption));
             return TryMinimums(ReadText(MinimumsOption), out request.Minimums, ref error);
+        }
+
+        protected static void DefineLabelMapOption(IOptionDefinitionContext context) =>
+            Text(context, LabelMapOption, string.Empty, LabelMapTooltip);
+
+        /// <summary>
+        /// Reads the Label Map option into the request when the port reads
+        /// the attribute. A map needs Value to be @label: otherwise every port
+        /// of the node shows the error.
+        /// </summary>
+        protected bool TryLabelMap(in Xas2Port port, Xas2Request request, string valueOption, ref string error)
+        {
+            if (!Xas2FilterText.TryLabelMap(ReadText(LabelMapOption), out KeyValuePair<string, float>[] map,
+                    out float otherwise, ref error))
+                return false;
+            bool hasMap = map.Length > 0 || otherwise != Xas2Request.DefaultMapElse;
+            if (!hasMap)
+                return true;
+            if (ReadText(valueOption) != Xas2Request.LabelAttribute)
+            {
+                error = $"Label Map needs {valueOption} to be {Xas2Request.LabelAttribute}: the map gives each label a number.";
+                return false;
+            }
+            if (Xas2Request.ReadsAttribute(port.Op))
+            {
+                request.LabelMap = map;
+                request.MapElse = otherwise;
+            }
+            return true;
         }
     }
 
@@ -531,6 +535,7 @@ namespace Sonosthesia.Signals.Xas.Editor
             Text(context, ValueOption, string.Empty,
                 "The attribute the value outputs read and Trigger carries: a name such as velocity or pitch, " +
                 "or @label or @channel for the event's label or channel number. Empty: Trigger carries 1, and Previous Value and Next Value cannot be used.");
+            DefineLabelMapOption(context);
             context.AddOption<Xas2Unit>(UnitOption).WithDefaultValue(Xas2Unit.Seconds)
                 .WithTooltip(
                     "What Since and Until are measured in: seconds, or the pulses, beats, bars, phrases or sections of the file's musical time. " +
@@ -545,7 +550,7 @@ namespace Sonosthesia.Signals.Xas.Editor
             error = null;
             if (!TryFilter(request, ref error))
                 return false;
-            if (!TryAttribute(port, ValueOption, request, ref error))
+            if (!TryAttribute(port, ValueOption, request, ref error) || !TryLabelMap(port, request, ValueOption, ref error))
                 return false;
             request.Unit = ReadOption(UnitOption, Xas2Unit.Seconds);
             return port.Op != Xas2RequestOp.Trigger || TryDuration(LeadOption, Xas2Duration.Zero, out request.Lead, ref error);
@@ -587,7 +592,9 @@ namespace Sonosthesia.Signals.Xas.Editor
             new(NextValuePort, Xas2RequestOp.Next, tooltip:
                 "The Value attribute of the segment that comes next, known in advance. 0 after the last one. Needs the Value option."),
             new(PreviousValuePort, Xas2RequestOp.Previous, tooltip:
-                "The Value attribute of the segment before the current one. 0 during the first. Needs the Value option."),
+                "The Value attribute of the last segment that started at or before the playhead, held until the next one starts: " +
+                "inside a segment it is the current one, and in a gap between segments it is the one that just ended. " +
+                "0 before the first. Needs the Value option."),
             new(IndexPort, Xas2RequestOp.Index, tooltip:
                 "The number of the current segment among those that pass the filter, counting from 0. −1 outside any segment."),
             new(StartPort, Xas2RequestOp.Trigger, tooltip:
@@ -612,6 +619,7 @@ namespace Sonosthesia.Signals.Xas.Editor
                 "The attribute the value outputs read and Start and End carry: a name such as cluster or intensity, " +
                 "or @label or @channel for the segment's label or channel number. A label number belongs to one file; " +
                 "an attribute means the same in every file. Empty: the events carry 1, and the value outputs cannot be used.");
+            DefineLabelMapOption(context);
             context.AddOption<Xas2Unit>(UnitOption).WithDefaultValue(Xas2Unit.Seconds)
                 .WithTooltip(
                     "What Elapsed and Remaining are measured in: seconds, or the pulses, beats, bars, phrases or sections of the file's musical time. " +
@@ -625,7 +633,7 @@ namespace Sonosthesia.Signals.Xas.Editor
             error = null;
             if (!TryFilter(request, ref error))
                 return false;
-            if (!TryAttribute(port, ValueOption, request, ref error))
+            if (!TryAttribute(port, ValueOption, request, ref error) || !TryLabelMap(port, request, ValueOption, ref error))
                 return false;
             request.Unit = ReadOption(UnitOption, Xas2Unit.Seconds);
             return port.Op != Xas2RequestOp.Trigger || TryDuration(LeadOption, Xas2Duration.Zero, out request.Lead, ref error);
@@ -811,6 +819,208 @@ namespace Sonosthesia.Signals.Xas.Editor
             }
             request.Alignment = ReadOption(AlignmentOption, Xas2Alignment.Centred);
             return true;
+        }
+    }
+
+    [Serializable, Node("XAS 2", null, "XAS Glide", ControlNode.WideStylesheet), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class Xas2GlideNode : Xas2EventNode
+    {
+        public const string ValueOption = "Value";
+        public const string LengthOption = "Length";
+        public const string CurveOption = "Curve";
+        public const string PlacementOption = "Placement";
+        public const string WrapOption = "Wrap";
+
+        public const string ValuePort = "Value";
+        public const string FromPort = "From";
+        public const string ToPort = "To";
+        public const string MixPort = "Mix";
+
+        private static readonly Xas2Port[] PortTable =
+        {
+            new(ValuePort, Xas2RequestOp.Glide, tooltip:
+                "The Value attribute of the current record, gliding into the next record's value over Length so that it arrives on the boundary " +
+                "(with Placement Before). With Wrap, it goes the short way round. Use it for a quantity: an intensity, a pitch, a hue."),
+            new(FromPort, Xas2RequestOp.Glide, tooltip:
+                "The value the glide leaves; outside a glide, the value that holds. Feed the Index of a Select N for a category."),
+            new(ToPort, Xas2RequestOp.Glide, tooltip:
+                "The value the glide reaches; outside a glide, the value that holds. Feed the Index of a second Select N."),
+            new(MixPort, Xas2RequestOp.Glide, tooltip:
+                "How far through the glide, 0 to 1 along Curve; 0 outside a glide. Feed the T of a Lerp between the two Select N, " +
+                "so that going from section A to section C never passes through the colour of B.")
+        };
+
+        protected override Xas2Port[] Ports => PortTable;
+        protected override string DefaultStream => "structure.sections";
+
+        public override string Description =>
+            "A value that steps from record to record of a stream (a section's intensity, a chord's root) and glides into each new value " +
+            "over a length, ending on the boundary because the file knows when it comes. " +
+            "Value gives the gliding number; From, To and Mix give the two ends and the blend, for categories such as colours." + SourceNote;
+
+        protected override ControlCombine CombineOf(in Xas2Port port) => ControlCombine.Last;
+
+        protected override void DefineRequestOptions(IOptionDefinitionContext context)
+        {
+            DefineFilterOptions(context);
+            Text(context, ValueOption, "intensity",
+                "The attribute that glides: a name such as intensity, cluster, root or fifths, or @label for the label's number " +
+                "(give a Label Map so the numbers mean the same in every file).");
+            DefineLabelMapOption(context);
+            Text(context, LengthOption, "1 beat", "How long each glide takes: 1 beat, 2 bars, 300 ms." + DurationNote);
+            context.AddOption<Xas2Curve>(CurveOption).WithDefaultValue(Xas2Curve.EaseInOut)
+                .WithTooltip("The shape of the glide." + CurveNote).Build();
+            context.AddOption<Xas2GlidePlacement>(PlacementOption).WithDefaultValue(Xas2GlidePlacement.Before)
+                .WithTooltip(
+                    "Where the glide lies around each boundary.\n" +
+                    "Before: it ends on the boundary, so the new value is reached as the record starts.\n" +
+                    "Centre: half before and half after.\n" +
+                    "After: it starts on the boundary.\n" +
+                    "Glides are shortened so that two never overlap.").Build();
+            context.AddOption<float>(WrapOption).WithDefaultValue(0f)
+                .WithTooltip(
+                    "For a value that wraps around (a pitch class 0 to 12, a place on the circle of fifths 0 to 1): its period. " +
+                    "The glide then goes the short way round, from 11 to 0 through 11.5 rather than back through 6. 0: no wrap.").Build();
+        }
+
+        protected override bool TryBuildRequest(in Xas2Port port, Xas2Request request, out string error)
+        {
+            error = null;
+            if (!TryFilter(request, ref error))
+                return false;
+            request.Attribute = ReadText(ValueOption);
+            if (request.Attribute.Length == 0)
+            {
+                error = "XAS Glide needs the Value option: the attribute that glides (intensity, root, @label).";
+                return false;
+            }
+            if (!TryLabelMap(port, request, ValueOption, ref error))
+                return false;
+            if (!TryDuration(LengthOption, Xas2Request.DefaultGlideLength, out request.Length, ref error))
+                return false;
+            request.Curve = ReadOption(CurveOption, Xas2Curve.EaseInOut);
+            request.Placement = ReadOption(PlacementOption, Xas2GlidePlacement.Before);
+            float wrap = ReadOption(WrapOption, 0f);
+            if (wrap < 0 || !float.IsFinite(wrap))
+            {
+                error = "Wrap must be 0 (no wrap) or a period above 0.";
+                return false;
+            }
+            request.Wrap = wrap;
+            request.Part = port.Name switch
+            {
+                FromPort => Xas2GlidePart.From,
+                ToPort => Xas2GlidePart.To,
+                MixPort => Xas2GlidePart.Mix,
+                _ => Xas2GlidePart.Value
+            };
+            return true;
+        }
+    }
+
+    /// <summary>How an XAS Elements node reads each element.</summary>
+    public enum Xas2ElementMode
+    {
+        Raw = 0,
+        Normalised = 1
+    }
+
+    [Serializable, Node("XAS 2", null, "XAS Elements", ControlNode.WideStylesheet), UseWithGraph(typeof(ControlSignalGraph))]
+    public sealed class Xas2ElementsNode : Xas2Node
+    {
+        public const string SignalOption = "Signal";
+        public const string FirstOption = "First";
+        public const string CountOption = "Count";
+        public const string GroupOption = "Group";
+        public const string ModeOption = "Mode";
+        public const string OffsetOption = "Offset";
+        public const string CombineOption = "Combine";
+        public const int MaximumCount = ControlOpSignatures.MaximumPortCount;
+
+        public static string PortName(int index) => "Out " + index.ToString(CultureInfo.InvariantCulture);
+
+        private Xas2Port[] _ports;
+
+        public int Count => Math.Clamp(ReadOption(CountOption, 12), 1, MaximumCount);
+        public int First => Math.Max(0, ReadOption(FirstOption, 0));
+        public int Group => Math.Max(1, ReadOption(GroupOption, 1));
+
+        /// <summary>One port per output, named Out 0 to Out Count−1 whatever First is, so wires survive a change of First.</summary>
+        protected override Xas2Port[] Ports
+        {
+            get
+            {
+                int count = Count;
+                if (_ports == null || _ports.Length != count)
+                {
+                    var ports = new Xas2Port[count];
+                    for (int index = 0; index < count; index++)
+                        ports[index] = new Xas2Port(PortName(index), Xas2RequestOp.Value, tooltip:
+                            "Element First + " + index.ToString(CultureInfo.InvariantCulture) + " × Group of the signal at the playhead " +
+                            "(with Group above 1, the mean of Group elements from there).");
+                    _ports = ports;
+                }
+                return _ports;
+            }
+        }
+
+        public override string Description =>
+            "Reads a signal with several values per frame, such as harmony.chroma (12 pitch classes) or mix.spectrum (24 bands), " +
+            "as one output per element: Count outputs from element First. With Group above 1, each output is the mean of Group " +
+            "neighbouring elements, so 24 bands can be read as 8." + SourceNote;
+
+        protected override ControlCombine CombineOf(in Xas2Port port) => ReadOption(CombineOption, ControlCombine.Blend);
+
+        protected override void DefineRequestOptions(IOptionDefinitionContext context)
+        {
+            Text(context, SignalOption, "harmony.chroma",
+                "The name of a continuous signal with several values per frame, such as harmony.chroma or mix.spectrum." + SignalNote);
+            context.AddOption<int>(FirstOption).WithDefaultValue(0)
+                .WithTooltip("The element the first output reads, counting from 0. Two nodes with First 0 and 12 read 24 elements.").Build();
+            context.AddOption<int>(CountOption).WithDefaultValue(12)
+                .WithTooltip($"How many outputs, 1 to {MaximumCount}. Outputs are named Out 0 onwards whatever First is.").Build();
+            context.AddOption<int>(GroupOption).WithDefaultValue(1)
+                .WithTooltip("How many neighbouring elements each output averages. 1 reads one element per output; 3 reads 24 bands as 8.").Build();
+            context.AddOption<Xas2ElementMode>(ModeOption).WithDefaultValue(Xas2ElementMode.Raw)
+                .WithTooltip(
+                    "Raw: the values as stored.\n" +
+                    "Normalised: scaled to 0..1 over the range the file declares for the signal.").Build();
+            Text(context, OffsetOption, string.Empty,
+                "Reads the signal at another time: 2 bars reads ahead of the playhead, -0.5 s behind it. Empty reads at the playhead." + DurationNote);
+            context.AddOption<ControlCombine>(CombineOption).WithDefaultValue(ControlCombine.Blend)
+                .WithTooltip(
+                    "What happens while two clips overlap on the track.\n" +
+                    "Blend: the values crossfade by the clips' weights.\n" +
+                    "Last: the later clip's value.\n" +
+                    "Max, Sum: the largest value, or the values added.").Build();
+        }
+
+        protected override bool TryBuildRequest(in Xas2Port port, Xas2Request request, out string error)
+        {
+            error = null;
+            request.Signal = ReadText(SignalOption);
+            if (ReadOption(FirstOption, 0) < 0)
+            {
+                error = "First cannot be negative.";
+                return false;
+            }
+            if (ReadOption(GroupOption, 1) < 1)
+            {
+                error = "Group must be 1 or more.";
+                return false;
+            }
+            int index = 0;
+            Xas2Port[] ports = Ports;
+            for (int candidate = 0; candidate < ports.Length; candidate++)
+                if (ports[candidate].Name == port.Name)
+                    index = candidate;
+            int group = Group;
+            request.Mode = ReadOption(ModeOption, Xas2ElementMode.Raw) == Xas2ElementMode.Normalised
+                ? Xas2ValueMode.Normalised
+                : Xas2ValueMode.Raw;
+            request.Element = First + index * group;
+            request.Span = group > 1 ? group : 0;
+            return TryOffset(OffsetOption, request, ref error);
         }
     }
 

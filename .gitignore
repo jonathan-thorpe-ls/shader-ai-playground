@@ -1,0 +1,35 @@
+# Rules for every Unity project in this repository (ReactiveGeometry,
+# SoundSynthesis, ...). Each project may add its own in its folder.
+
+# Unity generated
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/[Mm]emoryCaptures/
+**/[Rr]ecordings/
+**/UIElementsSchema/
+sysinfo.txt
+crashlytics-build.properties
+
+# Test runner leftovers
+**/Assets/InitTestScene*.unity
+**/Assets/InitTestScene*.unity.meta
+
+# IDE generated
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+.vs/
+.idea/
+
+# OS generated
+.DS_Store
+Thumbs.db

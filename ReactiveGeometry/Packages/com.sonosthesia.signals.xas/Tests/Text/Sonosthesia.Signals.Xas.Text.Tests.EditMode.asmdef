@@ -1,0 +1,29 @@
+{
+  "name": "Sonosthesia.Signals.Xas.Text.Tests.EditMode",
+  "rootNamespace": "Sonosthesia.Signals.Xas.Text.Tests",
+  "references": [
+    "Sonosthesia.Signals.Runtime",
+    "Sonosthesia.Signals.Xas.Runtime",
+    "Sonosthesia.Signals.Xas.Text.Runtime",
+    "Sonosthesia.Signals.Xas.Editor",
+    "Sonosthesia.Xas.Runtime",
+    "Unity.TextMeshPro",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

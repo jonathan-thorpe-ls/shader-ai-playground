@@ -9,7 +9,10 @@
     "Sonosthesia.Signals.Xas.Runtime",
     "Sonosthesia.Signals.Xas.Editor",
     "Sonosthesia.Xas.Runtime",
-    "Unity.Timeline"
+    "Unity.Timeline",
+    "Sonosthesia.Signals.Xas.Text.Runtime",
+    "Sonosthesia.Signals.Slots.Runtime",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [
     "Editor"

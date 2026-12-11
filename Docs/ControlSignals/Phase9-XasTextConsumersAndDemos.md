@@ -4,7 +4,9 @@
 
 Plan for Control Signals Phase 9 in the
 [Control Signals Framework](Overview.md). Written 2026-12-11.
-**Not implemented.** Nothing described here exists yet unless §2 says so.
+**Implemented** on 2026-12-11, uncommitted on `dev`: M0 to M7. Section 17
+has the results, the deviations from this plan and what was not
+verified. The plan text above §17 is left as written.
 
 It follows [Phase 7](Phase7-XasV2ReaderAndTimeAwareSignals.md) (the XAS
 version 2 reader, requests and nodes) and
@@ -13,9 +15,9 @@ version 2 reader, requests and nodes) and
 `ReactiveGeometry/AGENTS.md` before starting: this plan names their types
 and follows their rules without repeating them.
 
-The decisions of §16 were not confirmed by the owner. The plan assumes the
-recommended answer to each. Section 17 is empty: the agents who build a
-milestone write its results there.
+The decisions of §16 were not confirmed by the owner. The build took the
+recommended answer to each. The owner left out the preset nodes (gap 2),
+which stay in `FUTURE.md` §2.
 
 ## 1. Objective
 
@@ -916,6 +918,154 @@ Each has a recommended answer; the plan assumes it.
 
 ## 17. Results
 
-Not started. Fill in per milestone: spike answers (M0), what was built
-and where, deviations from this plan, measurements, tests before and
-after, what was not verified.
+Built on 2026-12-11 in one session, M0 to M7 in order. Nothing is
+committed.
+
+### 17.1 Spikes
+
+| Spike | Answer | Notes |
+| --- | --- | --- |
+| T1 | **Not verified** | The text components refresh in `LateUpdate` at order 1100, after the target, as planned. Driven from the command line with the Editor in the background, Edit Mode does not run its player loop (`QueuePlayerLoopUpdate` and repainting all views did nothing while the Editor was not the active application), so after a seek **neither the target nor the text** updated. The limit is the environment's, not the text's. The captures of §17.4 call `Refresh` by hand after evaluating. The fallback (a listener on the mixer) was not built. Scrub a display scene by hand to settle it |
+| T2 | Yes | `Xas2TrackMixerBehaviour.Find` reaches the live mixer through the target's bindings in Edit Mode, and in Play Mode the Phase 9 scenes ran with their labels set (§17.4). In Edit Mode tests, `PlayableDirector.Stop` and destroying the graph never reach the mixer's callbacks, so the playhead test calls `OnGraphStop` directly to check that nothing is reported after the graph stops |
+| K1 | Yes | Every API listed compiles in 6000.6 and `Physics.Simulate` runs in Edit Mode tests with `Physics.simulationMode = Script`, so the slot tests stayed in Edit Mode. The physics slots read `ControlPhysics.Active`, which tests turn on with `ControlPhysics.RunInEditMode`. `Object.GetInstanceID` is obsolete in 6000.6. The gravity and cloth slots need `[ExecuteAlways]` so that `OnDisable` restores their values in Edit Mode too |
+| K2 | Yes | XAS Elements changes its number of outputs with *Count*; wires on the ports that remain survive, and the compiler, layout and tooltip tests pass |
+| K3 | **Partly** | The directors use `DirectorUpdateMode.DSPClock`, and every scene played in Play Mode with no problems (§17.4). The offset between the sound and the signals and the number of resets while playing were not measured |
+| K4 | Yes | `Runtime/Slots` and `Runtime/V2/Text` compile as their own assemblies with `Unity.TextMeshPro`, `com.unity.ugui` and the physics, particle system, wind and cloth modules in the package dependencies |
+| K5 | Yes | A `.meta` written with only `fileFormatVersion` and `guid` (60 bytes) imports the `.xas` through the scripted importer and the mp3 as an audio clip, and the GUID is kept |
+
+### 17.2 What was built
+
+| Part | Where |
+| --- | --- |
+| N10 XAS Glide, N11 XAS Elements with `span`, N12 label maps (`map.*`, `mapelse`) on XAS Events, Segment and Glide; the *Previous Value* tooltip fixed (§16 row 9) | `com.sonosthesia.xas/Runtime/V2/Xas2Glide.cs`; `com.sonosthesia.signals.xas/Runtime/V2/Xas2Request.cs`, `Xas2Sampler.cs`, `Xas2FilterText.cs`; `Editor/V2/Xas2Nodes.cs` |
+| The playhead: `Xas2Playhead`, `TryGetPlayhead`, `IsLive`, `Find` by target and namespace on the mixer | `Runtime/V2/Xas2Track.cs` |
+| `Xas2TextQuery`: *Which*, the filter, *Lead*, tokens and formats | `Runtime/V2/Xas2TextQuery.cs` |
+| XAS Label Text, XAS Metadata Text (`Xas2TextBehaviour` base) and their Inspectors | `Runtime/V2/Text/` (assembly `Sonosthesia.Signals.Xas.Text.Runtime`), `Editor/V2/Xas2TextEditors.cs` |
+| Text Value, Light, Material Property, Rigidbody, Control Force Field, Wind Zone, Particle System, Physics World and Cloth slots; `ControlFreshness` and `ControlPhysics` | `com.sonosthesia.signals/Runtime/Slots/` (assembly `Sonosthesia.Signals.Slots.Runtime`) |
+| The demo track import, with fixed GUIDs | `Assets/Editor/Phase9/Phase9DemoTrack.cs`; `ReactiveGeometry/.gitignore` |
+| The kit; `ImportFixture` moved to `ControlSignalsDemoUtility` | `Assets/Editor/Phase9/Phase9DemoKit.cs`, `Assets/Editor/ControlSignalsDemoUtility.cs` |
+| D0 to D8, *Create All* | `Assets/Editor/Phase9/Phase9DisplayScenes.cs` → `Assets/TestScenes/ControlSignalsPhase9/Display` |
+| P1 to P7 | `Assets/Editor/Phase9/Phase9PhysicsScenes.cs` → `Assets/TestScenes/ControlSignalsPhase9/Physics` |
+| The shared Timeline | `Assets/TestScenes/ControlSignalsPhase9/DemoTimeline.playable` (D0 has its own, on the fixture) |
+| Tests | §17.5 |
+
+### 17.3 Deviations from the plan
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| §8.1: one builder file per scene | One file for the display scenes and one for the physics scenes, each scene a method | The scenes share helpers that are not the kit's (palettes, piles, emitters); sixteen files would repeat them |
+| §8.2: `Bar` on `TransformHeightControlSlot`; helpers `Normalised`, `Windowed`, `Height`, `ToOutput` | `Bar` is a pivot at the foot whose child is the cube, scaled by Transform Control Slot's `transform.scale3` from Compose(1, height, 1); the helpers are `Value`, `Window`, `Remap`, `Out` and the element helpers (`Bar`, `Meter`, `Lamp`, `Flash`, `DriveColour`, ...) | `TransformHeightControlSlot` is in the Timeline package's runtime. The pivot keeps the foot on the floor with the core slot only |
+| §9: one label beside each element | Where labels crowded (spectrum bars, bands, onsets by channel, accent levels), one label names the group | Legibility in the captures |
+| §9 D8: *Active* of the notes' XAS Events drives the sphere's size | A second XAS Events node on the stream, without *Value*, gives *Active* | With *Value* set, *Active* is the largest value of the records sounding (the pitch), which made the spheres huge. The tooltip says so; Manual §11 now does too |
+| §10: values tuned by eye | P1: the kick field has radius 10, pulse scale 16 and *Upwards* 2; the accent blast is 9; invisible walls and a lid (colliders only) rise to 6 m above the 1.2 m walls. P3: the box is 4.5 m high with no visible front wall, and has a lid. P4: the pull reaches 20 m with no falloff, its strength runs from −2 to −10 so it never stops, and bodies have damping 1.2. P5: the ambient fountain's start speed is 2.5. Every field acts on up to 128 bodies | The first Play Mode captures showed the P1 pile thrown out of its walls, P3's box hiding its bodies and covering the caption, P4's swarm gone out of view once pushed past the pull's radius, and P5's ambient fountain through the caption. A weaker P1 then failed its test: the *Upwards* modifier lowers the explosion point, so each body is further from it and the falloff weakens the push |
+| §10 P6: a rope of jointed bodies | Each joint holds the midpoint between the two attachment points (a post's top, a link's centre) | As first built, each joint tied a link's centre to its neighbour's centre with a limit of 5% of their spacing: the links collapsed onto the left post. Seen in the first Play Mode capture |
+| §13: the P1 Play Mode test plays the first 10 s | It seeks to the second section, lets the pile settle for 1 s, then plays 10 s | The first 11 s of Anubis have one kick (6.16 s, velocity 0.53) |
+| §13: the P1 test asserts that "bodies have moved" | At least 6 of the 60 bodies (a tenth) rise half a unit within the 10 s | The count depends on how many physics steps fit in 10 s of real time: 9 to more than 20 were seen as the Editor's load varied |
+| §8.1: each scene's materials beside it | One material per colour, shared by all Phase 9 scenes, in `ControlSignalsPhase9/Materials` (121 files) | One material per element gave 184 near-duplicate materials. Sharing is safe because the slots colour objects through property blocks |
+| M6: "a capture of each scene at one time in Play Mode goes in §17" | The Play Mode test writes them to `ReactiveGeometry/Temp/Phase9PlayMode` (not committed), and §17.4 says what each shows | To keep images out of the repository, where `*.png` goes to Git LFS |
+| §13: Play Mode, P1 only | Also `Scene_PlaysWithoutProblems`, one case per Phase 9 scene: the M6 gate (30 s per physics scene, 5 s per display scene), writing each scene's cost and a capture to `Temp/Phase9PlayMode` | The gate asks for each scene in Play Mode; a test makes it repeatable |
+| §14 M7: the target's frame time "from its Inspector summary" | Measured in the Play Mode test: the mean of 200 calls of `ControlSignalTarget.Evaluate` after playing | The Inspector has no frame time |
+### 17.4 Measurements and captures
+
+**The target's cost per evaluation**, from `Scene_PlaysWithoutProblems`
+(final run, after the last rebuild): the mean of 200 calls of
+`ControlSignalTarget.Evaluate` at a held time after playing, in the
+Editor (Debug-optimised code), on Anubis. It covers the sources, the
+graph and the route writes, not text formatting or physics. Run to run,
+the values moved by up to about 2×.
+
+| Scene | ms | Scene | ms |
+| --- | --- | --- | --- |
+| D0 Fixture Showcase | 0.091 | P1 Kick Shockwave | 0.005 |
+| D1 Structure | 0.031 | P2 Wind | 0.011 |
+| D2 Musical Time | 0.051 | P3 Gravity and Structure | 0.005 |
+| D3 Harmony | 0.033 | P4 Attractor | 0.008 |
+| D4 Mood and Direction | 0.027 | P5 Particle Fountains | 0.008 |
+| D5 Stems and Layers | 0.040 | P6 Springs | 0.009 |
+| D6 Drums | 0.028 | P7 ProcGeo Membrane | 0.008 |
+| D7 Spectrum | 0.081 | | |
+| D8 Notes | 0.121 | | |
+
+**The selection.** With the 15 real-track scenes open, *Write XAS
+Selection* on `DemoTimeline.playable` read one track and wrote **76
+names** of Anubis's 135 signals, with nothing skipped and no problems.
+It leaves out the streams that only text components read
+(`drums.patterns`, `beat.feel`, `harmony.key`), because the selection is
+taken from the graphs: a subset made from it would leave those labels
+empty (`FUTURE.md` §5).
+
+**Captures (M5).** Each display scene was captured from its camera at
+two times (seek, evaluate, refresh the text) and looked at. Found and
+fixed:
+- labels cut off at the right edge (D4, D6, D8);
+- a label that wrapped (D5);
+- labels that overlapped (D1);
+- labels hidden by the floor or the bars;
+- a title that wrapped;
+- the D8 spheres sized by pitch.
+
+Left as they are:
+- D3's lowest note name (D#) sits half below the floor's edge.
+- D1 shows "phrase 0" where the phrase index starts at 0.
+- The fixture title's ♪ (§17.6).
+
+**Captures (M6).** Each Play Mode case writes one capture, at a third of
+the track plus 30 s (physics) or 5 s (display). In the final captures:
+- P1's pile is thrown and held by its invisible walls.
+- P2's particles, flags and hanging bodies lean in the wind.
+- P3's bodies sit in the open-fronted box.
+- P4's swarm circles its core.
+- P5's fountains burst, and their particles land on the floor.
+- P6's rope hangs between its posts.
+- P7's membrane is dented.
+
+The fixes this needed are in §17.3.
+
+### 17.5 Tests
+
+All run on 2026-12-11 in the open Editor, after the last rebuild of the
+scenes.
+
+| Assembly | Before | After | New |
+| --- | --- | --- | --- |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 74 + 2 explicit | 119 + 2 explicit | `Xas2Phase9RequestTests` (names and round trips, glide against a reference from `Xas2Events`, elements and span, label maps), `Xas2TextQueryTests`, the playhead, new cases in `Xas2NodeTests` and in the scrub-exactness and allocation runs of `Xas2SourceTests` |
+| `Sonosthesia.Signals.Xas.Text.Tests.EditMode` | new | 6 | `Xas2TextComponentTests` |
+| `Sonosthesia.Signals.Slots.Tests.EditMode` | new | 38 | `DisplaySlotTests`, `PhysicsSlotTests` |
+| `Sonosthesia.ControlSignals.SceneTests` | 15 + 1 explicit | 35 + 1 explicit | `ControlSignalsPhase9SceneTests`: five D0 tests, exact against the reader (labels in every section and chord, the section glide, the chord hue across the wrap, roles, bars, timbre and kick, played equal to scrubbed and sought), and `Track_SceneResolvesAndPlaysTheSameAsScrubbed` for each of the 15 real-track scenes |
+| `Sonosthesia.ControlSignals.PlayModeTests` | new | 18 | `Xas2PhysicsPlayModeTests` (on the fixture), `KickShockwave_ThrowsThePileWithinTenSeconds`, `Scene_PlaysWithoutProblems` for each of the 16 scenes |
+
+Unchanged and passing: `Sonosthesia.Signals.Tests.EditMode` (58,
+`SteadyStateEvaluation_DoesNotAllocate` at 0 bytes),
+`Sonosthesia.Signals.Tests.Spikes` (4),
+`Sonosthesia.Signals.Timeline.Tests.EditMode` (11) and `.Spikes` (4),
+`Sonosthesia.Xas.Tests.EditMode` (59),
+`Sonosthesia.ModelImporter.Tests.EditMode` (87).
+`Sonosthesia.ProcGeo.Tests.EditMode`: 177 of 193. The 14 branch-meshing
+failures are those `AGENTS.md` records, and `BranchPerformanceTests`
+Small, Medium and Large are wall-clock budgets the slow Editor missed;
+this phase changed no ProcGeo code. `Sonosthesia.ProcGeo.Tests.PlayMode`
+was not run (no host or pipeline change). The explicit tests were not
+run.
+
+### 17.6 Not verified
+
+- **T1, text while scrubbing by hand** (§17.1). The scene tests show the
+  text is right at every time when the target and the text are refreshed;
+  whether the Scene and Game views follow a hand scrub was not seen.
+- **K3, sound and signals in step**: not measured.
+- **The Inspectors** of the text components and slots were built from
+  code in tests, not looked at on screen (capturing the Inspector crashed
+  the Editor in earlier phases).
+- **The graphs** of the generated scenes were checked by the layout tests,
+  not looked at in the Graph Toolkit window.
+- **Values on the real track.** The real-track scene tests check that
+  outputs are finite, that nothing is reported and that played equals
+  sought, not that a value is musically right. That was judged from the
+  captures only.
+- **Other tracks.** Only Anubis was imported. A builder leaves out what a
+  track lacks and logs it, but no other track was built.
+- **The fixture title's ♪.** It rendered as a missing glyph in one
+  capture and correctly in another: it depends on what TextMesh Pro's
+  dynamic font atlas holds. Building the scenes changed
+  `LiberationSans SDF.asset` and its fallback (dynamic atlas data).
+- **No player build.**

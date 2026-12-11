@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-7819300175835444841
+--- !u!114 &-8760034218471746252
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Xas2Clip
   m_EditorClassIdentifier: Sonosthesia.Signals.Xas.Runtime::Sonosthesia.Signals.Xas.Xas2Clip
   analysis: {fileID: 4843960983229835118, guid: 43057b0fa1f274a4aaec9ce41c16e2da, type: 3}
---- !u!114 &-623381387280286658
+--- !u!114 &-835245114594765986
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -37,10 +37,10 @@ MonoBehaviour:
   - m_Version: 1
     m_Start: 0
     m_ClipIn: 0
-    m_Asset: {fileID: -7819300175835444841}
+    m_Asset: {fileID: -8760034218471746252}
     m_Duration: 41.5
     m_TimeScale: 1
-    m_ParentTrack: {fileID: -623381387280286658}
+    m_ParentTrack: {fileID: -835245114594765986}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: -1
@@ -120,7 +120,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.TimelineAsset
   m_Version: 0
   m_Tracks:
-  - {fileID: -623381387280286658}
+  - {fileID: -835245114594765986}
   m_FixedDuration: 0
   m_EditorSettings:
     m_Framerate: 60

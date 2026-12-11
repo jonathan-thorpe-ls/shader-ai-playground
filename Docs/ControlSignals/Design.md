@@ -102,6 +102,11 @@ flowchart TB
     XSR --> TL
     XSE --> XSR
     XSE --> SE
+    SLR[Sonosthesia.Signals.Slots.Runtime] --> SR
+    SLR --> TMP
+    XTR[Sonosthesia.Signals.Xas.Text.Runtime] --> XSR
+    XTR --> TMP[Unity.TextMeshPro]
+    XSE --> XTR
     TR --> SR
     TR --> TL
     TE --> TR
@@ -112,12 +117,14 @@ flowchart TB
 | --- | --- | --- |
 | `Sonosthesia.Signals.Runtime` | `Runtime/Core` | ids, value types, frames, compiled graph, executor, sources, target, routes, generic slots (`TransformControlSlot`, `UrpLitColorControlSlot`, `HybridControlConsumer`), `ControlInputs` |
 | | `Runtime/Compilation` | `ControlOpcode`, `ControlOpSignatures`, `ControlGraphBuilder` |
+| `Sonosthesia.Signals.Slots.Runtime` | `Runtime/Slots` | slots that need a module or package the core does not (Phase 9): `TextValueControlSlot` (TextMesh Pro), `LightControlSlot`, `MaterialPropertyControlSlot`, and the physics slots `RigidbodyControlSlot`, `ControlForceField`, `WindZoneControlSlot`, `ParticleSystemControlSlot`, `PhysicsWorldControlSlot`, `ClothControlSlot` with `ControlPhysics` and `ControlFreshness`. `Sonosthesia.Signals.Runtime` keeps no references, so a project without them loses this assembly, not the core |
 | `Sonosthesia.Signals.Editor` | `Editor/Graph` | Graph Toolkit graph, nodes, the adapter (`ControlSignalGraphCompiler`), the `.controlgraph` importer, `PulseEnvelopeShape` |
 | | `Editor` | target and `ControlInputs` Inspectors |
 | `Sonosthesia.Signals.Xas.Runtime` | | `XasAnalysisAsset`, `XasPlayableAsset`, `XasTrack` and its mixer, `XasControlSignals` (signal names and schema) |
-| | `Runtime/V2` | XAS version 2 (§12.1): `Xas2Analysis`, `Xas2Clip`, `Xas2Track` and its mixer, `Xas2Request`, `Xas2RequestSet`, `Xas2Sampler` |
+| | `Runtime/V2` | XAS version 2 (§12.1): `Xas2Analysis`, `Xas2Clip`, `Xas2Track` and its mixer (with `Xas2Playhead`), `Xas2Request`, `Xas2RequestSet`, `Xas2Sampler`, `Xas2FilterText`, `Xas2TextQuery` |
+| `Sonosthesia.Signals.Xas.Text.Runtime` | `Runtime/V2/Text` | text from the file on a TextMesh Pro text (§12.1): `Xas2TextBehaviour`, `Xas2LabelText`, `Xas2MetadataText`. Its own assembly so that only it depends on `Unity.TextMeshPro` |
 | `Sonosthesia.Signals.Xas.Editor` | | XAS preset input nodes, analysis asset Inspector |
-| | `Editor/V2` | the `.xas` importer and its catalogue Inspector, the XAS 2 nodes, clip preview, clip request report |
+| | `Editor/V2` | the `.xas` importer and its catalogue Inspector, the XAS 2 nodes, clip preview, clip request report, the text components' Inspector (`Xas2TextEditors.cs`) |
 | `Sonosthesia.Xas.Runtime` | `Runtime` | `XasReader` (version 1) |
 | | `Runtime/V2` | the version 2 reader: `Xas2File`, `Xas2Catalogue`, streams, `Xas2Ops`. No dependency on the signals packages |
 | `Sonosthesia.Signals.Timeline.Runtime` | | `ControlCurveTrack`, `ControlCurveClip`, `ControlCurveBehaviour`, `TransformHeightControlSlot` |
@@ -816,6 +823,21 @@ Writers receive a handle (an index into the slot's own table), never a
 string. One component may implement several `IControlSlotWriter<T>`; the
 registry picks the interface that matches the output type.
 
+Phase 9 added slot components in their own assembly,
+`Sonosthesia.Signals.Slots.Runtime` (`com.sonosthesia.signals/Runtime/Slots`,
+§2), so that only it depends on TextMesh Pro and the physics, particle,
+wind and cloth modules: `TextValueControlSlot` (float, Color),
+`LightControlSlot` (float, Color), `MaterialPropertyControlSlot` (float,
+Color, Vector3 through a property block), `RigidbodyControlSlot` and
+`ControlForceField` (float, Vector3, and float and Vector3 events),
+`WindZoneControlSlot`, `ParticleSystemControlSlot` (with a float event for
+bursts), `PhysicsWorldControlSlot` and `ClothControlSlot`. They follow the
+rules of §15.4. The physics ones store what the target writes and act in
+`FixedUpdate`. A shared check, `ControlFreshness`, stops a continuous
+force that was not written in the current or the previous frame. Every
+physics slot does nothing in Edit Mode; `ControlPhysics.RunInEditMode`
+lets tests with `Physics.Simulate` turn them on.
+
 ### 10.3 Clocks and evaluation scheduling
 
 | `ControlClock` | Frame time |
@@ -1043,6 +1065,7 @@ dependency):
 | `Xas2Events`, `Xas2EventView` | the records of a stream, and the records a filter (channels, labels, attribute minimums) keeps. One view per distinct filter, shared |
 | `Xas2Ops` | the operations of specification §6 as functions of a time: `Span` and `Seconds` (musical durations), `Distance`, `SegmentAt`, `Progress`, `SincePrevious`, `UntilNext`, `Rate`, and the curves `Rise` and `Fall` |
 | `Xas2Window`, `Xas2Envelope` | a window and an envelope prepared once (musical durations measured per record) and evaluated without allocation |
+| `Xas2Glide` | the value of each record held to the next start, with a glide into each one over a window before, around or after the boundary (Phase 9). Windows are computed once and clamped so that no two overlap, which keeps the result a function of the time; `Mix` goes the short way round a wrapped value. Not in the pipeline's specification: the values come from the caller, so label maps and attribute kinds stay in the sampler |
 | `Xas2Duration` | seconds or a musical length (`40 ms`, `1/2 beat`, `4 bars`) |
 
 The reader is checked against the reference reader (`XasFile` in the
@@ -1081,10 +1104,22 @@ make, independent of any file. `ToName` writes the canonical name and
 `TryParse` reads any key order. The `op` key selects the operation (absent
 for a plain value): `window`, `trigger`, `since`, `until`, `previous`,
 `next`, `count`, `active`, `progress`, `elapsed`, `remaining`, `current`,
-`index`, `envelope`, `approach`, `rate`, `metadata`. Other keys are the
-operation's parameters (`label`, `channel`, `min.<attribute>`, `unit`,
-`attr`, `lead`, `attack`, `decay`, `width`, ...). Nodes are the only
-writers of names; all parsing happens in `Resolve`.
+`index`, `envelope`, `approach`, `rate`, `metadata`, `glide`. Other keys
+are the operation's parameters (`label`, `channel`, `min.<attribute>`,
+`unit`, `attr`, `lead`, `attack`, `decay`, `width`, ...). Nodes are the
+only writers of names; all parsing happens in `Resolve`.
+
+Phase 9 added three requests that exist in Unity only (the pipeline's
+reader does not know them): `op=glide` (`Xas2Glide`, keys `length`,
+`curve`, `place`, `wrap`, `part`); `span=<n>` on a plain value, the mean of
+`n` consecutive elements from `element` (Float, not with `mode=circle`),
+which the *XAS Elements* node writes; and the label map, `map.<label>=<n>`
+and `mapelse=<n>` (default −1) on every operation that reads
+`attr=@label` (trigger, previous, next, current, active, glide). The
+sampler turns a map into a `float[]` indexed by label at bind; labels in
+the map that the file lacks are ignored. The filter text of the nodes
+(`List`, `TryMinimums`, `TryLabelMap`) is parsed by the runtime class
+`Xas2FilterText`, so components outside the graph read the same syntax.
 
 **Source** (`Xas2TrackMixerBehaviour`):
 
@@ -1119,13 +1154,29 @@ makes them exact under scrubbing, and why clip-set changes need no reset
 (invariant 4): the source computes the response, or a trigger fires a lead
 early.
 
+**Text outside the graph** (Phase 9). The graph has no text type; names
+in the file reach the screen through components that read the file
+beside it. `Xas2TrackMixerBehaviour.TryGetPlayhead` gives the leading
+clip's analysis, file, source time and range (`Xas2Playhead`), set in
+`ProcessFrame` and dropped in `OnGraphStop`; `Find(target, namespace)`
+walks the target's bindings for the mixer, preferring one whose graph is
+still valid (`IsLive`: Timeline rebuilds its graph often in Edit Mode,
+and the old mixer can stay bound). Neither allocates. `Xas2TextQuery`
+(no Unity object) holds a filtered view, the clip range and a parsed
+format: `PositionAt(t)` finds the record for *Current*, *Latest*,
+*Next* or *Previous* without allocating, and `TextAt(position)` formats
+it. `Xas2TextBehaviour` (order 1100, after the target) prepares a query
+when the file, the range or a field changes, asks its subclass for a key
+each `LateUpdate`, and sets the text only when the key changes (§14).
+Problems are worded as the sampler's and reported once to the target.
+
 **Editor:**
 
 | Type | Role |
 | --- | --- |
 | `Xas2Importer` | `ScriptedImporter` for `.xas`. Validates with checksums and creates the `Xas2Analysis` (bytes, summary fields, `Xas2PreviewData`: section blocks, bar times, a min/max pyramid of the loudness curve). A version 1 file imports as an inert asset that says so. Unity does not run importers under `StreamingAssets`, so version 1 files there stay `DefaultAsset`s |
 | `Xas2ImporterEditor`, `Xas2CatalogueView` | the catalogue Inspector: header, searchable signals with copy buttons, metadata, baked responses with recipes; the preview mode is an importer setting |
-| `Xas2Nodes.cs` | `Xas2Node : ControlSourceNode` and the ten *XAS 2* nodes. A port maps to an operation; options become request fields; `Xas2ReferenceNode` names a file to validate against |
+| `Xas2Nodes.cs` | `Xas2Node : ControlSourceNode` and the twelve *XAS 2* nodes. A port maps to an operation; options become request fields; `Xas2ReferenceNode` names a file to validate against |
 | `Xas2ClipEditor`, `Xas2PreviewRenderer` | clip background from the preview data; one pyramid level read per pixel column |
 | `Xas2ClipInspector`, `Xas2ClipReport` | the requests of the bound target's graph against the clip's file |
 
@@ -1177,6 +1228,12 @@ sequenceDiagram
   `MaximumOperations`, and similar limits are compile-time budgets checked
   by the builder.
 - **One reader per XAS asset per mixer.** Readers cache chunks.
+- **Text allocates on change only.** A string is the one value that
+  cannot be written without allocating. Text components (XAS Label Text,
+  XAS Metadata Text, the Text Value slot) reduce each frame to a key
+  without allocating (a record's position, a value rounded to what is
+  displayed) and format only when the key changes. Between changes they
+  allocate nothing; tests hold them to it.
 
 ## 15. Extension guide
 
@@ -1253,6 +1310,20 @@ public sealed class MySlots : MonoBehaviour, IControlSlotTarget,
     public void WriteEvent(int handle, float timeOffset, in float payload) { /* handle 1 */ }
 }
 ```
+
+Rules the Phase 9 slots follow: ignore non-finite values; scale **rest
+values** captured into serialized fields (with a *Capture Rest* context menu
+and a `Configure` for builders) rather than the component's current value,
+so that a saved scene does not drift; build a table from serialized entries
+(`MaterialPropertyControlSlot`) in `OnEnable`, `OnValidate` and lazily in
+`TryGetControlSlot`, since a target can rebuild before `OnEnable` in Edit
+Mode. A slot that must act at the physics step stores the value with a
+`ControlFreshness` and acts in `FixedUpdate` only while it is fresh (written
+this frame or the last), accumulates events until the next step, and does
+nothing unless `ControlPhysics.Active` (Play Mode, or tests that step
+physics by hand). A slot that changes global state (`Physics.gravity`)
+restores it in `OnDisable` and is `[ExecuteAlways]` so that `OnDisable`
+also runs in Edit Mode.
 
 ### 15.5 Build a graph from code
 
@@ -1341,7 +1412,10 @@ the wide ones, and that the layout estimate is at least the rendered width.
 | `Sonosthesia.Signals.Timeline.Tests.*` | `com.sonosthesia.signals.timeline/Tests` | fixed-slot curves reach the mixer (S1), slots, channel operations with undo and refresh |
 | `Sonosthesia.Signals.Xas.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests` | Phase 4 XAS fixture contents, summary scan, staleness, preview pyramid and column mapping. XAS version 2: request names, the source against direct reader calls, trigger windows, scrub exactness per request type, clip-in and speed, blending, allocation; nodes and the nine worked examples; importer, catalogue view, clip report, preview. `Xas2CostMeasurements` is explicit and needs real tracks |
 | `Sonosthesia.Xas.Tests.EditMode` | `com.sonosthesia.xas/Tests` | version 1 reader; version 2 container validation and conformance with the reference reader (fixture and expected values written by the pipeline) |
-| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules; tooltips on every node, option and port, and the width of nodes with a text option |
+| `Sonosthesia.Signals.Xas.Text.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests/Text` | XAS Label Text and XAS Metadata Text in an `Xas2Rig`: text at known times, the empty text, problems reported once, set only on change, zero allocation between changes, the Inspectors built from code |
+| `Sonosthesia.Signals.Slots.Tests.EditMode` | `com.sonosthesia.signals/Tests/Slots` | each Phase 9 slot: Text Value modes and *Step*, light and particle rest values, material property blocks, forces, fields, pulses, wind, gravity restored, cloth; physics through `Physics.Simulate` with `ControlPhysics.RunInEditMode`; zero bytes per write |
+| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules; tooltips on every node, option and port, and the width of nodes with a text option. Phase 9: D0 exactly against the reader; each real-track scene for problems, finite outputs and played equal to sought (ignored without the demo track) |
+| `Sonosthesia.ControlSignals.PlayModeTests` | `Assets/Tests/PlayMode` | the first XAS 2 tests in Play Mode: a kick on the fixture moves a body through a Control Force Field; P1 throws its pile; every Phase 9 scene plays with no problems and no Console errors, and writes its evaluation cost and a capture to `Temp/Phase9PlayMode` (ignored without the demo track) |
 
 Shared helpers: `ControlTestGraphs` (build, dispose, frame headers, ADSR
 parameters), `ControlSignalsSceneDriver` (additive scene, director
@@ -1390,3 +1464,15 @@ What the code does today. Planned work on the XAS limits below is in
 - **Shaping nodes see two events.** `Pulse Shape`, `Ramp To` and
   `Ramp From` work from the previous and the next event only; overlapping
   envelopes of events further apart need the source envelope.
+- **No text in the graph.** Names from a file reach a text through XAS
+  Label Text and XAS Metadata Text, beside the graph; the graph can only
+  show numbers (Text Value). Text cannot be routed or combined.
+- **Physics in Play Mode only.** Forces, impulses, field pulses, bursts,
+  gravity and cloth do nothing in Edit Mode, and impulses apply at the
+  next physics step, not at the event's time within the frame.
+- **Glide, Elements' span and label maps are Unity-only.** The pipeline's
+  specification has no `glide`, `span` or `map.*` operations, so another
+  reader of the same file cannot reproduce those values.
+- **Demo scenes need a local track.** Fifteen of the sixteen Phase 9
+  scenes play a real track that is never committed; on a machine without
+  one they cannot be built, and their tests are ignored.

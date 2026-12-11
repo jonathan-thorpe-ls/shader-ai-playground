@@ -306,8 +306,10 @@ row has a **Copy** button for the name.
 | --- | --- | --- |
 | XAS Value | *Signal* [`mix.loudness`]; *Mode* Raw, Normalised (0..1 over the signal's range) or Circle (a wrapping signal as a point on the unit circle, Vector2); *Element* for signals with several values per frame; *Offset* (`2 bars` reads ahead, `-0.5 s` behind); *Type* Float, Vector2, Vector3 or Color; *Combine* (use Last for positions) | `Value` |
 | XAS Window | *Signal*; *Width* [`400 ms`]; *Alignment* Centred [default], Trailing or Leading; *Shape* Box, Triangular or Gaussian; *Statistic* Mean, Maximum, Minimum or Slope; *Offset*; *Element*; *Normalised* | `Value`: the signal smoothed over the window. Centred smoothing has no lag, because the file knows what comes next |
-| XAS Events | *Stream* [`drums.hits`] and filter; *Value* (an attribute, for the value outputs and the Trigger payload); *Unit* for Since and Until; *Lead* for Trigger | `Trigger` (event), `Since` (the previous event), `Until` (the next event), `Previous Value`, `Next Value`, `Count` (events so far), `Active` (the largest value among events sounding now, or 1) |
-| XAS Segment | *Stream* [`structure.sections`] and filter; *Value*; *Unit* for Elapsed and Remaining; *Lead* for Start and End | `Active` (1 inside a segment), `Progress` (0..1 through it), `Elapsed`, `Remaining`, `Value` (held for the segment), `Next Value`, `Previous Value`, `Index`, `Start` and `End` (events) |
+| XAS Elements | *Signal* [`harmony.chroma`]; *First* [0]; *Count* [12] (1 to 16); *Group* [1]; *Mode* Raw or Normalised; *Offset*; *Combine* | `Out 0` to `Out <Count − 1>`: output `k` reads element `First + k × Group`, or with *Group* above 1 the mean of *Group* elements from there. Two nodes with *First* 0 and 12 give 24 spectrum bands; *Count* 8, *Group* 3 gives them as 8 |
+| XAS Events | *Stream* [`drums.hits`] and filter; *Value* (an attribute, for the value outputs and the Trigger payload); *Label Map*; *Unit* for Since and Until; *Lead* for Trigger | `Trigger` (event), `Since` (the previous event), `Until` (the next event), `Previous Value`, `Next Value`, `Count` (events so far), `Active` (the largest value among events sounding now, or 1) |
+| XAS Segment | *Stream* [`structure.sections`] and filter; *Value*; *Label Map*; *Unit* for Elapsed and Remaining; *Lead* for Start and End | `Active` (1 inside a segment), `Progress` (0..1 through it), `Elapsed`, `Remaining`, `Value` (held for the segment), `Next Value`, `Previous Value` (the last segment that started at or before the playhead, held until the next one starts: inside a segment it is the current one, in a gap the one that just ended), `Index`, `Start` and `End` (events) |
+| XAS Glide | *Stream* [`structure.sections`] and filter; *Value* [`intensity`]; *Label Map*; *Length* [`1 beat`]; *Curve* [Ease In Out]; *Placement* Before [default], Centre or After the boundary; *Wrap* [0: none] | `Value`: each record's value, held until the next record starts, gliding from one to the next over *Length* so that the glide ends on the boundary (Before), is centred on it or starts on it (After). Glides are shortened so that two never overlap. With *Wrap* (12 for a chord root, 1 for a hue) the value goes the short way round. `From`, `To` and `Mix` (0 outside a glide) for a category: `From` and `To` into two Select N of colours and `Mix` into Lerp, so that going from section A to C does not pass through the colour of B |
 | XAS Envelope | *Stream* and filter; *Attack* [`40 ms`]; *Hold*; *Decay* [`300 ms`]; *Lead* [`attack`: the envelope peaks on the event]; *Rise* and *Fall* curves; *Scale By* (an attribute such as `velocity`), *Scale Low*, *Scale High*; *Combine* Maximum or Sum | `Value`: one envelope per event, exact with overlapping events of different strengths |
 | XAS Approach | *Stream* and filter; *Length* [`4 bars`]; *Curve* [Ease In]; *Release* [`1 beat`] | `Value`: 0 rising to 1 over Length before each event, then released |
 | XAS Rate | *Stream* [`mix.onsets`] and filter; *Width* [`1 s`]; *Alignment* | `Value`: events per second |
@@ -332,6 +334,15 @@ for hits or `cluster` for sections; `@label` and `@channel` give the
 event's label or channel number. A label number belongs to one file. For a
 value that means the same in every file, use an attribute: sections carry
 `cluster` and `intensity`, chords carry `root`, `major` and `fifths`.
+
+**Label Map.** Streams such as `structure.roles`, `beat.feel` and
+`drums.patterns` carry no attribute that means the same in every file, and
+their label tables differ per file. With *Value* `@label`, a *Label Map*
+gives each label a number of your choosing: `intro=0, main=1, peak=2,
+*=-1`. A label that is not in the map gives the `*` number (−1 if left
+out); a label in the map that a file does not have is ignored, so one map
+can serve many files. The map applies to the value outputs, Active and the
+Trigger payload. A map with another *Value* is an error on the node.
 
 **With no previous or next event**, Since and Until give the length of the
 track, so values stay finite, and value outputs give 0. Outside any
@@ -509,6 +520,9 @@ fire that long before the event, so a node with memory (Envelope with a
   Give two tracks different namespaces to play two files into one graph,
   for example a song and a separately analysed vocal take.
 
+**Text.** Section names, chords, the key and other names in the file are
+shown by text components that follow the track, not by the graph (§5.6).
+
 ### 5.3 Control Curve track (authored curves)
 
 A **Control Curve Track** holds clips of named curves, such as `cube.a` or
@@ -579,6 +593,46 @@ Add **Control Inputs** to any GameObject and assign the target. Each
 
 Any number of sources can provide the same input name; the input's
 *Combine* rule merges them (§6.2).
+
+### 5.6 Text from an XAS 2 file
+
+The graph carries numbers; the file also has names: the section's letter,
+the chord, the drum pattern, the key, a line of lyrics. Two components
+show them on a TextMesh Pro text, outside the graph. Each follows the
+XAS 2 track bound to a *Target*, through the track's *Source* namespace
+[`xas`], and shows what the leading clip's file says at the playhead (the
+clip Last takes when two overlap). They scrub in Edit Mode and need no
+graph on the target.
+
+**XAS Label Text** (*Add Component > Sonosthesia > XAS Label Text*) shows
+a record of an event stream:
+
+| Field | Meaning |
+| --- | --- |
+| *Stream* [`structure.sections`] | The event stream. The **▾** button lists the streams of the file playing now; below the field are the stream's labels, channels and tokens |
+| *Channel*, *Label*, *Minimums* | The filter, written as on the nodes (§4) |
+| *Which* | **Current**: the record the playhead is in (a section; a note still sounding; nothing in a rest). **Latest**: the last record started, ended or not (the hit that just happened). **Next**: the first record after the playhead. **Previous**: the one before Latest |
+| *Lead* | Read this much ahead (`0.5 s`, `1 beat`), so that a line appears a little before it is sung |
+| *Format* [`{label}`] | The text, with tokens: `{label}`, `{channel}`, `{number}` (from 1 among the records the filter and the clip keep), `{count}`, `{start}` and `{duration}` in seconds, and any attribute of the stream (`{bars}`, `{intensity}`). A number takes a format after a colon: `{bars:0}`, `{duration:0.0}`. `{{` and `}}` are braces |
+| *Text* | The TextMesh Pro text; default the one on the GameObject |
+| *Empty Text* | Shown with no clip playing, when no record matches (Current in a gap, Next after the last), or when the file cannot answer |
+
+For example `Section {label} · {bars:0} bars` on `structure.sections`;
+`{label}` on `harmony.chords`; *Which* Next and `next: {label}`;
+`pattern {label}` on `drums.patterns`. A stream of lyric lines
+(`vocals.lines`, a segment per line with the text as its label) shows
+lyrics line by line.
+
+**XAS Metadata Text** (*Add Component > Sonosthesia > XAS Metadata Text*)
+shows a value of the file's metadata: *Key* [`harmony.key`] is a path, as
+on the XAS Metadata node (the **▾** button lists the paths of the file
+playing now), and *Format* [`{0}`] a .NET composite format (`{0:0} BPM`).
+A list is joined with commas.
+
+The text is set only when the record changes, so a component costs
+nothing between changes. What the file cannot answer (a stream it lacks,
+an unknown token) is shown in the Inspector and listed once in the
+target's *Problems*. The Inspector also shows the text shown now.
 
 ## 6. Control Signal Target
 
@@ -651,6 +705,29 @@ The target Inspector shows, live:
 | Path Sample Channel Effect | `procgeo.channelPathSample.gain` | Float |
 | Region Activity Channel Effect | `procgeo.channelRegion.gain` | Float |
 | Path Clip Player | `procgeo.clip.time`, `.weight`, `.speed` | Float. A value routed to `.time` replaces the player's clock (seconds into the clip), so a curve can scrub the clip; `.weight` 0 is the rest shape |
+| Text Value Control Slot | `text.value`, `text.value1`, `text.value2`, `text.value3` | Float: arguments `{0}` to `{3}` of *Format*, each shown by its *Mode* (below) |
+| | `text.color` | Color, the text colour |
+| | `text.alpha` | Float, 0 to 1 |
+| Light Control Slot | `light.intensity`, `light.range` | Float, × the rest value (*Capture Rest*) |
+| | `light.color` | Color |
+| Material Property Control Slot | `material.<name>` | One per entry: Float, Color or Vector3, × *Gain*, written to the entry's shader property (`_EmissionColor`) through a property block |
+| Rigidbody Control Slot | `rigidbody.force`, `rigidbody.torque` | Vector3, applied each physics step while written. Play Mode |
+| | `rigidbody.thrust` | Float, a force of that size along *Direction*. Play Mode |
+| | `rigidbody.impulse` | Vector3 **event**, an impulse. Play Mode |
+| | `rigidbody.kick`, `rigidbody.spin` | Float **event**, an impulse along *Direction* or a torque impulse about *Axis*, of *Impulse Scale* × the payload (with *Scale By Payload*). Play Mode |
+| Control Force Field | `field.strength` | Float, the force at the centre on every body in the sphere, each physics step while written. Play Mode |
+| | `field.radius` | Float, × *Radius* |
+| | `field.direction` | Vector3, replaces forward for a Directional field (zero is ignored) |
+| | `field.pulse` | Float **event**, one change of velocity of payload × *Pulse Scale* to every body in range. Play Mode |
+| Wind Zone Control Slot | `wind.main`, `wind.turbulence`, `wind.pulseMagnitude`, `wind.pulseFrequency` | Float, the Wind Zone's property |
+| | `wind.direction` | Vector3, the zone's forward (zero is ignored) |
+| | `wind.yaw` | Float, degrees about Y from the rest rotation |
+| Particle System Control Slot | `particles.rate`, `particles.speed`, `particles.size`, `particles.lifetime` | Float, × the rest emission rate, start speed, size, lifetime |
+| | `particles.color` | Color, the start colour |
+| | `particles.burst` | Float **event**, emits payload × *Burst Count* particles. Play Mode |
+| Physics World Control Slot | `physics.gravity` | Vector3, the scene's gravity. Play Mode; one per scene; restored when disabled |
+| | `physics.gravityScale` | Float, × the gravity found when enabled |
+| Cloth Control Slot | `cloth.externalAcceleration`, `cloth.randomAcceleration` | Vector3. Play Mode; restored when disabled |
 
 Deformer and channel effect slots override the component's serialized field
 while the component is enabled; disabling it, or `ClearControlOverrides()`,
@@ -672,6 +749,45 @@ regions (the plates of a shell), each as a rigid piece about its own centre,
 and a *Region Activity Channel Effect* gives a material how far each piece has
 been moved. Both need geometry hosted with its regions on, and are described
 in [the same log](../ModelImporter/Phase1.md#m5-regions-2026-12-08).
+
+**Text Value Control Slot** shows numbers on a TextMesh Pro text through
+*Format*, a .NET composite format such as `bar {0} · beat {1} · {2:0} BPM`.
+Each argument has a *Mode*:
+
+| Mode | Shows |
+| --- | --- |
+| Number | The value rounded to a multiple of *Step* [0.1], through the format item (`{0:0.0}`) |
+| Integer | `floor(value + Add)`: *Add* 1 turns an index from 0 into a count from 1 |
+| Note Name | A MIDI note as `F#3` (60 is C4) |
+| Pitch Class | 0 to 11 as `C` to `B`; below 0 as `–` |
+| Time | Seconds as `m:ss` |
+
+The text is formatted only when what it shows changes: a value moving below
+its *Step* costs nothing. Names from the file (sections, chords) are shown
+by XAS Label Text instead (§5.6).
+
+**Light Control Slot** and **Particle System Control Slot** multiply **rest
+values** captured from the component (context menu *Capture Rest*), so a 0
+to 1 signal dims an authored light without knowing its intensity, and a
+scene saved while a value was routed does not drift. Colours are absolute.
+**Material Property Control Slot** needs the material's emission keyword
+on to show `_EmissionColor`; a property the material lacks is a warning.
+
+**Physics slots** (Rigidbody, Control Force Field, the burst of particles,
+Physics World, Cloth) act in Play Mode only: physics does not run in Edit
+Mode, and gravity written there would change the project's settings. They
+store what the target writes each frame and act at the physics step. A
+continuous force stops when it was not written in the current or the
+previous frame, so forces stop when the Timeline stops. Events apply once,
+at the next physics step. A **Control Force Field** acts on every rigid
+body with a collider inside a sphere around it: *Shape* Radial (away from
+the centre; a negative strength attracts), Directional (along forward) or
+Vortex (around its up axis); *Falloff* None, Linear (0 at the radius) or
+Inverse Square (1 / (1 + d²), d in metres); *Force Mode* [Acceleration, so
+bodies of different mass move alike]; *Maximum Bodies* [64], more being
+reported once. A Wind Zone moves particles (with *External Forces*) and
+trees, not bodies or cloth: route the same wind to a force field and to
+Cloth Control Slots.
 
 *Transform Control Slot* writes relative to a **rest pose**. After adding
 the component or moving the object by hand, use its context menu *Capture
@@ -705,9 +821,22 @@ Consequences:
   scrub into the middle of a decay shows the decay, and a build is at the
   right height wherever you land. Nodes with memory downstream (Smooth,
   Envelope, Counter) still reset as in the table.
+- **Text from the file scrubs too.** XAS Label Text and XAS Metadata Text
+  (§5.6) read the file at the playhead, so a section name or a chord is
+  right wherever you land. Text Value (§7) shows what the graph gives it,
+  so it scrubs when its inputs do.
 
 In Edit Mode the target updates whenever Timeline is scrubbed or an
 Inspector value changes.
+
+What scrubs in Edit Mode and what needs Play Mode:
+
+| Scrubs in Edit Mode | Play Mode only |
+| --- | --- |
+| Transform, text, light, material property, Wind Zone and particle rate, speed, size, lifetime and colour slots; XAS Label Text and XAS Metadata Text; every ProcGeo slot that the Phase 1 demo scrubs | Forces, impulses and kicks (Rigidbody Control Slot), every Control Force Field slot, particle bursts, gravity (Physics World), cloth accelerations. Physics does not run in Edit Mode, and gravity written there would change the project's settings |
+
+So a physics scene (§10) shows its labels, lights and colours while you
+scrub, but its bodies move only in Play Mode.
 
 ## 9. Using Control Signals from code
 
@@ -786,6 +915,55 @@ Running a builder again regenerates the scene and its assets, overwriting
 any edits. The builders lay out their graphs automatically, so nodes never
 overlap and wires never run behind nodes.
 
+### Phase 9: text, consumers and a real track
+
+The Phase 9 scenes are under *Sonosthesia > Control Signals > Phase 9*,
+in `Assets/TestScenes/ControlSignalsPhase9/Display` and `.../Physics`.
+Each has a title, a caption that says what drives what, and a label
+beside each element naming its signal. *Create All* builds every scene
+it can.
+
+**Import a track first.** Only *0 Fixture Showcase* plays the committed
+conformance fixture. The others play a real track, which is never
+committed:
+
+- *Import Demo Track (Anubis)* copies `Anubis/Anubis.xas` and
+  `Anubis.mp3` from the music folder: `XAS2_MEASUREMENT_FOLDER` when it
+  is set, otherwise `music/` beside the repository.
+- *Import Demo Track...* asks for any XAS version 2 analysis and takes
+  the audio file of the same name beside it (mp3, wav or ogg).
+
+Either way the files land in `ControlSignalsPhase9/Track` (ignored by
+git) as `DemoTrack.xas` and `DemoTrack.<ext>`, with fixed GUIDs. The
+scenes and the shared Timeline (`ControlSignalsPhase9/DemoTimeline.playable`)
+then find them whichever track was imported. After importing another
+track, run *Create All* again: a builder leaves out each element whose
+signal the track lacks and says so in the Console, so a scene never asks
+the file for something it does not have.
+
+| Menu item | Shows |
+| --- | --- |
+| Display / 0 Fixture Showcase | On the fixture: section, chord and title text from the file; bar, beat and bass note through Text Value; glides between sections and chords; roles through a label map; eight spectrum bars; the timbre point; the kick light |
+| Display / 1 Structure | Sections, roles, phrases, drops and builds; the section colour glides over two bars; the drop column rises over four |
+| Display / 2 Musical Time | Bars, beats and tempo: an arm that swings once per two beats, a hand that turns once per bar, a lamp per beat of the bar. The sixteenth ticker uses an envelope with memory, so it is exact only when played |
+| Display / 3 Harmony | Twelve chroma spheres on the circle of fifths, a pointer at `harmony.fifths`, the key and chord names, the chord as a hue that glides the short way round |
+| Display / 4 Mood and Direction | Valence and arousal as a point and where it will be four bars on; tension; accents by level; the climax approaching |
+| Display / 5 Stems and Layers | One column per stem: loudness, grey when silent, brightness, onsets, the number of layers playing |
+| Display / 6 Drums | A pad per drum class, punched by its hits and scaled by velocity, with its count; the pattern, feel and fills; density and rates |
+| Display / 7 Spectrum | The spectrum in 24 bars (two XAS Elements) and in 8 groups; the seven bands; onsets by band; readouts; the loudness of the past and the coming bar |
+| Display / 8 Notes | Bass and lead lanes: pitch as height and hue, note names, the pitch class on twelve keys, voicing, note rate |
+| Physics / 1 Kick Shockwave | Kicks throw a pile of 60 bodies from below, snares lift it, the strongest accents blow it apart |
+| Physics / 2 Wind | Loudness, noisiness and accents as a Wind Zone, turned by the chord; the same wind on particles, cloth flags and hanging bodies |
+| Physics / 3 Gravity and Structure | Gravity weakens as a drop approaches and in breaks; the drop slams the bodies down |
+| Physics / 4 Attractor | The bass pulls a swarm of 80 bodies in, arousal spins it, each chord pushes it out; the centre follows the timbre |
+| Physics / 5 Particle Fountains | A fountain per drum class bursts on its hits; an ambient fountain follows the onset rate and the chord; the balance blows them sideways |
+| Physics / 6 Springs | A body per stem on a spring, pulled by its loudness and kicked by its onsets; a rope plucked by the lead's notes, high at one end and low at the other |
+| Physics / 7 ProcGeo Membrane | The Phase 1 membrane on the track: kicks strike it, snares pulse its field, arousal stiffens it, section intensity damps it |
+
+The display scenes scrub in Edit Mode and show the same picture as when
+playing, except where a caption names a node with memory. The physics
+scenes move only in Play Mode (§8).
+
 ## 11. Troubleshooting
 
 | Symptom | Check |
@@ -807,6 +985,12 @@ overlap and wires never run behind nodes.
 | A ramp or `Until` never reaches an event near the end of a clip | requests see only the part of the file the clip plays, and not the next clip (§5.2) |
 | *... visits up to N records per frame* in Problems | a warning: a long envelope over dense events costs time every frame. Shorten Attack, Hold or Decay, or filter the stream |
 | Grid Trigger fires nothing | it never fires on a seek or backwards, or when one frame crosses more than *Maximum Per Frame* steps |
+| A Phase 9 builder says *Import a demo track first* | run *Phase 9 > Import Demo Track (Anubis)* or *Import Demo Track...* (§10) |
+| A text label shows its *Empty Text* | no clip plays at the playhead, *Which* Current is in a gap between records, *Which* Next is past the last record, or the file lacks the stream (the target's *Problems* says so) |
+| XAS Events *Active* gives a pitch, not 1 | with *Value* set, *Active* is the largest value among the records sounding now. For an on/off signal, add a second XAS Events node on the same stream without *Value* |
+| Bodies, cloth or particle bursts do nothing while scrubbing | expected: physics slots act in Play Mode only (§8) |
+| A Control Force Field leaves some bodies alone | they lack a collider or a Rigidbody, are outside *Radius*, or there are more than *Maximum Bodies* in range (a warning in the Console says so) |
+| An emission colour does not show | the material's emission keyword is off; Material Property Control Slot writes `_EmissionColor` but cannot turn emission on |
 
 ## 12. Limits
 
@@ -822,3 +1006,6 @@ overlap and wires never run behind nodes.
 | Curve node samples | 64, taken when the graph is saved |
 | Grid Trigger steps per frame | 8 by default, up to 256 |
 | Operations per graph | 4096 |
+| XAS Elements outputs per node | 16; use two nodes for more (the Spectrum demo has 24 bars) |
+| Text Value Control Slot arguments | 4 (`{0}` to `{3}`) |
+| Bodies a Control Force Field acts on | *Maximum Bodies*, 64 by default |

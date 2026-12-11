@@ -1,0 +1,19 @@
+{
+  "name": "Sonosthesia.Signals.Xas.Text.Runtime",
+  "rootNamespace": "Sonosthesia.Signals.Xas",
+  "references": [
+    "Sonosthesia.Signals.Runtime",
+    "Sonosthesia.Signals.Xas.Runtime",
+    "Sonosthesia.Xas.Runtime",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -380,6 +380,159 @@ namespace Sonosthesia.Signals.Xas.Tests
             Assert.That(compilation.Dependencies, Has.Member(analysis), "the graph reimports when the file changes");
         }
 
+        // ---- Phase 9: XAS Glide, XAS Elements and Label Map ------------------------------
+
+        [Test]
+        public void GlideNode_WritesOneRequestPerPart()
+        {
+            var glide = Add<Xas2GlideNode>();
+            Assert.That(glide.OutputPortCount, Is.EqualTo(4));
+            Xas2Request expected = Xas2Request.NewGlide("structure.sections", "intensity");
+            expected.Length = new Xas2Duration(1, Xas2Unit.Beat);
+            Assert.That(Name(glide, Xas2GlideNode.ValuePort), Is.EqualTo(expected.ToName()));
+            expected.Part = Xas2GlidePart.Mix;
+            Assert.That(Name(glide, Xas2GlideNode.MixPort), Is.EqualTo(expected.ToName()));
+            Assert.That(Name(glide, Xas2GlideNode.FromPort), Does.EndWith(";part=from"));
+            Assert.That(Name(glide, Xas2GlideNode.ToPort), Does.EndWith(";part=to"));
+
+            var chords = Add<Xas2GlideNode>(
+                Xas2EventNode.StreamOption, "harmony.chords",
+                Xas2GlideNode.ValueOption, "root",
+                Xas2GlideNode.LengthOption, "2 bars",
+                Xas2GlideNode.CurveOption, Xas2Curve.Linear,
+                Xas2GlideNode.PlacementOption, Xas2GlidePlacement.Centre,
+                Xas2GlideNode.WrapOption, 12f);
+            Assert.That(Name(chords, Xas2GlideNode.ValuePort),
+                Is.EqualTo("xas:harmony.chords;op=glide;attr=root;length=2bar;curve=linear;place=centre;wrap=12"));
+            for (int port = 0; port < 4; port++)
+            {
+                Assert.That(chords.TryDescribeOutput(port, out ControlSourceOutput output, out string error), Is.True, error);
+                Assert.That(output.Combine, Is.EqualTo(ControlCombine.Last));
+                Assert.That(output.Kind, Is.EqualTo(ControlSignalKind.Continuous));
+            }
+
+            var empty = Add<Xas2GlideNode>(Xas2GlideNode.ValueOption, "");
+            Assert.That(empty.Request(Xas2GlideNode.ValuePort, out string why), Is.Null);
+            Assert.That(why, Does.Contain("needs the Value option"));
+        }
+
+        [Test]
+        public void LabelMap_IsWrittenForThePortsThatReadTheAttribute_AndNeedsAtLabel()
+        {
+            var roles = Add<Xas2SegmentNode>(
+                Xas2EventNode.StreamOption, "structure.roles",
+                Xas2SegmentNode.ValueOption, "@label",
+                Xas2EventNode.LabelMapOption, "intro=0, peak=1, break=2, outro=3, *=9");
+            Assert.That(Name(roles, Xas2SegmentNode.ValuePort),
+                Is.EqualTo("xas:structure.roles;op=current;attr=@label;map.break=2;map.intro=0;map.outro=3;map.peak=1;mapelse=9"));
+            Assert.That(Name(roles, Xas2SegmentNode.StartPort), Does.Contain("map.peak=1"));
+            Assert.That(Name(roles, Xas2SegmentNode.ProgressPort), Is.EqualTo("xas:structure.roles;op=progress"),
+                "ports that read no attribute take no map");
+
+            var glide = Add<Xas2GlideNode>(Xas2GlideNode.ValueOption, "@label", Xas2EventNode.LabelMapOption, "A=0, B=1, C=2");
+            Assert.That(Name(glide, Xas2GlideNode.ToPort), Does.Contain("map.A=0;map.B=1;map.C=2"));
+
+            var wrong = Add<Xas2EventsNode>(Xas2EventsNode.ValueOption, "velocity", Xas2EventNode.LabelMapOption, "kick=1");
+            Output("since", wrong, Xas2EventsNode.SincePort);
+            var broken = Add<Xas2SegmentNode>(Xas2SegmentNode.ValueOption, "@label", Xas2EventNode.LabelMapOption, "A");
+            Output("value", broken, Xas2SegmentNode.ValuePort);
+            ControlSignalGraphCompilation compilation = Compile();
+            Assert.That(compilation.Succeeded, Is.False);
+            string[] messages = compilation.Errors.Select(e => e.Message).ToArray();
+            Assert.That(messages, Has.Some.Contains("Label Map needs Value to be @label"));
+            Assert.That(messages, Has.Some.Contains("is not 'label=number'"));
+        }
+
+        [Test]
+        public void ElementsNode_HasCountOutputs_AndEachReadsItsElement()
+        {
+            var chroma = Add<Xas2ElementsNode>();
+            Assert.That(chroma.OutputPortCount, Is.EqualTo(12));
+            Assert.That(Name(chroma, "Out 0"), Is.EqualTo("xas:harmony.chroma"));
+            Assert.That(Name(chroma, "Out 11"), Is.EqualTo("xas:harmony.chroma;element=11"));
+
+            var bands = Add<Xas2ElementsNode>(
+                Xas2ElementsNode.SignalOption, "mix.spectrum",
+                Xas2ElementsNode.FirstOption, 12,
+                Xas2ElementsNode.CountOption, 4,
+                Xas2ElementsNode.GroupOption, 3,
+                Xas2ElementsNode.ModeOption, Xas2ElementMode.Normalised);
+            Assert.That(bands.OutputPortCount, Is.EqualTo(4));
+            Assert.That(Name(bands, "Out 0"), Is.EqualTo("xas:mix.spectrum;mode=normalised;element=12;span=3"));
+            Assert.That(Name(bands, "Out 3"), Is.EqualTo("xas:mix.spectrum;mode=normalised;element=21;span=3"));
+
+            // Played from the fixture (8 spectrum bands): each output is that element, or the mean of its group.
+            var eight = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.CountOption, 8);
+            var four = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.CountOption, 4,
+                Xas2ElementsNode.GroupOption, 2, Xas2ElementsNode.ModeOption, Xas2ElementMode.Normalised);
+            for (int index = 0; index < 8; index++)
+                Output("e" + index, eight, Xas2ElementsNode.PortName(index));
+            for (int index = 0; index < 4; index++)
+                Output("g" + index, four, Xas2ElementsNode.PortName(index));
+            CompiledControlGraph graph = CompileAsset();
+
+            using var rig = new Xas2Rig();
+            rig.SetGraph(graph);
+            rig.AddClip();
+            rig.Build();
+            Xas2Component spectrum = rig.File.GetComponent("mix.spectrum");
+            foreach (double t in new[] { 0.5, 7.25, 19.0, 33.3 })
+            {
+                rig.Step(t);
+                for (int index = 0; index < 8; index++)
+                    Assert.That(rig.Output<float>("e" + index), Is.EqualTo(spectrum.Sample(t, index)).Within(1e-5), $"e{index} at {t}");
+                for (int index = 0; index < 4; index++)
+                {
+                    double mean = (spectrum.Sample(t, 2 * index) + spectrum.Sample(t, 2 * index + 1)) / 2;
+                    Assert.That(rig.Output<float>("g" + index), Is.EqualTo(spectrum.Normalise(mean)).Within(1e-5), $"g{index} at {t}");
+                }
+            }
+            Assert.That(rig.Target.Problems, Is.Empty, string.Join("\n", rig.Target.Problems));
+        }
+
+        /// <summary>Spike K2: Count changes the ports; wires on the ports that remain survive.</summary>
+        [Test]
+        public void ElementsNode_CountChangesThePorts_AndKeepsTheWiresThatRemain()
+        {
+            var node = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.CountOption, 8);
+            Output("low", node, "Out 1");
+            Output("high", node, "Out 6");
+            Assert.That(node.GetOutputPortByName("Out 1").IsConnected, Is.True);
+
+            Assert.That(node.GetNodeOptionByName(Xas2ElementsNode.CountOption).TrySetValue(4), Is.True);
+            node.DefineNode();
+            Assert.That(node.OutputPortCount, Is.EqualTo(4));
+            Assert.That(node.GetOutputPortByName("Out 1").IsConnected, Is.True, "the wire on a port that remains survives");
+            Assert.That(node.GetOutputPortByName("Out 6"), Is.Null);
+
+            Assert.That(node.GetNodeOptionByName(Xas2ElementsNode.FirstOption).TrySetValue(2), Is.True);
+            node.DefineNode();
+            Assert.That(node.GetOutputPortByName("Out 1").IsConnected, Is.True, "First does not rename the ports");
+            Assert.That(Name(node, "Out 1"), Is.EqualTo("xas:mix.spectrum;element=3"));
+        }
+
+        [Test]
+        public void Reference_WarnsAboutGlidesAndElementsTheFileCannotAnswer()
+        {
+            Xas2Analysis analysis = Xas2Rig.FixtureAnalysis();
+            _objects.Add(analysis);
+            Add<Xas2ReferenceNode>(Xas2ReferenceNode.AnalysisOption, analysis);
+            Output("a", Add<Xas2GlideNode>(), Xas2GlideNode.ValuePort);
+            Output("b", Add<Xas2GlideNode>(Xas2GlideNode.ValueOption, "loudness"), Xas2GlideNode.ValuePort);
+            Output("c", Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.CountOption, 4,
+                Xas2ElementsNode.GroupOption, 3), "Out 3");
+            Output("d", Add<Xas2ElementsNode>(), "Out 0");
+
+            ControlSignalGraphCompilation compilation = Compile();
+
+            Assert.That(compilation.Succeeded, Is.True);
+            string[] warnings = compilation.Warnings.Select(w => w.Message).ToArray();
+            Assert.That(warnings.Length, Is.EqualTo(3), string.Join("\n", warnings));
+            Assert.That(warnings, Has.Some.Contains("no attribute 'loudness'"));
+            Assert.That(warnings, Has.Some.Contains("elements 9 to 11 do not exist"));
+            Assert.That(warnings, Has.Some.Contains("no continuous signal 'harmony.chroma'"));
+        }
+
         // ---- shared curves ----------------------------------------------------------
 
         [Test]

@@ -65,6 +65,22 @@ namespace Sonosthesia.Editor
             return analysis;
         }
 
+        /// <summary>The conformance fixture, copied so that it is an imported asset of the project (Phases 7 and 9).</summary>
+        public const string FixtureAnalysisPath = TestScenes + "/ControlSignalsPhase7/Conformance.xas";
+        public const string FixtureSource = "Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures/conformance.xas";
+
+        /// <summary>Copies the pipeline's conformance fixture into the project and imports it as an XAS 2 analysis.</summary>
+        public static Xas2Analysis ImportFixture()
+        {
+            EnsureFolder(FixtureAnalysisPath.Substring(0, FixtureAnalysisPath.LastIndexOf('/')));
+            System.IO.File.Copy(System.IO.Path.GetFullPath(FixtureSource), System.IO.Path.GetFullPath(FixtureAnalysisPath), true);
+            AssetDatabase.ImportAsset(FixtureAnalysisPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            var analysis = AssetDatabase.LoadAssetAtPath<Xas2Analysis>(FixtureAnalysisPath);
+            if (analysis == null || !analysis.IsValid)
+                throw new InvalidOperationException($"{FixtureAnalysisPath} did not import as an XAS version 2 analysis: {(analysis != null ? analysis.Error : "no asset")}");
+            return analysis;
+        }
+
         // ---- Graph authoring ------------------------------------------------
 
         public static ControlSignalGraph NewGraph(string path)

@@ -176,6 +176,37 @@ namespace Sonosthesia.Signals.Xas.Tests
                 t => One(approach.Evaluate(t)));
             Add("xas:mix.onsets;channel=full;op=rate;width=1bar;align=centred",
                 t => One(Xas2Ops.Rate(file, full, t, new Xas2Duration(1, Xas2Unit.Bar), Xas2Alignment.Centred)));
+
+            // Phase 9: glide, span and label maps.
+            int intensity = sections.Events.Info.AttributeIndex("intensity");
+            var intensities = new float[sections.Count];
+            for (int index = 0; index < intensities.Length; index++)
+                intensities[index] = sections.Attribute(index, intensity);
+            var roots = new float[chords.Count];
+            for (int index = 0; index < roots.Length; index++)
+                roots[index] = chords.Attribute(index, root);
+            string[] sectionLabels = sections.Events.Info.Labels;
+            var mappedLabels = new float[sections.Count];
+            for (int index = 0; index < mappedLabels.Length; index++)
+                mappedLabels[index] = sectionLabels[sections.Label(index)] == "B" ? 7f : -1f;
+            var sectionGlide = new Xas2Glide(file, sections, 0, sections.Count, intensities, new Xas2Duration(1, Xas2Unit.Bar),
+                Xas2Curve.EaseInOut, Xas2GlidePlacement.Before, 0);
+            var rootGlide = new Xas2Glide(file, chords, 0, chords.Count, roots, new Xas2Duration(1, Xas2Unit.Beat),
+                Xas2Curve.Linear, Xas2GlidePlacement.Centre, 12);
+            var labelGlide = new Xas2Glide(file, sections, 0, sections.Count, mappedLabels, new Xas2Duration(0.5),
+                Xas2Curve.EaseInOut, Xas2GlidePlacement.After, 0);
+            Add("xas:structure.sections;op=glide;attr=intensity;length=1bar", t => One(sectionGlide.Value(t)));
+            Add("xas:structure.sections;op=glide;attr=intensity;length=1bar;part=mix",
+                t => One(sectionGlide.Evaluate(t, Xas2GlidePart.Mix)));
+            Add("xas:harmony.chords;op=glide;attr=root;length=1beat;curve=linear;place=centre;wrap=12", t => One(rootGlide.Value(t)));
+            Add("xas:structure.sections;op=glide;attr=@label;length=0.5s;place=after;part=from;map.B=7",
+                t => One(labelGlide.Evaluate(t, Xas2GlidePart.From)));
+            Add("xas:mix.spectrum;element=1;span=3", t => One((spectrum.Sample(t, 1) + spectrum.Sample(t, 2) + spectrum.Sample(t, 3)) / 3));
+            Add("xas:structure.sections;op=current;attr=@label;map.B=7", t =>
+            {
+                int index = Running(sections, t);
+                return One(index < 0 ? 0 : mappedLabels[index]);
+            });
             return probes;
         }
 
@@ -779,7 +810,8 @@ namespace Sonosthesia.Signals.Xas.Tests
             {
                 RigInput.Event("xas:drums.hits;op=trigger;attr=velocity"),
                 RigInput.Event("xas:mix.onsets;op=trigger;lead=0.05s"),
-                RigInput.Event("xas:bass.notes;op=trigger;edge=end")
+                RigInput.Event("xas:bass.notes;op=trigger;edge=end"),
+                RigInput.Event("xas:structure.sections;op=trigger;attr=@label;map.A=1;mapelse=0")
             };
             rig.SetGraph(inputs.ToArray());
             rig.AddClip();

@@ -1,0 +1,25 @@
+{
+  "name": "Sonosthesia.ControlSignals.PlayModeTests",
+  "rootNamespace": "Sonosthesia.ControlSignals.PlayModeTests",
+  "references": [
+    "Sonosthesia.Signals.Runtime",
+    "Sonosthesia.Signals.Slots.Runtime",
+    "Sonosthesia.Signals.Xas.Runtime",
+    "Sonosthesia.Xas.Runtime",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

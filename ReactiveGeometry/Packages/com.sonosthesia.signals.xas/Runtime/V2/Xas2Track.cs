@@ -48,6 +48,30 @@ namespace Sonosthesia.Signals.Xas
     }
 
     /// <summary>
+    /// Where an XAS 2 track is in its file: the analysis and file of the
+    /// leading clip (the last one playing with a weight above 0, the clip
+    /// <see cref="ControlCombine.Last"/> takes), the time in the file with
+    /// clip-in and speed applied, and the part of the file the clip plays.
+    /// For consumers outside the graph, such as text.
+    /// </summary>
+    public readonly struct Xas2Playhead
+    {
+        public readonly Xas2Analysis Analysis;
+        public readonly Xas2File File;
+        /// <summary>Seconds into the file.</summary>
+        public readonly double SourceTime;
+        public readonly Xas2ClipRange Range;
+
+        public Xas2Playhead(Xas2Analysis analysis, Xas2File file, double sourceTime, Xas2ClipRange range)
+        {
+            Analysis = analysis;
+            File = file;
+            SourceTime = sourceTime;
+            Range = range;
+        }
+    }
+
+    /// <summary>
     /// XAS version 2 source. Its schema is what the graph asks for
     /// (<see cref="IControlRequestSource"/>): each graph input named in the
     /// track's namespace is a request, matched to each clip's file when the
@@ -71,6 +95,9 @@ namespace Sonosthesia.Signals.Xas
         private ControlPlaybackTracker _tracker;
         private readonly List<string> _scratchProblems = new();
         private readonly List<string> _scratchWarnings = new();
+        private Xas2Playhead _playhead;
+        private bool _hasPlayhead;
+        private Playable _playable = Playable.Null;
 
         public string Namespace
         {
@@ -81,6 +108,51 @@ namespace Sonosthesia.Signals.Xas
         public ReadOnlySpan<ControlInputDescriptor> Schema => _requests.Schema;
         public Xas2RequestSet Requests => _requests;
         public ControlSourceBinding Binding => _binding;
+
+        /// <summary>
+        /// The playhead of the leading clip on the last frame processed. False
+        /// when no clip with a readable file played on that frame, or after the
+        /// graph stopped. No allocation.
+        /// </summary>
+        public bool TryGetPlayhead(out Xas2Playhead playhead)
+        {
+            playhead = _playhead;
+            return _hasPlayhead && IsLive;
+        }
+
+        /// <summary>
+        /// True while the Timeline graph that ran this mixer's last frame
+        /// exists. <see cref="Find"/> prefers a live mixer over one left bound
+        /// by a graph that was rebuilt.
+        /// </summary>
+        public bool IsLive => _playable.IsValid();
+
+        /// <summary>
+        /// The XAS 2 mixer bound to <paramref name="target"/> in the given
+        /// namespace, or null. Walks the target's bindings and allocates
+        /// nothing, so it can be called every frame: Timeline rebuilds its
+        /// graph, and with it the mixer, often in Edit Mode.
+        /// </summary>
+        public static Xas2TrackMixerBehaviour Find(ControlSignalTarget target, string signalNamespace)
+        {
+            if (target == null)
+                return null;
+            if (string.IsNullOrEmpty(signalNamespace))
+                signalNamespace = Xas2Request.DefaultNamespace;
+            // The last bound is the newest; prefer one whose graph still exists.
+            Xas2TrackMixerBehaviour stale = null;
+            int count = target.BindingCount;
+            for (int index = count - 1; index >= 0; index--)
+            {
+                if (target.GetBinding(index).Source is not Xas2TrackMixerBehaviour mixer
+                    || !string.Equals(mixer.Namespace, signalNamespace, StringComparison.Ordinal))
+                    continue;
+                if (mixer.IsLive)
+                    return mixer;
+                stale ??= mixer;
+            }
+            return stale;
+        }
 
         public int EventCapacity => Math.Min(
             Math.Max(ControlSourceBinding.EventCapacity, _requests.EventCount * EventsPerRequest),
@@ -104,6 +176,8 @@ namespace Sonosthesia.Signals.Xas
             var target = playerData as ControlSignalTarget;
             if (target != _target)
                 Bind(target);
+            _hasPlayhead = false;
+            _playable = playable;
             if (_binding == null)
                 return;
 
@@ -157,6 +231,10 @@ namespace Sonosthesia.Signals.Xas
             }
             if (behaviour.SamplerVersion != _version || behaviour.SamplerFile != file || behaviour.Samplers == null)
                 BindClip(behaviour, analysis, file);
+
+            // Inputs are visited in order, so the last one playing leads.
+            _playhead = new Xas2Playhead(analysis, file, sourceTime, behaviour.Range(file));
+            _hasPlayhead = true;
 
             Xas2Sampler[] samplers = behaviour.Samplers;
             Span<float> value = stackalloc float[ControlValueType.MaximumWidth];
@@ -275,10 +353,12 @@ namespace Sonosthesia.Signals.Xas
         {
             _binding?.Clear();
             _tracker.Clear();
+            _hasPlayhead = false;
         }
 
         public override void OnPlayableDestroy(Playable playable)
         {
+            _hasPlayhead = false;
             _binding?.Dispose();
             _binding = null;
             _target = null;

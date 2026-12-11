@@ -5,6 +5,8 @@
     "Sonosthesia.Signals.Runtime",
     "Sonosthesia.Signals.Editor",
     "Sonosthesia.Signals.Xas.Runtime",
+    "Sonosthesia.Signals.Xas.Text.Runtime",
+    "Unity.TextMeshPro",
     "Sonosthesia.Xas.Runtime",
     "Unity.Timeline",
     "Unity.Timeline.Editor"

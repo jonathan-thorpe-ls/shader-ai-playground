@@ -86,3 +86,9 @@ octopcl.log
 UserSettings/Layouts/default-6000.dwlt
 UserSettings/EditorUserSettings.asset
 Assets/XR/Settings/OpenXR Package Settings.asset
+
+# ========================================================== #
+# Phase 9 demo track: a real track, never committed (AGENTS) #
+# ========================================================== #
+Assets/TestScenes/ControlSignalsPhase9/Track/
+Assets/TestScenes/ControlSignalsPhase9/Track.meta

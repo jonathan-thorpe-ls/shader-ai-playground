@@ -60,6 +60,7 @@ namespace Sonosthesia.Signals.Xas
         private bool _offsetBack;
         private Xas2Window _window;
         private bool _alphaOne;
+        private int _span = 1;
 
         // Events.
         private Xas2EventView _view;
@@ -73,6 +74,10 @@ namespace Sonosthesia.Signals.Xas
         private double[] _fireTimes;
         private float[] _firePayloads;
         private int _cursor;
+        /// <summary>By label index: the number a label map gives it; null without a map.</summary>
+        private float[] _labelMap;
+        private Xas2Glide _glide;
+        private Xas2GlidePart _part;
 
         private double _constant;
 
@@ -149,7 +154,19 @@ namespace Sonosthesia.Signals.Xas
                     return sampler;
                 }
 
-                if (request.Mode == Xas2ValueMode.Circle)
+                if (request.Span >= 2)
+                {
+                    if (request.Mode == Xas2ValueMode.Circle)
+                        return Fail(out problem, $"a span of '{signal}' cannot be read as a point on the circle.");
+                    if (valueType != ControlValueType.Float)
+                        return Fail(out problem, $"a span of '{signal}' is a Float (the mean of its elements); the input is {ControlValueTypes.NameOf(valueType)}.");
+                    int last = request.Element + request.Span - 1;
+                    if (last >= component.Dimension)
+                        return Fail(out problem,
+                            $"'{signal}' has {component.Dimension} elements; elements {Math.Max(request.Element, component.Dimension)} to {last} do not exist.");
+                    sampler._span = request.Span;
+                }
+                else if (request.Mode == Xas2ValueMode.Circle)
                 {
                     if (valueType != ControlValueType.Vector2)
                         return Fail(out problem, $"'{signal}' as a point on the circle is a Vector2; the input is {ControlValueTypes.NameOf(valueType)}.");
@@ -208,6 +225,8 @@ namespace Sonosthesia.Signals.Xas
                 return Fail(out problem, MissingUnit(catalogue, request.Unit));
             if (!TryAttribute(info, request.Attribute, out sampler._attribute))
                 return Fail(out problem, $"'{signal}' has no attribute '{request.Attribute}' (it has: {Listed(info.Attributes)}).");
+            if (request.HasLabelMap && sampler._attribute == AttributeLabel)
+                sampler._labelMap = LabelMap(info, request);
 
             switch (request.Op)
             {
@@ -262,8 +281,35 @@ namespace Sonosthesia.Signals.Xas
                         return Fail(out problem, MissingUnit(catalogue, request.Lead.Unit));
                     sampler.BuildFireTimes(request);
                     break;
+                case Xas2RequestOp.Glide:
+                {
+                    if (request.Length.IsMusical && file.GetPosition(request.Length.Unit) == null)
+                        return Fail(out problem, MissingUnit(catalogue, request.Length.Unit));
+                    var values = new float[sampler._high - sampler._low];
+                    for (int index = 0; index < values.Length; index++)
+                        values[index] = sampler.AttributeOf(sampler._low + index);
+                    sampler._part = request.Part;
+                    sampler._glide = new Xas2Glide(file, view, sampler._low, sampler._high, values,
+                        Scaled(request.Length, range.Speed), request.Curve, request.Placement, request.Wrap);
+                    break;
+                }
             }
             return sampler;
+        }
+
+        /// <summary>The number each label of a stream stands for: the map's, or <c>mapelse</c>. Names the stream lacks are a vocabulary, not an error.</summary>
+        private static float[] LabelMap(Xas2EventStreamInfo info, Xas2Request request)
+        {
+            var map = new float[info.Labels.Length];
+            for (int index = 0; index < map.Length; index++)
+                map[index] = request.MapElse;
+            foreach (System.Collections.Generic.KeyValuePair<string, float> entry in request.LabelMap)
+            {
+                int label = info.LabelIndex(entry.Key);
+                if (label >= 0)
+                    map[label] = entry.Value;
+            }
+            return map;
         }
 
         private static Xas2Sampler Fail(out string problem, string reason)
@@ -358,7 +404,13 @@ namespace Sonosthesia.Signals.Xas
             switch (_attribute)
             {
                 case AttributeOne: return 1f;
-                case AttributeLabel: return _view.Label(index);
+                case AttributeLabel:
+                {
+                    int label = _view.Label(index);
+                    if (_labelMap == null)
+                        return label;
+                    return (uint)label < (uint)_labelMap.Length ? _labelMap[label] : Request.MapElse;
+                }
                 case AttributeChannel: return _view.Channel(index);
                 default: return _view.Attribute(index, _attribute);
             }
@@ -419,6 +471,15 @@ namespace Sonosthesia.Signals.Xas
                         double angle = 2.0 * Math.PI * component.Sample(at, _element) / period;
                         output[0] = (float)Math.Cos(angle);
                         output[1] = (float)Math.Sin(angle);
+                        return;
+                    }
+                    if (_span > 1)
+                    {
+                        double sum = 0;
+                        for (int index = 0; index < _span; index++)
+                            sum += component.Sample(at, _element + index);
+                        double mean = sum / _span;
+                        output[0] = (float)(_mode == Xas2ValueMode.Normalised ? component.Normalise(mean) : mean);
                         return;
                     }
                     int read = _alphaOne ? 3 : _width;
@@ -508,6 +569,9 @@ namespace Sonosthesia.Signals.Xas
                 case Xas2RequestOp.Rate:
                     // Records per Timeline second.
                     output[0] = (float)(Xas2Ops.Rate(_file, _view, t, _rateWidth, _alignment, _low, _high) * _speed);
+                    return;
+                case Xas2RequestOp.Glide:
+                    output[0] = (float)_glide.Evaluate(t, _part);
                     return;
                 default:
                     output[0] = 0f;

@@ -6,7 +6,7 @@ lists. When an item is taken up, it moves into a phase plan and leaves
 this file.
 
 Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
-§17, and updated after Phase 8 was built the same day.
+§17, and updated after Phases 8 and 9 were built the same day.
 
 ## 1. Reading and playing
 
@@ -32,7 +32,12 @@ Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
 
 | Item | From |
 | --- | --- |
-| **Word-by-word lyrics:** highlighting `vocals.words` inside a line. Showing labels as text, lines of lyrics included, is planned in [Phase 9](Phase9-XasTextConsumersAndDemos.md) §5 | Phase 7 §4, §19; Phase 9 §12 |
+| **Word-by-word lyrics:** highlighting `vocals.words` inside a line. Labels as text, lines of lyrics included, were built in [Phase 9](Phase9-XasTextConsumersAndDemos.md) §5 (XAS Label Text) | Phase 7 §4, §19; Phase 9 §12 |
+| **Text in the graph:** a text type, so that names can be routed and combined rather than shown by components beside the graph | Phase 9 §3, §12 |
+| **Visual Effect Graph, 2D physics, joints as slots** (a motor or a spring target) | Phase 9 §12: add when a scene needs one |
+| **Impulses at their time within the frame.** Physics slots apply events at the next physics step | Phase 9 §12 |
+| **`glide`, `span` and `map.*` in the pipeline's specification**, with conformance cases, if a second reader needs them | Phase 9 §15, §16 row 5 |
+| **A committed subset of a demo track** (no audio), so the Phase 9 scenes build and test on any machine. Changes the rule that real tracks stay out of git: the owner's call | Phase 9 §16 row 1 |
 
 ## 4. Format versions and other engines
 
@@ -48,11 +53,12 @@ Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
 | **Write a subset in Unity**, by hand or at import: an importer option that strips an analysis to a selection. Needs a C# writer held to the pipeline's `fixtures/export/`. Wait until the manual workflow has been used | Phase 8 §5 |
 | **Strip at build time** to what the scenes of the build ask for: the same writer, and a build hook | Phase 8 §5 |
 | **A project-wide selection**, instead of the Timeline assets selected, if selecting them proves tedious | Phase 8 §10 row 4 |
+| **Selections that include text.** *Write XAS Selection* reads the graphs only, so the streams and metadata that XAS Label Text and XAS Metadata Text read (`drums.patterns`, `beat.feel` and `harmony.key` in the Phase 9 scenes) are left out, and a subset made from the selection leaves those labels empty. Collect the text components' streams from the scenes too | Phase 9 §17.4 |
 | **Selections without opening scenes.** Bindings live on directors in scenes, so *Write XAS Selection* skips a Timeline that no open scene plays | Phase 8 §11.2 |
 
-## 6. Checks Phases 7 and 8 did not make
+## 6. Checks Phases 7 to 9 did not make
 
-From Phase 7 §20.7 and Phase 8 §11.5. Each is a check, not a feature.
+From Phase 7 §20.7, Phase 8 §11.5 and Phase 9 §17. Each is a check, not a feature.
 
 - **A player build.** Build size, double inclusion (spike S4) and the
   size saved by a subset are unchecked, and nothing has run outside the
@@ -61,20 +67,30 @@ From Phase 7 §20.7 and Phase 8 §11.5. Each is a check, not a feature.
   selection foldout and *Write selection...* button), the clip preview
   and the generated graph were checked from code, never on screen; the
   demo scene was stepped by tests, never watched. Phase 8 M2's gate asked
-  for this and it was not done.
+  for this and it was not done. Phase 9's demo scenes were captured from
+  the game camera and looked at (§17 there); its Inspectors were not.
 - **The *Write XAS Selection* dialogs** (save panel, replace
   confirmation) have not been driven by hand.
-- **Play Mode.** Every XAS 2 test is an Edit Mode test.
+- **Text while scrubbing by hand** (Phase 9 spike T1). Driven from the
+  command line with the Editor in the background, Edit Mode does not run
+  its player loop, so neither the target nor the text updated after a
+  seek. Scrub a Phase 9 display scene by hand and check that the labels
+  follow.
+- **Sound and signals in step** (Phase 9 spike K3). The directors use
+  the DSP clock and played without resets, but the offset between the
+  audio and the signals was not measured.
 - **One unexplained Editor hang** during a domain reload after a slow
   compile ("Begin MonoManager ReloadAssembly"). It did not recur.
-- **Values on real tracks.** Real tracks are used for measurements only;
-  no test checks values on them.
+- **Values on real tracks.** No test checks values on a real track. The
+  Phase 9 scene tests check that every output is finite and that played
+  equals sought, not what the values are.
 
 ## 7. Decisions to confirm
 
-Phase 7 §21 lists seven decisions and Phase 8 §10 four. The builds
-followed the recommended answer to each, but none was confirmed by the
-owner.
+Phase 7 §21 lists seven decisions, Phase 8 §10 four and Phase 9 §16
+nine. The builds followed the recommended answer to each, but none was
+confirmed by the owner (Phase 9's preset nodes, gap 2, were left out by
+the owner).
 
 ## 8. In the audio pipeline
 

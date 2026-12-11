@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
@@ -31,9 +29,6 @@ namespace Sonosthesia.Editor
         private const string GraphPath = Folder + "/TimeAwareGraph.controlgraph";
         private const string TimelinePath = Folder + "/TimeAwareTimeline.playable";
         private const string MaterialPath = Folder + "/SectionColour.mat";
-        /// <summary>The conformance fixture, copied so that it is an imported asset of the project.</summary>
-        private const string AnalysisPath = Folder + "/Conformance.xas";
-        private const string FixtureSource = "Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures/conformance.xas";
 
         public const string ColourOutput = "section.colour";
         public const string KickOutput = "kick.height";
@@ -60,16 +55,6 @@ namespace Sonosthesia.Editor
             CreateGraph(analysis);
             CreateTimeline(analysis);
             CreateScene();
-        }
-
-        private static Xas2Analysis ImportFixture()
-        {
-            File.Copy(Path.GetFullPath(FixtureSource), Path.GetFullPath(AnalysisPath), true);
-            AssetDatabase.ImportAsset(AnalysisPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
-            var analysis = AssetDatabase.LoadAssetAtPath<Xas2Analysis>(AnalysisPath);
-            if (analysis == null || !analysis.IsValid)
-                throw new InvalidOperationException($"{AnalysisPath} did not import as an XAS version 2 analysis: {(analysis != null ? analysis.Error : "no asset")}");
-            return analysis;
         }
 
         private static void CreateGraph(Xas2Analysis analysis)

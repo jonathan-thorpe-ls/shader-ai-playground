@@ -26,7 +26,9 @@ namespace Sonosthesia.Signals.Xas
         Envelope = 14,
         Approach = 15,
         Rate = 16,
-        Metadata = 17
+        Metadata = 17,
+        /// <summary>A value that steps per record and glides into each new one (Phase 9; not in the pipeline's specification).</summary>
+        Glide = 18
     }
 
     public enum Xas2ValueMode : byte
@@ -57,7 +59,16 @@ namespace Sonosthesia.Signals.Xas
     /// <c>attr lead edge</c>; since, until, elapsed, remaining <c>unit</c>;
     /// previous, next, current, active <c>attr</c>; envelope <c>attack hold
     /// decay lead rise fall scale scalelo scalehi combine</c>; approach
-    /// <c>length curve release releasecurve</c>; rate <c>width align</c>.
+    /// <c>length curve release releasecurve</c>; rate <c>width align</c>;
+    /// glide <c>attr length curve place wrap part</c>. The value operation
+    /// takes <c>span</c> after <c>element</c>. Operations that read
+    /// <c>attr=@label</c> (trigger, previous, next, current, active, glide)
+    /// take <c>map.&lt;label&gt;</c> and <c>mapelse</c> last.
+    /// </para>
+    /// <para>
+    /// <c>glide</c>, <c>span</c> and <c>map.*</c> are Unity additions
+    /// (Control Signals Phase 9): they are not in the pipeline's
+    /// specification and have no conformance cases.
     /// </para>
     /// </summary>
     public sealed class Xas2Request
@@ -67,6 +78,12 @@ namespace Sonosthesia.Signals.Xas
         public const string LabelAttribute = "@label";
         /// <summary>As an attribute: the index of the record's channel.</summary>
         public const string ChannelAttribute = "@channel";
+        /// <summary>The number a label map gives a label it does not name, unless <c>mapelse</c> says otherwise.</summary>
+        public const float DefaultMapElse = -1f;
+        /// <summary>The glide length when a name has no <c>length</c> key.</summary>
+        public static readonly Xas2Duration DefaultGlideLength = new(0.25);
+        /// <summary>The glide curve when a name has no <c>curve</c> key.</summary>
+        public const Xas2Curve DefaultGlideCurve = Xas2Curve.EaseInOut;
 
         public string Namespace = DefaultNamespace;
         public string Signal = string.Empty;
@@ -83,6 +100,8 @@ namespace Sonosthesia.Signals.Xas
         /// <summary>How far from the playhead to read; with <see cref="OffsetBack"/> it reads the past.</summary>
         public Xas2Duration Offset;
         public bool OffsetBack;
+        /// <summary>Value only: 2 or more reads the mean of this many consecutive elements from <see cref="Element"/>; 0 or 1 reads one.</summary>
+        public int Span;
         public Xas2Duration Width = new(1.0);
         public Xas2Alignment Alignment;
         public Xas2Shape Shape;
@@ -112,6 +131,35 @@ namespace Sonosthesia.Signals.Xas
         public Xas2Curve Curve;
         public Xas2Duration Release;
         public Xas2Curve ReleaseCurve;
+
+        // Glide (Length and Curve are those of approach; a glide's defaults are DefaultGlideLength and DefaultGlideCurve).
+        public Xas2GlidePlacement Placement;
+        /// <summary>Above 0: values wrap at this period and glide the short way round.</summary>
+        public double Wrap;
+        public Xas2GlidePart Part;
+
+        // Label map: with attr=@label, the number each label stands for.
+        /// <summary>Label and number, in any order; written in ordinal order of the label.</summary>
+        public KeyValuePair<string, float>[] LabelMap = Array.Empty<KeyValuePair<string, float>>();
+        /// <summary>The number of a label the map does not name.</summary>
+        public float MapElse = DefaultMapElse;
+
+        /// <summary>True when the request maps labels to numbers.</summary>
+        public bool HasLabelMap => LabelMap.Length > 0 || MapElse != DefaultMapElse;
+
+        /// <summary>A glide request with the glide's own defaults for length and curve.</summary>
+        public static Xas2Request NewGlide(string signal, string attribute) => new()
+        {
+            Signal = signal,
+            Op = Xas2RequestOp.Glide,
+            Attribute = attribute,
+            Length = DefaultGlideLength,
+            Curve = DefaultGlideCurve
+        };
+
+        /// <summary>True for the operations that read an attribute and so take a label map.</summary>
+        public static bool ReadsAttribute(Xas2RequestOp op) => op is Xas2RequestOp.Trigger or Xas2RequestOp.Previous
+            or Xas2RequestOp.Next or Xas2RequestOp.Current or Xas2RequestOp.Active or Xas2RequestOp.Glide;
 
         /// <summary>The kind of graph input this request feeds.</summary>
         public ControlSignalKind Kind => Op == Xas2RequestOp.Trigger ? ControlSignalKind.Event : ControlSignalKind.Continuous;
@@ -164,6 +212,9 @@ namespace Sonosthesia.Signals.Xas
                     AddUnit(names, Length);
                     AddUnit(names, Release);
                     break;
+                case Xas2RequestOp.Glide:
+                    AddUnit(names, Length);
+                    break;
             }
         }
 
@@ -191,7 +242,7 @@ namespace Sonosthesia.Signals.Xas
         private static readonly string[] OpNames =
         {
             "value", "window", "trigger", "since", "until", "previous", "next", "count", "active", "progress",
-            "elapsed", "remaining", "current", "index", "envelope", "approach", "rate", "metadata"
+            "elapsed", "remaining", "current", "index", "envelope", "approach", "rate", "metadata", "glide"
         };
 
         public static string NameOf(Xas2RequestOp op) => OpNames[(int)op];
@@ -228,6 +279,7 @@ namespace Sonosthesia.Signals.Xas
                 case Xas2RequestOp.Value:
                     name.With("mode", ModeName(Mode));
                     name.With("element", Element != 0 ? Element.ToString(CultureInfo.InvariantCulture) : null);
+                    name.With("span", Span >= 2 ? Span.ToString(CultureInfo.InvariantCulture) : null);
                     name.With("offset", OffsetText());
                     break;
                 case Xas2RequestOp.Window:
@@ -243,6 +295,7 @@ namespace Sonosthesia.Signals.Xas
                     name.With("attr", Attribute);
                     name.With("lead", DurationOrNull(Lead, Xas2Duration.Zero));
                     name.With("edge", Edge == Xas2Edge.End ? "end" : null);
+                    WriteLabelMap(name);
                     break;
                 case Xas2RequestOp.Since:
                 case Xas2RequestOp.Until:
@@ -255,6 +308,7 @@ namespace Sonosthesia.Signals.Xas
                 case Xas2RequestOp.Current:
                 case Xas2RequestOp.Active:
                     name.With("attr", Attribute);
+                    WriteLabelMap(name);
                     break;
                 case Xas2RequestOp.Envelope:
                     name.With("attack", DurationOrNull(Attack, Xas2Duration.Zero));
@@ -281,8 +335,66 @@ namespace Sonosthesia.Signals.Xas
                     name.With("width", DurationOrNull(Width, new Xas2Duration(1.0)));
                     name.With("align", Alignment != Xas2Alignment.Trailing ? Xas2Ops.Name(Alignment) : null);
                     break;
+                case Xas2RequestOp.Glide:
+                    name.With("attr", Attribute);
+                    name.With("length", DurationOrNull(Length, DefaultGlideLength));
+                    name.With("curve", Curve != DefaultGlideCurve ? Xas2Ops.Name(Curve) : null);
+                    name.With("place", PlacementName(Placement));
+                    name.With("wrap", Wrap > 0 ? Number(Wrap) : null);
+                    name.With("part", PartName(Part));
+                    WriteLabelMap(name);
+                    break;
             }
             return name.ToString();
+        }
+
+        private void WriteLabelMap(ControlRequestName name)
+        {
+            if (LabelMap.Length > 0)
+            {
+                var map = new List<KeyValuePair<string, float>>(LabelMap);
+                map.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+                foreach (KeyValuePair<string, float> entry in map)
+                    name.With(MapPrefix + entry.Key, Number(entry.Value));
+            }
+            name.With("mapelse", MapElse != DefaultMapElse ? Number(MapElse) : null);
+        }
+
+        private const string MapPrefix = "map.";
+
+        private static string PlacementName(Xas2GlidePlacement placement) =>
+            placement == Xas2GlidePlacement.Centre ? "centre" : placement == Xas2GlidePlacement.After ? "after" : null;
+
+        private static string PartName(Xas2GlidePart part) => part switch
+        {
+            Xas2GlidePart.From => "from",
+            Xas2GlidePart.To => "to",
+            Xas2GlidePart.Mix => "mix",
+            _ => null
+        };
+
+        private static bool TryPlacement(string text, out Xas2GlidePlacement placement)
+        {
+            switch (text)
+            {
+                case "before": placement = Xas2GlidePlacement.Before; return true;
+                case "centre":
+                case "center": placement = Xas2GlidePlacement.Centre; return true;
+                case "after": placement = Xas2GlidePlacement.After; return true;
+                default: placement = Xas2GlidePlacement.Before; return false;
+            }
+        }
+
+        private static bool TryPart(string text, out Xas2GlidePart part)
+        {
+            switch (text)
+            {
+                case "value": part = Xas2GlidePart.Value; return true;
+                case "from": part = Xas2GlidePart.From; return true;
+                case "to": part = Xas2GlidePart.To; return true;
+                case "mix": part = Xas2GlidePart.Mix; return true;
+                default: part = Xas2GlidePart.Value; return false;
+            }
         }
 
         private string OffsetText() => Offset.IsZero ? null : (OffsetBack ? "-" : string.Empty) + Offset;
@@ -317,8 +429,16 @@ namespace Sonosthesia.Signals.Xas
                 return false;
             }
 
+            if (result.Op == Xas2RequestOp.Glide)
+            {
+                result.Length = DefaultGlideLength;
+                result.Curve = DefaultGlideCurve;
+            }
+
             var minimums = new List<KeyValuePair<string, float>>();
+            var labelMap = new List<KeyValuePair<string, float>>();
             bool releaseCurveGiven = false;
+            bool spanGiven = false;
             for (int index = 0; index < parsed.Count; index++)
             {
                 string key = parsed.KeyAt(index);
@@ -336,6 +456,18 @@ namespace Sonosthesia.Signals.Xas
                     ok = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float least);
                     minimums.Add(new KeyValuePair<string, float>(key.Substring(4), least));
                 }
+                else if (key.StartsWith(MapPrefix, StringComparison.Ordinal) && key.Length > MapPrefix.Length
+                         && ReadsAttribute(result.Op))
+                {
+                    ok = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float mapped)
+                         && float.IsFinite(mapped);
+                    labelMap.Add(new KeyValuePair<string, float>(key.Substring(MapPrefix.Length), mapped));
+                }
+                else if (key == "mapelse" && ReadsAttribute(result.Op))
+                {
+                    ok = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result.MapElse)
+                         && float.IsFinite(result.MapElse);
+                }
                 else
                 {
                     switch (result.Op)
@@ -343,6 +475,11 @@ namespace Sonosthesia.Signals.Xas
                         case Xas2RequestOp.Value:
                             if (key == "mode") ok = TryMode(value, out result.Mode);
                             else if (key == "element") ok = TryIndex(value, out result.Element);
+                            else if (key == "span")
+                            {
+                                ok = TryIndex(value, out result.Span);
+                                spanGiven = true;
+                            }
                             else if (key == "offset") ok = TryOffset(value, out result.Offset, out result.OffsetBack);
                             else known = false;
                             break;
@@ -414,6 +551,15 @@ namespace Sonosthesia.Signals.Xas
                             else if (key == "align") ok = Xas2Ops.TryParse(value, out result.Alignment);
                             else known = false;
                             break;
+                        case Xas2RequestOp.Glide:
+                            if (key == "attr") result.Attribute = value;
+                            else if (key == "length") ok = Xas2Duration.TryParse(value, out result.Length);
+                            else if (key == "curve") ok = Xas2Ops.TryParse(value, out result.Curve);
+                            else if (key == "place") ok = TryPlacement(value, out result.Placement);
+                            else if (key == "wrap") ok = TryNumber(value, out result.Wrap) && result.Wrap > 0;
+                            else if (key == "part") ok = TryPart(value, out result.Part);
+                            else known = false;
+                            break;
                         default:
                             known = false;
                             break;
@@ -433,11 +579,31 @@ namespace Sonosthesia.Signals.Xas
             result.Minimums = minimums.ToArray();
             if (result.Op == Xas2RequestOp.Approach && !releaseCurveGiven)
                 result.ReleaseCurve = result.Curve;
+            result.LabelMap = labelMap.ToArray();
             if ((result.Op == Xas2RequestOp.Previous || result.Op == Xas2RequestOp.Next
-                 || result.Op == Xas2RequestOp.Current) && string.IsNullOrEmpty(result.Attribute))
+                 || result.Op == Xas2RequestOp.Current || result.Op == Xas2RequestOp.Glide)
+                && string.IsNullOrEmpty(result.Attribute))
             {
                 error = $"'{name}': op '{NameOf(result.Op)}' needs 'attr' (an attribute, {LabelAttribute} or {ChannelAttribute}).";
                 return false;
+            }
+            if (result.HasLabelMap && result.Attribute != LabelAttribute)
+            {
+                error = $"'{name}': map.* and mapelse need attr={LabelAttribute}: a label map gives each label a number.";
+                return false;
+            }
+            if (spanGiven)
+            {
+                if (result.Span < 2)
+                {
+                    error = $"'{name}': span must be 2 or more (it is the number of elements averaged).";
+                    return false;
+                }
+                if (result.Mode == Xas2ValueMode.Circle)
+                {
+                    error = $"'{name}': span cannot be used with mode=circle.";
+                    return false;
+                }
             }
             request = result;
             error = null;

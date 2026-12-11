@@ -5,6 +5,11 @@
   "unity": "6000.6",
   "description": "Provider-neutral control signal graphs, routing and typed consumers.",
   "dependencies": {
-    "com.unity.test-framework": "1.8.0"
+    "com.unity.test-framework": "1.8.0",
+    "com.unity.ugui": "2.6.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.wind": "1.0.0",
+    "com.unity.modules.cloth": "1.0.0"
   }
 }

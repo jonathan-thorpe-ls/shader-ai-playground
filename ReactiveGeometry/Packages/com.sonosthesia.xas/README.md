@@ -81,6 +81,7 @@ double response = envelope.Evaluate(playheadSeconds);
 | `Xas2Events`, `Xas2EventView`, `Xas2EventFilter` | the records of a stream, and the records a filter keeps |
 | `Xas2Ops` | the operations of the specification as functions of a time: musical durations, distance, segment at a time, progress, since, until, rate |
 | `Xas2Window`, `Xas2Envelope` | a window and an envelope, prepared once and evaluated without allocation |
+| `Xas2Glide` | a record's value held to the next record, with a glide into each one over a window before, around or after it, the short way round a wrapped value. Not in the specification: the values come from the caller |
 | `Xas2Duration` | seconds or a musical length (`40 ms`, `1/2 beat`, `4 bars`) |
 
 Every value is a function of the time asked for. Nothing depends on the
