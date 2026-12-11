@@ -12,7 +12,7 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | --- | --- |
 | Architecture, data model, invariants, extension recipes | `../Docs/ControlSignals/Design.md` |
 | User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
-| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md`. `Phase7-XasV2ReaderAndTimeAwareSignals.md` is implemented (2026-12-10): its §20 holds the results, the deviations from the plan and what was not verified |
+| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md`. `Phase7-XasV2ReaderAndTimeAwareSignals.md` is implemented (2026-12-10): its §20 holds the results, the deviations from the plan and what was not verified. `Phase8-XasSubsetFiles.md` is implemented (2026-12-11): reading subset files and writing selections from the graphs; results in its §11. Later XAS work is listed in `FUTURE.md` |
 | XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
 | Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Overview.md` (approach, format, tooling, the rules every phase follows), `Phase1.md` (what is built: its implementation log is the authority on the code), `Phase2.md` and `Phase3.md` (designs, not built), and `../Blender/README.md` |
 | Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
@@ -86,8 +86,16 @@ Notes:
 - **Explicit tests** (the skinning cost spike, `SkinningCostSpike`, which
   takes minutes, and the XAS version 2 cost measurements,
   `Xas2CostMeasurements`, which need a real track in `../../music` or in
-  the folder named by `XAS2_MEASUREMENT_FOLDER`) are only selected with
+  the folder named by `XAS2_MEASUREMENT_FOLDER`; and the Phase 8 round
+  trip, `ControlSignalsPhase7SceneTests.Phase8_SelectionOfTheDemoMakesASubsetThatPlaysTheSame`,
+  which runs `sonosthesia-audio subset` from `SONOSTHESIA_AUDIO` or
+  `../../sonosthesia-audio-pipeline/.venv`) are only selected with
   `--include-explicit true`.
+- **Files written while the Editor starts.** A script created during the
+  Editor's first import can get a `.meta` and still be left out of
+  compilation (`CompilationPipeline.GetAssemblies` does not list it, and
+  `AssetDatabase.GetMainAssetTypeAtPath` is null). Touching it does not
+  help; moving it with `AssetDatabase.MoveAsset` (and back) does.
 - **No sleep loops.** Use `until <check>; do sleep 3; done` rather than
   long `sleep`s.
 - **New package folders.** A new folder under `Packages/` is not seen by a
@@ -99,15 +107,15 @@ Notes:
 
 Test assemblies to run after Control Signals changes:
 
-| Assembly | Count (2026-12-10) |
+| Assembly | Count (2026-12-11) |
 | --- | --- |
 | `Sonosthesia.Signals.Tests.EditMode` | 58 |
 | `Sonosthesia.Signals.Tests.Spikes` | 4 |
 | `Sonosthesia.Signals.Timeline.Tests.EditMode` | 11 |
 | `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 |
-| `Sonosthesia.Signals.Xas.Tests.EditMode` | 63, plus 2 explicit |
-| `Sonosthesia.Xas.Tests.EditMode` | 45 |
-| `Sonosthesia.ControlSignals.SceneTests` | 15 |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 74, plus 2 explicit |
+| `Sonosthesia.Xas.Tests.EditMode` | 59 |
+| `Sonosthesia.ControlSignals.SceneTests` | 15, plus 1 explicit (the Phase 8 round trip, which needs the audio pipeline) |
 | `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, of which 14 branch-meshing tests fail as of 2026-12-08 (thresholds from the Phase 6 meshing work, unrelated to other areas). `BranchPerformanceTests.Small` and `.Large` are wall-clock budgets and also fail when the Editor is slow |
 | `Sonosthesia.ModelImporter.Tests.EditMode` | 87 |
 | `Sonosthesia.ProcGeo.Tests.PlayMode` (after host or pipeline changes) | 10, plus the explicit spike |
@@ -234,6 +242,10 @@ Breaking any of these is a bug even if tests pass.
   them; regenerate both together. The Phase 7 demo builder copies the
   fixture into its folder, so rerun it afterwards. Real tracks are for
   local measurements only and are never committed.
+- **XAS subset fixture.** `Fixtures/export` (`subset.xas`,
+  `export.expected.json`, `selection.xsel.json`) is a copy of the
+  pipeline's `fixtures/export`, made from its `xas2/conformance.xas`.
+  Copy it again whenever `conformance.xas` is regenerated; never edit it.
 - **XAS test fixture.** The Phase 4 fixture
   (`StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas`) is written by
   `PulseEnvelopeXasWriter` and asserted by

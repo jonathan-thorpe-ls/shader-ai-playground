@@ -134,13 +134,7 @@ existing stateful nodes. Two cheaper measures cover most of that:
 
 ### Out of scope
 
-- Chunk-bounded streaming for very long files.
-- Lookahead across two clips on one track (§8.7).
-- Values wider than four components as graph types (`mix.spectrum`,
-  `harmony.chroma` are read one element at a time).
-- Lyrics display, or any consumer of text.
-- Readers for other engines.
-- Removing v1.
+Everything left for later is listed in [FUTURE.md](FUTURE.md).
 
 ## 5. Architecture
 
@@ -774,17 +768,7 @@ the first measurements.
 
 ## 19. Later work
 
-- Chunk-bounded decoding for long files.
-- Lookahead across clips on one track.
-- Text consumers: a lyrics component fed from `vocals.lines` and
-  `vocals.words` outside the graph.
-- Wide values: spectrum and chroma as a texture or buffer slot.
-- Pre-roll for stateful nodes after a seek.
-- Timeline markers generated from sections and cues; aligning an XAS clip
-  with its audio clip.
-- A node created from a baked stream's recipe.
-- Retiring v1, by presenting v1 files through the v2 track.
-- Readers for other engines, checked with the same fixtures.
+Moved to [FUTURE.md](FUTURE.md) on 2026-12-11.
 
 ## 20. Results
 
@@ -955,6 +939,8 @@ logged in lines starting "XAS v2 cost:".
 
 ### 20.7 Not verified
 
+These checks are still owed; [FUTURE.md](FUTURE.md) §6 tracks them.
+
 - **No player build.** Build size and double inclusion (S4) are unchecked,
   and nothing was run outside the Editor.
 - **Nothing was looked at.** The Inspectors, the clip preview and the
@@ -973,6 +959,7 @@ logged in lines starting "XAS v2 cost:".
 Each has a recommended answer; the plan above assumes it. None was
 confirmed before the implementation, which follows the recommendation in
 every row. For row 2, S4 passed except for the build-size check (§20.2).
+Confirming them is tracked in [FUTURE.md](FUTURE.md) §7.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
@@ -1004,4 +991,4 @@ and the expected values, `XasFile` has `envelope`, `approach`, `rate` and
 a Conformance section. The fixture in
 `Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures` was written at that
 commit and records it. The commit is not tagged or published: a tag
-publishes the pipeline to PyPI.
+publishes the pipeline to PyPI ([FUTURE.md](FUTURE.md) §8).

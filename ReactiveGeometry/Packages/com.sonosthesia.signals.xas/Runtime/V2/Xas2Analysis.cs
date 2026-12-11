@@ -83,6 +83,9 @@ namespace Sonosthesia.Signals.Xas
         [SerializeField] private string sourceFile = string.Empty;
         [SerializeField] private int componentCount;
         [SerializeField] private int eventStreamCount;
+        [SerializeField] private bool isSubset;
+        [SerializeField] private string subsetOf = string.Empty;
+        [SerializeField] private string subsetSummary = string.Empty;
         [SerializeField] private Xas2PreviewMode previewMode = Xas2PreviewMode.SectionsAndLoudness;
         [SerializeField] private Xas2PreviewData preview = new();
 
@@ -105,6 +108,12 @@ namespace Sonosthesia.Signals.Xas
         public string SourceFile => sourceFile;
         public int ComponentCount => componentCount;
         public int EventStreamCount => eventStreamCount;
+        /// <summary>True when the file holds chosen signals of a fuller analysis (specification section 9).</summary>
+        public bool IsSubset => isSubset;
+        /// <summary>Name of the full analysis a subset was made from, or empty.</summary>
+        public string SubsetOf => subsetOf;
+        /// <summary>"14 of 213 signals of Track.xas" for a subset; empty otherwise.</summary>
+        public string SubsetSummary => subsetSummary;
         public long ByteCount => data != null ? data.LongLength : 0;
         public Xas2PreviewMode PreviewMode
         {
@@ -155,6 +164,8 @@ namespace Sonosthesia.Signals.Xas
             sampleRate = 0;
             toolName = toolVersion = profile = sourceFile = string.Empty;
             componentCount = eventStreamCount = 0;
+            isSubset = false;
+            subsetOf = subsetSummary = string.Empty;
             preview = new Xas2PreviewData();
             _file = null;
             _opened = false;
@@ -187,6 +198,12 @@ namespace Sonosthesia.Signals.Xas
                 sourceFile = catalogue.SourceFile;
                 componentCount = catalogue.Components.Count;
                 eventStreamCount = catalogue.EventStreams.Count;
+                if (catalogue.Subset != null)
+                {
+                    isSubset = true;
+                    subsetOf = catalogue.Subset.SourceFile;
+                    subsetSummary = catalogue.Subset.Summary(catalogue.SignalCount);
+                }
                 preview = Xas2PreviewBuilder.Build(file);
             }
             catch (Exception exception) when (exception is InvalidDataException || exception is IndexOutOfRangeException

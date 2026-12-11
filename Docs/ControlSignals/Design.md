@@ -1038,7 +1038,7 @@ dependency):
 | Type | Role |
 | --- | --- |
 | `Xas2File` | opens a byte array: header, descriptor and index, each validated, every structural problem an `InvalidDataException` that says what is wrong. A stream is decoded whole the first time one of its signals is asked for, and kept (`DecodedBytes`, `DecodedStreams`). `Probe` tells version 1, version 2 and other files apart |
-| `Xas2Catalogue` | what the descriptor declares: components, event streams, analysers, metadata. Parsed by the bundled `Xas2JsonValue`, which keeps free-form parts (`metadata`, `recipe`) intact |
+| `Xas2Catalogue` | what the descriptor declares: components, event streams, analysers, metadata, and for a subset what it was taken from (`Subset`). Parsed by the bundled `Xas2JsonValue`, which keeps free-form parts (`metadata`, `recipe`) intact |
 | `Xas2Component` | one continuous signal: `Sample`, `Normalise`, and for position signals `SamplePosition` and `TimeOf` |
 | `Xas2Events`, `Xas2EventView` | the records of a stream, and the records a filter (channels, labels, attribute minimums) keeps. One view per distinct filter, shared |
 | `Xas2Ops` | the operations of specification §6 as functions of a time: `Span` and `Seconds` (musical durations), `Distance`, `SegmentAt`, `Progress`, `SincePrevious`, `UntilNext`, `Rate`, and the curves `Rise` and `Fall` |
@@ -1050,6 +1050,31 @@ pipeline): the pipeline's `conformance` command writes a synthetic fixture
 and an expected-values file, and the tests compare sampling, events,
 proximity, windows and durations with them. Every `baked.*` stream of the
 fixture is recomputed from its recipe and compared with the stored stream.
+
+**Subsets** (Phase 8). A subset is an ordinary version 2 file with some
+signals of a full analysis (specification section 9). The reader needs
+nothing new: streams are found by id through `StreamSlots`, so gaps in ids
+are fine, and frames decode by the descriptor, so a stream that lost
+components reads at its new `frameSize`. `Xas2Catalogue.Subset`
+(`Xas2SubsetInfo`) holds the descriptor's `subset` object, null for a full
+analysis; `Xas2Analysis` copies it into its summary (`IsSubset`,
+`SubsetOf`, `SubsetSummary`). When the file is a subset, `Xas2Sampler`
+words an absent signal or position signal as *not in this subset*, which
+reaches the clip Inspector and `target.Problems` unchanged.
+
+Unity writes selections, not subsets: one writer, the pipeline's
+`subset.py`, held to its fixture. `Xas2Request.CollectSignals` names what a
+request needs (its signal, and `Xas2Catalogue.PositionName` of every
+musical unit in its parameters; metadata adds nothing).
+`Xas2SelectionWriter` (Editor) gathers those over the XAS 2 tracks of
+chosen Timelines, through the targets bound by the directors of the loaded
+scenes, and writes `{"format": "sonosthesia-xas-selection", "version": 1,
+"keep": [...], "note": ...}` with names in ordinal order and
+`musicalTime` left to its default. `Tests/EditMode/Fixtures/export` is a
+copy of the pipeline's `fixtures/export`; `Xas2SubsetTests` checks the
+container, the catalogue, identical values for every kept signal, failures
+for dropped ones, and recomputes a baked response only when its recipe's
+sources are in the file.
 
 **Requests** (`Xas2Request`). One class holds every request a graph can
 make, independent of any file. `ToName` writes the canonical name and
@@ -1328,6 +1353,9 @@ The scene tests depend on the generated scenes. Regenerate them with
 slots; missing scenes are reported as ignored.
 
 ## 17. Known limitations
+
+What the code does today. Planned work on the XAS limits below is in
+[FUTURE.md](FUTURE.md).
 
 - **Slot names in the Curves view.** Timeline's Curves view lists clip
   parameters from the template's fields, so it shows all 64 slots as

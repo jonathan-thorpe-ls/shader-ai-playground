@@ -997,8 +997,6 @@ The Control Signals Phase 1 contracts should allow, but do not include:
 - target-side event queues beyond the compact pulse frame;
 - graph subgraphs and reusable operator libraries;
 - exact warmup for stateful filters after arbitrary scrubs;
-- variable XAS event types beyond peak channels;
-- automatic graph input discovery from future XAS streams;
 - runtime graph visualization and per-wire previews;
 - XR targets and mixed audio/interaction graphs (moved to
   [XR Interaction](../XRInteraction/Overview.md));

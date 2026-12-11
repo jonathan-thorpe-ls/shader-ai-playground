@@ -119,6 +119,69 @@ namespace Sonosthesia.Xas
         public Xas2JsonValue Parameters { get; internal set; } = Xas2JsonValue.Null;
     }
 
+    /// <summary>
+    /// What a subset file was taken from and what it kept (specification
+    /// section 9): the <c>subset</c> object of its descriptor. A field the
+    /// object lacks reads as zero, empty or null; it never refuses the file.
+    /// </summary>
+    public sealed class Xas2SubsetInfo
+    {
+        /// <summary>Name of the full analysis the subset was made from.</summary>
+        public string SourceFile { get; internal set; } = string.Empty;
+        /// <summary>Size of the full analysis in bytes, or 0.</summary>
+        public long SourceFileSize { get; internal set; }
+        /// <summary>CRC-32C of the full analysis's descriptor, as hex text, or empty.</summary>
+        public string SourceDescriptorCrc32 { get; internal set; } = string.Empty;
+        /// <summary>Streams and signals of the full analysis, or 0.</summary>
+        public int SourceStreams { get; internal set; }
+        public int SourceSignals { get; internal set; }
+        /// <summary>Streams and signals the subset kept, as its descriptor says, or 0.</summary>
+        public int KeptStreams { get; internal set; }
+        public int KeptSignals { get; internal set; }
+        /// <summary>The selection applied: names and shell patterns kept and dropped.</summary>
+        public string[] Keep { get; internal set; } = Array.Empty<string>();
+        public string[] Drop { get; internal set; } = Array.Empty<string>();
+        /// <summary>Whether musical time was kept with the selection; null when not recorded.</summary>
+        public bool? MusicalTime { get; internal set; }
+        /// <summary>The program that wrote the subset (not the one that made the values).</summary>
+        public string ToolName { get; internal set; } = string.Empty;
+        public string ToolVersion { get; internal set; } = string.Empty;
+
+        /// <summary>Reads a descriptor's <c>subset</c> object; null when it is not an object.</summary>
+        public static Xas2SubsetInfo Parse(Xas2JsonValue subset)
+        {
+            if (!subset.IsObject)
+                return null;
+            Xas2JsonValue of = subset["of"];
+            Xas2JsonValue kept = subset["kept"];
+            Xas2JsonValue selection = subset["selection"];
+            Xas2JsonValue musicalTime = selection["musicalTime"];
+            return new Xas2SubsetInfo
+            {
+                SourceFile = of["file"].AsString(string.Empty),
+                SourceFileSize = of["fileSize"].AsLong(),
+                SourceDescriptorCrc32 = of["descriptorCrc32"].AsString(string.Empty),
+                SourceStreams = of["streams"].AsInt(),
+                SourceSignals = of["signals"].AsInt(),
+                KeptStreams = kept["streams"].AsInt(),
+                KeptSignals = kept["signals"].AsInt(),
+                Keep = selection["keep"].AsStringArray(),
+                Drop = selection["drop"].AsStringArray(),
+                MusicalTime = musicalTime.IsBoolean ? musicalTime.AsBool() : null,
+                ToolName = subset["tool"]["name"].AsString(string.Empty),
+                ToolVersion = subset["tool"]["version"].AsString(string.Empty)
+            };
+        }
+
+        /// <summary>"14 of 213 signals of Track.xas", from what the descriptor records.</summary>
+        public string Summary(int signalsInFile)
+        {
+            int kept = KeptSignals > 0 ? KeptSignals : signalsInFile;
+            string of = SourceSignals > 0 ? $"{kept} of {SourceSignals} signals" : $"{kept} signals";
+            return string.IsNullOrEmpty(SourceFile) ? of : $"{of} of {SourceFile}";
+        }
+    }
+
     internal sealed class Xas2StreamEntry
     {
         public int Id;
@@ -179,6 +242,11 @@ namespace Sonosthesia.Xas
         public IReadOnlyList<Xas2ComponentInfo> Components => _components;
         public IReadOnlyList<Xas2EventStreamInfo> EventStreams => _events;
         public int StreamCount => Streams.Count;
+        /// <summary>Signals in the file: continuous components and event streams.</summary>
+        public int SignalCount => _components.Count + _events.Count;
+        /// <summary>What this file is a subset of; null for a full analysis.</summary>
+        public Xas2SubsetInfo Subset { get; private set; }
+        public bool IsSubset => Subset != null;
 
         public bool TryGetComponent(string name, out Xas2ComponentInfo info) =>
             _componentsByName.TryGetValue(name ?? string.Empty, out info);
@@ -236,7 +304,8 @@ namespace Sonosthesia.Xas
                 StemsMode = root["stems"]["mode"].AsString(string.Empty),
                 StemNames = root["stems"]["names"].AsStringArray(),
                 Baked = root["baked"].AsStringArray(),
-                Metadata = root["metadata"]
+                Metadata = root["metadata"],
+                Subset = Xas2SubsetInfo.Parse(root["subset"])
             };
             if (catalogue.SampleRate != ticksPerSecond)
                 throw new InvalidDataException(

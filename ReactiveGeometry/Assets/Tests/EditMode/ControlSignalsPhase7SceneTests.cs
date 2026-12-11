@@ -241,5 +241,147 @@ namespace Sonosthesia.ControlSignals.SceneTests
             scene.PlayTo(file.Duration * 0.5, _ => reverse += scene.OutputEvents(StepsOutput));
             Assert.That(reverse, Is.Zero);
         }
+
+        // ---- Phase 8: the selection of the demo, applied by the pipeline ---------------------
+
+        /// <summary>
+        /// The pipeline's command line: <c>SONOSTHESIA_AUDIO</c>, or the
+        /// virtual environment of a checkout beside this repository.
+        /// </summary>
+        private static string PipelineCommand()
+        {
+            string configured = Environment.GetEnvironmentVariable("SONOSTHESIA_AUDIO");
+            if (!string.IsNullOrEmpty(configured))
+                return configured;
+            string beside = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                "..", "..", "sonosthesia-audio-pipeline", ".venv", "Scripts", "sonosthesia-audio.exe"));
+            return System.IO.File.Exists(beside) ? beside : null;
+        }
+
+        private static string Run(string command, string arguments)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(command, arguments)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            using System.Diagnostics.Process process = System.Diagnostics.Process.Start(start);
+            string output = process.StandardOutput.ReadToEnd();
+            string error = process.StandardError.ReadToEnd();
+            Assert.That(process.WaitForExit(60000), Is.True, "the pipeline did not finish in a minute");
+            Assert.That(process.ExitCode, Is.Zero, $"{command} {arguments}\n{output}\n{error}");
+            return output + error;
+        }
+
+        /// <summary>
+        /// Phase 8 §6, round trip. The selection written from the demo's
+        /// Timeline, applied by <c>sonosthesia-audio subset</c> to the demo's
+        /// file, gives a subset on which every request of the scene resolves
+        /// and the stepped values are those of the full file.
+        /// </summary>
+        [Test, Explicit("Needs the audio pipeline installed (SONOSTHESIA_AUDIO, or ../../sonosthesia-audio-pipeline/.venv)")]
+        public void Phase8_SelectionOfTheDemoMakesASubsetThatPlaysTheSame()
+        {
+            string command = PipelineCommand();
+            if (command == null)
+                Assert.Ignore("The audio pipeline is not installed: set SONOSTHESIA_AUDIO to its sonosthesia-audio command.");
+            Xas2File file = File();
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Xas2RoundTrip");
+            if (System.IO.Directory.Exists(folder))
+                System.IO.Directory.Delete(folder, true);
+            System.IO.Directory.CreateDirectory(folder);
+            string selectionPath = System.IO.Path.Combine(folder, "demo.xsel.json");
+            string subsetFolder = System.IO.Path.Combine(folder, "subset");
+
+            using var scene = new ControlSignalsSceneDriver(ScenePath);
+            var timeline = (UnityEngine.Timeline.TimelineAsset)scene.Director.playableAsset;
+            Sonosthesia.Signals.Xas.Editor.Xas2SelectionResult selection =
+                Sonosthesia.Signals.Xas.Editor.Xas2SelectionWriter.WriteTo(selectionPath, new[] { timeline },
+                    _ => new[] { scene.Director });
+            Assert.That(selection.Skipped, Is.Empty);
+            Assert.That(selection.Tracks, Is.EqualTo(1));
+            Assert.That(selection.Names, Has.Member("drums.hits").And.Member("structure.sections").And.Member("bar.position"));
+
+            string log = Run(command, $"subset \"{System.IO.Path.GetFullPath(AnalysisPath)}\" --selection \"{selectionPath}\" -o \"{subsetFolder}\"");
+            string[] written = System.IO.Directory.GetFiles(subsetFolder, "*.xas");
+            Assert.That(written, Has.Length.EqualTo(1), log);
+            Xas2Analysis subset = Xas2Analysis.CreateFromBytes(System.IO.File.ReadAllBytes(written[0]), "Subset");
+            try
+            {
+                Assert.That(subset.IsValid, Is.True, subset.Error);
+                Assert.That(subset.IsSubset, Is.True);
+                Assert.That(subset.ByteCount, Is.LessThan(new System.IO.FileInfo(AnalysisPath).Length));
+                TestContext.WriteLine($"Subset: {subset.SubsetSummary}, {subset.ByteCount} of {new System.IO.FileInfo(AnalysisPath).Length} bytes");
+
+                // Every request of the scene resolves on the subset.
+                var clips = new List<Xas2Clip>();
+                Xas2Track track = null;
+                foreach (UnityEngine.Timeline.TrackAsset candidate in timeline.GetOutputTracks())
+                    if (candidate is Xas2Track xasTrack)
+                    {
+                        track = xasTrack;
+                        foreach (UnityEngine.Timeline.TimelineClip clip in xasTrack.GetClips())
+                            clips.Add((Xas2Clip)clip.asset);
+                    }
+                Assert.That(track, Is.Not.Null);
+                Assert.That(clips, Is.Not.Empty);
+                var rows = Sonosthesia.Signals.Xas.Editor.Xas2ClipReport.Build(subset, scene.Target.Graph, track.SignalNamespace);
+                Assert.That(rows, Is.Not.Empty);
+                foreach (var row in rows)
+                    Assert.That(row.Resolved, Is.True, $"{row.Request}: {row.Detail}");
+
+                // The stepped values are unchanged.
+                string[] floats = { KickOutput, BuildOutput, StrobeOutput, PeakOutput };
+                var before = new List<float>();
+                var events = new List<int>();
+                scene.PlayTo(file.Duration - 0.1, _ =>
+                {
+                    foreach (string output in floats)
+                        before.Add(scene.Float(output));
+                    Color colour = scene.Output<Color>(ColourOutput);
+                    before.Add(colour.r);
+                    before.Add(colour.g);
+                    before.Add(colour.b);
+                    events.Add(scene.OutputEvents(StepsOutput));
+                });
+
+                var analyses = new List<Xas2Analysis>();
+                foreach (Xas2Clip clip in clips)
+                {
+                    analyses.Add(clip.Analysis);
+                    clip.Analysis = subset;
+                }
+                try
+                {
+                    scene.Director.RebuildGraph();
+                    scene.Seek(0);
+                    int value = 0, frame = 0;
+                    scene.PlayTo(file.Duration - 0.1, time =>
+                    {
+                        foreach (string output in floats)
+                            Assert.That(scene.Float(output), Is.EqualTo(before[value++]), $"{output} at {time:0.000}");
+                        Color colour = scene.Output<Color>(ColourOutput);
+                        Assert.That(colour.r, Is.EqualTo(before[value++]), $"colour at {time:0.000}");
+                        Assert.That(colour.g, Is.EqualTo(before[value++]), $"colour at {time:0.000}");
+                        Assert.That(colour.b, Is.EqualTo(before[value++]), $"colour at {time:0.000}");
+                        Assert.That(scene.OutputEvents(StepsOutput), Is.EqualTo(events[frame++]), $"steps at {time:0.000}");
+                    });
+                    Assert.That(frame, Is.EqualTo(events.Count));
+                    Assert.That(scene.Target.Problems, Is.Empty, () => string.Join("\n", scene.Target.Problems));
+                }
+                finally
+                {
+                    for (int index = 0; index < clips.Count; index++)
+                        clips[index].Analysis = analyses[index];
+                    scene.Director.RebuildGraph();
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(subset);
+            }
+        }
     }
 }

@@ -47,6 +47,70 @@ namespace Sonosthesia.Xas.Tests
             _expected ??= Xas2JsonValue.Parse(
                 File.ReadAllText(Path.GetFullPath(Path.Combine(Folder, ExpectedName)), Encoding.UTF8));
 
+        // ---- the export group: a subset of the conformance file (pipeline fixtures/export) ----
+
+        public const string SubsetFolder = Folder + "/export";
+        public const string SubsetName = "subset.xas";
+        public const string SubsetExpectedName = "export.expected.json";
+        public const string SelectionName = "selection.xsel.json";
+
+        private static Xas2File _subset;
+        private static Xas2JsonValue _subsetExpected;
+
+        public static string SubsetPath => Path.GetFullPath(Path.Combine(SubsetFolder, SubsetName));
+
+        /// <summary>The subset, opened once with every checksum verified.</summary>
+        public static Xas2File Subset
+        {
+            get
+            {
+                if (_subset == null)
+                {
+                    _subset = Xas2File.Open(File.ReadAllBytes(SubsetPath));
+                    _subset.Validate();
+                }
+                return _subset;
+            }
+        }
+
+        /// <summary>What the pipeline recorded about the subset it wrote.</summary>
+        public static Xas2JsonValue SubsetExpected =>
+            _subsetExpected ??= Xas2JsonValue.Parse(
+                File.ReadAllText(Path.GetFullPath(Path.Combine(SubsetFolder, SubsetExpectedName)), Encoding.UTF8));
+
+        /// <summary>
+        /// The names of the signals a baked recipe is computed from:
+        /// 'source', the operands 'a' and 'b' (names or nested recipes), and
+        /// the position signal of any musical unit or duration it uses.
+        /// </summary>
+        public static void RecipeSignals(Xas2JsonValue recipe, ICollection<string> names)
+        {
+            if (recipe == null || !recipe.IsObject)
+                return;
+            foreach (string key in new[] { "source", "a", "b" })
+            {
+                Xas2JsonValue value = recipe[key];
+                if (value.IsString)
+                    names.Add(value.AsString(string.Empty));
+                else if (value.IsObject)
+                    RecipeSignals(value, names);
+            }
+            for (int index = 0; index < recipe.Count; index++)
+            {
+                Xas2JsonValue value = recipe[index];
+                if (!value.IsString)
+                    continue;
+                string text = value.AsString(string.Empty);
+                string position = null;
+                if (recipe.NameAt(index) == "unit" && Xas2Duration.TryParseUnit(text, out Xas2Unit unit))
+                    position = Xas2Catalogue.PositionName(unit);
+                else if (Xas2Duration.TryParse(text, out Xas2Duration duration) && duration.IsMusical)
+                    position = Xas2Catalogue.PositionName(duration.Unit);
+                if (position != null && !names.Contains(position))
+                    names.Add(position);
+            }
+        }
+
         public static IEnumerable<Xas2JsonValue> Cases(string op)
         {
             Xas2JsonValue cases = Expected["cases"];

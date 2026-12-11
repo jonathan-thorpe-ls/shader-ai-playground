@@ -23,6 +23,10 @@ namespace Sonosthesia.Signals.Xas.Editor
         public const string BakedRowClass = "xas2-baked-row";
         public const string SearchName = "xas2-signal-search";
         public const string StatusName = "xas2-status";
+        /// <summary>Name of the header row that says what a subset was taken from.</summary>
+        public const string SubsetName = "xas2-subset";
+        /// <summary>Name of the foldout with the selection a subset was made with.</summary>
+        public const string SelectionName = "xas2-subset-selection";
 
         public static VisualElement Build(Xas2Analysis analysis)
         {
@@ -56,11 +60,43 @@ namespace Sonosthesia.Signals.Xas.Editor
                 : Or(catalogue.StemsMode)));
             root.Add(Row("Source file", Or(catalogue.SourceFile)));
             root.Add(Row("Size", $"{analysis.ByteCount / 1024.0:0.#} KB, {catalogue.StreamCount} streams"));
+            if (catalogue.Subset != null)
+            {
+                VisualElement subsetRow = Row("Subset", catalogue.Subset.Summary(catalogue.SignalCount));
+                subsetRow.name = SubsetName;
+                root.Add(subsetRow);
+                root.Add(Selection(catalogue.Subset));
+            }
 
             root.Add(Signals(catalogue));
             root.Add(Metadata(catalogue));
             root.Add(Baked(catalogue));
             return root;
+        }
+
+        // ---- subset ---------------------------------------------------------------
+
+        private static VisualElement Selection(Xas2SubsetInfo subset)
+        {
+            var foldout = new Foldout { text = "Selection of the subset", value = false, name = SelectionName };
+            foldout.Add(new Label("The signals listed below are what the file holds. A signal a graph asks for " +
+                                  "that is not among them was left out when the subset was made: write the selection " +
+                                  "again from the Timelines (Assets > Sonosthesia > Write XAS Selection) and make the " +
+                                  "subset from the full analysis.")
+            {
+                style = { fontSize = 10, opacity = 0.7f, whiteSpace = WhiteSpace.Normal, marginBottom = 2 }
+            });
+            foldout.Add(Row("Keep", subset.Keep.Length > 0 ? string.Join(", ", subset.Keep) : "nothing recorded"));
+            foldout.Add(Row("Drop", subset.Drop.Length > 0 ? string.Join(", ", subset.Drop) : "nothing"));
+            foldout.Add(Row("Musical time", subset.MusicalTime == null ? "not recorded"
+                : subset.MusicalTime.Value ? "kept" : "left out"));
+            if (subset.SourceFileSize > 0 || subset.SourceStreams > 0)
+                foldout.Add(Row("Full analysis", $"{subset.SourceFileSize / 1024.0:0.#} KB, {subset.SourceStreams} streams"));
+            if (!string.IsNullOrEmpty(subset.SourceDescriptorCrc32))
+                foldout.Add(Row("Its descriptor", $"CRC-32C {subset.SourceDescriptorCrc32}"));
+            if (!string.IsNullOrEmpty(subset.ToolName))
+                foldout.Add(Row("Made by", $"{subset.ToolName} {subset.ToolVersion}".Trim()));
+            return foldout;
         }
 
         // ---- signals ------------------------------------------------------------

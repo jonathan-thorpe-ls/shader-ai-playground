@@ -121,6 +121,71 @@ namespace Sonosthesia.Signals.Xas
 
         public bool HasFilter => Channels.Length > 0 || Labels.Length > 0 || Minimums.Length > 0;
 
+        // ----------------------------------------------------------- signals
+
+        /// <summary>
+        /// Adds the names of the signals a file needs to answer this request:
+        /// its signal, and the position signal of each musical unit it
+        /// measures or shapes in. Metadata is not a signal and adds nothing.
+        /// The namespace is not part of a name.
+        /// </summary>
+        public void CollectSignals(ICollection<string> names)
+        {
+            if (Op == Xas2RequestOp.Metadata || string.IsNullOrEmpty(Signal))
+                return;
+            Add(names, Signal);
+            switch (Op)
+            {
+                case Xas2RequestOp.Value:
+                    AddUnit(names, Offset);
+                    break;
+                case Xas2RequestOp.Window:
+                case Xas2RequestOp.Rate:
+                    AddUnit(names, Width);
+                    AddUnit(names, Offset);
+                    break;
+                case Xas2RequestOp.Trigger:
+                    AddUnit(names, Lead);
+                    break;
+                case Xas2RequestOp.Since:
+                case Xas2RequestOp.Until:
+                case Xas2RequestOp.Elapsed:
+                case Xas2RequestOp.Remaining:
+                    AddUnit(names, Unit);
+                    break;
+                case Xas2RequestOp.Envelope:
+                    AddUnit(names, Attack);
+                    AddUnit(names, Hold);
+                    AddUnit(names, Decay);
+                    if (!LeadIsAttack)
+                        AddUnit(names, Lead);
+                    break;
+                case Xas2RequestOp.Approach:
+                    AddUnit(names, Length);
+                    AddUnit(names, Release);
+                    break;
+            }
+        }
+
+        private static void AddUnit(ICollection<string> names, Xas2Duration duration)
+        {
+            if (duration.IsMusical)
+                AddUnit(names, duration.Unit);
+        }
+
+        private static void AddUnit(ICollection<string> names, Xas2Unit unit)
+        {
+            string position = Xas2Catalogue.PositionName(unit);
+            if (position != null)
+                Add(names, position);
+        }
+
+        private static void Add(ICollection<string> names, string name)
+        {
+            if (!names.Contains(name))
+                names.Add(name);
+        }
+
         // ------------------------------------------------------------- names
 
         private static readonly string[] OpNames =

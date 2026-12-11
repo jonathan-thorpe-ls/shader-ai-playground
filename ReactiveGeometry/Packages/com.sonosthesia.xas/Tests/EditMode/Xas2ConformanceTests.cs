@@ -305,14 +305,41 @@ namespace Sonosthesia.Xas.Tests
         public void Full_ComputedResponses_EqualTheBakedStreams()
         {
             Xas2File file = Xas2Fixture.File_;
-            int checkedStreams = 0;
+            var skipped = new List<string>();
             var operations = new HashSet<string>();
+            int checkedStreams = CheckBakedResponses(file, skipped, operations);
+            Assert.That(skipped, Is.Empty, "a full analysis has the sources of every recipe");
+            Assert.That(checkedStreams, Is.EqualTo(file.Catalogue.Baked.Length));
+            Assert.That(checkedStreams, Is.EqualTo(28));
+            Assert.That(operations, Is.EquivalentTo(new[]
+                { "window", "rate", "envelope", "approach", "proximity", "difference", "ratio" }));
+        }
+
+        /// <summary>
+        /// Recomputes every baked response of a file from its recipe and
+        /// compares it with the stored stream. A response whose recipe names a
+        /// signal the file does not hold (a subset may keep a response without
+        /// its sources) is not recomputed: its name goes to
+        /// <paramref name="skipped"/>. Returns the number checked.
+        /// </summary>
+        internal static int CheckBakedResponses(Xas2File file, List<string> skipped, HashSet<string> operations)
+        {
+            int checkedStreams = 0;
             foreach (Xas2ComponentInfo info in file.Catalogue.Components)
             {
                 if (info.Source != "baked")
                     continue;
                 Assert.That(info.Baked, Is.True, info.Name);
                 Assert.That(info.Recipe, Is.Not.Null, info.Name);
+                var sources = new List<string>();
+                Xas2Fixture.RecipeSignals(info.Recipe, sources);
+                Assert.That(sources, Is.Not.Empty, $"{info.Name}: the recipe names no signal; recipe {info.Recipe}");
+                if (!sources.TrueForAll(name =>
+                        file.Catalogue.TryGetComponent(name, out _) || file.Catalogue.TryGetEvents(name, out _)))
+                {
+                    skipped.Add(info.Name);
+                    continue;
+                }
                 Xas2Component stored = file.GetComponent(info.Name);
                 Func<double, double> computed = Recipe(file, info.Recipe, out double sourceError);
                 operations.Add(info.Recipe["op"].AsString(string.Empty));
@@ -338,10 +365,7 @@ namespace Sonosthesia.Xas.Tests
                     $"{info.Name}: frame {worstFrame} of {stored.Frames} (t={stored.FrameTime(worstFrame):R}) differs by {worst:E3}; recipe {info.Recipe}");
                 checkedStreams++;
             }
-            Assert.That(checkedStreams, Is.EqualTo(file.Catalogue.Baked.Length));
-            Assert.That(checkedStreams, Is.EqualTo(28));
-            Assert.That(operations, Is.EquivalentTo(new[]
-                { "window", "rate", "envelope", "approach", "proximity", "difference", "ratio" }));
+            return checkedStreams;
         }
 
         /// <summary>What a full reader computes for a recipe, and the error the quantisation of its sources allows.</summary>

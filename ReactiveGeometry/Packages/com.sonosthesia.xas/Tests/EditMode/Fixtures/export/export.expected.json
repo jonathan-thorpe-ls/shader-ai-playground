@@ -1,0 +1,376 @@
+{
+ "about": "selection.xsel.json applied to xas2/conformance.xas gives subset.xas (viewer/spec/export.md; conformance.md, C15). kept: the signals in the order of the file; size: section 3.4 with the descriptor of the source, before writing; bytes: the size of subset.xas. chunks are those of subset.xas in file order; payloadCrc32 is CRC-32C. The descriptor of an implementation's subset equals that of subset.xas as JSON, subset.tool apart.",
+ "source": "xas2/conformance.xas",
+ "sourceBytes": 437992,
+ "selection": "selection.xsel.json",
+ "kept": [
+  "mix.loudness",
+  "bar.position",
+  "beat.position",
+  "pulse.position",
+  "pulse.tempo",
+  "phrase.position",
+  "section.position",
+  "timbre.position",
+  "test.vector",
+  "test.angle",
+  "bar.bars",
+  "beat.beats",
+  "pulse.pulses",
+  "drums.hits",
+  "structure.sections",
+  "baked.tension.ahead",
+  "baked.crest"
+ ],
+ "unmatched": [
+  "no.such.*",
+  "*.nothing"
+ ],
+ "notes": [
+  "no.such.* matches no signal of this file.",
+  "*.nothing matches no signal of this file.",
+  "baked.tension.ahead is kept without director.tension, which it was made from.",
+  "baked.crest is kept without mix.peak, which it was made from.",
+  "mix.peak is not kept: a viewer cannot check that the audio lines up with this file."
+ ],
+ "signals": 60,
+ "size": 148536,
+ "bytes": 133304,
+ "streams": [
+  {
+   "id": 0,
+   "name": "mix.features",
+   "whole": false,
+   "frameSize": 4
+  },
+  {
+   "id": 1,
+   "name": "metre.position",
+   "whole": true,
+   "frameSize": 12
+  },
+  {
+   "id": 2,
+   "name": "metre.tempo",
+   "whole": false,
+   "frameSize": 4
+  },
+  {
+   "id": 3,
+   "name": "structure.position",
+   "whole": true,
+   "frameSize": 8
+  },
+  {
+   "id": 4,
+   "name": "timbre.position",
+   "whole": false,
+   "frameSize": 20
+  },
+  {
+   "id": 5,
+   "name": "bar.bars",
+   "whole": true,
+   "frameSize": 28
+  },
+  {
+   "id": 6,
+   "name": "beat.beats",
+   "whole": true,
+   "frameSize": 24
+  },
+  {
+   "id": 7,
+   "name": "pulse.pulses",
+   "whole": true,
+   "frameSize": 20
+  },
+  {
+   "id": 8,
+   "name": "drums.hits",
+   "whole": true,
+   "frameSize": 20
+  },
+  {
+   "id": 12,
+   "name": "structure.sections",
+   "whole": true,
+   "frameSize": 32
+  },
+  {
+   "id": 24,
+   "name": "baked.tension.ahead",
+   "whole": true,
+   "frameSize": 2
+  },
+  {
+   "id": 44,
+   "name": "baked.crest",
+   "whole": true,
+   "frameSize": 2
+  }
+ ],
+ "chunks": [
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "4df66b1f"
+  },
+  {
+   "stream": 1,
+   "recordCount": 682,
+   "payloadSize": 8184,
+   "payloadCrc32": "82a23faa"
+  },
+  {
+   "stream": 2,
+   "recordCount": 244,
+   "payloadSize": 976,
+   "payloadCrc32": "669f9af6"
+  },
+  {
+   "stream": 3,
+   "recordCount": 1024,
+   "payloadSize": 8192,
+   "payloadCrc32": "6969ea2c"
+  },
+  {
+   "stream": 12,
+   "recordCount": 5,
+   "payloadSize": 160,
+   "payloadCrc32": "4f2a3b85"
+  },
+  {
+   "stream": 24,
+   "recordCount": 1946,
+   "payloadSize": 3892,
+   "payloadCrc32": "dcc92567"
+  },
+  {
+   "stream": 44,
+   "recordCount": 3891,
+   "payloadSize": 7782,
+   "payloadCrc32": "c298fb56"
+  },
+  {
+   "stream": 4,
+   "recordCount": 341,
+   "payloadSize": 6820,
+   "payloadCrc32": "993fa1d8"
+  },
+  {
+   "stream": 5,
+   "recordCount": 24,
+   "payloadSize": 672,
+   "payloadCrc32": "448b47a9"
+  },
+  {
+   "stream": 6,
+   "recordCount": 86,
+   "payloadSize": 2064,
+   "payloadCrc32": "4d94d83d"
+  },
+  {
+   "stream": 7,
+   "recordCount": 142,
+   "payloadSize": 2840,
+   "payloadCrc32": "55a09047"
+  },
+  {
+   "stream": 8,
+   "recordCount": 138,
+   "payloadSize": 2760,
+   "payloadCrc32": "448f0580"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "453bb71c"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "27464397"
+  },
+  {
+   "stream": 1,
+   "recordCount": 682,
+   "payloadSize": 8184,
+   "payloadCrc32": "faf3a66c"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "447bc9f7"
+  },
+  {
+   "stream": 3,
+   "recordCount": 1024,
+   "payloadSize": 8192,
+   "payloadCrc32": "3d216564"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "c8545e58"
+  },
+  {
+   "stream": 1,
+   "recordCount": 682,
+   "payloadSize": 8184,
+   "payloadCrc32": "121e45a3"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "1ceb5a8f"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "d12571f5"
+  },
+  {
+   "stream": 1,
+   "recordCount": 682,
+   "payloadSize": 8184,
+   "payloadCrc32": "a0a42bb4"
+  },
+  {
+   "stream": 3,
+   "recordCount": 1024,
+   "payloadSize": 8192,
+   "payloadCrc32": "5d9fee0b"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "f2697835"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "06c68534"
+  },
+  {
+   "stream": 1,
+   "recordCount": 682,
+   "payloadSize": 8184,
+   "payloadCrc32": "e6e34175"
+  },
+  {
+   "stream": 4,
+   "recordCount": 144,
+   "payloadSize": 2880,
+   "payloadCrc32": "59fa08db"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "da5cc861"
+  },
+  {
+   "stream": 3,
+   "recordCount": 819,
+   "payloadSize": 6552,
+   "payloadCrc32": "de6eea7f"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "7044d837"
+  },
+  {
+   "stream": 1,
+   "recordCount": 481,
+   "payloadSize": 5772,
+   "payloadCrc32": "56a6123f"
+  },
+  {
+   "stream": 0,
+   "recordCount": 315,
+   "payloadSize": 1260,
+   "payloadCrc32": "63eac385"
+  },
+  {
+   "stream": 0,
+   "recordCount": 111,
+   "payloadSize": 444,
+   "payloadCrc32": "1884a534"
+  }
+ ],
+ "subset": {
+  "of": {
+   "file": "conformance.xas",
+   "fileSize": 437992,
+   "descriptorCrc32": "01d3cc86",
+   "streams": 46,
+   "signals": 60
+  },
+  "kept": {
+   "streams": 12,
+   "signals": 17
+  },
+  "selection": {
+   "keep": [
+    "mix.loudness",
+    "test.*",
+    "timbre.position",
+    "drums.hits",
+    "structure.s*",
+    "baked.crest",
+    "baked.tension.ahead",
+    "no.such.*"
+   ],
+   "drop": [
+    "test.colour",
+    "beat.tempo",
+    "*.nothing"
+   ],
+   "musicalTime": true
+  },
+  "tool": {
+   "name": "sonosthesia_audio_pipeline",
+   "version": "3.0.0.dev0"
+  }
+ },
+ "refusals": [
+  {
+   "file": "text.xsel.json",
+   "text": "not json",
+   "message": "text.xsel.json: not a selection file"
+  },
+  {
+   "file": "format.xsel.json",
+   "text": "{\"format\": \"sonosthesia-xas-recipe\", \"version\": 1}",
+   "message": "format.xsel.json: not a selection file"
+  },
+  {
+   "file": "keep.xsel.json",
+   "text": "{\"format\": \"sonosthesia-xas-selection\", \"version\": 1, \"keep\": \"mix.*\"}",
+   "message": "keep.xsel.json: not a selection file"
+  },
+  {
+   "file": "future.xsel.json",
+   "text": "{\"format\": \"sonosthesia-xas-selection\", \"version\": 2}",
+   "message": "future.xsel.json: this selection is version 2; this viewer reads version 1"
+  },
+  {
+   "file": "nothing.xsel.json",
+   "text": "{\"format\": \"sonosthesia-xas-selection\", \"version\": 1, \"keep\": [\"no.such\"], \"musicalTime\": false}",
+   "message": "Nothing is selected."
+  }
+ ],
+ "overwrite": "The export would overwrite the file on view. Choose another name."
+}

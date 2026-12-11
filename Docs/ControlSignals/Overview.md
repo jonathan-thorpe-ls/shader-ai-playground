@@ -295,6 +295,13 @@ Control Signals phases are numbered independently from Reactive Geometry.
    results in its section 20. Signals are picked by typing their names,
    because Graph Toolkit options cannot list an asset's contents (spike
    S5 failed), and no player build has been made yet.
+8. [Phase 8 — XAS Subset Files](Phase8-XasSubsetFiles.md): reading the
+   lighter files the audio pipeline and its viewers are to write, which
+   hold chosen signals only, and writing the selection of what the
+   graphs ask for so that such a file can be made. Implemented
+   2026-12-11; results in its section 11.
+
+Later XAS work, not yet in any phase, is listed in [FUTURE.md](FUTURE.md).
 
 XR and interaction providers, previously planned as Phase 6, moved to the
 [XR Interaction](../XRInteraction/Overview.md) area on 2026-12-06.
@@ -324,6 +331,8 @@ Phase 5: Typed kind/value graph, source contract, control-curve track
 Phase 6: Authoring usability (channels, XAS previews, graph layout)
     |
 Phase 7: XAS v2 reader, graph-driven requests, time-aware signals
+    |
+Phase 8: XAS subset files, selections written from the graphs
 ```
 
 The geometry vertical slice in Phase 1 integrates with Reactive Geometry

@@ -498,7 +498,7 @@ editing, with the slot mapping shown in the Inspector and the clip tooltip.
 | §4.1: rest value as one typed field | One row per component, showing a curve field when a curve exists, or a rest value field plus **Add Curve** when not | Curves cannot be named in the Curves view (S2), so they are edited here |
 | §4.3: curves are needed for the Curves view to list a channel | The Curves view lists every slot anyway (S2). Flat curves are still created so that a new channel plays and keys at its rest value | — |
 | §6: values scaled by `gain` | The preview normalises each stream to the file's own min..max (dB for RMS and bands) and ignores clip gain | The preview shows the shape of the analysis itself, which is what authors place clips and curves against |
-| §5.4: progress bar for long scans | Not built. A scan reads the whole file once, when the asset is inspected and stale or on **Rescan** | Not needed at the current fixture sizes; revisit for long files |
+| §5.4: progress bar for long scans | Not built. A scan reads the whole file once, when the asset is inspected and stale or on **Rescan** | Not needed at the current fixture sizes; see [FUTURE.md](FUTURE.md) |
 
 ### 14.3 Measurements
 

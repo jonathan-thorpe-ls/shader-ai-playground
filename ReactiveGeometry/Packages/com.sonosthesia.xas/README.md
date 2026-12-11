@@ -95,6 +95,26 @@ fixture and an expected-values file; both are in `Tests/EditMode/Fixtures`
 and `Xas2ConformanceTests` compares the reader with them. Regenerate both
 together when the specification changes.
 
+### Subsets
+
+A subset is a version 2 file written from a full analysis that holds some
+of its signals only (specification section 9). The pipeline's
+`sonosthesia-audio subset` and its viewers write them; this reader opens
+one as any other file. Stored values are those of the full file, bit for
+bit, so every kept signal answers as before; a signal left out fails as
+an unknown name. Stream ids keep the values they had, so they have gaps:
+the reader looks streams up by id, never by position.
+
+`Xas2Catalogue.Subset` says what a file is a subset of: the full file's
+name, size, descriptor checksum and counts, what was kept, the selection
+applied and the tool. It is null for a full analysis. A `subset` object
+that lacks a field is read as far as it goes; it never refuses the file.
+
+`Tests/EditMode/Fixtures/export` is a copy of the pipeline's
+`fixtures/export`: `subset.xas`, made from `conformance.xas` with
+`selection.xsel.json`, and `export.expected.json`. `Xas2SubsetTests` reads
+it. Copy it again whenever `conformance.xas` is regenerated.
+
 ## Scope
 
 Timeline tracks, clips, importers, and assets are intentionally outside this

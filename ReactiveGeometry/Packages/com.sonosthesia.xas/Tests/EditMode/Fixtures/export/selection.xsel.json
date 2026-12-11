@@ -1,0 +1,20 @@
+{
+ "format": "sonosthesia-xas-selection",
+ "version": 1,
+ "keep": [
+  "mix.loudness",
+  "test.*",
+  "timbre.position",
+  "drums.hits",
+  "structure.s*",
+  "baked.crest",
+  "baked.tension.ahead",
+  "no.such.*"
+ ],
+ "drop": [
+  "test.colour",
+  "beat.tempo",
+  "*.nothing"
+ ],
+ "note": "C15 of viewer/spec/conformance.md: a name, patterns, patterns that match nothing, a drop out of a stream otherwise kept and one over musical time, baked signals kept without their sources; musicalTime left to its default"
+}
