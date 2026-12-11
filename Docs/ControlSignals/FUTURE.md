@@ -25,13 +25,14 @@ Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
 | --- | --- |
 | **Timeline markers generated from sections and cues**, and aligning an XAS clip with its audio clip | Phase 7 §19 |
 | **A node created from a baked stream's recipe** | Phase 7 §19 |
+| **Preset nodes shaped like the music**, with dropdowns in place of typed names: Drums (class), Stem, Bands, Structure, Harmony, Mood, Notes, Accents, Bar Clock. Each is built on the existing requests | Phase 9 §1 (gap 2), left out of that phase by the owner on 2026-12-11 |
 | **A progress bar for long version 1 scans.** A scan reads the whole file once, when the asset is inspected and stale or on *Rescan*; not needed at current fixture sizes | Phase 6 §14.2 |
 
 ## 3. Consumers
 
 | Item | From |
 | --- | --- |
-| **Text consumers:** a lyrics component fed from `vocals.lines` and `vocals.words`, outside the graph | Phase 7 §4, §19 |
+| **Word-by-word lyrics:** highlighting `vocals.words` inside a line. Showing labels as text, lines of lyrics included, is planned in [Phase 9](Phase9-XasTextConsumersAndDemos.md) §5 | Phase 7 §4, §19; Phase 9 §12 |
 
 ## 4. Format versions and other engines
 
