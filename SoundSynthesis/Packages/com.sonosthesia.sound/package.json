@@ -1,0 +1,15 @@
+{
+  "name": "com.sonosthesia.sound",
+  "version": "0.1.0",
+  "displayName": "Sonosthesia Sound",
+  "description": "Sound synthesis engine: DSP primitives, engine and Unity hosts.",
+  "unity": "6000.7",
+  "license": "MIT",
+  "author": {
+    "name": "Jonathan Thorpe"
+  },
+  "dependencies": {
+    "com.unity.burst": "2.0.0",
+    "com.unity.collections": "6.7.0"
+  }
+}

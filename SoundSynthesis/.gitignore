@@ -1,0 +1,43 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+UIElementsSchema/
+sysinfo.txt
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+crashlytics-build.properties
+
+# IDE generated
+/.vs/
+/.idea/
+/.vscode/
+/*.csproj
+/*.sln*
+/*.suo
+/*.user
+/*.userprefs
+/*.pidb
+/*.booproj
+/*.unityproj
+.vsconfig
+
+# Native comparison builds (sources are tracked, build output is not)
+/Native/build/
+/Native/**/x64/
+/Native/**/*.obj
+/Assets/Plugins/x86_64/SoundProbeNative*.dll
+/Assets/Plugins/x86_64/SoundProbeNative*.dll.meta
+
+# OS generated
+.DS_Store*
+._*
+ehthumbs.db
+[Tt]humbs.db

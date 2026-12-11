@@ -1,0 +1,14 @@
+{
+    "name": "Sonosthesia.Sound.Dsp",
+    "rootNamespace": "Sonosthesia.Sound.Dsp",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
