@@ -142,6 +142,100 @@ namespace Sonosthesia.Signals
         }
     }
 
+    /// <summary>Where a route group finds its objects.</summary>
+    public enum ControlRouteGroupTargets
+    {
+        /// <summary>The direct children of a parent, in sibling order, that have the slot.</summary>
+        Children = 0,
+        /// <summary>The objects of a list, in order.</summary>
+        List = 1
+    }
+
+    /// <summary>
+    /// Many routes in one entry (Phase 10): the outputs that fit a name with
+    /// <c>{i}</c> go, in order, to the objects of a parent or a list, to one
+    /// slot on each. Resolved into ordinary route writers at setup.
+    /// </summary>
+    [Serializable]
+    public sealed class ControlRouteGroup
+    {
+        [SerializeField] private bool enabled = true;
+        [SerializeField] private string output;
+        [SerializeField] private string lanes;
+        [SerializeField] private ControlRouteGroupTargets targets;
+        [SerializeField] private Transform parent;
+        [SerializeField] private UnityEngine.Object[] list = Array.Empty<UnityEngine.Object>();
+        [SerializeField] private string slot;
+
+        public ControlRouteGroup()
+        {
+        }
+
+        /// <summary>A group over the children of <paramref name="parent"/>.</summary>
+        public ControlRouteGroup(string output, Transform parent, string slot, string lanes = null)
+        {
+            this.output = output;
+            this.parent = parent;
+            this.slot = slot;
+            this.lanes = lanes;
+            targets = ControlRouteGroupTargets.Children;
+        }
+
+        /// <summary>A group over the objects of <paramref name="list"/>.</summary>
+        public ControlRouteGroup(string output, UnityEngine.Object[] list, string slot, string lanes = null)
+        {
+            this.output = output;
+            this.list = list ?? Array.Empty<UnityEngine.Object>();
+            this.slot = slot;
+            this.lanes = lanes;
+            targets = ControlRouteGroupTargets.List;
+        }
+
+        public bool Enabled
+        {
+            get => enabled;
+            set => enabled = value;
+        }
+
+        /// <summary>The output names, with <c>{i}</c> where each lane's key goes: spectrum.{i}.height.</summary>
+        public string Output
+        {
+            get => output;
+            set => output = value;
+        }
+
+        /// <summary>A lane set naming the outputs, or empty for every output that fits <see cref="Output"/>.</summary>
+        public string Lanes
+        {
+            get => lanes;
+            set => lanes = value;
+        }
+
+        public ControlRouteGroupTargets Targets
+        {
+            get => targets;
+            set => targets = value;
+        }
+
+        public Transform Parent
+        {
+            get => parent;
+            set => parent = value;
+        }
+
+        public UnityEngine.Object[] List
+        {
+            get => list;
+            set => list = value ?? Array.Empty<UnityEngine.Object>();
+        }
+
+        public string Slot
+        {
+            get => slot;
+            set => slot = value;
+        }
+    }
+
     /// <summary>
     /// Helper for slot components: a fixed table of named slots, hashed once.
     /// </summary>

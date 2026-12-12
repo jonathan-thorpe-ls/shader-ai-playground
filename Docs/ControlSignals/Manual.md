@@ -90,6 +90,9 @@ The demo builders in §10 generate complete scenes like this one.
     name (§6.2).
   - Several Input nodes with the same name are the same input; they must
     agree on kind, type and combine.
+  - *Lanes* (empty by default) makes one Input node stand for several
+    inputs on one wire: *Name* `band.{i}` with *Lanes* `0..7` reads
+    `band.0` to `band.7` (§3.7).
 - **XAS** nodes (*XAS > Continuous*, *XAS > Peaks*) are ready-made inputs
   with the right names and types, for XAS version 1 files.
 - **XAS 2** nodes (*XAS 2*) read XAS version 2 files (§5.2). A node can
@@ -97,7 +100,8 @@ The demo builders in §10 generate complete scenes like this one.
   unconnected output costs nothing. Two nodes with the same settings share
   one input.
 - **Output** (*Signals > Outputs > Output*): set *Name*, *Kind* and *Type*.
-  Routes refer to outputs by name. Output names must be unique.
+  Routes refer to outputs by name. Output names must be unique. With `{i}`
+  in *Name*, the node makes one output per lane of its wire (§3.7).
 - **Graph variables** (the Blackboard) also work as continuous inputs, named
   after the variable.
 
@@ -162,6 +166,70 @@ description.
 Nodes with a text field that names a signal (Input, Output and the XAS 2
 nodes) are twice as wide as the others, so that names such as
 `structure.sections` can be read in full.
+
+### 3.7 Lanes: one wire, many signals
+
+A wire can carry several signals of the same kind and type, called
+**lanes**: the 24 bands of a spectrum, the loudness of every stem, a
+punch per drum class. Each lane has a **key** (`0`, `1`, ... or `kick`,
+`snare`, ...). Every node after the wire runs once per lane, and an
+Output with `{i}` in its name publishes one output per lane. A chain
+written once replaces 24 hand-made copies of it.
+
+**Lane sets.** Wherever lanes are named, the text is a *lane set*:
+
+| Form | Text | Keys |
+| --- | --- | --- |
+| Range | `0..23` | 0 to 23, both included |
+| Range with a step | `0..22:2` | every second number |
+| List | `kick, snare, hat` | the items |
+
+At most 64 lanes; a key cannot appear twice; lanes do not nest.
+
+**Where lanes come from.**
+
+| Node | How |
+| --- | --- |
+| Input | *Name* `band.{i}`, *Lanes* `0..7` |
+| Any XAS 2 node | *Lanes*, with `{i}` in a text option: *Signal* `{i}.loudness`, *Lanes* `bass, drums, melody` (§4, *XAS 2*) |
+| XAS Elements | *Outputs* Lanes: one wire of *Count* elements, up to 64 |
+| Lanes | several single wires, one per port, for signals whose names follow no pattern |
+| Lane Numbers, Lane Switch, Lane Dispatch | a number, a switched value or events per lane (§4, *Lanes*) |
+
+**What runs per lane.** A node runs as many lanes as the widest wire
+into it. A wire with one lane is shared by every lane: a Remap of 24
+bands can take one *Out Max* typed into the port or one shared signal.
+A wire with another count is an error. The keys come from the first
+connected input, in port order, that has the most lanes. Each lane is a
+full copy of the node, so nodes with memory (Smooth, Envelope, ...) keep
+one state per lane, and a node with a *Seed* gets *Seed* + lane
+position, so random lanes do not move together.
+
+**Names.** `{i}` in an Output's *Name* is replaced by each lane's key:
+`spectrum.{i}.height` gives `spectrum.0.height` to `spectrum.23.height`.
+`{i:00}` formats a numeric key (`band.05`). An Output with its own
+*Lanes* names its outputs from that list instead; fed one lane, it
+publishes that lane under every name.
+
+**Seeing lanes.** After a save, an output port that carries more than
+one lane shows it after its name: `Out ×24`. Lanes cost what the copies
+would cost: the compiler expands them when the graph is imported, and
+the operation limit (§12) counts the expanded graph.
+
+**Back to one wire.** *Lane* picks one lane, *Split Lanes* gives each
+lane a port, *Reduce Lanes* combines them (sum, mean, minimum or
+maximum), *Lane Select* picks one by a signal, and *Lane Merge* puts the
+events of every lane on one wire.
+
+| Message | Fix |
+| --- | --- |
+| *Remap: input 'Out Max' carries 12 lanes, but the node runs 24 (from 'In')* | give both wires the same lanes, or feed one lane |
+| *Output 'height' receives 24 lanes. Put {i} in its name, or reduce the lanes to one.* | name it `height.{i}`, or add Reduce Lanes |
+| *Output 'x' has {i} in its name, but its wire carries one lane with no key* | feed it lanes, or give the Output a *Lanes* list |
+| *Lanes '0..': write a range (0..23) or a list (kick, snare, hat)* | fix the lane set |
+
+Route groups (§6.4) send every lane of an output to the objects of a
+row in one entry.
 
 ## 4. Node reference
 
@@ -285,6 +353,25 @@ Float, Vector2, Vector3, Rotation (Euler), Color.
 | Dispatch | spreads events over N outputs: round robin, random, or by payload |
 | Event Gate | passes the events of `In` while `Gate` is at or above *Threshold* [0.5]: hits in the peak sections only. The gate is read once per frame. Any value type |
 
+### Lanes (*Signals > Lanes*)
+
+Nodes for wires with several lanes (§3.7). Wiring nodes add nothing to
+the compiled graph.
+
+| Node | Options | Notes |
+| --- | --- | --- |
+| Lanes | *Kind*, *Type*, *Count* [4] (1 to 16), *Keys* (empty: 0 to Count − 1) | `In 0` .. `In N−1` → one wire of lanes. Wiring only |
+| Split Lanes | *Kind*, *Type*, *Count* [4] | one wire of exactly Count lanes → `Out 0` .. `Out N−1`. Wiring only |
+| Lane | *Kind*, *Type*, *Index* [0] | the lane at *Index*. Wiring only |
+| Lane Numbers | *Lanes* [`0..7`], *Value* Key, Index [default] or Fraction | a float per lane: the key as a number, the position from 0, or the position from 0 to 1. Into a port, each lane's number is that port's value and no operation is added |
+| Reduce Lanes | *Type*, *Mode* Sum [default], Mean, Min or Max | every lane into one value |
+| Lane Switch | *Type*, *Lanes* [`0..3`], *Rest* | Switch N with its outputs on one wire: `In` goes to the lane at `Index`, the others rest. Memory |
+| Lane Select | *Type* | Select N with its inputs on one wire: the lane at `Index` |
+| Lane Merge | *Type* | the events of every lane, in time order, on one wire |
+| Lane Dispatch | *Type*, *Lanes* [`0..3`], the options of Dispatch | each event goes to one lane |
+
+The last four are limited to 16 lanes, as the N-port nodes are.
+
 ### XAS (*XAS > Continuous*, *XAS > Peaks*)
 
 | Node | Signal | Kind |
@@ -306,7 +393,7 @@ row has a **Copy** button for the name.
 | --- | --- | --- |
 | XAS Value | *Signal* [`mix.loudness`]; *Mode* Raw, Normalised (0..1 over the signal's range) or Circle (a wrapping signal as a point on the unit circle, Vector2); *Element* for signals with several values per frame; *Offset* (`2 bars` reads ahead, `-0.5 s` behind); *Type* Float, Vector2, Vector3 or Color; *Combine* (use Last for positions) | `Value` |
 | XAS Window | *Signal*; *Width* [`400 ms`]; *Alignment* Centred [default], Trailing or Leading; *Shape* Box, Triangular or Gaussian; *Statistic* Mean, Maximum, Minimum or Slope; *Offset*; *Element*; *Normalised* | `Value`: the signal smoothed over the window. Centred smoothing has no lag, because the file knows what comes next |
-| XAS Elements | *Signal* [`harmony.chroma`]; *First* [0]; *Count* [12] (1 to 16); *Group* [1]; *Mode* Raw or Normalised; *Offset*; *Combine* | `Out 0` to `Out <Count − 1>`: output `k` reads element `First + k × Group`, or with *Group* above 1 the mean of *Group* elements from there. Two nodes with *First* 0 and 12 give 24 spectrum bands; *Count* 8, *Group* 3 gives them as 8 |
+| XAS Elements | *Signal* [`harmony.chroma`]; *First* [0]; *Count* [12] (1 to 16); *Group* [1]; *Mode* Raw or Normalised; *Offset*; *Combine* | `Out 0` to `Out <Count − 1>`: output `k` reads element `First + k × Group`, or with *Group* above 1 the mean of *Group* elements from there. *Count* 8, *Group* 3 gives 24 bands as 8. *Outputs* Ports [default] or Lanes: with Lanes the node has one output, `Out`, carrying *Count* lanes (up to 64) keyed 0 to Count − 1, so one node gives all 24 bands |
 | XAS Events | *Stream* [`drums.hits`] and filter; *Value* (an attribute, for the value outputs and the Trigger payload); *Label Map*; *Unit* for Since and Until; *Lead* for Trigger | `Trigger` (event), `Since` (the previous event), `Until` (the next event), `Previous Value`, `Next Value`, `Count` (events so far), `Active` (the largest value among events sounding now, or 1) |
 | XAS Segment | *Stream* [`structure.sections`] and filter; *Value*; *Label Map*; *Unit* for Elapsed and Remaining; *Lead* for Start and End | `Active` (1 inside a segment), `Progress` (0..1 through it), `Elapsed`, `Remaining`, `Value` (held for the segment), `Next Value`, `Previous Value` (the last segment that started at or before the playhead, held until the next one starts: inside a segment it is the current one, in a gap the one that just ended), `Index`, `Start` and `End` (events) |
 | XAS Glide | *Stream* [`structure.sections`] and filter; *Value* [`intensity`]; *Label Map*; *Length* [`1 beat`]; *Curve* [Ease In Out]; *Placement* Before [default], Centre or After the boundary; *Wrap* [0: none] | `Value`: each record's value, held until the next record starts, gliding from one to the next over *Length* so that the glide ends on the boundary (Before), is centred on it or starts on it (After). Glides are shortened so that two never overlap. With *Wrap* (12 for a chord root, 1 for a hue) the value goes the short way round. `From`, `To` and `Mix` (0 outside a glide) for a category: `From` and `To` into two Select N of colours and `Mix` into Lerp, so that going from section A to C does not pass through the colour of B |
@@ -319,6 +406,24 @@ row has a **Copy** button for the name.
 
 Every XAS 2 node also has *Source* [`xas`]: the namespace of the track that
 answers it (§5.2).
+
+**Lanes.** Every XAS 2 node also has *Lanes*, empty by default. With a
+lane set, `{i}` in any of its text options is replaced by each key, and
+every connected output carries one lane per key (§3.7). Number options
+take no `{i}`. A lane set with no `{i}` anywhere, or `{i}` with *Lanes*
+empty, is an error on the node.
+
+| Wanted | Node | Options |
+| --- | --- | --- |
+| The loudness of every stem | XAS Window | *Signal* `{i}.loudness`, *Lanes* `bass, drums, instruments, melody` |
+| A punch per drum class | XAS Envelope | *Stream* `drums.hits`, *Label* `{i}`, *Lanes* `kick, snare, hat` |
+| A punch per accent level | XAS Envelope | *Stream* `director.accents`, *Minimums* `level={i}`, *Lanes* `1..5` |
+| Onsets per band | XAS Envelope | *Stream* `mix.onsets`, *Channel* `{i}`, *Lanes* `full, low, mid, high` |
+| Unrelated signals | XAS Value | *Signal* `{i}`, *Lanes* `harmony.majorness, harmony.tension` |
+
+Each lane is an ordinary request: the clip's *Requests* list, the
+reference-file warnings (which name the key) and *Save Selection* see
+every lane.
 
 **Durations** are text: seconds (`0.25`, `250 ms`, `2 s`) or musical
 lengths (`1/2 beat`, `4 bars`, `1 phrase`). A musical length follows the
@@ -643,6 +748,7 @@ target's *Problems*. The Inspector also shows the text shown now.
 | Graph | the compiled `.controlgraph` asset |
 | Clock | *Auto* (Timeline when a Timeline drives it, otherwise game time), *Timeline*, *Game*, or *Unscaled* |
 | Routes | list of *Output* → *Target* object → *Slot* name, each with *Enabled* |
+| Route Groups | one entry per row of objects: every lane of an output to its own object (§6.4) |
 
 The *Target* of a route can be the slot component itself or its GameObject;
 the first component on it that provides the slot is used.
@@ -671,6 +777,37 @@ The target Inspector shows, live:
 - **Operations:** activity and counters for Envelope (active and stolen
   voices) and Delay Events nodes.
 - **Rebuild and Reset:** reloads the graph and routes, and clears state.
+  Reordering or adding children in the Hierarchy does not rebuild a
+  target in Edit Mode: press it after changing a route group's objects.
+
+### 6.4 Route groups
+
+A route group sends the outputs of one lane pattern to a row of
+objects, the first output to the first object, and so on:
+
+| Field | Meaning |
+| --- | --- |
+| Enabled | off: the group makes no routes |
+| Output | a name with `{i}`, such as `spectrum.{i}.height` |
+| Lanes | a lane set naming the outputs; empty takes every output of the graph that fits *Output*, in the graph's order (lane order) |
+| Targets | *Children*: the direct children of *Parent* that have the slot, in Hierarchy order. *List*: the objects of the list, in order |
+| Parent / List | the objects, as *Targets* says |
+| Slot | the slot every object receives, such as `transform.scale3` |
+
+Under each group the Inspector shows what it resolved to: *24 of 24
+routes*, with the first and last names. Group routes count with the
+others in the summary. Problems go to *Problems*, and a bad group never
+stops the others:
+
+- *Route group 'spectrum.{i}.height': the graph has no output that
+  fits.*
+- *... 24 outputs and 23 objects under 'Bars'.* The pairs that exist are
+  still made.
+- A pair that fails is reported as a route's failure is, three at most,
+  then *and N more*.
+
+A group resolves when the target rebuilds, into ordinary routes: it
+costs nothing more per frame.
 
 ## 7. Slots
 
@@ -950,7 +1087,7 @@ the file for something it does not have.
 | Display / 4 Mood and Direction | Valence and arousal as a point and where it will be four bars on; tension; accents by level; the climax approaching |
 | Display / 5 Stems and Layers | One column per stem: loudness, grey when silent, brightness, onsets, the number of layers playing |
 | Display / 6 Drums | A pad per drum class, punched by its hits and scaled by velocity, with its count; the pattern, feel and fills; density and rates |
-| Display / 7 Spectrum | The spectrum in 24 bars (two XAS Elements) and in 8 groups; the seven bands; onsets by band; readouts; the loudness of the past and the coming bar |
+| Display / 7 Spectrum | The spectrum in 24 bars and in 8 groups (one XAS Elements each, its elements as lanes); the seven bands; onsets by band; readouts; the loudness of the past and the coming bar |
 | Display / 8 Notes | Bass and lead lanes: pitch as height and hue, note names, the pitch class on twelve keys, voicing, note rate |
 | Physics / 1 Kick Shockwave | Kicks throw a pile of 60 bodies from below, snares lift it, the strongest accents blow it apart |
 | Physics / 2 Wind | Loudness, noisiness and accents as a Wind Zone, turned by the chord; the same wind on particles, cloth flags and hanging bodies |
@@ -963,6 +1100,49 @@ the file for something it does not have.
 The display scenes scrub in Edit Mode and show the same picture as when
 playing, except where a caption names a node with memory. The physics
 scenes move only in Play Mode (§8).
+
+**Hierarchy.** Since Phase 10 each scene has one root, named after the
+scene, with three groups:
+
+- *Stage*: the camera (with the scene's Audio Listener), the light, the
+  floor, the title and the caption;
+- *Playback*: the Control Signal Target and the Timeline;
+- *Content*: one group per family of elements (*Spectrum*, *Stems*,
+  *Drums*, ...). A row of elements driven by one lane pattern has a
+  group of its own (*Bars*, *Lamps*, ...) that a route group targets,
+  and a family's static labels go in its *Labels*.
+
+Groups sit at the origin, so nothing moves in the world. The graphs use
+lanes wherever a row repeats one chain (§3.7), and the targets use
+route groups for every such row (§6.4).
+
+**Showcase View.** The root holds a *Showcase View*. Played on its own,
+a scene starts its director from the view (the director does not play on
+awake) and behaves as before. Loaded by the showcase below, the view
+hands its camera and sound to the showcase and follows its music.
+
+### Phase 10: the showcase
+
+*Phase 10 > Create Showcase Scene* writes
+`Assets/TestScenes/ControlSignalsPhase10/Showcase.unity`, a master
+scene that plays the demo track's music once, looping, and shows the
+fifteen track scenes one at a time (not *0 Fixture Showcase*, which
+plays another file). Import the demo track and run *Phase 9 > Create
+All* first.
+
+- **Panel** at the bottom: a list of the views (*Display · Structure*,
+  ...), *Previous* and *Next* (also the left and right arrow keys), and
+  the music's time.
+- **Changing view** fades to the background colour, unloads the old
+  scene, loads the new one, and fades back, in about a second (the fades
+  take 0.25 s out and 0.35 s in). The music never stops; the new view
+  starts at the music's time and follows it.
+- One view is loaded at a time, so the physics scenes never share the
+  world's gravity or wind.
+
+*Add Showcase Scenes To Build Settings* adds the master scene and its
+views to the Build Settings, for a player build (not verified). In the
+Editor nothing needs to be in the Build Settings.
 
 ## 11. Troubleshooting
 
@@ -991,6 +1171,12 @@ scenes move only in Play Mode (§8).
 | Bodies, cloth or particle bursts do nothing while scrubbing | expected: physics slots act in Play Mode only (§8) |
 | A Control Force Field leaves some bodies alone | they lack a collider or a Rigidbody, are outside *Radius*, or there are more than *Maximum Bodies* in range (a warning in the Console says so) |
 | An emission colour does not show | the material's emission keyword is off; Material Property Control Slot writes `_EmissionColor` but cannot turn emission on |
+| *input 'X' carries 12 lanes, but the node runs 24* | two wires with different lanes meet; see §3.7 |
+| *Output 'x' receives N lanes* | put `{i}` in its name, or add Reduce Lanes (§3.7) |
+| A route group makes fewer routes than outputs | *Problems* says *N outputs and M objects*: with *Children*, only children that have the slot count; after changing the children press *Rebuild and Reset* |
+| A route group drives the objects in the wrong order | *Children* follows the Hierarchy order; reorder the children or use *List* |
+| A Phase 9 scene opened on its own does not play | its root lacks a *Showcase View*, which starts the director: run *Phase 9 > Create All* again |
+| The showcase logs *has no Showcase View on its root* | the Phase 9 scenes predate Phase 10: run *Phase 9 > Create All*, then *Create Showcase Scene* |
 
 ## 12. Limits
 
@@ -1005,7 +1191,9 @@ scenes move only in Play Mode (§8).
 | Queued events per XAS 2 track between evaluations | 16 per connected event output, at least 64 and at most 1024; the per-port limit above still applies |
 | Curve node samples | 64, taken when the graph is saved |
 | Grid Trigger steps per frame | 8 by default, up to 256 |
-| Operations per graph | 4096 |
-| XAS Elements outputs per node | 16; use two nodes for more (the Spectrum demo has 24 bars) |
+| Operations per graph | 4096, counted after lanes are expanded |
+| Lanes per wire | 64; lanes do not nest |
+| Lanes on Lane Switch, Lane Select, Lane Merge, Lane Dispatch | 16 |
+| XAS Elements outputs per node | 16 as ports, 64 as lanes |
 | Text Value Control Slot arguments | 4 (`{0}` to `{3}`) |
 | Bodies a Control Force Field acts on | *Maximum Bodies*, 64 by default |

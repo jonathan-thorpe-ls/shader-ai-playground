@@ -1,0 +1,55 @@
+/* The master scene's panel (plan §9.4). The fade is the scenes' background colour (Phase 9 kit). */
+
+.showcase {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.showcase-fade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(18, 19, 23);
+}
+
+.showcase-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 24px;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+}
+
+.showcase-button {
+    min-width: 110px;
+    height: 40px;
+    font-size: 18px;
+    margin-left: 6px;
+    margin-right: 6px;
+}
+
+.showcase-views {
+    width: 420px;
+    font-size: 18px;
+    margin-left: 6px;
+    margin-right: 6px;
+}
+
+.showcase-views > .unity-base-popup-field__input {
+    height: 40px;
+}
+
+.showcase-time {
+    min-width: 140px;
+    font-size: 20px;
+    color: rgb(235, 235, 242);
+    -unity-text-align: middle-center;
+    margin-left: 12px;
+}

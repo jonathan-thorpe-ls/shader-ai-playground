@@ -6,7 +6,8 @@ lists. When an item is taken up, it moves into a phase plan and leaves
 this file.
 
 Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
-§17, and updated after Phases 8 and 9 were built the same day.
+§17, and updated after Phases 8 and 9 were built the same day and after
+Phase 10 (lanes and the showcase) on 2026-12-12.
 
 ## 1. Reading and playing
 
@@ -14,7 +15,7 @@ Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
 | --- | --- | --- |
 | **Decode long files in chunks.** Today a bound stream is decoded whole on first use and kept, with no chunk cache | Phase 7 §4, §19; `Design.md` §17 | Matters for very long files only |
 | **Lookahead across clips on one track.** A request sees only the part of the file its clip plays, so near the end of a song `until` reports the track length | Phase 7 §4, §8.7, §19; `Design.md` §17 | |
-| **Wide values as graph types.** `mix.spectrum` and `harmony.chroma` are read one element at a time; pass them as a texture or buffer slot | Phase 7 §4, §19 | |
+| **Wide values as graph types.** `mix.spectrum` and `harmony.chroma` are read one element at a time; pass them as a texture or buffer slot | Phase 7 §4, §19 | Phase 10 added lanes, which carry up to 64 elements as separate signals and stop there. [Phase 10](Phase10-SignalLanesAndShowcaseScene.md) §12 names where the two join: a slot that takes every lane of an output as one buffer, then a request that fills a buffer directly for wider signals |
 | **Pre-roll for stateful nodes after a seek.** Delay and filters restart on seeks | Phase 7 §19; `Design.md` §17 | Not specific to XAS |
 | **Event durations in the version 1 `Envelope`.** Durations show only through `.active` | `Design.md` §17 | Version 1 track |
 | **XAS clip preview cost.** With dense peaks a preview costs about 0.26 ms, above the 0.2 ms target | `Design.md` §17 | Version 1 preview |
@@ -28,6 +29,16 @@ Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
 | **Preset nodes shaped like the music**, with dropdowns in place of typed names: Drums (class), Stem, Bands, Structure, Harmony, Mood, Notes, Accents, Bar Clock. Each is built on the existing requests | Phase 9 §1 (gap 2), left out of that phase by the owner on 2026-12-11 |
 | **A progress bar for long version 1 scans.** A scan reads the whole file once, when the asset is inspected and stale or on *Rescan*; not needed at current fixture sizes | Phase 6 §14.2 |
 
+### Lanes (after Phase 10)
+
+| Item | From |
+| --- | --- |
+| **A runtime loop over lanes**: one operation run over N adjacent registers, instead of N copies. The builder knows the lanes, so no graph changes. Measure first: the largest Phase 9 graph costs well under a millisecond | Phase 10 §12 |
+| **Nested lanes** (stems × pitch classes on one wire). D8 uses one wire per stem | Phase 10 §12 |
+| **More than 16 lanes on the gathered nodes** (Lane Switch, Lane Select, Lane Merge, Lane Dispatch), by raising `MaximumPortCount` | Phase 10 §12 |
+| **Lanes on the XAS version 1 preset nodes and on Control Curve channels.** A curve channel can already be read with an Input node and a lane set | Phase 10 §12 |
+| **Lane sets as editable lists** in the node, if a Graph Toolkit version offers a list option whose items survive save and reload (spike G1 could not be checked from the command line) | Phase 10 §5.2, §16 |
+
 ## 3. Consumers
 
 | Item | From |
@@ -38,6 +49,13 @@ Collected on 2026-12-11 from Phases 1, 6, 7 and 8 and from `Design.md`
 | **Impulses at their time within the frame.** Physics slots apply events at the next physics step | Phase 9 §12 |
 | **`glide`, `span` and `map.*` in the pipeline's specification**, with conformance cases, if a second reader needs them | Phase 9 §15, §16 row 5 |
 | **A committed subset of a demo track** (no audio), so the Phase 9 scenes build and test on any machine. Changes the rule that real tracks stay out of git: the owner's call | Phase 9 §16 row 1 |
+
+## 3a. The showcase (after Phase 10)
+
+| Item | From |
+| --- | --- |
+| **A player build of the showcase.** The loading code has a player path (`SceneManager`, the scenes from *Add Showcase Scenes To Build Settings*); it has never run | Phase 10 §12, §15 row 4 |
+| **D0 in the showcase**, by pausing the music while it shows; a cross-dissolve between views; thumbnails; a transport (pause, seek) in the panel | Phase 10 §12 |
 
 ## 4. Format versions and other engines
 

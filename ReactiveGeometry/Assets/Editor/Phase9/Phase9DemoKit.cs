@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Sonosthesia.ControlSignals.Showcase;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Xas;
@@ -54,6 +55,11 @@ namespace Sonosthesia.Editor
         public const string EmptyLabel = "—";
 
         public static readonly Color Ink = new(0.92f, 0.92f, 0.95f, 1f);
+        /// <summary>The scenes' background; the showcase's fade has the same colour (Showcase.uss).</summary>
+        public static readonly Color Background = new(0.07f, 0.075f, 0.09f, 1f);
+        public static readonly Vector3 CameraPosition = new(0, 3.3f, -16f);
+        public static readonly Vector3 CameraLookAt = new(0, 2.6f, 0);
+        public const float FieldOfView = 40f;
         public static readonly Color Dim = new(0.6f, 0.62f, 0.7f, 1f);
 
         private readonly List<ControlRoute> _routes = new();
@@ -72,8 +78,11 @@ namespace Sonosthesia.Editor
         public string GraphPath => $"{_folder}/{_name}.controlgraph";
         public string ScenePath => $"{_folder}/{_name}.unity";
 
-        private Phase9DemoKit(string folder, string name, Scene scene, Xas2Analysis analysis, ControlSignalTarget target, PlayableDirector director)
+        private Phase9DemoKit(string folder, string name, Scene scene, Xas2Analysis analysis, ControlSignalTarget target, PlayableDirector director,
+            Transform root, Transform content)
         {
+            _root = root;
+            _content = content;
             _folder = folder;
             _name = name;
             _scene = scene;
@@ -97,7 +106,7 @@ namespace Sonosthesia.Editor
             Vector3? camera = null, Vector3? lookAt = null, float floorWidth = 21f)
         {
             EnsureFolder(folder);
-            Scene scene = NewScene(camera ?? new Vector3(0, 3.3f, -16f), lookAt ?? new Vector3(0, 2.6f, 0));
+            Scene scene = NewScene(camera ?? CameraPosition, lookAt ?? CameraLookAt);
             // Assets are loaded after the scene exists: creating a scene unloads what nothing refers to.
             (Xas2Analysis analysis, TimelineAsset timeline, AudioClip audio) = assets();
 
@@ -105,8 +114,8 @@ namespace Sonosthesia.Editor
             if (view != null)
             {
                 view.clearFlags = CameraClearFlags.SolidColor;
-                view.backgroundColor = new Color(0.07f, 0.075f, 0.09f, 1f);
-                view.fieldOfView = 40f;
+                view.backgroundColor = Background;
+                view.fieldOfView = FieldOfView;
             }
             GameObject floor = Primitive(PrimitiveType.Cube, "Floor", new Vector3(0, -0.1f, 2.5f));
             floor.transform.localScale = new Vector3(floorWidth, 0.2f, 7f);
@@ -116,10 +125,15 @@ namespace Sonosthesia.Editor
             heading.fontStyle = FontStyles.Bold;
             NewLabel(caption, new Vector3(0, 5.9f, 2f), 0.36f, Dim, "Caption", width: 20f);
 
+            // Spike A1: the Phase 9 scenes had no AudioListener, so they were silent in Play Mode.
+            if (view != null && view.GetComponent<AudioListener>() == null)
+                view.gameObject.AddComponent<AudioListener>();
+
             ControlSignalTarget target = new GameObject("Control Target").AddComponent<ControlSignalTarget>();
             PlayableDirector director = new GameObject("Timeline").AddComponent<PlayableDirector>();
             director.playableAsset = timeline;
-            director.playOnAwake = true;
+            // Plan §9.2: the scene's Showcase View starts the director, on its own or in the master scene.
+            director.playOnAwake = false;
             director.extrapolationMode = DirectorWrapMode.Loop;
             // Spike K3: the audio clock keeps sound and signals in step.
             director.timeUpdateMode = audio != null ? DirectorUpdateMode.DSPClock : DirectorUpdateMode.GameTime;
@@ -136,8 +150,128 @@ namespace Sonosthesia.Editor
                 else if (output.sourceObject is TrackAsset)
                     director.SetGenericBinding(output.sourceObject, target);
             }
-            return new Phase9DemoKit(folder, name, scene, analysis, target, director);
+
+            // Plan §8.1: one root named after the scene, with Stage, Playback and Content.
+            var root = new GameObject(name).transform;
+            Transform stage = NewGroup(root, StageGroup);
+            Transform playback = NewGroup(root, PlaybackGroup);
+            Transform content = NewGroup(root, ContentGroup);
+            foreach (GameObject go in scene.GetRootGameObjects())
+            {
+                if (go.transform == root)
+                    continue;
+                bool playing = go == target.gameObject || go == director.gameObject;
+                go.transform.SetParent(playing ? playback : stage, true);
+            }
+            root.gameObject.AddComponent<ShowcaseView>().Configure(director, target, source, view, stage);
+            return new Phase9DemoKit(folder, name, scene, analysis, target, director, root, content);
         }
+
+        // ---- Hierarchy (plan §8.1) ------------------------------------------
+
+        public const string StageGroup = "Stage";
+        public const string PlaybackGroup = "Playback";
+        public const string ContentGroup = "Content";
+        public const string LabelsGroup = "Labels";
+
+        private readonly Transform _root;
+        private readonly Transform _content;
+        private readonly Stack<Transform> _groups = new();
+
+        /// <summary>The scene's one root.</summary>
+        public Transform RootObject => _root;
+
+        /// <summary>The group the kit puts new objects in now: the innermost open <see cref="Group"/>, or Content.</summary>
+        public Transform CurrentGroup => _groups.Count > 0 ? _groups.Peek() : _content;
+
+        private static Transform NewGroup(Transform parent, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            return go.transform;
+        }
+
+        /// <summary>The child of <paramref name="parent"/> named <paramref name="name"/>, made if missing.</summary>
+        private static Transform Child(Transform parent, string name)
+        {
+            Transform found = parent.Find(name);
+            return found != null ? found : NewGroup(parent, name);
+        }
+
+        /// <summary>
+        /// A group under the current one (Content outside any scope). Every object made at the scene's root
+        /// while the scope is open becomes a child of the group when it closes; static labels go in the
+        /// group's <c>Labels</c>. Scopes nest, and a name already open under the same parent is reused.
+        /// Groups sit at the origin with an identity transform, so nothing moves in the world. With
+        /// <paramref name="underContent"/>, the group is a child of Content wherever the scope opens: the
+        /// physics scenes gather their walls, bodies and fields that way from inside any family.
+        /// </summary>
+        public IDisposable Group(string name, bool underContent = false)
+        {
+            Transform parent = underContent ? _content : CurrentGroup;
+            bool existed = parent.Find(name) != null;
+            Transform group = Child(parent, name);
+            var before = new HashSet<GameObject>(_scene.GetRootGameObjects());
+            _groups.Push(group);
+            return new GroupScope(this, group, before, existed);
+        }
+
+        private sealed class GroupScope : IDisposable
+        {
+            private readonly Phase9DemoKit _kit;
+            private readonly Transform _group;
+            private readonly HashSet<GameObject> _before;
+            private readonly bool _existed;
+            private bool _closed;
+
+            public GroupScope(Phase9DemoKit kit, Transform group, HashSet<GameObject> before, bool existed)
+            {
+                _kit = kit;
+                _group = group;
+                _before = before;
+                _existed = existed;
+            }
+
+            public void Dispose()
+            {
+                if (_closed)
+                    return;
+                _closed = true;
+                if (_kit._groups.Count == 0 || _kit._groups.Peek() != _group)
+                    throw new InvalidOperationException($"Group '{_group.name}' closed out of order.");
+                _kit._groups.Pop();
+                // The same group may still be open further out (a name reused from inside itself).
+                if (_kit._groups.Contains(_group))
+                    return;
+                _kit.Sweep(_group, _before);
+                // A family the track lacks leaves no empty group behind.
+                if (!_existed && _group.childCount == 0)
+                    Object.DestroyImmediate(_group.gameObject);
+            }
+        }
+
+        /// <summary>Moves every root not in <paramref name="before"/> (all but the scene's root when null) into <paramref name="group"/>.</summary>
+        private void Sweep(Transform group, HashSet<GameObject> before)
+        {
+            foreach (GameObject go in _scene.GetRootGameObjects())
+            {
+                if (go.transform == _root || (before != null && before.Contains(go)))
+                    continue;
+                Transform parent = IsStaticLabel(go) && group.name != LabelsGroup ? Child(group, LabelsGroup) : group;
+                go.transform.SetParent(parent, true);
+            }
+            // The labels of a family come after its elements.
+            Transform labels = group.Find(LabelsGroup);
+            if (labels != null)
+                labels.SetAsLastSibling();
+        }
+
+        /// <summary>A label nothing writes to: a TextMeshPro and no other behaviour.</summary>
+        private static bool IsStaticLabel(GameObject go) =>
+            go.GetComponent<TextMeshPro>() != null && go.GetComponents<MonoBehaviour>().All(component => component is TMP_Text);
 
         /// <summary>The shared Timeline of the demo track: an XAS 2 track with one clip of the whole analysis, and its audio.</summary>
         public static (Xas2Analysis, TimelineAsset, AudioClip) DemoTrack()
@@ -448,7 +582,15 @@ namespace Sonosthesia.Editor
         public TransformControlSlot Bar(string name, Vector3 position, Color colour, INode node, string port,
             float maxHeight = 3f, float inMin = 0f, float inMax = 1f, bool memory = false, float width = 0.6f, bool label = true)
         {
-            // A pivot at the foot, scaled on Y: the column grows upwards from the floor.
+            TransformControlSlot slot = BarObject(name, position, colour, width, label);
+            Route(Out(Height(node, port, maxHeight, inMin, inMax), "Out", Slug(name) + ".height", type: ControlValueTypeOption.Vector3,
+                memory: memory), slot, TransformControlSlot.AxisScaleSlot);
+            return slot;
+        }
+
+        /// <summary>A bar's object: a pivot at the foot, scaled on Y, so the column grows upwards from the floor.</summary>
+        private TransformControlSlot BarObject(string name, Vector3 position, Color colour, float width, bool label)
+        {
             var pivot = new GameObject(name);
             pivot.transform.position = position;
             GameObject cube = Primitive(PrimitiveType.Cube, name + " Column", position);
@@ -458,6 +600,14 @@ namespace Sonosthesia.Editor
             cube.GetComponent<MeshRenderer>().sharedMaterial = Material(_folder, _name, name, colour);
             TransformControlSlot slot = pivot.AddComponent<TransformControlSlot>();
             slot.Configure(pivot.transform);
+            if (label)
+                Label(name, new Vector3(position.x, -0.3f, -1.4f), 0.22f, width: Mathf.Max(2f, width * 2f, name.Length * 0.14f));
+            return slot;
+        }
+
+        /// <summary>A bar's chain: the value clamped to in min..in max, onto a height, as an axis scale (1, h, 1).</summary>
+        private ComposeNode Height(INode node, string port, float maxHeight, float inMin, float inMax)
+        {
             var clamp = Node<ClampNode>(ControlOpNode.TypeOption, ControlValueTypeOption.Float);
             Wire(node, port, clamp, "In");
             SetPort(clamp, "Min", inMin);
@@ -467,11 +617,7 @@ namespace Sonosthesia.Editor
             SetPort(compose, "X", 1f);
             Wire(height, "Out", compose, "Y");
             SetPort(compose, "Z", 1f);
-            Route(Out(compose, "Out", Slug(name) + ".height", type: ControlValueTypeOption.Vector3, memory: memory), slot,
-                TransformControlSlot.AxisScaleSlot);
-            if (label)
-                Label(name, new Vector3(position.x, -0.3f, -1.4f), 0.22f, width: Mathf.Max(2f, width * 2f, name.Length * 0.14f));
-            return slot;
+            return compose;
         }
 
         /// <summary>A horizontal bar from the left that follows a 0..1 value.</summary>
@@ -504,13 +650,22 @@ namespace Sonosthesia.Editor
         public MaterialPropertyControlSlot Lamp(string name, Vector3 position, Color colour, INode node, string port,
             float size = 0.6f, float gain = 3f, bool memory = false, bool label = true)
         {
+            MaterialPropertyControlSlot slot = LampObject(name, position, colour, size, gain, label);
+            Route(Out(Glow(colour, node, port), "Color", Slug(name) + ".glow", type: ControlValueTypeOption.Color, memory: memory),
+                slot, LampSlot);
+            return slot;
+        }
+
+        private const string LampSlot = MaterialPropertyControlSlot.Prefix + "emission";
+
+        /// <summary>A lamp's object: a sphere whose emission a colour output sets.</summary>
+        private MaterialPropertyControlSlot LampObject(string name, Vector3 position, Color colour, float size, float gain, bool label)
+        {
             GameObject sphere = Primitive(PrimitiveType.Sphere, name, position, size);
             MeshRenderer renderer = sphere.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = Material(_folder, _name, name, colour * 0.25f, emissive: true);
             MaterialPropertyControlSlot slot = sphere.AddComponent<MaterialPropertyControlSlot>();
             slot.Configure(renderer, new MaterialPropertyEntry("emission", "_EmissionColor", MaterialPropertyKind.Color, gain));
-            Route(Out(Glow(colour, node, port), "Color", Slug(name) + ".glow", type: ControlValueTypeOption.Color, memory: memory),
-                slot, MaterialPropertyControlSlot.Prefix + "emission");
             if (label)
                 Label(name, position + new Vector3(0, -size * 0.5f - 0.3f, -0.4f), 0.22f, width: 2.6f);
             return slot;
@@ -598,14 +753,22 @@ namespace Sonosthesia.Editor
         public string DriveColour(GameObject go, INode node, string port, string name, bool emissive = false, float gain = 1f,
             bool memory = false)
         {
-            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
+            MaterialPropertyControlSlot slot = Colourable(go, go.GetComponent<MeshRenderer>(), emissive, gain);
+            string output = Out(node, port, name, type: ControlValueTypeOption.Color, memory: memory);
+            Route(output, slot, ColourSlot);
+            return output;
+        }
+
+        private const string ColourSlot = MaterialPropertyControlSlot.Prefix + "color";
+
+        /// <summary>A material property slot on <paramref name="go"/> for the colour of <paramref name="renderer"/>.</summary>
+        private MaterialPropertyControlSlot Colourable(GameObject go, MeshRenderer renderer, bool emissive, float gain)
+        {
             if (emissive)
-                Material(_folder, _name, go.name, renderer.sharedMaterial.color, true);
+                Material(_folder, _name, renderer.gameObject.name, renderer.sharedMaterial.color, true);
             MaterialPropertyControlSlot slot = go.AddComponent<MaterialPropertyControlSlot>();
             slot.Configure(renderer, new MaterialPropertyEntry("color", emissive ? "_EmissionColor" : "_BaseColor", MaterialPropertyKind.Color, gain));
-            string output = Out(node, port, name, type: ControlValueTypeOption.Color, memory: memory);
-            Route(output, slot, MaterialPropertyControlSlot.Prefix + "color");
-            return output;
+            return slot;
         }
 
         /// <summary>A float into a Vector3 along one axis: (v·x, v·y, v·z).</summary>
@@ -659,14 +822,275 @@ namespace Sonosthesia.Editor
 
         public Material Material(string name, Color colour, bool emissive = false) => Material(_folder, _name, name, colour, emissive);
 
+        // ---- Lanes (plan §8.2) ----------------------------------------------
+
+        private readonly List<ControlRouteGroup> _routeGroups = new();
+
+        /// <summary>One object of a row: its name, where it stands and its colour.</summary>
+        public readonly struct Element
+        {
+            public readonly string Name;
+            public readonly Vector3 Position;
+            public readonly Color Colour;
+
+            public Element(string name, Vector3 position, Color colour = default)
+            {
+                Name = name;
+                Position = position;
+                Colour = colour;
+            }
+        }
+
+        /// <summary>Keys as the text of a Lanes option: <c>kick, snare, hat</c>.</summary>
+        public static string LaneText(IEnumerable<string> keys) => string.Join(", ", keys);
+
+        /// <summary>The keys <c>0</c> .. <paramref name="count"/>−1.</summary>
+        public static string[] Range(int count) => ControlLaneSet.Range(count);
+
+        /// <summary>
+        /// Gives an XAS 2 node lanes: the node makes one request per key, with <c>{i}</c> in its text
+        /// options replaced by the key, and its outputs carry one lane per key.
+        /// </summary>
+        public T WithLanes<T>(T node, IReadOnlyList<string> keys) where T : Xas2Node
+        {
+            SetOption(node, Xas2Node.LanesOption, LaneText(keys));
+            node.DefineNode();
+            return node;
+        }
+
+        /// <summary>XAS Elements with its elements as the lanes of one wire (<see cref="Xas2ElementsNode.LanePort"/>), keyed 0 .. count−1.</summary>
+        public Xas2ElementsNode ElementLanes(string signal, int first, int count, int group = 1,
+            Xas2ElementMode mode = Xas2ElementMode.Normalised) =>
+            Node<Xas2ElementsNode>(
+                Xas2ElementsNode.OutputsOption, Xas2ElementOutputs.Lanes,
+                Xas2ElementsNode.SignalOption, signal,
+                Xas2ElementsNode.FirstOption, first,
+                Xas2ElementsNode.CountOption, count,
+                Xas2ElementsNode.GroupOption, group,
+                Xas2ElementsNode.ModeOption, mode);
+
+        /// <summary>A wire of colour constants, one lane per key (a Lanes node).</summary>
+        public LanesNode ColourWire(IReadOnlyList<Color> colours, IReadOnlyList<string> keys)
+        {
+            var lanes = Node<LanesNode>(
+                ControlLaneNode.KindOption, ControlSignalKind.Continuous,
+                ControlLaneNode.TypeOption, ControlValueTypeOption.Color,
+                ControlLaneNode.CountOption, colours.Count,
+                ControlLaneNode.KeysOption, LaneText(keys));
+            for (int index = 0; index < colours.Count; index++)
+                Wire(Node<ColorConstantNode>(ConstantNodeBase.ValueOption, colours[index]), "Value", lanes, $"In {index}");
+            return lanes;
+        }
+
+        /// <summary>
+        /// A colour per lane times a value per lane (see <see cref="Glow"/>). Its output is <c>Color</c>. The colours come
+        /// first, so the lanes take their keys (a single colour leaves them to the values).
+        /// </summary>
+        public MultiplyScalarNode GlowLanes(INode colours, string coloursPort, INode node, string port)
+        {
+            var scaled = Node<MultiplyScalarNode>();
+            Wire(colours, coloursPort, scaled, "Color");
+            Wire(node, port, scaled, "Scale");
+            return scaled;
+        }
+
+        /// <summary>The lanes of <paramref name="keys"/> split by a value per lane, in lane order: a request option that cannot vary by lane.</summary>
+        public static List<(string value, List<string> keys)> Partition(IReadOnlyList<string> keys, Func<string, string> value)
+        {
+            var parts = new List<(string, List<string>)>();
+            foreach (string key in keys)
+            {
+                string v = value(key);
+                int index = parts.FindIndex(part => part.Item1 == v);
+                if (index < 0)
+                    parts.Add((v, new List<string> { key }));
+                else
+                    parts[index].Item2.Add(key);
+            }
+            return parts;
+        }
+
+        /// <summary>From one colour to another across the lanes: Lane Numbers (Fraction) into Lerp. Its output is <c>Out</c>.</summary>
+        public LerpNode ColourRamp(Color from, Color to, IReadOnlyList<string> keys)
+        {
+            var numbers = Node<LaneNumbersNode>(ControlLaneNode.LanesOption, LaneText(keys), ControlLaneNode.ValueOption, ControlLaneNumber.Fraction);
+            var lerp = Node<LerpNode>(ControlOpNode.TypeOption, ControlValueTypeOption.Color);
+            SetPort(lerp, "A", from);
+            SetPort(lerp, "B", to);
+            Wire(numbers, "Out", lerp, "T");
+            return lerp;
+        }
+
+        /// <summary>
+        /// An Output whose name holds <c>{i}</c>: one output per lane of the wire. The wire carries
+        /// <paramref name="keys"/>; the outputs take <paramref name="names"/> (the keys when null). When the
+        /// two differ (D8: <c>c.sharp</c> for lane 1), the Output lists the names in its own Lanes.
+        /// </summary>
+        public string LaneOut(INode node, string port, string pattern, IReadOnlyList<string> keys, IReadOnlyList<string> names = null,
+            ControlSignalKind kind = ControlSignalKind.Continuous, ControlValueTypeOption type = ControlValueTypeOption.Float,
+            bool memory = false)
+        {
+            string output = memory ? pattern + MemorySuffix : pattern;
+            names ??= keys;
+            foreach (string key in names)
+            {
+                if (!ControlLaneSet.TryFormat(output, key, out string name, out string error))
+                    throw new ArgumentException(error);
+                if (!_outputs.Add(name))
+                    throw new ArgumentException($"Output '{name}' is defined twice in {_name}.");
+            }
+            ControlOutputNode outputNode = Output(Graph, output, kind, type);
+            // One lane names nothing by itself: an Output with {i} on a single lane needs keys of its own.
+            if (names.Count == 1 || !names.SequenceEqual(keys))
+            {
+                SetOption(outputNode, ControlOutputNode.LanesOption, LaneText(names));
+                outputNode.DefineNode();
+            }
+            Wire(node, port, outputNode, ControlOutputNode.ValuePort);
+            return output;
+        }
+
+        /// <summary>A lane group: a child of the current group that holds the objects of one row, in lane order, and nothing else.</summary>
+        public Transform LaneGroup(string name, IEnumerable<GameObject> objects)
+        {
+            Transform group = Child(CurrentGroup, name);
+            foreach (GameObject go in objects)
+                go.transform.SetParent(group, true);
+            return group;
+        }
+
+        /// <summary>
+        /// One route group from <paramref name="output"/> to <paramref name="slot"/> on each object, lane by lane. When the
+        /// objects are exactly the children of their parent, the group targets the children (a lane group); otherwise it
+        /// lists them (plucked links of a rope, a row some of whose objects lack the signal).
+        /// </summary>
+        public void RouteLanes(string output, IReadOnlyList<GameObject> objects, string slot, IReadOnlyList<string> names)
+        {
+            Transform parent = objects.Count > 0 ? objects[0].transform.parent : null;
+            bool children = parent != null && parent.childCount == objects.Count;
+            for (int index = 0; children && index < objects.Count; index++)
+                children = parent.GetChild(index) == objects[index].transform;
+            _routeGroups.Add(children
+                ? new ControlRouteGroup(output, parent, slot, LaneText(names))
+                : new ControlRouteGroup(output, objects.Cast<Object>().ToArray(), slot, LaneText(names)));
+        }
+
+        /// <summary>A row of bars (see <see cref="Bar"/>) in the lane group <paramref name="group"/>, from a wire of lanes. Outputs <c>pattern.height</c>.</summary>
+        public List<GameObject> Bars(string group, IReadOnlyList<string> keys, INode node, string port, string pattern, Func<int, Element> element,
+            float maxHeight = 3f, float inMin = 0f, float inMax = 1f, bool memory = false, float width = 0.6f, bool label = true,
+            IReadOnlyList<string> names = null)
+        {
+            string output = LaneOut(Height(node, port, maxHeight, inMin, inMax), "Out", pattern + ".height", keys, names,
+                type: ControlValueTypeOption.Vector3, memory: memory);
+            var objects = new List<GameObject>();
+            for (int lane = 0; lane < keys.Count; lane++)
+            {
+                Element e = element(lane);
+                objects.Add(BarObject(e.Name, e.Position, e.Colour, width, label).gameObject);
+            }
+            LaneGroup(group, objects);
+            RouteLanes(output, objects, TransformControlSlot.AxisScaleSlot, names ?? keys);
+            return objects;
+        }
+
+        /// <summary>
+        /// A row of lamps (see <see cref="Lamp"/>) in the lane group <paramref name="group"/>: each lane's emission is its colour
+        /// (a lane of <paramref name="colours"/>, or one colour for all) times its value. Outputs <c>pattern.glow</c>.
+        /// </summary>
+        public List<GameObject> Lamps(string group, IReadOnlyList<string> keys, INode colours, string coloursPort, INode node, string port,
+            string pattern, Func<int, Element> element, float size = 0.6f, float gain = 3f, bool memory = false, bool label = true,
+            IReadOnlyList<string> names = null)
+        {
+            string output = LaneOut(GlowLanes(colours, coloursPort, node, port), "Color", pattern + ".glow", keys, names,
+                type: ControlValueTypeOption.Color, memory: memory);
+            var objects = new List<GameObject>();
+            for (int lane = 0; lane < keys.Count; lane++)
+            {
+                Element e = element(lane);
+                objects.Add(LampObject(e.Name, e.Position, e.Colour, size, gain, label).gameObject);
+            }
+            LaneGroup(group, objects);
+            RouteLanes(output, objects, LampSlot, names ?? keys);
+            return objects;
+        }
+
+        /// <summary>A row of Text Value labels of one argument each, in the lane group <paramref name="group"/>. Outputs <c>pattern.0</c>.</summary>
+        public List<GameObject> ValueLabels(string group, IReadOnlyList<string> keys, INode node, string port, string pattern, string format,
+            float size, Func<int, Element> element, TextValueMode mode = TextValueMode.Number, float add = 0f, float step = 0.1f,
+            IReadOnlyList<string> names = null)
+        {
+            string output = LaneOut(node, port, pattern + ".0", keys, names);
+            var objects = new List<GameObject>();
+            for (int lane = 0; lane < keys.Count; lane++)
+            {
+                Element e = element(lane);
+                TextMeshPro text = NewLabel(EmptyLabel, e.Position, size, Ink, e.Name, 8f);
+                TextValueControlSlot slot = text.gameObject.AddComponent<TextValueControlSlot>();
+                slot.Configure(text, format, new[] { mode });
+                slot.Argument(0).add = add;
+                slot.Argument(0).step = step;
+                objects.Add(text.gameObject);
+            }
+            LaneGroup(group, objects);
+            RouteLanes(output, objects, TextValueControlSlot.ValueSlot, names ?? keys);
+            return objects;
+        }
+
+        /// <summary>Scales each object uniformly by its lane (see <see cref="DriveScale"/>).</summary>
+        public string DriveScales(IReadOnlyList<GameObject> objects, INode node, string port, string pattern, IReadOnlyList<string> keys,
+            IReadOnlyList<string> names = null, bool memory = false)
+        {
+            string output = LaneOut(node, port, pattern, keys, names, memory: memory);
+            foreach (GameObject go in objects)
+                Transforms(go);
+            RouteLanes(output, objects, TransformControlSlot.ScaleSlot, names ?? keys);
+            return output;
+        }
+
+        /// <summary>Moves each object by its lane (see <see cref="DrivePosition"/>).</summary>
+        public string DrivePositions(IReadOnlyList<GameObject> objects, INode node, string port, string pattern, IReadOnlyList<string> keys,
+            IReadOnlyList<string> names = null, bool memory = false)
+        {
+            string output = LaneOut(node, port, pattern, keys, names, type: ControlValueTypeOption.Vector3, memory: memory);
+            foreach (GameObject go in objects)
+                Transforms(go);
+            RouteLanes(output, objects, TransformControlSlot.PositionSlot, names ?? keys);
+            return output;
+        }
+
+        /// <summary>
+        /// Sets each object's base colour (or emission) from its lane (see <see cref="DriveColour"/>). The slot goes on the
+        /// object itself and colours its first renderer, which may be a child (the column of a bar).
+        /// </summary>
+        public string DriveColours(IReadOnlyList<GameObject> objects, INode node, string port, string pattern, IReadOnlyList<string> keys,
+            IReadOnlyList<string> names = null, bool emissive = false, float gain = 1f, bool memory = false)
+        {
+            string output = LaneOut(node, port, pattern, keys, names, type: ControlValueTypeOption.Color, memory: memory);
+            foreach (GameObject go in objects)
+                Colourable(go, go.GetComponentInChildren<MeshRenderer>(), emissive, gain);
+            RouteLanes(output, objects, ColourSlot, names ?? keys);
+            return output;
+        }
+
         // ---- Finish ---------------------------------------------------------
 
         /// <summary>Lays out and compiles the graph, gives it and the routes to the target, and saves the scene.</summary>
         public void Finish()
         {
+            if (_groups.Count > 0)
+                throw new InvalidOperationException($"{_name}: group '{_groups.Peek().name}' is still open at Finish.");
+            // What no family took goes straight into Content.
+            Sweep(_content, null);
+            if (_scene.rootCount != 1)
+                throw new InvalidOperationException($"{_name}: the scene has {_scene.rootCount} roots, not one.");
+            // A group whose objects all moved to a lane group elsewhere is left empty.
+            foreach (Transform t in _content.GetComponentsInChildren<Transform>(true).Reverse())
+                if (t != _content && t.childCount == 0 && t.GetComponents<Component>().Length == 1)
+                    Object.DestroyImmediate(t.gameObject);
             CompiledControlGraph compiled = Compile(Graph, GraphPath);
             Target.SetGraph(compiled);
             Target.SetRoutes(_routes.ToArray());
+            Target.SetRouteGroups(_routeGroups.ToArray());
             Save(_scene, ScenePath);
             if (_skipped.Count > 0)
                 Debug.Log($"{_name}: left out because the demo track lacks them: {string.Join("; ", _skipped)}.");

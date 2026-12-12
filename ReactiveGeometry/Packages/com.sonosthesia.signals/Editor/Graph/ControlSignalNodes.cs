@@ -108,6 +108,39 @@ namespace Sonosthesia.Signals.Editor
                 Tooltip = description;
         }
 
+        [NonSerialized] private int[] _outputLanes;
+
+        /// <summary>
+        /// The lanes each output port carried at the last compile of the
+        /// graph (Phase 10). Ports with more than one show <c>×N</c> after
+        /// their name; the port's name does not change, so wires stay.
+        /// </summary>
+        public int OutputLaneCount(int port) =>
+            _outputLanes != null && (uint)port < (uint)_outputLanes.Length ? _outputLanes[port] : 1;
+
+        /// <summary>
+        /// Records the lanes of the output ports and redefines the node when
+        /// they changed. True when the node was redefined.
+        /// </summary>
+        internal bool SetOutputLanes(int[] lanes)
+        {
+            bool same = _outputLanes == null
+                ? Array.TrueForAll(lanes, count => count <= 1)
+                : _outputLanes.Length == lanes.Length && ((ReadOnlySpan<int>)_outputLanes).SequenceEqual(lanes);
+            _outputLanes = lanes;
+            if (same)
+                return false;
+            DefineNode();
+            return true;
+        }
+
+        /// <summary>The name an output port shows: null when it carries one lane, otherwise "Name ×N".</summary>
+        protected string LaneDisplayName(int port, string name)
+        {
+            int lanes = OutputLaneCount(port);
+            return lanes > 1 ? $"{name} ×{lanes}" : null;
+        }
+
         protected T ReadOption<T>(string name, T fallback)
         {
             INodeOption option = GetNodeOptionByName(name);
@@ -167,6 +200,7 @@ namespace Sonosthesia.Signals.Editor
         public const string KindOption = "Kind";
         public const string TypeOption = "Type";
         public const string CombineOption = "Combine";
+        public const string LanesOption = "Lanes";
         public const string ValuePort = "Value";
 
         /// <summary>Presets return a fixed name, kind and type and declare no options for them.</summary>
@@ -180,12 +214,16 @@ namespace Sonosthesia.Signals.Editor
         public ControlSignalKind SignalKind => IsPreset ? PresetKind : ReadOption(KindOption, PresetKind);
         public int ValueType => IsPreset ? PresetValueType : (int)ReadOption(TypeOption, (ControlValueTypeOption)PresetValueType);
         public ControlCombine Combine => ReadOption(CombineOption, DefaultCombine);
+        /// <summary>The lane set of the node (Phase 10); empty for one input. Presets have none.</summary>
+        public string Lanes => IsPreset ? string.Empty : ReadOption(LanesOption, string.Empty);
 
         public override string Description =>
             "A graph input: one named signal provided by sources, such as an XAS track, a Control Curve track, " +
             "Control Inputs or your own code.\n\n" +
             "Input nodes with the same name are one input, and must agree on Kind, Type and Combine. " +
-            "A signal that no source provides holds the type's default value.";
+            "A signal that no source provides holds the type's default value.\n\n" +
+            "With {i} in Name and a lane set in Lanes, the node reads one signal per lane on one wire: " +
+            "band.{i} with 0..7 reads band.0 to band.7, and every node after it runs once per lane.";
 
         /// <summary>What the Value port carries; presets say what their signal is.</summary>
         protected virtual string ValueTooltip =>
@@ -197,7 +235,13 @@ namespace Sonosthesia.Signals.Editor
             if (!IsPreset)
             {
                 context.AddOption<string>(NameOption).WithDefaultValue(PresetName)
-                    .WithTooltip("The name of the signal, exactly as a source provides it: cube.a, xas.rms.").Delayed();
+                    .WithTooltip("The name of the signal, exactly as a source provides it: cube.a, xas.rms. " +
+                                 "With Lanes filled, put {i} where each lane's key goes: band.{i}, {i}.level. " +
+                                 "{i:00} writes a number key with two digits.").Delayed();
+                context.AddOption<string>(LanesOption).WithDefaultValue(string.Empty)
+                    .WithTooltip("Empty for one signal. Otherwise a lane set, and the node reads one signal per lane " +
+                                 "on one wire: a range such as 0..7 or 0..21:3, or a list such as bass, drums, melody. " +
+                                 "At most 64 lanes. Name must hold {i}.").Delayed();
                 context.AddOption<ControlSignalKind>(KindOption).WithDefaultValue(PresetKind)
                     .WithTooltip(ControlNodeDocs.KindOption + "\nIt must match what the source provides.").Build();
                 context.AddOption<ControlValueTypeOption>(TypeOption)
@@ -210,11 +254,15 @@ namespace Sonosthesia.Signals.Editor
 
         protected override void OnDefinePorts(IPortDefinitionContext context)
         {
-            context.AddOutputPort(ValuePort)
+            var builder = context.AddOutputPort(ValuePort)
                 .WithDataType(ControlPortTypes.For(SignalKind, ValueType))
                 .WithCapacity(PortCapacity.Multi)
-                .WithTooltip(ControlNodeDocs.Port(ValueTooltip, SignalKind, ValueType, input: false))
-                .Build();
+                .WithTooltip(ControlNodeDocs.Port(ValueTooltip, SignalKind, ValueType, input: false));
+            string shown = LaneDisplayName(0, ValuePort);
+            if (shown != null)
+                builder.WithDisplayName(shown).Build();
+            else
+                builder.Build();
         }
     }
 
@@ -251,6 +299,21 @@ namespace Sonosthesia.Signals.Editor
         /// </summary>
         public abstract bool TryDescribeOutput(int port, out ControlSourceOutput output, out string error);
 
+        /// <summary>
+        /// The keys of the node's lanes, or null for a node with one lane
+        /// (Phase 10). Every connected output port then carries one lane
+        /// per key, each described by the lane overload of
+        /// <see cref="TryDescribeOutput(int, int, out ControlSourceOutput, out string)"/>.
+        /// </summary>
+        public virtual IReadOnlyList<string> LaneKeys => null;
+
+        /// <summary>
+        /// Describes the input behind an output port for one lane. The
+        /// default describes a node with one lane.
+        /// </summary>
+        public virtual bool TryDescribeOutput(int port, int lane, out ControlSourceOutput output, out string error) =>
+            TryDescribeOutput(port, out output, out error);
+
         /// <summary>Notes that do not stop compilation (a signal the reference file lacks).</summary>
         public virtual void CollectWarnings(Graph graph, List<string> warnings)
         {
@@ -272,22 +335,34 @@ namespace Sonosthesia.Signals.Editor
         public const string NameOption = "Name";
         public const string KindOption = "Kind";
         public const string TypeOption = "Type";
+        public const string LanesOption = "Lanes";
         public const string ValuePort = "Value";
 
         public string SignalName => ReadOption(NameOption, "control.output");
         public ControlSignalKind SignalKind => ReadOption(KindOption, ControlSignalKind.Continuous);
         public int ValueType => (int)ReadOption(TypeOption, ControlValueTypeOption.Float);
+        /// <summary>The node's own lane set (Phase 10); empty to name lanes from the wire's keys.</summary>
+        public string Lanes => ReadOption(LanesOption, string.Empty);
 
         public override string Description =>
             "A graph output: one named signal that the routes of a Control Signal Target send to slots, " +
             "such as a transform's height or a material's colour.\n\n" +
-            "Output names must be unique in the graph, and every output must be connected.";
+            "Output names must be unique in the graph, and every output must be connected.\n\n" +
+            "With {i} in Name, the node publishes every lane of its wire, one output per lane: " +
+            "bar.{i} on a wire with keys 0 to 7 publishes bar.0 to bar.7.";
 
         protected override void OnDefineOptions(IOptionDefinitionContext context)
         {
             ApplyDescription();
             context.AddOption<string>(NameOption).WithDefaultValue("control.output")
-                .WithTooltip("The name routes refer to. It must be unique among the graph's outputs.").Delayed();
+                .WithTooltip("The name routes refer to. It must be unique among the graph's outputs. " +
+                             "On a wire of lanes, put {i} where each lane's key goes: bar.{i}.height. " +
+                             "The keys come from Lanes when it is filled, otherwise from the wire " +
+                             "(the Lanes of the Input or source node the lanes started at).").Delayed();
+            context.AddOption<string>(LanesOption).WithDefaultValue(string.Empty)
+                .WithTooltip("Empty to name the lanes from the keys their wire carries. Otherwise a lane set " +
+                             "with one key per lane of the wire, such as a, b, c, used in place of the wire's keys. " +
+                             "Name must hold {i}.").Delayed();
             context.AddOption<ControlSignalKind>(KindOption).WithDefaultValue(ControlSignalKind.Continuous)
                 .WithTooltip(ControlNodeDocs.KindOption + "\nA route needs a slot of the same kind.").Build();
             context.AddOption<ControlValueTypeOption>(TypeOption).WithDefaultValue(ControlValueTypeOption.Float)
@@ -423,13 +498,18 @@ namespace Sonosthesia.Signals.Editor
                 else
                     builder.Build();
             }
-            foreach (ControlPortSpec output in signature.Outputs)
+            for (int index = 0; index < signature.Outputs.Count; index++)
             {
-                context.AddOutputPort(output.Name)
+                ControlPortSpec output = signature.Outputs[index];
+                var builder = context.AddOutputPort(output.Name)
                     .WithDataType(ControlPortTypes.For(output.Kind, output.ValueType))
                     .WithCapacity(PortCapacity.Multi)
-                    .WithTooltip(ControlNodeDocs.Port(doc?.Output(output.Name), output.Kind, output.ValueType, input: false))
-                    .Build();
+                    .WithTooltip(ControlNodeDocs.Port(doc?.Output(output.Name), output.Kind, output.ValueType, input: false));
+                string shown = LaneDisplayName(index, output.Name);
+                if (shown != null)
+                    builder.WithDisplayName(shown).Build();
+                else
+                    builder.Build();
             }
         }
 

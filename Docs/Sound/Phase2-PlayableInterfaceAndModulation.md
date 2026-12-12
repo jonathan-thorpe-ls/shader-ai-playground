@@ -5,7 +5,9 @@ UI Toolkit keyboard and patch panel for the phase 1 synthesizer, then
 presets, effects, per-note expression with a modulation matrix, and
 unison.
 
-**Status: planned on 2026-12-12. Nothing in this document is built.**
+**Status: planned on 2026-12-12. Stage A (M1 to M8) built on 2026-12-12,
+uncommitted; stopped at play checkpoint 1 for the owner's checks (§11,
+hand-over). Stages B to F are not built.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
@@ -174,17 +176,26 @@ Marked as in the Overview: **[api]** read by reflection from the
   physics layers to raycast against, a maximum distance, and event
   cameras **[doc]**. `WorldDocumentRaycaster` is in the `UnityEngine.UI`
   assembly **[api]**. What a panel needs in the scene to be hit by the
-  mouse is **[measure]**.
+  mouse: see the M1 findings at the end of this section.
 - `Painter2D`, `UxmlElementAttribute`, `ToggleButtonGroup`,
   `DropdownField` and `TabView` are in `UnityEngine.UIElementsModule`
   **[api]**. There is no built-in rotary control.
 - `PanelSettings.targetTexture` exists **[api]**: a panel can render to a
   texture if a capture route needs it.
-- Not yet known **[measure]**: whether a dropdown's pop-up works in a
-  world-space panel; whether several simultaneous touches reach a runtime
-  panel as pointer events with distinct `pointerId` in the Editor Game
-  view on this PC's touch screen; whether `capture game_view` shows the
-  panel headless.
+- Measured at M1 (2026-12-12), details in the M1 log entry:
+  - A world-space Panel Renderer adds a `BoxCollider` to its object in
+    Play Mode. With that and a camera tagged `MainCamera`, mouse events
+    reach the panel with no EventSystem and no Panel Input Configuration.
+  - A `DropdownField`'s pop-up opens inside a world-space panel, clipped
+    to the panel, and a choice can be picked in it.
+  - Two touches on a virtual `Touchscreen` (Input System) reach one
+    element of a screen panel as pointer ids 1 and 2. Whether the PC's
+    real touch screen does the same is still an owner check.
+  - Headless, `capture game_view` shows both panels in Edit and Play
+    Mode, but most text glyphs are missing. Windowed, text renders; in
+    Edit Mode only the screen-space panel renders in the Game view.
+  - `capture runtime_element` works on screen panels only ("draws
+    directly into cameras" for world-space ones).
 
 Manual pages, all under
 `https://docs.unity.com/en-us/engine/6000.7/manual/uitoolkits/uielements/`
@@ -680,9 +691,616 @@ As phase 1 §9, with these additions.
 
 ## 11. Implementation log
 
-Nothing built yet.
-
 State at hand-over (2026-12-12): phase 1 is complete and its results are
 in its own document. `SoundSynthesis/` has uncommitted phase 1 work. The
 Editor terms for 6000.7.0f1 are not accepted. No Editor is open on the
 project.
+
+Starting state (2026-12-12, implementing agent): the terms for
+6000.7.0f1 are now accepted (`unity terms status`). No Editor was open on
+`SoundSynthesis`; one was opened windowed. Every non-explicit test
+passed before any change: core 180, MIDI 19, Probe 15, PlayMode 5.
+
+### Driving the windowed Editor: commands that worked
+
+`P` is the project path, `S` a scratch folder outside the repository.
+
+```bash
+export PATH="$PATH:$HOME/AppData/Local/Unity/bin"
+unity open "$P" --until-ready --timeout 600              # windowed; about 1 minute warm
+unity command editor set_auto_tick --enabled true --project-path "$P"
+unity command script run --file "$S/Build.cs" --entry Build.Method --project-path "$P"   # builder scripts for scenes and assets; an absolute path outside the project works
+unity command script eval --file "$S/probe.cs" --project-path "$P"   # await, Wait.Until(() => ...) available
+unity command script eval --code 'UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "Sound 1080p"); return 1;' --project-path "$P"
+unity command capture game_view --width 1920 --height 1080 --output-path "$S/x.png" --project-path "$P"
+unity command capture runtime_element --panel ScreenPanelSettings --selector "#name" --output-path "$S/x.png" --project-path "$P"
+unity command capture editor_window --window Inspector --output-path "$S/x.png" --project-path "$P"
+unity close "$P" --if-saved
+```
+
+- Test results come back as one JSON object per line (not one array).
+- The Game view renders at its window size unless a fixed resolution is
+  set (`PlayModeWindow.SetCustomRenderingResolution`); a capture of a
+  small window is upscaled and blurred.
+- In Edit Mode the Game view shows a new panel only after it repaints
+  (`InternalEditorUtility.RepaintAllViews()`).
+- After changing the selection from a script, the Inspector kept its old
+  content until `ActiveEditorTracker.sharedTracker.ForceRebuild()`.
+- Synthetic input in Play Mode through the Input System:
+  `InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = p }.WithButton(MouseButton.Left))`
+  (screen pixels, origin bottom left); touches with
+  `InputSystem.AddDevice<Touchscreen>()` and `TouchState { touchId, phase, position }`.
+
+### M1: UI workspace and probes (2026-12-12)  Done
+Built: `Packages/com.sonosthesia.sound.ui/` (`package.json` 0.1.0,
+`LICENSE.md`, in `"testables"`); `Runtime/Controls/Sonosthesia.Sound.UI.asmdef`
+(no references) with `Knob` (value and its arc only; M3 adds the rest),
+`Theme.uss` (variables on the class `sound-ui`), `Knob.uss`,
+`SoundControls.uss` (imports the others); `Tests/EditMode/Sonosthesia.Sound.UI.Tests.asmdef`
+with `AssemblyBoundaryTests`. `Assets/UI/SoundTheme.tss`,
+`ScreenPanelSettings.asset` (screen space overlay, scale with screen
+size, 1920 x 1080, match 0.5) and `WorldPanelSettings.asset` (world
+space, 100 pixels per unit). A probe scene, UXML and scripts under
+`Assets/UIProbe/` were made and deleted.
+Design choices later work depends on:
+- Theme variables are set on the class `sound-ui`, not on `:root`, so the
+  same sheets work in a runtime panel and inside an Inspector (whose root
+  is the Editor's). Every panel root and Inspector root carries
+  `sound-ui`. A control's Painter2D colours are custom properties that
+  refer to the variables (`--knob-value-color: var(--sound-accent)`);
+  the reference resolves (the Inspector capture shows the theme colours).
+- The theme lives in the package (`SoundControls.uss`); `Assets/UI/SoundTheme.tss`
+  imports `unity-theme://default` and then that sheet, so built-in
+  controls keep their default runtime structure and the theme overrides
+  colours. An Inspector adds `SoundControls.uss` by its package path.
+- No static fields in the UI assemblies (Enter Play Mode runs without a
+  domain reload); custom style properties are instance fields.
+Verified by machine:
+- Windowed Editor: `unity open "$P" --until-ready` (terms now accepted).
+- A Panel Renderer with a UXML of a label, `Slider`, `Toggle`,
+  `ToggleButtonGroup` (three buttons), `DropdownField` and the `Knob`, in
+  a screen-space panel and a world-space panel (560 x 520 px, 20 degrees
+  of yaw): `capture game_view` at 1920 x 1080.
+  - Windowed, Play Mode: both panels with all controls and text; the knob
+    arc at 0.6 in the accent colour over a dark track.
+  - Windowed, Edit Mode: the screen panel only (after a repaint); the
+    world-space panel is not drawn in the Edit Mode Game view.
+  - Headless (`-batchmode`), Edit and Play Mode: both panels and every
+    control drawn, but most glyphs missing ("UI probe" shows as "U o e").
+    Layout can be checked headless; text needs the windowed Editor.
+- `capture runtime_element --panel ScreenPanelSettings --selector "#probeRoot"`
+  returned that element alone at its pixel size. For the world-space
+  panel it fails: "The element's panel cannot be captured because it draws
+  directly into cameras."
+- Custom `[UxmlElement]` control drawing an arc with `Painter2D`:
+  compiles, appears in both panels and in the Inspector.
+- Pointer events into a runtime panel from a test, two routes, both in
+  Play Mode:
+  - Input System: a virtual `Touchscreen` with two `TouchState` events
+    (touch ids 1 and 2) on the knob gave `PointerDownEvent`s with pointer
+    ids 1 and 2, type `touch`, on that element, and two ups. The up of
+    touch 1 was reported at touch 2's position (not investigated; the
+    keyboard tracks by pointer id, not by release position).
+  - Direct: `PointerDownEvent.GetPooled(Touch, EventModifiers)` with
+    `fingerId` 0 and 1 gives pointer ids 1 and 2. `GetPooled` keeps
+    `touch.position` as is, so it must be given in panel coordinates;
+    sent to `panel.visualTree`, the event is hit-tested and reaches the
+    element under that point. This is the route for M4's test.
+- World-space panel and the mouse: in Play Mode the Panel Renderer had
+  added a `BoxCollider` to its object. Mouse clicks queued through the
+  Input System on the world panel's knob reached it (down and up, pointer
+  id 0). The scene had only a camera tagged `MainCamera`, a light and the
+  two panels: no EventSystem, no Panel Input Configuration.
+- Dropdown in the world-space panel: a click opened the pop-up (three
+  items, inside the panel's bounds); a click on "Two" set the value to
+  "Two". The stepper fallback of §7.3 is not needed.
+- Inspector: a `CustomEditor` whose `CreateInspectorGUI` adds
+  `SoundControls.uss`, a `Knob` and a label updated by
+  `schedule.Execute(...).Every(100)`. `capture editor_window --window Inspector`
+  showed the knob with the theme colours and the label. The scheduled
+  update runs in Edit Mode: its counter read 14, 62 and 93 over about
+  ten seconds.
+- `AssemblyBoundaryTests.ControlAssemblyReferencesNeitherEngineNorHost`
+  passes (compiled references and the asmdef text).
+Captures: `m1_play_windowed_1080.png` (both panels, Play Mode, all text);
+`m1_edit_windowed2.png` (screen panel only, Edit Mode);
+`m1_play_headless.png` and `m1_edit_headless.png` (both panels, glyphs
+missing); `m1_world_dropdown.png` (pop-up open in the world panel);
+`m1_element_root.png` (one element); `m1_inspector2.png` (knob in the
+Inspector). Not kept.
+Owner checks open: whether the PC's real touch screen gives distinct
+pointer ids (checkpoint 1).
+Deviations: the probe's custom control is the start of `Knob` rather
+than a throwaway, so the control assembly has a type for the boundary
+test from M1.
+Notes for the next milestone: set the Game view to 1920 x 1080 before
+captures; real input can be simulated with the Input System in Play
+Mode.
+
+### M2: parameter metadata and patch storage (2026-12-12)  Done
+Built: Engine: `ParamInfo.cs` (`ParamGroup`, `ParamUnit`, `ParamTaper`,
+`ParamKind`, `ParamInfo` with `ToNormalised`, `FromNormalised`, `Format`,
+`Bipolar`); `SubtractiveParameters.Info`, `TryParse`, and `Count` as a
+constant checked by a test. Unity host: `SynthPatch.cs` (`PatchEntry`,
+`SynthPatch` with `CreateDefault`, `Clone`, `TryGet`, `Set`, `Resolve`,
+`ToJson`, `FromJson`). `SubtractiveSynthGenerator`: the 27 serialised
+parameter fields and `FieldValue` are replaced by `SynthPatch initialPatch`;
+added `NoteStarted`, `NoteEnded`, `AllNotesEnded`, `ParameterChanged`,
+`ApplyPatch`, `CapturePatch`. `Assets/Scenes/SubtractiveSynth.unity`
+resaved (the diff replaces the 27 fields with `initialPatch`). Tests:
+`Tests/EditMode/ParameterInfoTests.cs` (core),
+`Tests/PlayMode/SynthPatchTests.cs`.
+Design choices later work depends on:
+- `ParamInfo` also carries `steps` (whole steps for a stepped
+  continuous control: `Osc2Semitones` has 48) and `choices`. A range
+  spanning zero is `Bipolar`; the knob draws it from the centre. Choices
+  and toggles round in `FromNormalised`. Format examples: `4.00 kHz`,
+  `440 Hz`, `200 ms`, `1.50 s`, `-12.0 dB`, `+5 ct`, `-7 st`,
+  `+2.3 oct`, `50 %`, `Ladder`.
+- Units: levels, width, resonance, sustains and key tracking are
+  `Percent`; envelope times and glide use the `Power` taper; cutoff and
+  LFO rate `Exponential`.
+- `SetParameter` writes `initialPatch` in Play Mode too, not only outside
+  it, and sends when an instance exists. So the Inspector shows current
+  values while playing (Unity reverts them on leaving Play Mode), and an
+  instance recreated after an audio configuration reset starts from the
+  current values. `PitchBendSemitones` (not persisted) is never written
+  to a patch.
+- `ParameterChanged` is raised once per `SetParameter` call, with the
+  clamped value, with or without an instance. `OnValidate` (Inspector
+  edit, undo) calls `SetParameter` for each persisted value that differs
+  from its target. `NoteStarted`, `NoteEnded`, `AllNotesEnded` are raised
+  only when the event was sent to an instance.
+- `CreateInstance` and `GetParameterTarget` (without an instance) read
+  `initialPatch` again, so a script may write the patch directly.
+- `SetParameter` now sends the clamped value (the engine clamps too, so
+  the output is unchanged).
+Verified by machine (headless Editor):
+- Core: 185 passed (180 of phase 1 and 5 new): `Count` equals the enum
+  size and the values run 0 to 26; every parameter has an id equal to its
+  name, a label, a group, a valid range and default, choices sized to the
+  range; only `PitchBendSemitones` is not persisted; for every continuous
+  parameter `ToNormalised(FromNormalised(t))` is within 1e-5 of t at 1001
+  points and `FromNormalised` is strictly increasing; choices round-trip
+  exactly; `Format` under the `fr-FR` culture gives the strings above and
+  no comma for any parameter at 21 points.
+- MIDI 19, Probe 15, UI 1 passed.
+- PlayMode 14 passed: `SynthPatch` survives `JsonUtility` and Unity
+  serialisation (`Object.Instantiate`); a patch with one entry, one
+  unknown id, one performance entry and one out-of-range value resolves
+  to defaults, counts 2 unknown and clamps; `SetParameter` without an
+  instance writes the patch, raises one event per call and does not store
+  the bend; `ApplyPatch` raises one event for each of the 26 persisted
+  parameters and `CapturePatch` gives the applied patch back; a patch
+  written directly is what `GetParameterTarget` reports; in Play Mode two
+  notes, a note-off, a parameter and an all-notes-off give exactly five
+  events in order; the migrated scene resolves to the 27 values read from
+  its phase 1 fields before the change (all defaults) and the offline
+  render of one loop of its sequence (4.5 s) is bit-identical with the
+  recorded and the migrated values. The phase 1 tests: live equals
+  offline bit-identical (margin min 544 frames, no late events), and the
+  rest pass.
+- Adapted phase 1 tests: `ApiDoesNothingWithoutAnInstance` compared the
+  target with the old `cutoffHz` field; it now asserts that the target
+  equals the patch's value and that this is the 500 Hz just set.
+  `SynthMeasurementTests` set fields before enabling; they now set the
+  same values in `initialPatch`.
+Captures: none (no UI in this milestone).
+Owner checks open: none new.
+Deviations:
+- Live tests fail in the windowed Editor when it is not the focused
+  application: `LiveSequenceEqualsOfflineRender` gave 17, 2 and 15 late
+  events (latest 13 696 frames late). An empty scene in Play Mode there
+  had frames of up to 451 ms (7 over 50 ms in 8 s, median 16.7 ms). The
+  same tests pass headless. Live audio tests are therefore run in a
+  headless Editor in this phase; the windowed Editor is used for
+  captures.
+- The console's 2 errors after a recompile were the Pipeline server's
+  (`ObjectDisposedException` on `/api/exec` while the domain reloaded
+  under a polling command), not the project's.
+Notes for the next milestone: switch Editors with a close, then
+`unity open` (windowed) or the batch-mode command line (headless); a
+switch takes one to two minutes.
+
+### M3: knob, built-in controls and the gallery (2026-12-12)  Done
+Built: `KnobModel.cs` (drag 200 px for the full range, Shift divides by
+ten, double-click to the default, wheel and arrow steps, optional step
+count, one drag pointer at a time) and `Knob.cs` completed (label, value
+text, bipolar arc, tick marks for 24 steps or fewer, focus and dragging
+states); `BuiltInControls.uss` (slider, toggle, button, toggle button
+group, dropdown under `.sound-ui`); `Assets/UI/Gallery/ControlGallery.uxml`,
+`.uss`, `ControlGallery.cs` and `Assets/Scenes/ControlGallery.unity`
+(made by a builder script through the Editor). Tests:
+`KnobModelTests.cs` (10), `KnobElementTests.cs` (2), `TestPanel.cs`
+(an Editor window giving elements a real panel).
+Design choices later work depends on:
+- Every control keeps its behaviour in a plain model class (`KnobModel`,
+  `PianoKeyboardModel`, `WheelModel`, `EnvelopeGraphModel`, `MeterModel`)
+  that the tests drive without a panel; the element only translates
+  pointer events and draws.
+- A control follows its drag by the model's pointer id, not by
+  `HasPointerCapture`: a capture requested in a handler may not be in
+  effect until the next event.
+- The knob's value text comes from the binding (`valueText`); the
+  gallery shows a percentage.
+Verified by machine: UI tests 13 passed (headless): 200 px of upward
+drag covers the range, downward reverses, clamps at both ends; Shift
+gives a tenth; double-click returns to the default; with steps, slow
+drags still advance (the unquantised position accumulates); wheel and
+arrow keys step; a second pointer is ignored during a drag; setting the
+value during a drag does not jump; the element raises one change event
+per change, both from the setter and from a drag of touch events.
+Captures: see M6 (one gallery capture shows M3 to M6).
+Owner checks open: knob feel (drag distance, fine drag) at checkpoint 1.
+Deviations: none.
+
+### M4: piano keyboard and wheels (2026-12-12)  Done
+Built: `PianoKeyboardModel.cs` (`NoteInstance`, range from a C,
+1 to 10 octaves plus the top C, hit test by arithmetic, black keys 0.6
+of a white key wide and 0.62 high, velocity, expressions, external
+notes counted), `PianoKeyboard.cs` (octave buttons and range label, a
+keys element drawn with `Painter2D`, held keys in the accent colour,
+external keys in the alternate accent, a marker per instance with a
+line from its press point, events `notePressed`, `noteMoved`,
+`noteReleased`, `rangeChanged`), `WheelModel.cs`, `Wheel.cs`,
+`PianoKeyboard.uss`, `Wheel.uss`; gallery: two keyboards (idle; four
+instances made through the model and two external notes) and four
+wheels. Tests: `PianoKeyboardModelTests.cs` (13 including the wheels),
+`PianoKeyboardPointerTests.cs` (2).
+Design choices later work depends on:
+- Pointer cancel and lost capture end an instance exactly as a release
+  does; a keyboard leaving its panel releases every instance and raises
+  `noteReleased` for each.
+- A new press from a pointer that still holds an instance (a lost
+  release) ends the old instance first.
+- Expression Y uses the keyboard height (the white key height); velocity
+  on a black key uses that key's own height.
+- Instances made through the model directly may carry pointer ids above
+  the panel's range (the gallery uses 101 to 104); the element checks the
+  range before asking about capture.
+Verified by machine (headless):
+- Model: every white and black key centre, both edges of each black key,
+  below a black key, the E-F and B-C gaps and outside the keyboard map
+  as expected, also after an octave shift; velocity 0.2, 0.6 and 1.0 at
+  top, middle and bottom; two pointers on C4 give two instances released
+  independently; ten pointers give ten instances; a pointer dragged to
+  (900, -400) keeps its instance and note; X 0.25 and Y 0.25 for a drag
+  of 70 px right and 30 px up on a 280 px octave and 120 px keys, clamped
+  at 1 and -1; octave shift keeps a held instance at C4 while a new press
+  at that point gives C5; the shift stops at the top of the MIDI range;
+  external notes nest; the pitch wheel returns to 0 and the modulation
+  wheel stays.
+- Real pointer events, Play Mode, a runtime panel made in code: three
+  touches (two on C4 near the bottom of the key, one on C#4) sent to
+  `panel.visualTree` in panel coordinates gave `press 1 60`,
+  `press 2 60`, `press 3 61` (velocity above 0.9); finger 1 moved 400 px
+  below and 900 px left of the keyboard kept its instance (two `move`
+  events); the up of finger 2, the cancel of finger 3 and the up of
+  finger 1 released them in that order.
+- Removing a keyboard holding instances with pointer ids 3 and 101 from
+  its panel released both without an exception (this was an
+  `IndexOutOfRangeException` in `HasPointerCapture` before the range
+  check, seen when the gallery left Play Mode).
+Captures: see M6.
+Owner checks open: playing the keyboard with the mouse and with the
+touch screen, several fingers at once (checkpoint 1).
+Deviations: none.
+
+### M5: envelope graph (2026-12-12)  Done
+Built: `EnvelopeGraphModel.cs` (`EnvelopeField`, `EnvelopeHandle`,
+`EnvelopeSegment`), `EnvelopeGraph.cs`, `EnvelopeGraph.uss`; gallery:
+three graphs (pluck, pad, organ) and a readout of drag changes. Tests:
+`EnvelopeGraphModelTests.cs` (4). The UI test assembly now references
+`Sonosthesia.Sound.Dsp` to compare with `AdsrEnvelope`; the control
+assembly still references nothing.
+Design choices later work depends on:
+- Shares of the width: attack, decay and release 0.27 each, sustain
+  0.19. Within its share a time maps to x through the time taper.
+- The UI assembly cannot see `ParamInfo`, so the time taper is passed in:
+  `SetTimeScale(min, max, toNormalised, fromNormalised)`. Without
+  functions it is the cubic taper over 0 to 10 s, which equals the
+  core's envelope-time metadata; the M7 binding passes the parameter's
+  own functions.
+- `changed(EnvelopeField, float)` is raised once for each value a drag
+  changes; property setters and `SetWithoutNotify` do not raise it. A
+  handle keeps the offset at which it was grabbed. A value changes only
+  when its normalised position moves by 1e-5 or more, so a vertical drag
+  of the decay handle never alters the decay through a round trip of
+  the taper.
+- The segment shape is restated from the definition in the header of
+  `AdsrEnvelope.cs`: level(u) = T + (v0 - T)((1 + r) q^u - r) with
+  q = r / (1 + r), r 0.3 for the attack and 0.001 for decay and release.
+Verified by machine (headless): handle positions for known values (an
+attack of 1.25 s sits half way across its share; a decay of 0.08 s a
+fifth); dragging each handle changes only its own values and clamps at
+0 and 10 s, and sustain at 0 and 1; one drag at a time; against
+`AdsrEnvelope` at 1000 updates per second (attack 0.1 s, decay 0.2 s,
+sustain 0.4, release 0.3 s), the drawn levels at the midpoint and end of
+the attack, decay and release and in the sustain equal the primitive's
+within 1e-4.
+Captures: see M6.
+Owner checks open: dragging the handles (checkpoint 1).
+Deviations: none.
+
+### M6: monitors (2026-12-12)  Done
+Built: Engine: `VoiceFlags`, `VoiceState`, `SubtractiveVoice.State`,
+`SubtractiveSynth.VoiceStateAt` (reads only). Unity host:
+`SynthMonitor.cs` (ring of 4096 samples with a write counter, peaks per
+channel for the last 64 blocks, clamp count, the 8 slots' states);
+created in the control part's `Configure`, written at the end of each
+`Process`, freed in `Dispose`, handed out by `SynthQuery.monitor`;
+generator methods `ReadScope`, `ReadPeaks`, `ReadVoices`,
+`TryMonitorBlockPeak`, each querying the instance in the same call. UI:
+`Scope.cs`, `MeterModel.cs`, `Meter.cs`, `VoiceLamps.cs` (with
+`VoiceLampState`), `Monitors.uss`; gallery: scope, two meters, lamps fed
+with a made-up signal. Tests: core `Tests/PlayMode/SynthMonitorTests.cs`
+(3); UI `MonitorControlTests.cs` (5).
+Design choices later work depends on:
+- The monitor is always present (about 17 KB); the main thread never
+  writes it. "Peak since the last read" is per reader: `ReadPeaks` takes
+  the reader's own block cursor.
+- Channels: the output is mono, so both peaks are the same until stage C.
+- Scope: starts at the latest rising zero crossing that leaves a whole
+  window; with none, shows the latest samples.
+- Meter: -60 dB to 0 dB, falls 24 dB/s, hold 1.5 s, the part above
+  -6 dB in the alternate accent; the clip lamp lights when the clamp
+  count rises or a peak reaches 1 and stays lit until the meter is
+  clicked.
+- Lamps: sounding and released cells show at 0.3 to 1 of their colour
+  according to the slot's level (envelope times velocity); stolen is
+  full alert colour.
+Verified by machine (headless):
+- A sine note at MIDI 57: the ring's 4096 samples cross zero at
+  220.00 Hz; the note's slot shows its identifier, stage Sustain, level
+  0.800 (sustain 0.8 at velocity 1), pitch 57.00, flags Active; 0.1 s
+  after its note-off, stage Release and flags Active and Released; only
+  one slot in use; the monitor's peak of the latest report's block is
+  that report's peak (0.2009 both); `ReadPeaks` from 0 gives 0.2010 on
+  both channels and 0 clamps.
+- Without an instance, before Play and after Stop, every read returns
+  nothing (0 samples, written -1, false, cursor untouched, 0 slots) and
+  throws nothing; with a null array, 0.
+- A 12 s sequence with the monitor (the phase 1 Profiler method): 0
+  `GC.Alloc` on the synth's audio thread over 720 Profiler frames, no
+  drops, clamps, resets or dspTime gaps; block median 32 us.
+- `LiveSequenceEqualsOfflineRender` with the monitor: bit-identical,
+  margin min 544 frames, 0 late.
+- Scope trigger, meter rise, fall and hold, clip latch and lamp
+  brightness by the UI tests.
+- Totals at the end of M6: core 185, UI 37, PlayMode 17 passed.
+Captures: `m3_6_gallery_play.png` (windowed, Play Mode, 1920 x 1080):
+the five knob states, themed built-in controls, the idle keyboard and
+wheels, the keyboard with four markers (two on C4, a dragged E4 with
+its line, G#4) and G3 and E5 lit as external notes, three envelope
+shapes, the scope holding a six-harmonic tone still, two meters (the
+second with its clip lamp lit) and eight lamps in every state.
+Owner checks open: whether the meter's ballistics and the scope read
+well with real sound (checkpoint 1).
+Deviations:
+- `MonitoredSequenceAllocatesNothingOnTheAudioThread` does not assert
+  late events: the Profiler collection the phase 1 method runs on the
+  main thread every 2 s took up to 257 ms headless, and the sequence
+  sends from that thread (1 and 3 late events in two runs, 0 in a
+  third). Timing is asserted by `LiveSequenceEqualsOfflineRender`, which
+  runs no Profiler.
+- In one full PlayMode run `LiveSequenceEqualsOfflineRender` had 6 late
+  events (min margin -480 frames) and so differed from offline; it
+  passed alone right after and in the next full run. Main-thread stalls
+  in the headless Editor, as in M2; not caused by the monitor, which
+  runs on the audio thread.
+
+### M7: synth panel and the play scene (2026-12-12)  Done
+Built: `Runtime/Synth/Sonosthesia.Sound.UI.Synth.asmdef`;
+`SubtractiveSynthBinding.cs`, `SynthKeyboardInput.cs`,
+`SubtractiveSynthPanel.cs` (MonoBehaviour beside a Panel Renderer),
+`SubtractiveSynthPanel.uxml` and `.uss`; `package.json` now depends on
+`com.sonosthesia.sound` 0.1.0. Controls: `PianoKeyboard.Press`, `Move`,
+`Release` (what the pointer handlers do, callable by code) and
+`EnvelopeGraph.SetValue` (sets and raises `changed`).
+`Assets/Scenes/SynthPlay.unity` (builder script): a camera with the
+audio listener; `Synth` with `SubtractiveSynthGenerator`,
+`KeyboardSynthInput` and `MidiSynthInput`; `Synth Panel` with the Panel
+Renderer (`ScreenPanelSettings`, the package UXML) and
+`SubtractiveSynthPanel`. Tests: `SynthPanelTests.cs` (6) in the UI test
+assembly, which now also references Engine, Unity and UI.Synth.
+Design choices later work depends on:
+- A bound control carries the class `sound-param` and its `name` is the
+  parameter id: a `Knob`, or a `ToggleButtonGroup` for a choice (its
+  buttons are made from the metadata when the UXML gives none). An
+  `EnvelopeGraph` named `AmpEnvelope` or `FilterEnvelope` stands for its
+  group's four parameters and takes their time taper. Labels, bipolar,
+  steps and the default come from `ParamInfo`; value text from
+  `ParamInfo.Format`.
+- No echo: while the binding sends a parameter it ignores
+  `ParameterChanged` for that parameter, so the control keeps its own
+  value (a stepped knob's drag position survives each step); changes from
+  elsewhere move controls with `SetValueWithoutNotify`.
+- A stepped continuous parameter (`Osc2Semitones`) is snapped to its
+  step before sending: `FromNormalised(29/48)` gives 4.9999995, a float
+  rounding error of no audible size, snapped so patches store 5 and exact
+  comparisons (`OnValidate`) hold.
+- `SynthKeyboardInput` gives each note instance its own voice
+  identifier; it ignores `NoteStarted` raised by its own `NoteOn` (the
+  event fires before `NoteOn` returns the identifier) and lights keys for
+  every other started note. The pitch wheel maps to ±2 semitones of bend
+  and the mod wheel to 0..1 semitone of LFO to pitch, as the MIDI input
+  maps them; both wheels follow those parameters when another input
+  changes them.
+- The monitors are polled every frame from the panel component
+  (`Binding.Poll`); the scope reads the latest 2048 samples.
+- The panel component adds `synth-panel--screen` (fill the screen); the
+  Inspector will add `synth-panel--inspector` (hides keyboard, scope,
+  meter).
+Verified by machine:
+- UI tests 43 passed (windowed Editor): every persisted parameter has
+  exactly one bound control, the bend none, and no bound element names an
+  unknown parameter; moving the cutoff knob, the shape choice and two
+  envelope values each gives the hook call then one `ParameterChanged`,
+  the patch value and the value text; `SetParameter` from elsewhere on
+  cutoff, filter type and amp sustain gives three events in all, moves
+  the controls (`1.00 kHz`, Ladder selected, graph sustain 0.25) and
+  raises no control change event; a drag of 21 px, 1 px at a time, on
+  the 48-step semitone knob sets +5 semitones; lamp states from slot
+  flags; in Play Mode with a live instance, two presses on C4 give two
+  notes with distinct identifiers, released one by one, C4 not lit as
+  external; a note from `NoteOn` elsewhere lights E4 and its note-off
+  unlights it; the pitch wheel at 0.5 sends 1 semitone, a bend of -2 from
+  elsewhere shows the wheel at -1 without a change event.
+- `SynthPlay.unity` in Play Mode, two notes held through the keyboard
+  (C4, and G4 dragged), at 1920 x 1080 and at 1280 x 720: no element
+  outside the panel and no overlap between the sections of any row
+  (checked on every element's world bounds); 26 parameters bound.
+Captures (windowed, Play Mode): `m7_synthplay_1080b.png` and
+`m7_synthplay_720.png`: header with voices (two sounding), scope and
+meter; oscillator, filter, LFO and output sections with every value
+text; both envelopes with their readouts; wheels and a four-octave
+keyboard from C2 with the two notes lit and their markers. At 720p the
+panel scales down as a whole (text is small but drawn).
+Owner checks open: playing `SynthPlay.unity` with mouse, touch screen,
+computer keyboard and MIDI; whether knobs follow MIDI CC and keys light
+for MIDI notes; whether 720p text is large enough (checkpoint 1).
+Deviations: the Synth assembly also references `Sonosthesia.Sound.Dsp`
+(the voice state's stage type is there). The keyboard row has no
+maximum height and takes what the screen leaves (392 px at 1080p).
+
+### M8: Inspector and world-space scene (2026-12-12)  Done
+Built: `Editor/Sonosthesia.Sound.UI.Editor.asmdef` (Editor only;
+references UI, UI.Synth, Engine, Unity) with
+`SubtractiveSynthGeneratorEditor` (`CreateInspectorGUI`): a root with
+`sound-ui` and `SoundControls.uss`, a property field for the patch name,
+the panel UXML cloned with `synth-panel--inspector`, then property fields
+for the other serialised fields. `Runtime/Synth/SynthKeyboard.uxml` (wheels
+and keyboard, root class `synth-keyboard-panel`), which the panel UXML now
+includes as a template. `SubtractiveSynthPanel.showKeyboard` (off: the
+keyboard area is hidden and no keyboard input is made) and the class
+constants `synth-panel--inspector`, `synth-panel--no-keyboard`,
+`synth-keyboard-panel`. `SubtractiveSynthBinding` takes a second hook,
+`afterChange`. `Assets/Scenes/SynthWorldSpace.unity` (builder script): a
+camera with the audio listener, a directional light, a floor plane;
+`Synth` as in `SynthPlay`; `Synth Parameter Panel` (world space, 1920 x
+700 px, scale 0.1 at 100 pixels per unit, so 1.92 x 0.70 m, upright, with
+`showKeyboard` off); `Synth Keyboard Panel` (`SynthKeyboard.uxml`, 1920 x
+420 px, same scale, tilted 55 degrees like a keyboard on a stand). The UI
+test assembly references the Editor assembly; `SynthInspectorTests.cs`
+(2).
+Design choices later work depends on:
+- The Inspector edits through the same binding as the runtime panel: a
+  control's change records undo (`Undo.RecordObject`) in the hook before
+  `SetParameter`, which writes the initial patch (and in Play Mode also
+  sends to the engine); the hook after it marks the object dirty, records
+  prefab instance modifications and updates the `SerializedObject`. An
+  undo restores the patch and the generator's `OnValidate` raises
+  `ParameterChanged`, which moves the control; nothing else is needed.
+- In Play Mode the Inspector polls the binding every 50 ms (lamps); the
+  scope and meter are hidden there. The patch name label is hidden too
+  (the name has a field of its own).
+- Inspector layout at the default docked width (259 px): choices take a
+  line of their own with smaller buttons (11 px, 3 px padding; the
+  Inspector aligns a field's label itself, so buttons cannot wrap under
+  it), knob grids are no wider than their section and wrap, envelopes
+  have a 200 px basis and stack when two do not fit. All of these rules
+  are under `synth-panel--inspector`; the runtime panel is unchanged.
+- A keyboard on a panel of its own is a `SubtractiveSynthPanel` with
+  `SynthKeyboard.uxml`; its binding finds no parameters and no monitors,
+  which is allowed.
+Verified by machine:
+- UI tests 45 passed (windowed): an edit of the cutoff knob in the
+  Inspector writes the patch value and marks the generator dirty;
+  `Undo.PerformUndo` restores the target and the patch, and the knob
+  returns to its earlier value; 26 parameters bound, none unknown. On an
+  instance of a temporary prefab asset (deleted after), a resonance edit
+  gives a property modification under `initialPatch.entries` (there was
+  none before).
+- All suites, windowed, after M8: core 185, MIDI 19, Probe 15, PlayTests
+  17 (these run with `--mode editor`; they enter Play Mode themselves),
+  UI 45.
+- `SynthWorldSpace.unity` in Play Mode at 1920 x 1080: the keyboard
+  panel's object has a `BoxCollider` (added by the Panel Renderer). A
+  mouse button down queued through the Input System at the screen point
+  of the collider's centre started one note and held one instance on the
+  keyboard; the button up released it. The parameter panel bound 26
+  parameters, none unknown, and made no keyboard input; the keyboard
+  panel made one.
+- Inspector at 259 px, Edit Mode and Play Mode: no element of the panel
+  outside its bounds (checked on world bounds); content 2045 px tall.
+- `SynthPlay.unity` after the template split: at 1920 x 1080 and 1280 x
+  720, no element outside the panel, no overlap, 26 bound; the capture is
+  the same as M7's.
+- `SynthKeyboardInput` called `NoteOff` on a destroyed generator when
+  Play Mode ended (the console had two `MissingReferenceException`s from
+  M7's runs: the generator can be destroyed before the panel). It now
+  checks the generator first; no such error since.
+Captures (windowed; scratch, not kept unless named):
+- `m8_world_1080.png` (kept as `Images/phase2-worldspace.png`): the
+  parameter panel upright behind the tilted keyboard panel, every label,
+  value and readout drawn, the scope showing a saw, three keys lit with
+  markers, wheels and octave buttons on the keyboard panel. Text is small
+  at this camera distance (knob labels a few pixels high).
+- `m8_inspector_play_0.png`, `_640.png`, `_1280.png` (the first kept as
+  `Images/phase2-inspector.png`): the whole Inspector in three scrolled
+  parts in Play Mode with a chord held: patch name field, three lamps lit,
+  oscillator choices and knobs, filter with all four types visible, LFO
+  knobs two then one, output, both envelopes with readouts, then the
+  timing and measurement fields. `m8_inspector_edit_0.png`: the same in
+  Edit Mode with the lamps dark.
+- `m8_synthplay_1080.png` (kept as `Images/phase2-synthplay.png`) and
+  `m8_synthplay_720.png`: as M7.
+- `m3_6_gallery_play.png` kept as `Images/phase2-gallery.png`.
+Owner checks open: operating the world-space panels with the mouse
+(only one synthetic click was tried) and whether their text is readable
+from the camera; the Inspector in Edit Mode and in Play Mode: feel, and
+whether one knob drag undoes in one step (not measured: each change
+event records undo, and how Unity groups them during a drag was not
+checked).
+Deviations:
+- The plan says the panel and keyboard are world-space panels; the
+  keyboard is split into `SynthKeyboard.uxml` so it can be a panel of its
+  own (the full panel includes it as a template, so `SynthPlay` is
+  unchanged).
+- Halfway through, after many recompiles and test runs in one session,
+  every runtime panel stopped drawing text (screen and world space, even
+  a new label; layout was unchanged, 35 px label height). Restarting the
+  Editor brought text back. Not investigated further; if captures show
+  no text, restart the Editor first.
+- A refresh of a UXML or USS while playing reloads the runtime panels,
+  which releases the keyboard's held notes (the binding is made again).
+  This is as designed, noted because it can look like lost notes.
+
+### Play checkpoint 1: hand-over (2026-12-12)
+Stage A (M1 to M8) is built and uncommitted; work stops here until the
+owner says to start stage B.
+
+What to open and try (windowed Editor; the theme needs no setup):
+- `Assets/Scenes/SynthPlay.unity`, Play Mode: the full panel on screen.
+  Play with the mouse, the touch screen (several fingers; the same key
+  twice), the computer keyboard (`KeyboardSynthInput`) and a MIDI
+  keyboard (`MidiSynthInput`). Drag knobs (Shift for fine), envelope
+  handles, the wheels; switch shapes and filter types; watch scope,
+  meter (click the clip lamp to reset it) and voice lamps.
+- `Assets/Scenes/SynthWorldSpace.unity`, Play Mode: the same panel and
+  a separate keyboard in a 3D scene, operated with the mouse.
+- Select `Synth` in either scene: the Inspector shows the same panel.
+  Edit in Edit Mode (undo with Ctrl+Z; the scene becomes dirty), then
+  in Play Mode (changes are heard and, as for any component, lost when
+  Play Mode ends).
+- `Assets/Scenes/ControlGallery.unity`: every control in its states.
+
+Known not to work or not done:
+- Phase 1's latency target is still missed (phase 1 log).
+- Live tests can report late events when the Editor is not the focused
+  application (M2 entry).
+- Text is small in the world-space scene at its camera distance, and at
+  1280 x 720 in `SynthPlay`.
+- Runtime text can disappear after a long Editor session (M8 entry);
+  restart the Editor.
+
+Open owner checks (§9, and from the entries above):
+- Phase 1 listening checks (phase 1 §8).
+- `SynthPlay.unity`: mouse, touch screen (distinct pointer ids, several
+  fingers, the same key twice), computer keyboard, MIDI; knob feel (drag
+  distance, fine drag); envelope handles; wheels; whether knobs follow
+  MIDI CC and keys light for MIDI notes; whether the scope, meter
+  ballistics and lamps are useful with real sound; readability at 720p.
+- `SynthWorldSpace.unity`: operating the panels with the mouse; text
+  readability.
+- The Inspector in Edit Mode and while playing; one undo step per drag.

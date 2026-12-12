@@ -4,7 +4,9 @@
 
 Plan for Control Signals Phase 10 in the
 [Control Signals Framework](Overview.md). Written 2026-12-12.
-**Not implemented.** Section 16 is where the results go.
+**Implemented** on 2026-12-12: section 16 holds the results, the
+deviations from this plan and what was not verified. Nothing is
+committed.
 
 It improves what [Phase 9](Phase9-XasTextConsumersAndDemos.md) built.
 Read `Design.md` §5, §7.4, §9.4, §10 and §15, `Manual.md` §3, §4, §6 and
@@ -997,6 +999,177 @@ Each has a recommended answer; the plan assumes it.
 
 ## 16. Results
 
-To be written by the agents that build this phase, in the shape of
-Phase 9 §17: spikes, what was built and where, deviations from this
-plan, measurements, tests before and after, what was not verified.
+Built on 2026-12-12, M0 to M8 in order, by one agent across two
+sessions. The §15 defaults were taken as recommended. Nothing is
+committed.
+
+### 16.1 Spikes
+
+| Spike | Answer | Notes |
+| --- | --- | --- |
+| G1 | **Not verified** | A `string[]` option compiles, but whether the window draws it with add and remove, and whether edits raise `OnGraphChanged`, can only be seen and clicked in the window, which the command line cannot do. Per §15 row 9, lane sets are text and ports only; §5.2 form 3 was not built |
+| G2 | Yes | `Phase10LaneSpikeTests.G2`: a port's display name set from outside changes after `DefineNode` while its name and wires stay. Built as `Name ×N` from the last compile (`ControlSignalGraph.ShowLanes`). In the window (capture `Temp/Phase10/M2_scratch.png`, the M2 scratch graph): *Value ×8* on the Input, *Out ×8* on Lane Numbers and Remap, nothing on Reduce Lanes' output; wires look like any other |
+| G3 | Yes | `G3`: `{` and `}` typed into a delayed text option reach the node and survive save and reload. The request names built from substituted options round-trip through `Xas2Request.TryParse` (`Xas2NodeTests`, M3) |
+| V1 | **Clock** | `ShowcaseSpikePlayModeTests.V1`, 60 s per mode with three changes of view, and one 120 ms frame 5 s into each view. *Clock* (both directors on the DSP clock, the view's time set once at `Enter`): no discontinuity after the first frame, the view a constant 10 to 20 ms behind the music. *Manual* (the host sets the view's time and evaluates it in `LateUpdate`): no offset, but every 120 ms frame was a *Seek* (five in four views), because `director.Evaluate()` passes no frame delta and the tracker's tolerance falls to its 50 ms minimum. Without the long frame both had zero discontinuities (Clock 2 to 4 ms behind at about 800 frames per second). Clock was taken; `ShowcaseHost.Follow` keeps Manual as an option |
+| V2 | **No**: the fallback | `Phase10SpikePlayModeTests.V2`, the RMS of `AudioListener.GetOutputData` with D1 playing on its own: 0.757 playing; 0.601 and, in a second run, 0.126 with its Audio Source muted; 0.758 with the director's audio output at weight 0; **0.000 with the source's volume at 0**. The view silences itself by volume |
+| V3 | Yes, with the Editor focused | `ShowcaseSpikePlayModeTests.V3`: with a mouse and a keyboard added to the Input System (the project's only input handler; no Event System), a click on the dropdown opened its menu (15 entries, capture `Temp/Phase10Spikes/V3_open.png`), a click on the third entry changed the view, and the right arrow key changed it again. The first run, before the diagnostics were added, failed at the first click (the menu did not open); the next two passed with `Application.isFocused` true. The test sets the Input System to take input whatever the focus, and restores it |
+| V4 | Yes | `Phase10SpikePlayModeTests.V4`: each of the fifteen views loaded additively, made active, played 1.5 s and unloaded, in turn. No problems, no Console errors, gravity back to (0, −9.81, 0) after each. Load times in §16.4; the slowest is 83 ms to the second frame, well inside the 0.25 s fade |
+| A1 | **The scenes were silent** | No Phase 9 scene had an Audio Listener (§2.3), so none could be heard. The kit now adds one to the stage camera (M5); V2 then measured the sound |
+
+### 16.2 What was built
+
+| Part | Where |
+| --- | --- |
+| L1 lane sets, inference, lowering; `LaneCount`, `LaneKeys`, `OperationCount` on the result | `com.sonosthesia.signals/Runtime/Compilation/ControlLaneSet.cs`, `ControlGraphBuilder.Lanes.cs`, `ControlGraphBuilder.cs` |
+| L2 *Lanes* on Input and Output, the nine lane nodes, `×N` on ports, the lane members of `ControlSourceNode` | `Editor/Graph/ControlSignalNodes.cs`, `ControlLaneNodes.cs`, `ControlSignalGraph.cs`, `ControlSignalGraphImporter.cs` |
+| L3 *Lanes* and `{i}` on every XAS 2 node; XAS Elements *Outputs* Lanes | `com.sonosthesia.signals.xas/Editor/V2/Xas2Nodes.cs` |
+| R1 route groups, their resolution and Inspector | `Runtime/Core/ControlSlots.cs` (`ControlRouteGroup`), `ControlSignalTarget.cs`, `Editor/ControlSignalTargetEditor.cs`, `Editor/ControlRouteGroupDrawer.cs` |
+| H1 the hierarchy; H2 the lane helpers and the converted builders | `Assets/Editor/Phase9/Phase9DemoKit.cs`, `Phase9DisplayScenes.cs`, `Phase9PhysicsScenes.cs`; all sixteen scenes regenerated |
+| V1 `ShowcaseView`; V2 `ShowcaseHost`, `ShowcaseCatalogue`, `ShowcaseFade`, the panel | `Assets/Showcase/Runtime` (assembly `Sonosthesia.ControlSignals.Showcase`) |
+| The builder and its two menus | `Assets/Editor/Phase10/Phase10Showcase.cs` → `Assets/TestScenes/ControlSignalsPhase10` (`Showcase.unity`, `ShowcaseCatalogue.asset`, `ShowcaseMusic.playable`, `ShowcasePanel.asset`) |
+| Tests | §16.5 |
+| Documents | `Manual.md` §3.1, §3.7, §4 (*Lanes*, XAS 2 *Lanes*), §6.1, §6.3, §6.4, §10, §11, §12; `Design.md` §5.1 to §5.4, §9.4, §10.1, §12.1, §15.7, §16, §17; `AGENTS.md`; `FUTURE.md` |
+
+### 16.3 Deviations from the plan
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| §5.2 form 3: lists as list fields | Not built | G1 could not be checked (§15 row 9) |
+| §4.3: an Input's keys are "as given" | An `AddInputLanes` of one name is keyed `0`, whatever key it was given | Every other single lane is keyed `0`, so an Output with `{i}` fed one lane of any origin names it the same way |
+| §7.3: a *Rebuild* button | The existing *Rebuild and Reset* button, which the Manual now points to | It already rebuilds the routes and groups |
+| §8.1, §11: no object deeper than four levels | Five, for the parts of one element (a column under its pivot inside a lane group: Content / family / lane group / bar / column) | The bars and lamps of Phase 9 are a pivot with a child; flattening them would change what the slots scale |
+| §8.1: helpers' objects go in their family | The physics helpers gather walls, piles, hooks, fields, emitters and flags in groups of their own under Content (*Arena*, *Bodies*, *Fields*, *Emitters*, *Flags*), or in their family where it is one row (the P6 hooks) | The helpers are shared by several families of a scene |
+| §8.2: one Output per row | The kit's `LaneOut` gives an Output its own *Lanes* when there is one lane or when the output names differ from the wire's keys (D8 names pitch classes, its keys are 0..11) | What §4.3 allows; the names stay those of the baseline |
+| §8.2: one lane wire per row | Lanes whose elements differ in a parameter that is not a port (*Scale By* in D5's onsets, the strength of P6's kicks) are split into one row per value | A node option is the same in every lane |
+| §8.2: route groups with *Children* | P6's plucks use a *List* group | The links they drive (11 down to 4) are not their parent's children in order |
+| §8.2 D7: two XAS Elements as lanes | One, with *Count* 24 and *Outputs* Lanes | §6.3 raised the count to 64 |
+| §8.2: the operation counts equal the baseline | D5 +4, D8 +24 (§16.4) | D5's grey-to-colour Lerp takes its colours from a Lanes wire of Color Constants; D8 computes each key's hue (Lane Numbers → Scale → From HSV) instead of 12 constant colours. Every output value still matches the baseline |
+| §8.2: every output keeps its object | D5's four `{stem}.colour` slots moved from the column to its pivot | The pivot is the object of the lane group; it colours the same renderer through `GetComponentInChildren` |
+| §9.2: `Enter` disables the camera, listener and sound | A view that wakes while a host is alive does it in `Awake`, then again in `Enter` | Otherwise two cameras render and two listeners hear (Unity logs it) for the frames between the load and `Enter` |
+| §9.2 step 2: "spike V2 decides" | The view sets its Audio Source's volume to 0 | V2 |
+| §9.5: "only the latest one is run when the current change ends" | A request superseded while the fade goes out is never loaded: the host goes straight to the latest | Three requests in a row then cost one load, not two (0.71 s from the last request) |
+| §9.1 layout | Also `ShowcaseTheme.tss` beside the uxml (the panel settings need a theme) | |
+| §9.3: the title "as its builder gives it" | Read from the scene's *Stage/Title* text when the catalogue is built | The builders give titles in code, inside each scene method |
+| §11: the hierarchy test | Also checks the root's Showcase View and that the director does not play on awake | §9.2 |
+| §11: spikes | V1 to V4 are explicit Play Mode tests (`Phase10SpikePlayModeTests`, `ShowcaseSpikePlayModeTests`); G2 and G3 are in `Sonosthesia.Signals.Tests.Spikes` | Repeatable; explicit so the regular run stays short |
+| §11: the showcase test leaves its scenes | It, and the spikes, end on one empty scene | The fixture physics test that runs after it built its cube among the colliders of the last view and failed |
+
+### 16.4 Measurements and captures
+
+**Nodes and operations**, before (the baseline of M5, written by
+`Phase10BaselineTests.Write`) and after M6:
+
+| Scene | Nodes | Operations |
+| --- | --- | --- |
+| D0 Fixture Showcase | 78 → 50 | 51 = 51 |
+| D1 Structure | 66 = 66 | unchanged (nothing repeats) |
+| D2 Musical Time | 66 → 51 | 40 = 40 |
+| D3 Harmony | 58 → 26 | 27 = 27 |
+| D4 Mood and Direction | 65 → 40 | 29 = 29 |
+| D5 Stems and Layers | 91 → 34 | 40 → 44 |
+| D6 Drums | 71 → 44 | 31 = 31 |
+| D7 Spectrum | 211 → 49 (a quarter is 53) | 133 = 133 |
+| D8 Notes | 125 → 63 | 74 → 98 |
+| P5 Particle Fountains | 23 → 15 | 4 = 4 |
+| P6 Springs | 34 → 12 | 6 = 6 |
+| P1 to P4, P7 | unchanged | unchanged |
+
+Every output name, and every value without memory at the 20 times of
+the baseline (to 1e-5), is the same (`Phase10BaselineTests`, sixteen
+cases). The 280 output-to-object pairs of the committed scenes were
+compared by name and world position: all match, apart from D5's
+colour slots (§16.3).
+
+**The target's cost per evaluation** (`Scene_PlaysWithoutProblems`, as in
+Phase 9 §17.4, final run):
+
+In ms, Phase 9 §17.4 → now. Lanes lower to the same operations, so the
+differences are the run-to-run spread Phase 9 noted (up to about 2×),
+apart from D8, whose hues are now computed (§16.3).
+
+| Scene | ms | Scene | ms |
+| --- | --- | --- | --- |
+| D0 Fixture Showcase | 0.091 → 0.035 | P1 Kick Shockwave | 0.005 → 0.005 |
+| D1 Structure | 0.031 → 0.027 | P2 Wind | 0.011 → 0.013 |
+| D2 Musical Time | 0.051 → 0.033 | P3 Gravity and Structure | 0.005 → 0.005 |
+| D3 Harmony | 0.033 → 0.029 | P4 Attractor | 0.008 → 0.007 |
+| D4 Mood and Direction | 0.027 → 0.028 | P5 Particle Fountains | 0.008 → 0.009 |
+| D5 Stems and Layers | 0.040 → 0.046 | P6 Springs | 0.009 → 0.008 |
+| D6 Drums | 0.028 → 0.040 | P7 ProcGeo Membrane | 0.008 → 0.004 |
+| D7 Spectrum | 0.081 → 0.100 | | |
+| D8 Notes | 0.121 → 0.080 | | |
+
+**Loading a view** (V4, Editor): load to `isDone` 13 to 50 ms, to the
+second frame 28 to 83 ms (P7 and D7 the slowest), unload 6 to 10 ms.
+
+**A change of view** (`ShowcasePlayModeTests`, from `Show` to the end
+of the fade in): 0.68 to 0.84 s in one run and 0.70 to 1.07 s in the next, for D7, P1,
+P3 and P7 in turn; three requests in consecutive frames ended 0.71 and
+0.98 s after the last. **The longest, 1.07 s (into D7, the heaviest
+scene), misses the one-second target by 0.07 s**; every other change
+met it. The Editor ran the tests with its frame rate varying. The two fades take 0.6 s of it (0.25 s and 0.35 s, the plan's
+defaults), and loading 30 to 80 ms (V4); the rest is frames.
+
+**The view against the music** after each change, over one second: at
+most 14 to 39 ms behind, no discontinuity, the music heard at every
+view (RMS 0.19 to 0.23).
+
+**Captures** in `ReactiveGeometry/Temp` (not committed):
+
+- `Phase10/M6_<scene>.png`, each display scene at a third of the track
+  plus 5 s, looked at: bars, lamps and labels where Phase 9 had them;
+  D3's D# label still half below the floor, as Phase 9 noted. The
+  Phase 9 captures had been cleared from `Temp`, so the comparison was
+  with Phase 9 §17.4's descriptions, not images.
+- `Phase10/M6_D3_graph_top.png`, `M6_D7_graph_top.png`,
+  `M6_D7_graph_mid.png`: the graphs in the window, readable, with
+  `×24`, `×8`, `×7` and `×4` on the ports and `{i}` in the Output names.
+  The title *Reduce Lanes* is cut short on its node (*Reduce La...*);
+  hovering it shows the full title (§3.6 of the Manual).
+- `Phase10/M5_hierarchy_D7.png`, `M5_hierarchy_P6.png`: the trees of
+  §8.1.
+- `Phase10Showcase/`: `start.png`, `mid-fade.png` (the background
+  colour with the panel on it), and each view after its fade: each looks
+  as its scene does on its own, with the panel at the bottom
+  (*Previous*, the list, *Next*, `0:07 / 3:01`).
+
+### 16.5 Tests
+
+Run on 2026-12-12 in the running Editor, with the demo track imported.
+"Before" is the table of `ReactiveGeometry/AGENTS.md` (2026-12-11,
+after Phase 9).
+
+| Assembly | Before | After | What Phase 10 added |
+| --- | --- | --- | --- |
+| `Sonosthesia.Signals.Tests.EditMode` | 58 | 141, all pass | lane sets and lowering (M1, 44), lane nodes and ×N (M2, 26), route groups (M4, 13) |
+| `Sonosthesia.Signals.Tests.Spikes` | 4 | 6, all pass | G2 and G3 |
+| `Sonosthesia.Signals.Timeline.Tests.EditMode` | 11 | 11, all pass | |
+| `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 | 4, all pass | |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 119, plus 2 explicit | 131, all pass, plus 2 explicit | the XAS 2 Lanes option and Elements as lanes (M3, 12) |
+| `Sonosthesia.Signals.Xas.Text.Tests.EditMode` | 6 | 6, all pass | |
+| `Sonosthesia.Signals.Slots.Tests.EditMode` | 38 | 38, all pass | |
+| `Sonosthesia.Xas.Tests.EditMode` | 59 | 59, all pass | |
+| `Sonosthesia.ControlSignals.SceneTests` | 35, plus 1 explicit | 67, all pass, plus 2 explicit | `Phase10HierarchyTests` (16) and `Phase10BaselineTests` (16, and its explicit `Write`) |
+| `Sonosthesia.ControlSignals.PlayModeTests` | 18 | 19, all pass, plus 4 explicit | `ShowcasePlayModeTests`; the spikes V1 to V4 (explicit) |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 87 | 87, all pass | |
+| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, 14 known failures | 179 pass, 14 fail | none: the known branch-meshing failures and the `BranchPerformanceTests.Medium` wall-clock budget. Phase 10 changed nothing in ProcGeo |
+
+### 16.6 Not verified
+
+- **The owner check of M7**: playing the showcase with sound and
+  changing views, to hear that the music carries through with no gap,
+  click or restart. The tests show that the music's director plays
+  throughout, that its time never goes back except at the loop, and that
+  the listener hears it at every view; not how it sounds.
+- **G1** (§16.1).
+- **The dropdown with a real mouse.** V3 used devices added to the
+  Input System, with the Editor focused; one of three runs failed
+  before diagnostics were added. Whether the arrow keys also move the
+  dropdown's own selection when it has focus was not checked.
+- **The Inspectors on screen.** The target's route groups and their
+  drawer were built from code and read (`ControlRouteGroupTests`), never
+  looked at: capturing the Inspector crashes the Editor (`AGENTS.md`).
+- **A player build** (§12, §15 row 4).
+- **Scrubbing by hand.** The regenerated scenes were sought from code,
+  with the text refreshed by hand, as in Phase 9 (its spike T1).
+- **Phase 9 captures to compare with**: see §16.4.

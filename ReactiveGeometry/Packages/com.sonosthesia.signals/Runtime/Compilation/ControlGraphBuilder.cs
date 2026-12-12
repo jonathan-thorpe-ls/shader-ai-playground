@@ -26,15 +26,45 @@ namespace Sonosthesia.Signals
 
     public sealed class ControlGraphBuildResult
     {
-        internal ControlGraphBuildResult(ControlGraphData data, List<ControlGraphError> errors)
+        private readonly int[][] _laneCounts;
+        private readonly string[][][] _laneKeys;
+
+        internal ControlGraphBuildResult(ControlGraphData data, List<ControlGraphError> errors,
+            int[][] laneCounts = null, string[][][] laneKeys = null)
         {
             Data = data;
             Errors = errors;
+            _laneCounts = laneCounts;
+            _laneKeys = laneKeys;
         }
 
         public bool Succeeded => Errors.Count == 0 && Data != null;
         public ControlGraphData Data { get; }
         public IReadOnlyList<ControlGraphError> Errors { get; }
+
+        /// <summary>Operations in the compiled graph, after lowering.</summary>
+        public int OperationCount => Data?.Operations.Length ?? 0;
+
+        /// <summary>
+        /// How many lanes an output port of a node carries, for the node as
+        /// it was added (before lowering). 1 for a graph without lanes.
+        /// </summary>
+        public int LaneCount(int node, int outputPort)
+        {
+            if (_laneCounts == null || (uint)node >= (uint)_laneCounts.Length || _laneCounts[node] == null
+                || (uint)outputPort >= (uint)_laneCounts[node].Length)
+                return 1;
+            return _laneCounts[node][outputPort];
+        }
+
+        /// <summary>The keys of the lanes of an output port; empty for a port without keys.</summary>
+        public IReadOnlyList<string> LaneKeys(int node, int outputPort)
+        {
+            if (_laneKeys == null || (uint)node >= (uint)_laneKeys.Length || _laneKeys[node] == null
+                || (uint)outputPort >= (uint)_laneKeys[node].Length)
+                return Array.Empty<string>();
+            return _laneKeys[node][outputPort] ?? (IReadOnlyList<string>)Array.Empty<string>();
+        }
 
         public CompiledControlGraph CreateAsset()
         {
@@ -47,9 +77,10 @@ namespace Sonosthesia.Signals
     /// <summary>
     /// Graph intermediate representation, validation, scheduling, allocation
     /// and lowering. Has no editor dependency: tests and the Graph Toolkit
-    /// adapter both build graphs through it.
+    /// adapter both build graphs through it. Lanes (several signals on one
+    /// wire) are expanded first, in <c>ControlGraphBuilder.Lanes.cs</c>.
     /// </summary>
-    public sealed class ControlGraphBuilder
+    public sealed partial class ControlGraphBuilder
     {
         public const int MaximumOperations = 4096;
         public const int MaximumRegisters = 1 << 20;
@@ -62,13 +93,25 @@ namespace Sonosthesia.Signals
         {
             Input,
             Output,
-            Operation
+            Operation,
+            Lane
         }
 
         private sealed class Node
         {
             public NodeKind Kind;
             public string Name;
+            /// <summary>Input with lanes: one name per lane. Null for an input added with <see cref="AddInput"/>.</summary>
+            public string[] Names;
+            /// <summary>The keys of an input's lanes, an output's own keys, or a lane node's keys.</summary>
+            public string[] Keys;
+            /// <summary>An output whose name holds the lane placeholder, or that has keys of its own.</summary>
+            public bool LanedOutput;
+            public ControlLaneOp LaneOp;
+            public float[] Values;
+            /// <summary>In a lowered builder: the node of the original builder this one comes from, and its lane.</summary>
+            public int Origin = -1;
+            public int Lane;
             public ControlSignalKind SignalKind;
             public int ValueType;
             public ControlCombine Combine;
@@ -128,12 +171,17 @@ namespace Sonosthesia.Signals
             return _nodes.Count - 1;
         }
 
+        /// <summary>
+        /// A graph output. A name that holds <c>{i}</c> makes one output per
+        /// lane of its wire, as <see cref="AddOutputLanes"/> with no keys does.
+        /// </summary>
         public int AddOutput(string name, ControlSignalKind kind, int valueType, string label = null, object context = null)
         {
             _nodes.Add(new Node
             {
                 Kind = NodeKind.Output,
                 Name = name,
+                LanedOutput = ControlLaneSet.HasPlaceholder(name),
                 SignalKind = kind,
                 ValueType = valueType,
                 Label = label ?? $"Output '{name}'",
@@ -194,6 +242,8 @@ namespace Sonosthesia.Signals
         public int InputPortIndex(int node, string name)
         {
             Node target = _nodes[node];
+            if (target.Kind == NodeKind.Lane)
+                return LanePortIndex(target, name, input: true);
             if (target.Kind != NodeKind.Operation)
                 return 0;
             ControlOpSignature signature = PortSignature(target);
@@ -206,6 +256,8 @@ namespace Sonosthesia.Signals
         public int OutputPortIndex(int node, string name)
         {
             Node target = _nodes[node];
+            if (target.Kind == NodeKind.Lane)
+                return LanePortIndex(target, name, input: false);
             if (target.Kind != NodeKind.Operation)
                 return 0;
             ControlOpSignature signature = PortSignature(target);
@@ -223,6 +275,12 @@ namespace Sonosthesia.Signals
         }
 
         public ControlGraphBuildResult Build()
+        {
+            // A graph without lanes compiles exactly as before lanes existed.
+            return HasLanes() ? BuildWithLanes() : BuildCore();
+        }
+
+        private ControlGraphBuildResult BuildCore()
         {
             var errors = new List<ControlGraphError>();
             if (EventCapacity < 1 || EventCapacity > CompiledControlGraph.MaximumEventCapacity)

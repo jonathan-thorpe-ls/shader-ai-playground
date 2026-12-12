@@ -141,6 +141,16 @@ namespace Sonosthesia.Signals.Xas.Tests
             });
             Add("xas:director.accents;min.level=4;op=count", t => One(LastAtOrBefore(accents, t) + 1));
 
+            // Phase 10: the requests nodes with lanes write, lane by lane (Xas2NodeTests.Lanes_*):
+            // Label {i} over kick, snare, hat, and XAS Elements with Outputs set to Lanes.
+            foreach (string label in new[] { "snare", "hat" })
+            {
+                Xas2EventView view = rig.View("drums.hits", label);
+                Add($"xas:drums.hits;label={label};op=since", t => One(Xas2Ops.SincePrevious(file, view, t)));
+            }
+            Add("xas:mix.spectrum", t => One(spectrum.Sample(t, 0)));
+            Add("xas:mix.spectrum;element=7", t => One(spectrum.Sample(t, 7)));
+
             // State.
             Add("xas:bass.notes;op=active;attr=velocity", t =>
             {

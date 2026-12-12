@@ -12,7 +12,8 @@
     "Unity.Timeline",
     "Sonosthesia.Signals.Xas.Text.Runtime",
     "Sonosthesia.Signals.Slots.Runtime",
-    "Unity.TextMeshPro"
+    "Unity.TextMeshPro",
+    "Sonosthesia.ControlSignals.Showcase"
   ],
   "includePlatforms": [
     "Editor"

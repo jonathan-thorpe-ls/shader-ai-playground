@@ -12,7 +12,7 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | --- | --- |
 | Architecture, data model, invariants, extension recipes | `../Docs/ControlSignals/Design.md` |
 | User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
-| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md`. `Phase7-XasV2ReaderAndTimeAwareSignals.md` is implemented (2026-12-10): its §20 holds the results, the deviations from the plan and what was not verified. `Phase8-XasSubsetFiles.md` is implemented (2026-12-11): reading subset files and writing selections from the graphs; results in its §11. `Phase9-XasTextConsumersAndDemos.md` is implemented (2026-12-11): text from XAS files, slots for text, light, materials and physics, three new XAS 2 requests (glide, span, label maps) and sixteen demo scenes on a local track; results, deviations and what was not verified in its §17. `Phase10-SignalLanesAndShowcaseScene.md` is a plan (2026-12-12), **not implemented**: wires that carry several signals (lanes), route groups, a hierarchy in the Phase 9 scenes and a master scene that switches between them; start at its §13. Later XAS work is listed in `FUTURE.md` |
+| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md`. `Phase7-XasV2ReaderAndTimeAwareSignals.md` is implemented (2026-12-10): its §20 holds the results, the deviations from the plan and what was not verified. `Phase8-XasSubsetFiles.md` is implemented (2026-12-11): reading subset files and writing selections from the graphs; results in its §11. `Phase9-XasTextConsumersAndDemos.md` is implemented (2026-12-11): text from XAS files, slots for text, light, materials and physics, three new XAS 2 requests (glide, span, label maps) and sixteen demo scenes on a local track; results, deviations and what was not verified in its §17. `Phase10-SignalLanesAndShowcaseScene.md` is implemented (2026-12-12): wires that carry several signals (lanes), route groups, a hierarchy in the Phase 9 scenes and a master scene that switches between them; results, deviations and what was not verified in its §16. Later XAS work is listed in `FUTURE.md` |
 | XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
 | Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Overview.md` (approach, format, tooling, the rules every phase follows), `Phase1.md` (what is built: its implementation log is the authority on the code), `Phase2.md` and `Phase3.md` (designs, not built), and `../Blender/README.md` |
 | Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
@@ -22,9 +22,9 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | Path | Contents |
 | --- | --- |
 | `Packages/com.sonosthesia.signals/Runtime/Core` | value types, frames, compiled graph, executor (`ControlGraphExecutor*.cs`), sources, target, slots |
-| `Packages/com.sonosthesia.signals/Runtime/Compilation` | `ControlOpcode`, `ControlOpSignatures` (single source of truth), `ControlGraphBuilder` |
+| `Packages/com.sonosthesia.signals/Runtime/Compilation` | `ControlOpcode`, `ControlOpSignatures` (single source of truth), `ControlGraphBuilder`; lanes: `ControlLaneSet` (lane sets, `{i}`), `ControlGraphBuilder.Lanes.cs` (inference and lowering) |
 | `Packages/com.sonosthesia.signals/Runtime/Slots` | slots for text, light, material properties and physics (`Sonosthesia.Signals.Slots.Runtime`, its own assembly so only it depends on TextMesh Pro and the physics, particle, wind and cloth modules) |
-| `Packages/com.sonosthesia.signals/Editor/Graph` | Graph Toolkit nodes, adapter (`ControlSignalGraphCompiler`), `.controlgraph` importer, `ControlGraphLayout` |
+| `Packages/com.sonosthesia.signals/Editor/Graph` | Graph Toolkit nodes, adapter (`ControlSignalGraphCompiler`), `.controlgraph` importer, `ControlGraphLayout`; the lane nodes (`ControlLaneNodes.cs`) |
 | `Packages/com.sonosthesia.signals.xas` | XAS **version 1** Timeline track and preset nodes; editor summary scan (`XasAnalysisScanner`), preview cache and renderer, asset Inspector, clip editor |
 | `Packages/com.sonosthesia.signals.xas/Runtime/V2`, `Editor/V2` | XAS **version 2**: requests (`Xas2Request`, `Xas2RequestSet`, `Xas2Sampler`), the imported asset (`Xas2Analysis`), track, clip and mixer (`Xas2Track.cs`); the `.xas` importer and its Inspector, the `XAS 2` nodes (`Xas2Nodes.cs`), clip Inspector and preview. Shares no code with version 1. `Runtime/V2/Text` (its own assembly) holds XAS Label Text and XAS Metadata Text |
 | `Packages/com.sonosthesia.signals.timeline` | Control Curve track, clip and fixed-slot behaviour; editor channel operations (`ControlCurveClipUtility`), clip and track Inspectors |
@@ -34,10 +34,12 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | `Packages/com.sonosthesia.procgeo/Runtime.URP` | The host (`ProceduralMeshRenderer`), authoring components (path, vertex and region deformers, channel effects and the clip player, **one `MonoBehaviour` per file** or scenes cannot refer to them), debug overlays. Knows generators only as `GeometryGeneratorSettings` |
 | `Packages/com.sonosthesia.modelimporter` | `.rglb` importer: `Format` (Editor-only GLB reader, no Unity types), `Runtime` (`ReactiveModelAsset`, `ImportedPathSet`, `ImportedRegionSet`, `ImportedModelGeneratorSettings`), `Editor` (scripted importer, `ModelBaker`, `PathBaker` for bones to paths, `ClipBaker` for actions to clips), tests with fixtures built by `../Blender/build.py` |
 | `Assets/Editor/ControlSignalsPhase{1..5,7}DemoBuilder.cs` | demo scene builders + `ControlSignalsDemoUtility`, `PulseEnvelopeXasWriter` (fixture) |
-| `Assets/Editor/Phase9` | Phase 9: `Phase9DemoTrack` (track import), `Phase9DemoKit` (stage, labels, bars, lamps, routes), `Phase9DisplayScenes` (D0 to D8), `Phase9PhysicsScenes` (P1 to P7) |
+| `Assets/Editor/Phase9` | Phase 9: `Phase9DemoTrack` (track import), `Phase9DemoKit` (stage, hierarchy groups, labels, bars, lamps, lane rows, routes and route groups), `Phase9DisplayScenes` (D0 to D8), `Phase9PhysicsScenes` (P1 to P7) |
+| `Assets/Showcase/Runtime` | Phase 10 showcase (`Sonosthesia.ControlSignals.Showcase`): `ShowcaseView` (on the root of each Phase 9 scene), `ShowcaseHost`, `ShowcaseCatalogue`, `ShowcaseFade`, the panel's uxml, uss and theme |
+| `Assets/Editor/Phase10` | `Phase10Showcase`: builds the master scene, its catalogue, music Timeline and panel settings |
 | `Assets/Tests/EditMode` | scene-check tests for the generated demo scenes |
-| `Assets/Tests/PlayMode` | Play Mode tests (`Sonosthesia.ControlSignals.PlayModeTests`): physics slots on the fixture, the Phase 9 scenes |
-| `Assets/TestScenes/ControlSignalsPhaseN` | generated; Control Signals demos. `ControlSignalsPhase9/Track` is git-ignored and holds the imported demo track |
+| `Assets/Tests/PlayMode` | Play Mode tests (`Sonosthesia.ControlSignals.PlayModeTests`): physics slots on the fixture, the Phase 9 scenes, the showcase, and the Phase 10 spikes (explicit) |
+| `Assets/TestScenes/ControlSignalsPhaseN` | generated; Control Signals demos. `ControlSignalsPhase9/Track` is git-ignored and holds the imported demo track. `ControlSignalsPhase10` holds the showcase master scene |
 | `Assets/TestScenes/Phase1..6` | **Reactive Geometry** demos: unrelated to Control Signals phase numbers; do not touch for signals work |
 | `Assets/TestScenes/ModelImporter`, `Assets/Models` | Model importer demo scenes (built by `Assets/Editor/ModelImporterDemoBuilder.cs`, `ModelImporterPathDemoBuilder.cs`, `ModelImporterGlowDemoBuilder.cs`, which also generates a Shader Graph through `ShaderGraphWriter.cs`, `ModelImporterClipDemoBuilder.cs`, `ModelImporterRegionDemoBuilder.cs` and `ModelImporterPerformanceDemoBuilder.cs`) and the `.rglb` models they use (built by `../Blender/build.py`; do not edit by hand) |
 
@@ -118,19 +120,19 @@ Notes:
 
 Test assemblies to run after Control Signals changes:
 
-| Assembly | Count (2026-12-11, after Phase 9) |
+| Assembly | Count (2026-12-12, after Phase 10) |
 | --- | --- |
-| `Sonosthesia.Signals.Tests.EditMode` | 58 |
-| `Sonosthesia.Signals.Tests.Spikes` | 4 |
+| `Sonosthesia.Signals.Tests.EditMode` | 141 |
+| `Sonosthesia.Signals.Tests.Spikes` | 6 |
 | `Sonosthesia.Signals.Timeline.Tests.EditMode` | 11 |
 | `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 |
-| `Sonosthesia.Signals.Xas.Tests.EditMode` | 119, plus 2 explicit |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 131, plus 2 explicit |
 | `Sonosthesia.Signals.Xas.Text.Tests.EditMode` | 6 |
 | `Sonosthesia.Signals.Slots.Tests.EditMode` | 38 |
 | `Sonosthesia.Xas.Tests.EditMode` | 59 |
-| `Sonosthesia.ControlSignals.SceneTests` | 35, plus 1 explicit (the Phase 8 round trip, which needs the audio pipeline). 15 of them are the Phase 9 real-track scenes, ignored without the demo track |
-| `Sonosthesia.ControlSignals.PlayModeTests` (`--mode playmode --async-tests true`, about 5 minutes) | 18: the fixture test, the P1 test and one case per generated Phase 9 scene. Without the demo track, only the fixture test and D0 run. Each scene case writes its cost and a capture to `Temp/Phase9PlayMode` |
-| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, of which 14 branch-meshing tests fail as of 2026-12-08 (thresholds from the Phase 6 meshing work, unrelated to other areas). `BranchPerformanceTests.Small`, `.Medium` and `.Large` are wall-clock budgets and also fail when the Editor is slow (all three did on 2026-12-11: 177 passed) |
+| `Sonosthesia.ControlSignals.SceneTests` | 67, plus 2 explicit (the Phase 8 round trip, which needs the audio pipeline, and `Phase10BaselineTests.Write`). 15 of them are the Phase 9 real-track scenes, and 30 the Phase 10 hierarchy and baseline checks of those scenes, ignored without the demo track (the baseline checks also without `Temp/Phase10Baseline`) |
+| `Sonosthesia.ControlSignals.PlayModeTests` (`--mode playmode --async-tests true`, about 5 minutes) | 19, plus 4 explicit (the Phase 10 spikes V1 to V4): the fixture test, the P1 test, one case per generated Phase 9 scene and the showcase test. Without the demo track, only the fixture test and D0 run. Each scene case writes its cost and a capture to `Temp/Phase9PlayMode`; the showcase test writes its timings and captures to `Temp/Phase10Showcase` |
+| `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, of which 14 branch-meshing tests fail as of 2026-12-08 (thresholds from the Phase 6 meshing work, unrelated to other areas). On 2026-12-12, 179 passed: 13 branch-meshing failures and `BranchPerformanceTests.Medium`. `BranchPerformanceTests.Small`, `.Medium` and `.Large` are wall-clock budgets and also fail when the Editor is slow (all three did on 2026-12-11: 177 passed) |
 | `Sonosthesia.ModelImporter.Tests.EditMode` | 87 |
 | `Sonosthesia.ProcGeo.Tests.PlayMode` (after host or pipeline changes) | 10, plus the explicit spike |
 
@@ -191,6 +193,10 @@ Breaking any of these is a bug even if tests pass.
   scrubbing and seeking must give the same value), then the node in
   `Xas2Nodes.cs`. Add it to the scrub-exactness and allocation tests in
   `Xas2SourceTests`, and to `Manual.md` §4.
+- **Lanes:** an operation needs nothing to work with lanes; the builder
+  copies it per lane (`Design.md` §5.4). Name a random parameter `Seed` so
+  lanes differ. A graph without lanes must still build the same data
+  (`ControlLaneTests` checks every graph of the other tests).
 - **Compiled-format change:** bump `CompiledControlGraph.CurrentFormatVersion`
   **and** the importer version in `[ScriptedImporter(N, ...)]` so assets
   reimport.
@@ -270,6 +276,21 @@ Breaking any of these is a bug even if tests pass.
   *Phase 9 > Create All* after importing another. Without the track,
   only D0 (on the committed fixture) builds, and the other scene tests
   and Play Mode tests report themselves as ignored.
+- **Phase 9 scene hierarchy (Phase 10).** Each scene has one root named
+  after it with *Stage*, *Playback* and *Content*, a `ShowcaseView` on the
+  root, and a director that does not play on awake (the view starts it).
+  Builders put elements in families with `using (kit.Group("..."))`; rows
+  of one lane pattern go through the kit's lane helpers, which make the
+  lane group and the route group. `Phase10HierarchyTests` checks every
+  scene. `Phase10BaselineTests` compares the scenes with a baseline in
+  `Temp/Phase10Baseline` (written by its explicit `Write`), and is ignored
+  where there is none.
+- **Showcase (Phase 10).** *Phase 10 > Create Showcase Scene* writes
+  `ControlSignalsPhase10/Showcase.unity` from the Phase 9 scenes on disk;
+  run it after *Phase 9 > Create All*. `ShowcasePlayModeTests` plays it
+  (ignored without the demo track). *Add Showcase Scenes To Build
+  Settings* changes `EditorBuildSettings`: run it by hand only, and do not
+  commit that change.
 - **XAS test fixture.** The Phase 4 fixture
   (`StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas`) is written by
   `PulseEnvelopeXasWriter` and asserted by

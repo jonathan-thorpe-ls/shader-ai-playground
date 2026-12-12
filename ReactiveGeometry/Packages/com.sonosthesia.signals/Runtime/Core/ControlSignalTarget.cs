@@ -27,8 +27,10 @@ namespace Sonosthesia.Signals
         [SerializeField] private CompiledControlGraph graph;
         [SerializeField] private ControlClock clock = ControlClock.Auto;
         [SerializeField] private ControlRoute[] routes = Array.Empty<ControlRoute>();
+        [SerializeField] private ControlRouteGroup[] routeGroups = Array.Empty<ControlRouteGroup>();
 
         private readonly List<ControlSourceBinding> _bindings = new();
+        private readonly List<string> _groupSummaries = new();
         private readonly List<string> _problems = new();
         private ControlGraphExecutor _executor;
         private IControlRouteWriter[] _routeWriters = Array.Empty<IControlRouteWriter>();
@@ -67,6 +69,15 @@ namespace Sonosthesia.Signals
         public int BindingCount => _bindings.Count;
         public int ResolvedRouteCount => _routeWriters.Length;
         public IReadOnlyList<ControlRoute> Routes => routes;
+        /// <summary>The route groups (Phase 10): many routes in one entry each.</summary>
+        public IReadOnlyList<ControlRouteGroup> RouteGroups => routeGroups ?? Array.Empty<ControlRouteGroup>();
+        /// <summary>Route writers made by the groups at the last rebuild, included in <see cref="ResolvedRouteCount"/>.</summary>
+        public int ResolvedGroupRouteCount { get; private set; }
+        /// <summary>
+        /// One line per route group, in order, saying what it resolved to at
+        /// the last rebuild: "24 of 24 routes, spectrum.0.height … spectrum.23.height".
+        /// </summary>
+        public IReadOnlyList<string> RouteGroupSummaries => _groupSummaries;
         /// <summary>Binding, routing and type problems found by the last rebuild.</summary>
         public IReadOnlyList<string> Problems => _problems;
 
@@ -81,6 +92,12 @@ namespace Sonosthesia.Signals
         public void SetRoutes(params ControlRoute[] value)
         {
             routes = value ?? Array.Empty<ControlRoute>();
+            Rebuild();
+        }
+
+        public void SetRouteGroups(params ControlRouteGroup[] value)
+        {
+            routeGroups = value ?? Array.Empty<ControlRouteGroup>();
             Rebuild();
         }
 
@@ -401,6 +418,8 @@ namespace Sonosthesia.Signals
         {
             _rebuildPending = false;
             _problems.Clear();
+            _groupSummaries.Clear();
+            ResolvedGroupRouteCount = 0;
             _executor = null;
             _routeWriters = Array.Empty<IControlRouteWriter>();
             if (graph == null)
@@ -465,34 +484,175 @@ namespace Sonosthesia.Signals
             {
                 if (route == null || !route.Enabled)
                     continue;
-                if (!graph.TryGetOutputIndex(route.Output, out int outputIndex))
-                {
-                    _problems.Add($"Route: the graph has no output named '{route.Output}'.");
-                    continue;
-                }
-                ControlGraphOutput output = graph.GetOutput(outputIndex);
-                ControlSignalId slotId = ControlSignalId.FromString(route.Slot);
-                if (!TryFindSlot(route.Target, slotId, out IControlSlotTarget slot, out int handle, out ControlSlotInfo info))
-                {
-                    _problems.Add($"Route '{route.Output}': slot '{route.Slot}' is unavailable on {(route.Target ? route.Target.name : "<none>")}.");
-                    continue;
-                }
-                if (info.Kind != output.Kind || info.ValueType != output.ValueType)
-                {
-                    _problems.Add(
-                        $"Route '{route.Output}' → '{route.Slot}': output is {output.Kind} {ControlValueTypes.NameOf(output.ValueType)}, " +
-                        $"slot is {info}.");
-                    continue;
-                }
-                IControlRouteWriter writer = ControlValueTypes.CreateRouteWriter(output.ValueType, slot, handle, output.Location, output.Kind);
-                if (writer == null)
-                {
-                    _problems.Add($"Route '{route.Output}' → '{route.Slot}': the slot does not implement the {output.Kind} {ControlValueTypes.NameOf(output.ValueType)} writer.");
-                    continue;
-                }
-                writers.Add(writer);
+                if (TryCreateRouteWriter(route.Output, route.Target, route.Slot, out IControlRouteWriter writer, out string problem))
+                    writers.Add(writer);
+                else
+                    _problems.Add(problem);
             }
+            int routeWriters = writers.Count;
+            foreach (ControlRouteGroup group in RouteGroups)
+                ResolveRouteGroup(group, writers);
+            ResolvedGroupRouteCount = writers.Count - routeWriters;
             _routeWriters = writers.ToArray();
+        }
+
+        /// <summary>The most failed pairs a route group reports before "and N more".</summary>
+        public const int MaximumGroupProblems = 3;
+
+        /// <summary>
+        /// One route from an output to a slot, or the problem worded as a
+        /// route's problem is. Shared by routes and route groups.
+        /// </summary>
+        private bool TryCreateRouteWriter(string outputName, UnityEngine.Object target, string slotName,
+            out IControlRouteWriter writer, out string problem)
+        {
+            writer = null;
+            problem = null;
+            if (!graph.TryGetOutputIndex(outputName, out int outputIndex))
+            {
+                problem = $"Route: the graph has no output named '{outputName}'.";
+                return false;
+            }
+            ControlGraphOutput output = graph.GetOutput(outputIndex);
+            ControlSignalId slotId = ControlSignalId.FromString(slotName);
+            if (!TryFindSlot(target, slotId, out IControlSlotTarget slot, out int handle, out ControlSlotInfo info))
+            {
+                problem = $"Route '{outputName}': slot '{slotName}' is unavailable on {(target ? target.name : "<none>")}.";
+                return false;
+            }
+            if (info.Kind != output.Kind || info.ValueType != output.ValueType)
+            {
+                problem = $"Route '{outputName}' → '{slotName}': output is {output.Kind} {ControlValueTypes.NameOf(output.ValueType)}, " +
+                          $"slot is {info}.";
+                return false;
+            }
+            writer = ControlValueTypes.CreateRouteWriter(output.ValueType, slot, handle, output.Location, output.Kind);
+            if (writer == null)
+            {
+                problem = $"Route '{outputName}' → '{slotName}': the slot does not implement the {output.Kind} {ControlValueTypes.NameOf(output.ValueType)} writer.";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Pairs the outputs a group names with its objects, in order, and
+        /// adds a route writer for each pair. Setup work: strings and lists
+        /// are allowed here. A bad group never stops the others.
+        /// </summary>
+        private void ResolveRouteGroup(ControlRouteGroup group, List<IControlRouteWriter> writers)
+        {
+            if (group == null)
+            {
+                _groupSummaries.Add("empty entry");
+                return;
+            }
+            if (!group.Enabled)
+            {
+                _groupSummaries.Add("disabled");
+                return;
+            }
+            string pattern = group.Output ?? string.Empty;
+            string label = $"Route group '{pattern}'";
+            void Fail(string problem)
+            {
+                _problems.Add($"{label}: {problem}");
+                _groupSummaries.Add("0 routes: " + problem);
+            }
+
+            if (!ControlLaneSet.HasPlaceholder(pattern))
+            {
+                Fail($"the output name needs {ControlLaneSet.Placeholder} where each lane's key goes, such as spectrum.{{i}}.height.");
+                return;
+            }
+
+            // 1. Names.
+            var names = new List<string>();
+            string lanes = group.Lanes?.Trim() ?? string.Empty;
+            if (lanes.Length > 0)
+            {
+                if (!ControlLaneSet.TryParse(lanes, out string[] keys, out string error))
+                {
+                    Fail(error);
+                    return;
+                }
+                foreach (string key in keys)
+                {
+                    if (!ControlLaneSet.TryFormat(pattern, key, out string name, out error))
+                    {
+                        Fail(error);
+                        return;
+                    }
+                    names.Add(name);
+                }
+            }
+            else
+            {
+                for (int index = 0; index < graph.OutputCount; index++)
+                {
+                    string name = graph.GetOutput(index).Name;
+                    if (ControlLaneSet.TryMatch(pattern, name, out _))
+                        names.Add(name);
+                }
+                if (names.Count == 0)
+                {
+                    Fail("the graph has no output that fits.");
+                    return;
+                }
+            }
+
+            // 2. Objects.
+            ControlSignalId slotId = ControlSignalId.FromString(group.Slot);
+            var objects = new List<UnityEngine.Object>();
+            string where;
+            if (group.Targets == ControlRouteGroupTargets.Children)
+            {
+                Transform parent = group.Parent;
+                if (parent == null)
+                {
+                    Fail("Targets is Children, but no Parent is set.");
+                    return;
+                }
+                where = $"under '{parent.name}'";
+                for (int child = 0; child < parent.childCount; child++)
+                {
+                    GameObject candidate = parent.GetChild(child).gameObject;
+                    if (TryFindSlot(candidate, slotId, out _, out _, out _))
+                        objects.Add(candidate);
+                }
+            }
+            else
+            {
+                where = "in its list";
+                if (group.List != null)
+                    objects.AddRange(group.List);
+            }
+
+            if (names.Count != objects.Count)
+                _problems.Add($"{label}: {names.Count} outputs and {objects.Count} objects {where}.");
+
+            // 3. Pairs, through the code path a route uses.
+            int pairs = Math.Min(names.Count, objects.Count);
+            int made = 0;
+            int failed = 0;
+            for (int index = 0; index < pairs; index++)
+            {
+                if (TryCreateRouteWriter(names[index], objects[index], group.Slot, out IControlRouteWriter writer, out string problem))
+                {
+                    writers.Add(writer);
+                    made++;
+                    continue;
+                }
+                if (++failed <= MaximumGroupProblems)
+                    _problems.Add($"{label}: {problem}");
+            }
+            if (failed > MaximumGroupProblems)
+                _problems.Add($"{label}: and {failed - MaximumGroupProblems} more.");
+
+            string range = names.Count == 0 ? string.Empty
+                : names.Count == 1 ? $", {names[0]}"
+                : $", {names[0]} … {names[names.Count - 1]}";
+            _groupSummaries.Add($"{made} of {names.Count} routes{range}");
         }
 
         private static bool TryFindSlot(

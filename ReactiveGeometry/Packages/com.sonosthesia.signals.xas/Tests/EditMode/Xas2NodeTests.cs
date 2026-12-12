@@ -533,6 +533,201 @@ namespace Sonosthesia.Signals.Xas.Tests
             Assert.That(warnings, Has.Some.Contains("no continuous signal 'harmony.chroma'"));
         }
 
+        // ---- Phase 10: lanes ------------------------------------------------------------
+
+        /// <summary>The request names of a node with lanes, lane by lane, for one port.</summary>
+        private static string[] LaneNames(Xas2Node node, string port)
+        {
+            int index = -1;
+            for (int candidate = 0; candidate < node.OutputPortCount; candidate++)
+                if (node.GetOutputPort(candidate).Name == port)
+                    index = candidate;
+            Assert.That(index, Is.GreaterThanOrEqualTo(0), port);
+            Assert.That(node.LaneKeys, Is.Not.Null, "the node has lanes");
+            var names = new string[node.LaneKeys.Count];
+            for (int lane = 0; lane < names.Length; lane++)
+            {
+                Assert.That(node.TryDescribeOutput(index, lane, out ControlSourceOutput output, out string error), Is.True, error);
+                names[lane] = output.Name;
+            }
+            return names;
+        }
+
+        private static readonly object[] LaneRows =
+        {
+            new object[] { "Window: the loudness of every stem", typeof(Xas2WindowNode), Xas2WindowNode.ValuePort,
+                new[] { "bass", "drums", "instruments", "melody" }, Xas2WindowNode.SignalOption, "{i}.loudness" },
+            new object[] { "Envelope: a punch per drum class", typeof(Xas2EnvelopeNode), Xas2EnvelopeNode.ValuePort,
+                new[] { "kick", "snare", "hat" }, Xas2EventNode.LabelOption, "{i}" },
+            new object[] { "Envelope: a punch per accent level", typeof(Xas2EnvelopeNode), Xas2EnvelopeNode.ValuePort,
+                new[] { "1", "2", "3", "4", "5" }, Xas2EventNode.MinimumsOption, "level={i}" },
+            new object[] { "Envelope: onsets per band", typeof(Xas2EnvelopeNode), Xas2EnvelopeNode.ValuePort,
+                new[] { "full", "low", "mid", "high" }, Xas2EventNode.ChannelOption, "{i}" },
+            new object[] { "Value: the seven bands", typeof(Xas2ValueNode), Xas2ValueNode.ValuePort,
+                new[] { "sub", "bass", "lowmid", "mid", "highmid", "presence", "air" }, Xas2ValueNode.SignalOption, "mix.band.{i}" },
+            new object[] { "Value: three unrelated signals", typeof(Xas2ValueNode), Xas2ValueNode.ValuePort,
+                new[] { "harmony.majorness", "harmony.tension", "harmony.clarity" }, Xas2ValueNode.SignalOption, "{i}" }
+        };
+
+        private Xas2Node AddXas(Type type, params object[] options)
+        {
+            MethodInfo add = typeof(Xas2NodeTests).GetMethod(nameof(Add), BindingFlags.NonPublic | BindingFlags.Instance)
+                .MakeGenericMethod(type);
+            return (Xas2Node)add.Invoke(this, new object[] { options });
+        }
+
+        [TestCaseSource(nameof(LaneRows))]
+        public void Lanes_WriteTheRequestsWrittenByHand(string row, Type type, string port, string[] keys, string option, string pattern)
+        {
+            string stream = type == typeof(Xas2EnvelopeNode) && option != Xas2EventNode.LabelOption
+                ? option == Xas2EventNode.MinimumsOption ? "director.accents" : "mix.onsets"
+                : "drums.hits";
+            object[] Options(string value) => type == typeof(Xas2EnvelopeNode)
+                ? new object[] { Xas2EventNode.StreamOption, stream, option, value }
+                : new object[] { option, value };
+
+            Xas2Node laned = AddXas(type, Options(pattern).Concat(new object[] { Xas2Node.LanesOption, string.Join(", ", keys) }).ToArray());
+            string[] expected = keys.Select(key => Name(AddXas(type, Options(pattern.Replace("{i}", key))), port)).ToArray();
+            Assert.That(LaneNames(laned, port), Is.EqualTo(expected), row);
+        }
+
+        [Test]
+        public void Lanes_CompileToOneInputPerLane_OnOneWire()
+        {
+            var envelope = Add<Xas2EnvelopeNode>(Xas2EventNode.LabelOption, "{i}", Xas2Node.LanesOption, "kick, snare, hat");
+            var events = Add<Xas2EventsNode>(Xas2EventNode.LabelOption, "{i}", Xas2Node.LanesOption, "kick, snare, hat");
+            Output("punch.{i}", envelope, Xas2EnvelopeNode.ValuePort);
+            Output("since.{i}", events, Xas2EventsNode.SincePort);
+            ControlSignalGraphCompilation compilation = Compile();
+            Assert.That(compilation.Succeeded, Is.True, () => string.Join("\n", compilation.Errors.Select(e => e.Message)));
+            CompiledControlGraph graph = compilation.Result.CreateAsset();
+            _objects.Add(graph);
+            Assert.That(graph.InputCount, Is.EqualTo(6));
+            Assert.That(InputNames(graph), Has.Member("xas:drums.hits;label=snare;op=since"));
+            var outputs = new List<string>();
+            for (int index = 0; index < graph.OutputCount; index++)
+                outputs.Add(graph.GetOutput(index).Name);
+            Assert.That(outputs, Is.EquivalentTo(new[]
+                { "punch.kick", "punch.snare", "punch.hat", "since.kick", "since.snare", "since.hat" }));
+
+            // ×N on the node's ports.
+            _graph.ShowLanes(compilation);
+            Assert.That(events.GetOutputPortByName(Xas2EventsNode.SincePort).DisplayName, Is.EqualTo(Xas2EventsNode.SincePort + " ×3"));
+            Assert.That(events.GetOutputPortByName(Xas2EventsNode.UntilPort).DisplayName, Is.EqualTo(Xas2EventsNode.UntilPort),
+                "an unconnected port carries nothing");
+        }
+
+        [Test]
+        public void Lanes_WithoutPlaceholder_OrPlaceholderWithoutLanes_AreErrors()
+        {
+            var same = Add<Xas2ValueNode>(Xas2Node.LanesOption, "a, b");
+            var loose = Add<Xas2ValueNode>(Xas2ValueNode.SignalOption, "mix.{i}");
+            var bad = Add<Xas2ValueNode>(Xas2ValueNode.SignalOption, "mix.{i}", Xas2Node.LanesOption, "0..x");
+            Output("same.{i}", same, Xas2ValueNode.ValuePort);
+            Output("loose", loose, Xas2ValueNode.ValuePort);
+            Output("bad", bad, Xas2ValueNode.ValuePort);
+            ControlSignalGraphCompilation compilation = Compile();
+            Assert.That(compilation.Succeeded, Is.False);
+            string[] messages = compilation.Errors.Select(e => e.Message).ToArray();
+            Assert.That(messages, Has.Some.Contains("no text option holds {i}"));
+            Assert.That(messages, Has.Some.Contains("Signal holds {i}, but Lanes is empty"));
+            Assert.That(messages, Has.Some.Contains("Lanes '0..x'"));
+            Assert.That(compilation.Errors.Select(e => e.Context), Has.Some.SameAs(same.GetOutputPortByName(Xas2ValueNode.ValuePort)),
+                "the error is on the port");
+        }
+
+        [Test]
+        public void ElementsAsLanes_GiveTheNamesItsPortsGive_AndReadUpTo64()
+        {
+            var ports = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.FirstOption, 2,
+                Xas2ElementsNode.CountOption, 6, Xas2ElementsNode.GroupOption, 2);
+            var lanes = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.FirstOption, 2,
+                Xas2ElementsNode.CountOption, 6, Xas2ElementsNode.GroupOption, 2,
+                Xas2ElementsNode.OutputsOption, Xas2ElementOutputs.Lanes);
+            Assert.That(lanes.OutputPortCount, Is.EqualTo(1));
+            Assert.That(lanes.LaneKeys, Is.EqualTo(new[] { "0", "1", "2", "3", "4", "5" }));
+            Assert.That(LaneNames(lanes, Xas2ElementsNode.LanePort),
+                Is.EqualTo(Enumerable.Range(0, 6).Select(k => Name(ports, Xas2ElementsNode.PortName(k))).ToArray()));
+
+            var wide = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.CountOption, 64,
+                Xas2ElementsNode.OutputsOption, Xas2ElementOutputs.Lanes);
+            Assert.That(wide.LaneKeys.Count, Is.EqualTo(64), "Count goes to 64 as lanes");
+            Assert.That(ports.Count, Is.LessThanOrEqualTo(Xas2ElementsNode.MaximumCount));
+
+            var spectrum = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.CountOption, 24,
+                Xas2ElementsNode.OutputsOption, Xas2ElementOutputs.Lanes);
+            Output("band.{i}", spectrum, Xas2ElementsNode.LanePort);
+            var nested = Add<Xas2ElementsNode>(Xas2ElementsNode.OutputsOption, Xas2ElementOutputs.Lanes, Xas2Node.LanesOption, "a, b");
+            Assert.That(nested.LaneKeys, Is.Null, "no lanes within lanes");
+            Assert.That(nested.TryDescribeOutput(0, out _, out string nestedError), Is.False);
+            Assert.That(nestedError, Does.Contain("Lanes must be empty while Outputs is Lanes"));
+
+            CompiledControlGraph graph = CompileAsset();
+            Assert.That(graph.InputCount, Is.EqualTo(24), "24 bands in one node");
+            Assert.That(InputNames(graph), Has.Member("xas:mix.spectrum;element=23"));
+        }
+
+        [Test]
+        public void ElementsAsLanes_PlayTheElements()
+        {
+            var eight = Add<Xas2ElementsNode>(Xas2ElementsNode.SignalOption, "mix.spectrum", Xas2ElementsNode.CountOption, 8,
+                Xas2ElementsNode.OutputsOption, Xas2ElementOutputs.Lanes);
+            var remap = Add<RemapNode>();
+            Connect(eight, Xas2ElementsNode.LanePort, remap, "In");
+            SetPort(remap, "Out Max", 2f);
+            Output("e.{i}", remap, "Out");
+            CompiledControlGraph graph = CompileAsset();
+            Assert.That(graph.OperationCount, Is.EqualTo(8), "one Remap per lane");
+
+            using var rig = new Xas2Rig();
+            rig.SetGraph(graph);
+            rig.AddClip();
+            rig.Build();
+            Xas2Component spectrum = rig.File.GetComponent("mix.spectrum");
+            foreach (double t in new[] { 0.5, 7.25, 19.0 })
+            {
+                rig.Step(t);
+                for (int index = 0; index < 8; index++)
+                    Assert.That(rig.Output<float>("e." + index), Is.EqualTo(2 * spectrum.Sample(t, index)).Within(1e-5), $"e.{index} at {t}");
+            }
+            Assert.That(rig.Target.Problems, Is.Empty, string.Join("\n", rig.Target.Problems));
+        }
+
+        [Test]
+        public void Reference_WarningNamesTheLane()
+        {
+            Xas2Analysis analysis = Xas2Rig.FixtureAnalysis();
+            _objects.Add(analysis);
+            Add<Xas2ReferenceNode>(Xas2ReferenceNode.AnalysisOption, analysis);
+            Output("p.{i}", Add<Xas2EnvelopeNode>(Xas2EventNode.LabelOption, "{i}", Xas2Node.LanesOption, "kick, cowbell"),
+                Xas2EnvelopeNode.ValuePort);
+            ControlSignalGraphCompilation compilation = Compile();
+            Assert.That(compilation.Succeeded, Is.True);
+            string[] warnings = compilation.Warnings.Select(w => w.Message).ToArray();
+            Assert.That(warnings.Length, Is.EqualTo(1), string.Join("\n", warnings));
+            Assert.That(warnings[0], Does.Contain("for lane 'cowbell'").And.Contains("no label 'cowbell'"));
+        }
+
+        [Test]
+        public void ClipReportAndSelection_ListEveryLane()
+        {
+            Xas2Analysis analysis = Xas2Rig.FixtureAnalysis();
+            _objects.Add(analysis);
+            Output("w.{i}", Add<Xas2WindowNode>(Xas2WindowNode.SignalOption, "{i}", Xas2Node.LanesOption, "mix.loudness, director.tension"),
+                Xas2WindowNode.ValuePort);
+            Output("s.{i}", Add<Xas2EventsNode>(Xas2EventNode.LabelOption, "{i}", Xas2Node.LanesOption, "kick, snare, hat"),
+                Xas2EventsNode.SincePort);
+            CompiledControlGraph graph = CompileAsset();
+
+            List<Xas2ClipReportRow> rows = Xas2ClipReport.Build(analysis, graph, "xas");
+            Assert.That(rows.Count, Is.EqualTo(5), "one row per lane");
+            Assert.That(rows.Select(row => row.Request), Has.Member("xas:drums.hits;label=hat;op=since"));
+
+            var names = new List<string>();
+            Xas2SelectionWriter.AddGraph(graph, "xas", names);
+            Assert.That(names, Is.SupersetOf(new[] { "mix.loudness", "director.tension", "drums.hits" }));
+        }
+
         // ---- shared curves ----------------------------------------------------------
 
         [Test]

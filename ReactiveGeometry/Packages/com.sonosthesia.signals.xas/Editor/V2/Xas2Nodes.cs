@@ -96,6 +96,12 @@ namespace Sonosthesia.Signals.Xas.Editor
         {
             ApplyDescription();
             DefineRequestOptions(context);
+            context.AddOption<string>(LanesOption).WithDefaultValue(string.Empty)
+                .WithTooltip(
+                    "Empty for one request per output. Otherwise a lane set, and every connected output carries one lane per key " +
+                    "on one wire: {i} in any text option is replaced by the lane's key. Signal {i}.loudness with Lanes " +
+                    "bass, drums, melody reads three stems; Label {i} with kick, snare, hat makes a punch per drum class. " +
+                    "A range such as 0..7 or a list; at most 64 lanes.").Delayed();
             context.AddOption<string>(SourceOption).WithDefaultValue(Xas2Request.DefaultNamespace)
                 .WithTooltip(
                     "The Signal Namespace of the XAS 2 track that answers this node (xas unless changed). " +
@@ -106,16 +112,124 @@ namespace Sonosthesia.Signals.Xas.Editor
 
         protected override void OnDefinePorts(IPortDefinitionContext context)
         {
-            foreach (Xas2Port port in Ports)
+            Xas2Port[] ports = Ports;
+            for (int index = 0; index < ports.Length; index++)
             {
+                Xas2Port port = ports[index];
                 ControlSignalKind kind = port.Op == Xas2RequestOp.Trigger ? ControlSignalKind.Event : ControlSignalKind.Continuous;
                 int valueType = ValueTypeOf(port);
-                context.AddOutputPort(port.Name)
+                var builder = context.AddOutputPort(port.Name)
                     .WithDataType(ControlPortTypes.For(kind, valueType))
                     .WithCapacity(PortCapacity.Multi)
-                    .WithTooltip(ControlNodeDocs.Port(port.Tooltip, kind, valueType, input: false))
-                    .Build();
+                    .WithTooltip(ControlNodeDocs.Port(port.Tooltip, kind, valueType, input: false));
+                string shown = LaneDisplayName(index, port.Name);
+                if (shown != null)
+                    builder.WithDisplayName(shown).Build();
+                else
+                    builder.Build();
             }
+        }
+
+        // ---- lanes (Phase 10) ------------------------------------------------
+
+        public const string LanesOption = "Lanes";
+
+        // The lane being described: ReadText replaces {i} with its key.
+        [NonSerialized] private string _laneKey;
+        [NonSerialized] private int _lane;
+        [NonSerialized] private string _laneError;
+
+        /// <summary>The lane being described, from 0; 0 outside a lane.</summary>
+        protected int CurrentLane => _lane;
+
+        /// <summary>The text of the Lanes option, trimmed.</summary>
+        protected string LanesText => (ReadOption(LanesOption, string.Empty) ?? string.Empty).Trim();
+
+        /// <summary>The keys of the Lanes option; null when it is empty or does not parse.</summary>
+        public override IReadOnlyList<string> LaneKeys =>
+            LanesText.Length > 0 && ControlLaneSet.TryParse(LanesText, out string[] keys, out _) ? keys : null;
+
+        /// <summary>
+        /// True when the node's lanes need no {i}: each lane already makes its
+        /// own request (XAS Elements with Outputs set to Lanes).
+        /// </summary>
+        protected virtual bool LanesNeedNoPlaceholder => false;
+
+        /// <summary>The first text option (other than Lanes and Source) that holds {i}, or null.</summary>
+        private string PlaceholderOption()
+        {
+            foreach (INodeOption option in NodeOptions)
+            {
+                if (option.DataType != typeof(string) || option.Name == LanesOption || option.Name == SourceOption)
+                    continue;
+                if (option.TryGetValue(out string text) && ControlLaneSet.HasPlaceholder(text))
+                    return option.Name;
+            }
+            return null;
+        }
+
+        /// <summary>Why the node's lane options are wrong for a node described with one lane, or null.</summary>
+        private string SingleLaneProblem()
+        {
+            string lanes = LanesText;
+            if (lanes.Length > 0)
+                return ControlLaneSet.TryParse(lanes, out _, out string error) ? null : error;
+            string option = PlaceholderOption();
+            return option == null
+                ? null
+                : $"{option} holds {ControlLaneSet.Placeholder}, but Lanes is empty. Give a lane set, such as kick, snare, hat or 0..7.";
+        }
+
+        /// <summary>The request behind an output port for one lane, or null with the reason.</summary>
+        public Xas2Request Request(int port, int lane, out string error)
+        {
+            IReadOnlyList<string> keys = LaneKeys;
+            if (keys == null)
+            {
+                error = SingleLaneProblem();
+                return error == null ? Request(port, out error) : null;
+            }
+            if (!LanesNeedNoPlaceholder && PlaceholderOption() == null)
+            {
+                error = $"Lanes is filled, but no text option holds {ControlLaneSet.Placeholder}: every lane would make the same request. " +
+                        $"Put {ControlLaneSet.Placeholder} where each lane's key goes, such as Signal {{i}}.loudness or Label {{i}}.";
+                return null;
+            }
+            if ((uint)lane >= (uint)keys.Count)
+            {
+                error = $"There is no lane {lane}.";
+                return null;
+            }
+            _laneKey = keys[lane];
+            _lane = lane;
+            _laneError = null;
+            try
+            {
+                Xas2Request request = Request(port, out error);
+                if (_laneError != null)
+                {
+                    error = _laneError;
+                    return null;
+                }
+                return request;
+            }
+            finally
+            {
+                _laneKey = null;
+                _lane = 0;
+                _laneError = null;
+            }
+        }
+
+        public override bool TryDescribeOutput(int port, int lane, out ControlSourceOutput output, out string error)
+        {
+            output = default;
+            Xas2Request request = Request(port, lane, out error);
+            if (request == null)
+                return false;
+            Xas2Port described = Ports[port];
+            output = new ControlSourceOutput(request.ToName(), request.Kind, ValueTypeOf(described), CombineOf(described));
+            return true;
         }
 
         public int PortCount => Ports.Length;
@@ -160,6 +274,9 @@ namespace Sonosthesia.Signals.Xas.Editor
         public override bool TryDescribeOutput(int port, out ControlSourceOutput output, out string error)
         {
             output = default;
+            error = SingleLaneProblem();
+            if (error != null)
+                return false;
             Xas2Request request = Request(port, out error);
             if (request == null)
                 return false;
@@ -199,16 +316,23 @@ namespace Sonosthesia.Signals.Xas.Editor
             if (file == null)
                 return;
             Xas2Port[] ports = Ports;
+            IReadOnlyList<string> keys = LaneKeys;
             for (int port = 0; port < ports.Length && port < OutputPortCount; port++)
             {
                 IPort output = GetOutputPort(port);
                 if (output == null || !output.IsConnected)
                     continue;
-                Xas2Request request = Request(port, out _);
-                if (request == null)
-                    continue;
-                if (Xas2Sampler.Create(request, ValueTypeOf(ports[port]), file, Xas2ClipRange.Whole(file), out string problem) == null)
-                    warnings.Add($"the reference file '{_reference.name}' cannot answer '{ports[port].Name}': {problem}");
+                int lanes = keys?.Count ?? 1;
+                for (int lane = 0; lane < lanes; lane++)
+                {
+                    Xas2Request request = keys == null ? Request(port, out _) : Request(port, lane, out _);
+                    if (request == null)
+                        continue;
+                    if (Xas2Sampler.Create(request, ValueTypeOf(ports[port]), file, Xas2ClipRange.Whole(file), out string problem) == null)
+                        warnings.Add(keys == null
+                            ? $"the reference file '{_reference.name}' cannot answer '{ports[port].Name}': {problem}"
+                            : $"the reference file '{_reference.name}' cannot answer '{ports[port].Name}' for lane '{keys[lane]}': {problem}");
+                }
             }
         }
 
@@ -222,7 +346,20 @@ namespace Sonosthesia.Signals.Xas.Editor
                 context.AddOption<string>(name).WithDefaultValue(value).Delayed();
         }
 
-        protected string ReadText(string name, string fallback = "") => (ReadOption(name, fallback) ?? string.Empty).Trim();
+        /// <summary>
+        /// A text option, trimmed. While a lane is described, {i} is
+        /// replaced by the lane's key (Phase 10).
+        /// </summary>
+        protected string ReadText(string name, string fallback = "")
+        {
+            string text = (ReadOption(name, fallback) ?? string.Empty).Trim();
+            if (_laneKey == null || !ControlLaneSet.HasPlaceholder(text))
+                return text;
+            if (ControlLaneSet.TryFormat(text, _laneKey, out string formatted, out string error))
+                return formatted;
+            _laneError ??= $"{name}: {error}";
+            return text;
+        }
 
         protected bool TryDuration(string option, Xas2Duration fallback, out Xas2Duration duration, ref string error)
         {
@@ -925,6 +1062,13 @@ namespace Sonosthesia.Signals.Xas.Editor
         Normalised = 1
     }
 
+    /// <summary>How XAS Elements gives its elements: a port each, or a lane each on one port (Phase 10).</summary>
+    public enum Xas2ElementOutputs
+    {
+        Ports = 0,
+        Lanes = 1
+    }
+
     [Serializable, Node("XAS 2", null, "XAS Elements", ControlNode.WideStylesheet), UseWithGraph(typeof(ControlSignalGraph))]
     public sealed class Xas2ElementsNode : Xas2Node
     {
@@ -935,39 +1079,83 @@ namespace Sonosthesia.Signals.Xas.Editor
         public const string ModeOption = "Mode";
         public const string OffsetOption = "Offset";
         public const string CombineOption = "Combine";
+        public const string OutputsOption = "Outputs";
+        public const string LanePort = "Out";
         public const int MaximumCount = ControlOpSignatures.MaximumPortCount;
+        /// <summary>The most elements one node reads with Outputs set to Lanes.</summary>
+        public const int MaximumLaneCount = ControlLaneSet.MaximumLanes;
 
         public static string PortName(int index) => "Out " + index.ToString(CultureInfo.InvariantCulture);
 
         private Xas2Port[] _ports;
+        private bool _portsAsLanes;
 
-        public int Count => Math.Clamp(ReadOption(CountOption, 12), 1, MaximumCount);
+        /// <summary>True when the node has one output whose lanes are the elements (Phase 10).</summary>
+        public bool OutputsAsLanes => ReadOption(OutputsOption, Xas2ElementOutputs.Ports) == Xas2ElementOutputs.Lanes;
+
+        public int Count => Math.Clamp(ReadOption(CountOption, 12), 1, OutputsAsLanes ? MaximumLaneCount : MaximumCount);
         public int First => Math.Max(0, ReadOption(FirstOption, 0));
         public int Group => Math.Max(1, ReadOption(GroupOption, 1));
 
-        /// <summary>One port per output, named Out 0 to Out Count−1 whatever First is, so wires survive a change of First.</summary>
+        /// <summary>
+        /// One port per output, named Out 0 to Out Count−1 whatever First is, so wires survive a change of First;
+        /// or, with Outputs set to Lanes, one port Out.
+        /// </summary>
         protected override Xas2Port[] Ports
         {
             get
             {
-                int count = Count;
-                if (_ports == null || _ports.Length != count)
+                bool lanes = OutputsAsLanes;
+                int count = lanes ? 1 : Count;
+                if (_ports == null || _ports.Length != count || _portsAsLanes != lanes)
                 {
                     var ports = new Xas2Port[count];
-                    for (int index = 0; index < count; index++)
-                        ports[index] = new Xas2Port(PortName(index), Xas2RequestOp.Value, tooltip:
-                            "Element First + " + index.ToString(CultureInfo.InvariantCulture) + " × Group of the signal at the playhead " +
-                            "(with Group above 1, the mean of Group elements from there).");
+                    if (lanes)
+                        ports[0] = new Xas2Port(LanePort, Xas2RequestOp.Value, tooltip:
+                            "One lane per element: lane k is element First + k × Group of the signal at the playhead " +
+                            "(with Group above 1, the mean of Group elements from there). The lanes are keyed 0 to Count − 1.");
+                    else
+                        for (int index = 0; index < count; index++)
+                            ports[index] = new Xas2Port(PortName(index), Xas2RequestOp.Value, tooltip:
+                                "Element First + " + index.ToString(CultureInfo.InvariantCulture) + " × Group of the signal at the playhead " +
+                                "(with Group above 1, the mean of Group elements from there).");
                     _ports = ports;
+                    _portsAsLanes = lanes;
                 }
                 return _ports;
             }
         }
 
+        /// <summary>With Outputs set to Lanes, the elements are the lanes, keyed 0 to Count − 1.</summary>
+        public override IReadOnlyList<string> LaneKeys
+        {
+            get
+            {
+                if (!OutputsAsLanes)
+                    return base.LaneKeys;
+                // A Lanes text with Outputs set to Lanes would nest lanes: reported by the single-lane description.
+                return LanesText.Length > 0 ? null : ControlLaneSet.Range(Count);
+            }
+        }
+
+        protected override bool LanesNeedNoPlaceholder => OutputsAsLanes;
+
+        public override bool TryDescribeOutput(int port, out ControlSourceOutput output, out string error)
+        {
+            if (OutputsAsLanes && LanesText.Length > 0)
+            {
+                output = default;
+                error = "Lanes must be empty while Outputs is Lanes: the elements are the lanes.";
+                return false;
+            }
+            return base.TryDescribeOutput(port, out output, out error);
+        }
+
         public override string Description =>
             "Reads a signal with several values per frame, such as harmony.chroma (12 pitch classes) or mix.spectrum (24 bands), " +
             "as one output per element: Count outputs from element First. With Group above 1, each output is the mean of Group " +
-            "neighbouring elements, so 24 bands can be read as 8." + SourceNote;
+            "neighbouring elements, so 24 bands can be read as 8. With Outputs set to Lanes, the elements are the lanes of one " +
+            "output, Out, and Count goes up to 64." + SourceNote;
 
         protected override ControlCombine CombineOf(in Xas2Port port) => ReadOption(CombineOption, ControlCombine.Blend);
 
@@ -978,7 +1166,12 @@ namespace Sonosthesia.Signals.Xas.Editor
             context.AddOption<int>(FirstOption).WithDefaultValue(0)
                 .WithTooltip("The element the first output reads, counting from 0. Two nodes with First 0 and 12 read 24 elements.").Build();
             context.AddOption<int>(CountOption).WithDefaultValue(12)
-                .WithTooltip($"How many outputs, 1 to {MaximumCount}. Outputs are named Out 0 onwards whatever First is.").Build();
+                .WithTooltip($"How many outputs, 1 to {MaximumCount}, named Out 0 onwards whatever First is; " +
+                             $"with Outputs set to Lanes, how many lanes, 1 to {MaximumLaneCount}.").Build();
+            context.AddOption<Xas2ElementOutputs>(OutputsOption).WithDefaultValue(Xas2ElementOutputs.Ports)
+                .WithTooltip("Ports: one output port per element.\n" +
+                             "Lanes: one output port, Out, whose wire carries one lane per element, keyed 0 to Count − 1. " +
+                             "Every node after it runs once per element.").Build();
             context.AddOption<int>(GroupOption).WithDefaultValue(1)
                 .WithTooltip("How many neighbouring elements each output averages. 1 reads one element per output; 3 reads 24 bands as 8.").Build();
             context.AddOption<Xas2ElementMode>(ModeOption).WithDefaultValue(Xas2ElementMode.Raw)
@@ -1014,6 +1207,8 @@ namespace Sonosthesia.Signals.Xas.Editor
             for (int candidate = 0; candidate < ports.Length; candidate++)
                 if (ports[candidate].Name == port.Name)
                     index = candidate;
+            if (OutputsAsLanes)
+                index = CurrentLane;
             int group = Group;
             request.Mode = ReadOption(ModeOption, Xas2ElementMode.Raw) == Xas2ElementMode.Normalised
                 ? Xas2ValueMode.Normalised

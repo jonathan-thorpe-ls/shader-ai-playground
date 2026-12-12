@@ -8,13 +8,16 @@ namespace Sonosthesia.Signals.Editor
     [CustomEditor(typeof(ControlSignalTarget))]
     public sealed class ControlSignalTargetEditor : UnityEditor.Editor
     {
+        public const string RebuildButtonName = "rebuild";
+        public const string SummaryName = "runtime-summary";
+
         public override VisualElement CreateInspectorGUI()
         {
             var root = new VisualElement();
             InspectorElement.FillDefaultInspector(root, serializedObject, this);
 
             var runtime = new Foldout { text = "Runtime State", value = true };
-            var summary = new Label();
+            var summary = new Label { name = SummaryName };
             var problems = new Label { style = { color = new UnityEngine.Color(1f, 0.6f, 0.3f), whiteSpace = WhiteSpace.Normal } };
             var inputs = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             var operations = new Label { style = { whiteSpace = WhiteSpace.Normal } };
@@ -29,7 +32,13 @@ namespace Sonosthesia.Signals.Editor
                 var controlTarget = (ControlSignalTarget)target;
                 controlTarget.Rebuild();
                 controlTarget.RequestEvaluation();
-            }) { text = "Rebuild and Reset" });
+            })
+            {
+                name = RebuildButtonName,
+                text = "Rebuild and Reset",
+                tooltip = "Resolves the routes and route groups again and resets the graph. " +
+                          "Reordering children in the Hierarchy does not rebuild the target in Edit Mode: press this afterwards."
+            });
 
             var text = new StringBuilder();
             root.schedule.Execute(() =>
@@ -43,7 +52,8 @@ namespace Sonosthesia.Signals.Editor
                     $"Evaluations: {controlTarget.EvaluationCount}   Clock: {controlTarget.EffectiveClock}\n" +
                     $"Time: {header.Time:0.###}s  Δ {header.DeltaTime:0.####}  {header.Direction}  {header.Discontinuity}\n" +
                     $"Last reset: {executor?.LastResetReason}   Sources: {controlTarget.BindingCount}   " +
-                    $"Routes: {controlTarget.ResolvedRouteCount}/{controlTarget.Routes.Count}   " +
+                    $"Routes: {controlTarget.ResolvedRouteCount - controlTarget.ResolvedGroupRouteCount}/{controlTarget.Routes.Count}" +
+                    $" + {controlTarget.ResolvedGroupRouteCount} from {controlTarget.RouteGroups.Count} groups   " +
                     $"Dropped events: {executor?.TotalDroppedEvents ?? 0}";
 
                 text.Clear();

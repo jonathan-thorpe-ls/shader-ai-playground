@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Showcase.uss" />
+    <ui:VisualElement name="showcase" class="showcase" picking-mode="Ignore">
+        <ui:VisualElement name="fade" class="showcase-fade" picking-mode="Ignore" />
+        <ui:VisualElement name="panel" class="showcase-panel">
+            <ui:Button name="previous" text="Previous" class="showcase-button" tooltip="The view before this one (left arrow key)." />
+            <ui:DropdownField name="views" class="showcase-views" tooltip="The view shown: every scene that plays the demo track. The music carries on when it changes." />
+            <ui:Button name="next" text="Next" class="showcase-button" tooltip="The view after this one (right arrow key)." />
+            <ui:Label name="time" text="0:00 / 0:00" class="showcase-time" tooltip="The music's time and length. Every view follows it." />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

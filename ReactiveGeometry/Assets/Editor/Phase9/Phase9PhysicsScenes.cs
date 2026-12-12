@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Sonosthesia.ProcGeo;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
@@ -27,6 +28,8 @@ namespace Sonosthesia.Editor
 
         private static readonly Color Accent = new(1f, 0.55f, 0.2f);
         private static readonly Color Cool = new(0.3f, 0.7f, 1f);
+        private const string BodiesGroup = "Bodies";
+        private const string FieldsGroup = "Fields";
 
         public static void CreateAll()
         {
@@ -57,6 +60,7 @@ namespace Sonosthesia.Editor
         private static List<Rigidbody> Pile(Kit kit, int count, Vector3 centre, Vector2 footprint, float size, int seed, bool gravity = true,
             float mass = 1f)
         {
+            using System.IDisposable group = kit.Group(BodiesGroup, underContent: true);
             var random = new System.Random(seed);
             var bodies = new List<Rigidbody>();
             float spacing = size * 1.35f;
@@ -87,6 +91,7 @@ namespace Sonosthesia.Editor
         /// </summary>
         private static void Walls(Kit kit, Vector3 centre, Vector3 size, Color colour, float glass = 0f, bool front = true)
         {
+            using System.IDisposable group = kit.Group("Arena", underContent: true);
             Material material = kit.Material("Wall", colour);
             void Wall(string name, Vector3 at, Vector3 scale, bool visible)
             {
@@ -116,9 +121,10 @@ namespace Sonosthesia.Editor
             }
         }
 
-        private static ControlForceField Field(string name, Vector3 position, ControlFieldShape shape, float radius, float pulseScale,
+        private static ControlForceField Field(Kit kit, string name, Vector3 position, ControlFieldShape shape, float radius, float pulseScale,
             ControlFieldFalloff falloff = ControlFieldFalloff.Linear, Quaternion? rotation = null, Transform parent = null)
         {
+            using System.IDisposable group = kit.Group(FieldsGroup, underContent: true);
             var go = new GameObject(name);
             if (parent != null)
                 go.transform.SetParent(parent, false);
@@ -153,6 +159,7 @@ namespace Sonosthesia.Editor
         private static ParticleSystemControlSlot Emitter(Kit kit, string name, Vector3 position, Color colour, float rate, float speed,
             float burst, bool externalForces)
         {
+            using System.IDisposable group = kit.Group("Emitters", underContent: true);
             var go = new GameObject(name);
             go.transform.position = position;
             go.transform.rotation = Quaternion.Euler(-90, 0, 0);
@@ -185,8 +192,9 @@ namespace Sonosthesia.Editor
             return slot;
         }
 
-        private static WindZoneControlSlot WindZoneAt(Vector3 position, float yaw)
+        private static WindZoneControlSlot WindZoneAt(Kit kit, Vector3 position, float yaw)
         {
+            using System.IDisposable group = kit.Group(FieldsGroup, underContent: true);
             var go = new GameObject("Wind Zone");
             go.transform.position = position;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -220,16 +228,17 @@ namespace Sonosthesia.Editor
             var centre = new Vector3(0, 0, 2f);
             Walls(kit, centre, new Vector3(9f, 1.2f, 6f), new Color(0.25f, 0.27f, 0.32f), glass: 4.4f);
             Pile(kit, 60, centre + new Vector3(0, 0.3f, 0), new Vector2(7f, 4.5f), 0.45f, 1);
+            using (kit.Group("Drums"))
             if (kit.Has("kick", "drums.hits"))
             {
                 string velocity = kit.HasAttribute("drums.hits", "velocity") ? "velocity" : "";
                 // Wide, so the falloff is gentle across the pile; the upwards modifier lowers the
                 // explosion point, which makes the push steeper but also further away. The lid keeps the
                 // strongest throws in view.
-                ControlForceField kick = Field("Kick Field", centre + new Vector3(0, -0.5f, 0), ControlFieldShape.Radial, 10f, 16f);
+                ControlForceField kick = Field(kit, "Kick Field", centre + new Vector3(0, -0.5f, 0), ControlFieldShape.Radial, 10f, 16f);
                 kick.Upwards = 2f;
                 kit.Route(Event(kit, kit.Events("drums.hits", velocity, "kick"), Xas2EventsNode.TriggerPort, "kick.pulse"), kick, ControlForceField.PulseSlot);
-                ControlForceField lift = Field("Snare Field", centre + new Vector3(0, 0.5f, 0), ControlFieldShape.Directional, 6f, 3f,
+                ControlForceField lift = Field(kit, "Snare Field", centre + new Vector3(0, 0.5f, 0), ControlFieldShape.Directional, 6f, 3f,
                     ControlFieldFalloff.None, Quaternion.Euler(-90, 0, 0));
                 kit.Route(Event(kit, kit.Events("drums.hits", velocity, "snare"), Xas2EventsNode.TriggerPort, "snare.pulse"), lift, ControlForceField.PulseSlot);
                 kit.Flash("Kick Light", centre + new Vector3(0, 3f, -2f), Accent, kit.Punch("drums.hits", "kick", scaleBy: velocity), Xas2EnvelopeNode.ValuePort,
@@ -240,7 +249,7 @@ namespace Sonosthesia.Editor
             }
             if (kit.Has("accent blast", "director.accents"))
             {
-                ControlForceField blast = Field("Accent Field", centre + new Vector3(0, -0.5f, 0), ControlFieldShape.Radial, 9f, 1f);
+                ControlForceField blast = Field(kit, "Accent Field", centre + new Vector3(0, -0.5f, 0), ControlFieldShape.Radial, 9f, 1f);
                 blast.Upwards = 2f;
                 string minimums = kit.HasAttribute("director.accents", "level") ? "level=5" : "";
                 var map = kit.Node<MapPayloadNode>(ControlOpNode.TypeOption, ControlValueTypeOption.Float);
@@ -261,7 +270,8 @@ namespace Sonosthesia.Editor
                 "Loudness is the wind's strength, noisiness its turbulence, strong accents its gusts; the chord turns it. " +
                 "The same wind pushes the particles, the flags and the hanging bodies." + PlayModeNote,
                 Kit.DemoTrack);
-            WindZoneControlSlot wind = WindZoneAt(new Vector3(0, 2, 0), 90);
+            WindZoneControlSlot wind = WindZoneAt(kit, new Vector3(0, 2, 0), 90);
+            using System.IDisposable readouts = kit.Group("Readouts");
 
             // Strength 0..1 and its direction as an angle; both drive the zone, the cloth and a field.
             INode strength = null;
@@ -292,6 +302,8 @@ namespace Sonosthesia.Editor
                 kit.StreamLabel("Chord Label", new Vector3(5, 4.6f, 0), "harmony.chords", "chord {label}", size: 0.45f);
             }
 
+            readouts.Dispose();
+
             // Three emitters with External Forces.
             for (int i = 0; i < 3; i++)
                 Emitter(kit, $"Emitter {i}", new Vector3(-6 + i * 1.6f, 0.1f, 1.5f), Color.HSVToRGB(0.08f + i * 0.08f, 0.6f, 1f), 60, 4f, 0, true);
@@ -300,7 +312,7 @@ namespace Sonosthesia.Editor
             var flags = new List<ClothControlSlot>();
             for (int i = 0; i < 3; i++)
                 flags.Add(Flag(kit, $"Flag {i}", new Vector3(-0.8f + i * 1.8f, 3.2f, 1.5f)));
-            ControlForceField field = Field("Wind Field", new Vector3(5.5f, 2f, 1.5f), ControlFieldShape.Directional, 4f, 1f, ControlFieldFalloff.None);
+            ControlForceField field = Field(kit, "Wind Field", new Vector3(5.5f, 2f, 1.5f), ControlFieldShape.Directional, 4f, 1f, ControlFieldFalloff.None);
             for (int i = 0; i < 5; i++)
                 Hanging(kit, $"Hanging {i}", new Vector3(4f + i * 0.75f, 3.6f, 1.5f), 1.4f, Color.HSVToRGB(0.55f + i * 0.05f, 0.5f, 1f));
 
@@ -334,6 +346,7 @@ namespace Sonosthesia.Editor
         /// <summary>A flag: a plane cloth pinned along its top edge, hanging from a pole.</summary>
         private static ClothControlSlot Flag(Kit kit, string name, Vector3 top)
         {
+            using System.IDisposable group = kit.Group("Flags", underContent: true);
             GameObject pole = Primitive(PrimitiveType.Cylinder, name + " Pole", top + new Vector3(-0.75f, -1.6f, 0));
             pole.transform.localScale = new Vector3(0.06f, 1.6f, 0.06f);
             pole.GetComponent<MeshRenderer>().sharedMaterial = kit.Material("Pole", new Color(0.6f, 0.6f, 0.65f));
@@ -366,9 +379,10 @@ namespace Sonosthesia.Editor
 
         private static float Random(string name) => (name.GetHashCode() & 0xffff) / 65535f;
 
-        /// <summary>A body hanging on a spring from a point in the world.</summary>
-        private static Rigidbody Hanging(Kit kit, string name, Vector3 anchor, float length, Color colour)
+        /// <summary>A body hanging on a spring from a point in the world, and the hook it hangs from (added to <paramref name="hooks"/>).</summary>
+        private static Rigidbody Hanging(Kit kit, string name, Vector3 anchor, float length, Color colour, List<GameObject> hooks = null)
         {
+            using System.IDisposable group = kit.Group(BodiesGroup, underContent: true);
             Rigidbody body = Body(kit, name, PrimitiveType.Sphere, anchor + Vector3.down * length, 0.4f, colour);
             body.linearDamping = 0.4f;
             SpringJoint spring = body.gameObject.AddComponent<SpringJoint>();
@@ -381,6 +395,7 @@ namespace Sonosthesia.Editor
             GameObject hook = Primitive(PrimitiveType.Cube, name + " Hook", anchor, 0.1f);
             hook.GetComponent<MeshRenderer>().sharedMaterial = kit.Material("Pole", new Color(0.6f, 0.6f, 0.65f));
             Object.DestroyImmediate(hook.GetComponent<Collider>());
+            hooks?.Add(hook);
             return body;
         }
 
@@ -396,12 +411,15 @@ namespace Sonosthesia.Editor
             // No front wall to see through, and a lid: the box is 4.5 high, below the caption.
             Walls(kit, centre, new Vector3(3f, 4.5f, 2.4f), new Color(0.35f, 0.45f, 0.55f), glass: 4.6f, front: false);
             Pile(kit, 40, centre + new Vector3(0, 0.3f, 0), new Vector2(2.6f, 2f), 0.4f, 3);
-            ControlForceField down = Field("Drop Field", centre + new Vector3(0, 3f, 0), ControlFieldShape.Directional, 5f, 6f, ControlFieldFalloff.None,
+            ControlForceField down = Field(kit, "Drop Field", centre + new Vector3(0, 3f, 0), ControlFieldShape.Directional, 5f, 6f, ControlFieldFalloff.None,
                 Quaternion.Euler(90, 0, 0));
-            var world = new GameObject("Physics World").AddComponent<PhysicsWorldControlSlot>();
+            PhysicsWorldControlSlot world;
+            using (kit.Group("World"))
+                world = new GameObject("Physics World").AddComponent<PhysicsWorldControlSlot>();
 
             INode scale = null;
             string scalePort = "Out";
+            using (kit.Group("Drops"))
             if (kit.Has("drop approach", "structure.drops"))
             {
                 // 1 − the approach: gravity fades as the drop nears, and returns over a beat after it.
@@ -410,6 +428,7 @@ namespace Sonosthesia.Editor
                 kit.Route(Event(kit, kit.Events("structure.drops"), Xas2EventsNode.TriggerPort, "drop.pulse"), down, ControlForceField.PulseSlot);
                 kit.Bar("structure.drops approach", new Vector3(5f, 0, 0), new Color(0.95f, 0.3f, 0.5f), approach, Xas2ApproachNode.ValuePort, maxHeight: 2.5f);
             }
+            using (kit.Group("Readouts"))
             if (kit.Has("break factor", "structure.roles") && kit.HasLabel("structure.roles", "break"))
             {
                 var smooth = kit.Node<AttackReleaseNode>(ControlOpNode.TypeOption, ControlValueTypeOption.Float, "Attack", 1f, "Release", 1f);
@@ -426,6 +445,7 @@ namespace Sonosthesia.Editor
                     scale = breakFactor;
                 kit.StreamLabel("Role Label", new Vector3(-5f, 4.0f, 0), "structure.roles", "role: {label}", size: 0.45f);
             }
+            using (kit.Group("Readouts"))
             if (scale != null)
             {
                 // Attack Release has memory: the gravity is exact only when played.
@@ -448,14 +468,15 @@ namespace Sonosthesia.Editor
             var centre = new Vector3(0, 2.6f, 1.5f);
             foreach (Rigidbody body in Pile(kit, 80, centre + new Vector3(0, -1.5f, 0), new Vector2(4f, 3f), 0.22f, 4, gravity: false, mass: 0.3f))
                 body.linearDamping = 1.2f;
+            using System.IDisposable attractor = kit.Group("Attractor");
             var core = new GameObject("Attractor");
             core.transform.position = centre;
             GameObject glow = kit.Shape("Attractor Core", PrimitiveType.Sphere, centre, Vector3.one * 0.5f, Color.white, true);
             glow.transform.SetParent(core.transform, true);
             Object.DestroyImmediate(glow.GetComponent<Collider>());
             // The pull reaches every body with no falloff, so nothing a chord pushes out is lost.
-            ControlForceField pull = Field("Pull Field", centre, ControlFieldShape.Radial, 20f, 3f, ControlFieldFalloff.None, parent: core.transform);
-            ControlForceField spin = Field("Spin Field", centre, ControlFieldShape.Vortex, 7f, 0f, ControlFieldFalloff.Linear, Quaternion.Euler(-90, 0, 0),
+            ControlForceField pull = Field(kit, "Pull Field", centre, ControlFieldShape.Radial, 20f, 3f, ControlFieldFalloff.None, parent: core.transform);
+            ControlForceField spin = Field(kit, "Spin Field", centre, ControlFieldShape.Vortex, 7f, 0f, ControlFieldFalloff.Linear, Quaternion.Euler(-90, 0, 0),
                 core.transform);
 
             if (kit.Has("pull", "bass.loudness"))
@@ -488,6 +509,7 @@ namespace Sonosthesia.Editor
                 SetPort(offset, "B", new Vector3(0.5f, 0.5f, 0.5f));
                 kit.DrivePosition(core, kit.Times3(offset, "Out", 3f), "Out", "core.position");
             }
+            attractor.Dispose();
             kit.Finish();
         }
 
@@ -500,22 +522,28 @@ namespace Sonosthesia.Editor
                 "A fountain per drum class bursts on its hits by velocity; the ambient fountain follows the onset rate, its colour the chord; " +
                 "the balance blows them sideways." + PlayModeNote,
                 Kit.DemoTrack);
-            WindZoneControlSlot wind = WindZoneAt(new Vector3(0, 2, 0), 90);
+            WindZoneControlSlot wind = WindZoneAt(kit, new Vector3(0, 2, 0), 90);
+            using (kit.Group("Drums"))
             if (kit.Has("drum fountains", "drums.hits"))
             {
+                // The drum classes are the lanes: Label {i} gives one trigger per class, each into its fountain.
                 string[] classes = Phase9DemoTrack.Labels(kit.Catalogue, "drums.hits");
                 string velocity = kit.HasAttribute("drums.hits", "velocity") ? "velocity" : "";
+                var fountains = new List<GameObject>();
                 for (int i = 0; i < classes.Length; i++)
                 {
                     float x = -6f + i * 1.8f;
-                    ParticleSystemControlSlot emitter = Emitter(kit, classes[i] + " fountain", new Vector3(x, 0.1f, 1f),
-                        Phase9DisplayScenes.Clusters[i % Phase9DisplayScenes.Clusters.Length], 0f, 6f, 40f, true);
-                    kit.Route(Event(kit, kit.Events("drums.hits", velocity, classes[i]), Xas2EventsNode.TriggerPort, Kit.Slug(classes[i]) + ".burst"),
-                        emitter, ParticleSystemControlSlot.BurstSlot);
+                    fountains.Add(Emitter(kit, classes[i] + " fountain", new Vector3(x, 0.1f, 1f),
+                        Phase9DisplayScenes.Clusters[i % Phase9DisplayScenes.Clusters.Length], 0f, 6f, 40f, true).gameObject);
                     kit.Label(classes[i], new Vector3(x, -0.3f, -1.4f), 0.28f);
                 }
+                kit.LaneGroup("Fountains", fountains);
+                string bursts = kit.LaneOut(kit.WithLanes(kit.Events("drums.hits", velocity, "{i}"), classes), Xas2EventsNode.TriggerPort, "{i}.burst",
+                    classes, classes.Select(Kit.Slug).ToArray(), ControlSignalKind.Event);
+                kit.RouteLanes(bursts, fountains, ParticleSystemControlSlot.BurstSlot, classes.Select(Kit.Slug).ToArray());
             }
             // Start speed 2.5 × at most 2 keeps the fountain below the caption.
+            using System.IDisposable ambientGroup = kit.Group("Ambient");
             ParticleSystemControlSlot ambient = Emitter(kit, "Ambient Fountain", new Vector3(5.5f, 0.1f, 1f), Color.white, 80f, 2.5f, 0f, true);
             if (kit.Has("ambient rate", "mix.onsets"))
                 kit.Route(kit.Out(kit.Remap(kit.Rate("mix.onsets"), Xas2RateNode.ValuePort, 0, 8, 0.1f, 3f), "Out", "ambient.rate"), ambient,
@@ -529,6 +557,7 @@ namespace Sonosthesia.Editor
             if (kit.Has("balance wind", "mix.balance"))
                 kit.Route(kit.Out(kit.Remap(kit.Value("mix.balance", Xas2ValueMode.Raw), Xas2ValueNode.ValuePort, -1, 1, -3f, 3f), "Out", "wind.main"), wind,
                     WindZoneControlSlot.MainSlot);
+            ambientGroup.Dispose();
             kit.Finish();
         }
 
@@ -541,28 +570,40 @@ namespace Sonosthesia.Editor
                 "A body per stem on a spring, pulled down by its loudness and kicked by its onsets; a rope plucked by the lead's notes, " +
                 "high notes at one end and low notes at the other." + PlayModeNote,
                 Kit.DemoTrack);
+            // The stems are the lanes: a body each, pushed by its loudness and kicked by its onsets.
             List<string> stems = kit.Stems;
-            for (int i = 0; i < stems.Count; i++)
+            string[] Names(IEnumerable<string> keys) => keys.Select(Kit.Slug).ToArray();
+            using (kit.Group("Stems"))
             {
-                string stem = stems[i];
-                float x = -7.5f + i * 1.8f;
-                Rigidbody body = Hanging(kit, stem + " body", new Vector3(x, 5f, 1f), 2f, Phase9DisplayScenes.Clusters[i % Phase9DisplayScenes.Clusters.Length]);
-                body.transform.localScale = Vector3.one * 0.6f;
-                RigidbodyControlSlot slot = body.gameObject.AddComponent<RigidbodyControlSlot>();
-                slot.Configure(body, Vector3.up, 4f, true);
-                if (kit.Has(stem + " thrust", stem + ".loudness"))
-                    kit.Route(kit.Out(kit.Remap(kit.Window(stem + ".loudness", "200 ms"), Xas2WindowNode.ValuePort, 0, 1, 0, -25f), "Out",
-                        Kit.Slug(stem) + ".thrust"), slot, RigidbodyControlSlot.ThrustSlot);
-                if (kit.Has(stem + " kick", stem + ".onsets"))
+                var bodies = new List<GameObject>();
+                var hooks = new List<GameObject>();
+                for (int i = 0; i < stems.Count; i++)
                 {
-                    string strength = kit.HasAttribute(stem + ".onsets", "strength") ? "strength" : "";
-                    kit.Route(Event(kit, kit.Events(stem + ".onsets", strength), Xas2EventsNode.TriggerPort, Kit.Slug(stem) + ".kick"), slot,
-                        RigidbodyControlSlot.KickSlot);
+                    float x = -7.5f + i * 1.8f;
+                    Rigidbody body = Hanging(kit, stems[i] + " body", new Vector3(x, 5f, 1f), 2f,
+                        Phase9DisplayScenes.Clusters[i % Phase9DisplayScenes.Clusters.Length], hooks);
+                    body.transform.localScale = Vector3.one * 0.6f;
+                    body.gameObject.AddComponent<RigidbodyControlSlot>().Configure(body, Vector3.up, 4f, true);
+                    bodies.Add(body.gameObject);
+                    kit.Label(stems[i], new Vector3(x, -0.3f, -1.4f), 0.28f);
                 }
-                kit.Label(stem, new Vector3(x, -0.3f, -1.4f), 0.28f);
+                kit.LaneGroup("Stem Bodies", bodies);
+                kit.LaneGroup("Hooks", hooks);
+                List<GameObject> BodiesOf(IEnumerable<string> keys) => keys.Select(stem => bodies[stems.IndexOf(stem)]).ToList();
+
+                List<string> loud = stems.Where(stem => kit.Has(stem + " thrust", stem + ".loudness")).ToList();
+                if (loud.Count > 0)
+                    kit.RouteLanes(kit.LaneOut(kit.Remap(kit.WithLanes(kit.Window("{i}.loudness", "200 ms"), loud), Xas2WindowNode.ValuePort, 0, 1, 0, -25f),
+                        "Out", "{i}.thrust", loud, Names(loud)), BodiesOf(loud), RigidbodyControlSlot.ThrustSlot, Names(loud));
+                // Value cannot vary by lane: one wire per choice of it.
+                List<string> onsets = stems.Where(stem => kit.Has(stem + " kick", stem + ".onsets")).ToList();
+                foreach ((string strength, List<string> keys) in Kit.Partition(onsets, stem => kit.HasAttribute(stem + ".onsets", "strength") ? "strength" : ""))
+                    kit.RouteLanes(kit.LaneOut(kit.WithLanes(kit.Events("{i}.onsets", strength), keys), Xas2EventsNode.TriggerPort, "{i}.kick", keys,
+                        Names(keys), ControlSignalKind.Event), BodiesOf(keys), RigidbodyControlSlot.KickSlot, Names(keys));
             }
 
             // The rope: 16 links between two posts; links 4 to 11 can be plucked.
+            using System.IDisposable rope = kit.Group("Rope");
             var left = new Vector3(0f, 3.2f, 1f);
             var right = new Vector3(8.5f, 3.2f, 1f);
             Rigidbody Post(string name, Vector3 top)
@@ -601,18 +642,23 @@ namespace Sonosthesia.Editor
                 kit.Wire(kit.Events(lead + ".notes", "pitch"), Xas2EventsNode.TriggerPort, map, "In");
                 SetPort(map, "Gain", gain);
                 SetPort(map, "Offset", (float)(-low * gain));
-                var dispatch = kit.Node<DispatchNode>(ControlOpNode.CountOption, 8, "Mode", ControlDispatchMode.ByPayload);
+                // Eight lanes, one per plucked link; the links stay in the rope, so the route group lists them.
+                string[] plucks = Kit.Range(8);
+                var dispatch = kit.Node<LaneDispatchNode>(ControlLaneNode.LanesOption, "0..7", "Mode", ControlDispatchMode.ByPayload);
                 kit.Wire(map, "Out", dispatch, "In");
-                for (int i = 0; i < 8; i++)
+                var plucked = new List<GameObject>();
+                for (int i = 0; i < plucks.Length; i++)
                 {
                     Rigidbody link = links[11 - i];
-                    RigidbodyControlSlot slot = link.gameObject.AddComponent<RigidbodyControlSlot>();
-                    slot.Configure(link, Vector3.up, 2.5f, false);
-                    kit.Route(Event(kit, dispatch, $"Out {i}", $"pluck.{i}"), slot, RigidbodyControlSlot.KickSlot);
+                    link.gameObject.AddComponent<RigidbodyControlSlot>().Configure(link, Vector3.up, 2.5f, false);
+                    plucked.Add(link.gameObject);
                 }
+                kit.RouteLanes(kit.LaneOut(dispatch, "Out", "pluck.{i}", plucks, kind: ControlSignalKind.Event), plucked, RigidbodyControlSlot.KickSlot,
+                    plucks);
                 kit.ValueLabel("Lead Note", new Vector3(4.25f, 4.6f, 0), lead + " {0}", 0.45f,
                     new TextArg(kit.Events(lead + ".notes", "pitch"), Xas2EventsNode.PreviousValuePort, TextValueMode.NoteName));
             }
+            rope.Dispose();
             kit.Finish();
         }
 
@@ -642,6 +688,7 @@ namespace Sonosthesia.Editor
             Kit kit = Kit.Stage(Folder, "07_ProcGeoMembrane", "ProcGeo Membrane",
                 "The Phase 1 membrane on the demo track: kicks strike it, snares pulse its field, arousal stiffens it, section intensity damps it.",
                 Kit.DemoTrack);
+            using System.IDisposable membrane = kit.Group("Membrane");
             var geometry = new GameObject("Procedural Geometry");
             geometry.transform.position = new Vector3(0, 2.4f, 1f);
             geometry.transform.localScale = Vector3.one * 2.2f;
@@ -669,7 +716,9 @@ namespace Sonosthesia.Editor
             if (kit.Has("damping", "structure.sections") && kit.HasAttribute("structure.sections", "intensity"))
                 kit.Route(kit.Out(kit.Remap(kit.Glide("structure.sections", "intensity", "1 bar"), Xas2GlideNode.ValuePort, 0, 1, 4f, 0.5f), "Out",
                     "procgeo.simulation.damping"), slots, "procgeo.simulation.damping");
-            kit.StreamLabel("Section Label", new Vector3(0, 5.0f, 0), "structure.sections", "section {label}", size: 0.45f);
+            membrane.Dispose();
+            using (kit.Group("Readouts"))
+                kit.StreamLabel("Section Label", new Vector3(0, 5.0f, 0), "structure.sections", "section {label}", size: 0.45f);
             kit.Finish();
         }
     }

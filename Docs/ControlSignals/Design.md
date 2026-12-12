@@ -281,7 +281,7 @@ serialized fields and node options.
 flowchart LR
     A[.controlgraph<br/>Graph Toolkit asset] -->|ControlSignalGraphImporter| B[ControlSignalGraphCompiler<br/>editor adapter]
     B -->|AddInput / AddOperation / Connect| C[ControlGraphBuilder<br/>runtime IR]
-    C -->|Build: validate, order, allocate| D[ControlGraphData]
+    C -->|Build: lower lanes, validate, order, allocate| D[ControlGraphData]
     D -->|CompiledControlGraph.Create| E[(CompiledControlGraph<br/>main imported object)]
     S[ControlOpSignatures] -.-> B
     S -.-> C
@@ -297,7 +297,8 @@ flowchart LR
   compiled object. Dependencies such as a `PulseEnvelopeShape` are
   registered so the graph reimports when they change.
 - `ControlGraphBuilder` is engine-free and can also be driven from code and
-  tests.
+  tests. Its first step lowers lanes (§5.4), so the rest of `Build` and
+  everything after it see only ordinary inputs, operations and outputs.
 
 ### 5.2 Editor node model
 
@@ -370,6 +371,21 @@ Inputs with the same name merge as usual. A source node can also add import
 warnings (`CollectWarnings`) and asset dependencies. The XAS 2 nodes are
 source nodes whose input names are requests (§9.4, §12.1).
 
+**Lanes in the editor** (Phase 10). Input and Output nodes have a *Lanes*
+option; the adapter calls `AddInputLanes` and `AddOutputLanes` when it or
+`{i}` is present. A source node with lanes returns their keys from
+`LaneKeys` and describes each lane with `TryDescribeOutput(port, lane, ...)`
+(the one-lane overload stays and is the default); each connected port then
+becomes one `AddInputLanes`. The lane nodes (`ControlLaneNodes.cs`, menu
+*Signals > Lanes*) derive from `ControlLaneNode` and compile to one
+`AddLaneNode` each; Lane Switch, Lane Select, Lane Merge and Lane Dispatch
+read their parameters from the signature of the opcode they become
+(invariant 1). Operation nodes are passed as before: the builder infers
+their lanes. After each compile `ControlSignalGraph.ShowLanes` gives every
+node the lane count of its output ports, and a port that carries more than
+one shows `Name ×N` as its display name; the port's name, and so its
+wires, do not change.
+
 ### 5.3 Builder validation
 
 `ControlGraphBuilder.Build()` returns a `ControlGraphBuildResult` with
@@ -390,13 +406,63 @@ object, so the editor can mark the right element. It checks, in order:
 6. **Cycles.** An iterative depth-first search; the cycle is reported on
    its nodes.
 7. **Budgets.** Operations ≤ 4096, registers ≤ 2^20, event ports ≤ 1024,
-   state ≤ 2^20, envelope voices ≤ 1024 per graph.
+   state ≤ 2^20, envelope voices ≤ 1024 per graph, all counted on the
+   lowered graph.
+
+Lane checks (§5.4) run before these, on the graph as added.
 
 Ops are then emitted in topological order. Registers are allocated for every
 continuous output, and event ports for every event output. Unconnected
 continuous inputs are lowered to **preloaded registers**: the default value
 is written into `InitialRegisters` once, so there is no `Constant` op and
 no per-frame cost.
+
+### 5.4 Lanes
+
+A wire can carry several signals of one kind and type, its **lanes**, each
+with a key (Phase 10). Lanes exist only in the builder: the compiled format
+(version 5), the executor and the signatures know nothing of them.
+
+- **Lane sets.** `ControlLaneSet` (`Runtime/Compilation`) parses the text
+  that names lanes: `0..23`, `0..22:2` or `kick, snare, hat`, at most 64
+  keys, none twice. `TryFormat` replaces `{i}` (or `{i:00}`) with a key,
+  `TryMatch` is its reverse. Empty text is "no lanes".
+- **Adding.** `AddInputLanes(names, keys, ...)` makes one node whose
+  output carries `names.Length` lanes. `AddOutputLanes(name, keys, ...)`
+  takes a name with `{i}`; with `keys` null the wire's keys name the
+  outputs. `AddOutput` with `{i}` in the name is treated as
+  `AddOutputLanes(name, null, ...)`. `AddLaneNode(ControlLaneOp, ...)` adds
+  Pack, Unpack, Pick, Numbers, Reduce, Switch, Select, Merge or Dispatch.
+  One input lane set is keyed `0` (a deviation from the plan, for
+  consistency with every other single lane).
+- **Inference.** In dependency order, every output port gets a lane count
+  and keys. An operation runs the largest count among its connected
+  inputs; its keys are those of the first connected input, in port order,
+  that has that count. A connected input with another count (not one) is
+  an error on that port, worded with both counts and the port that set
+  them. Outputs with `{i}` need lanes or keys of their own; an Output with
+  no `{i}` fed several lanes is an error.
+- **Lowering.** A node that runs N lanes becomes N copies. Copy `k` keeps
+  the node's context, its label gains ` [key]`, and a parameter named
+  `Seed` becomes `Seed + k`. An input with N lanes connects copy `k` to
+  lane `k`; an input with one lane connects every copy to it. Inputs and
+  outputs are emitted in lane order, so the compiled graph lists them that
+  way, which route groups rely on (§10.1). Lane nodes become wiring, a
+  `Constant` per lane (Numbers into an Output), the lane's number as a
+  port default (Numbers into an operation, with no operation), a chain of
+  `Add`, `Min` or `Max` (Reduce, with a `Scale` for Mean), or one N-port
+  operation (`SwitchN`, `SelectN`, `Merge`, `Dispatch`, limited to 16).
+- **Errors.** An error of a lowered copy is reported once per original
+  node and port. `ControlGraphBuildResult` exposes `LaneCount(node, port)`
+  and `LaneKeys(node, port)` of the graph as added, and `OperationCount`
+  after lowering.
+- **What stays true.** A graph with no lanes builds the same
+  `ControlGraphData` as before, field for field, and a graph with lanes
+  builds the same data as N hand-made copies, apart from labels. Both are
+  asserted (`ControlLaneTests`).
+
+Cost: N lanes cost N copies, as hand-made graphs do. A runtime loop over
+adjacent registers could lower that later without changing any graph.
 
 ## 6. Compiled graph format
 
@@ -746,6 +812,8 @@ public interface IControlRequestSource : IControlSource
 - **Nothing else changes.** A request is an ordinary graph input: other
   sources can write to it and aggregation applies. A source that does not
   implement the interface behaves exactly as before.
+- **Lanes.** A source node with lanes writes one request per lane (§5.2,
+  §12.1); the source sees N ordinary requests and needs nothing new.
 
 ## 10. Target and routing
 
@@ -779,6 +847,28 @@ sequenceDiagram
 Every resolution failure (missing output, missing slot, type mismatch,
 missing writer interface) is added to `Problems` and skipped. A bad route
 never stops the others.
+
+**Route groups** (Phase 10, `ControlRouteGroup` in `ControlSlots.cs`). A
+target also holds `ControlRouteGroup[]` (`RouteGroups`, `SetRouteGroups`),
+empty in scenes saved before. After the routes, `ResolveRoutes` turns each
+enabled group into ordinary route writers:
+
+1. **Names.** *Lanes* filled: `TryFormat` of *Output* for each key. Empty:
+   every graph output that `TryMatch`es *Output*, in the graph's order,
+   which is lane order (§5.4).
+2. **Objects.** *Children*: the direct children of *Parent* that have the
+   slot, in sibling order. *List*: the entries in order.
+3. **Pairs.** Name `k` goes to object `k` through the same path a route
+   takes (`TryFindSlot`, the kind and type check, `CreateRouteWriter`).
+
+Problems are worded per group; a count mismatch still makes the pairs that
+exist, and at most three failed pairs are listed, then *and N more*. Each
+group leaves a summary (`RouteGroupSummaries`, shown under it in the
+Inspector: *24 of 24 routes, first … last*), and
+`ResolvedGroupRouteCount` counts its routes. All of it is setup work, so
+the per-frame path is unchanged (invariants 2 and 5). Reordering children
+does not rebuild a target in Edit Mode; the Inspector's *Rebuild and Reset*
+does.
 
 ### 10.2 Slots
 
@@ -1073,6 +1163,16 @@ pipeline): the pipeline's `conformance` command writes a synthetic fixture
 and an expected-values file, and the tests compare sampling, events,
 proximity, windows and durations with them. Every `baked.*` stream of the
 fixture is recomputed from its recipe and compared with the stored stream.
+
+**Lanes** (Phase 10). Every XAS 2 node has a *Lanes* option. With a lane
+set, the node replaces `{i}` in each of its text options by each key before
+it builds the request, and every connected port carries one lane per key:
+a node with N lanes writes N ordinary request names, so `Xas2Request`, the
+sampler and the mixer are unchanged. A lane set with no `{i}` in any text
+option, or `{i}` with no lane set, is a node error. `CollectWarnings`
+checks every lane against the reference file and names the key. XAS
+Elements has *Outputs* Ports or Lanes: as lanes it has one port, `Out`,
+with up to 64 elements keyed `0` .. `Count−1`.
 
 **Subsets** (Phase 8). A subset is an ordinary version 2 file with some
 signals of a full analysis (specification section 9). The reader needs
@@ -1403,19 +1503,27 @@ on each option, and on each port a description followed by the kind and
 type line. It also asserts that the nodes with a text option are exactly
 the wide ones, and that the layout estimate is at least the rendered width.
 
+### 15.7 Lanes and new operations
+
+An operation needs nothing to work with lanes: the builder copies it per
+lane. If it has a random seed, name the parameter `Seed`, so that lanes get
+`Seed + k` and do not move together. A new node with a lane set or a
+`{i}` name is a wide node (§15.6) and documents the lane set in its
+tooltip.
+
 ## 16. Testing
 
 | Assembly | Location | Covers |
 | --- | --- | --- |
-| `Sonosthesia.Signals.Tests.EditMode` | `com.sonosthesia.signals/Tests/EditMode` | ops, events and overflow, envelope frame-rate independence, clock, dispatch, time-step table, tracker, builder errors, aggregation, handles across graph changes, zero allocation |
+| `Sonosthesia.Signals.Tests.EditMode` | `com.sonosthesia.signals/Tests/EditMode` | ops, events and overflow, envelope frame-rate independence, clock, dispatch, time-step table, tracker, builder errors, aggregation, handles across graph changes, zero allocation. Phase 10: lane sets, inference and lowering against hand-made copies, every graph of the other tests unchanged (`ControlLaneTests`); the editor's Input, Output and lane nodes and a graph saved before Phase 10 (`ControlLaneNodeTests`); route groups and the target Inspector built from code (`ControlRouteGroupTests`) |
 | `Sonosthesia.Signals.Tests.Spikes` | `.../Tests/Spikes` | Graph Toolkit typed ports and variable counts (S3) |
 | `Sonosthesia.Signals.Timeline.Tests.*` | `com.sonosthesia.signals.timeline/Tests` | fixed-slot curves reach the mixer (S1), slots, channel operations with undo and refresh |
 | `Sonosthesia.Signals.Xas.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests` | Phase 4 XAS fixture contents, summary scan, staleness, preview pyramid and column mapping. XAS version 2: request names, the source against direct reader calls, trigger windows, scrub exactness per request type, clip-in and speed, blending, allocation; nodes and the nine worked examples; importer, catalogue view, clip report, preview. `Xas2CostMeasurements` is explicit and needs real tracks |
 | `Sonosthesia.Xas.Tests.EditMode` | `com.sonosthesia.xas/Tests` | version 1 reader; version 2 container validation and conformance with the reference reader (fixture and expected values written by the pipeline) |
 | `Sonosthesia.Signals.Xas.Text.Tests.EditMode` | `com.sonosthesia.signals.xas/Tests/Text` | XAS Label Text and XAS Metadata Text in an `Xas2Rig`: text at known times, the empty text, problems reported once, set only on change, zero allocation between changes, the Inspectors built from code |
 | `Sonosthesia.Signals.Slots.Tests.EditMode` | `com.sonosthesia.signals/Tests/Slots` | each Phase 9 slot: Text Value modes and *Step*, light and particle rest values, material property blocks, forces, fields, pulses, wind, gravity restored, cloth; physics through `Physics.Simulate` with `ControlPhysics.RunInEditMode`; zero bytes per write |
-| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules; tooltips on every node, option and port, and the width of nodes with a text option. Phase 9: D0 exactly against the reader; each real-track scene for problems, finite outputs and played equal to sought (ignored without the demo track) |
-| `Sonosthesia.ControlSignals.PlayModeTests` | `Assets/Tests/PlayMode` | the first XAS 2 tests in Play Mode: a kick on the fixture moves a body through a Control Force Field; P1 throws its pile; every Phase 9 scene plays with no problems and no Console errors, and writes its evaluation cost and a capture to `Temp/Phase9PlayMode` (ignored without the demo track) |
+| `Sonosthesia.ControlSignals.SceneTests` | `Assets/Tests/EditMode` | opens each generated demo scene and plays its Timeline frame by frame against independent references; graph layout rules; tooltips on every node, option and port, and the width of nodes with a text option. Phase 9: D0 exactly against the reader; each real-track scene for problems, finite outputs and played equal to sought (ignored without the demo track). Phase 10: each Phase 9 scene against the baseline taken before its graphs used lanes (`Phase10BaselineTests`, which also write the baseline when run explicitly), and its hierarchy, route groups and Showcase View (`Phase10HierarchyTests`) |
+| `Sonosthesia.ControlSignals.PlayModeTests` | `Assets/Tests/PlayMode` | the first XAS 2 tests in Play Mode: a kick on the fixture moves a body through a Control Force Field; P1 throws its pile; every Phase 9 scene plays with no problems and no Console errors, and writes its evaluation cost and a capture to `Temp/Phase9PlayMode` (ignored without the demo track). Phase 10: the showcase changes views while the music plays (`ShowcasePlayModeTests`, captures and measurements in `Temp/Phase10Showcase`); the spikes V1 to V4 are explicit |
 
 Shared helpers: `ControlTestGraphs` (build, dispose, frame headers, ADSR
 parameters), `ControlSignalsSceneDriver` (additive scene, director
@@ -1473,6 +1581,18 @@ What the code does today. Planned work on the XAS limits below is in
 - **Glide, Elements' span and label maps are Unity-only.** The pipeline's
   specification has no `glide`, `span` or `map.*` operations, so another
   reader of the same file cannot reproduce those values.
+- **Lanes are copies.** A wire of N lanes costs N operations per node; there
+  is no runtime loop over lanes. At most 64 lanes on a wire, 16 on the
+  gathered lane nodes, and lanes do not nest (stems × pitch classes is two
+  wires).
+- **Lists are text.** Graph Toolkit draws no editable list option that
+  could be checked from the command line (Phase 10 spike G1), so lane sets
+  are typed, or made from ports with the Lanes and Split Lanes nodes.
+- **Wide values are not lanes.** Signals wider than 64 (a full
+  spectrogram) need a buffer or a texture, which no slot takes yet
+  ([FUTURE.md](FUTURE.md) §1).
+- **The showcase is not built for a player.** Its loading code has a
+  player path (`SceneManager` with the same paths), never run.
 - **Demo scenes need a local track.** Fifteen of the sixteen Phase 9
   scenes play a real track that is never committed; on a machine without
   one they cannot be built, and their tests are ignored.
