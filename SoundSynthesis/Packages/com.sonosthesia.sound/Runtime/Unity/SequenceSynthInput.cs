@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.Collections.Generic;
+using Sonosthesia.Sound.Engine;
+using UnityEngine;
+
+namespace Sonosthesia.Sound.Unity
+{
+    [Serializable]
+    public struct SequenceNote
+    {
+        public float start;
+        public float duration;
+        public float pitch;
+        [Range(0f, 1f)] public float velocity;
+
+        public SequenceNote(float start, float duration, float pitch, float velocity)
+        {
+            this.start = start;
+            this.duration = duration;
+            this.pitch = pitch;
+            this.velocity = velocity;
+        }
+    }
+
+    [Serializable]
+    public struct SequenceParameter
+    {
+        public float time;
+        public SubtractiveParam parameter;
+        public float value;
+
+        public SequenceParameter(float time, SubtractiveParam parameter, float value)
+        {
+            this.time = time;
+            this.parameter = parameter;
+            this.value = value;
+        }
+    }
+
+    /// <summary>
+    /// Plays a fixed list of timed notes and parameter changes, looped. Event times are absolute
+    /// engine frames: the first loop starts at the estimated engine frame plus the generator's
+    /// latency, and events are sent once they fall within that point plus
+    /// <see cref="lookaheadSeconds"/>. Times in seconds from the loop start.
+    /// </summary>
+    public sealed class SequenceSynthInput : MonoBehaviour
+    {
+        public SubtractiveSynthGenerator synth;
+        [Min(0.1f)] public float loopSeconds = 4f;
+        [Tooltip("How far beyond the scheduling point events are sent ahead.")]
+        [Min(0f)] public float lookaheadSeconds = 0.1f;
+        public List<SequenceNote> notes = DefaultNotes();
+        public List<SequenceParameter> parameters = DefaultParameters();
+
+        enum Kind { NoteOff, Parameter, NoteOn }
+
+        struct Pending
+        {
+            public long frame;
+            public Kind kind;
+            public int index;
+            public int key;
+        }
+
+        readonly List<Pending> _pending = new List<Pending>();
+        readonly Dictionary<int, int> _voiceIds = new Dictionary<int, int>();
+        int _next;
+        int _nextKey;
+        long _nextLoopStart = -1;
+
+        /// <summary>Engine frame at which the first loop started; -1 before it is scheduled.</summary>
+        public long FirstLoopFrame { get; private set; } = -1;
+
+        readonly IComparer<Pending> _order = Comparer<Pending>.Create((a, b) =>
+            a.frame != b.frame ? a.frame.CompareTo(b.frame) : a.kind.CompareTo(b.kind));
+
+        void OnDisable()
+        {
+            if (synth != null && _nextLoopStart >= 0) synth.AllNotesOff();
+            _pending.Clear();
+            _voiceIds.Clear();
+            _next = 0;
+            _nextLoopStart = -1;
+            FirstLoopFrame = -1;
+        }
+
+        void Update()
+        {
+            if (synth == null) return;
+            long estimate = synth.EstimatedEngineFrame;
+            int sampleRate = synth.SampleRate;
+            if (estimate < 0 || sampleRate <= 0) return;
+
+            long start = estimate + synth.latencyFrames;
+            if (_nextLoopStart < 0)
+            {
+                _nextLoopStart = start;
+                FirstLoopFrame = start;
+            }
+            long horizon = start + (long)(lookaheadSeconds * sampleRate);
+            long loopFrames = Math.Max(1L, (long)Math.Round(loopSeconds * sampleRate));
+            while (_nextLoopStart <= horizon)
+            {
+                AppendLoop(_nextLoopStart, sampleRate);
+                _nextLoopStart += loopFrames;
+            }
+
+            while (_next < _pending.Count && _pending[_next].frame < horizon) Send(_pending[_next++]);
+            if (_next > 512)
+            {
+                _pending.RemoveRange(0, _next);
+                _next = 0;
+            }
+        }
+
+        void AppendLoop(long loopStart, int sampleRate)
+        {
+            long Frame(float seconds) => loopStart + (long)Math.Round(seconds * sampleRate);
+            for (int i = 0; i < notes.Count; i++)
+            {
+                int key = ++_nextKey;
+                _pending.Add(new Pending { frame = Frame(notes[i].start), kind = Kind.NoteOn, index = i, key = key });
+                _pending.Add(new Pending { frame = Frame(notes[i].start + notes[i].duration), kind = Kind.NoteOff, index = i, key = key });
+            }
+            for (int i = 0; i < parameters.Count; i++)
+                _pending.Add(new Pending { frame = Frame(parameters[i].time), kind = Kind.Parameter, index = i });
+            _pending.Sort(_next, _pending.Count - _next, _order);
+        }
+
+        void Send(in Pending p)
+        {
+            switch (p.kind)
+            {
+                case Kind.NoteOn:
+                {
+                    SequenceNote n = notes[p.index];
+                    int id = synth.NoteOnAt(n.pitch, n.velocity, p.frame);
+                    if (id >= 0) _voiceIds[p.key] = id;
+                    break;
+                }
+                case Kind.NoteOff:
+                    if (_voiceIds.TryGetValue(p.key, out int voice))
+                    {
+                        synth.NoteOffAt(voice, p.frame);
+                        _voiceIds.Remove(p.key);
+                    }
+                    break;
+                default:
+                {
+                    SequenceParameter s = parameters[p.index];
+                    synth.SetParameterAt(s.parameter, s.value, p.frame);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Two bars at 120 bpm: bass, two chords, an arpeggio and a five-note cluster that makes the
+        /// eight voices steal. Velocities leave headroom at the default -12 dB: with eight voices
+        /// in phase the first version (velocities 0.35 to 0.6) summed past full scale.
+        /// </summary>
+        static List<SequenceNote> DefaultNotes()
+        {
+            var list = new List<SequenceNote>();
+            float[] bass = { 36, 36, 43, 41, 36, 36, 45, 43 };
+            for (int i = 0; i < bass.Length; i++) list.Add(new SequenceNote(0.5f * i, 0.4f, bass[i], 0.4f));
+            foreach (float p in new[] { 60f, 64f, 67f }) list.Add(new SequenceNote(0f, 1.5f, p, 0.25f));
+            foreach (float p in new[] { 57f, 60f, 64f, 69f }) list.Add(new SequenceNote(2f, 1.5f, p, 0.25f));
+            float[] arpeggio = { 72, 76, 79, 84, 79, 76, 72, 76 };
+            for (int i = 0; i < arpeggio.Length; i++) list.Add(new SequenceNote(1f + 0.125f * i, 0.1f, arpeggio[i], 0.3f));
+            foreach (float p in new[] { 62f, 65f, 69f, 72f, 74f }) list.Add(new SequenceNote(3f, 0.5f, p, 0.2f));
+            return list;
+        }
+
+        static List<SequenceParameter> DefaultParameters() => new List<SequenceParameter>
+        {
+            new SequenceParameter(0f, SubtractiveParam.CutoffHz, 1200f),
+            new SequenceParameter(0f, SubtractiveParam.Resonance, 0.3f),
+            new SequenceParameter(1f, SubtractiveParam.CutoffHz, 3000f),
+            new SequenceParameter(2.5f, SubtractiveParam.CutoffHz, 800f),
+            new SequenceParameter(2.5f, SubtractiveParam.Resonance, 0.6f),
+            new SequenceParameter(3.5f, SubtractiveParam.FilterType, (float)SynthFilterType.LadderLowPass),
+            new SequenceParameter(3.9f, SubtractiveParam.FilterType, (float)SynthFilterType.SvfLowPass),
+        };
+    }
+}

@@ -73,5 +73,22 @@ namespace Sonosthesia.Sound.Tests
             Debug.Log($"M5 ladder full-scale input, cutoff {cutoff} Hz, k={LadderFilter.MaxFeedback}: peak |y| = {peak:F3}");
             Assert.That(peak, Is.LessThan(1.5f));
         }
+
+        [Test]
+        public void TanhMatchesTheLibrary()
+        {
+            double worst = 0, worstRelative = 0;
+            for (int i = -240000; i <= 240000; i++)
+            {
+                float x = i * 5e-5f;
+                double exact = Math.Tanh(x);
+                double error = Math.Abs(LadderFilter.Tanh(x) - exact);
+                worst = Math.Max(worst, error);
+                if (exact != 0) worstRelative = Math.Max(worstRelative, error / Math.Abs(exact));
+            }
+            Debug.Log($"M9 ladder tanh over [-12, 12]: largest error {worst:E2}, relative {worstRelative:E2}");
+            Assert.That(worst, Is.LessThan(3e-7));
+            Assert.That(worstRelative, Is.LessThan(5e-7));
+        }
     }
 }

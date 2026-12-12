@@ -1,0 +1,27 @@
+{
+    "name": "Sonosthesia.Sound.PlayTests",
+    "rootNamespace": "Sonosthesia.Sound.PlayTests",
+    "references": [
+        "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Tests",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

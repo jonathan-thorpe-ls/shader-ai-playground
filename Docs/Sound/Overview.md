@@ -3,7 +3,9 @@
 Preliminary research, technology assessment and proof-of-concept plans for
 a real-time sound synthesis engine in Unity.
 
-This area is exploratory. No engine code is written yet. The research was
+This area is exploratory. Phase 1 (POC 0 and POC 1, built on 2026-12-11
+and 2026-12-12) produced a first engine and its measurements; the facts
+below cite it where they come from it. The research was
 done on 2026-12-11 against the `ReactiveGeometry` project (Unity
 6000.6.9f1). On the same day the owner took the decisions recorded in
 [§13](#13-decisions), and a dedicated Unity project, `SoundSynthesis`
@@ -11,8 +13,12 @@ done on 2026-12-11 against the `ReactiveGeometry` project (Unity
 ([§4.8](#48-the-soundsynthesis-project)). The implementation plan for the
 first two proofs of concept is
 [Phase1-PipelineProbeAndSubtractiveSynth.md](Phase1-PipelineProbeAndSubtractiveSynth.md);
-where it and this document disagree, the plan wins for phase 1. Facts are
-marked by how they were established:
+where it and this document disagree, the plan wins for phase 1. Phase 1 is
+built; its results are in that document. The plan for phase 2 (UI Toolkit
+keyboard and patch panel, presets, effects, per-note expression with a
+modulation matrix, unison) is
+[Phase2-PlayableInterfaceAndModulation.md](Phase2-PlayableInterfaceAndModulation.md).
+Facts are marked by how they were established:
 
 - **[doc]** read in the Unity 6000.6 manual or scripting reference;
 - **[api]** read by reflection from a running Editor (6000.6.9f1, or
@@ -277,8 +283,8 @@ API inside `Process` **[doc]**.
 | Effects on arbitrary existing audio sources | Met in `SoundSynthesis` (6.7); not in 6000.6 | `EffectInstance`, `IAudioEffect` and `AudioSource.GetEffectInstance` present in 6000.7.0f1 **[doc][api]** |
 | Custom effects on Audio Mixer groups | Not met | Only the native audio plugin SDK does this |
 | Continuous parameter control from the main thread | Met, block-quantised | Pipe, once per mix cycle **[doc]** |
-| Sample-accurate event timing | Possible with engine work | Timestamps against `dspTime`; engine splits blocks ([§7.4](#74-events-and-timing)) |
-| Low-jitter live MIDI | Uncertain | Main-thread hop adds up to a frame; direct queue is a POC question ([§7.4](#74-events-and-timing)) |
+| Sample-accurate event timing | Met | A sequence rendered live with fixed-latency scheduling is bit-identical to its offline render (phase 1, M10) |
+| Low-jitter live MIDI | Partly met | Fixed latency removes the pipe's jitter: live notes sent from the main thread at 1056 frames (22 ms) all arrived on time, the closest 32 frames early (phase 1, M12). MIDI polled once per frame still adds up to one frame of jitter, and the total is above the 20 ms target ([§4.6](#46-latency)) |
 | Metering and analysis back to the scene | Met | Pipe from real-time to control **[doc]** |
 | Deterministic offline rendering for tests | Met | Manual control context **[doc]**; "can currently only be used for offline usage" |
 | Multi-core voice rendering | Only as a root output | Root outputs schedule jobs; generators run inline **[doc]** |
@@ -351,8 +357,14 @@ the next mix cycle, the block itself, the output ring buffer and the
 operating system mixer. POC 0 measures the total with a loopback
 recording (an owner check, still open). The part up to the audio thread
 was measured: 15 to 27 ms from a main-thread send to the block that
-applies it (phase 1, M4). A provisional target for a playable instrument on desktop is
-under 20 ms total with under 3 ms of jitter. Standalone VR headsets have
+applies it (phase 1, M4), and 9.6 to 27.8 ms (median 21.1) with the
+POC 1 synthesizer playing (M12). To remove that jitter, POC 1 schedules
+live events 1056 frames (22 ms) after the estimated engine frame; all
+arrived in time. With MIDI polled once per frame, a key press therefore
+reaches the engine 22 to 39 ms before output-path latency, which is not
+measured. A provisional target for a playable instrument on desktop is
+under 20 ms total with under 3 ms of jitter; POC 1 does not meet it
+(phase 1, M12). Standalone VR headsets have
 higher output latency and need their own measurement.
 
 The DSP buffer size is a project-wide setting, and lowering it raises the
@@ -804,8 +816,11 @@ kinds: NoteOn, NoteOff, VoiceParameter, GlobalParameter, Ramp, AllOff
 - **Direct queue (to be tested).** A MIDI driver callback could write into
   a native single-producer, single-consumer ring buffer that the real-time
   struct reads through a pointer, skipping the main thread. Unity advises
-  against cross-thread communication outside the pipe **[doc]**. POC 1
-  tests whether it is safe and whether it is needed.
+  against cross-thread communication outside the pipe **[doc]**. The
+  phase 1 plan did not build it; POC 1 polled MIDI on the main thread.
+  Its numbers (phase 1, M12) put most of the measured delay in the
+  frame wait and the pipe, which a direct queue would skip. Whether it is
+  safe and how much it saves are questions for the next phase.
 
 The event model follows the CLAP plugin standard's process call: a
 time-sorted event list per block, note identifiers, and per-note
@@ -870,7 +885,10 @@ Recommendation: `jp.keijiro.rtmidi` for POC 1, polled once per frame, with
 a small parser of raw messages in the `Sound.Midi` adapter. It has no
 dependencies to resolve and gives raw bytes, which is all the adapter
 needs. Minis is the fallback if the RtMidi wrapper proves unusable on 6.7.
-Neither has been installed in `SoundSynthesis` yet. MIDI on a standalone
+POC 1 (phase 1, M11) installed `jp.keijiro.rtmidi` 2.2.0 from the npm
+scoped registry; it resolved on 6000.7.0f1 with no other package, and
+`com.sonosthesia.sound.midi` polls it once per frame. Minis was not
+needed. MIDI on a standalone
 Quest is unverified and is not needed for the POCs; VR scenes use the
 engine's own control model ([§9](#9-control-beyond-midi)). MPE, if wanted
 later, is a small amount of channel bookkeeping over the same raw
@@ -1087,6 +1105,13 @@ That plan narrows a few points below (a hard output clamp where this
 document says limiter, the default Inspector, MIDI through the RtMidi
 package); it is the reference for implementation.
 
+Phase 2 does not follow the POC boundaries below. Its plan,
+[Phase2-PlayableInterfaceAndModulation.md](Phase2-PlayableInterfaceAndModulation.md),
+puts a playable UI first, then takes presets, effects, the modulation
+matrix and unison from POC 2 and per-note continuous control from POC 3.
+It leaves out POC 2's shaper, compressor, limiter and vectorised voices,
+and POC 3's instrument without a note model.
+
 ### POC 0: pipeline probe
 
 **Question:** is the scriptable audio pipeline a sound base, and how does
@@ -1163,6 +1188,26 @@ input from a hardware or virtual keyboard, and an Inspector.
 - envelope and event timing correct to the sample in offline tests;
 - eight voices cost under 5 % of one core at 48 kHz on the development
   machine (provisional).
+
+**Result (phase 1, 2026-12-12), by machine; the listening and playing
+checks are the owner's and still open:**
+
+- latency: not met. A key press reaches the engine 22 to 39 ms later
+  (fixed latency 22 ms plus up to one frame of polling), before the output
+  path; jitter from the pipe is removed, polling jitter is not;
+- clicks: steals fade over 5 ms (largest step 0.042 against 0.340 before
+  the steal), parameters are smoothed; whether anything is audible is an
+  owner check;
+- aliasing: measured for saw and pulse at notes 36 to 108. No
+  non-harmonic component above -60 dB below 10 kHz up to note 72
+  (523 Hz); -58 dB at note 84 (1047 Hz). Over the whole band, components
+  near 19 kHz reach -48 dB at note 72;
+- timing: sample-accurate offline, and a live render equals the offline
+  one bit for bit;
+- cost: eight voices at a live median of 0.57 % (SVF) and 2.82 % (ladder)
+  of one core; the longest ladder block 4.4 %.
+
+The phase 1 log lists what POC 2 should reconsider first.
 
 ### POC 2: modulation, unison and effects
 
@@ -1324,9 +1369,10 @@ manuals when each study is planned.
 1. **Target platforms and their order.** Windows desktop first is assumed;
    standalone VR second. The Android module is not installed for
    6000.7.0f1.
-2. **MIDI package.** `jp.keijiro.rtmidi` is proposed, with Minis as the
-   fallback ([§7.8](#78-midi-input)). Settled by phase 1, milestone M11,
-   unless the owner prefers otherwise.
+2. **MIDI package.** `jp.keijiro.rtmidi` is in use since phase 1, M11
+   ([§7.8](#78-midi-input)); it works with no device attached. Playing
+   from a real device is still an owner check, and the owner may prefer
+   another package.
 3. **Whether and how a Control Signals bridge is added.** Deferred by the
    owner. If reopened: `com.sonosthesia.signals` lives in
    `ReactiveGeometry/Packages/` and targets Unity 6000.6, so the bridge
@@ -1340,6 +1386,20 @@ manuals when each study is planned.
 5. **Accepting the Editor Software Terms for 6000.7.0f1.** Only the owner
    can. Until then the Editor runs headless, which is enough for the
    machine checks but not for listening.
+
+### 13.3 Taken by the owner on 2026-12-12, for phase 2
+
+Recorded in full in the phase 2 plan, §2. In short:
+
+| Question | Decision |
+| --- | --- |
+| Burst against C++ after POC 0 | Keep Burst C#, accepting the gap on the reverb kernel (phase 1 plan, §10) |
+| Phase 2 scope | A UI Toolkit keyboard and patch panel first; then presets, basic effects, modulation matrix and unison. The input latency rework and serious performance testing wait |
+| Envelope editing | A custom ADSR graph element; Unity's curve editor is Editor-only |
+| UI contexts | Screen panel, world-space panel and Editor Inspector from the same controls; XR with a headset later |
+| Note model | Note instances are independent, including the same key twice; per-note X and Y are modulation sources routed by the patch |
+| Modulation routing | A slot table |
+| UI checking by agents | A windowed Editor with screenshots |
 
 ## 14. Sources
 

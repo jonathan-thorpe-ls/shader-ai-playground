@@ -135,7 +135,7 @@ namespace Sonosthesia.Sound.Probe.Kernels
             for (int v = 0; v < K1State.Voices; v++)
             {
                 s->oscillators[v].Init(SampleRate);
-                s->oscillators[v].shape = PolyBlepShape.Saw;
+                s->oscillators[v].shape = OscillatorShape.Saw;
                 s->oscillators[v].SetFrequency(K1Frequency(v));
                 s->filters[v].Init(SampleRate);
                 s->filters[v].mode = SvfMode.LowPass;

@@ -1,0 +1,15 @@
+{
+  "name": "com.sonosthesia.sound.midi",
+  "version": "0.1.0",
+  "displayName": "Sonosthesia Sound MIDI",
+  "description": "MIDI input for the Sonosthesia Sound synthesizer, through RtMidi.",
+  "unity": "6000.7",
+  "license": "MIT",
+  "author": {
+    "name": "Jonathan Thorpe"
+  },
+  "dependencies": {
+    "com.sonosthesia.sound": "0.1.0",
+    "jp.keijiro.rtmidi": "2.2.0"
+  }
+}

@@ -6,8 +6,9 @@ base, and how does Burst C# compare with C++) and POC 1 (a subtractive
 synthesizer playable from MIDI).
 
 **Status: planned on 2026-12-11. POC 0 (M1 to M7) built and measured on
-2026-12-11; the owner accepted the M7 result on 2026-12-12 and POC 1 is in
-progress. See §10.**
+2026-12-11; the owner accepted the M7 result on 2026-12-12. POC 1 (M8 to
+M12) built and measured on 2026-12-12. Owner checks open. See the phase
+summary at the top of §10.**
 
 This document is written for the agent, or agents, who will do the
 implementation. It is meant to be enough on its own to start work. The
@@ -774,6 +775,70 @@ milestone's owner check as passed on the owner's behalf.
 
 ## 10. Implementation log
 
+### Phase summary (2026-12-12)
+
+All twelve milestones are built. Nothing is committed. Owner checks from
+§8 are all still open.
+
+**POC 0 answered yes, with one accepted exception.** Unity 6.7's
+scriptable audio pipeline runs a Burst generator on the audio thread with
+no missed blocks at 256, 128 and 64 frames (Enhanced foundation), no
+managed allocation, and an offline render that equals the live one. Burst
+was within the 1.5 criterion of the best C++ build on oscillator and
+filter voices (1.01 and 1.23) but not on the FDN reverb kernel (2.13
+against MSVC). The owner accepted
+that result and kept Burst C#.
+
+**POC 1 is a working instrument with measured limits.** The engine
+(Dsp and Engine assemblies, no Unity audio types) plays eight voices of
+two PolyBLEP oscillators and noise through an SVF or a ladder, with two
+ADSRs, an LFO, glide, smoothing and stealing. Its output is identical at
+any host block size, and a live render equals the offline one bit for
+bit. It plays from a sequence, the computer keyboard and MIDI (RtMidi).
+Against the targets:
+
+| Target | Result |
+| --- | --- |
+| Aliasing at or below -60 dB below 10 kHz to note 84 | Met to note 72 (-61.6 dB); -58.0 dB at note 84 |
+| Live equals offline | Met, bit-identical |
+| Eight voices under 5 % of one core | Met: live median 0.57 % (SVF), 2.82 % (ladder); longest ladder block 4.4 % |
+| No drop-outs in thirty minutes | Met for the audio path; late events follow main-thread stalls |
+| Total latency under 20 ms, jitter under 3 ms (Overview) | Not met: a key press reaches the engine 22 to 39 ms later, before the output path, which is not measured |
+
+**What phase 2 should reconsider:**
+
+1. **Latency path.** The pipe delays messages by 10 to 28 ms (median
+   21 ms), the same at 256, 128 and 64 frames; blocks are rendered in
+   bursts about 10 ms apart at every size (M4). Fixed-latency scheduling at 1056 frames removes the
+   jitter but sets a 22 ms floor, and main-thread polling adds up to a
+   frame. Test the direct queue (Overview §7.4): an RtMidi callback
+   writing to a native ring that the real-time `Update` reads. Measure the
+   output path by loopback (§8, M4) before setting a new target.
+2. **Fixed latency margin.** Live notes arrived as little as 32 frames
+   before their time. Reconsider the 1056-frame default, or adapt it to
+   the measured arrival margins.
+3. **Main-thread stalls.** Over thirty minutes the headless Editor
+   stalled for up to 737 ms (163 frames over 100 ms), and scheduled
+   events came late. Repeat the run without the Profiler and in a player
+   to find whether the stalls are the Editor's, the Profiler's or the
+   test's. Consider timestamping input when it arrives, not when it is
+   polled.
+4. **Aliasing at the top of the keyboard.** Two-point PolyBLEP leaves
+   -58 dB at note 84 and -53 dB above. The candidates (higher-order BLEP
+   or minBLEP, oversampling the top octaves) were out of scope here
+   (§7 M12).
+5. **Voice cost.** The ladder voice costs five times the SVF voice. The
+   voices are not vectorised four at a time (Overview §7.2); the FDN
+   kernel's Burst gap (M6) was accepted, not explained.
+6. **Ladder level.** The ladder's pass band falls with resonance (no gain
+   compensation): a choice for the owner's listening check.
+7. **Voice stealing with full polyphony** delays the new note by the
+   5 ms fade. A spare voice slot would remove it.
+8. **MIDI ports** are opened at enable only; hot-plugging is not
+   handled.
+9. **Test environment.** Every number is from a headless Editor. A
+   windowed Editor, a player build and a Quest build were not measured.
+
 Project state at hand-over (2026-12-11): `SoundSynthesis/` holds the
 template content, the package manifest and the audio settings of Overview
 §4.8. `Docs/Sound/` and `SoundSynthesis/` are untracked in git.
@@ -1204,3 +1269,310 @@ The gate is passed by that decision; the K3 row stays recorded as a
 failure of the 1.5 criterion. The Overview's **[measure]** marks in
 §4.2 to §4.6 were then replaced with the M2 to M6 facts. The buffer size
 (256) and foundation (Enhanced) defaults stay as they are.
+
+### M8: remaining primitives (2026-12-12)  Done
+Built (Dsp assembly): triangle and sine shapes on the oscillator (the
+shape enum is now `OscillatorShape`: saw, pulse, triangle, sine; the
+triangle's corners are corrected with PolyBLAMP, the integral of the
+PolyBLEP residual); `WhiteNoise` (uniform in [-1, 1), xorshift from
+`Unity.Mathematics.Random`, seeded with `Random.CreateFromIndex`, so seed
+0 is valid); `OnePoleLowPass` (TPT one-pole); `AdsrEnvelope`; `Lfo` (sine,
+triangle, both starting at 0 rising); `LinearSmoother`. Tests:
+`NoiseAndOnePoleTests.cs`, `ModulatorTests.cs`, and triangle and sine
+cases added to `PolyBlepOscillatorTests`.
+Envelope definition (also in the code): a segment from v0 to target T
+lasting t seconds takes n = max(1, round(t x update rate)) updates and
+follows v = A + (v0 - A) c^k with aim A = T + r (T - v0) and
+c = (r / (1 + r))^(1/n), so it ends at T after exactly n updates from any
+starting value; attack r = 0.3, decay and release r = 0.001. Release and
+retrigger start from the current value. A sustain change during the decay
+re-aims the decay, keeping its end update (added in M9, see there).
+Verified by machine (core assembly, 134 tests after M8):
+- Triangle and sine: frequency within 0.05 % and DC below 1e-3 at 55,
+  440 and 7040 Hz. Triangle peak within 1 % of 1 at 55 Hz (0.9985) and
+  110 Hz (0.9969); at 440 Hz 0.9878, 1760 Hz 0.9511, 7040 Hz 0.8044.
+- Noise: over ten seconds, for seeds 0, 1 and 12345, mean below 0.01 and
+  RMS within 2 % of 1/sqrt(3); the same seed repeats; seeds differ.
+- One-pole: -3 dB point within 1 % of cutoff at 100 Hz, 1 kHz, 10 kHz;
+  DC gain 0 dB.
+- ADSR at 1500 updates per second (48 kHz, 32-frame blocks), for times 0,
+  1 ms, 0.1 s, 1.234 s and sustain 0, 0.3, 1: each stage ends on its
+  target exactly after its computed number of updates; release from
+  attack, decay and sustain is monotonic, its first step no larger than
+  the first step of a full-scale release, and lasts the release time;
+  retrigger from attack, decay, sustain and release never drops and
+  reaches 1 at the attack time.
+- LFO: rate within 0.1 % at 0.5, 2, 7 and 20 Hz for both shapes; output
+  in [-1, 1]; starts at 0 rising.
+- Smoother: reaches the target exactly after round(time x rate) updates,
+  never earlier, never beyond, in both directions; time 0 jumps; a new
+  target ramps from the current value.
+Owner checks open: none.
+Deviations:
+- The triangle's peak is checked at 55 and 110 Hz only. PolyBLAMP lowers
+  the corner sample by 8 dt / 6, which passes 1 % above about 360 Hz, and
+  a band-limited triangle's peak falls as its harmonics are cut; the
+  higher figures are recorded above.
+- No DC blocker: nothing in the synthesizer needs one (the pulse's DC
+  follows from the width and passes the low-pass, as on analog synths).
+Notes for the next milestone: control-rate primitives take an update rate
+in `Init`, not the sample rate.
+
+### M9: engine (2026-12-12)  Done
+Built: `Runtime/Engine/Sonosthesia.Sound.Engine.asmdef` (references Dsp
+and Burst). `SynthEvent` (§6.3, with factory methods), `EventQueue`
+(capacity 256, ordered by time, equal times keep arrival order, overflow
+dropped and counted), `SubtractiveParam` and `SubtractiveParameters.Spec`
+(range, default, smoothing), `SynthFilterType`, `SubtractiveVoice`,
+`SubtractiveSynth` (native memory; `Create`, `Destroy`, `Enqueue`,
+`Render`, `Reset`), `SubtractiveSynthBurst.Render` (Burst entry point),
+`OfflineRenderer`. Test: `SubtractiveSynthTests.cs`.
+Design choices later work depends on:
+- Global parameters and the LFO advance at engine frames that are
+  multiples of 32, after the events due at that frame. Each voice
+  updates every 32 frames from its own note start and interpolates its
+  amplitude linearly within the block (the first sample gets 1/32 of the
+  step), so a note starts on its exact frame.
+- A `SetParameter` at frame N sets the target at N; the value starts
+  moving at the first global update at or after N, and a voice reads it
+  at its next update: measured 0 to 17 frames after N.
+- Stealing: with no free slot, the oldest released voice, else the
+  oldest voice, fades out linearly over 240 frames (5 ms); the new note
+  starts in that slot on the next frame. With eight voices a free slot
+  never exists at a steal, so the new note is 5 ms late. With every voice
+  fading, the new note replaces the oldest waiting note.
+- Resonance 0 to 1 maps to SVF Q 0.707 to 25 (exponential) and to ladder
+  feedback 0 to 4.2 (self-oscillation from 0.952). No gain compensation
+  on the ladder (its pass band falls by 1 / (1 + k)): a choice for the
+  owner's listening check.
+- A constant 1e-18 is added to each voice's filter input so filter states
+  cannot decay into denormals (M4).
+- Default master gain -12 dB, range -96 to 0 dB.
+Verified by machine (core assembly, 179 tests):
+- Block-size invariance: a 5 s sequence (eight chords, ten overlapping
+  notes that force stealing, releases during fades, `AllNotesOff`, filter
+  type changes, cutoff, resonance, pulse width, bend, glide, master gain,
+  LFO) rendered with host blocks 37, 64 and 1024 is bit-identical to 256.
+- Determinism: two renders equal.
+- Event timing: a note at frames 1000, 1024 and 4321 gives exact zeros
+  before and a non-zero sample at its frame.
+- Voice identity: two voices on note 60; `NoteOff` of one puts it in
+  release and leaves the other sustaining.
+- Stealing: the ninth note takes slot 0 (the oldest); the stolen voice's
+  own output (read through a test tap) is exactly 0 at the 240th frame
+  and the new note starts the frame after; the largest step during the
+  fade was 0.042, against 0.340 in the 960 frames before the steal. With
+  notes 5 and 3 released, note 3's voice is taken.
+- Stuck notes: eleven notes, `AllNotesOff`, release 0.5 s: the last
+  non-zero sample is 500.54 ms after the event; every voice is free.
+- Parameters, one test each (`EveryParameterHasATest` checks the list):
+  shapes by the second harmonic of saw against square; levels by RMS
+  ratio (0.5 within 1 %); semitones and detune by frequency (within
+  0.1 % and 0.05 %); pulse width by the mean (2w - 1 within 0.01); noise
+  by RMS; filter type by a high-pass cutting a sine a decade below
+  cutoff; cutoff, envelope amount, key tracking and filter sustain by a
+  sine at the expected cutoff giving -3 dB within 0.1 dB; resonance by
+  the gain at cutoff equal to Q within 2 %; attack, decay, release and
+  the filter envelope times by when levels are reached; LFO rate within
+  1 % by the period of the level it modulates; vibrato depth within 0.05
+  semitone; glide by the pitch just after a new note; bend by frequency;
+  master gain within 0.01 dB.
+- Speed, eight sustained voices (two oscillators, noise, envelopes, LFO),
+  ten seconds rendered by the Burst-compiled engine, best of three:
+  SVF 72.4 ms (138 x real time, 0.72 % of one core); ladder 335.0 ms
+  (29.9 x, 3.35 %).
+- Host independence: the Engine assembly does not reference
+  `UnityEngine.AudioModule` or the `UnityEngine` facade.
+Owner checks open: none.
+Deviations:
+- The ladder now computes tanh with `LadderFilter.Tanh` (Lambert's
+  continued fraction below 1, the exponential form above; largest error
+  3.9e-8 over [-12, 12]). With `math.tanh` the ladder voices rendered at
+  16 x real time and failed the speed test. This changes the M5 ladder
+  primitive after its M5 and M6 measurements; the M5 tests still pass.
+- The ADSR re-aims its decay when the sustain level changes during it.
+  Without this, a sustain change during the decay (such as a smoothed
+  parameter ramping at a note start) jumped at the start of the sustain.
+- "A SetParameter at frame N starts its ramp at N": the ramp starts at
+  the next 32-frame boundary (§6.1 puts smoothing at the control rate).
+Notes for the next milestone: `SubtractiveSynth` lives in native memory;
+the host keeps a pointer. `Reset` silences all voices (for the safety
+stage). `OfflineRenderer.Render(synth, events, ...)` renders with a
+synthesizer the caller set up, for the live-against-offline comparison.
+
+### M10: Unity host (2026-12-12)  Done
+Built: `Runtime/Unity/Sonosthesia.Sound.Unity.asmdef` (references Dsp,
+Engine, Burst, Input System; the package now depends on
+`com.unity.inputsystem` 6.7.0). `SubtractiveSynthGenerator` (§6.7) with
+`SubtractiveSynthControl` (creates the engine, initial values, scratch
+buffer, answers queries) and `SubtractiveSynthRealtime` (Burst: applies
+events in `Update`, renders in `Process` in chunks of at most 1024
+frames, then the safety stage, capture and a report per block).
+`SynthCapture` (optional native rings: samples, block records, message
+delays, arrival margins). `SequenceSynthInput`, `KeyboardSynthInput`.
+Scene `Assets/Scenes/SubtractiveSynth.unity` (camera with listener; one
+object with the source, generator, sequence input enabled and keyboard
+input). Tests: `Tests/PlayMode/` (`Sonosthesia.Sound.PlayTests`:
+`LiveSynth.cs` helpers, `SynthHostTests.cs`).
+Design choices later work depends on:
+- Scheduling: `NoteOn`, `NoteOff`, `AllNotesOff` and `SetParameter` with
+  no frame are sent for `EstimatedEngineFrame + latencyFrames` (default
+  1056 frames, 22 ms at 48 kHz). The estimate is the engine frame of the
+  latest report plus the frames `AudioSettings.dspTime` has advanced
+  since that report's `dspTime`. The `...At` methods take an engine
+  frame.
+- Inspector edits during Play are sent as `SetParameter` (`OnValidate`).
+  Initial values go to the engine at creation through
+  `SubtractiveSynth.Initialise` (value and target at once, no ramp).
+- An audio configuration reset disposes the instance and stops the
+  source (M4): the component plays again from
+  `AudioSettings.OnAudioConfigurationChanged`. Notes held at the reset
+  are lost.
+- The safety stage clamps to [-1, 1] and counts clamped samples; a
+  non-finite sample zeroes the block, resets the engine and is counted.
+Verified by machine:
+- Live equals offline: the default sequence (one loop of 4 s plus
+  margin, 288 768 frames, 101 events recorded as sent) rendered live with
+  host blocks of 256 is bit-identical to the offline render of the same
+  events with the same initial values: first difference none, largest
+  difference 0. Latency 1056 frames; arrival margin (event frame minus
+  engine frame when the event arrived) min 1056, median 5616, max 5792
+  frames; no late events; peak 0.117; 0 clamps.
+- Five-minute sequence run (`FiveMinuteSequenceRun`, explicit, category
+  `M10Long`): 300 s, 56 528 blocks, 48 001 frames per second, dspTime
+  gaps 0, audio configuration changes 0; events dropped 0, late 0,
+  clamped samples 0, non-finite resets 0; arrival margin min 800, median
+  5408 frames over 4744 events; block duration median 18.2 us, p99.9
+  179.1 us, max 204.8 us (of 5333 us). `GC.Alloc` samples on the
+  synth's audio thread (`Audio/PlatformAudioDeviceThread`, found by its
+  `SubtractiveSynthRealtime` marker): 0 over 17 542 Profiler frames, of
+  which 17 422 contain the synth; other audio threads 0; elsewhere
+  (main thread, test code) 28 265.
+- Calling every API method before `Play` and after `Stop` returns -1,
+  false or the field value and throws nothing.
+Owner checks open: listening to the scene, and playing it from the
+computer keyboard (§8).
+Deviations:
+- The PlayMode tests are Editor tests that enter Play Mode
+  (`EnterPlayMode`/`ExitPlayMode`), in an Editor-only assembly, as in M2.
+- Default sequence velocities lowered (bass 0.6 to 0.4, chords 0.4 to
+  0.25, arpeggio 0.45 to 0.3, cluster 0.35 to 0.2): with the first values
+  the live run clamped 19 samples. A tap on the engine showed a true sum
+  (eight voices at -4.6 together before the master gain), not a glitch.
+- "No managed allocation on the audio path" is measured per thread with
+  the Profiler (`GC.Alloc` samples on the thread that runs the synth's
+  `Process`), not with the GC counter, which counts every thread.
+Notes for the next milestone:
+- `EnterPlayMode` and `ExitPlayMode` act only when yielded by the test
+  method's own enumerator. Yielded from a nested enumerator they do
+  nothing and the test runs in Edit Mode (the first two five-minute runs
+  failed this way). `SynthHostTests.SequenceRun` therefore expects Play
+  Mode and reports into a `SequenceRunResult` that the test asserts after
+  leaving Play Mode.
+- `List.Sort` is unstable: events with equal frames must be ordered by an
+  explicit key (`SequenceSynthInput` sorts by frame, then off, parameter,
+  on).
+
+### M11: MIDI (2026-12-12)  Done
+Built: `Packages/manifest.json` gains the scoped registry
+`https://registry.npmjs.com` (scope `jp.keijiro`), `jp.keijiro.rtmidi`
+2.2.0 (resolved; MIT; Windows, macOS, Linux, Android, iOS plug-ins) and
+`com.sonosthesia.sound.midi` in `testables`. New embedded package
+`Packages/com.sonosthesia.sound.midi` (MIT, depends on the core and on
+RtMidi): `Runtime/Sonosthesia.Sound.Midi.asmdef` with `MidiParser`
+(bytes to `MidiMessage`: note on, note off, note on with velocity 0 as
+note off, control change, pitch bend; running status; real-time bytes
+ignored; system common and SysEx bytes cancel running status),
+`MidiSynthMapper` (the mapping of §7 M11 through an `ISynthTarget`) and
+the `MidiSynthInput` component. Tests:
+`Tests/EditMode/Sonosthesia.Sound.Midi.Tests` (`MidiTests.cs`). The scene
+has a `MidiSynthInput` on the synthesizer object.
+Design choices later work depends on:
+- `MidiSynthInput` opens every input port present at `OnEnable`, one
+  `MidiIn` and one parser per port, and polls each with
+  `MidiIn.GetMessage` once per frame in `Update`. A message therefore
+  waits up to one frame before it is scheduled with the fixed latency of
+  §6.3. Ports plugged in later are not seen until the component is
+  enabled again.
+- CC 7 maps to `maxGainDb + 40 log10(v / 127)` with `maxGainDb` -12 dB,
+  0 to -96 dB: a controller that sends full volume on connection cannot
+  raise the output above the safe default (§2, rule 7).
+- CC 74 maps to `20 * 1000^(v / 127)` Hz; pitch bend to
+  `bendRangeSemitones` (default 2) times the bend over 8191 (positive) or
+  8192 (negative); CC 1 to `LfoToPitchSemitones` up to
+  `modWheelSemitones` (default 1).
+- On disable the component sends a note-off for each note it holds (not
+  `AllNotesOff`, which would also end keyboard and sequence notes).
+Verified by machine:
+- `Sonosthesia.Sound.Midi.Tests`: 19 passed. Parser (12 byte
+  sequences): note on and off, velocity 0, running status across notes,
+  interleaved channels, control change, pitch bend (centre, extremes),
+  real-time bytes inside a message, program change and channel pressure
+  skipped, SysEx cancelling running status, data bytes without status
+  ignored, an incomplete message dropped by a new status. Mapper (fake target): voice identifiers per channel and key,
+  repeated note-on releasing the previous voice, bend range, CC 1, 7 and
+  74 with an unmapped controller ignored, CC 123 forgetting held notes,
+  releasing held notes on disable, the exponential cutoff curve.
+- Scene with no device: Play Mode for 10 s; the log has one line,
+  "MidiSynthInput: no MIDI input port.", and no errors or exceptions;
+  ports opened 0; synthesizer report: 2345 blocks, 4 voices active,
+  dropped 0, late 0, clamped 0, resets 0.
+Owner checks open: playing from a real MIDI device (§8).
+Deviations: none.
+
+### M12: POC 1 measurements and report (2026-12-12)  Done (one target missed, drop-out run shows late events)
+Built: `Tests/EditMode/SynthAliasingTests.cs` (aliasing table);
+`Tests/PlayMode/SynthMeasurementTests.cs` (`MessageToAudioDelay`,
+`LiveNoteMargin`, `LiveBlockDuration`, and `ThirtyMinuteSequenceRun`,
+explicit, category `M12Long`). `SynthHostTests.SequenceRun` now also
+records main-thread frame times and groups late events. Fixes:
+`SubtractiveSynthGenerator.SendStamp` stamps with
+`ProfilerUnsafeUtility.Timestamp`, the clock `Process` reads (it used
+`Stopwatch.GetTimestamp()`, which ticks at the same rate from another
+origin, so the first delay run printed 3.4e9 ms);
+`LiveSynth.TicksToMicroseconds` converts with the Profiler's ratio.
+
+| Measurement | Result | Target | Verdict |
+| --- | --- | --- | --- |
+| Aliasing (b), below 10 kHz | Saw: -79.5, -73.6, -68.1, -61.6, -58.0, -53.7, -53.3 dB at notes 36, 48, 60, 72, 84, 96, 108. Pulse: -79.5, -73.7, -69.1, -61.6, -58.0, -53.7, -59.5 dB | At or below -60 dB up to note 84 | Met to note 72; missed at 84 by 2 dB |
+| Aliasing (a), anywhere | Saw: -66.1, -59.9, -54.3, -48.0, -42.4, -36.0, -29.9 dB; pulse: -66.2, -59.9, -54.3, -48.0, -42.6, -38.2, -29.9 dB; the worst component lies between 16.6 and 19.7 kHz at every note | None set | Recorded |
+| Timing | Live equals offline, bit-identical, at a fixed latency of 1056 frames (M10) | Live equals offline | Met |
+| Message-to-audio delay, 256 frames (also the M7 recommendation) | 500 stamps at 60 fps with the sequence playing: min 9.63, median 21.07, p95 25.76, p99 26.69, max 27.75 ms | Recorded | Recorded |
+| Live note margin | 1000 note events sent from the main thread with no frame, one note-on and one note-off per frame: margin min 32, median 288, max 1056 frames; late 0 | None set | The 1056-frame latency holds, with 32 frames to spare |
+| CPU, offline (M9) | Eight voices: SVF 0.72 %, ladder 3.35 % of one core | Under 5 % | Met |
+| CPU, live block duration (5 s each, 256-frame blocks of 5333 us) | SVF: 0 voices median 3.1 us, max 25.6; 1 voice 7.3, max 23.3; 4 voices 18.4, max 42.4; 8 voices 30.4 (0.57 %), p99 57.2, max 61.4. Ladder: 0 voices 2.7, max 22.2; 1 voice 22.2, max 49.7; 4 voices 78.0, max 107.8; 8 voices 150.4 (2.82 %), p99 194.1, max 233.2 (4.4 %) | Under 5 % | Met |
+| Drop-outs, thirty minutes at 256 frames | Two runs. Each: 1800 s, about 337 700 blocks, 48 000 frames per second, dspTime gaps 0, clamped 0, resets 0, events dropped 0, `GC.Alloc` on the synth's thread 0; longest block 546 and 754 us. Late events 108 (first run) and 1276 (second) | No missed blocks, clamps, resets or dropped events | Met for the audio path; late events recorded below |
+
+Late events in the thirty-minute runs. The sequence is scheduled from
+the main thread 0.1 s ahead. In the second run the main thread had
+99 890 frames, the longest 737 ms, and 163 frames over 100 ms; the late
+events came in 156 clusters, and the latest was 28 704 frames (598 ms)
+after its time. The longest Profiler collection by the test was 129 ms.
+So the late events follow main-thread stalls longer than the sequence's
+lookahead, not the audio thread, which kept time throughout. The
+five-minute run of M10 had none. The cause of the stalls was not
+isolated: the runs were in a headless Editor with the Profiler recording
+for 30 minutes. `ThirtyMinuteSequenceRun` still asserts no late events
+and so fails; it is explicit and does not run with the suite.
+
+Aliasing method: one voice, filter SVF low-pass at 20 kHz with Q 0.707
+(the type's open setting, so the top octave is slightly attenuated),
+amplitude envelope at sustain 1, master gain 0 dB, offline; the first
+4800 frames are skipped, then `Spectrum.Aliasing` over 65 536 points
+(1.37 s, Blackman-Harris) with a guard of 6 bins (M5 explains why not 3).
+Verified by machine: all of the above, from the `M12` lines in the
+Editor log. At the end of the phase, every non-explicit test passed in
+one run (219: core 180, MIDI 19, Probe 15, PlayMode 5) with no errors or
+exceptions in the Editor log. Every C# and C++ file written in this phase
+starts with `// SPDX-License-Identifier: MIT`; the two Unity template
+scripts under `Assets/TutorialInfo/` do not and were left as they came.
+Owner checks open: M12, listen for aliasing on high saw notes with the
+filter open; plus the M2, M4, M10 and M11 checks (§8).
+Deviations:
+- The plan asks for the delay at 256 frames and at the size M7
+  recommended; M7 recommended 256, so there is one measurement.
+- `LiveNoteMargin` is added: the M10 margins came from the sequence,
+  which schedules 0.1 s ahead and so says nothing about live input.
+- The drop-out run was made twice to measure the main thread after the
+  first showed late events.
+Notes for the next phase: see the phase summary at the top of §10.

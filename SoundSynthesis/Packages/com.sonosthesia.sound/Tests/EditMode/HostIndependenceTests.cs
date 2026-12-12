@@ -18,6 +18,7 @@ namespace Sonosthesia.Sound.Tests
             Type[] layers =
             {
                 typeof(Sonosthesia.Sound.Dsp.Phasor),
+                typeof(Sonosthesia.Sound.Engine.SubtractiveSynth),
             };
             foreach (Type type in layers)
             {

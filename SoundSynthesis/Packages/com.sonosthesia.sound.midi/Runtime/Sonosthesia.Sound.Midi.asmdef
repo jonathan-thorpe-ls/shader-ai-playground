@@ -1,0 +1,18 @@
+{
+    "name": "Sonosthesia.Sound.Midi",
+    "rootNamespace": "Sonosthesia.Sound.Midi",
+    "references": [
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "RtMidi.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -3,6 +3,8 @@
     "rootNamespace": "Sonosthesia.Sound.Tests",
     "references": [
         "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Engine",
+        "Unity.Burst",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

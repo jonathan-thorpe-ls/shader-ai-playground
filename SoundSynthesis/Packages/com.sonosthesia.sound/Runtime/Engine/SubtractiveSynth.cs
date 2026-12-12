@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: MIT
+
+using Sonosthesia.Sound.Dsp;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
+using Unity.Mathematics;
+
+namespace Sonosthesia.Sound.Engine
+{
+    /// <summary>
+    /// Eight-voice subtractive synthesizer (plan §6.5), rendering mono. Lives in native memory:
+    /// create it with <see cref="Create"/> on the control side and free it with
+    /// <see cref="Destroy"/>. <see cref="Enqueue"/> and <see cref="Render"/> allocate nothing and
+    /// may run on the audio thread.
+    /// </summary>
+    /// <remarks>
+    /// Timing. The engine counts frames rendered since creation (<see cref="Frame"/>). Events are
+    /// applied at their frame (time 0 or a past time: at the next block start). Global parameters
+    /// and the LFO advance at engine frames that are multiples of <see cref="ControlBlockFrames"/>,
+    /// after the events due at that frame; a parameter's ramp therefore starts at the first such
+    /// frame at or after its event. Each voice updates its pitch, envelopes and filter every
+    /// <see cref="ControlBlockFrames"/> frames from its own start and interpolates its amplitude
+    /// linearly within that block. Rendering is cut at control boundaries and event times, so
+    /// the output does not depend on how the host divides it into blocks.
+    /// </remarks>
+    public unsafe struct SubtractiveSynth
+    {
+        public const int ControlBlockFrames = 32;
+        public const int MaxVoices = 8;
+        public const float StealFadeSeconds = 0.005f;
+        const float InvControlBlock = 1f / ControlBlockFrames;
+
+        float _sampleRate;
+        float _updateRate;
+        long _frame;
+        long _lastGlobalUpdate;
+
+        SubtractiveVoice* _voices;
+        LinearSmoother* _smoothers;
+        float* _values;
+        SynthEvent* _queueStorage;
+        EventQueue _queue;
+
+        Lfo _lfo;
+        float _lfoValue;
+        float _masterFrom, _masterTo;
+        long _ageCounter;
+        float _lastPitch;
+        bool _hasLastPitch;
+        long _resets;
+
+        /// <summary>Test tap: the slot whose own output is copied to <see cref="tap"/>, indexed by engine frame.</summary>
+        internal int tapSlot;
+        internal float* tap;
+        internal long tapLength;
+
+        public float SampleRate => _sampleRate;
+        /// <summary>Frames rendered since creation.</summary>
+        public long Frame => _frame;
+        public long EventsDropped => _queue.Dropped;
+        public int QueuedEvents => _queue.Count;
+        public long Resets => _resets;
+
+        public int ActiveVoices
+        {
+            get
+            {
+                int n = 0;
+                for (int v = 0; v < MaxVoices; v++) if (_voices[v].IsActive) n++;
+                return n;
+            }
+        }
+
+        public SubtractiveVoice Voice(int slot) => _voices[slot];
+
+        /// <summary>Current (smoothed) value of a parameter.</summary>
+        public float Value(SubtractiveParam parameter) => _values[(int)parameter];
+
+        /// <summary>Target of a parameter.</summary>
+        public float Target(SubtractiveParam parameter) => _smoothers[(int)parameter].Target;
+
+        static T* Alloc<T>(int count) where T : unmanaged
+        {
+            long bytes = sizeof(T) * (long)count;
+            var p = (T*)UnsafeUtility.Malloc(bytes, 16, Allocator.Persistent);
+            UnsafeUtility.MemClear(p, bytes);
+            return p;
+        }
+
+        /// <summary>Allocates and initialises a synthesizer. Not real-time safe.</summary>
+        public static SubtractiveSynth* Create(float sampleRate, uint seed = 1)
+        {
+            SubtractiveSynth* s = Alloc<SubtractiveSynth>(1);
+            s->_sampleRate = sampleRate;
+            s->_updateRate = sampleRate / ControlBlockFrames;
+            s->_lastGlobalUpdate = -1;
+            s->_voices = Alloc<SubtractiveVoice>(MaxVoices);
+            s->_smoothers = Alloc<LinearSmoother>(SubtractiveParameters.Count);
+            s->_values = Alloc<float>(SubtractiveParameters.Count);
+            s->_queueStorage = Alloc<SynthEvent>(EventQueue.Capacity);
+            s->_queue.Init(s->_queueStorage);
+            s->tapSlot = -1;
+            for (int p = 0; p < SubtractiveParameters.Count; p++)
+            {
+                ParamSpec spec = SubtractiveParameters.Spec((SubtractiveParam)p);
+                s->_smoothers[p].Init(s->_updateRate, spec.smoothingSeconds, spec.defaultValue);
+                s->_values[p] = spec.defaultValue;
+            }
+            for (int v = 0; v < MaxVoices; v++)
+                s->_voices[v].Init(sampleRate, s->_updateRate, seed * MaxVoices + (uint)v);
+            s->_lfo.Init(s->_updateRate);
+            s->_lfo.shape = LfoShape.Sine;
+            s->_masterFrom = s->_masterTo = DbToGain(s->_values[(int)SubtractiveParam.MasterGainDb]);
+            return s;
+        }
+
+        public static void Destroy(SubtractiveSynth* s)
+        {
+            if (s == null) return;
+            UnsafeUtility.Free(s->_voices, Allocator.Persistent);
+            UnsafeUtility.Free(s->_smoothers, Allocator.Persistent);
+            UnsafeUtility.Free(s->_values, Allocator.Persistent);
+            UnsafeUtility.Free(s->_queueStorage, Allocator.Persistent);
+            UnsafeUtility.Free(s, Allocator.Persistent);
+        }
+
+        public static float DbToGain(float db) => math.pow(10f, db * 0.05f);
+
+        /// <summary>
+        /// Sets a parameter's value and target at once, clamped, without smoothing. For the
+        /// control side, before rendering starts (initial values of a host component).
+        /// </summary>
+        public void Initialise(SubtractiveParam parameter, float value)
+        {
+            int p = (int)parameter;
+            if (p < 0 || p >= SubtractiveParameters.Count) return;
+            float v = SubtractiveParameters.Spec(parameter).Clamp(value);
+            _smoothers[p].Reset(v);
+            _values[p] = v;
+            if (parameter == SubtractiveParam.MasterGainDb) _masterFrom = _masterTo = DbToGain(v);
+        }
+
+        /// <summary>Queues an event. False when the queue is full: the event is dropped and counted.</summary>
+        public bool Enqueue(in SynthEvent e) => _queue.Push(e);
+
+        /// <summary>
+        /// Silences every voice at once and clears filter states (used by the host's safety stage
+        /// after a non-finite sample). Parameters, queue and clock are kept.
+        /// </summary>
+        public void Reset()
+        {
+            for (int v = 0; v < MaxVoices; v++) _voices[v].Reset();
+            _resets++;
+        }
+
+        /// <summary>Renders <paramref name="frames"/> samples, overwriting <paramref name="output"/>.</summary>
+        public void Render(float* output, int frames)
+        {
+            int done = 0;
+            while (done < frames)
+            {
+                while (_queue.TryPopDue(_frame, out SynthEvent e)) Apply(e);
+
+                int phase = (int)(_frame & (ControlBlockFrames - 1));
+                if (phase == 0 && _lastGlobalUpdate != _frame)
+                {
+                    GlobalUpdate();
+                    _lastGlobalUpdate = _frame;
+                }
+
+                int n = math.min(frames - done, ControlBlockFrames - phase);
+                long next = _queue.NextTime;
+                if (next > _frame && next - _frame < n) n = (int)(next - _frame);
+
+                float* o = output + done;
+                for (int i = 0; i < n; i++) o[i] = 0f;
+                for (int v = 0; v < MaxVoices; v++)
+                {
+                    if (!_voices[v].IsActive) continue;
+                    float* t = v == tapSlot && tap != null && _frame + n <= tapLength ? tap + _frame : null;
+                    _voices[v].Render(o, t, n, _values, _lfoValue, _updateRate);
+                }
+                float from = _masterFrom, delta = _masterTo - _masterFrom;
+                for (int i = 0; i < n; i++)
+                    o[i] *= from + delta * ((phase + i + 1) * InvControlBlock);
+
+                _frame += n;
+                done += n;
+            }
+        }
+
+        void GlobalUpdate()
+        {
+            for (int p = 0; p < SubtractiveParameters.Count; p++) _values[p] = _smoothers[p].Next();
+            _lfo.SetRate(_values[(int)SubtractiveParam.LfoRateHz]);
+            _lfoValue = _lfo.Next();
+            _masterFrom = _masterTo;
+            _masterTo = DbToGain(_values[(int)SubtractiveParam.MasterGainDb]);
+        }
+
+        void Apply(in SynthEvent e)
+        {
+            switch (e.kind)
+            {
+                case SynthEventKind.NoteOn:
+                    NoteOn(e.voiceId, e.value0, e.value1);
+                    break;
+                case SynthEventKind.NoteOff:
+                    for (int v = 0; v < MaxVoices; v++) _voices[v].NoteOff(e.voiceId);
+                    break;
+                case SynthEventKind.AllNotesOff:
+                    for (int v = 0; v < MaxVoices; v++) _voices[v].AllNotesOff();
+                    break;
+                case SynthEventKind.SetParameter:
+                    if (e.parameter >= 0 && e.parameter < SubtractiveParameters.Count)
+                    {
+                        float value = SubtractiveParameters.Spec((SubtractiveParam)e.parameter).Clamp(e.value0);
+                        _smoothers[e.parameter].SetTarget(value);
+                        _values[e.parameter] = _smoothers[e.parameter].Value;
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Starts a note in a free slot. With none free, steals the oldest released voice, else the
+        /// oldest voice: it fades out over 5 ms and the note starts in its slot after the fade. With
+        /// every voice already fading, the note replaces the oldest waiting note.
+        /// </summary>
+        void NoteOn(int id, float pitch, float velocity)
+        {
+            long age = ++_ageCounter;
+            float glideFrom = _hasLastPitch ? _lastPitch : pitch;
+            _lastPitch = pitch;
+            _hasLastPitch = true;
+
+            for (int v = 0; v < MaxVoices; v++)
+            {
+                if (_voices[v].IsActive) continue;
+                _voices[v].Start(id, pitch, velocity, age, glideFrom, _values, _updateRate);
+                return;
+            }
+
+            int victim = -1;
+            bool victimReleased = false;
+            for (int v = 0; v < MaxVoices; v++)
+            {
+                ref SubtractiveVoice voice = ref _voices[v];
+                if (voice.IsFading) continue;
+                bool released = voice.IsReleased;
+                if (victim < 0 || (released && !victimReleased) ||
+                    (released == victimReleased && voice.Age < _voices[victim].Age))
+                {
+                    victim = v;
+                    victimReleased = released;
+                }
+            }
+            if (victim >= 0)
+            {
+                _voices[victim].Steal(id, pitch, velocity, age, glideFrom);
+                return;
+            }
+
+            int replace = -1;
+            for (int v = 0; v < MaxVoices && replace < 0; v++)
+                if (!_voices[v].HasPending) replace = v;
+            if (replace < 0)
+            {
+                replace = 0;
+                for (int v = 1; v < MaxVoices; v++)
+                    if (_voices[v].PendingAge < _voices[replace].PendingAge) replace = v;
+            }
+            _voices[replace].SetPending(id, pitch, velocity, age, glideFrom);
+        }
+    }
+
+    /// <summary>Burst-compiled entry points, so offline renders run the same code as the audio thread.</summary>
+    [BurstCompile(CompileSynchronously = true)]
+    public static unsafe class SubtractiveSynthBurst
+    {
+        [BurstCompile(CompileSynchronously = true)]
+        public static void Render(SubtractiveSynth* synth, float* output, int frames) => synth->Render(output, frames);
+    }
+}

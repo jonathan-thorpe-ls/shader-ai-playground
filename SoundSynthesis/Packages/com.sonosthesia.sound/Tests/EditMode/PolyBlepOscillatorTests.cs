@@ -11,7 +11,7 @@ namespace Sonosthesia.Sound.Tests
     {
         const int SampleRate = 48000;
 
-        public static unsafe float[] Render(PolyBlepShape shape, float hz, int frames, float pulseWidth = 0.5f)
+        public static unsafe float[] Render(OscillatorShape shape, float hz, int frames, float pulseWidth = 0.5f)
         {
             var osc = new PolyBlepOscillator();
             osc.Init(SampleRate);
@@ -26,18 +26,36 @@ namespace Sonosthesia.Sound.Tests
         public static float MidiToHz(float note) => 440f * Mathf.Pow(2f, (note - 69f) / 12f);
 
         [Test]
-        public void Frequency([Values(PolyBlepShape.Saw, PolyBlepShape.Pulse)] PolyBlepShape shape,
-            [Values(55f, 440f, 7040f)] float hz)
+        public void Frequency([Values] OscillatorShape shape, [Values(55f, 440f, 7040f)] float hz)
         {
             double measured = SignalAnalysis.EstimateFrequency(Render(shape, hz, SampleRate), SampleRate);
             Assert.That(Math.Abs(measured - hz) / hz, Is.LessThan(0.0005), $"measured {measured:F4} Hz");
         }
 
         [Test]
-        public void DcBelowLimit([Values(PolyBlepShape.Saw, PolyBlepShape.Pulse)] PolyBlepShape shape,
-            [Values(55f, 440f, 7040f)] float hz)
+        public void DcBelowLimit([Values] OscillatorShape shape, [Values(55f, 440f, 7040f)] float hz)
         {
             Assert.That(Math.Abs(SignalAnalysis.Mean(Render(shape, hz, SampleRate))), Is.LessThan(1e-3));
+        }
+
+        /// <summary>
+        /// Peak of the triangle within 1 % of 1. Checked at 55 and 110 Hz: the PolyBLAMP correction
+        /// lowers the sample at a corner by 8 dt / 6, which passes 1 % above about 360 Hz, and a
+        /// band-limited triangle's peak itself falls as harmonics are cut (to about 0.72 at
+        /// 7040 Hz). Higher frequencies are logged.
+        /// </summary>
+        [Test]
+        public void TrianglePeakAmplitude()
+        {
+            foreach (float hz in new[] { 55f, 110f })
+            {
+                float peak = SignalAnalysis.Peak(Render(OscillatorShape.Triangle, hz, SampleRate));
+                Assert.That(Math.Abs(peak - 1f), Is.LessThan(0.01), $"{hz} Hz peak {peak:F5}");
+            }
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (float hz in new[] { 55f, 110f, 440f, 1760f, 7040f })
+                lines.Add($"{hz} Hz {SignalAnalysis.Peak(Render(OscillatorShape.Triangle, hz, SampleRate)):F4}");
+            Debug.Log("M8 triangle peak: " + string.Join(", ", lines));
         }
 
         [Test]
@@ -45,7 +63,7 @@ namespace Sonosthesia.Sound.Tests
         {
             // The mean of a pulse that is +1 for a fraction w of the period and -1 otherwise is 2w - 1;
             // the PolyBLEP corrections of the rising and falling edges cancel over a period.
-            double mean = SignalAnalysis.Mean(Render(PolyBlepShape.Pulse, 440f, SampleRate, width));
+            double mean = SignalAnalysis.Mean(Render(OscillatorShape.Pulse, 440f, SampleRate, width));
             double measured = (mean + 1) / 2;
             Assert.That(Math.Abs(measured - width) / width, Is.LessThan(0.01), $"measured width {measured:F5}");
         }
@@ -54,7 +72,7 @@ namespace Sonosthesia.Sound.Tests
         public void AliasingFigureRecorded()
         {
             var lines = new System.Collections.Generic.List<string>();
-            foreach (PolyBlepShape shape in new[] { PolyBlepShape.Saw, PolyBlepShape.Pulse })
+            foreach (OscillatorShape shape in new[] { OscillatorShape.Saw, OscillatorShape.Pulse })
             {
                 foreach (int note in new[] { 60, 84, 96 })
                 {
