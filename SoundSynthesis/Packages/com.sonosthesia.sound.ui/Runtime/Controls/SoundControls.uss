@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MIT */
+/* Every stylesheet of the controls. A theme or an Inspector adds this one. */
+
+@import url("Theme.uss");
+@import url("BuiltInControls.uss");
+@import url("Knob.uss");
+@import url("Wheel.uss");
+@import url("PianoKeyboard.uss");
+@import url("EnvelopeGraph.uss");
+@import url("Monitors.uss");

@@ -5,6 +5,33 @@ using Unity.Mathematics;
 
 namespace Sonosthesia.Sound.Engine
 {
+    [System.Flags]
+    public enum VoiceFlags : byte
+    {
+        None = 0,
+        /// <summary>The slot is producing sound (also while released or fading).</summary>
+        Active = 1,
+        /// <summary>The note was released (its amplitude envelope is in release).</summary>
+        Released = 2,
+        /// <summary>The note is fading out because another note took its slot.</summary>
+        Stolen = 4,
+        /// <summary>A note waits for the fade to end to start in this slot.</summary>
+        Pending = 8,
+    }
+
+    /// <summary>A voice slot as seen from outside: for monitors and tests.</summary>
+    public struct VoiceState
+    {
+        /// <summary>Identifier of the note in the slot (also while it fades after a steal); -1 when free.</summary>
+        public int voiceId;
+        public EnvelopeStage stage;
+        /// <summary>Amplitude envelope times velocity, 0..1.</summary>
+        public float level;
+        /// <summary>Base pitch (MIDI note, after glide, before bend and LFO).</summary>
+        public float pitch;
+        public VoiceFlags flags;
+    }
+
     /// <summary>
     /// One voice of <see cref="SubtractiveSynth"/>: osc1 + osc2 + noise into the filter, times the
     /// amplitude envelope and velocity. The voice updates its control values every
@@ -59,6 +86,27 @@ namespace Sonosthesia.Sound.Engine
         public EnvelopeStage AmpStage => _amp.Stage;
         /// <summary>Released or finished: the first choice when stealing.</summary>
         public bool IsReleased => _amp.Stage == EnvelopeStage.Release || _amp.Stage == EnvelopeStage.Idle;
+
+        /// <summary>What the slot is doing, for display (phase 2 plan §7.4). Reads only.</summary>
+        public VoiceState State
+        {
+            get
+            {
+                VoiceFlags flags = VoiceFlags.None;
+                if (_active) flags |= VoiceFlags.Active;
+                if (_active && IsReleased) flags |= VoiceFlags.Released;
+                if (_fading) flags |= VoiceFlags.Stolen;
+                if (_hasPending) flags |= VoiceFlags.Pending;
+                return new VoiceState
+                {
+                    voiceId = _active ? _id : -1,
+                    stage = _active ? _amp.Stage : EnvelopeStage.Idle,
+                    level = _active ? _amp.Value * _velocity : 0f,
+                    pitch = _glide.Value,
+                    flags = flags,
+                };
+            }
+        }
 
         internal void Init(float sampleRate, float updateRate, uint noiseSeed)
         {

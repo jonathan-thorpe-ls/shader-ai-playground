@@ -58,7 +58,7 @@ namespace Sonosthesia.Sound.PlayTests
             var (listener, synth, _) = LiveSynth.Create(false, s =>
             {
                 s.captureMargins = 2000;
-                s.masterGainDb = -30f;
+                s.initialPatch.Set(SubtractiveParam.MasterGainDb, -30f);
             });
             yield return LiveSynth.WaitRealtime(1f);
             int previous = -1;
@@ -100,13 +100,13 @@ namespace Sonosthesia.Sound.PlayTests
                     var (listener, synth, _) = LiveSynth.Create(false, s =>
                     {
                         s.captureBlocks = 4096;
-                        s.osc2Level = 0.7f;
-                        s.osc2Shape = Sonosthesia.Sound.Dsp.OscillatorShape.Pulse;
-                        s.noiseLevel = 0.1f;
-                        s.filterType = filter;
-                        s.resonance = 0.5f;
-                        s.ampSustain = 1f;
-                        s.masterGainDb = -30f;
+                        s.initialPatch.Set(SubtractiveParam.Osc2Level, 0.7f);
+                        s.initialPatch.Set(SubtractiveParam.Osc2Shape, (float)Sonosthesia.Sound.Dsp.OscillatorShape.Pulse);
+                        s.initialPatch.Set(SubtractiveParam.NoiseLevel, 0.1f);
+                        s.initialPatch.Set(SubtractiveParam.FilterType, (float)filter);
+                        s.initialPatch.Set(SubtractiveParam.Resonance, 0.5f);
+                        s.initialPatch.Set(SubtractiveParam.AmpSustain, 1f);
+                        s.initialPatch.Set(SubtractiveParam.MasterGainDb, -30f);
                     });
                     yield return LiveSynth.WaitRealtime(0.3f);
                     for (int v = 0; v < voices; v++) synth.NoteOn(48 + 4 * v, 0.8f);

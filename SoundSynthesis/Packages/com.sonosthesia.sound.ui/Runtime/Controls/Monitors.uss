@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: MIT */
+/* Scope, Meter and VoiceLamps. */
+
+.sound-scope {
+    min-width: 160px;
+    min-height: 80px;
+    background-color: var(--sound-background);
+    border-radius: var(--sound-radius);
+    border-width: 1px;
+    border-color: var(--sound-border);
+    padding: 4px;
+    --scope-line-color: var(--sound-accent);
+    --scope-grid-color: var(--sound-surface-raised);
+}
+
+.sound-meter {
+    width: 30px;
+    min-height: 80px;
+    align-items: stretch;
+    --meter-track-color: var(--sound-surface-raised);
+    --meter-level-color: var(--sound-accent);
+    --meter-hot-color: var(--sound-accent-alternate);
+    --meter-hold-color: var(--sound-text);
+}
+
+.sound-meter__clip {
+    height: 8px;
+    margin-bottom: 3px;
+    border-radius: 2px;
+    background-color: var(--sound-surface-raised);
+}
+
+.sound-meter__clip--lit {
+    background-color: var(--sound-alert);
+}
+
+.sound-meter__bars {
+    flex-grow: 1;
+}
+
+.sound-lamps {
+    min-width: 120px;
+    height: 16px;
+    --lamp-free-color: var(--sound-surface-raised);
+    --lamp-sounding-color: var(--sound-accent);
+    --lamp-released-color: var(--sound-accent-alternate);
+    --lamp-stolen-color: var(--sound-alert);
+}

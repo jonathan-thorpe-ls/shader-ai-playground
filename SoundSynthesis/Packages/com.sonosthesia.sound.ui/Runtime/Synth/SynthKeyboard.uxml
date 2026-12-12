@@ -1,0 +1,10 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:s="Sonosthesia.Sound.UI">
+    <ui:Style src="SubtractiveSynthPanel.uss" />
+    <ui:VisualElement name="keyboardPanel" class="sound-ui synth-keyboard-panel">
+        <ui:VisualElement name="keyboardRow" class="synth-panel__keyboard-row">
+            <s:Wheel name="pitchWheel" label="Pitch" bipolar="true" spring-back="true" />
+            <s:Wheel name="modWheel" label="Mod" />
+            <s:PianoKeyboard name="keyboard" lowest-note="36" octaves="4" class="synth-panel__keyboard" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

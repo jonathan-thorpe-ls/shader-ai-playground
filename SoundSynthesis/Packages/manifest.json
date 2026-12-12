@@ -63,6 +63,7 @@
   ],
   "testables": [
     "com.sonosthesia.sound",
-    "com.sonosthesia.sound.midi"
+    "com.sonosthesia.sound.midi",
+    "com.sonosthesia.sound.ui"
   ]
 }

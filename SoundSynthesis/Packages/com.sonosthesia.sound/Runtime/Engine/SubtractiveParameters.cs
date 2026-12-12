@@ -73,7 +73,88 @@ namespace Sonosthesia.Sound.Engine
 
     public static class SubtractiveParameters
     {
-        public const int Count = (int)SubtractiveParam.MasterGainDb + 1;
+        /// <summary>
+        /// Number of parameters. A constant because native state sizes depend on it; a test checks
+        /// that it equals the number of <see cref="SubtractiveParam"/> values, which are numbered
+        /// from 0 without gaps. New parameters are appended to the enum.
+        /// </summary>
+        public const int Count = 27;
+
+        /// <summary>Display and storage metadata (phase 2 plan §7.1). Allocates; main thread only.</summary>
+        public static ParamInfo Info(SubtractiveParam parameter)
+        {
+            ParamInfo Make(string label, ParamGroup group, ParamUnit unit, ParamTaper taper = ParamTaper.Linear) =>
+                new ParamInfo
+                {
+                    id = parameter.ToString(), label = label, group = group, unit = unit, taper = taper,
+                    kind = ParamKind.Continuous, persist = true, spec = Spec(parameter)
+                };
+            ParamInfo Choice(string label, ParamGroup group, params string[] choices)
+            {
+                ParamInfo i = Make(label, group, ParamUnit.None);
+                i.kind = ParamKind.Choice;
+                i.choices = choices;
+                return i;
+            }
+            ParamInfo Stepped(ParamInfo i, int steps)
+            {
+                i.steps = steps;
+                return i;
+            }
+
+            string[] shapes = { "Saw", "Pulse", "Triangle", "Sine" };
+            const ParamGroup osc = ParamGroup.Oscillators, filter = ParamGroup.Filter;
+            const ParamGroup amp = ParamGroup.AmpEnvelope, fenv = ParamGroup.FilterEnvelope;
+            switch (parameter)
+            {
+                case SubtractiveParam.Osc1Shape: return Choice("Shape 1", osc, shapes);
+                case SubtractiveParam.Osc1Level: return Make("Level 1", osc, ParamUnit.Percent);
+                case SubtractiveParam.Osc2Shape: return Choice("Shape 2", osc, shapes);
+                case SubtractiveParam.Osc2Level: return Make("Level 2", osc, ParamUnit.Percent);
+                case SubtractiveParam.Osc2Semitones: return Stepped(Make("Semi 2", osc, ParamUnit.Semitones), 48);
+                case SubtractiveParam.Osc2DetuneCents: return Make("Detune 2", osc, ParamUnit.Cents);
+                case SubtractiveParam.PulseWidth: return Make("Width", osc, ParamUnit.Percent);
+                case SubtractiveParam.NoiseLevel: return Make("Noise", osc, ParamUnit.Percent);
+                case SubtractiveParam.FilterType: return Choice("Type", filter, "SVF LP", "SVF BP", "SVF HP", "Ladder");
+                case SubtractiveParam.CutoffHz: return Make("Cutoff", filter, ParamUnit.Hz, ParamTaper.Exponential);
+                case SubtractiveParam.Resonance: return Make("Resonance", filter, ParamUnit.Percent);
+                case SubtractiveParam.FilterEnvOctaves: return Make("Env Amount", filter, ParamUnit.Octaves);
+                case SubtractiveParam.FilterKeyTrack: return Make("Key Track", filter, ParamUnit.Percent);
+                case SubtractiveParam.AmpAttack: return Make("Attack", amp, ParamUnit.Seconds, ParamTaper.Power);
+                case SubtractiveParam.AmpDecay: return Make("Decay", amp, ParamUnit.Seconds, ParamTaper.Power);
+                case SubtractiveParam.AmpSustain: return Make("Sustain", amp, ParamUnit.Percent);
+                case SubtractiveParam.AmpRelease: return Make("Release", amp, ParamUnit.Seconds, ParamTaper.Power);
+                case SubtractiveParam.FilterAttack: return Make("Attack", fenv, ParamUnit.Seconds, ParamTaper.Power);
+                case SubtractiveParam.FilterDecay: return Make("Decay", fenv, ParamUnit.Seconds, ParamTaper.Power);
+                case SubtractiveParam.FilterSustain: return Make("Sustain", fenv, ParamUnit.Percent);
+                case SubtractiveParam.FilterRelease: return Make("Release", fenv, ParamUnit.Seconds, ParamTaper.Power);
+                case SubtractiveParam.LfoRateHz: return Make("Rate", ParamGroup.Lfo, ParamUnit.Hz, ParamTaper.Exponential);
+                case SubtractiveParam.LfoToPitchSemitones: return Make("To Pitch", ParamGroup.Lfo, ParamUnit.Semitones);
+                case SubtractiveParam.LfoToCutoffOctaves: return Make("To Cutoff", ParamGroup.Lfo, ParamUnit.Octaves);
+                case SubtractiveParam.GlideSeconds: return Make("Glide", ParamGroup.Performance, ParamUnit.Seconds, ParamTaper.Power);
+                case SubtractiveParam.PitchBendSemitones:
+                {
+                    ParamInfo i = Make("Bend", ParamGroup.Performance, ParamUnit.Semitones);
+                    i.persist = false;
+                    return i;
+                }
+                case SubtractiveParam.MasterGainDb: return Make("Master", ParamGroup.Output, ParamUnit.Decibels);
+                default: return Make(parameter.ToString(), ParamGroup.Output, ParamUnit.None);
+            }
+        }
+
+        /// <summary>The parameter whose <see cref="ParamInfo.id"/> is <paramref name="id"/> (ordinal, case-sensitive).</summary>
+        public static bool TryParse(string id, out SubtractiveParam parameter)
+        {
+            for (int p = 0; p < Count; p++)
+            {
+                if (((SubtractiveParam)p).ToString() != id) continue;
+                parameter = (SubtractiveParam)p;
+                return true;
+            }
+            parameter = default;
+            return false;
+        }
 
         /// <summary>Range, default and smoothing time of each parameter. Shapes, filter type, times and glide are not smoothed.</summary>
         public static ParamSpec Spec(SubtractiveParam parameter)

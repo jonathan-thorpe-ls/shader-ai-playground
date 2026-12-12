@@ -1,0 +1,83 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:s="Sonosthesia.Sound.UI">
+    <ui:Template name="SynthKeyboard" src="SynthKeyboard.uxml" />
+    <ui:Style src="SubtractiveSynthPanel.uss" />
+    <ui:VisualElement name="synthPanel" class="sound-ui synth-panel">
+        <ui:VisualElement name="header" class="synth-panel__header">
+            <ui:VisualElement class="synth-panel__identity">
+                <ui:Label text="Subtractive synth" class="synth-panel__title" />
+                <ui:Label name="patchName" text="Init" class="synth-panel__patch" />
+                <ui:Label text="Voices" class="synth-panel__caption" />
+                <s:VoiceLamps name="voices" count="8" class="synth-panel__voices" />
+            </ui:VisualElement>
+            <s:Scope name="scope" window-samples="1024" class="synth-panel__scope" />
+            <s:Meter name="meter" class="synth-panel__meter" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="sections" class="synth-panel__row">
+            <ui:VisualElement name="oscillators" class="synth-section">
+                <ui:Label text="Oscillators" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__body">
+                    <ui:VisualElement class="synth-section__choices">
+                        <ui:ToggleButtonGroup name="Osc1Shape" class="sound-param synth-choice" />
+                        <ui:ToggleButtonGroup name="Osc2Shape" class="sound-param synth-choice" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                        <s:Knob name="Osc1Level" class="sound-param" />
+                        <s:Knob name="Osc2Level" class="sound-param" />
+                        <s:Knob name="Osc2Semitones" class="sound-param" />
+                        <s:Knob name="Osc2DetuneCents" class="sound-param" />
+                        <s:Knob name="PulseWidth" class="sound-param" />
+                        <s:Knob name="NoiseLevel" class="sound-param" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="filter" class="synth-section">
+                <ui:Label text="Filter" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__body">
+                    <ui:VisualElement class="synth-section__choices">
+                        <ui:ToggleButtonGroup name="FilterType" class="sound-param synth-choice" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="synth-section__knobs synth-section__knobs--two">
+                        <s:Knob name="CutoffHz" class="sound-param" />
+                        <s:Knob name="Resonance" class="sound-param" />
+                        <s:Knob name="FilterEnvOctaves" class="sound-param" />
+                        <s:Knob name="FilterKeyTrack" class="sound-param" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="lfo" class="synth-section">
+                <ui:Label text="LFO" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                    <s:Knob name="LfoRateHz" class="sound-param" />
+                    <s:Knob name="LfoToPitchSemitones" class="sound-param" />
+                    <s:Knob name="LfoToCutoffOctaves" class="sound-param" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="global" class="synth-section">
+                <ui:Label text="Performance and output" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__knobs synth-section__knobs--two">
+                    <s:Knob name="GlideSeconds" class="sound-param" />
+                    <s:Knob name="MasterGainDb" class="sound-param" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="envelopes" class="synth-panel__row">
+            <ui:VisualElement name="ampEnvelope" class="synth-section synth-section--envelope">
+                <ui:Label text="Amplitude envelope" class="synth-section__title" />
+                <s:EnvelopeGraph name="AmpEnvelope" class="sound-param synth-envelope" />
+                <ui:Label class="synth-envelope__readout" />
+            </ui:VisualElement>
+            <ui:VisualElement name="filterEnvelope" class="synth-section synth-section--envelope">
+                <ui:Label text="Filter envelope" class="synth-section__title" />
+                <s:EnvelopeGraph name="FilterEnvelope" class="sound-param synth-envelope" />
+                <ui:Label class="synth-envelope__readout" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:Instance template="SynthKeyboard" name="keyboardArea" class="synth-panel__keyboard-area" />
+    </ui:VisualElement>
+</ui:UXML>

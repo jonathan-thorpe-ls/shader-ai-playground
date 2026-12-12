@@ -1,0 +1,248 @@
+/* SPDX-License-Identifier: MIT */
+/* Layout of the subtractive synth panel, at the 1920 x 1080 reference resolution. */
+
+.synth-panel {
+    flex-grow: 1;
+    padding: 16px;
+    background-color: var(--sound-background);
+}
+
+/* A runtime panel fills the screen; an Inspector panel flows with its parent. */
+.synth-panel--screen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.synth-panel__header {
+    flex-direction: row;
+    height: 140px;
+    margin-bottom: 10px;
+}
+
+.synth-panel__identity {
+    width: 300px;
+    margin-right: 12px;
+}
+
+.synth-panel__title {
+    font-size: 24px;
+    -unity-font-style: bold;
+}
+
+.synth-panel__patch {
+    font-size: 16px;
+    color: var(--sound-accent);
+    margin-bottom: 12px;
+}
+
+.synth-panel__caption {
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    margin-bottom: 4px;
+}
+
+.synth-panel__voices {
+    width: 100%;
+    height: 22px;
+}
+
+.synth-panel__scope {
+    flex-grow: 1;
+    margin-right: 12px;
+}
+
+.synth-panel__meter {
+    width: 34px;
+}
+
+.synth-panel__row {
+    flex-direction: row;
+    margin-bottom: 10px;
+}
+
+.synth-section {
+    padding: 10px 12px;
+    margin-right: 10px;
+    background-color: var(--sound-surface);
+    border-radius: var(--sound-radius);
+}
+
+.synth-section:last-child {
+    margin-right: 0;
+}
+
+.synth-section--envelope {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.synth-section__title {
+    font-size: 15px;
+    color: var(--sound-text-dim);
+    margin-bottom: 6px;
+}
+
+.synth-section__body {
+    flex-direction: row;
+}
+
+.synth-section__choices {
+    margin-right: 12px;
+    justify-content: flex-start;
+}
+
+.synth-section__knobs {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+/* Knobs are 76 px wide plus 2 px margins: three or two to a row. */
+.synth-section__knobs--three {
+    width: 240px;
+}
+
+.synth-section__knobs--two {
+    width: 160px;
+}
+
+.synth-section__knobs > .sound-knob {
+    margin: 1px;
+}
+
+.synth-choice {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0 0 10px 0;
+}
+
+.synth-choice > .unity-label {
+    min-width: 0;
+    margin: 0 0 4px 0;
+    padding: 0;
+    font-size: 12px;
+    color: var(--sound-text-dim);
+}
+
+.synth-envelope {
+    height: 170px;
+}
+
+.synth-envelope__readout {
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    margin-top: 6px;
+    padding: 0;
+}
+
+/* The keyboard is its own template (SynthKeyboard.uxml): included in the panel, or a panel of its own. */
+.synth-panel__keyboard-area {
+    flex-grow: 1;
+}
+
+.synth-keyboard-panel {
+    flex-grow: 1;
+    background-color: var(--sound-background);
+}
+
+.synth-keyboard-panel.synth-panel--screen {
+    padding: 16px;
+}
+
+.synth-panel__keyboard-row {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 200px;
+}
+
+.synth-panel__keyboard-row > .sound-wheel {
+    margin-right: 6px;
+}
+
+.synth-panel__keyboard {
+    flex-grow: 1;
+    margin-left: 6px;
+}
+
+/* A panel whose keyboard is shown elsewhere (the world-space scene). */
+.synth-panel--no-keyboard .synth-panel__keyboard-area {
+    display: none;
+}
+
+/* In an Inspector the panel has no keyboard, scope or meter, and its rows wrap to the Inspector's width. */
+.synth-panel--inspector .synth-panel__keyboard-area,
+.synth-panel--inspector .synth-panel__scope,
+.synth-panel--inspector .synth-panel__meter,
+.synth-panel--inspector .synth-panel__title {
+    display: none;
+}
+
+.synth-panel--inspector {
+    padding: 6px 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.synth-panel--inspector .synth-panel__header {
+    height: auto;
+    margin-bottom: 6px;
+}
+
+.synth-panel--inspector .synth-panel__identity {
+    width: auto;
+    flex-grow: 1;
+    margin-right: 0;
+}
+
+/* The Inspector edits the patch name in a field of its own. */
+.synth-panel--inspector .synth-panel__patch {
+    display: none;
+}
+
+.synth-panel--inspector .synth-panel__row {
+    flex-wrap: wrap;
+    margin-bottom: 0;
+}
+
+.synth-panel--inspector .synth-section {
+    flex-grow: 1;
+    margin: 0 0 6px 0;
+}
+
+.synth-panel--inspector .synth-section__body {
+    flex-wrap: wrap;
+}
+
+/*
+ * A default-width Inspector is about 260 px. Choices take a line of their own with
+ * smaller buttons (the Inspector aligns a field's label itself, so the buttons cannot
+ * wrap under it); knob grids are no wider than their section and wrap; envelopes stack
+ * when two do not fit side by side.
+ */
+.synth-panel--inspector .synth-section__choices {
+    width: 100%;
+    margin-right: 0;
+}
+
+.synth-panel--inspector .unity-button-group__button {
+    padding-left: 3px;
+    padding-right: 3px;
+    font-size: 11px;
+}
+
+.synth-panel--inspector .synth-section__knobs--three,
+.synth-panel--inspector .synth-section__knobs--two {
+    width: auto;
+    max-width: 100%;
+}
+
+.synth-panel--inspector .synth-section--envelope {
+    flex-basis: 200px;
+    min-width: 0;
+}
+
+.synth-panel--inspector .synth-envelope {
+    min-width: 0;
+    height: 120px;
+}

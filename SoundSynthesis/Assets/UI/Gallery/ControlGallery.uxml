@@ -1,0 +1,69 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:s="Sonosthesia.Sound.UI">
+    <ui:Style src="ControlGallery.uss" />
+    <ui:VisualElement name="galleryRoot" class="sound-ui gallery">
+        <ui:Label text="Control gallery" class="gallery__title" />
+        <ui:VisualElement class="gallery__columns">
+            <ui:VisualElement class="gallery__column gallery__column--narrow">
+                <ui:VisualElement class="gallery__section">
+                    <ui:Label text="Knob" class="gallery__heading" />
+                    <ui:VisualElement class="gallery__row">
+                        <s:Knob name="knobDefault" label="Default" value="0.6" default-value="0.5" />
+                        <s:Knob name="knobBipolar" label="Bipolar" value="0.3" default-value="0.5" bipolar="true" />
+                        <s:Knob name="knobStepped" label="Stepped" value="0.75" steps="8" />
+                        <s:Knob name="knobDisabled" label="Disabled" value="0.4" enabled="false" />
+                        <s:Knob name="knobFocused" label="Focused" value="0.9" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="gallery__section">
+                    <ui:Label text="Built-in controls, themed" class="gallery__heading" />
+                    <ui:Slider name="slider" label="Slider" low-value="0" high-value="1" value="0.35" />
+                    <ui:Slider name="sliderDisabled" label="Slider (disabled)" low-value="0" high-value="1" value="0.7" enabled="false" />
+                    <ui:Toggle name="toggleOn" label="Toggle on" value="true" />
+                    <ui:Toggle name="toggleOff" label="Toggle off" value="false" />
+                    <ui:ToggleButtonGroup name="choice" label="Choice">
+                        <ui:Button text="Saw" />
+                        <ui:Button text="Pulse" />
+                        <ui:Button text="Triangle" />
+                        <ui:Button text="Sine" />
+                    </ui:ToggleButtonGroup>
+                    <ui:DropdownField name="dropdown" label="Dropdown" choices="Velocity,Key,Amp envelope,Note X,Note Y" index="3" />
+                </ui:VisualElement>
+                <ui:VisualElement class="gallery__section">
+                    <ui:Label text="Monitors, fed by the gallery: scope, meters (one clipped), voice lamps" class="gallery__heading" />
+                    <ui:VisualElement class="gallery__row gallery__monitor-row">
+                        <s:Scope name="scope" window-samples="1024" class="gallery__scope" />
+                        <s:Meter name="meter" />
+                        <s:Meter name="meterClipped" />
+                    </ui:VisualElement>
+                    <s:VoiceLamps name="lamps" count="8" class="gallery__lamps" />
+                    <ui:Label text="free, sounding loud, sounding quiet, released, released quiet, stolen, free, sounding" class="gallery__readout" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="gallery__column">
+                <ui:VisualElement class="gallery__section">
+                    <ui:Label text="Keyboard and wheels: idle" class="gallery__heading" />
+                    <ui:VisualElement class="gallery__row gallery__keyboard-row">
+                        <s:Wheel name="pitchWheel" label="Pitch" bipolar="true" spring-back="true" />
+                        <s:Wheel name="modWheel" label="Mod" value="0.6" />
+                        <s:PianoKeyboard name="keyboardIdle" lowest-note="48" octaves="3" class="gallery__keyboard" />
+                    </ui:VisualElement>
+                    <ui:Label text="Four instances (two on one key, one dragged) and two external notes" class="gallery__heading" />
+                    <ui:VisualElement class="gallery__row gallery__keyboard-row">
+                        <s:Wheel name="pitchWheelBent" label="Pitch" bipolar="true" spring-back="true" value="0.45" />
+                        <s:Wheel name="modWheelDisabled" label="Off" value="0.3" enabled="false" />
+                        <s:PianoKeyboard name="keyboardPlaying" lowest-note="48" octaves="3" class="gallery__keyboard" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="gallery__section">
+                    <ui:Label text="Envelope graph: pluck, pad, organ" class="gallery__heading" />
+                    <ui:VisualElement class="gallery__row gallery__envelope-row">
+                        <s:EnvelopeGraph name="envelopePluck" attack="0.002" decay="0.4" sustain="0" release="0.3" class="gallery__envelope" />
+                        <s:EnvelopeGraph name="envelopePad" attack="2" decay="1.5" sustain="0.7" release="4" class="gallery__envelope" />
+                        <s:EnvelopeGraph name="envelopeOrgan" attack="0.01" decay="0.1" sustain="1" release="0.05" class="gallery__envelope" />
+                    </ui:VisualElement>
+                    <ui:Label name="envelopeReadout" class="gallery__readout" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

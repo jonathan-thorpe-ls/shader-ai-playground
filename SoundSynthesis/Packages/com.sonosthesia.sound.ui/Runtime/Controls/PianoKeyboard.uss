@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: MIT */
+
+.sound-keyboard {
+    flex-direction: row;
+    min-height: 120px;
+    --keyboard-white-color: #dcdee3;
+    --keyboard-black-color: #1a1c21;
+    --keyboard-line-color: #4b515c;
+    --keyboard-held-color: var(--sound-accent);
+    --keyboard-external-color: var(--sound-accent-alternate);
+    --keyboard-marker-color: var(--sound-alert);
+}
+
+.sound-keyboard__octave {
+    width: 44px;
+    justify-content: space-between;
+    margin-right: var(--sound-spacing);
+}
+
+.sound-keyboard__octave-button {
+    margin: 0;
+    height: 32px;
+    font-size: 18px;
+}
+
+.sound-keyboard__range {
+    font-size: 11px;
+    color: var(--sound-text-dim);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.sound-keyboard__keys {
+    flex-grow: 1;
+    border-radius: var(--sound-radius);
+    overflow: hidden;
+}
+
+.sound-keyboard:disabled {
+    opacity: 0.35;
+}

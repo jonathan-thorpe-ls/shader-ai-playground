@@ -1,0 +1,19 @@
+{
+    "name": "Sonosthesia.Sound.UI.Synth",
+    "rootNamespace": "Sonosthesia.Sound.UI.Synth",
+    "references": [
+        "Sonosthesia.Sound.UI",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Dsp"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

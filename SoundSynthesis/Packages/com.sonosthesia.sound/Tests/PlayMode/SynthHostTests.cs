@@ -105,7 +105,10 @@ namespace Sonosthesia.Sound.PlayTests
                     Assert.That(synth.EstimatedEngineFrame, Is.EqualTo(-1), when);
                     Assert.That(synth.SampleRate, Is.EqualTo(-1), when);
                     Assert.That(synth.LatestReport.blockCounter, Is.EqualTo(0), when);
-                    Assert.That(synth.GetParameterTarget(SubtractiveParam.CutoffHz), Is.EqualTo(synth.cutoffHz), when);
+                    // Without an instance the target is the initial patch's value, which SetParameter wrote (phase 2 §7.2).
+                    Assert.That(synth.initialPatch.TryGet(SubtractiveParam.CutoffHz, out float patchCutoff), Is.True, when);
+                    Assert.That(synth.GetParameterTarget(SubtractiveParam.CutoffHz), Is.EqualTo(patchCutoff), when);
+                    Assert.That(patchCutoff, Is.EqualTo(500f), when);
                     Assert.That(synth.SendStamp(), Is.False, when);
                 }, when);
             }

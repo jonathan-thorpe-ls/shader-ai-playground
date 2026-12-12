@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MIT */
+/* Flat dark theme: variables for every Sonosthesia Sound panel. Put the class on the root of a panel. */
+
+.sound-ui {
+    --sound-background: #15171b;
+    --sound-surface: #1e2127;
+    --sound-surface-raised: #2a2e36;
+    --sound-border: #383d47;
+    --sound-text: #e4e7eb;
+    --sound-text-dim: #8e97a2;
+    --sound-accent: #4fb3ff;
+    --sound-accent-alternate: #ffb347;
+    --sound-alert: #ff5a5a;
+    --sound-spacing: 6px;
+    --sound-radius: 4px;
+    color: var(--sound-text);
+    font-size: 14px;
+}

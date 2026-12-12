@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: MIT */
+
+.sound-wheel {
+    width: 44px;
+    align-items: center;
+    --wheel-track-color: var(--sound-surface-raised);
+    --wheel-value-color: var(--sound-accent);
+}
+
+.sound-wheel__strip {
+    width: 32px;
+    flex-grow: 1;
+    min-height: 80px;
+    border-radius: var(--sound-radius);
+    border-width: 1px;
+    border-color: var(--sound-border);
+}
+
+.sound-wheel__label {
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    -unity-text-align: middle-center;
+    padding: 0;
+    margin: 2px 0 0 0;
+}
+
+.sound-wheel:disabled {
+    opacity: 0.35;
+}

@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.Collections.Generic;
+using Sonosthesia.Sound.Engine;
+using Sonosthesia.Sound.Unity;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Sonosthesia.Sound.UI.Synth
+{
+    /// <summary>
+    /// Connects an on-screen <see cref="PianoKeyboard"/> and wheels to a
+    /// <see cref="SubtractiveSynthGenerator"/> (phase 2 plan §7.5). Every note instance gets its
+    /// own voice identifier, so one key pressed twice sounds twice and each releases on its own.
+    /// Keys of notes started by other inputs (computer keyboard, MIDI, a sequence) are lit as
+    /// external notes; notes this keyboard started are not lit twice. The pitch wheel sets
+    /// <see cref="SubtractiveParam.PitchBendSemitones"/> over ±<see cref="BendRangeSemitones"/>,
+    /// the modulation wheel sets <see cref="SubtractiveParam.LfoToPitchSemitones"/> up to
+    /// <see cref="ModWheelSemitones"/>, as the MIDI input maps them; both follow those parameters
+    /// when another input changes them.
+    /// </summary>
+    public sealed class SynthKeyboardInput : IDisposable
+    {
+        readonly SubtractiveSynthGenerator _synth;
+        readonly PianoKeyboard _keyboard;
+        readonly Wheel _pitchWheel;
+        readonly Wheel _modWheel;
+        readonly Dictionary<NoteInstance, int> _voiceIds = new Dictionary<NoteInstance, int>();
+        readonly Dictionary<int, int> _externalNotes = new Dictionary<int, int>();
+        readonly EventCallback<ChangeEvent<float>> _onPitch;
+        readonly EventCallback<ChangeEvent<float>> _onMod;
+        bool _starting;
+        int _sending = -1;
+
+        public float BendRangeSemitones { get; set; } = 2f;
+        public float ModWheelSemitones { get; set; } = 1f;
+
+        /// <summary>Voice identifiers of the instances held on the keyboard.</summary>
+        public IReadOnlyDictionary<NoteInstance, int> VoiceIds => _voiceIds;
+
+        public SynthKeyboardInput(SubtractiveSynthGenerator synth, PianoKeyboard keyboard, Wheel pitchWheel = null, Wheel modWheel = null)
+        {
+            _synth = synth ?? throw new ArgumentNullException(nameof(synth));
+            _keyboard = keyboard;
+            _pitchWheel = pitchWheel;
+            _modWheel = modWheel;
+            if (_keyboard != null)
+            {
+                _keyboard.notePressed += OnPressed;
+                _keyboard.noteReleased += OnReleased;
+            }
+            _onPitch = e =>
+            {
+                if (e.target == _pitchWheel) Send(SubtractiveParam.PitchBendSemitones, e.newValue * BendRangeSemitones);
+            };
+            _onMod = e =>
+            {
+                if (e.target == _modWheel) Send(SubtractiveParam.LfoToPitchSemitones, e.newValue * ModWheelSemitones);
+            };
+            _pitchWheel?.RegisterValueChangedCallback(_onPitch);
+            _modWheel?.RegisterValueChangedCallback(_onMod);
+            _synth.NoteStarted += OnNoteStarted;
+            _synth.NoteEnded += OnNoteEnded;
+            _synth.AllNotesEnded += OnAllNotesEnded;
+            _synth.ParameterChanged += OnParameterChanged;
+            OnParameterChanged(SubtractiveParam.PitchBendSemitones, _synth.GetParameterTarget(SubtractiveParam.PitchBendSemitones));
+            OnParameterChanged(SubtractiveParam.LfoToPitchSemitones, _synth.GetParameterTarget(SubtractiveParam.LfoToPitchSemitones));
+        }
+
+        public void Dispose()
+        {
+            if (_keyboard != null)
+            {
+                _keyboard.notePressed -= OnPressed;
+                _keyboard.noteReleased -= OnReleased;
+            }
+            _pitchWheel?.UnregisterValueChangedCallback(_onPitch);
+            _modWheel?.UnregisterValueChangedCallback(_onMod);
+            _synth.NoteStarted -= OnNoteStarted;
+            _synth.NoteEnded -= OnNoteEnded;
+            _synth.AllNotesEnded -= OnAllNotesEnded;
+            _synth.ParameterChanged -= OnParameterChanged;
+            // When a scene unloads the generator may be destroyed first; its notes went with it.
+            if (_synth != null)
+                foreach (int id in _voiceIds.Values) _synth.NoteOff(id);
+            _voiceIds.Clear();
+        }
+
+        void OnPressed(NoteInstance instance)
+        {
+            _starting = true;
+            int id;
+            try
+            {
+                id = _synth.NoteOn(instance.note, instance.velocity);
+            }
+            finally
+            {
+                _starting = false;
+            }
+            if (id > 0) _voiceIds[instance] = id;
+        }
+
+        void OnReleased(NoteInstance instance)
+        {
+            if (!_voiceIds.TryGetValue(instance, out int id)) return;
+            _voiceIds.Remove(instance);
+            if (_synth != null) _synth.NoteOff(id);
+        }
+
+        void OnNoteStarted(int id, float pitch, float velocity)
+        {
+            if (_starting || _keyboard == null) return;
+            int note = Mathf.RoundToInt(pitch);
+            _externalNotes[id] = note;
+            _keyboard.SetExternalNote(note, true);
+        }
+
+        void OnNoteEnded(int id)
+        {
+            if (!_externalNotes.TryGetValue(id, out int note)) return;
+            _externalNotes.Remove(id);
+            _keyboard?.SetExternalNote(note, false);
+        }
+
+        void OnAllNotesEnded()
+        {
+            _externalNotes.Clear();
+            _keyboard?.ClearExternalNotes();
+        }
+
+        void Send(SubtractiveParam p, float value)
+        {
+            _sending = (int)p;
+            try
+            {
+                _synth.SetParameter(p, value);
+            }
+            finally
+            {
+                _sending = -1;
+            }
+        }
+
+        void OnParameterChanged(SubtractiveParam p, float value)
+        {
+            if ((int)p == _sending) return;
+            if (p == SubtractiveParam.PitchBendSemitones && _pitchWheel != null && !_pitchWheel.Model.IsDragging && BendRangeSemitones > 0f)
+                _pitchWheel.SetValueWithoutNotify(value / BendRangeSemitones);
+            if (p == SubtractiveParam.LfoToPitchSemitones && _modWheel != null && !_modWheel.Model.IsDragging && ModWheelSemitones > 0f)
+                _modWheel.SetValueWithoutNotify(value / ModWheelSemitones);
+        }
+    }
+}

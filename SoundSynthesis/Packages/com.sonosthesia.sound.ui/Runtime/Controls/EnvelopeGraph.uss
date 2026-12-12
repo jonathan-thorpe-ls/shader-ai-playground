@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MIT */
+
+.sound-envelope {
+    min-width: 240px;
+    min-height: 110px;
+    background-color: var(--sound-background);
+    border-radius: var(--sound-radius);
+    border-width: 1px;
+    border-color: var(--sound-border);
+    --envelope-line-color: var(--sound-accent);
+    --envelope-fill-color: rgba(79, 179, 255, 0.18);
+    --envelope-grid-color: var(--sound-surface-raised);
+    --envelope-handle-color: var(--sound-text);
+    --envelope-active-color: var(--sound-accent-alternate);
+}
+
+.sound-envelope--dragging {
+    border-color: var(--sound-accent-alternate);
+}
+
+.sound-envelope:disabled {
+    opacity: 0.35;
+}

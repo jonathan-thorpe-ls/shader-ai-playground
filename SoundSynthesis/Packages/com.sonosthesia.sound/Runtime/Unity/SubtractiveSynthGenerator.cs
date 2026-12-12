@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+using System;
 using System.Collections.Generic;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
@@ -46,6 +47,8 @@ namespace Sonosthesia.Sound.Unity
         public int bufferFrameCount;
         public int configureCount;
         public SynthCapture* capture;
+        /// <summary>Display feedback (phase 2 plan §7.4); valid while the instance exists.</summary>
+        public SynthMonitor* monitor;
     }
 
     [BurstCompile(CompileSynchronously = true)]
@@ -57,6 +60,7 @@ namespace Sonosthesia.Sound.Unity
         internal SubtractiveSynth* synth;
         internal float* scratch;
         internal SynthCapture* capture;
+        internal SynthMonitor* monitor;
 
         long _blocks;
         long _late;
@@ -124,6 +128,7 @@ namespace Sonosthesia.Sound.Unity
                     peak = math.max(peak, math.abs(s));
                     for (int ch = 0; ch < channels; ch++) buffer[ch, done + i] = s;
                     if (capture != null) capture->WriteSample(s);
+                    if (monitor != null) monitor->WriteSample(s);
                 }
                 done += n;
             }
@@ -134,6 +139,7 @@ namespace Sonosthesia.Sound.Unity
             }
 
             int voices = synth->ActiveVoices;
+            if (monitor != null) monitor->EndBlock(peak, peak, _clamped, synth);
             if (capture != null)
             {
                 capture->WriteBlock(new SynthBlockRecord
@@ -168,6 +174,7 @@ namespace Sonosthesia.Sound.Unity
 
         SubtractiveSynth* _synth;
         float* _scratch;
+        SynthMonitor* _monitor;
         SynthReport _latest;
         long _reports;
         long _refusals;
@@ -189,10 +196,12 @@ namespace Sonosthesia.Sound.Unity
             if (_scratch == null)
                 _scratch = (float*)UnsafeUtility.Malloc(
                     sizeof(float) * SubtractiveSynthRealtime.ScratchFrames, 16, Allocator.Persistent);
+            if (_monitor == null) _monitor = SynthMonitor.Create();
             _sampleRate = format.sampleRate;
             realtime.synth = _synth;
             realtime.scratch = _scratch;
             realtime.capture = capture;
+            realtime.monitor = _monitor;
             setup = new GeneratorInstance.Setup(AudioSpeakerMode.Mono, format.sampleRate);
         }
 
@@ -229,6 +238,7 @@ namespace Sonosthesia.Sound.Unity
                 query.bufferFrameCount = _bufferFrameCount;
                 query.configureCount = _configures;
                 query.capture = capture;
+                query.monitor = _monitor;
                 return Response.Handled;
             }
             return Response.Unhandled;
@@ -239,6 +249,7 @@ namespace Sonosthesia.Sound.Unity
             realtime.synth = null;
             realtime.scratch = null;
             realtime.capture = null;
+            realtime.monitor = null;
             SubtractiveSynth.Destroy(_synth);
             _synth = null;
             if (_scratch != null)
@@ -246,57 +257,25 @@ namespace Sonosthesia.Sound.Unity
             _scratch = null;
             SynthCapture.Destroy(capture);
             capture = null;
+            SynthMonitor.Destroy(_monitor);
+            _monitor = null;
         }
     }
 
     /// <summary>
-    /// The subtractive synthesizer on an <see cref="AudioSource"/> (plan §6.7). The serialized
-    /// fields are the initial parameter values; changing them in the Inspector while playing
-    /// sends them. Events are scheduled at <see cref="EstimatedEngineFrame"/> plus
-    /// <see cref="latencyFrames"/>. Every method is safe to call without a generator instance:
-    /// it does nothing and returns -1 where a value is expected.
+    /// The subtractive synthesizer on an <see cref="AudioSource"/> (plan §6.7, phase 2 plan §7.2).
+    /// <see cref="initialPatch"/> holds the parameter values an instance starts with;
+    /// <see cref="SetParameter"/> and <see cref="ApplyPatch"/> write it, and also send to the
+    /// engine when an instance exists. Events are scheduled at <see cref="EstimatedEngineFrame"/>
+    /// plus <see cref="latencyFrames"/>. Every method is safe to call without a generator
+    /// instance: it sends nothing and returns -1 where a value is expected. The C# events are
+    /// raised on the main thread by every call that changes state, whichever input made it.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class SubtractiveSynthGenerator : MonoBehaviour, IAudioGenerator
     {
-        [Header("Oscillators")]
-        public OscillatorShape osc1Shape = OscillatorShape.Saw;
-        [Range(0f, 1f)] public float osc1Level = 1f;
-        public OscillatorShape osc2Shape = OscillatorShape.Saw;
-        [Range(0f, 1f)] public float osc2Level;
-        [Range(-24f, 24f)] public float osc2Semitones;
-        [Range(-100f, 100f)] public float osc2DetuneCents;
-        [Range(0.01f, 0.99f)] public float pulseWidth = 0.5f;
-        [Range(0f, 1f)] public float noiseLevel;
-
-        [Header("Filter")]
-        public SynthFilterType filterType = SynthFilterType.SvfLowPass;
-        [Range(20f, 20000f)] public float cutoffHz = 4000f;
-        [Range(0f, 1f)] public float resonance;
-        [Range(-8f, 8f)] public float filterEnvOctaves;
-        [Range(0f, 1f)] public float filterKeyTrack;
-
-        [Header("Amplitude envelope (seconds)")]
-        [Range(0f, 10f)] public float ampAttack = 0.005f;
-        [Range(0f, 10f)] public float ampDecay = 0.2f;
-        [Range(0f, 1f)] public float ampSustain = 0.8f;
-        [Range(0f, 10f)] public float ampRelease = 0.2f;
-
-        [Header("Filter envelope (seconds)")]
-        [Range(0f, 10f)] public float filterAttack = 0.005f;
-        [Range(0f, 10f)] public float filterDecay = 0.3f;
-        [Range(0f, 1f)] public float filterSustain;
-        [Range(0f, 10f)] public float filterRelease = 0.2f;
-
-        [Header("Modulation")]
-        [Range(0.01f, 50f)] public float lfoRateHz = 5f;
-        [Range(0f, 12f)] public float lfoToPitchSemitones;
-        [Range(0f, 8f)] public float lfoToCutoffOctaves;
-        [Range(0f, 5f)] public float glideSeconds;
-        [Range(-24f, 24f)] public float pitchBendSemitones;
-
-        [Header("Output")]
-        [Range(-96f, 0f)] public float masterGainDb = -12f;
+        [Tooltip("Parameter values the synthesizer starts with. SetParameter and ApplyPatch write it.")]
+        public SynthPatch initialPatch = SynthPatch.CreateDefault();
 
         [Header("Timing")]
         [Tooltip("Frames between the estimated current engine frame and the frame events are scheduled at. " +
@@ -317,9 +296,19 @@ namespace Sonosthesia.Sound.Unity
 
         AudioSource _source;
         readonly float[] _targets = new float[SubtractiveParameters.Count];
-        readonly float[] _sentFields = new float[SubtractiveParameters.Count];
+        readonly bool[] _persist = new bool[SubtractiveParameters.Count];
         readonly float[] _initial = new float[SubtractiveParameters.Count];
+        bool _targetsReady;
         int _nextVoiceId;
+
+        /// <summary>A note was started: voice identifier, pitch, velocity.</summary>
+        public event Action<int, float, float> NoteStarted;
+        /// <summary>A note-off was sent for this voice identifier.</summary>
+        public event Action<int> NoteEnded;
+        /// <summary>An all-notes-off was sent.</summary>
+        public event Action AllNotesEnded;
+        /// <summary>A parameter's target changed: parameter, new target (clamped).</summary>
+        public event Action<SubtractiveParam, float> ParameterChanged;
 
         public bool isFinite => false;
         public bool isRealtime => true;
@@ -333,52 +322,39 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Parameter values the current instance was created with.</summary>
         public IReadOnlyList<float> InitialValues => _initial;
 
-        public float FieldValue(SubtractiveParam p)
+        /// <summary>Targets start as the initial patch's values (performance parameters at their defaults).</summary>
+        void EnsureTargets()
         {
-            switch (p)
+            if (_targetsReady) return;
+            _targetsReady = true;
+            for (int p = 0; p < SubtractiveParameters.Count; p++)
             {
-                case SubtractiveParam.Osc1Shape: return (float)osc1Shape;
-                case SubtractiveParam.Osc1Level: return osc1Level;
-                case SubtractiveParam.Osc2Shape: return (float)osc2Shape;
-                case SubtractiveParam.Osc2Level: return osc2Level;
-                case SubtractiveParam.Osc2Semitones: return osc2Semitones;
-                case SubtractiveParam.Osc2DetuneCents: return osc2DetuneCents;
-                case SubtractiveParam.PulseWidth: return pulseWidth;
-                case SubtractiveParam.NoiseLevel: return noiseLevel;
-                case SubtractiveParam.FilterType: return (float)filterType;
-                case SubtractiveParam.CutoffHz: return cutoffHz;
-                case SubtractiveParam.Resonance: return resonance;
-                case SubtractiveParam.FilterEnvOctaves: return filterEnvOctaves;
-                case SubtractiveParam.FilterKeyTrack: return filterKeyTrack;
-                case SubtractiveParam.AmpAttack: return ampAttack;
-                case SubtractiveParam.AmpDecay: return ampDecay;
-                case SubtractiveParam.AmpSustain: return ampSustain;
-                case SubtractiveParam.AmpRelease: return ampRelease;
-                case SubtractiveParam.FilterAttack: return filterAttack;
-                case SubtractiveParam.FilterDecay: return filterDecay;
-                case SubtractiveParam.FilterSustain: return filterSustain;
-                case SubtractiveParam.FilterRelease: return filterRelease;
-                case SubtractiveParam.LfoRateHz: return lfoRateHz;
-                case SubtractiveParam.LfoToPitchSemitones: return lfoToPitchSemitones;
-                case SubtractiveParam.LfoToCutoffOctaves: return lfoToCutoffOctaves;
-                case SubtractiveParam.GlideSeconds: return glideSeconds;
-                case SubtractiveParam.PitchBendSemitones: return pitchBendSemitones;
-                case SubtractiveParam.MasterGainDb: return masterGainDb;
-                default: return 0f;
+                _persist[p] = SubtractiveParameters.Info((SubtractiveParam)p).persist;
+                _targets[p] = SubtractiveParameters.Spec((SubtractiveParam)p).defaultValue;
             }
+            SyncPersistedTargets();
+        }
+
+        /// <summary>Persisted parameters' targets take the initial patch's values, which a script may have written directly.</summary>
+        void SyncPersistedTargets()
+        {
+            initialPatch ??= SynthPatch.CreateDefault();
+            float[] values = initialPatch.Resolve();
+            for (int p = 0; p < SubtractiveParameters.Count; p++)
+                if (_persist[p]) _targets[p] = values[p];
         }
 
         public unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
             GeneratorInstance.CreationParameters creationParameters)
         {
+            EnsureTargets();
+            SyncPersistedTargets();
             var control = new SubtractiveSynthControl { seed = seed };
             for (int p = 0; p < SubtractiveParameters.Count; p++)
             {
-                float v = SubtractiveParameters.Spec((SubtractiveParam)p).Clamp(FieldValue((SubtractiveParam)p));
+                float v = _targets[p];
                 control.initial[p] = v;
                 _initial[p] = v;
-                _targets[p] = v;
-                _sentFields[p] = FieldValue((SubtractiveParam)p);
             }
             if (captureFrames > 0 || captureBlocks > 0 || captureDelays > 0 || captureMargins > 0)
                 control.capture = SynthCapture.Create(captureFrames, captureBlocks, captureDelays, captureMargins);
@@ -405,16 +381,47 @@ namespace Sonosthesia.Sound.Unity
             if (isActiveAndEnabled && Source.generator == (IAudioGenerator)this) Source.Play();
         }
 
+        /// <summary>
+        /// The initial patch was edited (Inspector, undo, a script): each persisted parameter whose
+        /// value differs from its target becomes the new target, is sent when an instance exists,
+        /// and raises <see cref="ParameterChanged"/>.
+        /// </summary>
         void OnValidate()
         {
-            if (!Application.isPlaying || !HasInstance) return;
+            if (!_targetsReady)
+            {
+                EnsureTargets();
+                return;
+            }
+            initialPatch ??= SynthPatch.CreateDefault();
+            float[] values = initialPatch.Resolve();
             for (int p = 0; p < SubtractiveParameters.Count; p++)
             {
-                float v = FieldValue((SubtractiveParam)p);
-                if (v == _sentFields[p]) continue;
-                _sentFields[p] = v;
-                SetParameter((SubtractiveParam)p, v);
+                if (!_persist[p] || values[p] == _targets[p]) continue;
+                SetParameter((SubtractiveParam)p, values[p]);
             }
+        }
+
+        /// <summary>Sets every persisted parameter to the patch's value (its default where the patch has no entry). Notes keep sounding.</summary>
+        public void ApplyPatch(SynthPatch patch)
+        {
+            if (patch == null) return;
+            float[] values = patch.Resolve();
+            string patchName = patch.name;
+            EnsureTargets();
+            for (int p = 0; p < SubtractiveParameters.Count; p++)
+                if (_persist[p]) SetParameter((SubtractiveParam)p, values[p]);
+            initialPatch.name = patchName;
+        }
+
+        /// <summary>A patch of the current targets of every persisted parameter.</summary>
+        public SynthPatch CapturePatch(string patchName)
+        {
+            EnsureTargets();
+            var patch = new SynthPatch { name = patchName };
+            for (int p = 0; p < SubtractiveParameters.Count; p++)
+                if (_persist[p]) patch.entries.Add(new PatchEntry(((SubtractiveParam)p).ToString(), _targets[p]));
+            return patch;
         }
 
         bool HasInstance => ControlContext.builtIn.Exists(Source.generatorInstance);
@@ -452,6 +459,48 @@ namespace Sonosthesia.Sound.Unity
 
         public SynthReport LatestReport => TryQuery(out SynthQuery q) ? q.latest : default;
 
+        // Monitor reads (phase 2 plan §7.4). Each checks the instance exists in the same call; the
+        // monitor is freed on the main thread with the instance, so a read cannot outlive it.
+
+        /// <summary>
+        /// Copies the latest output samples (mono, after the safety stage), oldest first. Returns
+        /// how many were copied; 0, with <paramref name="samplesWritten"/> -1, without an instance.
+        /// </summary>
+        public unsafe int ReadScope(float[] destination, out long samplesWritten)
+        {
+            samplesWritten = -1;
+            if (destination == null || !TryQuery(out SynthQuery q) || q.monitor == null) return 0;
+            return q.monitor->CopyLatest(destination, out samplesWritten);
+        }
+
+        /// <summary>
+        /// Peak of each channel since the reader's <paramref name="cursor"/> (start it at 0; each
+        /// reader keeps its own) and the clamp count since the instance started. False without an instance.
+        /// </summary>
+        public unsafe bool ReadPeaks(ref long cursor, out float left, out float right, out long clampedSamples)
+        {
+            left = right = 0f;
+            clampedSamples = 0;
+            if (!TryQuery(out SynthQuery q) || q.monitor == null) return false;
+            q.monitor->ReadPeaks(ref cursor, out left, out right);
+            clampedSamples = q.monitor->ClampedSamples;
+            return true;
+        }
+
+        /// <summary>Copies the state of every note slot as of the latest block. Returns the count; 0 without an instance.</summary>
+        public unsafe int ReadVoices(VoiceState[] destination)
+        {
+            if (destination == null || !TryQuery(out SynthQuery q) || q.monitor == null) return 0;
+            return q.monitor->CopySlots(destination);
+        }
+
+        /// <summary>A block's peak as the monitor holds it (left channel), while the block is in its ring; false without an instance.</summary>
+        public unsafe bool TryMonitorBlockPeak(long block, out float peak)
+        {
+            peak = 0f;
+            return TryQuery(out SynthQuery q) && q.monitor != null && q.monitor->TryBlockPeak(block, 0, out peak);
+        }
+
         /// <summary>Sample rate of the instance; -1 without one.</summary>
         public int SampleRate => TryQuery(out SynthQuery q) && q.sampleRate > 0 ? q.sampleRate : -1;
 
@@ -481,7 +530,9 @@ namespace Sonosthesia.Sound.Unity
         public int NoteOnAt(float pitch, float velocity, long engineFrame)
         {
             int id = ++_nextVoiceId;
-            return Send(SynthEvent.NoteOn(engineFrame, id, pitch, velocity)) ? id : -1;
+            if (!Send(SynthEvent.NoteOn(engineFrame, id, pitch, velocity))) return -1;
+            NoteStarted?.Invoke(id, pitch, velocity);
+            return id;
         }
 
         public void NoteOff(int voiceId)
@@ -489,30 +540,42 @@ namespace Sonosthesia.Sound.Unity
             if (HasInstance) NoteOffAt(voiceId, ScheduleFrame());
         }
 
-        public void NoteOffAt(int voiceId, long engineFrame) => Send(SynthEvent.NoteOff(engineFrame, voiceId));
+        public void NoteOffAt(int voiceId, long engineFrame)
+        {
+            if (Send(SynthEvent.NoteOff(engineFrame, voiceId))) NoteEnded?.Invoke(voiceId);
+        }
 
         public void AllNotesOff()
         {
-            if (HasInstance) Send(SynthEvent.AllNotesOff(ScheduleFrame()));
+            if (HasInstance && Send(SynthEvent.AllNotesOff(ScheduleFrame()))) AllNotesEnded?.Invoke();
         }
 
         public void SetParameter(SubtractiveParam parameter, float value) => SetParameterAt(parameter, value, -1);
 
-        /// <summary>Sets a parameter at an engine frame; a negative frame means now plus the latency.</summary>
+        /// <summary>
+        /// Sets a parameter's target (clamped) at an engine frame; a negative frame means now plus
+        /// the latency. A persisted parameter is also written to <see cref="initialPatch"/>.
+        /// Raises <see cref="ParameterChanged"/> once.
+        /// </summary>
         public void SetParameterAt(SubtractiveParam parameter, float value, long engineFrame)
         {
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return;
-            _targets[p] = SubtractiveParameters.Spec(parameter).Clamp(value);
-            if (!HasInstance) return;
-            Send(SynthEvent.SetParameter(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, value));
+            EnsureTargets();
+            float v = SubtractiveParameters.Spec(parameter).Clamp(value);
+            _targets[p] = v;
+            if (_persist[p]) initialPatch.Set(parameter, v);
+            if (HasInstance) Send(SynthEvent.SetParameter(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, v));
+            ParameterChanged?.Invoke(parameter, v);
         }
 
         public float GetParameterTarget(SubtractiveParam parameter)
         {
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return -1f;
-            return HasInstance ? _targets[p] : SubtractiveParameters.Spec(parameter).Clamp(FieldValue(parameter));
+            EnsureTargets();
+            if (_persist[p] && !HasInstance) SyncPersistedTargets();
+            return _targets[p];
         }
     }
 }

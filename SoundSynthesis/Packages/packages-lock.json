@@ -19,6 +19,15 @@
         "jp.keijiro.rtmidi": "2.2.0"
       }
     },
+    "com.sonosthesia.sound.ui": {
+      "version": "file:com.sonosthesia.sound.ui",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.modules.uielements": "1.0.0",
+        "com.sonosthesia.sound": "0.1.0"
+      }
+    },
     "com.unity.burst": {
       "version": "2.0.0",
       "depth": 0,

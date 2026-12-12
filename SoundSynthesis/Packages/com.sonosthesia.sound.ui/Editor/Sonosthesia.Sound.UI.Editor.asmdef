@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.Sound.UI.Editor",
+    "rootNamespace": "Sonosthesia.Sound.UI.Editor",
+    "references": [
+        "Sonosthesia.Sound.UI",
+        "Sonosthesia.Sound.UI.Synth",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

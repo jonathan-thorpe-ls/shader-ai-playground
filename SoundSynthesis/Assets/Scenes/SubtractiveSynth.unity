@@ -409,33 +409,62 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b88ba6be63c0f44eb48a8f9ec790502, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.SubtractiveSynthGenerator
-  osc1Shape: 0
-  osc1Level: 1
-  osc2Shape: 0
-  osc2Level: 0
-  osc2Semitones: 0
-  osc2DetuneCents: 0
-  pulseWidth: 0.5
-  noiseLevel: 0
-  filterType: 0
-  cutoffHz: 4000
-  resonance: 0
-  filterEnvOctaves: 0
-  filterKeyTrack: 0
-  ampAttack: 0.005
-  ampDecay: 0.2
-  ampSustain: 0.8
-  ampRelease: 0.2
-  filterAttack: 0.005
-  filterDecay: 0.3
-  filterSustain: 0
-  filterRelease: 0.2
-  lfoRateHz: 5
-  lfoToPitchSemitones: 0
-  lfoToCutoffOctaves: 0
-  glideSeconds: 0
-  pitchBendSemitones: 0
-  masterGainDb: -12
+  initialPatch:
+    name: Init
+    formatVersion: 1
+    entries:
+    - id: Osc1Shape
+      value: 0
+    - id: Osc1Level
+      value: 1
+    - id: Osc2Shape
+      value: 0
+    - id: Osc2Level
+      value: 0
+    - id: Osc2Semitones
+      value: 0
+    - id: Osc2DetuneCents
+      value: 0
+    - id: PulseWidth
+      value: 0.5
+    - id: NoiseLevel
+      value: 0
+    - id: FilterType
+      value: 0
+    - id: CutoffHz
+      value: 4000
+    - id: Resonance
+      value: 0
+    - id: FilterEnvOctaves
+      value: 0
+    - id: FilterKeyTrack
+      value: 0
+    - id: AmpAttack
+      value: 0.005
+    - id: AmpDecay
+      value: 0.2
+    - id: AmpSustain
+      value: 0.8
+    - id: AmpRelease
+      value: 0.2
+    - id: FilterAttack
+      value: 0.005
+    - id: FilterDecay
+      value: 0.3
+    - id: FilterSustain
+      value: 0
+    - id: FilterRelease
+      value: 0.2
+    - id: LfoRateHz
+      value: 5
+    - id: LfoToPitchSemitones
+      value: 0
+    - id: LfoToCutoffOctaves
+      value: 0
+    - id: GlideSeconds
+      value: 0
+    - id: MasterGainDb
+      value: -12
   latencyFrames: 1056
   playOnEnable: 1
   seed: 1

@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: MIT */
+/* Flat dark styling of the built-in controls used by the panels: Slider, Toggle, ToggleButtonGroup, DropdownField, Button. */
+
+.sound-ui .unity-base-field__label {
+    color: var(--sound-text-dim);
+    font-size: 13px;
+    min-width: 90px;
+}
+
+.sound-ui .unity-base-slider__tracker {
+    background-color: var(--sound-surface-raised);
+    border-width: 0;
+    border-radius: 2px;
+}
+
+.sound-ui .unity-base-slider__dragger {
+    background-color: var(--sound-accent);
+    border-width: 0;
+    border-radius: 3px;
+}
+
+.sound-ui .unity-base-slider__dragger-border {
+    border-width: 0;
+}
+
+.sound-ui .unity-toggle__checkmark {
+    background-color: var(--sound-surface-raised);
+    border-color: var(--sound-border);
+    border-radius: 3px;
+    -unity-background-image-tint-color: var(--sound-accent);
+}
+
+.sound-ui .unity-button {
+    background-color: var(--sound-surface-raised);
+    border-color: var(--sound-border);
+    color: var(--sound-text);
+    border-radius: var(--sound-radius);
+}
+
+.sound-ui .unity-button:hover {
+    background-color: var(--sound-border);
+}
+
+.sound-ui .unity-button:active {
+    background-color: var(--sound-accent);
+    color: var(--sound-background);
+}
+
+.sound-ui .unity-button-group__button {
+    border-radius: 0;
+    margin: 0;
+    font-size: 12px;
+    padding: 2px 8px;
+}
+
+.sound-ui .unity-button-group__button--left {
+    border-top-left-radius: var(--sound-radius);
+    border-bottom-left-radius: var(--sound-radius);
+}
+
+.sound-ui .unity-button-group__button--right {
+    border-top-right-radius: var(--sound-radius);
+    border-bottom-right-radius: var(--sound-radius);
+}
+
+.sound-ui .unity-button-group__button:checked {
+    background-color: var(--sound-accent);
+    color: var(--sound-background);
+}
+
+.sound-ui .unity-base-popup-field__input {
+    background-color: var(--sound-surface-raised);
+    border-color: var(--sound-border);
+    color: var(--sound-text);
+    border-radius: var(--sound-radius);
+}
+
+.sound-ui .unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: var(--sound-text-dim);
+}
+

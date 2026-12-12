@@ -74,6 +74,9 @@ namespace Sonosthesia.Sound.Engine
 
         public SubtractiveVoice Voice(int slot) => _voices[slot];
 
+        /// <summary>A slot's state for display, read in place (no copy of the voice).</summary>
+        public VoiceState VoiceStateAt(int slot) => _voices[slot].State;
+
         /// <summary>Current (smoothed) value of a parameter.</summary>
         public float Value(SubtractiveParam parameter) => _values[(int)parameter];
 
