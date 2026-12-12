@@ -3,7 +3,7 @@
 ## Status
 
 Plan for Control Signals Phase 8 in the
-[Control Signals Framework](Overview.md). Written 2026-12-10.
+[Control Signals Framework](../Overview.md). Written 2026-12-10.
 **Implemented 2026-12-11**, M1 to M4; results in §11. The Inspectors
 were not looked at on screen (§11.5).
 
@@ -146,7 +146,7 @@ the file), the package READMEs, `ReactiveGeometry/AGENTS.md`.
 ## 5. Out of scope
 
 - Writing a subset in Unity, and stripping at build time: later work,
-  in [FUTURE.md](FUTURE.md) §5.
+  in [FUTURE.md](../Backlog.md) §5.
 - Anything that changes values: fewer bits, a lower rate, part of a
   track. The pipeline's specification leaves those out too.
 - XAS version 1.

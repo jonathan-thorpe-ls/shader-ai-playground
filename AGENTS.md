@@ -1,0 +1,84 @@
+# Agent guide: shader-ai-playground
+
+Rules for the whole repository. A project folder may add its own guide,
+which applies on top of this one: `ReactiveGeometry/AGENTS.md` covers
+building, testing and the Control Signals invariants for that Unity
+project.
+
+| Folder | Contents |
+| --- | --- |
+| `ReactiveGeometry/` | Unity project: procedural geometry (`com.sonosthesia.procgeo`), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer |
+| `SoundSynthesis/` | Unity project: the sound synthesis engine (`com.sonosthesia.sound*`) |
+| `Blender/` | The Blender add-on and build script for imported models |
+| `Docs/` | Documentation, one folder per section |
+
+## Documentation structure
+
+The owner set this structure on 2026-12-12 for `Docs/ReactiveGeometry`,
+`Docs/ControlSignals` and `Docs/Sound`. Keep to it.
+
+Each section holds four documents that describe **the section as it is
+now**, and one folder that is a **log**:
+
+| File | Holds | Does not hold |
+| --- | --- | --- |
+| `Overview.md` | The purpose of the section, the elements and ideas it explores, how they fit together, the vision and the direction. Short enough to read in one sitting | Type names, file paths, step-by-step history |
+| `Design.md` | The architecture in depth: concepts, a few useful UML diagrams (Mermaid class, sequence and state diagrams), technical discussion, and the reasons for technical decisions, including what earlier work showed (measurements, failed spikes, review findings) | Lists of tasks, milestones, schedules. A design that is not built yet may stay only where it explains what is built, and is marked **Not built** |
+| `Demos.md` | Every demo scene: its path, how to build and run it, what it shows and what it needs. The scenes are meant to give a solid, practical understanding of the section | Scenes that do not exist |
+| `Backlog.md` | Candidate future tasks, sorted by priority, each with enough context to start from | Finished work |
+| `Done/` | The plans and logs of finished phases, reviews and reworks, as they were written | Anything a reader needs in order to know the current state |
+
+Rules:
+
+1. **The four documents are the current state.** A reader must not need
+   `Done/` to know what exists, how it works or what is planned. When a
+   fact in a phase document still matters, it is also in one of the four.
+2. **`Done/` is a log and may be stale.** Do not rewrite it to match the
+   code. Fix only its links when files move. Section numbers it cites
+   (for example "Overview §7") refer to the documents as they were on its
+   date. Never cite `Done/` as the description of how something works
+   today; cite it as the source of a decision or a measurement.
+3. **When a phase finishes**, in the same change:
+   - move its plan into `Done/`, keeping the file name;
+   - bring `Design.md` up to date with what was built and why;
+   - add or update its scenes in `Demos.md`, and check the earlier scenes
+     (rule 4);
+   - remove the finished items from `Backlog.md` and add what the phase
+     left open, deferred or unverified;
+   - update `Overview.md` if the direction or the phase table changed.
+4. **Demo scenes are kept working.** Each new phase updates the scenes
+   that its changes touch and runs their tests. A scene that no longer
+   works, or that a later scene replaces, is flagged **Obsolete** in
+   `Demos.md` with the reason and what to open instead. It is not left
+   in the list unmarked, and it is not deleted without the owner's word.
+   `Demos.md` states for each scene how it was last checked.
+5. **`Backlog.md` is sorted by priority**, highest first, in bands (P1
+   next, P2 soon, P3 later, P4 ideas). Each item says where it came from.
+   Checks and decisions that only the owner can make have their own
+   list in the same file. An item that is taken up moves into a phase
+   plan and leaves the backlog.
+6. **No other documents in a section** unless listed here:
+   - **A phase plan in progress** stays at the section root as
+     `PhaseN-Name.md` until the phase is finished, then moves to `Done/`.
+     `Backlog.md` names it as the first item.
+   - **`Docs/ControlSignals/Manual.md`** is the user manual (node
+     reference, slots, troubleshooting). `ReactiveGeometry/AGENTS.md`
+     says when to update it.
+   - `Images/` holds pictures the documents show.
+
+   These two exceptions were added during the restructure of 2026-12-13;
+   the owner has not confirmed them. Ask before adding another.
+7. **Diagrams** use Mermaid, as the existing ones do.
+8. **Links** between documents are relative. After moving or renaming a
+   document, search the repository for its old path (documents, code
+   comments, `AGENTS.md`, package READMEs) and fix every reference.
+
+`Docs/ModelImporter` and `Docs/XRInteraction` have not been converted to
+this structure. Ask the owner before converting them. `Docs/Stubs` holds
+the original briefs and is not maintained.
+
+## Housekeeping
+
+- **Git.** Work happens on `dev`. Commit or push only when asked.
+- **Unity `.meta` files.** Commit them with their files and delete them
+  with their files. Documents under `Docs/` have none.

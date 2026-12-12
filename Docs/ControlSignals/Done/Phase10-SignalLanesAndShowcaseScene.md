@@ -3,7 +3,7 @@
 ## Status
 
 Plan for Control Signals Phase 10 in the
-[Control Signals Framework](Overview.md). Written 2026-12-12.
+[Control Signals Framework](../Overview.md). Written 2026-12-12.
 **Implemented** on 2026-12-12: section 16 holds the results, the
 deviations from this plan and what was not verified. Nothing is
 committed.

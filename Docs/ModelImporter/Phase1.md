@@ -119,7 +119,7 @@ Sonosthesia.ProcGeo.Runtime.URP             host, authoring components, debug
 
 Before M6 nothing had been measured for imported meshes. The existing
 measurement was the branch-tree presets in
-[Phase 6 M7](../ReactiveGeometry/Phase6-BranchingGraphs.md): 0.12 to 0.14 ms
+[Phase 6 M7](../ReactiveGeometry/Done/Phase6-BranchingGraphs.md): 0.12 to 0.14 ms
 CPU per update, 13 to 14 dispatches, no steady-state allocation. GPU time has
 not been measured in any phase.
 

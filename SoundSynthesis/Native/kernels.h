@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// POC 0 C++ comparison kernels (Docs/Sound/Phase1-PipelineProbeAndSubtractiveSynth.md, M6).
+// POC 0 C++ comparison kernels (Docs/Sound/Done/Phase1-PipelineProbeAndSubtractiveSynth.md, M6).
 // Benchmark material, not part of the engine. The state layouts match the C# structs in
 // Assets/Probe/Kernels/KernelStates.cs field for field.
 

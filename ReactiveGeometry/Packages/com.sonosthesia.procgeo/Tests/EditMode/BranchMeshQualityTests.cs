@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
-    /// <summary>CPU checks of the ring-hull branch mesher (Rework.md section 8).</summary>
+    /// <summary>CPU checks of the ring-hull branch mesher (Docs/ReactiveGeometry/Done/Rework-AfterPhase6.md section 8).</summary>
     public sealed class BranchMeshQualityTests
     {
         private static IEnumerable<TestCaseData> Presets()

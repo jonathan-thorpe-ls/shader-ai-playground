@@ -6,16 +6,18 @@ presets, effects, per-note expression with a modulation matrix, and
 unison.
 
 **Status: planned on 2026-12-12. Stage A (M1 to M8) built on 2026-12-12,
-uncommitted; stopped at play checkpoint 1 for the owner's checks (§11,
+committed in `6f0a5dc`; stopped at play checkpoint 1 for the owner's checks (§11,
 hand-over). Stages B to F are not built.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Phase1-PipelineProbeAndSubtractiveSynth.md](Phase1-PipelineProbeAndSubtractiveSynth.md):
+- [Done/Phase1-PipelineProbeAndSubtractiveSynth.md](Done/Phase1-PipelineProbeAndSubtractiveSynth.md):
   its §2 (rules), §6 (engine design) and §10 (results, and the commands
   that worked). Phase 2 builds on that code and keeps its rules.
-- [Overview.md](Overview.md) §6.1 (licence) and §7 (architecture).
+- [Design.md](Design.md) §6.1 (licence) and §7 (architecture). (Until 2026-12-13 this
+  was `Overview.md`; references to "the Overview" below mean `Design.md`,
+  whose section numbers are the same.)
 
 Where this document and an earlier one disagree, this document wins for
 phase 2, and the disagreement goes in the implementation log.

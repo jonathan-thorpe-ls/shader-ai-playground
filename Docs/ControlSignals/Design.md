@@ -1,10 +1,14 @@
 # Control Signals - Design
 
-Developer reference for the Control Signals packages as implemented
-through Phase 7. It describes the architecture, the runtime data model, the frame
-lifecycle, and how to extend the system. For usage, see the
-[Manual](Manual.md); for history and rationale, see the
-[Overview](Overview.md), the phase plans and the [Review](Review.md).
+Developer reference for the Control Signals packages as they are now
+(through Phase 10). It describes the architecture, the runtime data
+model, the frame lifecycle, how to extend the system, and why it is
+built this way (§18). For the purpose and direction of the section, see
+the [Overview](Overview.md); for usage, the [Manual](Manual.md); for
+the scenes that show it working, [Demos](Demos.md); for what is planned,
+the [Backlog](Backlog.md). The plans and logs of finished phases are in
+[Done](Done/): they are the source of the decisions in §18, not a
+description of the current code.
 
 Diagrams use [Mermaid](https://mermaid.js.org/) and render on GitHub and in
 most Markdown previewers.
@@ -28,6 +32,7 @@ most Markdown previewers.
 15. [Extension guide](#15-extension-guide)
 16. [Testing](#16-testing)
 17. [Known limitations](#17-known-limitations)
+18. [Decisions and their reasons](#18-decisions-and-their-reasons)
 
 ---
 
@@ -1536,8 +1541,8 @@ slots; missing scenes are reported as ignored.
 
 ## 17. Known limitations
 
-What the code does today. Planned work on the XAS limits below is in
-[FUTURE.md](FUTURE.md).
+What the code does today. Work that would lift these limits is listed,
+by priority, in the [Backlog](Backlog.md).
 
 - **Slot names in the Curves view.** Timeline's Curves view lists clip
   parameters from the template's fields, so it shows all 64 slots as
@@ -1590,9 +1595,294 @@ What the code does today. Planned work on the XAS limits below is in
   are typed, or made from ports with the Lanes and Split Lanes nodes.
 - **Wide values are not lanes.** Signals wider than 64 (a full
   spectrogram) need a buffer or a texture, which no slot takes yet
-  ([FUTURE.md](FUTURE.md) §1).
+  ([Backlog](Backlog.md), item 8).
 - **The showcase is not built for a player.** Its loading code has a
   player path (`SceneManager` with the same paths), never run.
 - **Demo scenes need a local track.** Fifteen of the sixteen Phase 9
   scenes play a real track that is never committed; on a machine without
   one they cannot be built, and their tests are ignored.
+
+## 18. Decisions and their reasons
+
+Why the system has the shape described above. Each entry gives the
+decision, the reason, what was rejected, and the phase document in
+[Done](Done/) that records it ("P5 §12" is section 12 of the Phase 5
+document). Read this before changing something that looks arbitrary.
+
+### 18.1 A compiled graph, not a graph run by the editor
+
+- **Decision.** Graph Toolkit is used for authoring only. A scripted
+  importer compiles the graph to a flat `CompiledControlGraph`, and the
+  runtime never references `Unity.GraphToolkit.Editor` (P1 §3, §9).
+- **Reason.** The editor package does not exist in a player, and a flat
+  program of opcodes over arrays can run without allocation and can
+  later be compiled with Burst.
+- **Rejected.** Running graph assets at run time.
+- **Consequence.** One compiler (`ControlGraphBuilder`) is the only
+  validator, for node markers and for the importer alike. Invalid options
+  are rejected, never clamped (P5 §8). A change of the compiled format
+  has no migration: `formatVersion` makes stale assets fail loudly and
+  reimport (P5 §2, §6).
+
+### 18.2 Dependencies point at the core
+
+- **Decision.** The signals runtime depends on neither XAS, Timeline nor
+  geometry. `signals.xas` and `signals.timeline` are bridges; consumers
+  depend only on the core (P1 §4, P2 §5).
+- **Reason.** File and Timeline details cannot leak into consumers, and
+  a live or XR source can reuse the contracts.
+- **Rejected.** The direct chain Timeline → renderer → XAS reader.
+- **Later, the same rule again.** Slots that need TextMesh Pro or the
+  physics modules sit in their own assemblies
+  (`Sonosthesia.Signals.Slots.Runtime`,
+  `Sonosthesia.Signals.Xas.Text.Runtime`), so a project without those
+  modules loses the slots and not the core. A separate package was
+  rejected as more than the split needs (P9 §3).
+
+### 18.3 Kind and value type, and a float register file
+
+The Phase 1 to 4 code had one enum that mixed "when" (value or pulse)
+with "what" (float, vector, colour), operations duplicated per type, one
+pulse per channel per frame, and a different integration rule in each
+source. A [code review](Done/Review-Phases1-4.md) found the bugs this
+caused: stateful nodes that drifted when scrubbing backwards (B1), clip
+gain that cancelled out (B2), a target that threw every frame with a
+bank and no graph (B3), per-frame allocation and string hashing (B4),
+and a time base that switched silently (B5). Phase 5 rewrote the core
+in answer (P5 Status, §14).
+
+- **Decision.** A port is a pair (kind, value type), the two
+  independent. Values live in one flat register file of floats, and
+  operations are generic over width (P5 §2, §5).
+- **Reason.** A new type needs a registry entry, its own opcodes if any,
+  a slot writer and tests, with no change to the executor. An event can
+  carry any type, which XR needs (contact points, grab poses).
+- **Events** are bounded buffers per port (8 by default, up to 32) of
+  `(timeOffset ≤ 0, payload)`. Overflow keeps the earliest events and
+  counts the drops. Events have no duration, so XAS durations are
+  separate ports (P5 §6, §10.3).
+- **Rejected.** A four-component `ControlValue` with operations per type
+  (Phase 2); generated node classes per type, which spike S3 showed were
+  not needed: one node class per operation with a *Type* option works
+  (P5 Spike results).
+- **Quaternions** are authored as Euler curves and blended by normalised
+  lerp with the hemisphere aligned; `Add`, `Subtract` and `Remap` reject
+  them (P5 §5, §7).
+
+### 18.4 One rule for time
+
+- **Decision.** Every stateful operation reads `ControlTimeStep`:
+  integrate only on forward, continuous frames; hold on reverse and
+  pause; reset on a seek, a loop or a change of direction (P5 §12).
+- **Reason.** Review finding B1: with raw frame deltas, Slew, Decay and
+  Delay drifted when the playhead went backwards or stood still.
+- **A change of the active clips is not a reset**, because otherwise
+  every filter would jump at each clip boundary (P5 §12, invariant 6).
+- **Envelopes** use the time since their trigger, not accumulated frame
+  deltas, so the output is the same at 30, 60 and 120 Hz (P4 §4).
+- **Delay** is a time-stamped ring buffer sized from the delay at 240 Hz.
+  Exact reconstruction after a seek was withdrawn, because code and XR
+  sources cannot be sampled again at another time (P5 §12).
+- **Noise and Brownian nodes** are functions of the absolute time.
+  A random walk was rejected because it depends on the frames that came
+  before (P2 §9).
+
+### 18.5 Sources declare, the target aggregates
+
+- **Decision.** A source declares a schema of named, typed inputs;
+  handles are resolved once at bind. The target is the only aggregator
+  and evaluator, once per frame in `LateUpdate` (P3 Implementation
+  status, P5 §10.1).
+- **Reason.** In Phase 2, with several tracks, the last track won, the
+  graph ran once per track, and stateful nodes advanced several times a
+  frame (P2 Multi-track status).
+- **Combine modes** are `Blend`, `Max`, `Sum` and `Last`. `Blend` is
+  normalised, so a lone contribution is not attenuated and a 50/50
+  crossfade keeps its amplitude (P1 §7, P5 §10.2).
+- **One clock per target**, which never switches silently (review
+  finding B5; P5 §10.5).
+- **Routes have no gain or bias.** They did in Phase 1; mapping belongs
+  in the graph (P5 §2).
+- **Slots are declared, with typed writers.** Binding to arbitrary
+  properties by reflection was rejected in Phase 1: it allocates and
+  breaks on rename (P1 §3, §12).
+
+### 18.6 Curve authoring: fixed slots
+
+Phase 3 compared five ways to author curves with Unity's own curve
+editor and chose a 16-channel `ParameterBank` animated by an
+`AnimationTrack`. Phase 5 removed it.
+
+- **Decision.** `ControlCurveTrack` clips have 64 float template fields
+  (the slots) and a table per clip that maps channels to slots
+  (P5 §11.2).
+- **Reason.** Spike S1 showed that Timeline binds a template field by
+  its field name alone. Phase 3 had rejected this approach because its
+  builder wrote the wrong binding path; the limit was never Unity's
+  (P5 Spike results). Named, typed channels that blend across clips then
+  fit in one track, with no bank component.
+- **Rejected.** Curves on list elements or dynamic property paths: they
+  fail on Unity 6000.6 with "Invalid type" (P2 §7). An `AnimationTrack`:
+  it carries Animator and transform meaning (P2 §7).
+- **What failed.** Timeline's Curves view lists every animatable
+  template field, so it shows `Slot 00` to `Slot 63`, with no hook for a
+  display name (spike S2, P6 §14.1). Channels are therefore named and
+  edited in the clip Inspector, slots are allocated by the editor and
+  read-only, and a new channel always gets a flat curve at its rest
+  value so that it plays at once (P6 §2).
+- **`AnimationCurve` is evaluated in source mixers, never in the
+  graph.** Curves used by graph nodes are baked to 64 samples when the
+  graph is saved (P4 §6, P5 §11.2). `PulseEnvelopeShape` exists as an
+  asset because an `AnimationCurve` node option does not persist in
+  Graph Toolkit (spike S3d).
+
+### 18.7 XAS version 2: the source answers questions about time
+
+- **Decision.** Anything that looks ahead or back in a file (time until
+  the next snare, an envelope that leads its hit, a glide into the next
+  section) is computed by the source as an ordinary value, a function of
+  the time alone (P7 §2, §3).
+- **Reason.** The Timeline source has random access to the file. The
+  frame contract (events at `timeOffset ≤ 0`) stays as it is, and
+  scrubbing and seeking are exact with no extra work. Requests hold no
+  state, so nothing needs resetting.
+- **Rejected.** Future events in the graph: they break invariant 4,
+  every stateful node would need priming after a seek, and code and live
+  sources cannot supply the future. Baked streams alone: they give no
+  control per use (they remain available as ordinary streams).
+- **The schema follows the graph.** A file's signals differ per file and
+  requests carry parameters, so no fixed schema is possible.
+  `IControlRequestSource.Resolve` runs before `Remap` (§9.4).
+- **A request is the graph input's name**, in canonical text
+  (`namespace:signal;key=value`). The compiled format did not change;
+  two nodes with the same settings share one input (P7 §7.3).
+- **Both source responses and shaping nodes exist.** Constant settings
+  become a request (exact, overlapping envelopes); nodes with ports are
+  evaluated in the graph (driven parameters). Each covers a case the
+  other cannot (P7 §8.6).
+- **The reader is its own package with no dependency**, with a bundled
+  JSON reader, so that it stays usable outside Unity. `JsonUtility`
+  cannot hold the free-form parts of a descriptor, and Newtonsoft would
+  have become a dependency (P7 §6.4).
+- **A stream is decoded whole on first use**, against the reference
+  reader's advice to cache chunks: proximity and window queries read
+  both ways round the playhead, seeks are common, and files are under
+  8 MB. The API exposes no arrays, so chunks can replace this later
+  (P7 §6.3).
+- **A `.xas` file is an imported asset** holding its bytes, catalogue
+  and preview data. It works where `StreamingAssets` is not a folder and
+  reimports on change. Checksums are verified at import only (P7 §3).
+- **Conformance comes from the pipeline.** It writes the fixture and the
+  expected values (387 cases), and every baked stream is recomputed from
+  its recipe: one definition of each operation, checked both ways
+  (P7 §14).
+- **Unity writes selections; the pipeline writes subsets.** One writer,
+  tested against one fixture. A subset takes the full file's place under
+  the same name, so clips keep their references (P8 §3).
+- **Glide clamps its windows so that two never overlap**, which keeps
+  the value a function of the time (P9 §4.1).
+- **Label maps exist because label indices differ per file**; the graph
+  sees numbers (P7 §7.5, P9 §4.3).
+
+### 18.8 Text beside the graph, physics on its own step
+
+- **Text is not a graph type.** It would change the value types, the
+  compiled format, every generic operation and the executor, for labels
+  that change a few times a minute. Text components read the file
+  through the mixer's playhead instead, and may allocate only when the
+  shown text changes: the one stated exception to invariant 2 (P9 §3).
+- **Physics slots store in `LateUpdate` and apply in `FixedUpdate`.** A
+  continuous force not written in this frame or the last is not applied,
+  so forces stop when the Timeline stops. Events apply once, at the next
+  physics step (P9 §3).
+- **Physics slots do nothing in Edit Mode.** Physics does not simulate
+  there, and writing `Physics.gravity` would change project settings.
+- **Slots colour through property blocks**, so shared materials are
+  never changed (P2 §12).
+
+### 18.9 Lanes are lowered by the builder
+
+- **Decision.** A wire can carry several signals; an existing node runs
+  once per lane. The builder expands lanes into copies as the first step
+  of `Build` (owner's decision, 2026-12-12; P10 §3).
+- **Reason.** A second, array-shaped variant would have doubled about
+  120 node types; lanes added nine. The builder is free of the editor,
+  so tests and code get lanes too. The executor, the compiled format and
+  the signature table are untouched, and a graph with no lanes compiles
+  to the same data as before, which a test asserts.
+- **Rejected.** A multi-dimensional variant of every node; a sub-graph
+  repeated N times.
+- **A port's type does not change with its lane count.** Graph Toolkit
+  refuses wires between different types, so the count is inferred and
+  checked at compile and shown as `×N` on the port.
+- **At most 64 lanes, and no nesting.** Each lane is a full copy of the
+  chain; beyond a few dozen a buffer is the right tool. Lanes and wide
+  values stay separate (owner's decision).
+- **The placeholder is `{i}`.** It matches the other tokens, cannot be
+  part of a signal name, and takes a format (`{i:00}`).
+- **Route groups resolve at rebuild into ordinary route writers**, so
+  they add no work per frame.
+
+### 18.10 The showcase: one host owns the music
+
+- **Decision.** The master scene owns the music and the clock; each view
+  keeps its own director and target (owner's decision; P10 §3).
+- **Reason.** No track is rebound and no playable graph is rebuilt when
+  the view changes, so the music cannot glitch.
+- **Rejected.** A cross-dissolve between two live views; a prefab per
+  view.
+- **One view at a time**, unloaded before the next loads, because the
+  physics scenes change gravity and wind for the whole world.
+- **Views follow the host in clock mode**: both directors on the DSP
+  clock, the view's time set once on entry. Manual mode had no offset
+  but turned every long frame into a seek, because
+  `director.Evaluate()` passes no frame delta (spike V1).
+- **A view silences itself by setting its Audio Source volume to 0.**
+  Muting the source or zeroing the audio output weight left sound
+  (spike V2: RMS 0.757 playing, 0.601 and 0.126 muted, 0.000 at volume
+  0).
+- **Directors do not play on awake**; the Showcase View starts them, so
+  a hosted view never plays a frame of sound at time 0.
+
+### 18.11 Spikes that failed
+
+What was tried and does not work, so that it is not tried again without
+a new reason.
+
+| Spike | Question | Result | What was done instead |
+| --- | --- | --- | --- |
+| P2 list binding | Can an `AnimationClip` bind to a list element? | No, on Unity 6000.6 | Fixed template fields (§18.6) |
+| P5 S3d | Does an `AnimationCurve` node option persist? | No: `TrySetValue` returns false. The test is kept, to run again after an upgrade | `PulseEnvelopeShape` asset, baked to 64 samples |
+| P6 S2 | Can Timeline's Curves view show channel names? | No | Names in the clip Inspector |
+| P6 L1 | Can a node's size be read? | Not from the public API | Estimated sizes in `ControlGraphLayout` |
+| P7 S5 | Can a node option be a dropdown filled from an asset? | No | Typed names, checked against an `XAS Reference` file |
+| P10 G1 | Does Graph Toolkit draw an editable list option? | Could not be checked from the command line | Lane sets as text, or from ports |
+| Inspector capture | Can the command line capture an Inspector? | It crashed the Editor (D3D12 fault) | Inspectors built from code and their fields read |
+
+### 18.12 Measured costs
+
+Numbers on record, to compare against after a change. Development
+machine, Editor.
+
+| What | Cost | Source |
+| --- | --- | --- |
+| XAS 2: 32 requests per frame | 15.4 µs | P7 §20.3 |
+| XAS 2 per request: Value 0.20, Since 0.06, Until 0.07, Rate 0.22, Envelope 0.40, Window 1.73, Approach 1.75 | µs | P7 §20.3 |
+| XAS 2 eight-bar window | 22 µs (budget revised to 30) | P7 §20.3 |
+| XAS 2 import, 6.18 MiB file | 298 to 340 ms first, 194 to 236 ms again | P7 §20.2 |
+| XAS 2 open, with and without checksums | 4.7 to 6.1 ms, 3.8 to 4.4 ms | P7 §20.3 |
+| XAS 2 decode of the widest stream | 9 to 27 ms (budget 30) | P7 §20.3 |
+| XAS 2 memory | 1.35 × the file with 32 requests bound, 2.0 × fully decoded | P7 §20.3 |
+| XAS 2 clip preview at 1200 px | 55 to 69 µs | P7 §20.3 |
+| Subset of a track | 8.3 % of the size (4.72 MB to 0.39 MB), load 70.2 to 5.8 ms | P8 §11.3 |
+| XAS 1 clip preview, dense peaks | about 0.26 ms (target 0.2) | P6 §14.3 |
+| `Evaluate`, Phase 9 display scenes | 0.027 to 0.121 ms (*8 Notes* highest), about 2 × spread between runs | P9 §17.4 |
+| `Evaluate`, Phase 9 physics scenes | 0.005 to 0.011 ms | P9 §17.4 |
+| Graph size with lanes | *7 Spectrum* 211 to 49 nodes, *5 Stems* 91 to 34, *8 Notes* 125 to 63 | P10 §16.4 |
+| Showcase: slowest scene load | 83 ms to the second frame | P10 §16.1 |
+| Showcase: view behind the music | 14 to 39 ms, no discontinuity | P10 §16.4 |
+| Showcase: longest view change | 1.07 s (target 1 s) | P10 §16.4 |
+
+Not measured: the Phase 5 budgets (120 Hz evaluation with up to 512
+operations, 4096 registers and 64 event ports; mixer cost per curve
+channel; memory per graph). See the [Backlog](Backlog.md), item 4.

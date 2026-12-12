@@ -2,7 +2,7 @@
 
 Implementation plan for deterministic, deformable branching geometry in the
 GPU procedural-geometry framework described in
-[Reactive Geometry overview](Overview.md).
+[Reactive Geometry overview](../Overview.md).
 
 | Item | Decision |
 | --- | --- |
@@ -18,7 +18,7 @@ GPU procedural-geometry framework described in
 
 ## Implementation status
 
-Implemented in `ReactiveGeometry/` after the [rework](Rework.md) (R0-R10).
+Implemented in `ReactiveGeometry/` after the [rework](Rework-AfterPhase6.md) (R0-R10).
 Where the code departs from the plan below, the code is authoritative:
 
 - **One path pipeline.** A branch tree is a parent-first `PathSetData`
@@ -38,12 +38,12 @@ Where the code departs from the plan below, the code is authoritative:
   It is closed and manifold, and every vertex binds to two samples of its
   own branch. Siblings too close in angle for their radius and length are
   rejected with a `GeometryGenerationException` rather than meshed badly
-  ([Rework §8](Rework.md#8-branch-mesh-ring-hull-construction)).
+  ([Rework §8](Rework-AfterPhase6.md#8-branch-mesh-ring-hull-construction)).
 - **Sibling placement.** Siblings spread symmetrically over
   `azimuthSpread`, and each node turns by the golden angle. Four children
   need at least 180 degrees of spread for every seed to mesh.
 - **Controls.** Every deformer exposes Control Signals slots (DoD #15); see
-  the slot table in the Control Signals [Manual §7](../ControlSignals/Manual.md#7-slots).
+  the slot table in the Control Signals [Manual §7](../../ControlSignals/Manual.md#7-slots).
 - **Not implemented:** §8.4 dynamic branch response is available through the
   dynamic path mode, but no branch-specific dynamic deformer exists.
   Simulation and path deformation do not run on the same geometry.
@@ -93,9 +93,9 @@ same deformation primitives.
 - Runtime CSG, per-frame remeshing or subdivision surfaces.
 - Physical collision, self-collision or full torsion/rod dynamics.
 - Particle networks, spatial grids, Voronoi and cyclic arbitrary graphs.
-- Audio mapping; [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md)
+- Audio mapping; [Control Signals Phase 1](../../ControlSignals/Done/Phase1-AudioTimelineControlSignals.md)
   supplies controls to the path deformers.
-- XR/provider interaction; [XR Interaction](../XRInteraction/Overview.md)
+- XR/provider interaction; [XR Interaction](../../XRInteraction/Overview.md)
   supplies spatial inputs and constraints.
 - A dedicated runtime control panel. Test scenes use component inspectors.
 - Per-frame GPU-to-CPU position, hierarchy or neighbour readback.
@@ -705,4 +705,4 @@ Phase 6 is complete when:
 14. no runtime branch update performs readback or topology rebuilding;
 15. audio remains an input to branch path controls through Control Signals
     Phase 1 (deformer control slots), while XR remains a planned input from
-    [XR Interaction](../XRInteraction/Overview.md).
+    [XR Interaction](../../XRInteraction/Overview.md).

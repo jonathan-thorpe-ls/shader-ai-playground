@@ -3,13 +3,13 @@
 ## Status
 
 Implementation plan for Control Signals Phase 6 in the
-[Control Signals Framework](Overview.md). Plan written 2026-12-06;
+[Control Signals Framework](../Overview.md). Plan written 2026-12-06;
 **M0-M6 implemented 2026-12-07** (not yet committed). Spike S2 failed, so
 the Curves view keeps V1 slot labels (§4.4). Results, measurements and
 deviations from this plan are in §14.
 
 Phase 6 was previously reserved for XR and interaction providers. That work
-moved to its own area, [XR Interaction](../XRInteraction/Overview.md), and
+moved to its own area, [XR Interaction](../../XRInteraction/Overview.md), and
 Phase 6 is now a consolidation phase focused on editor usability.
 
 Phase 5 delivered the typed graph, the source contract and the
@@ -79,7 +79,7 @@ after Phase 6.
 
 ### Out of scope
 
-- XR and interaction providers (see [XR Interaction](../XRInteraction/Overview.md)).
+- XR and interaction providers (see [XR Interaction](../../XRInteraction/Overview.md)).
 - Additive and override layers on `ControlCurveTrack`.
 - Curve previews inside Control Curve clips (later work).
 - Auto-layout inside the Graph Toolkit window for user-authored graphs.
@@ -498,7 +498,7 @@ editing, with the slot mapping shown in the Inspector and the clip tooltip.
 | §4.1: rest value as one typed field | One row per component, showing a curve field when a curve exists, or a rest value field plus **Add Curve** when not | Curves cannot be named in the Curves view (S2), so they are edited here |
 | §4.3: curves are needed for the Curves view to list a channel | The Curves view lists every slot anyway (S2). Flat curves are still created so that a new channel plays and keys at its rest value | — |
 | §6: values scaled by `gain` | The preview normalises each stream to the file's own min..max (dB for RMS and bands) and ignores clip gain | The preview shows the shape of the analysis itself, which is what authors place clips and curves against |
-| §5.4: progress bar for long scans | Not built. A scan reads the whole file once, when the asset is inspected and stale or on **Rescan** | Not needed at the current fixture sizes; see [FUTURE.md](FUTURE.md) |
+| §5.4: progress bar for long scans | Not built. A scan reads the whole file once, when the asset is inspected and stale or on **Rescan** | Not needed at the current fixture sizes; see [FUTURE.md](../Backlog.md) |
 
 ### 14.3 Measurements
 

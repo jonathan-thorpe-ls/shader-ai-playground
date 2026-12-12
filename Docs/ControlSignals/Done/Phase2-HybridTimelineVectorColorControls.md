@@ -3,7 +3,7 @@
 ## Status
 
 Implementation plan for Control Signals Phase 2 in the
-[Control Signals Framework](Overview.md).
+[Control Signals Framework](../Overview.md).
 
 Control Signals Phase 1 established provider-neutral control signals, XAS
 Timeline ingestion, Graph Toolkit compilation, and typed float/pulse
@@ -131,7 +131,7 @@ Control Signals Phase 2 does not:
 - add a runtime graph editor or runtime animation clip authoring;
 - redesign Timeline;
 - require procedural geometry or a particular renderer;
-- add spatial/XR interaction (see [XR Interaction](../XRInteraction/Overview.md)).
+- add spatial/XR interaction (see [XR Interaction](../../XRInteraction/Overview.md)).
 
 ## 4. Architecture
 
@@ -1353,5 +1353,5 @@ The Control Signals Phase 2 contracts should allow, but do not include:
 - graph live visualization;
 - automatic material or component reflection bindings;
 - dynamically generated C# fields or list-element binding paths;
-- XR/provider interaction (moved to [XR Interaction](../XRInteraction/Overview.md)).
+- XR/provider interaction (moved to [XR Interaction](../../XRInteraction/Overview.md)).
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// POC 0 C++ comparison kernels (Docs/Sound/Phase1-PipelineProbeAndSubtractiveSynth.md, M6).
+// POC 0 C++ comparison kernels (Docs/Sound/Done/Phase1-PipelineProbeAndSubtractiveSynth.md, M6).
 // Each kernel repeats, expression for expression, the C# code it is compared with:
 //   K1  PolyBlepOscillator (saw) into StateVariableFilter (low-pass), Sonosthesia.Sound.Dsp
 //       (Valimaki and Huovilainen 2007; Simper, SvfLinearTrapOptimised2).

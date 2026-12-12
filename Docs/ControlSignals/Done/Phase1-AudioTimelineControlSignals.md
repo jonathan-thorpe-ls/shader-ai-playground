@@ -3,7 +3,7 @@
 ## Status
 
 Implementation plan for Control Signals Phase 1 in the
-[Control Signals Framework](Overview.md).
+[Control Signals Framework](../Overview.md).
 
 Control Signals Phase 1 uses `.xas` files produced by
 `sonosthesia-audio analysis` as the initial audio source. It intentionally
@@ -85,7 +85,7 @@ Control Signals Phase 1 does not:
 - provide an arbitrary reflection-based property binding system;
 - create a runtime control panel or custom visual track;
 - implement XR, haptics, or interaction routing (now the
-  [XR Interaction](../XRInteraction/Overview.md) area);
+  [XR Interaction](../../XRInteraction/Overview.md) area);
 - replace the existing simulation, deformation, path, or branch APIs.
 
 ## 4. Architecture
@@ -157,7 +157,7 @@ The procedural geometry package depends only on `com.sonosthesia.signals` and
 implements control-slot adapters. XAS file details and Timeline types therefore
 cannot leak into graph execution or geometry consumers. Future live-audio
 providers, and the interaction providers planned in
-[XR Interaction](../XRInteraction/Overview.md), can use the same contracts without referencing
+[XR Interaction](../../XRInteraction/Overview.md), can use the same contracts without referencing
 XAS.
 
 ## 5. Package and assembly layout
@@ -999,5 +999,5 @@ The Control Signals Phase 1 contracts should allow, but do not include:
 - exact warmup for stateful filters after arbitrary scrubs;
 - runtime graph visualization and per-wire previews;
 - XR targets and mixed audio/interaction graphs (moved to
-  [XR Interaction](../XRInteraction/Overview.md));
+  [XR Interaction](../../XRInteraction/Overview.md));
 - custom Timeline clip/track visuals.

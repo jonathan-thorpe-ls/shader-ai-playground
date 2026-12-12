@@ -1,7 +1,7 @@
 # Phase 5 - Fundamental Path Deformation
 
 Implementation plan for path-based deformation in the GPU procedural-geometry
-framework described in [Reactive Geometry overview](Overview.md).
+framework described in [Reactive Geometry overview](../Overview.md).
 
 | Item | Decision |
 | --- | --- |
@@ -34,11 +34,11 @@ The Phase 5 vertical slice is implemented in `ReactiveGeometry/`:
   `Phase5/02_SpatialDeformerSources` functional test scenes;
 - EditMode invariant/lifecycle tests and a PlayMode renderer integration test.
 
-Since the [rework](Rework.md): the pipeline takes a path *set* (one tube or a
+Since the [rework](Rework-AfterPhase6.md): the pipeline takes a path *set* (one tube or a
 branch tree) with N-influence skin bindings; each deformer component wraps a
 plain C# operation with its own kernel, so tests run the shipping code; and
 every deformer exposes Control Signals slots
-([Manual §7](../ControlSignals/Manual.md#7-slots)). The host supplies the
+([Manual §7](../../ControlSignals/Manual.md#7-slots)). The host supplies the
 deformer clock (`PathDeformationTime`).
 
 The first implementation intentionally limits the vertex stage to bounded
@@ -86,9 +86,9 @@ paths must all use the same runtime path resource and deformation pipeline.
 
 ### 2.2 Explicitly out of scope
 
-- Audio analysis or mappings; [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md)
+- Audio analysis or mappings; [Control Signals Phase 1](../../ControlSignals/Done/Phase1-AudioTimelineControlSignals.md)
   consumes path controls.
-- XR/provider interaction; [Control Signals Phase 6](../ControlSignals/Overview.md#13-phase-roadmap)
+- XR/provider interaction; [Control Signals Phase 6](../../ControlSignals/Overview.md)
   supplies controls and constraints.
 - Branching junction deformation; Phase 6 generalises the resource to a
   graph-of-paths.

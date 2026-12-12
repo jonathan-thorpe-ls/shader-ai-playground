@@ -39,7 +39,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>
-    /// Builds a closed, manifold branch mesh from a branch plan (Rework.md section 8):
+    /// Builds a closed, manifold branch mesh from a branch plan (Docs/ReactiveGeometry/Done/Rework-AfterPhase6.md section 8):
     /// <list type="number">
     /// <item>each branch is swept as rings with a vertex count set by its radius;</item>
     /// <item>at a junction the parent's last ring and each child's first ring are cut back

@@ -3,7 +3,7 @@
 ## Status
 
 Implementation plan for Control Signals Phase 5 in the
-[Control Signals Framework](Overview.md).
+[Control Signals Framework](../Overview.md).
 
 **Implementation (2026-12-06, `dev`, uncommitted):** M1-M6 are implemented,
 and the project compiles. All EditMode suites pass:
@@ -32,7 +32,7 @@ Remaining work:
 Phases 1-4 proved the end-to-end path: provider frames, XAS Timeline
 playback, Graph Toolkit authoring compiled to an engine-free runtime graph,
 typed routing, frame aggregation, native curve authoring, and pulse
-envelopes. The [Phase 1-4 code review](Review.md) found that the main
+envelopes. The [Phase 1-4 code review](Review-Phases1-4.md) found that the main
 remaining problems come from the internal representations, not the pipeline:
 
 - one `ControlSignalType` enum mixes *when* a signal has a value
@@ -49,7 +49,7 @@ remaining problems come from the internal representations, not the pipeline:
 
 Phase 5 replaces the graph type system, operation model, source contract and
 Timeline curve authoring before XR work. XR interaction (now the
-[XR Interaction](../XRInteraction/Overview.md) area) needs vector and rotation events, which
+[XR Interaction](../../XRInteraction/Overview.md) area) needs vector and rotation events, which
 the current pulse model cannot carry. Phase 5 keeps
 the Phase 1 pipeline and package boundaries.
 
@@ -142,11 +142,11 @@ Deliver a control graph and source model in which:
   `Runtime/Rejected`, per-type slot interfaces and route gain/bias.
 - Spikes S1-S3 with recorded evidence.
 - Recreated Phase 1-4 test scenes and one new Phase 5 showcase scene.
-- Fixes for the [review](Review.md) findings, as listed in §14.
+- Fixes for the [review](Review-Phases1-4.md) findings, as listed in §14.
 
 ### Explicitly out of scope
 
-- XR providers and interaction volumes (moved to [XR Interaction](../XRInteraction/Overview.md)).
+- XR providers and interaction volumes (moved to [XR Interaction](../../XRInteraction/Overview.md)).
 - Live audio analysis.
 - Runtime graph authoring or runtime curve editing.
 - Additive or override clip layering on `ControlCurveTrack` (§19).
@@ -1216,5 +1216,5 @@ Control Signals Phase 5 is complete when:
 - `int`, `bool` and matrix value types.
 - Graph Toolkit live value inspection or wire highlighting.
 - XR and interaction providers on the §10 source contract, in
-  [XR Interaction](../XRInteraction/Overview.md).
+  [XR Interaction](../../XRInteraction/Overview.md).
 - Usability follow-ups in [Phase 6](Phase6-AuthoringUsability.md).

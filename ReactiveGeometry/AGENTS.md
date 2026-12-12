@@ -4,7 +4,12 @@ A Unity 6000.6 (URP) project. Most code lives in local packages under
 `Packages/com.sonosthesia.*`. This guide covers how to build and test from
 the command line and the rules for the **Control Signals** packages. For
 geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
-`../Docs/ReactiveGeometry/` first.
+`../Docs/ReactiveGeometry/Design.md` first.
+
+The rules for the documents under `../Docs/` (what goes in `Overview.md`,
+`Design.md`, `Demos.md`, `Backlog.md` and `Done/`, and what to update
+when a phase finishes) are in the repository guide, `../AGENTS.md`. They
+apply to every change made here.
 
 ## Read first
 
@@ -12,10 +17,12 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | --- | --- |
 | Architecture, data model, invariants, extension recipes | `../Docs/ControlSignals/Design.md` |
 | User-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
-| Current plan and status | `../Docs/ControlSignals/Phase6-AuthoringUsability.md` (implemented; results in §14). Phase 5 M7 is still open in `Phase5-TypedSignalGraphAndControlCurves.md`. `Phase7-XasV2ReaderAndTimeAwareSignals.md` is implemented (2026-12-10): its §20 holds the results, the deviations from the plan and what was not verified. `Phase8-XasSubsetFiles.md` is implemented (2026-12-11): reading subset files and writing selections from the graphs; results in its §11. `Phase9-XasTextConsumersAndDemos.md` is implemented (2026-12-11): text from XAS files, slots for text, light, materials and physics, three new XAS 2 requests (glide, span, label maps) and sixteen demo scenes on a local track; results, deviations and what was not verified in its §17. `Phase10-SignalLanesAndShowcaseScene.md` is implemented (2026-12-12): wires that carry several signals (lanes), route groups, a hierarchy in the Phase 9 scenes and a master scene that switches between them; results, deviations and what was not verified in its §16. Later XAS work is listed in `FUTURE.md` |
+| What is planned, what is still owed, and its priority | `../Docs/ControlSignals/Backlog.md`. No Control Signals phase is in progress; a phase plan in progress would be at the root of that folder as `PhaseN-Name.md` |
+| The demo scenes: how to build them, what each shows, how each was last checked | `../Docs/ControlSignals/Demos.md` |
+| Procedural geometry (`com.sonosthesia.procgeo`): architecture, scenes, open work | `../Docs/ReactiveGeometry/Design.md`, `Demos.md`, `Backlog.md` |
 | XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
 | Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Overview.md` (approach, format, tooling, the rules every phase follows), `Phase1.md` (what is built: its implementation log is the authority on the code), `Phase2.md` and `Phase3.md` (designs, not built), and `../Blender/README.md` |
-| Why things are the way they are | `../Docs/ControlSignals/Review.md`, `Overview.md`, earlier phase docs |
+| Why things are the way they are | `../Docs/ControlSignals/Design.md` §18 (decisions and their reasons). The plans and logs of the finished phases, with their results and what was not verified, are in `../Docs/ControlSignals/Done/` (`Phase1-...` to `Phase10-...`, `Review-Phases1-4.md`): a log that may be stale, never the description of the current state |
 
 ## Layout
 
@@ -40,7 +47,7 @@ geometry, simulation and rendering (`com.sonosthesia.procgeo`), read
 | `Assets/Tests/EditMode` | scene-check tests for the generated demo scenes |
 | `Assets/Tests/PlayMode` | Play Mode tests (`Sonosthesia.ControlSignals.PlayModeTests`): physics slots on the fixture, the Phase 9 scenes, the showcase, and the Phase 10 spikes (explicit) |
 | `Assets/TestScenes/ControlSignalsPhaseN` | generated; Control Signals demos. `ControlSignalsPhase9/Track` is git-ignored and holds the imported demo track. `ControlSignalsPhase10` holds the showcase master scene |
-| `Assets/TestScenes/Phase1..6` | **Reactive Geometry** demos: unrelated to Control Signals phase numbers; do not touch for signals work |
+| `Assets/TestScenes/Phase1..6` | **Reactive Geometry** demos (`../Docs/ReactiveGeometry/Demos.md`): unrelated to Control Signals phase numbers; saved by hand, with no builders and no scene tests; do not touch for signals work |
 | `Assets/TestScenes/ModelImporter`, `Assets/Models` | Model importer demo scenes (built by `Assets/Editor/ModelImporterDemoBuilder.cs`, `ModelImporterPathDemoBuilder.cs`, `ModelImporterGlowDemoBuilder.cs`, which also generates a Shader Graph through `ShaderGraphWriter.cs`, `ModelImporterClipDemoBuilder.cs`, `ModelImporterRegionDemoBuilder.cs` and `ModelImporterPerformanceDemoBuilder.cs`) and the `.rglb` models they use (built by `../Blender/build.py`; do not edit by hand) |
 
 ## Build and test (Unity CLI against a running Editor)
@@ -202,7 +209,10 @@ Breaking any of these is a bug even if tests pass.
   reimport.
 - **Docs:** update `Design.md` and `Manual.md` in the same change when
   behaviour, node names or slots change. Keep the node reference in
-  `Manual.md` §4 in sync with the `[Node(...)]` attributes.
+  `Manual.md` §4 in sync with the `[Node(...)]` attributes. When a scene
+  is added, changed or broken, update `Demos.md`; when work is finished
+  or deferred, update `Backlog.md`. `../AGENTS.md` has the full rules,
+  including what to do when a phase finishes.
 
 ## Graph Toolkit gotchas (building graphs from code)
 

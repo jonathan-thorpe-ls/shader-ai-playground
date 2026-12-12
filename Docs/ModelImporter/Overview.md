@@ -152,7 +152,7 @@ keep their numbers because the phase documents and the log refer to them.
 | G4 | `AttributeDescriptor` had no unit, range or producer | The file carries them; without a place to keep them the debug view needs a manual range | Done in M1: attribute metadata |
 | G5 | The mesh layout was fixed (position and normal; tangent and UV0), and the host assigned its own material | No per-vertex value reached a fragment shader, and an authored material was overwritten | Done in M3: channel streams (section 8.4); the host keeps an assigned material |
 | G6 | The only skin is the path-frame skin, and final normals were always recomputed from faces | Recomputing from faces is wasted work for a skin-only model | Skinned normals done in M6. A matrix-palette skin (section 8.2) is not built |
-| G7 | Simulation and path deformation exclude each other ([Rework R7](../ReactiveGeometry/Rework.md#9-implementation-plan-and-log)) | Skin plus secondary motion is the usual wish for imported characters and plants | **Open**, unscheduled |
+| G7 | Simulation and path deformation exclude each other ([Rework R7](../ReactiveGeometry/Done/Rework-AfterPhase6.md#9-implementation-plan-and-log)) | Skin plus secondary motion is the usual wish for imported characters and plants | **Open**, unscheduled |
 | G8 | The host Inspector's generator menu was a hard-coded list | A settings class in another assembly did not appear | Done in M0: `TypeCache` |
 | G9 | Generators and the manipulation pipeline shared one assembly | The importer could not reference one without the other | Done in M0 (section 7.1) |
 | G10 | Vertex deformers run only inside the path pipeline | A model without paths cannot be moved by a vertex deformer, only by the simulation or by regions | **Open.** A surface stage for every model is the groundwork of [Phase 2](Phase2.md) |
@@ -643,8 +643,7 @@ effect.
 3. **Textures** baked in Blender, for masks finer than the mesh.
 
 Channel sources, all writing into the same per-vertex channel buffers with
-an explicit blend rule, as [Overview section 8](../ReactiveGeometry/Overview.md#8-deformation-fields)
-already requires of fields:
+an explicit blend rule, as fields already do ([Reactive Geometry Design section 6.2](../ReactiveGeometry/Design.md#62-fields)):
 
 - **Vertex effects**: a kernel per vertex reading attributes, controls and
   the skinned pose. Registered and given control slots the way
@@ -744,7 +743,7 @@ Ideas noted while designing phase 1, and where each went.
 | **Curves as paths.** Dense or hand-drawn paths without an armature | [Phase 2](Phase2.md), track 2 |
 | **Shape keys as deformation bases.** Art-directed deformation alongside procedural fields | [Phase 2](Phase2.md), track 4 |
 | **Hand markup.** Face sets, seams, vertex groups as structure | [Phase 3](Phase3.md), track 5 |
-| **Curves as line geometry.** Hair, cables and wireframe drawn as lines need a line-backed resource, which [Rework section 10](../ReactiveGeometry/Rework.md#10-r9-evaluation-paths-as-line-topology-geometry) names as the trigger to revisit paths as line topology | Unscheduled. Phase 2 uses curves to drive surfaces, not to draw lines |
+| **Curves as line geometry.** Hair, cables and wireframe drawn as lines need a line-backed resource, which [Rework section 10](../ReactiveGeometry/Done/Rework-AfterPhase6.md#10-r9-evaluation-paths-as-line-topology-geometry) names as the trigger to revisit paths as line topology | Unscheduled. Phase 2 uses curves to drive surfaces, not to draw lines |
 | **Blender as a test oracle.** Reference values for graph distance and curvature to check the GPU operators against | Used by the tests of Phase 2, track 1 |
 | **Unity to Blender.** A small writer for the same profile would let procedural output (a branch tree) be opened in Blender, and gives the importer a round-trip test with no Blender in the loop | Unscheduled |
 | **Simulation on skinned models (G7).** | Unscheduled |

@@ -1,0 +1,221 @@
+# Sound Synthesis - Backlog
+
+Candidate work for the Sound section, highest priority first. When an
+item is taken up it moves into a phase plan and leaves this file; when a
+phase finishes, what it left open is added here.
+
+The order was proposed when the documents were restructured on
+2026-12-13, from the phase 1 log, the phase 2 plan and the research. The
+owner has not reviewed it: reorder freely.
+
+Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md),
+"P2" the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md),
+"Design" the [Design](Design.md).
+
+## Contents
+
+1. [Checks only the owner can make](#1-checks-only-the-owner-can-make)
+2. [Decisions to take](#2-decisions-to-take)
+3. [P1: in progress and next](#3-p1-in-progress-and-next)
+4. [P2: soon](#4-p2-soon)
+5. [P3: later](#5-p3-later)
+6. [P4: ideas](#6-p4-ideas)
+7. [Small fixes](#7-small-fixes)
+
+## 1. Checks only the owner can make
+
+Everything built so far was verified by machine. Nobody has listened to
+it or played it. **The first of these blocks the rest of phase 2**: the
+plan stops at play checkpoint 1 until the owner has played stage A,
+because what is reported about feel may change the later stages.
+
+### Play checkpoint 1 (phase 2, stage A)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 1 | **Play `SynthPlay.unity`** with the mouse, a touch screen, the computer keyboard and a MIDI keyboard | Knob feel; the envelope handles; the wheels; whether the knobs follow MIDI controllers and the keys light for MIDI notes; whether the scope, the meter and the lamps are useful with real sound; readability at 720p. On a touch screen: several fingers, and the same key twice | P2 §11, hand-over |
+| 2 | **Play `SynthWorldSpace.unity`** with the mouse | That the panels can be operated; whether the text can be read | P2 §11, hand-over |
+| 3 | **Use the Inspector** in Edit Mode and while playing | That it follows live values; one undo step per knob drag (not measured) | P2 §11, M8 |
+
+### Listening (phase 1)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 4 | Listen to `Probe.unity` for a minute | A steady tone with no clicks or drop-outs | P1 §8, M2 |
+| 5 | Listen to `SubtractiveSynth.unity` and play over it | No clicks on note starts, ends and steals; cutoff and resonance sweeps with no zipper noise and no blow-up | P1 §8, M10 |
+| 6 | Play from a MIDI keyboard: notes, bend, mod wheel | Whether the latency (22 to 39 ms before the output path) is acceptable by feel | P1 §8, M11 |
+| 7 | Listen to high saw notes with the filter open | Audible aliasing above note 72 | P1 §8, M12 |
+| 8 | Judge the ladder's level as resonance rises | Whether it needs gain compensation | P1 §10, M9 |
+| 9 | Measure total latency with a loopback recording at 256, 128 and 64 frames | The output path has never been measured | P1 §8, M4 |
+| 10 | Change the default output device during playback | That sound continues on the new device | P1 §8, M4 |
+
+## 2. Decisions to take
+
+| Decision | Context | From |
+| --- | --- | --- |
+| **Go ahead with stage B** of phase 2, after checkpoint 1 | The plan says stage B starts when the owner says so | P2 §8 |
+| Confirm the defaults of the phase 2 plan | The interface before engine work, presets as JSON, a flat dark theme, knobs moved by a vertical drag: proposed by the planner and not objected to | P2 §2 |
+| Target platforms and their order | Windows desktop first is assumed, standalone VR second. The Android module is not installed for 6000.7.0f1, which blocks stage F | Design §13.2 |
+| The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
+| Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule to leave `ReactiveGeometry` alone | Design §9.3, §13.2 |
+| What to do with `SampleScene.unity` | The unused template scene, and the only scene in the Build Settings | [Demos](Demos.md) |
+
+## 3. P1: in progress and next
+
+| # | Item | Note | From |
+| --- | --- | --- | --- |
+| 1 | **Finish phase 2.** Stage B: presets (JSON files, a preset bar, five factory patches). Stage C: a golden reference render, a stereo path, chorus, delay and reverb, on the panel. Stage D: note expressions, a modulation matrix of eight slots, macro knobs, the keyboard sending per-note X and Y. Stage E: unison of up to four voices per note. Stage F: a touch device build. Then the phase report | The plan is written and holds the design of each stage. Waits for check 1 and the first decision above | P2 §7, §8 |
+| 2 | **Builders for the demo scenes.** The five scenes were made by scripts run from a scratch folder that was not kept. Commit builders as menu items, as the other sections do, so a scene can be regenerated after a change | Without them the scenes rot quietly: no test opens them either | [Demos](Demos.md) |
+| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 281 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
+
+## 4. P2: soon
+
+What phase 1 measured and missed. Phase 2 deliberately left these, by
+the owner's choice to play first.
+
+| # | Item | Note | From |
+| --- | --- | --- | --- |
+| 4 | **Input latency.** Test the direct queue: a MIDI driver callback writing into a native single-producer, single-consumer ring that the real-time struct reads, skipping the main thread and the pipe. Stamp input when it arrives, not when it is polled. Revisit the margin of 1056 frames: live notes arrived as little as 32 frames early | The target is 20 ms to sound with under 3 ms of jitter; today 22 to 39 ms before the output path. Unity advises against crossing threads outside the pipe, so safety is part of the question | P1 §10; Design §7.4 |
+| 5 | **Late events after main-thread stalls.** A thirty-minute run had 108 and 1276 late events after stalls of up to 737 ms; an unfocused windowed Editor gives late events within seconds. Find the cause of the stalls | `ThirtyMinuteSequenceRun` asserts no late events and fails; it is explicit | P1 §10, M12; P2 §11, M2 |
+| 6 | **Aliasing in the top octaves.** -58 dB at note 84 and about -53 dB above, against a target of -60 dB. Options: a higher-order BLEP, minBLEP, oversampling | | P1 §10, M12 |
+| 7 | **Voice cost.** The ladder costs five times the state variable filter, and voices are scalar. Lay voices out in SIMD groups of four | Matters most on a standalone headset | P1 §10; Design §7.2 |
+| 8 | **Measure outside the headless Editor**: a windowed Editor under load, a player build, a Quest | Every number on record is from one configuration | P1 §10 |
+| 9 | **A limiter on the output.** The safety stage is a clamp | Needed before effects with feedback are played loud | Design §12 |
+| 10 | **A spare voice slot for steals**, so a note at full polyphony does not wait 5 ms for the fade | | P1 §10 |
+| 11 | **MIDI hot-plug.** Ports are opened at enable only | | P1 §10 |
+| 12 | **Notes held across an audio configuration reset** are lost | | P1 §10, M10 |
+| 13 | **Why MSVC beats Burst by 2.13 on the delay network**, when clang is at 1.11 | Accepted, not explained. Worth knowing before reverbs are written | P1 §10, M7 |
+
+## 5. P3: later
+
+Each is a phase of its own. The first three were proofs of concept 3 to
+5 in the original research.
+
+### Fine-grained control
+
+Does the engine deliver control that MIDI cannot? Phase 2, stage D
+builds per-note expression and the matrix. What remains:
+
+- per-voice parameters and continuous streams in the engine's API, used
+  from a script-driven source and a pointer or an XR hand shaping
+  several voices at once;
+- one instrument with no note model, for example a bowed or scraped
+  resonator whose excitation follows hand speed;
+- the synth's state (voice levels, envelope stages) published to the
+  scene.
+
+Done when: at least three parameters under continuous per-voice control
+on several voices at once; no zipper noise at 60 Hz control; events with
+time offsets land on the intended sample offline.
+
+### A wavetable instrument
+
+Can the engine carry a modern wavetable architecture? Wavetable import
+with mip levels, a morph position and warp modes; three wavetable
+oscillators and a modulation oscillator (ring, phase and position
+modulation); two filters with a serial-to-parallel blend; a feedback
+path; breakpoint envelopes with loop points.
+
+Done when: sweeps are free of audible aliasing and stepping; a set of
+self-made patches covers bass, lead, pad and motion sounds; there is a
+CPU figure per voice.
+
+### A graph-defined instrument
+
+Can instruments be described as data without losing the speed of
+hand-written ones? A compiled DSP graph format (an operation list over
+block buffers, in the manner of the Control Signals executor), a small
+operation set drawn from the primitives, and Graph Toolkit authoring.
+
+Done when: a graph-defined copy of the subtractive synth costs within a
+factor of 1.5 of the hand-written one and renders the same offline
+within tolerance.
+
+### The rest of the effects and hosts
+
+- From the original second proof of concept, left out of phase 2: a
+  shaper with anti-aliasing, a compressor, a plate reverb beside the
+  FDN.
+- An effect host: any effect primitive as an `IAudioEffect` component
+  beside an `AudioSource` (possible since Unity 6.7).
+- A root output host, for a global effect bus and for rendering voices
+  on several cores.
+- Multi-stage breakpoint envelopes; mono and legato modes; more
+  filters, noise colours and interpolators from the catalogue
+  (Design §8).
+
+### The Control Signals bridge
+
+Deferred by the owner. The design is in Design §9.3: a slot target that
+sets parameters and fires timed events, and a source that publishes the
+synth's state. It needs a decision on how two Unity projects on
+different Unity versions share the signals package.
+
+## 6. P4: ideas
+
+### Instruments modelled on known synthesizers
+
+"Modelled" means reproducing an architecture and its sonic range with
+original code, original wavetables and original presets. Product names
+stay out of shipped code, assets and interfaces. The summaries are from
+memory of the products' manuals and are to be checked against them when
+a study is planned.
+
+**MASSIVE (Native Instruments, 2007)**, after the wavetable instrument:
+
+| Block | What the engine needs |
+| --- | --- |
+| Three wavetable oscillators with position and an intensity control whose meaning depends on a mode (spectrum, bend, formant) | A wavetable oscillator with warp modes |
+| A modulation oscillator: ring, phase and position modulation, filter FM | Audio-rate modulation destinations |
+| A noise source and a feedback path from after the filters | Noise primitives; feedback per sample or per block |
+| Two multi-mode filters with a serial-to-parallel blend, including comb and aggressive nonlinear types | Dual filter routing; ladder, comb and nonlinear filters |
+| Two insert effects whose place in the signal path can be chosen | Flexible routing points |
+| Two master effects and an EQ | An effect chain |
+| Four envelopes; four slots that are LFO, pattern or step modulators | Breakpoint envelopes, step sequencers |
+| Eight macro controls; drag-and-drop routing with a sidechain modulator | A modulation matrix with a scaling source |
+
+**ABSYNTH (Native Instruments, from 2000)**, after the graph-defined
+instrument:
+
+| Block | What the engine needs |
+| --- | --- |
+| A semi-modular patch: three channels, each an oscillator followed by two module slots, then a master channel with three slots | A graph-defined instrument |
+| Oscillator modes: single, double, FM, ring modulation, fractalize, sync granular, sample, granular, audio input | Several generator primitives behind one slot |
+| Slot modules: filters, modulators (ring modulation, frequency shift), waveshapers | Primitives as graph operations |
+| Drawable waves and spectra, wave morphing | Wavetable tooling |
+| Envelopes with up to 68 breakpoints, looping, tempo sync and modulation per breakpoint | The breakpoint envelope, fully featured |
+| Effects: Pipe, Multicomb, Multitap, Echoes, Resonators, Aetherizer | Waveguide, comb-bank, resonator and granular processors |
+| Microtuning; surround output | Tuning tables; multichannel generators |
+
+### Other directions
+
+- The unusual processors of Design §8.7: spectral processing, granular
+  clouds, resonator banks, waveguide effects, a vocoder, physical
+  models, feedback networks. Each needs a design note first.
+- Scriptable Audio Mixer effects, when Unity ships them.
+- Timeline clips that carry events and parameter curves, with
+  deterministic scrubbing.
+- A patch editor beyond the panel.
+- An offline bounce of a performance to a file.
+- Physical models driven by Reactive Geometry's simulation state;
+  scanned and wave-terrain synthesis driven by its geometry.
+- XR interaction with a headset: the world-space panel exists, the
+  input does not.
+- MPE and MIDI 2.0 per-note controllers mapped onto per-voice
+  parameters.
+- A GPL extension package (`com.sonosthesia.sound.gpl`), created when
+  the first port of GPL code is wanted.
+
+## 7. Small fixes
+
+| Item | From |
+| --- | --- |
+| The comment on `SynthStamp` says Stopwatch ticks; the code uses `ProfilerUnsafeUtility.Timestamp` | Code |
+| `MonitoredSequenceAllocatesNothingOnTheAudioThread` does not assert that no event was late | P2 §11, M6 |
+| `LiveSequenceEqualsOfflineRender` failed once in a full run, with 6 late events | P2 §11, M6 |
+| The keyboard row of the panel has no maximum height | P2 §11, M7 |
+| Run-time text stopped drawing after a long Editor session; a restart fixed it | P2 §11, M8 |
+| The up event of the second touch was reported at the first touch's position, in the touch probe | P2 §11, M1 |
+| `Native/build.bat` hard-codes the path of Visual Studio 2026 Community | Code |
+| The output device's period was never read | P1 §10, M4 |
+| The phase 2 plan, §7.2, says `SetParameter` writes the patch only outside Play Mode; it writes in both | P2 §11, M2 |

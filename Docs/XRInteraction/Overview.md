@@ -8,7 +8,7 @@ This area was split out of the
 [Control Signals Framework](../ControlSignals/Overview.md) on 2026-12-06.
 Until then it was planned as Control Signals Phase 6; that phase number now
 belongs to
-[Control Signals Phase 6 — Authoring Usability](../ControlSignals/Phase6-AuthoringUsability.md).
+[Control Signals Phase 6 — Authoring Usability](../ControlSignals/Done/Phase6-AuthoringUsability.md).
 XR Interaction phases are numbered independently.
 
 Control Signals owns signal acquisition, Timeline authoring, graph

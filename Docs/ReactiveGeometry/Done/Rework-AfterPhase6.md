@@ -1,6 +1,6 @@
 # Reactive Geometry - Review and Rework Proposals
 
-Review of Phases 1-6 of the [Reactive Geometry overview](Overview.md) against
+Review of Phases 1-6 of the [Reactive Geometry overview](../Overview.md) against
 the code in `ReactiveGeometry/Packages/com.sonosthesia.procgeo`, written on
 2026-12-07 while Phase 6 was unfinished.
 
@@ -59,19 +59,19 @@ delivers. It describes "Phase 5-compatible" packed resources, but there is no
 The Overview describes one flow: generator, attributes, controls,
 simulation or deformation, render. The code has three separate paths:
 
-- [`ProceduralMeshRenderer.Update`](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralMeshRenderer.cs)
+- [`ProceduralMeshRenderer.Update`](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralMeshRenderer.cs)
   takes the path pipeline for tube geometry and returns early, so simulation,
   fields and Phase 4 deformation sources never run on tubes.
 - The generator is chosen by a hard-coded `GeneratorKind` enum, so branches
   needed a second host,
-  [`ProceduralBranchRenderer`](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralBranchRenderer.cs).
+  [`ProceduralBranchRenderer`](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralBranchRenderer.cs).
   Its generate, validate, readback and material code is copied from the first
   host.
 - Each pipeline allocates its own base and final position buffers
   (`PathDeformationBuffers`, `BranchPathDeformationBuffers`). Meanwhile every
   `GeometryResource` always allocates the full simulation ping-pong state
   through `LiveStateBuffers`
-  ([GeometryResource.cs](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Core/GeometryResource.cs)), even for
+  ([GeometryResource.cs](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Core/GeometryResource.cs)), even for
   path-only geometry that never simulates.
 
 ### 3.2 Deformers depend on pipeline internals
@@ -79,7 +79,7 @@ simulation or deformation, render. The code has three separate paths:
 A deformer looks up a kernel inside the pipeline's compute shader by name,
 every frame, and binds the pipeline's buffers by their string names (for
 example
-[`BranchTurbulenceDeformer.Record`](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/Authoring/BranchTurbulenceDeformer.cs)).
+[`BranchTurbulenceDeformer.Record`](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/Authoring/BranchTurbulenceDeformer.cs)).
 Adding a deformer therefore means editing the pipeline's shader, and porting
 a deformer from paths to branches means rewriting it.
 
@@ -109,16 +109,16 @@ frame:
 - deformers call `FindKernel` and use string property names.
 
 Separately, `BuildPathFrames` in
-[PathDeformation.compute](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/PathDeformation.compute)
+[PathDeformation.compute](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/PathDeformation.compute)
 runs on a single GPU thread (`numthreads(1,1,1)`) over the whole path. This
 is fine at current sizes but does not scale.
 
 ## 4. Likely correctness problems in Phase 6
 
 All references are to
-[BranchGeometryGenerator.cs](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.Generators/Branches/BranchGeometryGenerator.cs)
+[BranchGeometryGenerator.cs](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.Generators/Branches/BranchGeometryGenerator.cs)
 and
-[BranchPathDeformation.compute](../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/BranchPathDeformation.compute).
+[BranchPathDeformation.compute](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/BranchPathDeformation.compute).
 
 1. **Smooth-min makes branches thicker than planned.** `EvaluateDistance`
    folds every segment into a running smooth-min, including neighbouring
@@ -245,13 +245,13 @@ throws for resources without mesh backing. P1 is a step in this direction.
 
 ## 6. Documentation fixes
 
-- [Overview §15](Overview.md#15-phase-roadmap) marks only Phase 1 complete;
+- [Overview §15](../Overview.md) marks only Phase 1 complete;
   Phases 2 and 4 have no status section.
 - [Phase 3](Phase3-FieldsOperatorsDebugging.md) refers to a "Phase 11" that
   does not exist.
 - [Phase 6](Phase6-BranchingGraphs.md) §2.2 and DoD #15 send XR to Control
   Signals Phase 6, which is now Authoring Usability; XR has moved to
-  [XR Interaction](../XRInteraction/Overview.md).
+  [XR Interaction](../../XRInteraction/Overview.md).
 - Phase 6's status section and §11 should list where the code departs from
   the plan instead of describing the plan as done.
 

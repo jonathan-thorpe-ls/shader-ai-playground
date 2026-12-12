@@ -3,7 +3,7 @@
 ## Status
 
 Plan for Control Signals Phase 9 in the
-[Control Signals Framework](Overview.md). Written 2026-12-11.
+[Control Signals Framework](../Overview.md). Written 2026-12-11.
 **Implemented** on 2026-12-11, uncommitted on `dev`: M0 to M7. Section 17
 has the results, the deviations from this plan and what was not
 verified. The plan text above §17 is left as written.
@@ -48,7 +48,7 @@ This phase closes gaps 1 and 3 and leaves gap 2 alone:
    drives forces, pulses, wind, gravity and particles (seven scenes).
 
 Not in this phase: preset nodes with dropdowns (gap 2, now in
-[FUTURE.md](FUTURE.md) §2), a text type in the graph, word-by-word lyrics,
+[FUTURE.md](../Backlog.md) §2), a text type in the graph, word-by-word lyrics,
 and anything in §12.
 
 ## 2. What exists and what this phase adds
@@ -748,7 +748,7 @@ into §17 before the milestone that depends on it starts.
 
 ## 12. Out of scope
 
-- Preset nodes with dropdowns (gap 2): [FUTURE.md](FUTURE.md) §2.
+- Preset nodes with dropdowns (gap 2): [FUTURE.md](../Backlog.md) §2.
 - A text type in the graph; text as a route.
 - Word-by-word lyrics (`vocals.words` highlighting inside a line).
 - Wide values as a texture or buffer (`FUTURE.md` §1).

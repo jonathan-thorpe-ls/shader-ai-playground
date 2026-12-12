@@ -10,7 +10,7 @@ namespace Sonosthesia.ProcGeo.Tests
 {
     /// <summary>
     /// Phase 6 M7: measures each supported branch preset and fails when a published
-    /// budget is exceeded. Budgets are in Docs/ReactiveGeometry/Phase6-BranchingGraphs.md.
+    /// budget is exceeded. Budgets are in Docs/ReactiveGeometry/Design.md (section 13).
     /// </summary>
     public sealed class BranchPerformanceTests
     {

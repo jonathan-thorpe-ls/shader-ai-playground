@@ -2,7 +2,7 @@ namespace Sonosthesia.ProcGeo
 {
     /// <summary>
     /// Supported branch tree sizes. Budgets and measurements for each are published in
-    /// Docs/ReactiveGeometry/Phase6-BranchingGraphs.md (M7) and enforced by
+    /// Docs/ReactiveGeometry/Design.md (section 13) and enforced by
     /// <c>BranchPerformanceTests</c>.
     /// </summary>
     public static class BranchTreePresets

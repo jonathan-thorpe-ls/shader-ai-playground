@@ -12,7 +12,7 @@ summary at the top of §10.**
 
 This document is written for the agent, or agents, who will do the
 implementation. It is meant to be enough on its own to start work. The
-reasons behind the choices are in [Overview.md](Overview.md); read its
+reasons behind the choices are in [Overview.md](../Design.md); read its
 §4 (Unity audio pipeline), §6.1 (licence) and §7 (architecture) before
 writing code. Where this document and the Overview disagree, this
 document wins for phase 1, and the disagreement should be reported in the

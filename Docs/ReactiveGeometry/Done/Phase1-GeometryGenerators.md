@@ -1,7 +1,7 @@
 # Phase 1 — GPU Geometry Generators, Metadata and Visualisation
 
 Implementation plan for Reactive Geometry Phase 1 in the
-[Reactive Geometry Framework](Overview.md), informed by [Docs/Stubs](../Stubs/).
+[Reactive Geometry Framework](../Overview.md), informed by [Docs/Stubs](../../Stubs/).
 
 | Item | Decision |
 | --- | --- |

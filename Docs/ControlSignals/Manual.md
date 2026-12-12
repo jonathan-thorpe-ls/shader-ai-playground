@@ -2,7 +2,8 @@
 
 How to drive scene objects from audio analysis, Timeline curves and code
 with Control Signals. This manual is for Unity users authoring scenes; for
-internals and extension, see [Design](Design.md).
+internals and extension, see [Design](Design.md); for the demo scenes,
+see [Demos](Demos.md).
 
 ## Contents
 
@@ -1035,114 +1036,17 @@ target.SetClock(ControlClock.Game);
 
 ## 10. Demo scenes
 
-Each builder creates its assets and scene under
-`Assets/TestScenes/ControlSignalsPhaseN/`. Run it from the menu
-*Sonosthesia > Control Signals > Phase N*:
+The demo scenes are described in [Demos](Demos.md): what each one
+shows, what it needs, how to build it, and which are current.
 
-| Menu item | Scene | Shows |
-| --- | --- | --- |
-| Phase 1 / Create XAS Procedural Mesh Demo | `XasProceduralMesh` | RMS and Lows drive a procedural mesh; each audio peak fires an impulse |
-| Phase 2 / Create Hybrid Typed Controls Demo | `HybridTypedControls` | XAS plus two overlapping curve clips drive Vector2, Vector3 and Color outputs |
-| Phase 3 / Create Curve Cube Heights Demo | `CurveCubeHeights` | four named curves (one overlapping accent clip) drive cube heights; *Control Inputs* drives a fifth cube from the Inspector |
-| Phase 4 / Create Pulse Envelope Demo | `PulseEnvelopeCube` | peaks → envelopes with Max vs Add overlap, a magnitude payload, and an RMS threshold crossing |
-| Phase 5 / Create Typed Events Showcase | `TypedEventsShowcase` | blended rotation curves, Vector3 events (use the *Trigger 'showcase.nudge'* button on Control Inputs), RMS crossings through a palette, a blinking clock, and peaks dispatched round-robin across four cubes |
-| Phase 7 / Create XAS Time-Aware Signals Demo | `XasTimeAwareSignals` | an XAS version 2 file: section colours that blend into the next section two bars early, a kick envelope that peaks on the hit, a four-bar build into each drop, and sixteenth notes strobing in the peak sections only. Scrub the Timeline: every cube but the strobe shows the same as when playing |
-
-Running a builder again regenerates the scene and its assets, overwriting
-any edits. The builders lay out their graphs automatically, so nodes never
-overlap and wires never run behind nodes.
-
-### Phase 9: text, consumers and a real track
-
-The Phase 9 scenes are under *Sonosthesia > Control Signals > Phase 9*,
-in `Assets/TestScenes/ControlSignalsPhase9/Display` and `.../Physics`.
-Each has a title, a caption that says what drives what, and a label
-beside each element naming its signal. *Create All* builds every scene
-it can.
-
-**Import a track first.** Only *0 Fixture Showcase* plays the committed
-conformance fixture. The others play a real track, which is never
-committed:
-
-- *Import Demo Track (Anubis)* copies `Anubis/Anubis.xas` and
-  `Anubis.mp3` from the music folder: `XAS2_MEASUREMENT_FOLDER` when it
-  is set, otherwise `music/` beside the repository.
-- *Import Demo Track...* asks for any XAS version 2 analysis and takes
-  the audio file of the same name beside it (mp3, wav or ogg).
-
-Either way the files land in `ControlSignalsPhase9/Track` (ignored by
-git) as `DemoTrack.xas` and `DemoTrack.<ext>`, with fixed GUIDs. The
-scenes and the shared Timeline (`ControlSignalsPhase9/DemoTimeline.playable`)
-then find them whichever track was imported. After importing another
-track, run *Create All* again: a builder leaves out each element whose
-signal the track lacks and says so in the Console, so a scene never asks
-the file for something it does not have.
-
-| Menu item | Shows |
-| --- | --- |
-| Display / 0 Fixture Showcase | On the fixture: section, chord and title text from the file; bar, beat and bass note through Text Value; glides between sections and chords; roles through a label map; eight spectrum bars; the timbre point; the kick light |
-| Display / 1 Structure | Sections, roles, phrases, drops and builds; the section colour glides over two bars; the drop column rises over four |
-| Display / 2 Musical Time | Bars, beats and tempo: an arm that swings once per two beats, a hand that turns once per bar, a lamp per beat of the bar. The sixteenth ticker uses an envelope with memory, so it is exact only when played |
-| Display / 3 Harmony | Twelve chroma spheres on the circle of fifths, a pointer at `harmony.fifths`, the key and chord names, the chord as a hue that glides the short way round |
-| Display / 4 Mood and Direction | Valence and arousal as a point and where it will be four bars on; tension; accents by level; the climax approaching |
-| Display / 5 Stems and Layers | One column per stem: loudness, grey when silent, brightness, onsets, the number of layers playing |
-| Display / 6 Drums | A pad per drum class, punched by its hits and scaled by velocity, with its count; the pattern, feel and fills; density and rates |
-| Display / 7 Spectrum | The spectrum in 24 bars and in 8 groups (one XAS Elements each, its elements as lanes); the seven bands; onsets by band; readouts; the loudness of the past and the coming bar |
-| Display / 8 Notes | Bass and lead lanes: pitch as height and hue, note names, the pitch class on twelve keys, voicing, note rate |
-| Physics / 1 Kick Shockwave | Kicks throw a pile of 60 bodies from below, snares lift it, the strongest accents blow it apart |
-| Physics / 2 Wind | Loudness, noisiness and accents as a Wind Zone, turned by the chord; the same wind on particles, cloth flags and hanging bodies |
-| Physics / 3 Gravity and Structure | Gravity weakens as a drop approaches and in breaks; the drop slams the bodies down |
-| Physics / 4 Attractor | The bass pulls a swarm of 80 bodies in, arousal spins it, each chord pushes it out; the centre follows the timbre |
-| Physics / 5 Particle Fountains | A fountain per drum class bursts on its hits; an ambient fountain follows the onset rate and the chord; the balance blows them sideways |
-| Physics / 6 Springs | A body per stem on a spring, pulled by its loudness and kicked by its onsets; a rope plucked by the lead's notes, high at one end and low at the other |
-| Physics / 7 ProcGeo Membrane | The Phase 1 membrane on the track: kicks strike it, snares pulse its field, arousal stiffens it, section intensity damps it |
-
-The display scenes scrub in Edit Mode and show the same picture as when
-playing, except where a caption names a node with memory. The physics
-scenes move only in Play Mode (§8).
-
-**Hierarchy.** Since Phase 10 each scene has one root, named after the
-scene, with three groups:
-
-- *Stage*: the camera (with the scene's Audio Listener), the light, the
-  floor, the title and the caption;
-- *Playback*: the Control Signal Target and the Timeline;
-- *Content*: one group per family of elements (*Spectrum*, *Stems*,
-  *Drums*, ...). A row of elements driven by one lane pattern has a
-  group of its own (*Bars*, *Lamps*, ...) that a route group targets,
-  and a family's static labels go in its *Labels*.
-
-Groups sit at the origin, so nothing moves in the world. The graphs use
-lanes wherever a row repeats one chain (§3.7), and the targets use
-route groups for every such row (§6.4).
-
-**Showcase View.** The root holds a *Showcase View*. Played on its own,
-a scene starts its director from the view (the director does not play on
-awake) and behaves as before. Loaded by the showcase below, the view
-hands its camera and sound to the showcase and follows its music.
-
-### Phase 10: the showcase
-
-*Phase 10 > Create Showcase Scene* writes
-`Assets/TestScenes/ControlSignalsPhase10/Showcase.unity`, a master
-scene that plays the demo track's music once, looping, and shows the
-fifteen track scenes one at a time (not *0 Fixture Showcase*, which
-plays another file). Import the demo track and run *Phase 9 > Create
-All* first.
-
-- **Panel** at the bottom: a list of the views (*Display · Structure*,
-  ...), *Previous* and *Next* (also the left and right arrow keys), and
-  the music's time.
-- **Changing view** fades to the background colour, unloads the old
-  scene, loads the new one, and fades back, in about a second (the fades
-  take 0.25 s out and 0.35 s in). The music never stops; the new view
-  starts at the music's time and follows it.
-- One view is loaded at a time, so the physics scenes never share the
-  world's gravity or wind.
-
-*Add Showcase Scenes To Build Settings* adds the master scene and its
-views to the Build Settings, for a player build (not verified). In the
-Editor nothing needs to be in the Build Settings.
+In short: each builder is a menu item under *Sonosthesia > Control
+Signals > Phase N* and writes its scene and assets to
+`Assets/TestScenes/ControlSignalsPhaseN/`. Running a builder again
+regenerates the scene and overwrites any edit made by hand. The Phase 9
+scenes other than *0 Fixture Showcase* play a real track, which must be
+imported first with *Phase 9 > Import Demo Track (Anubis)* or *Import
+Demo Track...*; then run *Phase 9 > Create All* and *Phase 10 > Create
+Showcase Scene*.
 
 ## 11. Troubleshooting
 

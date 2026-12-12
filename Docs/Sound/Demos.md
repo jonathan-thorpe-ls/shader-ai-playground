@@ -1,0 +1,209 @@
+# Sound Synthesis - Demos
+
+The scenes of the `SoundSynthesis` project: what each one shows, how to
+play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
+For how the synth works, see [Design](Design.md) §2.
+
+**Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
+Captured on screen on 2026-12-12 (stage A of phase 2); live audio tests
+last passed that day. Nobody has yet listened to or played these scenes:
+those checks are the owner's ([Backlog](Backlog.md) §1). The scenes were
+not opened again when this page was written on 2026-12-13.
+
+## Contents
+
+1. [Before you open a scene](#1-before-you-open-a-scene)
+2. [All scenes](#2-all-scenes)
+3. [SynthPlay](#3-synthplay)
+4. [SynthWorldSpace](#4-synthworldspace)
+5. [ControlGallery](#5-controlgallery)
+6. [SubtractiveSynth](#6-subtractivesynth)
+7. [Probe](#7-probe)
+8. [The Inspector](#8-the-inspector)
+9. [Tests that keep the scenes working](#9-tests-that-keep-the-scenes-working)
+10. [Keeping this page current](#10-keeping-this-page-current)
+
+## 1. Before you open a scene
+
+- **Unity 6000.7.0f1.** The scriptable audio API and the Panel Renderer
+  need it.
+- **Play Mode.** Nothing sounds in Edit Mode.
+- **A windowed Editor.** A headless Editor drops most text glyphs.
+- **Turn the volume down first.** The master gain starts at -12 dB and
+  the output is clamped, but nobody has listened yet.
+- **A MIDI device is optional.** Every scene with the synth opens all
+  MIDI input ports when it starts; having none is not an error. A device
+  plugged in after the scene starts is not seen.
+- **Keep the Editor focused** while playing. Unfocused, the main thread
+  stalls and notes arrive late.
+- The project's audio settings (48 kHz, 256-frame buffer, Enhanced
+  foundation) are already set; do not change them for a demo.
+
+## 2. All scenes
+
+Status values: **Current** (works and shows the present state),
+**Obsolete** (broken or replaced: the row says what to open instead),
+**Not a demo**.
+
+| Scene | Shows | Play it with | Made in | Status |
+| --- | --- | --- | --- | --- |
+| `SynthPlay.unity` | The synth with its full panel on screen | Mouse or touch, computer keyboard, MIDI | Phase 2, M7 | Current. **The main demo** |
+| `SynthWorldSpace.unity` | The same synth with two panels in a 3D scene | Mouse on the panels, computer keyboard, MIDI | Phase 2, M8 | Current |
+| `ControlGallery.unity` | Every UI control in each of its states; no sound | Mouse | Phase 2, M3 to M6 | Current |
+| `SubtractiveSynth.unity` | The synth with no panel, playing a built-in sequence | Computer keyboard and MIDI, over the sequence | Phase 1, M10 | Current. For playing, open `SynthPlay` instead; this scene is kept for its sequence |
+| `Probe.unity` | The smallest possible generator: a 440 Hz sine | Two fields in the Inspector | Phase 1, M2 | Current. A measurement rig, not the synth |
+| `SampleScene.unity` | Nothing: the URP template scene | | Project creation | Not a demo. It is the only scene in the Build Settings; a candidate for removal, on the owner's word |
+
+**None of these scenes can be rebuilt from the repository.** They were
+made by scripts run from a scratch folder, which was not kept; there is
+no builder or menu item. A change that breaks a scene has to be repaired
+by hand. Committing builders is in the [Backlog](Backlog.md).
+
+## 3. SynthPlay
+
+![The SynthPlay scene in Play Mode, with two notes held](Images/phase2-synthplay.png)
+
+The synth with its panel filling the screen. Open this one first.
+
+**What is on the panel**
+
+- A header: the patch name, eight voice lamps, a scope and a level
+  meter.
+- Sections for the oscillators, the filter, the LFO, performance and
+  output.
+- Two envelope graphs, amplitude and filter, with handles to drag and
+  readouts.
+- A pitch wheel and a mod wheel.
+- A keyboard of four octaves from C2, with octave buttons.
+
+**How to play**
+
+| Input | How |
+| --- | --- |
+| On-screen keyboard | Click or touch a key. The height of the press on the key sets the velocity. Every press is its own note, so the same key can sound twice |
+| Computer keyboard | The Z row plays from note 48, the Q row an octave above |
+| MIDI | Notes, pitch bend, CC 1 (LFO pitch depth), CC 7 (volume, capped at -12 dB), CC 74 (cutoff), CC 123 (all notes off). The on-screen keys light for MIDI notes and the knobs follow MIDI controllers |
+| Knobs | Drag up and down. Shift for fine steps, double-click for the default, the mouse wheel and the arrow keys also work |
+
+**Things to notice**
+
+- The voice lamps show which of the eight voices are playing, released
+  or being stolen. Play nine notes to see a steal.
+- Switch the filter between the state variable filter and the ladder,
+  and raise the resonance: the ladder gets quieter (a known limit).
+- Dragging across a key draws a marker line. It does not yet change the
+  sound: per-note expression is stage D of phase 2.
+
+**Limits.** Laid out for 1920 × 1080; text is small at 720p. The patch
+name is fixed at "Init": there are no presets yet.
+
+Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
+`KeyboardSynthInput`, `MidiSynthInput`) and `Synth Panel` (a
+`PanelRenderer` with the package's UXML, and `SubtractiveSynthPanel`).
+
+## 4. SynthWorldSpace
+
+![The SynthWorldSpace scene, with three keys lit](Images/phase2-worldspace.png)
+
+The same synth, with its interface as two panels standing in a 3D
+scene: an upright parameter panel (1.92 m × 0.70 m) and a keyboard panel
+tilted at 55 degrees.
+
+It shows that the panel is not tied to the screen: both panels are the
+same UXML and the same binding as in `SynthPlay`, with the keyboard
+split into a document of its own.
+
+**How to play.** Use the mouse on the panels, or the computer keyboard
+or MIDI as in `SynthPlay`.
+
+**Limits.** This is not an XR scene: there is no headset rig and no hand
+or controller input. Text is small at the camera's distance. The world
+panels are not drawn in the Game view in Edit Mode. Only one synthetic
+click was tested on them.
+
+## 5. ControlGallery
+
+![The ControlGallery scene](Images/phase2-gallery.png)
+
+Every control of `Sonosthesia.Sound.UI` in its states, with no audio:
+knobs in five states; the themed slider, toggle, choice and dropdown; a
+keyboard at rest with its wheels; a keyboard holding four note instances
+and two external notes; three envelope shapes; a scope, two meters (one
+clipped) and eight voice lamps, fed a made-up signal.
+
+Open it when changing a control or the theme: it is where a visual
+regression shows first. The controls respond to the mouse.
+
+It is driven by `Assets/UI/Gallery/ControlGallery.cs` with
+`ControlGallery.uxml` and `.uss`.
+
+## 6. SubtractiveSynth
+
+The synth as phase 1 left it, with no panel in the scene. One object
+carries the generator and three inputs. A looped sequence of four
+seconds plays by itself: a bass line, two chords, an arpeggio, a cluster
+of five notes that forces a voice steal, changes of cutoff and
+resonance, and a brief switch to the ladder filter.
+
+Play over it with the computer keyboard or MIDI. Select the object to
+shape the sound in the Inspector ([§8](#8-the-inspector)).
+
+It is kept because the sequence exercises everything phase 1 built in
+four seconds, and because the phase 1 listening checks name this scene:
+no clicks on note starts, ends and steals, and sweeps without zipper
+noise.
+
+## 7. Probe
+
+`ProbeGenerator` on an `AudioSource` plays a steady 440 Hz sine at
+-12 dB. Nothing is drawn. `frequency` and `gainDb` can be changed in the
+Inspector while it plays.
+
+It is the minimal example of Unity's scriptable generator API, and the
+rig that phase 1 used to measure the pipeline (block sizes, message
+delay, allocation). The measurements themselves are run by tests, not by
+opening the scene. The code is in `Assets/Probe` and is not part of the
+engine.
+
+## 8. The Inspector
+
+![The generator's Inspector in Play Mode](Images/phase2-inspector.png)
+
+Not a scene, but a third way to see the same panel. Select the object
+with the `SubtractiveSynthGenerator` in any scene: its Inspector is the
+synth panel without the keyboard. In Edit Mode it edits the stored
+patch, with undo. In Play Mode it shows and changes the live values, and
+the lamps, scope and meter run.
+
+## 9. Tests that keep the scenes working
+
+Run from `SoundSynthesis/` with the Unity command line, as the
+[phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) §10 and
+the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11
+describe ("commands that worked").
+
+| Assembly | Count after stage A | What it covers |
+| --- | --- | --- |
+| `Sonosthesia.Sound.Tests` | 185 | Primitives and the engine, offline |
+| `Sonosthesia.Sound.PlayTests` | 17 | The live generator: live equal to offline, no allocation on the audio thread, the monitor. They enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
+| `Sonosthesia.Sound.UI.Tests` | 45 | The controls' models, the binding, the assembly boundaries |
+| `Sonosthesia.Sound.Midi.Tests` | 19 | The MIDI parser and mapper |
+| `Sonosthesia.Sound.Probe.Tests` | 15 | The probe and the comparison kernels (ignored when the native DLLs are absent) |
+
+**No test opens any of these scenes.** The tests cover the code the
+scenes use; whether a scene still loads, lays out and plays is checked
+by opening it. Scene tests are in the [Backlog](Backlog.md).
+
+## 10. Keeping this page current
+
+When a phase or a stage changes the synth, the controls or the panel:
+
+1. open each current scene in a windowed Editor, enter Play Mode, and
+   check that it draws, sounds and responds;
+2. take new captures into `Images/` when the picture has changed;
+3. add new scenes here, and update the sections of the scenes that
+   changed (stage B will add a preset bar, stage C effects, and so on);
+4. if a scene no longer works or a new scene replaces it, set its status
+   to **Obsolete** in §2 with the reason and what to open instead. Do
+   not delete it without the owner's word;
+5. update the date at the top of this page.

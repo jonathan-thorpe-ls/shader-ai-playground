@@ -3,12 +3,12 @@
 ## Status
 
 Design and plan for Control Signals Phase 7 in the
-[Control Signals Framework](Overview.md). Written 2026-12-09.
+[Control Signals Framework](../Overview.md). Written 2026-12-09.
 **Implemented 2026-12-10 (M0 to M7).** Section 20 holds the results: spike
 outcomes, measurements, deviations from this plan and what was not
 verified. Sections 1 to 19 are the plan as it was written; where section 20
 differs, section 20 describes what was built. For the system as it is, read
-[Design](Design.md) §12.1 and [Manual](Manual.md) §4 and §5.2.
+[Design](../Design.md) §12.1 and [Manual](../Manual.md) §4 and §5.2.
 
 The decisions of section 21 were not confirmed before work started. The
 implementation follows the recommended answer to each.
@@ -134,7 +134,7 @@ existing stateful nodes. Two cheaper measures cover most of that:
 
 ### Out of scope
 
-Everything left for later is listed in [FUTURE.md](FUTURE.md).
+Everything left for later is listed in [FUTURE.md](../Backlog.md).
 
 ## 5. Architecture
 
@@ -768,7 +768,7 @@ the first measurements.
 
 ## 19. Later work
 
-Moved to [FUTURE.md](FUTURE.md) on 2026-12-11.
+Moved to [FUTURE.md](../Backlog.md) on 2026-12-11.
 
 ## 20. Results
 
@@ -939,7 +939,7 @@ logged in lines starting "XAS v2 cost:".
 
 ### 20.7 Not verified
 
-These checks are still owed; [FUTURE.md](FUTURE.md) §6 tracks them.
+These checks are still owed; [FUTURE.md](../Backlog.md) §6 tracks them.
 
 - **No player build.** Build size and double inclusion (S4) are unchecked,
   and nothing was run outside the Editor.
@@ -959,7 +959,7 @@ These checks are still owed; [FUTURE.md](FUTURE.md) §6 tracks them.
 Each has a recommended answer; the plan above assumes it. None was
 confirmed before the implementation, which follows the recommendation in
 every row. For row 2, S4 passed except for the build-size check (§20.2).
-Confirming them is tracked in [FUTURE.md](FUTURE.md) §7.
+Confirming them is tracked in [FUTURE.md](../Backlog.md) §7.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
@@ -991,4 +991,4 @@ and the expected values, `XasFile` has `envelope`, `approach`, `rate` and
 a Conformance section. The fixture in
 `Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures` was written at that
 commit and records it. The commit is not tagged or published: a tag
-publishes the pipeline to PyPI ([FUTURE.md](FUTURE.md) §8).
+publishes the pipeline to PyPI ([FUTURE.md](../Backlog.md) §8).

@@ -6,7 +6,7 @@ Implemented in `ReactiveGeometry/`: plane, sine, saddle, twist, cylinder,
 torus, Möbius and line, circle, helix, Lissajous and torus-knot tubes;
 simplex and Voronoi noise fields with movable sources and falloff; impulse
 and wave events. Departure from the plan: since the
-[rework](Rework.md) (R5), parametric geometry is generated on the CPU and
+[rework](Rework-AfterPhase6.md) (R5), parametric geometry is generated on the CPU and
 uploaded through `CpuGeometryUpload`, not by a generator compute shader.
 Tubes are path-bound and use the Phase 5 path pipeline instead of the
 simulation.
@@ -59,7 +59,7 @@ contracts.
 ### 2.2 Explicitly out of scope
 
 - Audio analysis or audio mappings; these belong to
-  [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md).
+  [Control Signals Phase 1](../../ControlSignals/Done/Phase1-AudioTimelineControlSignals.md).
 - Runtime path deformation. Phase 4 emits path-compatible metadata, but
   changing a tube centreline and reconstructing its skin is Phase 5.
 - Branching graphs, particle networks or cell/Voronoi *geometry* generation.
@@ -795,6 +795,6 @@ Phase 4 is complete when:
 12. supported presets meet the documented real-time frame budget with bounded
     dispatch, memory and allocation behaviour;
 13. audio analysis remains absent and is left cleanly for
-    [Control Signals Phase 1](../ControlSignals/Phase1-AudioTimelineControlSignals.md);
+    [Control Signals Phase 1](../../ControlSignals/Done/Phase1-AudioTimelineControlSignals.md);
 14. generated tubes expose the immutable path/frame/cross-section metadata
     required by the Phase 5 path-deformation contract.

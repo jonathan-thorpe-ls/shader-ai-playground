@@ -3,7 +3,7 @@
 ## Status
 
 Implementation and experimentation plan for Control Signals Phase 3 in the
-[Control Signals Framework](Overview.md).
+[Control Signals Framework](../Overview.md).
 
 Control Signals Phase 2 established typed control graphs, XAS/provider Timeline
 ingestion and typed routing. Control Signals Phase 3 explores a simpler
@@ -108,7 +108,7 @@ Control Signals Phase 3 does not:
 - route arbitrary reflected component properties;
 - permit arbitrary runtime object references as control signals;
 - add procedural geometry consumers;
-- implement XR/provider interaction (see [XR Interaction](../XRInteraction/Overview.md));
+- implement XR/provider interaction (see [XR Interaction](../../XRInteraction/Overview.md));
 - complete broad Control Signals Phase 2 multi-provider aggregation unless an experiment
   proves it is required to test curve authoring correctly;
 - commit to the experimental classes as the final public API;
