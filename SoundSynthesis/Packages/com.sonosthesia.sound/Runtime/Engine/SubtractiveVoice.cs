@@ -65,6 +65,9 @@ namespace Sonosthesia.Sound.Engine
         float _level1, _level2, _levelNoise;
         int _untilUpdate;
         float _ampFrom, _ampTo;
+        /// <summary>Pan in -1..1 (0 for now; stage D modulates it, stage E spreads unison voices).</summary>
+        float _pan;
+        float _leftFrom, _leftTo, _rightFrom, _rightTo;
 
         bool _fading;
         int _fadeRemaining;
@@ -156,6 +159,10 @@ namespace Sonosthesia.Sound.Engine
             _glide.Init(updateRate, values[(int)SubtractiveParam.GlideSeconds], glideFrom);
             _glide.SetTarget(pitch);
             _ampFrom = _ampTo = 0f;
+            _pan = 0f;
+            PanGains(_pan, out _leftTo, out _rightTo);
+            _leftFrom = _leftTo;
+            _rightFrom = _rightTo;
             _untilUpdate = 0;
         }
 
@@ -211,6 +218,17 @@ namespace Sonosthesia.Sound.Engine
             _filterEnvelope.releaseSeconds = values[(int)SubtractiveParam.FilterRelease];
         }
 
+        /// <summary>
+        /// Balance law (phase 2 plan §7.7): both gains are 1 at the centre; towards a side, the
+        /// other channel falls linearly to 0 at the far end. <paramref name="pan"/> is clamped to -1..1.
+        /// </summary>
+        public static void PanGains(float pan, out float left, out float right)
+        {
+            pan = math.clamp(pan, -1f, 1f);
+            left = math.min(1f, 1f - pan);
+            right = math.min(1f, 1f + pan);
+        }
+
         static float MidiToHz(float pitch) => 440f * math.exp2((pitch - 69f) * (1f / 12f));
 
         /// <summary>Control-rate update: pitch, shapes, levels, envelopes, filter coefficients.</summary>
@@ -234,6 +252,9 @@ namespace Sonosthesia.Sound.Engine
             ReadEnvelopeParameters(values);
             _ampFrom = _ampTo;
             _ampTo = _amp.Next();
+            _leftFrom = _leftTo;
+            _rightFrom = _rightTo;
+            PanGains(_pan, out _leftTo, out _rightTo);
             float filterEnvelope = _filterEnvelope.Next();
             if (!_amp.IsActive && _ampFrom == 0f && !_fading)
             {
@@ -265,8 +286,12 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        /// <summary>Adds <paramref name="count"/> samples to <paramref name="mix"/>; writes them to <paramref name="tap"/> too when not null.</summary>
-        internal void Render(float* mix, float* tap, int count, float* values, float lfo, float updateRate)
+        /// <summary>
+        /// Adds <paramref name="count"/> frames to <paramref name="left"/> and <paramref name="right"/>,
+        /// each sample times its channel's pan gain (interpolated over the control block like the
+        /// amplitude); writes the voice's own signal, before pan, to <paramref name="tap"/> when not null.
+        /// </summary>
+        internal void Render(float* left, float* right, float* tap, int count, float* values, float lfo, float updateRate)
         {
             for (int i = 0; i < count; i++)
             {
@@ -278,7 +303,10 @@ namespace Sonosthesia.Sound.Engine
                 }
                 int k = SubtractiveSynth.ControlBlockFrames - _untilUpdate;
                 _untilUpdate--;
-                float amp = _ampFrom + (_ampTo - _ampFrom) * ((k + 1) * InvControlBlock);
+                float ramp = (k + 1) * InvControlBlock;
+                float amp = _ampFrom + (_ampTo - _ampFrom) * ramp;
+                float gainLeft = _leftFrom + (_leftTo - _leftFrom) * ramp;
+                float gainRight = _rightFrom + (_rightTo - _rightFrom) * ramp;
 
                 float x = _osc1.Next() * _level1 + _osc2.Next() * _level2 + _noise.Next() * _levelNoise + AntiDenormal;
                 float y = _filterType == SynthFilterType.LadderLowPass ? _ladder.Next(x) : _svf.Next(x);
@@ -298,7 +326,8 @@ namespace Sonosthesia.Sound.Engine
                     }
                 }
 
-                mix[i] += s;
+                left[i] += s * gainLeft;
+                right[i] += s * gainRight;
                 if (tap != null) tap[i] = s;
                 if (!_active) return;
             }

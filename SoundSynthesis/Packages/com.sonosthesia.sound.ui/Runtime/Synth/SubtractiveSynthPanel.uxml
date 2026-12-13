@@ -94,6 +94,35 @@
                 <s:EnvelopeGraph name="FilterEnvelope" class="sound-param synth-envelope" />
                 <ui:Label class="synth-envelope__readout" />
             </ui:VisualElement>
+            <ui:VisualElement name="effects" class="synth-section synth-section--effects">
+                <ui:Label text="Effects" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__body">
+                    <ui:VisualElement name="chorus" class="synth-effect">
+                        <ui:Toggle name="ChorusOn" class="sound-param synth-effect__toggle" />
+                        <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                            <s:Knob name="ChorusRateHz" class="sound-param" />
+                            <s:Knob name="ChorusDepth" class="sound-param" />
+                            <s:Knob name="ChorusMix" class="sound-param" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="delay" class="synth-effect">
+                        <ui:Toggle name="DelayOn" class="sound-param synth-effect__toggle" />
+                        <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                            <s:Knob name="DelayTimeSeconds" class="sound-param" />
+                            <s:Knob name="DelayFeedback" class="sound-param" />
+                            <s:Knob name="DelayMix" class="sound-param" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="reverb" class="synth-effect">
+                        <ui:Toggle name="ReverbOn" class="sound-param synth-effect__toggle" />
+                        <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                            <s:Knob name="ReverbDecaySeconds" class="sound-param" />
+                            <s:Knob name="ReverbDamping" class="sound-param" />
+                            <s:Knob name="ReverbMix" class="sound-param" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:Instance template="SynthKeyboard" name="keyboardArea" class="synth-panel__keyboard-area" />

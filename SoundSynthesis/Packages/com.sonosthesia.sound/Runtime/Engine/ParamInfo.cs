@@ -14,6 +14,7 @@ namespace Sonosthesia.Sound.Engine
         Lfo,
         Performance,
         Output,
+        Effects,
     }
 
     public enum ParamUnit

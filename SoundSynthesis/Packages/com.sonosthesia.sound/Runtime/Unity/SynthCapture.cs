@@ -25,8 +25,13 @@ namespace Sonosthesia.Sound.Unity
     /// </summary>
     public unsafe struct SynthCapture
     {
+        /// <summary>Left channel, one sample per frame.</summary>
         public float* samples;
+        /// <summary>Right channel.</summary>
+        public float* samplesRight;
+        /// <summary>Frames that fit.</summary>
         public int sampleCapacity;
+        /// <summary>Frames written.</summary>
         public int samplesWritten;
 
         public SynthBlockRecord* blocks;
@@ -52,6 +57,7 @@ namespace Sonosthesia.Sound.Unity
             c->delayCapacity = delays;
             c->marginCapacity = margins;
             c->samples = (float*)Alloc(sizeof(float) * (long)samples);
+            c->samplesRight = (float*)Alloc(sizeof(float) * (long)samples);
             c->blocks = (SynthBlockRecord*)Alloc(sizeof(SynthBlockRecord) * (long)blocks);
             c->delays = (long*)Alloc(sizeof(long) * (long)delays);
             c->margins = (long*)Alloc(sizeof(long) * (long)margins);
@@ -62,6 +68,7 @@ namespace Sonosthesia.Sound.Unity
         {
             if (c == null) return;
             Free(c->samples);
+            Free(c->samplesRight);
             Free(c->blocks);
             Free(c->delays);
             Free(c->margins);
@@ -75,9 +82,12 @@ namespace Sonosthesia.Sound.Unity
             if (p != null) UnsafeUtility.Free(p, Allocator.Persistent);
         }
 
-        public void WriteSample(float s)
+        public void WriteFrame(float left, float right)
         {
-            if (samplesWritten < sampleCapacity) samples[samplesWritten++] = s;
+            if (samplesWritten >= sampleCapacity) return;
+            samples[samplesWritten] = left;
+            samplesRight[samplesWritten] = right;
+            samplesWritten++;
         }
 
         public void WriteBlock(in SynthBlockRecord r)

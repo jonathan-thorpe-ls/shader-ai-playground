@@ -45,6 +45,13 @@ Android device (owner, 2026-12-13).
 | --- | --- | --- | --- |
 | 3a | **Presets in `SynthPlay.unity`**: walk them, save, save as, revert, while notes sound | That switching while playing is smooth; that saved patches come back. **Judge the five factory patches**: they were written from parameter values, not by ear | P2 §11, M9 |
 
+### Play checkpoint 3 (phase 2, stage C)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 3b | **Effects in `SynthPlay.unity`**: listen to each one; sweep its knobs while a chord sounds; tick and untick it while notes sound | That the chorus widens without obvious pitch wobble at the default depth; that delay time changes are acceptable while repeats sound (the time is smoothed over 50 ms, so a sweep bends the pitch of the repeats); that the reverb has no metallic ring at short decays and that damping darkens it; that switching on and off is click-free; whether the default mixes and ranges are musical. Turn the volume down first: delay feedback at 95 % with the reverb on is loud | P2 §11, M11 |
+| 3c | **Stereo**: listen on headphones | That chorus and reverb are wide and that a dry patch sits in the centre | P2 §11, M10 |
+
 ### Listening (phase 1)
 
 | # | Check | What to look for | From |
@@ -71,9 +78,9 @@ Android device (owner, 2026-12-13).
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A and B are built. Stage C: a golden reference render, a stereo path, chorus, delay and reverb, on the panel. Stage D: note expressions, a modulation matrix of eight slots, macro knobs, the keyboard sending per-note X and Y. Stage E: unison of up to four voices per note. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
+| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A, B and C are built. Stage D: note expressions, a modulation matrix of eight slots, macro knobs, the keyboard sending per-note X and Y. Stage E: unison of up to four voices per note. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
 | 2 | **Builders for the demo scenes.** The five scenes were made by scripts run from a scratch folder that was not kept. Commit builders as menu items, as the other sections do, so a scene can be regenerated after a change | Without them the scenes rot quietly: no test opens them either | [Demos](Demos.md) |
-| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 281 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
+| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 329 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
 
 ## 4. P2: soon
 
@@ -87,11 +94,11 @@ the owner's choice to play first.
 | 6 | **Aliasing in the top octaves.** -58 dB at note 84 and about -53 dB above, against a target of -60 dB. Options: a higher-order BLEP, minBLEP, oversampling | | P1 §10, M12 |
 | 7 | **Voice cost.** The ladder costs five times the state variable filter, and voices are scalar. Lay voices out in SIMD groups of four | Matters most on a standalone headset | P1 §10; Design §7.2 |
 | 8 | **Measure outside the headless Editor**: a windowed Editor under load, a player build, a Quest | Every number on record is from one configuration | P1 §10 |
-| 9 | **A limiter on the output.** The safety stage is a clamp | Needed before effects with feedback are played loud | Design §12 |
+| 9 | **A limiter on the output.** The safety stage is a clamp | Effects with feedback now exist (stage C). The reverb alone peaked at 1.37 with a full-scale input; how loud a 95 % delay into a 10 s reverb gets with several notes was not measured | Design §12 |
 | 10 | **A spare voice slot for steals**, so a note at full polyphony does not wait 5 ms for the fade | | P1 §10 |
 | 11 | **MIDI hot-plug.** Ports are opened at enable only | | P1 §10 |
 | 12 | **Notes held across an audio configuration reset** are lost | | P1 §10, M10 |
-| 13 | **Why MSVC beats Burst by 2.13 on the delay network**, when clang is at 1.11 | Accepted, not explained. Worth knowing before reverbs are written | P1 §10, M7 |
+| 13 | **Why MSVC beats Burst by 2.13 on the delay network**, when clang is at 1.11 | Accepted, not explained. The reverb of stage C is that network; with all three effects on, eight ladder voices still run at 24 × real time | P1 §10, M7 |
 
 ## 5. P3: later
 
@@ -225,5 +232,8 @@ instrument:
 | Run-time text stopped drawing after a long Editor session; a restart fixed it | P2 §11, M8 |
 | The up event of the second touch was reported at the first touch's position, in the touch probe | P2 §11, M1 |
 | `Native/build.bat` hard-codes the path of Visual Studio 2026 Community | Code |
+| The golden hashes are tied to this machine and Burst 2.0.0; on a mismatch after an upgrade, re-record them from commit `ebb8bdf` before suspecting the engine | P2 §11, M10 |
+| Measurement logs in tests print numbers in the machine's culture (decimal commas); the UI formats invariantly | P2 §11, M10 |
+| A patch applied at an instance's first frame glides from the defaults over the smoothing time instead of starting at its values | P2 §11, M11 |
 | The output device's period was never read | P1 §10, M4 |
 | The phase 2 plan, §7.2, says `SetParameter` writes the patch only outside Play Mode; it writes in both | P2 §11, M2 |

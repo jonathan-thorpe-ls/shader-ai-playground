@@ -9,7 +9,8 @@ using Unity.Mathematics;
 namespace Sonosthesia.Sound.Engine
 {
     /// <summary>
-    /// Eight-voice subtractive synthesizer (plan §6.5), rendering mono. Lives in native memory:
+    /// Eight-voice subtractive synthesizer (plan §6.5), rendering stereo through chorus, delay and
+    /// reverb (phase 2 plan §7.7). Lives in native memory:
     /// create it with <see cref="Create"/> on the control side and free it with
     /// <see cref="Destroy"/>. <see cref="Enqueue"/> and <see cref="Render"/> allocate nothing and
     /// may run on the audio thread.
@@ -22,13 +23,18 @@ namespace Sonosthesia.Sound.Engine
     /// frame at or after its event. Each voice updates its pitch, envelopes and filter every
     /// <see cref="ControlBlockFrames"/> frames from its own start and interpolates its amplitude
     /// linearly within that block. Rendering is cut at control boundaries and event times, so
-    /// the output does not depend on how the host divides it into blocks.
+    /// the output does not depend on how the host divides it into blocks. Effects run inside the
+    /// same cutting, after the voices and before the master gain; the chorus LFO and the effects'
+    /// on and off fades advance per engine frame.
     /// </remarks>
     public unsafe struct SubtractiveSynth
     {
         public const int ControlBlockFrames = 32;
         public const int MaxVoices = 8;
         public const float StealFadeSeconds = 0.005f;
+        /// <summary>Time for an effect's wet part to fade in or out when it is switched on or off.</summary>
+        public const float EffectFadeSeconds = 0.02f;
+        const int MonoChunk = 256;
         const float InvControlBlock = 1f / ControlBlockFrames;
 
         float _sampleRate;
@@ -41,6 +47,15 @@ namespace Sonosthesia.Sound.Engine
         float* _values;
         SynthEvent* _queueStorage;
         EventQueue _queue;
+
+        float* _monoLeft;
+        float* _monoRight;
+        float* _effectMemory;
+        StereoChorus _chorus;
+        StereoDelay _delay;
+        FdnReverb _reverb;
+        EffectGate _chorusGate, _delayGate, _reverbGate;
+        float _effectStep;
 
         Lfo _lfo;
         float _lfoValue;
@@ -74,6 +89,9 @@ namespace Sonosthesia.Sound.Engine
 
         public SubtractiveVoice Voice(int slot) => _voices[slot];
 
+        /// <summary>Whether an effect is processed (on, or fading out): 0 chorus, 1 delay, 2 reverb.</summary>
+        public bool EffectActive(int effect) => effect == 0 ? _chorusGate.active : effect == 1 ? _delayGate.active : _reverbGate.active;
+
         /// <summary>A slot's state for display, read in place (no copy of the voice).</summary>
         public VoiceState VoiceStateAt(int slot) => _voices[slot].State;
 
@@ -103,6 +121,17 @@ namespace Sonosthesia.Sound.Engine
             s->_values = Alloc<float>(SubtractiveParameters.Count);
             s->_queueStorage = Alloc<SynthEvent>(EventQueue.Capacity);
             s->_queue.Init(s->_queueStorage);
+            s->_monoLeft = Alloc<float>(MonoChunk);
+            s->_monoRight = Alloc<float>(MonoChunk);
+            int chorus = StereoChorus.LineLength(sampleRate), delay = StereoDelay.LineLength(sampleRate);
+            s->_effectMemory = Alloc<float>(2 * chorus + 2 * delay + FdnReverb.RequiredFloats(sampleRate));
+            float* m = s->_effectMemory;
+            s->_chorus.Init(m, m + chorus, sampleRate);
+            m += 2 * chorus;
+            s->_delay.Init(m, m + delay, sampleRate);
+            m += 2 * delay;
+            s->_reverb.Init(m, sampleRate);
+            s->_effectStep = 1f / math.max(1f, EffectFadeSeconds * sampleRate);
             s->tapSlot = -1;
             for (int p = 0; p < SubtractiveParameters.Count; p++)
             {
@@ -125,6 +154,9 @@ namespace Sonosthesia.Sound.Engine
             UnsafeUtility.Free(s->_smoothers, Allocator.Persistent);
             UnsafeUtility.Free(s->_values, Allocator.Persistent);
             UnsafeUtility.Free(s->_queueStorage, Allocator.Persistent);
+            UnsafeUtility.Free(s->_monoLeft, Allocator.Persistent);
+            UnsafeUtility.Free(s->_monoRight, Allocator.Persistent);
+            UnsafeUtility.Free(s->_effectMemory, Allocator.Persistent);
             UnsafeUtility.Free(s, Allocator.Persistent);
         }
 
@@ -154,11 +186,30 @@ namespace Sonosthesia.Sound.Engine
         public void Reset()
         {
             for (int v = 0; v < MaxVoices; v++) _voices[v].Reset();
+            ClearEffect(ref _chorusGate, 0);
+            ClearEffect(ref _delayGate, 1);
+            ClearEffect(ref _reverbGate, 2);
             _resets++;
         }
 
-        /// <summary>Renders <paramref name="frames"/> samples, overwriting <paramref name="output"/>.</summary>
+        /// <summary>
+        /// Renders <paramref name="frames"/> samples of the mid signal, (left + right) / 2, overwriting
+        /// <paramref name="output"/>. With every note centred and the effects off, both channels
+        /// and this are the phase 1 mono signal, bit for bit.
+        /// </summary>
         public void Render(float* output, int frames)
+        {
+            for (int done = 0; done < frames;)
+            {
+                int n = math.min(MonoChunk, frames - done);
+                Render(_monoLeft, _monoRight, n);
+                for (int i = 0; i < n; i++) output[done + i] = 0.5f * (_monoLeft[i] + _monoRight[i]);
+                done += n;
+            }
+        }
+
+        /// <summary>Renders <paramref name="frames"/> frames of both channels, overwriting <paramref name="left"/> and <paramref name="right"/>.</summary>
+        public void Render(float* left, float* right, int frames)
         {
             int done = 0;
             while (done < frames)
@@ -176,17 +227,23 @@ namespace Sonosthesia.Sound.Engine
                 long next = _queue.NextTime;
                 if (next > _frame && next - _frame < n) n = (int)(next - _frame);
 
-                float* o = output + done;
-                for (int i = 0; i < n; i++) o[i] = 0f;
+                float* l = left + done;
+                float* r = right + done;
+                for (int i = 0; i < n; i++) l[i] = r[i] = 0f;
                 for (int v = 0; v < MaxVoices; v++)
                 {
                     if (!_voices[v].IsActive) continue;
                     float* t = v == tapSlot && tap != null && _frame + n <= tapLength ? tap + _frame : null;
-                    _voices[v].Render(o, t, n, _values, _lfoValue, _updateRate);
+                    _voices[v].Render(l, r, t, n, _values, _lfoValue, _updateRate);
                 }
+                ProcessEffects(l, r, n);
                 float from = _masterFrom, delta = _masterTo - _masterFrom;
                 for (int i = 0; i < n; i++)
-                    o[i] *= from + delta * ((phase + i + 1) * InvControlBlock);
+                {
+                    float gain = from + delta * ((phase + i + 1) * InvControlBlock);
+                    l[i] *= gain;
+                    r[i] *= gain;
+                }
 
                 _frame += n;
                 done += n;
@@ -200,6 +257,93 @@ namespace Sonosthesia.Sound.Engine
             _lfoValue = _lfo.Next();
             _masterFrom = _masterTo;
             _masterTo = DbToGain(_values[(int)SubtractiveParam.MasterGainDb]);
+
+            Switch(ref _chorusGate, SubtractiveParam.ChorusOn);
+            Switch(ref _delayGate, SubtractiveParam.DelayOn);
+            Switch(ref _reverbGate, SubtractiveParam.ReverbOn);
+            _chorus.SetRate(_values[(int)SubtractiveParam.ChorusRateHz]);
+            _chorus.depth = _values[(int)SubtractiveParam.ChorusDepth];
+            _reverb.SetDecay(_values[(int)SubtractiveParam.ReverbDecaySeconds]);
+            _reverb.SetDamping(_values[(int)SubtractiveParam.ReverbDamping]);
+        }
+
+        /// <summary>An effect switched on starts processing from a cleared state with its wet part at 0.</summary>
+        void Switch(ref EffectGate gate, SubtractiveParam on)
+        {
+            gate.on = _values[(int)on] >= 0.5f;
+            if (gate.on && !gate.active)
+            {
+                gate.active = true;
+                gate.level = 0f;
+            }
+        }
+
+        void ClearEffect(ref EffectGate gate, int effect)
+        {
+            gate.active = false;
+            gate.level = 0f;
+            if (effect == 0) _chorus.Clear();
+            else if (effect == 1) _delay.Clear();
+            else _reverb.Clear();
+        }
+
+        /// <summary>Moves the gate one frame towards on or off; false once an off gate has faded out (the effect is then cleared).</summary>
+        bool StepGate(ref EffectGate gate, int effect)
+        {
+            if (gate.on) gate.level = math.min(1f, gate.level + _effectStep);
+            else
+            {
+                gate.level -= _effectStep;
+                if (gate.level <= 0f)
+                {
+                    ClearEffect(ref gate, effect);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Chorus, delay and reverb in series, in place. A skipped effect leaves the samples untouched.</summary>
+        void ProcessEffects(float* l, float* r, int n)
+        {
+            if (_chorusGate.active)
+            {
+                float mix = _values[(int)SubtractiveParam.ChorusMix];
+                for (int i = 0; i < n; i++)
+                {
+                    if (!StepGate(ref _chorusGate, 0)) break;
+                    _chorus.Next(l[i], r[i], out float wl, out float wr);
+                    float m = mix * _chorusGate.level;
+                    l[i] = l[i] * (1f - m) + wl * m;
+                    r[i] = r[i] * (1f - m) + wr * m;
+                }
+            }
+            if (_delayGate.active)
+            {
+                float mix = _values[(int)SubtractiveParam.DelayMix];
+                float time = _values[(int)SubtractiveParam.DelayTimeSeconds] * _sampleRate;
+                float feedback = _values[(int)SubtractiveParam.DelayFeedback];
+                for (int i = 0; i < n; i++)
+                {
+                    if (!StepGate(ref _delayGate, 1)) break;
+                    _delay.Next(l[i], r[i], time, feedback, out float wl, out float wr);
+                    float m = mix * _delayGate.level;
+                    l[i] = l[i] * (1f - m) + wl * m;
+                    r[i] = r[i] * (1f - m) + wr * m;
+                }
+            }
+            if (_reverbGate.active)
+            {
+                float mix = _values[(int)SubtractiveParam.ReverbMix];
+                for (int i = 0; i < n; i++)
+                {
+                    if (!StepGate(ref _reverbGate, 2)) break;
+                    _reverb.Next(0.5f * (l[i] + r[i]), out float wl, out float wr);
+                    float m = mix * _reverbGate.level;
+                    l[i] = l[i] * (1f - m) + wl * m;
+                    r[i] = r[i] * (1f - m) + wr * m;
+                }
+            }
         }
 
         void Apply(in SynthEvent e)
@@ -278,11 +422,22 @@ namespace Sonosthesia.Sound.Engine
         }
     }
 
+    /// <summary>On and off state of one effect: processed while active; the wet part follows <see cref="level"/>.</summary>
+    struct EffectGate
+    {
+        public bool on;
+        public bool active;
+        public float level;
+    }
+
     /// <summary>Burst-compiled entry points, so offline renders run the same code as the audio thread.</summary>
     [BurstCompile(CompileSynchronously = true)]
     public static unsafe class SubtractiveSynthBurst
     {
         [BurstCompile(CompileSynchronously = true)]
         public static void Render(SubtractiveSynth* synth, float* output, int frames) => synth->Render(output, frames);
+
+        [BurstCompile(CompileSynchronously = true)]
+        public static void RenderStereo(SubtractiveSynth* synth, float* left, float* right, int frames) => synth->Render(left, right, frames);
     }
 }

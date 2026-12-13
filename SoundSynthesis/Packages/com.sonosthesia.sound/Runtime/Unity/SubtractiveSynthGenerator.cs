@@ -59,6 +59,7 @@ namespace Sonosthesia.Sound.Unity
 
         internal SubtractiveSynth* synth;
         internal float* scratch;
+        internal float* scratchRight;
         internal SynthCapture* capture;
         internal SynthMonitor* monitor;
 
@@ -105,30 +106,35 @@ namespace Sonosthesia.Sound.Unity
 
             int frames = buffer.frameCount;
             int channels = buffer.channelCount;
-            if (synth == null || scratch == null)
+            if (synth == null || scratch == null || scratchRight == null)
             {
                 buffer.Clear();
                 return frames;
             }
 
             long engineFrame = synth->Frame;
-            float peak = 0f;
+            float peakLeft = 0f, peakRight = 0f;
             bool nonFinite = false;
             for (int done = 0; done < frames;)
             {
                 int n = math.min(ScratchFrames, frames - done);
-                synth->Render(scratch, n);
+                synth->Render(scratch, scratchRight, n);
                 // Safety stage (plan §6.6): non-finite samples become 0 and reset the engine; hard clamp to [-1, 1].
                 for (int i = 0; i < n; i++)
                 {
-                    float s = scratch[i];
-                    if (!math.isfinite(s)) { s = 0f; nonFinite = true; }
-                    else if (s > 1f) { s = 1f; _clamped++; }
-                    else if (s < -1f) { s = -1f; _clamped++; }
-                    peak = math.max(peak, math.abs(s));
-                    for (int ch = 0; ch < channels; ch++) buffer[ch, done + i] = s;
-                    if (capture != null) capture->WriteSample(s);
-                    if (monitor != null) monitor->WriteSample(s);
+                    float l = Safe(scratch[i], ref nonFinite);
+                    float r = Safe(scratchRight[i], ref nonFinite);
+                    peakLeft = math.max(peakLeft, math.abs(l));
+                    peakRight = math.max(peakRight, math.abs(r));
+                    if (channels == 1) buffer[0, done + i] = 0.5f * (l + r);
+                    else
+                    {
+                        buffer[0, done + i] = l;
+                        buffer[1, done + i] = r;
+                        for (int ch = 2; ch < channels; ch++) buffer[ch, done + i] = 0f;
+                    }
+                    if (capture != null) capture->WriteFrame(l, r);
+                    if (monitor != null) monitor->WriteSample(0.5f * (l + r));
                 }
                 done += n;
             }
@@ -139,7 +145,7 @@ namespace Sonosthesia.Sound.Unity
             }
 
             int voices = synth->ActiveVoices;
-            if (monitor != null) monitor->EndBlock(peak, peak, _clamped, synth);
+            if (monitor != null) monitor->EndBlock(peakLeft, peakRight, _clamped, synth);
             if (capture != null)
             {
                 capture->WriteBlock(new SynthBlockRecord
@@ -158,11 +164,19 @@ namespace Sonosthesia.Sound.Unity
                 voicesActive = voices,
                 eventsDropped = synth->EventsDropped,
                 eventsLate = _late,
-                peak = peak,
+                peak = math.max(peakLeft, peakRight),
                 clampedSamples = _clamped,
                 nonFiniteResets = _resets
             });
             return frames;
+        }
+
+        float Safe(float s, ref bool nonFinite)
+        {
+            if (!math.isfinite(s)) { nonFinite = true; return 0f; }
+            if (s > 1f) { _clamped++; return 1f; }
+            if (s < -1f) { _clamped++; return -1f; }
+            return s;
         }
     }
 
@@ -174,6 +188,7 @@ namespace Sonosthesia.Sound.Unity
 
         SubtractiveSynth* _synth;
         float* _scratch;
+        float* _scratchRight;
         SynthMonitor* _monitor;
         SynthReport _latest;
         long _reports;
@@ -196,13 +211,17 @@ namespace Sonosthesia.Sound.Unity
             if (_scratch == null)
                 _scratch = (float*)UnsafeUtility.Malloc(
                     sizeof(float) * SubtractiveSynthRealtime.ScratchFrames, 16, Allocator.Persistent);
+            if (_scratchRight == null)
+                _scratchRight = (float*)UnsafeUtility.Malloc(
+                    sizeof(float) * SubtractiveSynthRealtime.ScratchFrames, 16, Allocator.Persistent);
             if (_monitor == null) _monitor = SynthMonitor.Create();
             _sampleRate = format.sampleRate;
             realtime.synth = _synth;
             realtime.scratch = _scratch;
+            realtime.scratchRight = _scratchRight;
             realtime.capture = capture;
             realtime.monitor = _monitor;
-            setup = new GeneratorInstance.Setup(AudioSpeakerMode.Mono, format.sampleRate);
+            setup = new GeneratorInstance.Setup(AudioSpeakerMode.Stereo, format.sampleRate);
         }
 
         public void Update(ControlContext context, Pipe pipe)
@@ -248,6 +267,7 @@ namespace Sonosthesia.Sound.Unity
         {
             realtime.synth = null;
             realtime.scratch = null;
+            realtime.scratchRight = null;
             realtime.capture = null;
             realtime.monitor = null;
             SubtractiveSynth.Destroy(_synth);
@@ -255,6 +275,9 @@ namespace Sonosthesia.Sound.Unity
             if (_scratch != null)
                 UnsafeUtility.Free(_scratch, Allocator.Persistent);
             _scratch = null;
+            if (_scratchRight != null)
+                UnsafeUtility.Free(_scratchRight, Allocator.Persistent);
+            _scratchRight = null;
             SynthCapture.Destroy(capture);
             capture = null;
             SynthMonitor.Destroy(_monitor);
@@ -463,7 +486,7 @@ namespace Sonosthesia.Sound.Unity
         // monitor is freed on the main thread with the instance, so a read cannot outlive it.
 
         /// <summary>
-        /// Copies the latest output samples (mono, after the safety stage), oldest first. Returns
+        /// Copies the latest output samples (the mid of both channels, after the safety stage), oldest first. Returns
         /// how many were copied; 0, with <paramref name="samplesWritten"/> -1, without an instance.
         /// </summary>
         public unsafe int ReadScope(float[] destination, out long samplesWritten)

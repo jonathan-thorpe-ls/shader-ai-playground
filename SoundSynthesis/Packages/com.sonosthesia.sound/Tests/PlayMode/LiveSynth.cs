@@ -60,6 +60,14 @@ namespace Sonosthesia.Sound.PlayTests
             return s;
         }
 
+        public static unsafe float[] ReadSamplesRight(in SynthQuery q)
+        {
+            int n = System.Threading.Volatile.Read(ref q.capture->samplesWritten);
+            var s = new float[n];
+            for (int i = 0; i < n; i++) s[i] = q.capture->samplesRight[i];
+            return s;
+        }
+
         public static unsafe SynthBlockRecord[] ReadBlocks(in SynthQuery q)
         {
             int n = System.Threading.Volatile.Read(ref q.capture->blocksWritten);

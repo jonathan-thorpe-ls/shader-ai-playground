@@ -191,6 +191,36 @@
     height: 170px;
 }
 
+/* Effects: chorus, delay, reverb side by side, each an on toggle over three knobs. */
+.synth-section--effects {
+    flex-shrink: 0;
+}
+
+.synth-effect {
+    margin-right: 12px;
+}
+
+.synth-effect:last-child {
+    margin-right: 0;
+}
+
+.synth-effect__toggle {
+    margin: 0 0 6px 2px;
+    height: 28px;
+}
+
+.sound-ui .synth-effect__toggle > .unity-label {
+    min-width: 0;
+    font-size: 14px;
+    color: var(--sound-text);
+    margin-right: 8px;
+}
+
+.sound-ui .synth-effect__toggle .unity-toggle__checkmark {
+    width: 24px;
+    height: 24px;
+}
+
 .synth-envelope__readout {
     font-size: 12px;
     color: var(--sound-text-dim);
@@ -314,6 +344,11 @@
 .synth-panel--inspector .synth-section--envelope {
     flex-basis: 200px;
     min-width: 0;
+}
+
+.synth-panel--inspector .synth-section__body > .synth-effect {
+    margin-right: 0;
+    width: 100%;
 }
 
 .synth-panel--inspector .synth-envelope {

@@ -42,6 +42,24 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>Current pitch bend, in semitones.</summary>
         PitchBendSemitones,
         MasterGainDb,
+        // Effects (phase 2, stage C): notes -> chorus -> delay -> reverb -> master gain.
+        /// <summary>Toggle: 0 off (the effect is skipped and cleared after a 20 ms fade of its wet part), 1 on.</summary>
+        ChorusOn,
+        ChorusRateHz,
+        /// <summary>0..1 of the chorus sweep (±5 ms around 8 ms).</summary>
+        ChorusDepth,
+        ChorusMix,
+        DelayOn,
+        DelayTimeSeconds,
+        /// <summary>Gain of the delay loop per repeat.</summary>
+        DelayFeedback,
+        DelayMix,
+        ReverbOn,
+        /// <summary>Time for the reverb to fall by 60 dB.</summary>
+        ReverbDecaySeconds,
+        /// <summary>0..1: no high-frequency damping to strong damping (a low-pass in the loop from 20 kHz to 625 Hz).</summary>
+        ReverbDamping,
+        ReverbMix,
     }
 
     public enum SynthFilterType
@@ -78,7 +96,7 @@ namespace Sonosthesia.Sound.Engine
         /// that it equals the number of <see cref="SubtractiveParam"/> values, which are numbered
         /// from 0 without gaps. New parameters are appended to the enum.
         /// </summary>
-        public const int Count = 27;
+        public const int Count = 39;
 
         /// <summary>Display and storage metadata (phase 2 plan §7.1). Allocates; main thread only.</summary>
         public static ParamInfo Info(SubtractiveParam parameter)
@@ -96,6 +114,12 @@ namespace Sonosthesia.Sound.Engine
                 i.choices = choices;
                 return i;
             }
+            ParamInfo Toggle(string label, ParamGroup group)
+            {
+                ParamInfo i = Make(label, group, ParamUnit.None);
+                i.kind = ParamKind.Toggle;
+                return i;
+            }
             ParamInfo Stepped(ParamInfo i, int steps)
             {
                 i.steps = steps;
@@ -104,7 +128,7 @@ namespace Sonosthesia.Sound.Engine
 
             string[] shapes = { "Saw", "Pulse", "Triangle", "Sine" };
             const ParamGroup osc = ParamGroup.Oscillators, filter = ParamGroup.Filter;
-            const ParamGroup amp = ParamGroup.AmpEnvelope, fenv = ParamGroup.FilterEnvelope;
+            const ParamGroup amp = ParamGroup.AmpEnvelope, fenv = ParamGroup.FilterEnvelope, fx = ParamGroup.Effects;
             switch (parameter)
             {
                 case SubtractiveParam.Osc1Shape: return Choice("Shape 1", osc, shapes);
@@ -139,6 +163,18 @@ namespace Sonosthesia.Sound.Engine
                     return i;
                 }
                 case SubtractiveParam.MasterGainDb: return Make("Master", ParamGroup.Output, ParamUnit.Decibels);
+                case SubtractiveParam.ChorusOn: return Toggle("Chorus", fx);
+                case SubtractiveParam.ChorusRateHz: return Make("Rate", fx, ParamUnit.Hz, ParamTaper.Exponential);
+                case SubtractiveParam.ChorusDepth: return Make("Depth", fx, ParamUnit.Percent);
+                case SubtractiveParam.ChorusMix: return Make("Mix", fx, ParamUnit.Percent);
+                case SubtractiveParam.DelayOn: return Toggle("Delay", fx);
+                case SubtractiveParam.DelayTimeSeconds: return Make("Time", fx, ParamUnit.Seconds, ParamTaper.Exponential);
+                case SubtractiveParam.DelayFeedback: return Make("Feedback", fx, ParamUnit.Percent);
+                case SubtractiveParam.DelayMix: return Make("Mix", fx, ParamUnit.Percent);
+                case SubtractiveParam.ReverbOn: return Toggle("Reverb", fx);
+                case SubtractiveParam.ReverbDecaySeconds: return Make("Decay", fx, ParamUnit.Seconds, ParamTaper.Exponential);
+                case SubtractiveParam.ReverbDamping: return Make("Damping", fx, ParamUnit.Percent);
+                case SubtractiveParam.ReverbMix: return Make("Mix", fx, ParamUnit.Percent);
                 default: return Make(parameter.ToString(), ParamGroup.Output, ParamUnit.None);
             }
         }
@@ -189,6 +225,18 @@ namespace Sonosthesia.Sound.Engine
                 case SubtractiveParam.GlideSeconds: return new ParamSpec(0f, 5f, 0f, 0f);
                 case SubtractiveParam.PitchBendSemitones: return new ParamSpec(-24f, 24f, 0f, 0.005f);
                 case SubtractiveParam.MasterGainDb: return new ParamSpec(-96f, 0f, -12f, 0.02f);
+                case SubtractiveParam.ChorusOn: return new ParamSpec(0f, 1f, 0f, 0f);
+                case SubtractiveParam.ChorusRateHz: return new ParamSpec(0.05f, 5f, 0.8f, level);
+                case SubtractiveParam.ChorusDepth: return new ParamSpec(0f, 1f, 0.5f, level);
+                case SubtractiveParam.ChorusMix: return new ParamSpec(0f, 1f, 0.5f, level);
+                case SubtractiveParam.DelayOn: return new ParamSpec(0f, 1f, 0f, 0f);
+                case SubtractiveParam.DelayTimeSeconds: return new ParamSpec(0.01f, 2f, 0.35f, 0.05f);
+                case SubtractiveParam.DelayFeedback: return new ParamSpec(0f, 0.95f, 0.35f, level);
+                case SubtractiveParam.DelayMix: return new ParamSpec(0f, 1f, 0.3f, level);
+                case SubtractiveParam.ReverbOn: return new ParamSpec(0f, 1f, 0f, 0f);
+                case SubtractiveParam.ReverbDecaySeconds: return new ParamSpec(0.2f, 10f, 2f, 0.05f);
+                case SubtractiveParam.ReverbDamping: return new ParamSpec(0f, 1f, 0.3f, level);
+                case SubtractiveParam.ReverbMix: return new ParamSpec(0f, 1f, 0.25f, level);
                 default: return new ParamSpec(0f, 0f, 0f, 0f);
             }
         }

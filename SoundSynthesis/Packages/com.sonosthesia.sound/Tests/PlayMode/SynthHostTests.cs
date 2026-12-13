@@ -84,6 +84,78 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(first, Is.EqualTo(-1), $"live differs from offline from frame {first}");
         }
 
+        /// <summary>Both channels of the recorded events rendered offline with the instance's initial values, clamped as the safety stage does.</summary>
+        public static (float[] left, float[] right) RenderOfflineStereo(SubtractiveSynthGenerator synth, IReadOnlyList<SynthEvent> events, int frames, int sampleRate)
+        {
+            SubtractiveSynth* offline = SubtractiveSynth.Create(sampleRate, synth.seed);
+            try
+            {
+                for (int p = 0; p < SubtractiveParameters.Count; p++) offline->Initialise((SubtractiveParam)p, synth.InitialValues[p]);
+                var left = new float[frames];
+                var right = new float[frames];
+                fixed (float* l = left)
+                fixed (float* r = right)
+                    OfflineRenderer.RenderStereo(offline, events, l, r, frames, 256);
+                for (int i = 0; i < frames; i++)
+                {
+                    left[i] = Math.Max(-1f, Math.Min(1f, left[i]));
+                    right[i] = Math.Max(-1f, Math.Min(1f, right[i]));
+                }
+                return (left, right);
+            }
+            finally { SubtractiveSynth.Destroy(offline); }
+        }
+
+        static int FirstDifference(float[] live, float[] offline)
+        {
+            for (int i = 0; i < live.Length; i++)
+                if (live[i] != offline[i]) return i;
+            return -1;
+        }
+
+        [UnityTest]
+        public IEnumerator LiveSequenceWithEffectsEqualsOfflineRenderOnBothChannels()
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            var (listener, synth, sequence) = LiveSynth.Create(true, s =>
+            {
+                s.captureFrames = 48000 * 7;
+                s.captureBlocks = 4096;
+                s.captureMargins = 4096;
+                s.recordEvents = true;
+                s.initialPatch.Set(SubtractiveParam.ChorusOn, 1f);
+                s.initialPatch.Set(SubtractiveParam.ChorusDepth, 0.8f);
+                s.initialPatch.Set(SubtractiveParam.DelayOn, 1f);
+                s.initialPatch.Set(SubtractiveParam.DelayTimeSeconds, 0.23f);
+                s.initialPatch.Set(SubtractiveParam.DelayFeedback, 0.5f);
+                s.initialPatch.Set(SubtractiveParam.ReverbOn, 1f);
+                s.initialPatch.Set(SubtractiveParam.ReverbMix, 0.35f);
+            });
+            yield return LiveSynth.WaitRealtime(6f);
+
+            Assert.That(synth.TryQuery(out SynthQuery query), Is.True, "no generator instance");
+            float[] liveLeft = LiveSynth.ReadSamples(query);
+            float[] liveRight = LiveSynth.ReadSamplesRight(query);
+            var events = new List<SynthEvent>(synth.RecordedEvents);
+            int sampleRate = query.sampleRate;
+            long late = query.latest.eventsLate;
+            sequence.enabled = false;
+            var (left, right) = RenderOfflineStereo(synth, events.Where(e => e.time < liveLeft.Length).ToList(), liveLeft.Length, sampleRate);
+            LiveSynth.Destroy(listener, synth);
+            yield return new ExitPlayMode();
+
+            int firstLeft = FirstDifference(liveLeft, left), firstRight = FirstDifference(liveRight, right);
+            Debug.Log($"M11 live against offline with chorus, delay and reverb on: {liveLeft.Length} frames, {events.Count} events, late {late}; " +
+                      $"first difference left {firstLeft}, right {firstRight}");
+            Assert.That(late, Is.EqualTo(0), "events arrived after their time");
+            Assert.That(SignalAnalysis.Rms(liveLeft), Is.GreaterThan(0.01));
+            Assert.That(FirstDifference(liveLeft, liveRight), Is.Not.EqualTo(-1), "the effects make the channels differ");
+            Assert.That(firstLeft, Is.EqualTo(-1), $"left differs from offline from frame {firstLeft}");
+            Assert.That(firstRight, Is.EqualTo(-1), $"right differs from offline from frame {firstRight}");
+        }
+
         [UnityTest]
         public IEnumerator ApiDoesNothingWithoutAnInstance()
         {

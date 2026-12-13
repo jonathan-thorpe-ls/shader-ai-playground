@@ -138,6 +138,38 @@ namespace Sonosthesia.Sound.UI.Tests
         }
 
         [Test]
+        public void AnEffectToggleSendsOnAndOffAndFollowsChangesFromElsewhere()
+        {
+            using var panel = new TestPanel();
+            VisualElement root = LoadPanel(panel);
+            SubtractiveSynthGenerator synth = CreateSynth(false);
+            var log = new List<string>();
+            synth.ParameterChanged += (p, v) => log.Add(FormattableString.Invariant($"{p} {v}"));
+            try
+            {
+                using var binding = new SubtractiveSynthBinding(root, synth);
+                var delay = root.Q<Toggle>("DelayOn");
+                Assert.That(delay.label, Is.EqualTo("Delay"));
+                Assert.That(delay.value, Is.False, "effects are off by default");
+                int toggleEvents = 0;
+                delay.RegisterValueChangedCallback(_ => toggleEvents++);
+
+                delay.value = true;
+                Assert.That(log, Is.EqualTo(new[] { "DelayOn 1" }));
+                Assert.That(synth.initialPatch.TryGet(SubtractiveParam.DelayOn, out float stored) && stored == 1f, Is.True);
+
+                log.Clear();
+                synth.SetParameter(SubtractiveParam.DelayOn, 0f);
+                Assert.That(delay.value, Is.False, "the toggle follows a change from elsewhere");
+                Assert.That(toggleEvents, Is.EqualTo(1), "without raising its own change event");
+                Assert.That(log, Is.EqualTo(new[] { "DelayOn 0" }));
+
+                Assert.That(root.Q<Knob>("DelayTimeSeconds").valueText, Is.EqualTo("350 ms"));
+            }
+            finally { Object.DestroyImmediate(synth.gameObject); }
+        }
+
+        [Test]
         public void ASlowDragOfASteppedKnobStillStepsTheParameter()
         {
             // The binding does not write the knob back while the knob itself sends, so the knob's

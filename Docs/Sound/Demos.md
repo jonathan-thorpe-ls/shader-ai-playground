@@ -5,12 +5,15 @@ play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
 For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
-Last checked on 2026-12-13 (stage B of phase 2): `SynthPlay` was opened
+Last checked on 2026-12-13 (stage C of phase 2): `SynthPlay` was opened
 in Play Mode in a windowed Editor, laid out at 1920 × 1080 and
-1280 × 720 with no element outside the panel or overlapping, and
-captured with a factory patch loaded; `SynthWorldSpace` was given the
-same preset component and not captured again. The other scenes were
-last captured on 2026-12-12. Live audio tests passed on 2026-12-13.
+1280 × 720 with no element outside the panel or overlapping and all 38
+stored parameters bound, and captured with a factory patch, chorus and
+reverb on and a chord held; `SynthWorldSpace` passed the same layout
+check at 1920 × 1080 and was not captured again. `SubtractiveSynth` was
+not opened: its sequence, rendered offline, still equals phase 1 bit
+for bit (`GoldenRenderTests`). The other scenes were last captured on
+2026-12-12. Live audio tests passed on 2026-12-13.
 Nobody has yet listened to or played these scenes: those checks are the
 owner's ([Backlog](Backlog.md) §1).
 
@@ -65,7 +68,7 @@ by hand. Committing builders is in the [Backlog](Backlog.md).
 
 ## 3. SynthPlay
 
-![The SynthPlay scene in Play Mode, with two notes held](Images/phase2-synthplay.png)
+![The SynthPlay scene in Play Mode, with a chord held and chorus and reverb on](Images/phase2-synthplay.png)
 
 The synth with its panel filling the screen. Open this one first.
 
@@ -77,6 +80,8 @@ The synth with its panel filling the screen. Open this one first.
   output.
 - Two envelope graphs, amplitude and filter, with handles to drag and
   readouts.
+- Effects: chorus, delay and reverb, each an on box over three knobs.
+  All three are off in every factory patch.
 - A pitch wheel and a mod wheel.
 - A keyboard of four octaves from C2, with octave buttons.
 
@@ -96,6 +101,11 @@ The synth with its panel filling the screen. Open this one first.
   or being stolen. Play nine notes to see a steal.
 - Switch the filter between the state variable filter and the ladder,
   and raise the resonance: the ladder gets quieter (a known limit).
+- Tick an effect while a chord sounds, and untick it: it fades in and
+  out over 20 ms. Unticked, its tail is cleared, so ticking it again
+  starts clean. The chorus and reverb make the two channels differ; the
+  meter's two bars show it. Delay feedback stops at 95 %, so repeats
+  always die away.
 - Dragging across a key draws a marker line. It does not yet change the
   sound: per-note expression is stage D of phase 2.
 
@@ -180,7 +190,10 @@ Not a scene, but a third way to see the same panel. Select the object
 with the `SubtractiveSynthGenerator` in any scene: its Inspector is the
 synth panel without the keyboard. In Edit Mode it edits the stored
 patch, with undo. In Play Mode it shows and changes the live values, and
-the lamps, scope and meter run.
+the lamps, scope and meter run. Since stage C it has the effects section
+too, each effect on a row of its own; the picture predates it, and the
+Inspector with effects has not been seen on screen (an Inspector capture
+crashed the Editor in an earlier phase).
 
 ## 9. Tests that keep the scenes working
 
@@ -189,11 +202,11 @@ Run from `SoundSynthesis/` with the Unity command line, as the
 the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
 
-| Assembly | Count after stage B | What it covers |
+| Assembly | Count after stage C | What it covers |
 | --- | --- | --- |
-| `Sonosthesia.Sound.Tests` | 185 | Primitives and the engine, offline |
-| `Sonosthesia.Sound.PlayTests` | 24 | The live generator: live equal to offline, no allocation on the audio thread, the monitor; patches and presets (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
-| `Sonosthesia.Sound.UI.Tests` | 46 | The controls' models, the binding, the preset bar, the assembly boundaries |
+| `Sonosthesia.Sound.Tests` | 220 | Primitives, effects and the engine, offline |
+| `Sonosthesia.Sound.PlayTests` | 28 | The live generator: live equal to offline (also with all effects on, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders of the phase 1 engine (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
+| `Sonosthesia.Sound.UI.Tests` | 47 | The controls' models, the binding (knobs, choices, toggles, envelopes), the preset bar, the assembly boundaries |
 | `Sonosthesia.Sound.Midi.Tests` | 19 | The MIDI parser and mapper |
 | `Sonosthesia.Sound.Probe.Tests` | 15 | The probe and the comparison kernels (ignored when the native DLLs are absent) |
 
@@ -209,7 +222,7 @@ When a phase or a stage changes the synth, the controls or the panel:
    check that it draws, sounds and responds;
 2. take new captures into `Images/` when the picture has changed;
 3. add new scenes here, and update the sections of the scenes that
-   changed (stage B will add a preset bar, stage C effects, and so on);
+   changed (stage D adds the modulation matrix, stage E unison);
 4. if a scene no longer works or a new scene replaces it, set its status
    to **Obsolete** in §2 with the reason and what to open instead. Do
    not delete it without the owner's word;

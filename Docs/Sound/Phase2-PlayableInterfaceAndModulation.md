@@ -8,8 +8,9 @@ unison.
 **Status: planned on 2026-12-12. Stage A (M1 to M8) built on 2026-12-12,
 committed in `6f0a5dc`. On 2026-12-13 the owner asked to go on without
 stopping at the play checkpoints, committing each stage, with Android as
-the track for touch (§11). Stage B (M9) built on 2026-12-13. Stages C to F
-are not built.**
+the track for touch (§11). Stage B (M9) built on 2026-12-13, committed in
+`ebb8bdf`. Stage C (M10, M11) built on 2026-12-13. Stages D to F are not
+built.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
@@ -1419,3 +1420,124 @@ Save again after another change; Init. User patches are in
 name also plays notes. Open owner checks: everything from checkpoint 1,
 plus presets while playing and the factory patches by ear. Work goes on
 to stage C.
+
+### M10: stereo path and effect primitives (2026-12-13)  Done
+Golden reference first: `Tests/PlayMode/GoldenRenderTests.cs` hashes
+(FNV-1a over the sample bits) the phase 1 block-invariance sequence (5 s,
+host blocks 256 and 37) and 4.5 s of the default loop of
+`SequenceSynthInput`, and stores six sample values of each. The constants
+were recorded on the engine of `ebb8bdf`, before any engine change, and
+the three tests passed there. **The hashes are tied to this machine
+(i7-11800H) and Burst 2.0.0**; after a Burst or CPU change, re-record
+them from `ebb8bdf` before suspecting the engine.
+Built: Dsp: `DelayLine.cs` (power-of-two ring over caller memory,
+`Tap`, Catmull-Rom `Read`), `StereoChorus.cs`, `StereoDelay.cs`,
+`FdnReverb.cs` (the probe's K3 promoted: eight lines, Hadamard,
+per-line gains from T60, a damping one-pole per line, four Dattorro
+input diffusers, mid in, two decorrelated outs). Engine:
+`SubtractiveVoice.Render` writes left and right through `PanGains`
+(balance law, ramped per control block; the pan is 0 until stage D);
+`SubtractiveSynth.Render(left, right, frames)`, and the mono `Render`
+returns (L + R) / 2 in 256-frame chunks; `OfflineRenderer.RenderStereo`.
+Host: two scratch buffers, the safety stage per channel, stereo
+declared, a mono output gets the mid; `SynthCapture` stores both
+channels (`WriteFrame`); the monitor's scope gets the mid and the meter
+a peak per channel. Tests: `EffectPrimitiveTests.cs` (14).
+Verified by machine:
+- Golden: both channels bit-identical to `ebb8bdf` after the stereo
+  change (3 tests).
+- Pan law at -1, 0, 1: (1, 0), (1, 1), (0, 1).
+- Whole delays 2, 480, 12 000, 96 000: the impulse on its sample.
+  Fractional 333.91, 1000.37, 2400.5: within 0.01 sample by the phase of
+  a 300 Hz sine and by the signed centroid of an impulse.
+- Feedback 0.3, 0.7, 0.95: echo sums fall by the feedback within 0.001.
+- Chorus at depth 0.25 and 1, rate 0.5 and 2 Hz: tap delay within 0.009
+  sample of the LFO's; extremes 144.0 to 623.8 samples at depth 1
+  (expected 144 to 624).
+- Reverb T60 0.806 s for 0.8 s and 3.998 s for 4 s; at decay 10 s, 10 s
+  of full-scale 1 kHz square peak at 1.37; tail chunks median 6.3 ms,
+  slowest 12.3 ms, none over 3 × the median.
+Problems met:
+- The chorus first failed its sweep test by 1.56 samples at 0.5 Hz: its
+  LFO was a float `Phasor`, which loses about 0.3 % of its rate to
+  rounding at that increment. The chorus keeps its phase in double now;
+  `Phasor` itself is unchanged, for the golden.
+- An absolute-value centroid is biased by the Catmull-Rom side lobes
+  (about 0.05 sample); the signed first moment is exact, because the
+  interpolator reproduces straight lines.
+
+### M11: effects in the synth and on the panel (2026-12-13)  Done
+Built: 12 parameters appended after `MasterGainDb` (39 in all; group
+`Effects`; `ParamKind.Toggle` for the three switches): `ChorusOn`,
+`ChorusRateHz`, `ChorusDepth`, `ChorusMix`, `DelayOn`,
+`DelayTimeSeconds`, `DelayFeedback`, `DelayMix`, `ReverbOn`,
+`ReverbDecaySeconds`, `ReverbDamping`, `ReverbMix` (ranges in Design
+§2.10). The synth runs chorus, delay, reverb after the voices and
+before the master gain, each behind a gate that fades the wet part over
+20 ms and then skips the effect and clears it (`EffectActive`). Panel:
+an Effects section beside the envelopes, three columns of a `Toggle`
+over three knobs; the binding binds a `Toggle` to an on and off
+parameter; the Inspector stacks the three. Tests: `EffectTests.cs` (21,
+one or more per new parameter, named after it), a live test
+`LiveSequenceWithEffectsEqualsOfflineRenderOnBothChannels`, a UI test
+for the toggle. `MigratedSceneRendersAsBefore` now expects the phase 1
+values plus the new defaults.
+Verified by machine:
+- Each effect at mix 0 is bit-identical to the effect off (both
+  channels, the block-invariance sequence).
+- All three on, switched off and on and retimed mid-sequence: host
+  blocks 37, 64, 1024 equal 256 bit for bit, both channels; the channels
+  differ from each other.
+- Live against offline with all three on: 288 256 frames, 101 events,
+  0 late, both channels bit-identical (headless, focused).
+- Switching each effect off at 1 s under a 440 Hz sine: largest step
+  during the fade 0.0288, after it 0.0288, before it 0.0273 to 0.0290.
+  `AnEffectSwitchedOffIsSkippedAfterItsFade`: active 19 ms after the
+  switch, skipped after 22 ms plus one control block.
+- Per parameter: chorus on gives a pitch swing of 6.3 % at 2 Hz depth 1
+  (2π × 2 × 5 ms) against under 0.1 % off; the measured sweep rate is the
+  set rate within 3 % at 1 and 3 Hz; depth 1 against 0.25 gives 4 times
+  the swing within 0.3; each mix doubles the distance from the dry
+  signal from 0.25 to 0.5 within 1 %; delay on adds an echo where there
+  was silence; delay time sets the echo onset within 1 ms at 0.25 and
+  0.8 s; feedback sets the ratio of successive repeats within 2 % at 0.3
+  and 0.6; reverb on adds a tail; decay 1 s and 2.5 s measured 1.039 s
+  and 2.417 s through the synth; damping 0.8 halves (at least) the
+  high-frequency share of the tail.
+- Speed: eight ladder voices with all three effects on, 10 s in 406 to
+  422 ms, 24 × real time, 4.1 % of one core (offline). Without effects
+  the existing speed test gives 29 × for eight ladder voices.
+- Core 220, MIDI 19, PlayTests 28, UI 47 passed (headless and windowed).
+  Probe not re-run (unchanged).
+- `SynthPlay.unity` in Play Mode at 1920 x 1080 and 1280 x 720: nothing
+  outside the panel, no overlap in the header, the rows or the effects
+  body, 38 bound, 0 unknown; the effects section 780 × 247 at the
+  reference size, the keyboard 1888 × 392. `SynthWorldSpace.unity` at
+  1920 x 1080: the same counts.
+Captures (windowed, Play Mode, 1920 x 1080): `m11_synthplay.png` (kept as
+`Images/phase2-synthplay.png`): Slow Pad with chorus and reverb ticked,
+delay unticked, decay 3.50 s, delay time 420 ms; the Effects section
+shows the three labelled boxes and nine knobs with their values (Rate
+0.80 Hz, Depth 50 %, Mix 50 %; Time 420 ms, Feedback 35 %, Mix 30 %;
+Decay 3.50 s, Damping 30 %, Mix 25 %); three voice lamps lit and A3, C4,
+E4 lit on the keyboard; the scope shows a waveform.
+Owner checks open: checkpoint 3 (§9).
+Deviations and findings:
+- Parameters set at frame 0 glide from their defaults over their
+  smoothing time (engine behaviour since phase 1). Two tests first
+  failed on it (a mix set to 0 at frame 0 was not yet 0 at frame 55);
+  the tests now wait for the glide. In the Backlog.
+- The step test uses 1.05 × the larger of the steps before and after
+  the fade: the mix of a sine and its delayed copy can step 0.07 % more
+  than either during the crossfade.
+- The Inspector with the effects section was not seen on screen
+  (Inspector captures crashed the Editor in phase 1); its test checks the
+  38 bindings.
+
+### Play checkpoint 3: hand-over (2026-12-13)
+Open `Assets/Scenes/SynthPlay.unity`, turn the volume down, enter Play
+Mode, hold a chord and tick each effect in turn; sweep its three knobs;
+untick it while the chord sounds (it should fade, not click). Listen on
+headphones for the width of chorus and reverb. Every factory patch has
+the effects off. Open owner checks: everything from checkpoints 1 and 2,
+plus checkpoint 3. Work goes on to stage D.

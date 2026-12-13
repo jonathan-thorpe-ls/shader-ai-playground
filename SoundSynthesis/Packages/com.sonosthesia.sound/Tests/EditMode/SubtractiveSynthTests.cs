@@ -83,7 +83,7 @@ namespace Sonosthesia.Sound.Tests
         // ---------------------------------------------------------------- block size, timing, voices
 
         /// <summary>Five seconds with chords, parameter changes, a filter type change, LFO and voice stealing.</summary>
-        static List<SynthEvent> Sequence()
+        public static List<SynthEvent> Sequence()
         {
             var events = new List<SynthEvent>
             {
@@ -588,8 +588,10 @@ namespace Sonosthesia.Sound.Tests
         [Test]
         public void EveryParameterHasATest()
         {
+            // Engine tests of later stages live in classes of their own in this assembly.
             var names = new HashSet<string>();
-            foreach (var m in typeof(SubtractiveSynthTests).GetMethods()) names.Add(m.Name);
+            foreach (Type type in typeof(SubtractiveSynthTests).Assembly.GetTypes())
+                foreach (var m in type.GetMethods()) names.Add(m.Name);
             foreach (P p in Enum.GetValues(typeof(P)))
                 Assert.That(System.Linq.Enumerable.Any(names, n => n.StartsWith(p.ToString(), StringComparison.Ordinal)), Is.True, $"no test for {p}");
         }

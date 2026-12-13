@@ -12,7 +12,8 @@ namespace Sonosthesia.Sound.UI.Synth
     /// Binds the controls of a synth panel to a <see cref="SubtractiveSynthGenerator"/> by
     /// parameter id (phase 2 plan §7.5). A bound control carries the class
     /// <see cref="ParameterUssClassName"/>; its <c>name</c> is a <see cref="SubtractiveParam"/>
-    /// id (a <see cref="Knob"/> or a <see cref="ToggleButtonGroup"/> for a choice), or the
+    /// id (a <see cref="Knob"/>, a <see cref="ToggleButtonGroup"/> for a choice, or a
+    /// <see cref="Toggle"/> for an on and off parameter), or the
     /// envelope group <c>AmpEnvelope</c> or <c>FilterEnvelope</c> (an <see cref="EnvelopeGraph"/>
     /// standing for its four parameters). A control's change calls the optional
     /// <c>beforeChange</c> hook (the Inspector records undo there), then
@@ -34,6 +35,7 @@ namespace Sonosthesia.Sound.UI.Synth
         readonly Action<SubtractiveParam> _afterChange;
         readonly Dictionary<SubtractiveParam, Knob> _knobs = new Dictionary<SubtractiveParam, Knob>();
         readonly Dictionary<SubtractiveParam, ToggleButtonGroup> _choices = new Dictionary<SubtractiveParam, ToggleButtonGroup>();
+        readonly Dictionary<SubtractiveParam, Toggle> _toggles = new Dictionary<SubtractiveParam, Toggle>();
         readonly Dictionary<SubtractiveParam, (EnvelopeGraph graph, EnvelopeField field)> _envelopeFields =
             new Dictionary<SubtractiveParam, (EnvelopeGraph, EnvelopeField)>();
         readonly Dictionary<EnvelopeGraph, (SubtractiveParam[] parameters, Label readout)> _envelopes =
@@ -124,6 +126,9 @@ namespace Sonosthesia.Sound.UI.Synth
                 case ToggleButtonGroup group:
                     BindChoice(group, p);
                     break;
+                case Toggle toggle:
+                    BindToggle(toggle, p);
+                    break;
                 default:
                     _unknown.Add(id);
                     return;
@@ -165,6 +170,19 @@ namespace Sonosthesia.Sound.UI.Synth
             };
             group.RegisterValueChangedCallback(onChange);
             _unregister.Add(() => group.UnregisterValueChangedCallback(onChange));
+        }
+
+        void BindToggle(Toggle toggle, SubtractiveParam p)
+        {
+            _toggles[p] = toggle;
+            if (string.IsNullOrEmpty(toggle.label)) toggle.label = Info(p).label;
+            EventCallback<ChangeEvent<bool>> onChange = e =>
+            {
+                if (e.target != toggle) return;
+                Send(p, e.newValue ? 1f : 0f);
+            };
+            toggle.RegisterValueChangedCallback(onChange);
+            _unregister.Add(() => toggle.UnregisterValueChangedCallback(onChange));
         }
 
         void BindEnvelope(EnvelopeGraph graph, SubtractiveParam[] parameters)
@@ -244,6 +262,7 @@ namespace Sonosthesia.Sound.UI.Synth
                     group.SetValueWithoutNotify(ToggleButtonGroupState.CreateFromOptions(options));
                 }
             }
+            if (_toggles.TryGetValue(p, out Toggle toggle)) toggle.SetValueWithoutNotify(value >= 0.5f);
             if (_envelopeFields.TryGetValue(p, out var envelope)) envelope.graph.SetWithoutNotify(envelope.field, value);
             ShowText(p, value);
         }

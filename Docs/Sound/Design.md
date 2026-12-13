@@ -3,7 +3,7 @@
 The architecture of the sound synthesis engine in the `SoundSynthesis`
 Unity project (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 1 and stages A and B of phase 2 (2026-12-13).
+phase 1 and stages A, B and C of phase 2 (2026-12-13).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
@@ -126,7 +126,7 @@ flowchart TB
 
 | Assembly | Folder | Holds |
 | --- | --- | --- |
-| `Sonosthesia.Sound.Dsp` | `Packages/com.sonosthesia.sound/Runtime/Dsp` | Unmanaged primitives: `Phasor`, `SineOscillator`, `PolyBlepOscillator`, `StateVariableFilter`, `LadderFilter`, `OnePoleLowPass`, `WhiteNoise`, `AdsrEnvelope`, `Lfo`, `LinearSmoother`. References nothing |
+| `Sonosthesia.Sound.Dsp` | `Packages/com.sonosthesia.sound/Runtime/Dsp` | Unmanaged primitives: `Phasor`, `SineOscillator`, `PolyBlepOscillator`, `StateVariableFilter`, `LadderFilter`, `OnePoleLowPass`, `WhiteNoise`, `AdsrEnvelope`, `Lfo`, `LinearSmoother`; for the effects `DelayLine`, `StereoChorus`, `StereoDelay`, `FdnReverb`. References nothing |
 | `Sonosthesia.Sound.Engine` | `.../Runtime/Engine` | `SynthEvent`, `EventQueue`, the parameter table (`SubtractiveParam`, `ParamSpec`, `ParamInfo`), `SubtractiveVoice`, `SubtractiveSynth`, `OfflineRenderer` |
 | `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host: `SubtractiveSynthGenerator` with its control and real-time halves; `SynthReport`, `SynthMonitor`, `SynthCapture`; `SynthPatch`; `SynthPresetLibrary` and the `SynthPresets` component; `KeyboardSynthInput`, `SequenceSynthInput` |
 | `Sonosthesia.Sound.Midi` | `Packages/com.sonosthesia.sound.midi/Runtime` | `MidiParser`, `MidiSynthMapper`, `MidiSynthInput`. In its own package so that the core depends on nothing outside Unity |
@@ -137,8 +137,8 @@ flowchart TB
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
-`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage B of phase 2:
-core 185, MIDI 19, Probe 15, PlayTests 24, UI 46.
+`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage C of phase 2:
+core 220, MIDI 19, Probe 15, PlayTests 28, UI 47.
 
 `Native/kernels.cpp` and `Native/build.bat` build the C++ kernels that
 phase 1 compared with Burst ([§10.1](#101-burst-against-c)). The engine
@@ -176,7 +176,13 @@ classDiagram
         <<unmanaged, native memory>>
         long Frame
         +Enqueue(SynthEvent)
-        +Render(buffer, frames)
+        +Render(left, right, frames)
+    }
+    class Effects {
+        StereoChorus
+        StereoDelay
+        FdnReverb
+        3 on/off gates, 20 ms
     }
     class EventQueue {
         256 slots, sorted by time
@@ -208,8 +214,9 @@ classDiagram
     SubtractiveSynthGenerator --> SynthMonitor : reads
     SubtractiveSynth *-- "8" SubtractiveVoice
     SubtractiveSynth *-- EventQueue
-    SubtractiveSynth *-- "27" LinearSmoother
+    SubtractiveSynth *-- "39" LinearSmoother
     SubtractiveSynth *-- Lfo
+    SubtractiveSynth *-- Effects
     OfflineRenderer ..> SubtractiveSynth : drives the same code
 ```
 
@@ -217,12 +224,13 @@ classDiagram
   talks to. It requires an `AudioSource`, assigns itself as the source's
   generator and starts it.
 - Unity calls `CreateInstance`; the generator fills a control struct
-  with the seed and the 27 initial values of `initialPatch` and
+  with the seed and the 39 initial values of `initialPatch` and
   allocates the processor.
-- `SubtractiveSynthControl.Configure` allocates the synth, a 1024-frame
-  scratch buffer and the monitor in native memory, hands their pointers
-  to the real-time struct and declares mono output. `Dispose` frees
-  them.
+- `SubtractiveSynthControl.Configure` allocates the synth, two
+  1024-frame scratch buffers and the monitor in native memory, hands
+  their pointers to the real-time struct and declares stereo output.
+  `Dispose` frees them. A mono output gets the mid signal, (L + R) / 2;
+  channels past the second get silence.
 - `SubtractiveSynth` and everything under it is the engine. It has no
   Unity audio type, and `OfflineRenderer` runs the same code in a test
   with no audio device.
@@ -244,9 +252,9 @@ sequenceDiagram
     Ctl->>Rt: pipe.SendData (arrives at the next mix cycle)
     Rt->>Syn: Update: Enqueue(event), counted late if its time has passed
     loop each block
-        Rt->>Syn: Process: Render(scratch, n)
-        Note over Syn: pop due events, run control every 32 frames,<br/>render up to the next event or control boundary
-        Rt->>Rt: guard non-finite, clamp to ±1, copy to ChannelBuffer
+        Rt->>Syn: Process: Render(left, right, n)
+        Note over Syn: pop due events, run control every 32 frames,<br/>render up to the next event or control boundary,<br/>then the effects
+        Rt->>Rt: per channel: guard non-finite, clamp to ±1, copy to ChannelBuffer
         Rt-->>Ctl: pipe.SendData(SynthReport)
     end
 ```
@@ -283,7 +291,9 @@ the DSP time that has passed since.
 2. at each frame that is a multiple of 32, run the control update:
    parameter smoothers, the global LFO, the master gain ramp;
 3. render up to the next control boundary or the next event time,
-   whichever comes first. Each active voice adds into the mix.
+   whichever comes first. Each active voice adds into the left and right
+   mix, then the effects run over the same frames
+   ([§2.10](#210-stereo-and-effects)), then the master gain.
 
 A voice updates its glide, pitch (bend and LFO), oscillator shapes,
 levels, both envelopes and its filter coefficients every 32 frames
@@ -358,9 +368,10 @@ classDiagram
 ```
 
 - The panel is one UXML document. An element with the class
-  `sound-param` whose name is a parameter id is bound to that parameter;
-  an `EnvelopeGraph` named `AmpEnvelope` or `FilterEnvelope` is bound to
-  four of them.
+  `sound-param` whose name is a parameter id is bound to that parameter:
+  a `Knob` for a continuous value, a `ToggleButtonGroup` for a choice, a
+  `Toggle` for on and off (the three effects). An `EnvelopeGraph` named
+  `AmpEnvelope` or `FilterEnvelope` is bound to four of them.
 - A change made on a control calls `SetParameter`. A change made
   elsewhere (MIDI, a script, the other panel) arrives as
   `ParameterChanged` and moves the control without notifying, so there
@@ -388,10 +399,13 @@ methods.
 
 ### 2.9 Parameters and patches
 
-`SubtractiveParam` lists the 27 parameters. For each, `ParamSpec` gives
+`SubtractiveParam` lists the 39 parameters (the 27 of phase 1, then 12
+for the effects, appended so that the phase 1 indices are unchanged). For
+each, `ParamSpec` gives
 the range, the default and the smoothing time (10 ms for most, 5 ms for
-bend, 20 ms for master gain, none for shapes, filter type, envelope
-times and glide), and `ParamInfo` gives what a UI needs: group, unit,
+bend, 20 ms for master gain, 50 ms for delay time and reverb decay,
+none for shapes, filter type, envelope times, glide and the effect
+toggles), and `ParamInfo` gives what a UI needs: group, unit,
 taper, `ToNormalised`, `FromNormalised` and `Format`.
 
 A `SynthPatch` is a name, a format version and a list of (parameter id,
@@ -434,14 +448,64 @@ hides the buttons and keeps the name. The Inspector hides the bar.
 Typing a name also plays notes through `KeyboardSynthInput`, which
 reads the keyboard whatever has focus (known, not fixed).
 
-### 2.10 Not built
+### 2.10 Stereo and effects
+
+```text
+voices (each panned) -> L/R sum -> chorus -> delay -> reverb -> master gain -> host: guard, clamp -> output
+```
+
+**Stereo.** Every voice adds into a left and a right mix through
+`SubtractiveVoice.PanGains`, a balance law: at pan 0 both gains are 1,
+and towards one side the other channel's gain falls linearly to 0 at
+±1. Gains ramp over a control block. Nothing sets a pan yet (it is a
+modulation destination in stage D), so every voice is centred and the
+two channels are equal. At centre pan the synth equals the phase 1 mono
+engine bit for bit: `GoldenRenderTests` hashes two renders recorded from
+commit `ebb8bdf` (the block-invariance sequence and the default loop of
+`SequenceSynthInput`, both channels). The hash is tied to this machine
+and Burst 2.0.0 as installed; a Burst or CPU change may need it
+recorded again from that commit.
+
+**Effects.** Each is a Dsp primitive over memory the synth allocates
+once when it is created (about 1.3 MB at 48 kHz, mostly the two 2 s
+delay lines), and each runs
+inside the engine's own block cutting, so block-size invariance holds
+with all of them on.
+
+| Effect | Built from | Parameters (range, default) |
+| --- | --- | --- |
+| `DelayLine` (primitive) | Power-of-two ring; fractional read by four-point Catmull-Rom (Hermite) interpolation (Dattorro, "Effect Design" part 2, 1997) | |
+| `StereoChorus` | Dattorro part 2: one line per channel, tapped at 8 ms ± up to 5 ms, swept by the sine (left) and cosine (right) of one LFO | `ChorusOn`, `ChorusRateHz` 0.05-5 Hz (0.8), `ChorusDepth` 0-1 of ±5 ms (0.5), `ChorusMix` (0.5) |
+| `StereoDelay` | One feedback line per channel, up to 2 s, a 6 kHz one-pole low-pass in the loop | `DelayOn`, `DelayTimeSeconds` 0.01-2 s (0.35), `DelayFeedback` 0-0.95 (0.35), `DelayMix` (0.3) |
+| `FdnReverb` | The phase 1 probe kernel K3 promoted: eight lines (3203 to 6217 samples at 48 kHz) mixed by a Hadamard matrix, a gain per line from the decay time (Jot), a one-pole per line for damping, four Dattorro input all-pass diffusers; fed the mid signal, two decorrelated outputs | `ReverbOn`, `ReverbDecaySeconds` 0.2-10 s (2), `ReverbDamping` 0-1 (0.3), `ReverbMix` (0.25) |
+
+- **Mix.** Each effect's output is dry × (1 − m) + wet × m, with m the
+  mix times the effect's gate level. At mix 0 the output is the input
+  exactly.
+- **On and off.** An effect that is off is not processed. Switching it
+  on starts its gate at 0 and raises it to 1 over 20 ms; switching it
+  off lowers it over 20 ms, then the effect is skipped and its lines and
+  filters are cleared, so turning it on again starts from silence and
+  not from an old tail. `EffectActive(i)` reports whether an effect is
+  being processed.
+- **Feedback paths** (delay loop, reverb lines) add the phase 1
+  anti-denormal constant, 1e-18.
+- **The chorus LFO keeps its phase in double precision.** A float phase
+  advanced by 1e-5 per frame (0.5 Hz) loses about 0.3 % of its rate to
+  rounding, which moved the 240-sample sweep by 1.5 samples in the test;
+  the synth's own `Phasor` stays float so that the golden holds.
+
+What was measured is in [§10.5](#105-effects-phase-2-stage-c). Whether
+the effects sound right is an owner check.
+
+### 2.11 Not built
 
 So that nobody looks for them: a modulation matrix, per-note expression,
-effects of any kind, stereo (the output is mono, copied to every
-channel), unison, a limiter (the safety stage is a clamp),
-an `IAudioEffect` host, a root output host, wavetables, and any bridge
-to Control Signals. Most are stages C to E of the phase 2 plan; the rest
-are in the [Backlog](Backlog.md).
+per-note pan (the stereo path exists; nothing sets a pan), unison, a
+limiter (the safety stage is a clamp), an `IAudioEffect` host, a root
+output host, wavetables, and any bridge to Control Signals. Most are
+stages D and E of the phase 2 plan; the rest are in the
+[Backlog](Backlog.md).
 
 ## 3. Findings
 
@@ -1393,12 +1457,12 @@ delay and reverb of phase 2, stage C are the next ones planned.
 
 | Primitive | Tier | Method and reference |
 | --- | --- | --- |
-| Delay: stereo, ping-pong, tempo-synced, filtered feedback | P2 | |
-| Chorus, flanger, ensemble, vibrato | P2 | Modulated fractional delays |
+| Delay: stereo, ping-pong, tempo-synced, filtered feedback | P2 | Stereo with filtered feedback built: `StereoDelay` ([§2.10](#210-stereo-and-effects)) |
+| Chorus, flanger, ensemble, vibrato | P2 | Modulated fractional delays. Chorus built: `StereoChorus` |
 | Phaser | P2 | All-pass cascade with feedback |
 | Tremolo, auto-pan, rotary | P3 | |
 | Algorithmic reverb, plate | P2 | Dattorro, "Effect Design, Part 1" |
-| Algorithmic reverb, feedback delay network | P2 | Jot; Signalsmith's reverb design write-up |
+| Algorithmic reverb, feedback delay network | P2 | Jot; Signalsmith's reverb design write-up. Built: `FdnReverb` |
 | Simple reverb | P1 optional | Freeverb (Schroeder-Moorer) |
 | Shimmer and pitch-shifting feedback | P3 | |
 | Convolution reverb | P3 | Partitioned FFT |
@@ -1573,6 +1637,27 @@ No performance numbers were taken. What was learnt, from the
 - a stepped parameter is snapped before it is sent
   (`FromNormalised(29/48)` gave 4.9999995).
 
+### 10.5 Effects (phase 2, stage C)
+
+Measured by `EffectPrimitiveTests` and `EffectTests` on 2026-12-13, same
+conditions as above.
+
+| Question | Result |
+| --- | --- |
+| Golden equality, effects off and centre pan | Both channels bit-identical to the phase 1 engine (`ebb8bdf`), for the block-invariance sequence at host blocks 256 and 37 and for 4.5 s of the default loop |
+| Each effect at mix 0 | Bit-identical to the effect off |
+| Block-size invariance, all three effects on, switched on and off mid-sequence | Host blocks 37, 64 and 1024 equal 256 bit for bit, both channels |
+| Live against offline, all three effects on | 288 256 frames, 101 events, both channels bit-identical, 0 late |
+| Whole delays (2, 480, 12 000, 96 000 samples) | The impulse lands on its sample |
+| Fractional delays (333.91, 1000.37, 2400.5) | Within 0.01 sample, by the phase of a 300 Hz sine and by the signed centroid of an impulse |
+| Delay feedback 0.3, 0.7, 0.95 | Each echo's sum is the previous one's times the feedback, within 0.001 |
+| Chorus sweep, depth 0.25 and 1 at 0.5 and 2 Hz | Measured tap delay within 0.01 sample of the LFO's; the extremes seen by impulses 25 ms apart within 3 samples of 8 ms ± 5 ms × depth |
+| Reverb decay time (Schroeder, −5 to −35 dB) | Primitive: 0.806 s for 0.8 s, 3.998 s for 4 s. Through the synth: 1.039 s for 1 s, 2.417 s for 2.5 s |
+| Reverb at its largest settings (decay 10 s), 10 s of full-scale 1 kHz square | Peak 1.37, finite |
+| Reverb tail slow-down (the phase 1 denormal test) | 120 chunks of 0.25 s, median 6.3 ms, slowest 12.3 ms; none over 3 × median |
+| Switching an effect off while a note sounds | Largest sample step during the 20 ms fade 0.0288, against 0.0288 after it (sine at 440 Hz) |
+| Speed, eight ladder voices, all three effects on | 24 × real time (4.1 % of one core, offline). Without effects, eight ladder voices now run at 29 × |
+
 ## 11. Known limitations
 
 What the code does today. Work that would lift these is in the
@@ -1587,8 +1672,13 @@ What the code does today. Work that would lift these is in the
   windowed Editor both show it.
 - **Aliasing in the top octaves.** Two-point PolyBLEP is not enough
   above note 72.
-- **Mono.** The engine renders one channel and the host copies it to
-  every output channel.
+- **Every voice is centred.** The engine renders two channels, but
+  nothing sets a voice's pan before the modulation matrix (stage D); only
+  the chorus and reverb make the channels differ.
+- **Parameters set at frame 0 glide from their defaults.** An event at
+  the first frame is smoothed like any other, so a patch applied when an
+  instance starts ramps over its smoothing time (10 ms for most). Tests
+  that need a value from the first sample wait for the glide.
 - **The safety stage is a clamp, not a limiter.**
 - **The ladder gets quieter as resonance rises.** There is no gain
   compensation; whether to add it is a listening decision.
@@ -1642,8 +1732,9 @@ What the code does today. Work that would lift these is in the
 ### 13.2 Still open
 
 1. **Target platforms and their order.** Windows desktop first is assumed;
-   standalone VR second. The Android module is not installed for
-   6000.7.0f1.
+   standalone VR second. On 2026-12-13 the owner installed the Android
+   module and made Android the main track for testing multitouch, as no
+   touch-screen computer is available.
 2. **MIDI package.** `jp.keijiro.rtmidi` is in use since phase 1, M11
    ([§7.8](#78-midi-input)); it works with no device attached. Playing
    from a real device is still an owner check, and the owner may prefer
@@ -1702,6 +1793,10 @@ rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynt
 | A patch is keyed by parameter id (the enum value's name) | The order of the enum may change; names may not | Storage by index |
 | `SetParameter` writes `initialPatch` in Play Mode too | The Inspector shows live values, and a recreated instance starts from them | Writing only outside Play Mode (what the plan said) |
 | The monitor always exists (about 17 KB), with a peak cursor per reader | The main thread never writes it | A monitor created on demand |
+| Effect parameters are appended after `MasterGainDb` | The phase 1 indices, and the golden, stay as they were | Grouping them by section in the enum |
+| An effect that is off is skipped and cleared after a 20 ms fade | Costs nothing when off; switching on starts from silence, not from an old tail | Processing every effect always at mix 0 |
+| The reverb is fed the mid signal and gives two decorrelated outputs | The FDN of phase 1 had one input; its alternating-sign output taps decorrelate the channels | A reverb per channel |
+| `Toggle` for the effect switches | The built-in control, styled by the theme; a 24 px box for touch | A two-button `ToggleButtonGroup` (Off, On) |
 
 ## 14. Sources
 

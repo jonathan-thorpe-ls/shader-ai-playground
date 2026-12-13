@@ -183,7 +183,7 @@ namespace Sonosthesia.Sound.PlayTests
         };
 
         /// <summary>One loop of a sequence input's notes and parameter changes from frame 0, ordered as the component orders them.</summary>
-        static List<SynthEvent> LoopEvents(SequenceSynthInput sequence, int sampleRate)
+        internal static List<SynthEvent> LoopEvents(SequenceSynthInput sequence, int sampleRate)
         {
             long Frame(float seconds) => (long)Math.Round(seconds * sampleRate);
             var timed = new List<(long frame, int kind, int order, SynthEvent e)>();
@@ -223,11 +223,18 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(sequence, Is.Not.Null);
             float[] migrated = synth.initialPatch.Resolve(out int unknown);
             Assert.That(unknown, Is.EqualTo(0));
-            Assert.That(synth.initialPatch.entries.Count, Is.EqualTo(SubtractiveParameters.Count - 1), "every persisted parameter is stored");
-            Assert.That(migrated, Is.EqualTo(Phase1SceneValues()));
+            // Phase 1 had 27 parameters; later ones are appended and take their (neutral) defaults.
+            float[] phase1 = Phase1SceneValues();
+            for (int p = 0; p < phase1.Length; p++)
+                if ((P)p != P.PitchBendSemitones)
+                    Assert.That(synth.initialPatch.TryGet((P)p, out _), Is.True, $"phase 1 parameter {(P)p} is stored");
+            var expected = new float[SubtractiveParameters.Count];
+            for (int p = 0; p < expected.Length; p++)
+                expected[p] = p < phase1.Length ? phase1[p] : SubtractiveParameters.Spec((P)p).defaultValue;
+            Assert.That(migrated, Is.EqualTo(expected));
 
             List<SynthEvent> events = LoopEvents(sequence, 48000);
-            float[] before = Render(Phase1SceneValues(), synth.seed, events, 48000 * 9 / 2);
+            float[] before = Render(expected, synth.seed, events, 48000 * 9 / 2);
             float[] after = Render(migrated, synth.seed, events, before.Length);
             Assert.That(before.Any(s => s != 0f), Is.True);
             for (int i = 0; i < before.Length; i++)
