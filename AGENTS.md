@@ -18,7 +18,8 @@ The owner set this structure on 2026-12-12 for `Docs/ReactiveGeometry`,
 `Docs/ControlSignals` and `Docs/Sound`. Keep to it.
 
 Each section holds four documents that describe **the section as it is
-now**, and one folder that is a **log**:
+now**, one folder that is a **log**, and, while a phase is being built,
+the plan of that phase:
 
 | File | Holds | Does not hold |
 | --- | --- | --- |
@@ -26,6 +27,7 @@ now**, and one folder that is a **log**:
 | `Design.md` | The architecture in depth: concepts, a few useful UML diagrams (Mermaid class, sequence and state diagrams), technical discussion, and the reasons for technical decisions, including what earlier work showed (measurements, failed spikes, review findings) | Lists of tasks, milestones, schedules. A design that is not built yet may stay only where it explains what is built, and is marked **Not built** |
 | `Demos.md` | Every demo scene: its path, how to build and run it, what it shows and what it needs. The scenes are meant to give a solid, practical understanding of the section | Scenes that do not exist |
 | `Backlog.md` | Candidate future tasks, sorted by priority, each with enough context to start from | Finished work |
+| `PhaseN-Name.md` (only while a phase is in progress) | The plan of the phase being built, its log and its hand-over notes (rule 6) | Finished phases |
 | `Done/` | The plans and logs of finished phases, reviews and reworks, as they were written | Anything a reader needs in order to know the current state |
 
 Rules:
@@ -57,17 +59,33 @@ Rules:
    Checks and decisions that only the owner can make have their own
    list in the same file. An item that is taken up moves into a phase
    plan and leaves the backlog.
-6. **No other documents in a section** unless listed here:
-   - **A phase plan in progress** stays at the section root as
-     `PhaseN-Name.md` until the phase is finished, then moves to `Done/`.
-     `Backlog.md` names it as the first item.
-   - **`Docs/ControlSignals/Manual.md`** is the user manual (node
-     reference, slots, troubleshooting). `ReactiveGeometry/AGENTS.md`
-     says when to update it.
-   - `Images/` holds pictures the documents show.
+6. **A phase plan in progress stays at the section root** as
+   `PhaseN-Name.md`, beside the four documents. The owner confirmed
+   this on 2026-12-13; `Docs/Sound/Phase2-PlayableInterfaceAndModulation.md`
+   was the example (finished, now in `Docs/Sound/Done/`).
+   - It is the one place for the plan, its implementation log and its
+     hand-over notes while the phase is being built. Do not start a
+     second file for the same phase.
+   - `Backlog.md` names it as its first item, and `Overview.md` shows
+     the phase as in progress.
+   - When a stage or milestone of it is built, update `Design.md` and
+     `Demos.md` then, not at the end of the phase. The four documents
+     describe what exists; the plan describes what is left and how it
+     went.
+   - It moves to `Done/` when the phase is finished, or when the owner
+     closes it early. Whatever it planned and did not build goes to
+     `Backlog.md` first (rule 3).
+   - A new plan is written at the section root under the next number.
+     Phase numbers are never reused.
 
-   These two exceptions were added during the restructure of 2026-12-13;
-   the owner has not confirmed them. Ask before adding another.
+   **No other documents in a section**, except:
+   - **`Docs/ControlSignals/Manual.md`**, the user manual (node
+     reference, slots, troubleshooting). `ReactiveGeometry/AGENTS.md`
+     says when to update it. This exception was added during the
+     restructure of 2026-12-13 and the owner has not confirmed it.
+   - `Images/`, which holds the pictures the documents show.
+
+   Ask the owner before adding another.
 7. **Diagrams** use Mermaid, as the existing ones do.
 8. **Links** between documents are relative. After moving or renaming a
    document, search the repository for its old path (documents, code
