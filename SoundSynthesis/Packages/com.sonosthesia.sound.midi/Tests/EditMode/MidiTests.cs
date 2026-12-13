@@ -107,7 +107,7 @@ namespace Sonosthesia.Sound.Midi.Tests
                 MidiMessage.ControlChange(0, 7, 127), MidiMessage.ControlChange(0, 7, 0), MidiMessage.ControlChange(0, 10, 50)),
                 Is.EqualTo(new[]
                 {
-                    "LfoToPitchSemitones 1.000", "CutoffHz 20.000", "CutoffHz 20000.000",
+                    "ModWheel 1.000", "CutoffHz 20.000", "CutoffHz 20000.000",
                     "MasterGainDb -12.000", "MasterGainDb -96.000",
                 }));
         }

@@ -18,7 +18,8 @@ namespace Sonosthesia.Sound.Midi
     /// <summary>
     /// Maps MIDI messages to synthesizer calls: notes with voice identifiers kept per channel and
     /// key; pitch bend to <see cref="SubtractiveParam.PitchBendSemitones"/>; CC 1 (modulation
-    /// wheel) to <see cref="SubtractiveParam.LfoToPitchSemitones"/>; CC 74 to
+    /// wheel) to <see cref="SubtractiveParam.ModWheel"/>, 0..1, a modulation source the patch
+    /// routes (phase 2 plan §7.8; phase 1 sent it to the LFO's pitch depth); CC 74 to
     /// <see cref="SubtractiveParam.CutoffHz"/> (exponential); CC 7 to
     /// <see cref="SubtractiveParam.MasterGainDb"/>; CC 123 to all notes off.
     /// </summary>
@@ -30,8 +31,6 @@ namespace Sonosthesia.Sound.Midi
 
         /// <summary>Semitones at full pitch bend.</summary>
         public float bendRangeSemitones = 2f;
-        /// <summary>Vibrato depth at full modulation wheel.</summary>
-        public float modWheelSemitones = 1f;
 
         readonly int[] _voices = new int[16 * 128];
 
@@ -94,7 +93,7 @@ namespace Sonosthesia.Sound.Midi
                     switch (m.data1)
                     {
                         case 1:
-                            target.SetParameter(SubtractiveParam.LfoToPitchSemitones, modWheelSemitones * m.data2 / 127f);
+                            target.SetParameter(SubtractiveParam.ModWheel, m.data2 / 127f);
                             break;
                         case 7:
                             target.SetParameter(SubtractiveParam.MasterGainDb, GainDbFromController(m.data2));

@@ -194,6 +194,58 @@ namespace Sonosthesia.Sound.UI.Tests
         }
 
         [Test]
+        public void TheMatrixSendsSlotsAndShowsAmountsInTheDestinationsUnit()
+        {
+            using var panel = new TestPanel();
+            VisualElement root = LoadPanel(panel);
+            SubtractiveSynthGenerator synth = CreateSynth(false);
+            var log = new List<string>();
+            synth.ParameterChanged += (p, v) => log.Add(FormattableString.Invariant($"{p} {v}"));
+            try
+            {
+                using var binding = new SubtractiveSynthBinding(root, synth);
+                for (int slot = 0; slot < SubtractiveParameters.ModSlots; slot++)
+                {
+                    Assert.That(root.Q<DropdownField>(SubtractiveParameters.SlotSource(slot).ToString()), Is.Not.Null);
+                    Assert.That(root.Q<DropdownField>(SubtractiveParameters.SlotDestination(slot).ToString()), Is.Not.Null);
+                    Assert.That(root.Q<Slider>(SubtractiveParameters.SlotAmount(slot).ToString()), Is.Not.Null);
+                }
+
+                var source = root.Q<DropdownField>("Mod3Source");
+                var destination = root.Q<DropdownField>("Mod3Destination");
+                var amount = root.Q<Slider>("Mod3Amount");
+                Label readout = amount.parent.Q<Label>(className: SubtractiveSynthBinding.ReadoutUssClassName);
+                Assert.That(source.choices, Is.EqualTo(ModulationText.SourceLabels()));
+                Assert.That(destination.choices, Is.EqualTo(ModulationText.DestinationLabels()));
+                Assert.That(source.value, Is.EqualTo("None"), "slots are empty by default");
+                Assert.That(amount.value, Is.EqualTo(0.5f), "amount 0 is the middle of the slider");
+
+                source.index = (int)ModSource.NoteX;
+                destination.index = (int)ModDestination.Pitch;
+                amount.value = 0.75f;
+                Assert.That(log, Is.EqualTo(new[] { "Mod3Source 7", "Mod3Destination 1", "Mod3Amount 0.5" }));
+                Assert.That(readout.text, Is.EqualTo("+12.0 st"), "half the amount on pitch is 12 semitones");
+
+                destination.index = (int)ModDestination.Cutoff;
+                Assert.That(readout.text, Is.EqualTo("+4.0 oct"), "a new destination changes the amount's unit");
+
+                log.Clear();
+                int sliderEvents = 0;
+                amount.RegisterValueChangedCallback(_ => sliderEvents++);
+                synth.SetParameter(SubtractiveParam.Mod3Amount, -0.25f);
+                synth.SetParameter(SubtractiveParam.Mod3Destination, (float)ModDestination.Pan);
+                synth.SetParameter(SubtractiveParam.Mod3Source, (float)ModSource.Macro2);
+                Assert.That(amount.value, Is.EqualTo(0.375f).Within(1e-6f));
+                Assert.That(destination.value, Is.EqualTo("Pan"));
+                Assert.That(source.value, Is.EqualTo("Macro 2"));
+                Assert.That(readout.text, Is.EqualTo("-0.25"));
+                Assert.That(sliderEvents, Is.Zero, "a change from elsewhere does not raise the slider's event");
+                Assert.That(log, Has.Count.EqualTo(3), "nothing echoed back");
+            }
+            finally { Object.DestroyImmediate(synth.gameObject); }
+        }
+
+        [Test]
         public void LampStatesFromSlotFlags()
         {
             Assert.That(SubtractiveSynthBinding.LampState(VoiceFlags.None), Is.EqualTo(VoiceLampState.Free));
@@ -265,6 +317,75 @@ namespace Sonosthesia.Sound.UI.Tests
                 "start 60", "start 60", "end 1", "end 2", "start 64", "end 3",
                 "PitchBendSemitones 1", "PitchBendSemitones -2", "PitchBendSemitones 0",
             }));
+        }
+
+        [UnityTest]
+        public IEnumerator ADragOnAHeldKeyIsThatNotesExpressionSentOncePerFlush()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            yield return new EnterPlayMode();
+            var listener = new GameObject("Listener", typeof(AudioListener));
+            SubtractiveSynthGenerator synth = CreateSynth(true);
+            synth.recordEvents = true;
+            float start = Time.realtimeSinceStartup;
+            while (synth.EstimatedEngineFrame < 0 && Time.realtimeSinceStartup - start < 5f) yield return null;
+
+            var panel = new TestPanel();
+            var keyboard = new PianoKeyboard();
+            var mod = new Wheel();
+            panel.Root.Add(keyboard);
+            panel.Root.Add(mod);
+            var input = new SynthKeyboardInput(synth, keyboard, null, mod);
+            var wheelLog = new List<string>();
+            synth.ParameterChanged += (p, v) => wheelLog.Add(FormattableString.Invariant($"{p} {v}"));
+
+            Vector2 onC4 = keyboard.Model.KeyRect(60).center;
+            NoteInstance first = keyboard.Press(1, onC4);
+            NoteInstance second = keyboard.Press(2, onC4 + new Vector2(0f, 10f));
+            int firstId = input.VoiceIds[first], secondId = input.VoiceIds[second];
+            int beforeDrags = synth.RecordedEvents.Count;
+
+            // Three moves of the first note between two flushes: one value each for X and Y, the latest.
+            keyboard.Move(1, onC4 + new Vector2(10f, -5f));
+            keyboard.Move(1, onC4 + new Vector2(20f, -10f));
+            keyboard.Move(1, onC4 + new Vector2(40f, -20f));
+            keyboard.Move(2, onC4 + new Vector2(-30f, 30f)); // pressed 10 px lower, so 20 px down
+            (float x, float y) firstAt = (first.x, first.y), secondAt = (second.x, second.y);
+            int sent = input.Flush();
+            int sentWithoutMoves = input.Flush();
+            keyboard.Move(1, onC4 + new Vector2(60f, -20f)); // only X changes
+            int sentXOnly = input.Flush();
+            float firstX = first.x;
+            keyboard.Move(2, onC4 + new Vector2(0f, 40f));
+            keyboard.Release(2);
+            int sentAfterRelease = input.Flush();
+            List<SynthEvent> expressions = synth.RecordedEvents.Skip(beforeDrags)
+                .Where(e => e.kind == SynthEventKind.NoteExpression).ToList();
+
+            mod.value = 0.5f;
+
+            keyboard.Release(1);
+            input.Dispose();
+            panel.Dispose();
+            Object.Destroy(synth.gameObject);
+            Object.Destroy(listener);
+            yield return new ExitPlayMode();
+
+            Assert.That(firstAt.x, Is.GreaterThan(0f));
+            Assert.That(firstAt.y, Is.GreaterThan(0f), "upward is positive");
+            Assert.That(secondAt.x, Is.LessThan(0f));
+            Assert.That(secondAt.y, Is.LessThan(0f));
+            Assert.That((sent, sentWithoutMoves, sentXOnly, sentAfterRelease), Is.EqualTo((4, 0, 1, 0)));
+            string Describe(SynthEvent e) => FormattableString.Invariant($"{e.voiceId} {(NoteExpression)e.parameter} {e.value0:0.0000}");
+            Assert.That(expressions.Select(Describe), Is.EqualTo(new[]
+            {
+                FormattableString.Invariant($"{firstId} X {firstAt.x:0.0000}"),
+                FormattableString.Invariant($"{firstId} Y {firstAt.y:0.0000}"),
+                FormattableString.Invariant($"{secondId} X {secondAt.x:0.0000}"),
+                FormattableString.Invariant($"{secondId} Y {secondAt.y:0.0000}"),
+                FormattableString.Invariant($"{firstId} X {firstX:0.0000}"),
+            }), "each note's expression goes to its own voice only");
+            Assert.That(wheelLog, Is.EqualTo(new[] { "ModWheel 0.5" }), "the modulation wheel sets the mod wheel source");
         }
     }
 }

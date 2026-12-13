@@ -20,8 +20,6 @@ namespace Sonosthesia.Sound.Midi
         public SubtractiveSynthGenerator synth;
         [Tooltip("Semitones at full pitch bend.")]
         public float bendRangeSemitones = 2f;
-        [Tooltip("Vibrato depth, in semitones, at full modulation wheel (CC 1).")]
-        public float modWheelSemitones = 1f;
 
         sealed class GeneratorTarget : ISynthTarget
         {
@@ -99,7 +97,6 @@ namespace Sonosthesia.Sound.Midi
         {
             _target.synth = synth;
             _mapper.bendRangeSemitones = bendRangeSemitones;
-            _mapper.modWheelSemitones = modWheelSemitones;
             for (int p = 0; p < _ports.Count; p++)
             {
                 ref MidiParser parser = ref _parsers[p];

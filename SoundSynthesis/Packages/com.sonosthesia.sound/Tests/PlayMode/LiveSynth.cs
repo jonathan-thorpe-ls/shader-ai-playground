@@ -60,12 +60,21 @@ namespace Sonosthesia.Sound.PlayTests
             return s;
         }
 
-        public static unsafe float[] ReadSamplesRight(in SynthQuery q)
+        /// <summary>
+        /// Both channels of the capture, at one length: the capture may still be running, so the
+        /// count is read once for both.
+        /// </summary>
+        public static unsafe (float[] left, float[] right) ReadStereo(in SynthQuery q)
         {
             int n = System.Threading.Volatile.Read(ref q.capture->samplesWritten);
-            var s = new float[n];
-            for (int i = 0; i < n; i++) s[i] = q.capture->samplesRight[i];
-            return s;
+            var left = new float[n];
+            var right = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                left[i] = q.capture->samples[i];
+                right[i] = q.capture->samplesRight[i];
+            }
+            return (left, right);
         }
 
         public static unsafe SynthBlockRecord[] ReadBlocks(in SynthQuery q)

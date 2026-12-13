@@ -44,10 +44,11 @@ namespace Sonosthesia.Sound.Tests
         }
 
         [Test]
-        public void OnlyPitchBendIsNotPersisted()
+        public void OnlyPerformanceWheelsAreNotPersisted()
         {
+            // Pitch bend and, since phase 2 stage D, the modulation wheel: a patch stores neither.
             foreach (P p in All())
-                Assert.That(SubtractiveParameters.Info(p).persist, Is.EqualTo(p != P.PitchBendSemitones), $"{p}");
+                Assert.That(SubtractiveParameters.Info(p).persist, Is.EqualTo(p != P.PitchBendSemitones && p != P.ModWheel), $"{p}");
         }
 
         [Test]

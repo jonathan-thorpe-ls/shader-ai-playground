@@ -50,8 +50,8 @@ namespace Sonosthesia.Sound.PlayTests
         public void DefaultPatchHoldsEveryPersistedParameterAtItsDefault()
         {
             SynthPatch patch = SynthPatch.CreateDefault();
-            Assert.That(patch.entries.Count, Is.EqualTo(SubtractiveParameters.Count - 1));
-            Assert.That(patch.entries.Any(e => e.id == nameof(P.PitchBendSemitones)), Is.False);
+            Assert.That(patch.entries.Count, Is.EqualTo(SubtractiveParameters.Count - 2), "every parameter but the two performance wheels");
+            Assert.That(patch.entries.Any(e => e.id == nameof(P.PitchBendSemitones) || e.id == nameof(P.ModWheel)), Is.False);
             float[] values = patch.Resolve(out int unknown);
             Assert.That(unknown, Is.EqualTo(0));
             for (int p = 0; p < SubtractiveParameters.Count; p++)
@@ -130,7 +130,7 @@ namespace Sonosthesia.Sound.PlayTests
                 synth.ParameterChanged += (p, v) => changes.Add(p);
                 SynthPatch sample = SamplePatch();
                 synth.ApplyPatch(sample);
-                var persisted = Enumerable.Range(0, SubtractiveParameters.Count).Select(p => (P)p).Where(p => p != P.PitchBendSemitones);
+                var persisted = Enumerable.Range(0, SubtractiveParameters.Count).Select(p => (P)p).Where(p => p != P.PitchBendSemitones && p != P.ModWheel);
                 Assert.That(changes, Is.EqualTo(persisted));
                 Assert.That(synth.initialPatch.name, Is.EqualTo("Sample"));
                 AssertSamePatch(sample, synth.CapturePatch("Sample"));

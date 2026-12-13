@@ -9,8 +9,9 @@ unison.
 committed in `6f0a5dc`. On 2026-12-13 the owner asked to go on without
 stopping at the play checkpoints, committing each stage, with Android as
 the track for touch (§11). Stage B (M9) built on 2026-12-13, committed in
-`ebb8bdf`. Stage C (M10, M11) built on 2026-12-13. Stages D to F are not
-built.**
+`ebb8bdf`. Stage C (M10, M11) built on 2026-12-13, committed in
+`ad4294f`. Stage D (M12, M13) built on 2026-12-13. Stages E and F are
+not built.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
@@ -1541,3 +1542,130 @@ untick it while the chord sounds (it should fade, not click). Listen on
 headphones for the width of chorus and reverb. Every factory patch has
 the effects off. Open owner checks: everything from checkpoints 1 and 2,
 plus checkpoint 3. Work goes on to stage D.
+
+### M12: note expressions and the modulation matrix (2026-12-13)  Done
+Built: 30 parameters appended after `ReverbMix` (69 in all): `ModWheel`
+(group Performance, not persisted), `Macro1` to `Macro4` and
+`Lfo2RateHz` (group `Modulation`), and `Mod1Source`,
+`Mod1Destination`, `Mod1Amount` to `Mod8...` (sources and destinations
+are choices with labels; amounts −1..1, smoothed over 10 ms; sources and
+destinations not smoothed). Enums `ModSource` (14), `ModDestination`
+(11), `NoteExpression`; helpers `SlotSource`, `SlotDestination`,
+`SlotAmount`, `SlotOf`, `DestinationScale`. `ModulationText` (managed,
+in the Engine assembly) holds the labels and formats an amount in its
+destination's unit; the labels were first put in `SubtractiveParameters`
+and moved out because Burst compiles that class. Event kind
+`NoteExpression` (the parameter field carries X or Y);
+`SubtractiveVoice` gained LFO 2 (sine, reset at note start), two 20 ms
+expression smoothers at the control rate, pending expressions for a
+note waiting for a stolen slot, and the slot evaluation in `Update`
+(§7.8; Design §2.11). The generator gained `SetNoteExpression` and
+`SetNoteExpressionAt`. MIDI: CC 1 sets `ModWheel`;
+`MidiSynthMapper.modWheelSemitones` and the input's field of the same
+name were removed. Tests: `ModulationTests.cs` (60), the renamed
+`OnlyPerformanceWheelsAreNotPersisted`, the MIDI expectation, the patch
+tests that list the persisted parameters, and
+`LiveSequenceWithModulationAndExpressionsEqualsOfflineRenderOnBothChannels`.
+Verified by machine (results in Design §10.6):
+- Golden renders still bit-identical with no slot active; slots at
+  `None`, a moved macro and an expression leave a render bit-identical.
+- Two notes on key 60, X = 1 to the second, X to pitch at 0.5: 261.63
+  and 523.25 Hz. An expression sent while its note waits for a stolen
+  slot applies when the note starts.
+- Smoothing 0 to −0.8: −0.427 at 10 ms, −0.773 one control block before
+  20 ms, −0.800 at 20 ms.
+- Each source to pitch moves it by value × 24 × amount semitones;
+  LFO 1 and LFO 2 sweep at their rates; LFO 2 restarts at each note;
+  each macro and the mod wheel move pitch; the mod wheel is not stored
+  in a patch.
+- Each destination against the direct change: difference 0 for the
+  eight parameter destinations, 8.3e-7 for `Level`; `Pan` 0.25 leaves the
+  right channel and puts the left at 0.75. Eight slots add; results
+  clamp; `Level` stops at silence.
+- Block-size invariance (37, 64, 1024 against 256) with slots,
+  expressions and parameter changes mid-sequence, both channels.
+- Live against offline with four slots and expressions sent every frame
+  for every held note: 288 768 frames, 3127 events (2836 expressions),
+  0 late, both channels bit-identical.
+- Speed with eight ladder voices, eight active slots and expressions,
+  effects off: 24.7 × real time, 4.05 % of one core.
+- Core 280, MIDI 19, PlayTests 29, UI 49, Probe 15 passed (windowed
+  Editor, focused).
+Deviations and findings:
+- The effects speed test ran at 21.0 × in the same session (24 × at
+  stage C). Not separated from run-to-run variation; each note now runs
+  the slot loop every control block.
+- The PlayMode live tests read the stereo capture twice while it was
+  still recording, so the two channels could differ in length; the new
+  test failed once on it. `LiveSynth.ReadStereo` reads both at one
+  length, and both stereo live tests use it.
+- Expressions are smoothed per note at the control rate, so the plan's
+  "within 20 ms" is met at a control-block boundary: a send between
+  boundaries starts at the next one.
+
+### M13: matrix on the panel, expression from the keyboard (2026-12-13)  Done
+Built: the binding binds a `DropdownField` (a choice; no label added)
+and a `Slider` (normalised, with its text in a label of class
+`sound-param__readout` beside it); a slot's amount text is in its
+destination's unit and follows a change of destination. The panel's
+envelopes and effects row is now the first page of a `TabView`
+(`pages`); the second page, Modulation, holds the slot table (two
+columns of four rows, column headings) and the macros and LFO 2 rate
+knobs. Both pages are 236 px high, so the keyboard keeps its size. Tab
+styles are in `BuiltInControls.uss`. `SynthKeyboardInput` keeps per
+held instance the last values sent and sends changed X and Y from
+`Flush`, which `SubtractiveSynthPanel.Update` calls once per frame; the
+mod wheel sets `ModWheel` and follows it. Factory patch `TouchLead.json`
+(Touch Lead: X to pitch 0.5, Y to cutoff 0.25, mod wheel to cutoff 0.2,
+reverb on), added to the presets of `SynthPlay` and `SynthWorldSpace`
+through the Editor, which also resaved both scenes and
+`SubtractiveSynth.unity` without the removed `modWheelSemitones`.
+Tests: `TheMatrixSendsSlotsAndShowsAmountsInTheDestinationsUnit`,
+`ADragOnAHeldKeyIsThatNotesExpressionSentOncePerFlush` (Play Mode);
+`EveryPersistedParameterHasExactlyOneBoundControl` now covers the 24
+slot parameters, the macros and LFO 2's rate.
+Verified by machine:
+- The table binds all 24 slot parameters; source and destination lists
+  are the labels; choosing Note X and Pitch and moving the amount to
+  0.75 sends `Mod3Source 7`, `Mod3Destination 1`, `Mod3Amount 0.5`; the
+  readout shows `+12.0 st`, then `+4.0 oct` when the destination becomes
+  Cutoff; changes from elsewhere move the controls without echo.
+- Three drags of one held note between two flushes send one X and one
+  Y, the latest; the second instance of the same key, dragged the other
+  way, sends its own values to its own voice; a flush with no movement
+  sends nothing; a horizontal-only drag sends only X; a released note's
+  unsent drag is discarded; the mod wheel at 0.5 sends `ModWheel 0.5`.
+- Layout in Play Mode, windowed, on both pages: `SynthPlay` at
+  1920 x 1080 and 1280 x 720 and `SynthWorldSpace` at 1920 x 1080:
+  nothing outside the panel or its page, no overlap in the rows, the
+  header, the effects body, the matrix or any slot row; 67 bound,
+  0 unknown; keyboard 1888 × 369 on both pages at the reference size.
+Captures (windowed, Play Mode, 1920 x 1080), opened and read:
+- `m13_modulation.png` (kept as `Images/phase2-modulation.png`): Touch
+  Lead *, the Modulation tab underlined; rows 1 Note X → Pitch
+  `+12.0 st`, 2 Note Y → Cutoff `+2.0 oct`, 3 Mod Wheel → Cutoff
+  `+1.6 oct`, 4 LFO 2 → Pan `-0.60`, rows 5 to 8 None with `0.00` and
+  centred sliders; macros 35 %, 0 %, 0 %, 0 % and LFO 2 Rate 2.00 Hz;
+  C4 and E4 held with red drag markers (one up and right, one down and
+  left); two voice lamps lit; the scope shows a waveform.
+- `m13_envelopes.png` (kept as `Images/phase2-synthplay.png`): the same
+  state on the first page: both envelopes with readouts, reverb ticked,
+  chorus and delay unticked.
+- A first capture showed "Mod Whe" cut off in a 136 px list and the
+  slider tracks above the rows' centres (the slider's input has no
+  height); the lists are now 150 px and the slider centres its input.
+  A fixed list height of 28 px clipped the text and was dropped.
+Not checked: a dropdown list opened (needs a click), the Inspector's
+Modulation page on screen, touch.
+Owner checks open: checkpoint 4 (§9).
+
+### Play checkpoint 4: hand-over (2026-12-13)
+Open `Assets/Scenes/SynthPlay.unity`, turn the volume down, enter Play
+Mode and load Touch Lead with `>`. Hold a key with the mouse and drag:
+sideways bends the note (an octave's width is 12 semitones), upwards
+brightens it. Open the Modulation tab and build a route while a chord
+sounds (LFO 2 to Pan, Macro 1 to Cutoff then turn Macro 1). The mod
+wheel no longer adds vibrato; in Touch Lead it opens the filter. Touch
+(two fingers dragged apart, on two keys and on one key) waits for the
+Android build of stage F. Open owner checks: checkpoints 1 to 3, plus
+checkpoint 4. Work goes on to stage E.

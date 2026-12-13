@@ -12,8 +12,9 @@ namespace Sonosthesia.Sound.UI.Synth
     /// Binds the controls of a synth panel to a <see cref="SubtractiveSynthGenerator"/> by
     /// parameter id (phase 2 plan §7.5). A bound control carries the class
     /// <see cref="ParameterUssClassName"/>; its <c>name</c> is a <see cref="SubtractiveParam"/>
-    /// id (a <see cref="Knob"/>, a <see cref="ToggleButtonGroup"/> for a choice, or a
-    /// <see cref="Toggle"/> for an on and off parameter), or the
+    /// id (a <see cref="Knob"/>, a <see cref="ToggleButtonGroup"/> or a <see cref="DropdownField"/>
+    /// for a choice, a <see cref="Toggle"/> for an on and off parameter, or a <see cref="Slider"/>
+    /// whose value text goes to a <see cref="ReadoutUssClassName"/> label beside it), or the
     /// envelope group <c>AmpEnvelope</c> or <c>FilterEnvelope</c> (an <see cref="EnvelopeGraph"/>
     /// standing for its four parameters). A control's change calls the optional
     /// <c>beforeChange</c> hook (the Inspector records undo there), then
@@ -27,6 +28,8 @@ namespace Sonosthesia.Sound.UI.Synth
     public sealed class SubtractiveSynthBinding : IDisposable
     {
         public const string ParameterUssClassName = "sound-param";
+        /// <summary>A label beside a bound slider that shows its value as text.</summary>
+        public const string ReadoutUssClassName = "sound-param__readout";
         public const string AmpEnvelopeName = "AmpEnvelope";
         public const string FilterEnvelopeName = "FilterEnvelope";
 
@@ -36,6 +39,9 @@ namespace Sonosthesia.Sound.UI.Synth
         readonly Dictionary<SubtractiveParam, Knob> _knobs = new Dictionary<SubtractiveParam, Knob>();
         readonly Dictionary<SubtractiveParam, ToggleButtonGroup> _choices = new Dictionary<SubtractiveParam, ToggleButtonGroup>();
         readonly Dictionary<SubtractiveParam, Toggle> _toggles = new Dictionary<SubtractiveParam, Toggle>();
+        readonly Dictionary<SubtractiveParam, DropdownField> _dropdowns = new Dictionary<SubtractiveParam, DropdownField>();
+        readonly Dictionary<SubtractiveParam, Slider> _sliders = new Dictionary<SubtractiveParam, Slider>();
+        readonly Dictionary<SubtractiveParam, Label> _readouts = new Dictionary<SubtractiveParam, Label>();
         readonly Dictionary<SubtractiveParam, (EnvelopeGraph graph, EnvelopeField field)> _envelopeFields =
             new Dictionary<SubtractiveParam, (EnvelopeGraph, EnvelopeField)>();
         readonly Dictionary<EnvelopeGraph, (SubtractiveParam[] parameters, Label readout)> _envelopes =
@@ -129,11 +135,54 @@ namespace Sonosthesia.Sound.UI.Synth
                 case Toggle toggle:
                     BindToggle(toggle, p);
                     break;
+                case DropdownField dropdown:
+                    BindDropdown(dropdown, p);
+                    break;
+                case Slider slider:
+                    BindSlider(slider, p);
+                    break;
                 default:
                     _unknown.Add(id);
                     return;
             }
             BoundParameters.Add(p);
+        }
+
+        void BindDropdown(DropdownField dropdown, SubtractiveParam p)
+        {
+            ParamInfo info = Info(p);
+            _dropdowns[p] = dropdown;
+            // No label is added: a slot's fields sit in a row under column headings.
+            dropdown.choices = new List<string>(info.choices ?? Array.Empty<string>());
+            EventCallback<ChangeEvent<string>> onChange = e =>
+            {
+                if (e.target != dropdown) return;
+                int index = dropdown.index;
+                if (index >= 0) Send(p, info.spec.min + index);
+            };
+            dropdown.RegisterValueChangedCallback(onChange);
+            _unregister.Add(() => dropdown.UnregisterValueChangedCallback(onChange));
+        }
+
+        /// <summary>
+        /// A slider moves over the normalised range, like a knob; its value text goes to a label
+        /// with the class <see cref="ReadoutUssClassName"/> beside it (in the same parent).
+        /// </summary>
+        void BindSlider(Slider slider, SubtractiveParam p)
+        {
+            ParamInfo info = Info(p);
+            _sliders[p] = slider;
+            slider.lowValue = 0f;
+            slider.highValue = 1f;
+            Label readout = slider.parent?.Q<Label>(className: ReadoutUssClassName);
+            if (readout != null) _readouts[p] = readout;
+            EventCallback<ChangeEvent<float>> onChange = e =>
+            {
+                if (e.target != slider) return;
+                Send(p, Snap(info, info.FromNormalised(e.newValue)));
+            };
+            slider.RegisterValueChangedCallback(onChange);
+            _unregister.Add(() => slider.UnregisterValueChangedCallback(onChange));
         }
 
         void BindKnob(Knob knob, SubtractiveParam p)
@@ -263,13 +312,42 @@ namespace Sonosthesia.Sound.UI.Synth
                 }
             }
             if (_toggles.TryGetValue(p, out Toggle toggle)) toggle.SetValueWithoutNotify(value >= 0.5f);
+            if (_dropdowns.TryGetValue(p, out DropdownField dropdown))
+            {
+                int index = (int)Math.Round(value - info.spec.min);
+                if (index >= 0 && index < dropdown.choices.Count) dropdown.SetValueWithoutNotify(dropdown.choices[index]);
+            }
+            if (_sliders.TryGetValue(p, out Slider slider)) slider.SetValueWithoutNotify(info.ToNormalised(value));
             if (_envelopeFields.TryGetValue(p, out var envelope)) envelope.graph.SetWithoutNotify(envelope.field, value);
             ShowText(p, value);
         }
 
+        /// <summary>
+        /// A value as text. A slot's amount is shown in its destination's unit (phase 2 plan
+        /// §7.8), so "+12.0 st" for half the amount on pitch.
+        /// </summary>
+        string Text(SubtractiveParam p, float value)
+        {
+            int slot = SubtractiveParameters.SlotOf(p);
+            if (slot >= 0 && p == SubtractiveParameters.SlotAmount(slot))
+            {
+                var destination = (ModDestination)(int)Math.Round(_synth.GetParameterTarget(SubtractiveParameters.SlotDestination(slot)));
+                return ModulationText.FormatAmount(destination, value);
+            }
+            return Info(p).Format(value);
+        }
+
         void ShowText(SubtractiveParam p, float value)
         {
-            if (_knobs.TryGetValue(p, out Knob knob)) knob.valueText = Info(p).Format(value);
+            if (_knobs.TryGetValue(p, out Knob knob)) knob.valueText = Text(p, value);
+            if (_readouts.TryGetValue(p, out Label readout)) readout.text = Text(p, value);
+            // A new destination changes the unit of its slot's amount.
+            int slot = SubtractiveParameters.SlotOf(p);
+            if (slot >= 0 && p == SubtractiveParameters.SlotDestination(slot))
+            {
+                SubtractiveParam amount = SubtractiveParameters.SlotAmount(slot);
+                ShowText(amount, _synth.GetParameterTarget(amount));
+            }
             if (_envelopeFields.TryGetValue(p, out var envelope) && _envelopes.TryGetValue(envelope.graph, out var group) && group.readout != null)
             {
                 SubtractiveParam[] ps = group.parameters;

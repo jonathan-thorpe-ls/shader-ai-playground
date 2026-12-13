@@ -58,7 +58,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Frequency of each cycle (between rising zero crossings) and its time, in a window.</summary>
-        static List<(double t, double hz)> CycleFrequencies(float[] s, double from, double to)
+        internal static List<(double t, double hz)> CycleFrequencies(float[] s, double from, double to)
         {
             var result = new List<(double, double)>();
             double previous = -1;
@@ -75,14 +75,14 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Half the swing of the per-cycle frequency, relative to its mean.</summary>
-        static double FrequencySwing(List<(double t, double hz)> f)
+        internal static double FrequencySwing(List<(double t, double hz)> f)
         {
             double lo = f.Min(x => x.hz), hi = f.Max(x => x.hz), mean = f.Average(x => x.hz);
             return (hi - lo) / 2 / mean;
         }
 
         /// <summary>Rate of the frequency's modulation: rising crossings of its mean, first to last.</summary>
-        static double ModulationRate(List<(double t, double hz)> f)
+        internal static double ModulationRate(List<(double t, double hz)> f)
         {
             double mean = f.Average(x => x.hz);
             var crossings = new List<double>();

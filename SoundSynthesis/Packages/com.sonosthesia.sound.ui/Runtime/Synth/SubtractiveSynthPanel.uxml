@@ -83,47 +83,144 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:VisualElement name="envelopes" class="synth-panel__row">
-            <ui:VisualElement name="ampEnvelope" class="synth-section synth-section--envelope">
-                <ui:Label text="Amplitude envelope" class="synth-section__title" />
-                <s:EnvelopeGraph name="AmpEnvelope" class="sound-param synth-envelope" />
-                <ui:Label class="synth-envelope__readout" />
-            </ui:VisualElement>
-            <ui:VisualElement name="filterEnvelope" class="synth-section synth-section--envelope">
-                <ui:Label text="Filter envelope" class="synth-section__title" />
-                <s:EnvelopeGraph name="FilterEnvelope" class="sound-param synth-envelope" />
-                <ui:Label class="synth-envelope__readout" />
-            </ui:VisualElement>
-            <ui:VisualElement name="effects" class="synth-section synth-section--effects">
-                <ui:Label text="Effects" class="synth-section__title" />
-                <ui:VisualElement class="synth-section__body">
-                    <ui:VisualElement name="chorus" class="synth-effect">
-                        <ui:Toggle name="ChorusOn" class="sound-param synth-effect__toggle" />
-                        <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
-                            <s:Knob name="ChorusRateHz" class="sound-param" />
-                            <s:Knob name="ChorusDepth" class="sound-param" />
-                            <s:Knob name="ChorusMix" class="sound-param" />
-                        </ui:VisualElement>
+        <ui:TabView name="pages" class="synth-pages">
+            <ui:Tab name="envelopesPage" label="Envelopes and effects">
+                <ui:VisualElement name="envelopes" class="synth-panel__row synth-page">
+                    <ui:VisualElement name="ampEnvelope" class="synth-section synth-section--envelope">
+                        <ui:Label text="Amplitude envelope" class="synth-section__title" />
+                        <s:EnvelopeGraph name="AmpEnvelope" class="sound-param synth-envelope" />
+                        <ui:Label class="synth-envelope__readout" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="delay" class="synth-effect">
-                        <ui:Toggle name="DelayOn" class="sound-param synth-effect__toggle" />
-                        <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
-                            <s:Knob name="DelayTimeSeconds" class="sound-param" />
-                            <s:Knob name="DelayFeedback" class="sound-param" />
-                            <s:Knob name="DelayMix" class="sound-param" />
-                        </ui:VisualElement>
+                    <ui:VisualElement name="filterEnvelope" class="synth-section synth-section--envelope">
+                        <ui:Label text="Filter envelope" class="synth-section__title" />
+                        <s:EnvelopeGraph name="FilterEnvelope" class="sound-param synth-envelope" />
+                        <ui:Label class="synth-envelope__readout" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="reverb" class="synth-effect">
-                        <ui:Toggle name="ReverbOn" class="sound-param synth-effect__toggle" />
-                        <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
-                            <s:Knob name="ReverbDecaySeconds" class="sound-param" />
-                            <s:Knob name="ReverbDamping" class="sound-param" />
-                            <s:Knob name="ReverbMix" class="sound-param" />
+                    <ui:VisualElement name="effects" class="synth-section synth-section--effects">
+                        <ui:Label text="Effects" class="synth-section__title" />
+                        <ui:VisualElement class="synth-section__body">
+                            <ui:VisualElement name="chorus" class="synth-effect">
+                                <ui:Toggle name="ChorusOn" class="sound-param synth-effect__toggle" />
+                                <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                                    <s:Knob name="ChorusRateHz" class="sound-param" />
+                                    <s:Knob name="ChorusDepth" class="sound-param" />
+                                    <s:Knob name="ChorusMix" class="sound-param" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="delay" class="synth-effect">
+                                <ui:Toggle name="DelayOn" class="sound-param synth-effect__toggle" />
+                                <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                                    <s:Knob name="DelayTimeSeconds" class="sound-param" />
+                                    <s:Knob name="DelayFeedback" class="sound-param" />
+                                    <s:Knob name="DelayMix" class="sound-param" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="reverb" class="synth-effect">
+                                <ui:Toggle name="ReverbOn" class="sound-param synth-effect__toggle" />
+                                <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                                    <s:Knob name="ReverbDecaySeconds" class="sound-param" />
+                                    <s:Knob name="ReverbDamping" class="sound-param" />
+                                    <s:Knob name="ReverbMix" class="sound-param" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
-            </ui:VisualElement>
-        </ui:VisualElement>
+            </ui:Tab>
+            <ui:Tab name="modulationPage" label="Modulation">
+                <ui:VisualElement name="modulation" class="synth-panel__row synth-page">
+                    <ui:VisualElement name="matrix" class="synth-section synth-section--matrix">
+                        <ui:Label text="Modulation matrix" class="synth-section__title" />
+                        <ui:VisualElement class="synth-matrix">
+                            <ui:VisualElement class="synth-matrix__column">
+                                <ui:VisualElement class="synth-matrix__row synth-matrix__headings">
+                                    <ui:Label text="" class="synth-matrix__index" />
+                                    <ui:Label text="Source" class="synth-matrix__source" />
+                                    <ui:Label text="Destination" class="synth-matrix__destination" />
+                                    <ui:Label text="Amount" class="synth-matrix__amount" />
+                                    <ui:Label text="" class="synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="1" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod1Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod1Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod1Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="2" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod2Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod2Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod2Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="3" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod3Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod3Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod3Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="4" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod4Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod4Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod4Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="synth-matrix__column">
+                                <ui:VisualElement class="synth-matrix__row synth-matrix__headings">
+                                    <ui:Label text="" class="synth-matrix__index" />
+                                    <ui:Label text="Source" class="synth-matrix__source" />
+                                    <ui:Label text="Destination" class="synth-matrix__destination" />
+                                    <ui:Label text="Amount" class="synth-matrix__amount" />
+                                    <ui:Label text="" class="synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="5" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod5Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod5Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod5Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="6" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod6Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod6Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod6Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="7" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod7Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod7Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod7Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="synth-matrix__row">
+                                    <ui:Label text="8" class="synth-matrix__index" />
+                                    <ui:DropdownField name="Mod8Source" class="sound-param synth-matrix__source" />
+                                    <ui:DropdownField name="Mod8Destination" class="sound-param synth-matrix__destination" />
+                                    <ui:Slider name="Mod8Amount" class="sound-param synth-matrix__amount" />
+                                    <ui:Label class="sound-param__readout synth-matrix__readout" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="macros" class="synth-section synth-section--macros">
+                        <ui:Label text="Macros and LFO 2" class="synth-section__title" />
+                        <ui:VisualElement class="synth-section__knobs synth-section__knobs--five">
+                            <s:Knob name="Macro1" class="sound-param" />
+                            <s:Knob name="Macro2" class="sound-param" />
+                            <s:Knob name="Macro3" class="sound-param" />
+                            <s:Knob name="Macro4" class="sound-param" />
+                            <s:Knob name="Lfo2RateHz" class="sound-param" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:Tab>
+        </ui:TabView>
 
         <ui:Instance template="SynthKeyboard" name="keyboardArea" class="synth-panel__keyboard-area" />
     </ui:VisualElement>

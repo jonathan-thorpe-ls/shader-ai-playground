@@ -228,6 +228,90 @@
     padding: 0;
 }
 
+/*
+ * Pages: envelopes and effects, or modulation. Every page has the same height, so the
+ * keyboard below keeps its size when the page changes.
+ */
+.synth-pages {
+    margin-bottom: 10px;
+}
+
+.synth-page {
+    height: 236px;
+    margin-bottom: 0;
+}
+
+/* Modulation matrix: eight slots in two columns of four, each a row of source, destination, amount and its value. */
+.synth-section--matrix {
+    flex-shrink: 0;
+}
+
+.synth-matrix {
+    flex-direction: row;
+}
+
+.synth-matrix__column {
+    margin-right: 24px;
+}
+
+.synth-matrix__column:last-child {
+    margin-right: 0;
+}
+
+.synth-matrix__row {
+    flex-direction: row;
+    align-items: center;
+    height: 34px;
+}
+
+.synth-matrix__headings {
+    height: 20px;
+}
+
+.synth-matrix__headings > .unity-label {
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    padding: 0 0 0 4px;
+}
+
+.synth-matrix__index {
+    width: 18px;
+    margin: 0 6px 0 0;
+    padding: 0;
+    font-size: 13px;
+    color: var(--sound-text-dim);
+    -unity-text-align: middle-right;
+}
+
+.synth-matrix__source,
+.synth-matrix__destination {
+    width: 150px;
+    margin: 0 6px 0 0;
+}
+
+/* The slider's input has no height of its own: centre it, so the track runs through the middle of the row. */
+.synth-matrix__amount {
+    width: 170px;
+    margin: 0 8px 0 0;
+    align-items: center;
+}
+
+.synth-matrix__readout {
+    width: 76px;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+}
+
+/* Macros and the second LFO's rate: five knobs in a row. */
+.synth-section--macros {
+    flex-shrink: 0;
+}
+
+.synth-section__knobs--five {
+    width: 400px;
+}
+
 /* The keyboard is its own template (SynthKeyboard.uxml): included in the panel, or a panel of its own. */
 .synth-panel__keyboard-area {
     flex-grow: 1;
@@ -354,4 +438,44 @@
 .synth-panel--inspector .synth-envelope {
     min-width: 0;
     height: 120px;
+}
+
+/* In an Inspector a page is as tall as its content, and a slot's row wraps: source and destination, then amount. */
+.synth-panel--inspector .synth-page {
+    height: auto;
+}
+
+.synth-panel--inspector .synth-section__knobs--five {
+    width: auto;
+    max-width: 100%;
+}
+
+.synth-panel--inspector .synth-matrix,
+.synth-panel--inspector .synth-matrix__column {
+    flex-direction: column;
+    margin-right: 0;
+}
+
+.synth-panel--inspector .synth-matrix__headings {
+    display: none;
+}
+
+.synth-panel--inspector .synth-matrix__row {
+    flex-wrap: wrap;
+    height: auto;
+    margin-bottom: 6px;
+}
+
+.synth-panel--inspector .synth-matrix__source,
+.synth-panel--inspector .synth-matrix__destination {
+    width: auto;
+    flex-grow: 1;
+    flex-basis: 80px;
+}
+
+.synth-panel--inspector .synth-matrix__amount {
+    width: auto;
+    flex-grow: 1;
+    flex-basis: 120px;
+    margin-left: 24px;
 }

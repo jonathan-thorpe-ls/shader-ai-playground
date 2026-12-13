@@ -15,7 +15,7 @@ first engine; a playable interface followed the next day.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) | The phase in progress: stages A to C are built, stages D to F are not |
+| [Phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) | The phase in progress: stages A to D are built, stages E and F are not |
 | [Done](Done/) | The plan and log of phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -73,8 +73,10 @@ C++ on the same kernels.
 A note is addressed by an identifier, not by its key, so two voices on
 the same key are separate. Values are floats. Events carry a time in
 sample frames. Parameters are targets that the audio thread ramps
-towards, so control at the frame rate is heard as continuous. Per-note
-expression routed by a modulation matrix is the next step.
+towards, so control at the frame rate is heard as continuous. Each note
+carries two expressions of its own, X and Y, which an eight-slot
+modulation matrix routes with the other sources; on the on-screen
+keyboard they follow a finger dragged from the key it pressed.
 
 ### 2.4 A catalogue of primitives, towards instruments
 
@@ -154,14 +156,15 @@ top of the [Backlog](Backlog.md).
 | Phase | Dates | What it added | State |
 | --- | --- | --- | --- |
 | [1: pipeline probe and subtractive synth](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) | 2026-12-11 to 12 | The measurements of Unity's pipeline, the Burst against C++ comparison, the primitives, the engine, the Unity host, MIDI input | Finished. One target missed (latency) |
-| [2: playable interface, presets, effects and modulation](Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 on | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb | **In progress.** Stages A to C are built; the owner has not yet played them. Not built: note expression and the modulation matrix (D), unison (E), an Android build for touch (F) |
+| [2: playable interface, presets, effects and modulation](Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 on | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix | **In progress.** Stages A to D are built; the owner has not yet played them. Not built: unison (E), an Android build for touch (F) |
 
 What exists today is one instrument: a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
-an LFO and glide, eight voices, stereo output through chorus, delay and
-reverb, and 39 parameters, playable from four inputs and editable from a
-panel, with five factory patches and user patches saved as files. It has
-no modulation routing yet, so every voice sits in the centre.
+a global LFO and one per note, glide, eight voices, stereo output
+through chorus, delay and reverb, an eight-slot modulation matrix with
+two expressions per note, and 69 parameters, playable from four inputs
+and editable from a panel, with six factory patches and user patches
+saved as files.
 
 ## 6. Vision and direction
 
@@ -170,10 +173,9 @@ nuance than a keyboard allows, and whose inner state the scene can see.
 
 In order:
 
-1. **Finish phase 2**: per-note expression with a modulation matrix,
-   unison, an Android
-   build for touch. The owner plays each stage when convenient; the
-   work does not wait for it (owner, 2026-12-13).
+1. **Finish phase 2**: unison, an Android build for touch. The owner
+   plays each stage when convenient; the work does not wait for it
+   (owner, 2026-12-13).
 2. **Fix what phase 1 measured and missed**: the input latency, late
    events when the main thread stalls, aliasing in the top octaves, the
    cost of the ladder.

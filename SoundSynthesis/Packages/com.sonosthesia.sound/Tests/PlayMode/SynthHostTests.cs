@@ -136,8 +136,7 @@ namespace Sonosthesia.Sound.PlayTests
             yield return LiveSynth.WaitRealtime(6f);
 
             Assert.That(synth.TryQuery(out SynthQuery query), Is.True, "no generator instance");
-            float[] liveLeft = LiveSynth.ReadSamples(query);
-            float[] liveRight = LiveSynth.ReadSamplesRight(query);
+            var (liveLeft, liveRight) = LiveSynth.ReadStereo(query);
             var events = new List<SynthEvent>(synth.RecordedEvents);
             int sampleRate = query.sampleRate;
             long late = query.latest.eventsLate;
@@ -152,6 +151,72 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(late, Is.EqualTo(0), "events arrived after their time");
             Assert.That(SignalAnalysis.Rms(liveLeft), Is.GreaterThan(0.01));
             Assert.That(FirstDifference(liveLeft, liveRight), Is.Not.EqualTo(-1), "the effects make the channels differ");
+            Assert.That(firstLeft, Is.EqualTo(-1), $"left differs from offline from frame {firstLeft}");
+            Assert.That(firstRight, Is.EqualTo(-1), $"right differs from offline from frame {firstRight}");
+        }
+
+        [UnityTest]
+        public IEnumerator LiveSequenceWithModulationAndExpressionsEqualsOfflineRenderOnBothChannels()
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            var (listener, synth, sequence) = LiveSynth.Create(true, s =>
+            {
+                s.captureFrames = 48000 * 7;
+                s.captureBlocks = 4096;
+                s.captureMargins = 4096;
+                s.recordEvents = true;
+                void Slot(int slot, ModSource source, ModDestination destination, float amount)
+                {
+                    s.initialPatch.Set(SubtractiveParameters.SlotSource(slot), (float)source);
+                    s.initialPatch.Set(SubtractiveParameters.SlotDestination(slot), (float)destination);
+                    s.initialPatch.Set(SubtractiveParameters.SlotAmount(slot), amount);
+                }
+                Slot(0, ModSource.NoteX, ModDestination.Pitch, 0.1f);
+                Slot(1, ModSource.NoteY, ModDestination.Cutoff, 0.3f);
+                Slot(2, ModSource.Lfo2, ModDestination.Pan, 0.8f);
+                Slot(5, ModSource.Macro1, ModDestination.PulseWidth, 0.5f);
+                s.initialPatch.Set(SubtractiveParam.Macro1, 0.4f);
+                s.initialPatch.Set(SubtractiveParam.Lfo2RateHz, 3f);
+            });
+            // Every held note's expressions follow slow curves, sent once per frame as a touch drag would be.
+            var held = new List<int>();
+            synth.NoteStarted += (id, pitch, velocity) => held.Add(id);
+            synth.NoteEnded += id => held.Remove(id);
+            float start = Time.realtimeSinceStartup;
+            int expressionsSent = 0;
+            while (Time.realtimeSinceStartup - start < 6f)
+            {
+                float t = Time.realtimeSinceStartup - start;
+                foreach (int id in held)
+                {
+                    synth.SetNoteExpression(id, NoteExpression.X, Mathf.Sin(t * 2.1f + id));
+                    synth.SetNoteExpression(id, NoteExpression.Y, Mathf.Cos(t * 1.3f + id));
+                    expressionsSent += 2;
+                }
+                if (t > 3f) synth.SetParameter(SubtractiveParam.Macro1, 0.9f);
+                yield return null;
+            }
+
+            Assert.That(synth.TryQuery(out SynthQuery query), Is.True, "no generator instance");
+            var (liveLeft, liveRight) = LiveSynth.ReadStereo(query);
+            var events = new List<SynthEvent>(synth.RecordedEvents);
+            int sampleRate = query.sampleRate;
+            long late = query.latest.eventsLate;
+            sequence.enabled = false;
+            var (left, right) = RenderOfflineStereo(synth, events.Where(e => e.time < liveLeft.Length).ToList(), liveLeft.Length, sampleRate);
+            LiveSynth.Destroy(listener, synth);
+            yield return new ExitPlayMode();
+
+            int expressionEvents = events.Count(e => e.kind == SynthEventKind.NoteExpression && e.time < liveLeft.Length);
+            int firstLeft = FirstDifference(liveLeft, left), firstRight = FirstDifference(liveRight, right);
+            Debug.Log($"M13 live against offline with four slots and note expressions: {liveLeft.Length} frames, {events.Count} events " +
+                      $"({expressionEvents} expressions in the capture, {expressionsSent} sent), late {late}; first difference left {firstLeft}, right {firstRight}");
+            Assert.That(late, Is.EqualTo(0), "events arrived after their time");
+            Assert.That(expressionEvents, Is.GreaterThan(100));
+            Assert.That(SignalAnalysis.Rms(liveLeft), Is.GreaterThan(0.01));
+            Assert.That(FirstDifference(liveLeft, liveRight), Is.Not.EqualTo(-1), "LFO 2 on pan makes the channels differ");
             Assert.That(firstLeft, Is.EqualTo(-1), $"left differs from offline from frame {firstLeft}");
             Assert.That(firstRight, Is.EqualTo(-1), $"right differs from offline from frame {firstRight}");
         }

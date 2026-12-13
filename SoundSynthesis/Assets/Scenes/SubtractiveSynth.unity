@@ -599,7 +599,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Sonosthesia.Sound.Midi::Sonosthesia.Sound.Midi.MidiSynthInput
   synth: {fileID: 1751991403}
   bendRangeSemitones: 2
-  modWheelSemitones: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

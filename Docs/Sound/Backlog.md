@@ -52,6 +52,17 @@ Android device (owner, 2026-12-13).
 | 3b | **Effects in `SynthPlay.unity`**: listen to each one; sweep its knobs while a chord sounds; tick and untick it while notes sound | That the chorus widens without obvious pitch wobble at the default depth; that delay time changes are acceptable while repeats sound (the time is smoothed over 50 ms, so a sweep bends the pitch of the repeats); that the reverb has no metallic ring at short decays and that damping darkens it; that switching on and off is click-free; whether the default mixes and ranges are musical. Turn the volume down first: delay feedback at 95 % with the reverb on is loud | P2 §11, M11 |
 | 3c | **Stereo**: listen on headphones | That chorus and reverb are wide and that a dry patch sits in the centre | P2 §11, M10 |
 
+### Play checkpoint 4 (phase 2, stage D)
+
+The touch checks need the Android build of stage F; with a mouse, one
+note's drag can be tried now.
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 3d | **Touch Lead in `SynthPlay.unity`**: hold a key and drag it; on a touch screen, two fingers on two keys dragged apart, and two fingers on one key dragged apart | That a sideways drag bends the note smoothly and an upward one opens the filter; that each finger moves only its own note; whether an octave's width for 12 semitones and the keyboard's height for ±1 feel right; whether the 20 ms smoothing is heard as lag | P2 §8, M13 |
+| 3e | **The Modulation page**: build routes in the table while a chord sounds (LFO 2 to pan, a macro to cutoff, velocity to level) | That the lists are usable (by touch too), that the amount readout in the destination's unit helps; that route changes while playing are smooth (source and destination change at once, the amount glides over 10 ms); the page tabs | P2 §8, M13 |
+| 3f | **The mod wheel**: it no longer adds vibrato (phase 1) | Whether a mod wheel that does nothing until a slot routes it is acceptable, or whether the factory patches should route it | P2 §7.8 |
+
 ### Listening (phase 1)
 
 | # | Check | What to look for | From |
@@ -78,9 +89,9 @@ Android device (owner, 2026-12-13).
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A, B and C are built. Stage D: note expressions, a modulation matrix of eight slots, macro knobs, the keyboard sending per-note X and Y. Stage E: unison of up to four voices per note. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
+| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A to D are built. Stage E: unison of up to four voices per note. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
 | 2 | **Builders for the demo scenes.** The five scenes were made by scripts run from a scratch folder that was not kept. Commit builders as menu items, as the other sections do, so a scene can be regenerated after a change | Without them the scenes rot quietly: no test opens them either | [Demos](Demos.md) |
-| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 329 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
+| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 392 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
 
 ## 4. P2: soon
 
@@ -98,7 +109,8 @@ the owner's choice to play first.
 | 10 | **A spare voice slot for steals**, so a note at full polyphony does not wait 5 ms for the fade | | P1 §10 |
 | 11 | **MIDI hot-plug.** Ports are opened at enable only | | P1 §10 |
 | 12 | **Notes held across an audio configuration reset** are lost | | P1 §10, M10 |
-| 13 | **Why MSVC beats Burst by 2.13 on the delay network**, when clang is at 1.11 | Accepted, not explained. The reverb of stage C is that network; with all three effects on, eight ladder voices still run at 24 × real time | P1 §10, M7 |
+| 13 | **Why MSVC beats Burst by 2.13 on the delay network**, when clang is at 1.11 | Accepted, not explained. The reverb of stage C is that network; with all three effects on, eight ladder voices ran at 24 × real time at stage C and 21 × at stage D (not separated from run-to-run variation) | P1 §10, M7 |
+| 14 | **A second source per slot** that scales the first (the mod wheel scaling LFO 1 on pitch is classic vibrato), and audio-rate destinations | The research's matrix (Design §7.3) had both; stage D built neither. Without the first, the mod wheel cannot bring in vibrato as it did in phase 1 | Design §2.11, §7.3 |
 
 ## 5. P3: later
 
@@ -108,7 +120,7 @@ Each is a phase of its own. The first three were proofs of concept 3 to
 ### Fine-grained control
 
 Does the engine deliver control that MIDI cannot? Phase 2, stage D
-builds per-note expression and the matrix. What remains:
+built two per-note expressions and the matrix. What remains:
 
 - per-voice parameters and continuous streams in the engine's API, used
   from a script-driven source and a pointer or an XR hand shaping
@@ -237,3 +249,5 @@ instrument:
 | A patch applied at an instance's first frame glides from the defaults over the smoothing time instead of starting at its values | P2 §11, M11 |
 | The output device's period was never read | P1 §10, M4 |
 | The phase 2 plan, §7.2, says `SetParameter` writes the patch only outside Play Mode; it writes in both | P2 §11, M2 |
+| A slot whose destination is `None` shows its amount as a bare number (`0.00`); it could show a dash | P2 §11, M13 |
+| The live tests read a stereo capture that is still recording; `LiveSynth.ReadStereo` now reads both channels at one length (a race made the M13 test fail once) | P2 §11, M13 |

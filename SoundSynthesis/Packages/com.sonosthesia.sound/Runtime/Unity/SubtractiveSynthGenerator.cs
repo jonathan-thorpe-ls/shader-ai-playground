@@ -568,6 +568,15 @@ namespace Sonosthesia.Sound.Unity
             if (Send(SynthEvent.NoteOff(engineFrame, voiceId))) NoteEnded?.Invoke(voiceId);
         }
 
+        /// <summary>Sets an expression of one note, -1..1 (phase 2 plan §7.8); it reaches the value over 20 ms.</summary>
+        public void SetNoteExpression(int voiceId, NoteExpression expression, float value)
+        {
+            if (HasInstance) SetNoteExpressionAt(voiceId, expression, value, ScheduleFrame());
+        }
+
+        public void SetNoteExpressionAt(int voiceId, NoteExpression expression, float value, long engineFrame) =>
+            Send(SynthEvent.Expression(engineFrame, voiceId, expression, math.clamp(value, -1f, 1f)));
+
         public void AllNotesOff()
         {
             if (HasInstance && Send(SynthEvent.AllNotesOff(ScheduleFrame()))) AllNotesEnded?.Invoke();

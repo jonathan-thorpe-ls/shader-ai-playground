@@ -11,30 +11,40 @@ namespace Sonosthesia.Sound.UI.Synth
 {
     /// <summary>
     /// Connects an on-screen <see cref="PianoKeyboard"/> and wheels to a
-    /// <see cref="SubtractiveSynthGenerator"/> (phase 2 plan §7.5). Every note instance gets its
-    /// own voice identifier, so one key pressed twice sounds twice and each releases on its own.
-    /// Keys of notes started by other inputs (computer keyboard, MIDI, a sequence) are lit as
-    /// external notes; notes this keyboard started are not lit twice. The pitch wheel sets
+    /// <see cref="SubtractiveSynthGenerator"/> (phase 2 plan §7.5, §7.8). Every note instance gets
+    /// its own voice identifier, so one key pressed twice sounds twice and each releases on its
+    /// own. A drag on a held key is that note's expression: its <see cref="NoteInstance.x"/> and
+    /// <see cref="NoteInstance.y"/> are sent as <see cref="NoteExpression.X"/> and
+    /// <see cref="NoteExpression.Y"/> by <see cref="Flush"/>, at most once per call per note and
+    /// expression (the panel calls it once per frame). Keys of notes started by other inputs
+    /// (computer keyboard, MIDI, a sequence) are lit as external notes; notes this keyboard
+    /// started are not lit twice. The pitch wheel sets
     /// <see cref="SubtractiveParam.PitchBendSemitones"/> over ±<see cref="BendRangeSemitones"/>,
-    /// the modulation wheel sets <see cref="SubtractiveParam.LfoToPitchSemitones"/> up to
-    /// <see cref="ModWheelSemitones"/>, as the MIDI input maps them; both follow those parameters
-    /// when another input changes them.
+    /// the modulation wheel sets <see cref="SubtractiveParam.ModWheel"/>, as the MIDI input maps
+    /// them; both follow those parameters when another input changes them.
     /// </summary>
     public sealed class SynthKeyboardInput : IDisposable
     {
+        sealed class Held
+        {
+            public int voiceId;
+            public float sentX, sentY;
+        }
+
         readonly SubtractiveSynthGenerator _synth;
         readonly PianoKeyboard _keyboard;
         readonly Wheel _pitchWheel;
         readonly Wheel _modWheel;
+        readonly Dictionary<NoteInstance, Held> _held = new Dictionary<NoteInstance, Held>();
         readonly Dictionary<NoteInstance, int> _voiceIds = new Dictionary<NoteInstance, int>();
         readonly Dictionary<int, int> _externalNotes = new Dictionary<int, int>();
+        readonly List<NoteInstance> _moved = new List<NoteInstance>();
         readonly EventCallback<ChangeEvent<float>> _onPitch;
         readonly EventCallback<ChangeEvent<float>> _onMod;
         bool _starting;
         int _sending = -1;
 
         public float BendRangeSemitones { get; set; } = 2f;
-        public float ModWheelSemitones { get; set; } = 1f;
 
         /// <summary>Voice identifiers of the instances held on the keyboard.</summary>
         public IReadOnlyDictionary<NoteInstance, int> VoiceIds => _voiceIds;
@@ -48,6 +58,7 @@ namespace Sonosthesia.Sound.UI.Synth
             if (_keyboard != null)
             {
                 _keyboard.notePressed += OnPressed;
+                _keyboard.noteMoved += OnMoved;
                 _keyboard.noteReleased += OnReleased;
             }
             _onPitch = e =>
@@ -56,7 +67,7 @@ namespace Sonosthesia.Sound.UI.Synth
             };
             _onMod = e =>
             {
-                if (e.target == _modWheel) Send(SubtractiveParam.LfoToPitchSemitones, e.newValue * ModWheelSemitones);
+                if (e.target == _modWheel) Send(SubtractiveParam.ModWheel, e.newValue);
             };
             _pitchWheel?.RegisterValueChangedCallback(_onPitch);
             _modWheel?.RegisterValueChangedCallback(_onMod);
@@ -65,7 +76,7 @@ namespace Sonosthesia.Sound.UI.Synth
             _synth.AllNotesEnded += OnAllNotesEnded;
             _synth.ParameterChanged += OnParameterChanged;
             OnParameterChanged(SubtractiveParam.PitchBendSemitones, _synth.GetParameterTarget(SubtractiveParam.PitchBendSemitones));
-            OnParameterChanged(SubtractiveParam.LfoToPitchSemitones, _synth.GetParameterTarget(SubtractiveParam.LfoToPitchSemitones));
+            OnParameterChanged(SubtractiveParam.ModWheel, _synth.GetParameterTarget(SubtractiveParam.ModWheel));
         }
 
         public void Dispose()
@@ -73,6 +84,7 @@ namespace Sonosthesia.Sound.UI.Synth
             if (_keyboard != null)
             {
                 _keyboard.notePressed -= OnPressed;
+                _keyboard.noteMoved -= OnMoved;
                 _keyboard.noteReleased -= OnReleased;
             }
             _pitchWheel?.UnregisterValueChangedCallback(_onPitch);
@@ -85,6 +97,36 @@ namespace Sonosthesia.Sound.UI.Synth
             if (_synth != null)
                 foreach (int id in _voiceIds.Values) _synth.NoteOff(id);
             _voiceIds.Clear();
+            _held.Clear();
+            _moved.Clear();
+        }
+
+        /// <summary>
+        /// Sends the expressions of the notes dragged since the last call: for each held note and
+        /// expression whose value changed, one <see cref="SubtractiveSynthGenerator.SetNoteExpression"/>
+        /// with the latest value. Returns the number sent.
+        /// </summary>
+        public int Flush()
+        {
+            int sent = 0;
+            foreach (NoteInstance instance in _moved)
+            {
+                if (!_held.TryGetValue(instance, out Held held)) continue;
+                if (instance.x != held.sentX)
+                {
+                    held.sentX = instance.x;
+                    _synth.SetNoteExpression(held.voiceId, NoteExpression.X, instance.x);
+                    sent++;
+                }
+                if (instance.y != held.sentY)
+                {
+                    held.sentY = instance.y;
+                    _synth.SetNoteExpression(held.voiceId, NoteExpression.Y, instance.y);
+                    sent++;
+                }
+            }
+            _moved.Clear();
+            return sent;
         }
 
         void OnPressed(NoteInstance instance)
@@ -99,11 +141,20 @@ namespace Sonosthesia.Sound.UI.Synth
             {
                 _starting = false;
             }
-            if (id > 0) _voiceIds[instance] = id;
+            if (id <= 0) return;
+            _voiceIds[instance] = id;
+            _held[instance] = new Held { voiceId = id };
+        }
+
+        void OnMoved(NoteInstance instance)
+        {
+            if (_held.ContainsKey(instance) && !_moved.Contains(instance)) _moved.Add(instance);
         }
 
         void OnReleased(NoteInstance instance)
         {
+            _held.Remove(instance);
+            _moved.Remove(instance);
             if (!_voiceIds.TryGetValue(instance, out int id)) return;
             _voiceIds.Remove(instance);
             if (_synth != null) _synth.NoteOff(id);
@@ -148,8 +199,8 @@ namespace Sonosthesia.Sound.UI.Synth
             if ((int)p == _sending) return;
             if (p == SubtractiveParam.PitchBendSemitones && _pitchWheel != null && !_pitchWheel.Model.IsDragging && BendRangeSemitones > 0f)
                 _pitchWheel.SetValueWithoutNotify(value / BendRangeSemitones);
-            if (p == SubtractiveParam.LfoToPitchSemitones && _modWheel != null && !_modWheel.Model.IsDragging && ModWheelSemitones > 0f)
-                _modWheel.SetValueWithoutNotify(value / ModWheelSemitones);
+            if (p == SubtractiveParam.ModWheel && _modWheel != null && !_modWheel.Model.IsDragging)
+                _modWheel.SetValueWithoutNotify(value);
         }
     }
 }

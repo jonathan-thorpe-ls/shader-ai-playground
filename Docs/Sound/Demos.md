@@ -5,14 +5,17 @@ play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
 For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
-Last checked on 2026-12-13 (stage C of phase 2): `SynthPlay` was opened
+Last checked on 2026-12-13 (stage D of phase 2): `SynthPlay` was opened
 in Play Mode in a windowed Editor, laid out at 1920 × 1080 and
-1280 × 720 with no element outside the panel or overlapping and all 38
-stored parameters bound, and captured with a factory patch, chorus and
-reverb on and a chord held; `SynthWorldSpace` passed the same layout
-check at 1920 × 1080 and was not captured again. `SubtractiveSynth` was
-not opened: its sequence, rendered offline, still equals phase 1 bit
-for bit (`GoldenRenderTests`). The other scenes were last captured on
+1280 × 720 on both pages of the panel with no element outside the panel
+or its page, no overlap, the keyboard the same size on both pages and
+all 67 stored parameters bound, and captured on both pages with Touch
+Lead loaded and two dragged notes held. `SynthWorldSpace` passed the
+same layout check at 1920 × 1080 and was not captured again. Both
+scenes, and `SubtractiveSynth`, were resaved through the Editor to drop
+a field that no longer exists. `SubtractiveSynth` was not played: its
+sequence, rendered offline, still equals phase 1 bit for bit
+(`GoldenRenderTests`). The other scenes were last captured on
 2026-12-12. Live audio tests passed on 2026-12-13.
 Nobody has yet listened to or played these scenes: those checks are the
 owner's ([Backlog](Backlog.md) §1).
@@ -68,7 +71,7 @@ by hand. Committing builders is in the [Backlog](Backlog.md).
 
 ## 3. SynthPlay
 
-![The SynthPlay scene in Play Mode, with a chord held and chorus and reverb on](Images/phase2-synthplay.png)
+![The SynthPlay scene in Play Mode on its first page, with Touch Lead loaded and two dragged notes held](Images/phase2-synthplay.png)
 
 The synth with its panel filling the screen. Open this one first.
 
@@ -78,22 +81,30 @@ The synth with its panel filling the screen. Open this one first.
   meter.
 - Sections for the oscillators, the filter, the LFO, performance and
   output.
-- Two envelope graphs, amplitude and filter, with handles to drag and
-  readouts.
-- Effects: chorus, delay and reverb, each an on box over three knobs.
-  All three are off in every factory patch.
+- Two pages, chosen by the tabs under those sections:
+  - **Envelopes and effects:** two envelope graphs, amplitude and
+    filter, with handles to drag and readouts; chorus, delay and
+    reverb, each an on box over three knobs. Only Touch Lead among the
+    factory patches turns an effect on (its reverb).
+  - **Modulation** (picture below): the table of eight slots, each a
+    source, a destination and an amount whose value is shown in the
+    destination's unit; four macro knobs and the rate of LFO 2.
 - A pitch wheel and a mod wheel.
 - A keyboard of four octaves from C2, with octave buttons.
+
+![The Modulation page: Touch Lead's routes (Note X to pitch, Note Y and the mod wheel to cutoff) plus LFO 2 to pan](Images/phase2-modulation.png)
 
 **How to play**
 
 | Input | How |
 | --- | --- |
-| On-screen keyboard | Click or touch a key. The height of the press on the key sets the velocity. Every press is its own note, so the same key can sound twice |
+| On-screen keyboard | Click or touch a key. The height of the press on the key sets the velocity. Every press is its own note, so the same key can sound twice. Keep the pointer down and drag: sideways is the note's X, upwards its Y (a full octave's width or the keyboard's height is ±1). What X and Y do depends on the modulation table; in Touch Lead, X bends the note (an octave's width bends 12 semitones) and Y opens its filter. Two fingers on one key are two notes, each with its own drag |
 | Computer keyboard | The Z row plays from note 48, the Q row an octave above |
-| MIDI | Notes, pitch bend, CC 1 (LFO pitch depth), CC 7 (volume, capped at -12 dB), CC 74 (cutoff), CC 123 (all notes off). The on-screen keys light for MIDI notes and the knobs follow MIDI controllers |
+| MIDI | Notes, pitch bend, CC 1 (the mod wheel, a modulation source), CC 7 (volume, capped at -12 dB), CC 74 (cutoff), CC 123 (all notes off). The on-screen keys light for MIDI notes and the knobs follow MIDI controllers |
+| Mod wheel | Sets the mod wheel source. It does nothing unless a slot routes it (Touch Lead sends it to cutoff); in phase 1 it added vibrato |
 | Knobs | Drag up and down. Shift for fine steps, double-click for the default, the mouse wheel and the arrow keys also work |
-| Presets | `<` and `>` walk the five factory patches (Init, Ladder Bass, Slow Pad, Pulse Lead, Noise Pluck), then your own. A ` *` after the name means changed since loading. **Save as** asks for a name (OK or Enter); **Save** overwrites your own patch and is greyed on a factory one; **Revert** reloads; **Init** resets every parameter. Notes keep sounding across a change. Your patches are JSON files in `Application.persistentDataPath/Patches` (on Windows, `%USERPROFILE%\AppData\LocalLow\<company>\SoundSynthesis\Patches`) |
+| Modulation table | Choose a source and a destination from the lists, then drag the amount: the middle is 0, left is negative. The value beside it is in the destination's unit (semitones, octaves, percent) |
+| Presets | `<` and `>` walk the six factory patches (Init, Ladder Bass, Slow Pad, Pulse Lead, Noise Pluck, Touch Lead), then your own. A ` *` after the name means changed since loading. **Save as** asks for a name (OK or Enter); **Save** overwrites your own patch and is greyed on a factory one; **Revert** reloads; **Init** resets every parameter. Notes keep sounding across a change. Your patches are JSON files in `Application.persistentDataPath/Patches` (on Windows, `%USERPROFILE%\AppData\LocalLow\<company>\SoundSynthesis\Patches`) |
 
 **Things to notice**
 
@@ -106,13 +117,20 @@ The synth with its panel filling the screen. Open this one first.
   starts clean. The chorus and reverb make the two channels differ; the
   meter's two bars show it. Delay feedback stops at 95 %, so repeats
   always die away.
-- Dragging across a key draws a marker line. It does not yet change the
-  sound: per-note expression is stage D of phase 2.
+- Load Touch Lead, hold two keys and drag them in opposite directions:
+  each note bends and brightens on its own. The marker line on the key
+  shows the drag.
+- On the Modulation page, route LFO 2 to Pan and hold a chord: each
+  note's LFO 2 restarts when it starts, so notes struck at different
+  times sway out of step.
 
 **Limits.** Laid out for 1920 × 1080; text is small at 720p. The factory
 patches were written from parameter values, not by ear: the owner tunes
 or replaces them. Typing a patch name in Save as also plays notes from
-the computer keyboard.
+the computer keyboard. Dragging with a mouse gives one note's expression
+at a time; several at once need a touch screen, which has not been
+tried (stage F builds for Android). The dropdown lists of the table
+were not captured open.
 
 Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
 `SynthPresets`, `KeyboardSynthInput`, `MidiSynthInput`) and `Synth Panel` (a
@@ -191,9 +209,11 @@ with the `SubtractiveSynthGenerator` in any scene: its Inspector is the
 synth panel without the keyboard. In Edit Mode it edits the stored
 patch, with undo. In Play Mode it shows and changes the live values, and
 the lamps, scope and meter run. Since stage C it has the effects section
-too, each effect on a row of its own; the picture predates it, and the
-Inspector with effects has not been seen on screen (an Inspector capture
-crashed the Editor in an earlier phase).
+too, each effect on a row of its own, and since stage D the two pages,
+the Modulation page with each slot's row wrapped (source and
+destination, then the amount). The picture predates both, and neither
+has been seen on screen (an Inspector capture crashed the Editor in an
+earlier phase); the Inspector tests pass with every parameter bound.
 
 ## 9. Tests that keep the scenes working
 
@@ -202,11 +222,11 @@ Run from `SoundSynthesis/` with the Unity command line, as the
 the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
 
-| Assembly | Count after stage C | What it covers |
+| Assembly | Count after stage D | What it covers |
 | --- | --- | --- |
-| `Sonosthesia.Sound.Tests` | 220 | Primitives, effects and the engine, offline |
-| `Sonosthesia.Sound.PlayTests` | 28 | The live generator: live equal to offline (also with all effects on, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders of the phase 1 engine (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
-| `Sonosthesia.Sound.UI.Tests` | 47 | The controls' models, the binding (knobs, choices, toggles, envelopes), the preset bar, the assembly boundaries |
+| `Sonosthesia.Sound.Tests` | 280 | Primitives, effects, modulation and expressions, and the engine, offline |
+| `Sonosthesia.Sound.PlayTests` | 29 | The live generator: live equal to offline (also with all effects on, and with modulation slots and expressions sent every frame, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders of the phase 1 engine (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
+| `Sonosthesia.Sound.UI.Tests` | 49 | The controls' models, the binding (knobs, choices, toggles, dropdowns, sliders, envelopes), the modulation table, expression from keyboard drags, the preset bar, the assembly boundaries |
 | `Sonosthesia.Sound.Midi.Tests` | 19 | The MIDI parser and mapper |
 | `Sonosthesia.Sound.Probe.Tests` | 15 | The probe and the comparison kernels (ignored when the native DLLs are absent) |
 
@@ -222,7 +242,8 @@ When a phase or a stage changes the synth, the controls or the panel:
    check that it draws, sounds and responds;
 2. take new captures into `Images/` when the picture has changed;
 3. add new scenes here, and update the sections of the scenes that
-   changed (stage D adds the modulation matrix, stage E unison);
+   changed (stage E adds unison, stage F an Android build of
+   `SynthPlay`);
 4. if a scene no longer works or a new scene replaces it, set its status
    to **Obsolete** in §2 with the reason and what to open instead. Do
    not delete it without the owner's word;

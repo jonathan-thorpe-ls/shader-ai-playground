@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Flat dark styling of the built-in controls used by the panels: Slider, Toggle, ToggleButtonGroup, DropdownField, Button. */
+/* Flat dark styling of the built-in controls used by the panels: Slider, Toggle, ToggleButtonGroup, DropdownField, Button, TabView. */
 
 .sound-ui .unity-base-field__label {
     color: var(--sound-text-dim);
@@ -90,3 +90,37 @@
     border-color: var(--sound-accent);
 }
 
+
+.sound-ui .unity-tab-view__header-container {
+    margin-bottom: 6px;
+    border-bottom-width: 1px;
+    border-color: var(--sound-border);
+}
+
+.sound-ui .unity-tab__header {
+    padding: 4px 14px 0 14px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.sound-ui .unity-tab__header-label {
+    color: var(--sound-text-dim);
+    font-size: 14px;
+}
+
+.sound-ui .unity-tab__header:hover .unity-tab__header-label {
+    color: var(--sound-text);
+}
+
+.sound-ui .unity-tab__header:checked .unity-tab__header-label {
+    color: var(--sound-text);
+}
+
+.sound-ui .unity-tab__header-underline {
+    height: 2px;
+    margin-top: 4px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.sound-ui .unity-tab__header:checked .unity-tab__header-underline {
+    background-color: var(--sound-accent);
+}

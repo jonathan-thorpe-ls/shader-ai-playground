@@ -152,7 +152,6 @@ MonoBehaviour:
   synth: {fileID: 1647928711}
   showKeyboard: 1
   bendRangeSemitones: 2
-  modWheelSemitones: 1
 --- !u!1931382934 &923360911
 PanelRenderer:
   m_ObjectHideFlags: 0
@@ -643,7 +642,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Sonosthesia.Sound.Midi::Sonosthesia.Sound.Midi.MidiSynthInput
   synth: {fileID: 1647928711}
   bendRangeSemitones: 2
-  modWheelSemitones: 1
 --- !u!114 &1647928713
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -789,6 +787,7 @@ MonoBehaviour:
   - {fileID: 4900000, guid: 326465f5b31f9494ab9f5121850b673d, type: 3}
   - {fileID: 4900000, guid: 9c881d5a6b2325a4c807fcd799bae2b4, type: 3}
   - {fileID: 4900000, guid: d840c7eae2d3d74459832ac36959bef0, type: 3}
+  - {fileID: 4900000, guid: 8616db718fc37ad499a7792e1d09b96d, type: 3}
   userFolderOverride: 
 --- !u!1 &1657608284
 GameObject:
@@ -823,7 +822,6 @@ MonoBehaviour:
   synth: {fileID: 1647928711}
   showKeyboard: 0
   bendRangeSemitones: 2
-  modWheelSemitones: 1
 --- !u!1931382934 &1657608286
 PanelRenderer:
   m_ObjectHideFlags: 0

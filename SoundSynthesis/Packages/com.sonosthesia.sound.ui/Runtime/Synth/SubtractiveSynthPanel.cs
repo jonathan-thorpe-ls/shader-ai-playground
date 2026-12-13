@@ -11,7 +11,8 @@ namespace Sonosthesia.Sound.UI.Synth
     /// visual tree is <c>SubtractiveSynthPanel.uxml</c>, or <c>SynthKeyboard.uxml</c> for a
     /// keyboard on a panel of its own. Binds the parameter controls and the
     /// monitors to <see cref="synth"/> (<see cref="SubtractiveSynthBinding"/>) and the keyboard
-    /// and wheels (<see cref="SynthKeyboardInput"/>), and polls the monitors every frame. The
+    /// and wheels (<see cref="SynthKeyboardInput"/>), and every frame polls the monitors and
+    /// sends the expressions of dragged notes. The
     /// bindings are made again after a live reload of the UXML.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
@@ -32,8 +33,6 @@ namespace Sonosthesia.Sound.UI.Synth
         public bool showKeyboard = true;
         [Tooltip("Semitones at full pitch wheel.")]
         public float bendRangeSemitones = 2f;
-        [Tooltip("LFO to pitch, in semitones, at full modulation wheel.")]
-        public float modWheelSemitones = 1f;
 
         PanelRenderer _renderer;
         SubtractiveSynthBinding _binding;
@@ -82,7 +81,6 @@ namespace Sonosthesia.Sound.UI.Synth
                 _keyboard = new SynthKeyboardInput(synth, root.Q<PianoKeyboard>("keyboard"), root.Q<Wheel>("pitchWheel"), root.Q<Wheel>("modWheel"))
                 {
                     BendRangeSemitones = bendRangeSemitones,
-                    ModWheelSemitones = modWheelSemitones,
                 };
             }
             Label title = root.Q<Label>("patchName");
@@ -100,6 +98,7 @@ namespace Sonosthesia.Sound.UI.Synth
         void Update()
         {
             _binding?.Poll(Time.unscaledDeltaTime);
+            _keyboard?.Flush();
         }
     }
 }

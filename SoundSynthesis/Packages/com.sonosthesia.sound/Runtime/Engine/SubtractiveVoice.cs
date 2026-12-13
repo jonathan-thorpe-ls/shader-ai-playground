@@ -65,9 +65,13 @@ namespace Sonosthesia.Sound.Engine
         float _level1, _level2, _levelNoise;
         int _untilUpdate;
         float _ampFrom, _ampTo;
-        /// <summary>Pan in -1..1 (0 for now; stage D modulates it, stage E spreads unison voices).</summary>
+        /// <summary>Pan in -1..1: 0 unless a modulation slot moves it.</summary>
         float _pan;
         float _leftFrom, _leftTo, _rightFrom, _rightTo;
+
+        /// <summary>The note's own LFO, a modulation source, restarted at note start.</summary>
+        Lfo _lfo2;
+        LinearSmoother _expressionX, _expressionY;
 
         bool _fading;
         int _fadeRemaining;
@@ -77,6 +81,10 @@ namespace Sonosthesia.Sound.Engine
         int _pendingId;
         long _pendingAge;
         float _pendingPitch, _pendingVelocity, _pendingGlideFrom;
+        float _pendingX, _pendingY;
+
+        /// <summary>Time for a note expression to reach a new value.</summary>
+        public const float ExpressionSeconds = 0.02f;
 
         public bool IsActive => _active;
         /// <summary>Identifier of the note sounding, -1 when free or stolen.</summary>
@@ -89,6 +97,9 @@ namespace Sonosthesia.Sound.Engine
         public EnvelopeStage AmpStage => _amp.Stage;
         /// <summary>Released or finished: the first choice when stealing.</summary>
         public bool IsReleased => _amp.Stage == EnvelopeStage.Release || _amp.Stage == EnvelopeStage.Idle;
+        /// <summary>Current (smoothed) value of an expression of the note.</summary>
+        public float Expression(NoteExpression expression) => expression == NoteExpression.X ? _expressionX.Value : _expressionY.Value;
+        public float Pan => _pan;
 
         /// <summary>What the slot is doing, for display (phase 2 plan §7.4). Reads only.</summary>
         public VoiceState State
@@ -121,6 +132,10 @@ namespace Sonosthesia.Sound.Engine
             _amp.Init(updateRate);
             _filterEnvelope.Init(updateRate);
             _glide.Init(updateRate, 0f, 60f);
+            _lfo2.Init(updateRate);
+            _lfo2.shape = LfoShape.Sine;
+            _expressionX.Init(updateRate, ExpressionSeconds, 0f);
+            _expressionY.Init(updateRate, ExpressionSeconds, 0f);
             _fadeFrames = math.max(1, (int)math.round(SubtractiveSynth.StealFadeSeconds * sampleRate));
             Reset();
         }
@@ -139,8 +154,14 @@ namespace Sonosthesia.Sound.Engine
             _ampFrom = _ampTo = 0f;
         }
 
-        internal void Start(int id, float pitch, float velocity, long age, float glideFrom, float* values, float updateRate)
+        /// <param name="x">, <paramref name="y"/>: expressions sent while the note waited for a steal fade; the note starts at 0 and moves to them.</param>
+        internal void Start(int id, float pitch, float velocity, long age, float glideFrom, float* values, float updateRate, float x = 0f, float y = 0f)
         {
+            _lfo2.Reset();
+            _expressionX.Reset(0f);
+            _expressionY.Reset(0f);
+            if (x != 0f) _expressionX.SetTarget(x);
+            if (y != 0f) _expressionY.SetTarget(y);
             _active = true;
             _fading = false;
             _hasPending = false;
@@ -185,6 +206,23 @@ namespace Sonosthesia.Sound.Engine
             _pendingVelocity = velocity;
             _pendingAge = age;
             _pendingGlideFrom = glideFrom;
+            _pendingX = _pendingY = 0f;
+        }
+
+        /// <summary>Sets an expression of the note with this identifier, sounding or waiting for a steal fade.</summary>
+        internal void SetExpression(int id, int expression, float value)
+        {
+            value = math.clamp(value, -1f, 1f);
+            if (_active && !_fading && _id == id)
+            {
+                if (expression == (int)NoteExpression.X) _expressionX.SetTarget(value);
+                else if (expression == (int)NoteExpression.Y) _expressionY.SetTarget(value);
+            }
+            if (_hasPending && _pendingId == id)
+            {
+                if (expression == (int)NoteExpression.X) _pendingX = value;
+                else if (expression == (int)NoteExpression.Y) _pendingY = value;
+            }
         }
 
         /// <summary>Releases the note with this identifier, or cancels it if it is waiting for a steal fade.</summary>
@@ -231,31 +269,117 @@ namespace Sonosthesia.Sound.Engine
 
         static float MidiToHz(float pitch) => 440f * math.exp2((pitch - 69f) * (1f / 12f));
 
-        /// <summary>Control-rate update: pitch, shapes, levels, envelopes, filter coefficients.</summary>
+        /// <summary>Sum of the active modulation slots' contributions, per destination, in units of amount.</summary>
+        struct ModOffsets
+        {
+            public float pitch, osc2Pitch, pulseWidth, osc1Level, osc2Level, noiseLevel, cutoff, resonance, level, pan;
+
+            public void Add(ModDestination destination, float m)
+            {
+                switch (destination)
+                {
+                    case ModDestination.Pitch: pitch += m; break;
+                    case ModDestination.Osc2Pitch: osc2Pitch += m; break;
+                    case ModDestination.PulseWidth: pulseWidth += m; break;
+                    case ModDestination.Osc1Level: osc1Level += m; break;
+                    case ModDestination.Osc2Level: osc2Level += m; break;
+                    case ModDestination.NoiseLevel: noiseLevel += m; break;
+                    case ModDestination.Cutoff: cutoff += m; break;
+                    case ModDestination.Resonance: resonance += m; break;
+                    case ModDestination.Level: level += m; break;
+                    case ModDestination.Pan: pan += m; break;
+                }
+            }
+        }
+
+        float SourceValue(ModSource source, float* values, float basePitch, float ampEnvelope, float filterEnvelope,
+            float lfo, float lfo2, float noteX, float noteY)
+        {
+            switch (source)
+            {
+                case ModSource.Velocity: return _velocity;
+                case ModSource.Key: return (basePitch - 60f) * (1f / 60f);
+                case ModSource.AmpEnvelope: return ampEnvelope;
+                case ModSource.FilterEnvelope: return filterEnvelope;
+                case ModSource.Lfo1: return lfo;
+                case ModSource.Lfo2: return lfo2;
+                case ModSource.NoteX: return noteX;
+                case ModSource.NoteY: return noteY;
+                case ModSource.ModWheel: return values[(int)SubtractiveParam.ModWheel];
+                case ModSource.Macro1: return values[(int)SubtractiveParam.Macro1];
+                case ModSource.Macro2: return values[(int)SubtractiveParam.Macro2];
+                case ModSource.Macro3: return values[(int)SubtractiveParam.Macro3];
+                case ModSource.Macro4: return values[(int)SubtractiveParam.Macro4];
+                default: return 0f;
+            }
+        }
+
+        static float Clamped(SubtractiveParam p, float value) => SubtractiveParameters.Spec(p).Clamp(value);
+
+        /// <summary>
+        /// Control-rate update: envelopes, the note's sources, the modulation slots (phase 2 plan
+        /// §7.8), then pitch, shapes, levels, pan and filter coefficients. With no active slot the
+        /// arithmetic is phase 1's exactly, so the golden renders hold.
+        /// </summary>
         void Update(float* values, float lfo)
         {
             float basePitch = _glide.Next();
+            ReadEnvelopeParameters(values);
+            _ampFrom = _ampTo;
+            float ampEnvelope = _amp.Next();
+            float filterEnvelope = _filterEnvelope.Next();
+            _lfo2.SetRate(values[(int)SubtractiveParam.Lfo2RateHz]);
+            float lfo2 = _lfo2.Next();
+            float noteX = _expressionX.Next();
+            float noteY = _expressionY.Next();
+
+            ModOffsets mod = default;
+            bool modulated = false;
+            for (int k = 0; k < SubtractiveParameters.ModSlots; k++)
+            {
+                int p = (int)SubtractiveParam.Mod1Source + 3 * k;
+                var source = (ModSource)(int)values[p];
+                var destination = (ModDestination)(int)values[p + 1];
+                if (source == ModSource.None || destination == ModDestination.None) continue;
+                mod.Add(destination, values[p + 2] * SourceValue(source, values, basePitch, ampEnvelope, filterEnvelope, lfo, lfo2, noteX, noteY));
+                modulated = true;
+            }
+
             float pitch = basePitch + values[(int)SubtractiveParam.PitchBendSemitones]
                                     + lfo * values[(int)SubtractiveParam.LfoToPitchSemitones];
-            _osc1.shape = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc1Shape];
-            _osc2.shape = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc2Shape];
+            float osc2Semitones = values[(int)SubtractiveParam.Osc2Semitones];
             float width = values[(int)SubtractiveParam.PulseWidth];
-            _osc1.SetPulseWidth(width);
-            _osc2.SetPulseWidth(width);
-            _osc1.SetFrequency(MidiToHz(pitch));
-            _osc2.SetFrequency(MidiToHz(pitch + values[(int)SubtractiveParam.Osc2Semitones]
-                                              + 0.01f * values[(int)SubtractiveParam.Osc2DetuneCents]));
             _level1 = values[(int)SubtractiveParam.Osc1Level];
             _level2 = values[(int)SubtractiveParam.Osc2Level];
             _levelNoise = values[(int)SubtractiveParam.NoiseLevel];
+            float cutoffBase = values[(int)SubtractiveParam.CutoffHz];
+            float resonance = values[(int)SubtractiveParam.Resonance];
+            _ampTo = ampEnvelope;
+            _pan = 0f;
+            if (modulated)
+            {
+                pitch += 24f * mod.pitch;
+                osc2Semitones = Clamped(SubtractiveParam.Osc2Semitones, osc2Semitones + 24f * mod.osc2Pitch);
+                width = Clamped(SubtractiveParam.PulseWidth, width + 0.49f * mod.pulseWidth);
+                _level1 = Clamped(SubtractiveParam.Osc1Level, _level1 + mod.osc1Level);
+                _level2 = Clamped(SubtractiveParam.Osc2Level, _level2 + mod.osc2Level);
+                _levelNoise = Clamped(SubtractiveParam.NoiseLevel, _levelNoise + mod.noiseLevel);
+                cutoffBase = Clamped(SubtractiveParam.CutoffHz, cutoffBase * math.exp2(8f * mod.cutoff));
+                resonance = Clamped(SubtractiveParam.Resonance, resonance + mod.resonance);
+                _ampTo = ampEnvelope * math.max(0f, 1f + mod.level);
+                _pan = math.clamp(mod.pan, -1f, 1f);
+            }
 
-            ReadEnvelopeParameters(values);
-            _ampFrom = _ampTo;
-            _ampTo = _amp.Next();
+            _osc1.shape = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc1Shape];
+            _osc2.shape = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc2Shape];
+            _osc1.SetPulseWidth(width);
+            _osc2.SetPulseWidth(width);
+            _osc1.SetFrequency(MidiToHz(pitch));
+            _osc2.SetFrequency(MidiToHz(pitch + osc2Semitones + 0.01f * values[(int)SubtractiveParam.Osc2DetuneCents]));
+
             _leftFrom = _leftTo;
             _rightFrom = _rightTo;
             PanGains(_pan, out _leftTo, out _rightTo);
-            float filterEnvelope = _filterEnvelope.Next();
             if (!_amp.IsActive && _ampFrom == 0f && !_fading)
             {
                 _active = false;
@@ -272,8 +396,7 @@ namespace Sonosthesia.Sound.Engine
             float octaves = filterEnvelope * values[(int)SubtractiveParam.FilterEnvOctaves]
                           + lfo * values[(int)SubtractiveParam.LfoToCutoffOctaves]
                           + values[(int)SubtractiveParam.FilterKeyTrack] * (basePitch - 60f) * (1f / 12f);
-            float cutoff = values[(int)SubtractiveParam.CutoffHz] * math.exp2(octaves);
-            float resonance = values[(int)SubtractiveParam.Resonance];
+            float cutoff = cutoffBase * math.exp2(octaves);
             if (type == SynthFilterType.LadderLowPass)
             {
                 _ladder.SetCoefficients(cutoff, resonance * LadderFilter.MaxFeedback);
@@ -320,7 +443,7 @@ namespace Sonosthesia.Sound.Engine
                     {
                         _fading = false;
                         if (_hasPending)
-                            Start(_pendingId, _pendingPitch, _pendingVelocity, _pendingAge, _pendingGlideFrom, values, updateRate);
+                            Start(_pendingId, _pendingPitch, _pendingVelocity, _pendingAge, _pendingGlideFrom, values, updateRate, _pendingX, _pendingY);
                         else
                             _active = false;
                     }

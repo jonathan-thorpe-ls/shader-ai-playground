@@ -15,6 +15,7 @@ namespace Sonosthesia.Sound.Engine
         Performance,
         Output,
         Effects,
+        Modulation,
     }
 
     public enum ParamUnit

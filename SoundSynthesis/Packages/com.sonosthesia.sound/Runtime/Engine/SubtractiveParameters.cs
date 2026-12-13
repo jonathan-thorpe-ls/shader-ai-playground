@@ -60,6 +60,75 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>0..1: no high-frequency damping to strong damping (a low-pass in the loop from 20 kHz to 625 Hz).</summary>
         ReverbDamping,
         ReverbMix,
+        // Modulation (phase 2, stage D).
+        /// <summary>The modulation wheel, 0..1: a modulation source. A performance value, not stored in patches.</summary>
+        ModWheel,
+        Macro1,
+        Macro2,
+        Macro3,
+        Macro4,
+        /// <summary>Rate of the per-note LFO, which restarts at each note start.</summary>
+        Lfo2RateHz,
+        // Eight slots of three parameters, in this order: <see cref="ModSource"/>, <see cref="ModDestination"/>, amount -1..1.
+        Mod1Source, Mod1Destination, Mod1Amount,
+        Mod2Source, Mod2Destination, Mod2Amount,
+        Mod3Source, Mod3Destination, Mod3Amount,
+        Mod4Source, Mod4Destination, Mod4Amount,
+        Mod5Source, Mod5Destination, Mod5Amount,
+        Mod6Source, Mod6Destination, Mod6Amount,
+        Mod7Source, Mod7Destination, Mod7Amount,
+        Mod8Source, Mod8Destination, Mod8Amount,
+    }
+
+    /// <summary>What a modulation slot reads (phase 2 plan §7.8). Unipolar sources are 0..1, bipolar -1..1.</summary>
+    public enum ModSource
+    {
+        None,
+        /// <summary>The note's velocity, 0..1.</summary>
+        Velocity,
+        /// <summary>(pitch - 60) / 60, from the note's pitch after glide.</summary>
+        Key,
+        AmpEnvelope,
+        FilterEnvelope,
+        /// <summary>The global LFO (<see cref="SubtractiveParam.LfoRateHz"/>), -1..1.</summary>
+        Lfo1,
+        /// <summary>The note's own LFO (<see cref="SubtractiveParam.Lfo2RateHz"/>), restarted at note start, -1..1.</summary>
+        Lfo2,
+        /// <summary>The note's X expression, -1..1, smoothed over 20 ms.</summary>
+        NoteX,
+        NoteY,
+        ModWheel,
+        Macro1,
+        Macro2,
+        Macro3,
+        Macro4,
+    }
+
+    /// <summary>
+    /// What a modulation slot moves (phase 2 plan §7.8), with what one unit of amount covers:
+    /// pitches 24 semitones, pulse width 0.49, levels and resonance 1, cutoff 8 octaves, pan 1;
+    /// level multiplies the note's gain by 1 + m, not below 0.
+    /// </summary>
+    public enum ModDestination
+    {
+        None,
+        Pitch,
+        Osc2Pitch,
+        PulseWidth,
+        Osc1Level,
+        Osc2Level,
+        NoiseLevel,
+        Cutoff,
+        Resonance,
+        Level,
+        Pan,
+    }
+
+    /// <summary>An expression a note carries (phase 2 plan §7.8): -1..1, set per note by its identifier.</summary>
+    public enum NoteExpression
+    {
+        X,
+        Y,
     }
 
     public enum SynthFilterType
@@ -96,7 +165,55 @@ namespace Sonosthesia.Sound.Engine
         /// that it equals the number of <see cref="SubtractiveParam"/> values, which are numbered
         /// from 0 without gaps. New parameters are appended to the enum.
         /// </summary>
-        public const int Count = 39;
+        public const int Count = 69;
+
+        /// <summary>Number of modulation slots; slot k (0-based) is the three parameters from <see cref="SlotSource"/>(k).</summary>
+        public const int ModSlots = 8;
+        public const int ModSourceCount = 14;
+        public const int ModDestinationCount = 11;
+
+        public static SubtractiveParam SlotSource(int slot) => SubtractiveParam.Mod1Source + 3 * slot;
+        public static SubtractiveParam SlotDestination(int slot) => SubtractiveParam.Mod1Destination + 3 * slot;
+        public static SubtractiveParam SlotAmount(int slot) => SubtractiveParam.Mod1Amount + 3 * slot;
+
+        /// <summary>The slot (0-based) a parameter belongs to, or -1.</summary>
+        public static int SlotOf(SubtractiveParam parameter)
+        {
+            int d = parameter - SubtractiveParam.Mod1Source;
+            return d >= 0 && d < 3 * ModSlots ? d / 3 : -1;
+        }
+
+        /// <summary>What one unit of a slot's amount moves its destination by, and in what unit.</summary>
+        public static float DestinationScale(ModDestination destination, out ParamUnit unit)
+        {
+            switch (destination)
+            {
+                case ModDestination.Pitch:
+                case ModDestination.Osc2Pitch:
+                    unit = ParamUnit.Semitones;
+                    return 24f;
+                case ModDestination.PulseWidth:
+                    unit = ParamUnit.Percent;
+                    return 0.49f;
+                case ModDestination.Cutoff:
+                    unit = ParamUnit.Octaves;
+                    return 8f;
+                case ModDestination.Osc1Level:
+                case ModDestination.Osc2Level:
+                case ModDestination.NoiseLevel:
+                case ModDestination.Resonance:
+                case ModDestination.Level:
+                    unit = ParamUnit.Percent;
+                    return 1f;
+                case ModDestination.Pan:
+                    unit = ParamUnit.None;
+                    return 1f;
+                default:
+                    unit = ParamUnit.None;
+                    return 0f;
+            }
+        }
+
 
         /// <summary>Display and storage metadata (phase 2 plan §7.1). Allocates; main thread only.</summary>
         public static ParamInfo Info(SubtractiveParam parameter)
@@ -175,6 +292,31 @@ namespace Sonosthesia.Sound.Engine
                 case SubtractiveParam.ReverbDecaySeconds: return Make("Decay", fx, ParamUnit.Seconds, ParamTaper.Exponential);
                 case SubtractiveParam.ReverbDamping: return Make("Damping", fx, ParamUnit.Percent);
                 case SubtractiveParam.ReverbMix: return Make("Mix", fx, ParamUnit.Percent);
+                case SubtractiveParam.ModWheel:
+                {
+                    ParamInfo i = Make("Mod Wheel", ParamGroup.Performance, ParamUnit.Percent);
+                    i.persist = false;
+                    return i;
+                }
+                case SubtractiveParam.Macro1: return Make("Macro 1", ParamGroup.Modulation, ParamUnit.Percent);
+                case SubtractiveParam.Macro2: return Make("Macro 2", ParamGroup.Modulation, ParamUnit.Percent);
+                case SubtractiveParam.Macro3: return Make("Macro 3", ParamGroup.Modulation, ParamUnit.Percent);
+                case SubtractiveParam.Macro4: return Make("Macro 4", ParamGroup.Modulation, ParamUnit.Percent);
+                case SubtractiveParam.Lfo2RateHz: return Make("LFO 2 Rate", ParamGroup.Modulation, ParamUnit.Hz, ParamTaper.Exponential);
+            }
+            int slot = SlotOf(parameter);
+            if (slot >= 0)
+            {
+                string n = (slot + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                switch ((parameter - SubtractiveParam.Mod1Source) % 3)
+                {
+                    case 0: return Choice("Source " + n, ParamGroup.Modulation, ModulationText.SourceLabels());
+                    case 1: return Choice("Destination " + n, ParamGroup.Modulation, ModulationText.DestinationLabels());
+                    default: return Make("Amount " + n, ParamGroup.Modulation, ParamUnit.None);
+                }
+            }
+            switch (parameter)
+            {
                 default: return Make(parameter.ToString(), ParamGroup.Output, ParamUnit.None);
             }
         }
@@ -237,6 +379,25 @@ namespace Sonosthesia.Sound.Engine
                 case SubtractiveParam.ReverbDecaySeconds: return new ParamSpec(0.2f, 10f, 2f, 0.05f);
                 case SubtractiveParam.ReverbDamping: return new ParamSpec(0f, 1f, 0.3f, level);
                 case SubtractiveParam.ReverbMix: return new ParamSpec(0f, 1f, 0.25f, level);
+                case SubtractiveParam.ModWheel:
+                case SubtractiveParam.Macro1:
+                case SubtractiveParam.Macro2:
+                case SubtractiveParam.Macro3:
+                case SubtractiveParam.Macro4: return new ParamSpec(0f, 1f, 0f, level);
+                case SubtractiveParam.Lfo2RateHz: return new ParamSpec(0.01f, 50f, 2f, level);
+            }
+            int slot = SlotOf(parameter);
+            if (slot >= 0)
+            {
+                switch ((parameter - SubtractiveParam.Mod1Source) % 3)
+                {
+                    case 0: return new ParamSpec(0f, ModSourceCount - 1, 0f, 0f);
+                    case 1: return new ParamSpec(0f, ModDestinationCount - 1, 0f, 0f);
+                    default: return new ParamSpec(-1f, 1f, 0f, level);
+                }
+            }
+            switch (parameter)
+            {
                 default: return new ParamSpec(0f, 0f, 0f, 0f);
             }
         }

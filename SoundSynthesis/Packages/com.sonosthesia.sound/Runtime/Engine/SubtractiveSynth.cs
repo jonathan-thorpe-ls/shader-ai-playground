@@ -10,7 +10,8 @@ namespace Sonosthesia.Sound.Engine
 {
     /// <summary>
     /// Eight-voice subtractive synthesizer (plan §6.5), rendering stereo through chorus, delay and
-    /// reverb (phase 2 plan §7.7). Lives in native memory:
+    /// reverb (phase 2 plan §7.7), with per-note expressions and eight modulation slots evaluated
+    /// per note at the control rate (§7.8). Lives in native memory:
     /// create it with <see cref="Create"/> on the control side and free it with
     /// <see cref="Destroy"/>. <see cref="Enqueue"/> and <see cref="Render"/> allocate nothing and
     /// may run on the audio thread.
@@ -366,6 +367,9 @@ namespace Sonosthesia.Sound.Engine
                         _smoothers[e.parameter].SetTarget(value);
                         _values[e.parameter] = _smoothers[e.parameter].Value;
                     }
+                    break;
+                case SynthEventKind.NoteExpression:
+                    for (int v = 0; v < MaxVoices; v++) _voices[v].SetExpression(e.voiceId, e.parameter, e.value0);
                     break;
             }
         }

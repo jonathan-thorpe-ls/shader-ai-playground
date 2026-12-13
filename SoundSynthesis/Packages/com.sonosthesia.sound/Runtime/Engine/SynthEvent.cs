@@ -8,6 +8,8 @@ namespace Sonosthesia.Sound.Engine
         NoteOff,
         AllNotesOff,
         SetParameter,
+        /// <summary>Sets one expression of one note (phase 2 plan §7.8).</summary>
+        NoteExpression,
     }
 
     public struct SynthEvent
@@ -15,11 +17,11 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>Absolute engine frame at which the event applies; 0 = as soon as possible.</summary>
         public long time;
         public SynthEventKind kind;
-        /// <summary>NoteOn, NoteOff: chosen by the caller.</summary>
+        /// <summary>NoteOn, NoteOff, NoteExpression: chosen by the caller.</summary>
         public int voiceId;
-        /// <summary>SetParameter: index into the instrument's parameter table.</summary>
+        /// <summary>SetParameter: index into the instrument's parameter table. NoteExpression: the <see cref="Engine.NoteExpression"/>.</summary>
         public int parameter;
-        /// <summary>NoteOn: pitch in MIDI note units, fractional allowed. SetParameter: target value.</summary>
+        /// <summary>NoteOn: pitch in MIDI note units, fractional allowed. SetParameter: target value. NoteExpression: -1..1.</summary>
         public float value0;
         /// <summary>NoteOn: velocity 0..1.</summary>
         public float value1;
@@ -35,5 +37,8 @@ namespace Sonosthesia.Sound.Engine
 
         public static SynthEvent SetParameter(long time, SubtractiveParam parameter, float value) =>
             new SynthEvent { time = time, kind = SynthEventKind.SetParameter, parameter = (int)parameter, value0 = value };
+
+        public static SynthEvent Expression(long time, int voiceId, NoteExpression expression, float value) =>
+            new SynthEvent { time = time, kind = SynthEventKind.NoteExpression, voiceId = voiceId, parameter = (int)expression, value0 = value };
     }
 }

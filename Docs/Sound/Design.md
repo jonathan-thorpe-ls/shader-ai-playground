@@ -3,7 +3,7 @@
 The architecture of the sound synthesis engine in the `SoundSynthesis`
 Unity project (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 1 and stages A, B and C of phase 2 (2026-12-13).
+phase 1 and stages A to D of phase 2 (2026-12-13).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
@@ -127,7 +127,7 @@ flowchart TB
 | Assembly | Folder | Holds |
 | --- | --- | --- |
 | `Sonosthesia.Sound.Dsp` | `Packages/com.sonosthesia.sound/Runtime/Dsp` | Unmanaged primitives: `Phasor`, `SineOscillator`, `PolyBlepOscillator`, `StateVariableFilter`, `LadderFilter`, `OnePoleLowPass`, `WhiteNoise`, `AdsrEnvelope`, `Lfo`, `LinearSmoother`; for the effects `DelayLine`, `StereoChorus`, `StereoDelay`, `FdnReverb`. References nothing |
-| `Sonosthesia.Sound.Engine` | `.../Runtime/Engine` | `SynthEvent`, `EventQueue`, the parameter table (`SubtractiveParam`, `ParamSpec`, `ParamInfo`), `SubtractiveVoice`, `SubtractiveSynth`, `OfflineRenderer` |
+| `Sonosthesia.Sound.Engine` | `.../Runtime/Engine` | `SynthEvent`, `EventQueue`, the parameter table (`SubtractiveParam`, `ParamSpec`, `ParamInfo`, the modulation enums `ModSource`, `ModDestination`, `NoteExpression`), `ModulationText` (managed labels and amount text for a UI), `SubtractiveVoice`, `SubtractiveSynth`, `OfflineRenderer` |
 | `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host: `SubtractiveSynthGenerator` with its control and real-time halves; `SynthReport`, `SynthMonitor`, `SynthCapture`; `SynthPatch`; `SynthPresetLibrary` and the `SynthPresets` component; `KeyboardSynthInput`, `SequenceSynthInput` |
 | `Sonosthesia.Sound.Midi` | `Packages/com.sonosthesia.sound.midi/Runtime` | `MidiParser`, `MidiSynthMapper`, `MidiSynthInput`. In its own package so that the core depends on nothing outside Unity |
 | `Sonosthesia.Sound.UI` | `Packages/com.sonosthesia.sound.ui/Runtime/Controls` | UI Toolkit controls, each an element and a model: `Knob`, `PianoKeyboard`, `Wheel`, `EnvelopeGraph`, `Meter`; `Scope`, `VoiceLamps`; the theme. References nothing |
@@ -137,8 +137,8 @@ flowchart TB
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
-`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage C of phase 2:
-core 220, MIDI 19, Probe 15, PlayTests 28, UI 47.
+`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage D of phase 2:
+core 280, MIDI 19, Probe 15, PlayTests 29, UI 49.
 
 `Native/kernels.cpp` and `Native/build.bat` build the C++ kernels that
 phase 1 compared with Burst ([§10.1](#101-burst-against-c)). The engine
@@ -154,6 +154,7 @@ classDiagram
         int latencyFrames
         +NoteOn(pitch, velocity) int
         +NoteOff(voiceId)
+        +SetNoteExpression(voiceId, X or Y, value)
         +SetParameter(param, value)
         +ApplyPatch(patch)
         +LatestReport SynthReport
@@ -194,6 +195,9 @@ classDiagram
         WhiteNoise
         StateVariableFilter or LadderFilter
         2 AdsrEnvelope
+        Lfo (LFO 2, per note)
+        2 expression smoothers (X, Y)
+        reads the 8 modulation slots
     }
     class SynthMonitor {
         <<native, read without a lock>>
@@ -214,7 +218,7 @@ classDiagram
     SubtractiveSynthGenerator --> SynthMonitor : reads
     SubtractiveSynth *-- "8" SubtractiveVoice
     SubtractiveSynth *-- EventQueue
-    SubtractiveSynth *-- "39" LinearSmoother
+    SubtractiveSynth *-- "69" LinearSmoother
     SubtractiveSynth *-- Lfo
     SubtractiveSynth *-- Effects
     OfflineRenderer ..> SubtractiveSynth : drives the same code
@@ -224,7 +228,7 @@ classDiagram
   talks to. It requires an `AudioSource`, assigns itself as the source's
   generator and starts it.
 - Unity calls `CreateInstance`; the generator fills a control struct
-  with the seed and the 39 initial values of `initialPatch` and
+  with the seed and the 69 initial values of `initialPatch` and
   allocates the processor.
 - `SubtractiveSynthControl.Configure` allocates the synth, two
   1024-frame scratch buffers and the monitor in native memory, hands
@@ -295,9 +299,10 @@ the DSP time that has passed since.
    mix, then the effects run over the same frames
    ([§2.10](#210-stereo-and-effects)), then the master gain.
 
-A voice updates its glide, pitch (bend and LFO), oscillator shapes,
-levels, both envelopes and its filter coefficients every 32 frames
-counted from its own start. Per sample it computes oscillator 1 plus
+A voice updates its glide, both envelopes, LFO 2, its two expressions,
+the modulation slots ([§2.11](#211-modulation-and-note-expressions)),
+pitch (bend and LFO), oscillator shapes, levels, pan and its filter
+coefficients every 32 frames counted from its own start. Per sample it computes oscillator 1 plus
 oscillator 2 plus noise, through the state variable filter or the
 ladder, times the interpolated amplitude and the velocity. A constant of
 1e-18 is added before the filter to keep its state out of denormal
@@ -363,15 +368,26 @@ classDiagram
     SubtractiveSynthBinding --> Scope : feeds each Poll
     SubtractiveSynthBinding --> Meter
     SubtractiveSynthBinding --> VoiceLamps
-    SynthKeyboardInput --> PianoKeyboard : notePressed, noteReleased
-    SynthKeyboardInput --> SubtractiveSynthGenerator : NoteOn, NoteOff
+    SynthKeyboardInput --> PianoKeyboard : notePressed, noteMoved, noteReleased
+    SynthKeyboardInput --> SubtractiveSynthGenerator : NoteOn, NoteOff, SetNoteExpression
 ```
 
 - The panel is one UXML document. An element with the class
   `sound-param` whose name is a parameter id is bound to that parameter:
-  a `Knob` for a continuous value, a `ToggleButtonGroup` for a choice, a
-  `Toggle` for on and off (the three effects). An `EnvelopeGraph` named
-  `AmpEnvelope` or `FilterEnvelope` is bound to four of them.
+  a `Knob` for a continuous value, a `ToggleButtonGroup` or a
+  `DropdownField` for a choice, a `Toggle` for on and off (the three
+  effects), a `Slider` for a slot's amount, with its value text in a
+  label of class `sound-param__readout` beside it. An `EnvelopeGraph`
+  named `AmpEnvelope` or `FilterEnvelope` is bound to four of them.
+- Below the oscillator, filter, LFO and output sections, a `TabView`
+  holds two pages of one fixed height (236 px), so the keyboard keeps
+  its size when the page changes: **Envelopes and effects**, and
+  **Modulation** (the slot table in two columns of four rows: source,
+  destination, amount, value; then the four macros and LFO 2's rate). A
+  slot's amount is shown in its destination's unit (`+12.0 st` for half
+  the amount on pitch) and its text changes when the destination does.
+  In the Inspector the pages take their content's height and a slot's
+  row wraps.
 - A change made on a control calls `SetParameter`. A change made
   elsewhere (MIDI, a script, the other panel) arrives as
   `ParameterChanged` and moves the control without notifying, so there
@@ -383,7 +399,13 @@ classDiagram
 - Each control is an element and a model. The model holds the behaviour
   (value, taper, drag arithmetic) and is tested without a panel.
 - Every press on the on-screen keyboard is its own `NoteInstance` and
-  its own voice, including the same key twice.
+  its own voice, including the same key twice. A drag from the press
+  point is that note's expression: X is the horizontal travel over an
+  octave's width, Y the upward travel over the keyboard's height, each
+  clamped to ±1. `SynthKeyboardInput.Flush`, which the panel calls once
+  per frame, sends each changed value once with `SetNoteExpression`, so
+  a note sends at most one X and one Y per frame however many pointer
+  events arrived.
 
 ### 2.8 Inputs
 
@@ -392,21 +414,23 @@ methods.
 
 | Input | Reads | Notes |
 | --- | --- | --- |
-| `SynthKeyboardInput` | The on-screen `PianoKeyboard` and the two `Wheel`s | Velocity from the height of the press. A drag across a key is drawn but not yet sent as expression |
+| `SynthKeyboardInput` | The on-screen `PianoKeyboard` and the two `Wheel`s | Velocity from the height of the press; a drag is the note's X and Y expression. The pitch wheel bends ±2 semitones, the modulation wheel sets `ModWheel` |
 | `KeyboardSynthInput` | The computer keyboard (Input System), 26 keys | Z row from note 48, Q row an octave up |
-| `MidiSynthInput` | Every RtMidi input port, polled once per frame | CC 1 to LFO pitch depth, CC 7 to master gain (capped at -12 dB), CC 74 to cutoff, CC 123 all notes off. Ports are opened at enable only |
+| `MidiSynthInput` | Every RtMidi input port, polled once per frame | CC 1 to `ModWheel`, CC 7 to master gain (capped at -12 dB), CC 74 to cutoff, CC 123 all notes off. Ports are opened at enable only |
 | `SequenceSynthInput` | A built-in looped sequence of 4 seconds | Scheduled 0.1 s ahead in absolute frames |
 
 ### 2.9 Parameters and patches
 
-`SubtractiveParam` lists the 39 parameters (the 27 of phase 1, then 12
-for the effects, appended so that the phase 1 indices are unchanged). For
-each, `ParamSpec` gives
+`SubtractiveParam` lists the 69 parameters: the 27 of phase 1, then 12
+for the effects, then 30 for modulation (`ModWheel`, `Macro1` to
+`Macro4`, `Lfo2RateHz` and the 24 slot parameters), each group appended
+so that earlier indices are unchanged. For each, `ParamSpec` gives
 the range, the default and the smoothing time (10 ms for most, 5 ms for
 bend, 20 ms for master gain, 50 ms for delay time and reverb decay,
-none for shapes, filter type, envelope times, glide and the effect
-toggles), and `ParamInfo` gives what a UI needs: group, unit,
-taper, `ToNormalised`, `FromNormalised` and `Format`.
+none for shapes, filter type, envelope times, glide, the effect
+toggles and a slot's source and destination), and `ParamInfo` gives
+what a UI needs: group, unit, taper, `ToNormalised`, `FromNormalised`
+and `Format`.
 
 A `SynthPatch` is a name, a format version and a list of (parameter id,
 value). The id is the name of the enum value, so the order of the enum
@@ -420,7 +444,7 @@ patch, named after the patch. `SynthPresetLibrary` lists factory
 patches (text the caller supplies, in its order) and then the user
 folder's files by name; previous and next walk that list and wrap. A
 `SynthPresets` component beside the generator takes the factory patches
-as `TextAsset`s (the five in `Assets/Patches`) and keeps user patches in
+as `TextAsset`s (the six in `Assets/Patches`) and keeps user patches in
 `Application.persistentDataPath/Patches`. Decisions:
 
 - **Loading is `ApplyPatch`.** Every stored parameter is set through
@@ -438,8 +462,8 @@ as `TextAsset`s (the five in `Assets/Patches`) and keeps user patches in
   refused. So a name typed on any platform makes a file that opens on
   every platform.
 - **Modified** is set by a change to a stored parameter after a load or
-  a save; performance values (bend, and from stage D the mod wheel) do
-  not count. The bar shows it as ` *` after the name.
+  a save; performance values (bend and the mod wheel, the two parameters
+  a patch does not store) do not count. The bar shows it as ` *` after the name.
 
 The preset bar (`SynthPresetBar`) is in the panel's header: previous,
 name, next; save, save as (a name field replaces the buttons until OK
@@ -457,9 +481,9 @@ voices (each panned) -> L/R sum -> chorus -> delay -> reverb -> master gain -> h
 **Stereo.** Every voice adds into a left and a right mix through
 `SubtractiveVoice.PanGains`, a balance law: at pan 0 both gains are 1,
 and towards one side the other channel's gain falls linearly to 0 at
-±1. Gains ramp over a control block. Nothing sets a pan yet (it is a
-modulation destination in stage D), so every voice is centred and the
-two channels are equal. At centre pan the synth equals the phase 1 mono
+±1. Gains ramp over a control block. Only a modulation slot whose
+destination is `Pan` moves a voice from the centre; without one the two
+channels are equal before the effects. At centre pan the synth equals the phase 1 mono
 engine bit for bit: `GoldenRenderTests` hashes two renders recorded from
 commit `ebb8bdf` (the block-invariance sequence and the default loop of
 `SequenceSynthInput`, both channels). The hash is tied to this machine
@@ -498,14 +522,92 @@ with all of them on.
 What was measured is in [§10.5](#105-effects-phase-2-stage-c). Whether
 the effects sound right is an owner check.
 
-### 2.11 Not built
+### 2.11 Modulation and note expressions
 
-So that nobody looks for them: a modulation matrix, per-note expression,
-per-note pan (the stereo path exists; nothing sets a pan), unison, a
-limiter (the safety stage is a clamp), an `IAudioEffect` host, a root
-output host, wavetables, and any bridge to Control Signals. Most are
-stages D and E of the phase 2 plan; the rest are in the
-[Backlog](Backlog.md).
+```mermaid
+flowchart LR
+    subgraph note[per note, every 32 frames]
+        V[Velocity] & K[Key] & AE[Amp env] & FE[Filter env] & L2[LFO 2] & X[Note X] & Y[Note Y]
+    end
+    subgraph global[global]
+        L1[LFO 1] & MW[Mod wheel] & M[Macros 1-4]
+    end
+    S[8 slots:<br/>source x amount]
+    O[offset per destination]
+    D[pitch, osc 2 pitch, pulse width,<br/>3 levels, cutoff, resonance,<br/>level, pan; clamped]
+    note --> S
+    global --> S
+    S -- sum --> O --> D
+```
+
+**Note expressions.** A note carries two expressions, X and Y, each
+in −1..1, starting at 0. `SetNoteExpression(voiceId, X or Y, value)`
+sends a `NoteExpression` event, timed like any other, that reaches only
+the note with that identifier; the note glides to the value over 20 ms
+at the control rate. An expression sent to a note that waits for a
+stolen slot is kept and applies when it starts; one sent to a note that
+is fading out after a steal is ignored. This is the engine's answer to
+[§9.1](#91-what-midi-10-cannot-express): two fingers on one key are two
+notes, each with its own X and Y.
+
+**Slots.** Eight, each three parameters, `ModNSource`, `ModNDestination`
+and `ModNAmount` (−1..1). Being parameters, they travel by the existing
+events, are stored in patches by name, and bind to the panel like any
+other. Every 32 frames each note reads its sources, adds amount × source
+for each slot whose source and destination are both set, and applies the
+sums to the base values:
+
+| Source | Value |
+| --- | --- |
+| `Velocity` | 0..1 |
+| `Key` | (pitch − 60) / 60 |
+| `AmpEnvelope`, `FilterEnvelope` | The note's envelope, 0..1 |
+| `Lfo1` | The global LFO of phase 1, −1..1 |
+| `Lfo2` | A sine per note at `Lfo2RateHz` (0.01-50 Hz, 2), restarted when the note starts |
+| `NoteX`, `NoteY` | The note's expressions, −1..1 |
+| `ModWheel` | The global parameter (0..1, not stored in patches); CC 1 and the on-screen wheel set it |
+| `Macro1` to `Macro4` | Global parameters, 0..1 |
+
+| Destination | One unit of amount | Applied |
+| --- | --- | --- |
+| `Pitch`, `Osc2Pitch` | 24 semitones | Pitch is not clamped; oscillator 2's offset is clamped to its ±24 |
+| `PulseWidth` | 0.49 | Clamped to the parameter's range |
+| `Osc1Level`, `Osc2Level`, `NoiseLevel`, `Resonance` | 1 | Clamped |
+| `Cutoff` | 8 octaves | The base cutoff times 2^(8m), clamped; the envelope, LFO and key tracking octaves apply after |
+| `Level` | Gain × (1 + m), not below 0 | |
+| `Pan` | 1 | Clamped to ±1 |
+
+The hard-wired routes of phase 1 (`FilterEnvOctaves`,
+`LfoToPitchSemitones`, `LfoToCutoffOctaves`, `FilterKeyTrack`) stay as
+they are, beside the slots.
+
+- **No active slot, no change.** A note with no slot whose source and
+  destination are both set skips the offsets altogether, so the
+  arithmetic is phase 1's and the golden renders still hold. Slots at
+  `None` and expressions on such a synth leave the output bit-identical.
+- **Control rate only.** Every route is evaluated per 32-frame block;
+  none is at audio rate (§7.3's audio-rate destinations are not built).
+- **The mod wheel is now only a source.** In phase 1 CC 1 set the LFO's
+  pitch depth. It now sets `ModWheel`, which does nothing until a slot
+  routes it; vibrato from the wheel needs a slot from `Lfo1` with the
+  wheel as its amount, which the table cannot express (no second source
+  per slot, [Backlog](Backlog.md)).
+- **Touch Lead**, the sixth factory patch, routes `NoteX` to `Pitch`
+  (0.5, so an octave's width of travel bends 12 semitones), `NoteY` to
+  `Cutoff` (0.25, two octaves) and `ModWheel` to `Cutoff` (0.2).
+
+`ModulationText` gives the labels of sources and destinations and
+formats an amount in its destination's unit; it is managed code in the
+Engine assembly, kept out of the Burst-compiled `SubtractiveParameters`.
+What was measured is in [§10.6](#106-modulation-phase-2-stage-d).
+
+### 2.12 Not built
+
+So that nobody looks for them: unison, audio-rate modulation, a second
+source per slot that scales the first, a limiter (the safety stage is a
+clamp), an `IAudioEffect` host, a root output host, wavetables, and any
+bridge to Control Signals. Unison is stage E of the phase 2 plan; the
+rest are in the [Backlog](Backlog.md).
 
 ## 3. Findings
 
@@ -1222,9 +1324,12 @@ scalar), oversampling, flush-to-zero set by the host.
 
 **Built:** the flat table with range, taper and smoothing time
 (`ParamSpec`, `ParamInfo`), targets written by the main thread and
-ramped on the audio thread. **Not built:** per-voice parameters and the
-modulation matrix. Phase 2, stage D plans the matrix as a table of eight
-slots, with per-note X and Y as sources.
+ramped on the audio thread; a modulation matrix of eight slots
+evaluated per note at the control rate, with per-note X and Y
+expressions, two LFOs, velocity, key, both envelopes, the mod wheel and
+four macros as sources ([§2.11](#211-modulation-and-note-expressions)).
+**Not built:** per-voice parameters other than the expressions, a second
+source per route, and audio-rate destinations.
 
 ### 7.4 Events and timing
 
@@ -1429,8 +1534,8 @@ delay and reverb of phase 2, stage C are the next ones planned.
 | Envelope follower | P2 | Peak and RMS, attack and release |
 | Random: sample-and-hold, smooth noise | P2 | |
 | Slew limiter, lag, quantiser | P1 | |
-| Macro controls | P2 | One source fanned out to several destinations |
-| Key, velocity, per-voice expression sources | P1 | |
+| Macro controls | P2 | One source fanned out to several destinations. Built: four macros as slot sources ([§2.11](#211-modulation-and-note-expressions)) |
+| Key, velocity, per-voice expression sources | P1 | Built: `Velocity`, `Key`, `NoteX`, `NoteY` |
 
 ### 8.4 Dynamics
 
@@ -1517,6 +1622,11 @@ Each needs its own design note before work starts.
 
 MIDI devices map onto this model through one adapter. MPE and MIDI 2.0
 per-note controllers map onto per-voice parameters without loss.
+
+Built so far: the voice handle, sample-frame timing, float targets with
+ramps, and two per-note expressions (X and Y) that any slot can route
+([§2.11](#211-modulation-and-note-expressions)); the on-screen keyboard
+drives them from drags. The MIDI input does not read MPE.
 
 ### 9.3 Control Signals bridge
 
@@ -1658,6 +1768,24 @@ conditions as above.
 | Switching an effect off while a note sounds | Largest sample step during the 20 ms fade 0.0288, against 0.0288 after it (sine at 440 Hz) |
 | Speed, eight ladder voices, all three effects on | 24 × real time (4.1 % of one core, offline). Without effects, eight ladder voices now run at 29 × |
 
+### 10.6 Modulation (phase 2, stage D)
+
+Measured by `ModulationTests`, `SynthHostTests` and `SynthPanelTests` on
+2026-12-13, same conditions as above.
+
+| Question | Result |
+| --- | --- |
+| Golden equality, no slot active | Both channels still bit-identical to `ebb8bdf`; slots with a source or a destination at `None`, a macro moved and an expression sent leave a render bit-identical |
+| An expression reaches only its note | Two notes on key 60, X routed to `Pitch` at 0.5, X = 1 sent to one: that note measures 523.25 Hz, the other stays at 261.63 Hz |
+| Expression smoothing, 0 to −0.8 | −0.427 after 10 ms, −0.773 one control block before 20 ms, −0.800 at 20 ms |
+| Each source moves `Pitch` by its value times 24 semitones × amount | Velocity, key, both envelopes, X, Y, mod wheel, the four macros; LFO 1 and LFO 2 sweep at their rates, LFO 2 restarts with each note |
+| Each destination moves what it names | A slot from velocity 1 at amount 0.25 against a render that makes the same change directly: largest sample difference 0 for the eight parameter destinations; 8.3e-7 for `Level` (against oscillator 1's level × 1.25); for `Pan`, the right channel unchanged and the left at 0.75 |
+| Eight slots on one destination; clamping | The contributions add; results clamp at the parameter ranges; `Level` never goes below silence |
+| Block-size invariance with slots and expression events | Host blocks 37, 64 and 1024 equal 256 bit for bit, both channels |
+| Live against offline, four slots (X to pitch, Y to cutoff, LFO 2 to pan, a macro to pulse width) and expressions sent every frame | 288 768 frames, 3127 events of which 2836 expressions, both channels bit-identical, 0 late |
+| On-screen keyboard | Three drags of one note between two frames send one X and one Y, the latest; two instances of one key dragged apart send their own values to their own voices; a release discards an unsent drag |
+| Speed, eight ladder voices, eight active slots and both expressions, effects off | 24.7 × real time (4.05 % of one core, offline). The effects speed test ran at 21.0 × in the same session, against 24 × at stage C: some of that is the slot loop every note now runs, some is run-to-run variation; not separated |
+
 ## 11. Known limitations
 
 What the code does today. Work that would lift these is in the
@@ -1672,9 +1800,9 @@ What the code does today. Work that would lift these is in the
   windowed Editor both show it.
 - **Aliasing in the top octaves.** Two-point PolyBLEP is not enough
   above note 72.
-- **Every voice is centred.** The engine renders two channels, but
-  nothing sets a voice's pan before the modulation matrix (stage D); only
-  the chorus and reverb make the channels differ.
+- **A voice is centred unless a slot pans it.** There is no pan
+  parameter; only a slot whose destination is `Pan`, the chorus and the
+  reverb make the channels differ.
 - **Parameters set at frame 0 glide from their defaults.** An event at
   the first frame is smoothed like any other, so a patch applied when an
   instance starts ramps over its smoothing time (10 ms for most). Tests
@@ -1689,8 +1817,12 @@ What the code does today. Work that would lift these is in the
   plugged in later is not seen.
 - **Notes held across an audio configuration reset are lost.** The
   instance is disposed and a new one starts silent.
-- **The on-screen mod wheel and CC 1 drive the LFO pitch depth
-  directly.** A `ModWheel` source arrives with the modulation matrix.
+- **The mod wheel does nothing until a slot routes it.** CC 1 and the
+  on-screen wheel set `ModWheel`; only Touch Lead among the factory
+  patches uses it. Wheel-controlled vibrato needs a route scaled by a
+  second source, which the slots do not have.
+- **Modulation is at the control rate.** Every route updates every 32
+  frames (0.67 ms); fast LFO 2 rates on pitch step at that rate.
 - **Text is small** in the world-space panel and at 720p, and run-time
   text has vanished after a long Editor session (restart).
 - **The scenes cannot be rebuilt from the repository.** They were made
@@ -1797,6 +1929,11 @@ rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynt
 | An effect that is off is skipped and cleared after a 20 ms fade | Costs nothing when off; switching on starts from silence, not from an old tail | Processing every effect always at mix 0 |
 | The reverb is fed the mid signal and gives two decorrelated outputs | The FDN of phase 1 had one input; its alternating-sign output taps decorrelate the channels | A reverb per channel |
 | `Toggle` for the effect switches | The built-in control, styled by the theme; a 24 px box for touch | A two-button `ToggleButtonGroup` (Off, On) |
+| Modulation parameters are appended after the effects; a note with no active slot skips the offsets | The golden renders and every earlier index stay as they were, and a synth without routes pays only the loop over the slots | Applying zero offsets always, which would have to be proven neutral for the golden at every clamp |
+| A slot's source and destination are `DropdownField`s, its amount a `Slider` with a value label | Fourteen sources and eleven destinations do not fit as button groups in a row; a bipolar slider reads as a centre detent | Knobs for the amounts; button groups |
+| The envelopes and effects row and the modulation table share one row as two pages of a `TabView` | The 1080p layout had no height left for a third row; a fixed page height keeps the keyboard's size | A third row (the keyboard would shrink), a separate modulation panel |
+| The keyboard sends expressions from `Flush`, once per frame | A touch can raise several move events per frame; one send per note and expression keeps the event queue for notes | Sending on every move event |
+| `Key` source is (pitch − 60) / 60 | The plan's definition: ±1 over five octaves either side of middle C | |
 
 ## 14. Sources
 
