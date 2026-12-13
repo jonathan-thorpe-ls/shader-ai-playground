@@ -15,7 +15,7 @@ first engine; a playable interface followed the next day.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) | The phase in progress: stages A to D are built, stages E and F are not |
+| [Phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) | The phase in progress: stages A to E are built, stage F is not |
 | [Done](Done/) | The plan and log of phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -156,13 +156,14 @@ top of the [Backlog](Backlog.md).
 | Phase | Dates | What it added | State |
 | --- | --- | --- | --- |
 | [1: pipeline probe and subtractive synth](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) | 2026-12-11 to 12 | The measurements of Unity's pipeline, the Burst against C++ comparison, the primitives, the engine, the Unity host, MIDI input | Finished. One target missed (latency) |
-| [2: playable interface, presets, effects and modulation](Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 on | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix | **In progress.** Stages A to D are built; the owner has not yet played them. Not built: unison (E), an Android build for touch (F) |
+| [2: playable interface, presets, effects and modulation](Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 on | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix. Stage E: unison | **In progress.** Stages A to E are built; the owner has not yet played them. Not built: an Android build for touch (F) |
 
 What exists today is one instrument: a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
-a global LFO and one per note, glide, eight voices, stereo output
+a global LFO and one per note, glide, eight voices of up to four
+detuned unison voices each, stereo output
 through chorus, delay and reverb, an eight-slot modulation matrix with
-two expressions per note, and 69 parameters, playable from four inputs
+two expressions per note, and 72 parameters, playable from four inputs
 and editable from a panel, with six factory patches and user patches
 saved as files.
 
@@ -173,7 +174,7 @@ nuance than a keyboard allows, and whose inner state the scene can see.
 
 In order:
 
-1. **Finish phase 2**: unison, an Android build for touch. The owner
+1. **Finish phase 2**: an Android build for touch. The owner
    plays each stage when convenient; the work does not wait for it
    (owner, 2026-12-13).
 2. **Fix what phase 1 measured and missed**: the input latency, late

@@ -16,6 +16,7 @@ namespace Sonosthesia.Sound.Engine
         Output,
         Effects,
         Modulation,
+        Unison,
     }
 
     public enum ParamUnit
@@ -151,7 +152,7 @@ namespace Sonosthesia.Sound.Engine
                 case ParamUnit.Percent:
                     return (value * 100f).ToString("0", c) + " %";
                 default:
-                    return sign + value.ToString("0.00", c);
+                    return sign + value.ToString(steps > 0 ? "0" : "0.00", c);
             }
         }
     }

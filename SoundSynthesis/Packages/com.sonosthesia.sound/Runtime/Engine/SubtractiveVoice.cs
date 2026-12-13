@@ -33,10 +33,27 @@ namespace Sonosthesia.Sound.Engine
     }
 
     /// <summary>
-    /// One voice of <see cref="SubtractiveSynth"/>: osc1 + osc2 + noise into the filter, times the
-    /// amplitude envelope and velocity. The voice updates its control values every
-    /// <see cref="SubtractiveSynth.ControlBlockFrames"/> frames counted from its own note start,
-    /// so a note starts on its exact frame whatever the host block.
+    /// One unison voice of a note (phase 2 plan §7.9): its own oscillators, noise and filter, and
+    /// its pan gains. The note owns everything else.
+    /// </summary>
+    struct UnisonPart
+    {
+        public PolyBlepOscillator osc1;
+        public PolyBlepOscillator osc2;
+        public WhiteNoise noise;
+        public StateVariableFilter svf;
+        public LadderFilter ladder;
+        public float leftFrom, leftTo, rightFrom, rightTo;
+    }
+
+    /// <summary>
+    /// One note slot of <see cref="SubtractiveSynth"/>: per unison voice, osc1 + osc2 + noise into
+    /// the filter; times the amplitude envelope and velocity. The note owns the envelopes, glide,
+    /// expressions and modulation; up to <see cref="SubtractiveSynth.MaxUnison"/> unison voices
+    /// own their oscillators, noise and filter (phase 2 plan §7.9). The voice updates its control
+    /// values every <see cref="SubtractiveSynth.ControlBlockFrames"/> frames counted from its own
+    /// note start, so a note starts on its exact frame whatever the host block. At unison 1 the
+    /// arithmetic is phase 1's.
     /// </summary>
     public unsafe struct SubtractiveVoice
     {
@@ -53,11 +70,15 @@ namespace Sonosthesia.Sound.Engine
         float _velocity;
         LinearSmoother _glide;
 
-        PolyBlepOscillator _osc1;
-        PolyBlepOscillator _osc2;
-        WhiteNoise _noise;
-        StateVariableFilter _svf;
-        LadderFilter _ladder;
+        // Four parts, laid out one after the other: reached as an array from _part0.
+        UnisonPart _part0;
+        UnisonPart _part1;
+        UnisonPart _part2;
+        UnisonPart _part3;
+        /// <summary>Unison voices of the sounding note, fixed when it starts.</summary>
+        int _unison;
+        /// <summary>1 / sqrt(<see cref="_unison"/>).</summary>
+        float _unisonGain;
         SynthFilterType _filterType;
         AdsrEnvelope _amp;
         AdsrEnvelope _filterEnvelope;
@@ -65,9 +86,8 @@ namespace Sonosthesia.Sound.Engine
         float _level1, _level2, _levelNoise;
         int _untilUpdate;
         float _ampFrom, _ampTo;
-        /// <summary>Pan in -1..1: 0 unless a modulation slot moves it.</summary>
+        /// <summary>Pan in -1..1: 0 unless a modulation slot moves it. Unison spread pans each voice around it.</summary>
         float _pan;
-        float _leftFrom, _leftTo, _rightFrom, _rightTo;
 
         /// <summary>The note's own LFO, a modulation source, restarted at note start.</summary>
         Lfo _lfo2;
@@ -100,6 +120,17 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>Current (smoothed) value of an expression of the note.</summary>
         public float Expression(NoteExpression expression) => expression == NoteExpression.X ? _expressionX.Value : _expressionY.Value;
         public float Pan => _pan;
+        /// <summary>Unison voices of the sounding note.</summary>
+        public int Unison => _unison;
+
+        /// <summary>
+        /// Where unison voice <paramref name="k"/> of <paramref name="n"/> sits, -1..1: its detune is
+        /// this times the detune setting and its pan offset this times the spread. 0 for one voice.
+        /// </summary>
+        public static float UnisonFactor(int k, int n) => n <= 1 ? 0f : 2f * k / (n - 1) - 1f;
+
+        /// <summary>The noise seed of unison voice <paramref name="k"/> of a slot; voice 0 keeps the slot's seed.</summary>
+        static uint PartSeed(uint noiseSeed, int k) => k == 0 ? noiseSeed : noiseSeed ^ (0x9E3779B9u * (uint)k);
 
         /// <summary>What the slot is doing, for display (phase 2 plan §7.4). Reads only.</summary>
         public VoiceState State
@@ -124,11 +155,19 @@ namespace Sonosthesia.Sound.Engine
 
         internal void Init(float sampleRate, float updateRate, uint noiseSeed)
         {
-            _osc1.Init(sampleRate);
-            _osc2.Init(sampleRate);
-            _noise.Init(noiseSeed);
-            _svf.Init(sampleRate);
-            _ladder.Init(sampleRate);
+            fixed (UnisonPart* parts = &_part0)
+            {
+                for (int k = 0; k < SubtractiveSynth.MaxUnison; k++)
+                {
+                    parts[k].osc1.Init(sampleRate);
+                    parts[k].osc2.Init(sampleRate);
+                    parts[k].noise.Init(PartSeed(noiseSeed, k));
+                    parts[k].svf.Init(sampleRate);
+                    parts[k].ladder.Init(sampleRate);
+                }
+            }
+            _unison = 1;
+            _unisonGain = 1f;
             _amp.Init(updateRate);
             _filterEnvelope.Init(updateRate);
             _glide.Init(updateRate, 0f, 60f);
@@ -147,8 +186,14 @@ namespace Sonosthesia.Sound.Engine
             _fading = false;
             _hasPending = false;
             _id = -1;
-            _svf.Reset();
-            _ladder.Reset();
+            fixed (UnisonPart* parts = &_part0)
+            {
+                for (int k = 0; k < SubtractiveSynth.MaxUnison; k++)
+                {
+                    parts[k].svf.Reset();
+                    parts[k].ladder.Reset();
+                }
+            }
             _amp.Reset();
             _filterEnvelope.Reset();
             _ampFrom = _ampTo = 0f;
@@ -168,10 +213,9 @@ namespace Sonosthesia.Sound.Engine
             _id = id;
             _age = age;
             _velocity = math.saturate(velocity);
-            _osc1.Reset();
-            _osc2.Reset();
-            _svf.Reset();
-            _ladder.Reset();
+            // The unison count is read when the note starts; detune and spread follow their parameters.
+            _unison = math.clamp((int)math.round(values[(int)SubtractiveParam.UnisonVoices]), 1, SubtractiveSynth.MaxUnison);
+            _unisonGain = _unison == 1 ? 1f : math.rsqrt(_unison);
             ReadEnvelopeParameters(values);
             _amp.Reset();
             _amp.GateOn();
@@ -181,9 +225,22 @@ namespace Sonosthesia.Sound.Engine
             _glide.SetTarget(pitch);
             _ampFrom = _ampTo = 0f;
             _pan = 0f;
-            PanGains(_pan, out _leftTo, out _rightTo);
-            _leftFrom = _leftTo;
-            _rightFrom = _rightTo;
+            float spread = values[(int)SubtractiveParam.UnisonSpread];
+            fixed (UnisonPart* parts = &_part0)
+            {
+                for (int k = 0; k < _unison; k++)
+                {
+                    // Voice k starts its oscillators k / n of a cycle along, so the sum is deterministic.
+                    float phase = k / (float)_unison;
+                    parts[k].osc1.Reset(phase);
+                    parts[k].osc2.Reset(phase);
+                    parts[k].svf.Reset();
+                    parts[k].ladder.Reset();
+                    PanGains(_pan + spread * UnisonFactor(k, _unison), out parts[k].leftTo, out parts[k].rightTo);
+                    parts[k].leftFrom = parts[k].leftTo;
+                    parts[k].rightFrom = parts[k].rightTo;
+                }
+            }
             _untilUpdate = 0;
         }
 
@@ -370,16 +427,29 @@ namespace Sonosthesia.Sound.Engine
                 _pan = math.clamp(mod.pan, -1f, 1f);
             }
 
-            _osc1.shape = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc1Shape];
-            _osc2.shape = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc2Shape];
-            _osc1.SetPulseWidth(width);
-            _osc2.SetPulseWidth(width);
-            _osc1.SetFrequency(MidiToHz(pitch));
-            _osc2.SetFrequency(MidiToHz(pitch + osc2Semitones + 0.01f * values[(int)SubtractiveParam.Osc2DetuneCents]));
-
-            _leftFrom = _leftTo;
-            _rightFrom = _rightTo;
-            PanGains(_pan, out _leftTo, out _rightTo);
+            var shape1 = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc1Shape];
+            var shape2 = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc2Shape];
+            float detune = values[(int)SubtractiveParam.UnisonDetuneCents];
+            float spread = values[(int)SubtractiveParam.UnisonSpread];
+            fixed (UnisonPart* parts = &_part0)
+            {
+                for (int k = 0; k < _unison; k++)
+                {
+                    ref UnisonPart u = ref parts[k];
+                    float factor = UnisonFactor(k, _unison);
+                    // Voice k is detuned by detune x factor cents; at one voice the factor is 0 and the pitch is exact.
+                    float partPitch = pitch + 0.01f * detune * factor;
+                    u.osc1.shape = shape1;
+                    u.osc2.shape = shape2;
+                    u.osc1.SetPulseWidth(width);
+                    u.osc2.SetPulseWidth(width);
+                    u.osc1.SetFrequency(MidiToHz(partPitch));
+                    u.osc2.SetFrequency(MidiToHz(partPitch + osc2Semitones + 0.01f * values[(int)SubtractiveParam.Osc2DetuneCents]));
+                    u.leftFrom = u.leftTo;
+                    u.rightFrom = u.rightTo;
+                    PanGains(_pan + spread * factor, out u.leftTo, out u.rightTo);
+                }
+            }
             if (!_amp.IsActive && _ampFrom == 0f && !_fading)
             {
                 _active = false;
@@ -387,59 +457,85 @@ namespace Sonosthesia.Sound.Engine
             }
 
             var type = (SynthFilterType)(int)values[(int)SubtractiveParam.FilterType];
-            if (type != _filterType)
-            {
-                if (type == SynthFilterType.LadderLowPass) _ladder.Reset();
-                else if (_filterType == SynthFilterType.LadderLowPass) _svf.Reset();
-                _filterType = type;
-            }
+            bool typeChanged = type != _filterType;
+            SynthFilterType previousType = _filterType;
+            _filterType = type;
             float octaves = filterEnvelope * values[(int)SubtractiveParam.FilterEnvOctaves]
                           + lfo * values[(int)SubtractiveParam.LfoToCutoffOctaves]
                           + values[(int)SubtractiveParam.FilterKeyTrack] * (basePitch - 60f) * (1f / 12f);
             float cutoff = cutoffBase * math.exp2(octaves);
-            if (type == SynthFilterType.LadderLowPass)
+            fixed (UnisonPart* parts = &_part0)
             {
-                _ladder.SetCoefficients(cutoff, resonance * LadderFilter.MaxFeedback);
-            }
-            else
-            {
-                _svf.mode = type == SynthFilterType.SvfBandPass ? SvfMode.BandPass
-                          : type == SynthFilterType.SvfHighPass ? SvfMode.HighPass : SvfMode.LowPass;
-                _svf.SetCoefficients(cutoff, MinQ * math.exp2(resonance * QOctaves));
+                for (int k = 0; k < _unison; k++)
+                {
+                    ref UnisonPart u = ref parts[k];
+                    if (typeChanged)
+                    {
+                        if (type == SynthFilterType.LadderLowPass) u.ladder.Reset();
+                        else if (previousType == SynthFilterType.LadderLowPass) u.svf.Reset();
+                    }
+                    if (type == SynthFilterType.LadderLowPass)
+                    {
+                        u.ladder.SetCoefficients(cutoff, resonance * LadderFilter.MaxFeedback);
+                    }
+                    else
+                    {
+                        u.svf.mode = type == SynthFilterType.SvfBandPass ? SvfMode.BandPass
+                                   : type == SynthFilterType.SvfHighPass ? SvfMode.HighPass : SvfMode.LowPass;
+                        u.svf.SetCoefficients(cutoff, MinQ * math.exp2(resonance * QOctaves));
+                    }
+                }
             }
         }
 
         /// <summary>
-        /// Adds <paramref name="count"/> frames to <paramref name="left"/> and <paramref name="right"/>,
-        /// each sample times its channel's pan gain (interpolated over the control block like the
-        /// amplitude); writes the voice's own signal, before pan, to <paramref name="tap"/> when not null.
+        /// Adds <paramref name="count"/> frames to <paramref name="left"/> and <paramref name="right"/>:
+        /// each unison voice's sample times its own channel gains (interpolated over the control
+        /// block like the amplitude); writes the note's signal, the sum of its unison voices before
+        /// pan, to <paramref name="tap"/> when not null.
         /// </summary>
         internal void Render(float* left, float* right, float* tap, int count, float* values, float lfo, float updateRate)
         {
-            for (int i = 0; i < count; i++)
+            fixed (UnisonPart* parts = &_part0)
             {
-                if (_untilUpdate == 0)
+                for (int i = 0; i < count; i++)
                 {
-                    Update(values, lfo);
-                    if (!_active) return;
-                    _untilUpdate = SubtractiveSynth.ControlBlockFrames;
-                }
-                int k = SubtractiveSynth.ControlBlockFrames - _untilUpdate;
-                _untilUpdate--;
-                float ramp = (k + 1) * InvControlBlock;
-                float amp = _ampFrom + (_ampTo - _ampFrom) * ramp;
-                float gainLeft = _leftFrom + (_leftTo - _leftFrom) * ramp;
-                float gainRight = _rightFrom + (_rightTo - _rightFrom) * ramp;
+                    if (_untilUpdate == 0)
+                    {
+                        Update(values, lfo);
+                        if (!_active) return;
+                        _untilUpdate = SubtractiveSynth.ControlBlockFrames;
+                    }
+                    int step = SubtractiveSynth.ControlBlockFrames - _untilUpdate;
+                    _untilUpdate--;
+                    float ramp = (step + 1) * InvControlBlock;
+                    // Divided by the square root of the unison count; times 1 exactly at one voice.
+                    float amp = (_ampFrom + (_ampTo - _ampFrom) * ramp) * _unisonGain;
+                    float fade = 1f;
+                    if (_fading)
+                    {
+                        _fadeRemaining--;
+                        fade = _fadeRemaining / (float)_fadeFrames;
+                    }
 
-                float x = _osc1.Next() * _level1 + _osc2.Next() * _level2 + _noise.Next() * _levelNoise + AntiDenormal;
-                float y = _filterType == SynthFilterType.LadderLowPass ? _ladder.Next(x) : _svf.Next(x);
-                float s = y * amp * _velocity;
+                    float sum = 0f;
+                    bool ladder = _filterType == SynthFilterType.LadderLowPass;
+                    for (int k = 0; k < _unison; k++)
+                    {
+                        ref UnisonPart u = ref parts[k];
+                        float gainLeft = u.leftFrom + (u.leftTo - u.leftFrom) * ramp;
+                        float gainRight = u.rightFrom + (u.rightTo - u.rightFrom) * ramp;
+                        float x = u.osc1.Next() * _level1 + u.osc2.Next() * _level2 + u.noise.Next() * _levelNoise + AntiDenormal;
+                        float y = ladder ? u.ladder.Next(x) : u.svf.Next(x);
+                        float s = y * amp * _velocity;
+                        if (_fading) s *= fade;
+                        left[i] += s * gainLeft;
+                        right[i] += s * gainRight;
+                        sum += s;
+                    }
+                    if (tap != null) tap[i] = sum;
 
-                if (_fading)
-                {
-                    _fadeRemaining--;
-                    s *= _fadeRemaining / (float)_fadeFrames;
-                    if (_fadeRemaining == 0)
+                    if (_fading && _fadeRemaining == 0)
                     {
                         _fading = false;
                         if (_hasPending)
@@ -447,12 +543,8 @@ namespace Sonosthesia.Sound.Engine
                         else
                             _active = false;
                     }
+                    if (!_active) return;
                 }
-
-                left[i] += s * gainLeft;
-                right[i] += s * gainRight;
-                if (tap != null) tap[i] = s;
-                if (!_active) return;
             }
         }
     }

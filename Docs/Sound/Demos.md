@@ -5,15 +5,16 @@ play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
 For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
-Last checked on 2026-12-13 (stage D of phase 2): `SynthPlay` was opened
+Last checked on 2026-12-13 (stage E of phase 2): `SynthPlay` was opened
 in Play Mode in a windowed Editor, laid out at 1920 × 1080 and
 1280 × 720 on both pages of the panel with no element outside the panel
 or its page, no overlap, the keyboard the same size on both pages and
-all 67 stored parameters bound, and captured on both pages with Touch
-Lead loaded and two dragged notes held. `SynthWorldSpace` passed the
-same layout check at 1920 × 1080 and was not captured again. Both
-scenes, and `SubtractiveSynth`, were resaved through the Editor to drop
-a field that no longer exists. `SubtractiveSynth` was not played: its
+all 70 stored parameters bound, and captured on its first page with
+Pulse Lead at four unison voices and two notes held, and on the
+Modulation page. `SynthWorldSpace` passed the same layout check at
+1920 × 1080 and was not captured again. At stage D both scenes, and
+`SubtractiveSynth`, were resaved through the Editor to drop a field
+that no longer exists. `SubtractiveSynth` was not played: its
 sequence, rendered offline, still equals phase 1 bit for bit
 (`GoldenRenderTests`). The other scenes were last captured on
 2026-12-12. Live audio tests passed on 2026-12-13.
@@ -71,7 +72,7 @@ by hand. Committing builders is in the [Backlog](Backlog.md).
 
 ## 3. SynthPlay
 
-![The SynthPlay scene in Play Mode on its first page, with Touch Lead loaded and two dragged notes held](Images/phase2-synthplay.png)
+![The SynthPlay scene in Play Mode on its first page: Pulse Lead with four unison voices, detune 22 cents and spread 90 %, two notes held](Images/phase2-synthplay.png)
 
 The synth with its panel filling the screen. Open this one first.
 
@@ -79,8 +80,8 @@ The synth with its panel filling the screen. Open this one first.
 
 - A header: the preset bar, eight voice lamps, a scope and a level
   meter.
-- Sections for the oscillators, the filter, the LFO, performance and
-  output.
+- Sections for the oscillators, the filter, the LFO, performance,
+  output and unison (voices per note, detune, spread).
 - Two pages, chosen by the tabs under those sections:
   - **Envelopes and effects:** two envelope graphs, amplitude and
     filter, with handles to drag and readouts; chorus, delay and
@@ -123,6 +124,11 @@ The synth with its panel filling the screen. Open this one first.
 - On the Modulation page, route LFO 2 to Pan and hold a chord: each
   note's LFO 2 restarts when it starts, so notes struck at different
   times sway out of step.
+- Set Unison Voices to 2, 3 or 4 and play: each note becomes that many
+  detuned copies, spread across the stereo field by Spread, at about the
+  same loudness as one. Detune and Spread change sounding notes; Voices
+  applies from the next note. With four voices, eight notes cost about
+  three times as much as without.
 
 **Limits.** Laid out for 1920 × 1080; text is small at 720p. The factory
 patches were written from parameter values, not by ear: the owner tunes
@@ -222,11 +228,11 @@ Run from `SoundSynthesis/` with the Unity command line, as the
 the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
 
-| Assembly | Count after stage D | What it covers |
+| Assembly | Count after stage E | What it covers |
 | --- | --- | --- |
-| `Sonosthesia.Sound.Tests` | 280 | Primitives, effects, modulation and expressions, and the engine, offline |
+| `Sonosthesia.Sound.Tests` | 297 | Primitives, effects, modulation and expressions, unison, and the engine, offline |
 | `Sonosthesia.Sound.PlayTests` | 29 | The live generator: live equal to offline (also with all effects on, and with modulation slots and expressions sent every frame, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders of the phase 1 engine (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
-| `Sonosthesia.Sound.UI.Tests` | 49 | The controls' models, the binding (knobs, choices, toggles, dropdowns, sliders, envelopes), the modulation table, expression from keyboard drags, the preset bar, the assembly boundaries |
+| `Sonosthesia.Sound.UI.Tests` | 50 | The controls' models, the binding (knobs, choices, toggles, dropdowns, sliders, envelopes), the modulation table, expression from keyboard drags, the preset bar, the assembly boundaries |
 | `Sonosthesia.Sound.Midi.Tests` | 19 | The MIDI parser and mapper |
 | `Sonosthesia.Sound.Probe.Tests` | 15 | The probe and the comparison kernels (ignored when the native DLLs are absent) |
 
@@ -242,8 +248,7 @@ When a phase or a stage changes the synth, the controls or the panel:
    check that it draws, sounds and responds;
 2. take new captures into `Images/` when the picture has changed;
 3. add new scenes here, and update the sections of the scenes that
-   changed (stage E adds unison, stage F an Android build of
-   `SynthPlay`);
+   changed (stage F adds an Android build of `SynthPlay`);
 4. if a scene no longer works or a new scene replaces it, set its status
    to **Obsolete** in §2 with the reason and what to open instead. Do
    not delete it without the owner's word;

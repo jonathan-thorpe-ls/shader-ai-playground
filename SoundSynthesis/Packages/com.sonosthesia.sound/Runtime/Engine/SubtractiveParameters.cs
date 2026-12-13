@@ -78,6 +78,13 @@ namespace Sonosthesia.Sound.Engine
         Mod6Source, Mod6Destination, Mod6Amount,
         Mod7Source, Mod7Destination, Mod7Amount,
         Mod8Source, Mod8Destination, Mod8Amount,
+        // Unison (phase 2, stage E).
+        /// <summary>Unison voices per note, 1..4, read when a note starts.</summary>
+        UnisonVoices,
+        /// <summary>Detune of the outermost unison voices, in cents either side; the others are spaced evenly between.</summary>
+        UnisonDetuneCents,
+        /// <summary>0..1: how far the outermost unison voices are panned, to ±1 at 1.</summary>
+        UnisonSpread,
     }
 
     /// <summary>What a modulation slot reads (phase 2 plan §7.8). Unipolar sources are 0..1, bipolar -1..1.</summary>
@@ -165,7 +172,7 @@ namespace Sonosthesia.Sound.Engine
         /// that it equals the number of <see cref="SubtractiveParam"/> values, which are numbered
         /// from 0 without gaps. New parameters are appended to the enum.
         /// </summary>
-        public const int Count = 69;
+        public const int Count = 72;
 
         /// <summary>Number of modulation slots; slot k (0-based) is the three parameters from <see cref="SlotSource"/>(k).</summary>
         public const int ModSlots = 8;
@@ -303,6 +310,9 @@ namespace Sonosthesia.Sound.Engine
                 case SubtractiveParam.Macro3: return Make("Macro 3", ParamGroup.Modulation, ParamUnit.Percent);
                 case SubtractiveParam.Macro4: return Make("Macro 4", ParamGroup.Modulation, ParamUnit.Percent);
                 case SubtractiveParam.Lfo2RateHz: return Make("LFO 2 Rate", ParamGroup.Modulation, ParamUnit.Hz, ParamTaper.Exponential);
+                case SubtractiveParam.UnisonVoices: return Stepped(Make("Voices", ParamGroup.Unison, ParamUnit.None), 3);
+                case SubtractiveParam.UnisonDetuneCents: return Make("Detune", ParamGroup.Unison, ParamUnit.Cents);
+                case SubtractiveParam.UnisonSpread: return Make("Spread", ParamGroup.Unison, ParamUnit.Percent);
             }
             int slot = SlotOf(parameter);
             if (slot >= 0)
@@ -385,6 +395,9 @@ namespace Sonosthesia.Sound.Engine
                 case SubtractiveParam.Macro3:
                 case SubtractiveParam.Macro4: return new ParamSpec(0f, 1f, 0f, level);
                 case SubtractiveParam.Lfo2RateHz: return new ParamSpec(0.01f, 50f, 2f, level);
+                case SubtractiveParam.UnisonVoices: return new ParamSpec(1f, 4f, 1f, 0f);
+                case SubtractiveParam.UnisonDetuneCents: return new ParamSpec(0f, 50f, 12f, level);
+                case SubtractiveParam.UnisonSpread: return new ParamSpec(0f, 1f, 0.5f, level);
             }
             int slot = SlotOf(parameter);
             if (slot >= 0)

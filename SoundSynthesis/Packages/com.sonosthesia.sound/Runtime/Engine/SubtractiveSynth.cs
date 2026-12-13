@@ -31,7 +31,10 @@ namespace Sonosthesia.Sound.Engine
     public unsafe struct SubtractiveSynth
     {
         public const int ControlBlockFrames = 32;
+        /// <summary>Notes that can sound at once (note slots).</summary>
         public const int MaxVoices = 8;
+        /// <summary>Unison voices per note at most (phase 2 plan §7.9).</summary>
+        public const int MaxUnison = 4;
         public const float StealFadeSeconds = 0.005f;
         /// <summary>Time for an effect's wet part to fade in or out when it is switched on or off.</summary>
         public const float EffectFadeSeconds = 0.02f;

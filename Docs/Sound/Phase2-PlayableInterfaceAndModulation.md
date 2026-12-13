@@ -10,8 +10,8 @@ committed in `6f0a5dc`. On 2026-12-13 the owner asked to go on without
 stopping at the play checkpoints, committing each stage, with Android as
 the track for touch (§11). Stage B (M9) built on 2026-12-13, committed in
 `ebb8bdf`. Stage C (M10, M11) built on 2026-12-13, committed in
-`ad4294f`. Stage D (M12, M13) built on 2026-12-13. Stages E and F are
-not built.**
+`ad4294f`. Stage D (M12, M13) built on 2026-12-13, committed in
+`61038f4`. Stage E (M14) built on 2026-12-13. Stage F is not built.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
@@ -1669,3 +1669,68 @@ wheel no longer adds vibrato; in Touch Lead it opens the filter. Touch
 (two fingers dragged apart, on two keys and on one key) waits for the
 Android build of stage F. Open owner checks: checkpoints 1 to 3, plus
 checkpoint 4. Work goes on to stage E.
+
+### M14: unison (2026-12-13)  Done
+Built: `SubtractiveVoice` is now one note slot holding four
+`UnisonPart`s (two oscillators, noise, both filters, pan gains each);
+the envelopes, glide, expressions, LFO 2 and modulation offsets stay per
+note. `SubtractiveSynth.MaxUnison = 4`; `MaxVoices` keeps its name and
+now counts notes (the plan's `MaxNotes` was not introduced, to leave
+every caller as it was). Three parameters appended after the slots:
+`UnisonVoices` (1 to 4, stepped), `UnisonDetuneCents` (0 to 50, default
+12), `UnisonSpread` (0 to 1, default 0.5), in a new `ParamGroup.Unison`.
+The count is read when a note starts; detune and spread apply at every
+control block. Part k's factor is `UnisonFactor(k, n)` = 2k / (n − 1) − 1
+(0 for one part); its pitch is the note's plus detune × factor cents;
+its pan is the note's pan plus spread × factor; the amplitude is
+multiplied by 1 / √n (exactly 1 at one part); its oscillators start at
+k / n of a cycle; part 0 keeps the slot's noise seed, part k uses
+seed ^ (0x9E3779B9 × k). The panel's top row has a Unison section
+(Voices, Detune, Spread). `ParamInfo.Format` shows a stepped parameter
+with no unit as a whole number. Tests: `UnisonTests` (17 cases),
+`TheUnisonKnobsSendWholeVoicesDetuneAndSpread`.
+Verified by machine:
+- Golden renders: both channels bit-identical to `ebb8bdf` after the
+  voice was split into parts (unison 1). One voice with detune 50 and
+  spread 1 equals the default render bit for bit.
+- Components (sine at A4, detune 40 cents, spread 0, Hann window,
+  Goertzel): n = 2, 3, 4 give 0.3535, 0.2887, 0.2500 at each stated
+  detuning, that is 0.5 / √n; nothing halfway between components or
+  beyond the outer ones.
+- Two voices, spread 1: left 437.465 Hz and right 442.549 Hz at
+  10 cents, 427.474 and 452.894 Hz at 50 cents. Spread 1 at four voices
+  puts the outer voices hard left and right and the inner ones at 2 / 3
+  on the far side; spread 0 leaves the channels bit-identical.
+- Level against one voice (sines detuned up to 50 cents, RMS over 4 s):
+  −0.01, −0.02, +0.03 dB for n = 2, 3, 4.
+- A stolen note at unison 4 is silent within the 5 ms fade on every
+  part; block sizes 37, 64 and 1024 equal 256 bit for bit at unison 4
+  with detune and spread changed mid-note; a change of `UnisonVoices`
+  while a note sounds leaves it as it was and applies to the next note.
+- Speed, eight ladder notes at unison 4, effects off: 10 s rendered in
+  1085.8 ms, 9.2 × real time, 10.86 % of one core (recorded, not
+  judged).
+- Full suites: core 297, UI 50, MIDI 19, PlayTests 29 (Probe 15 not
+  rerun: untouched).
+- Layout in Play Mode, windowed, both pages: `SynthPlay` at 1920 x 1080
+  and 1280 x 720 and `SynthWorldSpace` at 1920 x 1080: nothing outside
+  the panel or its page, no overlap; 70 bound, 0 unknown; the unison
+  section 264 × 239 at (1414, 166) at the reference size.
+Captures (windowed, Play Mode, 1920 x 1080), opened and read:
+- `m14_unison.png` (kept as `Images/phase2-synthplay.png`): Pulse
+  Lead *, the Unison section reading Voices 4, Detune 22 ct, Spread
+  90 %; A3 and E4 lit orange as external notes; two voice lamps lit; the
+  envelopes page with all three effects unticked.
+- `m14_modulation.png` (kept as `Images/phase2-modulation.png`): the
+  M13 modulation state (Touch Lead's routes and LFO 2 to Pan), with the
+  Unison section in the top row at Voices 1, 12 ct, 50 %.
+Not checked: the Inspector with the new section on screen, sound.
+Owner checks open: checkpoint 5 (§9 and the Backlog's 3g).
+
+### Play checkpoint 5: hand-over (2026-12-13)
+Open `Assets/Scenes/SynthPlay.unity`, turn the volume down, enter Play
+Mode and load Pulse Lead. Set Unison Voices to 2, 3, then 4, playing a
+chord after each change (a sounding note keeps its count); sweep Detune
+and Spread while the chord sounds, on headphones. Compare the loudness
+with one voice. Open owner checks: checkpoints 1 to 5. Work goes on to
+stage F.

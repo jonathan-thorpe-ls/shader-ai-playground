@@ -63,6 +63,12 @@ note's drag can be tried now.
 | 3e | **The Modulation page**: build routes in the table while a chord sounds (LFO 2 to pan, a macro to cutoff, velocity to level) | That the lists are usable (by touch too), that the amount readout in the destination's unit helps; that route changes while playing are smooth (source and destination change at once, the amount glides over 10 ms); the page tabs | P2 §8, M13 |
 | 3f | **The mod wheel**: it no longer adds vibrato (phase 1) | Whether a mod wheel that does nothing until a slot routes it is acceptable, or whether the factory patches should route it | P2 §7.8 |
 
+### Play checkpoint 5 (phase 2, stage E)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 3g | **Unison in `SynthPlay.unity`**: Pulse Lead or a saw patch at 2, 3 and 4 voices; sweep Detune and Spread while a chord sounds | That the stack is thicker and wider without a level jump against one voice (the 1 / √n rule is measured on sines, not judged on saws); whether 0 to 50 cents is a useful detune range and 12 cents a good default; that detune and spread sweeps are smooth; that a count fixed at note start (a change applies from the next note) is acceptable | P2 §8, M14 |
+
 ### Listening (phase 1)
 
 | # | Check | What to look for | From |
@@ -89,9 +95,9 @@ note's drag can be tried now.
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A to D are built. Stage E: unison of up to four voices per note. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
+| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A to E are built. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
 | 2 | **Builders for the demo scenes.** The five scenes were made by scripts run from a scratch folder that was not kept. Commit builders as menu items, as the other sections do, so a scene can be regenerated after a change | Without them the scenes rot quietly: no test opens them either | [Demos](Demos.md) |
-| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 392 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
+| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 410 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
 
 ## 4. P2: soon
 
@@ -103,7 +109,7 @@ the owner's choice to play first.
 | 4 | **Input latency.** Test the direct queue: a MIDI driver callback writing into a native single-producer, single-consumer ring that the real-time struct reads, skipping the main thread and the pipe. Stamp input when it arrives, not when it is polled. Revisit the margin of 1056 frames: live notes arrived as little as 32 frames early | The target is 20 ms to sound with under 3 ms of jitter; today 22 to 39 ms before the output path. Unity advises against crossing threads outside the pipe, so safety is part of the question | P1 §10; Design §7.4 |
 | 5 | **Late events after main-thread stalls.** A thirty-minute run had 108 and 1276 late events after stalls of up to 737 ms; an unfocused windowed Editor gives late events within seconds. Find the cause of the stalls | `ThirtyMinuteSequenceRun` asserts no late events and fails; it is explicit | P1 §10, M12; P2 §11, M2 |
 | 6 | **Aliasing in the top octaves.** -58 dB at note 84 and about -53 dB above, against a target of -60 dB. Options: a higher-order BLEP, minBLEP, oversampling | | P1 §10, M12 |
-| 7 | **Voice cost.** The ladder costs five times the state variable filter, and voices are scalar. Lay voices out in SIMD groups of four | Matters most on a standalone headset | P1 §10; Design §7.2 |
+| 7 | **Voice cost.** The ladder costs five times the state variable filter, and voices are scalar. Lay voices out in SIMD groups of four | Matters most on a standalone headset. Unison multiplies it: eight ladder notes at four unison voices run at 9.2 × real time offline (stage E) | P1 §10; Design §7.2 |
 | 8 | **Measure outside the headless Editor**: a windowed Editor under load, a player build, a Quest | Every number on record is from one configuration | P1 §10 |
 | 9 | **A limiter on the output.** The safety stage is a clamp | Effects with feedback now exist (stage C). The reverb alone peaked at 1.37 with a full-scale input; how loud a 95 % delay into a 10 s reverb gets with several notes was not measured | Design §12 |
 | 10 | **A spare voice slot for steals**, so a note at full polyphony does not wait 5 ms for the fade | | P1 §10 |

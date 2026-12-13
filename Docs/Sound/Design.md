@@ -3,7 +3,7 @@
 The architecture of the sound synthesis engine in the `SoundSynthesis`
 Unity project (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 1 and stages A to D of phase 2 (2026-12-13).
+phase 1 and stages A to E of phase 2 (2026-12-13).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
@@ -137,8 +137,8 @@ flowchart TB
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
-`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage D of phase 2:
-core 280, MIDI 19, Probe 15, PlayTests 29, UI 49.
+`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage E of phase 2:
+core 297, MIDI 19, Probe 15, PlayTests 29, UI 50.
 
 `Native/kernels.cpp` and `Native/build.bat` build the C++ kernels that
 phase 1 compared with Burst ([§10.1](#101-burst-against-c)). The engine
@@ -191,9 +191,9 @@ classDiagram
         +TryPopDue(frame)
     }
     class SubtractiveVoice {
-        2 PolyBlepOscillator
-        WhiteNoise
-        StateVariableFilter or LadderFilter
+        one note
+        1 to 4 UnisonPart: 2 PolyBlepOscillator,
+        WhiteNoise, StateVariableFilter or LadderFilter, pan gains
         2 AdsrEnvelope
         Lfo (LFO 2, per note)
         2 expression smoothers (X, Y)
@@ -218,7 +218,7 @@ classDiagram
     SubtractiveSynthGenerator --> SynthMonitor : reads
     SubtractiveSynth *-- "8" SubtractiveVoice
     SubtractiveSynth *-- EventQueue
-    SubtractiveSynth *-- "69" LinearSmoother
+    SubtractiveSynth *-- "72" LinearSmoother
     SubtractiveSynth *-- Lfo
     SubtractiveSynth *-- Effects
     OfflineRenderer ..> SubtractiveSynth : drives the same code
@@ -228,7 +228,7 @@ classDiagram
   talks to. It requires an `AudioSource`, assigns itself as the source's
   generator and starts it.
 - Unity calls `CreateInstance`; the generator fills a control struct
-  with the seed and the 69 initial values of `initialPatch` and
+  with the seed and the 72 initial values of `initialPatch` and
   allocates the processor.
 - `SubtractiveSynthControl.Configure` allocates the synth, two
   1024-frame scratch buffers and the monitor in native memory, hands
@@ -333,8 +333,24 @@ fade. If every voice is already fading, the new note replaces the oldest
 pending one. `NoteOff` releases by voice identifier, or cancels a note
 that is still pending.
 
-Not built: mono and legato modes, unison (phase 2, stage E), voices in
-SIMD groups.
+**Unison.** A note slot holds up to four unison voices (`UnisonPart`):
+each has its own two oscillators, noise and filter, and its own pan
+gains; the note owns the envelopes, glide, expressions, LFO 2 and the
+modulation offsets. Polyphony stays at eight notes, and stealing works
+on notes, so a steal fades all of a note's unison voices together.
+`UnisonVoices` (1 to 4, default 1) is read when a note starts and kept
+for its life; `UnisonDetuneCents` (0 to 50, default 12) and
+`UnisonSpread` (0 to 1, default 0.5) apply live. For n voices, voice k
+sits at f = 2k / (n − 1) − 1 (0 for one voice): it is detuned by
+detune × f cents and panned to the note's pan plus spread × f. Each
+voice's output is divided by the square root of n, so n detuned voices
+are as loud as one. Voice k starts its oscillators k / n of a cycle
+along, so a render is deterministic. Voice 0 keeps the slot's noise
+seed and the others derive theirs from it. At one voice every factor is
+0 and the gain 1, so the arithmetic is phase 1's: the golden renders
+hold.
+
+Not built: mono and legato modes, voices in SIMD groups.
 
 ### 2.7 The panel
 
@@ -379,7 +395,10 @@ classDiagram
   effects), a `Slider` for a slot's amount, with its value text in a
   label of class `sound-param__readout` beside it. An `EnvelopeGraph`
   named `AmpEnvelope` or `FilterEnvelope` is bound to four of them.
-- Below the oscillator, filter, LFO and output sections, a `TabView`
+- The top row holds the oscillator, filter, LFO, output and unison
+  sections; the unison section's `UnisonVoices` knob has three steps
+  and shows a whole number.
+- Below the top row, a `TabView`
   holds two pages of one fixed height (236 px), so the keyboard keeps
   its size when the page changes: **Envelopes and effects**, and
   **Modulation** (the slot table in two columns of four rows: source,
@@ -421,9 +440,10 @@ methods.
 
 ### 2.9 Parameters and patches
 
-`SubtractiveParam` lists the 69 parameters: the 27 of phase 1, then 12
+`SubtractiveParam` lists the 72 parameters: the 27 of phase 1, then 12
 for the effects, then 30 for modulation (`ModWheel`, `Macro1` to
-`Macro4`, `Lfo2RateHz` and the 24 slot parameters), each group appended
+`Macro4`, `Lfo2RateHz` and the 24 slot parameters), then 3 for unison,
+each group appended
 so that earlier indices are unchanged. For each, `ParamSpec` gives
 the range, the default and the smoothing time (10 ms for most, 5 ms for
 bend, 20 ms for master gain, 50 ms for delay time and reverb decay,
@@ -603,11 +623,10 @@ What was measured is in [§10.6](#106-modulation-phase-2-stage-d).
 
 ### 2.12 Not built
 
-So that nobody looks for them: unison, audio-rate modulation, a second
+So that nobody looks for them: audio-rate modulation, a second
 source per slot that scales the first, a limiter (the safety stage is a
 clamp), an `IAudioEffect` host, a root output host, wavetables, and any
-bridge to Control Signals. Unison is stage E of the phase 2 plan; the
-rest are in the [Backlog](Backlog.md).
+bridge to Control Signals. They are in the [Backlog](Backlog.md).
 
 ## 3. Findings
 
@@ -1386,8 +1405,9 @@ parameter events, the direct queue.
 - Unison is a voice-level multiplier with detune, pan and phase spread.
 
 **Built:** a pool of eight, stealing with a 5 ms fade (oldest released,
-then oldest), identifiers, glide. **Not built:** quietest-voice and
-same-note policies, mono and legato modes, unison (phase 2, stage E).
+then oldest), identifiers, glide, unison of up to four voices per note
+with detune, pan spread and phase offsets ([§2.6](#26-voices)). **Not
+built:** quietest-voice and same-note policies, mono and legato modes.
 [§2.6](#26-voices) has the states.
 
 ### 7.6 Memory and assets
@@ -1495,7 +1515,7 @@ delay and reverb of phase 2, stage C are the next ones planned.
 | Pink, brown, velvet, sample-and-hold, crackle | P2 | Filtered white (Kellet); Voss-McCartney; sparse impulses |
 | Wavetable with morph position | P2 | Mip-mapped frames, cubic interpolation across frames and samples |
 | Wavetable warps (bend, sync, formant, mirror, phase distortion) | P2 | Phase remapping before lookup |
-| Supersaw and unison stacks | P2 | Detuned stack with high-pass (Szabo, "How to Emulate the Super Saw") |
+| Supersaw and unison stacks | P2 | Detuned stack with high-pass (Szabo, "How to Emulate the Super Saw"). Unison of up to four voices built (§2.6); no high-pass, no supersaw detune curve |
 | FM and phase modulation operators, feedback operator | P2 | Chowning; six-operator algorithms as in the DX7 |
 | Sample and loop playback | P2 | Hermite or windowed-sinc interpolation |
 | Additive, harmonic editing | P3 | Inverse FFT or oscillator bank |
@@ -1786,6 +1806,22 @@ Measured by `ModulationTests`, `SynthHostTests` and `SynthPanelTests` on
 | On-screen keyboard | Three drags of one note between two frames send one X and one Y, the latest; two instances of one key dragged apart send their own values to their own voices; a release discards an unsent drag |
 | Speed, eight ladder voices, eight active slots and both expressions, effects off | 24.7 × real time (4.05 % of one core, offline). The effects speed test ran at 21.0 × in the same session, against 24 × at stage C: some of that is the slot loop every note now runs, some is run-to-run variation; not separated |
 
+### 10.7 Unison (phase 2, stage E)
+
+Measured by `UnisonTests` on 2026-12-13, same conditions as above.
+
+| Question | Result |
+| --- | --- |
+| Golden equality at one voice | Both channels bit-identical to `ebb8bdf` after the voice was split into parts; one voice ignores detune and spread |
+| Components at the stated detunings (sine, A4, detune 40 cents, Hann window, Goertzel) | n = 2, 3, 4: each component at 0.354, 0.289, 0.250, that is 0.5 / √n, at the cents the factors give (±40; 0; ±13.3); nothing between components or beyond the outer ones |
+| Detune sets the outer voices | Spread 1, two voices: at 10 cents left 437.465 Hz, right 442.549 Hz; at 50 cents 427.474 Hz and 452.894 Hz |
+| Spread | Spread 1 puts the outer voices hard left and hard right (n = 2 and 4); spread 0 leaves both channels equal |
+| Total level against one voice (sines detuned up to 50 cents, RMS over 4 s) | −0.01 dB, −0.02 dB, +0.03 dB for n = 2, 3, 4 |
+| A steal | Every unison voice of the stolen note is silent within the 5 ms fade |
+| Block-size invariance at four voices | Host blocks 37, 64 and 1024 equal 256 bit for bit |
+| A change of `UnisonVoices` while a note sounds | The note keeps its count; the next note takes the new one |
+| Speed, eight ladder notes at unison 4, effects off | 10 s rendered in 1086 ms: 9.2 × real time, 10.9 % of one core, offline. Four parts cost about three times one, as the envelopes, modulation and smoothing are per note |
+
 ## 11. Known limitations
 
 What the code does today. Work that would lift these is in the
@@ -1821,6 +1857,12 @@ What the code does today. Work that would lift these is in the
   on-screen wheel set `ModWheel`; only Touch Lead among the factory
   patches uses it. Wheel-controlled vibrato needs a route scaled by a
   second source, which the slots do not have.
+- **A note's unison count is fixed when it starts.** Moving
+  `UnisonVoices` changes the next notes, not the sounding ones. Detune
+  and spread apply live.
+- **Unison multiplies the oscillator and filter cost.** Eight ladder
+  notes at four voices run at 9.2 × real time offline; the 32 parts are
+  not vectorised.
 - **Modulation is at the control rate.** Every route updates every 32
   frames (0.67 ms); fast LFO 2 rates on pitch step at that rate.
 - **Text is small** in the world-space panel and at 720p, and run-time
@@ -1934,6 +1976,11 @@ rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynt
 | The envelopes and effects row and the modulation table share one row as two pages of a `TabView` | The 1080p layout had no height left for a third row; a fixed page height keeps the keyboard's size | A third row (the keyboard would shrink), a separate modulation panel |
 | The keyboard sends expressions from `Flush`, once per frame | A touch can raise several move events per frame; one send per note and expression keeps the event queue for notes | Sending on every move event |
 | `Key` source is (pitch − 60) / 60 | The plan's definition: ±1 over five octaves either side of middle C | |
+| Unison voices are parts of a note slot, with part 0's arithmetic unchanged | Polyphony, stealing, envelopes and modulation stay per note; one voice renders bit for bit as before | Unison voices as extra slots of the pool, which would steal notes and multiply the per-note work |
+| The unison count is read when a note starts | A count that changes under a sounding note would start or cut parts mid-note | Live count changes with a fade per part |
+| Part k's noise seed is the slot's seed mixed with k; part 0 keeps the slot's | Decorrelated noise per part; the golden render keeps its seed | One shared noise source |
+| A stepped parameter with no unit shows a whole number | `UnisonVoices` reads "3", not "3.00" | A unit for counts |
+| The unison section sits in the top row | The 1080p and 720p layouts had room there; the pages keep their height | A third page |
 
 ## 14. Sources
 

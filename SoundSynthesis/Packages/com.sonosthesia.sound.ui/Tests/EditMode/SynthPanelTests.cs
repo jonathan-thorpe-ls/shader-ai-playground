@@ -246,6 +246,28 @@ namespace Sonosthesia.Sound.UI.Tests
         }
 
         [Test]
+        public void TheUnisonKnobsSendWholeVoicesDetuneAndSpread()
+        {
+            using var panel = new TestPanel();
+            VisualElement root = LoadPanel(panel);
+            SubtractiveSynthGenerator synth = CreateSynth(false);
+            try
+            {
+                using var binding = new SubtractiveSynthBinding(root, synth);
+                var voices = root.Q<Knob>("UnisonVoices");
+                Assert.That(voices.steps, Is.EqualTo(3));
+                Assert.That(voices.label, Is.EqualTo("Voices"));
+                Assert.That(voices.valueText, Is.EqualTo("1"));
+                voices.value = 0.7f;
+                Assert.That(synth.GetParameterTarget(SubtractiveParam.UnisonVoices), Is.EqualTo(3f), "a whole number of voices");
+                Assert.That(voices.valueText, Is.EqualTo("3"));
+                Assert.That(root.Q<Knob>("UnisonDetuneCents").valueText, Is.EqualTo("12 ct"));
+                Assert.That(root.Q<Knob>("UnisonSpread").valueText, Is.EqualTo("50 %"));
+            }
+            finally { Object.DestroyImmediate(synth.gameObject); }
+        }
+
+        [Test]
         public void LampStatesFromSlotFlags()
         {
             Assert.That(SubtractiveSynthBinding.LampState(VoiceFlags.None), Is.EqualTo(VoiceLampState.Free));

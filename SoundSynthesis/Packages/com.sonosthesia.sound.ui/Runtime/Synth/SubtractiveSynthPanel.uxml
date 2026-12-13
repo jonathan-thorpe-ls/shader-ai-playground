@@ -81,6 +81,15 @@
                     <s:Knob name="MasterGainDb" class="sound-param" />
                 </ui:VisualElement>
             </ui:VisualElement>
+
+            <ui:VisualElement name="unison" class="synth-section">
+                <ui:Label text="Unison" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                    <s:Knob name="UnisonVoices" class="sound-param" />
+                    <s:Knob name="UnisonDetuneCents" class="sound-param" />
+                    <s:Knob name="UnisonSpread" class="sound-param" />
+                </ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:TabView name="pages" class="synth-pages">
