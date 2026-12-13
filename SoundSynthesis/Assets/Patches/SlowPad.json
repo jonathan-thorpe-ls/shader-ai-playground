@@ -1,0 +1,23 @@
+{
+    "name": "Slow Pad",
+    "formatVersion": 1,
+    "entries": [
+        { "id": "Osc2Level", "value": 0.8 },
+        { "id": "Osc2DetuneCents", "value": 12 },
+        { "id": "NoiseLevel", "value": 0.03 },
+        { "id": "CutoffHz", "value": 1200 },
+        { "id": "Resonance", "value": 0.2 },
+        { "id": "FilterEnvOctaves", "value": 1 },
+        { "id": "FilterAttack", "value": 1.2 },
+        { "id": "FilterDecay", "value": 2 },
+        { "id": "FilterSustain", "value": 0.5 },
+        { "id": "FilterRelease", "value": 2 },
+        { "id": "AmpAttack", "value": 0.9 },
+        { "id": "AmpDecay", "value": 1.5 },
+        { "id": "AmpSustain", "value": 0.85 },
+        { "id": "AmpRelease", "value": 2.2 },
+        { "id": "LfoRateHz", "value": 0.25 },
+        { "id": "LfoToCutoffOctaves", "value": 0.6 },
+        { "id": "MasterGainDb", "value": -14 }
+    ]
+}

@@ -5,10 +5,14 @@ play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
 For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
-Captured on screen on 2026-12-12 (stage A of phase 2); live audio tests
-last passed that day. Nobody has yet listened to or played these scenes:
-those checks are the owner's ([Backlog](Backlog.md) §1). The scenes were
-not opened again when this page was written on 2026-12-13.
+Last checked on 2026-12-13 (stage B of phase 2): `SynthPlay` was opened
+in Play Mode in a windowed Editor, laid out at 1920 × 1080 and
+1280 × 720 with no element outside the panel or overlapping, and
+captured with a factory patch loaded; `SynthWorldSpace` was given the
+same preset component and not captured again. The other scenes were
+last captured on 2026-12-12. Live audio tests passed on 2026-12-13.
+Nobody has yet listened to or played these scenes: those checks are the
+owner's ([Backlog](Backlog.md) §1).
 
 ## Contents
 
@@ -67,7 +71,7 @@ The synth with its panel filling the screen. Open this one first.
 
 **What is on the panel**
 
-- A header: the patch name, eight voice lamps, a scope and a level
+- A header: the preset bar, eight voice lamps, a scope and a level
   meter.
 - Sections for the oscillators, the filter, the LFO, performance and
   output.
@@ -84,6 +88,7 @@ The synth with its panel filling the screen. Open this one first.
 | Computer keyboard | The Z row plays from note 48, the Q row an octave above |
 | MIDI | Notes, pitch bend, CC 1 (LFO pitch depth), CC 7 (volume, capped at -12 dB), CC 74 (cutoff), CC 123 (all notes off). The on-screen keys light for MIDI notes and the knobs follow MIDI controllers |
 | Knobs | Drag up and down. Shift for fine steps, double-click for the default, the mouse wheel and the arrow keys also work |
+| Presets | `<` and `>` walk the five factory patches (Init, Ladder Bass, Slow Pad, Pulse Lead, Noise Pluck), then your own. A ` *` after the name means changed since loading. **Save as** asks for a name (OK or Enter); **Save** overwrites your own patch and is greyed on a factory one; **Revert** reloads; **Init** resets every parameter. Notes keep sounding across a change. Your patches are JSON files in `Application.persistentDataPath/Patches` (on Windows, `%USERPROFILE%\AppData\LocalLow\<company>\SoundSynthesis\Patches`) |
 
 **Things to notice**
 
@@ -94,11 +99,13 @@ The synth with its panel filling the screen. Open this one first.
 - Dragging across a key draws a marker line. It does not yet change the
   sound: per-note expression is stage D of phase 2.
 
-**Limits.** Laid out for 1920 × 1080; text is small at 720p. The patch
-name is fixed at "Init": there are no presets yet.
+**Limits.** Laid out for 1920 × 1080; text is small at 720p. The factory
+patches were written from parameter values, not by ear: the owner tunes
+or replaces them. Typing a patch name in Save as also plays notes from
+the computer keyboard.
 
 Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
-`KeyboardSynthInput`, `MidiSynthInput`) and `Synth Panel` (a
+`SynthPresets`, `KeyboardSynthInput`, `MidiSynthInput`) and `Synth Panel` (a
 `PanelRenderer` with the package's UXML, and `SubtractiveSynthPanel`).
 
 ## 4. SynthWorldSpace
@@ -114,7 +121,7 @@ same UXML and the same binding as in `SynthPlay`, with the keyboard
 split into a document of its own.
 
 **How to play.** Use the mouse on the panels, or the computer keyboard
-or MIDI as in `SynthPlay`.
+or MIDI as in `SynthPlay`. The preset bar works here too.
 
 **Limits.** This is not an XR scene: there is no headset rig and no hand
 or controller input. Text is small at the camera's distance. The world
@@ -182,11 +189,11 @@ Run from `SoundSynthesis/` with the Unity command line, as the
 the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
 
-| Assembly | Count after stage A | What it covers |
+| Assembly | Count after stage B | What it covers |
 | --- | --- | --- |
 | `Sonosthesia.Sound.Tests` | 185 | Primitives and the engine, offline |
-| `Sonosthesia.Sound.PlayTests` | 17 | The live generator: live equal to offline, no allocation on the audio thread, the monitor. They enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
-| `Sonosthesia.Sound.UI.Tests` | 45 | The controls' models, the binding, the assembly boundaries |
+| `Sonosthesia.Sound.PlayTests` | 24 | The live generator: live equal to offline, no allocation on the audio thread, the monitor; patches and presets (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
+| `Sonosthesia.Sound.UI.Tests` | 46 | The controls' models, the binding, the preset bar, the assembly boundaries |
 | `Sonosthesia.Sound.Midi.Tests` | 19 | The MIDI parser and mapper |
 | `Sonosthesia.Sound.Probe.Tests` | 15 | The probe and the comparison kernels (ignored when the native DLLs are absent) |
 

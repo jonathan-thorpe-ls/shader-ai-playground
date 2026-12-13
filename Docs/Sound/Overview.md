@@ -15,7 +15,7 @@ first engine; a playable interface followed the next day.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) | The phase in progress: stage A is built, stages B to F are not |
+| [Phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) | The phase in progress: stages A and B are built, stages C to F are not |
 | [Done](Done/) | The plan and log of phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -154,13 +154,13 @@ top of the [Backlog](Backlog.md).
 | Phase | Dates | What it added | State |
 | --- | --- | --- | --- |
 | [1: pipeline probe and subtractive synth](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) | 2026-12-11 to 12 | The measurements of Unity's pipeline, the Burst against C++ comparison, the primitives, the engine, the Unity host, MIDI input | Finished. One target missed (latency) |
-| [2: playable interface, presets, effects and modulation](Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 on | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes | **In progress.** Stage A is built and waits for the owner to play it. Not built: presets (B), effects and stereo (C), note expression and the modulation matrix (D), unison (E), a touch device build (F) |
+| [2: playable interface, presets, effects and modulation](Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 on | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets | **In progress.** Stages A and B are built; the owner has not yet played them. Not built: effects and stereo (C), note expression and the modulation matrix (D), unison (E), an Android build for touch (F) |
 
 What exists today is one instrument: a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
 an LFO and glide, eight voices, mono output and 27 parameters, playable
-from four inputs and editable from a panel. It has no effects, no
-modulation routing and no preset files.
+from four inputs and editable from a panel, with five factory patches and
+user patches saved as files. It has no effects and no modulation routing.
 
 ## 6. Vision and direction
 
@@ -169,9 +169,10 @@ nuance than a keyboard allows, and whose inner state the scene can see.
 
 In order:
 
-1. **Finish phase 2**: presets, a stereo path with chorus, delay and
-   reverb, per-note expression with a modulation matrix, unison. Each
-   stage ends with the owner playing it.
+1. **Finish phase 2**: a stereo path with chorus, delay and reverb,
+   per-note expression with a modulation matrix, unison, an Android
+   build for touch. The owner plays each stage when convenient; the
+   work does not wait for it (owner, 2026-12-13).
 2. **Fix what phase 1 measured and missed**: the input latency, late
    events when the main thread stalls, aliasing in the top octaves, the
    cost of the ladder.

@@ -6,8 +6,10 @@ presets, effects, per-note expression with a modulation matrix, and
 unison.
 
 **Status: planned on 2026-12-12. Stage A (M1 to M8) built on 2026-12-12,
-committed in `6f0a5dc`; stopped at play checkpoint 1 for the owner's checks (§11,
-hand-over). Stages B to F are not built.**
+committed in `6f0a5dc`. On 2026-12-13 the owner asked to go on without
+stopping at the play checkpoints, committing each stage, with Android as
+the track for touch (§11). Stage B (M9) built on 2026-12-13. Stages C to F
+are not built.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
@@ -139,7 +141,7 @@ As phase 1 §3, with these changes. Checked on 2026-12-12.
 | Headless capture | `unity command capture game_view --output-path <png>` returned a 1280 x 720 image from the headless Editor on an empty scene. Whether it shows a UI Toolkit panel there is not yet known (M1) |
 | Capture commands in this project | `capture game_view`, `capture runtime_element` (one element of a live runtime panel, by `--selector`, optional `--panel`), `capture editor_window` and `capture editor_element` (not in batch mode), `capture scene_view` |
 | Packages | As phase 1, plus `jp.keijiro.rtmidi` 2.2.0 and the embedded `com.sonosthesia.sound.midi`. `com.unity.ugui` 2.7.0 is present (the world-space raycaster lives in it) |
-| Android module | Not installed for 6000.7.0f1 (needed only for M15; the owner installs through the Hub) |
+| Android module | Installed for 6000.7.0f1 by the owner (2026-12-13), with its SDK and `adb`. No device was attached on 2026-12-13. There is no touch screen on the development PC: touch is checked on Android |
 | Commands that work | Phase 1 §10, "Driving the Editor: commands that worked" |
 
 Windowed Editor, once the terms are accepted: find the open command with
@@ -1306,3 +1308,114 @@ Open owner checks (§9, and from the entries above):
 - `SynthWorldSpace.unity`: operating the panels with the mouse; text
   readability.
 - The Inspector in Edit Mode and while playing; one undo step per drag.
+
+### Resuming after checkpoint 1 (2026-12-13)
+The owner asked to continue the plan without stopping at the play
+checkpoints and to commit the work at each stage. There is no touch
+screen on the development PC; the Android module and tools are
+installed, and Android is the main track for testing multitouch. So:
+checkpoints 2 to 5 get their hand-over note and the work goes on (as
+§10 already said for them); checkpoint 1's checks stay open in the
+Backlog; M15 builds for Android without waiting for a device name.
+Commits: stage A `6f0a5dc`; each later stage is committed when its
+documents are updated.
+
+Starting state: no Editor open on `SoundSynthesis`. A windowed open
+stopped at the Safe Mode prompt because a file written during the
+launch did not compile; the stuck Editor was killed (it had opened
+nothing). Work then went on in a headless Editor (`Unity.exe -batchmode
+-projectPath ... -logFile ...`, closed with `EditorApplication.Exit(0)`
+from `script eval`, since `unity close --if-saved` cannot check a batch
+Editor), and in a windowed one for captures. All suites passed before
+any engine change: core 185, MIDI 19, UI 45, PlayTests 17.
+
+Compile errors after a launch are in `SoundSynthesis/Logs/Editor.log`
+(the user-level `Editor.log` now only points there).
+
+### M9: presets (2026-12-13)  Done
+Built: Unity host: `SynthPresetLibrary.cs` (`PresetEntry`; factory
+patches from JSON text, then the user folder's `*.json` by name;
+`Load`, `Step`, `Save`, `SanitiseName`, `IsFactoryName`) and
+`SynthPresets.cs` (component beside the generator: `factoryPatches` as
+`TextAsset`s, `userFolderOverride`, `Select`, `Next`, `Previous`,
+`Revert`, `Initialise`, `Save`, `SaveAs`, `Modified`, `Changed`). UI:
+`SynthPresetBar.cs`; the panel header now has the preset bar (previous,
+name, next; save, save as, revert, init; a name field with OK and Cancel
+for save as; a message line) and the voice lamps in a column of their
+own; `SubtractiveSynthPanel` binds the bar when the synth has
+`SynthPresets` and otherwise hides its buttons; a text-field style in
+`BuiltInControls.uss`. `Assets/Patches/`: `Init.json`, `LadderBass.json`,
+`SlowPad.json`, `PulseLead.json`, `NoisePluck.json`. `SynthPresets`
+added to `Synth` in `SynthPlay.unity` and `SynthWorldSpace.unity` (by a
+script through the Editor) with the five patches in that order. Tests:
+`Tests/PlayMode/SynthPresetTests.cs` (7, Edit Mode tests in the
+PlayTests assembly), `SynthPresetBarTests.cs` (1, UI).
+Design choices later work depends on:
+- A factory patch file stores only the entries that differ from the
+  defaults; a missing entry takes the default, so parameters added by
+  later stages load at their neutral settings.
+- A user patch may not take a factory patch's name, case ignored; a
+  user file named like one is not listed. Save over a factory patch is
+  refused with a message; Save is greyed out there.
+- Names: letters, digits, space, `.`, `-`, `_`, parentheses kept, other
+  characters become `_`, spaces and dots trimmed at the ends, 64
+  characters at most; empty results and Windows device names refused.
+- Loading is `ApplyPatch`: one `ParameterChanged` per stored parameter,
+  no note event, smoothed parameters ramp.
+- `Modified` is set by a stored parameter's change after a load or a
+  save, and shown as ` *` after the name. It needs the component
+  enabled (it subscribes in `OnEnable`).
+- `Initialise` applies `SynthPatch.CreateDefault()` ("Init") and
+  selects the factory Init entry when there is one.
+Verified by machine:
+- PlayTests 24 passed (headless): a patch saved by `SaveAs` and selected
+  on a second generator gives equal targets for all 27 parameters and a
+  bit-identical one-second offline render of four notes; a file with one
+  known and one unknown entry loads with defaults elsewhere (a resonance
+  set before the load returns to its default); save and save as over
+  `Bright` and `init` refused with "factory" in the message and no file
+  written, a user `Init.json` not listed; sanitising (`Bass: low/dark?`
+  to `Bass_ low_dark_`, `..\..\x` to `_.._x`, 100 characters cut to 64,
+  `É` kept, empty, `...`, `///`, `CON`, `lpt1` refused); `../escape`
+  saved as `_escape.json` inside the folder; next walks Init, Bright,
+  Alpha, zeta, Init (user files sorted without case, a `.txt` ignored)
+  and previous walks back; a load raises 26 `ParameterChanged` and no
+  note event, a bend does not mark the patch modified, a cutoff change
+  does, revert clears it; every file in `Assets/Patches` parses, names
+  no unknown parameter, has a sanitised name, and the names are unique.
+- UI 46 passed (windowed): through the bar's buttons (navigation submit
+  events), next loads Bright and the cutoff knob shows `9.00 kHz`, a knob
+  change shows `Bright *`, save as `Bright` is refused and the field
+  stays, save as `Mine` writes `Mine.json` and enables Save, init resets
+  the cutoff to 4 kHz, previous walks Mine then Bright.
+- Core 185, MIDI 19 passed (no engine change).
+- `SynthPlay.unity` in Play Mode at 1920 x 1080 and 1280 x 720
+  (headless): no element outside the panel, no overlap in the header or
+  the rows, 26 bound, preset bar bound, name `Init`.
+Captures (windowed, Play Mode, 1920 x 1080): `m9_synthplay.png` (kept as
+`Images/phase2-synthplay.png`, replacing the M8 one): after selecting
+Ladder Bass and changing the resonance, the bar shows `<`,
+`Ladder Bass *`, `>`, Save greyed, Save as, Revert, Init; the panel
+shows the patch (Ladder selected, oscillator 2 pulse at -12 st, cutoff
+180 Hz, resonance 70 %, glide 40 ms, master -10 dB, both envelopes'
+readouts); two voice lamps and C2 and G2 lit. `m9_header.png`: the
+header alone (runtime element capture), the same bar.
+Owner checks open: checkpoint 2 (§9): presets while playing, and the
+five factory patches, which were written from parameter values and not
+by ear.
+Deviations:
+- The header was rearranged (identity 340 px wide; voice lamps in a
+  200 px column of their own) to fit the bar. The Inspector hides the
+  bar: presets are a play-time feature there is no Inspector need for.
+- `KeyboardSynthInput` reads the keyboard whatever has focus, so typing
+  a name in Save as plays notes. Left as is; in the Backlog.
+
+### Play checkpoint 2: hand-over (2026-12-13)
+Open `Assets/Scenes/SynthPlay.unity` (or `SynthWorldSpace.unity`), enter
+Play Mode and walk the patches with `<` and `>` while holding notes;
+change a knob (the name gets ` *`), Revert, Save as a new name, then
+Save again after another change; Init. User patches are in
+`Application.persistentDataPath/Patches`. Known not to work: typing a
+name also plays notes. Open owner checks: everything from checkpoint 1,
+plus presets while playing and the factory patches by ear. Work goes on
+to stage C.

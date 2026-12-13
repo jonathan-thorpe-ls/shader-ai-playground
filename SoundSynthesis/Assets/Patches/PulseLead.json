@@ -1,0 +1,24 @@
+{
+    "name": "Pulse Lead",
+    "formatVersion": 1,
+    "entries": [
+        { "id": "Osc1Shape", "value": 1 },
+        { "id": "PulseWidth", "value": 0.28 },
+        { "id": "Osc2Shape", "value": 1 },
+        { "id": "Osc2Level", "value": 0.5 },
+        { "id": "Osc2Semitones", "value": 12 },
+        { "id": "Osc2DetuneCents", "value": 5 },
+        { "id": "CutoffHz", "value": 2500 },
+        { "id": "Resonance", "value": 0.35 },
+        { "id": "FilterEnvOctaves", "value": 1.5 },
+        { "id": "FilterDecay", "value": 0.4 },
+        { "id": "FilterSustain", "value": 0.4 },
+        { "id": "AmpAttack", "value": 0.01 },
+        { "id": "AmpSustain", "value": 0.9 },
+        { "id": "AmpRelease", "value": 0.25 },
+        { "id": "LfoRateHz", "value": 5.5 },
+        { "id": "LfoToPitchSemitones", "value": 0.12 },
+        { "id": "GlideSeconds", "value": 0.08 },
+        { "id": "MasterGainDb", "value": -14 }
+    ]
+}

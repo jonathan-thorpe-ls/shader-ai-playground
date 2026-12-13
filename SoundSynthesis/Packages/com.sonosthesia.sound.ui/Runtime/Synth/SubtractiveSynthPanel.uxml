@@ -5,7 +5,25 @@
         <ui:VisualElement name="header" class="synth-panel__header">
             <ui:VisualElement class="synth-panel__identity">
                 <ui:Label text="Subtractive synth" class="synth-panel__title" />
-                <ui:Label name="patchName" text="Init" class="synth-panel__patch" />
+                <ui:VisualElement name="presetBar" class="synth-presets">
+                    <ui:Button name="presetPrevious" text="&lt;" class="synth-presets__step" />
+                    <ui:Label name="patchName" text="Init" class="synth-panel__patch synth-presets__name" />
+                    <ui:Button name="presetNext" text="&gt;" class="synth-presets__step" />
+                </ui:VisualElement>
+                <ui:VisualElement name="presetActions" class="synth-presets__row">
+                    <ui:Button name="presetSave" text="Save" class="synth-presets__action" />
+                    <ui:Button name="presetSaveAs" text="Save as" class="synth-presets__action" />
+                    <ui:Button name="presetRevert" text="Revert" class="synth-presets__action" />
+                    <ui:Button name="presetInit" text="Init" class="synth-presets__action" />
+                </ui:VisualElement>
+                <ui:VisualElement name="presetSaveAsRow" class="synth-presets__row synth-presets--hidden">
+                    <ui:TextField name="presetNameField" max-length="64" class="synth-presets__field" />
+                    <ui:Button name="presetSaveAsOk" text="OK" class="synth-presets__action" />
+                    <ui:Button name="presetSaveAsCancel" text="Cancel" class="synth-presets__action" />
+                </ui:VisualElement>
+                <ui:Label name="presetMessage" class="synth-presets__message" />
+            </ui:VisualElement>
+            <ui:VisualElement class="synth-panel__voice-block">
                 <ui:Label text="Voices" class="synth-panel__caption" />
                 <s:VoiceLamps name="voices" count="8" class="synth-panel__voices" />
             </ui:VisualElement>

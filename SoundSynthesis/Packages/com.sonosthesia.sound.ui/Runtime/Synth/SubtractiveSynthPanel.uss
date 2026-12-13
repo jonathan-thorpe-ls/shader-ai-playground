@@ -23,19 +23,19 @@
 }
 
 .synth-panel__identity {
-    width: 300px;
+    width: 340px;
     margin-right: 12px;
 }
 
 .synth-panel__title {
-    font-size: 24px;
+    font-size: 22px;
     -unity-font-style: bold;
+    margin-bottom: 4px;
 }
 
 .synth-panel__patch {
     font-size: 16px;
     color: var(--sound-accent);
-    margin-bottom: 12px;
 }
 
 .synth-panel__caption {
@@ -44,9 +44,70 @@
     margin-bottom: 4px;
 }
 
+.synth-panel__voice-block {
+    width: 200px;
+    margin-right: 12px;
+    justify-content: flex-end;
+}
+
 .synth-panel__voices {
     width: 100%;
     height: 22px;
+}
+
+/* Preset bar: previous, name, next; then the actions, or the name field while saving as. */
+.synth-presets {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.synth-presets__step {
+    width: 30px;
+    height: 28px;
+    margin: 0;
+    font-size: 16px;
+}
+
+.synth-presets__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0 8px;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
+
+.synth-presets__row {
+    flex-direction: row;
+    align-items: center;
+    height: 28px;
+}
+
+.synth-presets__action {
+    margin: 0 4px 0 0;
+    height: 26px;
+    font-size: 13px;
+    padding: 0 8px;
+}
+
+.synth-presets__field {
+    flex-grow: 1;
+    margin: 0 4px 0 0;
+}
+
+.synth-presets--hidden {
+    display: none;
+}
+
+.synth-presets__message {
+    font-size: 11px;
+    color: var(--sound-alert);
+    padding: 0;
+    margin-top: 2px;
+    white-space: normal;
 }
 
 .synth-panel__scope {
@@ -195,9 +256,22 @@
     margin-right: 0;
 }
 
-/* The Inspector edits the patch name in a field of its own. */
-.synth-panel--inspector .synth-panel__patch {
+/* The Inspector edits the patch name in a field of its own; presets are a play-time feature. */
+.synth-panel--inspector .synth-panel__patch,
+.synth-panel--inspector .synth-presets,
+.synth-panel--inspector .synth-presets__row,
+.synth-panel--inspector .synth-presets__message {
     display: none;
+}
+
+.synth-panel--inspector .synth-panel__voice-block {
+    width: auto;
+    flex-grow: 1;
+    margin-right: 0;
+}
+
+.synth-panel--inspector .synth-panel__header {
+    flex-direction: column;
 }
 
 .synth-panel--inspector .synth-panel__row {

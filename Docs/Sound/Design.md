@@ -3,7 +3,7 @@
 The architecture of the sound synthesis engine in the `SoundSynthesis`
 Unity project (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 1 and stage A of phase 2 (2026-12-12).
+phase 1 and stages A and B of phase 2 (2026-12-13).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
@@ -128,17 +128,17 @@ flowchart TB
 | --- | --- | --- |
 | `Sonosthesia.Sound.Dsp` | `Packages/com.sonosthesia.sound/Runtime/Dsp` | Unmanaged primitives: `Phasor`, `SineOscillator`, `PolyBlepOscillator`, `StateVariableFilter`, `LadderFilter`, `OnePoleLowPass`, `WhiteNoise`, `AdsrEnvelope`, `Lfo`, `LinearSmoother`. References nothing |
 | `Sonosthesia.Sound.Engine` | `.../Runtime/Engine` | `SynthEvent`, `EventQueue`, the parameter table (`SubtractiveParam`, `ParamSpec`, `ParamInfo`), `SubtractiveVoice`, `SubtractiveSynth`, `OfflineRenderer` |
-| `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host: `SubtractiveSynthGenerator` with its control and real-time halves; `SynthReport`, `SynthMonitor`, `SynthCapture`; `SynthPatch`; `KeyboardSynthInput`, `SequenceSynthInput` |
+| `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host: `SubtractiveSynthGenerator` with its control and real-time halves; `SynthReport`, `SynthMonitor`, `SynthCapture`; `SynthPatch`; `SynthPresetLibrary` and the `SynthPresets` component; `KeyboardSynthInput`, `SequenceSynthInput` |
 | `Sonosthesia.Sound.Midi` | `Packages/com.sonosthesia.sound.midi/Runtime` | `MidiParser`, `MidiSynthMapper`, `MidiSynthInput`. In its own package so that the core depends on nothing outside Unity |
 | `Sonosthesia.Sound.UI` | `Packages/com.sonosthesia.sound.ui/Runtime/Controls` | UI Toolkit controls, each an element and a model: `Knob`, `PianoKeyboard`, `Wheel`, `EnvelopeGraph`, `Meter`; `Scope`, `VoiceLamps`; the theme. References nothing |
-| `Sonosthesia.Sound.UI.Synth` | `.../Runtime/Synth` | `SubtractiveSynthBinding`, `SubtractiveSynthPanel`, `SynthKeyboardInput`, the panel's UXML and USS |
+| `Sonosthesia.Sound.UI.Synth` | `.../Runtime/Synth` | `SubtractiveSynthBinding`, `SubtractiveSynthPanel`, `SynthKeyboardInput`, `SynthPresetBar`, the panel's UXML and USS |
 | `Sonosthesia.Sound.UI.Editor` | `.../Editor` | `SubtractiveSynthGeneratorEditor`: the same panel as an Inspector |
 | `Sonosthesia.Sound.Probe` | `Assets/Probe` | Phase 1 measurement code: `ProbeGenerator` and the comparison kernels. Not part of the engine |
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
-`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage A of phase 2:
-core 185, MIDI 19, Probe 15, PlayTests 17, UI 45.
+`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage B of phase 2:
+core 185, MIDI 19, Probe 15, PlayTests 24, UI 46.
 
 `Native/kernels.cpp` and `Native/build.bat` build the C++ kernels that
 phase 1 compared with Burst ([§10.1](#101-burst-against-c)). The engine
@@ -399,16 +399,48 @@ value). The id is the name of the enum value, so the order of the enum
 can change without breaking a stored patch. The generator holds one
 (`initialPatch`), applies it when an instance is created, and writes
 every change back to it, in Play Mode too, so the Inspector shows live
-values. `ApplyPatch` and `CapturePatch` exist; preset files, a preset
-bar and factory patches do not (phase 2, stage B).
+values.
+
+**Presets.** A patch file is the JSON of a `SynthPatch`, one file per
+patch, named after the patch. `SynthPresetLibrary` lists factory
+patches (text the caller supplies, in its order) and then the user
+folder's files by name; previous and next walk that list and wrap. A
+`SynthPresets` component beside the generator takes the factory patches
+as `TextAsset`s (the five in `Assets/Patches`) and keeps user patches in
+`Application.persistentDataPath/Patches`. Decisions:
+
+- **Loading is `ApplyPatch`.** Every stored parameter is set through
+  the normal event, so smoothed parameters ramp and sounding notes go
+  on. A load raises one `ParameterChanged` per stored parameter and no
+  note event.
+- **Factory patches are read-only by name.** A user patch may not take a
+  factory patch's name (case ignored), and a user file with such a name
+  is not listed. Save over a factory patch is refused; save as is the
+  way to keep a change.
+- **Names are sanitised, not rejected, where possible.** Characters
+  other than letters, digits, space, `.`, `-`, `_` and parentheses
+  become `_`; spaces and dots are trimmed at the ends; 64 characters at
+  most. Empty results and Windows device names (`CON`, `LPT1`...) are
+  refused. So a name typed on any platform makes a file that opens on
+  every platform.
+- **Modified** is set by a change to a stored parameter after a load or
+  a save; performance values (bend, and from stage D the mod wheel) do
+  not count. The bar shows it as ` *` after the name.
+
+The preset bar (`SynthPresetBar`) is in the panel's header: previous,
+name, next; save, save as (a name field replaces the buttons until OK
+or Cancel), revert, init. A panel whose synth has no `SynthPresets`
+hides the buttons and keeps the name. The Inspector hides the bar.
+Typing a name also plays notes through `KeyboardSynthInput`, which
+reads the keyboard whatever has focus (known, not fixed).
 
 ### 2.10 Not built
 
 So that nobody looks for them: a modulation matrix, per-note expression,
 effects of any kind, stereo (the output is mono, copied to every
-channel), unison, preset files, a limiter (the safety stage is a clamp),
+channel), unison, a limiter (the safety stage is a clamp),
 an `IAudioEffect` host, a root output host, wavetables, and any bridge
-to Control Signals. Most are stages B to E of the phase 2 plan; the rest
+to Control Signals. Most are stages C to E of the phase 2 plan; the rest
 are in the [Backlog](Backlog.md).
 
 ## 3. Findings

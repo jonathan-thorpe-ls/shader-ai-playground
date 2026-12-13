@@ -25,9 +25,11 @@ Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.
 ## 1. Checks only the owner can make
 
 Everything built so far was verified by machine. Nobody has listened to
-it or played it. **The first of these blocks the rest of phase 2**: the
-plan stops at play checkpoint 1 until the owner has played stage A,
-because what is reported about feel may change the later stages.
+it or played it. On 2026-12-13 the owner asked for phase 2 to go on
+through its stages without stopping at the play checkpoints, so these
+checks no longer block the work; what they find may still change it.
+There is no touch screen on the development PC: touch is checked on an
+Android device (owner, 2026-12-13).
 
 ### Play checkpoint 1 (phase 2, stage A)
 
@@ -36,6 +38,12 @@ because what is reported about feel may change the later stages.
 | 1 | **Play `SynthPlay.unity`** with the mouse, a touch screen, the computer keyboard and a MIDI keyboard | Knob feel; the envelope handles; the wheels; whether the knobs follow MIDI controllers and the keys light for MIDI notes; whether the scope, the meter and the lamps are useful with real sound; readability at 720p. On a touch screen: several fingers, and the same key twice | P2 §11, hand-over |
 | 2 | **Play `SynthWorldSpace.unity`** with the mouse | That the panels can be operated; whether the text can be read | P2 §11, hand-over |
 | 3 | **Use the Inspector** in Edit Mode and while playing | That it follows live values; one undo step per knob drag (not measured) | P2 §11, M8 |
+
+### Play checkpoint 2 (phase 2, stage B)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 3a | **Presets in `SynthPlay.unity`**: walk them, save, save as, revert, while notes sound | That switching while playing is smooth; that saved patches come back. **Judge the five factory patches**: they were written from parameter values, not by ear | P2 §11, M9 |
 
 ### Listening (phase 1)
 
@@ -53,9 +61,8 @@ because what is reported about feel may change the later stages.
 
 | Decision | Context | From |
 | --- | --- | --- |
-| **Go ahead with stage B** of phase 2, after checkpoint 1 | The plan says stage B starts when the owner says so | P2 §8 |
 | Confirm the defaults of the phase 2 plan | The interface before engine work, presets as JSON, a flat dark theme, knobs moved by a vertical drag: proposed by the planner and not objected to | P2 §2 |
-| Target platforms and their order | Windows desktop first is assumed, standalone VR second. The Android module is not installed for 6000.7.0f1, which blocks stage F | Design §13.2 |
+| Target platforms and their order | Windows desktop first is assumed, standalone VR second. On 2026-12-13 the owner installed the Android module and named Android the main track for testing multitouch; which device is not yet named | Design §13.2 |
 | The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
 | Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule to leave `ReactiveGeometry` alone | Design §9.3, §13.2 |
 | What to do with `SampleScene.unity` | The unused template scene, and the only scene in the Build Settings | [Demos](Demos.md) |
@@ -64,7 +71,7 @@ because what is reported about feel may change the later stages.
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Finish phase 2.** Stage B: presets (JSON files, a preset bar, five factory patches). Stage C: a golden reference render, a stereo path, chorus, delay and reverb, on the panel. Stage D: note expressions, a modulation matrix of eight slots, macro knobs, the keyboard sending per-note X and Y. Stage E: unison of up to four voices per note. Stage F: a touch device build. Then the phase report | The plan is written and holds the design of each stage. Waits for check 1 and the first decision above | P2 §7, §8 |
+| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A and B are built. Stage C: a golden reference render, a stereo path, chorus, delay and reverb, on the panel. Stage D: note expressions, a modulation matrix of eight slots, macro knobs, the keyboard sending per-note X and Y. Stage E: unison of up to four voices per note. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
 | 2 | **Builders for the demo scenes.** The five scenes were made by scripts run from a scratch folder that was not kept. Commit builders as menu items, as the other sections do, so a scene can be regenerated after a change | Without them the scenes rot quietly: no test opens them either | [Demos](Demos.md) |
 | 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 281 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
 
@@ -211,6 +218,7 @@ instrument:
 | Item | From |
 | --- | --- |
 | The comment on `SynthStamp` says Stopwatch ticks; the code uses `ProfilerUnsafeUtility.Timestamp` | Code |
+| `KeyboardSynthInput` plays notes while a text field has focus (typing a patch name in Save as) | P2 §11, M9 |
 | `MonitoredSequenceAllocatesNothingOnTheAudioThread` does not assert that no event was late | P2 §11, M6 |
 | `LiveSequenceEqualsOfflineRender` failed once in a full run, with 6 late events | P2 §11, M6 |
 | The keyboard row of the panel has no maximum height | P2 §11, M7 |

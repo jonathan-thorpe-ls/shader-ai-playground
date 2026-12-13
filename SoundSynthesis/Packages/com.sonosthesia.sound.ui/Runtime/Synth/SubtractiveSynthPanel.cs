@@ -38,8 +38,11 @@ namespace Sonosthesia.Sound.UI.Synth
         PanelRenderer _renderer;
         SubtractiveSynthBinding _binding;
         SynthKeyboardInput _keyboard;
+        SynthPresetBar _presetBar;
 
         public SubtractiveSynthBinding Binding => _binding;
+        /// <summary>The preset bar, when the synth has a <see cref="SynthPresets"/> and the layout a bar.</summary>
+        public SynthPresetBar PresetBar => _presetBar;
         public SynthKeyboardInput KeyboardInput => _keyboard;
         public VisualElement Root { get; private set; }
 
@@ -57,6 +60,8 @@ namespace Sonosthesia.Sound.UI.Synth
 
         void Unbind()
         {
+            _presetBar?.Dispose();
+            _presetBar = null;
             _binding?.Dispose();
             _binding = null;
             _keyboard?.Dispose();
@@ -82,6 +87,14 @@ namespace Sonosthesia.Sound.UI.Synth
             }
             Label title = root.Q<Label>("patchName");
             if (title != null) title.text = synth.initialPatch != null ? synth.initialPatch.name : "";
+            SynthPresets presets = synth.GetComponent<SynthPresets>();
+            if (presets != null && root.Q("presetBar") != null) _presetBar = new SynthPresetBar(root, presets);
+            else
+            {
+                // No presets on this synth: the name stays, the preset buttons go.
+                root.Query(className: "synth-presets__row").ForEach(e => e.style.display = DisplayStyle.None);
+                root.Query(className: "synth-presets__step").ForEach(e => e.style.display = DisplayStyle.None);
+            }
         }
 
         void Update()

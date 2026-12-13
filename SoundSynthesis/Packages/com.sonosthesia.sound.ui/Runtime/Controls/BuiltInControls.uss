@@ -79,3 +79,14 @@
     -unity-background-image-tint-color: var(--sound-text-dim);
 }
 
+.sound-ui .unity-base-text-field__input {
+    background-color: var(--sound-surface-raised);
+    border-color: var(--sound-border);
+    color: var(--sound-text);
+    border-radius: var(--sound-radius);
+}
+
+.sound-ui .unity-base-text-field:focus .unity-base-text-field__input {
+    border-color: var(--sound-accent);
+}
+

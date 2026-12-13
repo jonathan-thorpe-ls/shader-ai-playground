@@ -150,6 +150,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.UI.Synth::Sonosthesia.Sound.UI.Synth.SubtractiveSynthPanel
   synth: {fileID: 528037875}
+  showKeyboard: 1
   bendRangeSemitones: 2
   modWheelSemitones: 1
 --- !u!1931382934 &372741226
@@ -242,6 +243,7 @@ GameObject:
   - component: {fileID: 528037875}
   - component: {fileID: 528037877}
   - component: {fileID: 528037876}
+  - component: {fileID: 528037880}
   m_Layer: 0
   m_Name: Synth
   m_TagString: Untagged
@@ -467,6 +469,25 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &528037880
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 528037874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3b6d570c972c5d4bbb8ecc5145afc4c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.SynthPresets
+  factoryPatches:
+  - {fileID: 4900000, guid: cc6419dbb09c5604e975764236c34624, type: 3}
+  - {fileID: 4900000, guid: 034fc24d4ff818243befdb47452c9d7e, type: 3}
+  - {fileID: 4900000, guid: 326465f5b31f9494ab9f5121850b673d, type: 3}
+  - {fileID: 4900000, guid: 9c881d5a6b2325a4c807fcd799bae2b4, type: 3}
+  - {fileID: 4900000, guid: d840c7eae2d3d74459832ac36959bef0, type: 3}
+  userFolderOverride: 
 --- !u!1 &1367199021
 GameObject:
   m_ObjectHideFlags: 0

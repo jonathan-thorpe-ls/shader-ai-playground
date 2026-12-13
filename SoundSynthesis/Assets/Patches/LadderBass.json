@@ -1,0 +1,23 @@
+{
+    "name": "Ladder Bass",
+    "formatVersion": 1,
+    "entries": [
+        { "id": "Osc2Shape", "value": 1 },
+        { "id": "Osc2Level", "value": 0.7 },
+        { "id": "Osc2Semitones", "value": -12 },
+        { "id": "FilterType", "value": 3 },
+        { "id": "CutoffHz", "value": 180 },
+        { "id": "Resonance", "value": 0.55 },
+        { "id": "FilterEnvOctaves", "value": 3.5 },
+        { "id": "FilterKeyTrack", "value": 0.5 },
+        { "id": "FilterDecay", "value": 0.25 },
+        { "id": "FilterSustain", "value": 0.1 },
+        { "id": "FilterRelease", "value": 0.15 },
+        { "id": "AmpAttack", "value": 0.002 },
+        { "id": "AmpDecay", "value": 0.5 },
+        { "id": "AmpSustain", "value": 0.7 },
+        { "id": "AmpRelease", "value": 0.12 },
+        { "id": "GlideSeconds", "value": 0.04 },
+        { "id": "MasterGainDb", "value": -10 }
+    ]
+}
