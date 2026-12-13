@@ -135,7 +135,8 @@ namespace Sonosthesia.Sound.Probe
             ChannelBuffer buffer, GeneratorInstance.Arguments args)
         {
             long start = ProfilerUnsafeUtility.Timestamp;
-            uint mxcsr = X86.Sse.IsSseSupported ? (uint)X86.MXCSR : 0u;
+            // Burst needs SSE2 to read MXCSR; on ARM (Android) the guard is false and the read is compiled out.
+            uint mxcsr = X86.Sse2.IsSse2Supported ? (uint)X86.MXCSR : 0u;
 
             if (capture != null)
             {

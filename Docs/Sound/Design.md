@@ -3,14 +3,12 @@
 The architecture of the sound synthesis engine in the `SoundSynthesis`
 Unity project (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 1 and stages A to E of phase 2 (2026-12-13).
+phase 2 (finished 2026-12-13).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md). The plan in progress is
-[Phase2-PlayableInterfaceAndModulation.md](Phase2-PlayableInterfaceAndModulation.md);
-where it and this document disagree about work it has not yet built, the
-plan wins. The log of phase 1 is in [Done](Done/).
+planned, the [Backlog](Backlog.md). No phase is in progress; the plans
+and logs of phases 1 and 2 are in [Done](Done/).
 
 Sections 4 to 9 began as research written on 2026-12-11, before any code
 existed. They are kept because the decisions rest on them, and each now
@@ -137,7 +135,7 @@ flowchart TB
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
-`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. After stage E of phase 2:
+`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. At the end of phase 2:
 core 297, MIDI 19, Probe 15, PlayTests 29, UI 50.
 
 `Native/kernels.cpp` and `Native/build.bat` build the C++ kernels that
@@ -425,6 +423,11 @@ classDiagram
   per frame, sends each changed value once with `SetNoteExpression`, so
   a note sends at most one X and one Y per frame however many pointer
   events arrived.
+- The screen panel (`ScreenPanelSettings`) scales with the screen from
+  a reference of 1920 x 1080 in `Expand` mode: the panel always has at
+  least that many units, and a screen of another shape adds width or
+  height, which the keyboard takes. At 16:9 this is the same as before;
+  at 20:9 and 4:3 the earlier match mode left the panel too small.
 
 ### 2.8 Inputs
 
@@ -621,7 +624,29 @@ formats an amount in its destination's unit; it is managed code in the
 Engine assembly, kept out of the Burst-compiled `SubtractiveParameters`.
 What was measured is in [§10.6](#106-modulation-phase-2-stage-d).
 
-### 2.12 Not built
+### 2.12 The Android build
+
+`SynthPlay` builds as an Android development APK (ARM64, IL2CPP,
+minimum API 26) from **Sonosthesia > Sound > Build SynthPlay for
+Android (development)**, written by `Assets/Editor/SynthPlayAndroidBuild.cs`
+to `SoundSynthesis/Builds/Android/SynthPlay.apk` (43 MB, about ten
+minutes). The menu item switches the active target to Android and back.
+The player settings it relies on are stored in the project: landscape
+left and right only; the application identifier
+`com.sonosthesia.soundsynthesis`; no rendering outside the safe area,
+so no control sits under a camera cut-out. The panel is the desktop
+panel: the same UXML, scaled as [§2.7](#27-the-panel) says, with every
+control driven by pointer events, so each touch is a pointer and two
+fingers on the keyboard are two note instances. RtMidi ships an Android
+library, and `MidiSynthInput` already carries on without MIDI if it
+fails. With no hardware keyboard, `KeyboardSynthInput` does nothing.
+
+**Not known:** whether the APK installs, starts and makes sound;
+whether the scriptable audio pipeline and the Enhanced foundation run
+on Android; the buffer size Android grants; how many touches are
+tracked. It has not been run on a device ([§11](#11-known-limitations)).
+
+### 2.13 Not built
 
 So that nobody looks for them: audio-rate modulation, a second
 source per slot that scales the first, a limiter (the safety stage is a
@@ -825,7 +850,7 @@ API inside `Process` **[doc]**.
 | Deterministic offline rendering for tests | Met | Manual control context **[doc]**; "can currently only be used for offline usage" |
 | Multi-core voice rendering | Only as a root output | Root outputs schedule jobs; generators run inline **[doc]** |
 | Layering clips with synthesis | Met | `AudioClip` implements `IAudioGenerator` and nests **[doc]** |
-| Desktop, Android, iOS | Not stated per platform | Only Web is excluded on the pages read **[doc]**; no Quest build has been tried |
+| Desktop, Android, iOS | Not stated per platform | Only Web is excluded on the pages read **[doc]**; no Quest build has been tried. An Android APK of the synth builds (phase 2, M15); it has not been run |
 | Web | Not met | "not supported on the Web Platform" **[doc]** |
 
 ### 4.5 Gaps
@@ -944,6 +969,7 @@ Created on 2026-12-11 at `SoundSynthesis/` in the repository root, beside
 | Packages added | Burst 2.0.0, Collections 6.7.0, Test Framework 1.9.0, Performance Testing 6.7.0, Pipeline 1.1.0 (drives the Editor from the command line). Input System 6.7.0 and URP 17.7.0 come with the template |
 | Packages removed | Cinemachine, which the project creation command adds to every 3D project |
 | Source control | Committed on `dev` since phase 1. The native comparison DLLs under `Assets/Plugins/x86_64` are ignored |
+| Android | The Android module with its own SDK (build tools 36.0.0), NDK and OpenJDK, installed by the owner on 2026-12-13 ([§2.12](#212-the-android-build)) |
 
 6.7 was chosen over the 7000.0 alpha because both list the same audio
 types **[doc]** and 6.7 is a supported release. Presence of
@@ -1501,8 +1527,10 @@ when each primitive is implemented.
 and triangle with PolyBLEP and PolyBLAMP; white noise; the one-pole
 low-pass; the trapezoidal state variable filter; a four-pole nonlinear
 ladder (a P2 entry, brought forward); the ADSR; an LFO; a linear
-smoother. Everything else in the tables below is not built. The chorus,
-delay and reverb of phase 2, stage C are the next ones planned.
+smoother. Phase 2 added a fractional delay line, a stereo chorus, a
+feedback delay and the reverb (a feedback delay network), and a second
+LFO per note ([§2.10](#210-stereo-and-effects)). Everything else in the
+tables below is not built.
 
 ### 8.1 Generators
 
@@ -1756,7 +1784,7 @@ test.
 ### 10.4 The interface (phase 2, stage A)
 
 No performance numbers were taken. What was learnt, from the
-[phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11:
+[phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11:
 
 - live audio tests must run in a headless Editor: an unfocused windowed
   Editor gave 17, 2 and 15 late events in three runs;
@@ -1867,6 +1895,10 @@ What the code does today. Work that would lift these is in the
   frames (0.67 ms); fast LFO 2 rates on pitch step at that rate.
 - **Text is small** in the world-space panel and at 720p, and run-time
   text has vanished after a long Editor session (restart).
+- **The Android build has not been run.** It builds; sound, touch and
+  performance on a device are unknown. On a phone the controls are
+  small: a knob is about 52 units, some 3 mm on a 6.5-inch screen. The
+  layout suits a tablet.
 - **The scenes cannot be rebuilt from the repository.** They were made
   by scripts run from a scratch folder that was not kept
   ([Demos](Demos.md)).
@@ -1901,14 +1933,15 @@ What the code does today. Work that would lift these is in the
 | Control Signals | No dependency for now | The bridge of [§9.3](#93-control-signals-bridge) is deferred; `Sonosthesia.Sound.Signals` is not created |
 | `ReactiveGeometry` | Leave the project alone | No file under `ReactiveGeometry/` is edited, moved or depended on, and its Editor is not driven by sound work |
 | How much to build | Write only what is needed | An assembly, type or parameter exists only when a milestone uses it; no scaffolding for later phases |
-| Implementation | By other agents, from a written plan | [Phase 1](Done/Phase1-PipelineProbeAndSubtractiveSynth.md), then [phase 2](Phase2-PlayableInterfaceAndModulation.md) |
+| Implementation | By other agents, from a written plan | [Phase 1](Done/Phase1-PipelineProbeAndSubtractiveSynth.md), then [phase 2](Done/Phase2-PlayableInterfaceAndModulation.md) |
 
 ### 13.2 Still open
 
 1. **Target platforms and their order.** Windows desktop first is assumed;
    standalone VR second. On 2026-12-13 the owner installed the Android
    module and made Android the main track for testing multitouch, as no
-   touch-screen computer is available.
+   touch-screen computer is available. An APK builds (phase 2, M15); the
+   device is not yet named.
 2. **MIDI package.** `jp.keijiro.rtmidi` is in use since phase 1, M11
    ([§7.8](#78-midi-input)); it works with no device attached. Playing
    from a real device is still an owner check, and the owner may prefer
@@ -1945,7 +1978,7 @@ Recorded in full in the phase 2 plan, §2. In short:
 
 Choices the implementing agents made, with the reason and what was
 rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md)
-§10 and the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11.
+§10 and the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11.
 
 | Decision | Reason | Rejected |
 | --- | --- | --- |
@@ -1981,6 +2014,10 @@ rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynt
 | Part k's noise seed is the slot's seed mixed with k; part 0 keeps the slot's | Decorrelated noise per part; the golden render keeps its seed | One shared noise source |
 | A stepped parameter with no unit shows a whole number | `UnisonVoices` reads "3", not "3.00" | A unit for counts |
 | The unison section sits in the top row | The 1080p and 720p layouts had room there; the pages keep their height | A third page |
+| The screen panel scales in `Expand` mode | The layout needs 1920 x 1080 units; `Expand` never gives less at any aspect, and is the same as before at 16:9 | Matching width and height halfway, which gave 2133 x 960 at 20:9 and 1646 x 1234 at 4:3, where the Modulation page overflowed |
+| The Android player is landscape only and stays inside the safe area | The panel is laid out for landscape; a cut-out would hide controls | Portrait; drawing under cut-outs |
+| The Android build is a menu item that restores the active target | The owner can rebuild; the Editor stays on the desktop target, where tests and the probe DLLs run | Leaving the project switched to Android; build profiles |
+| The probe reads `MXCSR` only behind `IsSse2Supported` | Burst needs SSE2 for that read and refused the ARM64 build with the weaker `IsSseSupported` guard | Excluding the probe assembly from players |
 
 ## 14. Sources
 

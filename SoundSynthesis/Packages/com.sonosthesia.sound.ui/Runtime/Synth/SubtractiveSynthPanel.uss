@@ -131,10 +131,6 @@
     border-radius: var(--sound-radius);
 }
 
-.synth-section:last-child {
-    margin-right: 0;
-}
-
 .synth-section--envelope {
     flex-grow: 1;
     flex-basis: 0;
@@ -200,10 +196,6 @@
     margin-right: 12px;
 }
 
-.synth-effect:last-child {
-    margin-right: 0;
-}
-
 .synth-effect__toggle {
     margin: 0 0 6px 2px;
     height: 28px;
@@ -252,10 +244,6 @@
 
 .synth-matrix__column {
     margin-right: 24px;
-}
-
-.synth-matrix__column:last-child {
-    margin-right: 0;
 }
 
 .synth-matrix__row {

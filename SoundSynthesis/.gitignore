@@ -41,3 +41,6 @@ crashlytics-build.properties
 ._*
 ehthumbs.db
 [Tt]humbs.db
+
+# Android build scratch (CMake), written at the project root
+.utmp/

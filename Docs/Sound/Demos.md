@@ -5,14 +5,17 @@ play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
 For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
-Last checked on 2026-12-13 (stage E of phase 2): `SynthPlay` was opened
+Last checked on 2026-12-13 (end of phase 2): `SynthPlay` was opened
 in Play Mode in a windowed Editor, laid out at 1920 × 1080 and
 1280 × 720 on both pages of the panel with no element outside the panel
 or its page, no overlap, the keyboard the same size on both pages and
 all 70 stored parameters bound, and captured on its first page with
 Pulse Lead at four unison voices and two notes held, and on the
 Modulation page. `SynthWorldSpace` passed the same layout check at
-1920 × 1080 and was not captured again. At stage D both scenes, and
+1920 × 1080 and was not captured again. `SynthPlay` was also laid out
+at three device shapes (2400 × 1080, 2560 × 1600, 2048 × 1536) and
+captured at the last, and built as an Android APK, which has not been
+run on a device ([§3](#on-an-android-device)). At stage D both scenes, and
 `SubtractiveSynth`, were resaved through the Editor to drop a field
 that no longer exists. `SubtractiveSynth` was not played: its
 sequence, rendered offline, still equals phase 1 bit for bit
@@ -130,17 +133,55 @@ The synth with its panel filling the screen. Open this one first.
   applies from the next note. With four voices, eight notes cost about
   three times as much as without.
 
-**Limits.** Laid out for 1920 × 1080; text is small at 720p. The factory
+**Limits.** Laid out for 1920 × 1080; text is small at 720p. On other
+shapes the panel keeps 1920 × 1080 units and gives the extra width or
+height to the keyboard. The factory
 patches were written from parameter values, not by ear: the owner tunes
 or replaces them. Typing a patch name in Save as also plays notes from
 the computer keyboard. Dragging with a mouse gives one note's expression
 at a time; several at once need a touch screen, which has not been
-tried (stage F builds for Android). The dropdown lists of the table
+tried ([below](#on-an-android-device)). The dropdown lists of the table
 were not captured open.
 
 Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
 `SynthPresets`, `KeyboardSynthInput`, `MidiSynthInput`) and `Synth Panel` (a
 `PanelRenderer` with the package's UXML, and `SubtractiveSynthPanel`).
+
+### On an Android device
+
+![SynthPlay in the Editor at a 4:3 tablet's shape (2048 × 1536): the panel above, the keyboard taking the extra height, three notes lit](Images/phase2-android-tablet-layout.png)
+
+The same scene as a development APK, the way to play it by touch (no
+touch screen is on the development PC). **Not yet run on a device:**
+whether it installs, sounds and tracks several fingers is the owner's
+check ([Backlog](Backlog.md) §1). The picture is the Editor at a
+tablet's shape, not a device.
+
+**Build.** In the Editor, **Sonosthesia > Sound > Build SynthPlay for
+Android (development)**. It takes about ten minutes, switches the
+project to Android and back, and writes
+`SoundSynthesis/Builds/Android/SynthPlay.apk` (43 MB, not in git). The
+build may leave changes to the URP, graphics and input settings assets
+and a `ProjectSettings/Packages` folder that are Unity's, not the
+project's; discard them.
+
+**Install and run.** Turn on developer options and USB debugging on the
+device, connect it, then from `SoundSynthesis/`:
+
+```bash
+"<Unity 6000.7.0f1>/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb" install -r Builds/Android/SynthPlay.apk
+```
+
+and open **SoundSynthesis** on the device. Turn the volume down first.
+
+**What to try.** Several fingers on several keys; two fingers on one
+key; Touch Lead with two held keys dragged apart; the knobs, the
+lists of the Modulation page and the Save as text field by touch.
+
+**Needs.** An ARM64 device with Android 8.0 (API 26) or later, held in
+landscape. A tablet suits the layout: on a phone a knob is about 3 mm
+across. A USB MIDI keyboard may work (RtMidi has an Android library);
+not tried.
 
 ## 4. SynthWorldSpace
 
@@ -225,10 +266,10 @@ earlier phase); the Inspector tests pass with every parameter bound.
 
 Run from `SoundSynthesis/` with the Unity command line, as the
 [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) §10 and
-the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md) §11
+the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
 
-| Assembly | Count after stage E | What it covers |
+| Assembly | Count at the end of phase 2 | What it covers |
 | --- | --- | --- |
 | `Sonosthesia.Sound.Tests` | 297 | Primitives, effects, modulation and expressions, unison, and the engine, offline |
 | `Sonosthesia.Sound.PlayTests` | 29 | The live generator: live equal to offline (also with all effects on, and with modulation slots and expressions sent every frame, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders of the phase 1 engine (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
@@ -248,7 +289,8 @@ When a phase or a stage changes the synth, the controls or the panel:
    check that it draws, sounds and responds;
 2. take new captures into `Images/` when the picture has changed;
 3. add new scenes here, and update the sections of the scenes that
-   changed (stage F adds an Android build of `SynthPlay`);
+   changed; rebuild the Android APK when `SynthPlay` or its panel
+   changed, and say whether it was run on a device;
 4. if a scene no longer works or a new scene replaces it, set its status
    to **Obsolete** in §2 with the reason and what to open instead. Do
    not delete it without the owner's word;

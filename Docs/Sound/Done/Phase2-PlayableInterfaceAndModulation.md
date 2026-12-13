@@ -11,15 +11,17 @@ stopping at the play checkpoints, committing each stage, with Android as
 the track for touch (§11). Stage B (M9) built on 2026-12-13, committed in
 `ebb8bdf`. Stage C (M10, M11) built on 2026-12-13, committed in
 `ad4294f`. Stage D (M12, M13) built on 2026-12-13, committed in
-`61038f4`. Stage E (M14) built on 2026-12-13. Stage F is not built.**
+`61038f4`. Stage E (M14) built on 2026-12-13, committed in `6dddfa6`.
+Stage F (M15) and the phase report (M16) done on 2026-12-13. Phase 2
+is finished; every owner check is still open.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Done/Phase1-PipelineProbeAndSubtractiveSynth.md](Done/Phase1-PipelineProbeAndSubtractiveSynth.md):
+- [Done/Phase1-PipelineProbeAndSubtractiveSynth.md](Phase1-PipelineProbeAndSubtractiveSynth.md):
   its §2 (rules), §6 (engine design) and §10 (results, and the commands
   that worked). Phase 2 builds on that code and keeps its rules.
-- [Design.md](Design.md) §6.1 (licence) and §7 (architecture). (Until 2026-12-13 this
+- [Design.md](../Design.md) §6.1 (licence) and §7 (architecture). (Until 2026-12-13 this
   was `Overview.md`; references to "the Overview" below mean `Design.md`,
   whose section numbers are the same.)
 
@@ -696,6 +698,90 @@ As phase 1 §9, with these additions.
   stop and ask the owner.
 
 ## 11. Implementation log
+
+### Phase summary (2026-12-13)
+
+All sixteen milestones are done and committed stage by stage: A
+`6f0a5dc`, B `ebb8bdf`, C `ad4294f`, D `61038f4`, E `6dddfa6`, F and
+the report in the commit that moved this plan to `Done/`. From
+checkpoint 2 on, the owner asked for the work to go on without stopping
+at the play checkpoints (2026-12-13), so **every owner check is still
+open**: nobody has played, heard or touched anything phase 2 built.
+
+**What was built.**
+
+| Stage | Built |
+| --- | --- |
+| A | Parameter metadata (group, unit, taper, format) and patch storage keyed by parameter name; UI Toolkit controls, each a model and an element (knob, piano keyboard with independent note instances, wheels, ADSR graph, scope, meter, voice lamps) and a theme; one panel shown on screen (`SynthPlay`), in world space (`SynthWorldSpace`) and as the generator's Inspector; `ControlGallery` |
+| B | Presets: a preset bar, JSON patches, factory patches read-only, user patches in `persistentDataPath` |
+| C | A stereo engine path with pan; chorus, delay and reverb, each skipped when off and faded over 20 ms; golden renders that hold phase 1's output bit for bit |
+| D | Two expressions per note (X, Y) sent by dragging a held key; an eight-slot modulation matrix with fourteen sources and eleven destinations, four macros, a per-note LFO 2, the mod wheel as a source; a Modulation page; the Touch Lead factory patch |
+| E | Unison of up to four voices per note with detune, spread and 1 / √n gain |
+| F | An Android development APK of `SynthPlay` from a menu item; landscape, safe area respected, a panel that keeps its reference size at any aspect |
+
+**Against the plan's checks.** Every machine check the milestones list
+passed, except where a log entry says otherwise. At the end: core 297,
+MIDI 19, Probe 15, PlayTests 29, UI 50 (410); the golden renders
+bit-identical with every feature neutral; block-size invariance and
+live-equals-offline with effects, slots, expressions and unison; layouts
+at 1920 x 1080, 1280 x 720, three device shapes and in world space with
+nothing outside and no overlap. Speed figures (offline, recorded, not
+judged): eight ladder voices 29 × real time; with the three effects on,
+24 × (21 × in a later session); with eight slots and expressions,
+24.7 ×; at unison 4, 9.2 ×.
+
+**Owner checks, all open.** Checkpoints 1 to 5 and the Android run are
+in the [Backlog](../Backlog.md) §1 (checks 1 to 3h),
+with phase 1's listening checks.
+
+**Deviations from the plan,** each in its milestone's entry:
+- Live audio tests run in a headless Editor: an unfocused windowed
+  Editor stalls and makes notes late (M2).
+- The keyboard is a UXML document of its own so that it can be a
+  separate world-space panel (M8).
+- `SetParameter` writes the stored patch in Play Mode too, so the
+  Inspector shows live values (M2).
+- The modulation table shares one row with the envelopes and effects as
+  two pages of a `TabView`; there was no height for a third row (M13).
+- `MaxVoices` keeps its name and counts notes; the plan's `MaxNotes`
+  was not introduced (M14).
+- The plan's checkpoint 4 assumed a touch screen on the PC; there is
+  none, and the Android build of M15 is the route for touch (owner,
+  2026-12-13). M15 started with no device named.
+- The screen panel's match mode changed to `Expand` for the Android
+  layout; desktop layouts are unchanged (M15).
+
+**Findings worth keeping.** Parameters set at frame 0 glide from their
+defaults (M11). A refresh of UXML or USS in Play Mode reloads runtime
+panels and releases held notes (M8). After many recompiles, run-time
+text can vanish until the Editor restarts (M8). UI Toolkit has no
+`:last-child`; three rules relied on it (M15). Burst refuses an x86
+intrinsic behind a guard weaker than the instruction needs, but only
+when it compiles for another CPU (M15).
+
+**What phase 3 should reconsider,** with phase 1's list carried
+forward:
+1. **Play it first.** The phase built five stages on no feedback. The
+   owner's checks may reorder everything below, most of all the knob
+   feel, the factory patches, the effect ranges and the touch model.
+2. **Input latency** (phase 1, items 1 to 3): 22 to 39 ms before the
+   output path, the pipe, the 1056-frame margin, main-thread stalls.
+   Unchanged by phase 2.
+3. **Android as a platform.** Whether the scriptable audio pipeline runs
+   there at all, its buffer size and latency, and voice cost on a phone
+   CPU: nothing is measured. Touch targets on a phone are small (a
+   knob is about 52 units, some 3 mm on a 6.5-inch phone); a tablet
+   suits the current layout.
+4. **Voice cost** (phase 1, item 5): unison multiplies it (9.2 × at
+   unison 4 with eight ladder notes); voices are still scalar.
+5. **Aliasing** (phase 1, item 4), **the ladder's level** (item 6),
+   **steals** (item 7), **MIDI hot-plug** (item 8): unchanged.
+6. **Measurements outside the headless Editor** (phase 1, item 9):
+   still none, now including Android.
+7. **A second source per slot** (vibrato on the mod wheel) and
+   audio-rate modulation: the matrix has neither.
+8. **Scene builders and scene tests**: the six scenes were made by
+   scratch scripts that were not kept, and no test opens a scene.
 
 State at hand-over (2026-12-12): phase 1 is complete and its results are
 in its own document. `SoundSynthesis/` has uncommitted phase 1 work. The
@@ -1734,3 +1820,75 @@ chord after each change (a sounding note keeps its count); sweep Detune
 and Spread while the chord sounds, on headphones. Compare the loudness
 with one voice. Open owner checks: checkpoints 1 to 5. Work goes on to
 stage F.
+
+### M15: touch device build (2026-12-13)  Done (built; not run on a device)
+Starting state: the owner installed the Android module on 2026-12-13
+and named Android the track for touch, but named no device. The module
+brings its own SDK (build tools 36.0.0), NDK and OpenJDK, which the
+Editor uses; `adb devices` lists nothing attached.
+Built: `Assets/Editor/SynthPlayAndroidBuild.cs`, a menu item
+**Sonosthesia > Sound > Build SynthPlay for Android (development)** and
+a static `Build()` usable with `-executeMethod`: it builds only
+`SynthPlay.unity`, development, to `SoundSynthesis/Builds/Android/SynthPlay.apk`
+(ignored by git), and switches the active target back to the one it
+found. Player settings, set through the Editor: Android identifier
+`com.sonosthesia.soundsynthesis`; landscape left and right only;
+`renderOutsideSafeArea` off, so the panel avoids camera cut-outs.
+Already set: IL2CPP, ARM64, minimum API 26, Input System only. The
+screen panel's match mode is now `Expand` (was match width or height at
+0.5). `.utmp/`, a CMake folder the build writes at the project root, is
+ignored.
+Verified by machine:
+- Layout at device shapes before the change: at 2400 x 1080 (20:9) the
+  panel had 2133 x 960 units and the keyboard shrank to 250; at
+  2048 x 1536 (4:3) the panel had 1646 units of width and the
+  Modulation page's macros fell outside it (7 elements). With `Expand`
+  the panel always has at least 1920 x 1080 units: 2400 x 1080,
+  1920 x 1200 at 2560 x 1600, 1920 x 1440 at 2048 x 1536, the extra
+  height going to the keyboard (369, 494, 731 units). At 1920 x 1080,
+  1280 x 720 and in `SynthWorldSpace` nothing changed. All six: nothing
+  outside the panel or its page, no overlaps, 70 bound, both pages.
+- The first build failed in Burst: `ProbeGenerator.Process` read
+  `X86.MXCSR` behind `IsSseSupported`, and Burst needs SSE2 for that
+  read (BC1200 for the ARM64 target). The guard is now
+  `X86.Sse2.IsSse2Supported`. The probe is phase 1's measurement code;
+  it is compiled into every player because it is under `Assets/`.
+- The second build succeeded: 0 errors, an APK of 43.2 MB, 594 s of
+  build time (631 s with the target switches). Warnings: Unity reported
+  `Unknown pseudo class "last-child"` three times for
+  `SubtractiveSynthPanel.uss`: UI Toolkit has no `:last-child`, so
+  those three rules never applied on any platform. They are removed;
+  the layouts above were checked after the removal. The first build
+  also reported CS9084 warnings for `FdnReverb.cs` lines 69 to 87
+  (a struct member returning `this` by reference); left as they are
+  (Backlog).
+- The target switch made Unity reserialise the URP, graphics, volume
+  and multiplayer settings and leave the Input System's actions asset
+  in the preloaded assets, and wrote
+  `ProjectSettings/Packages/com.unity.dedicated-server`. Those changes
+  were undone; the preloaded asset was removed through
+  `PlayerSettings.SetPreloadedAssets`. A
+  later build will make them again.
+- The APK was built before the `:last-child` removal; it was not
+  rebuilt after it, as those rules had no effect.
+- Tests after the changes: core 297, MIDI 19, Probe 15 (the guard),
+  UI 50, PlayTests 29 (headless). Run in the windowed Editor first,
+  three live PlayTests had late events (6 and 26 in the two reported),
+  as M2 recorded for an unfocused windowed Editor; all 29 passed in a
+  headless Editor.
+Captures (windowed, Play Mode): `m15_tablet.png` at 2048 x 1536 (kept
+as `Images/phase2-android-tablet-layout.png`), opened and read: the
+whole panel at 1920 units wide, Init loaded, three voice lamps, a saw on
+the scope; the Unison section at the end of the top row; the envelopes
+page; the keyboard taking the lower half, with A3, E4 and A4 lit orange
+as external notes. This is the Editor at a tablet's shape, not a
+device.
+Not checked, as the plan says: whether the APK installs, starts and
+makes sound, how touch behaves, how many touches are tracked. Also not
+known: whether the scriptable audio pipeline and the Enhanced audio
+foundation work on Android, and what buffer size Android gives.
+Owner checks open: install and play the APK (§9 and the Backlog).
+
+### M16: phase report (2026-12-13)  Done
+The summary is at the top of this section. The four documents were
+brought up to date and this plan moved to `Done/`.

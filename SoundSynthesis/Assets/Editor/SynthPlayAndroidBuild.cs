@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace Sonosthesia.Sound.Builds
+{
+    /// <summary>
+    /// Builds <c>SynthPlay.unity</c> as an Android development APK, the track for testing multitouch
+    /// (phase 2, M15). The player settings it relies on (landscape only, the application identifier,
+    /// the safe area) are stored in the project; this only chooses the scene, the options and the path.
+    /// The active build target is restored afterwards, so the Editor stays on the desktop target.
+    /// </summary>
+    public static class SynthPlayAndroidBuild
+    {
+        public const string Scene = "Assets/Scenes/SynthPlay.unity";
+        public const string Output = "Builds/Android/SynthPlay.apk";
+
+        [MenuItem("Sonosthesia/Sound/Build SynthPlay for Android (development)")]
+        static void BuildFromMenu()
+        {
+            BuildReport report = Build();
+            string text = Describe(report);
+            if (report.summary.result == BuildResult.Succeeded) Debug.Log(text);
+            else Debug.LogError(text);
+        }
+
+        /// <summary>Builds the APK and returns Unity's report. Also callable with -executeMethod.</summary>
+        public static BuildReport Build()
+        {
+            BuildTarget previous = EditorUserBuildSettings.activeBuildTarget;
+            BuildTargetGroup previousGroup = BuildPipeline.GetBuildTargetGroup(previous);
+            Directory.CreateDirectory(Path.GetDirectoryName(Output));
+            try
+            {
+                if (previous != BuildTarget.Android)
+                    EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+                return BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { Scene },
+                    locationPathName = Output,
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                    options = BuildOptions.Development,
+                });
+            }
+            finally
+            {
+                if (EditorUserBuildSettings.activeBuildTarget != previous)
+                    EditorUserBuildSettings.SwitchActiveBuildTarget(previousGroup, previous);
+            }
+        }
+
+        /// <summary>One line per fact: result, size, time, and every warning and error the build raised.</summary>
+        public static string Describe(BuildReport report)
+        {
+            BuildSummary s = report.summary;
+            var messages = report.steps.SelectMany(step => step.messages)
+                .Where(m => m.type != LogType.Log)
+                .Select(m => $"{m.type}: {m.content}");
+            return $"SynthPlay Android build: {s.result}, {s.totalSize / (1024.0 * 1024.0):F1} MB, " +
+                   $"{s.totalTime.TotalSeconds:F0} s, {s.totalErrors} errors, {s.totalWarnings} warnings, at {s.outputPath}\n" +
+                   string.Join("\n", messages);
+        }
+    }
+}

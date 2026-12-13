@@ -9,7 +9,7 @@ The order was proposed when the documents were restructured on
 owner has not reviewed it: reorder freely.
 
 Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md),
-"P2" the [phase 2 plan](Phase2-PlayableInterfaceAndModulation.md),
+"P2" the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md),
 "Design" the [Design](Design.md).
 
 ## Contents
@@ -54,8 +54,8 @@ Android device (owner, 2026-12-13).
 
 ### Play checkpoint 4 (phase 2, stage D)
 
-The touch checks need the Android build of stage F; with a mouse, one
-note's drag can be tried now.
+The touch checks need the Android APK (check 3h); with a mouse, one
+note's drag can be tried in the Editor.
 
 | # | Check | What to look for | From |
 | --- | --- | --- | --- |
@@ -68,6 +68,12 @@ note's drag can be tried now.
 | # | Check | What to look for | From |
 | --- | --- | --- | --- |
 | 3g | **Unison in `SynthPlay.unity`**: Pulse Lead or a saw patch at 2, 3 and 4 voices; sweep Detune and Spread while a chord sounds | That the stack is thicker and wider without a level jump against one voice (the 1 / √n rule is measured on sines, not judged on saws); whether 0 to 50 cents is a useful detune range and 12 cents a good default; that detune and spread sweeps are smooth; that a count fixed at note start (a change applies from the next note) is acceptable | P2 §8, M14 |
+
+### Android (phase 2, stage F)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 3h | **Install and play the APK** on an Android device ([Demos](Demos.md) §3, "On an Android device"); name the device | That it installs, starts and makes sound at all (the scriptable audio pipeline on Android is untried); clicks or drop-outs; how many fingers give notes at once and whether two on one key give two; the checks 1 and 3d to 3e by touch; whether the layout and text are usable at the device's size (on a phone a knob is about 3 mm) | P2 §11, M15 |
 
 ### Listening (phase 1)
 
@@ -86,7 +92,7 @@ note's drag can be tried now.
 | Decision | Context | From |
 | --- | --- | --- |
 | Confirm the defaults of the phase 2 plan | The interface before engine work, presets as JSON, a flat dark theme, knobs moved by a vertical drag: proposed by the planner and not objected to | P2 §2 |
-| Target platforms and their order | Windows desktop first is assumed, standalone VR second. On 2026-12-13 the owner installed the Android module and named Android the main track for testing multitouch; which device is not yet named | Design §13.2 |
+| Target platforms and their order | Windows desktop first is assumed, standalone VR second. On 2026-12-13 the owner installed the Android module and named Android the main track for testing multitouch; an APK builds (phase 2, M15); which device is not yet named | Design §13.2 |
 | The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
 | Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule to leave `ReactiveGeometry` alone | Design §9.3, §13.2 |
 | What to do with `SampleScene.unity` | The unused template scene, and the only scene in the Build Settings | [Demos](Demos.md) |
@@ -95,7 +101,7 @@ note's drag can be tried now.
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Finish phase 2** ([plan](Phase2-PlayableInterfaceAndModulation.md), in progress). Stages A to E are built. Stage F: an Android build for touch. Then the phase report | The plan holds the design of each stage | P2 §7, §8 |
+| 1 | **Android as a platform**, after the owner's first run (check 3h): whether the scriptable pipeline and the Enhanced foundation run, the buffer size and output latency Android grants, voice cost on the device's CPU, and what touch shows. Then a layout for phones if the owner wants one | Android is the owner's track for touch. Nothing about it is measured: the APK builds and has not been run | P2 §11, M15; Design §2.12 |
 | 2 | **Builders for the demo scenes.** The five scenes were made by scripts run from a scratch folder that was not kept. Commit builders as menu items, as the other sections do, so a scene can be regenerated after a change | Without them the scenes rot quietly: no test opens them either | [Demos](Demos.md) |
 | 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 410 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
 
@@ -257,3 +263,6 @@ instrument:
 | The phase 2 plan, §7.2, says `SetParameter` writes the patch only outside Play Mode; it writes in both | P2 §11, M2 |
 | A slot whose destination is `None` shows its amount as a bare number (`0.00`); it could show a dash | P2 §11, M13 |
 | The live tests read a stereo capture that is still recording; `LiveSynth.ReadStereo` now reads both channels at one length (a race made the M13 test fail once) | P2 §11, M13 |
+| The player build reports CS9084 for `FdnReverb.cs` lines 69 to 87 (a struct member returns `this` by reference) | P2 §11, M15 |
+| An Android build leaves Unity's reserialised URP, graphics, volume and multiplayer settings and the input actions asset among the preloaded assets, and writes `ProjectSettings/Packages/com.unity.dedicated-server`; discarded by hand after M15 | P2 §11, M15 |
+| The Inspector's Modulation page and Unison section, and an open dropdown list, have not been seen on screen | P2 §11, M13, M14 |
