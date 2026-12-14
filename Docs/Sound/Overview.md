@@ -15,6 +15,7 @@ first engine; a playable interface followed the next day.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
+| [Phase 3 plan](Phase3-LatencyRobustnessAndPhoneLayout.md) | The phase in progress: its plan, log and hand-over notes |
 | [Done](Done/) | The plans and logs of phases 1 and 2. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -156,6 +157,7 @@ top of the [Backlog](Backlog.md).
 | --- | --- | --- | --- |
 | [1: pipeline probe and subtractive synth](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) | 2026-12-11 to 12 | The measurements of Unity's pipeline, the Burst against C++ comparison, the primitives, the engine, the Unity host, MIDI input | Finished. One target missed (latency) |
 | [2: playable interface, presets, effects and modulation](Done/Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 to 13 | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix. Stage E: unison. Stage F: an Android build for touch | Finished. Nothing of it has been played, heard or touched yet; the APK has not been run |
+| [3: latency, robustness and a phone layout](Phase3-LatencyRobustnessAndPhoneLayout.md) | From 2026-12-14 | Planned: an Editor that keeps time unfocused, scene builders and tests, the cause of late events, a phone layout for testing multitouch, lower input latency, measurements outside the headless Editor, a limiter, faster steals, notes kept across a reset, aliasing, cheaper voices, a second modulation source | In progress: planned, nothing built |
 
 What exists today is one instrument: a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
@@ -164,8 +166,8 @@ detuned unison voices each, stereo output
 through chorus, delay and reverb, an eight-slot modulation matrix with
 two expressions per note, and 72 parameters, playable from four inputs
 and editable from a panel, with six factory patches and user patches
-saved as files. It builds for Android as well as running in the Editor;
-no phase is in progress.
+saved as files. It builds for Android as well as running in the Editor.
+Phase 3 is planned and not yet started.
 
 ## 6. Vision and direction
 
@@ -175,11 +177,13 @@ nuance than a keyboard allows, and whose inner state the scene can see.
 In order:
 
 1. **Play phase 2.** The owner's checks, on the desktop and on an
-   Android device, decide what comes next; Android as a platform
-   (sound, latency, touch) is the first follow-up.
+   Android phone, may still change what follows. Android is a
+   development aid for testing multitouch, not a target platform, and
+   MIDI is not expected there.
 2. **Fix what phase 1 measured and missed**: the input latency, late
    events when the main thread stalls, aliasing in the top octaves, the
-   cost of the ladder.
+   cost of the ladder. This is [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md),
+   with a phone layout and scene builders and tests.
 3. **Control that MIDI cannot give**: several voices shaped continuously
    by a script, a pointer or a hand; an instrument with no notes at all,
    such as a resonator bowed by hand speed; the engine's state read back

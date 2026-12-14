@@ -5,12 +5,14 @@ item is taken up it moves into a phase plan and leaves this file; when a
 phase finishes, what it left open is added here.
 
 The order was proposed when the documents were restructured on
-2026-12-13, from the phase 1 log, the phase 2 plan and the research. The
-owner has not reviewed it: reorder freely.
+2026-12-13, from the phase 1 log, the phase 2 plan and the research. On
+2026-12-14 the owner took bands P1 and P2 into phase 3; the order of
+the rest is not reviewed: reorder freely.
 
 Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md),
 "P2" the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md),
-"Design" the [Design](Design.md).
+"P3" the [phase 3 plan](Phase3-LatencyRobustnessAndPhoneLayout.md)
+and its log, "Design" the [Design](Design.md).
 
 ## Contents
 
@@ -29,7 +31,8 @@ it or played it. On 2026-12-13 the owner asked for phase 2 to go on
 through its stages without stopping at the play checkpoints, so these
 checks no longer block the work; what they find may still change it.
 There is no touch screen on the development PC: touch is checked on an
-Android device (owner, 2026-12-13).
+Android device (owner, 2026-12-13). Android is a development aid for
+that, not a target: MIDI is not expected on it (owner, 2026-12-14).
 
 ### Play checkpoint 1 (phase 2, stage A)
 
@@ -92,7 +95,8 @@ note's drag can be tried in the Editor.
 | Decision | Context | From |
 | --- | --- | --- |
 | Confirm the defaults of the phase 2 plan | The interface before engine work, presets as JSON, a flat dark theme, knobs moved by a vertical drag: proposed by the planner and not objected to | P2 §2 |
-| Target platforms and their order | Windows desktop first is assumed, standalone VR second. On 2026-12-13 the owner installed the Android module and named Android the main track for testing multitouch; an APK builds (phase 2, M15); which device is not yet named | Design §13.2 |
+| Confirm the defaults of the phase 3 plan | D1 to D12 in its §2.2: how the phone layout is chosen, the band, the 9 mm minimum key, the settings tabs, the direct queue, MIDI on its own thread, the limiter, smooth modulation, the scale source, golden renders, checkpoints, the measurement harness. D3 and D6 were already adjusted by the owner on 2026-12-14 | [Phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) §2.2 |
+| Target platforms and their order | Windows desktop first is assumed, standalone VR second. Android is settled (owner, 2026-12-14): a development aid for testing multitouch without a multitouch screen, with no MIDI; Android-only issues may be worked around after the owner confirms. Still open: desktop against VR, and which phone | Design §13.2 |
 | The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
 | Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule to leave `ReactiveGeometry` alone | Design §9.3, §13.2 |
 | What to do with `SampleScene.unity` | The unused template scene, and the only scene in the Build Settings | [Demos](Demos.md) |
@@ -101,28 +105,16 @@ note's drag can be tried in the Editor.
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Android as a platform**, after the owner's first run (check 3h): whether the scriptable pipeline and the Enhanced foundation run, the buffer size and output latency Android grants, voice cost on the device's CPU, and what touch shows. Then a layout for phones if the owner wants one | Android is the owner's track for touch. Nothing about it is measured: the APK builds and has not been run | P2 §11, M15; Design §2.12 |
-| 2 | **Builders for the demo scenes.** The five scenes were made by scripts run from a scratch folder that was not kept. Commit builders as menu items, as the other sections do, so a scene can be regenerated after a change | Without them the scenes rot quietly: no test opens them either | [Demos](Demos.md) |
-| 3 | **Scene tests**: open each scene, enter Play Mode, check that it draws and that the synth reports blocks | The 410 existing tests cover the code, not the scenes | [Demos](Demos.md) §9 |
+| 1 | **Phase 3 is in progress**: [Phase3-LatencyRobustnessAndPhoneLayout.md](Phase3-LatencyRobustnessAndPhoneLayout.md). It took up the former P1 items 1 to 3 (Android, of which the phone layout; scene builders; scene tests) and every P2 item (4 to 14). Their context is in the plan | Planned on 2026-12-14; nothing built. Its defaults (§2.2) await the owner | Owner, 2026-12-14 |
 
 ## 4. P2: soon
 
-What phase 1 measured and missed. Phase 2 deliberately left these, by
-the owner's choice to play first.
-
-| # | Item | Note | From |
-| --- | --- | --- | --- |
-| 4 | **Input latency.** Test the direct queue: a MIDI driver callback writing into a native single-producer, single-consumer ring that the real-time struct reads, skipping the main thread and the pipe. Stamp input when it arrives, not when it is polled. Revisit the margin of 1056 frames: live notes arrived as little as 32 frames early | The target is 20 ms to sound with under 3 ms of jitter; today 22 to 39 ms before the output path. Unity advises against crossing threads outside the pipe, so safety is part of the question | P1 §10; Design §7.4 |
-| 5 | **Late events after main-thread stalls.** A thirty-minute run had 108 and 1276 late events after stalls of up to 737 ms; an unfocused windowed Editor gives late events within seconds. Find the cause of the stalls | `ThirtyMinuteSequenceRun` asserts no late events and fails; it is explicit | P1 §10, M12; P2 §11, M2 |
-| 6 | **Aliasing in the top octaves.** -58 dB at note 84 and about -53 dB above, against a target of -60 dB. Options: a higher-order BLEP, minBLEP, oversampling | | P1 §10, M12 |
-| 7 | **Voice cost.** The ladder costs five times the state variable filter, and voices are scalar. Lay voices out in SIMD groups of four | Matters most on a standalone headset. Unison multiplies it: eight ladder notes at four unison voices run at 9.2 × real time offline (stage E) | P1 §10; Design §7.2 |
-| 8 | **Measure outside the headless Editor**: a windowed Editor under load, a player build, a Quest | Every number on record is from one configuration | P1 §10 |
-| 9 | **A limiter on the output.** The safety stage is a clamp | Effects with feedback now exist (stage C). The reverb alone peaked at 1.37 with a full-scale input; how loud a 95 % delay into a 10 s reverb gets with several notes was not measured | Design §12 |
-| 10 | **A spare voice slot for steals**, so a note at full polyphony does not wait 5 ms for the fade | | P1 §10 |
-| 11 | **MIDI hot-plug.** Ports are opened at enable only | | P1 §10 |
-| 12 | **Notes held across an audio configuration reset** are lost | | P1 §10, M10 |
-| 13 | **Why MSVC beats Burst by 2.13 on the delay network**, when clang is at 1.11 | Accepted, not explained. The reverb of stage C is that network; with all three effects on, eight ladder voices ran at 24 × real time at stage C and 21 × at stage D (not separated from run-to-run variation) | P1 §10, M7 |
-| 14 | **A second source per slot** that scales the first (the mod wheel scaling LFO 1 on pitch is classic vibrato), and audio-rate destinations | The research's matrix (Design §7.3) had both; stage D built neither. Without the first, the mod wheel cannot bring in vibrato as it did in phase 1 | Design §2.11, §7.3 |
+Empty: the former items 4 to 14 (input latency, late events after
+stalls, aliasing, voice cost, measurements outside the headless Editor,
+a limiter, a spare voice slot, MIDI hot-plug, notes across a reset, the
+delay network against MSVC, a second source per slot) moved into
+[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) on 2026-12-14.
+What it leaves open comes back here when it finishes.
 
 ## 5. P3: later
 

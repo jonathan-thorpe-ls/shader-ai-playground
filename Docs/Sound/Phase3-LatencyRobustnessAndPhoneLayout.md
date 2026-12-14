@@ -7,7 +7,8 @@ layout with full settings behind a button, the input latency rework,
 measurements outside the headless Editor, and the engine fixes that
 phase 1 measured and missed.
 
-**Status: planned on 2026-12-14. Nothing is built.**
+**Status: planned on 2026-12-14; the start-of-phase document updates
+are made. Nothing is built.**
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
@@ -49,7 +50,7 @@ layout of P1 item 1, with the owner's additions of 2026-12-14 (§2.1).
 | Stage | Deliverable | Milestones | Backlog items |
 | --- | --- | --- | --- |
 | A | Documents and baseline; an Editor that keeps time when it is not focused; builders for every scene; tests that open every scene; the cause of late events after stalls, looked for in at most three thirty-minute runs | M0 to M4 | P1 2, 3; P2 5 |
-| B | A phone layout: the keyboard fills the screen under a thin band of key information, and a button opens every setting in tabs. A measurement harness run in a windowed Editor, a Windows player and on the phone | M5, M6 | P1 1 (layout and device numbers); P2 8 |
+| B | A phone layout, to test multitouch on the owner's Android phone: the keyboard fills the screen under a thin band of key information, and a button opens every setting in tabs. A measurement harness run in a windowed Editor and a Windows player (and on the phone if it is attached) | M5, M6 | P1 1 (the phone layout); P2 8 |
 | C | Input latency: events stamped when they arrive, a direct queue to the audio thread, MIDI read on its own thread with hot-plug, the scheduling margin set again from measurements | M7 to M9 | P2 4, 11 |
 | D | Robustness: an output limiter, a spare voice slot for steals, notes kept across an audio configuration reset | M10 to M12 | P2 9, 10, 12 |
 | E | DSP quality and cost: aliasing in the top octaves, voices in SIMD groups of four, the delay network against MSVC (bounded effort) | M13 to M15 | P2 6, 7, 13 |
@@ -75,23 +76,26 @@ They are not open to reinterpretation.
 | Running unfocused | Unity must be configured to run properly when it is not focused, before anything else is measured, to avoid false results |
 | Late events after stalls (P2 5) | **At most three thirty-minute runs** in the whole phase. Try to find the cause, but do not over-invest. Record the state of each run and its late events |
 | Phone layout | The owner's Android screen is small. The keys take up all the space, with a small band at the top showing the important information and a button that opens the full settings in a tabbed interface |
+| Keys on the phone | Not necessarily a whole number of octaves: as many keys as fit without them becoming too small to touch conveniently |
+| Android | Mostly a development aid, for testing multitouch without a multitouch screen. MIDI is not expected on it. Where an issue appears only on Android, a shortcut may be taken (a feature left out, a test skipped there), **after confirming it with the owner** (§3, rule 10) |
 | Burst against MSVC on the delay network (P2 13) | Do not over-invest: look at why, and optimise reasonably |
 | Documents | Updating the documents, the Backlog included, is part of each milestone's work, not left to the end (§3, rule 9) |
 
 ### 2.2 Proposed by the planner; to be confirmed by the owner
 
-These are the defaults the plan is written with. The owner has not seen
-them. If the owner changes one, correct this table and the sections it
+These are the defaults the plan is written with. On 2026-12-14 the
+owner changed D3's key count (now in §2.1) and limited D6 to the
+desktop; the rest are not confirmed. If the owner changes one, correct this table and the sections it
 points to, and note the change in the log.
 
 | # | Question | Default | Where |
 | --- | --- | --- | --- |
 | D1 | How the phone layout is chosen | Automatically, by the screen's physical size: the compact layout when the shorter side is under 9 cm; a field on the scene's component forces Full or Compact. One scene, `SynthPlay`, for every device | §5.3 |
 | D2 | What the band shows | Settings button; previous, patch name (with ` *` when modified), next; octave down, the range shown (for example `C3-B4`), octave up; the eight voice lamps; a level meter; a status mark that turns amber when events have been late since the last look and shows the buffer size | §5.3 |
-| D3 | Keyboard on the phone | Two octaves visible, from C3; octave buttons in the band. No pitch or modulation wheel on the play view: a sideways drag already bends a note (Touch Lead), and the mod wheel is in the Modulation tab | §5.3 |
+| D3 | Keyboard on the phone | The smallest convenient key: white keys at least 9 mm wide (the key count follows from it, §2.1). The range starts at C3 and the octave buttons in the band move it by 12 semitones. No pitch or modulation wheel on the play view: a sideways drag already bends a note (Touch Lead), and the mod wheel is in the Modulation tab | §5.3 |
 | D4 | The settings tabs | Oscillators; Filter; Envelopes; LFO and voice (LFO, glide, master gain, unison); Effects; Modulation (slots, macros, LFO 2, the mod wheel); Patches (save, save as, revert, init); Status (audio configuration, late events, block cost, a button that runs the measurement of M6) | §5.3 |
 | D5 | The direct queue | Built beside the pipe, with a switch on the generator for comparison. The default path is chosen by measurement at M9; the pipe stays for this phase as a fallback | §5.4 |
-| D6 | MIDI input | Read on RtMidi's own callback thread, written straight to the direct queue; hot-plug checked every 2 s | §5.4 |
+| D6 | MIDI input | Read on RtMidi's own callback thread, written straight to the direct queue; hot-plug checked every 2 s. Desktop only: MIDI is not expected on Android (§2.1) | §5.4 |
 | D7 | The limiter | A peak limiter with instant attack and no look-ahead (no added latency), stereo-linked, ceiling -1 dBFS, release 100 ms, always on in the generator, not a patch parameter. The host's clamp stays behind it | §5.5 |
 | D8 | "Audio-rate destinations" (P2 14) | Read as: the modulation of `Pitch`, `Osc2Pitch` and `PulseWidth` is interpolated per sample across the 32-frame control block, so fast routes no longer step. `Cutoff` too if its cost is acceptable (M16). Audio-rate *sources* wait for the wavetable instrument | §5.7 |
 | D9 | The second source per slot | A scaling source per slot (`ModNScale`, default `None`, which scales by 1). No factory patch is changed: whether the patches route the mod wheel is the owner's check 3f | §5.7 |
@@ -169,6 +173,13 @@ Added for phase 3:
      for its old path and fix every reference.
    - This plan holds the plan, the log and the hand-over notes. Do not
      start a second file for the phase.
+10. **Android is a development aid** (owner, 2026-12-14): it is there to
+    test multitouch without a multitouch screen. Do no MIDI work and
+    run no MIDI checks on it. When an issue shows only on Android, a
+    shortcut is allowed (leave a feature out of the Android build, skip
+    a check there, a platform condition in code), but **propose it to
+    the owner and wait for their confirmation** before taking it. Record
+    each shortcut in the log and in `Backlog.md`.
 
 ## 4. Environment
 
@@ -182,7 +193,7 @@ As phase 2 §4, with these facts, checked on 2026-12-14 unless marked:
 | RtMidi | `jp.keijiro.rtmidi` 2.2.0. `MidiIn.MessageReceived` sets a callback that RtMidi calls on its own thread, through a static bridge marked `[MonoPInvokeCallback]`, so it works under IL2CPP (read from the package source). `MidiSynthInput` does not use it: it polls once per frame |
 | Native kernels | `SoundSynthesis/Native/build.bat` (MSVC and clang-cl from Visual Studio 2026 Community; the path is hard-coded). The DLLs are ignored by git; rebuild them before M15 |
 | Tests at the end of phase 2 | Core 297, MIDI 19, Probe 15, PlayTests 29, UI 50 (410) |
-| Android | Module installed with its SDK and `adb`. The owner's phone is not yet named; whether it is attached is checked with `adb devices` at M5 and M6 |
+| Android | A development aid for testing multitouch; no MIDI on it (owner, 2026-12-14). Module installed with its SDK and `adb`. The owner's phone (small screen) is not yet named; whether it is attached is checked with `adb devices` at M5 and M6 |
 | Machine | Intel i7-11800H, Windows 11. No `python`; `node` is available. Debug output lands in `SoundSynthesis/Logs/Editor.log` (or the `-logFile` of a headless Editor) with decimal commas |
 
 Known from phases 1 and 2:
@@ -266,7 +277,7 @@ has made trustworthy.
 flowchart TB
     subgraph Play["Play view (always shown)"]
         B["Band, about 9 mm:<br/>settings, previous patch, name, next patch,<br/>octave down, range, octave up,<br/>voice lamps, meter, status"]
-        K["Keyboard: two octaves,<br/>every remaining pixel"]
+        K["Keyboard: as many keys as fit,<br/>every remaining pixel"]
     end
     subgraph Settings["Settings (overlay, opened by the band's button)"]
         T["Tabs: Oscillators, Filter, Envelopes, LFO and voice,<br/>Effects, Modulation, Patches, Status"]
@@ -289,14 +300,24 @@ flowchart TB
   mode with a reference DPI and a fallback DPI **[memory]**; confirm on
   6000.7). Targets: band about 9 mm tall; every touch target in the
   overlay at least 9 mm; the keyboard at least 80 % of the screen's
-  height. With two octaves on a 6.5-inch phone a white key is about
-  10 mm wide.
+  height.
+- **As many keys as fit** (§2.1, D3). The number of white keys is the
+  keyboard's physical width divided by the minimum white key width
+  (9 mm), rounded down; the range need not be whole octaves and may end
+  on any white key. On a 6.5-inch phone in landscape (about 145 mm of
+  width) that is about 16 white keys, two octaves and a bit. The count
+  is worked out again when the screen size changes. This needs
+  `PianoKeyboard` to take a range that is not a whole number of
+  octaves (today it has `lowest-note` and `octaves`): a lowest note and
+  a number of white keys, with black keys drawn correctly at both ends.
+  The desktop panel keeps its four octaves.
 - **Choosing the layout** (D1). A component in `SynthPlay`, with a field
   Auto, Full or Compact. Auto uses `Screen.dpi` and the screen size: the
   shorter side under 9 cm gives Compact; an unknown DPI (0) gives Full.
   The Editor uses the field to test both. The Android APK is the same
   scene.
-- **The band** shows only what is needed while playing (D2). The status
+- **The band** shows only what is needed while playing (D2), including
+  the range (for example `C3-D5`). The status
   mark reads the generator's report: buffer size, and late events since
   the band last showed them.
 - **The overlay's tabs** (D4) use the built-in `TabView`, as the desktop
@@ -431,18 +452,20 @@ conditions (rule 8).
 - Record the starting state in §9: git commit, Editor state, whether an
   Android device is attached.
 
-**Docs:**
-- `Backlog.md`: remove P1 items 1 to 3 and P2 items 4 to 14 (their
-  context is in this plan); add as the first item of §3 a line naming
-  this plan as the phase in progress, with a link; keep the band
-  headings, with a line saying their items moved into phase 3; update
-  the contents list if a band is empty. Owner checks and decisions stay
-  as they are, except the decision table's rows that this plan settles
-  by default (§2.2): leave them, and add "proposed in phase 3, §2.2".
-- `Overview.md` §5: a row for phase 3, "In progress"; the sentence "no
-  phase is in progress" changed; §6 item 2 points to this plan.
-- `Design.md` header: "No phase is in progress" becomes a link to this
-  plan.
+**Docs:** the start-of-phase updates were made when this plan was
+written (2026-12-14); M0 checks that they still hold and fixes what has
+drifted:
+- `Backlog.md`: P1 items 1 to 3 and P2 items 4 to 14 removed (their
+  context is in this plan); the first item of §3 names this plan; the
+  P2 band says its items moved into phase 3; the decision on target
+  platforms records Android as a development aid; a decision row asks
+  the owner to confirm §2.2.
+- `Overview.md` §5: a row for phase 3, in progress; §6 items 1 and 2
+  point to this plan.
+- `Design.md`: the header links this plan; §2.12 and §13.2 record the
+  owner's Android decision; §13.5 lists the owner's decisions for
+  phase 3.
+- `Demos.md` §3: MIDI is not expected on Android.
 
 #### M1: an Editor that runs properly unfocused
 
@@ -578,6 +601,12 @@ Checks:
   starts under the open overlay;
 - the octave buttons move the range; notes held across an octave change
   keep their pitch;
+- `PianoKeyboard`'s model with a range that is not whole octaves (for
+  example 16 white keys from C, and 11 from F): the key under a point
+  for white and black keys at both ends, velocity, two pointers on one
+  key; the existing keyboard tests unchanged;
+- the key count: at each phone shape below, every white key is at least
+  9 mm wide and one more would be narrower;
 - the chooser picks Compact and Full at simulated DPIs and sizes on
   both sides of 9 cm;
 - layouts in the Editor, forced Compact, at 2400 x 1080, 2340 x 1080 and
@@ -589,7 +618,8 @@ Checks:
 - the desktop layouts (1920 x 1080, 1280 x 720) unchanged;
 - the APK builds. If a device is attached (`adb devices`), install it,
   start it, and read the log for the audio configuration and errors.
-  The agent does not judge feel or sound.
+  The agent does not judge feel or sound. An issue seen only on Android
+  follows rule 10: propose a shortcut and wait for the owner.
 
 **Hand-over note** (checkpoint, §8): how to install, what to try.
 
@@ -615,7 +645,8 @@ Run it, each for five minutes, in:
 4. a Windows development player of `SynthPlay` with `-soundMeasure 300`
    (if the Windows build support needed is missing, say so and ask the
    owner);
-5. the Android phone, if attached: install, start the measurement from
+5. optionally, the Android phone, if attached (it is a development aid,
+   so skip this without asking when no device is there): install, start the measurement from
    the command line through `adb shell am start` with the argument
    passed as an intent extra if Unity's player reads it **[memory]**,
    otherwise ask the owner to press the Status tab's button; read the
@@ -663,8 +694,10 @@ Checks:
 
 #### M8: MIDI on its own thread, and hot-plug
 
-§5.4 point 3, D6. Checks, with a fake port source standing in for
-RtMidi where a device would be needed:
+§5.4 point 3, D6. Desktop only: MIDI is not expected on Android
+(rule 10); if the MIDI component causes trouble in the Android build,
+propose leaving it out of that build. Checks, with a fake port source
+standing in for RtMidi where a device would be needed:
 - a MIDI note sent while the main thread sleeps 300 ms is on time;
 - keys light and knobs move for MIDI input, as before;
 - voice identifiers stay unique under notes from the MIDI thread and the
@@ -880,10 +913,11 @@ it to `Backlog.md` §1 (rule 9).
 
 | When | Check |
 | --- | --- |
-| M0 | Confirm or change the defaults D1 to D12 (§2.2) |
+| M0 | Confirm or change the defaults D1 to D12 (§2.2); D3 was rewritten from the owner's word on key count, its 9 mm minimum is still a default |
 | M1 | Any Windows setting the agent could not change (power throttling, power mode) |
-| M5 | Name the phone; install the APK; play the phone layout: the band's size and content, the keys (two octaves, size, velocity by height, several fingers, two on one key), the overlay and its tabs by touch, Save as with the on-screen keyboard. This covers most of the old check 3h |
-| M6 | On the phone, if it was not attached: run the measurement from the Status tab and send the result |
+| M5 | Name the phone; install the APK; play the phone layout: the band's size and content, the keys (how many fit, whether 9 mm is comfortable, velocity by height, several fingers, two on one key), the overlay and its tabs by touch, Save as with the on-screen keyboard. This covers most of the old check 3h |
+| M5 onwards | Confirm or refuse each Android-only shortcut the agent proposes (rule 10) |
+| M6 | Optional: on the phone, if it was not attached, run the measurement from the Status tab and send the result |
 | M8 | Plug a MIDI keyboard in while a scene plays; play it while the Editor is busy (for example while it compiles) |
 | M9 | Play from the on-screen keyboard and from MIDI: is the latency acceptable by feel? The loopback measurement (Backlog check 9), now with the new margin |
 | M10 | Listen to the limiter on a loud patch (delay and reverb at their largest) |
@@ -933,6 +967,12 @@ No milestone is started.
 
 State at hand-over (2026-12-14): phase 2 is finished and committed
 (`6e1c8ed`), and the XAS change `cc0e4f1` is the latest commit on `dev`.
-The working tree is clean. No Editor was checked for being open on
-`SoundSynthesis`. No Android device was checked for. The owner has not
-seen the defaults of §2.2.
+No Editor was checked for being open on `SoundSynthesis`. No Android
+device was checked for.
+
+2026-12-14, after the first draft: the owner set the phone keyboard to
+as many keys as fit at a convenient touch size (D3 rewritten), and
+Android to a development aid for multitouch with no MIDI, shortcuts for
+Android-only issues allowed after confirming with them (§2.1, rule 10).
+The start-of-phase document updates of M0 were made the same day. The
+other defaults of §2.2 are not yet confirmed.

@@ -7,8 +7,10 @@ phase 2 (finished 2026-12-13).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md). No phase is in progress; the plans
-and logs of phases 1 and 2 are in [Done](Done/).
+planned, the [Backlog](Backlog.md). Phase 3 is in progress (planned on
+2026-12-14, nothing built yet):
+[Phase3-LatencyRobustnessAndPhoneLayout.md](Phase3-LatencyRobustnessAndPhoneLayout.md).
+The plans and logs of phases 1 and 2 are in [Done](Done/).
 
 Sections 4 to 9 began as research written on 2026-12-11, before any code
 existed. They are kept because the decisions rest on them, and each now
@@ -614,7 +616,7 @@ they are, beside the slots.
   pitch depth. It now sets `ModWheel`, which does nothing until a slot
   routes it; vibrato from the wheel needs a slot from `Lfo1` with the
   wheel as its amount, which the table cannot express (no second source
-  per slot, [Backlog](Backlog.md)).
+  per slot; planned in [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md)).
 - **Touch Lead**, the sixth factory patch, routes `NoteX` to `Pitch`
   (0.5, so an octave's width of travel bends 12 semitones), `NoteY` to
   `Cutoff` (0.25, two octaves) and `ModWheel` to `Cutoff` (0.2).
@@ -637,9 +639,12 @@ left and right only; the application identifier
 so no control sits under a camera cut-out. The panel is the desktop
 panel: the same UXML, scaled as [§2.7](#27-the-panel) says, with every
 control driven by pointer events, so each touch is a pointer and two
-fingers on the keyboard are two note instances. RtMidi ships an Android
-library, and `MidiSynthInput` already carries on without MIDI if it
-fails. With no hardware keyboard, `KeyboardSynthInput` does nothing.
+fingers on the keyboard are two note instances. The build exists to
+test multitouch without a multitouch screen; MIDI is not expected on
+Android (owner, 2026-12-14, [§13.5](#135-taken-by-the-owner-on-2026-12-14-for-phase-3)).
+RtMidi ships an Android library, and `MidiSynthInput` carries on without
+MIDI if it fails. With no hardware keyboard, `KeyboardSynthInput` does
+nothing.
 
 **Not known:** whether the APK installs, starts and makes sound;
 whether the scriptable audio pipeline and the Enhanced foundation run
@@ -651,7 +656,10 @@ tracked. It has not been run on a device ([§11](#11-known-limitations)).
 So that nobody looks for them: audio-rate modulation, a second
 source per slot that scales the first, a limiter (the safety stage is a
 clamp), an `IAudioEffect` host, a root output host, wavetables, and any
-bridge to Control Signals. They are in the [Backlog](Backlog.md).
+bridge to Control Signals. The second source, smoother modulation of
+pitch and pulse width, and a limiter are planned in
+[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md); the rest are in
+the [Backlog](Backlog.md).
 
 ## 3. Findings
 
@@ -1745,8 +1753,9 @@ The rule set beforehand was to stay with Burst unless it was slower by
 more than a factor of 1.5. K3 fails it against MSVC. The owner accepted
 the result on 2026-12-12 and kept Burst: the kernel costs 0.12 % of a
 core, and against the compiler built on the same back end as Burst the
-gap is 1.11. Why MSVC does so much better on K3 was not investigated
-([Backlog](Backlog.md)).
+gap is 1.11. Why MSVC does so much better on K3 was not investigated;
+[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) (M15) is to look,
+with bounded effort.
 
 The C++ kernels are loaded with `LoadLibraryW` and called through Burst
 function pointers, because `[DllImport]` locks the DLL until the Editor
@@ -1852,8 +1861,9 @@ Measured by `UnisonTests` on 2026-12-13, same conditions as above.
 
 ## 11. Known limitations
 
-What the code does today. Work that would lift these is in the
-[Backlog](Backlog.md).
+What the code does today. Work that would lift most of these is planned
+in [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md); the rest is in
+the [Backlog](Backlog.md).
 
 - **Latency is above the target.** 22 to 39 ms from a key press to the
   engine, before the output path. The cause is the pipe: messages wait
@@ -1912,11 +1922,11 @@ What the code does today. Work that would lift these is in the
 | Audio drop-outs under frame load at small buffers | Unusable as an instrument | Measured in phase 1 at 256, 128 and 64: no missed blocks. Late events after main-thread stalls remain ([§11](#11-known-limitations)) |
 | 6000.7.0f1 is the first 6.7 release and the Enhanced audio foundation is new | Defects in the output layer or the effect API | Classic foundation is one setting away; the POCs need only generators |
 | GPL code leaks from an extension into the core | Core can no longer be distributed permissively | One-way assembly references checked by a test; origin recorded per file ([§6.1](#61-licence-position)) |
-| Main-thread jitter on live input | Loose timing | Fixed-latency scheduling, built; it costs 22 ms. A direct queue is in the [Backlog](Backlog.md) |
+| Main-thread jitter on live input | Loose timing | Fixed-latency scheduling, built; it costs 22 ms. A direct queue is planned in [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) |
 | Core code written too close to a GPL reference | Core forced to GPL | Core primitives are written from papers and permissive sources; record the source of every algorithm |
 | DSP quality takes longer than expected (aliasing, filter stability, reverb colour) | Slow progress per primitive | Tiers; measured targets; start from published designs |
 | Scope growth across the catalogue | No instrument finished | POC gates; an instrument is the unit of delivery, not a primitive |
-| Hearing safety during development (feedback paths, unstable filters) | Loud output in headphones or a headset | Hard output clamp and non-finite guard in every host from the first milestone, default master gain -12 dB; a limiter is in the [Backlog](Backlog.md) |
+| Hearing safety during development (feedback paths, unstable filters) | Loud output in headphones or a headset | Hard output clamp and non-finite guard in every host from the first milestone, default master gain -12 dB; a limiter is planned in [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) |
 
 ## 13. Decisions
 
@@ -1940,8 +1950,11 @@ What the code does today. Work that would lift these is in the
 1. **Target platforms and their order.** Windows desktop first is assumed;
    standalone VR second. On 2026-12-13 the owner installed the Android
    module and made Android the main track for testing multitouch, as no
-   touch-screen computer is available. An APK builds (phase 2, M15); the
-   device is not yet named.
+   touch-screen computer is available. An APK builds (phase 2, M15). On
+   2026-12-14 the owner settled Android's place: a development aid for
+   multitouch, not a target, with no MIDI
+   ([§13.5](#135-taken-by-the-owner-on-2026-12-14-for-phase-3)). Still
+   open: desktop against VR, and which phone.
 2. **MIDI package.** `jp.keijiro.rtmidi` is in use since phase 1, M11
    ([§7.8](#78-midi-input)); it works with no device attached. Playing
    from a real device is still an owner check, and the owner may prefer
@@ -1986,7 +1999,7 @@ rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynt
 | The caller chooses voice identifiers | `NoteOn` answers at once, with no round trip to the audio thread | Identifiers assigned by the engine |
 | A 32-frame control block, with invariance to the host's block size as the central test | Host blocks of 37, 64, 256 and 1024 give identical output | |
 | An approximation of `tanh` in the ladder (error 3.9e-8) | With `math.tanh` the ladder ran at 16 times real time | `math.tanh` |
-| Two-point PolyBLEP, and PolyBLAMP for the triangle | Enough up to note 72; more was out of scope for phase 1 | minBLEP, oversampling (now in the [Backlog](Backlog.md)) |
+| Two-point PolyBLEP, and PolyBLAMP for the triangle | Enough up to note 72; more was out of scope for phase 1 | minBLEP, oversampling (now planned in [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md)) |
 | The ADSR re-aims its decay when the sustain level changes | Otherwise the level jumps when sustain begins | |
 | RtMidi (`jp.keijiro.rtmidi` 2.2.0), polled once per frame | MIT, no dependencies, resolves on 6.7 | Minis 1.3.2, which depends on `com.unity.mathematics` and an older Burst |
 | CC 7 cannot raise the master gain above -12 dB; disabling an input sends a note-off per note it started | The hearing-safety rule; notes from other inputs keep sounding | Full-scale CC 7; all notes off on disable |
@@ -2018,6 +2031,23 @@ rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynt
 | The Android player is landscape only and stays inside the safe area | The panel is laid out for landscape; a cut-out would hide controls | Portrait; drawing under cut-outs |
 | The Android build is a menu item that restores the active target | The owner can rebuild; the Editor stays on the desktop target, where tests and the probe DLLs run | Leaving the project switched to Android; build profiles |
 | The probe reads `MXCSR` only behind `IsSse2Supported` | Burst needs SSE2 for that read and refused the ARM64 build with the weaker `IsSseSupported` guard | Excluding the probe assembly from players |
+
+### 13.5 Taken by the owner on 2026-12-14, for phase 3
+
+Recorded in full in the
+[phase 3 plan](Phase3-LatencyRobustnessAndPhoneLayout.md), §2.1. Its
+§2.2 lists the planner's defaults, which the owner has not yet
+confirmed. In short:
+
+| Question | Decision |
+| --- | --- |
+| Phase 3 scope | Every item of Backlog band P2 (latency, late events, aliasing, voice cost, measurements outside the headless Editor, a limiter, a spare voice slot, MIDI hot-plug, notes across a reset, the delay network against MSVC, a second source per slot), scene builders, scene tests, and a phone layout |
+| Running unfocused | Unity is configured to run properly when not focused before anything is measured |
+| Late events after stalls | At most three thirty-minute runs; find the cause without over-investing; record each run's state and late events |
+| Phone layout | The keys take all the space; a small band on top shows the important information; a button opens every setting in tabs. As many keys as fit without being too small to touch conveniently, not necessarily whole octaves |
+| Android | A development aid for testing multitouch without a multitouch screen. MIDI is not expected on it. Issues found only on Android may be worked around, after the owner confirms the shortcut |
+| Burst against MSVC on the delay network | Look at why and optimise reasonably, without over-investing |
+| Documents | Updated, the Backlog included, in each milestone of the phase |
 
 ## 14. Sources
 

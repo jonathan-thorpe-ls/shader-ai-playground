@@ -71,7 +71,8 @@ Status values: **Current** (works and shows the present state),
 **None of these scenes can be rebuilt from the repository.** They were
 made by scripts run from a scratch folder, which was not kept; there is
 no builder or menu item. A change that breaks a scene has to be repaired
-by hand. Committing builders is in the [Backlog](Backlog.md).
+by hand. Builders are planned in
+[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) (M2).
 
 ## 3. SynthPlay
 
@@ -180,8 +181,10 @@ lists of the Modulation page and the Save as text field by touch.
 
 **Needs.** An ARM64 device with Android 8.0 (API 26) or later, held in
 landscape. A tablet suits the layout: on a phone a knob is about 3 mm
-across. A USB MIDI keyboard may work (RtMidi has an Android library);
-not tried.
+across (a phone layout is planned in
+[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md)). MIDI is not
+expected on Android: the build is a development aid for testing
+multitouch (owner, 2026-12-14).
 
 ## 4. SynthWorldSpace
 
@@ -279,7 +282,8 @@ describe ("commands that worked").
 
 **No test opens any of these scenes.** The tests cover the code the
 scenes use; whether a scene still loads, lays out and plays is checked
-by opening it. Scene tests are in the [Backlog](Backlog.md).
+by opening it. Scene tests are planned in
+[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) (M3).
 
 ## 10. Keeping this page current
 
