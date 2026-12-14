@@ -363,7 +363,7 @@ namespace Sonosthesia.Xas
     }
 
     /// <summary>
-    /// A filtered subset of an event stream, sorted by start. Built once per
+    /// The records of an event stream that pass a filter, sorted by start. Built once per
     /// distinct filter. Queries take and return positions in the view; use
     /// <see cref="Record"/> for the record in the stream.
     /// </summary>

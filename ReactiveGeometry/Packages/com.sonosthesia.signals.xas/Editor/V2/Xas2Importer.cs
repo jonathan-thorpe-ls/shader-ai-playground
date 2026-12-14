@@ -15,7 +15,7 @@ namespace Sonosthesia.Signals.Xas.Editor
     /// <see cref="XasAnalysisAsset"/>, as before.
     /// </para>
     /// </summary>
-    [ScriptedImporter(2, "xas")]
+    [ScriptedImporter(3, "xas")]
     public sealed class Xas2Importer : ScriptedImporter
     {
         [SerializeField, Tooltip("What clips of this file draw in the Timeline window.")]

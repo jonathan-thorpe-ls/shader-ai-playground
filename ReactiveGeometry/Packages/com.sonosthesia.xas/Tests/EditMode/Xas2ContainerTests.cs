@@ -92,6 +92,16 @@ namespace Sonosthesia.Xas.Tests
             Xas2File file = Xas2File.Open(data);
             Assert.That(file.Catalogue.AnalysisHop, Is.EqualTo(0));
             Assert.That(file.Catalogue.StreamCount, Is.EqualTo(46));
+
+            // A top-level 'subset' object (written by the pipeline's subset
+            // command, since removed) is one more unknown property: the first
+            // "source" of the descriptor is the top-level source object.
+            data = Xas2Fixture.Bytes();
+            ReplaceInDescriptor(data, "\"source\"", "\"subset\"");
+            file = Xas2File.Open(data);
+            Assert.DoesNotThrow(file.Validate);
+            Assert.That(file.Catalogue.SourceFile, Is.Empty);
+            Assert.That(file.Catalogue.StreamCount, Is.EqualTo(46));
         }
 
         [Test]

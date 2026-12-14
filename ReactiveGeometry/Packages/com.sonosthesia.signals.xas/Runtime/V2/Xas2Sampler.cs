@@ -129,7 +129,7 @@ namespace Sonosthesia.Signals.Xas
                 if (!file.TryGetComponent(signal, out sampler._component))
                     return Fail(out problem, catalogue.TryGetEvents(signal, out _)
                         ? $"'{signal}' is an event stream, not a continuous signal: use an event request."
-                        : Absent(catalogue, signal, "continuous signal"));
+                        : Absent(signal, "continuous signal"));
                 Xas2Component component = sampler._component;
                 sampler._mode = request.Mode;
                 sampler._element = request.Element;
@@ -141,7 +141,7 @@ namespace Sonosthesia.Signals.Xas
                     if (request.Element >= component.Dimension)
                         return Fail(out problem, $"'{signal}' has {component.Dimension} elements; element {request.Element} does not exist.");
                     if (request.Width.IsMusical && file.GetPosition(request.Width.Unit) == null)
-                        return Fail(out problem, MissingUnit(catalogue, request.Width.Unit));
+                        return Fail(out problem, MissingUnit(request.Width.Unit));
                     var spec = new Xas2WindowSpec
                     {
                         Width = Scaled(request.Width, range.Speed),
@@ -188,7 +188,7 @@ namespace Sonosthesia.Signals.Xas
                 {
                     sampler._offsetPosition = file.GetPosition(request.Offset.Unit);
                     if (sampler._offsetPosition == null)
-                        return Fail(out problem, MissingUnit(catalogue, request.Offset.Unit));
+                        return Fail(out problem, MissingUnit(request.Offset.Unit));
                     sampler._offsetAmount = request.Offset.Amount;
                     sampler._offsetBack = request.OffsetBack;
                 }
@@ -203,7 +203,7 @@ namespace Sonosthesia.Signals.Xas
             if (!file.TryGetEvents(signal, out Xas2Events events))
                 return Fail(out problem, catalogue.TryGetComponent(signal, out _)
                     ? $"'{signal}' is a continuous signal, not an event stream: use a value request."
-                    : Absent(catalogue, signal, "event stream"));
+                    : Absent(signal, "event stream"));
             if (valueType != ControlValueType.Float)
                 return Fail(out problem, $"'{Xas2Request.NameOf(request.Op)}' of '{signal}' is a Float; the input is {ControlValueTypes.NameOf(valueType)}.");
             Xas2EventStreamInfo info = events.Info;
@@ -222,7 +222,7 @@ namespace Sonosthesia.Signals.Xas
                 view.IsSegments ? view.CountBefore(range.End) : view.CountAtOrBefore(range.End));
 
             if (request.Unit != Xas2Unit.Seconds && file.GetPosition(request.Unit) == null)
-                return Fail(out problem, MissingUnit(catalogue, request.Unit));
+                return Fail(out problem, MissingUnit(request.Unit));
             if (!TryAttribute(info, request.Attribute, out sampler._attribute))
                 return Fail(out problem, $"'{signal}' has no attribute '{request.Attribute}' (it has: {Listed(info.Attributes)}).");
             if (request.HasLabelMap && sampler._attribute == AttributeLabel)
@@ -237,7 +237,7 @@ namespace Sonosthesia.Signals.Xas
                     if (request.Op == Xas2RequestOp.Approach)
                     {
                         if (!Supported(file, request.Length, request.Release, default, default, out Xas2Unit missing))
-                            return Fail(out problem, MissingUnit(catalogue, missing));
+                            return Fail(out problem, MissingUnit(missing));
                         spec = Xas2EnvelopeSpec.Approach(Scaled(request.Length, range.Speed), request.Curve,
                             Scaled(request.Release, range.Speed), request.ReleaseCurve);
                     }
@@ -245,7 +245,7 @@ namespace Sonosthesia.Signals.Xas
                     {
                         if (!Supported(file, request.Attack, request.Hold, request.Decay,
                                 request.LeadIsAttack ? default : request.Lead, out Xas2Unit missing))
-                            return Fail(out problem, MissingUnit(catalogue, missing));
+                            return Fail(out problem, MissingUnit(missing));
                         spec = Xas2EnvelopeSpec.Default;
                         spec.Attack = Scaled(request.Attack, range.Speed);
                         spec.Hold = Scaled(request.Hold, range.Speed);
@@ -273,18 +273,18 @@ namespace Sonosthesia.Signals.Xas
                 }
                 case Xas2RequestOp.Rate:
                     if (request.Width.IsMusical && file.GetPosition(request.Width.Unit) == null)
-                        return Fail(out problem, MissingUnit(catalogue, request.Width.Unit));
+                        return Fail(out problem, MissingUnit(request.Width.Unit));
                     sampler._rateWidth = Scaled(request.Width, range.Speed);
                     break;
                 case Xas2RequestOp.Trigger:
                     if (request.Lead.IsMusical && file.GetPosition(request.Lead.Unit) == null)
-                        return Fail(out problem, MissingUnit(catalogue, request.Lead.Unit));
+                        return Fail(out problem, MissingUnit(request.Lead.Unit));
                     sampler.BuildFireTimes(request);
                     break;
                 case Xas2RequestOp.Glide:
                 {
                     if (request.Length.IsMusical && file.GetPosition(request.Length.Unit) == null)
-                        return Fail(out problem, MissingUnit(catalogue, request.Length.Unit));
+                        return Fail(out problem, MissingUnit(request.Length.Unit));
                     var values = new float[sampler._high - sampler._low];
                     for (int index = 0; index < values.Length; index++)
                         values[index] = sampler.AttributeOf(sampler._low + index);
@@ -318,20 +318,11 @@ namespace Sonosthesia.Signals.Xas
             return null;
         }
 
-        private static string MissingUnit(Xas2Catalogue catalogue, Xas2Unit unit) => catalogue.IsSubset
-            ? $"'{Xas2Catalogue.PositionName(unit)}' is not in this subset ({SubsetText(catalogue)}), so durations and distances in {Xas2Duration.UnitName(unit)}s are not available. Write the selection again, or make the subset with musical time."
-            : $"the file has no '{Xas2Catalogue.PositionName(unit)}' signal, so durations and distances in {Xas2Duration.UnitName(unit)}s are not available.";
+        private static string MissingUnit(Xas2Unit unit) =>
+            $"the file has no '{Xas2Catalogue.PositionName(unit)}' signal, so durations and distances in {Xas2Duration.UnitName(unit)}s are not available.";
 
-        /// <summary>
-        /// Why a file has no signal of a name. A subset may have left out a
-        /// signal its full analysis has, which a new selection fixes; a full
-        /// analysis that lacks it never had it.
-        /// </summary>
-        private static string Absent(Xas2Catalogue catalogue, string signal, string kind) => catalogue.IsSubset
-            ? $"'{signal}' is not in this subset ({SubsetText(catalogue)}). Write the selection again and make the subset from the full analysis."
-            : $"the file has no {kind} '{signal}'.";
-
-        private static string SubsetText(Xas2Catalogue catalogue) => catalogue.Subset.Summary(catalogue.SignalCount);
+        /// <summary>Why a file has no signal of a name.</summary>
+        private static string Absent(string signal, string kind) => $"the file has no {kind} '{signal}'.";
 
         private static string Listed(string[] names) => names.Length == 0 ? "none" : string.Join(", ", names);
 

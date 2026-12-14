@@ -17,9 +17,6 @@ namespace Sonosthesia.Signals.Xas.Editor
     {
         public const string SummaryName = "xas2-clip-summary";
         public const string RowClass = "xas2-clip-request";
-        public const string WriteSelectionName = "xas2-clip-write-selection";
-
-        private Button _writeSelection;
         private Label _summary;
         private VisualElement _rows;
         private HelpBox _error;
@@ -42,15 +39,6 @@ namespace Sonosthesia.Signals.Xas.Editor
             foldout.Add(_rows);
             var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row } };
             buttons.Add(new Button(Refresh) { text = "Refresh", tooltip = "Match the graph's requests against the file again." });
-            _writeSelection = new Button(WriteSelection)
-            {
-                name = WriteSelectionName,
-                text = "Write selection...",
-                tooltip = "This file is a subset that lacks signals the graph asks for. Write the selection of every " +
-                          "signal the graphs of this Timeline ask for, then make the subset again from the full analysis.",
-                style = { display = DisplayStyle.None }
-            };
-            buttons.Add(_writeSelection);
             foldout.Add(buttons);
             root.Add(foldout);
 
@@ -72,22 +60,7 @@ namespace Sonosthesia.Signals.Xas.Editor
                 clip, TimelineEditor.inspectedAsset, TimelineEditor.inspectedDirector, out string summary);
             _summary.text = summary;
             Fill(_rows, rows);
-            _writeSelection.style.display = OffersSelection(clip.Analysis, rows) ? DisplayStyle.Flex : DisplayStyle.None;
         }
-
-        /// <summary>True when the clip's file is a subset that cannot answer a request: a new selection may fix it.</summary>
-        public static bool OffersSelection(Xas2Analysis analysis, List<Xas2ClipReportRow> rows)
-        {
-            if (analysis == null || !analysis.IsValid || !analysis.IsSubset)
-                return false;
-            foreach (Xas2ClipReportRow row in rows)
-                if (!row.Resolved)
-                    return true;
-            return false;
-        }
-
-        private void WriteSelection() =>
-            Xas2SelectionWriter.Write(TimelineEditor.inspectedAsset, TimelineEditor.inspectedDirector);
 
         /// <summary>One row per request: a mark, the request and the reason when the file cannot answer.</summary>
         public static void Fill(VisualElement parent, List<Xas2ClipReportRow> rows)

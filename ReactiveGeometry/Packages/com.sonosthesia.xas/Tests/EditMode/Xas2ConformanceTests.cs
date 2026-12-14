@@ -305,10 +305,8 @@ namespace Sonosthesia.Xas.Tests
         public void Full_ComputedResponses_EqualTheBakedStreams()
         {
             Xas2File file = Xas2Fixture.File_;
-            var skipped = new List<string>();
             var operations = new HashSet<string>();
-            int checkedStreams = CheckBakedResponses(file, skipped, operations);
-            Assert.That(skipped, Is.Empty, "a full analysis has the sources of every recipe");
+            int checkedStreams = CheckBakedResponses(file, operations);
             Assert.That(checkedStreams, Is.EqualTo(file.Catalogue.Baked.Length));
             Assert.That(checkedStreams, Is.EqualTo(28));
             Assert.That(operations, Is.EquivalentTo(new[]
@@ -317,12 +315,10 @@ namespace Sonosthesia.Xas.Tests
 
         /// <summary>
         /// Recomputes every baked response of a file from its recipe and
-        /// compares it with the stored stream. A response whose recipe names a
-        /// signal the file does not hold (a subset may keep a response without
-        /// its sources) is not recomputed: its name goes to
-        /// <paramref name="skipped"/>. Returns the number checked.
+        /// compares it with the stored stream. Every signal a recipe names must
+        /// be in the file. Returns the number checked.
         /// </summary>
-        internal static int CheckBakedResponses(Xas2File file, List<string> skipped, HashSet<string> operations)
+        private static int CheckBakedResponses(Xas2File file, HashSet<string> operations)
         {
             int checkedStreams = 0;
             foreach (Xas2ComponentInfo info in file.Catalogue.Components)
@@ -334,12 +330,9 @@ namespace Sonosthesia.Xas.Tests
                 var sources = new List<string>();
                 Xas2Fixture.RecipeSignals(info.Recipe, sources);
                 Assert.That(sources, Is.Not.Empty, $"{info.Name}: the recipe names no signal; recipe {info.Recipe}");
-                if (!sources.TrueForAll(name =>
-                        file.Catalogue.TryGetComponent(name, out _) || file.Catalogue.TryGetEvents(name, out _)))
-                {
-                    skipped.Add(info.Name);
-                    continue;
-                }
+                foreach (string name in sources)
+                    Assert.That(file.Catalogue.TryGetComponent(name, out _) || file.Catalogue.TryGetEvents(name, out _),
+                        Is.True, $"{info.Name}: the file has no '{name}', which the recipe names");
                 Xas2Component stored = file.GetComponent(info.Name);
                 Func<double, double> computed = Recipe(file, info.Recipe, out double sourceError);
                 operations.Add(info.Recipe["op"].AsString(string.Empty));

@@ -12,7 +12,11 @@ All paths are under `ReactiveGeometry/`. All menus are under
 **Status of this page:** 23 scenes, none obsolete. Last full test run
 on record: 2026-12-12, after Phase 10
 ([log](Done/Phase10-SignalLanesAndShowcaseScene.md), §16.5). The scenes
-were not run again when this page was written on 2026-12-13.
+were not run again when this page was written on 2026-12-13. On
+2026-12-14, after subsets were removed, the scene tests ran in the
+Editor with the demo track imported: 51 passed and 16 were ignored (the
+Phase 10 baseline checks, for want of a baseline). The scenes were not
+rebuilt.
 
 ## Contents
 
@@ -269,8 +273,7 @@ The section colour here is built from seven nodes (XAS Segment Value,
 Next Value and a Select over colour constants). XAS Glide, added in
 Phase 9, does the same in one node: see *0 Fixture Showcase* and *1
 Structure* for the present way. The scene is kept because its tests are
-the exactness tests of the requests it uses, and because Phase 8's
-selection round trip runs on it.
+the exactness tests of the requests it uses.
 
 ## 8. How the scenes are laid out
 

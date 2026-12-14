@@ -709,7 +709,7 @@ namespace Sonosthesia.Signals.Xas.Tests
         }
 
         [Test]
-        public void ClipReportAndSelection_ListEveryLane()
+        public void ClipReport_ListsEveryLane()
         {
             Xas2Analysis analysis = Xas2Rig.FixtureAnalysis();
             _objects.Add(analysis);
@@ -722,10 +722,6 @@ namespace Sonosthesia.Signals.Xas.Tests
             List<Xas2ClipReportRow> rows = Xas2ClipReport.Build(analysis, graph, "xas");
             Assert.That(rows.Count, Is.EqualTo(5), "one row per lane");
             Assert.That(rows.Select(row => row.Request), Has.Member("xas:drums.hits;label=hat;op=since"));
-
-            var names = new List<string>();
-            Xas2SelectionWriter.AddGraph(graph, "xas", names);
-            Assert.That(names, Is.SupersetOf(new[] { "mix.loudness", "director.tension", "drums.hits" }));
         }
 
         // ---- shared curves ----------------------------------------------------------

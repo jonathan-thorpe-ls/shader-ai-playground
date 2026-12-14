@@ -96,9 +96,7 @@ namespace Sonosthesia.Signals.Xas
             {
                 problem = catalogue.TryGetComponent(stream, out _)
                     ? $"'{stream}' is a continuous signal, not an event stream: text reads the records of an event stream."
-                    : catalogue.IsSubset
-                        ? $"'{stream}' is not in this subset ({catalogue.Subset.Summary(catalogue.SignalCount)})."
-                        : $"the file has no event stream '{stream}'.";
+                    : $"the file has no event stream '{stream}'.";
                 return null;
             }
             Xas2EventStreamInfo info = events.Info;

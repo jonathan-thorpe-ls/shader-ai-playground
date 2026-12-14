@@ -47,37 +47,6 @@ namespace Sonosthesia.Xas.Tests
             _expected ??= Xas2JsonValue.Parse(
                 File.ReadAllText(Path.GetFullPath(Path.Combine(Folder, ExpectedName)), Encoding.UTF8));
 
-        // ---- the export group: a subset of the conformance file (pipeline fixtures/export) ----
-
-        public const string SubsetFolder = Folder + "/export";
-        public const string SubsetName = "subset.xas";
-        public const string SubsetExpectedName = "export.expected.json";
-        public const string SelectionName = "selection.xsel.json";
-
-        private static Xas2File _subset;
-        private static Xas2JsonValue _subsetExpected;
-
-        public static string SubsetPath => Path.GetFullPath(Path.Combine(SubsetFolder, SubsetName));
-
-        /// <summary>The subset, opened once with every checksum verified.</summary>
-        public static Xas2File Subset
-        {
-            get
-            {
-                if (_subset == null)
-                {
-                    _subset = Xas2File.Open(File.ReadAllBytes(SubsetPath));
-                    _subset.Validate();
-                }
-                return _subset;
-            }
-        }
-
-        /// <summary>What the pipeline recorded about the subset it wrote.</summary>
-        public static Xas2JsonValue SubsetExpected =>
-            _subsetExpected ??= Xas2JsonValue.Parse(
-                File.ReadAllText(Path.GetFullPath(Path.Combine(SubsetFolder, SubsetExpectedName)), Encoding.UTF8));
-
         /// <summary>
         /// The names of the signals a baked recipe is computed from:
         /// 'source', the operands 'a' and 'b' (names or nested recipes), and

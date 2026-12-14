@@ -12,6 +12,11 @@ reviewed it: reorder freely.
 Each item names where it came from. Sources are in [Done](Done/); "P7
 §20.7" means section 20.7 of the Phase 7 document.
 
+Numbers are not reused, because other documents cite them. The items
+that existed only for XAS subsets and selections were removed with that
+feature on 2026-12-14 (owner's decision), which left gaps: owner check
+5, items 3 and 13.
+
 ## Contents
 
 1. [Checks only the owner can make](#1-checks-only-the-owner-can-make)
@@ -34,8 +39,7 @@ state sits here, so they come first.
 | 1 | **Listen to the showcase.** Play it with sound and change views | The music carries through each change with no gap, click or restart. Tests only show that the director keeps playing and its time never goes back | P10 §16.6 |
 | 2 | **Use the showcase list with a mouse** | Picking a view works every time; the arrow keys do not also move the list's own selection when it has focus. One of three synthetic runs failed at the first click | P10 §16.1, §16.6 |
 | 3 | **Scrub a display scene by hand** (any of *1 Structure* to *8 Notes*) in Edit Mode | The text labels follow the playhead in the Scene and Game views. From the command line the Editor does not tick in the background, so this was never seen | P9 §17.1 (T1), P10 §16.6 |
-| 4 | **Look at the Inspectors**: XAS 2 analysis (signal list, subset line, selection foldout, *Write selection...*), XAS 2 clip (requests, preview), Control Curve clip and track, the target with a route group, the text components and the Phase 9 slots | Layout and wording. They were built from code and their fields read back; capturing an Inspector crashed the Editor (D3D12 fault), so none was seen | P6 §14.6, P7 §20.7, P8 §11.5, P9 §17.6, P10 §16.6 |
-| 5 | **Drive the *Write XAS Selection* dialogs** | The save panel and the replace confirmation. Only the function behind them is tested | P8 §11.5 |
+| 4 | **Look at the Inspectors**: XAS 2 analysis (signal list), XAS 2 clip (requests, preview), Control Curve clip and track, the target with a route group, the text components and the Phase 9 slots | Layout and wording. They were built from code and their fields read back; capturing an Inspector crashed the Editor (D3D12 fault), so none was seen | P6 §14.6, P7 §20.7, P9 §17.6, P10 §16.6 |
 | 6 | **Open generated graphs in the Graph Toolkit window** | Readable, no overlaps. Only *3 Harmony* and *7 Spectrum* were looked at | P9 §17.6, P10 §16.4 |
 | 7 | **Judge the track scenes by ear and eye** | That what moves matches the music. Tests check finite values and played equal to scrubbed, not that the values are musically right | P9 §17.6 |
 
@@ -47,13 +51,13 @@ confirmed by the owner, except where noted.
 | Phase | Decisions | Where |
 | --- | --- | --- |
 | 7 | Seven: lookahead computed by the source; `.xas` as an imported asset; version 1 untouched, then retired; both source responses and shaping nodes; no clip gain on version 2 clips; a request sees only its clip's range; whole-stream decoding | P7 §21 |
-| 8 | Four: Unity writes selections, not subsets; names with musical time at its default; a subset replaces the full file under the same name; the scope is the selected Timeline assets | P8 §10 |
 | 9 | Nine: real track out of git; Anubis as the default; text outside the graph; package dependencies on ugui and the physics modules; Unity-only requests; text may allocate on change; rest-value scaling; one shared Timeline; the *Previous Value* tooltip (acted on). Preset nodes were left out by the owner | P9 §16 |
 | 10 | Nine defaults: `{i}` as the placeholder; at most 64 lanes and no nesting; D0 out of the master scene; a player build is not a gate; a route group with empty *Lanes* takes every matching output; seeds differ per lane; directors do not play on awake; showcase code in `Assets/Showcase`; lists as text and ports only | P10 §15 |
 
 The owner did decide, on 2026-12-12, that arrays are lanes on wires,
 that route groups are included, and that the master scene owns the
-music.
+music. The four decisions of Phase 8 (P8 §10) are moot: on 2026-12-14
+the owner removed subsets and selections.
 
 ## 3. P1: next
 
@@ -61,9 +65,8 @@ Work that makes what exists trustworthy and usable on another machine.
 
 | # | Item | Why now | From |
 | --- | --- | --- | --- |
-| 1 | **A player build of the showcase.** The loading code has a player path (`SceneManager`, the scenes from *Add Showcase Scenes To Build Settings*) that has never run. Check build size, whether a `.xas` file is included twice (spike S4), and the size a subset saves | Nothing in the section has ever run outside the Editor | P7 §20.7, P10 §12, §16.6 |
-| 2 | **A committed subset of a demo track** (about 0.5 MB, no audio), so that the fifteen track scenes build and their tests run on any machine. It changes the rule that real tracks stay out of git: the owner's call | Today a clean clone can build one scene of sixteen, and a green test run there covers little | P9 §16 row 1 |
-| 3 | **Selections that include text.** *Write XAS Selection* reads the graphs only, so the streams that XAS Label Text and XAS Metadata Text read (`drums.patterns`, `beat.feel`, `harmony.key` in the Phase 9 scenes) are left out, and a subset made from the selection leaves those labels empty. Collect the text components' streams from the scenes too | A subset made today silently breaks labels; item 2 needs this | P9 §17.4 |
+| 1 | **A player build of the showcase.** The loading code has a player path (`SceneManager`, the scenes from *Add Showcase Scenes To Build Settings*) that has never run. Check build size and whether a `.xas` file is included twice (spike S4) | Nothing in the section has ever run outside the Editor | P7 §20.7, P10 §12, §16.6 |
+| 2 | **A committed analysis of a demo track** (the full `.xas`, no audio), so that the fifteen track scenes build and their tests run on any machine. Measure its size first: a track's analysis is 0.6 to 8 MB, and Anubis, the Phase 9 demo track, measured 4.72 MB (P8 §11.3). It changes the rule that real tracks stay out of git: the owner's call. A smaller synthetic or short track is the other way | Today a clean clone can build one scene of sixteen, and a green test run there covers little | P9 §16 row 1; was a committed subset of the track (about 0.5 MB) until subsets were removed on 2026-12-14 |
 | 4 | **Measure the performance budgets of Phase 5** (milestone M7, never done): per-evaluation CPU time (mean and 99th percentile), curve-track mixer cost per channel, compiled asset size, register, state and event bytes, at 120 Hz on the Phase 5 showcase and the Phase 2 scene; allocation over 1000 warmed frames with each source type, a trigger-heavy fixture with overflow and voice stealing, reset frames, and the curve mixer while scrubbing | The section claims real-time cost with only partial numbers (per-scene evaluation costs exist for Phase 9 and 10) | P5 §18, §19 |
 | 5 | **Measure sound against signals.** The directors use the DSP clock and play without resets, but the offset between what is heard and what the signals show was never measured | A reactive scene that is late by a frame or two looks wrong | P9 §17.1 (K3) |
 | 6 | **Import a second track** and build the scenes on it | Only Anubis was ever tried; the builders' handling of missing signals is untested on real data | P9 §17.6 |
@@ -80,7 +83,6 @@ Work that makes authoring quicker or removes a limit people will meet.
 | 10 | **Pre-roll for stateful nodes after a seek.** Delay and filters restart on a seek; a bounded replay before the seek time would warm them | Not specific to XAS. Envelopes of the source are already exact | P1 §10, P5 §22, P7 §19 |
 | 11 | **Retire XAS version 1**, by presenting version 1 files through the version 2 track | Removes a second track, mixer, preview and node set. The core scenes of Phases 1, 2, 4 and 5 use version 1 and would be rebuilt | P7 §21 row 3 |
 | 12 | **Timeline markers generated from sections and cues**, and aligning an XAS clip with its audio clip | | P1 §1, P7 §19 |
-| 13 | **Selections without opening scenes**, and a project-wide selection. Bindings live on directors in scenes, so *Write XAS Selection* skips a Timeline that no open scene plays | Wait until item 2 shows how the workflow is used | P8 §10 row 4, §11.2 |
 | 14 | **Showcase extras:** D0 in the list (by pausing the music while it shows), a cross-dissolve between views, thumbnails, a transport (pause, seek) in the panel | | P10 §12 |
 | 15 | **Faster change into *7 Spectrum*.** 1.07 s against a one-second target; the fades take 0.6 s of it | Every other change meets the target | P10 §16.4 |
 
@@ -112,7 +114,7 @@ Worth doing when something needs it.
 
 | Item | Note | From |
 | --- | --- | --- |
-| Write a subset in Unity, by hand or at import, and strip at build time to what the scenes of the build ask for | Needs a C# writer held to the pipeline's `fixtures/export/`. Wait until the manual workflow has been used | P8 §5 |
+| A test that stream ids with gaps and a continuous stream with fewer components read correctly | The reader allows both (a general rule of the format), but the only test of it used the subset fixture, deleted on 2026-12-14. Needs a fixture with such streams, ideally from the pipeline's `conformance` command | Subset removal, 2026-12-14 |
 | Decode long files in chunks | A bound stream is decoded whole on first use and kept. Matters for very long files only; the API hides the arrays so this can be swapped in | P7 §6.3, §19 |
 | A node created from a baked stream's recipe | | P7 §19 |
 | `glide`, `span` and `map.*` in the pipeline's specification, with conformance cases | Only if a second reader needs them | P9 §15, §16 row 5 |
@@ -182,7 +184,3 @@ waits on.
   owner's call (P7 §22).
 - **`sonosthesia-audio inspect -v` raised `KeyError: 'main'`** on the
   conformance fixture on 2026-12-11 (P9 §15). Not reported there yet.
-- The subset work and its fixture (`fixtures/export`) were uncommitted
-  when Phase 8 was written. They have since been committed in the
-  pipeline, and the copy here is identical; copy it again whenever
-  `conformance.xas` is regenerated.

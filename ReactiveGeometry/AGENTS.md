@@ -106,10 +106,7 @@ Notes:
 - **Explicit tests** (the skinning cost spike, `SkinningCostSpike`, which
   takes minutes, and the XAS version 2 cost measurements,
   `Xas2CostMeasurements`, which need a real track in `../../music` or in
-  the folder named by `XAS2_MEASUREMENT_FOLDER`; and the Phase 8 round
-  trip, `ControlSignalsPhase7SceneTests.Phase8_SelectionOfTheDemoMakesASubsetThatPlaysTheSame`,
-  which runs `sonosthesia-audio subset` from `SONOSTHESIA_AUDIO` or
-  `../../sonosthesia-audio-pipeline/.venv`) are only selected with
+  the folder named by `XAS2_MEASUREMENT_FOLDER`) are only selected with
   `--include-explicit true`.
 - **Files written while the Editor starts.** A script created during the
   Editor's first import can get a `.meta` and still be left out of
@@ -127,17 +124,17 @@ Notes:
 
 Test assemblies to run after Control Signals changes:
 
-| Assembly | Count (2026-12-12, after Phase 10) |
+| Assembly | Count (2026-12-12, after Phase 10; rows marked 2026-12-14 were run again after subsets were removed) |
 | --- | --- |
-| `Sonosthesia.Signals.Tests.EditMode` | 141 |
+| `Sonosthesia.Signals.Tests.EditMode` | 141 (2026-12-14: 141 passed) |
 | `Sonosthesia.Signals.Tests.Spikes` | 6 |
 | `Sonosthesia.Signals.Timeline.Tests.EditMode` | 11 |
 | `Sonosthesia.Signals.Timeline.Tests.Spikes` | 4 |
-| `Sonosthesia.Signals.Xas.Tests.EditMode` | 131, plus 2 explicit |
-| `Sonosthesia.Signals.Xas.Text.Tests.EditMode` | 6 |
+| `Sonosthesia.Signals.Xas.Tests.EditMode` | 120, plus 2 explicit (2026-12-14: 120 passed) |
+| `Sonosthesia.Signals.Xas.Text.Tests.EditMode` | 6 (2026-12-14: 6 passed) |
 | `Sonosthesia.Signals.Slots.Tests.EditMode` | 38 |
-| `Sonosthesia.Xas.Tests.EditMode` | 59 |
-| `Sonosthesia.ControlSignals.SceneTests` | 67, plus 2 explicit (the Phase 8 round trip, which needs the audio pipeline, and `Phase10BaselineTests.Write`). 15 of them are the Phase 9 real-track scenes, and 30 the Phase 10 hierarchy and baseline checks of those scenes, ignored without the demo track (the baseline checks also without `Temp/Phase10Baseline`) |
+| `Sonosthesia.Xas.Tests.EditMode` | 45 (2026-12-14: 45 passed) |
+| `Sonosthesia.ControlSignals.SceneTests` | 67, plus 1 explicit (`Phase10BaselineTests.Write`). 2026-12-14, with the demo track: 51 passed, 16 ignored (the Phase 10 baseline checks, no `Temp/Phase10Baseline`). 15 of them are the Phase 9 real-track scenes, and 30 the Phase 10 hierarchy and baseline checks of those scenes, ignored without the demo track (the baseline checks also without `Temp/Phase10Baseline`) |
 | `Sonosthesia.ControlSignals.PlayModeTests` (`--mode playmode --async-tests true`, about 5 minutes) | 19, plus 4 explicit (the Phase 10 spikes V1 to V4): the fixture test, the P1 test, one case per generated Phase 9 scene and the showcase test. Without the demo track, only the fixture test and D0 run. Each scene case writes its cost and a capture to `Temp/Phase9PlayMode`; the showcase test writes its timings and captures to `Temp/Phase10Showcase` |
 | `Sonosthesia.ProcGeo.Tests.EditMode` (regression) | 193, of which 14 branch-meshing tests fail as of 2026-12-08 (thresholds from the Phase 6 meshing work, unrelated to other areas). On 2026-12-12, 179 passed: 13 branch-meshing failures and `BranchPerformanceTests.Medium`. `BranchPerformanceTests.Small`, `.Medium` and `.Large` are wall-clock budgets and also fail when the Editor is slow (all three did on 2026-12-11: 177 passed) |
 | `Sonosthesia.ModelImporter.Tests.EditMode` | 87 |
@@ -272,10 +269,10 @@ Breaking any of these is a bug even if tests pass.
   them; regenerate both together. The Phase 7 demo builder copies the
   fixture into its folder, so rerun it afterwards. Real tracks are for
   local measurements only and are never committed.
-- **XAS subset fixture.** `Fixtures/export` (`subset.xas`,
-  `export.expected.json`, `selection.xsel.json`) is a copy of the
-  pipeline's `fixtures/export`, made from its `xas2/conformance.xas`.
-  Copy it again whenever `conformance.xas` is regenerated; never edit it.
+- **Full XAS files only.** Unity reads complete analyses. Subsets and
+  selections (`.xsel.json`, Phase 8) were removed on 2026-12-14 (owner's
+  decision; `../Docs/ControlSignals/Design.md` §18.7). The reader ignores a descriptor's
+  `subset` property like any unknown property.
 - **Phase 9 demo track.** D1 to D8 and P1 to P7 play a real track,
   imported with *Phase 9 > Import Demo Track (Anubis)* (from
   `XAS2_MEASUREMENT_FOLDER` or `../../music`) into

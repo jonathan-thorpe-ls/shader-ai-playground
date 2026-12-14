@@ -422,9 +422,8 @@ empty, is an error on the node.
 | Onsets per band | XAS Envelope | *Stream* `mix.onsets`, *Channel* `{i}`, *Lanes* `full, low, mid, high` |
 | Unrelated signals | XAS Value | *Signal* `{i}`, *Lanes* `harmony.majorness, harmony.tension` |
 
-Each lane is an ordinary request: the clip's *Requests* list, the
-reference-file warnings (which name the key) and *Save Selection* see
-every lane.
+Each lane is an ordinary request: the clip's *Requests* list and the
+reference-file warnings (which name the key) see every lane.
 
 **Durations** are text: seconds (`0.25`, `250 ms`, `2 s`) or musical
 lengths (`1/2 beat`, `4 bars`, `1 phrase`). A musical length follows the
@@ -566,37 +565,8 @@ leaves its input unavailable while that clip plays; the same line appears
 in the target's *Problems*. The list needs the Timeline window to show the
 Timeline that holds the clip.
 
-**Shipping a subset.** A full analysis holds about fifty streams and is
-0.6 to 8 MB for a track; a scene reads a handful. Ship a *subset*, a
-second `.xas` file with only the signals the graphs ask for:
-
-1. **Write the selection.** Open the scenes whose directors play the
-   Timelines, select the Timeline assets in the Project window and run
-   *Assets > Sonosthesia > Write XAS Selection...*. It reads every XAS 2
-   track of those Timelines and the graph of each target bound to it, and
-   writes a `.xsel.json` with the signal of every request and the position
-   signal of every musical unit a request uses (`beat.position` for
-   `unit=beat`). A track that no director in the open scenes binds, or a
-   target without a graph, is named in the Console and skipped; the file
-   is still written. The selection names no track, so one file serves
-   every song of a project.
-2. **Make the subset** with the audio pipeline:
-   `sonosthesia-audio subset Track.xas --selection piece.xsel.json`, or
-   with the export panel of a viewer. Musical time (bars, beats, pulses,
-   tempos, positions) is kept by default. Hand-made additions belong in a
-   second file or `--keep` beside `--selection`: writing the selection
-   again replaces the file.
-3. **Replace the file.** Keep the full analysis with the audio work,
-   outside `Assets/`, and copy the subset into the project under the name
-   the clips use. The asset reimports; clips keep their reference.
-
-The analysis Inspector of a subset has a *Subset* line (`17 of 60 signals
-of Track.xas`) and a *Selection of the subset* foldout with the patterns
-it was made with. A request for a signal the subset left out reads
-*'mix.peak' is not in this subset*, in the clip Inspector and in the
-target's *Problems*. The clip Inspector then offers **Write
-selection...** for the Timeline on view; make the subset again from the
-full analysis.
+Put the full analysis in the project: a track's file is 0.6 to 8 MB.
+Unity does not make or recognise smaller files with some of the signals.
 
 **On the Timeline**, a clip draws its sections as blocks coloured by
 repetition letter (A, B, A ...), bar lines when zoomed in far enough, and

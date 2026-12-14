@@ -174,7 +174,8 @@ the audio pipeline writes.
 
 ## 5. Where it stands
 
-Ten phases are finished. Their plans and logs are in [Done](Done/).
+Ten phases are finished. What Phase 8 added was removed again on
+2026-12-14. Their plans and logs are in [Done](Done/).
 
 | Phase | Finished | What it added |
 | --- | --- | --- |
@@ -186,7 +187,7 @@ Ten phases are finished. Their plans and logs are in [Done](Done/).
 | [5](Done/Phase5-TypedSignalGraphAndControlCurves.md) | 2026-12-06 | The present core: kind and value type on every port, the source contract, the Control Curve track, Control Inputs, deterministic time |
 | [6](Done/Phase6-AuthoringUsability.md) | 2026-12-07 | Channel authoring in the clip Inspector, XAS summaries and Timeline previews, automatic graph layout |
 | [7](Done/Phase7-XasV2ReaderAndTimeAwareSignals.md) | 2026-12-10 | A reader for XAS version 2, inputs that follow what the graph asks for, time-aware requests |
-| [8](Done/Phase8-XasSubsetFiles.md) | 2026-12-11 | Reading subset files, and writing the selection of what the graphs ask for |
+| [8](Done/Phase8-XasSubsetFiles.md) | 2026-12-11 | Reading subset files, and writing the selection of what the graphs ask for. **Removed on 2026-12-14** by the owner's decision: Unity reads full XAS files only |
 | [9](Done/Phase9-XasTextConsumersAndDemos.md) | 2026-12-11 | Text from files; slots for text, light, materials and physics; glide, span and label maps; sixteen demo scenes |
 | [10](Done/Phase10-SignalLanesAndShowcaseScene.md) | 2026-12-12 | Lanes, route groups, a hierarchy in the demo scenes, the showcase master scene |
 
@@ -210,7 +211,7 @@ Directions, roughly in order of how soon they matter:
    performance numbers. Most of the top of the backlog is of this kind.
 2. **Make authoring quicker.** Nodes shaped like the music (Drums, Stem,
    Structure, Harmony) with dropdowns in place of typed names, and demo
-   scenes that build on any machine from a committed subset of a track.
+   scenes that build on any machine from a committed track analysis.
 3. **Wider data.** A slot that takes every lane of an output as one
    buffer, then signals wider than 64 (a full spectrogram) as a buffer
    or a texture.

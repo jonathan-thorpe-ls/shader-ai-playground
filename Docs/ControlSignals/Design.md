@@ -1155,7 +1155,7 @@ dependency):
 | Type | Role |
 | --- | --- |
 | `Xas2File` | opens a byte array: header, descriptor and index, each validated, every structural problem an `InvalidDataException` that says what is wrong. A stream is decoded whole the first time one of its signals is asked for, and kept (`DecodedBytes`, `DecodedStreams`). `Probe` tells version 1, version 2 and other files apart |
-| `Xas2Catalogue` | what the descriptor declares: components, event streams, analysers, metadata, and for a subset what it was taken from (`Subset`). Parsed by the bundled `Xas2JsonValue`, which keeps free-form parts (`metadata`, `recipe`) intact |
+| `Xas2Catalogue` | what the descriptor declares: components, event streams, analysers, metadata. Descriptor properties it does not know are ignored. Parsed by the bundled `Xas2JsonValue`, which keeps free-form parts (`metadata`, `recipe`) intact |
 | `Xas2Component` | one continuous signal: `Sample`, `Normalise`, and for position signals `SamplePosition` and `TimeOf` |
 | `Xas2Events`, `Xas2EventView` | the records of a stream, and the records a filter (channels, labels, attribute minimums) keeps. One view per distinct filter, shared |
 | `Xas2Ops` | the operations of specification §6 as functions of a time: `Span` and `Seconds` (musical durations), `Distance`, `SegmentAt`, `Progress`, `SincePrevious`, `UntilNext`, `Rate`, and the curves `Rise` and `Fall` |
@@ -1169,6 +1169,14 @@ and an expected-values file, and the tests compare sampling, events,
 proximity, windows and durations with them. Every `baked.*` stream of the
 fixture is recomputed from its recipe and compared with the stored stream.
 
+Streams are found by id through `StreamSlots`, never by position, so stream
+ids need not be consecutive; frames decode by the descriptor, so a
+continuous stream may declare any set of components. Unity reads full
+analyses only: it neither writes nor recognises subsets of a file (removed
+on 2026-12-14, §18.7). A descriptor's `subset` object, in a file written by
+the pipeline's former `subset` command, is ignored like any other unknown
+property.
+
 **Lanes** (Phase 10). Every XAS 2 node has a *Lanes* option. With a lane
 set, the node replaces `{i}` in each of its text options by each key before
 it builds the request, and every connected port carries one lane per key:
@@ -1178,31 +1186,6 @@ option, or `{i}` with no lane set, is a node error. `CollectWarnings`
 checks every lane against the reference file and names the key. XAS
 Elements has *Outputs* Ports or Lanes: as lanes it has one port, `Out`,
 with up to 64 elements keyed `0` .. `Count−1`.
-
-**Subsets** (Phase 8). A subset is an ordinary version 2 file with some
-signals of a full analysis (specification section 9). The reader needs
-nothing new: streams are found by id through `StreamSlots`, so gaps in ids
-are fine, and frames decode by the descriptor, so a stream that lost
-components reads at its new `frameSize`. `Xas2Catalogue.Subset`
-(`Xas2SubsetInfo`) holds the descriptor's `subset` object, null for a full
-analysis; `Xas2Analysis` copies it into its summary (`IsSubset`,
-`SubsetOf`, `SubsetSummary`). When the file is a subset, `Xas2Sampler`
-words an absent signal or position signal as *not in this subset*, which
-reaches the clip Inspector and `target.Problems` unchanged.
-
-Unity writes selections, not subsets: one writer, the pipeline's
-`subset.py`, held to its fixture. `Xas2Request.CollectSignals` names what a
-request needs (its signal, and `Xas2Catalogue.PositionName` of every
-musical unit in its parameters; metadata adds nothing).
-`Xas2SelectionWriter` (Editor) gathers those over the XAS 2 tracks of
-chosen Timelines, through the targets bound by the directors of the loaded
-scenes, and writes `{"format": "sonosthesia-xas-selection", "version": 1,
-"keep": [...], "note": ...}` with names in ordinal order and
-`musicalTime` left to its default. `Tests/EditMode/Fixtures/export` is a
-copy of the pipeline's `fixtures/export`; `Xas2SubsetTests` checks the
-container, the catalogue, identical values for every kept signal, failures
-for dropped ones, and recomputes a baked response only when its recipe's
-sources are in the file.
 
 **Requests** (`Xas2Request`). One class holds every request a graph can
 make, independent of any file. `ToName` writes the canonical name and
@@ -1776,9 +1759,16 @@ editor and chose a 16-channel `ParameterBank` animated by an
   expected values (387 cases), and every baked stream is recomputed from
   its recipe: one definition of each operation, checked both ways
   (P7 §14).
-- **Unity writes selections; the pipeline writes subsets.** One writer,
-  tested against one fixture. A subset takes the full file's place under
-  the same name, so clips keep their references (P8 §3).
+- **Unity reads full XAS files only** (owner's decision, 2026-12-14).
+  Phase 8 added subsets: the pipeline wrote a file with some signals of a
+  full analysis, Unity wrote the selection (`.xsel.json`) of what its
+  graphs asked for, read the `subset` descriptor property and worded
+  missing signals as *not in this subset* (P8 §3). A measured subset was
+  8.3 % of a track's size (P8 §11.3). The owner removed subsets and
+  selections, here and in the pipeline: more problems than they were
+  worth. The reader keeps the general rules they relied on (ids need not
+  be consecutive, any set of components per stream, unknown descriptor
+  properties ignored).
 - **Glide clamps its windows so that two never overlap**, which keeps
   the value a function of the time (P9 §4.1).
 - **Label maps exist because label indices differ per file**; the graph
@@ -1874,7 +1864,6 @@ machine, Editor.
 | XAS 2 decode of the widest stream | 9 to 27 ms (budget 30) | P7 §20.3 |
 | XAS 2 memory | 1.35 × the file with 32 requests bound, 2.0 × fully decoded | P7 §20.3 |
 | XAS 2 clip preview at 1200 px | 55 to 69 µs | P7 §20.3 |
-| Subset of a track | 8.3 % of the size (4.72 MB to 0.39 MB), load 70.2 to 5.8 ms | P8 §11.3 |
 | XAS 1 clip preview, dense peaks | about 0.26 ms (target 0.2) | P6 §14.3 |
 | `Evaluate`, Phase 9 display scenes | 0.027 to 0.121 ms (*8 Notes* highest), about 2 × spread between runs | P9 §17.4 |
 | `Evaluate`, Phase 9 physics scenes | 0.005 to 0.011 ms | P9 §17.4 |
