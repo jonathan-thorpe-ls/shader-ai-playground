@@ -71,6 +71,14 @@ namespace Sonosthesia.Sound.UI
             set => SetWithoutNotify(EnvelopeField.Release, value);
         }
 
+        /// <summary>Distance in px from a handle within which a press takes it (phase 3, M5).</summary>
+        [UxmlAttribute("handle-hit-radius")]
+        public float handleHitRadius
+        {
+            get => _model.HitRadius;
+            set => _model.HitRadius = Mathf.Max(1f, value);
+        }
+
         public EnvelopeGraph()
         {
             AddToClassList(UssClassName);

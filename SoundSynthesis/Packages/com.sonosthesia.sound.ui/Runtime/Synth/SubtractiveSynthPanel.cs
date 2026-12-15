@@ -2,18 +2,21 @@
 
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Sonosthesia.Sound.UI.Synth
 {
     /// <summary>
     /// Runtime synth panel (phase 2 plan §7.5): put it beside a <see cref="PanelRenderer"/> whose
-    /// visual tree is <c>SubtractiveSynthPanel.uxml</c>, or <c>SynthKeyboard.uxml</c> for a
-    /// keyboard on a panel of its own. Binds the parameter controls and the
-    /// monitors to <see cref="synth"/> (<see cref="SubtractiveSynthBinding"/>) and the keyboard
-    /// and wheels (<see cref="SynthKeyboardInput"/>), and every frame polls the monitors and
-    /// sends the expressions of dragged notes. The
-    /// bindings are made again after a live reload of the UXML.
+    /// visual tree is <c>SubtractiveSynthPanel.uxml</c>, <c>SubtractiveSynthCompact.uxml</c> (the
+    /// phone layout, phase 3 plan §5.3; <see cref="SynthLayoutChooser"/> picks between the two),
+    /// or <c>SynthKeyboard.uxml</c> for a keyboard on a panel of its own. Binds the parameter
+    /// controls and the monitors to <see cref="synth"/> (<see cref="SubtractiveSynthBinding"/>)
+    /// and the keyboard and wheels (<see cref="SynthKeyboardInput"/>), and every frame polls the
+    /// monitors and sends the expressions of dragged notes. The compact layout gets its band and
+    /// overlay from <see cref="SynthCompactLayout"/>; Android Back (Escape) closes the overlay.
+    /// The bindings are made again after a live reload of the UXML, or a change of layout.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class SubtractiveSynthPanel : MonoBehaviour
@@ -38,8 +41,11 @@ namespace Sonosthesia.Sound.UI.Synth
         SubtractiveSynthBinding _binding;
         SynthKeyboardInput _keyboard;
         SynthPresetBar _presetBar;
+        SynthCompactLayout _compact;
 
         public SubtractiveSynthBinding Binding => _binding;
+        /// <summary>The compact layout's driver, while the compact document is loaded.</summary>
+        public SynthCompactLayout Compact => _compact;
         /// <summary>The preset bar, when the synth has a <see cref="SynthPresets"/> and the layout a bar.</summary>
         public SynthPresetBar PresetBar => _presetBar;
         public SynthKeyboardInput KeyboardInput => _keyboard;
@@ -59,6 +65,8 @@ namespace Sonosthesia.Sound.UI.Synth
 
         void Unbind()
         {
+            _compact?.Dispose();
+            _compact = null;
             _presetBar?.Dispose();
             _presetBar = null;
             _binding?.Dispose();
@@ -71,12 +79,14 @@ namespace Sonosthesia.Sound.UI.Synth
         {
             Unbind();
             Root = root;
+            bool compact = root.Q(className: SynthCompactLayout.UssClassName) != null;
             VisualElement top = root.Q(className: PanelUssClassName) ?? root.Q(className: KeyboardPanelUssClassName);
             top?.AddToClassList(ScreenUssClassName);
             root.Q(className: PanelUssClassName)?.EnableInClassList(NoKeyboardUssClassName, !showKeyboard);
             if (synth == null) return;
             _binding = new SubtractiveSynthBinding(root, synth);
-            if (showKeyboard)
+            // The compact layout always has its keyboard: it is the phone's play view.
+            if (showKeyboard || compact)
             {
                 _keyboard = new SynthKeyboardInput(synth, root.Q<PianoKeyboard>("keyboard"), root.Q<Wheel>("pitchWheel"), root.Q<Wheel>("modWheel"))
                 {
@@ -93,12 +103,20 @@ namespace Sonosthesia.Sound.UI.Synth
                 root.Query(className: "synth-presets__row").ForEach(e => e.style.display = DisplayStyle.None);
                 root.Query(className: "synth-presets__step").ForEach(e => e.style.display = DisplayStyle.None);
             }
+            if (compact) _compact = new SynthCompactLayout(root, synth);
         }
 
         void Update()
         {
             _binding?.Poll(Time.unscaledDeltaTime);
             _keyboard?.Flush();
+            if (_compact != null)
+            {
+                _compact.Update();
+                // Android reports its Back button as the Escape key.
+                Keyboard keys = Keyboard.current;
+                if (keys != null && keys.escapeKey.wasPressedThisFrame) _compact.Back();
+            }
         }
     }
 }

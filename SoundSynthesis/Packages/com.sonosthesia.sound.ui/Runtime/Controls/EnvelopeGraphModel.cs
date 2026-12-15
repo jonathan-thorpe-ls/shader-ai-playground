@@ -71,6 +71,12 @@ namespace Sonosthesia.Sound.UI
         int _pointerId = -1;
         Vector2 _grabOffset;
 
+        /// <summary>
+        /// Distance from a handle within which a press takes it; <see cref="HandleHitRadius"/> by
+        /// default, larger on a phone (phase 3, M5: 17 units, a 9 mm target).
+        /// </summary>
+        public float HitRadius { get; set; } = HandleHitRadius;
+
         public EnvelopeGraphModel() => SetTimeScale(0f, 10f, null, null);
 
         public float Width { get; set; } = 320f;
@@ -144,11 +150,11 @@ namespace Sonosthesia.Sound.UI
             }
         }
 
-        /// <summary>The handle nearest a point within <see cref="HandleHitRadius"/>, or none.</summary>
+        /// <summary>The handle nearest a point within <see cref="HitRadius"/>, or none.</summary>
         public EnvelopeHandle HandleAt(Vector2 p)
         {
             EnvelopeHandle best = EnvelopeHandle.None;
-            float bestDistance = HandleHitRadius;
+            float bestDistance = HitRadius;
             foreach (EnvelopeHandle h in new[] { EnvelopeHandle.Attack, EnvelopeHandle.DecaySustain, EnvelopeHandle.Release })
             {
                 float d = Vector2.Distance(HandlePosition(h), p);

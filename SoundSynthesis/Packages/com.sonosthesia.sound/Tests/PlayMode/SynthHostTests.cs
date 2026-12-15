@@ -167,6 +167,10 @@ namespace Sonosthesia.Sound.PlayTests
                 s.captureBlocks = 4096;
                 s.captureMargins = 4096;
                 s.recordEvents = true;
+                // Expressions are sent "now" from the main thread, with no lookahead; at the default
+                // margin the closest arrivals are 32 frames early, and a windowed Editor made 7 late
+                // once (phase 3, M1). This test is about equality, not the margin (LiveNoteMargin, M9).
+                s.latencyFrames *= 2;
                 void Slot(int slot, ModSource source, ModDestination destination, float amount)
                 {
                     s.initialPatch.Set(SubtractiveParameters.SlotSource(slot), (float)source);
@@ -281,16 +285,22 @@ namespace Sonosthesia.Sound.PlayTests
         public sealed class SequenceRunResult
         {
             public string failure;
+            public bool profiled;
             public int profilerFramesWithSynth, gaps;
             public long allocationsOnSynthThread;
             public SynthReport report;
+            public int framesOver50Ms, framesOver100Ms, unfocusedFrames;
+            public double longestFrameMs;
 
-            /// <summary>No drops, clamps, resets, late events, dspTime gaps or audio-thread allocation.</summary>
+            /// <summary>No drops, clamps, resets, late events, dspTime gaps or audio-thread allocation (when profiled).</summary>
             public void AssertClean()
             {
                 Assert.That(failure, Is.Null);
-                Assert.That(profilerFramesWithSynth, Is.GreaterThan(0), "the synth's Process was not found in the Profiler data");
-                Assert.That(allocationsOnSynthThread, Is.EqualTo(0), "managed allocation on the synth's audio thread");
+                if (profiled)
+                {
+                    Assert.That(profilerFramesWithSynth, Is.GreaterThan(0), "the synth's Process was not found in the Profiler data");
+                    Assert.That(allocationsOnSynthThread, Is.EqualTo(0), "managed allocation on the synth's audio thread");
+                }
                 Assert.That(report.eventsDropped, Is.EqualTo(0));
                 Assert.That(report.eventsLate, Is.EqualTo(0));
                 Assert.That(report.clampedSamples, Is.EqualTo(0));
@@ -299,8 +309,26 @@ namespace Sonosthesia.Sound.PlayTests
             }
         }
 
-        /// <summary>Plays the default sequence for <paramref name="seconds"/>; call it in Play Mode.</summary>
-        public static IEnumerator SequenceRun(float seconds, string label, SequenceRunResult result)
+        /// <summary>
+        /// The Editor's state for a frame record: focus, compilation, asset refresh. The
+        /// Profiler collection flag is added by the caller.
+        /// </summary>
+        public static FrameFlags EditorFrameFlags()
+        {
+            FrameFlags flags = FrameFlags.None;
+            if (UnityEditorInternal.InternalEditorUtility.isApplicationActive) flags |= FrameFlags.Focused;
+            if (UnityEditor.EditorApplication.isCompiling) flags |= FrameFlags.Compiling;
+            if (UnityEditor.EditorApplication.isUpdating) flags |= FrameFlags.Updating;
+            return flags;
+        }
+
+        /// <summary>
+        /// Plays the default sequence for <paramref name="seconds"/>; call it in Play Mode. With
+        /// <paramref name="profile"/> the Profiler counts allocations per thread (collected every
+        /// 2 s); without it the Profiler stays off (phase 3 plan, M4). Every main-thread frame is
+        /// recorded (phase 3, M1 and M4): the stalls over 50 ms are logged with their attributions.
+        /// </summary>
+        public static IEnumerator SequenceRun(float seconds, string label, SequenceRunResult result, bool profile = true)
         {
             if (!Application.isPlaying)
             {
@@ -308,6 +336,7 @@ namespace Sonosthesia.Sound.PlayTests
                 yield break;
             }
             Application.targetFrameRate = 60;
+            result.profiled = profile;
             int blocksExpected = (int)(seconds * 48000 / 256) + 2000;
             var (listener, synth, _) = LiveSynth.Create(true, s =>
             {
@@ -315,7 +344,8 @@ namespace Sonosthesia.Sound.PlayTests
                 s.captureMargins = (int)(seconds * 20) + 1000;
             });
             var counter = new AllocationCounter();
-            counter.Start();
+            if (profile) counter.Start();
+            var frames = new FrameRecorder((int)(seconds * 240) + 1000);
             float start = Time.realtimeSinceStartup;
             SynthReport lastSeen = default;
             int configChanges = 0;
@@ -323,23 +353,29 @@ namespace Sonosthesia.Sound.PlayTests
             AudioSettings.OnAudioConfigurationChanged += onChange;
             // Main-thread stalls: the sequence schedules from the main thread, so a long frame can
             // send events whose frames have passed.
-            double longestFrameMs = 0, longestCollectMs = 0;
-            int framesOver100Ms = 0, mainFrames = 0;
+            double longestCollectMs = 0;
             var collectWatch = new System.Diagnostics.Stopwatch();
+            frames.Begin();
+            bool collected = false;
             while (Time.realtimeSinceStartup - start < seconds)
             {
                 float waitStart = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - waitStart < 2f)
                 {
                     yield return null;
-                    double ms = Time.unscaledDeltaTime * 1000.0;
-                    mainFrames++;
-                    if (ms > longestFrameMs) longestFrameMs = ms;
-                    if (ms > 100) framesOver100Ms++;
+                    long late = synth.TryQuery(out SynthQuery now) ? now.latest.eventsLate : lastSeen.eventsLate;
+                    FrameFlags flags = EditorFrameFlags();
+                    if (collected) flags |= FrameFlags.ProfilerCollect;
+                    collected = false;
+                    frames.Tick(late, flags);
                 }
-                collectWatch.Restart();
-                counter.Collect();
-                longestCollectMs = Math.Max(longestCollectMs, collectWatch.Elapsed.TotalMilliseconds);
+                if (profile)
+                {
+                    collectWatch.Restart();
+                    counter.Collect();
+                    collected = true;
+                    longestCollectMs = Math.Max(longestCollectMs, collectWatch.Elapsed.TotalMilliseconds);
+                }
                 if (synth.TryQuery(out SynthQuery live))
                 {
                     lastSeen = live.latest;
@@ -350,15 +386,28 @@ namespace Sonosthesia.Sound.PlayTests
                 AudioConfiguration config = AudioSettings.GetConfiguration();
                 AudioSettings.OnAudioConfigurationChanged -= onChange;
                 LiveSynth.Destroy(listener, synth);
-                counter.Stop();
+                if (profile) counter.Stop();
                 result.failure = $"{label}: no instance at {lostAt:F0} s (checked every 2 s); source playing {playing}; audio configuration changes {configChanges}; " +
                             $"last report: block {lastSeen.blockCounter}, engine frame {lastSeen.engineFrame}, dspTime {lastSeen.dspTime}; " +
                             $"audio configuration now {config.sampleRate} Hz, buffer {config.dspBufferSize}; AudioSettings.dspTime {AudioSettings.dspTime:F1} s";
                 Debug.Log(result.failure);
                 yield break;
             }
-            counter.Stop();
+            if (profile) counter.Stop();
             AudioSettings.OnAudioConfigurationChanged -= onChange;
+            List<StallRecord> stalls = frames.Stalls(50.0, 1.0);
+            long lateAfterStalls = stalls.Sum(s => s.lateAfter);
+            result.framesOver50Ms = frames.CountOver(50);
+            result.framesOver100Ms = frames.CountOver(100);
+            result.longestFrameMs = frames.Longest;
+            result.unfocusedFrames = frames.Count - frames.CountWith(FrameFlags.Focused);
+            Debug.Log(Inv(
+                $"{label}: frames: {frames.Summary()}; stalls over 50 ms {stalls.Count}, with GC {stalls.Count(s => s.gc0 + s.gc1 + s.gc2 > 0)}, ",
+                $"with the Profiler collection {stalls.Count(s => (s.flags & FrameFlags.ProfilerCollect) != 0)}, compiling or refreshing ",
+                $"{stalls.Count(s => (s.flags & (FrameFlags.Compiling | FrameFlags.Updating)) != 0)}, unfocused {stalls.Count(s => (s.flags & FrameFlags.Focused) == 0)}; ",
+                $"late events within 1 s after a stall {lateAfterStalls}; GC collections over the run ",
+                $"{SumGc(frames, 0)}/{SumGc(frames, 1)}/{SumGc(frames, 2)}"));
+            if (stalls.Count > 0) Debug.Log($"{label}: longest stalls (start: length, GC gen 0/1/2, flags, late events in the next second): {FrameRecorder.Describe(stalls)}");
 
             bool queried = synth.TryQuery(out SynthQuery q);
             SynthBlockRecord[] blocks = queried ? LiveSynth.ReadBlocks(q) : null;
@@ -376,12 +425,11 @@ namespace Sonosthesia.Sound.PlayTests
             double framesPerSecond = (blocks[blocks.Length - 1].engineFrame - blocks[0].engineFrame) / wall;
             var durations = blocks.Select(b => LiveSynth.TicksToMicroseconds(b.endTicks - b.startTicks)).ToList();
             var sortedMargins = margins.Select(m => (double)m).ToList();
-            // Late events in arrival order: a cluster is a run of consecutive negative margins.
-            int lateClusters = 0;
-            for (int i = 0; i < margins.Length; i++)
-                if (margins[i] < 0 && (i == 0 || margins[i - 1] >= 0)) lateClusters++;
-            Debug.Log($"{label}: main thread: {mainFrames} frames, longest {longestFrameMs:F0} ms, {framesOver100Ms} over 100 ms, " +
-                      $"longest Profiler collection {longestCollectMs:F0} ms; late events {margins.Count(m => m < 0)} in {lateClusters} clusters");
+            int lateClusters = SynthMeasurement.LateClusters(margins);
+            Debug.Log(Inv(
+                $"{label}: main thread: {frames.Count} frames, longest {frames.Longest:F0} ms, {frames.CountOver(100)} over 100 ms, ",
+                $"Profiler {(profile ? "on" : "off")}, longest Profiler collection {longestCollectMs:F0} ms; late events {margins.Count(m => m < 0)} ",
+                $"in {lateClusters} clusters, latest {(margins.Length > 0 ? Math.Max(0, -margins.Min()) : 0)} frames late"));
             Debug.Log($"{label}: {seconds} s, {blocks.Length} blocks, {framesPerSecond:F0} frames/s, dspTime gaps {gaps}, audio configuration changes {configChanges}; " +
                       $"dropped {r.eventsDropped}, late {r.eventsLate}, clamped {r.clampedSamples}, resets {r.nonFiniteResets}, peak {r.peak:F3} (last block); " +
                       $"margin min {sortedMargins.Min()} median {LiveSynth.Percentile(sortedMargins, 50)} frames over {margins.Length} events; " +
@@ -392,6 +440,96 @@ namespace Sonosthesia.Sound.PlayTests
             result.allocationsOnSynthThread = counter.OnSynthThread;
             result.gaps = gaps;
             result.report = r;
+        }
+
+        /// <summary>Formats each part in the invariant culture and joins them (phase 2 rule: numbers in text are invariant).</summary>
+        public static string Inv(params FormattableString[] parts)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (FormattableString p in parts) sb.Append(FormattableString.Invariant(p));
+            return sb.ToString();
+        }
+
+        static int SumGc(FrameRecorder frames, int generation)
+        {
+            int n = 0;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                FrameRecord f = frames[i];
+                n += generation == 0 ? f.gc0 : generation == 1 ? f.gc1 : f.gc2;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Phase 3, M1: five minutes of the default sequence with the Profiler off, to compare
+        /// Editor configurations (headless, windowed and unfocused). Asserts nothing about late
+        /// events: it reports them.
+        /// </summary>
+        [UnityTest, Explicit, Category("M1Probe"), Timeout(2400000)]
+        public IEnumerator FiveMinuteProbe()
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            var result = new SequenceRunResult();
+            Debug.Log("M1 probe: " + EditorDescription());
+            yield return SequenceRun(300f, "M1 probe", result, profile: false);
+            yield return new ExitPlayMode();
+            Assert.That(result.failure, Is.Null);
+        }
+
+        /// <summary>
+        /// Phase 3, M4: thirty minutes of the default sequence with the Profiler off, to find the
+        /// source of the late events after main-thread stalls. Reports the stalls and late events;
+        /// asserts only that the run completed (<c>ThirtyMinuteSequenceRun</c> keeps its assertions).
+        /// </summary>
+        [UnityTest, Explicit, Category("M4Long"), Timeout(2400000 * 2)]
+        public IEnumerator ThirtyMinuteStallRun()
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            var result = new SequenceRunResult();
+            Debug.Log("M4 run: " + EditorDescription());
+            yield return SequenceRun(1800f, "M4 run", result, profile: false);
+            yield return new ExitPlayMode();
+            Assert.That(result.failure, Is.Null);
+        }
+
+        /// <summary>
+        /// Phase 3, M4, run 2 (the owner's choice): as <see cref="ThirtyMinuteStallRun"/>, with the
+        /// display and the system kept on by this process's request for the whole run (run 1's
+        /// stalls began when the display went off).
+        /// </summary>
+        [UnityTest, Explicit, Category("M4Long"), Timeout(2400000 * 2)]
+        public IEnumerator ThirtyMinuteStallRunDisplayOn()
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            var result = new SequenceRunResult();
+            bool kept = EditorProcessQoS.KeepDisplayOn(true);
+            Debug.Log("M4 run, display kept on " + kept + ": " + EditorDescription());
+            try
+            {
+                yield return SequenceRun(1800f, "M4 run", result, profile: false);
+            }
+            finally { EditorProcessQoS.KeepDisplayOn(false); }
+            yield return new ExitPlayMode();
+            Assert.That(kept, Is.True, "Windows refused to keep the display on");
+            Assert.That(result.failure, Is.Null);
+        }
+
+        /// <summary>The Editor's configuration, for the log line of a live run (phase 3, rule 1).</summary>
+        public static string EditorDescription()
+        {
+            string mode = Application.isBatchMode ? "headless (-batchmode)" : "windowed";
+            int interaction = UnityEditor.EditorPrefs.GetInt("InteractionMode", -1);
+            int idle = UnityEditor.EditorPrefs.GetInt("ApplicationIdleTime", -1);
+            bool autoRefresh = UnityEditor.EditorPrefs.GetBool("kAutoRefresh", true);
+            int autoRefreshMode = UnityEditor.EditorPrefs.GetInt("kAutoRefreshMode", -1);
+            return Inv(
+                $"{mode}, focused {UnityEditorInternal.InternalEditorUtility.isApplicationActive}, InteractionMode {interaction}, ApplicationIdleTime {idle}, ",
+                $"kAutoRefresh {autoRefresh}, kAutoRefreshMode {autoRefreshMode}, runInBackground {Application.runInBackground}, ",
+                $"targetFrameRate {Application.targetFrameRate}, vSync {QualitySettings.vSyncCount}, power throttling opt-out {EditorProcessQoS.Describe()}");
         }
     }
 }

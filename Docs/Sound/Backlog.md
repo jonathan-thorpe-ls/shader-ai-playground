@@ -76,7 +76,13 @@ note's drag can be tried in the Editor.
 
 | # | Check | What to look for | From |
 | --- | --- | --- | --- |
-| 3h | **Install and play the APK** on an Android device ([Demos](Demos.md) §3, "On an Android device"); name the device | That it installs, starts and makes sound at all (the scriptable audio pipeline on Android is untried); clicks or drop-outs; how many fingers give notes at once and whether two on one key give two; the checks 1 and 3d to 3e by touch; whether the layout and text are usable at the device's size (on a phone a knob is about 3 mm) | P2 §11, M15 |
+| 3h | **Install and play the APK** on an Android device ([Demos](Demos.md) §3, "On an Android device"); name the device | That it installs, starts and makes sound at all (the scriptable audio pipeline on Android is untried); clicks or drop-outs; how many fingers give notes at once and whether two on one key give two; the checks 1 and 3d to 3e by touch. On a tablet: whether the full panel and its text are usable at the device's size. On a phone the layout is check 3i | P2 §11, M15 |
+
+### The phone (phase 3, stage B)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 3i | **Play the phone layout** on an Android phone in landscape ([Demos](Demos.md) §3, "On an Android device"); name the phone | That the phone layout is chosen, not the full panel (it relies on the phone reporting its DPI); whether 9 mm keys and targets are convenient, and whether sixteen keys (two octaves and a bit) are enough; the band: patch walking, the octave buttons and the range, the status mark and what the Status tab says about the buffer; opening and closing the settings while a chord is held (notes keep sounding); each tab by touch, including the envelope handles, the Modulation lists and Save as with the on-screen keyboard; that the Back key closes the settings (Back is read as Escape and was not tried on a device) | P3, M5 |
 
 ### Listening (phase 1)
 
@@ -100,21 +106,28 @@ note's drag can be tried in the Editor.
 | The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
 | Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule to leave `ReactiveGeometry` alone | Design §9.3, §13.2 |
 | What to do with `SampleScene.unity` | The unused template scene, and the only scene in the Build Settings | [Demos](Demos.md) |
+| Keep the display on during long unattended tests | Proposal. On an unattended machine Windows turns the display off after 15 minutes, and the Editor then stalls for up to 0.85 s every 20 to 40 s; with the display kept on (`EditorProcessQoS.KeepDisplayOn`, a request of the process only) there were no stalls. `ThirtyMinuteSequenceRun` and the five-minute runs could make that request, so they measure the synth rather than Windows' display-off state. Not done: the plan leaves any change to that test to the owner | P3, M4 |
 
 ## 3. P1: in progress and next
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Phase 3 is in progress**: [Phase3-LatencyRobustnessAndPhoneLayout.md](Phase3-LatencyRobustnessAndPhoneLayout.md). It took up the former P1 items 1 to 3 (Android, of which the phone layout; scene builders; scene tests) and every P2 item (4 to 14). Their context is in the plan | Planned on 2026-12-14; nothing built. Its defaults (§2.2) await the owner | Owner, 2026-12-14 |
+| 1 | **Phase 3 is in progress**: [Phase3-LatencyRobustnessAndPhoneLayout.md](Phase3-LatencyRobustnessAndPhoneLayout.md). It took up the former P1 items 1 to 3 (Android, of which the phone layout; scene builders; scene tests) and every P2 item (4 to 14). Their context is in the plan | Started 2026-12-14: M0 to M6 done (see its log, §9). Its defaults (§2.2) await the owner | Owner, 2026-12-14 |
 
 ## 4. P2: soon
 
-Empty: the former items 4 to 14 (input latency, late events after
-stalls, aliasing, voice cost, measurements outside the headless Editor,
-a limiter, a spare voice slot, MIDI hot-plug, notes across a reset, the
+The former items 4 to 14 (input latency, late events after stalls,
+aliasing, voice cost, measurements outside the headless Editor, a
+limiter, a spare voice slot, MIDI hot-plug, notes across a reset, the
 delay network against MSVC, a second source per slot) moved into
 [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) on 2026-12-14.
-What it leaves open comes back here when it finishes.
+What it leaves open comes here.
+
+| # | Item | Note | From |
+| --- | --- | --- | --- |
+| 15 | **Does the audio stop while the display is off?** | M4's run 1 stalled the main thread for up to 0.85 s with the display off, with no late event, which suggests the audio thread stopped too; the run's gap count was lost. A short run with the display turned off (the owner away, or with the owner's leave to turn it off) reading dspTime gaps and the output would settle it, and whether a player built with the display request avoids it. Matters only for an unattended machine | P3, M4 |
+| 16 | **Do the Editor's stalls come from the locked session?** | At M6 every Editor run, headless and windowed, fresh or not, stalled about every 3.5 to 13 s (0.45 to 0.8 s, no GC, compile or refresh, display kept on) while the machine was locked, and a Windows player in the same state did not ([Design](Design.md) §10.8). M1 and M4 measured the same Editor configurations unlocked, with nothing over 38 ms. One five-minute `FiveMinutesInAnEmptyScene` run headless with the machine unlocked and in use would confirm it. If it holds, M4's display-off stalls are probably the same thing, and unattended Editor runs need the session unlocked or a player. M9 reuses these measurements, so it should be settled before M9's runs | P3, M6 |
+| 17 | **Measure on the Android phone** | M6's optional fifth configuration: no device was attached. Install the APK, open the Status tab, press **Measure for 5 minutes**, read the `M6` line with `adb logcat`. Whether `-soundMeasure` can be passed as an intent extra (`adb shell am start ... -e unity "-soundMeasure 300"`) was not tried | P3, M6 |
 
 ## 5. P3: later
 
@@ -256,5 +269,8 @@ instrument:
 | A slot whose destination is `None` shows its amount as a bare number (`0.00`); it could show a dash | P2 §11, M13 |
 | The live tests read a stereo capture that is still recording; `LiveSynth.ReadStereo` now reads both channels at one length (a race made the M13 test fail once) | P2 §11, M13 |
 | The player build reports CS9084 for `FdnReverb.cs` lines 69 to 87 (a struct member returns `this` by reference) | P2 §11, M15 |
-| An Android build leaves Unity's reserialised URP, graphics, volume and multiplayer settings and the input actions asset among the preloaded assets, and writes `ProjectSettings/Packages/com.unity.dedicated-server`; discarded by hand after M15 | P2 §11, M15 |
+| An Android build leaves Unity's reserialised URP, graphics, volume and multiplayer settings and the input actions asset among the preloaded assets, and writes `ProjectSettings/Packages/com.unity.dedicated-server`; discarded by hand after M15. The Windows build (phase 3, M6) does the same, and both were discarded again in phase 3 (M5, M6). Committing the reserialised files once, if the owner agrees, would end it | P2 §11, M15; P3, M6 |
+| `SynthMeasurement` names its JSON file with the UTC time while the log and the owner work in local time | P3, M6 |
 | The Inspector's Modulation page and Unison section, and an open dropdown list, have not been seen on screen | P2 §11, M13, M14 |
+| In M4's run 1, `SequenceRun`'s last summary line (dropped, dspTime gaps, block durations) was not logged, and the test's result was lost when the Editor was stopped; the cause is unknown (the two other runs logged it). Log each figure as soon as it is computed | P3, M4 |
+| The explicit category `M4Long` is used by both the phase 1 probe tests and the phase 3 stall runs; filtering by it runs all of them | P3, M4 |

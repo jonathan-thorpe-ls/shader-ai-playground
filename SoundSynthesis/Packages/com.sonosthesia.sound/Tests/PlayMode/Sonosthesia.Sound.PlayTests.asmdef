@@ -6,6 +6,9 @@
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
         "Sonosthesia.Sound.Tests",
+        "Sonosthesia.Sound.UI",
+        "Sonosthesia.Sound.UI.Synth",
+        "Sonosthesia.Sound.Probe",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -5,7 +5,20 @@ play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
 For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
-Last checked on 2026-12-13 (end of phase 2): `SynthPlay` was opened
+Last checked on 2026-12-14 (phase 3, M5): `SynthPlay` was rebuilt
+with its layout chooser; its phone layout was measured in a windowed
+Editor at three phone sizes and captured
+([§3](#on-an-android-device)), and its full panel at 1920 × 1080 and
+1280 × 720 looks as before. The APK was rebuilt and not run (no device).
+All five current scenes and `SynthPlay`'s phone layout pass
+`SceneTests` in a headless Editor.
+Before that, on 2026-12-14 (phase 3, M2 and M3): the five current
+scenes were rebuilt by their builders and compared with the phase 2
+scenes ([§2](#2-all-scenes)); `SynthPlay`, `SynthWorldSpace` and
+`ControlGallery` were captured at 1920 × 1080 in a windowed Editor and
+look as on 2026-12-13; all five pass `SceneTests` ([§9](#9-tests-that-keep-the-scenes-working))
+in a headless Editor and in a windowed one without focus.
+Before that, on 2026-12-13 (end of phase 2): `SynthPlay` was opened
 in Play Mode in a windowed Editor, laid out at 1920 × 1080 and
 1280 × 720 on both pages of the panel with no element outside the panel
 or its page, no overlap, the keyboard the same size on both pages and
@@ -48,8 +61,11 @@ owner's ([Backlog](Backlog.md) §1).
 - **A MIDI device is optional.** Every scene with the synth opens all
   MIDI input ports when it starts; having none is not an error. A device
   plugged in after the scene starts is not seen.
-- **Keep the Editor focused** while playing. Unfocused, the main thread
-  stalls and notes arrive late.
+- **The Editor need not have focus.** An unfocused windowed Editor
+  keeps time (measured in phase 3, M1). Set **Preferences > General >
+  Interaction Mode** to **No Throttling** (recommended; Default was
+  measured too and did no harm), and do not save scripts into the
+  project while a scene plays: Auto Refresh would recompile.
 - The project's audio settings (48 kHz, 256-frame buffer, Enhanced
   foundation) are already set; do not change them for a demo.
 
@@ -61,18 +77,22 @@ Status values: **Current** (works and shows the present state),
 
 | Scene | Shows | Play it with | Made in | Status |
 | --- | --- | --- | --- | --- |
-| `SynthPlay.unity` | The synth with its full panel on screen | Mouse or touch, computer keyboard, MIDI | Phase 2, M7 | Current. **The main demo** |
+| `SynthPlay.unity` | The synth with its full panel on screen, or the phone layout on a phone (phase 3, M5) | Mouse or touch, computer keyboard, MIDI | Phase 2, M7 | Current. **The main demo** |
 | `SynthWorldSpace.unity` | The same synth with two panels in a 3D scene | Mouse on the panels, computer keyboard, MIDI | Phase 2, M8 | Current |
 | `ControlGallery.unity` | Every UI control in each of its states; no sound | Mouse | Phase 2, M3 to M6 | Current |
 | `SubtractiveSynth.unity` | The synth with no panel, playing a built-in sequence | Computer keyboard and MIDI, over the sequence | Phase 1, M10 | Current. For playing, open `SynthPlay` instead; this scene is kept for its sequence |
 | `Probe.unity` | The smallest possible generator: a 440 Hz sine | Two fields in the Inspector | Phase 1, M2 | Current. A measurement rig, not the synth |
 | `SampleScene.unity` | Nothing: the URP template scene | | Project creation | Not a demo. It is the only scene in the Build Settings; a candidate for removal, on the owner's word |
 
-**None of these scenes can be rebuilt from the repository.** They were
-made by scripts run from a scratch folder, which was not kept; there is
-no builder or menu item. A change that breaks a scene has to be repaired
-by hand. Builders are planned in
-[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) (M2).
+**Every scene except `SampleScene` is built by code** (phase 3, M2):
+**Sonosthesia > Sound > Scenes**, then the scene's name, or **Build All**.
+The builders are in `Assets/Editor/SoundSceneBuilders.cs`. Each makes
+its scene from an empty one and saves it over the file, keeping the
+file's GUID; running it twice gives the same scene. A change to a scene
+is made in its builder and the scene rebuilt, not by editing the scene.
+A rebuilt scene stores the full default patch in the generator (70
+entries) where the scenes made in phases 1 and 2 stored 26; the values
+are the same.
 
 ## 3. SynthPlay
 
@@ -146,22 +166,91 @@ were not captured open.
 
 Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
 `SynthPresets`, `KeyboardSynthInput`, `MidiSynthInput`) and `Synth Panel` (a
-`PanelRenderer` with the package's UXML, and `SubtractiveSynthPanel`).
+`PanelRenderer` with the package's UXML, `SubtractiveSynthPanel`, and
+`SynthLayoutChooser`, which picks the full panel or the phone layout,
+[below](#on-an-android-device)).
+
+### As a Windows player
+
+**Sonosthesia > Sound > Build SynthPlay for Windows (development)**
+writes `SoundSynthesis/Builds/Windows/SynthPlay.exe` (not in git; about
+two minutes; discard the settings files the build reserialises, as for
+Android below). Run it as it is to play the scene outside the Editor,
+or from a terminal in `SoundSynthesis/`:
+
+```bash
+Builds/Windows/SynthPlay.exe -soundMeasure 300 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080
+```
+
+to measure for five minutes and quit ([Design](Design.md) §10.8). The
+result is a line starting `M6` in the player log
+(`%USERPROFILE%\AppData\LocalLow\DefaultCompany\SoundSynthesis\Player.log`)
+and a JSON file in the `Measurements` folder beside it. Checked on
+2026-12-14 (phase 3, M6): five minutes, 0 late events, longest frame
+18.7 ms.
 
 ### On an Android device
-
-![SynthPlay in the Editor at a 4:3 tablet's shape (2048 × 1536): the panel above, the keyboard taking the extra height, three notes lit](Images/phase2-android-tablet-layout.png)
 
 The same scene as a development APK, the way to play it by touch (no
 touch screen is on the development PC). **Not yet run on a device:**
 whether it installs, sounds and tracks several fingers is the owner's
-check ([Backlog](Backlog.md) §1). The picture is the Editor at a
-tablet's shape, not a device.
+check ([Backlog](Backlog.md) §1). The pictures are the Editor at a
+phone's or a tablet's shape, not a device.
+
+**The phone layout** (phase 3, M5). On a screen whose shorter side is
+under 9 cm (a phone in landscape) `SynthPlay` shows a phone layout
+instead of the full panel; on a tablet it shows the full panel. The
+choice is made by the `SynthLayoutChooser` on `Synth Panel`, from the
+screen's DPI and size; its **Layout** field forces **Full** or
+**Compact**, and **Simulated Dpi** makes the Editor's Game view act as a
+phone of that DPI (405 for a 6.5-inch 2400 × 1080 phone). To see the
+phone layout in the Editor: set the Game view to 2400 × 1080, Layout to
+Compact and Simulated Dpi to 405, then enter Play Mode.
+
+![The phone layout at 2400 × 1080 (a 6.5-inch phone, simulated in the Editor): the band above sixteen keys from C3 to D5, a C major chord held](Images/phase3-phone-play.png)
+
+- **The band** (9 mm): ☰ opens the settings; `<`, the patch name and
+  `>` walk the patches; `−`, the range (`C3-D5`) and `+` move the
+  keyboard by an octave; the eight voice lamps; the meter; the buffer
+  size, which turns amber when events have been late since the Status
+  tab was last shown (press it to open that tab).
+- **The keyboard** has as many white keys as fit at 9 mm or more:
+  sixteen on a 6.5-inch phone, from C3. It plays as on the full panel:
+  height is velocity, a drag is the note's X and Y, every finger is its
+  own note. There is no pitch wheel: in Touch Lead a sideways drag bends
+  the note.
+- **The settings** cover the whole screen, in eight tabs: Oscillators,
+  Filter, Envelopes, LFO and voice, Effects, Modulation (slots, macros,
+  LFO 2, the mod wheel), Patches (Save, Save as, Revert, Init) and
+  Status (sample rate, buffer, late events). Pages that are taller than
+  the screen scroll. **×** or the device's Back key closes them. Held
+  notes keep sounding while they are open; the keys cannot be pressed
+  under them.
+
+![The settings over three held notes, on the Oscillators tab](Images/phase3-phone-oscillators.png)
+
+![The Envelopes tab: both envelope graphs side by side, handles 9 mm across for a finger](Images/phase3-phone-envelopes.png)
+
+![The Modulation tab: the eight slots one below the other, each a source, a destination and an amount on one row](Images/phase3-phone-modulation.png)
+
+**The Status tab** (phase 3, M6) shows the sample rate and buffer the
+device granted and the late events since the start. **Measure for 5
+minutes** runs the measurement described in [Design](Design.md) §10.8:
+it stops held notes, plays the default sequence and other test notes,
+then puts the patch back. Do not play while it runs. Its summary
+appears under the button, with the JSON file's path; the full line goes
+to the log (on Android, `adb logcat`, a line starting `M6`).
+
+![The Status tab before a measurement: the audio configuration, the late event count and the button](Images/phase3-phone-status.png)
+
+On a tablet the full panel is used, scaled as above:
+
+![SynthPlay in the Editor at a 4:3 tablet's shape (2048 × 1536): the panel above, the keyboard taking the extra height, three notes lit](Images/phase2-android-tablet-layout.png)
 
 **Build.** In the Editor, **Sonosthesia > Sound > Build SynthPlay for
 Android (development)**. It takes about ten minutes, switches the
 project to Android and back, and writes
-`SoundSynthesis/Builds/Android/SynthPlay.apk` (43 MB, not in git). The
+`SoundSynthesis/Builds/Android/SynthPlay.apk` (47 MB, not in git). The
 build may leave changes to the URP, graphics and input settings assets
 and a `ProjectSettings/Packages` folder that are Unity's, not the
 project's; discard them.
@@ -176,19 +265,30 @@ device, connect it, then from `SoundSynthesis/`:
 and open **SoundSynthesis** on the device. Turn the volume down first.
 
 **What to try.** Several fingers on several keys; two fingers on one
-key; Touch Lead with two held keys dragged apart; the knobs, the
-lists of the Modulation page and the Save as text field by touch.
+key; Touch Lead with two held keys dragged apart. On a phone: that the
+phone layout is chosen (not the full panel), the octave buttons, a
+chord held while the settings are opened and closed, each tab's
+controls by touch (the knobs, the envelope handles, the lists of the
+Modulation tab, the Save as text field with the on-screen keyboard),
+the Back key, and what the Status tab says about the buffer.
 
 **Needs.** An ARM64 device with Android 8.0 (API 26) or later, held in
-landscape. A tablet suits the layout: on a phone a knob is about 3 mm
-across (a phone layout is planned in
-[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md)). MIDI is not
-expected on Android: the build is a development aid for testing
-multitouch (owner, 2026-12-14).
+landscape. MIDI is not expected on Android: the build is a development
+aid for testing multitouch (owner, 2026-12-14).
+
+**How the phone layout was checked** (2026-12-14, phase 3, M5, in a
+windowed Editor, not on a device): `SynthPlay` in Play Mode, forced to
+Compact, at 2400 × 1080 (simulated 405 DPI), 2340 × 1080 (396) and
+1600 × 720 (270), the closed view and all eight tabs: nothing outside
+the screen or overlapping, the band 9.0 mm tall, the keyboard 84 % of
+the height, sixteen white keys of 9.2 to 9.3 mm (seventeen would be
+8.7 mm), every touch target at least 9 mm. The full panel at
+1920 × 1080 and 1280 × 720 looks as before. `SceneTests` plays the
+phone layout in Play Mode ([§9](#9-tests-that-keep-the-scenes-working)).
 
 ## 4. SynthWorldSpace
 
-![The SynthWorldSpace scene, with three keys lit](Images/phase2-worldspace.png)
+![The SynthWorldSpace scene as its builder makes it, in Play Mode at 1920 × 1080](Images/phase3-worldspace.png)
 
 The same synth, with its interface as two panels standing in a 3D
 scene: an upright parameter panel (1.92 m × 0.70 m) and a keyboard panel
@@ -272,25 +372,41 @@ Run from `SoundSynthesis/` with the Unity command line, as the
 the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
 
-| Assembly | Count at the end of phase 2 | What it covers |
+| Assembly | Count on 2026-12-14 (phase 3, M6) | What it covers |
 | --- | --- | --- |
 | `Sonosthesia.Sound.Tests` | 297 | Primitives, effects, modulation and expressions, unison, and the engine, offline |
-| `Sonosthesia.Sound.PlayTests` | 29 | The live generator: live equal to offline (also with all effects on, and with modulation slots and expressions sent every frame, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders of the phase 1 engine (Edit Mode). The live ones enter Play Mode themselves, in an empty scene. Run them in a headless or focused Editor |
-| `Sonosthesia.Sound.UI.Tests` | 50 | The controls' models, the binding (knobs, choices, toggles, dropdowns, sliders, envelopes), the modulation table, expression from keyboard drags, the preset bar, the assembly boundaries |
+| `Sonosthesia.Sound.PlayTests` | 36 | The live generator: live equal to offline (also with all effects on, and with modulation slots and expressions sent every frame, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders of the phase 1 engine (Edit Mode); the scenes (`SceneTests`, below). The live ones enter Play Mode themselves, in an empty scene or the scene under test. They pass in a headless Editor and in a windowed one with or without focus (phase 3, M1, M3); with the machine locked, the Editor stalls and four of them fail on late events (phase 3, M6; [Design](Design.md) §10.8) |
+| `Sonosthesia.Sound.UI.Tests` | 68 | The controls' models, the binding (knobs, choices, toggles, dropdowns, sliders, envelopes), the modulation table, expression from keyboard drags, the preset bar, the assembly boundaries; the phone layout (keyboard ranges that are not whole octaves, the key count, the layout chooser, the compact binding, the overlay over held notes) |
 | `Sonosthesia.Sound.Midi.Tests` | 19 | The MIDI parser and mapper |
 | `Sonosthesia.Sound.Probe.Tests` | 15 | The probe and the comparison kernels (ignored when the native DLLs are absent) |
 
-**No test opens any of these scenes.** The tests cover the code the
-scenes use; whether a scene still loads, lays out and plays is checked
-by opening it. Scene tests are planned in
-[phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) (M3).
+**`SceneTests`** (in `Sonosthesia.Sound.PlayTests`, run with the suite)
+has one test per current scene: `SynthPlayWorks`,
+`SynthWorldSpaceWorks`, `SubtractiveSynthWorks`, `ProbeWorks`,
+`ControlGalleryWorks`; and `SynthPlayCompactWorks`, which plays
+`SynthPlay` with its layout forced to Compact in Play Mode (the scene
+file is not changed). Each opens the scene, enters Play Mode, waits 60
+frames and fails if an error, exception or assertion was logged before
+it left Play Mode. Besides:
+
+| Scene | Also checked |
+| --- | --- |
+| `SynthPlay` (both layouts), `SynthWorldSpace` | The synth reports blocks and their count rises; every synth panel has a root of non-zero size, names no unknown parameter, and the panels of the scene bind each stored parameter exactly once between them; a press at the lowest key of the on-screen keyboard, through `PianoKeyboard.Press`, starts a note whose voice becomes active |
+| `SubtractiveSynth` | The synth reports blocks; a note started through the generator becomes an active voice (the scene has no on-screen keyboard, and the computer keyboard would need a simulated key press) |
+| `Probe` | The probe reports blocks and their count rises |
+| `ControlGallery` | No synth; the panel's root and a knob have a non-zero size. The test reads `PanelRenderer`'s internal `rootVisualElement`, because the public route to the root is a reload callback that has run before the test can register one: a Unity upgrade may break this test, not the scene |
+
+The tests do not look at the picture or listen to the sound: whether a
+scene draws and sounds right is still checked by opening it (§10).
 
 ## 10. Keeping this page current
 
 When a phase or a stage changes the synth, the controls or the panel:
 
-1. open each current scene in a windowed Editor, enter Play Mode, and
-   check that it draws, sounds and responds;
+1. rebuild each scene whose builder or content changed
+   (**Sonosthesia > Sound > Scenes**); open each current scene in a
+   windowed Editor, enter Play Mode, and check that it draws, sounds and
+   responds;
 2. take new captures into `Images/` when the picture has changed;
 3. add new scenes here, and update the sections of the scenes that
    changed; rebuild the Android APK when `SynthPlay` or its panel

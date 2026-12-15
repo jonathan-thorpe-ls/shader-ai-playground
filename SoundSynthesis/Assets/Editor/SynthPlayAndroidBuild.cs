@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -60,8 +61,13 @@ namespace Sonosthesia.Sound.Builds
             var messages = report.steps.SelectMany(step => step.messages)
                 .Where(m => m.type != LogType.Log)
                 .Select(m => $"{m.type}: {m.content}");
-            return $"SynthPlay Android build: {s.result}, {s.totalSize / (1024.0 * 1024.0):F1} MB, " +
-                   $"{s.totalTime.TotalSeconds:F0} s, {s.totalErrors} errors, {s.totalWarnings} warnings, at {s.outputPath}\n" +
+            // Numbers in the invariant culture (phase 2 rule). Unity's total size counts the
+            // content before compression; the APK's own size is the file's (phase 3, M5).
+            long apkBytes = File.Exists(s.outputPath) ? new FileInfo(s.outputPath).Length : -1;
+            return FormattableString.Invariant(
+                       $"SynthPlay Android build: {s.result}, APK {apkBytes / (1024.0 * 1024.0):F1} MB (content {s.totalSize / (1024.0 * 1024.0):F1} MB), ") +
+                   FormattableString.Invariant(
+                       $"{s.totalTime.TotalSeconds:F0} s, {s.totalErrors} errors, {s.totalWarnings} warnings, at {s.outputPath}\n") +
                    string.Join("\n", messages);
         }
     }

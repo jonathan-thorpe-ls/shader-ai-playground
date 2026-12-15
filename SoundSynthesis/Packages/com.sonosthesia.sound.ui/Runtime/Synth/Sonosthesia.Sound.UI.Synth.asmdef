@@ -5,7 +5,8 @@
         "Sonosthesia.Sound.UI",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
-        "Sonosthesia.Sound.Dsp"
+        "Sonosthesia.Sound.Dsp",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

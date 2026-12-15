@@ -77,55 +77,19 @@ namespace Sonosthesia.Sound.PlayTests
             return (left, right);
         }
 
-        public static unsafe SynthBlockRecord[] ReadBlocks(in SynthQuery q)
-        {
-            int n = System.Threading.Volatile.Read(ref q.capture->blocksWritten);
-            var b = new SynthBlockRecord[n];
-            for (int i = 0; i < n; i++) b[i] = q.capture->blocks[i];
-            return b;
-        }
-
-        public static unsafe long[] ReadMargins(in SynthQuery q)
-        {
-            int n = System.Threading.Volatile.Read(ref q.capture->marginsWritten);
-            var m = new long[n];
-            for (int i = 0; i < n; i++) m[i] = q.capture->margins[i];
-            return m;
-        }
-
-        public static unsafe long[] ReadDelays(in SynthQuery q)
-        {
-            int n = System.Threading.Volatile.Read(ref q.capture->delaysWritten);
-            var d = new long[n];
-            for (int i = 0; i < n; i++) d[i] = q.capture->delays[i];
-            return d;
-        }
+        // The calculations are the measurement component's (phase 3 plan §5.2, M6).
+        public static SynthBlockRecord[] ReadBlocks(in SynthQuery q) => SynthMeasurement.ReadBlocks(q);
+        public static long[] ReadMargins(in SynthQuery q) => SynthMeasurement.ReadMargins(q);
+        public static long[] ReadDelays(in SynthQuery q) => SynthMeasurement.ReadDelays(q);
 
         /// <summary>Nearest-rank percentile of a sorted copy.</summary>
-        public static double Percentile(IReadOnlyList<double> values, double p)
-        {
-            var sorted = new List<double>(values);
-            sorted.Sort();
-            if (sorted.Count == 0) return double.NaN;
-            int rank = (int)Math.Ceiling(p / 100.0 * sorted.Count);
-            return sorted[Math.Max(0, Math.Min(sorted.Count - 1, rank - 1))];
-        }
+        public static double Percentile(IReadOnlyList<double> values, double p) => SynthMeasurement.Percentile(values, p);
 
         /// <summary>Profiler timestamp ticks (the clock <c>Process</c> and <c>SendStamp</c> read) to microseconds.</summary>
-        public static double TicksToMicroseconds(long ticks)
-        {
-            var ratio = global::Unity.Profiling.LowLevel.Unsafe.ProfilerUnsafeUtility.TimestampToNanosecondsConversionRatio;
-            return ticks * (double)ratio.Numerator / ratio.Denominator / 1000.0;
-        }
+        public static double TicksToMicroseconds(long ticks) => SynthMeasurement.TicksToMicroseconds(ticks);
 
         /// <summary>Gaps in dspTime between successive blocks (a step other than the previous block's size).</summary>
-        public static int DspGaps(SynthBlockRecord[] blocks)
-        {
-            int gaps = 0;
-            for (int i = 2; i < blocks.Length; i++) // the first two blocks share a dspTime (plan M2)
-                if (blocks[i].dspTime - blocks[i - 1].dspTime != (ulong)blocks[i - 1].frames) gaps++;
-            return gaps;
-        }
+        public static int DspGaps(SynthBlockRecord[] blocks) => SynthMeasurement.DspGaps(blocks);
     }
 
     /// <summary>

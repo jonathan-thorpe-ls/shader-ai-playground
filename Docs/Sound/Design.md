@@ -128,17 +128,32 @@ flowchart TB
 | --- | --- | --- |
 | `Sonosthesia.Sound.Dsp` | `Packages/com.sonosthesia.sound/Runtime/Dsp` | Unmanaged primitives: `Phasor`, `SineOscillator`, `PolyBlepOscillator`, `StateVariableFilter`, `LadderFilter`, `OnePoleLowPass`, `WhiteNoise`, `AdsrEnvelope`, `Lfo`, `LinearSmoother`; for the effects `DelayLine`, `StereoChorus`, `StereoDelay`, `FdnReverb`. References nothing |
 | `Sonosthesia.Sound.Engine` | `.../Runtime/Engine` | `SynthEvent`, `EventQueue`, the parameter table (`SubtractiveParam`, `ParamSpec`, `ParamInfo`, the modulation enums `ModSource`, `ModDestination`, `NoteExpression`), `ModulationText` (managed labels and amount text for a UI), `SubtractiveVoice`, `SubtractiveSynth`, `OfflineRenderer` |
-| `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host: `SubtractiveSynthGenerator` with its control and real-time halves; `SynthReport`, `SynthMonitor`, `SynthCapture`; `SynthPatch`; `SynthPresetLibrary` and the `SynthPresets` component; `KeyboardSynthInput`, `SequenceSynthInput` |
+| `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host: `SubtractiveSynthGenerator` with its control and real-time halves; `SynthReport`, `SynthMonitor`, `SynthCapture`; `SynthPatch`; `SynthPresetLibrary` and the `SynthPresets` component; `KeyboardSynthInput`, `SequenceSynthInput`; for measuring, `FrameRecorder` and `SynthMeasurement` (phase 3) |
 | `Sonosthesia.Sound.Midi` | `Packages/com.sonosthesia.sound.midi/Runtime` | `MidiParser`, `MidiSynthMapper`, `MidiSynthInput`. In its own package so that the core depends on nothing outside Unity |
 | `Sonosthesia.Sound.UI` | `Packages/com.sonosthesia.sound.ui/Runtime/Controls` | UI Toolkit controls, each an element and a model: `Knob`, `PianoKeyboard`, `Wheel`, `EnvelopeGraph`, `Meter`; `Scope`, `VoiceLamps`; the theme. References nothing |
-| `Sonosthesia.Sound.UI.Synth` | `.../Runtime/Synth` | `SubtractiveSynthBinding`, `SubtractiveSynthPanel`, `SynthKeyboardInput`, `SynthPresetBar`, the panel's UXML and USS |
+| `Sonosthesia.Sound.UI.Synth` | `.../Runtime/Synth` | `SubtractiveSynthBinding`, `SubtractiveSynthPanel`, `SynthKeyboardInput`, `SynthPresetBar`, the panel's UXML and USS; the phone layout: `SynthCompactLayout`, `SynthLayoutChooser`, the compact UXML and USS |
 | `Sonosthesia.Sound.UI.Editor` | `.../Editor` | `SubtractiveSynthGeneratorEditor`: the same panel as an Inspector |
 | `Sonosthesia.Sound.Probe` | `Assets/Probe` | Phase 1 measurement code: `ProbeGenerator` and the comparison kernels. Not part of the engine |
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
-`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. At the end of phase 2:
-core 297, MIDI 19, Probe 15, PlayTests 29, UI 50.
+`.Midi.Tests`, `.UI.Tests`, `.Probe.Tests`. On 2026-12-14 (phase 3,
+M6): core 297, MIDI 19, Probe 15, PlayTests 36, UI 68: 435. At M5 all
+of them but the two M6 tests passed in a headless Editor. At M6, in a
+windowed, unfocused Editor with the machine locked, 431 passed. Three
+live tests that compare with an offline render reported late events
+(8, 20, 42), and `MonitorShowsALiveNote` missed a note-off within
+0.1 s: what the stalls of
+[§10.8](#108-measurements-outside-the-headless-editor-phase-3-m6) do. `.PlayTests` includes `SceneTests`, which opens each
+demo scene in Play Mode (and `SynthPlay` a second time with its layout
+forced to Compact), so it references the UI assemblies and
+`Sonosthesia.Sound.Probe`; no runtime assembly does.
+`Sonosthesia.Sound.UI.Synth` references `Unity.InputSystem`, for
+Android's Back key (phase 3, M5).
+
+The demo scenes are made by `Assets/Editor/SoundSceneBuilders.cs`
+(Assembly-CSharp-Editor), one menu item per scene under **Sonosthesia >
+Sound > Scenes** (phase 3, M2; [Demos](Demos.md) §2).
 
 `Native/kernels.cpp` and `Native/build.bat` build the C++ kernels that
 phase 1 compared with Burst ([§10.1](#101-burst-against-c)). The engine
@@ -431,6 +446,89 @@ classDiagram
   height, which the keyboard takes. At 16:9 this is the same as before;
   at 20:9 and 4:3 the earlier match mode left the panel too small.
 
+**The phone layout** (phase 3, M5). A second document,
+`SubtractiveSynthCompact.uxml`, holds a band, the keyboard and a
+settings overlay. `SynthLayoutChooser`, beside the `PanelRenderer` in
+`SynthPlay`, decides which document the panel shows before the panel
+binds it.
+
+```mermaid
+classDiagram
+    class SynthLayoutChooser {
+        <<MonoBehaviour, beside a PanelRenderer>>
+        SynthLayout layout : Auto, Full, Compact
+        float simulatedDpi
+        +Choose(requested, dpi, width, height)$
+        +Apply()
+    }
+    class SubtractiveSynthPanel
+    class SynthCompactLayout {
+        +FitKeys(width)
+        +OpenSettings(tab)
+        +CloseSettings()
+        +Back() bool
+        +Update()
+    }
+    class SubtractiveSynthBinding
+    class SynthPresetBar
+    class PianoKeyboard {
+        lowest-note, white-keys
+    }
+
+    SynthLayoutChooser --> SubtractiveSynthPanel : sets the document and Panel Settings
+    SubtractiveSynthPanel --> SubtractiveSynthBinding : the same binding for both documents
+    SubtractiveSynthPanel --> SynthPresetBar
+    SubtractiveSynthPanel --> SynthCompactLayout : creates if the document is compact
+    SynthCompactLayout --> PianoKeyboard : as many white keys as fit
+```
+
+- **The choice.** `Auto` gives Compact when the screen's shorter side
+  is under 9 cm by `Screen.dpi`, and Full when the DPI is unknown (0).
+  The field forces either; `simulatedDpi` makes the Editor's Game view
+  act as a phone of that DPI (it copies the compact Panel Settings with
+  a scaled reference DPI). The chooser runs before the panel
+  (`DefaultExecutionOrder(-100)`) and again when the screen's size or
+  DPI changes. One scene serves every device.
+- **Physical size.** The compact document uses `CompactPanelSettings`
+  (constant physical size, reference and fallback DPI 96), so one panel
+  unit is 1/96 inch on any screen and the USS is written in those units:
+  34 units are 9 mm. The band is 34 units tall; every touch target in
+  the overlay is at least 34 units, including the tab headers, the
+  choice buttons, the effect switches, the slot rows, the envelope
+  handles (`handle-hit-radius="17"`) and the pages' scroll bars (34
+  wide, no arrow buttons).
+- **One binding.** The binding finds controls by element name across
+  the whole root, so every stored parameter appears exactly once in
+  the compact document (in the overlay) and is bound by the same code.
+  The pitch wheel is not on the phone: a sideways drag bends a note. The
+  mod wheel is in the Modulation tab.
+- **The band**: settings button; previous patch, name, next patch;
+  octave down, the range (`C3-D5`), octave up; the eight voice lamps;
+  the meter; a status mark showing the buffer size, which turns amber
+  when the generator's late event count has risen since the Status tab
+  was last shown. Pressing it opens the Status tab.
+- **The keyboard** takes every remaining pixel (84 % of the height on
+  a 6.5-inch phone). `SynthCompactLayout.FitKeys` shows as many white
+  keys as fit at 9 mm or more (16 on a 6.5-inch phone in landscape,
+  C3 to D5), counted again when the keyboard's width changes.
+  `PianoKeyboard` takes a lowest note and a number of white keys
+  (`white-keys`; 0 keeps whole octaves, as the desktop panel does); the
+  range may end on any white key and is clamped to MIDI. The octave
+  buttons move it by 12 semitones; held notes keep their pitch.
+- **The overlay** covers the band and the keyboard. Its `TabView` has
+  eight tabs: Oscillators, Filter, Envelopes, LFO and voice, Effects,
+  Modulation (the eight slots one below the other, macros, LFO 2's
+  rate, the mod wheel), Patches, Status (audio configuration and late
+  events; M6 adds its measurement). Each page scrolls vertically.
+  Opening it releases nothing: held notes keep sounding, and no new
+  note can start under it. The close button and Android's Back key
+  (read as Escape through the Input System) close it.
+- **A USS pitfall.** The compact root carries both `sound-ui` and
+  `synth-compact`, so an override of the shared styles must use the
+  compound selector `.sound-ui.synth-compact X`. The descendant form
+  `.sound-ui .synth-compact X` matches nothing, and the M5 layout check
+  found the choice buttons at 5 mm because of it.
+
 ### 2.8 Inputs
 
 All inputs run on the main thread and call the generator's public
@@ -631,15 +729,18 @@ What was measured is in [§10.6](#106-modulation-phase-2-stage-d).
 `SynthPlay` builds as an Android development APK (ARM64, IL2CPP,
 minimum API 26) from **Sonosthesia > Sound > Build SynthPlay for
 Android (development)**, written by `Assets/Editor/SynthPlayAndroidBuild.cs`
-to `SoundSynthesis/Builds/Android/SynthPlay.apk` (43 MB, about ten
+to `SoundSynthesis/Builds/Android/SynthPlay.apk` (47 MB on 2026-12-14, about ten
 minutes). The menu item switches the active target to Android and back.
 The player settings it relies on are stored in the project: landscape
 left and right only; the application identifier
 `com.sonosthesia.soundsynthesis`; no rendering outside the safe area,
-so no control sits under a camera cut-out. The panel is the desktop
-panel: the same UXML, scaled as [§2.7](#27-the-panel) says, with every
-control driven by pointer events, so each touch is a pointer and two
-fingers on the keyboard are two note instances. The build exists to
+so no control sits under a camera cut-out. On a phone the panel is the
+phone layout of [§2.7](#27-the-panel): the band, as many 9 mm keys as
+fit, and the settings in tabs (phase 3, M5). On a larger screen (a
+tablet, shorter side 9 cm or more) it is the desktop panel, scaled as
+§2.7 says. Every control is driven by pointer events, so each touch is
+a pointer and two fingers on the keyboard are two note instances.
+Android's Back key closes the settings overlay. The build exists to
 test multitouch without a multitouch screen; MIDI is not expected on
 Android (owner, 2026-12-14, [§13.5](#135-taken-by-the-owner-on-2026-12-14-for-phase-3)).
 RtMidi ships an Android library, and `MidiSynthInput` carries on without
@@ -650,6 +751,18 @@ nothing.
 whether the scriptable audio pipeline and the Enhanced foundation run
 on Android; the buffer size Android grants; how many touches are
 tracked. It has not been run on a device ([§11](#11-known-limitations)).
+On a device, the phone layout's Status tab shows the sample rate and
+buffer granted, and its **Measure for 5 minutes** button runs the
+measurement of [§10.8](#108-measurements-outside-the-headless-editor-phase-3-m6),
+which writes its result to the log (`adb logcat`, a line starting
+`M6`) and to a JSON file under the app's persistent data path.
+
+**A Windows player** of `SynthPlay` is built by **Sonosthesia > Sound >
+Build SynthPlay for Windows (development)** (`Assets/Editor/SynthPlayWindowsBuild.cs`,
+`SoundSynthesis/Builds/Windows/SynthPlay.exe`, about two minutes). Run
+with `-soundMeasure 300` it measures for five minutes and quits. The
+build, like the Android one, leaves Unity's reserialised settings to
+discard.
 
 ### 2.13 Not built
 
@@ -858,7 +971,7 @@ API inside `Process` **[doc]**.
 | Deterministic offline rendering for tests | Met | Manual control context **[doc]**; "can currently only be used for offline usage" |
 | Multi-core voice rendering | Only as a root output | Root outputs schedule jobs; generators run inline **[doc]** |
 | Layering clips with synthesis | Met | `AudioClip` implements `IAudioGenerator` and nests **[doc]** |
-| Desktop, Android, iOS | Not stated per platform | Only Web is excluded on the pages read **[doc]**; no Quest build has been tried. An Android APK of the synth builds (phase 2, M15); it has not been run |
+| Desktop, Android, iOS | Not stated per platform | Only Web is excluded on the pages read **[doc]**; no Quest build has been tried. A Windows development player of `SynthPlay` runs the pipeline as the Editor does: 48 kHz, 256-frame buffer, no gap, no late event in five minutes (phase 3, M6, [§10.8](#108-measurements-outside-the-headless-editor-phase-3-m6)). An Android APK of the synth builds (phase 2, M15; rebuilt in phase 3, M5); it has not been run, as no device was attached at M6 |
 | Web | Not met | "not supported on the Web Platform" **[doc]** |
 
 ### 4.5 Gaps
@@ -1018,8 +1131,45 @@ Settled by phase 1, and one thing still open:
   rendered frame, so the frame period adds to control latency (16.7 ms
   at 60 Hz). No policy has been fixed; the probe scene sets 60.
 
+**Running unfocused (phase 3, M1).** A windowed Editor that does not
+have focus keeps time. Five minutes of the default sequence
+(`SynthHostTests.FiveMinuteProbe`, Profiler off, target 60 frames per
+second), on 2026-12-14, machine on mains with the "High performance"
+power plan:
+
+| Editor | Interaction Mode | Frames | Median, p99 | Longest | Over 50 ms | Late events |
+| --- | --- | --- | --- | --- | --- | --- |
+| Headless | No Throttling | 18 001 | 16.63, 17.65 ms | 24 ms | 0 | 0 |
+| Windowed, unfocused all along | No Throttling | 18 008 | 16.62, 18.58 ms | 38 ms | 0 | 0 |
+| Windowed, unfocused all along | Default | 18 003 | 16.61, 18.61 ms | 130 ms | 2 | 0 |
+
+What the project relies on:
+
+- **Player settings** Run In Background and Visible In Background, on
+  (in the project). The Editor uses them in Play Mode.
+- **Editor preference "Interaction Mode": No Throttling**
+  (`EditorPrefs` `InteractionMode` 1, `ApplicationIdleTime` 0). It was
+  already set on the development machine; Default made no measurable
+  difference to late events, so it is recommended, not required.
+- **No file written into the project during a live run.** Auto Refresh
+  stays on (`kAutoRefreshMode` 1): a script written during a run would
+  compile and reload the domain.
+- **Windows.** Nothing had to change: the process's power-throttling
+  state is left to Windows (`GetProcessInformation` reads control 0,
+  state 0) and no frame was throttled.
+
+The late events that phase 2 saw in an unfocused Editor were not a
+throttled Editor. With the window unfocused, the send-to-audio delay
+measured 4 to 24 ms (median 17.2), and the closest of 1000 live notes
+arrived 32 frames before its time (`LiveNoteMargin`): the 1056-frame
+margin is on the edge with or without focus, and an event sent "now"
+can be late after any delay over about 22 ms. A test that compares a
+live render with an offline one and sends events "now" therefore uses
+twice the margin; whether the margin is enough is measured on its own
+(phase 3, M9).
+
 Phase 1 ran the Editor headless; stage A of phase 2 also used a windowed
-Editor, for screen captures.
+Editor, for screen captures. Since phase 3 the live tests run in either.
 In the headless Editor, Play Mode starts and `AudioSettings.dspTime`
 advances in real time (3.69 s over 3.69 s of wall clock) **[api]**, so
 live generator tests can run without a window. The frame rate there is
@@ -1733,8 +1883,10 @@ each are in the
 [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) §10.
 
 **Conditions.** A headless Editor on the development machine (Intel
-i7-11800H), Windows, 48 kHz, Burst on. Nothing has been measured in a
-windowed Editor under load, in a player build, or on a headset.
+i7-11800H), Windows, 48 kHz, Burst on, unless the section says
+otherwise. [§10.8](#108-measurements-outside-the-headless-editor-phase-3-m6)
+adds windowed Editors and a Windows player (phase 3). Nothing has been
+measured on a phone or a headset.
 
 ### 10.1 Burst against C++
 
@@ -1784,7 +1936,7 @@ quits.
 | No clicks | A stolen voice fades over 5 ms (largest step 0.042, against 0.340 before the fade was added); parameters are smoothed. Whether anything is audible is an owner check | By machine |
 | Aliasing: no non-harmonic component above -60 dB below 10 kHz, up to note 84 | Met up to note 72 (-61.6 dB); -58.0 dB at note 84; about -53 dB above | Partly |
 | Eight voices under 5 % of one core | Offline 0.72 % (SVF) and 3.35 % (ladder); live median 0.57 % and 2.82 %, longest ladder block 4.4 % | Yes |
-| No drop-outs | The audio path was clean for thirty minutes, but 108 and 1276 events arrived late after main-thread stalls of up to 737 ms. Cause not isolated | Partly |
+| No drop-outs | The audio path was clean for thirty minutes in phase 1, but 108 and 1276 events arrived late after main-thread stalls of up to 737 ms. Phase 3 (M4, three thirty-minute runs, Profiler off): the stalls come with Windows' display-off state on an unattended machine (up to 845 ms, 20 to 40 s apart, none before the display went off); with the display kept on there was no frame over 34 ms, headless or windowed, and no late event or gap. No run had a late event; whether the audio itself pauses while the display is off was not measured | Yes while the display is on |
 
 The ladder's `tanh` is an approximation (error 3.9e-8): with
 `math.tanh` the ladder ran at 16 times real time and failed its speed
@@ -1795,8 +1947,11 @@ test.
 No performance numbers were taken. What was learnt, from the
 [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11:
 
-- live audio tests must run in a headless Editor: an unfocused windowed
-  Editor gave 17, 2 and 15 late events in three runs;
+- an unfocused windowed Editor gave 17, 2 and 15 late events in three
+  runs of the live tests, so phase 2 ran them headless. Phase 3 (M1)
+  found the cause in the scheduling margin, not the focus
+  ([§4.8](#48-the-soundsynthesis-project)): the live tests now pass in
+  a windowed, unfocused Editor (three runs in a row on 2026-12-14);
 - screen captures must come from a windowed Editor: headless drops most
   glyphs;
 - UI assemblies hold no static fields, so that entering Play Mode
@@ -1859,6 +2014,89 @@ Measured by `UnisonTests` on 2026-12-13, same conditions as above.
 | A change of `UnisonVoices` while a note sounds | The note keeps its count; the next note takes the new one |
 | Speed, eight ladder notes at unison 4, effects off | 10 s rendered in 1086 ms: 9.2 × real time, 10.9 % of one core, offline. Four parts cost about three times one, as the envelopes, modulation and smoothing are per note |
 
+### 10.8 Measurements outside the headless Editor (phase 3, M6)
+
+`SynthMeasurement` (in `Sonosthesia.Sound.Unity`) runs the same
+measurement wherever the synth runs. In a test, it is
+`SynthMeasurementComponentTests.FiveMinutesInAnEmptyScene` or
+`FiveMinutesInSynthPlay`. In a player it is `-soundMeasure 300`, and on
+the phone layout the Status tab's button. One run lasts five minutes:
+
+1. 259 s of the default sequence, with its arrival margins, late events
+   and every main-thread frame;
+2. 1000 live events, one note-on and one note-off per frame;
+3. 500 stamps (the delay from a send to the block that applies it);
+4. 5 s of blocks at eight ladder notes, unison 1 and then unison 4.
+
+Each part restarts the instance (the capture is sized when it is
+created), and the patch is put back at the end. It writes one line
+starting `M6` and a JSON file to
+`Application.persistentDataPath/Measurements`.
+
+Measured on 2026-12-14 on the machine of the conditions above, on mains
+with the power plan "High performance". The display was kept on by the
+measuring process ([§11](#11-known-limitations)). 48 kHz and a 256-frame
+buffer (four DSP buffers) were granted everywhere. The machine was
+**locked** (the lock screen running) during the player run and the
+fresh-Editor runs (23:18 to 23:34); it was not checked for the earlier
+runs.
+
+| | Headless Editor | Windowed Editor, unfocused | Windowed Editor, unfocused, `SynthPlay` panel at 1920 × 1080 | Windows development player, `SynthPlay` at 1920 × 1080 |
+| --- | --- | --- | --- | --- |
+| Runs | 1 | 3 (two in an Editor open for over an hour, one freshly opened) | 2 (one at 1280 × 720 in the old Editor, one at 1920 × 1080 freshly opened) | 1 |
+| Frames per second of audio | 48 002 | 48 001 to 48 002 | 48 001 to 48 002 | 48 002 |
+| Main thread: median, p99 | 16.67, 16.87 ms | 16.67, 16.86 to 16.89 ms | 16.67, 16.92 to 16.94 ms | 16.67, 17.02 ms |
+| Longest frame; frames over 100 ms | 808 ms; 20 | 451 to 456 ms; 34 to 49 | 462 to 464 ms; 64 to 74 | **18.7 ms; 0** |
+| Sequence: late events (clusters) | 165 (20) | 248 to 297 (28 to 44) | 175 to 234 (48 to 67) | **0** |
+| Sequence: smallest margin, median | −28 064, 5 408 frames | −15 584 to −14 816, 5 408 | −16 064 to −15 648, 5 296 to 5 408 | 544, 5 344 |
+| Live notes: smallest margin, median; late | 800, 1 056; 0 | 544, 1 056; 0 | 544, 1 056; 0 | 544, 1 056; 0 |
+| Message to audio: median, p99 | 5.41, 11.09 ms | 4.55 to 5.16, 10.20 to 11.12 ms | 6.33 to 6.43, 12.15 to 12.64 ms | 5.94, 11.40 ms |
+| Block, the sequence: median, p99.9 | 21.6, 181 µs | 22.1 to 25.0, 172 to 205 µs | 23.6 to 27.2, 166 to 202 µs | 28.9, 202 µs |
+| Eight ladder notes, unison 1: median (% of a block) | 124 µs (2.3 %) | 123 to 162 µs (2.3 to 3.0 %) | 131 to 132 µs (2.5 %) | 169 µs (3.2 %) |
+| Eight ladder notes, unison 4: median (% of a block) | 318 µs (6.0 %) | 312 to 405 µs (5.9 to 7.6 %) | 334 to 347 µs (6.3 to 6.5 %) | 428 µs (8.0 %) |
+| Dropped, clamped, resets, dspTime gaps | 0 | 0 | 0 | 0 |
+
+What the table shows:
+
+- **The Editor stalled, the player did not.** Every Editor run had
+  periodic main-thread stalls: about 450 ms windowed, 700 to 800 ms
+  headless, on average every 3.5 to 13 s, often in pairs 16 s apart.
+  None came with a GC, a compile, an asset refresh or a change of focus.
+  The player, in the same locked session, had none. Phase 3's M1 and M4
+  measured the same Editor configurations, with the machine in use,
+  with no frame over 38 ms. The likeliest common factor is the locked
+  session, like M4's display-off state, but no run was made unlocked
+  that evening to confirm it ([Backlog](Backlog.md)).
+- **Stalls make the sequence's events late.** Unlike M4's display-off
+  run, the audio kept running through these stalls (no dspTime gap), so
+  the events scheduled 0.1 s ahead arrived up to 28 064 frames (0.58 s)
+  late. That is the late-event mechanism phase 1 saw: the lookahead
+  covers a stall shorter than about 0.1 s, no more.
+- **Live notes and stamps were unaffected** (0 late). Their parts are
+  short (about 8 s each) and no stall fell in them.
+- **The block cost is the same everywhere** within run-to-run variation:
+  eight ladder notes take 2.3 to 3.2 % of a block, 5.9 to 8.0 % at
+  unison 4. It is highest in the player, which also drew its panel.
+- **The delay and the margin depend on where in the frame the send is
+  made.** The component sends from a coroutine. Phase 1's tests send
+  from the test runner's enumerator. In the same headless Editor on the
+  same evening:
+
+  | Figure | Phase 1 test | Component |
+  | --- | --- | --- |
+  | `MessageToAudioDelay`, median | 21.28 ms | 5.41 ms |
+  | `LiveNoteMargin`, median | 288 frames | 1 056 frames |
+  | `LiveNoteMargin`, smallest | 32 frames | 800 frames |
+  | `LiveBlockDuration`, eight ladder notes | 122.8 µs | 124.3 µs |
+
+  The block cost agrees. The other two differ by almost exactly one
+  frame (16.7 ms, or 800 frames at 48 kHz): messages seem to be handed
+  to the audio side once per frame, and a send made after that point
+  waits for the next frame. This is consistent with the figures, not
+  proven. It matters for M9: an input that sends late in the frame
+  loses a frame of margin.
+- **Android was not measured**: no device was attached.
+
 ## 11. Known limitations
 
 What the code does today. Work that would lift most of these is planned
@@ -1869,9 +2107,33 @@ the [Backlog](Backlog.md).
   engine, before the output path. The cause is the pipe: messages wait
   for a frame and for the next burst of blocks. The fixed delay of 1056
   frames hides the jitter at the cost of that floor.
+- **Stalls while Windows has turned the display off.** On an unattended
+  machine, once the display goes off, the Editor's main thread stops for
+  0.7 to 0.85 s every 20 to 40 s (phase 3, M4). No event was late in
+  those runs, which suggests the audio stops with it (a drop-out rather
+  than late events); that was not measured. While the display is on
+  there are no such stalls. Long tests run unattended keep the display
+  on with `EditorProcessQoS.KeepDisplayOn` (`ThirtyMinuteStallRunDisplayOn`,
+  the M6 runs); `ThirtyMinuteSequenceRun` does not.
+- **Stalls in the Editor while the machine is locked, display on**
+  (phase 3, M6). In a locked session the Editor's main thread stopped
+  for about 450 ms (windowed) or 700 to 800 ms (headless) every 3.5 to
+  13 s on average, with no GC, compile or refresh. The audio kept
+  running, so the sequence's events arrived late (up to 0.58 s). A
+  Windows player in the same state did not stall. Whether the lock is
+  the cause was not confirmed by an unlocked run on the same evening
+  ([§10.8](#108-measurements-outside-the-headless-editor-phase-3-m6)).
+  Until it is, run live measurements with the machine unlocked and in
+  use, or in a player.
 - **Late events when the main thread stalls.** A stall longer than the
-  scheduling margin makes events late; long runs and an unfocused
-  windowed Editor both show it.
+  scheduling margin (22 ms) makes events sent "now" late; a sequence
+  scheduled ahead (0.1 s) absorbs shorter stalls. Phase 2's late events
+  in the Editor were the margin, not focus ([§4.8](#48-the-soundsynthesis-project)).
+- **A send made late in the frame waits a frame.** Messages appear to
+  reach the audio side once per frame. A send from a coroutine or
+  `Update` arrived about 5 ms before its block (median). One from the
+  test runner's enumerator, later in the frame, arrived about 21 ms
+  before it, with 768 frames less margin (phase 3, M6, §10.8).
 - **Aliasing in the top octaves.** Two-point PolyBLEP is not enough
   above note 72.
 - **A voice is centred unless a slot pans it.** There is no pan
@@ -1906,12 +2168,15 @@ the [Backlog](Backlog.md).
 - **Text is small** in the world-space panel and at 720p, and run-time
   text has vanished after a long Editor session (restart).
 - **The Android build has not been run.** It builds; sound, touch and
-  performance on a device are unknown. On a phone the controls are
-  small: a knob is about 52 units, some 3 mm on a 6.5-inch screen. The
-  layout suits a tablet.
-- **The scenes cannot be rebuilt from the repository.** They were made
-  by scripts run from a scratch folder that was not kept
-  ([Demos](Demos.md)).
+  performance on a device are unknown. On a phone the phone layout
+  replaces the desktop panel (phase 3, M5): band 9 mm, keys and touch
+  targets at least 9 mm. That was measured in the Editor at three
+  simulated phone sizes, not on a phone, so `Screen.dpi` on a real
+  device, the Back key and the feel of the targets are unchecked. On a
+  tablet the desktop panel is shown, with knobs of about 52 units.
+- **The phone shows about two octaves.** Sixteen 9 mm white keys fit
+  on a 6.5-inch phone; the octave buttons reach the rest. The pitch
+  wheel is not on the phone layout.
 
 ## 12. Risks
 
@@ -1919,7 +2184,7 @@ the [Backlog](Backlog.md).
 | --- | --- | --- |
 | The scriptable pipeline changes between Unity versions | Rework of the host on upgrade | Host is a thin adapter; engine has no Unity audio types |
 | Burst throughput falls short of C++ | Lower polyphony, most of all on standalone VR | Measured in phase 1 ([§10.1](#101-burst-against-c)): level on two kernels, behind on one, accepted. Kernels can move behind a native call |
-| Audio drop-outs under frame load at small buffers | Unusable as an instrument | Measured in phase 1 at 256, 128 and 64: no missed blocks. Late events after main-thread stalls remain ([§11](#11-known-limitations)) |
+| Audio drop-outs under frame load at small buffers | Unusable as an instrument | Measured in phase 1 at 256, 128 and 64: no missed blocks. Phase 3 (M4): thirty minutes headless and windowed with no frame over 34 ms and no late event while the display is on; the long stalls come with the display-off state of an unattended machine, where a drop-out is possible and not measured ([§11](#11-known-limitations)) |
 | 6000.7.0f1 is the first 6.7 release and the Enhanced audio foundation is new | Defects in the output layer or the effect API | Classic foundation is one setting away; the POCs need only generators |
 | GPL code leaks from an extension into the core | Core can no longer be distributed permissively | One-way assembly references checked by a test; origin recorded per file ([§6.1](#61-licence-position)) |
 | Main-thread jitter on live input | Loose timing | Fixed-latency scheduling, built; it costs 22 ms. A direct queue is planned in [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) |
@@ -1991,7 +2256,9 @@ Recorded in full in the phase 2 plan, §2. In short:
 
 Choices the implementing agents made, with the reason and what was
 rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md)
-§10 and the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11.
+§10, the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11,
+and the [phase 3 log](Phase3-LatencyRobustnessAndPhoneLayout.md) §9 while
+that phase is built.
 
 | Decision | Reason | Rejected |
 | --- | --- | --- |
@@ -2031,6 +2298,13 @@ rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynt
 | The Android player is landscape only and stays inside the safe area | The panel is laid out for landscape; a cut-out would hide controls | Portrait; drawing under cut-outs |
 | The Android build is a menu item that restores the active target | The owner can rebuild; the Editor stays on the desktop target, where tests and the probe DLLs run | Leaving the project switched to Android; build profiles |
 | The probe reads `MXCSR` only behind `IsSse2Supported` | Burst needs SSE2 for that read and refused the ARM64 build with the weaker `IsSseSupported` guard | Excluding the probe assembly from players |
+| The phone layout is a second UXML document bound by the same binding (phase 3, M5) | Binding by element name needs no change; the desktop document and its layout checks stay as they were | Templates shared by both documents (the plan allowed it; nothing needed it); one document restyled by a class |
+| Its own Panel Settings of constant physical size, USS in units of 1/96 inch | A target written as 34 units is 9 mm on any phone, which is what the targets are stated in | Scaling the 1920 x 1080 panel, where a knob is 3 mm on a phone |
+| The chooser swaps the `PanelRenderer`'s document and settings before the panel binds, and `simulatedDpi` copies the settings with a scaled reference DPI | One scene for every device; the Editor can show and measure the phone layout at a phone's size | A separate phone scene; faking `Screen.dpi` |
+| `PianoKeyboard` takes a lowest note and a white key count; the whole-octave attributes stay | The phone fits a count that is not whole octaves; the desktop panel and its tests are unchanged | Replacing `octaves` |
+| The key count is worked out from the keys' own width on every geometry change | The band and padding take part of the screen; a rotation or resize recounts | A count from `Screen.width` |
+| Android Back is read as Escape through the Input System's `Keyboard.current` | The project's active input handling is the Input System; Unity maps Back to Escape | The legacy `Input.GetKeyDown`, which is off in this project |
+| Page scroll bars 34 units wide without arrow buttons | A target rule for every touch target; a finger scrolls by dragging the page | The default 13-unit bar |
 
 ### 13.5 Taken by the owner on 2026-12-14, for phase 3
 

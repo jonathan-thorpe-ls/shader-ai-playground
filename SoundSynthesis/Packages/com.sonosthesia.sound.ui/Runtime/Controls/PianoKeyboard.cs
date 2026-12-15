@@ -36,6 +36,9 @@ namespace Sonosthesia.Sound.UI
         readonly PianoKeyboardModel _model = new PianoKeyboardModel();
         readonly VisualElement _keys;
         readonly Label _range;
+        int _lowest = 48;
+        int _octaves = 2;
+        int _whiteKeys;
         Color _white = new Color(0.86f, 0.87f, 0.89f);
         Color _black = new Color(0.1f, 0.11f, 0.13f);
         Color _line = new Color(0.3f, 0.32f, 0.36f);
@@ -63,20 +66,62 @@ namespace Sonosthesia.Sound.UI
             get => _model.LowestNote;
             set
             {
-                _model.LowestNote = value;
-                UpdateRange();
+                _lowest = value;
+                ApplyRange();
             }
         }
 
+        /// <summary>Whole octaves from a C; used while <see cref="whiteKeys"/> is 0.</summary>
         [UxmlAttribute]
         public int octaves
         {
             get => _model.Octaves;
             set
             {
-                _model.Octaves = value;
-                UpdateRange();
+                _octaves = value;
+                ApplyRange();
             }
+        }
+
+        /// <summary>
+        /// A number of white keys (2 or more) from the white key at <see cref="lowestNote"/>, in
+        /// place of whole octaves; 0 for whole octaves (phase 3, M5).
+        /// </summary>
+        [UxmlAttribute("white-keys")]
+        public int whiteKeys
+        {
+            get => _whiteKeys;
+            set
+            {
+                _whiteKeys = Math.Max(0, value);
+                ApplyRange();
+            }
+        }
+
+        // The attributes may arrive in any order: keep what was asked and apply it as a whole.
+        void ApplyRange()
+        {
+            if (_whiteKeys >= 2) _model.SetRange(_lowest, _whiteKeys);
+            else
+            {
+                _model.Octaves = _octaves;
+                _model.LowestNote = _lowest;
+            }
+            UpdateRange();
+            _keys?.MarkDirtyRepaint();
+        }
+
+        /// <summary>
+        /// Shows <paramref name="count"/> white keys from the current lowest key (the compact
+        /// layout fits the count to the keyboard's width). Raises <see cref="rangeChanged"/> when
+        /// the range changed.
+        /// </summary>
+        public void SetWhiteKeyCount(int count)
+        {
+            int lowest = _model.LowestNote, highest = _model.HighestNote;
+            _lowest = lowest;
+            whiteKeys = count;
+            if (_model.LowestNote != lowest || _model.HighestNote != highest) rangeChanged?.Invoke(_model.LowestNote);
         }
 
         public PianoKeyboard()
@@ -115,18 +160,18 @@ namespace Sonosthesia.Sound.UI
             UpdateRange();
         }
 
-        public static string NoteName(int note)
-        {
-            string[] names = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-            return names[((note % 12) + 12) % 12] + (note / 12 - 1);
-        }
+        public static string NoteName(int note) => PianoKeyboardModel.NoteName(note);
 
-        void UpdateRange() => _range.text = NoteName(_model.LowestNote) + "\n" + NoteName(_model.HighestNote);
+        void UpdateRange()
+        {
+            if (_range != null) _range.text = NoteName(_model.LowestNote) + "\n" + NoteName(_model.HighestNote);
+        }
 
         /// <summary>Moves the range by whole octaves; notes held keep sounding at their notes.</summary>
         public void ShiftOctave(int octaves)
         {
             if (!_model.ShiftOctave(octaves)) return;
+            _lowest = _model.LowestNote;
             UpdateRange();
             _keys.MarkDirtyRepaint();
             rangeChanged?.Invoke(_model.LowestNote);

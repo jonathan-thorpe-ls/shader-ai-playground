@@ -1,0 +1,294 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 3 plan, M5).
+ * The compact (phone) layout (phase 3 plan §5.3). Under CompactPanelSettings one px is 1/96 inch
+ * whatever the screen, so 34 px is 9 mm: the band's height and the smallest touch target.
+ * The root carries both sound-ui and synth-compact, so overrides of the shared styles use the
+ * compound selector .sound-ui.synth-compact (one element), not .sound-ui .synth-compact.
+ */
+
+.synth-compact {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding: 2px 4px 4px 4px;
+    background-color: var(--sound-background);
+    font-size: 13px;
+}
+
+/* The band: everything needed while playing, on one row 9 mm tall. */
+.synth-compact__band {
+    flex-direction: row;
+    align-items: center;
+    height: 34px;
+    flex-shrink: 0;
+    margin-bottom: 2px;
+}
+
+.sound-ui .synth-compact__band-button {
+    min-width: 34px;
+    height: 34px;
+    margin: 0 2px 0 0;
+    padding: 0 4px;
+    font-size: 16px;
+}
+
+.synth-compact__presets {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 120px;
+    margin: 0 4px 0 0;
+}
+
+.synth-compact__name {
+    font-size: 13px;
+    margin: 0 2px;
+}
+
+.synth-compact__range {
+    width: 64px;
+    margin: 0 2px 0 0;
+    padding: 0;
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    -unity-text-align: middle-center;
+}
+
+.synth-compact__voices {
+    min-width: 0;
+    width: 88px;
+    height: 12px;
+    margin: 0 6px 0 4px;
+}
+
+.synth-compact__meter {
+    min-height: 0;
+    width: 14px;
+    height: 32px;
+    margin: 0 6px 0 0;
+}
+
+.sound-ui .synth-compact__status {
+    min-width: 50px;
+    font-size: 12px;
+}
+
+/* Amber: events were late since the band last showed them. */
+.sound-ui .synth-compact__status--late {
+    background-color: var(--sound-accent-alternate);
+    color: var(--sound-background);
+}
+
+/* The keyboard: every remaining pixel. The band has the octave buttons and the range. */
+.synth-compact__keyboard {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.synth-compact__keyboard > .sound-keyboard__octave {
+    display: none;
+}
+
+/* The settings: an overlay over the band and the keyboard, hidden until opened. */
+.synth-compact__settings {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding: 2px 4px 4px 4px;
+    background-color: var(--sound-background);
+}
+
+.synth-compact--settings-open .synth-compact__settings {
+    display: flex;
+}
+
+.sound-ui .synth-compact__close {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    width: 44px;
+    height: 34px;
+    margin: 0;
+    font-size: 20px;
+}
+
+.synth-compact__tabs {
+    flex-grow: 1;
+}
+
+/* Tab headers 9 mm tall, as narrow as their labels; room on the right for the close button. */
+.synth-compact__tabs > .unity-tab-view__header-container {
+    margin-right: 48px;
+    flex-wrap: wrap;
+}
+
+.sound-ui .synth-compact__tabs .unity-tab__header {
+    min-height: 34px;
+    min-width: 34px;
+    padding: 0 5px;
+    justify-content: center;
+}
+
+.sound-ui .synth-compact__tabs .unity-tab__header-label {
+    font-size: 12px;
+}
+
+.synth-compact__tabs .unity-tab-view__content-container {
+    flex-grow: 1;
+}
+
+.synth-compact__tabs .unity-tab {
+    flex-grow: 1;
+}
+
+.synth-compact__page {
+    flex-grow: 1;
+}
+
+/* A page scroll bar 9 mm wide; no arrow buttons (a finger drags the page or the bar). */
+.synth-compact__page .unity-scroller--vertical {
+    width: 34px;
+}
+
+.synth-compact__page .unity-scroller--vertical > .unity-scroller__slider {
+    width: 34px;
+    margin: 0;
+}
+
+.synth-compact__page .unity-scroller--vertical > .unity-scroller__low-button,
+.synth-compact__page .unity-scroller--vertical > .unity-scroller__high-button {
+    display: none;
+}
+
+.synth-compact__flow {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.synth-compact__flow > .sound-knob {
+    margin: 1px;
+}
+
+.synth-compact__group {
+    padding: 4px 6px;
+    margin: 0 6px 6px 0;
+    background-color: var(--sound-surface);
+    border-radius: var(--sound-radius);
+}
+
+.synth-compact__caption {
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    padding: 0;
+    margin: 0 0 2px 0;
+}
+
+/* Choices: buttons 9 mm tall and at least 9 mm wide. */
+.synth-compact .synth-choice {
+    margin: 0 12px 6px 0;
+}
+
+.sound-ui.synth-compact .unity-button-group__button {
+    min-width: 34px;
+    height: 34px;
+}
+
+/* Two envelopes side by side beside the page's scroll bar on a 6.5" phone (about 560 px wide). */
+.synth-compact__envelope {
+    width: 250px;
+    margin: 0 6px 0 0;
+}
+
+.synth-compact__graph {
+    height: 140px;
+}
+
+.sound-ui.synth-compact .synth-effect__toggle {
+    height: 34px;
+}
+
+.sound-ui.synth-compact .synth-effect__toggle .unity-toggle__checkmark {
+    width: 30px;
+    height: 30px;
+}
+
+/* Modulation: the eight slots one below the other, each on one row 9 mm tall. */
+.synth-compact__slots {
+    margin-bottom: 6px;
+}
+
+.synth-compact__slot {
+    height: 38px;
+}
+
+.synth-compact .synth-matrix__source,
+.synth-compact .synth-matrix__destination {
+    width: 118px;
+    height: 34px;
+}
+
+.sound-ui.synth-compact .unity-base-popup-field__input {
+    height: 34px;
+}
+
+.synth-compact .synth-matrix__amount {
+    flex-grow: 1;
+    width: auto;
+    min-width: 120px;
+    height: 34px;
+}
+
+.synth-compact .synth-matrix__readout {
+    width: 64px;
+}
+
+.synth-compact__wheel {
+    width: 44px;
+    height: 110px;
+}
+
+.synth-compact__wheel > .sound-wheel__strip {
+    width: 36px;
+    min-height: 0;
+}
+
+.synth-compact__actions {
+    height: 40px;
+    margin-bottom: 6px;
+}
+
+.sound-ui .synth-compact__actions > .synth-presets__action {
+    height: 34px;
+    min-width: 60px;
+    font-size: 14px;
+    margin: 0 6px 0 0;
+}
+
+.synth-compact__actions > .synth-presets__field {
+    height: 34px;
+}
+
+.synth-compact__status-line {
+    font-size: 14px;
+    margin: 4px 0;
+}
+
+/* The measurement of phase 3, M6: a button 9 mm tall, and its result, wrapped. */
+.sound-ui .synth-compact__measure {
+    align-self: flex-start;
+    height: 34px;
+    min-width: 34px;
+    margin: 6px 0;
+    padding: 0 10px;
+    font-size: 14px;
+}
+
+.synth-compact__status-measure {
+    white-space: normal;
+    margin-right: 40px;
+}

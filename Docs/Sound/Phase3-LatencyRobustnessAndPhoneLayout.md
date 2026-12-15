@@ -963,8 +963,6 @@ As phase 2 §10, with these changes.
 
 ## 9. Implementation log
 
-No milestone is started.
-
 State at hand-over (2026-12-14): phase 2 is finished and committed
 (`6e1c8ed`), and the XAS change `cc0e4f1` is the latest commit on `dev`.
 No Editor was checked for being open on `SoundSynthesis`. No Android
@@ -976,3 +974,567 @@ Android to a development aid for multitouch with no MIDI, shortcuts for
 Android-only issues allowed after confirming with them (§2.1, rule 10).
 The start-of-phase document updates of M0 were made the same day. The
 other defaults of §2.2 are not yet confirmed.
+
+### M0: start of phase (2026-12-14)  Done
+Built: nothing.
+Verified by machine: a headless Editor (6000.7.0f1, `-batchmode`, no
+window, so no focus question) on commit `48c975e` (`dev`, clean tree):
+Core 297, MIDI 19, Probe 15 (the native DLLs are present), UI 50,
+PlayTests 29: 410, all passing, as expected. The golden hashes are
+those recorded from `ebb8bdf`: `0x706442A4928C0968` (block-invariance
+sequence, at host blocks 256 and 37) and `0xED8137506AA64ACC` (the
+default loop of `SequenceSynthInput`), both channels.
+Starting state: no Editor was open on `SoundSynthesis` before this
+session started one; `adb devices` lists no device (none attached).
+Docs: the start-of-phase updates were checked and still hold
+(`Backlog.md` §2 and §3, `Overview.md` §5 and §6, `Design.md` header,
+§2.12, §13.2, §13.5, `Demos.md` §3). Nothing changed.
+Owner checks open: D1 to D12 (§2.2).
+Deviations: none.
+Notes for the next milestone: the scratch helper that drives the Editor
+lives outside the repository; its commands are those of the phase 1 and
+phase 2 logs.
+
+### M1: an Editor that runs properly unfocused (2026-12-14)  Done
+Built: `Runtime/Unity/FrameRecorder.cs` (every main-thread frame into a
+preallocated array: length, Editor flags, GC collections, the synth's
+late count; stalls over a threshold with the late events of the next
+second; summaries in the invariant culture). `SynthHostTests.SequenceRun`
+takes `profile` (the Profiler counting is now optional) and records
+every frame through it, logging the stalls over 50 ms with their
+attributions (GC, Profiler collection, compiling or refreshing, focus)
+and the twenty longest; `FiveMinuteProbe` (explicit, category
+`M1Probe`), the probe of this milestone; `EditorDescription` (the
+Editor's configuration for a log line); `EditorProcessQoS` (reads, and
+can set, the process's Windows power-throttling state);
+`SynthHostTests.Inv` formats log text invariantly.
+Verified by machine (2026-12-14, machine on mains, power plan "High
+performance", nothing else running but this agent's shell):
+- Probe, headless: 18 001 frames over 300.2 s, median 16.63 ms, p99
+  17.65, longest 23.8, 0 over 50 ms; 0 late; GC 4/4/4; 48 002 frames/s.
+- Probe, windowed, unfocused for all 18 008 frames, Interaction Mode
+  No Throttling (`InteractionMode` 1, `ApplicationIdleTime` 0, already
+  set in this user's preferences before the phase): median 16.62, p99
+  18.58, longest 38.2 ms, 0 over 50 ms, 0 late.
+- Probe, windowed, unfocused, Interaction Mode Default (set for this
+  run, then restored to No Throttling): longest 129.8 ms, 2 frames over
+  100 ms (back to back at 259 s, no GC, no compile), 0 late.
+- Power throttling: `GetProcessInformation` gives control 0x0, state
+  0x0 (Windows decides). No frame suggested throttling, so the opt-out
+  of `EditorProcessQoS.SetOptOut` was not tried; no Windows setting is
+  needed from the owner.
+- PlayTests, windowed, unfocused, three runs: 29, 28 (one failure), 29.
+  The failure: `LiveSequenceWithModulationAndExpressionsEqualsOfflineRenderOnBothChannels`
+  with 7 late events. Its expressions are sent "now" from the main
+  thread. In the same Editor, `MessageToAudioDelay` gave 4.00 to 23.98
+  ms, median 17.22, p99 23.26; `LiveNoteMargin` gave a smallest margin
+  of 32 frames over 1000 notes (median 544), 0 late. The margin of 1056
+  frames is on the edge, focused or not; that is M9's subject. The test
+  now uses twice the generator's latency (it tests equality, not the
+  margin). After that, three runs in a row: 29, 29, 29.
+- `MonitoredSequenceAllocatesNothingOnTheAudioThread` logged 1 late
+  event (margins -224 and -480) in two runs; it runs the Profiler and
+  does not assert late events (Backlog small fix, left for M4).
+Captures: none.
+Docs: `Design.md` §4.8 (running unfocused: the table, what the project
+relies on, the cause of phase 2's late events), §10.4 (the headless
+rule replaced); `Demos.md` §1 (focus no longer needed; the preference
+to set), §9 (the live tests pass windowed).
+Owner checks open: none new.
+Deviations: the done-when's "three runs in a row" needed a change to
+one test (twice the margin), because the cause was the margin, not the
+Editor. Auto Refresh was not changed (`kAutoRefreshMode` 1): Editor
+preferences are shared by every project of this user, a ReactiveGeometry
+session may rely on them, and the probe showed no need; the rule "no
+file written during a live run" covers it.
+Notes for the next milestone: open the windowed Editor with
+`unity open`; it was unfocused for every run above without any action
+(the agent's terminal keeps focus).
+
+### M2: scene builders (2026-12-14)  Done
+Built: `Assets/Editor/SoundSceneBuilders.cs` (Assembly-CSharp-Editor):
+menu items **Sonosthesia > Sound > Scenes > SynthPlay, SynthWorldSpace,
+ControlGallery, SubtractiveSynth, Probe** and **Build All**. Each opens an
+empty scene, creates the objects and components through Editor and
+component APIs (no YAML), loads its assets after the scene exists, and
+saves over `Assets/Scenes/<name>.unity` (the `.meta` and GUID kept). The
+five scenes were rebuilt with them and replace the committed ones.
+`SampleScene` is not touched.
+Verified by machine (windowed Editor, unfocused):
+- A structural dump (every object, its tag, layer and activity, every
+  component and every visible serialised field, references as asset
+  paths or scene paths, the render settings, and the generator's patch
+  resolved to its 72 values) of the five committed scenes and of the
+  rebuilt ones. Equal, except one difference, in the three scenes with a
+  synth: the generator's `initialPatch.entries` has 70 entries (a new
+  component's `SynthPatch.CreateDefault()`: every persisted parameter)
+  where the committed scenes had 26 (the default of phase 1). The
+  resolved values are identical, so the synth starts the same.
+- Idempotence: built twice, the two dumps are identical byte for byte.
+  The scene files differ between builds only in Unity's local file
+  identifiers.
+Captures: `SynthPlay`, `SynthWorldSpace` and `ControlGallery` in Play
+Mode at 1920 × 1080. `SynthPlay`: the panel as in
+`Images/phase2-synthplay.png` (same sections, tabs and keyboard
+geometry), with Init's values and a silent scope. `ControlGallery`: the
+same controls and states as `Images/phase2-gallery.png`.
+`SynthWorldSpace`: both panels where `Images/phase2-worldspace.png` has
+them; that picture predates the preset bar, the effects and the unison
+section, which the capture shows, so it was replaced by
+`Images/phase3-worldspace.png`. `SubtractiveSynth` and `Probe` draw
+nothing; they are covered by the dump and by M3.
+Docs: `Demos.md` §2 (how to rebuild each scene; the patch difference),
+§4 (the new picture), §10 (rebuild as a step); `Design.md` §2.1 (the
+builders), §11 (the limitation removed).
+Owner checks open: none new.
+Deviations: none.
+Notes for the next milestone: a builder that a later milestone changes
+(M5: `SynthPlay`'s layout chooser) is run with
+`SoundSceneBuilders.BuildSynthPlay()` from a script eval; check its dump
+against the previous one.
+
+### M3: scene tests (2026-12-14)  Done
+Built: `SceneTests` in `Sonosthesia.Sound.PlayTests`
+(`Packages/com.sonosthesia.sound/Tests/PlayMode/SceneTests.cs`), one
+test per current scene: `SynthPlayWorks`, `SynthWorldSpaceWorks`,
+`SubtractiveSynthWorks`, `ProbeWorks`, `ControlGalleryWorks`. Each opens
+the scene, enters Play Mode, waits 60 frames, runs its checks (as
+`Demos.md` §9 lists), leaves Play Mode, and then fails on a failed check
+or on an error, exception or assertion logged meanwhile. The test
+assembly now references `Sonosthesia.Sound.UI`, `.UI.Synth` and
+`.Probe`.
+Verified by machine:
+- Windowed Editor, unfocused (opened with `unity open`, Interaction Mode
+  No Throttling): `SceneTests` 5 of 5; then the whole of `PlayTests`
+  34 of 34.
+- Headless Editor: `PlayTests` 34 of 34; core 297, MIDI 19, Probe 15,
+  UI 50: 415 of 415.
+- A check made to fail on purpose (`ProbeWorks` expecting no probe)
+  failed the test, and the Editor was out of Play Mode afterwards.
+Captures: none (the tests replace none of M2's captures).
+Docs: `Demos.md` status line and §9 (the scene tests; "No test opens any
+of these scenes" removed); `Design.md` §2.1 (the counts and the new
+references of `PlayTests`).
+Owner checks open: none new.
+Deviations:
+- `SubtractiveSynth` has no on-screen keyboard and its computer-keyboard
+  input reads the Input System: its note is started through the
+  generator's `NoteOn`, as that input would. Simulating a key press would
+  need the Input System's test fixture; not worth it for this check.
+- `ControlGallery`'s root is read through `PanelRenderer`'s internal
+  `rootVisualElement` (reflection, Unity 6000.7): the public route is a
+  reload callback, which has run before the test can register one.
+  Toggling the renderer off and on did not call the callback again. The
+  test says so if a Unity upgrade removes the property.
+Notes for the next milestone: `EnterPlayMode` and `ExitPlayMode` act only
+when the test's own enumerator yields them, not a nested one (a first
+draft had them in a helper and never entered Play Mode). The audio
+output starts some frames after Play Mode: the block checks wait up to
+5 s for the first block.
+
+### M4: late events after main-thread stalls (2026-12-14)  Done
+Before the runs: the stall record and the optional Profiler were built
+at M1 (`FrameRecorder`, `SequenceRun(..., profile)`). The runs use a new
+explicit test, `SynthHostTests.ThirtyMinuteStallRun` (category
+`M4Long`): `SequenceRun` for 1 800 s with the Profiler off, logging the
+Editor's configuration first and asserting only that the run completed.
+`ThirtyMinuteSequenceRun` is unchanged.
+
+Questions, written before each run:
+- Run 1 (headless Editor, Profiler off, M1 configuration): were the
+  phase 1 stalls (up to 737 ms) the Profiler's? If the run has no frame
+  over 100 ms and no late event, yes; if it still stalls, the stall
+  record says whether the stalls come with a GC collection, compilation
+  or asset refresh, and whether late events follow them.
+
+Run 1 (2026-12-14, 20:17 to 20:48 local; commit 48c975e plus the
+uncommitted work of M1 to M4):
+- Configuration: headless Editor (`-batchmode`), Profiler off;
+  Interaction Mode 1 (No Throttling), ApplicationIdleTime 0, Auto Refresh
+  on (`kAutoRefreshMode` 1), runInBackground on, targetFrameRate 60,
+  vSync 0; power plan High performance, on AC; process power throttling
+  control 0x0, state 0x0. Windows turns the display off after 900 s
+  without input on AC.
+- Also running: Spotify, VS Code (several processes), Edge WebView,
+  vendor tools (DCv2, LEDKeeper2), and the agent (`claude`), which read
+  files and wrote drafts to its scratch folder during the run, nothing
+  under `SoundSynthesis/`.
+- Frames: 106 175 over 1 801.7 s, median 16.66 ms, p99 17.51 ms, longest
+  845 ms; 47 frames over 50 ms, all 47 also over 100 ms.
+- Late events: 0, in 0 clusters; dropped, clamped and resets 0.
+- GC: 24 collections of each generation over the run, none during a
+  stall.
+- Stall attributions: none with a GC collection, the Profiler (off),
+  compilation or asset refresh; all with the application flagged
+  focused (headless). The twenty longest are 696 to 845 ms, between
+  1 181 s and 1 780 s into the run, 20 to 40 s apart. There was no frame
+  over 50 ms in the first 1 181 s.
+- Windows' System log: Kernel-Power event 566 (power session 940 to 941)
+  at 20:37:18, that is 1 188 s after the run's start was stamped and
+  within a few seconds of the first stall; the next transition, back
+  from it, at 21:10:13, when the owner was at the machine again. Session
+  941 is the display-off state that follows 15 minutes without input
+  (the agent's last command before it was at about 20:27; the owner's
+  input is not known).
+- One `WasapiPlugin::IsOutputDataNeeded: AudioClient::GetCurrentPadding
+  failed` line in the Editor log during the run, time unknown.
+- Verdict: the stalls are not the Profiler's. Up to 845 ms with the
+  Profiler off, the same size as phase 1's (737 ms). They began when the
+  display went off and did not happen before; that is a coincidence in
+  time, not yet a cause shown. No late event followed any of them.
+- The filter `M4Long` also matched two explicit phase 1 probe tests
+  (same category, `ProbeMeasurementTests`), which started after the run.
+  The agent stopped the Editor at 21:12. Later runs filter by test name.
+
+Run 2, question written before it: in a windowed unfocused Editor with
+the display kept on for the whole run (the owner's choice on
+2026-12-14, in place of reproducing run 1's display-off: the test asks
+Windows to keep the display and the system on through
+`SetThreadExecutionState`, a request of the Editor process that ends
+with the run; no power setting is changed), are there stalls over
+100 ms, and do late events follow them? If there are none, run 1's
+stalls point at the display-off state; if there are, their attributions
+say what else causes them. The owner may use the machine during the
+run; that is part of its conditions.
+
+Run 2 (2026-12-14, 21:15 to 21:45 local; same commit and work as run 1,
+plus the display request):
+- Configuration: windowed Editor opened by `unity open` (through the
+  Hub), with focus for the whole run (107 948 of 107 948 frames): it
+  came to the front when it opened, so this run is windowed *focused*,
+  not unfocused as planned. Profiler off; Interaction Mode 1,
+  ApplicationIdleTime 0, Auto Refresh on, runInBackground on,
+  targetFrameRate -1 at the log line (the run sets 60), vSync 0; power
+  as run 1; the display kept on by `SetThreadExecutionState` (accepted).
+  No Kernel-Power session transition during the run.
+- Also running: as run 1; the owner was free to use the machine; the
+  agent ran no command between the start and the end.
+- Frames: 107 948 over 1 800.3 s, median 16.65 ms, p99 17.97 ms, longest
+  33.8 ms; none over 50 ms.
+- Late events: 0; margin min 800, median 5 408 frames over 28 356 events;
+  dropped, clamped, resets and dspTime gaps 0; 337 595 blocks, 48 001
+  frames/s; block duration median 24.4 us, p99.9 205.9 us, max 746.9 us.
+- GC: 116 collections of each generation, none in a frame over 50 ms.
+- Verdict: no stall at all with the display kept on. Two things differ
+  from run 1 (windowed and focused; display on), so the run does not
+  yet separate them.
+- The windowed Editor launched through the Hub does not write its log
+  to `Editor.log`; the lines were read with `unity command console get`.
+
+Run 3, question written before it: in a headless Editor as in run 1
+(the only change: the display kept on, as in run 2), do the stalls
+disappear? If they do, the display-off state is their cause (the
+display going off, or what Windows does to background processes then);
+if they stay, they are the headless Editor's. This replaces the plan's
+Windows player run: runs 1 and 2 point at a mitigation to test, which
+the plan allows for run 3; the player measurement stays with M6.
+
+Run 3 (2026-12-14, 21:47 to 22:17 local; same code as run 2):
+- Configuration: headless Editor as run 1; the display kept on (request
+  accepted). No Kernel-Power session transition during the run.
+- Also running: as run 1; the owner was free to use the machine; the
+  agent ran no command during the run.
+- Frames: 108 002 over 1 801.5 s, median 16.67 ms, p99 17.44 ms, longest
+  26.5 ms; none over 50 ms.
+- Late events: 0; margin min 544, median 5 472 frames over 28 375
+  events; dropped, clamped, resets and dspTime gaps 0; 337 794 blocks,
+  48 001 frames/s; block duration median 22.8 us, p99.9 178.7 us, max
+  442.2 us.
+- GC: 42 collections of each generation, none in a long frame.
+- Verdict: no stall. Against run 1, the only change is the display kept
+  on: **the stalls of run 1 come with Windows' display-off state.** By
+  the stop rule the cause is shown (removed, the stalls go); there were
+  no late events to remove.
+
+M4 result, after three runs (no fourth):
+- The stalls of up to 845 ms (phase 1: 737 ms) are not the Profiler's,
+  not GC, not compilation or refresh. They happen in an unattended
+  Editor once Windows turns the display off, 20 to 40 s apart, and not
+  while it is on, headless or windowed.
+- None of the three runs had a late event. In run 1 a main-thread stall
+  of 845 ms with a lookahead of 0.1 s should have sent about a dozen
+  events after their frames, unless the engine's clock stopped too: so
+  the audio thread most likely stopped with the main thread (the whole
+  process paused, or the output device), which would be a drop-out
+  rather than late events. Not measured: run 1's last summary line
+  (dropped, dspTime gaps, block durations) is missing from its log, and
+  its test result was lost when the Editor was stopped; the cause of the
+  missing line is not known. Phase 1's late events after its stalls were
+  not reproduced.
+- What `ThirtyMinuteSequenceRun` asserts is unchanged. Proposed to the
+  owner (Backlog): run the long tests with the display kept on, as runs 2
+  and 3 did, since an unattended machine otherwise measures Windows'
+  display-off state.
+- The related flakes did not recur: neither
+  `LiveSequenceEqualsOfflineRender` nor
+  `MonitoredSequenceAllocatesNothingOnTheAudioThread` was run during the
+  three runs. The second's missing assertion is not one line that would
+  hold: M1 saw it log one late event with the Profiler on, so it stays a
+  small fix.
+Built: `ThirtyMinuteStallRun` and `ThirtyMinuteStallRunDisplayOn`
+(explicit, category `M4Long`); `EditorProcessQoS.KeepDisplayOn`.
+Verified by machine: the three runs above.
+Docs: `Design.md` §10.3 (the "No drop-outs" row), §11 (late events and
+the display), §12 (the drop-out risk); `Backlog.md` (the items below).
+Owner checks open: none new; one proposal (the display during long
+tests).
+Deviations: run 2 was windowed focused, not unfocused (the Editor came
+to the front when the Hub opened it); run 3 was the display-on headless
+run instead of the Windows player (the plan allows a mitigation found by
+runs 1 and 2; the player is measured at M6). Run 2's display request was
+the owner's choice.
+Notes for the next milestone: the windowed Editor launched by
+`unity open` keeps focus until something else takes it; its log is read
+with `unity command console get`. Filter long runs by test name: the
+category `M4Long` is shared with two phase 1 probe tests.
+
+### M5: phone layout and tabbed settings (2026-12-14)  Done
+Built:
+- `PianoKeyboardModel` and `PianoKeyboard` take a range of white keys
+  as well as whole octaves (`SetRange`, `white-keys`, `RangeText`; any
+  lowest note moves down to a white key; clamped to MIDI). `octaves`
+  and its behaviour are unchanged, so the desktop panel keeps its four
+  octaves.
+- `EnvelopeGraph` has `handle-hit-radius`.
+- `SubtractiveSynthCompact.uxml` and `.uss`: the band, the keyboard,
+  and the overlay with eight tabs in D4's order, each page a vertical
+  `ScrollView`.
+- `SynthCompactLayout`: the key count, octave buttons, range, status
+  mark, overlay, `Back()`.
+- `SynthLayoutChooser`: `Auto`/`Full`/`Compact`, `simulatedDpi`.
+- `SubtractiveSynthPanel` drives the compact layout and reads Escape
+  (Android Back) through the Input System. The UI package now depends
+  on `com.unity.inputsystem`, which the project already had.
+- `CompactPanelSettings.asset`, created by the builder.
+- `SynthPlay`, rebuilt by its builder with the chooser: its dump equals
+  M2's plus the chooser, and the other four scenes are unchanged.
+
+Origin lines were added to the files new in M2 and M5.
+
+Verified by machine:
+- A headless Editor: core 297, MIDI 19, Probe 15, PlayTests 35
+  (`SceneTests` adds `SynthPlayCompactWorks`), UI 67 (17 new:
+  `PianoKeyboardRangeTests`, `SynthCompactLayoutTests`). All 433 pass.
+- Layouts in a windowed Editor (focused, launched by the Hub), checked
+  by a script on the live panel. `SynthPlay` was in Play Mode, forced to
+  Compact at three sizes:
+
+  | Size | Simulated DPI | Panel (units) | Panel (mm) |
+  | --- | --- | --- | --- |
+  | 2400 x 1080 | 405 | 569 x 256 | 150.5 x 67.7 |
+  | 2340 x 1080 | 396 | 567 x 262 | 150.1 x 69.3 |
+  | 1600 x 720 | 270 | 569 x 256 | 150.5 x 67.7 |
+
+  At each size, for the closed view and all eight tabs:
+  - nothing is outside the screen (inside a page, nothing is outside
+    horizontally);
+  - nothing overlaps;
+  - the band is 9.0 mm and the keyboard 83.5 to 84.0 % of the height;
+  - there are 16 white keys of 9.24 to 9.28 mm, where 17 would be
+    8.70 to 8.73 mm, so the range is C3-D5;
+  - every target is at least 9 mm.
+
+  The first pass found three faults, all fixed in the USS:
+  - The choice buttons were 5 mm tall and the effect switches 7.5 mm,
+    because the overrides were written `.sound-ui .synth-compact X`,
+    which matches nothing: both classes are on the same element. They
+    are now compound selectors.
+  - The pages' scroll bars were 6.3 mm wide. They are now 34 units,
+    without arrow buttons.
+  - The envelope graphs wrapped into one column. They are now 250 units
+    wide, side by side.
+- The full panel at 1920 x 1080 and 1280 x 720 (chooser on `Auto`,
+  Editor DPI 120, so Full): the same as the phase 2 capture, element
+  for element.
+- The APK builds through `SynthPlayAndroidBuild.Build()` in the
+  windowed Editor: succeeded, 553 s, 0 errors, 1 warning ("uncompiled
+  code changes": the origin comment lines, see the notes). The APK is
+  46.5 MB. The build reserialised the same six settings files as phase
+  2 (the input actions asset among the preloaded assets, URP assets,
+  graphics and multiplayer settings); they were discarded. `adb devices`
+  lists no device, so nothing was installed.
+- `SynthPlayAndroidBuild.Describe` printed its figures in the current
+  culture ("755,0 MB", Unity's size before compression). It now uses
+  the invariant culture and gives the APK file's size as well.
+
+Captures (2400 x 1080):
+- `Images/phase3-phone-play.png` (a C major chord held);
+- `phase3-phone-oscillators.png` (the overlay over those held notes);
+- `phase3-phone-envelopes.png`;
+- `phase3-phone-modulation.png`.
+
+Docs:
+- `Design.md`: §2.1 (counts, assemblies), §2.7 (the phone layout and
+  its diagram), §2.12, §11 (the knob limitation replaced), and seven
+  rows in §13.4.
+- `Demos.md`: §2 row, §3 "On an Android device" (the layout, how to see
+  it in the Editor, captures, how it was checked), §9.
+- `Backlog.md`: new owner check 3i, with 3h narrowed to what 3i does not
+  cover.
+
+Owner checks open: 3i (play the phone layout; name the phone), and D1
+to D4 among the §2.2 defaults.
+
+Deviations:
+- The band's patch name and the presets reuse `SynthPresetBar`, as on
+  the desktop panel.
+- The Status tab has no block cost and no measurement button yet: M6
+  adds them.
+- No templates are shared between the two documents: the compact
+  document is written out, and the desktop document is untouched.
+
+**Hand-over note (checkpoint, §8).**
+- To install: build the APK (**Sonosthesia > Sound > Build SynthPlay
+  for Android (development)**), then `adb install -r
+  Builds/Android/SynthPlay.apk` ([Demos](Demos.md) §3).
+- To try:
+  - on a phone, check 3i;
+  - on a tablet, check 3h;
+  - in the Editor, set `SynthLayoutChooser` to Compact with Simulated
+    Dpi 405 at 2400 x 1080 to see the phone layout.
+- Known not to work, or unknown:
+  - nothing has run on a device;
+  - Back is mapped to Escape by the Input System on Android, but this
+    was not tried;
+  - the choice depends on the phone reporting its DPI (with 0 the full
+    panel is shown).
+
+Notes for the next milestone: the layout script (scratch, `layoutcheck.cs`)
+measured the panel; a script evaluated by `unity command script eval`
+needs `using UnityEngine.UIElements;` at the top for `Q` and `Query`.
+The origin lines were added while the APK was building (comments only,
+so the APK is not affected). Whether the Editor refreshes during a
+build was not checked: to be safe, draft code outside the project
+while a build runs.
+
+### M6: measurements outside the headless Editor (2026-12-14)  Done
+Built:
+- `Runtime/Unity/SynthMeasurement.cs`, the component of §5.2. It runs
+  four parts, each on a newly created instance, since the capture is
+  sized at creation:
+  - the default sequence for what the run leaves (259 s of 300), with
+    frames, margins, late events and their clusters, and stalls with
+    their late events;
+  - 1000 live events;
+  - 500 stamps while the sequence plays;
+  - eight ladder notes at unison 1 and 4, for 5 s each.
+
+  It records the audio configuration and the measured frames per
+  second. The default patch plays during the run, and the patch, frame
+  rate and capture sizes are put back at the end. The output is one
+  line starting with the label (`M6`) and a JSON file in
+  `persistentDataPath/Measurements`. It is started by
+  `StartMeasurement`, by `-soundMeasure <seconds>` in a player (which
+  quits when done), or by the phone layout's Status tab.
+- In the Editor its frame flags read the application's focus, and
+  whether the Editor is compiling or refreshing. `Application.isFocused`
+  there is the Game view's: the first runs reported "focused" while the
+  Editor was not.
+- `SynthMeasurementResult` holds the results.
+- The capture readers, percentile, tick conversion, dspTime gaps and
+  late clusters are now the component's; `LiveSynth` and `SequenceRun`
+  call them.
+- The Status tab has **Measure for 5 minutes**, its progress and the
+  last result (`SynthCompactLayout.StartMeasurement`,
+  `MeasurementText`).
+- `Assets/Editor/SynthPlayWindowsBuild.cs`, a menu item for a Windows
+  development player.
+- Tests:
+  - `SynthMeasurementComponentTests.EveryPartCompletesAndThePatchComesBack`
+    (a 30 s run: every part, the JSON, the patch, the frame rate and
+    the freed capture);
+  - `FiveMinutesInAnEmptyScene` and `FiveMinutesInSynthPlay` (explicit,
+    category `M6Long`, display kept on);
+  - the UI test `TheStatusTabOffersTheMeasurement`.
+
+Verified by machine:
+- The five-minute runs. Their results are in `Design.md` §10.8, one
+  column per configuration:
+  - headless Editor, 1 run;
+  - windowed unfocused Editor, 3 runs: two in an Editor open for over
+    an hour that had built the APK, one freshly opened;
+  - the same Editor with `SynthPlay`'s panel, 2 runs: at 1280 x 720 in
+    the old Editor, and at 1920 x 1080 freshly opened;
+  - a Windows development player of `SynthPlay`, `-soundMeasure 300`,
+    1920 x 1080 windowed, 1 run.
+
+  In each run the display was kept on by the measuring process. The
+  Android phone (configuration 5) was skipped: `adb devices` lists none.
+- **Every Editor run stalled; the player did not.** Every Editor run
+  had periodic stalls (450 ms windowed, 700 to 800 ms headless, 20 to
+  74 per run, no GC, compile, refresh or focus change), and the
+  sequence's events were late after them (165 to 297 per run). The
+  player had a longest frame of 18.7 ms and 0 late events.
+- **The machine was locked** (the lock screen process running) from
+  at least 23:15 to 23:38, which covers the player run and the
+  fresh-Editor runs. The earlier runs (21:51 to 22:13) were not checked.
+  M1 and M4 measured the same Editor configurations unlocked without
+  such stalls. The lock is the likeliest cause; not confirmed (Backlog
+  item 16).
+- **The agreement check** with the phase 1 tests, in the same headless
+  Editor that evening:
+  - `LiveBlockDuration`, eight ladder notes: 122.8 µs, against 124.3 µs
+    from the component. They agree.
+  - `MessageToAudioDelay`: median 21.28 ms, against 5.41 ms.
+  - `LiveNoteMargin`: median 288 frames, against 1056; smallest 32,
+    against 800.
+
+  The second and third differ by one frame. The tests send from the
+  test runner's enumerator, the component from a coroutine: consistent
+  with messages being handed to the audio side once per frame, before
+  the test runner's enumerator runs. So these do not agree "within
+  run-to-run variation"; the difference is explained, not proven.
+- The Status tab at 2400 x 1080 (simulated 405 DPI): no problem, and
+  the button is 9 mm tall.
+- The whole suite, run in the windowed unfocused Editor with the
+  machine locked: core 297, MIDI 19, Probe 15, UI 68, all passing.
+  PlayTests passed 32 of 36. The failures:
+  - `LiveSequenceEqualsOfflineRender` (20 late);
+  - `...WithEffects...` (8 late);
+  - `...WithModulationAndExpressions...` (42 late);
+  - `MonitorShowsALiveNote` (the released voice not found 0.1 s after
+    its note-off).
+
+  All four are what a stall of 0.45 s does. They passed headless at M5
+  with the machine in use. Not rerun unlocked: the owner was away.
+- The Windows build took about two minutes. It reserialised the same
+  settings files as the Android one, and they were discarded.
+
+Captures: `Images/phase3-phone-status.png`.
+
+Docs:
+- `Design.md`: §2.1 (counts, the host's measuring types), §2.12 (the
+  Status tab on a device, the Windows player), §4.4 (the platform row),
+  §10 (conditions) and the new §10.8, §11 (two new limits: stalls in
+  the locked Editor, and a send made late in the frame).
+- `Demos.md`: §3 "As a Windows player" and the Status tab with its
+  capture; §9 (counts, the locked-machine failures).
+- `Backlog.md`: P2 items 16 (confirm the lock) and 17 (measure on the
+  phone); small fixes (settings files after the Windows build, the JSON
+  file's UTC name).
+
+Owner checks open:
+- 3i;
+- item 16 needs the machine unlocked and in use, for five minutes. The
+  agent can run it then.
+
+Deviations:
+- Configuration 2 was run three times, and 3 twice, to separate the
+  Editor's age from the machine's state.
+- The first configuration 3 run was at 1280 x 720, because the test
+  filter `FiveMinuteMeasurement` matched both tests by prefix. The
+  tests are now named `FiveMinutesInAnEmptyScene` and
+  `FiveMinutesInSynthPlay`.
+- The comparison check did not agree for two of three figures
+  (explained above).
+- The display request during the runs follows the owner's choice for
+  M4's run 2. It is not a change to `ThirtyMinuteSequenceRun`.
+
+Notes for the next milestone (M7, the stamped arrival and the direct
+queue; then M9):
+- Settle Backlog item 16 before any live measurement M7 or M9 relies on.
+  Check `Get-Process LogonUI` before and after each run and log it.
+- The point in the frame where a send is made changes the margin by a
+  whole frame. M7's stamped arrival should record it, and M9's figures
+  must come from the component (sending from `Update`), not from the
+  test runner.

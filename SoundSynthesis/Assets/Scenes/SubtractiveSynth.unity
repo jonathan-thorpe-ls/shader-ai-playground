@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &757686400
+--- !u!1 &279408006
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,104 +127,12 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 757686403}
-  - component: {fileID: 757686402}
-  - component: {fileID: 757686401}
-  m_Layer: 0
-  m_Name: Main Camera
-  m_TagString: MainCamera
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!81 &757686401
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 757686400}
-  m_Enabled: 1
---- !u!20 &757686402
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 757686400}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 2
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.3
-  far clip plane: 1000
-  field of view: 60
-  orthographic: 0
-  orthographic size: 5
-  m_Depth: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 1
-  m_AllowMSAA: 1
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
---- !u!4 &757686403
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 757686400}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1, z: -10}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1751991400
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1751991405}
-  - component: {fileID: 1751991404}
-  - component: {fileID: 1751991403}
-  - component: {fileID: 1751991402}
-  - component: {fileID: 1751991401}
-  - component: {fileID: 1751991406}
+  - component: {fileID: 279408012}
+  - component: {fileID: 279408011}
+  - component: {fileID: 279408010}
+  - component: {fileID: 279408009}
+  - component: {fileID: 279408008}
+  - component: {fileID: 279408007}
   m_Layer: 0
   m_Name: Subtractive Synth
   m_TagString: Untagged
@@ -232,34 +140,48 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1751991401
+--- !u!114 &279408007
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1751991400}
+  m_GameObject: {fileID: 279408006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3c5e53957fb26f479104c734a1b5772, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Midi::Sonosthesia.Sound.Midi.MidiSynthInput
+  synth: {fileID: 279408010}
+  bendRangeSemitones: 2
+--- !u!114 &279408008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 279408006}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: deeee2ca857d6cb4d805165ade6441fc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.KeyboardSynthInput
-  synth: {fileID: 1751991403}
+  synth: {fileID: 279408010}
   baseNote: 48
   velocity: 0.8
---- !u!114 &1751991402
+--- !u!114 &279408009
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1751991400}
+  m_GameObject: {fileID: 279408006}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2cad68b721942ae448d46e53bfc96ba5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.SequenceSynthInput
-  synth: {fileID: 1751991403}
+  synth: {fileID: 279408010}
   loopSeconds: 4
   lookaheadSeconds: 0.1
   notes:
@@ -397,13 +319,13 @@ MonoBehaviour:
   - time: 3.9
     parameter: 8
     value: 0
---- !u!114 &1751991403
+--- !u!114 &279408010
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1751991400}
+  m_GameObject: {fileID: 279408006}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2b88ba6be63c0f44eb48a8f9ec790502, type: 3}
@@ -465,6 +387,94 @@ MonoBehaviour:
       value: 0
     - id: MasterGainDb
       value: -12
+    - id: ChorusOn
+      value: 0
+    - id: ChorusRateHz
+      value: 0.8
+    - id: ChorusDepth
+      value: 0.5
+    - id: ChorusMix
+      value: 0.5
+    - id: DelayOn
+      value: 0
+    - id: DelayTimeSeconds
+      value: 0.35
+    - id: DelayFeedback
+      value: 0.35
+    - id: DelayMix
+      value: 0.3
+    - id: ReverbOn
+      value: 0
+    - id: ReverbDecaySeconds
+      value: 2
+    - id: ReverbDamping
+      value: 0.3
+    - id: ReverbMix
+      value: 0.25
+    - id: Macro1
+      value: 0
+    - id: Macro2
+      value: 0
+    - id: Macro3
+      value: 0
+    - id: Macro4
+      value: 0
+    - id: Lfo2RateHz
+      value: 2
+    - id: Mod1Source
+      value: 0
+    - id: Mod1Destination
+      value: 0
+    - id: Mod1Amount
+      value: 0
+    - id: Mod2Source
+      value: 0
+    - id: Mod2Destination
+      value: 0
+    - id: Mod2Amount
+      value: 0
+    - id: Mod3Source
+      value: 0
+    - id: Mod3Destination
+      value: 0
+    - id: Mod3Amount
+      value: 0
+    - id: Mod4Source
+      value: 0
+    - id: Mod4Destination
+      value: 0
+    - id: Mod4Amount
+      value: 0
+    - id: Mod5Source
+      value: 0
+    - id: Mod5Destination
+      value: 0
+    - id: Mod5Amount
+      value: 0
+    - id: Mod6Source
+      value: 0
+    - id: Mod6Destination
+      value: 0
+    - id: Mod6Amount
+      value: 0
+    - id: Mod7Source
+      value: 0
+    - id: Mod7Destination
+      value: 0
+    - id: Mod7Amount
+      value: 0
+    - id: Mod8Source
+      value: 0
+    - id: Mod8Destination
+      value: 0
+    - id: Mod8Amount
+      value: 0
+    - id: UnisonVoices
+      value: 1
+    - id: UnisonDetuneCents
+      value: 12
+    - id: UnisonSpread
+      value: 0.5
   latencyFrames: 1056
   playOnEnable: 1
   seed: 1
@@ -473,13 +483,13 @@ MonoBehaviour:
   captureDelays: 0
   captureMargins: 0
   recordEvents: 0
---- !u!82 &1751991404
+--- !u!82 &279408011
 AudioSource:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1751991400}
+  m_GameObject: {fileID: 279408006}
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
@@ -570,13 +580,13 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!4 &1751991405
+--- !u!4 &279408012
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1751991400}
+  m_GameObject: {fileID: 279408006}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -585,23 +595,101 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1751991406
-MonoBehaviour:
+--- !u!1 &2113879024
+GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1751991400}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2113879027}
+  - component: {fileID: 2113879026}
+  - component: {fileID: 2113879025}
+  m_Layer: 0
+  m_Name: Main Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!81 &2113879025
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2113879024}
   m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d3c5e53957fb26f479104c734a1b5772, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Sound.Midi::Sonosthesia.Sound.Midi.MidiSynthInput
-  synth: {fileID: 1751991403}
-  bendRangeSemitones: 2
+--- !u!20 &2113879026
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2113879024}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 60
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &2113879027
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2113879024}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 757686403}
-  - {fileID: 1751991405}
+  - {fileID: 2113879027}
+  - {fileID: 279408012}
