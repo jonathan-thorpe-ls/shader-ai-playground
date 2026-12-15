@@ -17,10 +17,10 @@ namespace Sonosthesia.Signals.Tests
     /// </summary>
     public sealed class ControlLaneNodeTests
     {
-        private const string GraphPath = "Assets/TestScenes/LaneNodeFixture.controlgraph";
-        private const string OldGraphPath = "Assets/TestScenes/PrePhase10Fixture.controlgraph";
+        private const string GraphPath = "Assets/Scenes/ControlSignals/LaneNodeFixture.controlgraph";
+        private const string OldGraphPath = "Assets/Scenes/ControlSignals/PrePhase10Fixture.controlgraph";
         private const string OldGraphSource = "Packages/com.sonosthesia.signals/Tests/EditMode/Fixtures/PrePhase10Graph.controlgraph.txt";
-        private const string OldGraphRebuilt = "Assets/TestScenes/ControlSignalsPhase3/CurveCubeHeights.controlgraph";
+        private const string OldGraphRebuilt = "Assets/Scenes/ControlSignals/Phase3/CurveCubeHeights.controlgraph";
 
         private static readonly MethodInfo OptionSetter = typeof(INodeOption).GetMethod(nameof(INodeOption.TrySetValue));
         private static readonly MethodInfo PortSetter = typeof(IPort).GetMethod(nameof(IPort.TrySetValue));

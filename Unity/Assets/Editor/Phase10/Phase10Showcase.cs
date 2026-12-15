@@ -22,7 +22,7 @@ namespace Sonosthesia.Editor
     /// </summary>
     public static class Phase10Showcase
     {
-        public const string Folder = TestScenes + "/ControlSignalsPhase10";
+        public const string Folder = SceneRoot + "/Phase10";
         public const string ScenePath = Folder + "/Showcase.unity";
         public const string CataloguePath = Folder + "/ShowcaseCatalogue.asset";
         public const string MusicPath = Folder + "/ShowcaseMusic.playable";

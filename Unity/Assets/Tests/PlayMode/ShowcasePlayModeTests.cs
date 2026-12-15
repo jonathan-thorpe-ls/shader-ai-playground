@@ -21,8 +21,8 @@ namespace Sonosthesia.ControlSignals.PlayModeTests
     /// </summary>
     public sealed class ShowcasePlayModeTests
     {
-        public const string ScenePath = "Assets/TestScenes/ControlSignalsPhase10/Showcase.unity";
-        public const string TrackPath = "Assets/TestScenes/ControlSignalsPhase9/Track/DemoTrack.xas";
+        public const string ScenePath = "Assets/Scenes/ControlSignals/Phase10/Showcase.unity";
+        public const string TrackPath = "Assets/Scenes/ControlSignals/Phase9/Track/DemoTrack.xas";
         public const string ResultFolder = "Temp/Phase10Showcase";
 
         /// <summary>

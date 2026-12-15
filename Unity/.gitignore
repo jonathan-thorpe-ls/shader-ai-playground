@@ -37,8 +37,8 @@ crashlytics-build.properties
 /Assets/Plugins/x86_64/SoundProbeNative*.dll.meta
 
 # Control Signals Phase 9 demo track: a real track, never committed (AGENTS.md)
-/Assets/TestScenes/ControlSignalsPhase9/Track/
-/Assets/TestScenes/ControlSignalsPhase9/Track.meta
+/Assets/Scenes/ControlSignals/Phase9/Track/
+/Assets/Scenes/ControlSignals/Phase9/Track.meta
 
 # OS generated
 .DS_Store*

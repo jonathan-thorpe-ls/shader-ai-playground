@@ -17,7 +17,7 @@ namespace Sonosthesia.Editor
     /// </summary>
     public static class ControlSignalsPhase1DemoBuilder
     {
-        private const string Folder = TestScenes + "/ControlSignalsPhase1";
+        private const string Folder = SceneRoot + "/Phase1";
         private const string ScenePath = Folder + "/XasProceduralMesh.unity";
         private const string GraphPath = Folder + "/XasProceduralMesh.controlgraph";
         private const string TimelinePath = Folder + "/XasProceduralMesh.playable";

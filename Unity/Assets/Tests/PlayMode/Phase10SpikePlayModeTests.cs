@@ -22,7 +22,7 @@ namespace Sonosthesia.ControlSignals.PlayModeTests
     [Explicit("Phase 10 spikes: answers are recorded in the plan.")]
     public sealed class Phase10SpikePlayModeTests
     {
-        private const string Folder = "Assets/TestScenes/ControlSignalsPhase9";
+        private const string Folder = "Assets/Scenes/ControlSignals/Phase9";
         private const string TrackPath = Folder + "/Track/DemoTrack.xas";
         private const string ResultFolder = "Temp/Phase10Spikes";
 

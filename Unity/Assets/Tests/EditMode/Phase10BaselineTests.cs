@@ -20,7 +20,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
     public sealed class Phase10BaselineTests
     {
         public const string Folder = "Temp/Phase10Baseline";
-        private const string Root = "Assets/TestScenes/ControlSignalsPhase9/";
+        private const string Root = "Assets/Scenes/ControlSignals/Phase9/";
         private const int Times = 20;
         private const string MemorySuffix = ".mem";
         private const float Tolerance = 1e-5f;

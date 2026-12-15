@@ -18,7 +18,7 @@ namespace Sonosthesia.Editor
     /// </summary>
     public static class ControlSignalsPhase3DemoBuilder
     {
-        private const string Folder = TestScenes + "/ControlSignalsPhase3";
+        private const string Folder = SceneRoot + "/Phase3";
         private const string ScenePath = Folder + "/CurveCubeHeights.unity";
         private const string GraphPath = Folder + "/CurveCubeHeights.controlgraph";
         private const string TimelinePath = Folder + "/CurveCubeHeights.playable";

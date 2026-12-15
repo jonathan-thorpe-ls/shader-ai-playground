@@ -17,7 +17,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
     /// <summary>Scene checks for the Control Signals Phase 1-5 demo scenes (Phase 5 plan, scene table).</summary>
     public sealed class ControlSignalsSceneTests
     {
-        private const string Root = "Assets/TestScenes/";
+        private const string Root = "Assets/Scenes/ControlSignals/";
 
         private static XasPeakEvent[] MainPeaks(string streamingRelativePath, double from, double to)
         {
@@ -34,7 +34,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
         [Test]
         public void Phase1_EachPeakFiresOneImpulseAndReverseFiresNone()
         {
-            using var scene = new ControlSignalsSceneDriver(Root + "ControlSignalsPhase1/XasProceduralMesh.unity");
+            using var scene = new ControlSignalsSceneDriver(Root + "Phase1/XasProceduralMesh.unity");
             const string impulse = "procgeo.impulse.trigger";
             int fired = scene.OutputEvents(impulse);
             var firedAt = new List<string>();
@@ -68,7 +68,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
         [Test]
         public void Phase2_OverlappingClipsBlendAndMutedTrackIsUnavailable()
         {
-            using var scene = new ControlSignalsSceneDriver(Root + "ControlSignalsPhase2/HybridTypedControls.unity");
+            using var scene = new ControlSignalsSceneDriver(Root + "Phase2/HybridTypedControls.unity");
             var timeline = (TimelineAsset)scene.Director.playableAsset;
             ControlCurveTrack track = timeline.GetOutputTracks().OfType<ControlCurveTrack>().Single();
             TimelineClip[] clips = track.GetClips().OrderBy(clip => clip.start).ToArray();
@@ -113,7 +113,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
         [Test]
         public void Phase3_CubesFollowCurvesAndInspectorInputs()
         {
-            using var scene = new ControlSignalsSceneDriver(Root + "ControlSignalsPhase3/CurveCubeHeights.unity");
+            using var scene = new ControlSignalsSceneDriver(Root + "Phase3/CurveCubeHeights.unity");
             var timeline = (TimelineAsset)scene.Director.playableAsset;
             TimelineClip[] clips = timeline.GetOutputTracks().OfType<ControlCurveTrack>().Single()
                 .GetClips().OrderBy(clip => clip.start).ToArray();
@@ -148,8 +148,8 @@ namespace Sonosthesia.ControlSignals.SceneTests
         [Test]
         public void Phase4_EnvelopesMatchReferenceCurves()
         {
-            using var scene = new ControlSignalsSceneDriver(Root + "ControlSignalsPhase4/PulseEnvelopeCube.unity");
-            var shape = AssetDatabase.LoadAssetAtPath<PulseEnvelopeShape>(Root + "ControlSignalsPhase4/PulseEnvelopeShape.asset");
+            using var scene = new ControlSignalsSceneDriver(Root + "Phase4/PulseEnvelopeCube.unity");
+            var shape = AssetDatabase.LoadAssetAtPath<PulseEnvelopeShape>(Root + "Phase4/PulseEnvelopeShape.asset");
             XasPeakEvent[] peaks = MainPeaks("ControlSignalsPhase4/PulseEnvelopes.xas", 0, 8);
             Assert.That(peaks.Length, Is.EqualTo(12));
 
@@ -193,7 +193,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
         [Test]
         public void Phase4_RmsThresholdCrossingTriggersEnvelope()
         {
-            using var scene = new ControlSignalsSceneDriver(Root + "ControlSignalsPhase4/PulseEnvelopeCube.unity");
+            using var scene = new ControlSignalsSceneDriver(Root + "Phase4/PulseEnvelopeCube.unity");
 
             scene.PlayTo(3.9);
             Assert.That(scene.Float("height.threshold"), Is.EqualTo(0.1f).Within(0.02f), "idle before the rising crossing at t = 4");
@@ -203,7 +203,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
 
         // ---- Phase 5 ------------------------------------------------------------------
 
-        private const string ShowcasePath = Root + "ControlSignalsPhase5/TypedEventsShowcase.unity";
+        private const string ShowcasePath = Root + "Phase5/TypedEventsShowcase.unity";
 
         [Test]
         public void Phase5_ShowcaseConversionsAndDispatch()

@@ -26,7 +26,9 @@ What phase 1 left in place:
 Fixture and demo models, all built by recipes in `Blender/recipes`: a welded
 blob (M1), a tentacle and a branching coral (M2, M3), an animated tentacle
 (M4), a fractured shell (M5). Demo scenes `01_ImportedBlob` to
-`06_ImportedGrove` are in `Unity/Assets/TestScenes/ModelImporter` (`ReactiveGeometry/` when built).
+`06_ImportedGrove` are in `Unity/Assets/Scenes/ModelImporter` (`ReactiveGeometry/Assets/TestScenes/ModelImporter`
+when built, `Unity/Assets/TestScenes/ModelImporter` from 2026-12-15 until
+the scenes were sorted by section later that day).
 
 Section numbers given without a document name, here and in the log, refer
 to [Overview.md](Overview.md).
@@ -256,7 +258,7 @@ Conventions fixed in code and tests:
 | G4 | `AttributeDescriptor.Metadata` (unit, range, producer), optional. `ProceduralMeshRenderer.SetDebugAttribute(id)` uses the declared range |
 | G8 | Done with M0 |
 
-**Demo.** `Assets/TestScenes/ModelImporter/01_ImportedBlob.unity`, built by
+**Demo.** `Assets/Scenes/ModelImporter/01_ImportedBlob.unity`, built by
 the menu **Sonosthesia > Model Importer > Create Imported Blob Demo**: the
 2562-point blob under the neighbour simulation, with a graph pulse from its
 base and buttons that colour it by each imported scalar. Checked in Play
@@ -357,7 +359,7 @@ Surface positions agree within 1e-3 at rest and deformed. Rest pose is
 reproduced within 1e-5, and the first small contribution moves the surface
 by less than 1e-3, so the rest frames match the kernel's.
 
-**Demo.** `Assets/TestScenes/ModelImporter/02_ImportedCoral.unity`, built by
+**Demo.** `Assets/Scenes/ModelImporter/02_ImportedCoral.unity`, built by
 **Sonosthesia > Model Importer > Create Imported Coral Demo**: the coral
 with bend and wave deformers and the tentacle with bend and twist, driven
 through a control graph from a Timeline curve track. Checked in Play mode at
@@ -504,7 +506,7 @@ holds the values the effects should have written (also asserted in tests
 against CPU expectations). UV2 and UV3 use the same code path and are
 covered by layout and upload tests but not by a rendered graph.
 
-**Demo.** `Assets/TestScenes/ModelImporter/03_ImportedGlow.unity`, built by
+**Demo.** `Assets/Scenes/ModelImporter/03_ImportedGlow.unity`, built by
 **Sonosthesia > Model Importer > Create Imported Glow Demo**. The coral has
 its own material, whose Shader Graph takes base colour and smoothness from
 two static channels (`DistanceFromRoot`, `TipWeight` in UV1) and emission
@@ -691,7 +693,7 @@ adds two looping clips: **Curl** (3 s, a bend travelling to the tip) and
 targets: `tentacle_animated` (`Assets/Models/AnimatedTentacle.rglb`) and
 `fixture_animated`.
 
-**Demo.** `Assets/TestScenes/ModelImporter/04_ImportedClips.unity`, built
+**Demo.** `Assets/Scenes/ModelImporter/04_ImportedClips.unity`, built
 by **Sonosthesia > Model Importer > Create Imported Clips Demo**: three
 copies of the animated tentacle.
 
@@ -880,7 +882,7 @@ from an impact point, 0 to 1) and a vertex attribute `Outside` (1 on the
 outer face, 0 inside). `Shell.rglb` has 40 plates, 6646 points and 13132
 triangles; the test fixture has 6 plates and 448 points.
 
-**Demo.** `Assets/TestScenes/ModelImporter/05_ImportedShell.unity`, built
+**Demo.** `Assets/Scenes/ModelImporter/05_ImportedShell.unity`, built
 by **Sonosthesia > Model Importer > Create Imported Shell Demo**: the shell
 around a glowing core, on a 14-second Timeline loop. A band travels over
 the shell from the impact point and the plates it passes lift, turn a
@@ -1124,7 +1126,7 @@ Dispatches include two deformers. At these sizes the time is nearly all
 fixed cost, which is why the mode changes it so little; the update budget
 has a wide margin because the Editor's timing varies. No update allocates.
 
-**Demo.** `Assets/TestScenes/ModelImporter/06_ImportedGrove.unity`, built
+**Demo.** `Assets/Scenes/ModelImporter/06_ImportedGrove.unity`, built
 by **Sonosthesia > Model Importer > Create Imported Grove Demo**: 24 models
 (12 corals with a wave, 12 animated tentacles playing a clip) in a ring
 around a camera that turns on the spot, 169,392 points in all. Every model

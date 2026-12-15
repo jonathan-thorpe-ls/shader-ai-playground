@@ -2,8 +2,12 @@
 
 The demo scenes of `com.sonosthesia.procgeo`: what each one shows, how
 to use it and what it needs. All paths are under
-`Unity/Assets/TestScenes/`. For how the geometry works, see
-[Design](Design.md).
+`Unity/Assets/Scenes/ReactiveGeometry/` (until 2026-12-15,
+`Unity/Assets/TestScenes/`). The panel settings, theme and style sheet
+that the scenes with a panel share (`TestScenePanelSettings.asset`,
+`TestSceneRuntimeTheme.tss`, `TestSceneUi.uss`) are at the root of that
+folder; the model importer builders use the same panel settings. For
+how the geometry works, see [Design](Design.md).
 
 **Status of this page:** 16 scenes, all listed as current; none is
 known to be broken and none has been replaced. **That status rests on
@@ -17,7 +21,11 @@ first check in the [Backlog](Backlog.md). On 2026-12-15 the project
 moved to Unity 6000.7.0f1 (the merged `Unity/` project); the scenes were
 imported without errors but not opened, and the tests of §11 ran:
 Play Mode 10 passed, Edit Mode 177 of 193 with one failure that is new
-since the move ([Backlog](Backlog.md), P1 item 1).
+since the move ([Backlog](Backlog.md), P1 item 1). Later that day
+the scenes moved to `Assets/Scenes/ReactiveGeometry` with their `.meta`
+files (GUIDs kept) and were imported again without errors. No test
+refers to them, so none was run again for the move; the scenes were
+still not opened.
 
 ## Contents
 
@@ -228,11 +236,11 @@ drawing a bad mesh ([Design](Design.md) §16.9).
 ## 9. Scenes in other sections
 
 Later features of this package have their scenes elsewhere, with
-builders and tests:
+builders and tests. Paths are under `Unity/Assets/Scenes/`:
 
 | To see | Open | Described in |
 | --- | --- | --- |
-| A Control Signals graph driving a simulated mesh | `ControlSignalsPhase1/XasProceduralMesh.unity` | [Control Signals Demos](../ControlSignals/Demos.md) |
+| A Control Signals graph driving a simulated mesh | `ControlSignals/Phase1/XasProceduralMesh.unity` | [Control Signals Demos](../ControlSignals/Demos.md) |
 | An imported model run by the simulation | `ModelImporter/01_ImportedBlob.unity` | `ModelImporter/README.md` in the scenes folder; [Model Importer](../ModelImporter/Overview.md) |
 | Path deformers driven by a Timeline and a control graph | `ModelImporter/02_ImportedCoral.unity` | as above |
 | Channels: per-vertex values read by a Shader Graph | `ModelImporter/03_ImportedGlow.unity` | as above |

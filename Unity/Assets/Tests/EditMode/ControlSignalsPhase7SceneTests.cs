@@ -18,7 +18,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
     /// </summary>
     public sealed class ControlSignalsPhase7SceneTests
     {
-        private const string Folder = "Assets/TestScenes/ControlSignalsPhase7/";
+        private const string Folder = "Assets/Scenes/ControlSignals/Phase7/";
         private const string ScenePath = Folder + "XasTimeAwareSignals.unity";
         private const string AnalysisPath = Folder + "Conformance.xas";
 

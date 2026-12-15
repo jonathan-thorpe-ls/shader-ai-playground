@@ -22,7 +22,7 @@ namespace Sonosthesia.Sound.Builds
     /// </summary>
     public static class SoundSceneBuilders
     {
-        public const string SceneFolder = "Assets/Scenes/";
+        public const string SceneFolder = "Assets/Scenes/Sound/";
         const string ScreenPanelSettings = "Assets/UI/ScreenPanelSettings.asset";
         const string WorldPanelSettings = "Assets/UI/WorldPanelSettings.asset";
         const string CompactPanelSettings = "Assets/UI/CompactPanelSettings.asset";
@@ -160,6 +160,7 @@ namespace Sonosthesia.Sound.Builds
 
         static void Save(Scene scene, string name)
         {
+            System.IO.Directory.CreateDirectory(SceneFolder);
             if (!EditorSceneManager.SaveScene(scene, ScenePath(name)))
                 throw new InvalidOperationException("Could not save " + ScenePath(name));
             Debug.Log("SoundSceneBuilders: built " + ScenePath(name));

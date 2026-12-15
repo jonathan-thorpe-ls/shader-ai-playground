@@ -21,7 +21,14 @@ rebuilt. On 2026-12-15, after the move into the merged `Unity/` project
 on Unity 6000.7.0f1, every Control Signals assembly passed with the
 same counts (scene tests 51 passed and 16 ignored, as before; Play Mode
 19 passed, every Phase 9 scene and the showcase included). The scenes
-were not rebuilt or looked at.
+were not rebuilt or looked at. Later that day the scenes moved from
+`Assets/TestScenes/ControlSignalsPhaseN` to
+`Assets/Scenes/ControlSignals/PhaseN` (GUIDs kept; the showcase
+catalogue's scene paths were rewritten). Every builder (Phases 1 to 5,
+7, *Phase 9 > Create All*, *Phase 10 > Create Showcase Scene*) then ran
+without errors and wrote only into the new folders; the catalogue it
+wrote was identical, and the rest of that rebuild (new object IDs) was
+not kept. Scene tests: 51 passed, 16 ignored; Play Mode: 19 passed.
 
 ## Contents
 
@@ -60,31 +67,31 @@ Status values: **Current** (works and shows the present way of doing
 things), **Obsolete** (broken, or replaced: the row says what to open
 instead).
 
-| Scene | Folder under `Assets/TestScenes/` | Needs | Moves in | Status |
+| Scene | Folder under `Assets/Scenes/ControlSignals/` | Needs | Moves in | Status |
 | --- | --- | --- | --- | --- |
-| Showcase | `ControlSignalsPhase10` | Demo track, the 15 track scenes built | Play Mode | Current |
-| 0 Fixture Showcase | `ControlSignalsPhase9/Display` | Nothing (committed fixture) | Edit and Play Mode | Current |
-| 1 Structure | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 2 Musical Time | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 3 Harmony | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 4 Mood and Direction | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 5 Stems and Layers | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 6 Drums | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 7 Spectrum | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 8 Notes | `ControlSignalsPhase9/Display` | Demo track | Edit and Play Mode | Current |
-| 1 Kick Shockwave | `ControlSignalsPhase9/Physics` | Demo track | Play Mode | Current |
-| 2 Wind | `ControlSignalsPhase9/Physics` | Demo track | Play Mode | Current |
-| 3 Gravity and Structure | `ControlSignalsPhase9/Physics` | Demo track | Play Mode | Current |
-| 4 Attractor | `ControlSignalsPhase9/Physics` | Demo track | Play Mode | Current |
-| 5 Particle Fountains | `ControlSignalsPhase9/Physics` | Demo track | Play Mode | Current |
-| 6 Springs | `ControlSignalsPhase9/Physics` | Demo track | Play Mode | Current |
-| 7 ProcGeo Membrane | `ControlSignalsPhase9/Physics` | Demo track | Play Mode | Current |
-| XAS Procedural Mesh | `ControlSignalsPhase1` | Nothing (committed XAS 1 fixture) | Edit and Play Mode | Current |
-| Hybrid Typed Controls | `ControlSignalsPhase2` | Nothing (committed XAS 1 fixture) | Edit and Play Mode | Current |
-| Curve Cube Heights | `ControlSignalsPhase3` | Nothing | Edit and Play Mode | Current |
-| Pulse Envelope Cube | `ControlSignalsPhase4` | Nothing (generated XAS 1 fixture) | Edit and Play Mode | Current |
-| Typed Events Showcase | `ControlSignalsPhase5` | Nothing (generated XAS 1 fixture) | Edit and Play Mode | Current |
-| XAS Time-Aware Signals | `ControlSignalsPhase7` | Nothing (committed fixture) | Edit and Play Mode | Current |
+| Showcase | `Phase10` | Demo track, the 15 track scenes built | Play Mode | Current |
+| 0 Fixture Showcase | `Phase9/Display` | Nothing (committed fixture) | Edit and Play Mode | Current |
+| 1 Structure | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 2 Musical Time | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 3 Harmony | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 4 Mood and Direction | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 5 Stems and Layers | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 6 Drums | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 7 Spectrum | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 8 Notes | `Phase9/Display` | Demo track | Edit and Play Mode | Current |
+| 1 Kick Shockwave | `Phase9/Physics` | Demo track | Play Mode | Current |
+| 2 Wind | `Phase9/Physics` | Demo track | Play Mode | Current |
+| 3 Gravity and Structure | `Phase9/Physics` | Demo track | Play Mode | Current |
+| 4 Attractor | `Phase9/Physics` | Demo track | Play Mode | Current |
+| 5 Particle Fountains | `Phase9/Physics` | Demo track | Play Mode | Current |
+| 6 Springs | `Phase9/Physics` | Demo track | Play Mode | Current |
+| 7 ProcGeo Membrane | `Phase9/Physics` | Demo track | Play Mode | Current |
+| XAS Procedural Mesh | `Phase1` | Nothing (committed XAS 1 fixture) | Edit and Play Mode | Current |
+| Hybrid Typed Controls | `Phase2` | Nothing (committed XAS 1 fixture) | Edit and Play Mode | Current |
+| Curve Cube Heights | `Phase3` | Nothing | Edit and Play Mode | Current |
+| Pulse Envelope Cube | `Phase4` | Nothing (generated XAS 1 fixture) | Edit and Play Mode | Current |
+| Typed Events Showcase | `Phase5` | Nothing (generated XAS 1 fixture) | Edit and Play Mode | Current |
+| XAS Time-Aware Signals | `Phase7` | Nothing (committed fixture) | Edit and Play Mode | Current |
 
 The folder names carry the phase that first made each scene. They are
 names only: every scene is kept up to date with the current code.
@@ -103,9 +110,9 @@ these scenes cannot be built until a track is imported:
   and takes the audio file of the same name beside it (mp3, wav or ogg).
 
 Either way the files land in
-`Assets/TestScenes/ControlSignalsPhase9/Track` (ignored by git) as
+`Assets/Scenes/ControlSignals/Phase9/Track` (ignored by git) as
 `DemoTrack.xas` and `DemoTrack.<ext>` with fixed GUIDs, so the scenes
-and the shared Timeline (`ControlSignalsPhase9/DemoTimeline.playable`)
+and the shared Timeline (`Phase9/DemoTimeline.playable`)
 find them whichever track was imported. Never commit that folder.
 
 Then:
@@ -122,7 +129,7 @@ other scenes report themselves as ignored.
 
 ## 4. The showcase
 
-`Assets/TestScenes/ControlSignalsPhase10/Showcase.unity`, built by
+`Assets/Scenes/ControlSignals/Phase10/Showcase.unity`, built by
 *Phase 10 > Create Showcase Scene* (`Assets/Editor/Phase10/Phase10Showcase.cs`;
 run-time code in `Assets/Showcase/Runtime`).
 
@@ -152,7 +159,7 @@ run in a player build ([Backlog](Backlog.md)).
 
 ## 5. Display scenes
 
-`Assets/TestScenes/ControlSignalsPhase9/Display`, built by *Phase 9 >
+`Assets/Scenes/ControlSignals/Phase9/Display`, built by *Phase 9 >
 Display > ...* (`Assets/Editor/Phase9/Phase9DisplayScenes.cs`). Each
 has a title, a caption that says what drives what, and a label beside
 each element naming its signal.
@@ -175,7 +182,7 @@ names a node with memory.
 
 ## 6. Physics scenes
 
-`Assets/TestScenes/ControlSignalsPhase9/Physics`, built by *Phase 9 >
+`Assets/Scenes/ControlSignals/Phase9/Physics`, built by *Phase 9 >
 Physics > ...* (`Assets/Editor/Phase9/Phase9PhysicsScenes.cs`).
 
 These move only in **Play Mode**: forces, impulses, bursts, gravity and
@@ -198,7 +205,7 @@ layer of the system. All scrub in Edit Mode.
 
 ### XAS Procedural Mesh
 
-`Assets/TestScenes/ControlSignalsPhase1/XasProceduralMesh.unity`; *Phase
+`Assets/Scenes/ControlSignals/Phase1/XasProceduralMesh.unity`; *Phase
 1 > Create XAS Procedural Mesh Demo*
 (`Assets/Editor/ControlSignalsPhase1DemoBuilder.cs`).
 
@@ -210,7 +217,7 @@ Scrub back and forth: impulses never fire in reverse. Uses
 
 ### Hybrid Typed Controls
 
-`Assets/TestScenes/ControlSignalsPhase2/HybridTypedControls.unity`;
+`Assets/Scenes/ControlSignals/Phase2/HybridTypedControls.unity`;
 *Phase 2 > Create Hybrid Typed Controls Demo*.
 
 Two sources on one target. An XAS track and a Control Curve track with
@@ -223,7 +230,7 @@ the Phase 1 fixture.
 
 ### Curve Cube Heights
 
-`Assets/TestScenes/ControlSignalsPhase3/CurveCubeHeights.unity`; *Phase
+`Assets/Scenes/ControlSignals/Phase3/CurveCubeHeights.unity`; *Phase
 3 > Create Curve Cube Heights Demo*.
 
 The simplest complete path, with no audio file. Four named channels
@@ -234,7 +241,7 @@ and Play Mode. Select the clip to edit channels in its Inspector.
 
 ### Pulse Envelope Cube
 
-`Assets/TestScenes/ControlSignalsPhase4/PulseEnvelopeCube.unity`; *Phase
+`Assets/Scenes/ControlSignals/Phase4/PulseEnvelopeCube.unity`; *Phase
 4 > Create Pulse Envelope Demo*.
 
 Events into continuous values. The same peaks go through an Envelope
@@ -247,7 +254,7 @@ is written by `PulseEnvelopeXasWriter` and asserted by
 
 ### Typed Events Showcase
 
-`Assets/TestScenes/ControlSignalsPhase5/TypedEventsShowcase.unity`;
+`Assets/Scenes/ControlSignals/Phase5/TypedEventsShowcase.unity`;
 *Phase 5 > Create Typed Events Showcase*.
 
 Kinds and types beyond floats:
@@ -265,7 +272,7 @@ counts and drops. Uses the Phase 4 fixture.
 
 ### XAS Time-Aware Signals
 
-`Assets/TestScenes/ControlSignalsPhase7/XasTimeAwareSignals.unity`;
+`Assets/Scenes/ControlSignals/Phase7/XasTimeAwareSignals.unity`;
 *Phase 7 > Create XAS Time-Aware Signals Demo*.
 
 An XAS version 2 file (the committed conformance fixture, no sound):
@@ -320,16 +327,19 @@ listed in the [Backlog](Backlog.md).
 ## 10. Removed scenes
 
 For anyone following an old reference. None of these exists any more.
+Until 2026-12-15 the scenes lived in `Assets/TestScenes`, the current
+ones in `Assets/TestScenes/ControlSignalsPhaseN`; they are now in
+`Assets/Scenes/ControlSignals/PhaseN`.
 
 | Scene | Removed | Replaced by |
 | --- | --- | --- |
-| `TestScenes/Phase7/Phase7-XasSignals` | Phase 5 | *XAS Procedural Mesh* |
-| `TestScenes/Phase8/Phase8-HybridSignals` (used `ManualControlTrack`) | Phase 5 | *Hybrid Typed Controls* |
-| `TestScenes/Phase9/Phase9-ParameterBankCubeHeights` (used `ParameterBank`) and `Phase9-CubeHeights` | Phase 5 | *Curve Cube Heights* |
-| `TestScenes/Phase9/Phase9-CurveAuthoringComparison` | Phase 5 | Nothing: the spike tests cover what it compared |
+| `Assets/TestScenes/Phase7/Phase7-XasSignals` | Phase 5 | *XAS Procedural Mesh* |
+| `Assets/TestScenes/Phase8/Phase8-HybridSignals` (used `ManualControlTrack`) | Phase 5 | *Hybrid Typed Controls* |
+| `Assets/TestScenes/Phase9/Phase9-ParameterBankCubeHeights` (used `ParameterBank`) and `Phase9-CubeHeights` | Phase 5 | *Curve Cube Heights* |
+| `Assets/TestScenes/Phase9/Phase9-CurveAuthoringComparison` | Phase 5 | Nothing: the spike tests cover what it compared |
 
-`Assets/TestScenes/Phase1` to `Phase6` are Reactive Geometry scenes with
-their own numbering; see the Reactive Geometry
+`Assets/Scenes/ReactiveGeometry/Phase1` to `Phase6` are Reactive
+Geometry scenes with their own numbering; see the Reactive Geometry
 [Demos](../ReactiveGeometry/Demos.md).
 
 ## 11. Keeping this page current

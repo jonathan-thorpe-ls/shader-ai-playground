@@ -24,7 +24,7 @@ namespace Sonosthesia.Signals.Xas.Tests
     [Explicit, Category("Measurement")]
     public sealed class Xas2CostMeasurements
     {
-        private const string TemporaryAsset = "Assets/TestScenes/Xas2CostMeasurement.xas";
+        private const string TemporaryAsset = "Assets/Scenes/ControlSignals/Xas2CostMeasurement.xas";
 
         private static string FindLargestFile()
         {

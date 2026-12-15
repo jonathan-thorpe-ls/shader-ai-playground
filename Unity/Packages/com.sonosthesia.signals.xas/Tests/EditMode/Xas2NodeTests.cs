@@ -20,7 +20,7 @@ namespace Sonosthesia.Signals.Xas.Tests
     /// </summary>
     public sealed class Xas2NodeTests
     {
-        private const string GraphPath = "Assets/TestScenes/Xas2NodeFixture.controlgraph";
+        private const string GraphPath = "Assets/Scenes/ControlSignals/Xas2NodeFixture.controlgraph";
 
         private static readonly MethodInfo OptionSetter = typeof(INodeOption).GetMethod(nameof(INodeOption.TrySetValue));
         private static readonly MethodInfo PortSetter = typeof(IPort).GetMethod(nameof(IPort.TrySetValue));

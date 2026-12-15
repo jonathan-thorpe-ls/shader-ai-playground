@@ -22,9 +22,9 @@ namespace Sonosthesia.ControlSignals.SceneTests
     /// </summary>
     public sealed class ControlSignalsPhase9SceneTests
     {
-        private const string Root = "Assets/TestScenes/ControlSignalsPhase9/";
+        private const string Root = "Assets/Scenes/ControlSignals/Phase9/";
         private const string FixtureScene = Root + "Display/00_FixtureShowcase.unity";
-        private const string FixturePath = "Assets/TestScenes/ControlSignalsPhase7/Conformance.xas";
+        private const string FixturePath = "Assets/Scenes/ControlSignals/Phase7/Conformance.xas";
         private const string TrackPath = Root + "Track/DemoTrack.xas";
         private const string Empty = "—";
         private const string MemorySuffix = ".mem";

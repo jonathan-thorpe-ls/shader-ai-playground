@@ -1011,7 +1011,7 @@ shows, what it needs, how to build it, and which are current.
 
 In short: each builder is a menu item under *Sonosthesia > Control
 Signals > Phase N* and writes its scene and assets to
-`Assets/TestScenes/ControlSignalsPhaseN/`. Running a builder again
+`Assets/Scenes/ControlSignals/PhaseN/`. Running a builder again
 regenerates the scene and overwrites any edit made by hand. The Phase 9
 scenes other than *0 Fixture Showcase* play a real track, which must be
 imported first with *Phase 9 > Import Demo Track (Anubis)* or *Import

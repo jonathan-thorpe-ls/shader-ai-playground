@@ -16,7 +16,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
     /// </summary>
     public sealed class ControlNodeTooltipTests
     {
-        private const string FixturePath = "Assets/TestScenes/TooltipFixture.controlgraph";
+        private const string FixturePath = "Assets/Scenes/ControlSignals/TooltipFixture.controlgraph";
 
         /// <summary>The narrowest a wide node is drawn (ControlWideNode.uss).</summary>
         private const float WideRenderedWidth = 368f;

@@ -49,7 +49,7 @@ namespace Sonosthesia.Sound.PlayTests
         {
             _errors.Clear();
             _failure = null;
-            EditorSceneManager.OpenScene("Assets/Scenes/" + scene + ".unity", OpenSceneMode.Single);
+            EditorSceneManager.OpenScene("Assets/Scenes/Sound/" + scene + ".unity", OpenSceneMode.Single);
             Application.logMessageReceivedThreaded += OnLog;
         }
 

@@ -22,7 +22,7 @@ namespace Sonosthesia.Signals.Xas.Tests
     {
         private const string Version1Path = "Assets/StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas";
         // Files under StreamingAssets keep Unity's default importer, so the version 1 file is copied out to meet ours.
-        private const string Version1Copy = "Assets/TestScenes/Xas2Version1Fixture.xas";
+        private const string Version1Copy = "Assets/Scenes/ControlSignals/Xas2Version1Fixture.xas";
 
         private readonly List<Object> _objects = new();
 

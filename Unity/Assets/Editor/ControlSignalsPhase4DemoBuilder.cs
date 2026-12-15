@@ -20,7 +20,7 @@ namespace Sonosthesia.Editor
     /// </summary>
     public static class ControlSignalsPhase4DemoBuilder
     {
-        private const string Folder = TestScenes + "/ControlSignalsPhase4";
+        private const string Folder = SceneRoot + "/Phase4";
         private const string ScenePath = Folder + "/PulseEnvelopeCube.unity";
         private const string GraphPath = Folder + "/PulseEnvelopeGraph.controlgraph";
         private const string TimelinePath = Folder + "/PulseEnvelopeTimeline.playable";

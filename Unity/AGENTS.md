@@ -60,17 +60,19 @@ version for all, one Editor at a time, areas kept apart).
 | `Assets/Editor/Phase10` | `Phase10Showcase`: builds the master scene, its catalogue, music Timeline and panel settings |
 | `Assets/Tests/EditMode` | scene-check tests for the generated demo scenes |
 | `Assets/Tests/PlayMode` | Play Mode tests (`Sonosthesia.ControlSignals.PlayModeTests`): physics slots on the fixture, the Phase 9 scenes, the showcase, and the Phase 10 spikes (explicit) |
-| `Assets/TestScenes/ControlSignalsPhaseN` | generated; Control Signals demos. `ControlSignalsPhase9/Track` is git-ignored and holds the imported demo track. `ControlSignalsPhase10` holds the showcase master scene |
-| `Assets/TestScenes/Phase1..6` | **Reactive Geometry** demos (`../Docs/ReactiveGeometry/Demos.md`): unrelated to Control Signals phase numbers; saved by hand, with no builders and no scene tests; do not touch for signals work |
+| `Assets/Scenes/<Section>` | The demo scenes, one folder per section of `../Docs/` (`ControlSignals`, `ModelImporter`, `ReactiveGeometry`, `Sound`; sorted so on 2026-12-15, before which most were in `Assets/TestScenes`). A new scene goes in its section's folder, and a builder names that folder in one constant. Fixtures that tests write and delete again go at the root of their section's folder (for example `Assets/Scenes/ControlSignals/LayoutFixture.controlgraph`) |
+| `Assets/Scenes/ControlSignals/PhaseN` | generated; Control Signals demos (root: `ControlSignalsDemoUtility.SceneRoot`). `Phase9/Track` is git-ignored and holds the imported demo track. `Phase10` holds the showcase master scene |
+| `Assets/Scenes/ReactiveGeometry/Phase1..6` | **Reactive Geometry** demos (`../Docs/ReactiveGeometry/Demos.md`): unrelated to Control Signals phase numbers; saved by hand, with no builders and no scene tests; do not touch for signals work. The panel settings, theme and style sheet at the root of `Assets/Scenes/ReactiveGeometry` are shared by its scenes and used by the model importer builders |
 | `Packages/com.sonosthesia.sound` | Sound engine (MIT): `Runtime/Dsp` (primitives, Burst), `Runtime/Engine` (voices, modulation, effects), `Runtime/Unity` (the generator host, presets, measurement); `Tests/EditMode` (`Sonosthesia.Sound.Tests`), `Tests/PlayMode` (`Sonosthesia.Sound.PlayTests`, live and scene tests) |
 | `Packages/com.sonosthesia.sound.ui` | UI Toolkit controls (`Runtime/Controls`), the synth panel and its binding (`Runtime/Synth`), Inspector (`Editor`) |
 | `Packages/com.sonosthesia.sound.midi` | MIDI input through RtMidi (`jp.keijiro.rtmidi`, from the Keijiro scoped registry in `Packages/manifest.json`) |
-| `Assets/Scenes` | Sound scenes (`SynthPlay`, `SynthWorldSpace`, `SubtractiveSynth`, `Probe`, `ControlGallery`), rebuilt by `Assets/Editor/SoundSceneBuilders.cs` (**Sonosthesia > Sound > Scenes**). `SampleScene` is the URP template's |
+| `Assets/Scenes/Sound` | Sound scenes (`SynthPlay`, `SynthWorldSpace`, `SubtractiveSynth`, `Probe`, `ControlGallery`), rebuilt by `Assets/Editor/SoundSceneBuilders.cs` (**Sonosthesia > Sound > Scenes**) |
+| `Assets/Scenes/SampleScene.unity` | The URP template's scene, the only one in the Build Settings and the project's template default scene; kept at the root until the owner decides what to do with it (`../Docs/Sound/Backlog.md`) |
 | `Assets/Editor/SynthPlay*Build.cs` | Android APK and Windows player builds of `SynthPlay`, written to `Builds/` (not in git) |
 | `Assets/Probe`, `Native/` | Phase 1 pipeline probe and its comparison kernels (`Sonosthesia.Sound.Probe`); `Native/build.bat` builds the C++ DLLs into `Assets/Plugins/x86_64` (not in git) |
 | `Assets/UI`, `Assets/Patches` | Panel settings and theme of the sound scenes; factory patches |
 | `Assets/Settings` | URP assets and volume profiles shared by every scene |
-| `Assets/TestScenes/ModelImporter`, `Assets/Models` | Model importer demo scenes (built by `Assets/Editor/ModelImporterDemoBuilder.cs`, `ModelImporterPathDemoBuilder.cs`, `ModelImporterGlowDemoBuilder.cs`, which also generates a Shader Graph through `ShaderGraphWriter.cs`, `ModelImporterClipDemoBuilder.cs`, `ModelImporterRegionDemoBuilder.cs` and `ModelImporterPerformanceDemoBuilder.cs`) and the `.rglb` models they use (built by `../Blender/build.py`; do not edit by hand) |
+| `Assets/Scenes/ModelImporter`, `Assets/Models` | Model importer demo scenes (built by `Assets/Editor/ModelImporterDemoBuilder.cs`, `ModelImporterPathDemoBuilder.cs`, `ModelImporterGlowDemoBuilder.cs`, which also generates a Shader Graph through `ShaderGraphWriter.cs`, `ModelImporterClipDemoBuilder.cs`, `ModelImporterRegionDemoBuilder.cs` and `ModelImporterPerformanceDemoBuilder.cs`) and the `.rglb` models they use (built by `../Blender/build.py`; do not edit by hand) |
 
 ## Build and test (Unity CLI against a running Editor)
 
@@ -339,7 +341,7 @@ Breaking any of these is a bug even if tests pass.
 - **Phase 9 demo track.** D1 to D8 and P1 to P7 play a real track,
   imported with *Phase 9 > Import Demo Track (Anubis)* (from
   `XAS2_MEASUREMENT_FOLDER` or `../../music`) into
-  `Assets/TestScenes/ControlSignalsPhase9/Track`, which git ignores.
+  `Assets/Scenes/ControlSignals/Phase9/Track`, which git ignores.
   Never commit it, and never `git add -f` it. Its `.xas` and audio take
   fixed GUIDs (`Phase9DemoTrack`), so the scenes and the shared
   `DemoTimeline.playable` stay valid whatever track is imported; rerun
@@ -356,7 +358,7 @@ Breaking any of these is a bug even if tests pass.
   `Temp/Phase10Baseline` (written by its explicit `Write`), and is ignored
   where there is none.
 - **Showcase (Phase 10).** *Phase 10 > Create Showcase Scene* writes
-  `ControlSignalsPhase10/Showcase.unity` from the Phase 9 scenes on disk;
+  `Assets/Scenes/ControlSignals/Phase10/Showcase.unity` from the Phase 9 scenes on disk;
   run it after *Phase 9 > Create All*. `ShowcasePlayModeTests` plays it
   (ignored without the demo track). *Add Showcase Scenes To Build
   Settings* changes `EditorBuildSettings`: run it by hand only, and do not

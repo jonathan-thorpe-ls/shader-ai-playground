@@ -2,12 +2,18 @@
 
 The scenes of the Sound section: what each one shows, how to play it
 and what it needs. They are in the repository's Unity project, in
-`Unity/Assets/Scenes`. Until 2026-12-15 they were in the project
-`SoundSynthesis/`, which was merged into `Unity/` with the other
-sections' project; the checks below that predate the merge were made
-there. For how the synth works, see [Design](Design.md) §2.
+`Unity/Assets/Scenes/Sound`, except `SampleScene`, which stays at
+`Unity/Assets/Scenes`. Until 2026-12-15 they were in
+`SoundSynthesis/Assets/Scenes`; that project was merged into `Unity/`
+with the other sections' project, and the scenes were then sorted into
+one folder per section. The checks below that predate the merge were
+made there. For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
+On 2026-12-15 the five current scenes moved to `Assets/Scenes/Sound`
+(GUIDs kept). **Build All** then wrote all five there, giving the same
+scenes apart from new object IDs (that rebuild was not kept), and
+`Sonosthesia.Sound.PlayTests`, which opens them, passed (36).
 Last checked on 2026-12-14 (phase 3, M5): `SynthPlay` was rebuilt
 with its layout chooser; its phone layout was measured in a windowed
 Editor at three phone sizes and captured

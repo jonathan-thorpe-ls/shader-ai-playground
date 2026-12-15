@@ -26,7 +26,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public const string TimelinePath = ModelImporterDemoBuilder.Folder + "/ImportedCoral.playable";
         public const string CoralModelPath = "Assets/Models/Coral.rglb";
         public const string TentacleModelPath = "Assets/Models/Tentacle.rglb";
-        private const string PanelSettingsPath = "Assets/TestScenes/TestScenePanelSettings.asset";
+        private const string PanelSettingsPath = "Assets/Scenes/ReactiveGeometry/TestScenePanelSettings.asset";
 
         public const string SwayChannel = "sway";
         public const string WaveChannel = "wave";

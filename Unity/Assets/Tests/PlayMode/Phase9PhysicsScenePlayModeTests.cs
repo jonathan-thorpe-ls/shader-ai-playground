@@ -17,8 +17,8 @@ namespace Sonosthesia.ControlSignals.PlayModeTests
     /// </summary>
     public sealed class Phase9PhysicsScenePlayModeTests
     {
-        private const string ScenePath = "Assets/TestScenes/ControlSignalsPhase9/Physics/01_KickShockwave.unity";
-        private const string TrackPath = "Assets/TestScenes/ControlSignalsPhase9/Track/DemoTrack.xas";
+        private const string ScenePath = "Assets/Scenes/ControlSignals/Phase9/Physics/01_KickShockwave.unity";
+        private const string TrackPath = "Assets/Scenes/ControlSignals/Phase9/Track/DemoTrack.xas";
 
         [UnityTest]
         public IEnumerator KickShockwave_ThrowsThePileWithinTenSeconds()
@@ -86,7 +86,7 @@ namespace Sonosthesia.ControlSignals.PlayModeTests
 #endif
         }
 
-        private const string Folder = "Assets/TestScenes/ControlSignalsPhase9";
+        private const string Folder = "Assets/Scenes/ControlSignals/Phase9";
         private const string ResultFolder = "Temp/Phase9PlayMode";
 
         private static IEnumerable<TestCaseData> Scenes()

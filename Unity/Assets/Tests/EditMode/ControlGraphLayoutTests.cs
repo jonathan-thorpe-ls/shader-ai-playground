@@ -11,12 +11,12 @@ namespace Sonosthesia.ControlSignals.SceneTests
     /// <summary>Generated graphs must be readable (Design.md §15.5, Phase 6 §7).</summary>
     public sealed class ControlGraphLayoutTests
     {
-        private const string FixturePath = "Assets/TestScenes/LayoutFixture.controlgraph";
+        private const string FixturePath = "Assets/Scenes/ControlSignals/LayoutFixture.controlgraph";
 
         private static IEnumerable<string> GeneratedGraphs() =>
-            AssetDatabase.FindAssets("", new[] { "Assets/TestScenes" })
+            AssetDatabase.FindAssets("", new[] { "Assets/Scenes/ControlSignals" })
                 .Select(AssetDatabase.GUIDToAssetPath)
-                .Where(path => path.StartsWith("Assets/TestScenes/ControlSignalsPhase") && path.EndsWith(".controlgraph"))
+                .Where(path => path.StartsWith("Assets/Scenes/ControlSignals/Phase") && path.EndsWith(".controlgraph"))
                 .OrderBy(path => path);
 
         [Test]

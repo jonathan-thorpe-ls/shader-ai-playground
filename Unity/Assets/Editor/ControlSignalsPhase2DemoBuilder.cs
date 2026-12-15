@@ -18,7 +18,7 @@ namespace Sonosthesia.Editor
     /// </summary>
     public static class ControlSignalsPhase2DemoBuilder
     {
-        private const string Folder = TestScenes + "/ControlSignalsPhase2";
+        private const string Folder = SceneRoot + "/Phase2";
         private const string ScenePath = Folder + "/HybridTypedControls.unity";
         private const string GraphPath = Folder + "/HybridTypedControls.controlgraph";
         private const string TimelinePath = Folder + "/HybridTypedControls.playable";

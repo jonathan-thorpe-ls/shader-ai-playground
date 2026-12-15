@@ -16,7 +16,7 @@ namespace Sonosthesia.Sound.Builds
     /// </summary>
     public static class SynthPlayWindowsBuild
     {
-        public const string Scene = "Assets/Scenes/SynthPlay.unity";
+        public const string Scene = "Assets/Scenes/Sound/SynthPlay.unity";
         public const string Output = "Builds/Windows/SynthPlay.exe";
 
         [MenuItem("Sonosthesia/Sound/Build SynthPlay for Windows (development)")]

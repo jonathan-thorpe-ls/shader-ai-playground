@@ -10,13 +10,13 @@ using UnityEngine.UIElements;
 
 namespace Sonosthesia.ReactiveGeometry.Editor
 {
-    /// <summary>Builds the model importer demo scenes under Assets/TestScenes/ModelImporter.</summary>
+    /// <summary>Builds the model importer demo scenes under Assets/Scenes/ModelImporter.</summary>
     public static class ModelImporterDemoBuilder
     {
-        public const string Folder = "Assets/TestScenes/ModelImporter";
+        public const string Folder = "Assets/Scenes/ModelImporter";
         public const string BlobScenePath = Folder + "/01_ImportedBlob.unity";
         public const string BlobModelPath = "Assets/Models/Blob.rglb";
-        private const string PanelSettingsPath = "Assets/TestScenes/TestScenePanelSettings.asset";
+        private const string PanelSettingsPath = "Assets/Scenes/ReactiveGeometry/TestScenePanelSettings.asset";
 
         [MenuItem("Sonosthesia/Model Importer/Create Imported Blob Demo")]
         public static void CreateImportedBlobDemo()

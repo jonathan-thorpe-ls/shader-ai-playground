@@ -24,7 +24,7 @@ namespace Sonosthesia.Editor
     /// </summary>
     public static class ControlSignalsPhase7DemoBuilder
     {
-        private const string Folder = TestScenes + "/ControlSignalsPhase7";
+        private const string Folder = SceneRoot + "/Phase7";
         private const string ScenePath = Folder + "/XasTimeAwareSignals.unity";
         private const string GraphPath = Folder + "/TimeAwareGraph.controlgraph";
         private const string TimelinePath = Folder + "/TimeAwareTimeline.playable";

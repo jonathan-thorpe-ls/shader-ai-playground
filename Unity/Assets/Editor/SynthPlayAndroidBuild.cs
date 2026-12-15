@@ -16,7 +16,7 @@ namespace Sonosthesia.Sound.Builds
     /// </summary>
     public static class SynthPlayAndroidBuild
     {
-        public const string Scene = "Assets/Scenes/SynthPlay.unity";
+        public const string Scene = "Assets/Scenes/Sound/SynthPlay.unity";
         public const string Output = "Builds/Android/SynthPlay.apk";
 
         [MenuItem("Sonosthesia/Sound/Build SynthPlay for Android (development)")]

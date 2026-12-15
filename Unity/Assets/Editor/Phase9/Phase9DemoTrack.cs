@@ -19,7 +19,7 @@ namespace Sonosthesia.Editor
     /// </summary>
     public static class Phase9DemoTrack
     {
-        public const string Root = TestScenes + "/ControlSignalsPhase9";
+        public const string Root = SceneRoot + "/Phase9";
         public const string Folder = Root + "/Track";
         public const string AnalysisPath = Folder + "/DemoTrack.xas";
         public const string AudioName = "DemoTrack";

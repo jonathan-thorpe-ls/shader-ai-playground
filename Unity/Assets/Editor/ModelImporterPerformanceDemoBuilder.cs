@@ -28,7 +28,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public const int ModelCount = 24;
         public const float Radius = 7f;
         public const float MaximumDisplacement = 0.25f;
-        private const string PanelSettingsPath = "Assets/TestScenes/TestScenePanelSettings.asset";
+        private const string PanelSettingsPath = "Assets/Scenes/ReactiveGeometry/TestScenePanelSettings.asset";
 
         [MenuItem("Sonosthesia/Model Importer/Create Imported Grove Demo")]
         public static void CreateImportedGroveDemo()

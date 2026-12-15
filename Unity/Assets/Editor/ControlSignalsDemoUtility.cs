@@ -21,7 +21,7 @@ namespace Sonosthesia.Editor
     /// <summary>Shared helpers for the Control Signals demo scene builders.</summary>
     internal static class ControlSignalsDemoUtility
     {
-        public const string TestScenes = "Assets/TestScenes";
+        public const string SceneRoot = "Assets/Scenes/ControlSignals";
         public const string MenuRoot = "Sonosthesia/Control Signals/";
 
         private static readonly MethodInfo OptionSetter =
@@ -66,7 +66,7 @@ namespace Sonosthesia.Editor
         }
 
         /// <summary>The conformance fixture, copied so that it is an imported asset of the project (Phases 7 and 9).</summary>
-        public const string FixtureAnalysisPath = TestScenes + "/ControlSignalsPhase7/Conformance.xas";
+        public const string FixtureAnalysisPath = SceneRoot + "/Phase7/Conformance.xas";
         public const string FixtureSource = "Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures/conformance.xas";
 
         /// <summary>Copies the pipeline's conformance fixture into the project and imports it as an XAS 2 analysis.</summary>

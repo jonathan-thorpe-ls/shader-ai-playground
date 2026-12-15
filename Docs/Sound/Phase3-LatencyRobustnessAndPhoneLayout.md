@@ -1559,6 +1559,15 @@ old paths.
 Verified by machine: see the result of the merge's test run in the
 Sound [Demos](Demos.md) §9.
 
+Later the same day, also at the owner's request, the scenes of the
+project were sorted into one folder per section under `Assets/Scenes`.
+The five sound scenes are now in `Assets/Scenes/Sound` (`SampleScene`
+stays at `Assets/Scenes`). `SoundSceneBuilders.SceneFolder`, the two
+`SynthPlay` build scripts and the scene paths of `SceneTests`,
+`SynthMeasurementComponentTests` and `SynthPatchTests` follow. **Build
+All** wrote the five scenes into the new folder (same scenes, new object
+IDs; not kept) and `Sonosthesia.Sound.PlayTests` passed (36).
+
 Notes for the next milestone:
 - The project is larger: more assemblies reload on each domain reload,
   and the other sections' Editor code (Graph Toolkit importers, the

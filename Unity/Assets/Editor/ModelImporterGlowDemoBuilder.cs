@@ -32,7 +32,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public const string AnalysisPath = ModelImporterDemoBuilder.Folder + "/ImportedGlow-Xas.asset";
         public const string ShaderGraphPath = ModelImporterDemoBuilder.Folder + "/ChannelGlow.shadergraph";
         public const string MaterialPath = ModelImporterDemoBuilder.Folder + "/ChannelGlow.mat";
-        private const string PanelSettingsPath = "Assets/TestScenes/TestScenePanelSettings.asset";
+        private const string PanelSettingsPath = "Assets/Scenes/ReactiveGeometry/TestScenePanelSettings.asset";
 
         public const string GlowChannel = "Glow";
         public const string MotionChannel = "Motion";

@@ -19,6 +19,14 @@ projects (in particular a future bridge between Sound and Control
 Signals), and set every `com.sonosthesia.*` package to version 2.0.0.
 Documents in `Done/` still name the old folders: read
 `ReactiveGeometry/...` and `SoundSynthesis/...` there as `Unity/...`.
+They also name the scene folders as they were before the scenes were
+sorted by section on the same day: read
+`Assets/TestScenes/ControlSignalsPhaseN` as
+`Assets/Scenes/ControlSignals/PhaseN`, `Assets/TestScenes/Phase1..6` as
+`Assets/Scenes/ReactiveGeometry/Phase1..6`,
+`Assets/TestScenes/ModelImporter` as `Assets/Scenes/ModelImporter`, and
+the sound scenes `Assets/Scenes/<name>.unity` as
+`Assets/Scenes/Sound/<name>.unity`.
 
 ## Unity packages
 
@@ -32,6 +40,12 @@ Documents in `Done/` still name the old folders: read
   does not edit another area's packages, assets or documents. A
   dependency between areas (such as Sound on Control Signals) is a
   decision for the owner, recorded in the plan that adds it.
+- **Scenes by section.** Each section's demo scenes are under
+  `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
+  (`ControlSignals`, `ModelImporter`, `ReactiveGeometry`, `Sound`), in
+  subfolders as the section needs (for example one per phase). The
+  owner set this on 2026-12-15. Builders and tests name a section's
+  folder in one constant; a new scene or builder follows the same rule.
 
 ## Documentation structure
 

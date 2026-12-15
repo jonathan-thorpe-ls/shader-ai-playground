@@ -129,7 +129,7 @@ change in the log.
 | D11 | The resonator | Up to 32 modes (default 24), four contacts, three body shapes that morph (string, bar, plate), twelve parameters, the existing reverb as its only effect, and strikes (a pulse at an exact frame) beside scraping | §5.6 |
 | D12 | The resonator's host | A base class shared with the subtractive generator, and a second pair of concrete control and real-time structs that share static helpers. No generic instrument interface in the engine | §5.6 |
 | D13 | The touch surface's mapping | Synth: x is pitch (the pad's width is two octaves, the start snapped to a semitone, then continuous), y is cutoff (±3 octaves), speed is level, x is also pan. Resonator: x is the position, speed the scraping speed, y the pressure, a short tap a strike. Every range is a field | §5.5, §5.7 |
-| D14 | Where demo code lives | Scripts that only a scene uses go in `Unity/Assets/Demos` (a sound folder; the project is shared with the other sections since 2026-12-15), in an assembly of their own (`Sonosthesia.Sound.Demos`) that tests can reference. What a scene of the owner's would reuse (the API, `SynthState`, the pad control, the pad's bindings, the scene menu) goes in the packages | §5.5 |
+| D14 | Where demo code lives | Scripts that only a scene uses go in `Unity/Assets/Scenes/Sound/Demos`, beside the sound scenes (the project is shared with the other sections since 2026-12-15, and its scenes are sorted by section under `Assets/Scenes`), in an assembly of their own (`Sonosthesia.Sound.Demos`) that tests can reference. What a scene of the owner's would reuse (the API, `SynthState`, the pad control, the pad's bindings, the scene menu) goes in the packages | §5.5 |
 | D15 | The scene menu | A Scenes button in each play scene's band or header opens a full-screen list. Build Settings hold `SynthPlay` first, then `TouchSurface`, `VoiceSwarm`, `ScrapeTable`; `SampleScene` stays in the list, last, and in no build | §5.8 |
 | D16 | Golden renders | Bit-identical in every milestone: a synth that receives no ramp event and no per-voice offset does the arithmetic it did before. No hash is recorded again in this phase | §3 |
 | D17 | Checkpoints | Hand-over notes at M4, M10, M15 and M16, and the work goes on, as in phases 2 and 3 | §8 |
@@ -262,7 +262,7 @@ that commit).
   36, UI 68). `Tests/EditMode/Spectrum.cs` and `SignalAnalysis.cs` hold
   the FFT, magnitude, frequency and RMS helpers the new measures use.
 - **Builds**: `Assets/Editor/SynthPlayAndroidBuild.cs` and
-  `SynthPlayWindowsBuild.cs` build `Assets/Scenes/SynthPlay.unity`
+  `SynthPlayWindowsBuild.cs` build `Assets/Scenes/Sound/SynthPlay.unity`
   alone. The Build Settings list only `SampleScene`.
 
 ## 5. Design fixed for this phase
@@ -573,7 +573,7 @@ contacts and the mode levels (§5.6).
 
 ### 5.5 Scenes on the subtractive synth (M8 to M10)
 
-Demo scripts live in `Assets/Demos` in the assembly
+Demo scripts live in `Assets/Scenes/Sound/Demos` in the assembly
 `Sonosthesia.Sound.Demos` (D14); each scene has a builder under
 **Sonosthesia > Sound > Scenes** and a test in `SceneTests`.
 
