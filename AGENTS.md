@@ -1,5 +1,11 @@
 # Agent guide: shader-ai-playground
 
+This repository is a work in progress: a full rewrite, as version 2.0,
+of the set of packages in
+[sonosthesia-unity-packages](https://github.com/jbat100/sonosthesia-unity-packages).
+Every `com.sonosthesia.*` package here is at 2.0.0 for that reason. The
+project does not depend on the 1.x packages of that repository.
+
 Rules for the whole repository. A project folder may add its own guide,
 which applies on top of this one: `Unity/AGENTS.md` covers building,
 testing, the package layout and the Control Signals invariants for the

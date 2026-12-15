@@ -5,9 +5,12 @@ When an item is taken up it moves into a phase plan
 (`PhaseN-Name.md` at the root of this folder) and leaves this file; when
 a phase finishes, what it left open is added here.
 
-No phase is in progress. The last work on this package was the rework
-after Phase 6 and the additions for the model importer, both of
-2026-12-08.
+**Phase 7 is in progress:**
+[Phase7-ReliabilityAndMusic.md](Phase7-ReliabilityAndMusic.md), planned
+on 2026-12-15, nothing built yet. It took every P1 item, the four
+decisions on tests and scenes, P2 item 12 and the scene fixes of §7
+(see §3). Before it, the last work on this package was the rework after
+Phase 6 and the additions for the model importer, both of 2026-12-08.
 
 The order was proposed when the documents were restructured on
 2026-12-13, from the phase logs, the rework log and a reading of the
@@ -37,29 +40,34 @@ not here.
 
 | # | Check | What to look for | From |
 | --- | --- | --- | --- |
-| 1 | **Play each of the 16 scenes once**, following [Demos](Demos.md) | That each one opens without errors, moves as described, and that its controls work. No run of these scenes is on record since the rework rewrote their components | Demos, status |
-| 2 | Look at the trees | Whether the ring-hull mesh looks right at junctions and tips, at the three presets and for a few seeds. The quality tests that fail (item 1 of §3) measure triangle shape, not appearance | Rework §8 |
+| 1 | **Play each of the 16 scenes once**, following [Demos](Demos.md) | That each one opens without errors, moves as described, and that its controls work. No run of these scenes is on record since the rework rewrote their components. Phase 7 adds tests that open and play them; this check is planned after its M8, on the rebuilt scenes (plan §7) | Demos, status |
+| 2 | Look at the trees | Whether the ring-hull mesh looks right at junctions and tips, at the three presets and for a few seeds. The quality tests measure triangle shape, not appearance. Planned after Phase 7's M3, which works on the junction patches (plan §7) | Rework §8 |
 | 3 | Look at motion at the limits | Whether clamped simulation (maximum preset) and length-preserving branches look natural or visibly constrained | P2 §5; Rework R4 |
 
 ## 2. Decisions to take
 
 | Decision | Context | From |
 | --- | --- | --- |
-| **What the branch-mesh quality thresholds should be** | 13 tests have failed since they were written. Either the mesher improves or the thresholds were set too tight for a ring-hull mesh. Item 1 of §3 needs this answer | Design §15 |
-| Whether wall-clock budgets stay as ordinary tests | `BranchPerformanceTests` fails whenever the Editor is slow, which hides real regressions | Design §13 |
-| Whether this section's scenes get builders, or are replaced | The Control Signals and Model Importer scenes are generated and tested; these are saved by hand. Builders cost work for 16 scenes, some of which overlap | Demos §1 |
-| Whether the Phase 1 to 3 panels are worth keeping | Later scenes use Inspectors only. The panels need controller scripts that live in the scene folders | Design §16.12 |
+| **Confirm or change the defaults D1 to D16 of Phase 7** | The planner's defaults (scene name and staging, the parameter interface and adapter, test assemblies, budget values, the mesher time box, how thresholds are set) | [Phase 7](Phase7-ReliabilityAndMusic.md) §2.2 |
 | Convert `Docs/ModelImporter` to the four-document structure | It extends this package and is where channels, regions and clips are documented | Repository `AGENTS.md` |
+
+Taken by the owner on 2026-12-15 and recorded in
+[Phase 7](Phase7-ReliabilityAndMusic.md) §2.1: the branch-mesh
+thresholds (measure, improve the junction patches, then set them to what
+the mesher meets); wall-clock budgets (a separate category, out of the
+regression run); builders (for all 16 scenes, at their paths); the Phase
+1 to 3 panels (kept); and the dependency on Control Signals (removed
+from procgeo; a bridge package holds the slots).
 
 ## 3. P1: next
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 1 | **Settle the 14 failing tests.** 13 in `BranchMeshQualityTests` (mean triangle quality above 0.85, neighbouring area ratio under 4, angle between neighbouring faces under 40 degrees) and `BranchPerformanceTests.Medium` | Until they pass or are changed, every run has to be compared with "the same 14" by hand. Start by listing which presets and which thresholds fail, and by how much. Then either improve the junction patches (`JunctionRemesher`) or set thresholds the construction can meet, with the owner's decision above. **Since the move to Unity 6000.7.0f1 (2026-12-15)** the run gives 12 `BranchMeshQualityTests` failures (the figures moved slightly; `FineRings` now fails at 4.04 against 4) and one new one, `Phase6BranchGraphTests.UnifiedMeshIsClosedAndSupportsFourChildrenPerNode`: two zero-area triangles in the unified mesh. The procgeo code had not changed since that test last passed on 6000.6.9f1, so the version change is the likely cause; not confirmed by running both versions | Design §15; `Unity/AGENTS.md` test table |
-| 2 | **Scene tests.** Open each scene, check that the host generates, enter Play Mode for a few frames, check for console errors and that a buffer was written | Nothing notices today when a scene breaks. The Control Signals scene tests are the model | Demos §11 |
-| 3 | **Scene builders**, at least for the scenes kept after the decision above | A scene can then be regenerated after a change to a component, and the stale details in [Demos](Demos.md) disappear | Demos §1 |
-| 4 | **Record the missing measurements.** Simulation step cost per icosphere frequency; field cost; parametric generation; single-path deformation. Then assert them as budgets | Trees are the only measured part (P6 M7). The gates P1 M9, P2 M5, P3 M6, P4 M6 and P5 M6 asked for baselines and none is recorded. Without them the principle "budgets are tests" holds for one feature | Design §13 |
-| 5 | **A scene of this section driven by music**: a tree and a membrane, their deformer and simulation slots routed from a control graph on the demo track | The slots have existed since the rework (R8) and are tested, and no scene here shows them. The showcase of Control Signals has no generated geometry in it | Demos §10; Rework R8 |
+| # | Item | Note | From |
+| --- | --- | --- | --- |
+| 0 | **[Phase 7: Reliability and Music](Phase7-ReliabilityAndMusic.md)**, in progress | Took items 1 to 5 of this list (settle the failing tests, scene tests, scene builders, the missing measurements, a scene driven by music) and P2 item 12, on 2026-12-15. Their notes are in the plan, §1 and §4. Nothing built yet | Owner, 2026-12-15 |
+
+No other P1 item.
 
 ## 4. P2: soon
 
@@ -71,7 +79,9 @@ not here.
 | 9 | **Bend branches by rotation** instead of offset plus projection | Stiffness becomes an angle limit per segment, and length is kept by construction. The projection was the cheaper fix | Rework P3 |
 | 10 | **Fill the demo gaps**: offset, twist and wave deformers; one deformer on a tube and a tree together; the other tube types | Built and tested, shown nowhere | Demos §10 |
 | 11 | **Measure on a second API or machine** | Everything on record is D3D12 on one laptop GPU. Vulkan and a standalone headset are unmeasured, and the limit of 8 writable buffers is a D3D finding | Design §17; P1 §3 (spikes S2, S3) |
-| 12 | **Separate the wall-clock tests** from the correctness tests, as an explicit category or with a warm-up and a margin | Follows the decision in §2 | Design §13 |
+
+Item 12 (separate the wall-clock tests) was taken into Phase 7 on
+2026-12-15.
 
 ## 5. P3: later
 
@@ -125,13 +135,10 @@ not here.
 
 ## 7. Small fixes
 
+The seven fixes to the demo scenes and their `README.md` files listed
+here until 2026-12-15 were taken into Phase 7, whose builders make them
+(plan, D11). If the owner declines D11, they come back here.
+
 | Fix | From |
 | --- | --- |
-| Save `Phase6/01_BranchGraphs` once to drop the old class names and the unused `meshSmoothingRadius` | Demos §8 |
-| Save the two Phase 5 scenes once to drop `deformationEnabled` | Demos §7 |
-| Rename *Noise Target Grid* in `Phase4/03_NoiseDeformation` (it is a torus), or make it a grid | Demos §6 |
-| Add a `PathDebugOverlay` to `Phase4/02_KnotAndFrames`, which was meant to show frames | Demos §6 |
-| Lower the saved frequency of `Phase2/02_NeighbourPropagation` so that propagation is visible step by step | Demos §4 |
-| Bring the `README.md` files in the scene folders up to date, or replace each with a pointer to [Demos](Demos.md) | Demos §1 |
-| Add `README` coverage for the Phase 5 and 6 folders, or the same pointer | Demos §1 |
 | Unity 6.7 analyzer warnings (UAL0010, UAL0013, about 110 in procgeo): mark each type with static fields `NoAutoStaticsCleanup`, or make it `partial` with `AutoStaticsCleanup`. Warnings only. Also `PlayerSettings.gpuSkinning` in `SkinningCostSpike` (obsolete, use `meshDeformation`) | Move to Unity 6000.7.0f1, 2026-12-15 (`Unity/AGENTS.md`) |

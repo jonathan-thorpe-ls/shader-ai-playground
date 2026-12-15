@@ -162,6 +162,7 @@ where its influence is centred. [Design](Design.md) has the detail.
 | 6 | Branching trees | 2026-12-08, with the rework | [Phase 6](Done/Phase6-BranchingGraphs.md) |
 | Rework | A review after Phase 6 and ten steps of changes: one path pipeline for tubes and trees, one host component, self-contained deformers, CPU generators, a new branch mesher, deformers as control slots | 2026-12-08 | [Rework](Done/Rework-AfterPhase6.md) |
 | For the model importer | Generators split into their own assembly; channels, regions and clips added to the core | 2026-12-08 | [Model Importer, phase 1](../ModelImporter/Phase1.md) |
+| 7 | **In progress.** Reliability and music: the failing tests settled, the missing measurements, builders and tests for every scene, procgeo freed of its dependency on Control Signals through a bridge package, and a tree and a membrane driven by the demo track | Planned 2026-12-15; nothing built yet | [Phase 7](Phase7-ReliabilityAndMusic.md) (plan) |
 
 Dates are from the commit history (Phases 1 to 5 between 2026-11-16 and
 2026-11-20). The phase documents describe the plans
@@ -178,7 +179,9 @@ no builders and are opened by no test. All of this is in the
 
 ## 6. Direction
 
-In rough order; the [Backlog](Backlog.md) has the items.
+In rough order; the [Backlog](Backlog.md) has the items. Items 1 and 2
+are the subject of [Phase 7](Phase7-ReliabilityAndMusic.md), in
+progress.
 
 1. **Make what exists trustworthy**: settle the failing branch-mesh
    tests, record the performance of the simulation and of path
