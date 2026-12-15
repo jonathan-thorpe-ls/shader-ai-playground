@@ -1,7 +1,7 @@
 # Reactive Geometry - Design
 
-The architecture of `com.sonosthesia.procgeo` in the `ReactiveGeometry`
-Unity project as it is now: after Phases 1 to 6, the rework that
+The architecture of `com.sonosthesia.procgeo` in the repository's Unity
+project (`Unity/`) as it is now: after Phases 1 to 6, the rework that
 followed Phase 6, and the additions made for the model importer
 (channels, regions, clips). It describes the data, the frame, how the
 parts are extended, and why they are built this way (§16).
@@ -15,7 +15,7 @@ phases are in [Done](Done/): they are the source of the decisions in
 one disagree, this one describes the code.
 
 Paths are relative to
-`ReactiveGeometry/Packages/com.sonosthesia.procgeo/`. Diagrams use
+`Unity/Packages/com.sonosthesia.procgeo/`. Diagrams use
 [Mermaid](https://mermaid.js.org/).
 
 ## Contents
@@ -771,7 +771,7 @@ The accumulator and the solver do not change.
 
 These tests need a GPU: run them in the running, graphics-enabled
 Editor. With `-nographics` they fail with "Kernel not found".
-`ReactiveGeometry/AGENTS.md` has the commands.
+`Unity/AGENTS.md` has the commands.
 
 **Known failures.** On the last run on record (2026-12-12), 179 of the
 193 Edit Mode tests passed. The 14 failures are all in branch meshing:

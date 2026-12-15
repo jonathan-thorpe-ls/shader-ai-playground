@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE))
 
 from recipes import blob, coral, shell, tentacle  # noqa: E402
 
-UNITY = REPOSITORY / "ReactiveGeometry"
+UNITY = REPOSITORY / "Unity"
 MODELS = UNITY / "Assets" / "Models"
 FIXTURES = UNITY / "Packages" / "com.sonosthesia.modelimporter" / "Tests" / "EditMode" / "Fixtures"
 

@@ -106,8 +106,9 @@ points to, and note the change in the log.
 ## 3. Rules
 
 The rules of phases 1 and 2 still apply (phase 1 §2, phase 2 §3): work
-only in `SoundSynthesis/` and `Docs/Sound/`; leave `ReactiveGeometry`
-alone and never command its Editor; no dependency on Control Signals;
+only on the sound packages and assets of `Unity/` (`Packages/com.sonosthesia.sound*`,
+the sound folders of `Assets/`, `Native/`) and `Docs/Sound/`; leave the
+other sections' packages and assets alone; no dependency on Control Signals;
 write only what a milestone needs; MIT with an SPDX line and an origin
 comment in every source file, no GPL source followed; real-time code
 rules (no allocation, lock, log or exception on the audio thread); `Dsp`
@@ -187,14 +188,14 @@ As phase 2 §4, with these facts, checked on 2026-12-14 unless marked:
 
 | Item | Value |
 | --- | --- |
-| Unity | 6000.7.0f1, terms accepted. `SoundSynthesis/` at the repository root |
+| Unity | 6000.7.0f1, terms accepted. `SoundSynthesis/` at the repository root until 2026-12-15; since then the one project `Unity/`, shared with the other sections (§9, "Between M6 and M7") |
 | Player settings | Run In Background on, Visible In Background on (`ProjectSettings.asset`); VSync off in both quality levels (`QualitySettings.asset`) |
 | Audio settings | 48 kHz stereo, DSP buffer 256, Enhanced foundation, output suspension off (`AudioManager.asset`) |
 | RtMidi | `jp.keijiro.rtmidi` 2.2.0. `MidiIn.MessageReceived` sets a callback that RtMidi calls on its own thread, through a static bridge marked `[MonoPInvokeCallback]`, so it works under IL2CPP (read from the package source). `MidiSynthInput` does not use it: it polls once per frame |
-| Native kernels | `SoundSynthesis/Native/build.bat` (MSVC and clang-cl from Visual Studio 2026 Community; the path is hard-coded). The DLLs are ignored by git; rebuild them before M15 |
+| Native kernels | `Unity/Native/build.bat` (MSVC and clang-cl from Visual Studio 2026 Community; the path is hard-coded). The DLLs are ignored by git; rebuild them before M15 |
 | Tests at the end of phase 2 | Core 297, MIDI 19, Probe 15, PlayTests 29, UI 50 (410) |
 | Android | A development aid for testing multitouch; no MIDI on it (owner, 2026-12-14). Module installed with its SDK and `adb`. The owner's phone (small screen) is not yet named; whether it is attached is checked with `adb devices` at M5 and M6 |
-| Machine | Intel i7-11800H, Windows 11. No `python`; `node` is available. Debug output lands in `SoundSynthesis/Logs/Editor.log` (or the `-logFile` of a headless Editor) with decimal commas |
+| Machine | Intel i7-11800H, Windows 11. No `python`; `node` is available. Debug output lands in `Unity/Logs/Editor.log` (or the `-logFile` of a headless Editor) with decimal commas |
 
 Known from phases 1 and 2:
 
@@ -931,8 +932,11 @@ The phase 2 checks in `Backlog.md` §1 stay open alongside these.
 As phase 2 §10, with these changes.
 
 - **Starting.** Read §9 for the first milestone not marked done. If an
-  Editor is open on `SoundSynthesis`, follow the owner's Editor rule
-  (phase 2 §3, rule 6).
+  Editor is open on `Unity/`, follow the owner's Editor rule
+  (phase 2 §3, rule 6). Since 2026-12-15 the project is shared with the
+  other sections, so an open Editor may be another session's: use it,
+  never start a second one, and do not run a live measurement while
+  another session is driving it.
 - **Order.** Milestones run in order. M2 and M3 may swap. M15 does not
   depend on the others and may be done at any point after M1. M10 to
   M12 may be done in any order.
@@ -941,7 +945,8 @@ As phase 2 §10, with these changes.
   work, the open owner checks) and go on, unless the owner has asked to
   stop.
 - **Commits.** Only when the owner asks. If asked to commit per stage
-  (as in phase 2), commit `SoundSynthesis/` and `Docs/Sound/` only.
+  (as in phase 2), commit the sound files of `Unity/` and `Docs/Sound/`
+  only.
 - **Log entry format** (phase 2's):
 
   ```text
@@ -1538,3 +1543,29 @@ queue; then M9):
   whole frame. M7's stamped arrival should record it, and M9's figures
   must come from the component (sending from `Update`), not from the
   test runner.
+
+### Between M6 and M7: one Unity project (2026-12-15)  Not a milestone
+
+At the owner's request, outside this plan: `SoundSynthesis/` and
+`ReactiveGeometry/` were merged into one project, `Unity/` (Unity
+6000.7.0f1), and every `com.sonosthesia.*` package was set to 2.0.0
+(Design §4.8, §13.7). The sound project was the base: its project
+settings, scenes, `Native/` and `Library/` are those of `Unity/`
+unchanged; the geometry, Control Signals and model importer packages,
+scenes and tests were moved in beside them. Every path of this plan
+under `SoundSynthesis/` is now under `Unity/`; the log above keeps the
+old paths.
+
+Verified by machine: see the result of the merge's test run in the
+Sound [Demos](Demos.md) §9.
+
+Notes for the next milestone:
+- The project is larger: more assemblies reload on each domain reload,
+  and the other sections' Editor code (Graph Toolkit importers, the
+  scripted importers of `.xas`, `.controlgraph` and `.rglb` files) now
+  loads in the same Editor. The live runs of M1 to M6 were made in the
+  smaller project. Before M7 or M9 compares a figure with one from M4
+  or M6, repeat the five-minute run of M6 configuration 2 in `Unity/`
+  and record both.
+- One Editor at a time: if another session has the project open, wait
+  or share it; never measure while it is driven by someone else.

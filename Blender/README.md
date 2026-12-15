@@ -31,7 +31,7 @@ below:
 ```
 
 `build.py` writes `.rglb` files (standard GLB under a private extension)
-into the Unity project: demo models to `ReactiveGeometry/Assets/Models`,
+into the Unity project: demo models to `Unity/Assets/Models`,
 test fixtures into the importer package. Unity reimports them, and hosts in
 open scenes that use a rebuilt model regenerate.
 

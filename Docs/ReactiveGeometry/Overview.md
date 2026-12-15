@@ -2,7 +2,7 @@
 
 Reactive Geometry generates procedural structures, keeps them on the
 GPU, moves them every frame, and draws them with ordinary URP
-materials. It lives in the `ReactiveGeometry` Unity project, in the
+materials. It lives in the repository's Unity project, `Unity/`, in the
 package `com.sonosthesia.procgeo`.
 
 | Document | Read it for |

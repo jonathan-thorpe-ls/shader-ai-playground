@@ -1,7 +1,7 @@
 # XR Interaction
 
-Design and roadmap for XR and spatial interaction in the `ReactiveGeometry`
-Unity project: hands, controllers and gestures that drive geometry and
+Design and roadmap for XR and spatial interaction in the repository's
+Unity project (`Unity/`): hands, controllers and gestures that drive geometry and
 other consumers.
 
 This area was split out of the

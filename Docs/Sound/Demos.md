@@ -1,8 +1,11 @@
 # Sound Synthesis - Demos
 
-The scenes of the `SoundSynthesis` project: what each one shows, how to
-play it and what it needs. Scenes are in `SoundSynthesis/Assets/Scenes`.
-For how the synth works, see [Design](Design.md) §2.
+The scenes of the Sound section: what each one shows, how to play it
+and what it needs. They are in the repository's Unity project, in
+`Unity/Assets/Scenes`. Until 2026-12-15 they were in the project
+`SoundSynthesis/`, which was merged into `Unity/` with the other
+sections' project; the checks below that predate the merge were made
+there. For how the synth works, see [Design](Design.md) §2.
 
 **Status of this page:** 6 scenes: 5 current, 1 that is not a demo.
 Last checked on 2026-12-14 (phase 3, M5): `SynthPlay` was rebuilt
@@ -173,10 +176,10 @@ Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
 ### As a Windows player
 
 **Sonosthesia > Sound > Build SynthPlay for Windows (development)**
-writes `SoundSynthesis/Builds/Windows/SynthPlay.exe` (not in git; about
-two minutes; discard the settings files the build reserialises, as for
+writes `Unity/Builds/Windows/SynthPlay.exe` (not in git; about
+two minutes before the merge; discard the settings files the build reserialises, as for
 Android below). Run it as it is to play the scene outside the Editor,
-or from a terminal in `SoundSynthesis/`:
+or from a terminal in `Unity/`:
 
 ```bash
 Builds/Windows/SynthPlay.exe -soundMeasure 300 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080
@@ -250,19 +253,24 @@ On a tablet the full panel is used, scaled as above:
 **Build.** In the Editor, **Sonosthesia > Sound > Build SynthPlay for
 Android (development)**. It takes about ten minutes, switches the
 project to Android and back, and writes
-`SoundSynthesis/Builds/Android/SynthPlay.apk` (47 MB, not in git). The
-build may leave changes to the URP, graphics and input settings assets
-and a `ProjectSettings/Packages` folder that are Unity's, not the
-project's; discard them.
+`Unity/Builds/Android/SynthPlay.apk` (47 MB before the merge, not in
+git). The build may leave changes to the URP, graphics and input
+settings assets and a `ProjectSettings/Packages` folder that are
+Unity's, not the project's; discard them. Neither player has been built
+since the merge of 2026-12-15: the project now also holds the other
+sections' packages, whose `Resources` folders (the geometry compute
+shaders, TextMesh Pro) go into every build, so expect a longer switch
+to Android and a larger APK ([Backlog](Backlog.md)).
 
 **Install and run.** Turn on developer options and USB debugging on the
-device, connect it, then from `SoundSynthesis/`:
+device, connect it, then from `Unity/`:
 
 ```bash
 "<Unity 6000.7.0f1>/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb" install -r Builds/Android/SynthPlay.apk
 ```
 
-and open **SoundSynthesis** on the device. Turn the volume down first.
+and open **SoundSynthesis** on the device (the product name was kept
+through the merge). Turn the volume down first.
 
 **What to try.** Several fingers on several keys; two fingers on one
 key; Touch Lead with two held keys dragged apart. On a phone: that the
@@ -367,10 +375,19 @@ earlier phase); the Inspector tests pass with every parameter bound.
 
 ## 9. Tests that keep the scenes working
 
-Run from `SoundSynthesis/` with the Unity command line, as the
+Run from `Unity/` with the Unity command line (`Unity/AGENTS.md`), as the
 [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) §10 and
 the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
+
+On 2026-12-15, after the merge into `Unity/` (windowed Editor, machine
+unlocked): `Sonosthesia.Sound.PlayTests` 36 passed, so every scene of
+`SceneTests` still opens, plays and binds; UI 68, MIDI 19 and Probe 15
+passed; `Sonosthesia.Sound.Tests` 295 of 297, the two failures being
+the speed budgets (16 to 20 times real time against 20; a copy of the
+project from before the merge gave the same figures that day, see the
+[Backlog](Backlog.md)). The scenes were not rebuilt, opened by hand or
+listened to.
 
 | Assembly | Count on 2026-12-14 (phase 3, M6) | What it covers |
 | --- | --- | --- |

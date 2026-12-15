@@ -1,7 +1,7 @@
 # Sound Synthesis - Design
 
-The architecture of the sound synthesis engine in the `SoundSynthesis`
-Unity project (Unity 6000.7.0f1): what is built, the research it rests
+The architecture of the sound synthesis engine in the repository's Unity
+project, `Unity/` (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
 phase 2 (finished 2026-12-13).
 
@@ -90,8 +90,8 @@ Principles, each with the place that enforces or explains it:
 ## 2. What is built
 
 One instrument, a subtractive synthesizer of eight voices, with three
-ways to play it and a panel to shape it. Code paths are under
-`SoundSynthesis/`.
+ways to play it and a panel to shape it. Code paths are under `Unity/`,
+the repository's Unity project ([§4.8](#48-the-unity-project)).
 
 ### 2.1 Packages and assemblies
 
@@ -731,8 +731,8 @@ What was measured is in [§10.6](#106-modulation-phase-2-stage-d).
 `SynthPlay` builds as an Android development APK (ARM64, IL2CPP,
 minimum API 26) from **Sonosthesia > Sound > Build SynthPlay for
 Android (development)**, written by `Assets/Editor/SynthPlayAndroidBuild.cs`
-to `SoundSynthesis/Builds/Android/SynthPlay.apk` (47 MB on 2026-12-14, about ten
-minutes). The menu item switches the active target to Android and back.
+to `Unity/Builds/Android/SynthPlay.apk` (47 MB on 2026-12-14, about ten
+minutes, both measured before the merge of [§4.8](#48-the-unity-project)). The menu item switches the active target to Android and back.
 The player settings it relies on are stored in the project: landscape
 left and right only; the application identifier
 `com.sonosthesia.soundsynthesis`; no rendering outside the safe area,
@@ -761,7 +761,7 @@ which writes its result to the log (`adb logcat`, a line starting
 
 **A Windows player** of `SynthPlay` is built by **Sonosthesia > Sound >
 Build SynthPlay for Windows (development)** (`Assets/Editor/SynthPlayWindowsBuild.cs`,
-`SoundSynthesis/Builds/Windows/SynthPlay.exe`, about two minutes). Run
+`Unity/Builds/Windows/SynthPlay.exe`, about two minutes before the merge). Run
 with `-soundMeasure 300` it measures for five minutes and quits. The
 build, like the Android one, leaves Unity's reserialised settings to
 discard.
@@ -792,8 +792,9 @@ when it tested them.
    ([§7.4](#74-events-and-timing)). Scriptable effects on an `AudioSource`
    arrive only in 6.7; there is no scriptable Audio Mixer effect in any
    version read. Unity's default DSP buffer of 1024 frames (21.3 ms at
-   48 kHz) is too coarse for playing an instrument. The `SoundSynthesis`
-   project is on 6.7 with a 256-frame buffer for these reasons.
+   48 kHz) is too coarse for playing an instrument. The sound project was
+   put on 6.7 with a 256-frame buffer for these reasons, and the one Unity
+   project of the repository keeps both ([§4.8](#48-the-unity-project)).
 3. **Write the engine in Burst-compatible C#, not as a native C++
    library.** The deciding factors are iteration speed, a single build for
    every platform, direct use of Unity's job, asset and test tooling, and
@@ -964,7 +965,7 @@ API inside `Process` **[doc]**.
 | No garbage collection on the audio path | Met | 0 `GC.Alloc` on the audio thread over 1094 Profiler frames (phase 1, M4) |
 | Route a synth through `AudioSource` volume, spatializer and mixer | Met | Generator feeds the `AudioSource` **[doc]** |
 | Effects inside a synth (insert and master chains) | Met | They are code inside the generator |
-| Effects on arbitrary existing audio sources | Met in `SoundSynthesis` (6.7); not in 6000.6 | `EffectInstance`, `IAudioEffect` and `AudioSource.GetEffectInstance` present in 6000.7.0f1 **[doc][api]** |
+| Effects on arbitrary existing audio sources | Met in the project (6.7); not in 6000.6 | `EffectInstance`, `IAudioEffect` and `AudioSource.GetEffectInstance` present in 6000.7.0f1 **[doc][api]** |
 | Custom effects on Audio Mixer groups | Not met | Only the native audio plugin SDK does this |
 | Continuous parameter control from the main thread | Met, block-quantised | Pipe, once per mix cycle **[doc]** |
 | Sample-accurate event timing | Met | A sequence rendered live with fixed-latency scheduling is bit-identical to its offline render (phase 1, M10) |
@@ -1023,15 +1024,16 @@ API inside `Process` **[doc]**.
 
 ### 4.6 Latency
 
-`ReactiveGeometry` reports 48 000 Hz, stereo, DSP buffer 1024 frames,
-4 buffers **[api]** (`ProjectSettings/AudioManager.asset` has
-`m_DSPBufferSize: 1024`, Unity's default). `SoundSynthesis` is set to 256.
+The former `ReactiveGeometry` project reported 48 000 Hz, stereo, DSP
+buffer 1024 frames, 4 buffers **[api]** (`ProjectSettings/AudioManager.asset`
+had `m_DSPBufferSize: 1024`, Unity's default). The sound project was set
+to 256, and the merged `Unity/` project keeps 256 for every section.
 
 | DSP buffer | Block duration at 48 kHz | Use |
 | --- | --- | --- |
 | 1024 (Unity default, "Best performance") | 21.3 ms | Unplayable as an instrument; acceptable for ambient generative sound |
 | 512 ("Good latency") | 10.7 ms | Marginal |
-| 256 ("Best latency", `SoundSynthesis` setting) | 5.3 ms | Baseline for the POCs |
+| 256 ("Best latency", the project's setting) | 5.3 ms | Baseline for the POCs |
 | 128 | 2.7 ms | Accepted at run time **[api]**; no missed blocks in five minutes under Enhanced, but no lower message delay than 256 (phase 1, M4) |
 | 64 | 1.3 ms | As 128 (phase 1, M4) |
 
@@ -1080,10 +1082,36 @@ Unity audio system". Unity publishes examples at
 `Unity-Technologies/audio-examples` (random container, effect rack,
 seeking). No sample synthesizer was found.
 
-### 4.8 The SoundSynthesis project
+### 4.8 The Unity project
 
-Created on 2026-12-11 at `SoundSynthesis/` in the repository root, beside
-`ReactiveGeometry/`.
+The sound packages live in `Unity/`, the one Unity project of the
+repository, beside the packages of the other sections (procedural
+geometry, Control Signals, the model importer). That project was made
+on 2026-12-15 by merging two:
+
+- `SoundSynthesis/`, created on 2026-12-11 for this section alone, on
+  Unity 6000.7.0f1, with the settings below;
+- `ReactiveGeometry/`, on 6000.6.9f1, which held the other sections.
+
+The owner merged them so that every package can depend on any other
+without crossing projects, the case in view being the Control Signals
+bridge ([§9.3](#93-control-signals-bridge)), and set every
+`com.sonosthesia.*` package to version 2.0.0. The merged project took
+the sound project's settings whole (Unity version, player and Android
+settings, the audio settings below), so nothing in this section's
+configuration changed; the geometry and Control Signals packages moved
+up to 6.7 with it. The product name and the Android identifier stay
+`SoundSynthesis` and `com.sonosthesia.soundsynthesis`, so user patches
+and measurements under the persistent data path did not move.
+
+What the merge changes for this section: only one Editor can have the
+project open, so sound work and other work share it; the project is
+larger, so a first import, a switch to Android and a player build take
+longer; and the other sections' `Resources` folders go into every
+player build. The rule that sound work leaves the other sections'
+packages alone still holds ([§13.7](#137-taken-by-the-owner-on-2026-12-15-one-unity-project)).
+
+The sound project as created on 2026-12-11:
 
 | Item | Value |
 | --- | --- |
@@ -1472,11 +1500,11 @@ own so that the core depends on nothing outside Unity. GPL-derived
 primitives and instruments live in `Sonosthesia.Sound.Gpl.*` assemblies in
 a further package that depends on the core and is never referenced by it
 ([§6.1](#61-licence-position)). All are embedded packages under
-`SoundSynthesis/Packages/` ([§4.8](#48-the-soundsynthesis-project)), and
+`Unity/Packages/` ([§4.8](#48-the-unity-project)), and
 each is created only when a phase needs it. The Control Signals bridge is
-not built for now: the engine takes no dependency on Control Signals, and
-how the two projects would share that package stays open
-([§13.2](#132-still-open)).
+not built for now: the engine takes no dependency on Control Signals.
+Since 2026-12-15 both are in the same project, so the bridge can be a
+package that depends on both ([§13.2](#132-still-open)).
 
 ### 7.2 Processing model
 
@@ -1628,7 +1656,7 @@ swapping.
   master effect or non-diegetic music, not positioned sources.
 - **Effect host (later).** Wraps any Dsp-layer effect as an
   `IAudioEffect` component beside an `AudioSource`. Available because
-  `SoundSynthesis` is on 6.7.
+  the project is on 6.7.
 
 **Built:** the generator host and both forms of the offline host.
 **Not built:** the root output host and the effect host. Phase 2 puts
@@ -1952,7 +1980,7 @@ No performance numbers were taken. What was learnt, from the
 - an unfocused windowed Editor gave 17, 2 and 15 late events in three
   runs of the live tests, so phase 2 ran them headless. Phase 3 (M1)
   found the cause in the scheduling margin, not the focus
-  ([§4.8](#48-the-soundsynthesis-project)): the live tests now pass in
+  ([§4.8](#48-the-unity-project)): the live tests now pass in
   a windowed, unfocused Editor (three runs in a row on 2026-12-14);
 - screen captures must come from a windowed Editor: headless drops most
   glyphs;
@@ -2130,7 +2158,7 @@ the [Backlog](Backlog.md).
 - **Late events when the main thread stalls.** A stall longer than the
   scheduling margin (22 ms) makes events sent "now" late; a sequence
   scheduled ahead (0.1 s) absorbs shorter stalls. Phase 2's late events
-  in the Editor were the margin, not focus ([§4.8](#48-the-soundsynthesis-project)).
+  in the Editor were the margin, not focus ([§4.8](#48-the-unity-project)).
 - **A send made late in the frame waits a frame.** Messages appear to
   reach the audio side once per frame. A send from a coroutine or
   `Update` arrived about 5 ms before its block (median). One from the
@@ -2202,13 +2230,13 @@ the [Backlog](Backlog.md).
 | Question | Decision | Effect |
 | --- | --- | --- |
 | Licence of the engine | A permissive core; GPL code only in separate extension assemblies | [§6.1](#61-licence-position): one-way references, a core that is complete alone, SPDX and origin in every file |
-| Unity version | Install the latest Unity as needed; beta acceptable | 6000.7.0f1 (6.7 LTS) installed; scriptable effects, real-time messages and the Enhanced audio foundation are available ([§4.8](#48-the-soundsynthesis-project)) |
-| Where the code lives | A new Unity project in this repository, for this work only | `SoundSynthesis/` created; engine packages will be embedded under `SoundSynthesis/Packages/` |
-| Audio settings | Set whatever gives the most responsive and smooth real-time interaction | 256-frame buffer, Enhanced foundation, explicit 48 kHz stereo, output suspension off; smaller buffers were tried in phase 1 and not adopted ([§4.8](#48-the-soundsynthesis-project)) |
+| Unity version | Install the latest Unity as needed; beta acceptable | 6000.7.0f1 (6.7 LTS) installed; scriptable effects, real-time messages and the Enhanced audio foundation are available ([§4.8](#48-the-unity-project)) |
+| Where the code lives | A new Unity project in this repository, for this work only | `SoundSynthesis/` created; engine packages embedded under `SoundSynthesis/Packages/`. Replaced on 2026-12-15 by one project for every section ([§13.7](#137-taken-by-the-owner-on-2026-12-15-one-unity-project)) |
+| Audio settings | Set whatever gives the most responsive and smooth real-time interaction | 256-frame buffer, Enhanced foundation, explicit 48 kHz stereo, output suspension off; smaller buffers were tried in phase 1 and not adopted ([§4.8](#48-the-unity-project)) |
 | C++ comparison | Include it in the first phase | Done: [§10.1](#101-burst-against-c) |
 | Which permissive licence | MIT | Every core source file starts with `// SPDX-License-Identifier: MIT`; `LICENSE.md` in each package ([§6.1](#61-licence-position)) |
 | Control Signals | No dependency for now | The bridge of [§9.3](#93-control-signals-bridge) is deferred; `Sonosthesia.Sound.Signals` is not created |
-| `ReactiveGeometry` | Leave the project alone | No file under `ReactiveGeometry/` is edited, moved or depended on, and its Editor is not driven by sound work |
+| `ReactiveGeometry` | Leave the project alone | No file under `ReactiveGeometry/` is edited, moved or depended on, and its Editor is not driven by sound work. Restated on 2026-12-15, when the projects were merged: sound work edits and depends on none of the other sections' packages or assets ([§13.7](#137-taken-by-the-owner-on-2026-12-15-one-unity-project)) |
 | How much to build | Write only what is needed | An assembly, type or parameter exists only when a milestone uses it; no scaffolding for later phases |
 | Implementation | By other agents, from a written plan | [Phase 1](Done/Phase1-PipelineProbeAndSubtractiveSynth.md), then [phase 2](Done/Phase2-PlayableInterfaceAndModulation.md) |
 
@@ -2227,14 +2255,14 @@ the [Backlog](Backlog.md).
    from a real device is still an owner check, and the owner may prefer
    another package.
 3. **Whether and how a Control Signals bridge is added.** Deferred by the
-   owner. If reopened: `com.sonosthesia.signals` lives in
-   `ReactiveGeometry/Packages/` and targets Unity 6000.6, so the bridge
-   would either reference it from `SoundSynthesis` by relative file path
-   or be its own small package that `ReactiveGeometry` consumes together
-   with the core. Either touches the rule to leave `ReactiveGeometry`
-   alone, so it needs the owner's word first.
+   owner. Since 2026-12-15, `com.sonosthesia.signals` and the sound
+   packages are embedded in the same project, `Unity/`, on the same Unity
+   version, so a bridge can be a small package of its own that depends on
+   both, and nothing else has to move. It still touches the rule that
+   sound work leaves the other sections' packages alone, so it needs the
+   owner's word first.
 4. **The frame-rate policy.** Phase 1 settled the buffer (256) and the
-   foundation (Enhanced) by measurement ([§4.8](#48-the-soundsynthesis-project));
+   foundation (Enhanced) by measurement ([§4.8](#48-the-unity-project));
    VSync and the target frame rate are not fixed.
 5. **The defaults of the phase 2 plan** that the planner proposed and the
    owner did not object to: the interface before the engine work, presets
@@ -2338,8 +2366,23 @@ phase 4 is built. In short:
 | How a script addresses one voice | Per-voice offsets on the ten modulation destinations of [§2.11](#211-modulation-and-note-expressions), in real units, added to the matrix's sums. Not more note expressions, and not an absolute per-voice value for every parameter ([§7.3](#73-parameters-and-modulation) as first written) |
 | The instrument with no note model | A scraped modal resonator: tuned resonators excited by friction noise that follows hand speed and pressure. Not a bowed string waveguide |
 | Sources for the demo scenes | A script, a touch surface where each pointer is a voice, and scene objects. No XR hand |
-| State published to the scene | Voice state per frame, the measured level of each voice, timed voice events, band energies; through a C# API in `SoundSynthesis`, with no Control Signals dependency ([§9.3](#93-control-signals-bridge) stays deferred) |
+| State published to the scene | Voice state per frame, the measured level of each voice, timed voice events, band energies; through a C# API in the sound packages, with no Control Signals dependency ([§9.3](#93-control-signals-bridge) stays deferred) |
 | The new scenes on the phone | One APK, with a menu to move between scenes |
+
+### 13.7 Taken by the owner on 2026-12-15: one Unity project
+
+| Question | Decision | Effect |
+| --- | --- | --- |
+| How many Unity projects | One, `Unity/`, on Unity 6.7 LTS, for every development area; all packages in its `Packages/` folder | `SoundSynthesis/` and `ReactiveGeometry/` merged into `Unity/` ([§4.8](#48-the-unity-project)). Sound settings kept; the other sections moved from 6000.6.9f1 to 6000.7.0f1 |
+| Why | Resolve dependency problems ahead of time, in particular the future interaction of Sound and Control Signals | A bridge needs no change of project ([§13.2](#132-still-open), item 3) |
+| Package versions | Every `com.sonosthesia.*` package at 2.0.0 | The sound packages went from 0.1.0 to 2.0.0, with their dependencies on one another |
+
+Two consequences were drawn when the change was made, not decided by
+the owner: the rule of 2026-12-11 to leave `ReactiveGeometry` alone
+became "sound work edits and depends on none of the other sections'
+packages or assets" ([§13.1](#131-taken-by-the-owner-on-2026-12-11));
+and the product name and Android identifier stay those of the sound
+project ([§4.8](#48-the-unity-project)).
 
 ## 14. Sources
 

@@ -2,7 +2,7 @@
 
 The demo scenes of `com.sonosthesia.procgeo`: what each one shows, how
 to use it and what it needs. All paths are under
-`ReactiveGeometry/Assets/TestScenes/`. For how the geometry works, see
+`Unity/Assets/TestScenes/`. For how the geometry works, see
 [Design](Design.md).
 
 **Status of this page:** 16 scenes, all listed as current; none is
@@ -13,7 +13,11 @@ and the phase logs record no run of them after the rework of
 2026-12-13, when this page was written, is the files only: every script
 reference in every scene resolves, and no component is missing. The
 scenes were not opened or played. Playing each of them once is the
-first check in the [Backlog](Backlog.md).
+first check in the [Backlog](Backlog.md). On 2026-12-15 the project
+moved to Unity 6000.7.0f1 (the merged `Unity/` project); the scenes were
+imported without errors but not opened, and the tests of §11 ran:
+Play Mode 10 passed, Edit Mode 177 of 193 with one failure that is new
+since the move ([Backlog](Backlog.md), P1 item 1).
 
 ## Contents
 
@@ -32,8 +36,10 @@ first check in the [Backlog](Backlog.md).
 
 ## 1. Before you open a scene
 
-- **Unity 6000.6, the `ReactiveGeometry` project.** A GPU with compute
-  shaders is required; everything on record ran on D3D12.
+- **Unity 6000.7, the `Unity/` project.** A GPU with compute
+  shaders is required; everything on record ran on D3D12. Every run on
+  record before 2026-12-15 was on Unity 6000.6.9f1, in the former
+  `ReactiveGeometry` project.
 - **Geometry appears in Edit Mode; it moves only in Play Mode.** The
   host generates when the scene opens. Simulation, fields and deformers
   run in Play Mode.
@@ -259,7 +265,7 @@ geometry in code:
 | `Sonosthesia.ProcGeo.Tests.EditMode` | Every generator, the simulation, the fields, the deformers, the path pipeline |
 | `Sonosthesia.ProcGeo.Tests.PlayMode` | That a host renders, simulates and deforms in Play Mode |
 
-Run them as `ReactiveGeometry/AGENTS.md` describes, in the running
+Run them as `Unity/AGENTS.md` describes, in the running
 Editor. Passing tests mean the components work; they do not mean a
 saved scene still loads with the values it had.
 

@@ -1,5 +1,5 @@
-# Rules for every Unity project in this repository (ReactiveGeometry,
-# SoundSynthesis, ...). Each project may add its own in its folder.
+# Rules for every Unity project in this repository (today one, Unity/).
+# A project may add its own in its folder.
 
 # Unity generated
 **/[Ll]ibrary/

@@ -1,0 +1,10 @@
+{
+  "name": "com.sonosthesia.xas",
+  "displayName": "Sonosthesia XAS",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "Seekable, allocation-conscious reader for Sonosthesia streaming audio analysis files.",
+  "dependencies": {
+    "com.unity.test-framework": "1.9.0"
+  }
+}

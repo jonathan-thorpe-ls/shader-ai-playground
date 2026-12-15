@@ -3,7 +3,7 @@
 Control Signals takes named, typed signals from any source (audio
 analysis files, Timeline curves, the Inspector, code), processes them in
 a compiled graph, and writes the results to named slots on scene
-components. It lives in the `ReactiveGeometry` Unity project, in the
+components. It lives in the repository's Unity project, `Unity/`, in the
 packages `com.sonosthesia.signals`, `com.sonosthesia.signals.timeline`,
 `com.sonosthesia.signals.xas` and `com.sonosthesia.xas`.
 
@@ -22,7 +22,8 @@ generation, simulation, deformation and rendering, and receives signals
 through slots. [XR Interaction](../XRInteraction/Overview.md) owns
 hands, controllers and gestures, which are to arrive as one more source.
 [Sound](../Sound/Overview.md) owns audio synthesis and takes no
-dependency on Control Signals for now.
+dependency on Control Signals for now. Since 2026-12-15 its packages are
+in the same Unity project, so a bridge needs no change of project.
 
 ## 1. Purpose
 
@@ -170,7 +171,7 @@ the audio pipeline writes.
    signal appears in the target's Inspector and leaves the rest running.
 
 [Design](Design.md) §1 and the invariants in
-`ReactiveGeometry/AGENTS.md` state these in terms of the code.
+`Unity/AGENTS.md` state these in terms of the code.
 
 ## 5. Where it stands
 

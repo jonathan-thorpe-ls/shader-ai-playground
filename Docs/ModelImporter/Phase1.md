@@ -26,7 +26,7 @@ What phase 1 left in place:
 Fixture and demo models, all built by recipes in `Blender/recipes`: a welded
 blob (M1), a tentacle and a branching coral (M2, M3), an animated tentacle
 (M4), a fractured shell (M5). Demo scenes `01_ImportedBlob` to
-`06_ImportedGrove` are in `ReactiveGeometry/Assets/TestScenes/ModelImporter`.
+`06_ImportedGrove` are in `Unity/Assets/TestScenes/ModelImporter` (`ReactiveGeometry/` when built).
 
 Section numbers given without a document name, here and in the log, refer
 to [Overview.md](Overview.md).

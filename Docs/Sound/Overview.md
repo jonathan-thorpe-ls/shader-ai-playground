@@ -2,9 +2,12 @@
 
 A real-time sound synthesis engine for Unity, written from first
 principles, in which every parameter is open to continuous control. It
-lives in its own Unity project, `SoundSynthesis/` (Unity 6000.7.0f1), in
+lives in the repository's Unity project, `Unity/` (Unity 6000.7.0f1), in
 the packages `com.sonosthesia.sound`, `com.sonosthesia.sound.midi` and
-`com.sonosthesia.sound.ui`.
+`com.sonosthesia.sound.ui`. Until 2026-12-15 it had a project of its
+own, `SoundSynthesis/`; the owner merged it with the other sections'
+project so that a later bridge to Control Signals needs no change of
+project.
 
 The section is exploratory. It began on 2026-12-11 with research and a
 first engine; a playable interface followed the next day.
@@ -27,7 +30,8 @@ and gestures. Sound owns audio-rate DSP, voices, patches and the hosts
 that connect them to Unity audio. The intent is that it later takes
 control signals through slots and publishes its own state back as a
 source. For now, by the owner's decision, the engine has no dependency
-on Control Signals and the `ReactiveGeometry` project is left untouched.
+on Control Signals, and sound work leaves the other sections' packages
+and assets untouched.
 
 ## 1. Purpose
 
@@ -229,8 +233,12 @@ These hold for every phase. The full list, with dates, is in the
 [Design](Design.md) §13.
 
 - The core is MIT; GPL code only in separate extension assemblies.
-- The engine takes no dependency on Control Signals, and nothing under
-  `ReactiveGeometry/` is edited or depended on by sound work.
+- The engine takes no dependency on Control Signals, and sound work
+  edits and depends on none of the other sections' packages
+  (`com.sonosthesia.signals*`, `com.sonosthesia.xas`,
+  `com.sonosthesia.procgeo`, `com.sonosthesia.modelimporter`) or their
+  assets. Until 2026-12-15 this rule read "leave the `ReactiveGeometry`
+  project alone"; the projects are now one (Design §13).
 - Write only what a milestone uses.
 - Hearing safety comes first: a clamp and a guard in every host, a
   default master gain of -12 dB.

@@ -49,18 +49,18 @@ Findings are ranked by severity:
 ### B1 — Reverse scrubbing and stationary frames corrupt Slew, Pulse Decay and Delay state (Bug)
 
 `XasTrackMixerBehaviour` marks only the *first* reverse frame as
-discontinuous ([XasTrack.cs:69-76](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L69-L76)).
+discontinuous ([XasTrack.cs:69-76](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L69-L76)).
 Later reverse frames arrive with `Direction = Reverse`, `IsDiscontinuous =
 false` and a negative `DeltaTime`. `ControlGraphExecutor` never reads
 `Direction`, so stateful nodes integrate with a negative time step:
 
-- **Slew** ([ControlGraphExecutor.cs:371-383](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L371-L383)):
+- **Slew** ([ControlGraphExecutor.cs:371-383](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L371-L383)):
   `maxDelta` becomes negative, so `Mathf.Clamp(x, -maxDelta, maxDelta)` has
   min > max. The output then rises by `|rate·dt|` every frame, whatever the
   input.
-- **Pulse Decay** ([ControlGraphExecutor.cs:437-442](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L437-L442)):
+- **Pulse Decay** ([ControlGraphExecutor.cs:437-442](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L437-L442)):
   `state - rate·dt` grows without bound while scrubbing backwards.
-- **Delay** ([ControlGraphExecutor.cs:385-406](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L385-L406)):
+- **Delay** ([ControlGraphExecutor.cs:385-406](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L385-L406)):
   the ring buffer advances on every evaluation, including reverse frames and
   stationary frames with `dt = 0`. With `dt = 0`, `delaySamples` jumps to
   `capacity - 1`, so the delay length changes while the Timeline is paused or
@@ -87,10 +87,10 @@ that reverse → pause → forward is reported as a discontinuity.
 
 ### B2 — XAS clip gain is cancelled out for continuous values (Bug)
 
-[XasTrack.cs:95](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L95)
+[XasTrack.cs:95](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L95)
 folds `behaviour.Gain` into the blend weight. `XasSignalBlend` then
 normalises by the summed weight
-([XasSignalBlend.cs:36-49](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasSignalBlend.cs#L36-L49)).
+([XasSignalBlend.cs:36-49](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasSignalBlend.cs#L36-L49)).
 For a single clip, `Σ(v·w·g) / Σ(w·g) = v`, so a gain of 0.5 has no effect.
 Gain only changes the relative weights of overlapping clips and the pulse
 strengths. A gain of `0` makes the channel *unavailable* rather than zero.
@@ -103,8 +103,8 @@ gain: `sums += v·g·w; weights += w`.
 `Rebuild()` returns early when `graph == null` and never allocates the input
 arrays. `LateUpdate` then calls `BeginPendingFrame`, which runs
 `Array.Clear(_continuousInput, …)` on `null`
-([ControlSignalTarget.cs:110-127](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L110-L127),
-[:166-179](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L166-L179)).
+([ControlSignalTarget.cs:110-127](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L110-L127),
+[:166-179](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L166-L179)).
 The component is `[ExecuteAlways]`, so this also floods the console in Edit
 Mode. It happens whenever someone adds a bank before assigning a graph, or
 clears the graph field.
@@ -116,7 +116,7 @@ clears the graph field.
 
 `ApplyParameterBank` builds `$"channel{channel:00}"` for all 16 channels on
 every `LateUpdate`, and hashes each binding's `SignalName` every frame
-([ControlSignalTarget.cs:181-216](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L181-L216)).
+([ControlSignalTarget.cs:181-216](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L181-L216)).
 That is 16 managed strings per frame per target. It breaks Overview §3
 principle 8 ("no steady-state managed allocation") and Phase 1 §9 ("no …
 string comparison … in evaluation").
@@ -134,7 +134,7 @@ warmed-allocation test that drives the target through `LateUpdate` or
 When a `ParameterBank` is present and no provider submitted this frame,
 `LateUpdate` uses `Time.timeAsDouble` as `TimelineTime`, with
 `Direction = Forward` and *no discontinuity*
-([ControlSignalTarget.cs:117-123](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L117-L123)).
+([ControlSignalTarget.cs:117-123](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L117-L123)).
 In a hybrid XAS + bank setup, pausing the director stops XAS submissions, so
 the target jumps from Timeline time (for example 3.5 s) to game time (for
 example 120 s).
@@ -154,7 +154,7 @@ first bank-only frame after provider frames as discontinuous.
 ### B6 — Pulse strength and magnitude are not paired with the event that started (Bug, real XAS data)
 
 In `XasControlSignalProvider.TrySample`
-([XasControlSignalProvider.cs:98-114](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasControlSignalProvider.cs#L98-L114)):
+([XasControlSignalProvider.cs:98-114](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasControlSignalProvider.cs#L98-L114)):
 
 - the *active* branch takes the maximum strength but overwrites magnitude
   with whichever overlapping event came last;
@@ -167,7 +167,7 @@ envelope set to `Scale: Strength` therefore records the wrong trigger scale.
 the strength.
 
 The Phase 4 fixture does not show this because all its events have zero
-duration ([PulseEnvelopeXasWriter.cs:153](../../../ReactiveGeometry/Assets/Editor/PulseEnvelopeXasWriter.cs#L153)).
+duration ([PulseEnvelopeXasWriter.cs:153](../../../Unity/Assets/Editor/PulseEnvelopeXasWriter.cs#L153)).
 Real analysis files have event durations, so they will.
 
 **Fix:** keep the started event's strength and magnitude in their own lanes
@@ -179,8 +179,8 @@ with the strength that won.
 
 The first mixer frame is always discontinuous (`_previousTime` is NaN), and
 start detection is turned off on discontinuous frames
-([XasTrack.cs:69](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L69),
-[:90](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L90)).
+([XasTrack.cs:69](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L69),
+[:90](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasTrack.cs#L90)).
 `XasPlayableBehaviour.Sample` also sets `previous = sourceTime` on its first
 sample. As a result:
 
@@ -195,11 +195,11 @@ Use an inclusive `StartSeconds == time` check on discontinuous frames.
 
 `TryGetPulseEnvelopeDebug` only reports on an output whose operation *is*
 the envelope node
-([ControlGraphExecutor.cs:109-140](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L109-L140)).
+([ControlGraphExecutor.cs:109-140](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L109-L140)).
 The graph in Phase 4 §11 is `Pulse Envelope → Clamp/Remap → Float Output`.
 With that graph the Inspector shows nothing. The demo builder avoids this by
 skipping the Clamp/Remap step
-([Phase4PulseEnvelopeDemoBuilder.cs:172-177](../../../ReactiveGeometry/Assets/Editor/Phase4PulseEnvelopeDemoBuilder.cs#L172-L177)).
+([Phase4PulseEnvelopeDemoBuilder.cs:172-177](../../../Unity/Assets/Editor/Phase4PulseEnvelopeDemoBuilder.cs#L172-L177)).
 
 The plan's list of diagnostics is also only partly implemented:
 
@@ -221,16 +221,16 @@ debug arrays.
 
 `ControlGraphCompileException` carries the node in `Context`, but the
 importer only calls `context.LogImportError`
-([ControlSignalGraphImporter.cs:56-60](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalGraphImporter.cs#L56-L60)).
+([ControlSignalGraphImporter.cs:56-60](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalGraphImporter.cs#L56-L60)).
 `ControlSignalGraph.OnGraphChanged` checks only for missing outputs, empty
 names and unconnected required inputs
-([ControlSignalGraph.cs:21-43](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalGraph.cs#L21-L43)).
+([ControlSignalGraph.cs:21-43](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalGraph.cs#L21-L43)).
 Invalid ADSR values, type mismatches, cycles and missing shapes therefore
 appear only in the console, with no node marker.
 
 A graph with no output node returns from the importer silently, with no
 error and no asset
-([ControlSignalGraphImporter.cs:32-33](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalGraphImporter.cs#L32-L33)).
+([ControlSignalGraphImporter.cs:32-33](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalGraphImporter.cs#L32-L33)).
 
 **Plan references:** Phase 1 §11 and Phase 4 §9 ("the graph importer emits
 normal node markers for invalid options").
@@ -241,12 +241,12 @@ the exception's `Context` through `logger.LogError(message, node)`.
 ### G3 — Pulse Envelope options are clamped silently instead of validated (Gap)
 
 - `Maximum Voices` is clamped to 1..64 instead of rejected when out of range
-  ([ControlSignalNodes.cs:690-693](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L690-L693),
+  ([ControlSignalNodes.cs:690-693](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L690-L693),
   and also at `FloatStateCount`).
 - There is no check of the total voice budget across the whole graph
   (Phase 4 §9).
 - Negative curve samples are accepted
-  ([ControlSignalNodes.cs:728-740](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L728-L740)).
+  ([ControlSignalNodes.cs:728-740](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L728-L740)).
   Phase 4 §6 says they should be rejected, or clamped where the node's policy
   allows it. Neither happens.
 - ADSR values are validated even in Custom mode, so a stray invalid ADSR
@@ -285,7 +285,7 @@ not enforced either.
 
 Two smaller details in the same code: the integer state slot is passed
 through `InputB`
-([ControlSignalNodes.cs:608-609](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L608-L609)),
+([ControlSignalNodes.cs:608-609](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L608-L609)),
 and the executor reads it with `Mathf.Max(InputB, 0)`. Any older Delay
 operation with `InputB = -1` would therefore share slot 0. Use a dedicated
 field such as `IntegerStateOffset`.
@@ -297,11 +297,11 @@ frame ring buffer.
 
 Each `XasPlayableBehaviour` creates its own `XasControlSignalProvider`, and
 so its own `XasReader`
-([XasPlayableAsset.cs:82](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasPlayableAsset.cs#L82)).
+([XasPlayableAsset.cs:82](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasPlayableAsset.cs#L82)).
 Phase 1 §6 asks for one reader per XAS asset per playback context.
 
 When sampling fails, `Debug.LogError` runs on every frame
-([XasPlayableAsset.cs:104-108](../../../ReactiveGeometry/Packages/com.sonosthesia.signals.xas/Runtime/XasPlayableAsset.cs#L104-L108)),
+([XasPlayableAsset.cs:104-108](../../../Unity/Packages/com.sonosthesia.signals.xas/Runtime/XasPlayableAsset.cs#L104-L108)),
 and the string it builds allocates. Phase 1 asks for errors to be reported
 through the provider interface. Log once per behaviour and latch a failed
 state.
@@ -314,25 +314,25 @@ changes, which Phase 1 §7 requires.
 - **Nested node classes.** `SlewNode` and `ThresholdNode` are nested inside
   `AttackReleaseNode`; `PulseMergeNode` and `SampleAndHoldNode` are nested
   inside `PulseDecayNode`
-  ([ControlSignalNodes.cs:495](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L495),
-  [:527](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L527),
-  [:784](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L784),
-  [:798](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L798)).
+  ([ControlSignalNodes.cs:495](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L495),
+  [:527](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L527),
+  [:784](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L784),
+  [:798](../../../Unity/Packages/com.sonosthesia.signals/Editor/Graph/ControlSignalNodes.cs#L798)).
   This looks like an editing accident. Move them to the top level. Their
   type names are serialized into `.controlgraph` files, so check how Graph
   Toolkit handles the rename and migrate existing graphs before moving them.
 - **Route bias on pulses.** Bias is added to pulse strength and magnitude
-  ([ControlSignalTarget.cs:516-519](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L516-L519)),
+  ([ControlSignalTarget.cs:516-519](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L516-L519)),
   so an idle pulse slot receives a non-zero strength.
 - **Negative route gain is blocked.** `[Min(0)]` and the clamp in
   `ControlRouteBinding.Configure` mean a route cannot invert a value.
   Document this, or allow negative gain.
 - **Duplicated line.** `ResetEvaluationState` sets
   `_hasPendingProviderFrame = false` twice
-  ([ControlSignalTarget.cs:104-105](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L104-L105)).
+  ([ControlSignalTarget.cs:104-105](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlSignalTarget.cs#L104-L105)).
 - **Float trigger times.** Envelope trigger times are stored as `float` in
   `_states`
-  ([ControlGraphExecutor.cs:485](../../../ReactiveGeometry/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L485)).
+  ([ControlGraphExecutor.cs:485](../../../Unity/Packages/com.sonosthesia.signals/Runtime/Core/ControlGraphExecutor.cs#L485)).
   This is fine for short Timelines, but precision drops past about an hour.
   Phase 4 §4 chose absolute time specifically to avoid drift.
 - **Add-mode order.** Add-mode voices are summed in slot order, not voice-age

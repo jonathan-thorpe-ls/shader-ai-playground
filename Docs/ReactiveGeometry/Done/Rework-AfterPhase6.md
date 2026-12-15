@@ -59,19 +59,19 @@ delivers. It describes "Phase 5-compatible" packed resources, but there is no
 The Overview describes one flow: generator, attributes, controls,
 simulation or deformation, render. The code has three separate paths:
 
-- [`ProceduralMeshRenderer.Update`](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralMeshRenderer.cs)
+- [`ProceduralMeshRenderer.Update`](../../../Unity/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralMeshRenderer.cs)
   takes the path pipeline for tube geometry and returns early, so simulation,
   fields and Phase 4 deformation sources never run on tubes.
 - The generator is chosen by a hard-coded `GeneratorKind` enum, so branches
   needed a second host,
-  [`ProceduralBranchRenderer`](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralBranchRenderer.cs).
+  [`ProceduralBranchRenderer`](../../../Unity/Packages/com.sonosthesia.procgeo/Runtime.URP/ProceduralBranchRenderer.cs).
   Its generate, validate, readback and material code is copied from the first
   host.
 - Each pipeline allocates its own base and final position buffers
   (`PathDeformationBuffers`, `BranchPathDeformationBuffers`). Meanwhile every
   `GeometryResource` always allocates the full simulation ping-pong state
   through `LiveStateBuffers`
-  ([GeometryResource.cs](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Core/GeometryResource.cs)), even for
+  ([GeometryResource.cs](../../../Unity/Packages/com.sonosthesia.procgeo/Runtime/Core/GeometryResource.cs)), even for
   path-only geometry that never simulates.
 
 ### 3.2 Deformers depend on pipeline internals
@@ -79,7 +79,7 @@ simulation or deformation, render. The code has three separate paths:
 A deformer looks up a kernel inside the pipeline's compute shader by name,
 every frame, and binds the pipeline's buffers by their string names (for
 example
-[`BranchTurbulenceDeformer.Record`](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.URP/Authoring/BranchTurbulenceDeformer.cs)).
+[`BranchTurbulenceDeformer.Record`](../../../Unity/Packages/com.sonosthesia.procgeo/Runtime.URP/Authoring/BranchTurbulenceDeformer.cs)).
 Adding a deformer therefore means editing the pipeline's shader, and porting
 a deformer from paths to branches means rewriting it.
 
@@ -109,16 +109,16 @@ frame:
 - deformers call `FindKernel` and use string property names.
 
 Separately, `BuildPathFrames` in
-[PathDeformation.compute](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/PathDeformation.compute)
+[PathDeformation.compute](../../../Unity/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/PathDeformation.compute)
 runs on a single GPU thread (`numthreads(1,1,1)`) over the whole path. This
 is fine at current sizes but does not scale.
 
 ## 4. Likely correctness problems in Phase 6
 
 All references are to
-[BranchGeometryGenerator.cs](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime.Generators/Branches/BranchGeometryGenerator.cs)
+[BranchGeometryGenerator.cs](../../../Unity/Packages/com.sonosthesia.procgeo/Runtime.Generators/Branches/BranchGeometryGenerator.cs)
 and
-[BranchPathDeformation.compute](../../../ReactiveGeometry/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/BranchPathDeformation.compute).
+[BranchPathDeformation.compute](../../../Unity/Packages/com.sonosthesia.procgeo/Runtime/Shaders/Resources/ProcGeo/BranchPathDeformation.compute).
 
 1. **Smooth-min makes branches thicker than planned.** `EvaluateDistance`
    folds every segment into a running smooth-min, including neighbouring

@@ -129,7 +129,7 @@ change in the log.
 | D11 | The resonator | Up to 32 modes (default 24), four contacts, three body shapes that morph (string, bar, plate), twelve parameters, the existing reverb as its only effect, and strikes (a pulse at an exact frame) beside scraping | §5.6 |
 | D12 | The resonator's host | A base class shared with the subtractive generator, and a second pair of concrete control and real-time structs that share static helpers. No generic instrument interface in the engine | §5.6 |
 | D13 | The touch surface's mapping | Synth: x is pitch (the pad's width is two octaves, the start snapped to a semitone, then continuous), y is cutoff (±3 octaves), speed is level, x is also pan. Resonator: x is the position, speed the scraping speed, y the pressure, a short tap a strike. Every range is a field | §5.5, §5.7 |
-| D14 | Where demo code lives | Scripts that only a scene uses go in `SoundSynthesis/Assets/Demos`, in an assembly of their own (`Sonosthesia.Sound.Demos`) that tests can reference. What a scene of the owner's would reuse (the API, `SynthState`, the pad control, the pad's bindings, the scene menu) goes in the packages | §5.5 |
+| D14 | Where demo code lives | Scripts that only a scene uses go in `Unity/Assets/Demos` (a sound folder; the project is shared with the other sections since 2026-12-15), in an assembly of their own (`Sonosthesia.Sound.Demos`) that tests can reference. What a scene of the owner's would reuse (the API, `SynthState`, the pad control, the pad's bindings, the scene menu) goes in the packages | §5.5 |
 | D15 | The scene menu | A Scenes button in each play scene's band or header opens a full-screen list. Build Settings hold `SynthPlay` first, then `TouchSurface`, `VoiceSwarm`, `ScrapeTable`; `SampleScene` stays in the list, last, and in no build | §5.8 |
 | D16 | Golden renders | Bit-identical in every milestone: a synth that receives no ramp event and no per-voice offset does the arithmetic it did before. No hash is recorded again in this phase | §3 |
 | D17 | Checkpoints | Hand-over notes at M4, M10, M15 and M16, and the work goes on, as in phases 2 and 3 | §8 |
@@ -138,8 +138,9 @@ change in the log.
 ## 3. Rules
 
 The rules of phases 1 to 3 still apply (phase 1 §2, phase 2 §3, phase 3
-§3): work only in `SoundSynthesis/` and `Docs/Sound/`; leave
-`ReactiveGeometry` alone and never command its Editor; no dependency on
+§3): work only on the sound packages and assets of `Unity/` and on
+`Docs/Sound/`; leave the other sections' packages and assets alone
+(the projects were merged on 2026-12-15, Design §13.7); no dependency on
 Control Signals; write only what a milestone needs; MIT with an SPDX
 line and an origin comment in every source file, no GPL source
 followed; real-time code rules (no allocation, lock, log or exception
@@ -225,7 +226,8 @@ corrects §5 where phase 3 built something else.
 ### 4.3 The code today
 
 Read at `ecd3063`. Paths are under
-`SoundSynthesis/Packages/com.sonosthesia.sound/Runtime`.
+`Unity/Packages/com.sonosthesia.sound/Runtime` (`SoundSynthesis/` at
+that commit).
 
 - **Events** (`Engine/SynthEvent.cs`): a time in frames, a kind
   (`NoteOn`, `NoteOff`, `AllNotesOff`, `SetParameter`,
@@ -1286,8 +1288,9 @@ these.
 As phase 3 §8, with these changes.
 
 - **Starting.** Read §9 for the first milestone not marked done. If an
-  Editor is open on `SoundSynthesis`, follow the owner's Editor rule
-  (phase 2 §3, rule 6).
+  Editor is open on `Unity/`, follow the owner's Editor rule
+  (phase 2 §3, rule 6). The project is shared with the other sections:
+  an open Editor may be another session's; never start a second one.
 - **Order.** Milestones run in order, except: M9 (the pad control) may
   be built at any point after M0; M7 (band energies) at any point
   after M5; M11 (the primitives) at any point after M1. M13's
@@ -1296,7 +1299,7 @@ As phase 3 §8, with these changes.
 - **Checkpoints** (D17). At M4, M10, M15 and M16, write the hand-over
   note and go on, unless the owner has asked to stop.
 - **Commits.** Only when the owner asks. If asked to commit per stage,
-  commit `SoundSynthesis/` and `Docs/Sound/` only.
+  commit the sound files of `Unity/` and `Docs/Sound/` only.
 - **Log entry format** (phase 2's):
 
   ```text
@@ -1324,6 +1327,12 @@ M17 are not built. This plan was written against that commit. The
 owner answered the questions of §2.1 on 2026-12-15; the defaults of
 §2.2 are not confirmed. No Editor was checked for being open on
 `SoundSynthesis`, and no Android device was checked for.
+
+Later on 2026-12-15, after this plan was written: the owner merged
+`SoundSynthesis/` and `ReactiveGeometry/` into one project, `Unity/`,
+and set every `com.sonosthesia.*` package to 2.0.0 (Design §4.8,
+§13.7; phase 3's log, "Between M6 and M7"). The paths of this plan were
+changed to `Unity/`; nothing else in it changed.
 
 On the same day, when this plan was written: `Backlog.md` (the
 "Fine-grained control" item moved here, this plan named after phase 3

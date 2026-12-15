@@ -1,16 +1,37 @@
 # Agent guide: shader-ai-playground
 
 Rules for the whole repository. A project folder may add its own guide,
-which applies on top of this one: `ReactiveGeometry/AGENTS.md` covers
-building, testing and the Control Signals invariants for that Unity
-project.
+which applies on top of this one: `Unity/AGENTS.md` covers building,
+testing, the package layout and the Control Signals invariants for the
+Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `ReactiveGeometry/` | Unity project: procedural geometry (`com.sonosthesia.procgeo`), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer |
-| `SoundSynthesis/` | Unity project: the sound synthesis engine (`com.sonosthesia.sound*`) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`) and the sound synthesis engine (`com.sonosthesia.sound*`) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Docs/` | Documentation, one folder per section |
+
+Until 2026-12-15 there were two Unity projects, `ReactiveGeometry/`
+(6000.6.9f1: geometry, Control Signals, model importer) and
+`SoundSynthesis/` (6000.7.0f1: sound). The owner merged them into
+`Unity/` so that every package can depend on any other without crossing
+projects (in particular a future bridge between Sound and Control
+Signals), and set every `com.sonosthesia.*` package to version 2.0.0.
+Documents in `Done/` still name the old folders: read
+`ReactiveGeometry/...` and `SoundSynthesis/...` there as `Unity/...`.
+
+## Unity packages
+
+- **One version for all.** Every `com.sonosthesia.*` package carries the
+  same version (2.0.0 since 2026-12-15), and a package names the others
+  it depends on at that version. Change it for all of them together.
+- **One Editor at a time.** Unity opens a project in one Editor only. Two
+  sessions that both need the Editor (for example sound work and Control
+  Signals work) share it; never start a second one on `Unity/`.
+- **Areas stay apart unless a plan says otherwise.** Work in one area
+  does not edit another area's packages, assets or documents. A
+  dependency between areas (such as Sound on Control Signals) is a
+  decision for the owner, recorded in the plan that adds it.
 
 ## Documentation structure
 
@@ -80,7 +101,7 @@ Rules:
 
    **No other documents in a section**, except:
    - **`Docs/ControlSignals/Manual.md`**, the user manual (node
-     reference, slots, troubleshooting). `ReactiveGeometry/AGENTS.md`
+     reference, slots, troubleshooting). `Unity/AGENTS.md`
      says when to update it. This exception was added during the
      restructure of 2026-12-13 and the owner has not confirmed it.
    - `Images/`, which holds the pictures the documents show.
@@ -94,6 +115,10 @@ Rules:
 `Docs/ModelImporter` and `Docs/XRInteraction` have not been converted to
 this structure. Ask the owner before converting them. `Docs/Stubs` holds
 the original briefs and is not maintained.
+
+Every section's code is in the one Unity project, `Unity/`. Say which
+packages and asset folders a section owns where it describes the code;
+`Unity/AGENTS.md` has the whole layout.
 
 ## Housekeeping
 

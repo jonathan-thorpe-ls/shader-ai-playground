@@ -146,7 +146,9 @@ Recorded so that they are not proposed again as new. None has a design.
   [XR Interaction](../XRInteraction/Overview.md).
 - A bridge to the sound engine: slots that set synthesizer parameters,
   and a source that publishes its state. Deferred by the owner; the
-  design is in the Sound [Design](../Sound/Design.md).
+  design is in the Sound [Design](../Sound/Design.md). Both are in the
+  one Unity project since 2026-12-15, so the bridge can be a package
+  that depends on both.
 - Additive and override layers for curve clips.
 - A Burst-compiled executor. The executor is an opcode switch over flat
   arrays so that this stays possible.
