@@ -10,10 +10,15 @@ Two tracks:
 | 3. Scattered pieces | Instances scattered by Geometry Nodes become regions that ride on a path-skinned body | Scatter with captured pivots, axes and order | Regions on paths (gap G11); authored pivots; a hinge motion |
 | 5. Hand markup | Face sets, seams, vertex groups and markers become regions, fields and weights; hand-made `.blend` files join the loop; UV seams and hard edges survive | Markup conversion; a recipe that annotates a `.blend` | Points and render vertices (gap G1); several materials |
 
-**State: design. Nothing here is built.** The approach, the file format and
-the rules every phase follows are in [Overview.md](Overview.md); what exists
-is in [Phase1.md](Phase1.md); phase 3 builds on the node library, the fields
-and the surface mode of [Phase2.md](Phase2.md). Track numbers are the ones
+**State: planned, not started. Nothing here is built.** Written on
+2026-12-08 as a design; kept at the section root as a plan since the
+documents were restructured on 2026-12-15. How imported models work today
+is in [Design.md](Design.md), and the rules every phase follows are in
+[Overview.md](Overview.md#9-how-work-is-done-here). The log of phase 1 is
+[Done/Phase1-Foundation.md](Done/Phase1-Foundation.md); milestone names
+such as M5 and M6 refer to its entries. Phase 3 builds on the node
+library, the fields and the surface mode of the
+[phase 2 plan](Phase2-AttributesThatMoveAndShade.md). Track numbers are the ones
 the tracks were proposed under. Spikes and milestones continue the numbering
 of phase 2.
 
@@ -336,4 +341,4 @@ Decisions this design assumes, to confirm or change before building:
 ## 4. Implementation log
 
 Nothing yet. Entries are added here as spikes and milestones finish, in the
-form the [phase 1 log](Phase1.md#3-implementation-log) uses.
+form the [phase 1 log](Done/Phase1-Foundation.md#3-implementation-log) uses.

@@ -5,7 +5,7 @@ Blender that the Reactive Geometry framework deforms, shades, animates and
 breaks apart on the GPU. Planned, built and measured on 2026-12-08. **Done.**
 
 The approach, the file format and everything that later phases build on are
-in [Overview.md](Overview.md). This document holds what belongs to phase 1
+in [Overview.md](Overview-2026-12-08.md). This document holds what belongs to phase 1
 alone: its spikes and milestones, two pieces of design that were written
 before the build and are now history, and the implementation log, which is
 the authority on what the code does.
@@ -31,7 +31,7 @@ when built, `Unity/Assets/TestScenes/ModelImporter` from 2026-12-15 until
 the scenes were sorted by section later that day).
 
 Section numbers given without a document name, here and in the log, refer
-to [Overview.md](Overview.md).
+to [Overview.md](Overview-2026-12-08.md).
 
 ## 1. Spikes and milestones
 
@@ -61,7 +61,7 @@ Milestones, each ending with tests, a demo scene and a log entry:
 | Unscheduled | Matrix-palette skin, morph targets, simulation on skinned models | |
 
 The two rows that were not scheduled in phase 1 are picked up or parked in
-[Overview section 11](Overview.md#11-phases).
+[Overview section 11](Overview-2026-12-08.md#11-phases).
 
 ## 2. Design written before the build
 
@@ -121,7 +121,7 @@ Sonosthesia.ProcGeo.Runtime.URP             host, authoring components, debug
 
 Before M6 nothing had been measured for imported meshes. The existing
 measurement was the branch-tree presets in
-[Phase 6 M7](../ReactiveGeometry/Done/Phase6-BranchingGraphs.md): 0.12 to 0.14 ms
+[Phase 6 M7](../../ReactiveGeometry/Done/Phase6-BranchingGraphs.md): 0.12 to 0.14 ms
 CPU per update, 13 to 14 dispatches, no steady-state allocation. GPU time has
 not been measured in any phase.
 
@@ -146,7 +146,7 @@ The measurements are in [M6](#m6-performance-2026-12-08).
 ## 3. Implementation log
 
 What was built, in order. Where this log and the design in
-[Overview.md](Overview.md) disagree, the log describes the code.
+[Overview.md](Overview-2026-12-08.md) disagree, the log describes the code.
 
 ### M0: ProcGeo split (2026-12-08)
 
@@ -190,7 +190,7 @@ What was built, in order. Where this log and the design in
 
 ### S1: what the stock exporter writes (2026-12-08)
 
-[Blender/spikes/s1_export_roundtrip.py](../../Blender/spikes/s1_export_roundtrip.py)
+[Blender/spikes/s1_export_roundtrip.py](../../../Blender/spikes/s1_export_roundtrip.py)
 builds an annotated, rigged, animated tentacle, exports it with the
 installed exporter (5.2.42) and reads the GLB back. Every assumption in
 sections 4 and 5 that was read from source held when run:
@@ -210,7 +210,7 @@ sections 4 and 5 that was read from source held when run:
 
 Decision: **option A**, the stock exporter. The profile's export options
 are the `EXPORT_OPTIONS` table in
-[export.py](../../Blender/sonosthesia_rgeo/export.py).
+[export.py](../../../Blender/sonosthesia_rgeo/export.py).
 
 ### M1: static welded import (2026-12-08)
 
@@ -292,7 +292,7 @@ existing path deformers and their control slots drive it. The skeleton is
 structure only: clips are M4.
 
 **Blender.** Two new modules and two recipes (details in
-[Blender/README.md](../../Blender/README.md)):
+[Blender/README.md](../../../Blender/README.md)):
 
 | Piece | Where | Notes |
 | --- | --- | --- |
@@ -1201,13 +1201,13 @@ Departures from the design, and things to know:
 
 | Item | State |
 | --- | --- |
-| Points and render vertices (gap G1): UV seams, hard edges, several materials | Not built. Models import welded. Planned with hand markup in [Phase 3](Phase3.md) |
+| Points and render vertices (gap G1): UV seams, hard edges, several materials | Not built. Models import welded. Planned with hand markup in [Phase 3](../Phase3-PiecesAndHandMadeModels.md) |
 | Simulation on a path-driven model (gap G7) | Not built. Paths, regions and the neighbour simulation exclude each other |
-| Regions that ride on a path-skinned model | Not built. Planned in [Phase 3](Phase3.md) |
-| Vertex deformers on a model without paths | Not built: vertex deformers run in the path pipeline only. Planned in [Phase 2](Phase2.md) |
-| Per-pixel effects from static channels (tier 1 of Overview section 8.4) | Not built as a feature: a material property has no control slot. Planned in [Phase 2](Phase2.md), track 1 |
-| Polyline carrier for paths (the unbuilt half of S3) | Planned in [Phase 2](Phase2.md) as curves |
-| Morph targets | Planned in [Phase 2](Phase2.md) as shape keys |
+| Regions that ride on a path-skinned model | Not built. Planned in [Phase 3](../Phase3-PiecesAndHandMadeModels.md) |
+| Vertex deformers on a model without paths | Not built: vertex deformers run in the path pipeline only. Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md) |
+| Per-pixel effects from static channels (tier 1 of Overview section 8.4) | Not built as a feature: a material property has no control slot. Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md), track 1 |
+| Polyline carrier for paths (the unbuilt half of S3) | Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md) as curves |
+| Morph targets | Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md) as shape keys |
 | Matrix-palette skin, batching several hosts, motion vectors | Unscheduled |
 | Interactive MCP bridge (S0) | Installed and smoke-tested headless; no interactive call has been made |
 | `.mcp.json` | In the repository root, uncommitted; whether to commit it is undecided |

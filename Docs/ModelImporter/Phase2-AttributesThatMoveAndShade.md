@@ -11,10 +11,15 @@ purpose. Three tracks:
 | 2. Curves as paths | A model is driven by curves, not an armature | Curves to path samples; surfaces swept along them with exact bindings | A second path baker; closed paths |
 | 4. Shape keys | Sculpted shapes become deformation bases blended by control signals | Shape keys to delta attributes | A shape stage under the skin; a shape deformer |
 
-**State: design. Nothing here is built.** The approach, the file format and
-the rules every phase follows are in [Overview.md](Overview.md); what
-phase 1 built is in [Phase1.md](Phase1.md). Track numbers are the ones the
-tracks were proposed under (tracks 3 and 5 are [Phase 3](Phase3.md)).
+**State: planned, not started. Nothing here is built.** Written on
+2026-12-08 as a design; kept at the section root as the plan of the next
+phase since the documents were restructured on 2026-12-15. How imported
+models work today (the file format, the import, channels, regions, clips)
+is in [Design.md](Design.md), and the rules every phase follows are in
+[Overview.md](Overview.md#9-how-work-is-done-here). The log of phase 1 is
+[Done/Phase1-Foundation.md](Done/Phase1-Foundation.md); milestone names
+such as M3 and M6 refer to its entries. Track numbers are the ones the
+tracks were proposed under (tracks 3 and 5 are [Phase 3](Phase3-PiecesAndHandMadeModels.md)).
 Spikes and milestones continue the numbering of phase 1.
 
 What is known and what is inferred:
@@ -127,7 +132,7 @@ is described in version-controlled Python, not saved in a binary `.blend`.
 - The preflight checks them like any attribute: present, finite, in range.
 
 Hand-authored node groups kept in a `.blend` asset library are a later
-option (they fit [Phase 3](Phase3.md), with hand-made files).
+option (they fit [Phase 3](Phase3-PiecesAndHandMadeModels.md), with hand-made files).
 
 ## 2. Track 1: Baked fields driving deformation and shading
 
@@ -232,7 +237,7 @@ Things that follow from the framework as it is:
 
 ### 2.4 What Unity gains: looks
 
-There are two places to compute a look, and the overview's section 8.4
+There are two places to compute a look, and [Design](Design.md#124-three-tiers-of-look) §12.4
 already ranks them: per pixel in the material where that is possible, per
 vertex in a channel where it is not.
 
@@ -347,7 +352,7 @@ back from the material. The per-pixel helpers cannot be checked that way,
 so one PlayMode test renders the fixture with a front at a known position
 and compares the colour at pixels on either side of it. The demo's graphs
 are otherwise checked by eye, from captures and the manual checks in the
-scenes' README.
+scene's section of [Demos.md](Demos.md).
 
 Demo: `07_ImportedFields`, stations for use cases 1, 2, 3 and 6 on a
 Timeline with a control-curve track, and use case 4 added to the existing
@@ -406,7 +411,7 @@ armature. Two candidates, to be settled by spike S6:
 | --- | --- | --- |
 | How | A second object in the file: vertices and loose edges only, exported with `use_mesh_edges`, with point attributes `_SAMPLE_INDEX`, `_PATH_ID` and `_RESPONSE`. The per-path table (parent, parent sample, closed) is JSON in `extras` | Everything in the mesh's `extras`: positions and responses as arrays of numbers, plus the per-path table |
 | For | Binary, compact at any size, visible in a glTF viewer | Certain to work: S1 showed nested `extras` arrive intact. A small change to the reader |
-| Against | Not run: the exporter may reorder or merge vertices of a line primitive (hence `_SAMPLE_INDEX`), and whether point attributes are written for one is unknown | JSON grows with the sample count: about 150 KB for 2,000 samples. The overview's rule is that large tables do not belong in `extras` |
+| Against | Not run: the exporter may reorder or merge vertices of a line primitive (hence `_SAMPLE_INDEX`), and whether point attributes are written for one is unknown | JSON grows with the sample count: about 150 KB for 2,000 samples. The rule of [Design](Design.md#56-what-the-profile-cannot-hold) §5.6 is that large tables do not belong in `extras` |
 
 Prefer A if the spike shows it carries point attributes; otherwise B, with a
 limit on the sample count stated in the preflight. Either way the profile
@@ -515,7 +520,7 @@ along a tentacle.
 | --- | --- | --- |
 | How | The package reads each key, subtracts the basis and writes a point attribute `_SK_<NAME>`, a `Float3` of kind `displacement` (section 1.3). The stock exporter carries it like any attribute | `export_morph` on; the exporter writes position deltas per file vertex; the reader welds them by `_POINT_ID` |
 | For | Every step is already built and tested: attribute write, export, read-back check, weld, axis conversion | Standard. A glTF viewer shows the shapes. Normal deltas can come along (`export_morph_normal`) |
-| Against | Not standard; a viewer shows nothing | Not run. The profile exports with modifiers applied, and the overview notes that applying modifiers on export prevents shape-key export; our recipes bake modifiers themselves, which may or may not avoid that. Blender also refuses to apply modifiers to a mesh that has shape keys, so the order of operations in a recipe is constrained either way |
+| Against | Not standard; a viewer shows nothing | Not run. The profile exports with modifiers applied, and applying modifiers on export prevents shape-key export (read from the exporter's source, not run); our recipes bake modifiers themselves, which may or may not avoid that. Blender also refuses to apply modifiers to a mesh that has shape keys, so the order of operations in a recipe is constrained either way |
 
 Prefer A unless the spike shows B working with the profile's options
 unchanged. With either carrier a recipe adds shape keys **after** its
@@ -620,7 +625,7 @@ M9  M11  M13        Unity side, demo and log entry of each track
 | Sixteen channel components do not hold every field and every effect | A layout per model (section 2.4); per-pixel looks need only the static fields; UV6 and UV7 remain unused if a model outgrows four slots |
 | The Shader Graph writer reaches Shader Graph internals by reflection, and the helpers add to what it touches | The spike tries the new node types first; a generated graph is an ordinary asset once written, and a hand-made graph can read the same channels |
 | The trail effect is state that Timeline scrubbing does not rewind | Stated on the component; every other look is a pure function of time and controls |
-| The surface mode becomes a fourth exclusive mode, and users want two at once | Out of scope here; regions on paths are [Phase 3](Phase3.md), simulation on paths is gap G7 |
+| The surface mode becomes a fourth exclusive mode, and users want two at once | Out of scope here; regions on paths are [Phase 3](Phase3-PiecesAndHandMadeModels.md), simulation on paths is gap G7 |
 
 Decisions this design assumes, to confirm or change before building:
 
@@ -633,4 +638,4 @@ Decisions this design assumes, to confirm or change before building:
 ## 6. Implementation log
 
 Nothing yet. Entries are added here as spikes and milestones finish, in the
-form the [phase 1 log](Phase1.md#3-implementation-log) uses.
+form the [phase 1 log](Done/Phase1-Foundation.md#3-implementation-log) uses.

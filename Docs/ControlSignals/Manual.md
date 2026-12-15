@@ -845,18 +845,18 @@ has two of the same type, as the glow demo does with its two band effects.
 
 Channel effects write per-vertex values for a material to read (glow, masks),
 where deformers move the surface. They are described in
-[the model importer log](../ModelImporter/Phase1.md#m3-channels-2026-12-08).
+[Model Importer Design](../ModelImporter/Design.md#12-channels), §12.
 
 A *Path Clip Player* plays an animation that came with the geometry (an imported
 model's Blender actions) as the shape the deformers add to. Its slots override
 its fields in the same way. It is described in
-[the same log](../ModelImporter/Phase1.md#m4-clip-playback-2026-12-08).
+[the same document](../ModelImporter/Design.md#10-clips-as-a-pose), §10.
 
 A *Region Motion Deformer* moves the pieces of a model that was authored in
 regions (the plates of a shell), each as a rigid piece about its own centre,
 and a *Region Activity Channel Effect* gives a material how far each piece has
 been moved. Both need geometry hosted with its regions on, and are described
-in [the same log](../ModelImporter/Phase1.md#m5-regions-2026-12-08).
+in [the same document](../ModelImporter/Design.md#11-regions), §11.
 
 **Text Value Control Slot** shows numbers on a TextMesh Pro text through
 *Format*, a .NET composite format such as `bar {0} · beat {1} · {2:0} BPM`.

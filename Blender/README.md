@@ -1,10 +1,13 @@
 # Blender tooling
 
-Blender-side tooling for the model importer. The approach and the file
-format are in [Docs/ModelImporter/Overview.md](../Docs/ModelImporter/Overview.md);
-what is built is in [Phase1.md](../Docs/ModelImporter/Phase1.md), and what is
-planned in [Phase2.md](../Docs/ModelImporter/Phase2.md) and
-[Phase3.md](../Docs/ModelImporter/Phase3.md).
+Blender-side tooling for the model importer. What the section is for is
+in [Docs/ModelImporter/Overview.md](../Docs/ModelImporter/Overview.md); the
+file format, the import and the reasons for the decisions are in
+[Design.md](../Docs/ModelImporter/Design.md); the demo scenes that use the
+models are in [Demos.md](../Docs/ModelImporter/Demos.md); what is planned
+is in [Backlog.md](../Docs/ModelImporter/Backlog.md) and the two phase
+plans beside it. The log of phase 1, which built everything here, is
+[Done/Phase1-Foundation.md](../Docs/ModelImporter/Done/Phase1-Foundation.md).
 
 ## Layout
 
