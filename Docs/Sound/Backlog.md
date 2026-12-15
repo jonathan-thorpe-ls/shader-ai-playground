@@ -12,7 +12,8 @@ the rest is not reviewed: reorder freely.
 Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md),
 "P2" the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md),
 "P3" the [phase 3 plan](Phase3-LatencyRobustnessAndPhoneLayout.md)
-and its log, "Design" the [Design](Design.md).
+and its log, "P4" the [phase 4 plan](Phase4-FineGrainedControl.md),
+"Design" the [Design](Design.md).
 
 ## Contents
 
@@ -102,6 +103,7 @@ note's drag can be tried in the Editor.
 | --- | --- | --- |
 | Confirm the defaults of the phase 2 plan | The interface before engine work, presets as JSON, a flat dark theme, knobs moved by a vertical drag: proposed by the planner and not objected to | P2 §2 |
 | Confirm the defaults of the phase 3 plan | D1 to D12 in its §2.2: how the phone layout is chosen, the band, the 9 mm minimum key, the settings tabs, the direct queue, MIDI on its own thread, the limiter, smooth modulation, the scale source, golden renders, checkpoints, the measurement harness. D3 and D6 were already adjusted by the owner on 2026-12-14 | [Phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md) §2.2 |
+| Confirm the defaults of the phase 4 plan | D1 to D18 in its §2.2: when it starts, the ramp of a stream, what "on the intended sample" means for a parameter, the units of the per-voice offsets, the zipper measure, the state published, the resonator's shape and host, the touch surface's mapping, the scene menu. The owner's own decisions of 2026-12-15 are in its §2.1 | [Phase 4](Phase4-FineGrainedControl.md) §2.2 |
 | Target platforms and their order | Windows desktop first is assumed, standalone VR second. Android is settled (owner, 2026-12-14): a development aid for testing multitouch without a multitouch screen, with no MIDI; Android-only issues may be worked around after the owner confirms. Still open: desktop against VR, and which phone | Design §13.2 |
 | The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
 | Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule to leave `ReactiveGeometry` alone | Design §9.3, §13.2 |
@@ -113,6 +115,7 @@ note's drag can be tried in the Editor.
 | # | Item | Note | From |
 | --- | --- | --- | --- |
 | 1 | **Phase 3 is in progress**: [Phase3-LatencyRobustnessAndPhoneLayout.md](Phase3-LatencyRobustnessAndPhoneLayout.md). It took up the former P1 items 1 to 3 (Android, of which the phone layout; scene builders; scene tests) and every P2 item (4 to 14). Their context is in the plan | Started 2026-12-14: M0 to M6 done (see its log, §9). Its defaults (§2.2) await the owner | Owner, 2026-12-14 |
+| 2 | **Phase 4 is planned**: [Phase4-FineGrainedControl.md](Phase4-FineGrainedControl.md). It took up "Fine-grained control" from band P3: per-voice offsets and streams in the engine's API, the synth's state published to the scene, a scraped modal resonator, three scenes and a scene menu in the Android build | Written 2026-12-15, nothing built. It starts when phase 3 is finished. Its defaults (§2.2) await the owner | Owner, 2026-12-15 |
 
 ## 4. P2: soon
 
@@ -131,25 +134,13 @@ What it leaves open comes here.
 
 ## 5. P3: later
 
-Each is a phase of its own. The first three were proofs of concept 3 to
-5 in the original research.
-
-### Fine-grained control
-
-Does the engine deliver control that MIDI cannot? Phase 2, stage D
-built two per-note expressions and the matrix. What remains:
-
-- per-voice parameters and continuous streams in the engine's API, used
-  from a script-driven source and a pointer or an XR hand shaping
-  several voices at once;
-- one instrument with no note model, for example a bowed or scraped
-  resonator whose excitation follows hand speed;
-- the synth's state (voice levels, envelope stages) published to the
-  scene.
-
-Done when: at least three parameters under continuous per-voice control
-on several voices at once; no zipper noise at 60 Hz control; events with
-time offsets land on the intended sample offline.
+Each is a phase of its own. The first two were proofs of concept 4 and
+5 in the original research. Proof of concept 3, "Fine-grained control"
+(per-voice parameters and streams, an instrument with no note model,
+the synth's state published to the scene), moved into
+[phase 4](Phase4-FineGrainedControl.md) on 2026-12-15. The owner did
+not choose an XR hand as a source for it: that stays under "XR
+interaction with a headset" in [§6](#6-p4-ideas).
 
 ### A wavetable instrument
 

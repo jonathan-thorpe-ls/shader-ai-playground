@@ -16,6 +16,7 @@ first engine; a playable interface followed the next day.
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
 | [Phase 3 plan](Phase3-LatencyRobustnessAndPhoneLayout.md) | The phase in progress: its plan, log and hand-over notes |
+| [Phase 4 plan](Phase4-FineGrainedControl.md) | The next phase, planned and not started: fine-grained control |
 | [Done](Done/) | The plans and logs of phases 1 and 2. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -158,6 +159,7 @@ top of the [Backlog](Backlog.md).
 | [1: pipeline probe and subtractive synth](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) | 2026-12-11 to 12 | The measurements of Unity's pipeline, the Burst against C++ comparison, the primitives, the engine, the Unity host, MIDI input | Finished. One target missed (latency) |
 | [2: playable interface, presets, effects and modulation](Done/Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 to 13 | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix. Stage E: unison. Stage F: an Android build for touch | Finished. Nothing of it has been played, heard or touched yet; the APK has not been run |
 | [3: latency, robustness and a phone layout](Phase3-LatencyRobustnessAndPhoneLayout.md) | From 2026-12-14 | Planned: an Editor that keeps time unfocused, scene builders and tests, the cause of late events, a phone layout for testing multitouch, lower input latency, measurements outside the headless Editor, a limiter, faster steals, notes kept across a reset, aliasing, cheaper voices, a second modulation source | In progress: planned, nothing built |
+| [4: fine-grained control](Phase4-FineGrainedControl.md) | Planned on 2026-12-15 | Planned: per-voice offsets and continuous streams in the engine's API, the synth's state published to the scene (voice state, measured levels, timed voice events, band energies), a scraped modal resonator with no note model, scenes driven by a script, a touch surface and scene objects, and a scene menu in the Android build | Planned, nothing built. It starts when phase 3 is finished |
 
 What exists today is one instrument: a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
@@ -186,8 +188,11 @@ In order:
    with a phone layout and scene builders and tests.
 3. **Control that MIDI cannot give**: several voices shaped continuously
    by a script, a pointer or a hand; an instrument with no notes at all,
-   such as a resonator bowed by hand speed; the engine's state read back
-   by the scene.
+   such as a resonator scraped at the speed of a hand; the engine's
+   state read back by the scene. This is
+   [phase 4](Phase4-FineGrainedControl.md), planned to follow phase 3,
+   with a script, a touch surface and scene objects as its sources; a
+   hand in XR is not part of it.
 4. **A wavetable instrument**: imported tables, morphing and warping,
    several oscillators, two filters, breakpoint envelopes.
 5. **Instruments described as data**: a compiled DSP graph in the manner

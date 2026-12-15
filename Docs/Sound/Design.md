@@ -10,6 +10,8 @@ For the purpose and direction of the section, see the
 planned, the [Backlog](Backlog.md). Phase 3 is in progress (planned on
 2026-12-14, nothing built yet):
 [Phase3-LatencyRobustnessAndPhoneLayout.md](Phase3-LatencyRobustnessAndPhoneLayout.md).
+Phase 4 is planned to follow it (2026-12-15, nothing built):
+[Phase4-FineGrainedControl.md](Phase4-FineGrainedControl.md).
 The plans and logs of phases 1 and 2 are in [Done](Done/).
 
 Sections 4 to 9 began as research written on 2026-12-11, before any code
@@ -2322,6 +2324,22 @@ confirmed. In short:
 | Android | A development aid for testing multitouch without a multitouch screen. MIDI is not expected on it. Issues found only on Android may be worked around, after the owner confirms the shortcut |
 | Burst against MSVC on the delay network | Look at why and optimise reasonably, without over-investing |
 | Documents | Updated, the Backlog included, in each milestone of the phase |
+
+### 13.6 Taken by the owner on 2026-12-15, for phase 4
+
+Recorded in full in the
+[phase 4 plan](Phase4-FineGrainedControl.md), §2.1. Its §2.2 lists the
+planner's defaults, which the owner has not yet confirmed. Nothing of
+phase 4 is built. In short:
+
+| Question | Decision |
+| --- | --- |
+| Phase 3 | Not closed: it goes on from its M7, and phase 4 starts after it |
+| How a script addresses one voice | Per-voice offsets on the ten modulation destinations of [§2.11](#211-modulation-and-note-expressions), in real units, added to the matrix's sums. Not more note expressions, and not an absolute per-voice value for every parameter ([§7.3](#73-parameters-and-modulation) as first written) |
+| The instrument with no note model | A scraped modal resonator: tuned resonators excited by friction noise that follows hand speed and pressure. Not a bowed string waveguide |
+| Sources for the demo scenes | A script, a touch surface where each pointer is a voice, and scene objects. No XR hand |
+| State published to the scene | Voice state per frame, the measured level of each voice, timed voice events, band energies; through a C# API in `SoundSynthesis`, with no Control Signals dependency ([§9.3](#93-control-signals-bridge) stays deferred) |
+| The new scenes on the phone | One APK, with a menu to move between scenes |
 
 ## 14. Sources
 
