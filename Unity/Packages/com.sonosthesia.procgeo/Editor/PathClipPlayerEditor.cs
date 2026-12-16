@@ -21,19 +21,10 @@ namespace Sonosthesia.ProcGeo.Editor
             HelpBox status = new(string.Empty, HelpBoxMessageType.Info);
             root.Add(status);
 
-            Foldout slots = new() { text = "Control Slots", value = false };
-            foreach (Sonosthesia.Signals.ControlSlotDefinition slot in
-                     ((PathClipPlayer)target).ControlSlotDefinitions)
-            {
-                Label label = new($"{slot.Name}  ({slot.Info})");
-                label.selection.isSelectable = true;
-                slots.Add(label);
-            }
-            slots.Add(new HelpBox(
-                "Route a control graph output to one of these slots. A value routed to the time slot " +
-                "replaces the player's clock, in seconds into the clip; the others override the fields above.",
-                HelpBoxMessageType.None));
-            root.Add(slots);
+            root.Add(GeometryParameterFoldout.Create(
+                (PathClipPlayer)target,
+                "A value set for the time parameter " +
+                "replaces the player's clock, in seconds into the clip; the others override the fields above, until the component is disabled."));
 
             root.schedule.Execute(UpdateStatus).Every(500);
             UpdateStatus();

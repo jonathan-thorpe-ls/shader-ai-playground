@@ -29,7 +29,7 @@ namespace Sonosthesia.ProcGeo
 
             int[] seed = InitialTetrahedron(points, epsilon);
             List<Face> faces = new();
-            Dictionary<long, int> edges = new();
+            Dictionary<long, int> edges = new(EdgeKeyComparer.Instance);
             Vector3d inside = (points[seed[0]] + points[seed[1]] + points[seed[2]] + points[seed[3]]) * 0.25;
             AddOriented(seed[0], seed[1], seed[2]);
             AddOriented(seed[0], seed[3], seed[1]);

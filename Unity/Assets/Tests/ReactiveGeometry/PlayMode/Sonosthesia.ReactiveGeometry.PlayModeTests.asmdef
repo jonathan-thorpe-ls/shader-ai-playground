@@ -1,0 +1,24 @@
+{
+  "name": "Sonosthesia.ReactiveGeometry.PlayModeTests",
+  "rootNamespace": "Sonosthesia.ProcGeo.PlayModeTests",
+  "references": [
+    "Sonosthesia.ProcGeo.Runtime",
+    "Sonosthesia.ProcGeo.Generators",
+    "Sonosthesia.ProcGeo.Runtime.URP",
+    "Sonosthesia.ReactiveGeometry.Demos"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

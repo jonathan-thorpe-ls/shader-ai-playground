@@ -1,4 +1,3 @@
-using Sonosthesia.Signals;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo
@@ -63,15 +62,15 @@ namespace Sonosthesia.ProcGeo
         }
 
         private const int AmplitudeSlot = 0, PositionSlot = 1, WidthSlot = 2, SpeedSlot = 3;
-        private static readonly ControlSlotDefinition[] Slots =
+        private static readonly GeometryParameter[] ParameterList =
         {
-            FloatSlot("channelBand", "amplitude"),
-            FloatSlot("channelBand", "position"),
-            FloatSlot("channelBand", "width"),
-            FloatSlot("channelBand", "speed"),
+            FloatParameter("channelBand", "amplitude"),
+            FloatParameter("channelBand", "position"),
+            FloatParameter("channelBand", "width"),
+            FloatParameter("channelBand", "speed"),
         };
 
-        protected override ControlSlotDefinition[] ControlSlots => Slots;
+        protected override GeometryParameter[] ParameterTable => ParameterList;
         protected override ChannelEffectOperation Operation => _operation;
 
         protected override void Configure(in ChannelEffectContext context)

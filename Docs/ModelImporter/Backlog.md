@@ -76,17 +76,18 @@ repository's rule that areas stay apart; such items say so.
 | 3 | **Tests that build, open and play the six scenes** | Builders exist; no test runs them. A scene-test assembly as Control Signals has: run each builder, open the scene, step the director at a fixed rate, and assert no route, channel or player problem, no console error, finite positions, and for the coral the edge-length measure made by hand in M2. Small, and it turns check 1 into a regression | P1 M1 to M6 ("no test opens the scene"); Demos §11 |
 | 4 | **Measure again on Unity 6000.7** | Every figure in Design §13 is from 6000.6.9f1. Run the explicit `SkinningCostSpike` and `ImportedPerformanceTests` and record the results; the Reactive Geometry tests showed a behaviour change across the same move | Design §13; `Unity/AGENTS.md` |
 
-**Waiting on another section.** Reactive Geometry phase 7 moves the
-control slots into a bridge package. It then reruns this section's
-builders and takes the signals reference out of the importer's test
-assembly; both are in its plan (its §2.1 and D8), not here. After it,
-recheck the scenes of [Demos](Demos.md) §2.
+**After another section's change.** Reactive Geometry phase 7 moved the
+control slots into a bridge package on 2026-12-16, reran builders 2 to 5
+and took the signals reference out of the importer's test assembly
+(87 tests passed). Every route of the rebuilt scenes reaches its slots;
+nobody has played them since. Play scenes 2 to 5 of [Demos](Demos.md) §2
+once by hand.
 
 ## 4. P2: soon
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 5 | **A scene of this section that plays music** | The glow scene plays a fixture. A coral and a shell on a real track through an XAS 2 analysis would be the first time an imported model is seen doing what the section is for. Reactive Geometry phase 7 builds the equivalent for a tree and a membrane; reuse its staging | Demos §10; New |
+| 5 | **A scene of this section that plays music** | The glow scene plays a fixture. A coral and a shell on a real track through an XAS 2 analysis would be the first time an imported model is seen doing what the section is for. Reactive Geometry phase 7 built the equivalent for a tree and a membrane ([its Demos](../ReactiveGeometry/Demos.md) §9); reuse its staging | Demos §10; New |
 | 6 | **Consumers for the attributes nothing reads** | The blob carries `Stiffness`, `FlowDirection` and `Tint`, and the schema has `AudioSensitivity` (four bands per point). As far as the phase 1 log says, the importer consumes only `Mass` and `DeformationWeight`; check whether the solver reads a per-vertex stiffness. Then: per-vertex stiffness in the simulation; a channel effect and a vertex deformer that take **four signals and weight each by a point's `AudioSensitivity`**, so one model answers the bass at its base and the treble at its tips, painted in Blender | Design §5.2; New |
 | 7 | **A second machine, graphics API and a player build** | Everything on record is Direct3D 12, one laptop GPU, in the Editor. The crossover of the fused orders, the 0.1 ms per host and the eight-buffer limit may all differ on Vulkan, Metal and a standalone headset. An Animator was never measured for the comparison | P1 M6, departures |
 | 8 | **Make the channel contract checkable** | A material and its host agree on slots by hand. A small channel-map asset named by the generator settings, the host and the material's builder; a generated sub-graph that exposes channels by name; and a message when a material reads a slot nothing writes | P1 M3, departures; Design §12.5 |

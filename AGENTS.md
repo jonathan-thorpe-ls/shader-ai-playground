@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`) and the sound synthesis engine (`com.sonosthesia.sound*`) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`) and the sound synthesis engine (`com.sonosthesia.sound*`). Control Channels (`com.sonosthesia.channels*`) is planned and has no package yet |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Docs/` | Documentation, one folder per section |
 
@@ -48,7 +48,8 @@ the sound scenes `Assets/Scenes/<name>.unity` as
   decision for the owner, recorded in the plan that adds it.
 - **Scenes by section.** Each section's demo scenes are under
   `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
-  (`ControlSignals`, `ModelImporter`, `ReactiveGeometry`, `Sound`), in
+  (`ControlChannels`, `ControlSignals`, `ModelImporter`,
+  `ReactiveGeometry`, `Sound`), in
   subfolders as the section needs (for example one per phase). The
   owner set this on 2026-12-15. Builders and tests name a section's
   folder in one constant; a new scene or builder follows the same rule.
@@ -56,7 +57,8 @@ the sound scenes `Assets/Scenes/<name>.unity` as
 ## Documentation structure
 
 The owner set this structure on 2026-12-12 for `Docs/ReactiveGeometry`,
-`Docs/ControlSignals` and `Docs/Sound`. Keep to it.
+`Docs/ControlSignals` and `Docs/Sound`, and had `Docs/ModelImporter`
+brought to it on 2026-12-15. Keep to it.
 
 Each section holds four documents that describe **the section as it is
 now**, one folder that is a **log**, and, while a phase is being built,
@@ -132,9 +134,24 @@ Rules:
    document, search the repository for its old path (documents, code
    comments, `AGENTS.md`, package READMEs) and fix every reference.
 
-`Docs/ModelImporter` and `Docs/XRInteraction` have not been converted to
-this structure. Ask the owner before converting them. `Docs/Stubs` holds
-the original briefs and is not maintained.
+`Docs/ModelImporter` was converted to this structure on 2026-12-15, at
+the owner's request. Its two unbuilt plans (phases 2 and 3) stay at the
+section root as plans that are written and not started; the owner has
+not confirmed that placement (`Docs/ModelImporter/Backlog.md` §2).
+
+`Docs/ControlChannels` was started in this structure on 2026-12-16, at
+the owner's request: the 2.0 form of the 1.x channel and interaction
+packages, built on Control Signals. Nothing of it is built. Its three
+plans (phases 1 to 3) are at the section root: Phase 1 is the plan to
+build next, phases 2 and 3 are written and not started, and the owner
+has not confirmed that placement (`Docs/ControlChannels/Backlog.md`
+§2). Its phases 2 and 3 change `com.sonosthesia.signals`, by the
+owner's decision recorded in those plans. The study it came from is
+`Docs/ControlChannels/Done/Preliminary.md`.
+
+`Docs/XRInteraction` has not been converted to this structure. Ask the
+owner before converting it. `Docs/Stubs` holds the original briefs and
+is not maintained.
 
 Every section's code is in the one Unity project, `Unity/`. Say which
 packages and asset folders a section owns where it describes the code;

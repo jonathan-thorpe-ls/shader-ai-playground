@@ -92,33 +92,63 @@ namespace Sonosthesia.ProcGeo
         }
 
         /// <summary>A tapered tube around a sample polyline; distance is negative inside.</summary>
+        /// <remarks>
+        /// The remesher evaluates it hundreds of thousands of times per tree, so the segments
+        /// are stored as plain floats and the distance is written without Vector3 operators,
+        /// which are not inlined in the Editor's Debug code (Phase 7 M3: the field took a
+        /// third to a half less time there). The operations are those of the Vector3 form, in
+        /// the same order; results agree up to rounding.
+        /// </remarks>
         private readonly struct Capsule
         {
-            private readonly Vector3[] _points;
-            private readonly float[] _radii;
+            // Per segment: start (3), direction (3), squared length clamped away from 0,
+            // start radius, end radius.
+            private const int Stride = 9;
+            private readonly float[] _segments;
 
             public Capsule(Vector3[] points, float[] radii)
             {
-                _points = points;
-                _radii = radii;
+                int count = Mathf.Max(0, points.Length - 1);
+                _segments = new float[count * Stride];
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 a = points[i];
+                    Vector3 ab = points[i + 1] - a;
+                    int o = i * Stride;
+                    _segments[o] = a.x;
+                    _segments[o + 1] = a.y;
+                    _segments[o + 2] = a.z;
+                    _segments[o + 3] = ab.x;
+                    _segments[o + 4] = ab.y;
+                    _segments[o + 5] = ab.z;
+                    _segments[o + 6] = Mathf.Max(ab.x * ab.x + ab.y * ab.y + ab.z * ab.z, 1e-12f);
+                    _segments[o + 7] = radii[i];
+                    _segments[o + 8] = radii[i + 1];
+                }
             }
 
             public float Distance(Vector3 point, out Vector3 gradient)
             {
                 float best = float.MaxValue;
                 gradient = Vector3.up;
-                for (int i = 0; i + 1 < _points.Length; i++)
+                float px = point.x, py = point.y, pz = point.z;
+                float[] s = _segments;
+                for (int o = 0; o < s.Length; o += Stride)
                 {
-                    Vector3 a = _points[i];
-                    Vector3 ab = _points[i + 1] - a;
-                    float t = Mathf.Clamp01(Vector3.Dot(point - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-12f));
-                    Vector3 offset = point - (a + t * ab);
-                    float length = offset.magnitude;
-                    float distance = length - Mathf.Lerp(_radii[i], _radii[i + 1], t);
+                    float ax = s[o], ay = s[o + 1], az = s[o + 2];
+                    float bx = s[o + 3], by = s[o + 4], bz = s[o + 5];
+                    float t = ((px - ax) * bx + (py - ay) * by + (pz - az) * bz) / s[o + 6];
+                    t = t < 0f ? 0f : t > 1f ? 1f : t;
+                    float ox = px - (ax + bx * t);
+                    float oy = py - (ay + by * t);
+                    float oz = pz - (az + bz * t);
+                    float length = (float)Math.Sqrt(ox * ox + oy * oy + oz * oz);
+                    float r0 = s[o + 7];
+                    float distance = length - (r0 + (s[o + 8] - r0) * t);
                     if (distance < best)
                     {
                         best = distance;
-                        if (length > 1e-9f) gradient = offset / length;
+                        if (length > 1e-9f) gradient = new Vector3(ox / length, oy / length, oz / length);
                     }
                 }
                 return best;
@@ -175,7 +205,6 @@ namespace Sonosthesia.ProcGeo
 
             public BranchMeshData Build()
             {
-                var dbg = System.Diagnostics.Stopwatch.StartNew(); long d0, d1, d2, d3;
                 // Cut-backs first: parents before children, so limits use final values.
                 for (int b = 0; b < _plan.BranchCount; b++)
                 {
@@ -187,7 +216,6 @@ namespace Sonosthesia.ProcGeo
                 // Caps and junction patches are prepared in order (the hull checks may throw),
                 // remeshed independently in parallel, then committed in order so the result
                 // does not depend on scheduling.
-                d0 = dbg.ElapsedMilliseconds;
                 List<PendingPatch> pending = new();
                 for (int b = 0; b < _plan.BranchCount; b++)
                 {
@@ -201,15 +229,18 @@ namespace Sonosthesia.ProcGeo
                     if (_children[b].Count > 0)
                         pending.Add(BuildJunction(b));
                 }
-                d1 = dbg.ElapsedMilliseconds;
                 int rounds = _settings.junctionRounds;
                 System.Threading.Tasks.Parallel.For(0, pending.Count, i => pending[i].Remesher.Run(rounds));
-                d2 = dbg.ElapsedMilliseconds;
                 foreach (PendingPatch patch in pending)
                     patch.Commit();
-                d3 = dbg.ElapsedMilliseconds;
-                Debug.Log($"TDBG tubes {d0} prepare {d1 - d0} remesh {d2 - d1} commit {d3 - d2} cpus {Environment.ProcessorCount}");
-                return _mesh.ToData(_plan.BranchCount);
+                BranchMeshData data = _mesh.ToData(_plan.BranchCount);
+                foreach (PendingPatch patch in pending)
+                {
+                    if (patch.Remesher.BudgetReached)
+                        data.PatchesAtVertexBudget++;
+                    data.WorstPatchSurfaceOffset = Mathf.Max(data.WorstPatchSurfaceOffset, patch.Remesher.WorstSurfaceOffset);
+                }
+                return data;
             }
 
             // ---- Junction cut-back -------------------------------------------------------
@@ -407,7 +438,7 @@ namespace Sonosthesia.ProcGeo
                         map[p] = AddVertex(b, end, refined[p], normal, atStart ? -lift : sEnd + lift, 0f);
                     }
                     foreach (Vector3Int face in remesher.Triangles)
-                        _mesh.AddTriangle(map[face.x], map[face.y], map[face.z], (uint)b);
+                        _mesh.AddTriangle(map[face.x], map[face.y], map[face.z], (uint)b, BranchTriangleKind.Cap);
                 });
             }
 
@@ -625,7 +656,7 @@ namespace Sonosthesia.ProcGeo
                         map[p] = AddJunctionVertex(parent, refined[p], normal.normalized, frames, branches, cuts);
                     }
                     foreach (Vector3Int face in remesher.Triangles)
-                        _mesh.AddTriangle(map[face.x], map[face.y], map[face.z], (uint)parent);
+                        _mesh.AddTriangle(map[face.x], map[face.y], map[face.z], (uint)parent, BranchTriangleKind.Junction);
                 });
 
                 float UnionField(Vector3 point, out Vector3 gradient)
@@ -880,6 +911,7 @@ namespace Sonosthesia.ProcGeo
             private readonly List<int> _junctions = new();
             private readonly List<Vector3Int> _triangles = new();
             private readonly List<uint> _regions = new();
+            private readonly List<BranchTriangleKind> _kinds = new();
 
             public int Count => Positions.Count;
             public IReadOnlyList<Vector3Int> Triangles => _triangles;
@@ -912,10 +944,11 @@ namespace Sonosthesia.ProcGeo
                 return index;
             }
 
-            public void AddTriangle(int a, int b, int c, uint region)
+            public void AddTriangle(int a, int b, int c, uint region, BranchTriangleKind kind = BranchTriangleKind.Tube)
             {
                 _triangles.Add(new Vector3Int(a, b, c));
                 _regions.Add(region);
+                _kinds.Add(kind);
             }
 
             public BranchMeshData ToData(int regionCount)
@@ -928,7 +961,7 @@ namespace Sonosthesia.ProcGeo
                     _rootDistances.ToArray(), _tipDistances.ToArray(), _localDistances.ToArray(),
                     _localPositions.ToArray(), _depths.ToArray(), _radii.ToArray(),
                     _tipWeights.ToArray(), _flexibilities.ToArray(), _stiffnesses.ToArray(),
-                    _skinIndices.ToArray(), _skinWeights.ToArray(), _junctions.ToArray(),
+                    _skinIndices.ToArray(), _skinWeights.ToArray(), _junctions.ToArray(), _kinds.ToArray(),
                     _triangles.Count * 3 / 2);
             }
         }
@@ -943,9 +976,11 @@ namespace Sonosthesia.ProcGeo
             float[] rootDistances, float[] tipDistances, float[] localDistances,
             float[] localPositions, uint[] depths, float[] radii, float[] tipWeights,
             float[] flexibilities, float[] stiffnesses,
-            SkinInfluences[] skinIndices, Vector4[] skinWeights, int[] junctions, int edgeCount)
+            SkinInfluences[] skinIndices, Vector4[] skinWeights, int[] junctions, BranchTriangleKind[] triangleKinds,
+            int edgeCount)
         {
             Junctions = junctions;
+            TriangleKinds = triangleKinds;
             Positions = positions;
             Normals = normals;
             Tangents = tangents;
@@ -987,6 +1022,12 @@ namespace Sonosthesia.ProcGeo
         public Vector4[] SkinWeights { get; }
         /// <summary>Per vertex: the parent branch of the junction a junction vertex belongs to, or -1.</summary>
         public int[] Junctions { get; }
+        /// <summary>Per triangle: the step of the mesher that made it.</summary>
+        public BranchTriangleKind[] TriangleKinds { get; }
         public int EdgeCount { get; }
+        /// <summary>Patches whose remeshing stopped at its vertex budget.</summary>
+        public int PatchesAtVertexBudget { get; set; }
+        /// <summary>The largest distance of a patch vertex from its surface, in target edge lengths.</summary>
+        public float WorstPatchSurfaceOffset { get; set; }
     }
 }

@@ -3,7 +3,9 @@
 Reactive Geometry generates procedural structures, keeps them on the
 GPU, moves them every frame, and draws them with ordinary URP
 materials. It lives in the repository's Unity project, `Unity/`, in the
-package `com.sonosthesia.procgeo`.
+package `com.sonosthesia.procgeo`, with a bridge package,
+`com.sonosthesia.procgeo.signals`, through which Control Signals drives
+it. Its demo scenes are under `Unity/Assets/Scenes/ReactiveGeometry`.
 
 | Document | Read it for |
 | --- | --- |
@@ -161,35 +163,49 @@ where its influence is centred. [Design](Design.md) has the detail.
 | 5 | Path deformation: skinning a tube to a path, path and vertex deformers | November 2026 | [Phase 5](Done/Phase5-FundamentalPathDeformation.md) |
 | 6 | Branching trees | 2026-12-08, with the rework | [Phase 6](Done/Phase6-BranchingGraphs.md) |
 | Rework | A review after Phase 6 and ten steps of changes: one path pipeline for tubes and trees, one host component, self-contained deformers, CPU generators, a new branch mesher, deformers as control slots | 2026-12-08 | [Rework](Done/Rework-AfterPhase6.md) |
-| For the model importer | Generators split into their own assembly; channels, regions and clips added to the core | 2026-12-08 | [Model Importer, phase 1](../ModelImporter/Phase1.md) |
-| 7 | **In progress.** Reliability and music: the failing tests settled, the missing measurements, builders and tests for every scene, procgeo freed of its dependency on Control Signals through a bridge package, and a tree and a membrane driven by the demo track | Planned 2026-12-15; nothing built yet | [Phase 7](Phase7-ReliabilityAndMusic.md) (plan) |
+| For the model importer | Generators split into their own assembly; channels, regions and clips added to the core | 2026-12-08 | [Model Importer, phase 1](../ModelImporter/Done/Phase1-Foundation.md) |
+| 7 | Reliability and music: the failing tests settled, the missing measurements, builders and tests for every scene, procgeo freed of its dependency on Control Signals through a bridge package, and a tree and a membrane driven by the demo track | 2026-12-16 | [Phase 7](Done/Phase7-ReliabilityAndMusic.md) |
 
 Dates are from the commit history (Phases 1 to 5 between 2026-11-16 and
 2026-11-20). The phase documents describe the plans
 and what was found; the rework replaced much of what Phases 4 to 6
 built, so read them as history.
 
-**How solid it is.** Phases 1 to 5 and the rework are covered by 193
-Edit Mode and 10 Play Mode tests. Fourteen of them fail: thirteen
-quality thresholds for the branch mesh that the current mesher does not
-meet, and one timing budget. Trees are the only part whose performance
-has been measured and recorded. The demo scenes are saved by hand, have
-no builders and are opened by no test. All of this is in the
+**How solid it is.** 221 Edit Mode and 10 Play Mode tests of the
+package pass, with no known failure, and 6 of its bridge to Control
+Signals (end of Phase 7, 2026-12-16). Every part has been measured: trees, the
+simulation and fields, the parametric surfaces and tubes, and
+single-path deformation, with budgets for time (run on purpose, apart
+from the regression run), dispatches, GPU memory and allocation
+([Design](Design.md) §13). Smoothness at crowded junctions of a tree
+is still below what two-child junctions reach. Every demo scene is opened and
+played by a test, which checks that it generates, binds its panel and
+moves as intended (one scene's impulses turned out never to act; fixed).
+Every scene is written by a builder. Nobody has yet looked at the
+built scenes by eye or listened to the one on the demo track; that
+check is the owner's. All of this is in the
 [Backlog](Backlog.md).
 
 ## 6. Direction
 
-In rough order; the [Backlog](Backlog.md) has the items. Items 1 and 2
-are the subject of [Phase 7](Phase7-ReliabilityAndMusic.md), in
-progress.
+In rough order; the [Backlog](Backlog.md) has the items. No phase is in
+progress. [Phase 7](Done/Phase7-ReliabilityAndMusic.md) (finished
+2026-12-16) settled the failing tests, measured every part, gave every
+scene a builder and tests, and put the first scene driven by music in
+this section.
 
-1. **Make what exists trustworthy**: settle the failing branch-mesh
-   tests, record the performance of the simulation and of path
-   deformation, and give the demo scenes builders and tests as Control
-   Signals has.
-2. **Show geometry and signals together.** The slots exist; the scenes
-   that show music moving a tree or a membrane are in the Control
-   Signals and Model Importer sections, and none is in this one.
+1. **Finish making it trustworthy**: junction patches that start on
+   the surface (crowded junctions of a tree still crease), an impulse
+   whose strength does not depend on the frame rate, measurements on a
+   second graphics API or machine, and the owner's look at every scene.
+2. **Show geometry and signals together.** Procgeo's components list
+   parameters that a bridge package makes into Control Signals slots,
+   and one scene of this section, a tree and a membrane on the demo
+   track, shows music moving them ([Demos](Demos.md) §9). The Control
+   Signals and Model Importer sections have more such scenes. Next:
+   more of the package under music (paths on tubes, regions, the
+   simulation with fields), and the scene in the Control Signals
+   showcase if the owner wants it.
 3. **Let the ways to move combine**: a tube that also ripples, a tree
    that fields act on, branches with a dynamic response.
 4. **More structure**: line and point geometry with a procedural draw

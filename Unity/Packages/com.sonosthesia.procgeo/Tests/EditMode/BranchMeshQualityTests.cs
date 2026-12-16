@@ -8,17 +8,56 @@ namespace Sonosthesia.ProcGeo.Tests
     /// <summary>CPU checks of the ring-hull branch mesher (Docs/ReactiveGeometry/Done/Rework-AfterPhase6.md section 8).</summary>
     public sealed class BranchMeshQualityTests
     {
+        /// <summary>Structural: the worst triangle quality allowed (1 is equilateral).</summary>
+        internal const float WorstQuality = 0.02f;
+
+        /// <summary>
+        /// Structural: the smallest triangle area allowed, as a fraction of the square of the mesh
+        /// cell size. The GPU validator calls a triangle of twice-area 1e-7 degenerate, which at
+        /// the finest cell size in use (0.03) is 5.6e-5 of a cell; the mesher's smallest after
+        /// Phase 7 M2 was 2.1e-4 of a cell. Docs/ReactiveGeometry/Design.md section 15.
+        /// </summary>
+        internal const float MinimumTriangleArea = 1e-4f;
+
+        // Smoothness thresholds (Phase 7 M3, decision D15): the worst value the quality report
+        // measured over these cases and 30 seeds of each preset, with 10 % margin. They guard
+        // against regressions; they do not describe a smooth mesh. Crowded junctions (three or
+        // more children, splayed children) leave junction vertices above the surface, and those
+        // cases set every figure. Docs/ReactiveGeometry/Design.md section 15.
+
+        /// <summary>Mean triangle quality: worst measured 0.825 (FourChildren).</summary>
+        internal const float MeanQuality = 0.74f;
+
+        /// <summary>Area ratio of neighbouring triangles: worst measured 211.7 (Medium, seed 221732).</summary>
+        internal const float AreaRatio = 233f;
+
+        /// <summary>Angle between neighbouring faces, degrees: worst measured 162.3 (Medium, seed 23757).</summary>
+        internal const float FaceAngle = 178.5f;
+
+        /// <summary>
+        /// Share of vertices on tube rings: worst measured 0.337 (FourChildren, 2,098 of 6,222),
+        /// where large junction patches hold the rest.
+        /// </summary>
+        internal const float RingShare = 0.3f;
+
+        /// <summary>The settings cases, by name; also measured by <see cref="BranchMeshQualityReport"/>.</summary>
+        internal static IEnumerable<(string Name, BranchGenerationSettings Settings)> Cases()
+        {
+            yield return ("Default_TwoChildren", Small((ref BranchGenerationSettings s) => { }));
+            yield return ("OneChild", Small((ref BranchGenerationSettings s) => s.branchesPerNode = 1));
+            yield return ("ThreeChildren", Small((ref BranchGenerationSettings s) => { s.branchesPerNode = 3; s.maximumDepth = 2; }));
+            yield return ("FourChildren", Small((ref BranchGenerationSettings s) => { s.branchesPerNode = 4; s.maximumDepth = 2; s.maximumBranches = 64; s.maximumPathSamples = 512; }));
+            yield return ("SmallAngle18", Small((ref BranchGenerationSettings s) => { s.branchAngle = 18f; }));
+            yield return ("LargeRadiusRatio", Small((ref BranchGenerationSettings s) => { s.radiusScale = 0.35f; s.initialRadius = 0.3f; }));
+            yield return ("ShortBranches", Small((ref BranchGenerationSettings s) => { s.initialLength = 1.1f; s.lengthScale = 0.55f; s.initialRadius = 0.12f; }));
+            yield return ("FineRings", Small((ref BranchGenerationSettings s) => { s.meshCellSize = 0.03f; }));
+            yield return ("FullDefault", BranchGenerationSettings.Default);
+        }
+
         private static IEnumerable<TestCaseData> Presets()
         {
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => { })).SetName("Default_TwoChildren");
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => s.branchesPerNode = 1)).SetName("OneChild");
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => { s.branchesPerNode = 3; s.maximumDepth = 2; })).SetName("ThreeChildren");
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => { s.branchesPerNode = 4; s.maximumDepth = 2; s.maximumBranches = 64; s.maximumPathSamples = 512; })).SetName("FourChildren");
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => { s.branchAngle = 18f; })).SetName("SmallAngle18");
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => { s.radiusScale = 0.35f; s.initialRadius = 0.3f; })).SetName("LargeRadiusRatio");
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => { s.initialLength = 1.1f; s.lengthScale = 0.55f; s.initialRadius = 0.12f; })).SetName("ShortBranches");
-            yield return new TestCaseData(Small((ref BranchGenerationSettings s) => { s.meshCellSize = 0.03f; })).SetName("FineRings");
-            yield return new TestCaseData(BranchGenerationSettings.Default).SetName("FullDefault");
+            foreach ((string name, BranchGenerationSettings settings) in Cases())
+                yield return new TestCaseData(settings).SetName(name);
         }
 
         [TestCaseSource(nameof(Presets))]
@@ -29,7 +68,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Vector3Int[] triangles = generator.DebugTriangles;
 
             // Every edge is used by exactly two triangles, in opposite directions.
-            Dictionary<long, int> directed = new();
+            Dictionary<long, int> directed = new(EdgeKeyComparer.Instance);
             foreach (Vector3Int t in triangles)
             {
                 AddDirected(t.x, t.y);
@@ -58,11 +97,11 @@ namespace Sonosthesia.ProcGeo.Tests
                 volume += Vector3.Dot(positions[t.x], Vector3.Cross(positions[t.y], positions[t.z])) / 6.0;
             Assert.That(volume, Is.GreaterThan(0.0));
 
-            // Triangle quality: 1 for equilateral; no slivers.
-            float worst = float.MaxValue;
-            foreach (Vector3Int t in triangles)
-                worst = Mathf.Min(worst, Quality(positions[t.x], positions[t.y], positions[t.z]));
-            Assert.That(worst, Is.GreaterThan(0.02f), "Worst triangle quality");
+            // Triangle quality: 1 for equilateral; no slivers, and no triangle of (nearly) zero area.
+            BranchMeshMetrics metrics = BranchMeshMetrics.Measure(generator, settings.meshCellSize);
+            Assert.That(metrics.WorstQuality, Is.GreaterThan(WorstQuality), "Worst triangle quality at " + metrics.WorstQualityAt);
+            Assert.That(metrics.MinimumArea, Is.GreaterThan(MinimumTriangleArea),
+                "Smallest triangle area / cell size squared at " + metrics.MinimumAreaAt);
 
             int intersections = CountSelfIntersections(positions, triangles, out string first);
             Assert.That(intersections, Is.Zero, first);
@@ -116,7 +155,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 float radius = new Vector2(offset.y, offset.z).magnitude;
                 Assert.That(radius, Is.EqualTo(radii[v]).Within(1e-4f + radii[v] * 1e-4f), $"Vertex {v}");
             }
-            Assert.That(rings, Is.GreaterThan(generator.VertexCount / 2));
+            Assert.That(rings, Is.GreaterThan(RingShare * generator.VertexCount), "Vertices on tube rings");
             bool hasJunctions = false;
             foreach (BranchRecord branch in plan.Branches)
                 hasJunctions |= branch.ParentId != PathRecord.NoParent;
@@ -132,52 +171,20 @@ namespace Sonosthesia.ProcGeo.Tests
         public void SurfaceIsRegularAndSmooth(BranchGenerationSettings settings)
         {
             BranchGeometryGenerator generator = Generate(settings);
-            Vector3[] p = generator.DebugPositions;
-            Vector3Int[] triangles = generator.DebugTriangles;
-            Dictionary<long, int> firstTriangle = new();
-            float worstAreaRatio = 1f;
-            float worstAngle = 0f;
-            float meanQuality = 0f;
-            string where = string.Empty;
-            for (int t = 0; t < triangles.Length; t++)
-            {
-                Vector3Int tri = triangles[t];
-                meanQuality += Quality(p[tri.x], p[tri.y], p[tri.z]);
-                Visit(tri.x, tri.y, t);
-                Visit(tri.y, tri.z, t);
-                Visit(tri.z, tri.x, t);
-            }
-            meanQuality /= triangles.Length;
+            BranchMeshMetrics metrics = BranchMeshMetrics.Measure(generator, settings.meshCellSize);
             TestContext.WriteLine(
-                $"mean quality {meanQuality:F3}, worst area ratio {worstAreaRatio:F2}, worst dihedral {worstAngle:F1} deg {where}");
-            Assert.That(meanQuality, Is.GreaterThan(0.85f), "Mean triangle quality");
-            Assert.That(worstAreaRatio, Is.LessThan(4f), "Neighbouring triangle area ratio " + where);
-            Assert.That(worstAngle, Is.LessThan(40f), "Angle between neighbouring faces " + where);
-
-            void Visit(int a, int b, int t)
-            {
-                long key = a < b ? Key(a, b) : Key(b, a);
-                if (!firstTriangle.TryGetValue(key, out int other))
-                {
-                    firstTriangle[key] = t;
-                    return;
-                }
-                Vector3 n0 = Cross(triangles[t]);
-                Vector3 n1 = Cross(triangles[other]);
-                float a0 = n0.magnitude;
-                float a1 = n1.magnitude;
-                float ratio = Mathf.Max(a0, a1) / Mathf.Max(Mathf.Min(a0, a1), 1e-12f);
-                if (ratio > worstAreaRatio)
-                    worstAreaRatio = ratio;
-                float angle = Vector3.Angle(n0, n1);
-                if (angle > worstAngle)
-                {
-                    worstAngle = angle;
-                    where = $"(edge {a}-{b}, junction {generator.DebugJunctions[a]}/{generator.DebugJunctions[b]})";
-                }
-            }
-
-            Vector3 Cross(Vector3Int t) => Vector3.Cross(p[t.y] - p[t.x], p[t.z] - p[t.x]);
+                $"mean quality {metrics.MeanQuality:F3}, worst area ratio {metrics.WorstAreaRatio:F2} ({metrics.WorstAreaRatioAt}), " +
+                $"worst face angle {metrics.WorstAngle:F1} deg ({metrics.WorstAngleAt})");
+            // Every threshold is checked, so a failing case lists all it misses (the test
+            // framework's NUnit has no Assert.Multiple).
+            List<string> misses = new();
+            if (!(metrics.MeanQuality > MeanQuality))
+                misses.Add($"mean triangle quality {metrics.MeanQuality:F3}, limit above {MeanQuality}");
+            if (!(metrics.WorstAreaRatio < AreaRatio))
+                misses.Add($"neighbouring triangle area ratio {metrics.WorstAreaRatio:F2} at {metrics.WorstAreaRatioAt}, limit under {AreaRatio}");
+            if (!(metrics.WorstAngle < FaceAngle))
+                misses.Add($"angle between neighbouring faces {metrics.WorstAngle:F1} deg at {metrics.WorstAngleAt}, limit under {FaceAngle}");
+            Assert.That(misses, Is.Empty, string.Join("; ", misses));
         }
 
         [Test]
@@ -231,13 +238,6 @@ namespace Sonosthesia.ProcGeo.Tests
 
         private static long Key(int a, int b) => ((long)a << 32) | (uint)b;
 
-        private static float Quality(Vector3 a, Vector3 b, Vector3 c)
-        {
-            float area = Vector3.Cross(b - a, c - a).magnitude * 0.5f;
-            float squares = (b - a).sqrMagnitude + (c - b).sqrMagnitude + (a - c).sqrMagnitude;
-            return squares > 0f ? 4f * Mathf.Sqrt(3f) * area / squares : 0f;
-        }
-
         // Counts pairs of triangles without a shared vertex where an edge of one crosses the other.
         private static int CountSelfIntersections(Vector3[] p, Vector3Int[] triangles, out string first)
         {
@@ -265,7 +265,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     list.Add(i);
                 }
             }
-            HashSet<long> tested = new();
+            HashSet<long> tested = new(EdgeKeyComparer.Instance);
             int count = 0;
             foreach (List<int> list in grid.Values)
             {

@@ -25,6 +25,9 @@ namespace Sonosthesia.ProcGeo
         private Slider _radius;
         private bool _bound;
 
+        /// <summary>True once the panel's elements were found and wired (in Play Mode, from Start).</summary>
+        public bool IsBound => _bound;
+
         private void Awake()
         {
             _renderer = GetComponent<ProceduralMeshRenderer>();

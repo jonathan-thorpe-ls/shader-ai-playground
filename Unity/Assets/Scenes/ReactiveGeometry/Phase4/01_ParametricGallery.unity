@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &86456455
+--- !u!1 &146120672
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,33 +127,35 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 86456459}
-  - component: {fileID: 86456458}
-  - component: {fileID: 86456457}
-  - component: {fileID: 86456456}
+  - component: {fileID: 146120676}
+  - component: {fileID: 146120675}
+  - component: {fileID: 146120674}
+  - component: {fileID: 146120673}
   m_Layer: 0
-  m_Name: Saddle
+  m_Name: Twist
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &86456456
+--- !u!114 &146120673
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 86456455}
+  m_GameObject: {fileID: 146120672}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
   generator:
-    rid: 8227577520325132378
+    rid: 8227577700975116400
   autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
   simulationEnabled: 1
   simulationParameters:
     fixedDeltaTime: 0.016666668
@@ -180,13 +182,14 @@ MonoBehaviour:
     directionalWeight: 1
   pathDeformationEnabled: 1
   drawRestPaths: 0
+  updateWhenOffscreen: 1
   references:
     version: 2
     RefIds:
-    - rid: 8227577520325132378
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+    - rid: 8227577700975116400
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
       data:
-        type: 2
+        type: 3
         settings:
           uSegments: 16
           vSegments: 8
@@ -203,13 +206,13 @@ MonoBehaviour:
           knotQ: 3
           curveLength: 4
           lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &86456457
+--- !u!23 &146120674
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 86456455}
+  m_GameObject: {fileID: 146120672}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -252,30 +255,30 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &86456458
+--- !u!33 &146120675
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 86456455}
+  m_GameObject: {fileID: 146120672}
   m_Mesh: {fileID: 0}
---- !u!4 &86456459
+--- !u!4 &146120676
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 86456455}
+  m_GameObject: {fileID: 146120672}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 7, y: 0, z: 0}
+  m_LocalPosition: {x: 10.5, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &211733084
+--- !u!1 &382497284
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -283,8 +286,485 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 211733086}
-  - component: {fileID: 211733085}
+  - component: {fileID: 382497288}
+  - component: {fileID: 382497287}
+  - component: {fileID: 382497286}
+  - component: {fileID: 382497285}
+  m_Layer: 0
+  m_Name: Mobius
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &382497285
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 382497284}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
+  generator:
+    rid: 8227577700975116397
+  autoGenerate: 0
+  color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
+  simulationEnabled: 1
+  simulationParameters:
+    fixedDeltaTime: 0.016666668
+    maximumSubsteps: 4
+    maximumCatchUpTime: 0.25
+    stiffness: 90
+    restoringStiffness: 12
+    damping: 2.5
+    maximumVelocity: 12
+    maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
+    paused: 0
+  fieldSettings:
+    fieldsEnabled: 0
+    pulseEnabled: 1
+    directionalEnabled: 0
+    graphSourceVertex: 0
+    pulseAmplitude: 24
+    pulseWidth: 0.16
+    pulseFrequency: 0.65
+    directionalStrength: 0
+    directionalDirection: {x: 0, y: 1, z: 0}
+    pulseWeight: 1
+    directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  updateWhenOffscreen: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577700975116397
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
+      data:
+        type: 6
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
+--- !u!23 &382497286
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 382497284}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 0}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &382497287
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 382497284}
+  m_Mesh: {fileID: 0}
+--- !u!4 &382497288
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 382497284}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 7, y: 0, z: 3.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &757380887
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 757380891}
+  - component: {fileID: 757380890}
+  - component: {fileID: 757380889}
+  - component: {fileID: 757380888}
+  m_Layer: 0
+  m_Name: Cylinder
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &757380888
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 757380887}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
+  generator:
+    rid: 8227577700975116399
+  autoGenerate: 0
+  color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
+  simulationEnabled: 1
+  simulationParameters:
+    fixedDeltaTime: 0.016666668
+    maximumSubsteps: 4
+    maximumCatchUpTime: 0.25
+    stiffness: 90
+    restoringStiffness: 12
+    damping: 2.5
+    maximumVelocity: 12
+    maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
+    paused: 0
+  fieldSettings:
+    fieldsEnabled: 0
+    pulseEnabled: 1
+    directionalEnabled: 0
+    graphSourceVertex: 0
+    pulseAmplitude: 24
+    pulseWidth: 0.16
+    pulseFrequency: 0.65
+    directionalStrength: 0
+    directionalDirection: {x: 0, y: 1, z: 0}
+    pulseWeight: 1
+    directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  updateWhenOffscreen: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577700975116399
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
+      data:
+        type: 4
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
+--- !u!23 &757380889
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 757380887}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 0}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &757380890
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 757380887}
+  m_Mesh: {fileID: 0}
+--- !u!4 &757380891
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 757380887}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 3.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1053262488
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1053262492}
+  - component: {fileID: 1053262491}
+  - component: {fileID: 1053262490}
+  - component: {fileID: 1053262489}
+  m_Layer: 0
+  m_Name: Torus
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1053262489
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1053262488}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
+  generator:
+    rid: 8227577700975116398
+  autoGenerate: 0
+  color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
+  simulationEnabled: 1
+  simulationParameters:
+    fixedDeltaTime: 0.016666668
+    maximumSubsteps: 4
+    maximumCatchUpTime: 0.25
+    stiffness: 90
+    restoringStiffness: 12
+    damping: 2.5
+    maximumVelocity: 12
+    maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
+    paused: 0
+  fieldSettings:
+    fieldsEnabled: 0
+    pulseEnabled: 1
+    directionalEnabled: 0
+    graphSourceVertex: 0
+    pulseAmplitude: 24
+    pulseWidth: 0.16
+    pulseFrequency: 0.65
+    directionalStrength: 0
+    directionalDirection: {x: 0, y: 1, z: 0}
+    pulseWeight: 1
+    directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  updateWhenOffscreen: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577700975116398
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
+      data:
+        type: 5
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
+--- !u!23 &1053262490
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1053262488}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 0}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &1053262491
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1053262488}
+  m_Mesh: {fileID: 0}
+--- !u!4 &1053262492
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1053262488}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.5, y: 0, z: 3.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1245141738
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1245141740}
+  - component: {fileID: 1245141739}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -292,13 +772,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!20 &211733085
+--- !u!20 &1245141739
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 211733084}
+  m_GameObject: {fileID: 1245141738}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 1
@@ -343,13 +823,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &211733086
+--- !u!4 &1245141740
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 211733084}
+  m_GameObject: {fileID: 1245141738}
   serializedVersion: 2
   m_LocalRotation: {x: 0.22060086, y: -0.24989271, z: 0.05858374, w: 0.94098717}
   m_LocalPosition: {x: 4, y: 4, z: -7}
@@ -358,7 +838,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &336608268
+--- !u!1 &1404524972
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -366,164 +846,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 336608272}
-  - component: {fileID: 336608271}
-  - component: {fileID: 336608270}
-  - component: {fileID: 336608269}
-  m_Layer: 0
-  m_Name: Cylinder
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &336608269
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 336608268}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  generator:
-    rid: 8227577520325132376
-  autoGenerate: 0
-  color: {r: 0.2, g: 0.6, b: 1, a: 1}
-  simulationEnabled: 1
-  simulationParameters:
-    fixedDeltaTime: 0.016666668
-    maximumSubsteps: 4
-    maximumCatchUpTime: 0.25
-    stiffness: 90
-    restoringStiffness: 12
-    damping: 2.5
-    maximumVelocity: 12
-    maximumDisplacement: 0.35
-    maximumInwardDisplacement: 0.25
-    paused: 0
-  fieldSettings:
-    fieldsEnabled: 0
-    pulseEnabled: 1
-    directionalEnabled: 0
-    graphSourceVertex: 0
-    pulseAmplitude: 24
-    pulseWidth: 0.16
-    pulseFrequency: 0.65
-    directionalStrength: 0
-    directionalDirection: {x: 0, y: 1, z: 0}
-    pulseWeight: 1
-    directionalWeight: 1
-  pathDeformationEnabled: 1
-  drawRestPaths: 0
-  references:
-    version: 2
-    RefIds:
-    - rid: 8227577520325132376
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
-      data:
-        type: 4
-        settings:
-          uSegments: 16
-          vSegments: 8
-          width: 2
-          depth: 2
-          height: 0.4
-          radius: 1.2
-          tubeRadius: 0.25
-          minorRadius: 0.35
-          frequency: 2
-          phase: 0
-          twist: 90
-          knotP: 2
-          knotQ: 3
-          curveLength: 4
-          lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &336608270
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 336608268}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 0}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &336608271
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 336608268}
-  m_Mesh: {fileID: 0}
---- !u!4 &336608272
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 336608268}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 3.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &817971139
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 817971141}
-  - component: {fileID: 817971140}
+  - component: {fileID: 1404524974}
+  - component: {fileID: 1404524973}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -531,13 +855,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &817971140
+--- !u!108 &1404524973
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 817971139}
+  m_GameObject: {fileID: 1404524972}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -596,13 +920,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &817971141
+--- !u!4 &1404524974
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 817971139}
+  m_GameObject: {fileID: 1404524972}
   serializedVersion: 2
   m_LocalRotation: {x: 0.36964384, y: -0.23911762, z: 0.09904577, w: 0.89239913}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -611,7 +935,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1127485293
+--- !u!1 &2002358840
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -619,478 +943,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1127485297}
-  - component: {fileID: 1127485296}
-  - component: {fileID: 1127485295}
-  - component: {fileID: 1127485294}
-  m_Layer: 0
-  m_Name: Twist
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1127485294
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1127485293}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  generator:
-    rid: 8227577520325132377
-  autoGenerate: 0
-  color: {r: 0.2, g: 0.6, b: 1, a: 1}
-  simulationEnabled: 1
-  simulationParameters:
-    fixedDeltaTime: 0.016666668
-    maximumSubsteps: 4
-    maximumCatchUpTime: 0.25
-    stiffness: 90
-    restoringStiffness: 12
-    damping: 2.5
-    maximumVelocity: 12
-    maximumDisplacement: 0.35
-    maximumInwardDisplacement: 0.25
-    paused: 0
-  fieldSettings:
-    fieldsEnabled: 0
-    pulseEnabled: 1
-    directionalEnabled: 0
-    graphSourceVertex: 0
-    pulseAmplitude: 24
-    pulseWidth: 0.16
-    pulseFrequency: 0.65
-    directionalStrength: 0
-    directionalDirection: {x: 0, y: 1, z: 0}
-    pulseWeight: 1
-    directionalWeight: 1
-  pathDeformationEnabled: 1
-  drawRestPaths: 0
-  references:
-    version: 2
-    RefIds:
-    - rid: 8227577520325132377
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
-      data:
-        type: 3
-        settings:
-          uSegments: 16
-          vSegments: 8
-          width: 2
-          depth: 2
-          height: 0.4
-          radius: 1.2
-          tubeRadius: 0.25
-          minorRadius: 0.35
-          frequency: 2
-          phase: 0
-          twist: 90
-          knotP: 2
-          knotQ: 3
-          curveLength: 4
-          lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &1127485295
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1127485293}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 0}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1127485296
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1127485293}
-  m_Mesh: {fileID: 0}
---- !u!4 &1127485297
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1127485293}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 10.5, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1183361333
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1183361337}
-  - component: {fileID: 1183361336}
-  - component: {fileID: 1183361335}
-  - component: {fileID: 1183361334}
-  m_Layer: 0
-  m_Name: Sine
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1183361334
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1183361333}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  generator:
-    rid: 8227577520325132379
-  autoGenerate: 0
-  color: {r: 0.2, g: 0.6, b: 1, a: 1}
-  simulationEnabled: 1
-  simulationParameters:
-    fixedDeltaTime: 0.016666668
-    maximumSubsteps: 4
-    maximumCatchUpTime: 0.25
-    stiffness: 90
-    restoringStiffness: 12
-    damping: 2.5
-    maximumVelocity: 12
-    maximumDisplacement: 0.35
-    maximumInwardDisplacement: 0.25
-    paused: 0
-  fieldSettings:
-    fieldsEnabled: 0
-    pulseEnabled: 1
-    directionalEnabled: 0
-    graphSourceVertex: 0
-    pulseAmplitude: 24
-    pulseWidth: 0.16
-    pulseFrequency: 0.65
-    directionalStrength: 0
-    directionalDirection: {x: 0, y: 1, z: 0}
-    pulseWeight: 1
-    directionalWeight: 1
-  pathDeformationEnabled: 1
-  drawRestPaths: 0
-  references:
-    version: 2
-    RefIds:
-    - rid: 8227577520325132379
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
-      data:
-        type: 1
-        settings:
-          uSegments: 16
-          vSegments: 8
-          width: 2
-          depth: 2
-          height: 0.4
-          radius: 1.2
-          tubeRadius: 0.25
-          minorRadius: 0.35
-          frequency: 2
-          phase: 0
-          twist: 90
-          knotP: 2
-          knotQ: 3
-          curveLength: 4
-          lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &1183361335
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1183361333}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 0}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1183361336
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1183361333}
-  m_Mesh: {fileID: 0}
---- !u!4 &1183361337
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1183361333}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.5, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1342360310
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1342360314}
-  - component: {fileID: 1342360313}
-  - component: {fileID: 1342360312}
-  - component: {fileID: 1342360311}
-  m_Layer: 0
-  m_Name: Mobius
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1342360311
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1342360310}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
-  generator:
-    rid: 8227577520325132374
-  autoGenerate: 0
-  color: {r: 0.2, g: 0.6, b: 1, a: 1}
-  simulationEnabled: 1
-  simulationParameters:
-    fixedDeltaTime: 0.016666668
-    maximumSubsteps: 4
-    maximumCatchUpTime: 0.25
-    stiffness: 90
-    restoringStiffness: 12
-    damping: 2.5
-    maximumVelocity: 12
-    maximumDisplacement: 0.35
-    maximumInwardDisplacement: 0.25
-    paused: 0
-  fieldSettings:
-    fieldsEnabled: 0
-    pulseEnabled: 1
-    directionalEnabled: 0
-    graphSourceVertex: 0
-    pulseAmplitude: 24
-    pulseWidth: 0.16
-    pulseFrequency: 0.65
-    directionalStrength: 0
-    directionalDirection: {x: 0, y: 1, z: 0}
-    pulseWeight: 1
-    directionalWeight: 1
-  pathDeformationEnabled: 1
-  drawRestPaths: 0
-  references:
-    version: 2
-    RefIds:
-    - rid: 8227577520325132374
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
-      data:
-        type: 6
-        settings:
-          uSegments: 16
-          vSegments: 8
-          width: 2
-          depth: 2
-          height: 0.4
-          radius: 1.2
-          tubeRadius: 0.25
-          minorRadius: 0.35
-          frequency: 2
-          phase: 0
-          twist: 90
-          knotP: 2
-          knotQ: 3
-          curveLength: 4
-          lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &1342360312
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1342360310}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 0}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1342360313
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1342360310}
-  m_Mesh: {fileID: 0}
---- !u!4 &1342360314
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1342360310}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 7, y: 0, z: 3.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1408044468
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1408044472}
-  - component: {fileID: 1408044471}
-  - component: {fileID: 1408044470}
-  - component: {fileID: 1408044469}
+  - component: {fileID: 2002358844}
+  - component: {fileID: 2002358843}
+  - component: {fileID: 2002358842}
+  - component: {fileID: 2002358841}
   m_Layer: 0
   m_Name: Plane
   m_TagString: Untagged
@@ -1098,22 +954,24 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1408044469
+--- !u!114 &2002358841
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1408044468}
+  m_GameObject: {fileID: 2002358840}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
   generator:
-    rid: 8227577520325132380
+    rid: 8227577700975116403
   autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
   simulationEnabled: 1
   simulationParameters:
     fixedDeltaTime: 0.016666668
@@ -1140,11 +998,12 @@ MonoBehaviour:
     directionalWeight: 1
   pathDeformationEnabled: 1
   drawRestPaths: 0
+  updateWhenOffscreen: 1
   references:
     version: 2
     RefIds:
-    - rid: 8227577520325132380
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+    - rid: 8227577700975116403
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
       data:
         type: 0
         settings:
@@ -1163,13 +1022,13 @@ MonoBehaviour:
           knotQ: 3
           curveLength: 4
           lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &1408044470
+--- !u!23 &2002358842
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1408044468}
+  m_GameObject: {fileID: 2002358840}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -1212,21 +1071,21 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1408044471
+--- !u!33 &2002358843
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1408044468}
+  m_GameObject: {fileID: 2002358840}
   m_Mesh: {fileID: 0}
---- !u!4 &1408044472
+--- !u!4 &2002358844
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1408044468}
+  m_GameObject: {fileID: 2002358840}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -1235,7 +1094,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1522742779
+--- !u!1 &2099024032
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1243,33 +1102,35 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1522742783}
-  - component: {fileID: 1522742782}
-  - component: {fileID: 1522742781}
-  - component: {fileID: 1522742780}
+  - component: {fileID: 2099024036}
+  - component: {fileID: 2099024035}
+  - component: {fileID: 2099024034}
+  - component: {fileID: 2099024033}
   m_Layer: 0
-  m_Name: Torus
+  m_Name: Saddle
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1522742780
+--- !u!114 &2099024033
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1522742779}
+  m_GameObject: {fileID: 2099024032}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
   generator:
-    rid: 8227577520325132375
+    rid: 8227577700975116401
   autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
   simulationEnabled: 1
   simulationParameters:
     fixedDeltaTime: 0.016666668
@@ -1296,13 +1157,14 @@ MonoBehaviour:
     directionalWeight: 1
   pathDeformationEnabled: 1
   drawRestPaths: 0
+  updateWhenOffscreen: 1
   references:
     version: 2
     RefIds:
-    - rid: 8227577520325132375
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+    - rid: 8227577700975116401
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
       data:
-        type: 5
+        type: 2
         settings:
           uSegments: 16
           vSegments: 8
@@ -1319,13 +1181,13 @@ MonoBehaviour:
           knotQ: 3
           curveLength: 4
           lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &1522742781
+--- !u!23 &2099024034
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1522742779}
+  m_GameObject: {fileID: 2099024032}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -1368,24 +1230,183 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1522742782
+--- !u!33 &2099024035
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1522742779}
+  m_GameObject: {fileID: 2099024032}
   m_Mesh: {fileID: 0}
---- !u!4 &1522742783
+--- !u!4 &2099024036
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1522742779}
+  m_GameObject: {fileID: 2099024032}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.5, y: 0, z: 3.5}
+  m_LocalPosition: {x: 7, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2144149209
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2144149213}
+  - component: {fileID: 2144149212}
+  - component: {fileID: 2144149211}
+  - component: {fileID: 2144149210}
+  m_Layer: 0
+  m_Name: Sine
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2144149210
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144149209}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
+  generator:
+    rid: 8227577700975116402
+  autoGenerate: 0
+  color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
+  simulationEnabled: 1
+  simulationParameters:
+    fixedDeltaTime: 0.016666668
+    maximumSubsteps: 4
+    maximumCatchUpTime: 0.25
+    stiffness: 90
+    restoringStiffness: 12
+    damping: 2.5
+    maximumVelocity: 12
+    maximumDisplacement: 0.35
+    maximumInwardDisplacement: 0.25
+    paused: 0
+  fieldSettings:
+    fieldsEnabled: 0
+    pulseEnabled: 1
+    directionalEnabled: 0
+    graphSourceVertex: 0
+    pulseAmplitude: 24
+    pulseWidth: 0.16
+    pulseFrequency: 0.65
+    directionalStrength: 0
+    directionalDirection: {x: 0, y: 1, z: 0}
+    pulseWeight: 1
+    directionalWeight: 1
+  pathDeformationEnabled: 1
+  drawRestPaths: 0
+  updateWhenOffscreen: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 8227577700975116402
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
+      data:
+        type: 1
+        settings:
+          uSegments: 16
+          vSegments: 8
+          width: 2
+          depth: 2
+          height: 0.4
+          radius: 1.2
+          tubeRadius: 0.25
+          minorRadius: 0.35
+          frequency: 2
+          phase: 0
+          twist: 90
+          knotP: 2
+          knotQ: 3
+          curveLength: 4
+          lissajousFrequency: {x: 2, y: 3, z: 4}
+--- !u!23 &2144149211
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144149209}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 0}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &2144149212
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144149209}
+  m_Mesh: {fileID: 0}
+--- !u!4 &2144149213
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144149209}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.5, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1395,12 +1416,12 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 211733086}
-  - {fileID: 817971141}
-  - {fileID: 1408044472}
-  - {fileID: 1183361337}
-  - {fileID: 86456459}
-  - {fileID: 1127485297}
-  - {fileID: 336608272}
-  - {fileID: 1522742783}
-  - {fileID: 1342360314}
+  - {fileID: 1245141740}
+  - {fileID: 1404524974}
+  - {fileID: 2002358844}
+  - {fileID: 2144149213}
+  - {fileID: 2099024036}
+  - {fileID: 146120676}
+  - {fileID: 757380891}
+  - {fileID: 1053262492}
+  - {fileID: 382497288}

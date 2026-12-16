@@ -15,9 +15,17 @@
       "depth": 0,
       "source": "embedded",
       "dependencies": {
-        "com.sonosthesia.signals": "2.0.0",
         "com.unity.render-pipelines.universal": "17.7.0",
         "com.unity.test-framework": "1.9.0"
+      }
+    },
+    "com.sonosthesia.procgeo.signals": {
+      "version": "file:com.sonosthesia.procgeo.signals",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.procgeo": "2.0.0",
+        "com.sonosthesia.signals": "2.0.0"
       }
     },
     "com.sonosthesia.signals": {

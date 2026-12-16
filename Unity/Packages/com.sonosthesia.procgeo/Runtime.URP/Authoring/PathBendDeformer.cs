@@ -1,4 +1,3 @@
-using Sonosthesia.Signals;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo
@@ -26,14 +25,14 @@ namespace Sonosthesia.ProcGeo
         }
 
         private const int AngleSlot = 0, FalloffStartSlot = 1, FalloffEndSlot = 2;
-        private static readonly ControlSlotDefinition[] Slots =
+        private static readonly GeometryParameter[] ParameterList =
         {
-            FloatSlot("pathBend", "angle"),
-            FloatSlot("pathBend", "falloffStart"),
-            FloatSlot("pathBend", "falloffEnd"),
+            FloatParameter("pathBend", "angle"),
+            FloatParameter("pathBend", "falloffStart"),
+            FloatParameter("pathBend", "falloffEnd"),
         };
 
-        protected override ControlSlotDefinition[] ControlSlots => Slots;
+        protected override GeometryParameter[] ParameterTable => ParameterList;
 
         protected override PathDeformerOperation Operation => _operation;
 

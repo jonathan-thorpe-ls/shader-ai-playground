@@ -9,8 +9,7 @@
     "Sonosthesia.ModelImporter.Editor",
     "Sonosthesia.ProcGeo.Runtime",
     "Sonosthesia.ProcGeo.Generators",
-    "Sonosthesia.ProcGeo.Runtime.URP",
-    "Sonosthesia.Signals.Runtime"
+    "Sonosthesia.ProcGeo.Runtime.URP"
   ],
   "includePlatforms": [
     "Editor"

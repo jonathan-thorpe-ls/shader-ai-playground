@@ -312,6 +312,12 @@ namespace Sonosthesia.ProcGeo
             if (!simulationEnabled || _simulation == null)
                 return;
 
+            // The fields are recorded only on a frame that steps: their forces act during the
+            // steps of that frame, and an impulse is consumed when it is recorded, so one
+            // recorded on a frame without a step was lost (Phase 7 M6).
+            int steps = _simulationScheduler.Accumulate(Time.deltaTime, _validatedParameters);
+            if (steps == 0) return;
+
             if (_fields != null)
             {
                 _fields.Record(new FieldParameters
@@ -328,9 +334,6 @@ namespace Sonosthesia.ProcGeo
                     simulationTime = _simulationTime
                 });
             }
-
-            int steps = _simulationScheduler.Accumulate(Time.deltaTime, _validatedParameters);
-            if (steps == 0) return;
 
             _simulation.RecordFixedSteps(steps, _validatedParameters);
             _simulationTime += steps * _validatedParameters.fixedDeltaTime;

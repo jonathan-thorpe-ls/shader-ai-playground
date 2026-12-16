@@ -4,7 +4,6 @@ using NUnit.Framework;
 using Sonosthesia.ModelImporter.Editor;
 using Sonosthesia.ModelImporter.Format;
 using Sonosthesia.ProcGeo;
-using Sonosthesia.Signals;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -189,23 +188,21 @@ namespace Sonosthesia.ModelImporter.Tests
             PathClipPlayer player = Player(host, "Swirl");
             Vector3[] rest = host.PathData.Positions;
 
-            Assert.That(player.TryGetControlSlot(
-                ControlSignalId.FromString("procgeo.clip.time"), out int time, out ControlSlotInfo info), Is.True);
-            Assert.That(info.ValueType, Is.EqualTo(ControlValueTypes.IdOf<float>()));
-            Assert.That(player.TryGetControlSlot(
-                ControlSignalId.FromString("procgeo.clip.weight"), out int weight, out _), Is.True);
-            Assert.That(player.TryGetControlSlot(
-                ControlSignalId.FromString("procgeo.clip.speed"), out int speed, out _), Is.True);
+            int time = player.IndexOf("procgeo.clip.time");
+            int weight = player.IndexOf("procgeo.clip.weight");
+            int speed = player.IndexOf("procgeo.clip.speed");
+            Assert.That(new[] { time, weight, speed }, Has.All.Not.Negative);
+            Assert.That(player.Parameters[time].Kind, Is.EqualTo(GeometryParameterKind.Float));
 
-            // A routed time scrubs the clip, whatever the clock says.
-            player.Write(time, 1.7f);
+            // A set time scrubs the clip, whatever the clock says.
+            player.SetFloat(time, 1.7f);
             host.StepPathDeformation(Frame);
             Vector3[] scrubbed = ClipPositions(asset.Content, "Swirl", 1.7f);
             Assert.That(LargestDistance(host.CaptureLivePathPositions(), scrubbed), Is.LessThan(1e-3f));
             Assert.That(player.Time, Is.EqualTo(0f), "The clock itself is untouched.");
 
-            // A routed weight scales the difference from rest.
-            player.Write(weight, 0.25f);
+            // A set weight scales the difference from rest.
+            player.SetFloat(weight, 0.25f);
             host.StepPathDeformation(Frame);
             Vector3[] live = host.CaptureLivePathPositions();
             for (int sample = 0; sample < rest.Length; sample++)
@@ -214,10 +211,10 @@ namespace Sonosthesia.ModelImporter.Tests
                     Is.LessThan(1e-3f), $"sample {sample}");
             Assert.That(player.Weight, Is.EqualTo(1f), "The serialized value is unchanged.");
 
-            // A routed speed drives the clock.
-            player.ClearControlOverrides();
+            // A set speed drives the clock.
+            player.ClearOverrides();
             player.Playing = true;
-            player.Write(speed, 3f);
+            player.SetFloat(speed, 3f);
             host.StepPathDeformation(0.5f);
             Assert.That(player.Time, Is.EqualTo(1.5f).Within(1e-4f));
             Assert.That(player.Speed, Is.EqualTo(1f));
@@ -411,15 +408,15 @@ namespace Sonosthesia.ModelImporter.Tests
             offset.Offset = new Vector3(0f, 0f, 0.1f);
             host.RefreshDeformers();
             player.Play("Swirl", 10f);
-            Assert.That(player.TryGetControlSlot(
-                ControlSignalId.FromString("procgeo.clip.weight"), out int weight, out _), Is.True);
+            int weight = player.IndexOf("procgeo.clip.weight");
+            Assert.That(weight, Is.Not.Negative);
 
             for (int i = 0; i < 4; i++)
                 host.StepPathDeformation(Frame);
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 16; i++)
             {
-                player.Write(weight, 0.5f + i * 0.01f);
+                player.SetFloat(weight, 0.5f + i * 0.01f);
                 host.StepPathDeformation(Frame);
             }
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;

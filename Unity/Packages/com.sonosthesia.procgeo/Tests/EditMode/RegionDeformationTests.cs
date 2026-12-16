@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using Sonosthesia.Signals;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -363,13 +362,14 @@ namespace Sonosthesia.ProcGeo.Tests
             };
             for (int i = 0; i < 4; i++)
                 context.Pipeline.Execute(deformers, 1f / 60f, i / 60f);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 4; i < 20; i++)
+            long allocated = PerformanceProbe.SteadyAllocation(() =>
             {
-                ((RegionMotionOperation)deformers[0]).Position = i / 20f;
-                context.Pipeline.Execute(deformers, 1f / 60f, i / 60f);
-            }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                for (int i = 4; i < 20; i++)
+                {
+                    ((RegionMotionOperation)deformers[0]).Position = i / 20f;
+                    context.Pipeline.Execute(deformers, 1f / 60f, i / 60f);
+                }
+            });
             Assert.That(allocated, Is.Zero, "Bytes allocated by 16 region updates.");
         }
 
@@ -458,17 +458,17 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(bounds.max.x, Is.EqualTo(2f + ShardGenerator.Size + reach).Within(1e-3f));
             Assert.That(bounds.min.y, Is.EqualTo(-ShardGenerator.Size - reach).Within(1e-3f));
 
-            // A routed value overrides the serialized one until cleared.
-            Assert.That(motion.TryGetControlSlot(
-                ControlSignalId.FromString("procgeo.regionMotion.lift"), out int handle, out ControlSlotInfo info), Is.True);
-            Assert.That(info.ValueType, Is.EqualTo(ControlValueTypes.IdOf<float>()));
-            motion.Write(handle, 0.1f);
+            // A set value overrides the serialized one until cleared.
+            int lift = motion.IndexOf("procgeo.regionMotion.lift");
+            Assert.That(lift, Is.Not.Negative);
+            Assert.That(motion.Parameters[lift].Kind, Is.EqualTo(GeometryParameterKind.Float));
+            motion.SetFloat(lift, 0.1f);
             host.StepRegionDeformation(1f / 60f);
             live = Read<float>(host.Resource.Live.DynamicVertices);
             Assert.That(
                 Vector3.Distance(Position(live, 0), rest[0] + ShardGenerator.Axes[0] * 0.1f), Is.LessThan(Tolerance));
             Assert.That(motion.Lift, Is.EqualTo(0.5f), "The serialized value is unchanged.");
-            motion.ClearControlOverrides();
+            motion.ClearOverrides();
 
             // A drift is given in the component's own space.
             child.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);

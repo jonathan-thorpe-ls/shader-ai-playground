@@ -155,10 +155,12 @@ namespace Sonosthesia.ProcGeo.Tests
                     context.Pipeline.Settings = settings;
                     for (int warm = 0; warm < 4; warm++)
                         context.Pipeline.Execute(paths, vertices, 1f / 60f, warm / 60f);
-                    long before = GC.GetAllocatedBytesForCurrentThread();
-                    for (int update = 0; update < 32; update++)
-                        context.Pipeline.Execute(paths, vertices, 1f / 60f, update / 60f);
-                    Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero, $"{normals} {deforming}");
+                    long allocated = PerformanceProbe.SteadyAllocation(() =>
+                    {
+                        for (int update = 0; update < 32; update++)
+                            context.Pipeline.Execute(paths, vertices, 1f / 60f, update / 60f);
+                    });
+                    Assert.That(allocated, Is.Zero, $"{normals} {deforming}");
                 }
             }
         }

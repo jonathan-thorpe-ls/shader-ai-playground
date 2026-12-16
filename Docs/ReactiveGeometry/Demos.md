@@ -9,23 +9,26 @@ that the scenes with a panel share (`TestScenePanelSettings.asset`,
 folder; the model importer builders use the same panel settings. For
 how the geometry works, see [Design](Design.md).
 
-**Status of this page:** 16 scenes, all listed as current; none is
-known to be broken and none has been replaced. **That status rests on
-little evidence.** The scenes are saved by hand, no test opens them,
-and the phase logs record no run of them after the rework of
-2026-12-08, which rewrote the components they use. What was checked on
-2026-12-13, when this page was written, is the files only: every script
-reference in every scene resolves, and no component is missing. The
-scenes were not opened or played. Playing each of them once is the
-first check in the [Backlog](Backlog.md). On 2026-12-15 the project
-moved to Unity 6000.7.0f1 (the merged `Unity/` project); the scenes were
-imported without errors but not opened, and the tests of §11 ran:
-Play Mode 10 passed, Edit Mode 177 of 193 with one failure that is new
-since the move ([Backlog](Backlog.md), P1 item 1). Later that day
-the scenes moved to `Assets/Scenes/ReactiveGeometry` with their `.meta`
-files (GUIDs kept) and were imported again without errors. No test
-refers to them, so none was run again for the move; the scenes were
-still not opened.
+**Status of this page:** 17 scenes, all current. The seventeenth,
+`Phase7/01_TreeAndMembraneOnTrack` (Phase 7 M11, 2026-12-16), plays
+the Control Signals demo track and needs it imported (§9). Since 2026-12-16
+(Phase 7 M6) two tests check every scene (§12). In Edit Mode, each
+scene opens with no missing script and nothing logged, every host
+generates with the vertex and triangle counts of its table, every
+deformer, field and source has a host, and each panel has the elements
+its controller looks up. In Play Mode, each scene plays 30 frames, then
+its action (the *Impulse* button, or *Trigger Impulse* and *Trigger
+Wave*), then 30 more; its controller has bound its panel, nothing is
+logged, and its geometry has moved where the scene is meant to move and
+stayed still where it is not. Both pass on all 16 scenes as they were
+saved by hand, on Unity 6000.7.0f1. The Play Mode test found that
+*Trigger Impulse* in `Phase4/04` did nothing; the fault was in the
+package and is fixed (§6). Since Phase 7 M7 and M8 (2026-12-16) all 16
+scenes are written by builders; both tests pass on the built scenes, and
+each built scene was compared with the hand-saved one it replaced
+(§12). Nobody has yet looked at the scenes or used their controls by
+hand ([Backlog](Backlog.md) §1), except captures of the Phase 7 scene
+taken while it was tuned (§9).
 
 ## Contents
 
@@ -37,10 +40,11 @@ still not opened.
 6. [Phase 4: surfaces and sources](#6-phase-4-surfaces-and-sources)
 7. [Phase 5: path deformation](#7-phase-5-path-deformation)
 8. [Phase 6: trees](#8-phase-6-trees)
-9. [Scenes in other sections](#9-scenes-in-other-sections)
-10. [What no scene shows](#10-what-no-scene-shows)
-11. [Tests](#11-tests)
-12. [Keeping this page current](#12-keeping-this-page-current)
+9. [Phase 7: geometry on the demo track](#9-phase-7-geometry-on-the-demo-track)
+10. [Scenes in other sections](#10-scenes-in-other-sections)
+11. [What no scene shows](#11-what-no-scene-shows)
+12. [Tests](#12-tests)
+13. [Keeping this page current](#13-keeping-this-page-current)
 
 ## 1. Before you open a scene
 
@@ -61,11 +65,20 @@ still not opened.
 - **Regeneration** happens when a generator setting changes and *Auto
   Generate* is on, or from the *Regenerate Geometry* button of the
   host's Inspector. Moving a source or triggering an event never regenerates.
-- **No builders.** These scenes cannot be regenerated from code. A scene
-  that breaks has to be repaired by hand in the Editor.
-- Folders `Phase1` to `Phase4` each hold a `README.md` with manual
-  checks written when the phase was built. They predate the rework and
-  are not kept up to date; this page is.
+- **Every scene has a builder.** Menu *Sonosthesia > Reactive
+  Geometry > Phase N > Create ...* rewrites one scene at its path, with
+  its GUID kept; *Create All* (per phase, or at the top of the menu)
+  rewrites all of them. The one at the top builds Phase 1 to 6; Phase 7
+  has its own (*Phase 7 > Create All*), because it needs the demo track. A builder replaces the open scene and asks first
+  if it has unsaved changes. Change a builder, not a built scene. The
+  scene tests (§12) tell whether a scene still works.
+- The `README.md` of folders `Phase1` to `Phase4` points here
+  (Phase 5 to 7 have none).
+- **The Phase 7 scene needs the demo track**, which git ignores: import
+  it with *Sonosthesia > Control Signals > Phase 9 > Import Demo Track
+  (Anubis)* (from `../music` beside the repository, or the folder named
+  by `XAS2_MEASUREMENT_FOLDER`). Without it the scene has no music and
+  its tests report themselves as ignored.
 
 ## 2. All scenes
 
@@ -73,31 +86,35 @@ Status values: **Current** (believed to work and to show the present
 state), **Obsolete** (broken or replaced: the row says what to open
 instead). "Stale detail" marks a scene that works as far as is known
 but differs from what its name or its phase document says; the scene's
-section explains.
+section explains. "Last checked" gives the date and the check: "built"
+means the scene was written by its builder, "tests" that both scene
+tests of §12 passed; nobody has checked any scene by eye yet.
 
-| Scene | Shows | Interface | Status |
-| --- | --- | --- | --- |
-| `Phase1/01_IcosphereGeneration` | Icosphere detail presets | Panel | Current |
-| `Phase1/02_MetadataAndTopology` | The counts of a generated sphere | Panel | Current |
-| `Phase1/03_DetailAndRegeneration` | Repeated regeneration at high detail | Panel | Current |
-| `Phase2/01_RestAndRecovery` | One impulse, and the return to rest | Panel | Current |
-| `Phase2/02_NeighbourPropagation` | An impulse spreading through neighbours | Panel | Current. Stale detail |
-| `Phase2/03_StabilityStress` | Repeated impulses at the limits | Panel | Current |
-| `Phase3/01_GraphDistance` | Colour by graph distance from a chosen vertex | Panel | Current |
-| `Phase3/02_FieldComposition` | A graph pulse and a directional field together | Panel | Current |
-| `Phase3/03_DebugInspection` | The debug overlay: colour, wireframe, picking | Panel | Current |
-| `Phase4/01_ParametricGallery` | The seven parametric surfaces | Inspector | Current |
-| `Phase4/02_KnotAndFrames` | A torus-knot tube | Inspector | Current. Stale detail |
-| `Phase4/03_NoiseDeformation` | A movable noise source on a simulated surface | Inspector | Current. Stale detail |
-| `Phase4/04_ImpulseAndWaveSources` | Movable impulse and wave sources | Inspector | Current |
-| `Phase5/01_PathAndVertexDeformers` | Bend, wave and normal offset on a knot | Inspector | Current |
-| `Phase5/02_SpatialDeformerSources` | The same deformers as movable sources | Inspector | Current |
-| `Phase6/01_BranchGraphs` | A tree with turbulence and an attractor | Inspector | Current. Stale detail |
+| Scene | Shows | Interface | Status | Last checked |
+| --- | --- | --- | --- | --- |
+| `Phase1/01_IcosphereGeneration` | Icosphere detail presets | Panel | Current | 2026-12-16, built, tests |
+| `Phase1/02_MetadataAndTopology` | The counts of a generated sphere | Panel | Current | 2026-12-16, built, tests |
+| `Phase1/03_DetailAndRegeneration` | Repeated regeneration at high detail | Panel | Current | 2026-12-16, built, tests |
+| `Phase2/01_RestAndRecovery` | One impulse, and the return to rest | Panel | Current | 2026-12-16, built, tests |
+| `Phase2/02_NeighbourPropagation` | An impulse spreading through neighbours | Panel | Current | 2026-12-16, built, tests |
+| `Phase2/03_StabilityStress` | Repeated impulses at the limits | Panel | Current | 2026-12-16, built, tests |
+| `Phase3/01_GraphDistance` | Colour by graph distance from a chosen vertex | Panel | Current | 2026-12-16, built, tests |
+| `Phase3/02_FieldComposition` | A graph pulse and a directional field together | Panel | Current | 2026-12-16, built, tests |
+| `Phase3/03_DebugInspection` | The debug overlay: colour, wireframe, picking | Panel | Current | 2026-12-16, built, tests |
+| `Phase4/01_ParametricGallery` | The seven parametric surfaces | Inspector | Current | 2026-12-16, built, tests |
+| `Phase4/02_KnotAndFrames` | A torus-knot tube and its path overlay | Inspector | Current | 2026-12-16, built, tests |
+| `Phase4/03_NoiseDeformation` | A movable noise source on a simulated surface | Inspector | Current | 2026-12-16, built, tests |
+| `Phase4/04_ImpulseAndWaveSources` | Movable impulse and wave sources | Inspector | Current | 2026-12-16, built, tests |
+| `Phase5/01_PathAndVertexDeformers` | Bend, wave and normal offset on a knot | Inspector | Current | 2026-12-16, built, tests |
+| `Phase5/02_SpatialDeformerSources` | The same deformers as movable sources | Inspector | Current | 2026-12-16, built, tests |
+| `Phase6/01_BranchGraphs` | A tree with turbulence and an attractor | Inspector | Current | 2026-12-16, built, tests |
+| `Phase7/01_TreeAndMembraneOnTrack` | A tree and a membrane driven by music through Control Signals | None: it plays the demo track | Current | 2026-12-16, built, tests, captures while tuning |
 
 **Where to start:** `Phase4/04_ImpulseAndWaveSources` for the
 simulation, `Phase5/02_SpatialDeformerSources` for paths,
-`Phase6/01_BranchGraphs` for trees. To see geometry driven by music,
-open the scenes in §9.
+`Phase6/01_BranchGraphs` for trees, `Phase7/01_TreeAndMembraneOnTrack`
+for geometry driven by music. The scenes of other sections that use
+this package are in §10.
 
 ## 3. Phase 1: generation
 
@@ -112,7 +129,8 @@ frequency, a regenerate button, and a readout of the counts.
 | `02_MetadataAndTopology` | Regenerate and read the counts | Vertices, faces, edges, corners, regions and attributes agree with one closed sphere: for frequency n, 10n² + 2 vertices and 20n² triangles |
 | `03_DetailAndRegeneration` | Use the stress preset and regenerate repeatedly | No compute, validation or buffer error in the Console |
 
-**Needs:** nothing beyond the project.
+**Needs:** nothing beyond the project. **Build:** *Sonosthesia >
+Reactive Geometry > Phase 1* (`ReactiveGeometryPhase1Builder`).
 
 ## 4. Phase 2: simulation
 
@@ -126,12 +144,15 @@ direction, magnitude) as serialized fields.
 | Scene | Set-up | Do | Expect |
 | --- | --- | --- | --- |
 | `01_RestAndRecovery` | Impulse at vertex 0, magnitude 8 | Press *Impulse*; then pause and single-step | A visible dent that rings and returns to rest |
-| `02_NeighbourPropagation` | Impulse at vertex 20, magnitude 6 | Press *Impulse*; change stiffness and damping | The displacement spreads outwards through neighbours, not by distance in space |
+| `02_NeighbourPropagation` | Frequency 2 (42 vertices); impulse at vertex 20, magnitude 6 | Press *Impulse*; change stiffness and damping | The displacement spreads outwards through neighbours, not by distance in space |
 | `03_StabilityStress` | Impulses repeat every 0.75 s, maximum preset | Switch presets; reset and regenerate while it runs | The mesh stays bounded. The clamp and dropped-time readouts show when a setting is outside the stable range |
 
-**Stale detail, `02_NeighbourPropagation`:** its README calls the sphere
-coarse, and the saved frequency is 4. Lower the frequency on the panel
-to see the propagation step by step.
+`02_NeighbourPropagation` is coarse on purpose, so that the propagation
+can be followed vertex by vertex; until 2026-12-16 it was saved at
+frequency 4, like the others.
+
+**Build:** *Sonosthesia > Reactive Geometry > Phase 2*
+(`ReactiveGeometryPhase2Builder`).
 
 ## 5. Phase 3: fields, operators and debugging
 
@@ -144,6 +165,12 @@ runs in a different mode in each scene.
 | `01_GraphDistance` | Choose a source vertex and apply the recipe; inspect a vertex | The mesh is coloured by normalised graph distance from the source; the inspected vertex shows its distance, curvature and boundary value as numbers |
 | `02_FieldComposition` | Enable the graph pulse and the directional field; change source, amplitude and width; pause and reset | A pulse travels over the surface from the source while the directional field pushes the whole mesh; diagnostics stay finite |
 | `03_DebugInspection` | Switch colouring between graph distance and curvature; toggle the rest wireframe; pick vertices | Colour and wireframe change without disturbing the simulation |
+
+`01_GraphDistance` does not move: in its mode the controller turns both
+fields off, and the scene shows the distance as colour.
+
+**Build:** *Sonosthesia > Reactive Geometry > Phase 3*
+(`ReactiveGeometryPhase3Builder`).
 
 ## 6. Phase 4: surfaces and sources
 
@@ -159,22 +186,20 @@ Nothing moves.
 ### `02_KnotAndFrames`
 
 *Torus Knot Tube*: a (2, 3) torus knot swept as a tube with transported
-frames. Nothing moves.
-
-**Stale detail:** the Phase 4 plan promised glyphs for the centreline
-and the frames in this scene, and they are not there. Add a
-`PathDebugOverlay` to the object to see the path and its frames, or open
-`Phase6/01_BranchGraphs`, which has one.
+frames. Nothing moves. Its `PathDebugOverlay` draws the centreline,
+its samples and frames: turn it on in the Inspector (since Phase 7 M8;
+the Phase 4 plan had promised these glyphs and the hand-saved scene did
+not have them).
 
 ### `03_NoiseDeformation`
 
-*Noise Target Grid*, a simulated surface, and *Simplex Voronoi Source*,
+*Noise Target Torus*, a simulated torus of 100 × 50, and *Simplex Voronoi Source*,
 a `NoiseDeformationSource`. In Play Mode, move the source and change its
 noise type (simplex or Voronoi), amplitude, frequency and falloff: the
 surface is pushed by noise around the source and settles when the source
 leaves.
 
-**Stale detail:** the target is named a grid and is a torus of 100 × 50.
+Until Phase 7 M8 the target was named *Noise Target Grid*.
 
 ### `04_ImpulseAndWaveSources`
 
@@ -183,6 +208,13 @@ and *Wave Source*, two `ImpulseWaveSource` components. In Play Mode,
 press *Trigger Impulse* or *Trigger Wave* in a source's Inspector: an
 impulse strikes the plane at the source's position, or a ring expands
 from it. *Reset Active Events* clears them. Move a source and trigger again.
+The sources sit 1 unit above the plane, so a wave takes about half a
+second to reach it.
+
+Until 2026-12-16 *Trigger Impulse* had no effect: the wave field
+sharing the source's event pool overwrote the impulse before it ran, and
+an impulse recorded on a frame without a simulation step was lost.
+Phase 7 M6 fixed both in the package ([Design](Design.md) §6.2).
 
 ## 7. Phase 5: path deformation
 
@@ -205,8 +237,8 @@ not collapse and its vertex count does not change.
 *Vertex Normal Source*. Each acts only within its falloff. In Play Mode,
 move a source along the knot: its effect follows it.
 
-Both scene files still hold a `deformationEnabled` value from before the
-rework. Nothing reads it; it disappears when the scene is next saved.
+Each deformer has a switch of its own, `deformationEnabled`, first in
+its Inspector, as well as the component's checkbox.
 
 ## 8. Phase 6: trees
 
@@ -223,17 +255,84 @@ its range lean towards it and settle, and keep their length. Change the
 seed or the preset on the host to grow another tree. Turn on the overlay
 to see the paths, their samples and frames.
 
-**Stale detail:** the scene was saved before the rework renamed the two
-deformers (they were `BranchTurbulenceDeformer` and
-`BranchAttractorDeformer`). The references resolve, and the file still
-carries the old names and one unused value (`meshSmoothingRadius`).
-Saving the scene once in the Editor cleans this up.
+The tree's generator settings still carry `meshSmoothingRadius`, which
+nothing has read since the ring-hull mesher ([Design](Design.md) §16.9);
+the field is kept so that older settings still load.
 
 Some generator settings are rejected: sibling branches that are almost
 parallel cannot be meshed, and the host reports the error instead of
 drawing a bad mesh ([Design](Design.md) §16.9).
 
-## 9. Scenes in other sections
+## 9. Phase 7: geometry on the demo track
+
+### `01_TreeAndMembraneOnTrack`
+
+A tree and a membrane that move with a piece of music: the first scene
+of this section in which the package does what it is for. It is staged
+like the Control Signals Phase 9 scenes, with their kit and their shared
+Timeline (one root named after the scene, with *Stage*, *Playback* and
+*Content*; a `ShowcaseView` that starts the director). Its control graph,
+`01_TreeAndMembraneOnTrack.controlgraph`, is beside the scene.
+
+- *Track Tree*: the tree of `Phase6/01` (Medium preset, 21 branches),
+  with a `PathTurbulenceDeformer`, a `PathBendDeformer` (about the view
+  axis) and a `VertexNormalOffsetDeformer` on the same object, none of
+  them limited to a sphere around it. Each has its own Geometry Control
+  Slots, set to it.
+- *Track Membrane*: the plane of `Phase4/04` (40 × 40, simulated),
+  tilted towards the camera, with `ProceduralMeshParameters` and one
+  Geometry Control Slots. Its child *Impulse Source*, a little in front
+  of the plane, carries the `ImpulseWaveSource` that the kicks trigger.
+- *Readouts*: the section's label above, and under each object a line
+  that says what drives it.
+
+| Signal of the track | Through | Drives | Range |
+| --- | --- | --- | --- |
+| `bass.loudness` | *Value* (normalised), *Remap* | the tree's turbulence, `procgeo.pathTurbulence.amplitude` | 0.05 to 0.4 |
+| `mood.arousal` | *Value* (raw), *Remap* | the tree's bend, `procgeo.pathBend.angle` | −10° to 25° |
+| `drums.hits`, label *snare* | *Punch* (200 ms), *Remap* | the bark, `procgeo.vertexNormalOffset.amplitude` | 0 to 0.04 |
+| `drums.hits`, label *kick* | *Events* | a strike, `procgeo.impulse.trigger` | one impulse of 90 per kick |
+| `mood.arousal` | *Value* (raw), *Remap* | the membrane's stiffness, `procgeo.simulation.stiffness` | 40 to 240 |
+| `structure.sections`, attribute *intensity* | *Glide* (1 bar), *Remap* | the membrane's damping, `procgeo.simulation.damping` | 4 (calm) to 0.5 (intense) |
+
+**Do.** Enter Play Mode. The track plays from 48.24 s, where the drums
+start on the Anubis track: the builder sets the director's initial time
+one second before the first kick that seven more follow within eight
+seconds. Each kick dents the membrane and a ring spreads from the dent;
+the tree sways with the bass, leans with the mood, and its bark
+roughens on snares. In intense sections the membrane rings for longer.
+Scrubbing the Timeline in Edit Mode moves the routed values (the scene
+test does that), not the geometry, which moves only in Play Mode (§1).
+
+**What was measured** (2026-12-16, Anubis, while it was tuned). Over the
+whole track the routes take: turbulence 0.05 to 0.39, bend −5° to 15°,
+bark 0 to 0.04, 152 kicks, stiffness 67 to 185, damping the whole range.
+The membrane's largest displacement from rest (object space, the plane
+being about 2 units wide) was up to 0.18 between 48 s and 75 s and up
+to 0.35 from 120 s, in the intense section; positions stayed finite.
+
+Two ranges differ from the plan's starting values (plan §5.6). The
+host clamps stiffness to 0 to 240 (the *Maximum* preset), so the plan's
+120 to 540, taken from Control Signals P7, sat on the clamp whenever
+arousal was above −0.43, which on Anubis was the whole of 48 s to 78 s;
+40 to 240 goes from the *Gentle* to the *Maximum* preset. At the
+source's default impulse (12) a strike moved the plane by 0.04 at most,
+too little to see; 90 makes the dent and its ring plain.
+
+**Needs:** the demo track (§1). Without it, the builder stops with an
+error that says how to import it. If the imported track lacks a
+signal, the route that needs it is left out and named in the Console when
+the scene is built. **Build:** *Sonosthesia > Reactive Geometry > Phase
+7 > Create Tree And Membrane On Track*
+(`Unity/Assets/Editor/ReactiveGeometryPhase7/ReactiveGeometryPhase7Builder.cs`;
+it is in `Assembly-CSharp-Editor` with the Phase 9 kit, not in
+`Sonosthesia.ReactiveGeometry.Editor` with the other builders, which
+cannot reference that assembly).
+
+The scene is not in the Control Signals showcase, whose catalogue is
+that section's; it is built so that it could be ([Backlog](Backlog.md)).
+
+## 10. Scenes in other sections
 
 Later features of this package have their scenes elsewhere, with
 builders and tests. Paths are under `Unity/Assets/Scenes/`:
@@ -241,14 +340,14 @@ builders and tests. Paths are under `Unity/Assets/Scenes/`:
 | To see | Open | Described in |
 | --- | --- | --- |
 | A Control Signals graph driving a simulated mesh | `ControlSignals/Phase1/XasProceduralMesh.unity` | [Control Signals Demos](../ControlSignals/Demos.md) |
-| An imported model run by the simulation | `ModelImporter/01_ImportedBlob.unity` | `ModelImporter/README.md` in the scenes folder; [Model Importer](../ModelImporter/Overview.md) |
+| An imported model run by the simulation | `ModelImporter/01_ImportedBlob.unity` | [Model Importer Demos](../ModelImporter/Demos.md) |
 | Path deformers driven by a Timeline and a control graph | `ModelImporter/02_ImportedCoral.unity` | as above |
 | Channels: per-vertex values read by a Shader Graph | `ModelImporter/03_ImportedGlow.unity` | as above |
 | Clips played as a pose under the deformers | `ModelImporter/04_ImportedClips.unity` | as above |
 | Regions moved as rigid pieces | `ModelImporter/05_ImportedShell.unity` | as above |
 | Many imported models at once | `ModelImporter/06_ImportedGrove.unity` | as above |
 
-## 10. What no scene shows
+## 11. What no scene shows
 
 Built and tested, with no scene in this section:
 
@@ -257,43 +356,121 @@ Built and tested, with no scene in this section:
 - a path deformer on a tree and on a tube in one scene, which is what
   the single path pipeline made possible;
 - the five tube types other than the torus knot;
-- deformer slots driven by a control graph on generated (not imported)
-  geometry;
 - the performance presets of trees (Small, Large).
 
 These are candidates in the [Backlog](Backlog.md).
 
-## 11. Tests
+## 12. Tests
 
-No test opens these scenes. The package's tests build their own
-geometry in code:
+Two test assemblies open the scenes of §2 (since Phase 7 M6). Each has
+one case per scene, from one table,
+`ReactiveGeometryDemoCatalogue` (`Unity/Assets/Scenes/ReactiveGeometry`,
+in the scenes' own assembly `Sonosthesia.ReactiveGeometry.Demos`, which
+also holds the Phase 1 to 3 controllers). The table gives, per scene,
+its hosts with their vertex and triangle counts, whether it has a panel,
+its action, whether it moves, and whether it needs the demo track (the
+Phase 7 scene: both tests report it as ignored without the track).
+
+| Assembly | Folder | What it checks |
+| --- | --- | --- |
+| `Sonosthesia.ReactiveGeometry.SceneTests` (Edit Mode) | `Unity/Assets/Tests/ReactiveGeometry/EditMode` | The scene opens additively with no missing script and nothing logged; its hosts are those of the table, generated, without error, with the table's counts; every `HostBoundComponent`, `NoiseDeformationSource` and `ImpulseWaveSource` has a host; a scene with a panel has one `UIDocument` with its panel settings and tree, its controller beside it, and every element the controller looks up, of the type it asks for. Also: two snapshots of one scene (below) are equal. `TreeAndMembraneOnTrackTests` (Phase 7 scene, ignored without the track): every route reaches a Geometry Control Slots with a target and no problem, whose target has the route's slot; stepping the director at 1/60 s for 30 s from its initial time strikes the membrane and moves every other routed value (each deformer's override, the membrane's stiffness and damping) |
+| `Sonosthesia.ReactiveGeometry.PlayModeTests` (Play Mode) | `Unity/Assets/Tests/ReactiveGeometry/PlayMode` | The scene plays 30 frames; its controller has bound its panel (`IsBound`); the action of the table runs; 30 more frames (for the Phase 7 scene the action checks that the view started the director, and the test then lets the track play 5 s and checks that it advanced); then one readback per host: every live position is finite, and the largest distance from the rest position is at least 0.001 where the scene moves and at most 0.00001 where it does not. Nothing above a plain message is logged. Each case appends its readings to `Unity/Temp/ReactiveGeometryScenes/playmode.txt` |
+
+Scenes that stay still in Play Mode: the three of Phase 1 (no
+simulation), `Phase3/01` (graph-distance mode turns both fields off; the
+scene shows distance as colour), `Phase4/01` (simulated, but nothing
+drives it) and `Phase4/02` (no simulation, no deformer). On 2026-12-16,
+on the built scenes, the moving scenes showed a largest displacement
+between 0.0078 (`Phase4/04`, after its impulse) and 1.02 (`Phase5/01`);
+the figures change a little from run to run, with the frame times.
+
+Run them as `Unity/AGENTS.md` describes, in the running, windowed
+Editor (they need compute shaders):
+
+```bash
+unity command test run --mode editor --filter Sonosthesia.ReactiveGeometry.SceneTests --filter-type Assembly --json
+unity command test run --mode playmode --async-tests true --filter Sonosthesia.ReactiveGeometry.PlayModeTests --filter-type Assembly --json
+```
+
+On 2026-12-16, after Phase 7 M8, the Edit Mode run took 6 s from the
+command line (17 tests) and the Play Mode run 12 s (16 tests). After
+M11, with the Phase 7 scene and the demo track: 19 Edit Mode tests
+passed and 17 Play Mode tests (19 s); in the Phase 7 case the tree
+moved by 0.71 and the membrane by 0.064 at the readback, after 5 s of
+the track from 49.8 s. A
+scene that is open in the Editor is reported as ignored by the Edit Mode
+test: open another scene first.
+
+**Snapshots.** `SceneSnapshot` (`Unity/Assets/Editor/ReactiveGeometry`,
+assembly `Sonosthesia.ReactiveGeometry.Editor`) writes what a scene holds
+as JSON, one line per visible serialized property, keyed by hierarchy
+path, component type and property path, with references as asset or
+hierarchy paths, plus three lines that are not properties: whether each
+object is active (`#active`), and each component's place on its object
+(`#index`) and whether it is enabled (`#enabled`). Without
+`#index`, a component with no visible property (an `AudioListener`)
+would leave no line, and its loss would go unseen; that happened once
+(below). Menu *Sonosthesia > Reactive Geometry > Snapshots*:
+*Write Before (Saved Scenes)* writes `Unity/Temp/ReactiveGeometryScenes/before/`,
+*Write After (Built Scenes)* writes `after/`, and *Compare Before And
+After* writes the differences to `diff/`. The `before` snapshots are
+of the 16 hand-saved scenes as they are in git before Phase 7 (written
+on 2026-12-16, and again when `#index` was added, the Phase 1 to 3
+ones then from copies of those files). Every difference the builders leave is
+expected:
+
+- URP's camera data, which the Phase 1 to 3 builders add to every
+  camera and two saved scenes lacked (`Phase2/01`, `Phase2/03`);
+- URP's light data, which four saved scenes had (`Phase2/02`,
+  `Phase4/03`, `Phase5/02`, `Phase6/01`) with URP's default values,
+  and the builders do not add;
+- the changes D11 of the Phase 7 plan asked for: `Phase2/02` at
+  frequency 2, the overlay on `Phase4/02`, the noise target renamed
+  *Noise Target Torus*.
+
+The first Phase 1 to 3 builders dropped the `AudioListener` of the
+Phase 1 and 3 cameras and put the Phase 2 controller after its panel;
+the snapshot showed neither until `#index` was added, and the
+builders now keep both as saved. The comparison does not see fields
+that a file lacks (Unity shows a missing field at its default) or keeps
+after a rename: those the files show, and the builders write them as the
+code has them now (`Phase5` and `Phase6` gained `material`,
+`dynamicChannels` and `updateWhenOffscreen` on their hosts; `Phase6`
+lost the old class names of its two deformers). Scene-level settings
+(lighting, ambient, fog) are not in a snapshot; they are byte for byte
+the same in the built files.
+
+The package's own tests build their geometry in code:
 
 | Assembly | What it covers that the scenes rely on |
 | --- | --- |
 | `Sonosthesia.ProcGeo.Tests.EditMode` | Every generator, the simulation, the fields, the deformers, the path pipeline |
 | `Sonosthesia.ProcGeo.Tests.PlayMode` | That a host renders, simulates and deforms in Play Mode |
 
-Run them as `Unity/AGENTS.md` describes, in the running
-Editor. Passing tests mean the components work; they do not mean a
-saved scene still loads with the values it had.
-
-## 12. Keeping this page current
+## 13. Keeping this page current
 
 When a change touches the host, a generator's settings, a field, a
 deformer or the simulation:
 
-1. Open every scene in §2 that uses what changed, enter Play Mode, and
-   do what its section says. Check the Console.
-2. If a scene needs repair, repair and save it, with its `.meta`.
+1. Run the scene tests (§12). Then open every scene in §2 that uses
+   what changed, enter Play Mode, and do what its section says. Check
+   the Console.
+2. If a scene needs repair, change its builder
+   (`Unity/Assets/Editor/ReactiveGeometry/ReactiveGeometryPhaseNBuilder.cs`;
+   for Phase 7, `Unity/Assets/Editor/ReactiveGeometryPhase7/`)
+   and run it again. Its `.meta` keeps the GUID.
 3. If a scene cannot be repaired, or another scene now shows the same
    thing better, mark it **Obsolete** in §2 with the reason and what to
    open instead. Do not delete it without the owner's word.
-4. Add a new scene to §2 and give it a section.
-5. Update the status paragraph at the top: the date, and what was
-   checked and how.
+4. Add a new scene to §2 and give it a section, write it with a
+   builder, and add it to `ReactiveGeometryDemoCatalogue` so that the
+   scene tests cover it.
+5. Update the status paragraph at the top and the "Last checked"
+   column: the date, and what was checked and how.
 
 A serialized field that is renamed needs `[FormerlySerializedAs]`, and a
 class that moves between assemblies or namespaces needs `[MovedFrom]`,
 or the scenes lose their values without an error. The generator settings
-classes already rely on `[MovedFrom]`: the scenes were saved when those
-classes were in the core assembly.
+classes carry `[MovedFrom]` from the time they were in the core
+assembly; the built scenes name the generators' assembly, but other
+scenes and assets saved before may still rely on it.

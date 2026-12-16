@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &509124171
+--- !u!1 &743689703
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,13 +127,13 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 509124178}
-  - component: {fileID: 509124177}
-  - component: {fileID: 509124176}
-  - component: {fileID: 509124175}
-  - component: {fileID: 509124174}
-  - component: {fileID: 509124173}
-  - component: {fileID: 509124172}
+  - component: {fileID: 743689710}
+  - component: {fileID: 743689709}
+  - component: {fileID: 743689708}
+  - component: {fileID: 743689707}
+  - component: {fileID: 743689706}
+  - component: {fileID: 743689705}
+  - component: {fileID: 743689704}
   m_Layer: 0
   m_Name: Phase 5 Knot
   m_TagString: Untagged
@@ -141,19 +141,19 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &509124172
+--- !u!114 &743689704
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509124171}
+  m_GameObject: {fileID: 743689703}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e54de9d14534a3e44878c6827785a1ce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.VertexNormalOffsetDeformer
-  target: {fileID: 509124175}
+  target: {fileID: 743689707}
   spatialSource:
     enabled: 0
     localCenter: {x: 0, y: 0, z: 0}
@@ -168,19 +168,19 @@ MonoBehaviour:
   spatialFrequency: 0.15
   speed: 1
   phase: 1.5707964
---- !u!114 &509124173
+--- !u!114 &743689705
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509124171}
+  m_GameObject: {fileID: 743689703}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e9bef17a26b099d4c941765f83634020, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.DynamicPathWaveDeformer
-  target: {fileID: 509124175}
+  target: {fileID: 743689707}
   spatialSource:
     enabled: 0
     localCenter: {x: 0, y: 0, z: 0}
@@ -196,19 +196,19 @@ MonoBehaviour:
   spatialFrequency: 2
   speed: 1
   phase: 0
---- !u!114 &509124174
+--- !u!114 &743689706
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509124171}
+  m_GameObject: {fileID: 743689703}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e03644bec5f42a547b5bb0aeadb9350b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.PathBendDeformer
-  target: {fileID: 509124175}
+  target: {fileID: 743689707}
   spatialSource:
     enabled: 0
     localCenter: {x: 0, y: 0, z: 0}
@@ -225,22 +225,24 @@ MonoBehaviour:
   angle: 30
   falloffStart: 0
   falloffEnd: 1
---- !u!114 &509124175
+--- !u!114 &743689707
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509124171}
+  m_GameObject: {fileID: 743689703}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
   generator:
-    rid: 8227577520325132384
+    rid: 8227577700975116407
   autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
+  material: {fileID: 0}
+  dynamicChannels: []
   simulationEnabled: 1
   simulationParameters:
     fixedDeltaTime: 0.016666668
@@ -267,11 +269,12 @@ MonoBehaviour:
     directionalWeight: 1
   pathDeformationEnabled: 1
   drawRestPaths: 0
+  updateWhenOffscreen: 1
   references:
     version: 2
     RefIds:
-    - rid: 8227577520325132384
-      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Runtime}
+    - rid: 8227577700975116407
+      type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
       data:
         type: 11
         settings:
@@ -290,13 +293,13 @@ MonoBehaviour:
           knotQ: 3
           curveLength: 4
           lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!23 &509124176
+--- !u!23 &743689708
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509124171}
+  m_GameObject: {fileID: 743689703}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -339,21 +342,21 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &509124177
+--- !u!33 &743689709
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509124171}
+  m_GameObject: {fileID: 743689703}
   m_Mesh: {fileID: 0}
---- !u!4 &509124178
+--- !u!4 &743689710
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509124171}
+  m_GameObject: {fileID: 743689703}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -362,7 +365,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &636330266
+--- !u!1 &879755168
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -370,8 +373,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 636330268}
-  - component: {fileID: 636330267}
+  - component: {fileID: 879755170}
+  - component: {fileID: 879755169}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -379,13 +382,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &636330267
+--- !u!108 &879755169
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 636330266}
+  m_GameObject: {fileID: 879755168}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -444,13 +447,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &636330268
+--- !u!4 &879755170
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 636330266}
+  m_GameObject: {fileID: 879755168}
   serializedVersion: 2
   m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -459,7 +462,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1904278734
+--- !u!1 &1482385340
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -467,9 +470,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1904278737}
-  - component: {fileID: 1904278736}
-  - component: {fileID: 1904278735}
+  - component: {fileID: 1482385343}
+  - component: {fileID: 1482385342}
+  - component: {fileID: 1482385341}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -477,21 +480,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &1904278735
+--- !u!81 &1482385341
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1904278734}
+  m_GameObject: {fileID: 1482385340}
   m_Enabled: 1
---- !u!20 &1904278736
+--- !u!20 &1482385342
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1904278734}
+  m_GameObject: {fileID: 1482385340}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 1
@@ -536,13 +539,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &1904278737
+--- !u!4 &1482385343
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1904278734}
+  m_GameObject: {fileID: 1482385340}
   serializedVersion: 2
   m_LocalRotation: {x: 0.173503, y: 0, z: 0, w: 0.98483336}
   m_LocalPosition: {x: 0, y: 2, z: -5.5}
@@ -555,6 +558,6 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1904278737}
-  - {fileID: 636330268}
-  - {fileID: 509124178}
+  - {fileID: 1482385343}
+  - {fileID: 879755170}
+  - {fileID: 743689710}

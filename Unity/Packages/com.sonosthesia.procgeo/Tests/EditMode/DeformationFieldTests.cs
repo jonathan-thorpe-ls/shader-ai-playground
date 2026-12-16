@@ -78,6 +78,31 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(second.All(value => value == Vector3.zero), Is.True);
         }
 
+        /// <summary>
+        /// An impulse and a wave field on one pool, as <c>ImpulseWaveSource</c> makes them: the
+        /// impulse still acts. With the upload made at once, the wave field uploaded the events
+        /// again after the impulse field had consumed its impulse, and the impulse dispatch read
+        /// that upload (Phase 7 M6, found by the Phase4/04 scene test).
+        /// </summary>
+        [Test]
+        public void ImpulseField_ActsWhenAWaveFieldSharesItsPool()
+        {
+            using GeometryTestContext context = GeometryTestContext.Build(2);
+            using DeformationEventPool pool = new(4);
+            using FieldAccumulator fields = new(
+                context.Resource,
+                new IGeometryField[] { new ImpulseDeformationField(pool), new RadialWaveDeformationField(pool) });
+            pool.AddImpulse(Vector3.zero, 0f, 3f, 2f, DeformationDirectionMode.RestNormal);
+
+            fields.Record(new FieldParameters { simulationTime = 0f });
+            Vector3[] first = context.Read<Vector3>(context.Resource.Live.Simulation.ExternalForces);
+            fields.Record(new FieldParameters { simulationTime = 0.01f });
+            Vector3[] second = context.Read<Vector3>(context.Resource.Live.Simulation.ExternalForces);
+
+            Assert.That(first.Max(value => value.magnitude), Is.GreaterThan(0f), "the impulse acts");
+            Assert.That(second.All(value => value == Vector3.zero), Is.True, "once");
+        }
+
         [Test]
         public void WaveField_ExpiresAtDeterministicDuration()
         {

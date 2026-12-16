@@ -1,5 +1,6 @@
 using Sonosthesia.ModelImporter;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.ProcGeo.Signals;
 using Sonosthesia.ReactiveGeometry.TestScenes;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
@@ -132,10 +133,10 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             Set(switcher, ("interval", 3f), ("fade", 1f));
 
             ControlSignalTarget target = Target("Clip Control Target", graph,
-                new ControlRoute(SpeedOutput, playedPlayer, "procgeo.clip.speed"),
-                new ControlRoute(RippleOutput, ripple, "procgeo.pathWave.amplitude"),
-                new ControlRoute(TimeOutput, scrubbedPlayer, "procgeo.clip.time"),
-                new ControlRoute(WeightOutput, scrubbedPlayer, "procgeo.clip.weight"));
+                new ControlRoute(SpeedOutput, GeometryControlSlots.For(playedPlayer), "procgeo.clip.speed"),
+                new ControlRoute(RippleOutput, GeometryControlSlots.For(ripple), "procgeo.pathWave.amplitude"),
+                new ControlRoute(TimeOutput, GeometryControlSlots.For(scrubbedPlayer), "procgeo.clip.time"),
+                new ControlRoute(WeightOutput, GeometryControlSlots.For(scrubbedPlayer), "procgeo.clip.weight"));
             Director("Timeline", timeline, target);
 
             Save(scene, ScenePath);

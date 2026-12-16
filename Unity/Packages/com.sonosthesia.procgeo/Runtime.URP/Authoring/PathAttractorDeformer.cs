@@ -1,4 +1,3 @@
-using Sonosthesia.Signals;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo
@@ -24,14 +23,14 @@ namespace Sonosthesia.ProcGeo
         }
 
         private const int StrengthSlot = 0, PowerSlot = 1, TargetSlot = 2;
-        private static readonly ControlSlotDefinition[] Slots =
+        private static readonly GeometryParameter[] ParameterList =
         {
-            FloatSlot("pathAttractor", "strength"),
-            FloatSlot("pathAttractor", "power"),
-            Vector3Slot("pathAttractor", "target"),
+            FloatParameter("pathAttractor", "strength"),
+            FloatParameter("pathAttractor", "power"),
+            Vector3Parameter("pathAttractor", "target"),
         };
 
-        protected override ControlSlotDefinition[] ControlSlots => Slots;
+        protected override GeometryParameter[] ParameterTable => ParameterList;
 
         protected override PathDeformerOperation Operation => _operation;
 

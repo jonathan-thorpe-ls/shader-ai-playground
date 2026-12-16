@@ -6,7 +6,6 @@ using NUnit.Framework;
 using Sonosthesia.ModelImporter.Editor;
 using Sonosthesia.ModelImporter.Format;
 using Sonosthesia.ProcGeo;
-using Sonosthesia.Signals;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -462,8 +461,8 @@ namespace Sonosthesia.ModelImporter.Tests
             RegionActivityChannelEffect glow = hostObject.AddComponent<RegionActivityChannelEffect>();
             glow.Channel = "Glow";
             host.RefreshDeformers();
-            Assert.That(motion.TryGetControlSlot(
-                ControlSignalId.FromString("procgeo.regionMotion.position"), out int position, out _), Is.True);
+            int position = motion.IndexOf("procgeo.regionMotion.position");
+            Assert.That(position, Is.Not.Negative);
 
             for (int i = 0; i < 4; i++)
             {
@@ -473,7 +472,7 @@ namespace Sonosthesia.ModelImporter.Tests
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 16; i++)
             {
-                motion.Write(position, i / 16f);
+                motion.SetFloat(position, i / 16f);
                 host.StepRegionDeformation(Frame);
                 host.StepChannels(Frame);
             }

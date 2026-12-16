@@ -64,7 +64,7 @@ namespace Sonosthesia.ProcGeo
 
             // Per undirected edge: low 16 bits count triangles, the next 16 count
             // traversals from the lower to the higher vertex index.
-            Dictionary<ulong, int> edges = new(triangles.Count * 3 / 2 + 1);
+            Dictionary<ulong, int> edges = new(triangles.Count * 3 / 2 + 1, EdgeKeyComparer.Instance);
             bool[] used = new bool[vertexCount];
             int degenerate = 0;
             int firstDegenerate = -1;

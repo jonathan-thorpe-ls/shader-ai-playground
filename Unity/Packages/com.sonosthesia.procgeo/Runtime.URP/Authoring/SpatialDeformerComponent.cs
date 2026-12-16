@@ -1,5 +1,5 @@
 using System;
-using Sonosthesia.Signals;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -9,16 +9,17 @@ namespace Sonosthesia.ProcGeo
     /// Base for components that act on a host: deformers and channel effects. A component
     /// registers with an <see cref="IPathDeformerHost"/> (the geometry host) while enabled.
     /// <para>
-    /// Each component declares a table of control slots (<c>procgeo.&lt;component&gt;.&lt;parameter&gt;</c>)
-    /// so Control Signals routes can drive it. A written value overrides the serialized one
-    /// until <see cref="ClearControlOverrides"/> or until the component is disabled; it never
-    /// changes serialized data, so edit-mode previews leave the scene untouched.
+    /// Each component declares a table of parameters (<c>procgeo.&lt;component&gt;.&lt;parameter&gt;</c>,
+    /// <see cref="IGeometryParameterTarget"/>) that can be driven from outside, for example by a
+    /// control graph through the bridge package <c>com.sonosthesia.procgeo.signals</c>. A set
+    /// value overrides the serialized one until <see cref="ClearOverrides"/> or until the
+    /// component is disabled; it never changes serialized data, so edit-mode previews leave the
+    /// scene untouched.
     /// </para>
     /// </summary>
-    public abstract class HostBoundComponent : MonoBehaviour,
-        IControlSlotTarget, IControlSlotWriter<float>, IControlSlotWriter<Vector3>
+    public abstract class HostBoundComponent : MonoBehaviour, IGeometryParameterTarget
     {
-        private static readonly ControlSlotDefinition[] NoSlots = Array.Empty<ControlSlotDefinition>();
+        private static readonly GeometryParameter[] NoParameters = Array.Empty<GeometryParameter>();
 
         [SerializeField, Tooltip("Renderer implementing IPathDeformerHost. Defaults to the nearest parent.")]
         private MonoBehaviour target;
@@ -44,63 +45,82 @@ namespace Sonosthesia.ProcGeo
         protected virtual void OnDisable()
         {
             Unregister();
-            ClearControlOverrides();
+            ClearOverrides();
         }
 
-        /// <summary>Controllable parameters; the index in this table is the slot handle.</summary>
-        protected virtual ControlSlotDefinition[] ControlSlots => NoSlots;
+        /// <summary>Controllable parameters; the index in this table is the parameter's index.</summary>
+        protected virtual GeometryParameter[] ParameterTable => NoParameters;
 
-        /// <summary>The control slots this deformer exposes, in handle order.</summary>
-        public System.Collections.Generic.IReadOnlyList<ControlSlotDefinition> ControlSlotDefinitions => ControlSlots;
+        /// <summary>The parameters this component exposes, in index order.</summary>
+        public IReadOnlyList<GeometryParameter> Parameters => ParameterTable;
 
-        protected static ControlSlotDefinition FloatSlot(string deformer, string parameter) =>
-            new($"procgeo.{deformer}.{parameter}", ControlSlotInfo.Continuous<float>());
+        protected static GeometryParameter FloatParameter(string component, string parameter) =>
+            new($"procgeo.{component}.{parameter}", GeometryParameterKind.Float);
 
-        protected static ControlSlotDefinition Vector3Slot(string deformer, string parameter) =>
-            new($"procgeo.{deformer}.{parameter}", ControlSlotInfo.Continuous<Vector3>());
+        protected static GeometryParameter Vector3Parameter(string component, string parameter) =>
+            new($"procgeo.{component}.{parameter}", GeometryParameterKind.Vector3);
 
-        public bool TryGetControlSlot(ControlSignalId id, out int handle, out ControlSlotInfo info) =>
-            ControlSlotDefinition.TryFind(ControlSlots, id, out handle, out info);
-
-        public void Write(int handle, in float value)
+        public void SetFloat(int index, float value)
         {
+            CheckKind(index, GeometryParameterKind.Float);
             if (!IsFinite(value)) return;
-            SetOverride(handle, ControlValueTypes.IdOf<float>(), new Vector3(value, 0f, 0f));
+            SetOverride(index, new Vector3(value, 0f, 0f));
         }
 
-        public void Write(int handle, in Vector3 value)
+        public void SetVector3(int index, Vector3 value)
         {
+            CheckKind(index, GeometryParameterKind.Vector3);
             if (!IsFinite(value.x) || !IsFinite(value.y) || !IsFinite(value.z)) return;
-            SetOverride(handle, ControlValueTypes.IdOf<Vector3>(), value);
+            SetOverride(index, value);
         }
+
+        /// <summary>These components take no event: always throws.</summary>
+        public void RaiseEvent(int index, float timeOffset, float payload) =>
+            CheckKind(index, GeometryParameterKind.Event);
 
         /// <summary>Returns every controlled parameter to its serialized value.</summary>
-        public void ClearControlOverrides()
+        public void ClearOverrides()
         {
             if (_overridden != null)
                 Array.Clear(_overridden, 0, _overridden.Length);
         }
 
-        /// <summary>The control override for <paramref name="handle"/>, or the serialized value.</summary>
-        protected float Controlled(int handle, float authored) =>
-            _overridden != null && _overridden[handle] ? _overrides[handle].x : authored;
-
-        protected Vector3 Controlled(int handle, Vector3 authored) =>
-            _overridden != null && _overridden[handle] ? _overrides[handle] : authored;
-
-        private void SetOverride(int handle, int valueType, Vector3 value)
+        /// <summary>
+        /// The value held for parameter <paramref name="index"/> since the last
+        /// <see cref="ClearOverrides"/>, if any (a float parameter's value is in x). For tests and
+        /// Inspectors: the components read their parameters through <c>Controlled</c>.
+        /// </summary>
+        public bool TryGetOverride(int index, out Vector3 value)
         {
-            ControlSlotDefinition[] slots = ControlSlots;
-            if ((uint)handle >= (uint)slots.Length || slots[handle].Info.ValueType != valueType)
-                throw new ArgumentOutOfRangeException(nameof(handle),
-                    $"{GetType().Name} has no {ControlValueTypes.NameOf(valueType)} control slot {handle}.");
+            bool held = _overridden != null && (uint)index < (uint)_overridden.Length && _overridden[index];
+            value = held ? _overrides[index] : default;
+            return held;
+        }
+
+        /// <summary>The override for parameter <paramref name="index"/>, or the serialized value.</summary>
+        protected float Controlled(int index, float authored) =>
+            _overridden != null && _overridden[index] ? _overrides[index].x : authored;
+
+        protected Vector3 Controlled(int index, Vector3 authored) =>
+            _overridden != null && _overridden[index] ? _overrides[index] : authored;
+
+        private void CheckKind(int index, GeometryParameterKind kind)
+        {
+            GeometryParameter[] parameters = ParameterTable;
+            if ((uint)index >= (uint)parameters.Length || parameters[index].Kind != kind)
+                throw GeometryParameterTargetExtensions.NoSuchParameter(this, index, kind);
+        }
+
+        private void SetOverride(int index, Vector3 value)
+        {
             if (_overrides == null)
             {
-                _overrides = new Vector3[slots.Length];
-                _overridden = new bool[slots.Length];
+                int count = ParameterTable.Length;
+                _overrides = new Vector3[count];
+                _overridden = new bool[count];
             }
-            _overrides[handle] = value;
-            _overridden[handle] = true;
+            _overrides[index] = value;
+            _overridden[index] = true;
         }
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);

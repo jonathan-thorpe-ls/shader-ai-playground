@@ -1,4 +1,3 @@
-using Sonosthesia.Signals;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo
@@ -42,14 +41,14 @@ namespace Sonosthesia.ProcGeo
         private string _problem;
 
         private const int TimeSlot = 0, WeightSlot = 1, SpeedSlot = 2;
-        private static readonly ControlSlotDefinition[] Slots =
+        private static readonly GeometryParameter[] ParameterList =
         {
-            FloatSlot("clip", "time"),
-            FloatSlot("clip", "weight"),
-            FloatSlot("clip", "speed"),
+            FloatParameter("clip", "time"),
+            FloatParameter("clip", "weight"),
+            FloatParameter("clip", "speed"),
         };
 
-        protected override ControlSlotDefinition[] ControlSlots => Slots;
+        protected override GeometryParameter[] ParameterTable => ParameterList;
 
         public bool Enabled => isActiveAndEnabled;
 

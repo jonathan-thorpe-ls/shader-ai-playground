@@ -1,0 +1,29 @@
+{
+  "name": "Sonosthesia.ReactiveGeometry.SceneTests",
+  "rootNamespace": "Sonosthesia.ProcGeo.SceneTests",
+  "references": [
+    "Sonosthesia.ProcGeo.Runtime",
+    "Sonosthesia.ProcGeo.Generators",
+    "Sonosthesia.ProcGeo.Runtime.URP",
+    "Sonosthesia.ReactiveGeometry.Demos",
+    "Sonosthesia.ReactiveGeometry.Editor",
+    "Sonosthesia.Signals.Runtime",
+    "Sonosthesia.ProcGeo.Signals"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

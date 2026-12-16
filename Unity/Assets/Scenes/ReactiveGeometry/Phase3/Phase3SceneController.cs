@@ -47,6 +47,9 @@ namespace Sonosthesia.ProcGeo
         private Button _pauseButton;
         private bool _paused;
         private bool _bound;
+
+        /// <summary>True once the panel's elements were found and wired (in Play Mode, from Start).</summary>
+        public bool IsBound => _bound;
         private float _nextDiagnosticsTime;
         private VisualElement _root;
         private DebugView _debugView = DebugView.GraphDistance;

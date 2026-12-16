@@ -1,4 +1,3 @@
-using Sonosthesia.Signals;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo
@@ -21,15 +20,15 @@ namespace Sonosthesia.ProcGeo
         }
 
         private const int AmplitudeSlot = 0, FrequencySlot = 1, SpeedSlot = 2, PhaseSlot = 3;
-        private static readonly ControlSlotDefinition[] Slots =
+        private static readonly GeometryParameter[] ParameterList =
         {
-            FloatSlot("vertexNormalOffset", "amplitude"),
-            FloatSlot("vertexNormalOffset", "frequency"),
-            FloatSlot("vertexNormalOffset", "speed"),
-            FloatSlot("vertexNormalOffset", "phase"),
+            FloatParameter("vertexNormalOffset", "amplitude"),
+            FloatParameter("vertexNormalOffset", "frequency"),
+            FloatParameter("vertexNormalOffset", "speed"),
+            FloatParameter("vertexNormalOffset", "phase"),
         };
 
-        protected override ControlSlotDefinition[] ControlSlots => Slots;
+        protected override GeometryParameter[] ParameterTable => ParameterList;
 
         protected override VertexDeformerOperation Operation => _operation;
 

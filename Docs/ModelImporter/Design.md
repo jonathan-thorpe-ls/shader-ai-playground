@@ -186,11 +186,9 @@ flowchart TB
 | `Sonosthesia.ModelImporter.Tests.EditMode` | Tests and the fixture models (`Fixtures/*.rglb`) | |
 
 The package depends on `com.sonosthesia.procgeo` and on nothing else of
-ours. Its test assembly also references `Sonosthesia.Signals.Runtime`,
-because two test files route values to control slots;
-[Reactive Geometry phase 7](../ReactiveGeometry/Phase7-ReliabilityAndMusic.md)
-plans to remove that reference when the slots move to a bridge package
-(§14).
+ours, and so does its test assembly: since [Reactive Geometry phase 7](../ReactiveGeometry/Done/Phase7-ReliabilityAndMusic.md)
+(2026-12-16) the tests set the components' controllable parameters
+directly and no longer reference `Sonosthesia.Signals.Runtime` (§14).
 
 Because the generators were split out of the ProcGeo core before any
 importer code was written, the importer never sees a generator type:
@@ -1292,7 +1290,7 @@ the model takes. Budgets cover the update, not the draw.
 ## 14. Control slots
 
 Everything an imported model does at run time is driven through
-[Control Signals](../ControlSignals/Overview.md) slots on the
+[Control Signals](../ControlSignals/Overview.md) slots made from the
 framework's components. The slots this section's features added:
 
 | Component | Slots |
@@ -1309,13 +1307,13 @@ geometry. The full table is in the Control Signals
 [Manual](../ControlSignals/Manual.md) §7, and every new slot gets a row
 there.
 
-[Reactive Geometry phase 7](../ReactiveGeometry/Phase7-ReliabilityAndMusic.md)
-(in progress) moves the slot adapters from `com.sonosthesia.procgeo`
-into a bridge package, `com.sonosthesia.procgeo.signals`, keeping the
-slot names. When that lands, the model importer builders are rerun so
-their routes name the adapters, and the importer's test assembly drops
-its reference to the signals runtime. Until then the slots are on the
-components themselves.
+Since [Reactive Geometry phase 7](../ReactiveGeometry/Done/Phase7-ReliabilityAndMusic.md)
+(2026-12-16) the components carry no slots: each lists its controllable
+parameters, and a `GeometryControlSlots` component from the bridge
+package `com.sonosthesia.procgeo.signals` turns them into slots of the
+same names. The builders add one per routed component
+(`GeometryControlSlots.For`) and route to it; scenes 2 to 5 were rebuilt
+that day ([Demos](Demos.md) §2).
 
 ## 15. Testing
 

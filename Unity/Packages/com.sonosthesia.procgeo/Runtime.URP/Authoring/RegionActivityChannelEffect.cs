@@ -1,4 +1,3 @@
-using Sonosthesia.Signals;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo
@@ -30,12 +29,12 @@ namespace Sonosthesia.ProcGeo
         }
 
         private const int GainSlot = 0;
-        private static readonly ControlSlotDefinition[] Slots =
+        private static readonly GeometryParameter[] ParameterList =
         {
-            FloatSlot("channelRegion", "gain"),
+            FloatParameter("channelRegion", "gain"),
         };
 
-        protected override ControlSlotDefinition[] ControlSlots => Slots;
+        protected override GeometryParameter[] ParameterTable => ParameterList;
         protected override ChannelEffectOperation Operation => _operation;
 
         protected override void Configure(in ChannelEffectContext context)

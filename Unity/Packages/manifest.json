@@ -65,6 +65,7 @@
   "testables": [
     "com.sonosthesia.modelimporter",
     "com.sonosthesia.procgeo",
+    "com.sonosthesia.procgeo.signals",
     "com.sonosthesia.signals",
     "com.sonosthesia.signals.timeline",
     "com.sonosthesia.signals.xas",

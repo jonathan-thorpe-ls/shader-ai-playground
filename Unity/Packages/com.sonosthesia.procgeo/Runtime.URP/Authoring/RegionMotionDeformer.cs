@@ -1,4 +1,3 @@
-using Sonosthesia.Signals;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -144,20 +143,20 @@ namespace Sonosthesia.ProcGeo
 
         private const int AmountSlot = 0, PositionSlot = 1, WidthSlot = 2, SpeedSlot = 3,
             LiftSlot = 4, SpinSlot = 5, TumbleSlot = 6, ScaleSlot = 7, DriftSlot = 8;
-        private static readonly ControlSlotDefinition[] Slots =
+        private static readonly GeometryParameter[] ParameterList =
         {
-            FloatSlot("regionMotion", "amount"),
-            FloatSlot("regionMotion", "position"),
-            FloatSlot("regionMotion", "width"),
-            FloatSlot("regionMotion", "speed"),
-            FloatSlot("regionMotion", "lift"),
-            FloatSlot("regionMotion", "spin"),
-            FloatSlot("regionMotion", "tumble"),
-            FloatSlot("regionMotion", "scale"),
-            Vector3Slot("regionMotion", "drift"),
+            FloatParameter("regionMotion", "amount"),
+            FloatParameter("regionMotion", "position"),
+            FloatParameter("regionMotion", "width"),
+            FloatParameter("regionMotion", "speed"),
+            FloatParameter("regionMotion", "lift"),
+            FloatParameter("regionMotion", "spin"),
+            FloatParameter("regionMotion", "tumble"),
+            FloatParameter("regionMotion", "scale"),
+            Vector3Parameter("regionMotion", "drift"),
         };
 
-        protected override ControlSlotDefinition[] ControlSlots => Slots;
+        protected override GeometryParameter[] ParameterTable => ParameterList;
 
         public void Record(CommandBuffer command, in RegionDeformerContext context)
         {

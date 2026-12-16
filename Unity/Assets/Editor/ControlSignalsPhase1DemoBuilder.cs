@@ -1,4 +1,5 @@
 using Sonosthesia.ProcGeo;
+using Sonosthesia.ProcGeo.Signals;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Xas;
@@ -81,8 +82,9 @@ namespace Sonosthesia.Editor
             renderer.SetGeneratorSettings(new IcosphereGeneratorSettings());
             ImpulseWaveSource impulse = geometry.AddComponent<ImpulseWaveSource>();
             impulse.Configure(renderer);
-            ProceduralMeshControlSlots slots = geometry.AddComponent<ProceduralMeshControlSlots>();
-            slots.Configure(renderer, impulse);
+            ProceduralMeshParameters parameters = geometry.AddComponent<ProceduralMeshParameters>();
+            parameters.Configure(renderer, impulse);
+            GeometryControlSlots slots = GeometryControlSlots.AddFor(parameters);
             GeometryFieldSettings fieldSettings = renderer.FieldSettings;
             fieldSettings.fieldsEnabled = true;
             fieldSettings.pulseEnabled = true;

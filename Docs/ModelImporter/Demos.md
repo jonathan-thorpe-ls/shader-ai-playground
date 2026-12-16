@@ -55,11 +55,11 @@ first check in the [Backlog](Backlog.md).
   which the Reactive Geometry scenes share.
 - **Rebuilding a model with a scene open** regenerates the hosts that
   use it, in Edit Mode, with no manual step.
-- **After Reactive Geometry phase 7** moves the control slots into a
-  bridge package, builders 2 to 5 must be rerun so that their routes
-  name the slot adapters
-  ([Reactive Geometry phase 7](../ReactiveGeometry/Phase7-ReliabilityAndMusic.md)
-  §2.1). Until then the routes name the components.
+- **Routes name a Geometry Control Slots** beside each driven component
+  (package `com.sonosthesia.procgeo.signals`), not the component itself.
+  Builders 2 to 5 were changed and rerun for this by
+  [Reactive Geometry phase 7](../ReactiveGeometry/Done/Phase7-ReliabilityAndMusic.md)
+  (M10, 2026-12-16).
 
 ## 2. All scenes
 
@@ -70,10 +70,10 @@ instead).
 | Scene | Shows | Builder (menu **Sonosthesia > Model Importer**) | Status | Last checked |
 | --- | --- | --- | --- | --- |
 | `01_ImportedBlob` | A welded model with imported mass and weights under the neighbour simulation; its attributes as colour | *Create Imported Blob Demo* (`ModelImporterDemoBuilder.cs`) | Current | Played by hand 2026-12-08 (6000.6) |
-| `02_ImportedCoral` | Bone chains as paths; path deformers driven by a Timeline through a control graph | *Create Imported Coral Demo* (`ModelImporterPathDemoBuilder.cs`) | Current | Played by hand 2026-12-08, with an edge-length measurement at the extremes of the sway |
-| `03_ImportedGlow` | Static and dynamic channels read by a Shader Graph; glow driven by an audio analysis | *Create Imported Glow Demo*, *Create Channel Glow Shader Graph* (`ModelImporterGlowDemoBuilder.cs`) | Current | Played by hand 2026-12-08; the dynamic stream read back |
-| `04_ImportedClips` | Blender actions played as a pose, scrubbed, weighted, cross-faded, with a deformer on top | *Create Imported Clips Demo* (`ModelImporterClipDemoBuilder.cs`) | Current | Played by hand 2026-12-08 |
-| `05_ImportedShell` | Regions moved as rigid pieces; a band and a front over a per-region order; activity as glow | *Create Imported Shell Demo*, *Create Shell Plates Shader Graph* (`ModelImporterRegionDemoBuilder.cs`) | Current | Played by hand 2026-12-08 |
+| `02_ImportedCoral` | Bone chains as paths; path deformers driven by a Timeline through a control graph | *Create Imported Coral Demo* (`ModelImporterPathDemoBuilder.cs`) | Current | Played by hand 2026-12-08, with an edge-length measurement at the extremes of the sway. Rebuilt 2026-12-16 (Reactive Geometry phase 7 M10): every route reaches a Geometry Control Slots with no problem; not played since |
+| `03_ImportedGlow` | Static and dynamic channels read by a Shader Graph; glow driven by an audio analysis | *Create Imported Glow Demo*, *Create Channel Glow Shader Graph* (`ModelImporterGlowDemoBuilder.cs`) | Current | Played by hand 2026-12-08; the dynamic stream read back. Rebuilt 2026-12-16 (Reactive Geometry phase 7 M10): every route reaches a Geometry Control Slots with no problem; not played since |
+| `04_ImportedClips` | Blender actions played as a pose, scrubbed, weighted, cross-faded, with a deformer on top | *Create Imported Clips Demo* (`ModelImporterClipDemoBuilder.cs`) | Current | Played by hand 2026-12-08. Rebuilt 2026-12-16 (Reactive Geometry phase 7 M10): every route reaches a Geometry Control Slots with no problem; not played since |
+| `05_ImportedShell` | Regions moved as rigid pieces; a band and a front over a per-region order; activity as glow | *Create Imported Shell Demo*, *Create Shell Plates Shader Graph* (`ModelImporterRegionDemoBuilder.cs`) | Current | Played by hand 2026-12-08. Rebuilt 2026-12-16 (Reactive Geometry phase 7 M10): every route reaches a Geometry Control Slots with no problem; not played since |
 | `06_ImportedGrove` | What an update costs; skinned normals; skipping what is out of view | *Create Imported Grove Demo* (`ModelImporterPerformanceDemoBuilder.cs`) | Current | Played by hand 2026-12-08; frame time averaged over 400 frames |
 
 **Where to start:** `03_ImportedGlow` shows the most in one place (a

@@ -1,6 +1,7 @@
 using Sonosthesia.Editor;
 using Sonosthesia.ModelImporter;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.ProcGeo.Signals;
 using Sonosthesia.ReactiveGeometry.TestScenes;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
@@ -242,10 +243,10 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             coralObject.AddComponent<ImportedModelDemoController>();
 
             ControlSignalTarget target = Target("Glow Control Target", graph,
-                new ControlRoute(BendOutput, bend, "procgeo.pathBend.angle"),
-                new ControlRoute(WaveOutput, wave, "procgeo.pathWave.amplitude"),
-                new ControlRoute(PulseOutput, pulse, "procgeo.channelBand.amplitude"),
-                new ControlRoute(TipsOutput, tips, "procgeo.channelBand.amplitude"));
+                new ControlRoute(BendOutput, GeometryControlSlots.For(bend), "procgeo.pathBend.angle"),
+                new ControlRoute(WaveOutput, GeometryControlSlots.For(wave), "procgeo.pathWave.amplitude"),
+                new ControlRoute(PulseOutput, GeometryControlSlots.For(pulse), "procgeo.channelBand.amplitude"),
+                new ControlRoute(TipsOutput, GeometryControlSlots.For(tips), "procgeo.channelBand.amplitude"));
             Director("Timeline", timeline, target);
 
             Save(scene, ScenePath);

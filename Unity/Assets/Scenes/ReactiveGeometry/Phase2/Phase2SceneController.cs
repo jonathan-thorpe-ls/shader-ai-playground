@@ -38,6 +38,9 @@ namespace Sonosthesia.ProcGeo
         private bool _paused;
         private bool _bound;
 
+        /// <summary>True once the panel's elements were found and wired (in Play Mode, from Start).</summary>
+        public bool IsBound => _bound;
+
         public enum Preset
         {
             Gentle,

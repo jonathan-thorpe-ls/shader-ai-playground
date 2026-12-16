@@ -14,7 +14,7 @@ namespace Sonosthesia.ModelImporter.Tests
 {
     /// <summary>
     /// M6: the skinned-normals mode on imported models, and what an update of each demo
-    /// model costs. Budgets are in Docs/ModelImporter/Phase1.md, the M6 log entry.
+    /// model costs. Budgets are in Docs/ModelImporter/Design.md, section 13.5.
     /// </summary>
     public sealed class ImportedPerformanceTests
     {

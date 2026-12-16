@@ -791,7 +791,7 @@ costs nothing more per frame.
 | Transform Height Control Slot | `height` | Float, clamped to min..max; the bottom stays on the ground |
 | URP Lit Color Control Slot | `material.color` | Color |
 | Hybrid Control Consumer | `hybrid.position2`, `hybrid.position3` | Vector2, Vector3 |
-| Procedural Mesh Control Slots | `procgeo.field.pulseAmplitude`, `procgeo.field.directionalStrength`, `procgeo.simulation.stiffness`, `procgeo.simulation.damping` | Float |
+| Procedural Mesh Parameters (through Geometry Control Slots) | `procgeo.field.pulseAmplitude`, `procgeo.field.directionalStrength`, `procgeo.simulation.stiffness`, `procgeo.simulation.damping` | Float |
 | | `procgeo.impulse.trigger` | Float **event**; a payload > 0 fires an impulse |
 | Path Offset Deformer | `procgeo.pathOffset.offset` | Vector3, host local space |
 | Path Bend Deformer | `procgeo.pathBend.angle` (degrees), `.falloffStart`, `.falloffEnd` | Float |
@@ -837,11 +837,25 @@ costs nothing more per frame.
 | | `physics.gravityScale` | Float, × the gravity found when enabled |
 | Cloth Control Slot | `cloth.externalAcceleration`, `cloth.randomAcceleration` | Vector3. Play Mode; restored when disabled |
 
-Deformer and channel effect slots override the component's serialized field
-while the component is enabled; disabling it, or `ClearControlOverrides()`,
-returns to the serialized value. Routed values never change the scene.
-Non-finite values are ignored. Route to the component itself when a GameObject
-has two of the same type, as the glow demo does with its two band effects.
+The `procgeo.*` slots are not on the procgeo components themselves: since
+Reactive Geometry Phase 7, procgeo does not depend on Control Signals. Each
+of those components (the deformers, the channel effects, the clip player and
+*Procedural Mesh Parameters*) lists its **controllable parameters**, and a
+**Geometry Control Slots** component (package `com.sonosthesia.procgeo.signals`)
+turns them into slots of the same names and kinds. Add one beside the
+component and route to it. It finds the only such component on its
+GameObject; where there are two (the glow demo's two band effects), add one
+Geometry Control Slots per component and set its *Target*. A Geometry
+Control Slots that finds none, or several without a *Target*, has no slots
+and shows the problem in its Inspector. From code,
+`GeometryControlSlots.For(component)` gets or adds the one for a component.
+A route that names the procgeo component itself, as scenes built before
+Phase 7 did, still reaches the Geometry Control Slots on its GameObject.
+
+The parameters override the component's serialized field while the
+Geometry Control Slots is enabled; disabling it, or `ClearOverrides()` on
+the component, returns to the serialized value. Routed values never change
+the scene. Non-finite values are ignored.
 
 Channel effects write per-vertex values for a material to read (glow, masks),
 where deformers move the surface. They are described in

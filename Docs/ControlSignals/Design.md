@@ -96,7 +96,7 @@ flowchart TB
         TE[Sonosthesia.Signals.Timeline.Editor]
     end
     XASR[Sonosthesia.Xas.Runtime<br/>com.sonosthesia.xas]
-    PG[Sonosthesia.ProcGeo.Runtime.URP<br/>com.sonosthesia.procgeo]
+    PG[Sonosthesia.ProcGeo.Signals<br/>com.sonosthesia.procgeo.signals]
     GT[UnityEditor.GraphToolkitModule]
     TL[Unity.Timeline]
 
@@ -135,8 +135,13 @@ flowchart TB
 | `Sonosthesia.Signals.Timeline.Runtime` | | `ControlCurveTrack`, `ControlCurveClip`, `ControlCurveBehaviour`, `TransformHeightControlSlot` |
 | `Sonosthesia.Signals.Timeline.Editor` | | `ControlCurveClipUtility` (curve authoring), `ControlCurveClipEditor` |
 
-`com.sonosthesia.procgeo` implements slots (`ProceduralMeshControlSlots`) and
-therefore depends on the signals runtime, never the other way round.
+`com.sonosthesia.procgeo` does not depend on the signals packages (since
+Reactive Geometry Phase 7, 2026-12-16). Its components list their
+controllable parameters, and the bridge package
+`com.sonosthesia.procgeo.signals` turns them into slots: one component,
+`GeometryControlSlots`, which depends on the signals runtime and on
+procgeo, never the other way round
+([Reactive Geometry Design](../ReactiveGeometry/Design.md#10-controllable-parameters), §10).
 
 ## 3. Core concepts
 
@@ -903,15 +908,15 @@ classDiagram
     class TransformHeightControlSlot
     class UrpLitColorControlSlot
     class HybridControlConsumer
-    class ProceduralMeshControlSlots
+    class GeometryControlSlots
 
     TransformControlSlot ..|> IControlSlotTarget
     TransformControlSlot ..|> IControlSlotWriter~T~ : float, Vector3, Quaternion
     TransformHeightControlSlot ..|> IControlSlotWriter~T~ : float
     UrpLitColorControlSlot ..|> IControlSlotWriter~T~ : Color
     HybridControlConsumer ..|> IControlSlotWriter~T~ : Vector2, Vector3
-    ProceduralMeshControlSlots ..|> IControlSlotWriter~T~ : float
-    ProceduralMeshControlSlots ..|> IControlEventSlotWriter~T~ : float
+    GeometryControlSlots ..|> IControlSlotWriter~T~ : float, Vector3
+    GeometryControlSlots ..|> IControlEventSlotWriter~T~ : float
 ```
 
 Writers receive a handle (an index into the slot's own table), never a

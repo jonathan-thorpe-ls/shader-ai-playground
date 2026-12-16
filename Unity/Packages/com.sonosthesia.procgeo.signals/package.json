@@ -1,0 +1,11 @@
+{
+  "name": "com.sonosthesia.procgeo.signals",
+  "displayName": "Sonosthesia Procedural Geometry Signals",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "Drives the parameters of Sonosthesia procedural geometry from Control Signals routes: the bridge between com.sonosthesia.procgeo and com.sonosthesia.signals, neither of which depends on the other.",
+  "dependencies": {
+    "com.sonosthesia.procgeo": "2.0.0",
+    "com.sonosthesia.signals": "2.0.0"
+  }
+}

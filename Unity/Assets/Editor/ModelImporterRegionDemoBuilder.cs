@@ -1,5 +1,6 @@
 using Sonosthesia.ModelImporter;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.ProcGeo.Signals;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
@@ -221,9 +222,9 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             core.GetComponent<MeshRenderer>().sharedMaterial = coreMaterial;
 
             ControlSignalTarget target = Target("Shell Control Target", graph,
-                new ControlRoute(WaveOutput, wave, "procgeo.regionMotion.position"),
-                new ControlRoute(ShatterOutput, shatter, "procgeo.regionMotion.position"),
-                new ControlRoute(GlowOutput, glow, "procgeo.channelRegion.gain"));
+                new ControlRoute(WaveOutput, GeometryControlSlots.For(wave), "procgeo.regionMotion.position"),
+                new ControlRoute(ShatterOutput, GeometryControlSlots.For(shatter), "procgeo.regionMotion.position"),
+                new ControlRoute(GlowOutput, GeometryControlSlots.For(glow), "procgeo.channelRegion.gain"));
             Director("Timeline", timeline, target);
 
             Save(scene, ScenePath);

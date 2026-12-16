@@ -176,7 +176,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     .Require(AttributeIds.BoundaryWeight).Buffer);
             Assert.That(Array.TrueForAll(
                 boundary, value => Mathf.Abs(value) < 1e-6f), Is.True);
-            Dictionary<long, int> directions = new();
+            Dictionary<long, int> directions = new(EdgeKeyComparer.Instance);
             foreach (Vector3Int triangle in context.Generator.DebugTriangles)
             {
                 AssertEdgeDirection(triangle.x, triangle.y);
@@ -437,10 +437,11 @@ namespace Sonosthesia.ProcGeo.Tests
             for (int i = 0; i < 3; i++)
                 context.Pipeline.Execute(pathDeformers, vertexDeformers, 1f / 60f, i / 60f);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 20; i++)
-                context.Pipeline.Execute(pathDeformers, vertexDeformers, 1f / 60f, (3 + i) / 60f);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            {
+                for (int i = 0; i < 20; i++)
+                    context.Pipeline.Execute(pathDeformers, vertexDeformers, 1f / 60f, (3 + i) / 60f);
+            });
 
             Assert.That(allocated, Is.Zero);
             Assert.That(

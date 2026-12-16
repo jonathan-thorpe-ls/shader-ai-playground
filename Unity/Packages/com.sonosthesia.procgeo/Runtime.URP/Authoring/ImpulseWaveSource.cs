@@ -29,6 +29,8 @@ namespace Sonosthesia.ProcGeo
         private RadialWaveDeformationField _waveField;
 
         public int ActiveEventCount => _pool?.ActiveCount ?? 0;
+        /// <summary>The host whose simulation receives the impulses and waves.</summary>
+        public ProceduralMeshRenderer Target => target;
 
         public void Configure(ProceduralMeshRenderer renderer)
         {

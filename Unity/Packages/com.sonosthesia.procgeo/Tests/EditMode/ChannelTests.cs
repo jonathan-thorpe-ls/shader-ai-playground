@@ -474,10 +474,11 @@ namespace Sonosthesia.ProcGeo.Tests
 
             for (int i = 0; i < 4; i++)
                 host.StepChannels(1f / 60f);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 16; i++)
-                host.StepChannels(1f / 60f);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            {
+                for (int i = 0; i < 16; i++)
+                    host.StepChannels(1f / 60f);
+            });
             Assert.That(allocated, Is.Zero, "Bytes allocated by 16 channel updates.");
         }
 

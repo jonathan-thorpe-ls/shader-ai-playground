@@ -1,21 +1,19 @@
-# Phase 4 test scenes
+# Reactive Geometry, Phase 4 demo scenes
 
-These scenes use component inspectors as their interface. Open a scene, select
-the named target or source GameObject, and edit its `ProceduralMeshRenderer`,
-`NoiseDeformationSource`, or `ImpulseWaveSource` component in the Inspector.
-The custom inspectors intentionally provide only functional UI Toolkit controls
-and validation; no runtime HUD is required.
+Four scenes on parametric surfaces and sources: a gallery of surfaces, a
+torus-knot tube with its path overlay, a noise source and an impulse and
+wave source acting on simulated surfaces. They have no panel: select an
+object and use its Inspector.
 
-## Scenes
+**They are described in `Docs/ReactiveGeometry/Demos.md`**: what each
+shows, how to use it, and how each was last checked. That page is the
+one that is kept current. The notes that were in this file until
+2026-12-16, written when the phase was built, are in the git history.
 
-- `01_ParametricGallery`: plane, sine, saddle, twist, cylinder, torus and Möbius
-  surface generators.
-- `02_KnotAndFrames`: a `(2, 3)` torus-knot tube generated with transported
-  cross-section frames.
-- `03_NoiseDeformation`: a movable source marker driving spatial simplex or
-  Voronoi deformation on a target grid.
-- `04_ImpulseAndWaveSources`: movable source markers with inspector buttons for
-  triggering impulses, waves and resetting active events.
-
-Regeneration deliberately occurs only from the target inspector. Continuous
-deformation, source movement and event triggering reuse allocated GPU buffers.
+- The scenes are built by
+  `Assets/Editor/ReactiveGeometry/ReactiveGeometryPhase4Builder.cs`
+  (menu **Sonosthesia > Reactive Geometry > Phase 4**). A builder writes
+  its scene afresh: change the builder, not the scene.
+- The scene tests (`Assets/Tests/ReactiveGeometry`) open and play every
+  scene; their expectations are in `ReactiveGeometryDemoCatalogue`, at
+  the root of this section's folder.

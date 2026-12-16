@@ -1,5 +1,6 @@
 using Sonosthesia.ModelImporter;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.ProcGeo.Signals;
 using Sonosthesia.ReactiveGeometry.TestScenes;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
@@ -121,10 +122,10 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             coral.gameObject.AddComponent<ImportedModelDemoController>();
 
             ControlSignalTarget target = Target("Path Control Target", graph,
-                new ControlRoute(CoralBendOutput, coralBend, "procgeo.pathBend.angle"),
-                new ControlRoute(CoralWaveOutput, coralWave, "procgeo.pathWave.amplitude"),
-                new ControlRoute(TentacleBendOutput, tentacleBend, "procgeo.pathBend.angle"),
-                new ControlRoute(TentacleTwistOutput, tentacleTwist, "procgeo.pathTwist.angle"));
+                new ControlRoute(CoralBendOutput, GeometryControlSlots.For(coralBend), "procgeo.pathBend.angle"),
+                new ControlRoute(CoralWaveOutput, GeometryControlSlots.For(coralWave), "procgeo.pathWave.amplitude"),
+                new ControlRoute(TentacleBendOutput, GeometryControlSlots.For(tentacleBend), "procgeo.pathBend.angle"),
+                new ControlRoute(TentacleTwistOutput, GeometryControlSlots.For(tentacleTwist), "procgeo.pathTwist.angle"));
             Director("Timeline", timeline, target);
 
             Save(scene, ScenePath);

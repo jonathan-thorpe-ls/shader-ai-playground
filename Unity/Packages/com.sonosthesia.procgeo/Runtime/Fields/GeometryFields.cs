@@ -78,6 +78,7 @@ namespace Sonosthesia.ProcGeo
         private readonly List<IGeometryField> _fields = new();
         private readonly int _clearKernel;
         private readonly int _addKernel;
+        private readonly string[] _sampleNames;
         private GraphicsBuffer _contribution;
         private bool _disposed;
 
@@ -104,37 +105,54 @@ namespace Sonosthesia.ProcGeo
                 _contribution, $"{resource.Layout.Name}.FieldContribution", this);
             foreach (IGeometryField field in _fields)
                 field.Validate(resource);
+            _sampleNames = new string[_fields.Count];
+            for (int i = 0; i < _fields.Count; i++)
+                _sampleNames[i] = $"ProcGeo.Fields.{_fields[i].Name}";
             _scheduler = new GeometryCommandScheduler($"{resource.Layout.Name} Fields");
         }
 
+        /// <summary>
+        /// Compute dispatches recorded since construction: per <see cref="Record"/>, one clear of
+        /// the external forces, then per field a clear, the field and an add. Each field of this
+        /// package records one dispatch; a field that records more is counted as one
+        /// (Phase 7 M4, a structural budget).
+        /// </summary>
+        public long DispatchCount { get; private set; }
+
+        /// <summary>Dispatches one <see cref="Record"/> makes: <c>1 + 3 × fields</c>.</summary>
+        public int DispatchesPerRecord => 1 + 3 * _fields.Count;
+
+        /// <summary>
+        /// Records and executes every field into the external forces. Called every frame by the
+        /// host: allocates nothing (Phase 7 M4), so the profiler sample names are made once.
+        /// </summary>
         public void Record(FieldParameters parameters)
         {
             ThrowIfDisposed();
             int groups = (_resource.Layout.VertexCount + 63) / 64;
-            _scheduler.Record(command =>
+            CommandBuffer command = _scheduler.BeginRecording();
+            command.SetComputeIntParam(
+                _shader, "_VertexCount", _resource.Layout.VertexCount);
+            command.SetComputeBufferParam(
+                _shader, _clearKernel, "_ForceBuffer",
+                _resource.Live.Simulation.ExternalForces);
+            command.DispatchCompute(_shader, _clearKernel, groups, 1, 1);
+            for (int i = 0; i < _fields.Count; i++)
             {
-                command.SetComputeIntParam(
-                    _shader, "_VertexCount", _resource.Layout.VertexCount);
+                command.BeginSample(_sampleNames[i]);
                 command.SetComputeBufferParam(
-                    _shader, _clearKernel, "_ForceBuffer",
-                    _resource.Live.Simulation.ExternalForces);
+                    _shader, _clearKernel, "_ForceBuffer", _contribution);
                 command.DispatchCompute(_shader, _clearKernel, groups, 1, 1);
-                foreach (IGeometryField field in _fields)
-                {
-                    command.BeginSample($"ProcGeo.Fields.{field.Name}");
-                    command.SetComputeBufferParam(
-                        _shader, _clearKernel, "_ForceBuffer", _contribution);
-                    command.DispatchCompute(_shader, _clearKernel, groups, 1, 1);
-                    field.Record(command, _resource, _contribution, parameters);
-                    command.SetComputeBufferParam(
-                        _shader, _addKernel, "_Contribution", _contribution);
-                    command.SetComputeBufferParam(
-                        _shader, _addKernel, "_Combined",
-                        _resource.Live.Simulation.ExternalForces);
-                    command.DispatchCompute(_shader, _addKernel, groups, 1, 1);
-                    command.EndSample($"ProcGeo.Fields.{field.Name}");
-                }
-            });
+                _fields[i].Record(command, _resource, _contribution, parameters);
+                command.SetComputeBufferParam(
+                    _shader, _addKernel, "_Contribution", _contribution);
+                command.SetComputeBufferParam(
+                    _shader, _addKernel, "_Combined",
+                    _resource.Live.Simulation.ExternalForces);
+                command.DispatchCompute(_shader, _addKernel, groups, 1, 1);
+                command.EndSample(_sampleNames[i]);
+            }
+            DispatchCount += DispatchesPerRecord;
             _scheduler.ExecuteOnce();
         }
 

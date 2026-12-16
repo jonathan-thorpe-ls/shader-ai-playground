@@ -66,22 +66,41 @@ namespace Sonosthesia.ProcGeo
             SimulationParameters input,
             out List<string> issues)
         {
-            SimulationParameters result = input;
             issues = new List<string>();
-            ValidateFinite(ref result.fixedDeltaTime, 1f / 120f, 1f / 30f, nameof(fixedDeltaTime), issues);
-            ValidateFinite(ref result.maximumCatchUpTime, 0f, 0.25f, nameof(maximumCatchUpTime), issues);
-            ValidateInteger(ref result.maximumSubsteps, 1, 8, nameof(maximumSubsteps), issues);
-            ValidateFinite(ref result.stiffness, 0f, 240f, nameof(stiffness), issues);
-            ValidateFinite(ref result.restoringStiffness, 0f, 30f, nameof(restoringStiffness), issues);
-            ValidateFinite(ref result.damping, 0f, 16f, nameof(damping), issues);
-            ValidateFinite(ref result.maximumVelocity, 0.001f, 100f, nameof(maximumVelocity), issues);
-            ValidateFinite(ref result.maximumDisplacement, 0.001f, 2f, nameof(maximumDisplacement), issues);
+            return Validate(input, issues, out _);
+        }
+
+        /// <summary>
+        /// <see cref="Validate(SimulationParameters, out List{string})"/> without the messages and
+        /// without allocating, for work done every frame: <paramref name="issueCount"/> is the
+        /// number of values that were clamped. Ask the other overload for the messages.
+        /// </summary>
+        public static SimulationParameters Clamp(SimulationParameters input, out int issueCount) =>
+            Validate(input, null, out issueCount);
+
+        private static SimulationParameters Validate(
+            SimulationParameters input,
+            List<string> issues,
+            out int issueCount)
+        {
+            SimulationParameters result = input;
+            int count = 0;
+            ValidateFinite(ref result.fixedDeltaTime, 1f / 120f, 1f / 30f, nameof(fixedDeltaTime), issues, ref count);
+            ValidateFinite(ref result.maximumCatchUpTime, 0f, 0.25f, nameof(maximumCatchUpTime), issues, ref count);
+            ValidateInteger(ref result.maximumSubsteps, 1, 8, nameof(maximumSubsteps), issues, ref count);
+            ValidateFinite(ref result.stiffness, 0f, 240f, nameof(stiffness), issues, ref count);
+            ValidateFinite(ref result.restoringStiffness, 0f, 30f, nameof(restoringStiffness), issues, ref count);
+            ValidateFinite(ref result.damping, 0f, 16f, nameof(damping), issues, ref count);
+            ValidateFinite(ref result.maximumVelocity, 0.001f, 100f, nameof(maximumVelocity), issues, ref count);
+            ValidateFinite(ref result.maximumDisplacement, 0.001f, 2f, nameof(maximumDisplacement), issues, ref count);
             ValidateFinite(
                 ref result.maximumInwardDisplacement,
                 0f,
                 2f,
                 nameof(maximumInwardDisplacement),
-                issues);
+                issues,
+                ref count);
+            issueCount = count;
             return result;
         }
 
@@ -120,7 +139,8 @@ namespace Sonosthesia.ProcGeo
             float minimum,
             float maximum,
             string name,
-            ICollection<string> issues)
+            ICollection<string> issues,
+            ref int count)
         {
             float clamped = value;
             if (float.IsNaN(value) || float.IsInfinity(value))
@@ -128,7 +148,10 @@ namespace Sonosthesia.ProcGeo
             else
                 clamped = Mathf.Clamp(value, minimum, maximum);
             if (!Mathf.Approximately(clamped, value))
-                issues.Add($"{name} must be finite and between {minimum:g} and {maximum:g}.");
+            {
+                count++;
+                issues?.Add($"{name} must be finite and between {minimum:g} and {maximum:g}.");
+            }
             value = clamped;
         }
 
@@ -137,11 +160,15 @@ namespace Sonosthesia.ProcGeo
             int minimum,
             int maximum,
             string name,
-            ICollection<string> issues)
+            ICollection<string> issues,
+            ref int count)
         {
             int clamped = Mathf.Clamp(value, minimum, maximum);
             if (clamped != value)
-                issues.Add($"{name} must be between {minimum} and {maximum}.");
+            {
+                count++;
+                issues?.Add($"{name} must be between {minimum} and {maximum}.");
+            }
             value = clamped;
         }
     }

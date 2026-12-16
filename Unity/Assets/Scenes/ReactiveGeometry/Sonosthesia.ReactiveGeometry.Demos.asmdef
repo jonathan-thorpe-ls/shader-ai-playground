@@ -1,0 +1,18 @@
+{
+  "name": "Sonosthesia.ReactiveGeometry.Demos",
+  "rootNamespace": "Sonosthesia.ProcGeo",
+  "references": [
+    "Sonosthesia.ProcGeo.Runtime",
+    "Sonosthesia.ProcGeo.Generators",
+    "Sonosthesia.ProcGeo.Runtime.URP"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -128,19 +128,10 @@ namespace Sonosthesia.ProcGeo.Editor
             root.Add(spatial);
             AddField("drawFalloff");
 
-            Foldout slots = new() { text = "Control Slots", value = false };
-            foreach (Sonosthesia.Signals.ControlSlotDefinition slot in
-                     ((SpatialDeformerComponent)target).ControlSlotDefinitions)
-            {
-                Label label = new($"{slot.Name}  ({slot.Info})");
-                label.selection.isSelectable = true;
-                slots.Add(label);
-            }
-            slots.Add(new HelpBox(
-                "Route a control graph output to one of these slots. A routed value overrides " +
-                "the field above while this component is enabled; the serialized value is unchanged.",
-                HelpBoxMessageType.None));
-            root.Add(slots);
+            root.Add(GeometryParameterFoldout.Create(
+                (SpatialDeformerComponent)target,
+                "A value set from outside overrides " +
+                "the field above while this component is enabled; the serialized value is unchanged."));
 
             Button refresh = new(() =>
                 ((SpatialDeformerComponent)target).Target?.RefreshDeformers())

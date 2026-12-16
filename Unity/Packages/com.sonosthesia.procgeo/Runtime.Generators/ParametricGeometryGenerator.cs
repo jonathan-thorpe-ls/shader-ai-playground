@@ -280,7 +280,7 @@ namespace Sonosthesia.ProcGeo
                 }
             }
 
-            HashSet<long> edges = new();
+            HashSet<long> edges = new(EdgeKeyComparer.Instance);
             HashSet<int>[] degrees = new HashSet<int>[positions.Length];
             foreach (Vector3Int triangle in triangles)
             {

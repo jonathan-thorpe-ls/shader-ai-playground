@@ -1,32 +1,17 @@
-# Phase 1 - GPU Geometry Test Scenes
+# Reactive Geometry, Phase 1 demo scenes
 
-These scenes exercise the Phase 1 icosphere vertical slice: compute generation, canonical
-vertex deduplication, deterministic topology, metadata, GPU validation, and URP mesh-bridge
-rendering. Each scene uses the shared UI Toolkit control panel.
+Three scenes on generation: one icosphere and the Phase 1 panel, driven
+by `Phase1SceneController`.
 
-## Scenes
+**They are described in `Docs/ReactiveGeometry/Demos.md`**: what each
+shows, how to use it, and how each was last checked. That page is the
+one that is kept current. The manual checks that were in this file until
+2026-12-16, written when the phase was built, are in the git history.
 
-### `01_IcosphereGeneration`
-
-Compare the base, medium, and high frequency presets. Confirm that regeneration changes the
-vertex and triangle counts while preserving a smooth sphere and stable radius.
-
-### `02_MetadataAndTopology`
-
-Inspect the deterministic geometry counts. For each regeneration, confirm the vertex, face,
-edge, corner, region, and attribute totals correspond to one closed manifold icosphere.
-
-### `03_DetailAndRegeneration`
-
-Exercise the stress preset and repeated regeneration at the highest supported test detail.
-Confirm every operation completes without compute, validation, buffer, or shader errors.
-
-## Manual checks
-
-For each scene:
-
-1. Enter Play mode and confirm the object renders.
-2. Use every quality preset and run a manual radius/frequency regeneration.
-3. Confirm diagnostics update to the newly generated counts.
-4. Watch the Console for compute, topology, validation, material, or UI errors.
-5. Exit Play mode and confirm the saved scene state is restored.
+- The scenes are built by
+  `Assets/Editor/ReactiveGeometry/ReactiveGeometryPhase1Builder.cs`
+  (menu **Sonosthesia > Reactive Geometry > Phase 1**). A builder writes
+  its scene afresh: change the builder, not the scene.
+- The scene tests (`Assets/Tests/ReactiveGeometry`) open and play every
+  scene; their expectations are in `ReactiveGeometryDemoCatalogue`, at
+  the root of this section's folder.

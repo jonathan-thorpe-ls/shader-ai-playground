@@ -342,10 +342,11 @@ namespace Sonosthesia.ProcGeo.Tests
             }
             for (int i = 0; i < 4; i++)
                 Update(i / 60f);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 4; i < 20; i++)
-                Update(i / 60f);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            {
+                for (int i = 4; i < 20; i++)
+                    Update(i / 60f);
+            });
             Assert.That(allocated, Is.Zero, "Bytes allocated by 16 posed updates.");
         }
 

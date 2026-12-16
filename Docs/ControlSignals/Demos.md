@@ -196,7 +196,7 @@ cloth do nothing while scrubbing. Their labels still follow a scrub.
 | 4 Attractor | `04_Attractor.unity` | The bass pulls a swarm of 80 bodies in, arousal spins it, each chord pushes it out; the centre follows the timbre | Radial and vortex fields, Transform, Light |
 | 5 Particle Fountains | `05_ParticleFountains.unity` | A fountain per drum class bursts on its hits; an ambient fountain follows the onset rate and the chord; the balance blows them sideways | Particle System bursts and multipliers |
 | 6 Springs | `06_Springs.unity` | A body per stem on a spring, pulled by its loudness and kicked by its onsets; a rope of 16 bodies plucked by the lead's notes, high at one end and low at the other | Rigidbody forces and impulses; Lane Dispatch into a *List* route group |
-| 7 ProcGeo Membrane | `07_ProcGeoMembrane.unity` | The procedural mesh of *XAS Procedural Mesh* on a real track: kicks strike it, snares pulse its field, arousal stiffens it, section intensity damps it | `ProceduralMeshControlSlots` (Reactive Geometry) |
+| 7 ProcGeo Membrane | `07_ProcGeoMembrane.unity` | The procedural mesh of *XAS Procedural Mesh* on a real track: kicks strike it, snares pulse its field, arousal stiffens it, section intensity damps it | `ProceduralMeshParameters` and `GeometryControlSlots` (Reactive Geometry, `com.sonosthesia.procgeo.signals`) |
 
 ## 7. Core scenes
 

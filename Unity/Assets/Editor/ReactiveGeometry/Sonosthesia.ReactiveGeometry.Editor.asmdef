@@ -1,0 +1,22 @@
+{
+    "name": "Sonosthesia.ReactiveGeometry.Editor",
+    "rootNamespace": "Sonosthesia.ProcGeo.DemoTools",
+    "references": [
+        "Sonosthesia.ProcGeo.Runtime",
+        "Sonosthesia.ProcGeo.Generators",
+        "Sonosthesia.ProcGeo.Runtime.URP",
+        "Sonosthesia.ReactiveGeometry.Demos",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

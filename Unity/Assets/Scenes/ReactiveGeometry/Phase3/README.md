@@ -1,36 +1,18 @@
-# Phase 3 - Fields, Operators and Debugging
+# Reactive Geometry, Phase 3 demo scenes
 
-The Phase 3 scenes demonstrate metadata operators, graph-derived deformation fields and
-one-off debug inspection. All runtime UI uses UI Toolkit. Each scene exposes the icosphere
-generation frequency so mesh density can be changed at runtime.
+Three scenes on fields, operators and debugging: one simulated
+icosphere, the debug overlay and the Phase 3 panel, driven by
+`Phase3SceneController`.
 
-## Scenes
+**They are described in `Docs/ReactiveGeometry/Demos.md`**: what each
+shows, how to use it, and how each was last checked. That page is the
+one that is kept current. The manual checks that were in this file until
+2026-12-16, written when the phase was built, are in the git history.
 
-### `01_GraphDistance`
-
-Select a source and apply the recipe. The shader colours the mesh by normalised graph
-distance. Inspect the selected vertex to compare the displayed result with the numeric
-distance, curvature and boundary values.
-
-### `02_FieldComposition`
-
-Enable the graph pulse and optional directional field, change its source/amplitude/width,
-and apply the configuration. Pause, reset and inspect simulation diagnostics while the
-field moves through the graph.
-
-### `03_DebugInspection`
-
-Use graph-distance or curvature colourisation, rest-topology wireframe, source inspection,
-pause/reset and combined fields to examine the relationship between metadata and live
-deformation.
-
-## Manual checks
-
-For each scene:
-
-1. Enter Play mode and confirm the UI and geometry render.
-2. Change the graph source, apply the recipe and inspect the source.
-3. Change every field control that is visible in the scene.
-4. Toggle debug colourisation and wireframe without changing simulation state.
-5. Pause, reset and resume; confirm the simulation diagnostics remain finite.
-6. Check the Console for operator, shader, buffer-lifecycle or UI errors.
+- The scenes are built by
+  `Assets/Editor/ReactiveGeometry/ReactiveGeometryPhase3Builder.cs`
+  (menu **Sonosthesia > Reactive Geometry > Phase 3**). A builder writes
+  its scene afresh: change the builder, not the scene.
+- The scene tests (`Assets/Tests/ReactiveGeometry`) open and play every
+  scene; their expectations are in `ReactiveGeometryDemoCatalogue`, at
+  the root of this section's folder.

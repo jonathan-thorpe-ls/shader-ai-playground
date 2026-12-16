@@ -138,7 +138,27 @@ namespace Sonosthesia.ProcGeo
                 localDirection);
         }
 
+        /// <summary>Expires finished waves and uploads the events now.</summary>
         public void Prepare(float simulationTime)
+        {
+            Expire(simulationTime);
+            _buffer.SetData(_records);
+        }
+
+        /// <summary>
+        /// Expires finished waves and records the upload of the events into
+        /// <paramref name="command"/>, so that a dispatch recorded after it reads the events as
+        /// they are now, whatever changes before the command buffer runs. Two fields sharing a
+        /// pool need this: with an immediate upload, the impulse field's dispatch read the
+        /// upload the wave field made after the impulses were consumed (Phase 7 M6).
+        /// </summary>
+        public void Prepare(CommandBuffer command, float simulationTime)
+        {
+            Expire(simulationTime);
+            command.SetBufferData(_buffer, _records);
+        }
+
+        private void Expire(float simulationTime)
         {
             ThrowIfDisposed();
             for (int index = 0; index < _records.Length; index++)
@@ -152,7 +172,6 @@ namespace Sonosthesia.ProcGeo
                     _records[index] = record;
                 }
             }
-            _buffer.SetData(_records);
         }
 
         public void Reset()
@@ -344,7 +363,7 @@ namespace Sonosthesia.ProcGeo
             GraphicsBuffer contribution,
             FieldParameters parameters)
         {
-            _pool.Prepare(parameters.simulationTime);
+            _pool.Prepare(command, parameters.simulationTime);
             command.SetComputeIntParam(
                 _shader, "_VertexCount", resource.Layout.VertexCount);
             command.SetComputeIntParam(_shader, "_EventCapacity", _pool.Capacity);
