@@ -4,11 +4,13 @@ Control Channels carries things that come and go while a scene runs,
 each with an identity and several values: the notes held on a
 keyboard, the fingers on a surface, the collisions of a body. It is
 the 2.0 form of the channel and interaction packages of Sonosthesia
-1.x, built on [Control Signals](../ControlSignals/Overview.md) in the
-repository's Unity project.
+1.x, a library of its own in the repository's Unity project.
 
 **Nothing is built yet.** The section was started on 2026-12-16 with a
-design and three phase plans.
+design and three phase plans. The same day the owner changed its
+direction: channels and [Control Signals](../ControlSignals/Overview.md)
+are separate libraries that meet only in an optional bridge package,
+and the documents were rewritten for that.
 
 | Document | Read it for |
 | --- | --- |
@@ -16,18 +18,19 @@ design and three phase plans.
 | [Design](Design.md) | The architecture, the reasons for the decisions, how the 1.x features map |
 | [Demos](Demos.md) | The demo scenes. None exists yet |
 | [Backlog](Backlog.md) | The phases planned, candidate work after them, and what the owner has still to confirm |
-| [Phase 1](Phase1-StreamsAsLanes.md), [Phase 2](Phase2-StrandsAndInteraction.md), [Phase 3](Phase3-ChannelWiresAndNotes.md) | The plans. Phase 1 is the one to build next |
+| [Phase 1](Phase1-ChannelCore.md), [Phase 2](Phase2-OperationsAndSignalsBridge.md), [Phase 3](Phase3-InteractionAndR3.md) | The plans. Phase 1 is the one to build next |
 | [Done](Done/) | The study the section came from. A log, not a description of the current state |
 
 Neighbouring sections:
-[Control Signals](../ControlSignals/Overview.md) owns the graph, its
-sources and its slots; channels enter it as one more source and, from
-Phase 2, change it. [XR Interaction](../XRInteraction/Overview.md) owns
-gestures and constraints; hands and controllers reach channels as
-touch actors. [Sound](../Sound/Overview.md) owns synthesis; its voices
-are a consumer for later.
+[Control Signals](../ControlSignals/Overview.md) owns static signals,
+their graph and its slots; channels do not depend on it and do not
+change it, and a bridge package lets a channel feed a signal graph.
+[XR Interaction](../XRInteraction/Overview.md) owns gestures and
+constraints; hands and controllers reach channels as touch actors.
+[Sound](../Sound/Overview.md) owns synthesis; its voices are a
+consumer for later.
 [Reactive Geometry](../ReactiveGeometry/Overview.md) is driven through
-its slots, with no code in common.
+the bridge and its own slots, with no code in common.
 
 ## 1. Purpose
 
@@ -46,29 +49,28 @@ every pairing of a payload with a component, links through object
 fields on many objects, the mapping spread over configuration assets,
 leaks, and no test.
 
-Control Signals 2.0 already has the rest: typed signals, a compiled
-graph, lanes that run one chain many times, slots on scene objects.
-Control Channels adds the missing piece and puts the mapping where the
-graph is.
+Control Signals 2.0 handles the other case: signals that are there for
+the whole life of a graph. A stream is created and it ends, so it gets
+a library of its own, with operators and tools made for that, built
+with the same discipline: flat data, no allocation in steady state,
+names resolved at setup, problems reported, tests.
 
 ## 2. What the section explores
 
 ### 2.1 A channel as a table of strands
 
-A channel has a fixed number of places, its **strands**. A stream
-takes a free strand when it begins and keeps it until it is over.
-Sources write when their callbacks fire; the channel applies what they
-wrote once per frame; every reader then sees the same table. The rule
-for the stream that finds no free strand is stated, and every refusal
-is counted.
+A channel is a table. A stream takes a free place, a **strand**, when
+it begins and keeps it until it is over. Sources write when their
+callbacks fire; the channel applies what they wrote once per frame;
+every reader then sees the same table.
 
-### 2.2 Strands as lanes
+### 2.2 Streams are dynamic, channels are declared
 
-Strand 3 of a channel is lane 3 of a graph wire. The chain from a
-touch to a colour is drawn once and runs for every strand. Holding a
-value from the start, shaping an envelope, folding all the streams
-into one signal, sending each to its own object: these are nodes that
-exist.
+The channels of a scene are named rows on a hub. Their streams come
+and go, and a table grows as its streams need, up to a maximum that
+the channel states. What was allocated is kept for reuse. The rule at
+the maximum is stated, and every refusal is counted. Work follows the
+streams that exist, not the size of the table.
 
 ### 2.3 One life cycle, with a tail
 
@@ -76,20 +78,38 @@ A stream begins, lives, and ends with a reason. Its strand then stays
 addressable for a tail, so that whatever it drove can finish. In 1.x
 every consumer ran its own timer for this.
 
-### 2.4 Names in place of links
+### 2.4 Operators that know what a stream is
 
-A source, a graph and a consumer each know the name of a channel. A
-hub on a root object declares the channels of what is below it and
+A mapping is a chain of operations between channels: a touch position
+becomes a pitch fixed at the touch, a stream gets an envelope held for
+as long as it lives and released over its tail, two channels become
+one. State belongs to a stream and starts with it; a derived stream
+remembers the stream it came from.
+
+### 2.5 Names in place of links
+
+A source, an operation and a consumer each know the name of a channel.
+A hub on a root object declares the channels of what is below it and
 resolves the names. A prefab carries its wiring; nothing is dragged
 from one object to another.
 
-### 2.5 Raw sources, mapping in the graph
+### 2.6 Raw sources
 
 A source reports what it measures: where a finger is, how fast, how
-hard. What that means is drawn in the graph, in one place, and can be
+hard. What that means is set in operations, in one place, and can be
 changed without touching the source or the thing it drives.
 
-### 2.6 Reactive code at the edge
+### 2.7 Two libraries, one bridge
+
+Channels and Control Signals do not know each other. An optional
+bridge package gives a channel to a signal graph in the forms a static
+graph can take: the channel summarised (how many streams, the
+strongest pressure, an event at each begin), or one small graph per
+stream on that stream's own object. Through it a stream reaches every
+slot Control Signals has, and neither library carries the other's
+concepts.
+
+### 2.8 Reactive code at the edge
 
 For rules that are easier to write as a pipeline (a double tap, a
 gesture as a sequence), an optional package presents a channel in the
@@ -99,65 +119,83 @@ gesture as a sequence), an optional package presents a channel in the
 
 ```mermaid
 flowchart LR
-    S["Sources:<br/>sequencer, pointer, touch,<br/>collisions, hands, MIDI"] -- "begin, set, end" --> H["Hub:<br/>channels by name"]
-    H -- "one lane per strand" --> G["Control Signals graph"]
-    G --> O["Slots on one object per strand"]
-    G -- "a channel written by the graph" --> H
+    S["Sources:<br/>sequencer, pointer, touch,<br/>collisions, hands, MIDI"] -- "begin, set, end" --> H["Hub:<br/>channels by name,<br/>operations between them"]
+    H --> P["Stream pool:<br/>one object per stream"]
     H --> C["Consumers in code:<br/>MIDI out, synthesizer voices"]
+    H --> R["R3 adapter<br/>(optional)"]
+    H --> B["Bridge<br/>(optional)"]
+    B --> G["Control Signals:<br/>graphs and slots"]
 ```
 
 ## 4. Where it stands
 
-| Phase | Graph level | Ports from 1.x | State |
+| Phase | Builds | Ports from 1.x | State |
 | --- | --- | --- | --- |
-| [1: Streams as lanes](Phase1-StreamsAsLanes.md) | Channels read by the graph, with no change to Control Signals | The channel itself, the sequencer, pointer and collision sources, one object per stream, reduction | Planned on 2026-12-16; next |
-| [2: Strands in the builder, and interaction](Phase2-StrandsAndInteraction.md) | State that starts afresh with each stream; an envelope held by a gate | Endpoints, gates, groups, touch volumes, hands and controllers; the R3 adapter | Planned; after Phase 1 |
-| [3: Channel wires and notes](Phase3-ChannelWiresAndNotes.md) | A channel as one wire; a graph that writes a channel; operations that make and move streams | MIDI and MPE in and out, the arpeggiator, merge and split, the instrument mappings | Planned; after Phase 2 |
+| [1: The channel core](Phase1-ChannelCore.md) | The table that grows, the life cycle, the hub, handlers and the stream pool. No other Sonosthesia package | The channel itself, the sequencer, pointer and collision sources, one object per stream, limits | Planned on 2026-12-16; next |
+| [2: Operations, and the bridge](Phase2-OperationsAndSignalsBridge.md) | Map, envelope, smooth, admit, merge, split in the core; the bridge to Control Signals in a package of its own | Extractors and processors, the envelopes, links, merge and split; triggers and counts through the bridge | Planned; after Phase 1 |
+| [3: Interaction, XR and R3](Phase3-InteractionAndR3.md) | Endpoints, gates, groups, touch volumes; hands and controllers; the R3 adapter | The interaction and touch packages | Planned; after Phase 2 |
+| 4: Notes | MIDI and MPE in and out, the arpeggio, the instrument mappings, an account of every 1.x type | The MIDI, instrument, arpeggiator and spawn packages | No plan yet |
+| 5: A graph for channels | An editor graph of the section's own, in which a wire is a channel and a node an operation | The configuration assets, as something drawn | No plan yet |
+
+The order of phases 4 and 5, and the cut of all five, are the
+planner's and not confirmed ([Backlog](Backlog.md) §2).
 
 The study that led here is in [Done](Done/Preliminary.md). It read the
 1.x code and ran nothing, and it listed fifteen defects of that code;
-the design's rules and the names of many tests come from them.
+the design's rules and the names of many tests come from them. Its
+central proposal, a strand as a lane of the signal graph, is the one
+the owner set aside.
 
 ## 5. Vision and direction
 
 - **A full port of what 1.x could do**, with tests and many demo
-  scenes. Phase 3 ends with an account of every 1.x type: ported,
-  replaced by the graph, or left out with the reason.
+  scenes, over as many phases as it takes. Phase 4 ends with an
+  account of every 1.x type: ported, replaced, or left out with the
+  reason.
 - **One place for a mapping.** A touch that plays a note took ten
-  components and an asset in 1.x. The aim is a source, a graph and a
-  consumer.
+  components and an asset in 1.x. The aim is a source, a short chain
+  of operations and a consumer, first set up in the Inspector, then
+  drawn in a graph made for channels.
+- **Two libraries that stay simple.** Control Signals can grow without
+  carrying streams, and channels without being bent to a static graph.
 - **Live and file sources alike.** A note from a keyboard and a note
   from an analysed track should drive the same consumers. The file
   source is not planned yet.
-- **The synthesizer's voices as strands**, once Sound depends on
-  Control Signals: a finger that is a voice, with its pitch fixed at
-  the touch and two values that follow it.
+- **The synthesizer's voices as strands**: a finger that is a voice,
+  with its pitch fixed at the touch and two values that follow it.
 
 ## 6. Scope
 
-In scope: channels and their life cycle; names and the hub; channels
-in the graph; sources for pointers, physics, hands, controllers and
+In scope: channels and their life cycle; names and the hub; operations
+on channels; sources for pointers, physics, hands, controllers and
 MIDI; the interaction layer of 1.x (endpoints, layers, gates, limits);
-consumers per stream; the R3 adapter.
+consumers per stream; the bridge to Control Signals; the R3 adapter; a
+graph of the section's own.
 
-Out of scope: gesture recognition, grab constraints and haptics (XR
-Interaction); synthesis (Sound); geometry and deformation (Reactive
-Geometry); scrubbing or recording a live channel; FMOD.
+Out of scope: anything inside Control Signals; gesture recognition,
+grab constraints and haptics (XR Interaction); synthesis (Sound);
+geometry and deformation (Reactive Geometry); scrubbing or recording a
+live channel; FMOD.
 
 ## 7. Rules the owner has set
 
-Decided on 2026-12-16 ([Design](Design.md) §18 has the reasons):
+Decided on 2026-12-16 ([Design](Design.md) §20 has the reasons):
 
+- Channels and Control Signals are completely separate. The channels
+  core does not depend on signals, signals is not changed for
+  channels, and each has its own operators, nodes and graph.
+- They meet in an optional bridge package.
 - The core is a table of strands with no third-party dependency. R3 is
   an optional adapter.
-- A channel has a fixed number of strands.
-- The core is a package of its own that depends on Control Signals.
-  Interaction for touch, pointer, XR and others is in extension
+- The core is built first, in code and components. A graph is a later
+  phase.
+- A table grows with its streams and keeps what it allocated. There is
+  a maximum, and it is high.
+- Channels are declared statically; only their streams are dynamic.
+- Interaction for touch, pointer, XR and others is in extension
   packages.
 - The word is "strand", not "voice".
 - Names resolve through a hub in the hierarchy.
 - Live channels do not scrub.
-- One graph level per phase, and each phase ports a group of 1.x
-  features and ends with demo scenes.
-- Sound will depend on Control Signals by the time channels drive its
-  voices; channels do not wait for it.
+- Each phase ends with demo scenes. Full parity with 1.x may come
+  after the third phase.

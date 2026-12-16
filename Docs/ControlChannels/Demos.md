@@ -16,11 +16,13 @@ exist, not before.
 | Scripts that only a scene uses | `Unity/Assets/Scenes/ControlChannels/Demos` |
 | Scene tests | `Unity/Assets/Tests/ControlChannels` |
 
-Each phase plan describes the scenes it adds, in its §5.10:
-[Phase 1](Phase1-StreamsAsLanes.md) (five),
-[Phase 2](Phase2-StrandsAndInteraction.md) (nine) and
-[Phase 3](Phase3-ChannelWiresAndNotes.md) (eight). The milestone that
-builds a scene adds it here.
+Each phase plan describes the scenes it adds:
+[Phase 1](Phase1-ChannelCore.md) §5.9 (five, with channels alone),
+[Phase 2](Phase2-OperationsAndSignalsBridge.md) §5.10 (seven: four
+with channels alone, three through the bridge to Control Signals) and
+[Phase 3](Phase3-InteractionAndR3.md) §5.6 (seven). The milestone that
+builds a scene adds it here, and says for each whether it needs the
+bridge.
 
 ## 2. The scenes
 
