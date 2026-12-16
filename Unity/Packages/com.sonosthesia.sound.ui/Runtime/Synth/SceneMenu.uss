@@ -1,0 +1,139 @@
+/*
+    SPDX-License-Identifier: MIT
+    Origin: written for this project (phase 4 plan §5.8, M16).
+    The scene menu: a Scenes button in a band or header, and a full-screen list of the demo scenes.
+    Sizes are in panel units: 1/96 inch under CompactPanelSettings, where 34 units are 9 mm, so the
+    rows' 40 units are at least 9 mm on a phone.
+*/
+
+.scene-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    padding: 12px 16px;
+    background-color: var(--sound-background);
+}
+
+.scene-menu--hidden {
+    display: none;
+}
+
+.scene-menu__header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.scene-menu__title {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: var(--sound-text);
+}
+
+.sound-ui .scene-menu__close {
+    min-width: 72px;
+    min-height: 40px;
+    margin: 0;
+    font-size: 16px;
+}
+
+.scene-menu__list {
+    flex-grow: 1;
+}
+
+/* A row is a Button, whose text is centred; its labels take the left edge. */
+.sound-ui .scene-menu__row {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 40px;
+    margin: 0 0 6px 0;
+    padding: 6px 12px;
+    background-color: var(--sound-surface);
+    border-width: 1px;
+    border-color: var(--sound-border);
+    border-radius: var(--sound-radius);
+}
+
+.sound-ui .scene-menu__row:hover {
+    background-color: var(--sound-surface-raised);
+}
+
+.sound-ui .scene-menu__row--current {
+    border-color: var(--sound-accent);
+}
+
+.scene-menu__row-title {
+    font-size: 17px;
+    -unity-text-align: upper-left;
+    -unity-font-style: bold;
+    color: var(--sound-text);
+    margin: 0;
+    padding: 0;
+}
+
+.scene-menu__row-text {
+    font-size: 13px;
+    -unity-text-align: upper-left;
+    color: var(--sound-text-dim);
+    white-space: normal;
+    margin: 2px 0 0 0;
+    padding: 0;
+}
+
+.scene-menu__message {
+    font-size: 13px;
+    color: var(--sound-alert);
+    flex-shrink: 0;
+}
+
+/* The Scenes button takes the look of the buttons beside it. */
+.sound-ui .scene-menu__open {
+    margin: 0 8px 0 0;
+    padding: 0 10px;
+}
+
+.sound-ui.synth-band .synth-band__button.scene-menu__open,
+.sound-ui.synth-touch .synth-band__button.scene-menu__open {
+    width: auto;
+    min-width: 72px;
+    font-size: 16px;
+}
+
+.sound-ui.synth-panel .scene-menu__open {
+    width: auto;
+    min-height: 32px;
+    height: 32px;
+    font-size: 14px;
+    align-self: flex-start;
+}
+
+.sound-ui.synth-touch.synth-touch--compact .synth-band__button.scene-menu__open {
+    width: auto;
+    min-width: 34px;
+    padding: 0 8px;
+    margin: 0 6px 0 0;
+    font-size: 13px;
+}
+
+.sound-ui .synth-compact__band-button.scene-menu__open {
+    margin: 0 4px 0 0;
+    padding: 0 4px;
+    font-size: 13px;
+}
+
+.synth-panel__scene-buttons {
+    flex-direction: row;
+    align-items: flex-start;
+    flex-shrink: 0;
+}
+
+.synth-compact__buttons {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}

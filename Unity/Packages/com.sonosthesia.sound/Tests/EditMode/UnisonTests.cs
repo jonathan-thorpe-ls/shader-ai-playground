@@ -198,8 +198,9 @@ namespace Sonosthesia.Sound.Tests
         [Test]
         public void StealingANoteSilencesAllItsUnisonVoicesWithinTheFade()
         {
-            // Eight notes at unison 4, then unison 1 and a ninth note: it steals slot 0. After the 5 ms fade the slot
-            // holds the new note alone, sample for sample as if the old note's four voices had never been there.
+            // Eight notes at unison 4, then unison 1 and a ninth note: note 1 fades out of slot 0 and the ninth starts at
+            // once in the spare slot (phase 3, M11). After the 5 ms fade slot 0 is silent, all four voices of the old note
+            // gone, and the new note sounds sample for sample as it would alone.
             const long steal = Start + 9600;
             int fade = (int)Math.Round(SubtractiveSynth.StealFadeSeconds * Sr);
             var events = Plain((P.Osc1Shape, 0f), (P.UnisonVoices, 4f), (P.UnisonDetuneCents, 25f), (P.UnisonSpread, 0.8f));
@@ -207,14 +208,17 @@ namespace Sonosthesia.Sound.Tests
             events.Add(Set(P.UnisonVoices, 1f, steal - 32));
             events.Add(SynthEvent.NoteOn(steal, 9, 72, 1f));
             float[] stolen = Tap(events, (int)steal + Sr / 2, 0);
+            float[] spare = Tap(events, (int)steal + Sr / 2, SubtractiveSynth.MaxVoices);
 
             var alone = Plain((P.Osc1Shape, 0f), (P.UnisonDetuneCents, 25f), (P.UnisonSpread, 0.8f));
-            alone.Add(SynthEvent.NoteOn(steal + fade, 9, 72, 1f));
+            alone.Add(SynthEvent.NoteOn(steal, 9, 72, 1f));
             float[] reference = Tap(alone, (int)steal + Sr / 2, 0);
 
             Assert.That(SignalAnalysis.Rms(new ReadOnlySpan<float>(stolen, (int)steal - 4800, 4800)), Is.GreaterThan(0.05), "the old note sounded");
             for (int i = (int)steal + fade; i < stolen.Length; i++)
-                Assert.That(stolen[i], Is.EqualTo(reference[i]), $"frame {i}: the slot still carries the old note");
+                Assert.That(stolen[i], Is.EqualTo(0f), $"frame {i}: the stolen slot still carries the old note");
+            for (int i = (int)steal; i < spare.Length; i++)
+                Assert.That(spare[i], Is.EqualTo(reference[i]), $"frame {i}: the new note differs from the same note alone");
         }
 
         [Test]

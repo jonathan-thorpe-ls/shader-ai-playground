@@ -68,6 +68,68 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Math.Abs(measured - width) / width, Is.LessThan(0.01), $"measured width {measured:F5}");
         }
 
+        /// <summary>A saw corrected by one residual function: the two-sample or the four-sample PolyBLEP.</summary>
+        static float[] RenderSaw(float hz, int frames, bool fourPoint)
+        {
+            var phasor = new Phasor();
+            phasor.Init(SampleRate);
+            phasor.SetFrequency(hz);
+            var output = new float[frames];
+            for (int i = 0; i < frames; i++)
+            {
+                float dt = phasor.increment;
+                float t = phasor.Next();
+                output[i] = 2f * t - 1f - (fourPoint ? PolyBlepOscillator.PolyBlep4(t, dt) : PolyBlepOscillator.PolyBlep(t, dt));
+            }
+            return output;
+        }
+
+        /// <summary>Level of the harmonic nearest a frequency against the ideal saw's (1/n of the fundamental), in dB.</summary>
+        static (int harmonic, double lossDb) HarmonicLoss(double[] magnitude, double fundamental, double nearHz)
+        {
+            double binHz = (double)SampleRate / Spectrum.AliasingFftSize;
+            double Peak(double hz)
+            {
+                int c = (int)Math.Round(hz / binHz);
+                double m = 0;
+                for (int b = c - 4; b <= c + 4; b++) m = Math.Max(m, magnitude[b]);
+                return m;
+            }
+            int n = (int)Math.Round(nearHz / fundamental);
+            return (n, 20 * Math.Log10(Peak(n * fundamental) / Peak(fundamental) * n));
+        }
+
+        /// <summary>
+        /// The four-sample PolyBLEP against the two-sample one (phase 3, M13): aliasing below
+        /// 10 kHz under -60 dB up to note 84 (the phase 1 target), and the cost in the top
+        /// octave: the level of the harmonics near 5, 10, 15 and 20 kHz of a 261.6 Hz saw against
+        /// the ideal saw's.
+        /// </summary>
+        [Test, Category("M13")]
+        public void FourPointBlepMeetsTheAliasingTarget()
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (bool four in new[] { false, true })
+            {
+                foreach (int note in new[] { 60, 72, 84, 96 })
+                {
+                    float hz = MidiToHz(note);
+                    var (anywhere, below, _) = Spectrum.Aliasing(RenderSaw(hz, Spectrum.AliasingFftSize, four), hz, SampleRate);
+                    lines.Add(FormattableString.Invariant($"{(four ? "4-point" : "2-point")} saw {note}: anywhere {anywhere:F1} dB, below 10 kHz {below:F1} dB"));
+                    if (four && note <= 84) Assert.That(below, Is.LessThan(-60.0), $"note {note}");
+                }
+                double f0 = MidiToHz(60);
+                double[] magnitude = Spectrum.Magnitudes(RenderSaw((float)f0, Spectrum.AliasingFftSize, four), Spectrum.AliasingFftSize);
+                foreach (double near in new[] { 5000.0, 10000.0, 15000.0, 20000.0 })
+                {
+                    var (h, loss) = HarmonicLoss(magnitude, f0, near);
+                    lines.Add(FormattableString.Invariant($"{(four ? "4-point" : "2-point")} harmonic {h} ({h * f0:F0} Hz): {loss:F2} dB"));
+                    if (four && near <= 10000.0) Assert.That(loss, Is.GreaterThan(-6.0), $"harmonic {h}");
+                }
+            }
+            Debug.Log("M13 PolyBLEP, two-sample against four-sample: " + string.Join("; ", lines));
+        }
+
         [Test]
         public void AliasingFigureRecorded()
         {

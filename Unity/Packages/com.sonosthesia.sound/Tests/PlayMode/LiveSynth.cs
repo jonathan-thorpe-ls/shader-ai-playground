@@ -94,13 +94,17 @@ namespace Sonosthesia.Sound.PlayTests
 
     /// <summary>
     /// Counts <c>GC.Alloc</c> samples per thread in Profiler frames, and finds the thread that runs
-    /// the synthesizer's <c>Process</c> (a Burst marker naming <c>SubtractiveSynthRealtime</c>).
+    /// the synthesizer's <c>Process</c> (a Burst marker naming <c>SubtractiveSynthRealtime</c>, or
+    /// the instrument's real-time struct given to the constructor: phase 4, M13).
     /// Call <see cref="Collect"/> often enough that the Profiler's frame history is not overrun.
     /// </summary>
     public sealed class AllocationCounter
     {
         int _last = -1;
         readonly Dictionary<int, bool> _synthMarkers = new Dictionary<int, bool>();
+        readonly string _marker;
+
+        public AllocationCounter(string marker = "SubtractiveSynthRealtime") => _marker = marker;
 
         public int Frames { get; private set; }
         public long OnSynthThread { get; private set; }
@@ -145,7 +149,7 @@ namespace Sonosthesia.Sound.PlayTests
                         if (!_synthMarkers.TryGetValue(id, out bool isSynth))
                         {
                             string name = view.GetMarkerName(id) ?? "";
-                            isSynth = name.Contains("SubtractiveSynthRealtime");
+                            isSynth = name.Contains(_marker);
                             _synthMarkers[id] = isSynth;
                         }
                         synth |= isSynth;

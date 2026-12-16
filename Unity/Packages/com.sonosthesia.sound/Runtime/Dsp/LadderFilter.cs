@@ -57,6 +57,16 @@ namespace Sonosthesia.Sound.Dsp
             _denominator = 1f / (1f + _k * g2 * g2);
         }
 
+        /// <summary>
+        /// The coefficients (g, beta, k, denominator), for a caller that interpolates them between
+        /// two settings sample by sample (phase 3, M16) instead of calling <see cref="SetCoefficients"/>.
+        /// </summary>
+        public float4 Coefficients
+        {
+            get => new float4(_g, _beta, _k, _denominator);
+            set { _g = value.x; _beta = value.y; _k = value.z; _denominator = value.w; }
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static float Stage(float x, ref float s, float g)
         {

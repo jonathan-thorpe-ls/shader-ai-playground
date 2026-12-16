@@ -1,32 +1,37 @@
 // SPDX-License-Identifier: MIT
+// Origin: written for this project (phase 2 plan §7.6; for any instrument's generator, phase 4 plan §5.6, M13).
 
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Sonosthesia.Sound.Engine;
 using UnityEngine;
 
 namespace Sonosthesia.Sound.Unity
 {
     /// <summary>
-    /// Presets for the <see cref="SubtractiveSynthGenerator"/> on the same object (phase 2 plan
-    /// §7.6): factory patches from <see cref="factoryPatches"/>, user patches in
-    /// <c>Application.persistentDataPath/Patches/</c>. Loading a patch applies it through
-    /// <see cref="SubtractiveSynthGenerator.ApplyPatch"/>: smoothed parameters ramp and notes keep
-    /// sounding. <see cref="Modified"/> is set when a stored parameter changes after a load or a
-    /// save. Main thread only.
+    /// Presets for the instrument's generator on the same object (phase 2 plan §7.6; since phase
+    /// 4, M13, the <see cref="SubtractiveSynthGenerator"/> or the <see cref="ResonatorGenerator"/>):
+    /// factory patches from <see cref="factoryPatches"/>, user patches in
+    /// <c>Application.persistentDataPath/</c> plus the generator's
+    /// <see cref="SynthGeneratorBase.UserPatchFolderName"/> (<c>Patches</c> for the synth,
+    /// <c>ResonatorPatches</c> for the resonator). Only the generator's own instrument's patches are
+    /// listed and loaded. Loading a patch applies it through
+    /// <see cref="SynthGeneratorBase.ApplyPatch"/>: smoothed parameters ramp and notes or contacts
+    /// keep sounding. <see cref="Modified"/> is set when a stored parameter changes after a load or
+    /// a save. Main thread only.
     /// </summary>
-    [RequireComponent(typeof(SubtractiveSynthGenerator))]
+    [RequireComponent(typeof(SynthGeneratorBase))]
     public sealed class SynthPresets : MonoBehaviour
     {
+        /// <summary>The subtractive synth's user folder name.</summary>
         public const string UserFolderName = "Patches";
 
-        [Tooltip("Factory patches (JSON of a SynthPatch), in the order Previous and Next walk them. They cannot be overwritten.")]
+        [Tooltip("Factory patches (JSON of a SynthPatch), in the order Previous and Next walk them. They cannot be overwritten. Patches for another instrument are left out.")]
         public List<TextAsset> factoryPatches = new List<TextAsset>();
-        [Tooltip("Folder for user patches. Empty: Application.persistentDataPath/Patches.")]
+        [Tooltip("Folder for user patches. Empty: Application.persistentDataPath/Patches for the synth, /ResonatorPatches for the resonator.")]
         public string userFolderOverride = "";
 
-        SubtractiveSynthGenerator _synth;
+        SynthGeneratorBase _generator;
         SynthPresetLibrary _library;
         bool _applying;
         bool _subscribed;
@@ -34,10 +39,17 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>The current entry, its name, or whether it was changed: any of them changed.</summary>
         public event Action Changed;
 
-        public SubtractiveSynthGenerator Synth => _synth != null ? _synth : _synth = GetComponent<SubtractiveSynthGenerator>();
+        /// <summary>The instrument's generator on this object.</summary>
+        public SynthGeneratorBase Generator => _generator != null ? _generator : _generator = GetComponent<SynthGeneratorBase>();
+
+        /// <summary>The subtractive synthesizer, or null when the generator is another instrument's.</summary>
+        public SubtractiveSynthGenerator Synth => Generator as SubtractiveSynthGenerator;
+
+        /// <summary>The resonator, or null when the generator is another instrument's.</summary>
+        public ResonatorGenerator Resonator => Generator as ResonatorGenerator;
 
         public string UserFolder => string.IsNullOrEmpty(userFolderOverride)
-            ? Path.Combine(Application.persistentDataPath, UserFolderName)
+            ? Path.Combine(Application.persistentDataPath, Generator.UserPatchFolderName)
             : userFolderOverride;
 
         public SynthPresetLibrary Library
@@ -48,8 +60,8 @@ namespace Sonosthesia.Sound.Unity
                 var json = new List<string>();
                 foreach (TextAsset asset in factoryPatches)
                     if (asset != null) json.Add(asset.text);
-                _library = new SynthPresetLibrary(UserFolder, json);
-                CurrentIndex = _library.IndexOf(Synth.initialPatch != null ? Synth.initialPatch.name : "");
+                _library = new SynthPresetLibrary(UserFolder, json, Generator.PatchInstrument);
+                CurrentIndex = _library.IndexOf(CurrentName);
                 Subscribe();
                 return _library;
             }
@@ -58,8 +70,8 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Index in <see cref="SynthPresetLibrary.Entries"/> of the patch loaded or saved last; -1 for none.</summary>
         public int CurrentIndex { get; private set; } = -1;
 
-        /// <summary>The patch name the synthesizer carries.</summary>
-        public string CurrentName => Synth.initialPatch != null ? Synth.initialPatch.name : "";
+        /// <summary>The patch name the generator carries.</summary>
+        public string CurrentName => Generator.CurrentPatch != null ? Generator.CurrentPatch.name : "";
 
         public bool CurrentIsFactory => CurrentIndex >= 0 && CurrentIndex < Library.Entries.Count && Library.Entries[CurrentIndex].isFactory;
 
@@ -70,41 +82,42 @@ namespace Sonosthesia.Sound.Unity
 
         void OnDisable()
         {
-            if (_subscribed && _synth != null) _synth.ParameterChanged -= OnParameterChanged;
+            if (_subscribed && _generator != null) _generator.StoredParameterChanged -= OnStoredParameterChanged;
             _subscribed = false;
         }
 
         void Subscribe()
         {
             if (_subscribed || !isActiveAndEnabled) return;
-            Synth.ParameterChanged += OnParameterChanged;
+            Generator.StoredParameterChanged += OnStoredParameterChanged;
             _subscribed = true;
         }
 
-        void OnParameterChanged(SubtractiveParam p, float value)
+        void OnStoredParameterChanged()
         {
-            if (_applying || Modified || !SubtractiveParameters.Info(p).persist) return;
+            if (_applying || Modified) return;
             Modified = true;
             Changed?.Invoke();
         }
 
-        void Apply(SynthPatch patch, int index)
+        bool Apply(SynthPatch patch, int index)
         {
+            bool applied;
             _applying = true;
-            try { Synth.ApplyPatch(patch); }
+            try { applied = Generator.ApplyPatch(patch); }
             finally { _applying = false; }
+            if (!applied) return false;
             CurrentIndex = index;
             Modified = false;
             Changed?.Invoke();
+            return true;
         }
 
         /// <summary>Loads and applies an entry. False when it cannot be read.</summary>
         public bool Select(int index)
         {
             SynthPatch patch = Library.Load(index);
-            if (patch == null) return false;
-            Apply(patch, index);
-            return true;
+            return patch != null && Apply(patch, index);
         }
 
         public bool Next() => Select(Library.Step(CurrentIndex, 1));
@@ -113,10 +126,10 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Applies the current entry again, undoing changes made since it was loaded.</summary>
         public bool Revert() => CurrentIndex >= 0 && Select(CurrentIndex);
 
-        /// <summary>Every stored parameter to its default, under the name "Init".</summary>
+        /// <summary>Every stored parameter to the instrument's default, under the name "Init".</summary>
         public void Initialise()
         {
-            SynthPatch patch = SynthPatch.CreateDefault();
+            SynthPatch patch = Generator.CreateDefaultPatch();
             Apply(patch, Library.IndexOf(patch.name));
         }
 
@@ -134,9 +147,9 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Saves the current values as a user patch (the name is sanitised) and makes it current.</summary>
         public bool SaveAs(string patchName, out string error)
         {
-            SynthPatch patch = Synth.CapturePatch(patchName);
+            SynthPatch patch = Generator.CapturePatch(patchName);
             if (!Library.Save(patch, patchName, out int index, out error)) return false;
-            if (Synth.initialPatch != null) Synth.initialPatch.name = Library.Entries[index].name;
+            if (Generator.CurrentPatch != null) Generator.CurrentPatch.name = Library.Entries[index].name;
             CurrentIndex = index;
             Modified = false;
             Changed?.Invoke();

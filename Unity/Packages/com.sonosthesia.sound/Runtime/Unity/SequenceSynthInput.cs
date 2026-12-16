@@ -42,7 +42,7 @@ namespace Sonosthesia.Sound.Unity
     /// <summary>
     /// Plays a fixed list of timed notes and parameter changes, looped. Event times are absolute
     /// engine frames: the first loop starts at the estimated engine frame plus the generator's
-    /// latency, and events are sent once they fall within that point plus
+    /// latency (<see cref="SubtractiveSynthGenerator.NextScheduleFrame"/>), and events are sent once they fall within that point plus
     /// <see cref="lookaheadSeconds"/>. Times in seconds from the loop start.
     /// </summary>
     public sealed class SequenceSynthInput : MonoBehaviour
@@ -89,11 +89,11 @@ namespace Sonosthesia.Sound.Unity
         void Update()
         {
             if (synth == null) return;
-            long estimate = synth.EstimatedEngineFrame;
+            // The frame an event sent now is scheduled at, on the generator's input path (phase 3, M7).
+            long start = synth.NextScheduleFrame;
             int sampleRate = synth.SampleRate;
-            if (estimate < 0 || sampleRate <= 0) return;
+            if (start < 0 || sampleRate <= 0) return;
 
-            long start = estimate + synth.latencyFrames;
             if (_nextLoopStart < 0)
             {
                 _nextLoopStart = start;

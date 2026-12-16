@@ -10,7 +10,13 @@ project so that a later bridge to Control Signals needs no change of
 project.
 
 The section is exploratory. It began on 2026-12-11 with research and a
-first engine; a playable interface followed the next day.
+first engine; a playable interface followed the next day, and a third
+phase (2026-12-14 to 16) lowered the input latency, made the engine
+sturdier and cleaner, and gave the synth a phone layout. A fourth
+(2026-12-16) opened the engine to control that MIDI cannot give: every
+voice shaped continuously by a script, a finger or an object, the
+synth's state read back by the scene, and a second instrument with no
+notes, a scraped modal resonator.
 
 | Document | Read it for |
 | --- | --- |
@@ -18,9 +24,7 @@ first engine; a playable interface followed the next day.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Phase 3 plan](Phase3-LatencyRobustnessAndPhoneLayout.md) | The phase in progress: its plan, log and hand-over notes |
-| [Phase 4 plan](Phase4-FineGrainedControl.md) | The next phase, planned and not started: fine-grained control |
-| [Done](Done/) | The plans and logs of phases 1 and 2. A log, not a description of the current state |
+| [Done](Done/) | The plans and logs of phases 1 to 4. A log, not a description of the current state |
 
 Neighbouring sections:
 [Control Signals](../ControlSignals/Overview.md) owns signal
@@ -83,6 +87,19 @@ carries two expressions of its own, X and Y, which an eight-slot
 modulation matrix routes with the other sources; on the on-screen
 keyboard they follow a finger dragged from the key it pressed.
 
+Since phase 4 a script, a finger or an object in the scene can shape
+any voice on its own: per-voice offsets of pitch, cutoff, level, pan and
+the other modulation destinations, streamed every frame and joined by
+ramps on the audio thread, so six voices moved at 60 Hz stay
+independent and smooth. Events can be stamped within the frame (a
+physics step, a touch) and land on their sample. The engine reports back
+what it does: each voice's state and measured level, timed voice
+events and eight band energies, which a scene reads to draw what is
+heard. A second instrument has no notes at all: a modal resonator
+scraped by up to four contacts, whose speed, pressure and position
+shape the sound, and struck at an exact frame. Three scenes show it: a
+swarm of moving voices, a touch surface, and marbles on a wooden bar.
+
 ### 2.4 A catalogue of primitives, towards instruments
 
 The [Design](Design.md) lists the primitives the engine is meant to
@@ -121,15 +138,18 @@ flowchart TB
     MD --> GEN
     SQ --> GEN
     PN -- parameters --> GEN
-    GEN -- "timed events, through Unity's pipe" --> ENG
+    GEN -- "timed events, through a direct ring (or Unity's pipe)" --> ENG
+    MD -. "MIDI thread, direct ring" .-> ENG
     ENG --> DSP
     ENG --> OUT
     ENG -. "scope, levels, voice states" .-> PN
 ```
 
-Everything that plays or shapes the synth calls one component. It
-stamps each change with a time a little in the future and sends it to
-the audio thread, where the engine applies it at that exact sample. What
+Everything that plays or shapes the synth calls one component; MIDI is
+read on a thread of its own and writes its notes straight to the audio
+thread's ring. Each change is stamped with the time it arrived plus
+8 ms and reaches the audio thread at its next block, where the engine
+applies it at that exact sample. What
 the engine is doing comes back for the scope, the meter and the voice
 lamps.
 
@@ -140,17 +160,32 @@ lamps.
    performance equals its offline render bit for bit.
 2. **Burst C# is fast enough.** Against the same kernels in C++ it is
    level on oscillator and filter voices (1.01), a little behind on a
-   nonlinear ladder (1.23), and behind on a delay network (2.13 against
-   MSVC, 1.11 against clang). The owner kept Burst.
-3. **Latency is the open problem.** Unity delivers messages to the audio
-   thread 15 to 27 ms after they are sent, whatever the block size. The
-   engine trades that jitter for a fixed 22 ms, so a key press reaches
-   the engine 22 to 39 ms later. The target of 20 ms to sound is not
-   met; meeting it means input that bypasses Unity's pipe.
+   nonlinear ladder (1.23), and was behind on a delay network (2.13
+   against MSVC, 1.11 against clang). The owner kept Burst. Phase 3
+   found why (the compiler's vectorised address computation stalled on
+   the positions stored the sample before) and, by changing only the
+   C#, brought the delay network to 1.14 to 1.23 against MSVC.
+3. **Latency needed a way around Unity's pipe.** Unity delivers
+   messages to the audio thread 15 to 27 ms after they are sent,
+   whatever the block size, so a key press reached the engine 22 to
+   39 ms later. Phase 3 added a direct path that the audio thread reads
+   at every block: MIDI now reaches the engine 8 ms after it arrives,
+   and the keyboards 8 to 25 ms after a press (they are read once per
+   frame). Whether the total to sound meets 20 ms depends on the output
+   path, which is not measured yet.
 4. **Eight voices are cheap.** Under 1 % of a core with the state
    variable filter, under 3 % with the ladder.
 5. **The interface carries over.** One UI Toolkit document serves a
    screen panel, a world-space panel and an Inspector.
+6. **Control at the frame rate is smooth, up to the floor of straight
+   lines.** Streams sent every frame and joined by linear ramps on the
+   audio thread measure at that floor (sidebands about -64 dB on a
+   level), well below plain parameter steps; the block steps of the
+   engine add nothing measurable. Going lower needs a curve through the
+   points, which costs a frame of delay. A stream is heard one send
+   interval late on top of the scheduling margin. Events sent late in
+   the frame (after the generator's send point) wait for the next
+   frame's batch: inputs must send from `Update`.
 
 Nobody has yet listened to any of it critically or played it from a
 device: every result above is by machine. The owner's checks are at the
@@ -162,18 +197,25 @@ top of the [Backlog](Backlog.md).
 | --- | --- | --- | --- |
 | [1: pipeline probe and subtractive synth](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) | 2026-12-11 to 12 | The measurements of Unity's pipeline, the Burst against C++ comparison, the primitives, the engine, the Unity host, MIDI input | Finished. One target missed (latency) |
 | [2: playable interface, presets, effects and modulation](Done/Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 to 13 | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix. Stage E: unison. Stage F: an Android build for touch | Finished. Nothing of it has been played, heard or touched yet; the APK has not been run |
-| [3: latency, robustness and a phone layout](Phase3-LatencyRobustnessAndPhoneLayout.md) | From 2026-12-14 | Planned: an Editor that keeps time unfocused, scene builders and tests, the cause of late events, a phone layout for testing multitouch, lower input latency, measurements outside the headless Editor, a limiter, faster steals, notes kept across a reset, aliasing, cheaper voices, a second modulation source | In progress: planned, nothing built |
-| [4: fine-grained control](Phase4-FineGrainedControl.md) | Planned on 2026-12-15 | Planned: per-voice offsets and continuous streams in the engine's API, the synth's state published to the scene (voice state, measured levels, timed voice events, band energies), a scraped modal resonator with no note model, scenes driven by a script, a touch surface and scene objects, and a scene menu in the Android build | Planned, nothing built. It starts when phase 3 is finished |
+| [3: latency, robustness and a phone layout](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) | 2026-12-14 to 16 | An Editor that keeps time unfocused; scene builders and scene tests; the cause of the long stalls (Windows' display-off state); a phone layout; a direct path to the audio thread (8 ms) and MIDI on its own thread with hot-plug; measurements in a player; a limiter; a spare voice slot; notes kept across a reset; aliasing under -80 dB; unison in SIMD lanes; the delay network near MSVC; a scale source per slot and smooth pitch, pulse width and cutoff | Finished. The Editor latency runs are owed (they need the machine unlocked); nothing has been played, heard or run on a phone |
+| [4: fine-grained control](Done/Phase4-FineGrainedControl.md) | 2026-12-16 | Per-voice offsets and continuous streams in the engine's API, the synth's state published to the scene (voice state, measured levels, timed voice events, band energies), a scraped modal resonator with no note model, scenes driven by a script, a touch surface and scene objects, and a scene menu in the Android build | Finished. All three of its criteria met by machine; nobody has listened to it or played it, and the APK of four scenes has not been run |
 
-What exists today is one instrument: a subtractive synthesizer with two
+What exists today is two instruments. The first is a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
 a global LFO and one per note, glide, eight voices of up to four
 detuned unison voices each, stereo output
-through chorus, delay and reverb, an eight-slot modulation matrix with
-two expressions per note, and 72 parameters, playable from four inputs
+through chorus, delay and reverb, an eight-slot modulation matrix whose
+routes can be scaled by a second source, with two expressions per note,
+and 80 parameters, playable from four inputs
 and editable from a panel, with six factory patches and user patches
-saved as files. It builds for Android as well as running in the Editor.
-Phase 3 is planned and not yet started.
+saved as files; a script can shape each of its voices every frame. The
+second is a scraped modal resonator of up to 32 modes, with three
+bodies, four contacts, strikes and three factory patches. Four scenes
+play them through a script, a touch surface and physics objects, and
+one Android build and one Windows player hold the four play scenes,
+with a menu to move between them; a phone gets layouts of its own. Live input reaches the
+engine 8 ms after it arrives, a limiter holds the output under -1 dBFS,
+and every scene is built by code and opened by a test.
 
 ## 6. Vision and direction
 
@@ -182,21 +224,26 @@ nuance than a keyboard allows, and whose inner state the scene can see.
 
 In order:
 
-1. **Play phase 2.** The owner's checks, on the desktop and on an
-   Android phone, may still change what follows. Android is a
-   development aid for testing multitouch, not a target platform, and
-   MIDI is not expected there.
-2. **Fix what phase 1 measured and missed**: the input latency, late
-   events when the main thread stalls, aliasing in the top octaves, the
-   cost of the ladder. This is [phase 3](Phase3-LatencyRobustnessAndPhoneLayout.md),
-   with a phone layout and scene builders and tests.
+1. **Play phases 2 to 4.** The owner's checks, on the desktop and on an
+   Android phone, may still change what follows: the latency by feel
+   and with a loopback, the phone layout, the limiter, the duller top
+   octave, the new modulation, the moving voices and the resonator. Android is a development aid for testing
+   multitouch, not a target platform, and MIDI is not expected there.
+2. **What phase 1 measured and missed is fixed by machine**
+   ([phase 3](Done/Phase3-LatencyRobustnessAndPhoneLayout.md),
+   finished 2026-12-16): the long stalls are Windows' display-off state;
+   input reaches the engine 8 ms after it arrives on a direct path; the
+   aliasing is down to -84 dB at note 84; unison costs half what it did.
+   The output side of the latency is still unmeasured.
 3. **Control that MIDI cannot give**: several voices shaped continuously
    by a script, a pointer or a hand; an instrument with no notes at all,
    such as a resonator scraped at the speed of a hand; the engine's
-   state read back by the scene. This is
-   [phase 4](Phase4-FineGrainedControl.md), planned to follow phase 3,
-   with a script, a touch surface and scene objects as its sources; a
-   hand in XR is not part of it.
+   state read back by the scene. Built in
+   [phase 4](Done/Phase4-FineGrainedControl.md) (finished 2026-12-16),
+   with a script, a touch surface and scene objects as its sources. What
+   comes next is open: its summary asks whether offsets should reach
+   more destinations, whether streams should extrapolate, friction
+   feedback on the resonator, and the hand in XR, which it left out.
 4. **A wavetable instrument**: imported tables, morphing and warping,
    several oscillators, two filters, breakpoint envelopes.
 5. **Instruments described as data**: a compiled DSP graph in the manner

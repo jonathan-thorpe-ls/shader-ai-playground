@@ -8,9 +8,11 @@
     -->
     <ui:Style src="SubtractiveSynthPanel.uss" />
     <ui:Style src="SubtractiveSynthCompact.uss" />
+    <ui:Style src="SceneMenu.uss" />
     <ui:VisualElement name="synthCompact" class="sound-ui synth-compact">
         <ui:VisualElement name="band" class="synth-compact__band">
             <ui:Button name="settingsOpen" text="≡" class="synth-compact__band-button synth-compact__settings-button" />
+            <ui:VisualElement name="bandButtons" class="synth-compact__buttons" />
             <ui:VisualElement name="presetBar" class="synth-presets synth-compact__presets">
                 <ui:Button name="presetPrevious" text="&lt;" class="synth-presets__step synth-compact__band-button" />
                 <ui:Label name="patchName" text="Init" class="synth-panel__patch synth-presets__name synth-compact__name" />
@@ -138,6 +140,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="1" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod1Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod1Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod1Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod1Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />
@@ -145,6 +148,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="2" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod2Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod2Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod2Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod2Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />
@@ -152,6 +156,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="3" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod3Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod3Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod3Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod3Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />
@@ -159,6 +164,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="4" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod4Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod4Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod4Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod4Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />
@@ -166,6 +172,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="5" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod5Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod5Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod5Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod5Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />
@@ -173,6 +180,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="6" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod6Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod6Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod6Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod6Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />
@@ -180,6 +188,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="7" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod7Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod7Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod7Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod7Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />
@@ -187,6 +196,7 @@
                             <ui:VisualElement class="synth-matrix__row synth-compact__slot">
                                 <ui:Label text="8" class="synth-matrix__index" />
                                 <ui:DropdownField name="Mod8Source" class="sound-param synth-matrix__source" />
+                                <ui:DropdownField name="Mod8Scale" class="sound-param synth-matrix__scale" tooltip="Scales the route by a second source: amount x source x scale. None scales by 1." />
                                 <ui:DropdownField name="Mod8Destination" class="sound-param synth-matrix__destination" />
                                 <ui:Slider name="Mod8Amount" class="sound-param synth-matrix__amount" />
                                 <ui:Label class="sound-param__readout synth-matrix__readout" />

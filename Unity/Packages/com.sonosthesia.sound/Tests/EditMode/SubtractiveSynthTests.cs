@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
@@ -183,7 +184,7 @@ namespace Sonosthesia.Sound.Tests
                 var output = new float[10000];
                 fixed (float* p = output) OfflineRenderer.Render(synth, events, p, output.Length, 256);
                 int released = 0, held = 0;
-                for (int v = 0; v < SubtractiveSynth.MaxVoices; v++)
+                for (int v = 0; v < SubtractiveSynth.SlotCount; v++)
                 {
                     SubtractiveVoice voice = synth->Voice(v);
                     if (voice.Id == 7) { Assert.That(voice.AmpStage, Is.EqualTo(Dsp.EnvelopeStage.Release)); released++; }
@@ -195,10 +196,15 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>
-        /// Eight held notes, then a ninth. Returns the stolen slot's own output and the slot. With
-        /// <paramref name="releaseIds"/>, those notes are released first.
+        /// Eight held notes, then a ninth. Returns the stolen slot's own output (or, with
+        /// <paramref name="tapNewNote"/>, the output of the slot the new note takes), the stolen slot,
+        /// its voice afterwards, and the new note's slot. With <paramref name="releaseIds"/>, those
+        /// notes are released first.
         /// </summary>
-        static (float[] tap, int slot, int newId, SubtractiveVoice after) Steal(int stealAt, params int[] releaseIds)
+        static (float[] tap, int slot, int newId, SubtractiveVoice after, int newSlot) Steal(int stealAt, params int[] releaseIds) =>
+            Steal(stealAt, false, releaseIds);
+
+        static (float[] tap, int slot, int newId, SubtractiveVoice after, int newSlot) Steal(int stealAt, bool tapNewNote, params int[] releaseIds)
         {
             SubtractiveSynth* synth = SubtractiveSynth.Create(Sr);
             try
@@ -214,38 +220,53 @@ namespace Sonosthesia.Sound.Tests
                 fixed (float* p = output) OfflineRenderer.Render(synth, events.GetRange(0, events.Count - 1), p, stealAt, 256);
                 int expected = releaseIds.Length > 0 ? Math.Min(releaseIds[0], releaseIds[releaseIds.Length - 1]) : 1;
                 int slot = -1;
-                for (int v = 0; v < SubtractiveSynth.MaxVoices; v++) if (synth->Voice(v).Id == expected) slot = v;
+                for (int v = 0; v < SubtractiveSynth.SlotCount; v++) if (synth->Voice(v).Id == expected) slot = v;
                 Assert.That(slot, Is.GreaterThanOrEqualTo(0), $"note {expected} not found");
+                int spare = -1;
+                for (int v = 0; v < SubtractiveSynth.SlotCount && spare < 0; v++) if (!synth->Voice(v).IsActive) spare = v;
 
                 var tap = new float[frames];
                 fixed (float* t = tap)
                 fixed (float* p = output)
                 {
-                    synth->tapSlot = slot;
+                    synth->tapSlot = tapNewNote ? spare : slot;
                     synth->tap = t;
                     synth->tapLength = frames;
                     var rest = new List<SynthEvent> { events[events.Count - 1] };
                     OfflineRenderer.Render(synth, rest, p + stealAt, frames - stealAt, 256);
                     synth->tap = null;
                 }
-                return (tap, slot, 99, synth->Voice(slot));
+                int newSlot = -1;
+                for (int v = 0; v < SubtractiveSynth.SlotCount; v++) if (synth->Voice(v).Id == 99) newSlot = v;
+                return (tap, slot, 99, synth->Voice(slot), newSlot);
             }
             finally { SubtractiveSynth.Destroy(synth); }
         }
 
-        [Test]
-        public void NinthNoteStealsTheOldestVoiceWithAShortFade()
+        /// <summary>
+        /// At full polyphony the oldest note fades out over 5 ms in its slot while the new note starts
+        /// on its own frame in the spare slot (phase 3, M11; before, it waited for the fade).
+        /// </summary>
+        [Test, Category("M11")]
+        public void NinthNoteStartsAtOnceInTheSpareSlotWhileTheOldestFades()
         {
             const int stealAt = 24011;
-            var (tap, slot, newId, after) = Steal(stealAt);
+            var (tap, slot, newId, after, newSlot) = Steal(stealAt);
             int fade = (int)Math.Round(SubtractiveSynth.StealFadeSeconds * Sr);
-            Assert.That(after.Id, Is.EqualTo(newId), "the new note did not start in the stolen slot");
+            Assert.That(after.IsActive, Is.False, "the stolen slot is free once its fade ends");
+            Assert.That(newSlot, Is.Not.EqualTo(slot), "the new note took the stolen slot");
+            Assert.That(newSlot, Is.GreaterThanOrEqualTo(0), "the new note is not sounding");
 
             double fadeStep = 0;
             for (int i = stealAt + 1; i < stealAt + fade; i++) fadeStep = Math.Max(fadeStep, Math.Abs(tap[i] - tap[i - 1]));
             Assert.That(tap[stealAt + fade - 1], Is.EqualTo(0f), "contribution not zero at the end of the fade");
-            Assert.That(tap[stealAt + fade], Is.Not.EqualTo(0f), "the new note did not start right after the fade");
-            Debug.Log($"M9 steal: slot {slot}, fade {fade} frames, largest step in the fade {fadeStep:E3}");
+            Assert.That(tap[stealAt + fade], Is.EqualTo(0f), "the stolen slot sounds after its fade");
+
+            var (newTap, _, _, _, _) = Steal(stealAt, true);
+            int firstSound = -1;
+            for (int i = stealAt; i < newTap.Length && firstSound < 0; i++) if (newTap[i] != 0f) firstSound = i;
+            Debug.Log($"M11 steal: stolen slot {slot}, new note in slot {newSlot}, fade {fade} frames, largest step in the fade {fadeStep:E3}; the new note sounds from frame {firstSound} (asked for {stealAt})");
+            Assert.That(firstSound, Is.EqualTo(stealAt), "the new note did not start on its own frame");
         }
 
         [Test]
@@ -275,7 +296,7 @@ namespace Sonosthesia.Sound.Tests
             }
             finally { SubtractiveSynth.Destroy(synth); }
 
-            var (tap, slot, _, _) = Steal(stealAt);
+            var (tap, slot, _, _, _) = Steal(stealAt);
             Assert.That(slot, Is.EqualTo(0));
             double previous = 0;
             for (int i = stealAt - 960; i < stealAt; i++) previous = Math.Max(previous, Math.Abs(before[i] - before[i - 1]));
@@ -288,8 +309,11 @@ namespace Sonosthesia.Sound.Tests
         [Test]
         public void StealingPrefersTheOldestReleasedVoice()
         {
-            var (_, _, newId, after) = Steal(24011, 5, 3);
-            Assert.That(after.Id, Is.EqualTo(newId));
+            var (_, slot, _, after, newSlot) = Steal(24011, 5, 3);
+            // The helper finds the slot of the oldest released note (3); it is the one that faded.
+            Assert.That(after.IsActive, Is.False, "the oldest released note was not the one stolen");
+            Assert.That(newSlot, Is.Not.EqualTo(slot));
+            Assert.That(newSlot, Is.GreaterThanOrEqualTo(0));
         }
 
         [Test]
@@ -619,6 +643,95 @@ namespace Sonosthesia.Sound.Tests
             }
             double factor = seconds / best;
             Debug.Log($"M9 speed, 8 voices, filter type {filterType}: {seconds} s rendered in {best * 1000:F1} ms, {factor:F1} x real time, {100 / factor:F2} % of one core");
+            Assert.That(factor, Is.GreaterThanOrEqualTo(20));
+        }
+
+        // ---------------------------------------------------------------- the spare slot (phase 3, M11)
+
+        /// <summary>Counts, after each 32-frame block, the notes sounding and the slots fading.</summary>
+        static (int mostNotes, int mostFading, int mostActive, long steals) Occupancy(List<SynthEvent> events, int frames)
+        {
+            SubtractiveSynth* synth = SubtractiveSynth.Create(Sr);
+            try
+            {
+                int mostNotes = 0, mostFading = 0, mostActive = 0;
+                var sorted = events.OrderBy(e => e.time).ToList();
+                var output = new float[32];
+                int next = 0;
+                fixed (float* p = output)
+                {
+                    for (int done = 0; done < frames; done += 32)
+                    {
+                        var block = new List<SynthEvent>();
+                        while (next < sorted.Count && sorted[next].time < done + 32) block.Add(sorted[next++]);
+                        OfflineRenderer.Render(synth, block, p, 32, 32);
+                        int notes = 0, fading = 0, active = 0;
+                        for (int v = 0; v < SubtractiveSynth.SlotCount; v++)
+                        {
+                            SubtractiveVoice voice = synth->Voice(v);
+                            if (!voice.IsActive) continue;
+                            active++;
+                            if (voice.IsFading) fading++;
+                            else notes++;
+                            if (voice.HasPending) notes++;
+                        }
+                        mostNotes = Math.Max(mostNotes, notes);
+                        mostFading = Math.Max(mostFading, fading);
+                        mostActive = Math.Max(mostActive, active);
+                    }
+                }
+                return (mostNotes, mostFading, mostActive, synth->Steals);
+            }
+            finally { SubtractiveSynth.Destroy(synth); }
+        }
+
+        /// <summary>Nine slots never hold more than eight notes; notes 10 ms apart never fade more than one at a time.</summary>
+        [Test, Category("M11")]
+        public void NineSlotsHoldAtMostEightNotes()
+        {
+            var events = Plain((P.Osc1Shape, 0f), (P.AmpRelease, 2f));
+            for (int k = 0; k < 40; k++)
+            {
+                events.Add(SynthEvent.NoteOn(1000 + 480 * k, k + 1, 40 + k % 30, 0.8f));
+                if (k % 3 == 0) events.Add(SynthEvent.NoteOff(1000 + 480 * k + 2000, k + 1));
+            }
+            var spaced = Occupancy(events, Sr);
+            var burst = Plain((P.Osc1Shape, 0f), (P.AmpRelease, 2f));
+            for (int k = 0; k < 20; k++) burst.Add(SynthEvent.NoteOn(1000 + 7 * k, k + 1, 40 + k, 0.8f));
+            var dense = Occupancy(burst, Sr / 4);
+            Debug.Log($"M11 occupancy: notes 10 ms apart: at most {spaced.mostNotes} notes, {spaced.mostFading} fading, {spaced.mostActive} slots active, {spaced.steals} steals; " +
+                      $"twenty notes 7 frames apart: at most {dense.mostNotes} notes, {dense.mostFading} fading, {dense.mostActive} slots active, {dense.steals} steals");
+            Assert.That(spaced.steals, Is.GreaterThan(10));
+            Assert.That(spaced.mostNotes, Is.EqualTo(SubtractiveSynth.MaxVoices));
+            Assert.That(spaced.mostFading, Is.EqualTo(1));
+            Assert.That(dense.mostNotes, Is.LessThanOrEqualTo(SubtractiveSynth.MaxVoices));
+            Assert.That(dense.mostActive, Is.LessThanOrEqualTo(SubtractiveSynth.SlotCount));
+        }
+
+        /// <summary>The worst case for cost: eight ladder notes and a steal every 5 ms, so nine slots render.</summary>
+        [Test, Category("M11")]
+        public void NineSlotsDuringStealsRenderFasterThanRealTime()
+        {
+            const int seconds = 10;
+            var events = new List<SynthEvent>
+            {
+                Set(P.Osc2Level, 0.7f), Set(P.Osc2Shape, 1f), Set(P.NoiseLevel, 0.1f), Set(P.FilterType, 3f),
+                Set(P.Resonance, 0.5f), Set(P.FilterEnvOctaves, 2f), Set(P.LfoToCutoffOctaves, 0.5f), Set(P.LfoToPitchSemitones, 0.1f),
+            };
+            int fade = (int)Math.Round(SubtractiveSynth.StealFadeSeconds * Sr);
+            int id = 1;
+            for (int k = 0; k < 8; k++) events.Add(SynthEvent.NoteOn(k + 1, id++, 48 + 4 * k, 0.8f));
+            for (long t = Sr / 10; t < seconds * Sr; t += fade) events.Add(SynthEvent.NoteOn(t, id++, 48 + id % 32, 0.8f));
+            OfflineRenderer.Render(events, Sr);
+            var best = double.MaxValue;
+            for (int run = 0; run < 3; run++)
+            {
+                var watch = Stopwatch.StartNew();
+                OfflineRenderer.Render(events, seconds * Sr);
+                best = Math.Min(best, watch.Elapsed.TotalSeconds);
+            }
+            double factor = seconds / best;
+            Debug.Log($"M11 speed, 8 ladder notes and a steal every {fade} frames (nine slots): {seconds} s rendered in {best * 1000:F1} ms, {factor:F1} x real time, {100 / factor:F2} % of one core");
             Assert.That(factor, Is.GreaterThanOrEqualTo(20));
         }
     }

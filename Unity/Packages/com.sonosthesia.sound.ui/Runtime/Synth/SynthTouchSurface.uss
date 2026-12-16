@@ -1,0 +1,200 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 4 plan §5.5, M10).
+ * The touch surface: the band of the demo scenes (SynthBand.uss) over a pad that takes the rest.
+ * On a phone (synth-touch--compact, under CompactPanelSettings) one unit is 1/96 inch, so 34
+ * units are 9 mm: the band's height and its smallest target. The root carries both classes, so
+ * the phone's overrides use the compound selector .synth-touch.synth-touch--compact.
+ */
+
+.synth-touch {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    background-color: var(--sound-background);
+}
+
+.synth-touch > .synth-band__bar {
+    flex-shrink: 0;
+}
+
+.synth-touch__pad {
+    flex-grow: 1;
+    margin: 12px;
+}
+
+.synth-touch.synth-touch--compact > .synth-band__bar {
+    height: 34px;
+    padding: 0 4px;
+}
+
+.synth-touch.synth-touch--compact .synth-band__title {
+    font-size: 13px;
+    min-width: 0;
+    margin-right: 8px;
+}
+
+/* Phase 4, M16: with a Scenes button in the band there is no room for the title on a phone (the
+   button opens the list that names the scenes); the band then holds the button, the switch and the
+   chosen instrument's group. */
+.synth-touch.synth-touch--compact .scene-menu__host > .synth-band__title {
+    display: none;
+}
+
+.synth-touch.synth-touch--compact .synth-band__presets {
+    width: 190px;
+    margin: 0 8px 0 0;
+}
+
+.sound-ui.synth-touch.synth-touch--compact .synth-band__button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    font-size: 14px;
+}
+
+.synth-touch.synth-touch--compact .synth-band__name {
+    font-size: 13px;
+    margin: 0 4px;
+}
+
+/* The lamps' own min-width (120) would hold them wider than this and squeeze the patch name (M14). */
+.synth-touch.synth-touch--compact .synth-band__voices {
+    width: 88px;
+    min-width: 0;
+    height: 12px;
+    margin-right: 6px;
+    flex-shrink: 0;
+}
+
+.synth-touch.synth-touch--compact .synth-band__meter {
+    width: 14px;
+    height: 30px;
+    flex-shrink: 0;
+}
+
+.synth-touch.synth-touch--compact .synth-touch__pad {
+    margin: 3px;
+}
+
+/* Phase 4, M14: the instrument switch, one band group per instrument, the resonator's overlay. */
+
+.synth-touch--hidden {
+    display: none;
+}
+
+.synth-touch__switch {
+    flex-direction: row;
+    margin: 0 24px 0 0;
+    flex-shrink: 0;
+}
+
+.synth-touch__switch > .unity-label {
+    display: none;
+}
+
+.sound-ui .synth-touch__choice {
+    width: auto;
+    padding: 0 12px;
+    margin: 0;
+}
+
+.synth-touch__group {
+    flex-direction: row;
+    align-items: center;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.sound-ui .synth-touch__wide-button {
+    width: auto;
+    padding: 0 14px;
+    margin: 0 24px 0 0;
+}
+
+.synth-touch__contacts {
+    width: 160px;
+}
+
+/* The overlay covers the pad, below the band; its page scrolls. */
+.synth-touch__overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 56px;
+    bottom: 0;
+    padding: 12px 16px;
+    background-color: var(--sound-background);
+}
+
+.synth-touch__overlay-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.synth-touch__overlay-title {
+    margin: 0;
+}
+
+.synth-touch__page {
+    flex-grow: 1;
+}
+
+.synth-touch__sections {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.synth-touch__sections > .synth-section {
+    margin-bottom: 10px;
+}
+
+.synth-touch.synth-touch--compact .synth-touch__switch {
+    margin: 0 8px 0 0;
+}
+
+.sound-ui.synth-touch.synth-touch--compact .synth-touch__choice {
+    width: auto;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 13px;
+}
+
+.sound-ui.synth-touch.synth-touch--compact .synth-touch__wide-button {
+    width: auto;
+    min-width: 34px;
+    padding: 0 8px;
+    margin: 0 4px 0 0;
+    font-size: 13px;
+}
+
+.synth-touch.synth-touch--compact .synth-touch__contacts {
+    width: 48px;
+    min-width: 0;
+}
+
+.synth-touch.synth-touch--compact .synth-touch__overlay {
+    top: 34px;
+    padding: 4px 6px;
+}
+
+/* A page scroll bar 9 mm wide, without arrow buttons, as in the compact synth panel (phase 3, M5). */
+.synth-touch.synth-touch--compact .synth-touch__page .unity-scroller--vertical {
+    width: 34px;
+}
+
+.synth-touch.synth-touch--compact .synth-touch__page .unity-scroller--vertical > .unity-scroller__slider {
+    width: 34px;
+    margin: 0;
+}
+
+.synth-touch.synth-touch--compact .synth-touch__page .unity-scroller--vertical > .unity-scroller__low-button,
+.synth-touch.synth-touch--compact .synth-touch__page .unity-scroller--vertical > .unity-scroller__high-button {
+    display: none;
+}

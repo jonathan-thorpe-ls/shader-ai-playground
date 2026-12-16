@@ -61,6 +61,21 @@ namespace Sonosthesia.Sound.Dsp
             _remaining = n;
         }
 
+        /// <summary>
+        /// A new target reached after exactly <paramref name="updates"/> updates (at least one), for
+        /// this move only: the ramp time of <see cref="SetTarget"/> is unchanged (phase 4 plan §5.2,
+        /// M2). The ramp starts from the current value, so a move that interrupts another does not
+        /// jump. Setting the target it already moves towards changes nothing.
+        /// </summary>
+        public void SetTargetOver(float target, int updates)
+        {
+            if (target == _target) return;
+            _target = target;
+            int n = math.max(1, updates);
+            _step = (target - _value) / n;
+            _remaining = n;
+        }
+
         /// <summary>Advances one update and returns the new value.</summary>
         public float Next()
         {

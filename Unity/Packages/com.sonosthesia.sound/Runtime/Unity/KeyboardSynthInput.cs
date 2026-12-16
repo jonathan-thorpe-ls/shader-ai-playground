@@ -50,16 +50,18 @@ namespace Sonosthesia.Sound.Unity
         {
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null || synth == null) return;
+            // The keyboard's last event this update stands for the key's arrival (phase 3, M7).
+            long arrival = SynthArrival.FromInputSystemTimeThisFrame(keyboard.lastUpdateTime);
             for (int i = 0; i < _keys.Length; i++)
             {
                 KeyControl key = keyboard[_keys[i]];
                 if (key.wasPressedThisFrame && _voices[i] < 0)
                 {
-                    _voices[i] = synth.NoteOn(baseNote + _offsets[i], velocity);
+                    _voices[i] = synth.NoteOn(baseNote + _offsets[i], velocity, arrival);
                 }
                 else if (key.wasReleasedThisFrame && _voices[i] >= 0)
                 {
-                    synth.NoteOff(_voices[i]);
+                    synth.NoteOff(_voices[i], arrival);
                     _voices[i] = -1;
                 }
             }

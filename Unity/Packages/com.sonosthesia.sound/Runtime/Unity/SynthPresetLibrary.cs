@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Origin: written for this project (phase 2 plan §7.6; the instrument filter, phase 4 plan §5.6, M13).
 
 using System;
 using System.Collections.Generic;
@@ -43,20 +44,29 @@ namespace Sonosthesia.Sound.Unity
 
         public string UserFolder { get; }
         public IReadOnlyList<PresetEntry> Entries => _entries;
+        /// <summary>
+        /// The <see cref="SynthPatch.instrument"/> every patch must have (phase 4, M13): factory
+        /// patches for another instrument are left out, and a user patch for another instrument
+        /// does not load. Null accepts any.
+        /// </summary>
+        public string Instrument { get; }
 
-        public SynthPresetLibrary(string userFolder, IEnumerable<string> factoryJson = null)
+        public SynthPresetLibrary(string userFolder, IEnumerable<string> factoryJson = null, string instrument = null)
         {
             UserFolder = userFolder ?? throw new ArgumentNullException(nameof(userFolder));
+            Instrument = instrument;
             if (factoryJson != null)
                 foreach (string json in factoryJson)
                 {
                     if (string.IsNullOrEmpty(json)) continue;
                     SynthPatch patch = SynthPatch.FromJson(json);
-                    if (patch == null || string.IsNullOrEmpty(patch.name) || IndexOfFactory(patch.name) >= 0) continue;
+                    if (patch == null || string.IsNullOrEmpty(patch.name) || IndexOfFactory(patch.name) >= 0 || !Fits(patch)) continue;
                     _factory.Add((patch.name, json));
                 }
             Refresh();
         }
+
+        bool Fits(SynthPatch patch) => Instrument == null || (patch.instrument ?? "") == Instrument;
 
         int IndexOfFactory(string name)
         {
@@ -106,7 +116,7 @@ namespace Sonosthesia.Sound.Unity
             SynthPatch patch;
             try { patch = SynthPatch.FromJson(json); }
             catch (ArgumentException) { return null; }
-            if (patch == null) return null;
+            if (patch == null || !Fits(patch)) return null;
             patch.name = entry.name;
             return patch;
         }

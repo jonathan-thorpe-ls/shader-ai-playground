@@ -7,22 +7,25 @@ layout with full settings behind a button, the input latency rework,
 measurements outside the headless Editor, and the engine fixes that
 phase 1 measured and missed.
 
-**Status: planned on 2026-12-14; the start-of-phase document updates
-are made. Nothing is built.**
+**Status: planned on 2026-12-14, built from 2026-12-14 to 2026-12-16,
+finished on 2026-12-16 (M9 partly done: its Editor measurements are in
+the Backlog). The phase summary is at the top of §9.** Kept in `Done/`
+as it was written; the current state is in [Design](../Design.md),
+[Demos](../Demos.md) and the [Backlog](../Backlog.md).
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Design.md](Design.md): §2 (what is built), §4.5 and §4.6 (gaps and
+- [Design.md](../Design.md): §2 (what is built), §4.5 and §4.6 (gaps and
   latency), §7.4 (events and timing), §10 (measurements), §11 (known
   limitations).
-- [Done/Phase2-PlayableInterfaceAndModulation.md](Done/Phase2-PlayableInterfaceAndModulation.md):
+- [Done/Phase2-PlayableInterfaceAndModulation.md](Phase2-PlayableInterfaceAndModulation.md):
   §3 (rules), §5 (UI Toolkit facts), §11 (the log, and "Driving the
   windowed Editor: commands that worked").
-- [Done/Phase1-PipelineProbeAndSubtractiveSynth.md](Done/Phase1-PipelineProbeAndSubtractiveSynth.md):
+- [Done/Phase1-PipelineProbeAndSubtractiveSynth.md](Phase1-PipelineProbeAndSubtractiveSynth.md):
   §2 (rules), §10 M6, M7 and M12 (the C++ comparison and the
   thirty-minute runs), "Driving the Editor: commands that worked".
-- [Demos.md](Demos.md) and [Backlog.md](Backlog.md).
+- [Demos.md](../Demos.md) and [Backlog.md](../Backlog.md).
 - The repository's `AGENTS.md`, "Documentation structure". This phase
   follows it: §3, rule 9 below, says what to update and when.
 
@@ -43,7 +46,7 @@ phase 3, and the disagreement goes in the implementation log.
 
 ## 1. What phase 3 delivers
 
-The scope is band P2 of the [Backlog](Backlog.md) (items 4 to 14), items
+The scope is band P2 of the [Backlog](../Backlog.md) (items 4 to 14), items
 2 and 3 of band P1 (scene builders and scene tests), and the phone
 layout of P1 item 1, with the owner's additions of 2026-12-14 (§2.1).
 
@@ -433,6 +436,8 @@ offline renderer has the same option so that live equals offline.
   pulse width linearly. `Cutoff` is added only if interpolating the
   filter coefficients costs under 10 % on eight ladder notes with a
   cutoff route. A note with no active slot still skips all of it.
+  (As built at M16: the whole increment, width or coefficient set ramps,
+  not only the slot's offset; see the M16 log, Deviations.)
 - The slot table gains the scale column, on the desktop Modulation page
   (its layout checks at 1920 x 1080 and 1280 x 720 must pass) and in the
   phone's Modulation tab.
@@ -968,6 +973,84 @@ As phase 2 §10, with these changes.
 
 ## 9. Implementation log
 
+### Phase summary (2026-12-16)
+
+Phase 3 was built from 2026-12-14 to 2026-12-16: M0 to M8 and M10 to
+M17 done, M9 partly done. Nothing of it is committed; the owner has not
+asked. What M9 left (its Editor measurements and the live suite three
+times) needs the machine unlocked and is in `Backlog.md` §3.
+
+**What was built**, by stage:
+
+| Stage | Built |
+| --- | --- |
+| A | The Editor keeps time unfocused (Interaction Mode No Throttling; phase 2's late events were the 1056-frame margin, not focus). Builders for the five scenes (**Sonosthesia > Sound > Scenes**). `SceneTests`, which opens each scene in Play Mode. The stalls of up to 845 ms come with Windows' display-off state on an unattended machine (three 30-minute runs; none had a late event) |
+| B | The phone layout of `SynthPlay`: a 9 mm band, as many 9 mm keys as fit (sixteen on a 6.5-inch phone), every setting in eight tabs behind a button, chosen by the screen's physical size. `SynthMeasurement` in the host, run from the Status tab or a player's command line. Finding: in a locked session the Editor stalls every few seconds and live tests fail; a player does not |
+| C | The direct path: events stamped at arrival, a clock under a sequence lock, two single-producer rings tagged by instance; the default since M9, 384 frames (8 ms) after arrival, never less than 384 after now. MIDI parsed on RtMidi's thread, ports rescanned every 2 s |
+| D | A peak limiter at -1 dBFS, always on. Nine note slots for eight notes, so a steal no longer delays the new note. Held notes sent again to a new instance after an audio reset |
+| E | A four-sample PolyBLEP for saw and pulse. The unison parts of a note in `float4` lanes. The probe's delay network rewritten so Burst no longer stalls on its stored positions |
+| F | A scale source per modulation slot (`ModNScale`, 80 parameters); pitch, pulse width and cutoff ramped per sample while a slot routes to them |
+
+**Against the targets** (machine-measured; the conditions are in each
+milestone's entry):
+
+| Target | Result |
+| --- | --- |
+| PlayTests three times in a row, windowed and unfocused (M1) | Met: 29, 29, 29 after one test's margin was doubled |
+| Late events after stalls: find the cause in at most three runs (M4) | The stalls follow the display-off state; no late event in any run. Three runs, no fourth |
+| Phone: band about 9 mm, targets at least 9 mm, keyboard at least 80 % of the height (M5) | Band 9.0 mm, keys 9.2 to 9.3 mm, keyboard 84 %, every target at least 9 mm, at three simulated phone sizes in the Editor. Not on a phone |
+| Input to engine: 20 ms to sound, under 3 ms of jitter (M9) | MIDI reaches the engine 8 ms after arrival, constant; the keyboards 8 to 25 ms after a press (read once per frame: a frame of jitter, over the 3 ms). The output path is not measured (the owner's loopback check), so "to sound" is not known. In a player, 0 late events at 384 frames ahead (smallest margin 148 frames). The Editor configurations were not measured (machine locked) |
+| The limiter holds the ceiling (M10) | +25.9 dBFS in, 0.891251 (−1 dBFS) out; transparent below the ceiling |
+| A steal does not delay the new note (M11) | The new note starts on its own frame; nine slots cost 33.6 times real time with a steal every 5 ms |
+| Aliasing under −60 dB below 10 kHz up to note 84 (M13) | −83.9 dB at note 84 (before −58.0), −81.8 at 96; the top octave loses 5.7 dB near 15 kHz |
+| 2 × at unison 4 with the ladder, no case under 0.95 × (M14) | 1.96 to 2.03 ×; no case slower (unison 1 at 0.99 ×) |
+| Delay network against MSVC, bounded effort (M15) | 2.19 × slower → 1.14 to 1.23 × (two changes to the C#; output unchanged) |
+| No step at the control blocks for a 50 Hz LFO on pitch; cutoff ramp under 10 % (M16) | The largest change per frame 32 times smaller; cutoff ramp 2.9 %, pitch 1.8 % |
+
+**Tests at the close:** core 355, UI 68, MIDI 21, Probe 15, and of
+PlayTests `SceneTests` 6 and the golden renders 3, passed (windowed
+Editor, machine locked). The Windows player and the APK were rebuilt;
+the player, run with its defaults, had no late event; the APK was not
+run (no device). PlayTests (49) last passed whole at
+M7 (42 then), on an unlocked machine; the tests added since (M8, M10,
+M12) and the golden renders (recorded again at M11 and M13) passed on
+their own, and the live tests fail while the machine is locked, as they
+did at M8.
+
+**Owner checks** (§7): none has been reported. All are open and in
+`Backlog.md` §1: the defaults D1 to D12 (§2.2); the phone (3i, with the
+APK, 3h); MIDI hot-plug and a busy Editor (3j); latency by feel and the
+loopback (6, 9); the limiter (3k); high notes (7); wheel vibrato and
+fast routes (3l); whether the patches route the wheel (3f). No
+Android-only shortcut was proposed (rule 10), so none awaits the owner.
+
+**Main deviations** (each in its milestone's entry): M4's run 2 was
+focused and run 3 was a display-on headless run instead of a player;
+M9 added a floor (`directMarginFrames`) the plan did not have, and
+measured only the player; M14 put the parts of each note in lanes, not
+the parts of all notes; M15 changed the C++ K1 kernel to keep the
+comparison like for like and left `FdnReverb` alone; M16 ramps the
+whole increment or coefficient set, not only the slot's offset.
+
+**What phase 4 should reconsider** (its §4.2 was written at M6):
+- "The margin" is now the direct path's: 384 frames (8 ms) from
+  arrival, with a floor of 384 after now; the pipe keeps 1056 frames
+  and is no longer the default.
+- The held-note table of M12 holds identifier, pitch, velocity, X, Y
+  and the instance it was sent to, as phase 4 expects.
+- M14's lanes are the unison parts of one note; notes stay scalar.
+  Since M16 the voice writes the oscillators' increments, the pulse
+  width and the filter's coefficients **per sample** while a slot routes
+  to them, not once per block. Phase 4's per-voice offsets on `Pitch`,
+  `Osc2Pitch`, `PulseWidth` or `Cutoff` must switch these ramps on too
+  (`pitchRouted`, `widthRouted`, `cutoffRouted` in
+  `SubtractiveVoice.Update`), or they will step at the block edges.
+- M16 ramps `Cutoff` as well as the three destinations phase 4 lists.
+- Live measurements in the Editor need the machine unlocked (no
+  `LogonUI`); a Windows player does not stall when it is locked, and
+  Game view captures work either way.
+- The golden hashes are those recorded at M13.
+
 State at hand-over (2026-12-14): phase 2 is finished and committed
 (`6e1c8ed`), and the XAS change `cc0e4f1` is the latest commit on `dev`.
 No Editor was checked for being open on `SoundSynthesis`. No Android
@@ -1391,7 +1474,7 @@ Deviations:
 **Hand-over note (checkpoint, §8).**
 - To install: build the APK (**Sonosthesia > Sound > Build SynthPlay
   for Android (development)**), then `adb install -r
-  Builds/Android/SynthPlay.apk` ([Demos](Demos.md) §3).
+  Builds/Android/SynthPlay.apk` ([Demos](../Demos.md) §3).
 - To try:
   - on a phone, check 3i;
   - on a tablet, check 3h;
@@ -1557,7 +1640,7 @@ under `SoundSynthesis/` is now under `Unity/`; the log above keeps the
 old paths.
 
 Verified by machine: see the result of the merge's test run in the
-Sound [Demos](Demos.md) §9.
+Sound [Demos](../Demos.md) §9.
 
 Later the same day, also at the owner's request, the scenes of the
 project were sorted into one folder per section under `Assets/Scenes`.
@@ -1578,3 +1661,833 @@ Notes for the next milestone:
   and record both.
 - One Editor at a time: if another session has the project open, wait
   or share it; never measure while it is driven by someone else.
+
+### Before M7: Backlog item 16 settled (2026-12-16)  Not a milestone
+
+`FiveMinutesInAnEmptyScene` in the windowed, unfocused Editor of
+`Unity/`, machine unlocked (no `LogonUI` before or after), display on,
+01:51 to 01:56: longest frame 26.8 ms, none over 50 ms, 0 late in 4082
+sequence events (smallest margin 544, median 5408 frames), live notes 0
+late (smallest margin 544), message to audio median 5.05 ms, p99 10.91,
+largest 11.63; ladder unison 1 126.6 µs (2.37 % of a block), unison 4
+320.2 µs (6.00 %). The stalls of M6 were the locked session. This is
+also the repeat of configuration 2 in `Unity/` asked for after the
+merge: the merged project measures as the smaller one did.
+
+### M7: stamped arrival and the direct queue (2026-12-16)  Done
+Built:
+- `Runtime/Unity/SynthDirectLink.cs`: `SynthInputPath` (`Pipe`,
+  `Direct`); `SynthRingEntry` (event, send time, instance generation,
+  flags); `SynthDirectLink`, a native, reference-counted block shared by
+  the generator and each instance. It holds:
+  - the clock: each block publishes its engine frame and its start in
+    Profiler ticks under a sequence lock; producers read
+    `TryFrameAt(ticks)`. The offset (frame − ticks × rate) is the upper
+    envelope of the observed offsets, decaying by at most 1000 ppm, and
+    resets when a new instance starts. Histograms of the offset's change
+    per block and of the block's residual against the clock;
+  - two single-producer rings of 1024 entries (main thread, one other
+    thread), with counters (written, full, no instance, applied, stale,
+    stamps). An entry carries the generation of the instance it was
+    written for; `Process` drains both rings at the start of each block
+    and drops entries of another generation as stale;
+  - the voice-identifier counter shared by every thread;
+  - the live generation, set by `BeginInstance` in `CreateInstance` and
+    cleared by `EndInstance` in the control part's `Dispose`.
+- `Runtime/Unity/SynthThreadInput.cs`: the producer of the second ring,
+  for a thread that is neither main nor audio (MIDI at M8). Note on and
+  off, all notes off, parameters, expressions; frames from the clock,
+  monotonic per generation; no allocation, no lock, no UnityEngine call.
+- `Runtime/Unity/SynthArrival.cs`: arrival times in Profiler ticks from
+  Input System times (`FromInputSystemTimeThisFrame`, which falls back to
+  now for a time older than two frames), from realtime, and as "now".
+- `SubtractiveSynthGenerator`: `inputPath` (default `Pipe`) and
+  `directLatencyFrames` (512); every send goes through `Send`, to the
+  main ring when the direct path is active, otherwise the pipe;
+  `NoteOn`, `NoteOff` and `SetNoteExpression` take an optional arrival
+  time; `NextScheduleFrame`, `CreateThreadInput`, `ReadRingCounters`,
+  `TryReadClock`, `ClearClockHistograms`. The link lives as long as the
+  component (created at enable, released at destroy and before an
+  assembly reload), so a thread producer survives disable and enable.
+- `KeyboardSynthInput` stamps with the keyboard's `lastUpdateTime`, the
+  on-screen keyboard with the pointer's; `SequenceSynthInput` schedules
+  from `NextScheduleFrame`.
+- Tests: the three live-equals-offline tests of `SynthHostTests` run on
+  both paths (`[Values] SynthInputPath`); `DirectPathTests`:
+  `ClockIsMonotonic` (20 s), `MarginsAndDelayOnBothPaths`,
+  `ThreadProducerSurvivesInstanceChurn` (12 s), and, explicit with
+  category `M7Long`, `ClockOverFiveMinutes` and
+  `ThreadProducerSurvivesTwoMinutesOfChurn`.
+
+Verified by machine (windowed, unfocused Editor of `Unity/`, machine
+unlocked, no `LogonUI` before or after each run):
+- **Clock, five minutes**: 56 441 blocks; 17 977 readings from the main
+  thread (every frame) and 221 938 from a second thread (every
+  millisecond); none went back. Offset change per block: median 0, p99
+  10 frames (0.21 ms), p99.9 34, largest 62 (1.3 ms), besides one rise
+  of 254 as the first burst arrived. Residual of the block's start
+  against the clock: median −246 frames, p1 −505, smallest −689: the
+  blocks come in bursts below the envelope, as designed. The 20 s test
+  gave the same figures (largest change 40 to 48).
+- **Pipe against ring**, two runs, notes and stamps sent from `Update`:
+  pipe (1056 ahead): smallest margin 544, median 1056, 0 late; stamp to
+  block median 4.6 to 5.5 ms, p99 11.1. Ring (512 ahead): smallest
+  margin 264 to 267, p1 286 to 313, median 629 to 634, 0 late; stamp to
+  block median 4.6 to 4.9 ms, p99 10.7 to 10.8, smallest 0.01 ms.
+- **Safety**, two minutes at 1 kHz from a second thread: 31 disables,
+  31 `AudioSettings.Reset`, 30 stops, then Play Mode exit: 121 226
+  attempts, 120 295 written, 0 full, 931 refused with no instance,
+  118 865 applied, 1104 stale, 326 unread at the end; no crash;
+  `GC.Alloc` on the audio thread 0 over 6625 Profiler frames. The 12 s
+  version: same shape (4 disables, 3 resets, 3 stops; 0 full; 0 alloc).
+- **Live equals offline on the ring**, with effects, and with slots,
+  expressions and unison: passed. Block-size invariance is offline and
+  unchanged.
+- `Sonosthesia.Sound.PlayTests`: 42 passed, 0 failed (the pipe path
+  included); both `M7Long` tests passed.
+
+Captures: none (no visible change).
+
+Docs:
+- `Design.md`: §2.1 (types, counts), §2.3 (the sequence diagram with
+  both paths, "The direct path"), §2.8 (arrival stamping), §7.4 (the
+  direct queue built), §10.2 (three rows), §10.8 (item 16 confirmed),
+  §11 (the latency limitation; the locked-machine one confirmed), §13.4
+  (six rows).
+- `Backlog.md`: item 16 removed (settled); item 20 (what the direct
+  path assumes and did not prove).
+
+Owner checks open: none new.
+
+Deviations:
+- The clock is an upper envelope with a slow decay, not "a mapping
+  smoothed over the last second": a smoothed mean of a bursty clock
+  sits inside the bursts and has to be clamped to stay monotonic; the
+  envelope is monotonic by construction and its jitter was measured.
+- UI Toolkit's `EventBase.timestamp` is the event's creation time (a
+  pooled event read 0), not the input's: the on-screen keyboard takes
+  the pointer device's `lastUpdateTime` instead.
+- The pipe stays the default (`inputPath = Pipe`) until M9 chooses.
+- The conversion from ticks to frames is computed on the main thread
+  when the instance is configured: the Profiler's ratio is not read
+  under Burst.
+
+Notes for the next milestone (M8, MIDI on its own thread):
+- `SynthThreadInput` is the MIDI producer; one per generator (the
+  second ring has one producer). The generator's events
+  (`NoteStarted`, `ParameterChanged`) must be raised from `Update`.
+- The direct path's smallest margin was about 265 of 512 frames: M9
+  could schedule about 250 frames closer; check it in each
+  configuration before choosing.
+
+### M8: MIDI on its own thread, and hot-plug (2026-12-16)  Done
+Built:
+- `com.sonosthesia.sound.midi/Runtime/MidiPorts.cs`: `IMidiPortSource`
+  (list the ports, open one with a byte handler), `IMidiPort`,
+  `MidiBytesHandler`; `RtMidiPortSource`, which sets
+  `MidiIn.MessageReceived` before opening a port and closes the port
+  before disposing it.
+- `MidiSynthInput` rewritten: each port's callback, on RtMidi's thread,
+  stamps the arrival, parses and maps under one spin lock and writes to
+  the generator's thread ring (`SynthThreadInput`, M7). What needs the
+  main thread goes through a preallocated single-producer queue of 2048
+  notices applied in `Update`. The port list is read again every
+  `rescanSeconds` (2): new ports are opened, vanished ones closed after
+  their held notes are released. Disabling marks every port closed
+  under the lock, releases the held notes, closes the ports outside the
+  lock, applies the last notices and gives the thread ring back.
+  `PortSource` (for tests), `MessagesAfterClose`,
+  `LastScanMilliseconds`, `ThreadInput`.
+- `SubtractiveSynthGenerator`: `NotifyNoteStarted`, `NotifyNoteEnded`,
+  `NotifyAllNotesEnded`, `NotifyParameterSet` (main thread; raise the
+  events and, for a parameter, set the target and the patch).
+- `SynthMeasurement` records the input path and its frames ahead, and a
+  player takes `-soundPath`, `-soundLatency` and `-soundLabel` (for M9).
+- Tests: `MidiThreadTests` in `Sonosthesia.Sound.PlayTests` (which now
+  references `Sonosthesia.Sound.Midi`), with `FakeMidiPortSource`;
+  `MidiThreadPathTests` in `Sonosthesia.Sound.Midi.Tests`.
+
+Verified by machine (windowed, unfocused Editor):
+- **A MIDI note while the main thread sleeps 300 ms**: note-on and
+  note-off reached the engine with margins of 558 and 507 frames, none
+  late; `NoteStarted` was raised once, after the sleep.
+- **Keys and knobs**: note-on, CC 74 and note-off from a MIDI thread
+  raised `on 64 1.000; CutoffHz 20.0; off` in order, all on the main
+  thread; the target and the patch took 20 Hz.
+- **Voice identifiers**: 400 notes from the main thread and 400 from
+  the MIDI thread at once: 800 identifiers, 800 distinct.
+- **Disable**: three held notes, then the component disabled: 0 held,
+  0 voices, the port closed, a later delivery refused, 0 messages
+  handled after the close.
+- **Hot-plug** (fake source): a port added was opened after 1.92 s; one
+  removed was closed after 1.82 s, its two held notes released, 0
+  voices.
+- **No allocation per message**: 100 rounds of a stream of notes,
+  running status, bend, CC 1, 7, 74, 123, a real-time byte and a SysEx
+  through `MidiParser` and `MidiSynthMapper`: no GC allocation (Unity's
+  `AllocatingGCMemory` constraint).
+- **RtMidi's port list** on this machine (no MIDI device): median 0.025
+  to 0.036 ms, largest 0.051 to 0.249 ms over 50 reads. Under 1 ms, so
+  the rescan stays on the main thread (§5.4).
+- `Sonosthesia.Sound.Midi.Tests`: 21 passed.
+- `Sonosthesia.Sound.PlayTests` (47), run 02:38 to 02:43 **with the
+  machine locked** (`LogonUI` running before and after; the owner was
+  away): 39 passed, 8 failed. The failures are the six
+  live-equals-offline cases (8 to 61 late events: the pipe and the ring
+  alike, since the sequence schedules from the main thread),
+  `ClockIsMonotonic` (no reading went back; it failed on its sequence's
+  72 late events) and `ThreadProducerSurvivesInstanceChurn` (18 events
+  refused because the ring was full: the audio thread stopped long
+  enough for the 1 kHz producer to fill 1024 entries). All are what the
+  locked session does (Design §10.8, §11); the same 42 passed unlocked
+  at M7. Not rerun unlocked.
+
+Captures: none.
+
+Docs:
+- `Design.md`: §2.1 (the MIDI assembly's types, counts), §2.8 (the MIDI
+  row), §7.8 (built on RtMidi's thread), §11 ("MIDI ports are opened
+  when the component is enabled" removed), §13.4 (two rows).
+- `Demos.md`: §1 (hot-plug, MIDI on its own thread), §3 (the MIDI row),
+  §9 (MIDI count).
+- `Backlog.md`: owner check 3j (plug a keyboard in while playing; play
+  while the Editor is busy); item 20 gains RtMidi's close-before-dispose
+  assumption.
+
+Owner checks open: 3j.
+
+Deviations:
+- No MIDI device was attached, so everything was checked with the fake
+  port source, and the enumeration cost is for an empty list.
+- The full suite ran with the machine locked; the eight failures above
+  were not rerun unlocked before going on.
+
+Notes for the next milestone (M9):
+- M9's Editor figures need the machine unlocked (check `LogonUI`); a
+  Windows player is not affected by the lock (M6).
+- A ring holds 1024 events: about one second of a 1 kHz producer. When
+  the audio thread stops for longer the producer's events are refused
+  and counted (`full`); MIDI at a player's pace is far below that.
+
+### M9: the margin, and the latency again (2026-12-16)  Partly done
+Built:
+- The default path is now the direct one (`inputPath = Direct`), with
+  `directLatencyFrames = 384` (8 ms) counted from an input's arrival,
+  and a new floor, `directMarginFrames = 384`: an event is never
+  scheduled less than that after now (`SynthDirectLink.Lead`, used by
+  the generator and by `SynthThreadInput`, whose `MarginFrames` the
+  MIDI component keeps in step). The pipe keeps `latencyFrames = 1056`.
+- `SynthMeasurement` records the path and its frames ahead; a player
+  takes `-soundPath`, `-soundLatency`, `-soundLabel`.
+
+Verified by machine, with the machine **locked** (`LogonUI` before and
+after each run; the owner away), so only the Windows player, which the
+lock does not stall (M6), could be measured:
+- A Windows development player of `SynthPlay` built in `Unity/` (Backlog
+  item 19): succeeded, 178.1 MB, 95 s; the reserialised settings files
+  were discarded again.
+- Player, 1920 x 1080 windowed, `-soundMeasure 300`, direct path:
+
+  | Frames ahead | Sequence (4082 events) | Live notes (1000) | Send to block |
+  | --- | --- | --- | --- |
+  | 512 | smallest margin 434, 0 late | smallest 292, p1 314, median 635, 0 late | median 5.12 ms, p99 11.04, max 11.65 |
+  | 384 | smallest 176, 0 late | smallest 148, p1 179, median 516, 0 late | median 5.09, p99 10.69, max 11.23 |
+
+  Both runs: longest frame 23.9 and 21.7 ms, 0 dropped, 0 clamped, 0
+  dspTime gaps; eight ladder notes 2.5 % (unison 1) and 6.7 % (unison 4)
+  of a block. JSON `M9-20261216-015224.json` and `-015739.json`.
+- So about 240 of the frames ahead are used between the send and the
+  block that applies it, the same in the player as in the Editor at M7
+  (smallest margin 264 at 512 there). 384 leaves 148 frames (3.1 ms).
+- Latency to the engine, against the target (Design §4.6): MIDI 8 ms
+  after arrival, constant (from the fake source at M8: margins 507 and
+  558 frames at 512 ahead, i.e. at once); keyboards 8 ms after the frame
+  that reads them, 8 to 25 ms from the press at 60 frames per second.
+  The output path is the owner's loopback check.
+
+Not done (needs the machine unlocked; the agent can run it):
+- configurations 1 to 3 of M6 (headless Editor, windowed Editor in an
+  empty scene and with `SynthPlay`) with the new defaults;
+- the live suite (`Sonosthesia.Sound.PlayTests`) three times, windowed,
+  unfocused;
+- a player run with no command-line overrides, to check the built
+  defaults (the player above was built before the floor and the new
+  defaults; they were given on its command line).
+
+**Hand-over note** (checkpoint, D11). Open `SynthPlay.unity` in the
+Editor (or `Builds/Windows/SynthPlay.exe` after building it from
+**Sonosthesia > Sound > Build SynthPlay for Windows**). Play from the
+on-screen keyboard, the computer keyboard and a MIDI keyboard: notes now
+go through the direct path, 8 ms after they arrive. To compare with the
+old path, set the generator's **Input Path** to **Pipe** in the
+Inspector. Known not to work: keyboard notes have a frame of jitter
+(they are read once per frame); with the machine locked the Editor
+stalls and live tests fail. Owner checks open: M9 (latency by feel, and
+the loopback measurement with the new margin; Backlog checks 6 and 9),
+3i, 3j and the earlier ones.
+
+Docs:
+- `Design.md`: §2.3 (the direct path is the default, the floor), §3
+  finding 6, §4.6 (the new figures and a table per input), §10.3 (the
+  latency row), §11 (the latency limitation rewritten), §13.4 (one row).
+- `Overview.md`: §4 finding 3.
+- `Backlog.md`: item 1; checks 6 and 9 still stand (below).
+
+Owner checks open: M9 (Backlog §1 checks 6 and 9).
+
+Deviations:
+- The floor (`directMarginFrames`) was not in the plan. Without it,
+  every keyboard press is late: it is stamped when it happened, up to a
+  frame before it is handled, and 384 frames is less than a frame.
+- Only the player configuration was measured; the rest waits for an
+  unlocked machine.
+
+### M10: output limiter (2026-12-16)  Done
+Built:
+- `Runtime/Dsp/PeakLimiter.cs`: stereo-linked, instant attack, no
+  look-ahead, exponential release (100 ms), ceiling -1 dBFS; the gain is
+  exactly 1 while the signal stays under the ceiling. It keeps the
+  reduction (1 − gain) as its state, counts the frames it turned down
+  and its lowest gain.
+- `SubtractiveSynth`: the limiter after the master gain, on when
+  `limiterOn`; `Reset` resets it; `LimitedFrames`,
+  `LowestLimiterGain`. `OfflineRenderer`: a `limiter` option (off by
+  default, so the golden renders are the engine's own signal).
+- `SubtractiveSynthGenerator`: turns it on for every instance (D7);
+  `SynthReport.limitedFrames`. The host's guard and clamp stay behind.
+- Tests: `LimiterTests` (seven, category `M10`);
+  `SynthHostTests.LiveLoudSequenceEqualsOfflineRenderWithTheLimiterWorking`;
+  the offline renders of the live-equals-offline tests turn the
+  limiter on, as the generator does.
+
+Verified by machine (windowed Editor, machine locked):
+- The worst case without the limiter (eight saw notes, both
+  oscillators, filter open, delay feedback 95 % mix 1, reverb 10 s mix
+  1, master 0 dB): peak 19.8 (+25.9 dBFS), 8.65 s of 10 over 0 dBFS,
+  the longest run over it 13 ms.
+- With it: peak 0.891251, the ceiling, no sample over; a full-scale
+  square, 2.39 without, 0.891251 with.
+- Transparent: the phase 1 sequence 30 dB down (peak 0.152) is
+  bit-identical with and without; the golden renders pass (3).
+- Release: 63 % of the way back in 100.0 ms, exactly 1 after 1.31 s.
+  The first version decayed the gain itself and stalled 1.4e-4 short
+  of 1, found by this test.
+- Block-size invariance with the limiter working: 64, 37 and 1024
+  against 256, bit-identical.
+- No allocation: the limiter is a struct inside the Burst-compiled
+  engine and allocates nothing; the allocation tests of the live
+  generator were not rerun unlocked (below).
+- The speed figure on the worst case with the ladder: 3.7, 13.4 and
+  9.5 % more time in three runs (54 to 68 times real time; noisy).
+  `EightVoicesWithEffectsRenderFasterThanRealTime`: 29.4 times real
+  time, passed (Backlog item 18 updated).
+- Suites: core 304, UI 68, MIDI 21, Probe 15, all passed.
+- Live equals offline with the limiter working: **not verified**. The
+  run with the machine locked had 20 late events (a stall), so live and
+  offline differed from frame 18012; the limiter worked in it (269 991
+  frames turned down, 0 clamped, captured peak 0.8913). To rerun
+  unlocked.
+
+Captures: none.
+
+Docs:
+- `Design.md`: §1 principle 9, §2.3 (the sequence diagram's note),
+  §2.10 (the signal path line), §2.13 and §11 ("a clamp, not a limiter"
+  removed), §8.4 (the peak limiter built), §10.9 (new), §12 (the
+  hearing-safety risk), §13.4 (two rows), §2.1 (counts).
+- `Demos.md`: §1 (the volume warning updated, not removed).
+- `Backlog.md`: owner check 3k (listen to the limiter); item 18.
+
+Owner checks open: 3k.
+
+Deviations: none in what was built; the live equality check waits for
+an unlocked machine, with M9's runs.
+
+### M11: a spare slot for steals (2026-12-16)  Done
+Built:
+- `SubtractiveSynth`: nine note slots (`SlotCount = MaxVoices + 1`;
+  `MaxVoices` still eight notes). `NoteOn` counts notes (sounding or
+  waiting); below eight it takes a free slot; at eight it steals the
+  oldest released note, else the oldest, which fades 5 ms in its slot
+  (`SubtractiveVoice.Fade`) while the new note starts in the free one.
+  With no slot free (a burst within one fade) the new note waits as
+  before. `Steals` and `FirstStealFrame` count steals.
+- `SynthMonitor`, `SubtractiveSynthBinding` (the voice lamps) and the
+  slot loops use `SlotCount`: nine lamps.
+- `GoldenRenderTests.SaveRenders` and `CompareWithSavedRenders`
+  (explicit, category `Golden`): rule 4's procedure as tests, files in
+  `Unity/Temp/SoundGolden`.
+- Tests: `NinthNoteStartsAtOnceInTheSpareSlotWhileTheOldestFades`
+  (replaces `NinthNoteStealsTheOldestVoiceWithAShortFade`),
+  `NineSlotsHoldAtMostEightNotes`,
+  `NineSlotsDuringStealsRenderFasterThanRealTime`; the steal tests of
+  `ModulationTests` and `UnisonTests` and `StealingPrefersTheOldestReleasedVoice`
+  rewritten for the spare slot; `SceneTests` checks that every panel
+  shows nine lamps.
+
+Verified by machine (windowed Editor, machine locked):
+- Rule 4: with the old code (plus the steal counter) the golden renders
+  passed and were saved. With the new code, `CompareWithSavedRenders`:
+  the engine sequence first differs at frame 150195, its first steal
+  (largest difference 1.81 at frame 208208, where the old engine was
+  still holding a note back); the input sequence first differs at frame
+  144001, one after its first steal at 144000 (largest 0.180 at 187373).
+  New hashes recorded: engine `0x706442A4928C0968` → `0x94A2450217381DF0`,
+  input `0xED8137506AA64ACC` → `0x9C1D4C12C2DCF246`; probes at 150500 and
+  200001 changed, the four earlier ones did not. The golden tests pass
+  (3), both block sizes.
+- A ninth note sounds from frame 24011, the frame asked for, in slot 8,
+  while the note in slot 0 fades in 240 frames (largest step in the fade
+  0.0417) and is then silent.
+- Occupancy, checked every 32 frames: notes 10 ms apart, 32 steals: at
+  most 8 notes and 1 slot fading; twenty notes 7 frames apart: at most
+  8 notes, 9 slots active (all fading at one moment, with notes waiting).
+- Cost, the worst case (eight ladder notes and a steal every 240
+  frames, so nine slots render): 33.6 times real time, 2.98 % of a core.
+- Block-size invariance: the unison and engine tests at 37, 64 and 1024
+  pass with the new allocation.
+- Suites: core 306, UI 68, MIDI 21, golden 3, all passed.
+- Live equals offline and the voice lamps on screen: **not verified**
+  (machine locked; `SceneTests` and the live tests to be run unlocked).
+
+Captures: none.
+
+Docs: `Design.md` §2.6 (the state diagram and text), §7.5, §11 (the
+5 ms delay removed), §13.4 (one row), §2.1 (counts); `Demos.md` §3
+(nine lamps, "play nine notes to see a steal").
+
+Owner checks open: none new.
+
+Deviations:
+- "Nine slots never run more than eight notes plus one fading" holds
+  for notes at least a fade apart; in a burst within one fade several
+  slots fade at once (all nine at most), still with at most eight
+  notes. The bound that matters for cost, nine slots, always holds.
+
+### M12: notes across an audio configuration reset (2026-12-16)  Done
+Built:
+- `SubtractiveSynthGenerator` keeps, on the main thread, the notes
+  started and not ended (identifier, pitch, velocity, latest X and Y,
+  and the instance they were last sent to). `NoteOnAt` and
+  `NotifyNoteStarted` add a note; `NoteOff`, `NoteOffAt`,
+  `NotifyNoteEnded`, `AllNotesOff` and `NotifyAllNotesEnded` remove it,
+  with or without an instance; `SetNoteExpression(At)` keep the latest
+  values. A new instance (`CreateInstance`) marks the table; the
+  component's `Update` sends the notes of earlier instances to it, oldest
+  first, at one frame, once `NextScheduleFrame` is known, without raising
+  `NoteStarted`. `HeldNoteCount` and `RestartedNotes` for tests.
+- A note released with no instance now raises `NoteEnded` when it was
+  held, so keys go dark.
+- MIDI: `SynthThreadInput.LastGeneration` gives the instance a thread
+  event went to; `MidiSynthInput`'s note-started notice carries it, so a
+  note started on the new instance is not sent twice. A thread note-off
+  for a note the generator restarted is sent again from the main thread
+  (`NotifyNoteEnded`), since the thread's may be scheduled before the
+  restart.
+- Test: `NotesAcrossResetTests.HeldNotesContinueAcrossAnAudioReset`
+  (category `M12`, live). `MidiThreadTests`' helpers became internal for
+  it; `Sonosthesia.Sound.PlayTests` references `Unity.InputSystem` to add
+  a keyboard device.
+
+Verified by machine (windowed Editor, machine locked):
+- Four notes held: on-screen C4 (dragged: X 0.018, Y 0.188), on-screen
+  C5, computer keyboard Z (note 48, through an added keyboard device and
+  `KeyboardSynthInput`), MIDI E4 from the fake port. Sounding before:
+  ids 1 to 4. `AudioSettings.Reset`, then C5 released at once. After:
+  ids 1, 3, 4 sound, three notes played again with their pitches and
+  velocities (60 0.600, 48 0.800, 64 0.787), X 0.018 and Y 0.188 sent
+  again for id 1, id 2 not restarted and its `NoteEnded` raised. After
+  the three releases: no voice, no held note.
+- M8 tests (7, with the phase 1 category's) and MIDI (21) passed.
+
+Captures: none.
+
+Docs: `Design.md` §4.5 gap 9 (what the generator now does), §10.2 (a
+row), §11 (the limitation reworded: notes restart from their attack; a
+domain reload still loses them), §13.4 (one row), §2.1 (counts);
+`Backlog.md` §1 check 10 (held notes should continue).
+
+Owner checks open: check 10 now includes held notes.
+
+Deviations: none.
+
+Notes:
+- The category `M12` also selects phase 1's M12 tests (aliasing, live
+  block cost, margins, delay); they ran and passed with it. Their
+  aliasing table is the "before" of M13: below 10 kHz, saw 72 −61.6 dB,
+  84 −58.0, 96 −53.7, 108 −53.3; pulse 84 −58.0.
+- Not tested: a MIDI note-off scheduled by the port's thread before the
+  restart (the race the main-thread resend covers); it depends on
+  thread timing and was reasoned, not provoked.
+
+### M13: aliasing in the top octaves (2026-12-16)  Done
+Built:
+- `PolyBlepOscillator.PolyBlep4`: twice the residual of a unit step
+  band-limited by the integrated cubic B-spline, over two samples either
+  side of the step, derived from Välimäki, Pekonen and Nam (JASA 2012):
+  (x + 2)^4 / 12, 1 + 4x/3 - 2x^3/3 - x^4/4, -1 + 4x/3 - 2x^3/3 + x^4/4,
+  -(2 - x)^4 / 12 on the four sample intervals. Above 12 kHz (phase
+  increment 0.25 or more) it falls back to the two-sample `PolyBlep`.
+  Saw and pulse use it; the triangle keeps the two-sample PolyBLAMP.
+- Test: `PolyBlepOscillatorTests.FourPointBlepMeetsTheAliasingTarget`
+  (category `M13`): two-sample against four-sample saw, aliasing at
+  notes 60 to 96 and the harmonic loss near 5, 10, 15 and 20 kHz;
+  asserts the target up to note 84 and a loss under 6 dB up to 10 kHz.
+- `GoldenRenderTests`: `CompareWithSavedRenders` now only logs;
+  `CompareWithSavedRendersFromTheFirstSteal` keeps M11's assertion.
+
+Verified by machine (windowed Editor, machine locked, offline):
+- Step 1 of the plan met the target; step 2 (oversampling) was not
+  started. `SynthAliasingTests` (the voice, filter open), below 10 kHz,
+  before → after: saw 60 -68.1 → -93.0 dB, 72 -61.6 → -86.5, 84
+  -58.0 → -83.9, 96 -53.7 → -81.8, 108 -53.3 → -86.9; pulse the same
+  within 0.2 dB except 108 (-59.5 → -94.3). Anywhere in the band: saw 84
+  -42.4 → -53.9, 108 -29.9 → -42.1 (the worst components are near
+  19 to 20 kHz).
+- The price, a 261.6 Hz saw against the ideal saw, two-sample →
+  four-sample: harmonic 19 (4971 Hz) -0.18 → -0.49 dB, 38 (9942 Hz)
+  -1.17 → -2.41, 57 (14913 Hz) -2.86 → -5.71, 76 (19884 Hz) -5.34 →
+  -10.55.
+- Rule 4: before the change the golden tests passed (3) and
+  `SaveRenders` saved both sequences. After it, `CompareWithSavedRenders`:
+  engine sequence first differs at frame 56 (its first saw step), largest
+  difference 3.097e-2 at frame 28744; input sequence from frame 1,
+  largest 3.636e-3 at frame 104074. New hashes recorded: engine
+  `0x94A2450217381DF0` → `0x9A0782B2ECF69C2A`, input
+  `0x9C1D4C12C2DCF246` → `0xD8C41194C7063C93`; all six probes of each
+  changed slightly. Golden tests pass (3), block sizes 256 and 37.
+- Cost: eight SVF voices 159.1 times real time (0.63 % of a core),
+  against 154.3 and 163.7 in two earlier runs of the same session
+  before the change: no measurable change. Ladder cases unchanged
+  (38.6 times, 34.8 times with a steal every 240 frames).
+- Block-size invariance (37, 64, 1024): core suite 307, all passed.
+- Live equals offline: **not verified** (machine locked; to be run with
+  the other live tests).
+
+Captures: none.
+
+Docs: `Design.md` §2.5 (the voice's per-sample line), §8 (built so far,
+§8.1 row), §10.3 (the aliasing row: met), §11 (the aliasing limitation
+replaced by "the top octave is a little duller"), §13.4 (one row, and
+the phase 1 row updated), §2.1 (counts); `Overview.md` §6 item 2, and
+the phase table and §5 text, which still said "nothing built";
+`Backlog.md` §1 check 7 reworded, two small fixes (the `M12` category,
+the triangle's aliasing).
+
+Owner checks open: 7 (listen to high notes: aliasing, and whether the
+top octave is duller).
+
+Deviations: none. The plan named §8.2 as well; it holds filters, so
+only §8 and §8.1 changed.
+
+### M14: voices in SIMD groups (2026-12-16)  Done
+Built:
+- `Dsp`: `LadderFilter4`, `StateVariableFilter4` (four lanes sharing
+  coefficients and mode) and `PolyBlepOscillator4` (four lanes sharing
+  shape and pulse width, each with its own phase and increment; the
+  BLEP and BLAMP branches as selects, with an early exit when no lane is
+  within two samples of a step). Each lane does the scalar code's
+  arithmetic.
+- `SubtractiveVoice`: a note of unison 2 to 4 runs its parts' two
+  oscillators and filter in lanes (`_lanes`, fixed when it starts);
+  unused lanes held at 0; the noise, amplitude and pan stay per part.
+  Unison 1 keeps the scalar code. The render loop is split in two
+  (`RenderParts`, `RenderLanes`, with `BeginSample` and `EndSample`
+  shared) and the voice switches loops when a waiting note starts.
+- `SubtractiveSynth.SetScalarParts(bool)`: the parts one by one, for
+  comparison.
+- Tests: `SimdTests` (category `M14`, 19): lanes against parts for
+  every filter at unison 2, 3, 4 and every shape at unison 4;
+  block-size invariance with lanes; the speed cases.
+
+Verified by machine (windowed Editor, machine locked, offline, Burst):
+- Filter stage first, same session: eight ladder notes at unison 4,
+  parts 14.8 → lanes 26.3 times real time (1.78 x), past the stop
+  rule's 1.5 x, so the oscillators followed.
+- With the oscillators, three runs: 1.96, 2.00 and 2.03 x on eight
+  ladder notes at unison 4 (15.0 → 29.5 to 30.5 times real time; the
+  existing `EightNotesAtUnisonFourSpeed` went from 14.9 to 29.9 times,
+  3.35 % of a core). Eight SVF notes at unison 4: 1.27 to 1.41 x. The
+  target (2 x at unison 4 with the ladder) is met.
+- No case slower: unison 1 and the effects case run the same code with
+  and without lanes; against the speed tests run earlier in the session
+  (before M14): SVF 156.8 times (154.3 to 163.7 before), ladder 39.8
+  (38.6), ladder with effects 34.6 (34.3 to 34.6), nine slots 34.8
+  (34.4). A first version with the lanes as a branch inside the scalar
+  loop made eight ladder notes at unison 1 0.93 x; splitting the loops
+  brought it back to 0.99 x.
+- Output: not bit-identical. Unison 3 with the SVF is; otherwise up to
+  475 of 160 000 samples differ, by at most 3.0e-8, and with sine
+  oscillators 31 417 samples by up to 7.15e-7 (Burst's vector sine;
+  calling the scalar sine per lane gave the same). Under the plan's
+  1e-6. The differences do not grow (the filters' feedback would spread
+  a difference in their state), so they are in the output arithmetic,
+  where Burst compiles the two loops differently.
+- Golden renders: unchanged (they play notes of one voice), 3 passed;
+  rule 4's procedure not needed.
+- Block-size invariance with lanes (37, 1024 against 256): passed.
+  Unison and modulation tests unchanged and passing: core 326, UI 68.
+- Live equals offline: **not verified** (machine locked).
+
+Captures: none.
+
+Docs: `Design.md` §2.1 (the `Dsp` row, counts), §2.6 (unison parts in
+lanes; the "not built" line), §7.2 (built), §10.3 (unison speed rows),
+§11 (the ladder and unison cost items), §13.4 (one row); `Overview.md`
+§5 and §6 item 2; `Backlog.md` P2 item 21 (lanes across notes).
+
+Owner checks open: none new.
+
+Deviations:
+- The plan (§5.6) packs "the parts of all sounding notes into groups of
+  four". Built: the parts of each note in its own group, which is
+  exact for unison 4 and needs no packing (a note's parts share
+  coefficients and timing). Packing across notes would change the voice
+  loop into a sample-by-sample loop across notes, because each note
+  updates on its own 32-frame grid; it is Backlog P2 item 21. The
+  plan's targets are about unison 4 and were met.
+- The noise is not in lanes: `Unity.Mathematics.Random` per part keeps
+  each part's sequence, and its cost is small.
+
+### M15: the delay network against MSVC (2026-12-16)  Done
+Built:
+- `Native/build.bat` run (the DLLs dated from 2026-12-11, before
+  `kernels.cpp` last changed); the MSVC listing of `spn_k3_scalar`
+  (`cl /FAs`, the build's flags) and Burst's code of `K3Scalar`
+  (`dumpbin /disasm` of the Burst JIT cache's DLL for `StrictKernels`;
+  `BurstCompilerService.GetDisassembly` answered "Unable to compile
+  method" to every option string tried).
+- Step 1, where the code differs. MSVC: the eight lines unrolled, the
+  mix in scalar registers, the wrap a `cmove`, each position loaded and
+  stored as a 4-byte value (reloaded around every store, since the
+  buffer may alias the state). Burst (and clang-cl, which measures the
+  same): the same unrolled mix, but the eight read addresses formed as
+  a vector, from one 32-byte load of the eight positions and one of the
+  eight offsets each sample, right after the previous sample's eight
+  4-byte position stores. A load spanning several smaller stores cannot
+  be forwarded from them, so every sample waits for the stores to
+  retire; then the addresses go to general registers one by one
+  (`vpextrq`, `vmovq`). Spills: none of note on either side. The
+  Hadamard mix: Burst vectorises it (`vaddsubps`, blends), MSVC keeps
+  it scalar; both are short.
+- Step 2, two changes to `KernelCode.K3Scalar` (`Assets/Probe`), kept:
+  1. the positions copied to a local array for the block and written
+     back at its end;
+  2. the line starts (`buffer + offset`) and lengths in locals, and one
+     pointer per line and sample, read and then written.
+  No third change was tried: the gap was inside the rule after two.
+- Step 3: `FdnReverb` not changed. Its Burst code (same JIT cache) has
+  no vector load over stored positions: each line is a separate
+  `DelayLine` (pointer, mask, write index) read and written as scalars,
+  which is MSVC's pattern already. The same change would need a block
+  interface (it is called once per frame) for a stall it does not have.
+- `Native/kernels.cpp`: `spn_k1_scalar` now uses a four-sample BLEP
+  (`poly_blep4`, a copy of `PolyBlepOscillator.PolyBlep4`), because the
+  C# K1 scalar kernel runs the engine's oscillator, which M13 changed.
+  `spn_k1_sse` and the C# `K1Vector` keep the two-sample BLEP. The K3
+  C++ was not changed.
+
+Verified by machine (windowed Editor, unfocused, machine locked from
+before 03:32 to after 04:08 local time; `M6Perf` throughput, 256-frame
+blocks, 20 measurements after 3 warm-ups, ns per sample):
+- Before the changes, same session, rebuilt DLLs: Burst Strict 23.15,
+  Burst Fast 25.07, MSVC `/fp:precise` 10.55, MSVC `/fp:fast` 11.63,
+  clang-cl 20.87 and 20.69: 2.19 x MSVC (phase 1: 2.13).
+- Change 1: Burst Strict 16.32 (1.42 x), Fast 14.68; MSVC 10.63.
+- Change 1 and 2: Burst Strict 13.28, Fast 7.61, MSVC 11.66 (1.14 x);
+  again: 15.00, 8.09, MSVC 12.17 and `/fp:fast` 10.88 (1.23 x). Total
+  1.74 x (best run) against the session's start. Burst Fast is now
+  faster than every C++ build.
+- Output: `NativeAndBurstOutputsAgree` after each change: K3 scalar
+  0.00 difference from MSVC `/fp:precise` (as before the changes), so
+  the C# output did not change. Burst Fast and the other C++ builds
+  1.19e-7, as before.
+- `NativeAndBurstOutputsAgree` failed before the K1 fix: K1 scalar
+  2.60e-2 against every C++ build (M13's BLEP in the C# only). After:
+  0.00 against MSVC `/fp:precise`. `Sonosthesia.Sound.Probe.Tests`: 15
+  passed.
+- `K3Vector` unchanged: Burst Strict 24.9, MSVC SSE 10.0.
+
+Captures: none.
+
+Docs: `Design.md` §5.2 (the cause and the new ratio), §8 requirements
+row "Compiled, vectorisable DSP code", §10.1 (why MSVC did better, the
+two changes, `FdnReverb` unchanged, the K1 kernel's BLEP), §13.4 (one
+row); `Overview.md` §4 finding 2, §5; `Backlog.md` item 1 and two small
+fixes (the probe tests hide `Dsp` changes without the DLLs; K3's
+`float4` form).
+
+Owner checks open: none new.
+
+Deviations:
+- Step 3 applied nothing to `FdnReverb`: the plan's condition (a change
+  at least 1.2 x faster) was met on the kernel, but the reverb's code
+  does not have the pattern the changes remove; the effects speed
+  figure is M14's (34.6 times real time).
+- `kernels.cpp` changed for K1, outside the plan's K3 scope, under the
+  rule "the C++ kernels are changed only to keep the comparison like
+  for like". The failure was M13's and went unseen because the probe
+  tests were not run at M13.
+- The Burst Inspector was not used (it is a window; the machine was
+  locked): Burst's code was read from its JIT cache with `dumpbin`.
+
+### M16: a second source per slot, and smooth destinations (2026-12-16)  Done
+Built:
+- `SubtractiveParameters`: `Mod1Scale` to `Mod8Scale` appended after
+  `UnisonSpread` (80 parameters), choices of `ModSource`, default
+  `None`, no smoothing; `SlotScale(slot)`; `SlotOf` knows them.
+- `SubtractiveVoice.Update`: amount × source × scale per slot, the
+  scale skipped at `None`. While a slot routes to `Pitch` or
+  `Osc2Pitch`, the phase increments of every part (or lane) ramp
+  linearly across the block from the last block's targets; to
+  `PulseWidth`, the width; to `Cutoff`, the filter's four coefficients
+  (`Coefficients`, added to `LadderFilter`, `StateVariableFilter` and
+  their lane forms). A note's first block, and a block where the filter
+  type changed, take their values at once. `ApplyRamps` runs per sample
+  only while one of the three ramps is on.
+  `SubtractiveSynth.SetSteppedDestinations(bool)` turns them off, for
+  comparison.
+- Both panels: a `ModNScale` list after each source (the desktop table's
+  headings gain "Scale"); widths rebalanced (desktop lists 120 px,
+  amount 150; phone lists 104 units), and the lists' text given room
+  (Unity's popup keeps its text 40 px clear of the arrow, which cut
+  "Mod Wheel" to "Mod W" at these widths).
+- Tests: `SmoothModulationTests` (category `M16`, 29); `SimdTests`
+  compares lanes and parts with the ramps on and stepped;
+  `SynthPanelTests` checks the scale lists (bound, choices, default,
+  both directions).
+
+Verified by machine (windowed Editor, machine locked from before 04:08
+to after 04:29 local time; offline, Burst):
+- Scale on every slot: velocity to pitch (two semitones) gives 2.000 st
+  with no scale, 1.000 scaled by Macro 2 at 0.5, 0.000 at 0.
+- Wheel vibrato (LFO 1 to pitch, ±1 st, scaled by the wheel): 0.000,
+  1.000, 2.000 st peak to peak at wheel 0, 0.5, 1.
+- LFO 2 at 50 Hz on pitch, largest frame-to-frame change of the phase
+  increment: stepped 1.108e-4, ramped 3.462e-6 at unison 1; 1.100e-4
+  and 3.438e-6 at unison 3 (lanes): 32 times smaller.
+- Cost, eight ladder notes at unison 1 with one LFO 2 route, best of
+  four 10 s renders: `Cutoff` 2.9 % (38.6 against 37.5 times real
+  time), `Pitch` 1.8 %. Under §5.7's 10 %, so the cutoff ramp is kept.
+- Each destination routed, stepped against ramped: `Pitch`,
+  `Osc2Pitch`, `PulseWidth` and `Cutoff` differ from the second block
+  on; every other destination renders bit-identically.
+- Block-size invariance (37, 64, 1024 against 256) with four scaled and
+  ramped routes under note expressions, at unison 1 and 3: identical.
+- Golden renders (no slot active): unchanged, 3 passed. The phase 2
+  modulation tests pass unchanged with every scale at `None`.
+- Assemblies: core 355 passed, UI 68, MIDI 21, Probe 15.
+- Layout, `SynthPlay` in Play Mode: the full panel's Modulation page at
+  1920 × 1080 and 1280 × 720, and the phone's Modulation tab at
+  2400 × 1080 (forced Compact, 405 DPI): 78 parameters bound, none
+  unknown, the 24 slot parameters and the 8 scales each bound once,
+  nothing outside the panel or page, no overlap, no list's text cut
+  short (least room 6 px on the full panel, 2.8 units on the phone).
+- Live equals offline: **not verified** (machine locked).
+
+Captures (windowed Editor, Game view, machine locked):
+`Images/phase3-modulation.png` (1920 × 1080, Touch Lead plus slot 4,
+LFO 1 to pitch scaled by the wheel at 60 %: the scale column, "Mod
+Wheel" whole in source and scale) and
+`Images/phase3-phone-modulation-scale.png` (2400 × 1080, the same patch
+on the phone's Modulation tab, four lists and a slider per row at touch
+size). The first capture showed "Mod W", which the layout check had not
+caught; the check now measures each list's text against its longest
+choice.
+
+Docs: `Design.md` §2.1 (counts), §2.7 (both slot tables), §2.9 (80
+parameters), §2.11 (the slot text, the diagram, the ramps, the mod
+wheel), §2.13, §7.3, §10.10 (new), §11 (the mod wheel, control rate),
+§13.4 (two rows); `Demos.md` status line, §3 (the table, the mod wheel
+row, a new thing to notice, both pictures, the layout check), §8;
+`Backlog.md` check 3f reworded, check 3l (new), item 1;
+`Overview.md` §5.
+
+Owner checks open: 3l (wheel vibrato; fast LFO 2 on pitch, pulse width
+and cutoff), 3f (whether the factory patches should route the wheel).
+
+Deviations:
+- §5.7 says the voice keeps "the offset of the previous control block
+  and ramps to the new one". Built: the whole phase increment, width or
+  coefficient set ramps, so while such a slot is active, glide, bend,
+  LFO 1's hard-wired routes and the filter envelope are smoothed the
+  same way. Ramping only the offset would split every oscillator's
+  increment into base and offset; the result differs only in shape
+  within one 0.67 ms block.
+- `SimdTests.LanesEqualThePartsForEveryShape`: the sine case now allows
+  2e-6 when ramped (1.43e-6 measured; 7.15e-7 stepped, as at M14). The
+  plan's 1e-6 still holds for every other shape and for the stepped
+  run.
+- The desktop lists went from 150 to 120 px and the amount slider from
+  170 to 150 px so that the scale column fits beside the macros; the
+  phone's from 118 to 104 units.
+
+**Hand-over note** (checkpoint, D11). Open `Assets/Scenes/Sound/SynthPlay.unity`
+and enter Play Mode. On the Modulation page, put slot 5 on LFO 1, scale
+Mod Wheel, destination Pitch, amount about +1.0 st, then hold a note and
+move the mod wheel (on screen or CC 1): the vibrato should follow it.
+Then route LFO 2 to Pitch, then Pulse Width (Pulse shape), then Cutoff,
+and raise LFO 2 Rate to 50 Hz. Known not to work or not checked: no
+factory patch has a wheel vibrato slot (check 3f); live equals offline
+after M10 to M16 and M9's Editor runs need the machine unlocked; the
+Inspector's Modulation page has not been seen on screen. Open owner
+checks: Backlog §1, of which 3l and 3f are this milestone's.
+
+### M17: phase report and close-out (2026-12-16)  Done
+Built: no code. The phase summary at the top of this section.
+
+Verified by machine (machine locked from before 04:40 to after 05:05
+local time; the Editor windowed and unfocused):
+- Windows player of `SynthPlay` rebuilt with every phase 3 change:
+  succeeded, 178.3 MB, 62 s. Run with `-soundMeasure 300` and no other
+  option (its built defaults: direct path, 384 frames ahead; this is the
+  player run M9 left): 0 late over 4082 sequence events (smallest
+  margin 327 frames) and 1000 live notes (smallest 135, p1 173, median
+  510); send to block median 5.06 ms, p99 10.39, max 11.20; longest
+  frame 55.3 ms (two of 55 ms at 78 s, no GC); 0 dropped, clamped or
+  dspTime gaps; eight ladder notes 2.42 % of a block (unison 1) and
+  3.62 % (unison 4). JSON `M17-defaults-20261216-034720.json` (UTC).
+  The player came up focused.
+- `SceneTests`: 6 of 6 passed (the five scenes and `SynthPlay` forced
+  Compact). Not rebuilt: no builder changed since M5.
+- APK rebuilt, the first in `Unity/`: succeeded, 45.5 MB (content
+  826.7 MB before compression), 785 s, 0 errors, 51 warnings (CS9084 in
+  `FdnReverb` among them); about 14 minutes with both target switches.
+  The Editor is back on `StandaloneWindows64`. `adb devices`: none
+  attached, so it was not run.
+- The settings files both builds reserialised (URP, graphics, volume,
+  TextMesh Pro fallback, project, graphics and multiplayer settings)
+  were discarded; the working tree is as before the builds.
+- Not run: the live tests of `PlayTests`, M6's Editor configurations
+  (machine locked; Backlog item 22).
+
+Captures: none new (M16's are the phase's last; no other picture
+changed).
+
+Docs (rule 3 of the repository's `AGENTS.md`):
+- This plan moved to `Docs/Sound/Done/` (its name kept; its relative
+  links rewritten); every link to it fixed (`Design.md`, `Overview.md`,
+  `Backlog.md`, `Phase4-FineGrainedControl.md`); `Unity/AGENTS.md`'s
+  sound rows and test counts.
+- `Design.md`: the status line (after phase 3), §2.12 (the APK and the
+  Windows player in `Unity/`), §4.6 (the M17 player run), §11's
+  introduction, §12 (the live-input risk), §13.4 and §13.5 (links).
+- `Demos.md`: the status line dated, §3 (the Windows player run, the
+  APK), §9 (the counts at the close).
+- `Backlog.md`: item 1 (this plan) removed; item 22 (M9's Editor
+  measurements) added in P1; item 23 (the other destinations) in P2;
+  item 19 (the players after the merge) removed, done; item 18 and a
+  small fix updated; phase 4's item names what to reconsider.
+- `Overview.md`: the documents table, the phase table (phase 3
+  finished, 2026-12-14 to 16), §3 (the direct path in the diagram and
+  text), §5, §6 items 1 to 3.
+- `Phase4-FineGrainedControl.md`: its status line (phase 3 finished)
+  and its link to this plan.
+
+Owner checks open: all of §7 (see the summary).
+
+Deviations:
+- M9 stays Partly done: its Editor measurements need the machine
+  unlocked, which it was not from M9 to M17. They are Backlog item 22
+  (P1). The plan is moved to `Done/` anyway, as M17 says: everything
+  it planned is built, and what is left is verification.

@@ -47,7 +47,7 @@ namespace Sonosthesia.Sound.PlayTests
             var ring = new float[SynthMonitor.RingLength];
             int copied = synth.ReadScope(ring, out long written);
             int sampleRate = synth.SampleRate;
-            var slots = new VoiceState[SubtractiveSynth.MaxVoices];
+            var slots = new VoiceState[SubtractiveSynth.SlotCount];
             int slotCount = synth.ReadVoices(slots);
             SynthReport report = synth.LatestReport;
             bool blockPeakFound = synth.TryMonitorBlockPeak(report.blockCounter, out float blockPeak);
@@ -57,7 +57,7 @@ namespace Sonosthesia.Sound.PlayTests
 
             synth.NoteOff(id);
             yield return LiveSynth.WaitRealtime(0.1f);
-            var released = new VoiceState[SubtractiveSynth.MaxVoices];
+            var released = new VoiceState[SubtractiveSynth.SlotCount];
             synth.ReadVoices(released);
             LiveSynth.Destroy(listener, synth);
             yield return new ExitPlayMode();
@@ -71,7 +71,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(copied, Is.EqualTo(SynthMonitor.RingLength));
             Assert.That(written, Is.GreaterThan(copied));
             Assert.That(frequency, Is.EqualTo(220.0).Within(0.5), "the ring holds the note's frequency");
-            Assert.That(slotCount, Is.EqualTo(SubtractiveSynth.MaxVoices));
+            Assert.That(slotCount, Is.EqualTo(SubtractiveSynth.SlotCount));
             Assert.That(slot, Is.GreaterThanOrEqualTo(0), "a slot shows the note's identifier");
             Assert.That(slots[slot].stage, Is.EqualTo(EnvelopeStage.Sustain));
             Assert.That(slots[slot].flags, Is.EqualTo(VoiceFlags.Active));
@@ -98,7 +98,7 @@ namespace Sonosthesia.Sound.PlayTests
             yield return new EnterPlayMode();
             var (listener, synth, _) = LiveSynth.Create(false, s => s.playOnEnable = false);
             var ring = new float[64];
-            var slots = new VoiceState[SubtractiveSynth.MaxVoices];
+            var slots = new VoiceState[SubtractiveSynth.SlotCount];
             var results = new System.Collections.Generic.List<string>();
 
             void Read(string when)

@@ -63,6 +63,13 @@
                     </ui:VisualElement>
                     <ui:Label name="envelopeReadout" class="gallery__readout" />
                 </ui:VisualElement>
+                <ui:VisualElement class="gallery__section">
+                    <ui:Label text="Touch pad: at rest; holding three touches (one tap, two dragged, marks sized and coloured from outside)" class="gallery__heading" />
+                    <ui:VisualElement class="gallery__row gallery__pad-row">
+                        <s:TouchPad name="padIdle" class="gallery__pad" />
+                        <s:TouchPad name="padPlaying" class="gallery__pad" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

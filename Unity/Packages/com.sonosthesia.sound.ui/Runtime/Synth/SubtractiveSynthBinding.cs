@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Origin: written for this project (phase 2 plan §7.5; on ParamControlBinder since phase 4 plan §5.6, M13).
 
 using System;
 using System.Collections.Generic;
@@ -27,26 +28,19 @@ namespace Sonosthesia.Sound.UI.Synth
     /// </summary>
     public sealed class SubtractiveSynthBinding : IDisposable
     {
-        public const string ParameterUssClassName = "sound-param";
+        public const string ParameterUssClassName = ParamControlBinder.ParameterUssClassName;
         /// <summary>A label beside a bound slider that shows its value as text.</summary>
-        public const string ReadoutUssClassName = "sound-param__readout";
+        public const string ReadoutUssClassName = ParamControlBinder.ReadoutUssClassName;
         public const string AmpEnvelopeName = "AmpEnvelope";
         public const string FilterEnvelopeName = "FilterEnvelope";
 
         readonly SubtractiveSynthGenerator _synth;
-        readonly Action<SubtractiveParam> _beforeChange;
-        readonly Action<SubtractiveParam> _afterChange;
-        readonly Dictionary<SubtractiveParam, Knob> _knobs = new Dictionary<SubtractiveParam, Knob>();
-        readonly Dictionary<SubtractiveParam, ToggleButtonGroup> _choices = new Dictionary<SubtractiveParam, ToggleButtonGroup>();
-        readonly Dictionary<SubtractiveParam, Toggle> _toggles = new Dictionary<SubtractiveParam, Toggle>();
-        readonly Dictionary<SubtractiveParam, DropdownField> _dropdowns = new Dictionary<SubtractiveParam, DropdownField>();
-        readonly Dictionary<SubtractiveParam, Slider> _sliders = new Dictionary<SubtractiveParam, Slider>();
-        readonly Dictionary<SubtractiveParam, Label> _readouts = new Dictionary<SubtractiveParam, Label>();
+        /// <summary>The controls bound by name (phase 4, M13: shared with the resonator's panel).</summary>
+        readonly ParamControlBinder _binder;
         readonly Dictionary<SubtractiveParam, (EnvelopeGraph graph, EnvelopeField field)> _envelopeFields =
             new Dictionary<SubtractiveParam, (EnvelopeGraph, EnvelopeField)>();
         readonly Dictionary<EnvelopeGraph, (SubtractiveParam[] parameters, Label readout)> _envelopes =
             new Dictionary<EnvelopeGraph, (SubtractiveParam[], Label)>();
-        readonly Dictionary<SubtractiveParam, ParamInfo> _info = new Dictionary<SubtractiveParam, ParamInfo>();
         readonly List<string> _unknown = new List<string>();
         readonly List<Action> _unregister = new List<Action>();
 
@@ -54,10 +48,8 @@ namespace Sonosthesia.Sound.UI.Synth
         readonly Meter _meter;
         readonly VoiceLamps _lamps;
         readonly float[] _scopeSamples = new float[2048];
-        readonly VoiceState[] _voices = new VoiceState[SubtractiveSynth.MaxVoices];
+        readonly VoiceState[] _voices = new VoiceState[SubtractiveSynth.SlotCount];
         long _peakCursor;
-
-        int _sending = -1;
 
         public SubtractiveSynthGenerator Synth => _synth;
 
@@ -71,14 +63,20 @@ namespace Sonosthesia.Sound.UI.Synth
             Action<SubtractiveParam> beforeChange = null, Action<SubtractiveParam> afterChange = null)
         {
             _synth = synth ?? throw new ArgumentNullException(nameof(synth));
-            _beforeChange = beforeChange;
-            _afterChange = afterChange;
+            _binder = new ParamControlBinder(
+                p => SubtractiveParameters.Info((SubtractiveParam)p),
+                p => _synth.GetParameterTarget((SubtractiveParam)p),
+                (p, v) => _synth.SetParameter((SubtractiveParam)p, v),
+                beforeChange != null ? p => beforeChange((SubtractiveParam)p) : (Action<int>)null,
+                afterChange != null ? p => afterChange((SubtractiveParam)p) : (Action<int>)null,
+                (p, v) => Text((SubtractiveParam)p, v));
+            _binder.TextShown += OnTextShown;
 
             root.Query(className: ParameterUssClassName).ForEach(Bind);
             _scope = root.Q<Scope>("scope");
             _meter = root.Q<Meter>("meter");
             _lamps = root.Q<VoiceLamps>("voices");
-            if (_lamps != null) _lamps.count = SubtractiveSynth.MaxVoices;
+            if (_lamps != null) _lamps.count = SubtractiveSynth.SlotCount;
 
             _synth.ParameterChanged += OnParameterChanged;
             Refresh();
@@ -87,6 +85,8 @@ namespace Sonosthesia.Sound.UI.Synth
         public void Dispose()
         {
             _synth.ParameterChanged -= OnParameterChanged;
+            _binder.TextShown -= OnTextShown;
+            _binder.Dispose();
             foreach (Action a in _unregister) a();
             _unregister.Clear();
         }
@@ -105,11 +105,7 @@ namespace Sonosthesia.Sound.UI.Synth
             }
         }
 
-        ParamInfo Info(SubtractiveParam p)
-        {
-            if (!_info.TryGetValue(p, out ParamInfo i)) _info[p] = i = SubtractiveParameters.Info(p);
-            return i;
-        }
+        ParamInfo Info(SubtractiveParam p) => _binder.Info((int)p);
 
         void Bind(VisualElement element)
         {
@@ -119,119 +115,12 @@ namespace Sonosthesia.Sound.UI.Synth
                 BindEnvelope(graph, envelope);
                 return;
             }
-            if (!SubtractiveParameters.TryParse(id, out SubtractiveParam p))
+            if (!SubtractiveParameters.TryParse(id, out SubtractiveParam p) || !_binder.Bind(element, (int)p))
             {
                 _unknown.Add(id);
                 return;
             }
-            switch (element)
-            {
-                case Knob knob:
-                    BindKnob(knob, p);
-                    break;
-                case ToggleButtonGroup group:
-                    BindChoice(group, p);
-                    break;
-                case Toggle toggle:
-                    BindToggle(toggle, p);
-                    break;
-                case DropdownField dropdown:
-                    BindDropdown(dropdown, p);
-                    break;
-                case Slider slider:
-                    BindSlider(slider, p);
-                    break;
-                default:
-                    _unknown.Add(id);
-                    return;
-            }
             BoundParameters.Add(p);
-        }
-
-        void BindDropdown(DropdownField dropdown, SubtractiveParam p)
-        {
-            ParamInfo info = Info(p);
-            _dropdowns[p] = dropdown;
-            // No label is added: a slot's fields sit in a row under column headings.
-            dropdown.choices = new List<string>(info.choices ?? Array.Empty<string>());
-            EventCallback<ChangeEvent<string>> onChange = e =>
-            {
-                if (e.target != dropdown) return;
-                int index = dropdown.index;
-                if (index >= 0) Send(p, info.spec.min + index);
-            };
-            dropdown.RegisterValueChangedCallback(onChange);
-            _unregister.Add(() => dropdown.UnregisterValueChangedCallback(onChange));
-        }
-
-        /// <summary>
-        /// A slider moves over the normalised range, like a knob; its value text goes to a label
-        /// with the class <see cref="ReadoutUssClassName"/> beside it (in the same parent).
-        /// </summary>
-        void BindSlider(Slider slider, SubtractiveParam p)
-        {
-            ParamInfo info = Info(p);
-            _sliders[p] = slider;
-            slider.lowValue = 0f;
-            slider.highValue = 1f;
-            Label readout = slider.parent?.Q<Label>(className: ReadoutUssClassName);
-            if (readout != null) _readouts[p] = readout;
-            EventCallback<ChangeEvent<float>> onChange = e =>
-            {
-                if (e.target != slider) return;
-                Send(p, Snap(info, info.FromNormalised(e.newValue)));
-            };
-            slider.RegisterValueChangedCallback(onChange);
-            _unregister.Add(() => slider.UnregisterValueChangedCallback(onChange));
-        }
-
-        void BindKnob(Knob knob, SubtractiveParam p)
-        {
-            ParamInfo info = Info(p);
-            _knobs[p] = knob;
-            if (string.IsNullOrEmpty(knob.label)) knob.label = info.label;
-            knob.bipolar = info.Bipolar;
-            knob.steps = info.kind != ParamKind.Continuous ? (int)Math.Round(info.spec.max - info.spec.min) : info.steps;
-            knob.defaultValue = info.ToNormalised(info.spec.defaultValue);
-            EventCallback<ChangeEvent<float>> onChange = e =>
-            {
-                if (e.target != knob) return;
-                Send(p, Snap(info, info.FromNormalised(e.newValue)));
-            };
-            knob.RegisterValueChangedCallback(onChange);
-            _unregister.Add(() => knob.UnregisterValueChangedCallback(onChange));
-        }
-
-        void BindChoice(ToggleButtonGroup group, SubtractiveParam p)
-        {
-            ParamInfo info = Info(p);
-            _choices[p] = group;
-            if (string.IsNullOrEmpty(group.label)) group.label = info.label;
-            group.isMultipleSelection = false;
-            group.allowEmptySelection = false;
-            if (group.Query<Button>().ToList().Count == 0 && info.choices != null)
-                foreach (string choice in info.choices) group.Add(new Button { text = choice });
-            EventCallback<ChangeEvent<ToggleButtonGroupState>> onChange = e =>
-            {
-                if (e.target != group) return;
-                int selected = Selected(e.newValue);
-                if (selected >= 0) Send(p, info.spec.min + selected);
-            };
-            group.RegisterValueChangedCallback(onChange);
-            _unregister.Add(() => group.UnregisterValueChangedCallback(onChange));
-        }
-
-        void BindToggle(Toggle toggle, SubtractiveParam p)
-        {
-            _toggles[p] = toggle;
-            if (string.IsNullOrEmpty(toggle.label)) toggle.label = Info(p).label;
-            EventCallback<ChangeEvent<bool>> onChange = e =>
-            {
-                if (e.target != toggle) return;
-                Send(p, e.newValue ? 1f : 0f);
-            };
-            toggle.RegisterValueChangedCallback(onChange);
-            _unregister.Add(() => toggle.UnregisterValueChangedCallback(onChange));
         }
 
         void BindEnvelope(EnvelopeGraph graph, SubtractiveParam[] parameters)
@@ -245,47 +134,14 @@ namespace Sonosthesia.Sound.UI.Synth
                 _envelopeFields[parameters[i]] = (graph, (EnvelopeField)i); // attack, decay, sustain, release
                 BoundParameters.Add(parameters[i]);
             }
-            Action<EnvelopeField, float> onChange = (field, value) => Send(parameters[(int)field], value);
+            Action<EnvelopeField, float> onChange = (field, value) => _binder.Send((int)parameters[(int)field], value);
             graph.changed += onChange;
             _unregister.Add(() => graph.changed -= onChange);
         }
 
-        /// <summary>A stepped continuous parameter (<see cref="ParamInfo.steps"/>) lands exactly on a step.</summary>
-        static float Snap(ParamInfo info, float value)
-        {
-            if (info.kind != ParamKind.Continuous || info.steps <= 0) return value;
-            double step = (info.spec.max - info.spec.min) / (double)info.steps;
-            return (float)(info.spec.min + Math.Round((value - info.spec.min) / step) * step);
-        }
-
-        static int Selected(ToggleButtonGroupState state)
-        {
-            for (int i = 0; i < state.length; i++)
-                if (state[i]) return i;
-            return -1;
-        }
-
-        void Send(SubtractiveParam p, float value)
-        {
-            _beforeChange?.Invoke(p);
-            int previous = _sending;
-            _sending = (int)p;
-            try
-            {
-                _synth.SetParameter(p, value);
-            }
-            finally
-            {
-                _sending = previous;
-            }
-            _afterChange?.Invoke(p);
-            // The control already shows the value; only its text follows the (clamped) target.
-            ShowText(p, _synth.GetParameterTarget(p));
-        }
-
         void OnParameterChanged(SubtractiveParam p, float value)
         {
-            if ((int)p == _sending) return;
+            if (_binder.IsSending((int)p)) return;
             Show(p, value);
         }
 
@@ -298,28 +154,8 @@ namespace Sonosthesia.Sound.UI.Synth
 
         void Show(SubtractiveParam p, float value)
         {
-            ParamInfo info = Info(p);
-            if (_knobs.TryGetValue(p, out Knob knob)) knob.SetValueWithoutNotify(info.ToNormalised(value));
-            if (_choices.TryGetValue(p, out ToggleButtonGroup group))
-            {
-                int count = group.Query<Button>().ToList().Count;
-                int index = (int)Math.Round(value - info.spec.min);
-                if (count > 0 && index >= 0 && index < count)
-                {
-                    var options = new bool[count];
-                    options[index] = true;
-                    group.SetValueWithoutNotify(ToggleButtonGroupState.CreateFromOptions(options));
-                }
-            }
-            if (_toggles.TryGetValue(p, out Toggle toggle)) toggle.SetValueWithoutNotify(value >= 0.5f);
-            if (_dropdowns.TryGetValue(p, out DropdownField dropdown))
-            {
-                int index = (int)Math.Round(value - info.spec.min);
-                if (index >= 0 && index < dropdown.choices.Count) dropdown.SetValueWithoutNotify(dropdown.choices[index]);
-            }
-            if (_sliders.TryGetValue(p, out Slider slider)) slider.SetValueWithoutNotify(info.ToNormalised(value));
             if (_envelopeFields.TryGetValue(p, out var envelope)) envelope.graph.SetWithoutNotify(envelope.field, value);
-            ShowText(p, value);
+            _binder.Show((int)p, value);
         }
 
         /// <summary>
@@ -337,16 +173,16 @@ namespace Sonosthesia.Sound.UI.Synth
             return Info(p).Format(value);
         }
 
-        void ShowText(SubtractiveParam p, float value)
+        /// <summary>After a value's text: a slot's amount follows its destination's unit; an envelope's readout follows its four values.</summary>
+        void OnTextShown(int index, float value)
         {
-            if (_knobs.TryGetValue(p, out Knob knob)) knob.valueText = Text(p, value);
-            if (_readouts.TryGetValue(p, out Label readout)) readout.text = Text(p, value);
+            var p = (SubtractiveParam)index;
             // A new destination changes the unit of its slot's amount.
             int slot = SubtractiveParameters.SlotOf(p);
             if (slot >= 0 && p == SubtractiveParameters.SlotDestination(slot))
             {
                 SubtractiveParam amount = SubtractiveParameters.SlotAmount(slot);
-                ShowText(amount, _synth.GetParameterTarget(amount));
+                _binder.ShowText((int)amount, _synth.GetParameterTarget(amount));
             }
             if (_envelopeFields.TryGetValue(p, out var envelope) && _envelopes.TryGetValue(envelope.graph, out var group) && group.readout != null)
             {
@@ -377,7 +213,7 @@ namespace Sonosthesia.Sound.UI.Synth
             if (_lamps != null)
             {
                 int n = _synth.ReadVoices(_voices);
-                for (int v = 0; v < SubtractiveSynth.MaxVoices; v++)
+                for (int v = 0; v < SubtractiveSynth.SlotCount; v++)
                 {
                     if (v >= n)
                     {

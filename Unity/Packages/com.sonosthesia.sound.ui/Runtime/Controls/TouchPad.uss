@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 4 plan §5.5, M9). The touch pad. */
+
+.sound-pad {
+    min-width: 120px;
+    min-height: 120px;
+    background-color: var(--sound-surface);
+    border-width: 1px;
+    border-color: var(--sound-border);
+    border-radius: var(--sound-radius);
+    overflow: hidden;
+    --pad-line-color: #2f333b;
+    --pad-accent-line-color: #4b515c;
+    --pad-mark-color: var(--sound-accent);
+}
+
+.sound-pad:disabled {
+    opacity: 0.35;
+}

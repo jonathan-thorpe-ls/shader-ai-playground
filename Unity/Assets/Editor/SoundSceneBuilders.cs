@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Origin: written for this project (phase 3 plan, M2).
 using System;
+using Sonosthesia.Sound.Demos;
 using Sonosthesia.Sound.Midi;
 using Sonosthesia.Sound.Probe;
 using Sonosthesia.Sound.UI.Synth;
@@ -31,6 +32,20 @@ namespace Sonosthesia.Sound.Builds
         const string KeyboardUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthKeyboard.uxml";
         const string GalleryUxml = "Assets/UI/Gallery/ControlGallery.uxml";
         const string FactoryPatchNames = "Init,LadderBass,SlowPad,PulseLead,NoisePluck,TouchLead";
+        const string BandUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthBand.uxml";
+        const string MaterialFolder = SceneFolder + "Materials/";
+        /// <summary>The starting patch of the VoiceSwarm scene (phase 4, M8).</summary>
+        public const string VoiceSwarmPatch = "SlowPad";
+        const string TouchSurfaceUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthTouchSurface.uxml";
+        const string TouchSurfaceCompactUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthTouchSurfaceCompact.uxml";
+        /// <summary>The starting patch of the TouchSurface scene (phase 4, M10).</summary>
+        public const string TouchSurfacePatch = "TouchLead";
+        /// <summary>The resonator's factory patches, one per body (phase 4, M13), and its starting patch in the TouchSurface scene (M14).</summary>
+        const string ResonatorPatchNames = "SteelString,WoodenBar,BronzePlate";
+        public const string ResonatorTouchPatch = "SteelString";
+        /// <summary>The starting patch of the ScrapeTable scene (phase 4, M15): the bar on the table.</summary>
+        public const string ScrapeTablePatch = "WoodenBar";
+        const string ScrapeTableBandUxml = SceneFolder + "Demos/ScrapeTableBand.uxml";
 
         static Color DarkBackground => new Color(0.08f, 0.09f, 0.11f, 1f);
 
@@ -42,9 +57,61 @@ namespace Sonosthesia.Sound.Builds
             ("ControlGallery", BuildControlGallery),
             ("SubtractiveSynth", BuildSubtractiveSynth),
             ("Probe", BuildProbe),
+            ("VoiceSwarm", BuildVoiceSwarm),
+            ("TouchSurface", BuildTouchSurface),
+            ("ScrapeTable", BuildScrapeTable),
         };
 
         public static string ScenePath(string name) => SceneFolder + name + ".unity";
+
+        /// <summary>
+        /// The play scenes (phase 4, M16, D15): the scene menu's list, the same in every scene, and
+        /// the scenes of the Build Settings and of the players, <c>SynthPlay</c> first.
+        /// </summary>
+        public static SceneMenuEntry[] MenuEntries() => new[]
+        {
+            new SceneMenuEntry("SynthPlay", "Synth", "The subtractive synth with its whole panel, or the phone layout: keys, presets, effects, modulation."),
+            new SceneMenuEntry("TouchSurface", "Touch surface", "A pad where every touch is a voice, or a scraped resonator: drag to scrape, tap to strike."),
+            new SceneMenuEntry("VoiceSwarm", "Voice swarm", "Six moving bodies, each holding a voice it shapes as it moves. Watch and listen."),
+            new SceneMenuEntry("ScrapeTable", "Scrape table", "Marbles dropped on a wooden bar strike it and roll on it; drag on the bar to scrape it."),
+        };
+
+        /// <summary>The template scene: kept in the Build Settings, last and disabled, in no build (D15).</summary>
+        public const string SampleScenePath = "Assets/Scenes/SampleScene.unity";
+
+        /// <summary>The Build Settings' scenes (D15): the play scenes of <see cref="MenuEntries"/>, then <c>SampleScene</c>, disabled.</summary>
+        public static EditorBuildSettingsScene[] BuildSettingsScenes()
+        {
+            SceneMenuEntry[] entries = MenuEntries();
+            var scenes = new EditorBuildSettingsScene[entries.Length + 1];
+            for (int i = 0; i < entries.Length; i++) scenes[i] = new EditorBuildSettingsScene(ScenePath(entries[i].scene), true);
+            scenes[entries.Length] = new EditorBuildSettingsScene(SampleScenePath, false);
+            return scenes;
+        }
+
+        /// <summary>The play scenes' paths, <c>SynthPlay</c> first, for the players.</summary>
+        public static string[] PlayScenePaths()
+        {
+            SceneMenuEntry[] entries = MenuEntries();
+            var paths = new string[entries.Length];
+            for (int i = 0; i < entries.Length; i++) paths[i] = ScenePath(entries[i].scene);
+            return paths;
+        }
+
+        [MenuItem("Sonosthesia/Sound/Scenes/Set Build Settings")]
+        public static void SetBuildSettings()
+        {
+            EditorBuildSettings.scenes = BuildSettingsScenes();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>A scene menu beside a panel's renderer, listing <see cref="MenuEntries"/> (phase 4, M16).</summary>
+        static SceneMenu AddSceneMenu(GameObject panel)
+        {
+            var menu = panel.AddComponent<SceneMenu>();
+            menu.entries = new System.Collections.Generic.List<SceneMenuEntry>(MenuEntries());
+            return menu;
+        }
 
         [MenuItem("Sonosthesia/Sound/Scenes/Build All")]
         public static void BuildAll()
@@ -66,6 +133,7 @@ namespace Sonosthesia.Sound.Builds
             chooser.fullSettings = Load<PanelSettings>(ScreenPanelSettings);
             chooser.compactDocument = Load<VisualTreeAsset>(CompactUxml);
             chooser.compactSettings = EnsureCompactPanelSettings();
+            AddSceneMenu(panel);
             Save(scene, "SynthPlay");
         }
 
@@ -151,6 +219,301 @@ namespace Sonosthesia.Sound.Builds
             Save(scene, "Probe");
         }
 
+
+        [MenuItem("Sonosthesia/Sound/Scenes/TouchSurface")]
+        public static void BuildTouchSurface()
+        {
+            // Phase 4, M10 (plan §5.5): a pad under the band, every touch a voice; on a phone the
+            // compact document under CompactPanelSettings, on a desktop the same at 1920 x 1080.
+            Scene scene = NewScene();
+            Camera(new Vector3(0f, 0f, -10f), Quaternion.identity, DarkBackground, listener: true);
+            SubtractiveSynthGenerator synth = Synth("Synth", presets: true, sequence: false);
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + TouchSurfacePatch + ".json").text);
+            // Phase 4, M14 (plan §5.7): the resonator beside the synth; the band's switch gives the pad to one of them.
+            ResonatorGenerator resonator = Resonator("Resonator");
+            resonator.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + ResonatorTouchPatch + ".json").text);
+            GameObject panel = Panel("Touch Surface", ScreenPanelSettings, TouchSurfaceUxml, synth, showKeyboard: false, Vector3.zero, Quaternion.identity, Vector3.one, null);
+            panel.GetComponent<SubtractiveSynthPanel>().title = "Touch surface";
+            panel.GetComponent<SubtractiveSynthPanel>().resonator = resonator;
+            var chooser = panel.AddComponent<SynthLayoutChooser>();
+            chooser.layout = SynthLayout.Auto;
+            chooser.fullDocument = Load<VisualTreeAsset>(TouchSurfaceUxml);
+            chooser.fullSettings = Load<PanelSettings>(ScreenPanelSettings);
+            chooser.compactDocument = Load<VisualTreeAsset>(TouchSurfaceCompactUxml);
+            chooser.compactSettings = EnsureCompactPanelSettings();
+            AddSceneMenu(panel);
+            Save(scene, "TouchSurface");
+        }
+        [MenuItem("Sonosthesia/Sound/Scenes/VoiceSwarm")]
+        public static void BuildVoiceSwarm()
+        {
+            // Phase 4, M8 (plan §5.5): six bodies, each holding a voice it streams offsets to, and
+            // what comes back from the synth on them; a band of the panel's theme along the top.
+            Scene scene = NewScene();
+            var camera = Camera(new Vector3(0f, 0.1f, -6.2f), Quaternion.identity, DarkBackground, listener: true);
+            camera.fieldOfView = 50f;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.22f, 0.23f, 0.26f);
+            var lightObject = new GameObject("Directional Light");
+            lightObject.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(40f, -30f, 0f));
+            var light = lightObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.shadows = LightShadows.None;
+
+            Material bodyMaterial = EnsureMaterial("SwarmBody", "Universal Render Pipeline/Lit", new Color(0.5f, 0.5f, 0.5f), emission: true);
+            Material barMaterial = EnsureMaterial("SwarmBar", "Universal Render Pipeline/Lit", new Color(0.4f, 0.4f, 0.45f), emission: true);
+            Material ringMaterial = EnsureMaterial("SwarmRing", "Universal Render Pipeline/Particles/Unlit", Color.white, emission: false);
+
+            SubtractiveSynthGenerator synth = Synth("Synth", presets: true, sequence: false);
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + VoiceSwarmPatch + ".json").text);
+            var state = synth.gameObject.AddComponent<SynthState>();
+            state.bands = true;
+            var swarm = synth.gameObject.AddComponent<VoiceSwarm>();
+            swarm.synth = synth;
+            swarm.state = state;
+            swarm.boxCentre = Vector3.zero;
+
+            var bodies = new GameObject("Bodies").transform;
+            var rings = new GameObject("Rings").transform;
+            for (int i = 0; i < VoiceSwarmTrajectory.Voices; i++)
+            {
+                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                body.name = "Body " + i;
+                UnityEngine.Object.DestroyImmediate(body.GetComponent<Collider>());
+                body.transform.SetParent(bodies, false);
+                body.transform.localPosition = swarm.boxCentre + (Vector3)VoiceSwarmTrajectory.Position(i, 0.0);
+                body.transform.localScale = Vector3.one * swarm.bodyDiameter;
+                var bodyRenderer = body.GetComponent<MeshRenderer>();
+                bodyRenderer.sharedMaterial = bodyMaterial;
+                bodyRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                swarm.bodies[i] = body.transform;
+
+                var ringObject = new GameObject("Ring " + i);
+                ringObject.transform.SetParent(rings, false);
+                ringObject.transform.localPosition = body.transform.localPosition;
+                var ring = ringObject.AddComponent<LineRenderer>();
+                ring.useWorldSpace = false;
+                ring.loop = true;
+                const int points = 48;
+                ring.positionCount = points;
+                for (int p = 0; p < points; p++)
+                {
+                    float a = 2f * Mathf.PI * p / points;
+                    ring.SetPosition(p, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f));
+                }
+                ring.widthMultiplier = 0.05f;
+                ring.sharedMaterial = ringMaterial;
+                ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                ring.receiveShadows = false;
+                ring.enabled = false;
+                swarm.rings[i] = ring;
+            }
+
+            // The bars stand on a line behind the box; each grows from its base (VoiceSwarm sets its height).
+            var bars = new GameObject("Bars").transform;
+            bars.localPosition = new Vector3(0f, -2.6f, 3.2f);
+            for (int b = 0; b < Dsp.BandEnergyMeter.Bands; b++)
+            {
+                GameObject bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bar.name = "Band " + b;
+                UnityEngine.Object.DestroyImmediate(bar.GetComponent<Collider>());
+                bar.transform.SetParent(bars, false);
+                bar.transform.localPosition = new Vector3(-3.85f + 1.1f * b, 0.01f, 0f);
+                bar.transform.localScale = new Vector3(0.8f, 0.02f, 0.4f);
+                var barRenderer = bar.GetComponent<MeshRenderer>();
+                barRenderer.sharedMaterial = barMaterial;
+                barRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                swarm.bars[b] = bar.transform;
+            }
+
+            GameObject band = Panel("Synth Band", ScreenPanelSettings, BandUxml, synth, showKeyboard: false, Vector3.zero, Quaternion.identity, Vector3.one, null);
+            band.GetComponent<SubtractiveSynthPanel>().title = "Voice swarm";
+            // The band is a desktop band: on a phone its buttons are too small to tap, so Back opens the list.
+            AddSceneMenu(band).backOpens = true;
+            Save(scene, "VoiceSwarm");
+        }
+
+        [MenuItem("Sonosthesia/Sound/Scenes/ScrapeTable")]
+        public static void BuildScrapeTable()
+        {
+            // Phase 4, M15 (plan §5.7): a bar on a table under a camera looking down at an angle;
+            // pointers on the bar scrape it, marbles dropped on it strike it and, resting, scrape it.
+            Scene scene = NewScene();
+            var camera = Camera(new Vector3(0f, 0.85f, -1.15f), Quaternion.LookRotation(new Vector3(0f, -0.81f, 1.2f)), DarkBackground, listener: true);
+            camera.fieldOfView = 45f;
+            camera.nearClipPlane = 0.05f;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.25f, 0.26f, 0.29f);
+            var lightObject = new GameObject("Directional Light");
+            lightObject.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(55f, -30f, 0f));
+            var light = lightObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.shadows = LightShadows.Soft;
+
+            Material tableMaterial = EnsureMaterial("ScrapeTable", "Universal Render Pipeline/Lit", new Color(0.23f, 0.17f, 0.12f), emission: false);
+            Material barMaterial = EnsureMaterial("ScrapeBar", "Universal Render Pipeline/Lit", new Color(0.72f, 0.55f, 0.33f), emission: false);
+            Material marbleMaterial = EnsureMaterial("ScrapeMarble", "Universal Render Pipeline/Lit", new Color(0.75f, 0.8f, 0.9f), emission: true);
+            Material markMaterial = EnsureMaterial("ScrapeMark", "Universal Render Pipeline/Lit", new Color(1f, 0.7f, 0.25f), emission: true);
+            Material waveMaterial = EnsureMaterial("ScrapeWave", "Universal Render Pipeline/Particles/Unlit", new Color(0.3f, 0.7f, 1f), emission: false);
+            Material bandMaterial = EnsureMaterial("SwarmBar", "Universal Render Pipeline/Lit", new Color(0.4f, 0.4f, 0.45f), emission: true);
+            PhysicsMaterial barPhysics = EnsurePhysicsMaterial("ScrapeBar", bounciness: 0.4f, friction: 0.35f);
+            PhysicsMaterial marblePhysics = EnsurePhysicsMaterial("ScrapeMarble", bounciness: 0.4f, friction: 0.3f);
+
+            GameObject table = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            table.name = "Table";
+            table.transform.SetLocalPositionAndRotation(new Vector3(0f, -0.03f, 0f), Quaternion.identity);
+            table.transform.localScale = new Vector3(2.4f, 0.06f, 1.4f);
+            table.GetComponent<MeshRenderer>().sharedMaterial = tableMaterial;
+
+            GameObject barObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            barObject.name = "Bar";
+            barObject.transform.SetLocalPositionAndRotation(new Vector3(0f, 0.02f, 0f), Quaternion.identity);
+            barObject.transform.localScale = new Vector3(1.2f, 0.04f, 0.1f);
+            barObject.GetComponent<MeshRenderer>().sharedMaterial = barMaterial;
+            var bar = barObject.GetComponent<BoxCollider>();
+            bar.sharedMaterial = barPhysics;
+
+            GameObject marbleObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            marbleObject.name = "Marble Template";
+            marbleObject.transform.SetLocalPositionAndRotation(new Vector3(0f, 1f, 0f), Quaternion.identity);
+            marbleObject.transform.localScale = Vector3.one * 0.024f;
+            marbleObject.GetComponent<MeshRenderer>().sharedMaterial = marbleMaterial;
+            marbleObject.GetComponent<SphereCollider>().sharedMaterial = marblePhysics;
+            var body = marbleObject.AddComponent<Rigidbody>();
+            body.mass = 0.01f;
+            // PhysX has no rolling resistance: damping the spin stands in for it, so a rolling
+            // marble slows to rest in a few seconds instead of rolling off the bar's end.
+            body.angularDamping = 1.5f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            var marble = marbleObject.AddComponent<ScrapeMarble>();
+            marbleObject.SetActive(false);
+            var marbles = new GameObject("Marbles").transform;
+
+            var waveObject = new GameObject("Wave");
+            var wave = waveObject.AddComponent<LineRenderer>();
+            wave.useWorldSpace = true;
+            wave.positionCount = ScrapeTable.WavePoints;
+            wave.widthMultiplier = 0.006f;
+            wave.sharedMaterial = waveMaterial;
+            wave.startColor = wave.endColor = new Color(0.3f, 0.7f, 1f);
+            wave.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            wave.receiveShadows = false;
+
+            var marks = new GameObject("Pointer Marks").transform;
+            var markTransforms = new Transform[ScrapeTable.MaxPointers];
+            for (int i = 0; i < markTransforms.Length; i++)
+            {
+                GameObject mark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                mark.name = "Mark " + i;
+                UnityEngine.Object.DestroyImmediate(mark.GetComponent<Collider>());
+                mark.transform.SetParent(marks, false);
+                mark.transform.localScale = Vector3.one * 0.02f;
+                var markRenderer = mark.GetComponent<MeshRenderer>();
+                markRenderer.sharedMaterial = markMaterial;
+                markRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mark.SetActive(false);
+                markTransforms[i] = mark.transform;
+            }
+
+            // The band energies on a line behind the bar; each grows from its base (ScrapeTable sets its height).
+            var bands = new GameObject("Bars").transform;
+            bands.localPosition = new Vector3(0f, 0f, 0.45f);
+            var bandTransforms = new Transform[Dsp.BandEnergyMeter.Bands];
+            for (int b = 0; b < bandTransforms.Length; b++)
+            {
+                GameObject band = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                band.name = "Band " + b;
+                UnityEngine.Object.DestroyImmediate(band.GetComponent<Collider>());
+                band.transform.SetParent(bands, false);
+                band.transform.localPosition = new Vector3(-0.77f + 0.22f * b, 0.0025f, 0f);
+                band.transform.localScale = new Vector3(0.16f, 0.005f, 0.08f);
+                var bandRenderer = band.GetComponent<MeshRenderer>();
+                bandRenderer.sharedMaterial = bandMaterial;
+                bandRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                bandTransforms[b] = band.transform;
+            }
+
+            ResonatorGenerator resonator = Resonator("Resonator");
+            resonator.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + ScrapeTablePatch + ".json").text);
+            var state = resonator.gameObject.AddComponent<ResonatorState>();
+            state.bands = true;
+
+            var bandObject = new GameObject("Scrape Band");
+            var bandRendererPanel = bandObject.AddComponent<PanelRenderer>();
+            bandRendererPanel.panelSettings = Load<PanelSettings>(ScreenPanelSettings);
+            bandRendererPanel.visualTreeAsset = Load<VisualTreeAsset>(ScrapeTableBandUxml);
+            var panel = bandObject.AddComponent<ResonatorPanel>();
+            panel.resonator = resonator;
+            panel.title = "Scrape table";
+            AddSceneMenu(bandObject).backOpens = true;
+
+            var scrape = resonator.gameObject.AddComponent<ScrapeTable>();
+            scrape.resonator = resonator;
+            scrape.state = state;
+            scrape.bar = bar;
+            scrape.sceneCamera = camera;
+            scrape.band = panel;
+            scrape.marbleTemplate = marble;
+            scrape.marbleParent = marbles;
+            scrape.waveLine = wave;
+            scrape.bars = bandTransforms;
+            scrape.pointerMarks = markTransforms;
+            Save(scene, "ScrapeTable");
+        }
+
+        /// <summary>A physics material of the demo scenes, in <see cref="MaterialFolder"/>: created when missing, set to these values whenever a scene that uses it is built.</summary>
+        static PhysicsMaterial EnsurePhysicsMaterial(string name, float bounciness, float friction)
+        {
+            string path = MaterialFolder + name + ".physicMaterial";
+            var material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (material == null)
+            {
+                System.IO.Directory.CreateDirectory(MaterialFolder);
+                material = new PhysicsMaterial(name);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.bounciness = bounciness;
+            material.dynamicFriction = friction;
+            material.staticFriction = friction;
+            material.bounceCombine = PhysicsMaterialCombine.Average;
+            material.frictionCombine = PhysicsMaterialCombine.Average;
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssetIfDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// A material of the demo scenes, in <see cref="MaterialFolder"/>: created when missing, and
+        /// set to the given shader and colour whenever a scene that uses it is built. Per-object
+        /// colours are set by the scene's script through property blocks.
+        /// </summary>
+        static Material EnsureMaterial(string name, string shaderName, Color colour, bool emission)
+        {
+            Shader shader = Shader.Find(shaderName);
+            if (shader == null) throw new InvalidOperationException("Missing shader " + shaderName);
+            string path = MaterialFolder + name + ".mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                System.IO.Directory.CreateDirectory(MaterialFolder);
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = shader;
+            material.name = name;
+            material.SetColor("_BaseColor", colour);
+            if (emission)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", Color.black);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssetIfDirty(material);
+            return material;
+        }
+
         static Scene NewScene()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -212,6 +575,18 @@ namespace Sonosthesia.Sound.Builds
                 foreach (string patch in names) library.factoryPatches.Add(Load<TextAsset>("Assets/Patches/" + patch + ".json"));
             }
             return synth;
+        }
+
+        /// <summary>A resonator on an audio source, with its presets (the three factory patches).</summary>
+        static ResonatorGenerator Resonator(string name)
+        {
+            var go = new GameObject(name);
+            go.AddComponent<AudioSource>().playOnAwake = false;
+            var resonator = go.AddComponent<ResonatorGenerator>();
+            var library = go.AddComponent<SynthPresets>();
+            library.factoryPatches.Clear();
+            foreach (string patch in ResonatorPatchNames.Split(',')) library.factoryPatches.Add(Load<TextAsset>("Assets/Patches/" + patch + ".json"));
+            return resonator;
         }
 
         static GameObject Panel(string name, string settings, string uxml, SubtractiveSynthGenerator synth, bool showKeyboard,

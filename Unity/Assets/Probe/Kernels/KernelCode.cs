@@ -6,6 +6,9 @@
 //   K3  Eight-line feedback delay network with an unnormalised Hadamard feedback matrix, written from
 //       J.-M. Jot and A. Chaigne, "Digital delay networks for designing artificial reverberators"
 //       (AES 1991) and G. Smith, "Let's Write A Reverb" (Signalsmith Audio, 2021).
+// K3Scalar keeps its positions, line starts and lengths in locals for the block (Sound phase 3, M15):
+// held in the state, LLVM reloaded the eight positions as one vector right after storing them one by
+// one, which stalls store forwarding on every sample. The arithmetic and output are unchanged.
 // The float4 kernels and Native/kernels.cpp repeat the same expressions in the same order. Output
 // is overwritten; voices are summed in voice order, and a float4 is summed as (x + z) + (y + w).
 
@@ -149,9 +152,17 @@ namespace Sonosthesia.Sound.Probe.Kernels
             float feedback = s->feedback, inputGain = s->inputGain, outputGain = s->outputGain;
             float* d = stackalloc float[8];
             float* c = stackalloc float[8];
+            // Phase 3 M15, change 1: positions in locals for the block (written back at the end).
+            int* position = stackalloc int[8];
+            for (int j = 0; j < 8; j++) position[j] = s->position[j];
+            // Change 2: line starts and lengths in locals; one pointer per line and sample, read then written.
+            float** line = stackalloc float*[8];
+            float** at = stackalloc float*[8];
+            int* length = stackalloc int[8];
+            for (int j = 0; j < 8; j++) { line[j] = buffer + s->offset[j]; length[j] = s->length[j]; }
             for (int i = 0; i < frames; i++)
             {
-                for (int j = 0; j < 8; j++) d[j] = buffer[s->offset[j] + s->position[j]];
+                for (int j = 0; j < 8; j++) { at[j] = line[j] + position[j]; d[j] = *at[j]; }
                 float a0 = d[0] + d[1], a1 = d[0] - d[1], a2 = d[2] + d[3], a3 = d[2] - d[3];
                 float a4 = d[4] + d[5], a5 = d[4] - d[5], a6 = d[6] + d[7], a7 = d[6] - d[7];
                 float b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3;
@@ -161,12 +172,13 @@ namespace Sonosthesia.Sound.Probe.Kernels
                 float x = input[i] * inputGain;
                 for (int j = 0; j < 8; j++)
                 {
-                    buffer[s->offset[j] + s->position[j]] = c[j] * feedback + x;
-                    int p = s->position[j] + 1;
-                    s->position[j] = p == s->length[j] ? 0 : p;
+                    *at[j] = c[j] * feedback + x;
+                    int p = position[j] + 1;
+                    position[j] = p == length[j] ? 0 : p;
                 }
                 output[i] = c[0] * outputGain;
             }
+            for (int j = 0; j < 8; j++) s->position[j] = position[j];
         }
 
         public static void K3Vector(K3State* s, float* input, float* output, int frames)

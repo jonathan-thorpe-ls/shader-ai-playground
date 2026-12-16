@@ -233,7 +233,7 @@
     margin-bottom: 0;
 }
 
-/* Modulation matrix: eight slots in two columns of four, each a row of source, destination, amount and its value. */
+/* Modulation matrix: eight slots in two columns of four, each a row of source, scale (phase 3, M16), destination, amount and its value. */
 .synth-section--matrix {
     flex-shrink: 0;
 }
@@ -272,14 +272,29 @@
 }
 
 .synth-matrix__source,
+.synth-matrix__scale,
 .synth-matrix__destination {
-    width: 150px;
+    width: 120px;
     margin: 0 6px 0 0;
+}
+
+/* Unity's popup text keeps 40px clear of the arrow, which left "Mod Wheel" (71px) 42px at this width. */
+.synth-matrix__source .unity-base-popup-field__input,
+.synth-matrix__scale .unity-base-popup-field__input,
+.synth-matrix__destination .unity-base-popup-field__input {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.synth-matrix__source .unity-base-popup-field__text,
+.synth-matrix__scale .unity-base-popup-field__text,
+.synth-matrix__destination .unity-base-popup-field__text {
+    margin-right: 6px;
 }
 
 /* The slider's input has no height of its own: centre it, so the track runs through the middle of the row. */
 .synth-matrix__amount {
-    width: 170px;
+    width: 150px;
     margin: 0 8px 0 0;
     align-items: center;
 }
@@ -455,6 +470,7 @@
 }
 
 .synth-panel--inspector .synth-matrix__source,
+.synth-panel--inspector .synth-matrix__scale,
 .synth-panel--inspector .synth-matrix__destination {
     width: auto;
     flex-grow: 1;

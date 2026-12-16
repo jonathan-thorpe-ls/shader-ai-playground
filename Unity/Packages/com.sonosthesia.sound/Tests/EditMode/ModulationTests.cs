@@ -162,14 +162,16 @@ namespace Sonosthesia.Sound.Tests
         [Test]
         public void AnExpressionSentDuringAStealFadeIsKeptForTheNote()
         {
-            // Nine notes: the ninth waits 5 ms for a slot; its X arrives while it waits.
+            // Ten notes: the ninth starts at once in the spare slot (phase 3, M11) while note 1 fades in slot 0; the
+            // tenth, 5 frames later, finds no free slot and waits 5 ms in slot 1 (note 2's); its X arrives while it waits.
             var events = Slot(Plain(), 0, ModSource.NoteX, ModDestination.Pitch, 0.5f);
             for (int k = 0; k < 8; k++) events.Add(SynthEvent.NoteOn(Start, k + 1, 48 + k, 1f));
-            events.Add(SynthEvent.NoteOn(Start + 4800, 9, 60, 1f));
-            events.Add(SynthEvent.Expression(Start + 4810, 9, NoteExpression.X, 1f));
-            float[] tap = Tap(events, Sr, 0);
+            events.Add(SynthEvent.NoteOn(Start + 4800, 9, 59, 1f));
+            events.Add(SynthEvent.NoteOn(Start + 4805, 10, 60, 1f));
+            events.Add(SynthEvent.Expression(Start + 4810, 10, NoteExpression.X, 1f));
+            float[] tap = Tap(events, Sr, 1);
             double f = SignalAnalysis.EstimateFrequency(Window(tap, 0.5, 0.9), Sr);
-            Assert.That(f, Is.EqualTo(523.251).Within(0.1), "the stolen slot plays the ninth note an octave up");
+            Assert.That(f, Is.EqualTo(523.251).Within(0.1), "the stolen slot plays the tenth note an octave up");
         }
 
         // ---------------------------------------------------------------- sources

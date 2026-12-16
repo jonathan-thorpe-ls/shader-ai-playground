@@ -1,0 +1,68 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:s="Sonosthesia.Sound.UI">
+    <!-- SPDX-License-Identifier: MIT -->
+    <!-- The scraped resonator's panel (Sound phase 4 plan §5.6, M13): its twelve parameters, the preset bar, four contact lamps, the scope and the meter. -->
+    <ui:Style src="SubtractiveSynthPanel.uss" />
+    <ui:Style src="ResonatorPanel.uss" />
+    <ui:VisualElement name="resonatorPanel" class="sound-ui synth-panel resonator-panel">
+        <ui:VisualElement name="header" class="synth-panel__header">
+            <ui:VisualElement class="synth-panel__identity">
+                <ui:Label text="Scraped resonator" class="synth-panel__title" />
+                <ui:VisualElement name="presetBar" class="synth-presets">
+                    <ui:Button name="presetPrevious" text="&lt;" class="synth-presets__step" />
+                    <ui:Label name="patchName" text="Init" class="synth-panel__patch synth-presets__name" />
+                    <ui:Button name="presetNext" text="&gt;" class="synth-presets__step" />
+                </ui:VisualElement>
+                <ui:VisualElement name="presetActions" class="synth-presets__row">
+                    <ui:Button name="presetSave" text="Save" class="synth-presets__action" />
+                    <ui:Button name="presetSaveAs" text="Save as" class="synth-presets__action" />
+                    <ui:Button name="presetRevert" text="Revert" class="synth-presets__action" />
+                    <ui:Button name="presetInit" text="Init" class="synth-presets__action" />
+                </ui:VisualElement>
+                <ui:VisualElement name="presetSaveAsRow" class="synth-presets__row synth-presets--hidden">
+                    <ui:TextField name="presetNameField" max-length="64" class="synth-presets__field" />
+                    <ui:Button name="presetSaveAsOk" text="OK" class="synth-presets__action" />
+                    <ui:Button name="presetSaveAsCancel" text="Cancel" class="synth-presets__action" />
+                </ui:VisualElement>
+                <ui:Label name="presetMessage" class="synth-presets__message" />
+            </ui:VisualElement>
+            <ui:VisualElement class="synth-panel__voice-block resonator-panel__contact-block">
+                <ui:Label text="Contacts" class="synth-panel__caption" />
+                <s:VoiceLamps name="contacts" count="4" class="synth-panel__voices" />
+            </ui:VisualElement>
+            <s:Scope name="scope" window-samples="1024" class="synth-panel__scope" />
+            <s:Meter name="meter" class="synth-panel__meter" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="sections" class="synth-panel__row">
+            <ui:VisualElement name="body" class="synth-section">
+                <ui:Label text="Body" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__knobs synth-section__knobs--three">
+                    <s:Knob name="Tune" class="sound-param" />
+                    <s:Knob name="Shape" class="sound-param" />
+                    <s:Knob name="Modes" class="sound-param" />
+                    <s:Knob name="DecaySeconds" class="sound-param" />
+                    <s:Knob name="Damping" class="sound-param" />
+                    <s:Knob name="Brightness" class="sound-param" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="excitation" class="synth-section">
+                <ui:Label text="Excitation" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__knobs synth-section__knobs--two">
+                    <s:Knob name="Roughness" class="sound-param" />
+                    <s:Knob name="Hardness" class="sound-param" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="output" class="synth-section">
+                <ui:Label text="Output" class="synth-section__title" />
+                <ui:VisualElement class="synth-section__knobs synth-section__knobs--two">
+                    <s:Knob name="Width" class="sound-param" />
+                    <s:Knob name="MasterGainDb" class="sound-param" />
+                    <s:Knob name="ReverbMix" class="sound-param" />
+                    <s:Knob name="ReverbDecaySeconds" class="sound-param" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

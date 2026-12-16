@@ -135,7 +135,7 @@ namespace Sonosthesia.Sound.UI.Synth
             int id;
             try
             {
-                id = _synth.NoteOn(instance.note, instance.velocity);
+                id = _synth.NoteOn(instance.note, instance.velocity, Arrival());
             }
             finally
             {
@@ -157,7 +157,18 @@ namespace Sonosthesia.Sound.UI.Synth
             _moved.Remove(instance);
             if (!_voiceIds.TryGetValue(instance, out int id)) return;
             _voiceIds.Remove(instance);
-            if (_synth != null) _synth.NoteOff(id);
+            if (_synth != null) _synth.NoteOff(id, Arrival());
+        }
+
+        /// <summary>
+        /// When the pointer input happened (phase 3, M7): UI Toolkit's pointer events carry the time
+        /// they were made, during the frame's UI update, so the pointer device's last event time
+        /// stands for it; a time older than this frame is taken as now.
+        /// </summary>
+        static long Arrival()
+        {
+            UnityEngine.InputSystem.Pointer pointer = UnityEngine.InputSystem.Pointer.current;
+            return pointer != null ? SynthArrival.FromInputSystemTimeThisFrame(pointer.lastUpdateTime) : 0;
         }
 
         void OnNoteStarted(int id, float pitch, float velocity)

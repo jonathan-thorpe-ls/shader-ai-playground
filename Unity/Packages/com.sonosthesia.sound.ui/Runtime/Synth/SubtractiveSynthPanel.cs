@@ -36,12 +36,23 @@ namespace Sonosthesia.Sound.UI.Synth
         public bool showKeyboard = true;
         [Tooltip("Semitones at full pitch wheel.")]
         public float bendRangeSemitones = 2f;
+        [Tooltip("Shown in the label named sceneName, where the layout has one (the band of a demo scene, SynthBand.uxml). Empty leaves the label as it is.")]
+        public string title = "";
+        [Tooltip("How a touch on the pad plays the synth, where the layout has a TouchPad named pad (the TouchSurface scene, phase 4).")]
+        public SynthTouchMapping touchMapping = SynthTouchMapping.Default;
+        [Tooltip("A resonator the band's switch can give the pad to instead of the synth, where the layout has an instrumentSwitch (the TouchSurface scene, phase 4, M14). None: the switch is hidden.")]
+        public ResonatorGenerator resonator;
+        [Tooltip("How a touch on the pad plays the resonator.")]
+        public ResonatorTouchMapping resonatorMapping = ResonatorTouchMapping.Default;
 
         PanelRenderer _renderer;
         SubtractiveSynthBinding _binding;
         SynthKeyboardInput _keyboard;
         SynthPresetBar _presetBar;
         SynthCompactLayout _compact;
+        SynthTouchSurface _touch;
+        TouchInstrumentSwitch _switch;
+        TouchInstrument _instrument = TouchInstrument.Synth;
 
         public SubtractiveSynthBinding Binding => _binding;
         /// <summary>The compact layout's driver, while the compact document is loaded.</summary>
@@ -49,6 +60,10 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>The preset bar, when the synth has a <see cref="SynthPresets"/> and the layout a bar.</summary>
         public SynthPresetBar PresetBar => _presetBar;
         public SynthKeyboardInput KeyboardInput => _keyboard;
+        /// <summary>The pad's synth binding, while the layout has a pad named <c>pad</c> and the synth plays it.</summary>
+        public SynthTouchSurface TouchSurface => _switch != null ? _switch.SynthSurface : _touch;
+        /// <summary>The choice of instrument, when there is a resonator and the layout a switch (phase 4, M14).</summary>
+        public TouchInstrumentSwitch InstrumentSwitch => _switch;
         public VisualElement Root { get; private set; }
 
         void Awake()
@@ -73,6 +88,11 @@ namespace Sonosthesia.Sound.UI.Synth
             _binding = null;
             _keyboard?.Dispose();
             _keyboard = null;
+            _touch?.Dispose();
+            _touch = null;
+            if (_switch != null) _instrument = _switch.Current;
+            _switch?.Dispose();
+            _switch = null;
         }
 
         void OnReload(PanelRenderer renderer, VisualElement root, int version)
@@ -83,6 +103,8 @@ namespace Sonosthesia.Sound.UI.Synth
             VisualElement top = root.Q(className: PanelUssClassName) ?? root.Q(className: KeyboardPanelUssClassName);
             top?.AddToClassList(ScreenUssClassName);
             root.Q(className: PanelUssClassName)?.EnableInClassList(NoKeyboardUssClassName, !showKeyboard);
+            Label sceneName = root.Q<Label>("sceneName");
+            if (sceneName != null && !string.IsNullOrEmpty(title)) sceneName.text = title;
             if (synth == null) return;
             _binding = new SubtractiveSynthBinding(root, synth);
             // The compact layout always has its keyboard: it is the phone's play view.
@@ -93,8 +115,8 @@ namespace Sonosthesia.Sound.UI.Synth
                     BendRangeSemitones = bendRangeSemitones,
                 };
             }
-            Label title = root.Q<Label>("patchName");
-            if (title != null) title.text = synth.initialPatch != null ? synth.initialPatch.name : "";
+            Label patchName = root.Q<Label>("patchName");
+            if (patchName != null) patchName.text = synth.initialPatch != null ? synth.initialPatch.name : "";
             SynthPresets presets = synth.GetComponent<SynthPresets>();
             if (presets != null && root.Q("presetBar") != null) _presetBar = new SynthPresetBar(root, presets);
             else
@@ -104,19 +126,31 @@ namespace Sonosthesia.Sound.UI.Synth
                 root.Query(className: "synth-presets__step").ForEach(e => e.style.display = DisplayStyle.None);
             }
             if (compact) _compact = new SynthCompactLayout(root, synth);
+            TouchPad pad = root.Q<TouchPad>("pad");
+            if (pad != null && resonator != null && root.Q("instrumentSwitch") != null)
+                _switch = new TouchInstrumentSwitch(root, pad, synth, touchMapping, resonator, resonatorMapping, _instrument);
+            else
+            {
+                if (pad != null) _touch = new SynthTouchSurface(synth, pad, touchMapping);
+                // No resonator: the switch and the resonator's parts go.
+                foreach (string name in new[] { "instrumentSwitch", "resonatorGroup", "resonatorOverlay" })
+                {
+                    VisualElement e = root.Q(name);
+                    if (e != null) e.style.display = DisplayStyle.None;
+                }
+            }
         }
 
         void Update()
         {
             _binding?.Poll(Time.unscaledDeltaTime);
             _keyboard?.Flush();
-            if (_compact != null)
-            {
-                _compact.Update();
-                // Android reports its Back button as the Escape key.
-                Keyboard keys = Keyboard.current;
-                if (keys != null && keys.escapeKey.wasPressedThisFrame) _compact.Back();
-            }
+            _touch?.Update();
+            _switch?.Update();
+            _compact?.Update();
+            // Android reports its Back button as the Escape key: the resonator's overlay closes first.
+            Keyboard keys = Keyboard.current;
+            if (keys != null && keys.escapeKey.wasPressedThisFrame && (_switch == null || !_switch.Back())) _compact?.Back();
         }
     }
 }

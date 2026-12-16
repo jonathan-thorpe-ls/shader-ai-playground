@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 //
-// Band-limited saw and pulse by the two-sample polynomial band-limited step (PolyBLEP), written
-// from V. Välimäki and A. Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis",
-// IEEE Signal Processing Magazine 24(2), 2007. The naive waveform's discontinuities are
-// corrected by a second-order polynomial residual over the sample before and the sample after
+// Band-limited saw and pulse by the polynomial band-limited step (PolyBLEP), written from
+// V. Välimäki and A. Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis", IEEE
+// Signal Processing Magazine 24(2), 2007 (the two-sample, second-order residual), and, since
+// phase 3 (M13), from V. Välimäki, J. Pekonen, J. Nam, "Perceptually informed synthesis of
+// bandlimited classical waveforms using integrated polynomial interpolation", JASA 131(1),
+// 2012 (the four-sample residual of the integrated cubic B-spline, used for saw and pulse).
+// The naive waveform's discontinuities are corrected by the residual over the samples around
 // each step. The triangle's corners are corrected the same way with the integral of that
 // residual (PolyBLAMP), scaled by the change of slope at the corner; see Välimäki and
 // Huovilainen 2007 and E. Esqueda, V. Välimäki, S. Bilbao, "Rounding Corners with BLAMP",
@@ -23,8 +26,8 @@ namespace Sonosthesia.Sound.Dsp
     }
 
     /// <summary>
-    /// Saw, pulse, triangle and sine oscillator. Saw and pulse are band-limited with PolyBLEP,
-    /// triangle with PolyBLAMP; sine needs no correction. Output in about [-1, 1]. Positive
+    /// Saw, pulse, triangle and sine oscillator. Saw and pulse are band-limited with the
+    /// four-sample PolyBLEP (<see cref="PolyBlep4"/>), triangle with the two-sample PolyBLAMP; sine needs no correction. Output in about [-1, 1]. Positive
     /// frequencies only.
     /// </summary>
     /// <remarks>
@@ -77,6 +80,50 @@ namespace Sonosthesia.Sound.Dsp
         }
 
         /// <summary>
+        /// Twice the residual of a unit step band-limited by the integrated third-order B-spline,
+        /// over the two samples before and the two after a step at phase 0 (phase 3, M13). Same
+        /// convention as <see cref="PolyBlep"/>, which is the first-order (linear) case. Written
+        /// from V. Välimäki, J. Pekonen, J. Nam, "Perceptually informed synthesis of bandlimited
+        /// classical waveforms using integrated polynomial interpolation", JASA 131(1), 2012: the
+        /// step's correction is the integral of the cubic B-spline kernel, minus the unit step.
+        /// For x the time from the step in samples: (x + 2)^4 / 12 on [-2, -1),
+        /// 1 + 4x/3 - 2x^3/3 - x^4/4 on [-1, 0), -1 + 4x/3 - 2x^3/3 + x^4/4 on [0, 1),
+        /// -(2 - x)^4 / 12 on [1, 2). Needs <paramref name="dt"/> under 0.25 (12 kHz at 48 kHz).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float PolyBlep4(float t, float dt)
+        {
+            // Above 12 kHz the two sides would overlap: the two-sample correction instead.
+            if (dt >= 0.25f) return PolyBlep(t, dt);
+            float span = dt + dt;
+            if (t < span)
+            {
+                float x = t / dt;
+                if (x < 1f)
+                {
+                    float x2 = x * x;
+                    return -1f + x * (4f / 3f) - x2 * x * (2f / 3f) + x2 * x2 * 0.25f;
+                }
+                float u = 2f - x;
+                float u2 = u * u;
+                return -u2 * u2 * (1f / 12f);
+            }
+            if (t > 1f - span)
+            {
+                float x = (t - 1f) / dt;
+                if (x >= -1f)
+                {
+                    float x2 = x * x;
+                    return 1f + x * (4f / 3f) - x2 * x * (2f / 3f) - x2 * x2 * 0.25f;
+                }
+                float u = x + 2f;
+                float u2 = u * u;
+                return u2 * u2 * (1f / 12f);
+            }
+            return 0f;
+        }
+
+        /// <summary>
         /// Residual of the band-limited unit ramp against the naive one, for a slope change of one
         /// per sample at phase 0: the integral, over samples, of half of <see cref="PolyBlep"/>
         /// (the unit step's residual). (u + 1)^3 / 6 for the sample before the corner and
@@ -106,14 +153,14 @@ namespace Sonosthesia.Sound.Dsp
             switch (shape)
             {
                 case OscillatorShape.Saw:
-                    return 2f * t - 1f - PolyBlep(t, dt);
+                    return 2f * t - 1f - PolyBlep4(t, dt);
                 case OscillatorShape.Pulse:
                 {
                     float w = _pulseWidth;
                     float naive = t < w ? 1f : -1f;
                     float fall = t - w;
                     fall -= math.floor(fall);
-                    return naive + PolyBlep(t, dt) - PolyBlep(fall, dt);
+                    return naive + PolyBlep4(t, dt) - PolyBlep4(fall, dt);
                 }
                 case OscillatorShape.Triangle:
                 {

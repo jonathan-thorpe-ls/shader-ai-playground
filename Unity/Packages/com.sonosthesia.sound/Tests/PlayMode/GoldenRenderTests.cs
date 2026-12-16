@@ -67,13 +67,110 @@ namespace Sonosthesia.Sound.PlayTests
             return $"0x{Hash(s):X16}UL, {{ {string.Join(", ", parts)} }}";
         }
 
-        // Recorded on 2026-12-13 from commit ebb8bdf (the phase 1 engine), Burst 2.0.0 as resolved in 6000.7.0f1, x64 Windows.
-        const ulong EngineSequenceHash = 0x706442A4928C0968UL;
+        // Recorded on 2026-12-13 from commit ebb8bdf (the phase 1 engine), Burst 2.0.0 as resolved in 6000.7.0f1, x64 Windows:
+        // engine 0x706442A4928C0968UL, input 0xED8137506AA64ACCUL. Recorded again on 2026-12-16 for phase 3, M11 (the spare
+        // slot: a note started at full polyphony no longer waits 5 ms for the stolen note's fade), after
+        // CompareWithSavedRenders showed both sequences bit-identical up to their first steal (engine frame 150195; input
+        // frame 144000, first difference 144001). Probes at 150500 and 200001 changed; the earlier ones did not.
+        // M11's values: engine 0x94A2450217381DF0UL, input 0x9C1D4C12C2DCF246UL. Recorded again on 2026-12-16 for phase 3,
+        // M13 (the four-sample PolyBLEP on saw and pulse): every note changes from its first step; CompareWithSavedRenders
+        // gave a largest difference of 3.097E-002 (engine, frame 28744) and 3.636E-003 (input, frame 104074).
+        const ulong EngineSequenceHash = 0x9A0782B2ECF69C2AUL;
         static readonly (int, float)[] EngineSequenceProbes =
-            { (1000, -0.0288683753f), (30017, -0.0336834341f), (61111, -0.0572666526f), (99999, -0.04847915f), (150500, -0.05617402f), (200001, -0.164459646f) };
-        const ulong InputSequenceHash = 0xED8137506AA64ACCUL;
+            { (1000, -0.028754456f), (30017, -0.0351537168f), (61111, -0.0575534254f), (99999, -0.04878597f), (150500, -0.0610070154f), (200001, -0.189135715f) };
+        const ulong InputSequenceHash = 0xD8C41194C7063C93UL;
         static readonly (int, float)[] InputSequenceProbes =
-            { (1000, -0.08197936f), (30017, -0.200307086f), (61111, -0.159157753f), (99999, 0.0125557547f), (150500, 0.000231587037f), (200001, 0f) };
+            { (1000, -0.0818809345f), (30017, -0.200099379f), (61111, -0.1581862f), (99999, 0.0125603406f), (150500, 0.110701539f), (200001, 0f) };
+
+        // ---------------------------------------------------------------- rule 4 of the phase 3 plan
+
+        /// <summary>Where <see cref="SaveRenders"/> writes and <see cref="CompareWithSavedRenders"/> reads (the project's Temp folder).</summary>
+        const string SavedFolder = "Temp/SoundGolden";
+
+        static IEnumerable<(string name, List<SynthEvent> events, int frames)> GoldenCases()
+        {
+            yield return ("engine", SubtractiveSynthTests.Sequence(), 5 * Sr);
+            yield return ("input", SequenceInputEvents(), Sr * 9 / 2);
+        }
+
+        static void Save(string path, float[] samples)
+        {
+            var bytes = new byte[samples.Length * 4];
+            Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
+            System.IO.File.WriteAllBytes(path, bytes);
+        }
+
+        static float[] Load(string path)
+        {
+            byte[] bytes = System.IO.File.ReadAllBytes(path);
+            var samples = new float[bytes.Length / 4];
+            Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
+            return samples;
+        }
+
+        /// <summary>
+        /// Before an engine change that alters the golden renders (phase 3 plan §3, rule 4): saves
+        /// both golden sequences as rendered by the current engine.
+        /// </summary>
+        [Test, Explicit, Category("Golden")]
+        public void SaveRenders()
+        {
+            System.IO.Directory.CreateDirectory(SavedFolder);
+            foreach (var (name, events, frames) in GoldenCases())
+            {
+                var (left, right) = RenderStereo(events, frames);
+                Save($"{SavedFolder}/{name}-left.f32", left);
+                Save($"{SavedFolder}/{name}-right.f32", right);
+                Debug.Log($"Golden saved: {name}, {Describe(left)}");
+            }
+        }
+
+        /// <summary>
+        /// After the change: where the current engine first differs from the saved renders, the
+        /// largest difference, and the engine's first steal at full polyphony (frame, or -1).
+        /// Logged only (M13, M14: the change touches every note).
+        /// </summary>
+        [Test, Explicit, Category("Golden")]
+        public void CompareWithSavedRenders() => Compare(false);
+
+        /// <summary>As <see cref="CompareWithSavedRenders"/>, and no difference before the first steal (M11).</summary>
+        [Test, Explicit, Category("Golden")]
+        public void CompareWithSavedRendersFromTheFirstSteal() => Compare(true);
+
+        void Compare(bool fromFirstSteal)
+        {
+            foreach (var (name, events, frames) in GoldenCases())
+            {
+                SubtractiveSynth* synth = SubtractiveSynth.Create(Sr);
+                long firstSteal;
+                var left = new float[frames];
+                var right = new float[frames];
+                try
+                {
+                    fixed (float* l = left)
+                    fixed (float* r = right)
+                        OfflineRenderer.RenderStereo(synth, events, l, r, frames, 256);
+                    firstSteal = synth->FirstStealFrame;
+                }
+                finally { SubtractiveSynth.Destroy(synth); }
+                foreach (var (channel, now) in new[] { ("left", left), ("right", right) })
+                {
+                    float[] before = Load($"{SavedFolder}/{name}-{channel}.f32");
+                    int first = -1;
+                    double largest = 0;
+                    int at = -1;
+                    for (int i = 0; i < Math.Min(before.Length, now.Length); i++)
+                    {
+                        if (BitConverter.SingleToInt32Bits(before[i]) == BitConverter.SingleToInt32Bits(now[i])) continue;
+                        if (first < 0) first = i;
+                        double d = Math.Abs(before[i] - now[i]);
+                        if (d > largest) { largest = d; at = i; }
+                    }
+                    Debug.Log(FormattableString.Invariant($"Golden {name} {channel}: first difference at frame {first}, largest {largest:E3} at frame {at}; first steal at frame {firstSteal}; new {Describe(now)}"));
+                    if (fromFirstSteal && first >= 0) Assert.That(first, Is.GreaterThanOrEqualTo(firstSteal), $"{name} {channel}: a difference before the first steal");
+                }
+            }
+        }
 
         [Test]
         public void BlockInvarianceSequenceMatchesPhase1([Values(256, 37)] int hostBlock)

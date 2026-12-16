@@ -9,9 +9,11 @@ using UnityEngine;
 namespace Sonosthesia.Sound.Builds
 {
     /// <summary>
-    /// Builds <c>SynthPlay.unity</c> as an Android development APK, the track for testing multitouch
-    /// (phase 2, M15). The player settings it relies on (landscape only, the application identifier,
-    /// the safe area) are stored in the project; this only chooses the scene, the options and the path.
+    /// Builds the demo scenes as an Android development APK, the track for testing multitouch
+    /// (phase 2, M15): since phase 4 (M16) the four play scenes of the scene menu, <c>SynthPlay</c>
+    /// first (<see cref="SoundSceneBuilders.PlayScenePaths"/>); the file keeps its name. The player
+    /// settings it relies on (landscape only, the application identifier, the safe area) are stored
+    /// in the project; this only chooses the scenes, the options and the path.
     /// The active build target is restored afterwards, so the Editor stays on the desktop target.
     /// </summary>
     public static class SynthPlayAndroidBuild
@@ -19,7 +21,7 @@ namespace Sonosthesia.Sound.Builds
         public const string Scene = "Assets/Scenes/Sound/SynthPlay.unity";
         public const string Output = "Builds/Android/SynthPlay.apk";
 
-        [MenuItem("Sonosthesia/Sound/Build SynthPlay for Android (development)")]
+        [MenuItem("Sonosthesia/Sound/Build the Demo Scenes for Android (development)")]
         static void BuildFromMenu()
         {
             BuildReport report = Build();
@@ -40,7 +42,7 @@ namespace Sonosthesia.Sound.Builds
                     EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
                 return BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { Scene },
+                    scenes = SoundSceneBuilders.PlayScenePaths(),
                     locationPathName = Output,
                     target = BuildTarget.Android,
                     targetGroup = BuildTargetGroup.Android,
@@ -65,7 +67,7 @@ namespace Sonosthesia.Sound.Builds
             // content before compression; the APK's own size is the file's (phase 3, M5).
             long apkBytes = File.Exists(s.outputPath) ? new FileInfo(s.outputPath).Length : -1;
             return FormattableString.Invariant(
-                       $"SynthPlay Android build: {s.result}, APK {apkBytes / (1024.0 * 1024.0):F1} MB (content {s.totalSize / (1024.0 * 1024.0):F1} MB), ") +
+                       $"Demo scenes Android build: {s.result}, APK {apkBytes / (1024.0 * 1024.0):F1} MB (content {s.totalSize / (1024.0 * 1024.0):F1} MB), ") +
                    FormattableString.Invariant(
                        $"{s.totalTime.TotalSeconds:F0} s, {s.totalErrors} errors, {s.totalWarnings} warnings, at {s.outputPath}\n") +
                    string.Join("\n", messages);

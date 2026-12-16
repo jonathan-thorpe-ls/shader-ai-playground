@@ -24,6 +24,12 @@ namespace Sonosthesia.Sound.Unity
         public string startedUtc;
         public string failure;
         public string jsonPath;
+        /// <summary>
+        /// The length of every main-thread frame of the sequence part, one per line in
+        /// milliseconds, written beside the JSON file (phase 4, M1: the jitter sequences of the
+        /// zipper measure). Null when not written.
+        /// </summary>
+        public string framesPath;
 
         [Header("Where")]
         public string platform;
@@ -36,6 +42,9 @@ namespace Sonosthesia.Sound.Unity
         public float screenDpi;
         public int targetFrameRate, vSyncCount;
         public float seconds;
+        /// <summary>The generator's input path and how far ahead it schedules a live event, in frames (phase 3, M9).</summary>
+        public string inputPath;
+        public int latencyFrames;
 
         [Header("Audio configuration")]
         public int sampleRate;
@@ -95,6 +104,7 @@ namespace Sonosthesia.Sound.Unity
             sb.AppendFormat(inv, "{0} {1}, {2}{3}, focused at start {4}, screen {5}x{6} at {7:F0} dpi; ",
                 platform, deviceModel, isEditor ? "Editor" : "player", batchMode ? " (batch mode)" : "", focusedAtStart,
                 screenWidth, screenHeight, screenDpi);
+            sb.AppendFormat(inv, "input {0}, {1} frames ahead; ", inputPath, latencyFrames);
             sb.AppendFormat(inv, "audio {0} Hz, buffer {1} frames (DSP buffer {2} x {3}), {4:F0} frames/s; ",
                 sampleRate, bufferFrames, dspBufferSize, numBuffers, measuredFramesPerSecond);
             sb.AppendFormat(inv, "sequence {0:F0} s: {1} frames, median {2:F2} ms, p99 {3:F2} ms, longest {4:F1} ms, {5} over 50 ms, {6} over 100 ms, unfocused {7}, GC {8}; ",
@@ -135,6 +145,12 @@ namespace Sonosthesia.Sound.Unity
     public sealed class SynthMeasurement : MonoBehaviour
     {
         public const string CommandLineArgument = "-soundMeasure";
+        /// <summary>Optional with <see cref="CommandLineArgument"/>: <c>Pipe</c> or <c>Direct</c>.</summary>
+        public const string PathArgument = "-soundPath";
+        /// <summary>Optional: frames ahead for the chosen path.</summary>
+        public const string LatencyArgument = "-soundLatency";
+        /// <summary>Optional: the label (M6, M9).</summary>
+        public const string LabelArgument = "-soundLabel";
         public const float MinSeconds = 30f;
 
         public SubtractiveSynthGenerator synth;
@@ -152,6 +168,7 @@ namespace Sonosthesia.Sound.Unity
         public bool quitWhenDone;
 
         SynthMeasurementResult _result;
+        float[] _frameMilliseconds;
         SequenceSynthInput _sequence;
         SynthPatch _savedPatch;
         int _savedFrameRate;
@@ -191,6 +208,8 @@ namespace Sonosthesia.Sound.Unity
             _running = true;
             _result = new SynthMeasurementResult { label = label, startedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), seconds = seconds };
             Describe(_result);
+            _result.inputPath = synth.inputPath.ToString();
+            _result.latencyFrames = synth.inputPath == SynthInputPath.Direct ? synth.directLatencyFrames : synth.latencyFrames;
             _savedPatch = synth.CapturePatch(synth.initialPatch != null ? synth.initialPatch.name : "");
             _savedFrameRate = Application.targetFrameRate;
             _savedFrames = synth.captureFrames;
@@ -213,7 +232,8 @@ namespace Sonosthesia.Sound.Unity
 
             Restore();
             _running = false;
-            Write(_result);
+            Write(_result, _frameMilliseconds);
+            _frameMilliseconds = null;
             Debug.Log(_result.Summary());
             Completed?.Invoke(_result);
             if (quitWhenDone) Application.Quit(string.IsNullOrEmpty(_result.failure) ? 0 : 1);
@@ -316,6 +336,8 @@ namespace Sonosthesia.Sound.Unity
             SynthBlockRecord[] blockRecords = queried ? ReadBlocks(q) : Array.Empty<SynthBlockRecord>();
             long[] margins = queried ? ReadMargins(q) : Array.Empty<long>();
             RemoveSequence();
+            _frameMilliseconds = new float[frames.Count];
+            for (int i = 0; i < frames.Count; i++) _frameMilliseconds[i] = frames[i].milliseconds;
 
             SynthMeasurementResult r = _result;
             r.sequenceSeconds = sequenceSeconds;
@@ -510,7 +532,7 @@ namespace Sonosthesia.Sound.Unity
             _partSeconds = 0f;
         }
 
-        static void Write(SynthMeasurementResult r)
+        static void Write(SynthMeasurementResult r, float[] frameMilliseconds)
         {
             try
             {
@@ -519,6 +541,13 @@ namespace Sonosthesia.Sound.Unity
                 string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
                 string path = Path.Combine(folder, $"{r.label}-{stamp}.json");
                 r.jsonPath = path;
+                if (frameMilliseconds != null && frameMilliseconds.Length > 0)
+                {
+                    var text = new StringBuilder(frameMilliseconds.Length * 8);
+                    foreach (float ms in frameMilliseconds) text.Append(ms.ToString("F3", CultureInfo.InvariantCulture)).Append('\n');
+                    r.framesPath = Path.Combine(folder, $"{r.label}-{stamp}-frames.txt");
+                    File.WriteAllText(r.framesPath, text.ToString());
+                }
                 File.WriteAllText(path, JsonUtility.ToJson(r, true));
             }
             catch (Exception e)
@@ -642,10 +671,25 @@ namespace Sonosthesia.Sound.Unity
             var go = new GameObject("Synth Measurement");
             var measurement = go.AddComponent<SynthMeasurement>();
             measurement.synth = target;
+            string path = ArgumentAfter(args, PathArgument);
+            if (path != null && Enum.TryParse(path, true, out SynthInputPath p)) target.inputPath = p;
+            if (int.TryParse(ArgumentAfter(args, LatencyArgument), NumberStyles.Integer, CultureInfo.InvariantCulture, out int frames) && frames > 0)
+            {
+                if (target.inputPath == SynthInputPath.Direct) target.directLatencyFrames = frames;
+                else target.latencyFrames = frames;
+            }
+            string label = ArgumentAfter(args, LabelArgument);
+            if (!string.IsNullOrEmpty(label)) measurement.label = label;
             measurement.seconds = Math.Max(MinSeconds, requested);
             measurement.quitWhenDone = true;
             Debug.Log(string.Format(CultureInfo.InvariantCulture, "{0} {1}: measuring for {2:F0} s", measurement.label, CommandLineArgument, measurement.seconds));
             measurement.StartMeasurement();
+        }
+
+        static string ArgumentAfter(string[] args, string name)
+        {
+            int at = Array.IndexOf(args, name);
+            return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
         }
     }
 }

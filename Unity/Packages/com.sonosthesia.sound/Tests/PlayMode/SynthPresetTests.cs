@@ -240,7 +240,10 @@ namespace Sonosthesia.Sound.PlayTests
                 SynthPatch patch = SynthPatch.FromJson(asset.text);
                 Assert.That(patch, Is.Not.Null, path);
                 Assert.That(SynthPresetLibrary.SanitiseName(patch.name), Is.EqualTo(patch.name), path);
-                patch.Resolve(out int unknown);
+                // Since phase 4 (M13) the folder also holds the resonator's patches, resolved against its parameters.
+                int unknown;
+                if (patch.IsResonator) patch.ResolveResonator(out unknown);
+                else patch.Resolve(out unknown);
                 Assert.That(unknown, Is.EqualTo(0), $"{path} names unknown parameters");
                 names.Add(patch.name);
             }

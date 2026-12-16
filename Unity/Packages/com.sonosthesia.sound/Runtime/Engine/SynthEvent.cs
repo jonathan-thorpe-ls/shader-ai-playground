@@ -10,6 +10,24 @@ namespace Sonosthesia.Sound.Engine
         SetParameter,
         /// <summary>Sets one expression of one note (phase 2 plan §7.8).</summary>
         NoteExpression,
+        /// <summary>
+        /// A global parameter moves linearly to <c>value0</c> over <c>value1</c> frames instead of its
+        /// smoothing time, for this move only (phase 4 plan §5.2, M2). The ramp is rounded up to whole
+        /// control blocks, one at least, and begins at the first control update at or after the
+        /// event; a parameter that is not smoothed changes at once.
+        /// </summary>
+        RampParameter,
+        /// <summary>
+        /// The offset of one modulation destination (<c>parameter</c>, a <see cref="ModDestination"/>)
+        /// on one note moves linearly to <c>value0</c>, in the destination's real unit, over
+        /// <c>value1</c> frames (phase 4 plan §5.2, M3).
+        /// </summary>
+        VoiceParameter,
+        /// <summary>
+        /// The scraped resonator (phase 4 plan §5.6, M12): a strike at exactly this frame;
+        /// <c>value0</c> the position 0..1, <c>value1</c> the strength 0..1. The synth ignores it.
+        /// </summary>
+        Strike,
     }
 
     public struct SynthEvent
@@ -40,5 +58,13 @@ namespace Sonosthesia.Sound.Engine
 
         public static SynthEvent Expression(long time, int voiceId, NoteExpression expression, float value) =>
             new SynthEvent { time = time, kind = SynthEventKind.NoteExpression, voiceId = voiceId, parameter = (int)expression, value0 = value };
+
+        /// <summary>A global parameter ramps to <paramref name="value"/> over <paramref name="rampFrames"/> (phase 4, M2).</summary>
+        public static SynthEvent Ramp(long time, SubtractiveParam parameter, float value, int rampFrames) =>
+            new SynthEvent { time = time, kind = SynthEventKind.RampParameter, parameter = (int)parameter, value0 = value, value1 = rampFrames };
+
+        /// <summary>One note's offset on a destination ramps to <paramref name="value"/> over <paramref name="rampFrames"/> (phase 4, M3).</summary>
+        public static SynthEvent VoiceParameter(long time, int voiceId, ModDestination destination, float value, int rampFrames) =>
+            new SynthEvent { time = time, kind = SynthEventKind.VoiceParameter, voiceId = voiceId, parameter = (int)destination, value0 = value, value1 = rampFrames };
     }
 }

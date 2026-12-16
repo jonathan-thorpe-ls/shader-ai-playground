@@ -10,7 +10,8 @@ using UnityEngine;
 namespace Sonosthesia.Sound.Builds
 {
     /// <summary>
-    /// Builds <c>SynthPlay</c> as a Windows development player, for measuring outside the Editor
+    /// Builds the demo scenes as a Windows development player (since phase 4, M16, the four play
+    /// scenes, <c>SynthPlay</c> first; the file keeps its name), for measuring outside the Editor
     /// (phase 3 plan, M6 and M9): run it with <c>-soundMeasure 300</c> and it measures for five
     /// minutes, writes its result and quits (<c>SynthMeasurement</c>).
     /// </summary>
@@ -19,7 +20,7 @@ namespace Sonosthesia.Sound.Builds
         public const string Scene = "Assets/Scenes/Sound/SynthPlay.unity";
         public const string Output = "Builds/Windows/SynthPlay.exe";
 
-        [MenuItem("Sonosthesia/Sound/Build SynthPlay for Windows (development)")]
+        [MenuItem("Sonosthesia/Sound/Build the Demo Scenes for Windows (development)")]
         static void BuildFromMenu()
         {
             BuildReport report = Build();
@@ -38,7 +39,7 @@ namespace Sonosthesia.Sound.Builds
             {
                 return BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { Scene },
+                    scenes = SoundSceneBuilders.PlayScenePaths(),
                     locationPathName = Output,
                     target = BuildTarget.StandaloneWindows64,
                     targetGroup = BuildTargetGroup.Standalone,
@@ -60,7 +61,7 @@ namespace Sonosthesia.Sound.Builds
                 .Where(m => m.type != LogType.Log)
                 .Select(m => $"{m.type}: {m.content}");
             return FormattableString.Invariant(
-                       $"SynthPlay Windows build: {s.result}, {s.totalSize / (1024.0 * 1024.0):F1} MB, {s.totalTime.TotalSeconds:F0} s, ") +
+                       $"Demo scenes Windows build: {s.result}, {s.totalSize / (1024.0 * 1024.0):F1} MB, {s.totalTime.TotalSeconds:F0} s, ") +
                    FormattableString.Invariant($"{s.totalErrors} errors, {s.totalWarnings} warnings, at {s.outputPath}\n") +
                    string.Join("\n", messages);
         }

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// Drives the control gallery (phase 2 plan M3 onwards): shows each knob's value as text, gives
-/// one knob the focus, holds notes on one keyboard and feeds the monitors a made-up signal, so
+/// one knob the focus, holds notes on one keyboard and touches on one pad (phase 4, M9), and feeds the monitors a made-up signal, so
 /// every state can be seen without input. No audio.
 /// </summary>
 public sealed class ControlGallery : MonoBehaviour
@@ -45,6 +45,12 @@ public sealed class ControlGallery : MonoBehaviour
         PianoKeyboard playing = root.Q<PianoKeyboard>("keyboardPlaying");
         if (playing != null)
             playing.Keys.RegisterCallback<GeometryChangedEvent>(_ => ShowInstances(playing));
+
+        // Phase 4, M9: a grid of 24 semitones with the octaves stronger, and three touches on one pad.
+        root.Query<TouchPad>().ForEach(pad => pad.SetGrid(SemitoneLines(24), new[] { 0.5f }, new[] { 0f, 0.5f, 1f }));
+        TouchPad padPlaying = root.Q<TouchPad>("padPlaying");
+        if (padPlaying != null)
+            padPlaying.RegisterCallback<GeometryChangedEvent>(_ => ShowTouches(padPlaying));
 
         _scope = root.Q<Scope>("scope");
         _meter = root.Q<Meter>("meter");
@@ -118,6 +124,37 @@ public sealed class ControlGallery : MonoBehaviour
         keyboard.Keys.MarkDirtyRepaint();
     }
 
+
+    static float[] SemitoneLines(int semitones)
+    {
+        var lines = new float[semitones + 1];
+        for (int i = 0; i <= semitones; i++) lines[i] = i / (float)semitones;
+        return lines;
+    }
+
+    /// <summary>
+    /// Three touches made through the pad's model (pointer ids above any real one): a tap, a
+    /// slow drag and a fast drag, with marks sized and coloured as a binding would.
+    /// </summary>
+    static void ShowTouches(TouchPad pad)
+    {
+        TouchPadModel model = pad.Model;
+        model.ReleaseAll(0.0);
+        Vector2 Local(float x, float y) => model.Local(new Vector2(x, y));
+        model.Press(101, Local(0.18f, 0.3f), 0.0);
+        model.Press(102, Local(0.45f, 0.55f), 0.0);
+        model.Press(103, Local(0.62f, 0.2f), 0.0);
+        for (int i = 1; i <= 12; i++)
+        {
+            double t = i * 0.016;
+            model.Move(102, Local(0.45f + 0.006f * i, 0.55f + 0.012f * i), t);
+            model.Move(103, Local(0.62f + 0.02f * i, 0.2f + 0.035f * i * (1f - i / 24f)), t);
+        }
+        model.Flush(0.2);
+        pad.SetMark(101, 0.6f, null);
+        pad.SetMark(102, 1.0f, new Color(0.2f, 0.85f, 0.75f));
+        pad.SetMark(103, 1.4f, new Color(1f, 0.55f, 0.15f));
+    }
     static void ShowValue(Knob knob, float value) =>
         knob.valueText = (value * 100f).ToString("0", CultureInfo.InvariantCulture) + " %";
 }

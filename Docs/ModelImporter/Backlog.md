@@ -145,7 +145,7 @@ These cross into other sections and need the owner's decision.
 | Item | Note | From |
 | --- | --- | --- |
 | **A model you can play** | Each region of a shell is a pad: touching or striking it sends a note to the sound engine and a signal to its own deformer, so the plate that sounds is the plate that moves. Needs a source of touch (XR Interaction, or a mouse ray) and a bridge to Sound | New |
-| **Models that sound like themselves** | Bake a few resonant modes per piece in Blender (from its size, thickness and shape, by a small eigenvalue problem on its mesh) and carry them as per-region values. Sound's planned modal resonator (its phase 4) takes them as the frequencies and decays of that piece. A big plate rings low and long, a splinter high and short | New; [Sound phase 4 plan](../Sound/Phase4-FineGrainedControl.md) |
+| **Models that sound like themselves** | Bake a few resonant modes per piece in Blender (from its size, thickness and shape, by a small eigenvalue problem on its mesh) and carry them as per-region values. Sound's planned modal resonator (its phase 4) takes them as the frequencies and decays of that piece. A big plate rings low and long, a splinter high and short | New; [Sound phase 4 plan](../Sound/Done/Phase4-FineGrainedControl.md) |
 | Touch zones authored in Blender | Vertex groups and empties that say where a model can be pushed, grabbed or plucked, and what each does: a handle that bends a branch, a patch that dents | [Reactive Geometry backlog](../ReactiveGeometry/Backlog.md) P4; New |
 
 ## 6. P4: ideas

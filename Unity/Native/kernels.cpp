@@ -3,7 +3,8 @@
 // POC 0 C++ comparison kernels (Docs/Sound/Done/Phase1-PipelineProbeAndSubtractiveSynth.md, M6).
 // Each kernel repeats, expression for expression, the C# code it is compared with:
 //   K1  PolyBlepOscillator (saw) into StateVariableFilter (low-pass), Sonosthesia.Sound.Dsp
-//       (Valimaki and Huovilainen 2007; Simper, SvfLinearTrapOptimised2).
+//       (Valimaki and Huovilainen 2007; Simper, SvfLinearTrapOptimised2). The scalar form uses
+//       the four-sample PolyBLEP of PolyBlepOscillator since Sound phase 3 (M13).
 //   K2  LadderFilter, Sonosthesia.Sound.Dsp (Zavalishin, The Art of VA Filter Design, ch. 5;
 //       Huovilainen, DAFx 2004), fed by a naive saw.
 //   K3  Eight-line feedback delay network with an unnormalised Hadamard feedback matrix
@@ -47,6 +48,40 @@ static inline float poly_blep(float t, float dt)
     {
         float x = (t - 1.0f) / dt;
         return x * x + x + x + 1.0f;
+    }
+    return 0.0f;
+}
+
+// PolyBlepOscillator.PolyBlep4 (Sound phase 3, M13): the four-sample PolyBLEP the C# saw uses
+// since then, so K1's scalar kernel stays like for like. The SSE kernel keeps the two-sample
+// form, as its C# counterpart (KernelCode.K1Vector) does.
+static inline float poly_blep4(float t, float dt)
+{
+    if (dt >= 0.25f) return poly_blep(t, dt);
+    float span = dt + dt;
+    if (t < span)
+    {
+        float x = t / dt;
+        if (x < 1.0f)
+        {
+            float x2 = x * x;
+            return -1.0f + x * (4.0f / 3.0f) - x2 * x * (2.0f / 3.0f) + x2 * x2 * 0.25f;
+        }
+        float u = 2.0f - x;
+        float u2 = u * u;
+        return -u2 * u2 * (1.0f / 12.0f);
+    }
+    if (t > 1.0f - span)
+    {
+        float x = (t - 1.0f) / dt;
+        if (x >= -1.0f)
+        {
+            float x2 = x * x;
+            return 1.0f + x * (4.0f / 3.0f) - x2 * x * (2.0f / 3.0f) - x2 * x2 * 0.25f;
+        }
+        float u = x + 2.0f;
+        float u2 = u * u;
+        return u2 * u2 * (1.0f / 12.0f);
     }
     return 0.0f;
 }
@@ -128,7 +163,7 @@ SPN_EXPORT void spn_k1_scalar(SpnK1State* s, const float* input, float* output, 
         for (int i = 0; i < frames; i++)
         {
             float t = phasor_next(&phase, dt);
-            float v0 = 2.0f * t - 1.0f - poly_blep(t, dt);
+            float v0 = 2.0f * t - 1.0f - poly_blep4(t, dt);
             float v3 = v0 - ic2;
             float v1 = a1 * ic1 + a2 * v3;
             float v2 = ic2 + a2 * ic1 + a3 * v3;

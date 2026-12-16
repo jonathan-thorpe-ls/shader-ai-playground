@@ -20,6 +20,8 @@ namespace Sonosthesia.Sound.PlayTests
         public static float[] RenderOffline(SubtractiveSynthGenerator synth, IReadOnlyList<SynthEvent> events, int frames, int sampleRate)
         {
             SubtractiveSynth* offline = SubtractiveSynth.Create(sampleRate, synth.seed);
+            // The generator's instance always runs its limiter (phase 3, M10).
+            offline->limiterOn = true;
             try
             {
                 for (int p = 0; p < SubtractiveParameters.Count; p++) offline->Initialise((SubtractiveParam)p, synth.InitialValues[p]);
@@ -32,7 +34,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator LiveSequenceEqualsOfflineRender()
+        public IEnumerator LiveSequenceEqualsOfflineRender([Values] SynthInputPath path)
         {
             LiveSynth.OpenEmptyScene();
             yield return new EnterPlayMode();
@@ -43,10 +45,12 @@ namespace Sonosthesia.Sound.PlayTests
                 s.captureBlocks = 4096;
                 s.captureMargins = 4096;
                 s.recordEvents = true;
+                s.inputPath = path;
             });
             yield return LiveSynth.WaitRealtime(6f);
 
             Assert.That(synth.TryQuery(out SynthQuery query), Is.True, "no generator instance");
+            Assert.That(synth.DirectActive, Is.EqualTo(path == SynthInputPath.Direct));
             float[] live = LiveSynth.ReadSamples(query);
             long[] margins = LiveSynth.ReadMargins(query);
             SynthBlockRecord[] blocks = LiveSynth.ReadBlocks(query);
@@ -74,7 +78,7 @@ namespace Sonosthesia.Sound.PlayTests
                 Debug.Log($"M10 samples at full scale: {clampedAt.Count}, frames {string.Join(",", clampedAt.Take(40))}; " +
                           $"sequence started at {firstLoop}");
             var sorted = margins.Select(m => (double)m).ToList();
-            Debug.Log($"M10 live against offline: {live.Length} frames, {events.Count} events, {blocks.Length} blocks of {query.bufferFrameCount}, " +
+            Debug.Log($"M10 live against offline ({path}): {live.Length} frames, {events.Count} events, {blocks.Length} blocks of {query.bufferFrameCount}, " +
                       $"first loop at engine frame {firstLoop}, latency {latency} frames; arrival margin (event time minus engine frame on arrival) " +
                       $"min {sorted.Min()} median {LiveSynth.Percentile(sorted, 50)} max {sorted.Max()} frames; late {query.latest.eventsLate}; " +
                       $"peak {query.latest.peak:F3}, clamps {query.latest.clampedSamples}; first difference at frame {first}, largest {largest:E3}");
@@ -88,6 +92,8 @@ namespace Sonosthesia.Sound.PlayTests
         public static (float[] left, float[] right) RenderOfflineStereo(SubtractiveSynthGenerator synth, IReadOnlyList<SynthEvent> events, int frames, int sampleRate)
         {
             SubtractiveSynth* offline = SubtractiveSynth.Create(sampleRate, synth.seed);
+            // The generator's instance always runs its limiter (phase 3, M10).
+            offline->limiterOn = true;
             try
             {
                 for (int p = 0; p < SubtractiveParameters.Count; p++) offline->Initialise((SubtractiveParam)p, synth.InitialValues[p]);
@@ -114,7 +120,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator LiveSequenceWithEffectsEqualsOfflineRenderOnBothChannels()
+        public IEnumerator LiveSequenceWithEffectsEqualsOfflineRenderOnBothChannels([Values] SynthInputPath path)
         {
             LiveSynth.OpenEmptyScene();
             yield return new EnterPlayMode();
@@ -125,6 +131,7 @@ namespace Sonosthesia.Sound.PlayTests
                 s.captureBlocks = 4096;
                 s.captureMargins = 4096;
                 s.recordEvents = true;
+                s.inputPath = path;
                 s.initialPatch.Set(SubtractiveParam.ChorusOn, 1f);
                 s.initialPatch.Set(SubtractiveParam.ChorusDepth, 0.8f);
                 s.initialPatch.Set(SubtractiveParam.DelayOn, 1f);
@@ -146,7 +153,7 @@ namespace Sonosthesia.Sound.PlayTests
             yield return new ExitPlayMode();
 
             int firstLeft = FirstDifference(liveLeft, left), firstRight = FirstDifference(liveRight, right);
-            Debug.Log($"M11 live against offline with chorus, delay and reverb on: {liveLeft.Length} frames, {events.Count} events, late {late}; " +
+            Debug.Log($"M11 live against offline ({path}) with chorus, delay and reverb on: {liveLeft.Length} frames, {events.Count} events, late {late}; " +
                       $"first difference left {firstLeft}, right {firstRight}");
             Assert.That(late, Is.EqualTo(0), "events arrived after their time");
             Assert.That(SignalAnalysis.Rms(liveLeft), Is.GreaterThan(0.01));
@@ -155,8 +162,55 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(firstRight, Is.EqualTo(-1), $"right differs from offline from frame {firstRight}");
         }
 
+        /// <summary>Live equals offline while the output limiter works (phase 3, M10): a patch far over full scale.</summary>
+        [UnityTest, Category("M10")]
+        public IEnumerator LiveLoudSequenceEqualsOfflineRenderWithTheLimiterWorking()
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            var (listener, synth, sequence) = LiveSynth.Create(true, s =>
+            {
+                s.captureFrames = 48000 * 7;
+                s.captureBlocks = 4096;
+                s.captureMargins = 4096;
+                s.recordEvents = true;
+                s.initialPatch.Set(SubtractiveParam.MasterGainDb, 0f);
+                s.initialPatch.Set(SubtractiveParam.Osc1Level, 1f);
+                s.initialPatch.Set(SubtractiveParam.Osc2Level, 1f);
+                s.initialPatch.Set(SubtractiveParam.CutoffHz, 20000f);
+                s.initialPatch.Set(SubtractiveParam.DelayOn, 1f);
+                s.initialPatch.Set(SubtractiveParam.DelayFeedback, 0.9f);
+                s.initialPatch.Set(SubtractiveParam.DelayMix, 1f);
+            });
+            yield return LiveSynth.WaitRealtime(6f);
+
+            Assert.That(synth.TryQuery(out SynthQuery query), Is.True, "no generator instance");
+            var (liveLeft, liveRight) = LiveSynth.ReadStereo(query);
+            var events = new List<SynthEvent>(synth.RecordedEvents);
+            int sampleRate = query.sampleRate;
+            long late = query.latest.eventsLate, limited = query.latest.limitedFrames, clamped = query.latest.clampedSamples;
+            float peak = query.latest.peak;
+            sequence.enabled = false;
+            var (left, right) = RenderOfflineStereo(synth, events.Where(e => e.time < liveLeft.Length).ToList(), liveLeft.Length, sampleRate);
+            LiveSynth.Destroy(listener, synth);
+            yield return new ExitPlayMode();
+
+            float livePeak = 0f;
+            foreach (float v in liveLeft) livePeak = Math.Max(livePeak, Math.Abs(v));
+            foreach (float v in liveRight) livePeak = Math.Max(livePeak, Math.Abs(v));
+            int firstLeft = FirstDifference(liveLeft, left), firstRight = FirstDifference(liveRight, right);
+            Debug.Log(FormattableString.Invariant($"M10 live against offline with the limiter working: {liveLeft.Length} frames, {events.Count} events, late {late}; limited frames {limited}, clamped {clamped}, captured peak {livePeak:F4}; first difference left {firstLeft}, right {firstRight}"));
+            Assert.That(late, Is.EqualTo(0), "events arrived after their time");
+            Assert.That(limited, Is.GreaterThan(0), "the limiter never worked: the patch is not loud enough for this test");
+            Assert.That(clamped, Is.EqualTo(0), "the clamp behind the limiter worked");
+            Assert.That(livePeak, Is.LessThanOrEqualTo(0.8913f));
+            Assert.That(firstLeft, Is.EqualTo(-1), $"left differs from offline from frame {firstLeft}");
+            Assert.That(firstRight, Is.EqualTo(-1), $"right differs from offline from frame {firstRight}");
+        }
+
         [UnityTest]
-        public IEnumerator LiveSequenceWithModulationAndExpressionsEqualsOfflineRenderOnBothChannels()
+        public IEnumerator LiveSequenceWithModulationAndExpressionsEqualsOfflineRenderOnBothChannels([Values] SynthInputPath path)
         {
             LiveSynth.OpenEmptyScene();
             yield return new EnterPlayMode();
@@ -171,6 +225,8 @@ namespace Sonosthesia.Sound.PlayTests
                 // margin the closest arrivals are 32 frames early, and a windowed Editor made 7 late
                 // once (phase 3, M1). This test is about equality, not the margin (LiveNoteMargin, M9).
                 s.latencyFrames *= 2;
+                s.directLatencyFrames *= 2;
+                s.inputPath = path;
                 void Slot(int slot, ModSource source, ModDestination destination, float amount)
                 {
                     s.initialPatch.Set(SubtractiveParameters.SlotSource(slot), (float)source);
@@ -215,7 +271,7 @@ namespace Sonosthesia.Sound.PlayTests
 
             int expressionEvents = events.Count(e => e.kind == SynthEventKind.NoteExpression && e.time < liveLeft.Length);
             int firstLeft = FirstDifference(liveLeft, left), firstRight = FirstDifference(liveRight, right);
-            Debug.Log($"M13 live against offline with four slots and note expressions: {liveLeft.Length} frames, {events.Count} events " +
+            Debug.Log($"M13 live against offline ({path}) with four slots and note expressions: {liveLeft.Length} frames, {events.Count} events " +
                       $"({expressionEvents} expressions in the capture, {expressionsSent} sent), late {late}; first difference left {firstLeft}, right {firstRight}");
             Assert.That(late, Is.EqualTo(0), "events arrived after their time");
             Assert.That(expressionEvents, Is.GreaterThan(100));

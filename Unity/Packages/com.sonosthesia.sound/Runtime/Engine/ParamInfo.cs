@@ -17,6 +17,10 @@ namespace Sonosthesia.Sound.Engine
         Effects,
         Modulation,
         Unison,
+        /// <summary>The scraped resonator's body (phase 4, M12).</summary>
+        Body,
+        /// <summary>The scraped resonator's excitation (phase 4, M12).</summary>
+        Excitation,
     }
 
     public enum ParamUnit

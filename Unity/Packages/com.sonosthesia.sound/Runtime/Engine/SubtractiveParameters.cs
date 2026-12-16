@@ -85,6 +85,9 @@ namespace Sonosthesia.Sound.Engine
         UnisonDetuneCents,
         /// <summary>0..1: how far the outermost unison voices are panned, to ±1 at 1.</summary>
         UnisonSpread,
+        // Modulation (phase 3, M16): a second source per slot that scales its contribution,
+        // amount x source x scale; <see cref="ModSource.None"/> scales by 1.
+        Mod1Scale, Mod2Scale, Mod3Scale, Mod4Scale, Mod5Scale, Mod6Scale, Mod7Scale, Mod8Scale,
     }
 
     /// <summary>What a modulation slot reads (phase 2 plan §7.8). Unipolar sources are 0..1, bipolar -1..1.</summary>
@@ -172,9 +175,12 @@ namespace Sonosthesia.Sound.Engine
         /// that it equals the number of <see cref="SubtractiveParam"/> values, which are numbered
         /// from 0 without gaps. New parameters are appended to the enum.
         /// </summary>
-        public const int Count = 72;
+        public const int Count = 80;
 
-        /// <summary>Number of modulation slots; slot k (0-based) is the three parameters from <see cref="SlotSource"/>(k).</summary>
+        /// <summary>
+        /// Number of modulation slots; slot k (0-based) is the three parameters from
+        /// <see cref="SlotSource"/>(k), and its scale source <see cref="SlotScale"/>(k) (phase 3, M16).
+        /// </summary>
         public const int ModSlots = 8;
         public const int ModSourceCount = 14;
         public const int ModDestinationCount = 11;
@@ -182,13 +188,20 @@ namespace Sonosthesia.Sound.Engine
         public static SubtractiveParam SlotSource(int slot) => SubtractiveParam.Mod1Source + 3 * slot;
         public static SubtractiveParam SlotDestination(int slot) => SubtractiveParam.Mod1Destination + 3 * slot;
         public static SubtractiveParam SlotAmount(int slot) => SubtractiveParam.Mod1Amount + 3 * slot;
+        /// <summary>The slot's scale source (phase 3, M16): appended after the unison parameters, one per slot.</summary>
+        public static SubtractiveParam SlotScale(int slot) => SubtractiveParam.Mod1Scale + slot;
 
-        /// <summary>The slot (0-based) a parameter belongs to, or -1.</summary>
+        /// <summary>The slot (0-based) a parameter belongs to (source, destination, amount or scale), or -1.</summary>
         public static int SlotOf(SubtractiveParam parameter)
         {
             int d = parameter - SubtractiveParam.Mod1Source;
-            return d >= 0 && d < 3 * ModSlots ? d / 3 : -1;
+            if (d >= 0 && d < 3 * ModSlots) return d / 3;
+            int s = parameter - SubtractiveParam.Mod1Scale;
+            return s >= 0 && s < ModSlots ? s : -1;
         }
+
+        static bool IsScale(SubtractiveParam parameter) =>
+            parameter >= SubtractiveParam.Mod1Scale && parameter < SubtractiveParam.Mod1Scale + ModSlots;
 
         /// <summary>What one unit of a slot's amount moves its destination by, and in what unit.</summary>
         public static float DestinationScale(ModDestination destination, out ParamUnit unit)
@@ -318,6 +331,7 @@ namespace Sonosthesia.Sound.Engine
             if (slot >= 0)
             {
                 string n = (slot + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (IsScale(parameter)) return Choice("Scale " + n, ParamGroup.Modulation, ModulationText.SourceLabels());
                 switch ((parameter - SubtractiveParam.Mod1Source) % 3)
                 {
                     case 0: return Choice("Source " + n, ParamGroup.Modulation, ModulationText.SourceLabels());
@@ -402,6 +416,7 @@ namespace Sonosthesia.Sound.Engine
             int slot = SlotOf(parameter);
             if (slot >= 0)
             {
+                if (IsScale(parameter)) return new ParamSpec(0f, ModSourceCount - 1, 0f, 0f);
                 switch ((parameter - SubtractiveParam.Mod1Source) % 3)
                 {
                     case 0: return new ParamSpec(0f, ModSourceCount - 1, 0f, 0f);

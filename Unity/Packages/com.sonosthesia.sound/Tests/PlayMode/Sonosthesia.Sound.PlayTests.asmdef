@@ -9,6 +9,8 @@
         "Sonosthesia.Sound.UI",
         "Sonosthesia.Sound.UI.Synth",
         "Sonosthesia.Sound.Probe",
+        "Sonosthesia.Sound.Midi",
+        "Unity.InputSystem",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -6,6 +6,18 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Sound/SynthPlay.unity
+    guid: 1f2a2fd5510bf3a42a780e52cfba4819
+  - enabled: 1
+    path: Assets/Scenes/Sound/TouchSurface.unity
+    guid: 65af9afe436c1bc4d920587b1811add2
+  - enabled: 1
+    path: Assets/Scenes/Sound/VoiceSwarm.unity
+    guid: 608a77bd8b028274e98b08ab4dff8238
+  - enabled: 1
+    path: Assets/Scenes/Sound/ScrapeTable.unity
+    guid: 4c5140b3b20c8d14db360cc5b408c35f
+  - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

@@ -209,6 +209,7 @@ namespace Sonosthesia.Sound.UI.Tests
                     Assert.That(root.Q<DropdownField>(SubtractiveParameters.SlotSource(slot).ToString()), Is.Not.Null);
                     Assert.That(root.Q<DropdownField>(SubtractiveParameters.SlotDestination(slot).ToString()), Is.Not.Null);
                     Assert.That(root.Q<Slider>(SubtractiveParameters.SlotAmount(slot).ToString()), Is.Not.Null);
+                    Assert.That(root.Q<DropdownField>(SubtractiveParameters.SlotScale(slot).ToString()), Is.Not.Null, "the scale column (phase 3, M16)");
                 }
 
                 var source = root.Q<DropdownField>("Mod3Source");
@@ -241,6 +242,16 @@ namespace Sonosthesia.Sound.UI.Tests
                 Assert.That(readout.text, Is.EqualTo("-0.25"));
                 Assert.That(sliderEvents, Is.Zero, "a change from elsewhere does not raise the slider's event");
                 Assert.That(log, Has.Count.EqualTo(3), "nothing echoed back");
+
+                // The scale column (phase 3, M16): the source labels, None by default, both ways.
+                var scale = root.Q<DropdownField>("Mod3Scale");
+                Assert.That(scale.choices, Is.EqualTo(ModulationText.SourceLabels()));
+                Assert.That(scale.value, Is.EqualTo("None"));
+                log.Clear();
+                scale.index = (int)ModSource.ModWheel;
+                Assert.That(log, Is.EqualTo(new[] { "Mod3Scale 9" }));
+                synth.SetParameter(SubtractiveParam.Mod3Scale, (float)ModSource.Lfo1);
+                Assert.That(scale.value, Is.EqualTo("LFO 1"));
             }
             finally { Object.DestroyImmediate(synth.gameObject); }
         }

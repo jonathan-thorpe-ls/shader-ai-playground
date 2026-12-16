@@ -90,3 +90,15 @@
     flex-grow: 1;
     margin-left: 6px;
 }
+
+/* Phase 4, M9: two touch pads side by side. */
+.gallery__pad-row {
+    flex-wrap: nowrap;
+    height: 180px;
+}
+
+.gallery__pad {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 6px;
+}

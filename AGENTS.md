@@ -141,13 +141,21 @@ not confirmed that placement (`Docs/ModelImporter/Backlog.md` §2).
 
 `Docs/ControlChannels` was started in this structure on 2026-12-16, at
 the owner's request: the 2.0 form of the 1.x channel and interaction
-packages, built on Control Signals. Nothing of it is built. Its three
-plans (phases 1 to 3) are at the section root: Phase 1 is the plan to
-build next, phases 2 and 3 are written and not started, and the owner
-has not confirmed that placement (`Docs/ControlChannels/Backlog.md`
-§2). Its phases 2 and 3 change `com.sonosthesia.signals`, by the
-owner's decision recorded in those plans. The study it came from is
-`Docs/ControlChannels/Done/Preliminary.md`.
+packages. Nothing of it is built. Its first design made each stream a
+lane of the Control Signals graph; the owner replaced it the same day.
+**Control Channels and Control Signals are separate libraries**: the
+channels core (`com.sonosthesia.channels`) depends on no signals
+package, no signals package is changed for channels, and the two meet
+only in an optional bridge package
+(`com.sonosthesia.channels.signals`, as
+`com.sonosthesia.procgeo.signals` does for procedural geometry). Its
+three plans (phases 1 to 3) are at the section root: Phase 1 is the
+plan to build next, phases 2 and 3 are written and not started, and
+the owner has not confirmed that placement
+(`Docs/ControlChannels/Backlog.md` §2). Phases 4 and 5 have no plan
+yet. The study it came from is
+`Docs/ControlChannels/Done/Preliminary.md`; its central proposal,
+strands as lanes, is the one that was set aside.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and

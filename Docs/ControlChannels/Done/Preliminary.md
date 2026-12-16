@@ -24,7 +24,7 @@ What was read:
   ([Overview](../../ControlSignals/Overview.md),
   [Design](../../ControlSignals/Design.md)), Sound
   ([Design](../../Sound/Design.md) §2.11 and §9, the
-  [Phase 4 plan](../../Sound/Phase4-FineGrainedControl.md)) and
+  [Phase 4 plan](../../Sound/Done/Phase4-FineGrainedControl.md)) and
   [XR Interaction](../../XRInteraction/Overview.md).
 
 The findings on the 1.x code come from reading it. Nothing was run, so
@@ -341,7 +341,7 @@ in the core.
 | Destinations | Slots with handles, for values and for events; physics, particles, materials, text, geometry | §10.2 |
 | One event, one shape | `Envelope`: N voices per node, steals the oldest, sum or max | §7.4 |
 | Deterministic time | `ControlTimeStep`: state integrates forward only and resets on a seek | §8, invariant 3 |
-| Voices with identity | The sound engine: a handle per note, sample-frame timing, two expressions per note; per-voice offsets and streams are planned | Sound [Design](../../Sound/Design.md) §2.11, §9.2; [Phase 4](../../Sound/Phase4-FineGrainedControl.md) |
+| Voices with identity | The sound engine: a handle per note, sample-frame timing, two expressions per note; per-voice offsets and streams are planned | Sound [Design](../../Sound/Design.md) §2.11, §9.2; [Phase 4](../../Sound/Done/Phase4-FineGrainedControl.md) |
 | Notes from a file | XAS 2 streams of notes and drum hits, with requests about the past and the future | Control Signals Design §12.1, [Demos](../../ControlSignals/Demos.md) (*8 Notes*) |
 
 What is missing is exactly the channel: a set of things that come and

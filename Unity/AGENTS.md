@@ -28,13 +28,13 @@ version for all, one Editor at a time, areas kept apart).
 
 | Need | Document |
 | --- | --- |
-| Sound synthesis (`com.sonosthesia.sound*`): architecture, decisions, scenes, open work, the phase in progress | `../Docs/Sound/Design.md`, `Demos.md`, `Backlog.md`, and the `PhaseN-...md` plan at the root of `../Docs/Sound/` |
+| Sound synthesis (`com.sonosthesia.sound*`): architecture, decisions, scenes, open work, the next phase | `../Docs/Sound/Design.md`, `Demos.md`, `Backlog.md`. No phase is in progress. Phase 4 (per-voice control, the published state, the scraped resonator, the demo scenes and their scene menu) finished on 2026-12-16 (plan and log in `Done/Phase4-FineGrainedControl.md`, its summary at the top of §9) |
 | Control Signals: architecture, data model, invariants, extension recipes | `../Docs/ControlSignals/Design.md` |
 | Control Signals: user-facing behaviour (what a change must preserve) | `../Docs/ControlSignals/Manual.md` |
 | Control Signals: what is planned, what is still owed, and its priority | `../Docs/ControlSignals/Backlog.md`. No Control Signals phase is in progress; a phase plan in progress would be at the root of that folder as `PhaseN-Name.md` |
 | Control Signals: the demo scenes, how to build them, what each shows, how each was last checked | `../Docs/ControlSignals/Demos.md` |
 | Procedural geometry (`com.sonosthesia.procgeo`, and its bridge `com.sonosthesia.procgeo.signals`): architecture, scenes, open work | `../Docs/ReactiveGeometry/Design.md`, `Demos.md`, `Backlog.md`. No phase is in progress; the last, Phase 7 (finished 2026-12-16, log in `Done/Phase7-ReliabilityAndMusic.md`), took procgeo's dependency on Control Signals away: its components list controllable parameters, and `com.sonosthesia.procgeo.signals` makes slots of them |
-| Control Channels (`com.sonosthesia.channels*`, planned on 2026-12-16; no package exists yet): streams with an identity (notes, touches, collisions) as lanes of the signal graph | `../Docs/ControlChannels/Design.md`, `Backlog.md`, and the three plans at the root of that folder (`Phase1-StreamsAsLanes.md` is the one to build next; its phases 2 and 3 change `com.sonosthesia.signals`) |
+| Control Channels (`com.sonosthesia.channels*`, planned on 2026-12-16; no package exists yet): streams with an identity (notes, touches, collisions), in a library of its own. It does not depend on Control Signals and never changes it; the two meet only in the bridge `com.sonosthesia.channels.signals` (Phase 2) | `../Docs/ControlChannels/Design.md`, `Backlog.md`, and the three plans at the root of that folder (`Phase1-ChannelCore.md` is the one to build next) |
 | XR and spatial interaction (separate area) | `../Docs/XRInteraction/Overview.md` |
 | Importing models authored in Blender (`com.sonosthesia.modelimporter`, `../Blender/`) | `../Docs/ModelImporter/Design.md` (file format, Blender tooling, import, hosting, measurements, decisions), `Demos.md` (the six scenes and their builders), `Backlog.md`, the two plans at the root of that folder (`Phase2-AttributesThatMoveAndShade.md`, `Phase3-PiecesAndHandMadeModels.md`: written, not started), and `../Blender/README.md`. The log of phase 1 is `Done/Phase1-Foundation.md`: a log that may be stale, never the description of the current state |
 | Control Signals: why things are the way they are | `../Docs/ControlSignals/Design.md` §18 (decisions and their reasons). The plans and logs of the finished phases, with their results and what was not verified, are in `../Docs/ControlSignals/Done/` (`Phase1-...` to `Phase10-...`, `Review-Phases1-4.md`): a log that may be stale, never the description of the current state |
@@ -71,9 +71,9 @@ version for all, one Editor at a time, areas kept apart).
 | `Packages/com.sonosthesia.sound` | Sound engine (MIT): `Runtime/Dsp` (primitives, Burst), `Runtime/Engine` (voices, modulation, effects), `Runtime/Unity` (the generator host, presets, measurement); `Tests/EditMode` (`Sonosthesia.Sound.Tests`), `Tests/PlayMode` (`Sonosthesia.Sound.PlayTests`, live and scene tests) |
 | `Packages/com.sonosthesia.sound.ui` | UI Toolkit controls (`Runtime/Controls`), the synth panel and its binding (`Runtime/Synth`), Inspector (`Editor`) |
 | `Packages/com.sonosthesia.sound.midi` | MIDI input through RtMidi (`jp.keijiro.rtmidi`, from the Keijiro scoped registry in `Packages/manifest.json`) |
-| `Assets/Scenes/Sound` | Sound scenes (`SynthPlay`, `SynthWorldSpace`, `SubtractiveSynth`, `Probe`, `ControlGallery`), rebuilt by `Assets/Editor/SoundSceneBuilders.cs` (**Sonosthesia > Sound > Scenes**) |
-| `Assets/Scenes/SampleScene.unity` | The URP template's scene, the only one in the Build Settings and the project's template default scene; kept at the root until the owner decides what to do with it (`../Docs/Sound/Backlog.md`) |
-| `Assets/Editor/SynthPlay*Build.cs` | Android APK and Windows player builds of `SynthPlay`, written to `Builds/` (not in git) |
+| `Assets/Scenes/Sound` | Sound scenes (`SynthPlay`, `SynthWorldSpace`, `SubtractiveSynth`, `Probe`, `ControlGallery`, and since Sound phase 4 `VoiceSwarm`, `TouchSurface` and `ScrapeTable`), rebuilt by `Assets/Editor/SoundSceneBuilders.cs` (**Sonosthesia > Sound > Scenes**). `Demos/` (Sound phase 4) holds the scripts only the demo scenes use (`Sonosthesia.Sound.Demos`, for example `VoiceSwarmTrajectory` and `VoiceSwarm`) and their tests (`Demos/Tests`, `Sonosthesia.Sound.Demos.Tests`, with the phase 4 scenes' `SceneTests`); `Materials/` the materials the builders write |
+| `Assets/Scenes/SampleScene.unity` | The URP template's scene and the project's template default scene. Since Sound phase 4 (M16) the Build Settings list the four sound play scenes (`SynthPlay`, `TouchSurface`, `VoiceSwarm`, `ScrapeTable`, written by *Sonosthesia > Sound > Scenes > Set Build Settings*: their scene menu loads scenes by name), then this one, disabled; kept at the root until the owner decides what to do with it (`../Docs/Sound/Backlog.md`) |
+| `Assets/Editor/SynthPlay*Build.cs` | Android APK and Windows player builds of the four sound play scenes (*Build the Demo Scenes for Android / Windows (development)*), starting in `SynthPlay`, written to `Builds/` (not in git) |
 | `Assets/Probe`, `Native/` | Phase 1 pipeline probe and its comparison kernels (`Sonosthesia.Sound.Probe`); `Native/build.bat` builds the C++ DLLs into `Assets/Plugins/x86_64` (not in git) |
 | `Assets/UI`, `Assets/Patches` | Panel settings and theme of the sound scenes; factory patches |
 | `Assets/Settings` | URP assets and volume profiles shared by every scene |
@@ -162,16 +162,17 @@ Notes:
   ProcGeo GPU tests do not (see `unity test` above). The sound phase
   logs (`../Docs/Sound/Done/`) record the commands that worked.
 
-Test assemblies to run after Sound changes (`../Docs/Sound/Demos.md` §9
+Test assemblies to run after Sound changes (`../Docs/Sound/Demos.md` §12
 says what each covers):
 
-| Assembly | Count (2026-12-15, after the merge, Unity 6000.7.0f1) |
+| Assembly | Count (2026-12-16, at the close of Sound phase 4, Unity 6000.7.0f1, headless Editor, machine unlocked) |
 | --- | --- |
-| `Sonosthesia.Sound.Tests` | 297: 295 passed. The two speed budgets (`EightVoicesWithEffectsRenderFasterThanRealTime`, `EightVoicesWithEightSlotsRenderFasterThanRealTime`, at least 20 times real time) measured 16 to 20 times, in a windowed and in a headless Editor; see `../Docs/Sound/Backlog.md` |
-| `Sonosthesia.Sound.PlayTests` (live tests enter Play Mode themselves; run with `--mode editor`) | 36 passed (windowed Editor, machine unlocked) |
-| `Sonosthesia.Sound.UI.Tests` | 68 passed |
-| `Sonosthesia.Sound.Midi.Tests` | 19 passed |
-| `Sonosthesia.Sound.Probe.Tests` (ignored without the native DLLs of `Native/build.bat`) | 15 passed (the DLLs were present) |
+| `Sonosthesia.Sound.Tests` | 491 passed. The two speed budgets (`EightVoicesWithEffectsRenderFasterThanRealTime`, `EightVoicesWithEightSlotsRenderFasterThanRealTime`, at least 20 times real time) measured 33 to 37 times at the close of phase 3; on 2026-12-15 they measured 16 to 20 and failed (`../Docs/Sound/Backlog.md` item 18) |
+| `Sonosthesia.Sound.PlayTests` (live tests enter Play Mode themselves; run with `--mode editor`) | 81 passed, every live test included. **With the machine locked** (a `LogonUI` process), the Editor stalls and the live tests fail on late events: run them unlocked |
+| `Sonosthesia.Sound.UI.Tests` | 83 passed |
+| `Sonosthesia.Sound.Midi.Tests` | 21 passed |
+| `Sonosthesia.Sound.Demos.Tests` (`Assets/Scenes/Sound/Demos/Tests`, Sound phase 4: the demo scenes' tests, offline and live; the live ones enter Play Mode themselves, run with `--mode editor`, machine unlocked) | 17 passed (with the `VoiceSwarm` and `ScrapeTable` scene tests and `SceneMenuSwitches`) |
+| `Sonosthesia.Sound.Probe.Tests` (ignored without the native DLLs of `Native/build.bat`, which git does not keep: rebuild them after changing a `Dsp` primitive the kernels use) | 15 passed (the DLLs were present) |
 
 Test assemblies to run after Control Signals changes:
 

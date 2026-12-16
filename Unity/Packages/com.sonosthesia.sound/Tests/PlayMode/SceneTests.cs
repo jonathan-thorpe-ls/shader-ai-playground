@@ -124,6 +124,9 @@ namespace Sonosthesia.Sound.PlayTests
                 Assert.That(panel.Binding, Is.Not.Null, panel.name + " is not bound");
                 Assert.That(panel.Binding.UnknownNames, Is.Empty, panel.name + " names unknown parameters");
                 bound.AddRange(panel.Binding.BoundParameters);
+                // Every note slot has a lamp, the spare slot included (phase 3, M11).
+                foreach (VoiceLamps lamps in panel.Root.Query<VoiceLamps>().ToList())
+                    Assert.That(lamps.count, Is.EqualTo(SubtractiveSynth.SlotCount), panel.name + " voice lamps");
             }
             for (int i = 0; i < SubtractiveParameters.Count; i++)
             {
@@ -197,6 +200,118 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(knob, Is.Not.Null, "the gallery shows no knob");
             Assert.That(knob.layout.width > 0f && knob.layout.height > 0f, Is.True, "the gallery's knob has no size");
             yield break;
+        }
+
+        static void SendTouch<T>(VisualElement target, int finger, Vector2 panelPosition, TouchPhase phase)
+            where T : PointerEventBase<T>, new()
+        {
+            var touch = new Touch
+            {
+                fingerId = finger, position = panelPosition, phase = phase, pressure = 1f, maximumPossiblePressure = 1f,
+                type = TouchType.Direct, tapCount = 1,
+            };
+            using T e = PointerEventBase<T>.GetPooled(touch, EventModifiers.None);
+            e.target = target;
+            target.SendEvent(e);
+        }
+
+        /// <summary>
+        /// TouchSurface (phase 4, M10): the synth runs; the panel made a touch surface; the pad
+        /// takes most of the height; three touches sent through the pad as pointer events become
+        /// three sounding voices, and lifting them ends them. Since M14, the resonator
+        /// too: chosen by the switch, a dragged touch scrapes and a tap strikes, its parameters open
+        /// in the overlay, and the synth has the pad again when chosen.
+        /// </summary>
+        static IEnumerator CheckTouchSurface()
+        {
+            SubtractiveSynthGenerator synth = Object.FindAnyObjectByType<SubtractiveSynthGenerator>();
+            Assert.That(synth, Is.Not.Null, "no synth");
+            yield return AssertBlocksRise(() => synth.LatestReport.blockCounter, "the synth");
+            SubtractiveSynthPanel panel = Object.FindAnyObjectByType<SubtractiveSynthPanel>();
+            Assert.That(panel, Is.Not.Null, "no panel");
+            Assert.That(panel.TouchSurface, Is.Not.Null, "the panel made no touch surface");
+            Assert.That(panel.Binding.UnknownNames, Is.Empty);
+            TouchPad pad = panel.TouchSurface.Pad;
+            float rootHeight = panel.Root.layout.height, padHeight = pad.layout.height;
+            Assert.That(padHeight, Is.GreaterThanOrEqualTo(0.8f * rootHeight),
+                FormattableString.Invariant($"the pad is {padHeight} of {rootHeight} high"));
+
+            Vector2[] places = { new Vector2(0.2f, 0.3f), new Vector2(0.5f, 0.7f), new Vector2(0.8f, 0.5f) };
+            Vector2 Panel(Vector2 p) => pad.LocalToWorld(new Vector2(p.x * pad.layout.width, (1f - p.y) * pad.layout.height));
+            for (int i = 0; i < places.Length; i++) SendTouch<PointerDownEvent>(pad, i, Panel(places[i]), TouchPhase.Began);
+            var ids = new List<int>();
+            for (int i = 0; i < places.Length; i++)
+            {
+                Assert.That(panel.TouchSurface.VoiceIds.TryGetValue(PointerId.touchPointerIdBase + i, out int id), Is.True, $"touch {i} started no voice");
+                ids.Add(id);
+            }
+            Assert.That(ids.Distinct().Count(), Is.EqualTo(3));
+            foreach (int id in ids) yield return AssertNoteSounds(synth, id, "a touch on the pad");
+            for (int i = 0; i < places.Length; i++) SendTouch<PointerUpEvent>(pad, i, Panel(places[i]), TouchPhase.Ended);
+            Assert.That(panel.TouchSurface.VoiceIds, Is.Empty, "lifting the touches ended their voices");
+            yield return LiveSynth.WaitRealtime(1.5f);
+            var voices = new VoiceState[SubtractiveSynth.SlotCount];
+            int n = synth.ReadVoices(voices);
+            for (int i = 0; i < n; i++)
+                Assert.That(ids.Contains(voices[i].voiceId) && voices[i].stage != EnvelopeStage.Idle, Is.False, $"voice {voices[i].voiceId} still sounds 1.5 s after its touch lifted");
+
+            // The resonator (phase 4, M14): the switch gives the pad to it; a dragged touch scrapes,
+            // a tap strikes; its parameters open as an overlay; switching back ends its contacts.
+            ResonatorGenerator resonator = Object.FindAnyObjectByType<ResonatorGenerator>();
+            Assert.That(resonator, Is.Not.Null, "no resonator");
+            yield return AssertBlocksRise(() => resonator.LatestReport.blockCounter, "the resonator");
+            TouchInstrumentSwitch instruments = panel.InstrumentSwitch;
+            Assert.That(instruments, Is.Not.Null, "the panel made no instrument switch");
+            Assert.That(instruments.Current, Is.EqualTo(TouchInstrument.Synth));
+            instruments.Choose(TouchInstrument.Resonator);
+            Assert.That(panel.TouchSurface, Is.Null, "the synth's surface was let go");
+            ResonatorTouchSurface scraper = instruments.ResonatorSurface;
+            Assert.That(scraper, Is.Not.Null);
+            Assert.That(scraper.Pad, Is.SameAs(pad));
+
+            int finger = 5, pointer = PointerId.touchPointerIdBase + finger;
+            SendTouch<PointerDownEvent>(pad, finger, Panel(new Vector2(0.2f, 0.6f)), TouchPhase.Began);
+            float peak = 0f;
+            for (int frame = 0; frame <= 60; frame++)
+            {
+                yield return null;
+                SendTouch<PointerMoveEvent>(pad, finger, Panel(new Vector2(0.2f + 0.6f * frame / 60f, 0.6f)), TouchPhase.Moved);
+                peak = Mathf.Max(peak, resonator.LatestReport.peak);
+            }
+            Assert.That(scraper.ContactIds.ContainsKey(pointer), Is.True, "a dragged touch made no contact");
+            Assert.That(resonator.ContactCount, Is.EqualTo(1));
+            Assert.That(peak, Is.GreaterThan(1e-4f), "scraping made no sound");
+            Assert.That(pad.WaveCount, Is.EqualTo(ResonatorTouchSurface.WavePoints), "the pad draws the standing wave");
+            SendTouch<PointerUpEvent>(pad, finger, Panel(new Vector2(0.8f, 0.6f)), TouchPhase.Ended);
+            Assert.That(scraper.ContactIds, Is.Empty, "lifting ended the contact");
+            Assert.That(resonator.ContactCount, Is.EqualTo(0));
+
+            // A tap: down and up in the same frame.
+            SendTouch<PointerDownEvent>(pad, finger, Panel(new Vector2(0.4f, 0.5f)), TouchPhase.Began);
+            SendTouch<PointerUpEvent>(pad, finger, Panel(new Vector2(0.4f, 0.5f)), TouchPhase.Ended);
+            Assert.That(scraper.StrikesSent, Is.EqualTo(1), "a tap is a strike");
+            Assert.That(resonator.ContactCount, Is.EqualTo(0), "and no contact");
+
+            instruments.OpenParameters();
+            Assert.That(instruments.OverlayOpen, Is.True);
+            Assert.That(instruments.OverlayBinding.UnknownNames, Is.Empty);
+            for (int p = 0; p < ResonatorParameters.Count; p++)
+                Assert.That(instruments.OverlayBinding.BoundParameters.Count(b => b == (ResonatorParam)p), Is.EqualTo(1), ((ResonatorParam)p).ToString());
+            Assert.That(instruments.Back(), Is.True);
+            Assert.That(instruments.OverlayOpen, Is.False);
+
+            instruments.Choose(TouchInstrument.Synth);
+            Assert.That(panel.TouchSurface, Is.Not.Null, "the synth has the pad again");
+        }
+
+        [UnityTest, Category("P4M10"), Category("P4M14")]
+        public IEnumerator TouchSurfaceWorks()
+        {
+            Open("TouchSurface");
+            yield return new EnterPlayMode();
+            yield return Check(CheckTouchSurface);
+            yield return new ExitPlayMode();
+            Close("TouchSurface");
         }
 
         [UnityTest]

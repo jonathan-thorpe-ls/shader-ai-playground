@@ -57,6 +57,16 @@ namespace Sonosthesia.Sound.Dsp
         }
 
         /// <summary>One sample, all three outputs.</summary>
+        /// <summary>
+        /// The coefficients (k, a1, a2, a3), for a caller that interpolates them between two
+        /// settings sample by sample (phase 3, M16) instead of calling <see cref="SetCoefficients"/>.
+        /// </summary>
+        public float4 Coefficients
+        {
+            get => new float4(_k, _a1, _a2, _a3);
+            set { _k = value.x; _a1 = value.y; _a2 = value.z; _a3 = value.w; }
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Next(float v0, out float low, out float band, out float high)
         {

@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 4 plan §5.5, M8).
+ * The band of a demo scene (SynthBand.uxml), at the 1920 x 1080 reference resolution of the
+ * screen panel: one row along the top; below it the scene shows through and takes the pointers.
+ */
+
+.synth-band {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.synth-band__bar {
+    flex-direction: row;
+    align-items: center;
+    height: 56px;
+    padding: 0 16px;
+    background-color: var(--sound-background);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--sound-border);
+}
+
+.synth-band__buttons {
+    flex-direction: row;
+    align-items: center;
+}
+
+.synth-band__title {
+    font-size: 22px;
+    -unity-font-style: bold;
+    margin-right: 24px;
+    min-width: 200px;
+}
+
+.synth-band__presets {
+    width: 360px;
+    margin: 0 24px 0 0;
+}
+
+.sound-ui .synth-band__button {
+    width: 40px;
+    height: 40px;
+}
+
+.synth-band__name {
+    font-size: 18px;
+}
+
+.synth-band__voices {
+    width: 320px;
+    height: 24px;
+    margin-right: 24px;
+}
+
+/* The meter is vertical: two bars, one per channel. */
+.synth-band__meter {
+    min-height: 0;
+    width: 24px;
+    height: 44px;
+    margin-left: auto;
+}

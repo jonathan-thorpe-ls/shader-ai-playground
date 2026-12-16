@@ -8,3 +8,4 @@
 @import url("PianoKeyboard.uss");
 @import url("EnvelopeGraph.uss");
 @import url("Monitors.uss");
+@import url("TouchPad.uss");

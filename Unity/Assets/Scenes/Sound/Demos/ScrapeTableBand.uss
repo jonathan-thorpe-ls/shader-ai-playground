@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 4 plan §5.7, M15).
+ * The ScrapeTable band: SynthBand.uss, with a stage under it that takes the pointers, the
+ * contact lamps and two wide buttons.
+ */
+
+.scrape-band__stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.scrape-band__contacts {
+    width: 160px;
+}
+
+.sound-ui .scrape-band__action {
+    width: auto;
+    padding: 0 16px;
+    margin: 0 16px 0 0;
+}
