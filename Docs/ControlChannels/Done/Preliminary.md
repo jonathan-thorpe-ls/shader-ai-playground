@@ -21,11 +21,11 @@ What was read:
   `trigger`, `midi`, `instrument`, `link`, `sequencer`, `arpeggiator`,
   `spawn`, `vfx`, `fmodinteraction` and `deforminteraction`.
 - In this repository: Control Signals
-  ([Overview](../ControlSignals/Overview.md),
-  [Design](../ControlSignals/Design.md)), Sound
-  ([Design](../Sound/Design.md) §2.11 and §9, the
-  [Phase 4 plan](../Sound/Phase4-FineGrainedControl.md)) and
-  [XR Interaction](../XRInteraction/Overview.md).
+  ([Overview](../../ControlSignals/Overview.md),
+  [Design](../../ControlSignals/Design.md)), Sound
+  ([Design](../../Sound/Design.md) §2.11 and §9, the
+  [Phase 4 plan](../../Sound/Phase4-FineGrainedControl.md)) and
+  [XR Interaction](../../XRInteraction/Overview.md).
 
 The findings on the 1.x code come from reading it. Nothing was run, so
 each defect in §3.5 is a reading of the code, not a reproduced failure.
@@ -334,15 +334,15 @@ in the core.
 
 | Need of channels | What exists | Where |
 | --- | --- | --- |
-| Typed values | Value types with a width, a default and a blend rule, in one float register file | Control Signals [Design](../ControlSignals/Design.md) §4, §18.3 |
+| Typed values | Value types with a width, a default and a blend rule, in one float register file | Control Signals [Design](../../ControlSignals/Design.md) §4, §18.3 |
 | Moments | Events: `(timeOffset ≤ 0, payload)` per frame, sorted, bounded, drops counted | §7.3 |
 | Many of the same thing | Lanes: one wire carries up to 64 keyed signals; a chain drawn once runs per lane; a route group fans the outputs out to a row of objects | §5.4, §18.9 |
 | Signals named by the graph | Request sources: the graph asks for `namespace:signal;key=value`, the source claims what it can answer, names resolve once | §9.4 |
 | Destinations | Slots with handles, for values and for events; physics, particles, materials, text, geometry | §10.2 |
 | One event, one shape | `Envelope`: N voices per node, steals the oldest, sum or max | §7.4 |
 | Deterministic time | `ControlTimeStep`: state integrates forward only and resets on a seek | §8, invariant 3 |
-| Voices with identity | The sound engine: a handle per note, sample-frame timing, two expressions per note; per-voice offsets and streams are planned | Sound [Design](../Sound/Design.md) §2.11, §9.2; [Phase 4](../Sound/Phase4-FineGrainedControl.md) |
-| Notes from a file | XAS 2 streams of notes and drum hits, with requests about the past and the future | Control Signals Design §12.1, [Demos](../ControlSignals/Demos.md) (*8 Notes*) |
+| Voices with identity | The sound engine: a handle per note, sample-frame timing, two expressions per note; per-voice offsets and streams are planned | Sound [Design](../../Sound/Design.md) §2.11, §9.2; [Phase 4](../../Sound/Phase4-FineGrainedControl.md) |
+| Notes from a file | XAS 2 streams of notes and drum hits, with requests about the past and the future | Control Signals Design §12.1, [Demos](../../ControlSignals/Demos.md) (*8 Notes*) |
 
 What is missing is exactly the channel: a set of things that come and
 go at run time, each with an identity and several values. Today the
@@ -510,7 +510,7 @@ the options for who resolves the names.
 
 The endpoint model of 1.x (a source and an actor, each with layers, a
 domain and gates) is kept as an idea and belongs to
-[XR Interaction](../XRInteraction/Overview.md), which already lists
+[XR Interaction](../../XRInteraction/Overview.md), which already lists
 volumes, events and constraints as its scope. What changes:
 
 - The source computes a **documented set of raw fields** at capture
