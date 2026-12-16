@@ -1,0 +1,23 @@
+{
+    "name": "Sonosthesia.ControlChannels.PlayModeTests",
+    "rootNamespace": "Sonosthesia.ControlChannels.PlayModeTests",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.ControlChannels.Demos"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}

@@ -7,8 +7,8 @@ smooth, admit, merge, split). In a new, optional package: the bridge
 through which a channel reaches a Control Signals graph, with no
 change to that library.
 
-**Status: planned on 2026-12-16. Nothing is built. It starts when
-[Phase 1](Phase1-ChannelCore.md) is finished.** It was written before
+**Status: planned on 2026-12-16. Nothing is built. It can start:
+[Phase 1](Done/Phase1-ChannelCore.md) finished the same day.** It was written before
 Phase 1 was built, against the design and not against code: M0
 corrects it. This plan replaces `Phase2-StrandsAndInteraction.md`,
 written earlier the same day and never started ([Design](Design.md)

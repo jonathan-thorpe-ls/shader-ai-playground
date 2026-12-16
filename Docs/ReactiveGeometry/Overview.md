@@ -13,6 +13,7 @@ it. Its demo scenes are under `Unity/Assets/Scenes/ReactiveGeometry`.
 | [Design](Design.md) | The architecture, the data, a frame, the reasons for the decisions, how to extend it |
 | [Demos](Demos.md) | The demo scenes: how to run them and what each one shows |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
+| [Phase 8: Contact](Phase8-Contact.md) | The plan of the next phase: planned on 2026-12-16, not started |
 | [Done](Done/) | The plans and logs of finished phases. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -165,6 +166,7 @@ where its influence is centred. [Design](Design.md) has the detail.
 | Rework | A review after Phase 6 and ten steps of changes: one path pipeline for tubes and trees, one host component, self-contained deformers, CPU generators, a new branch mesher, deformers as control slots | 2026-12-08 | [Rework](Done/Rework-AfterPhase6.md) |
 | For the model importer | Generators split into their own assembly; channels, regions and clips added to the core | 2026-12-08 | [Model Importer, phase 1](../ModelImporter/Done/Phase1-Foundation.md) |
 | 7 | Reliability and music: the failing tests settled, the missing measurements, builders and tests for every scene, procgeo freed of its dependency on Control Signals through a bridge package, and a tree and a membrane driven by the demo track | 2026-12-16 | [Phase 7](Done/Phase7-ReliabilityAndMusic.md) |
+| 8 | **Planned, not started.** Contact: spheres simulated on the GPU that touch a membrane, each touch starting a pulse of deformation and a spread of glow that travel over the surface | | [Phase 8](Phase8-Contact.md) (the plan) |
 
 Dates are from the commit history (Phases 1 to 5 between 2026-11-16 and
 2026-11-20). The phase documents describe the plans
@@ -188,11 +190,23 @@ check is the owner's. All of this is in the
 
 ## 6. Direction
 
-In rough order; the [Backlog](Backlog.md) has the items. No phase is in
-progress. [Phase 7](Done/Phase7-ReliabilityAndMusic.md) (finished
-2026-12-16) settled the failing tests, measured every part, gave every
-scene a builder and tests, and put the first scene driven by music in
-this section.
+The [Backlog](Backlog.md) has the items.
+[Phase 7](Done/Phase7-ReliabilityAndMusic.md) (finished 2026-12-16)
+settled the failing tests, measured every part, gave every scene a
+builder and tests, and put the first scene driven by music in this
+section.
+
+**Next: contact.** [Phase 8](Phase8-Contact.md) is planned and not
+started. The owner set its subject on 2026-12-16: things that touch the
+geometry. Small spheres, simulated on the GPU with no use of Unity's
+physics, are drawn to a membrane and bounce off it. Each touch starts a
+pulse of deformation and a spread of glow that travel over the surface
+itself, along its neighbour graph, and what they look like comes from
+the properties of the sphere and of the surface together. After it: a
+press that lasts, the same on tubes and trees, and the spheres on the
+fingertips of XR hands.
+
+The rest, in rough order:
 
 1. **Finish making it trustworthy**: junction patches that start on
    the surface (crowded junctions of a tree still crease), an impulse
@@ -212,7 +226,7 @@ this section.
    path, other tree generators (L-systems, roots, veins), particle
    networks with spatial neighbours, Voronoi structures.
 5. **A richer solver** where a scene needs it: bending and shear,
-   constraints, collision.
+   constraints, a surface that shapes hold back.
 
 ## 7. Scope
 

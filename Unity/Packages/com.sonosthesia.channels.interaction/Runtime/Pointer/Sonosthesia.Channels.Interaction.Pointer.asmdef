@@ -1,0 +1,26 @@
+{
+    "name": "Sonosthesia.Channels.Interaction.Pointer",
+    "rootNamespace": "Sonosthesia.Channels.Interaction",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "SONOSTHESIA_INPUT_SYSTEM"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -5,7 +5,16 @@ When an item is taken up it moves into a phase plan
 (`PhaseN-Name.md` at the root of this folder) and leaves this file; when
 a phase finishes, what it left open is added here.
 
-**No phase is in progress.** The last one,
+**The next phase is planned and not started:**
+[Phase 8: Contact](Phase8-Contact.md) (planned 2026-12-16). Spheres
+simulated on the GPU touch a membrane; each touch starts a pulse of
+deformation and a spread of glow that travel over the surface's
+neighbour graph. The owner chose the subject and took its main
+decisions in discussion that day (plan §2.1). What it took from this
+file, and what it deliberately leaves for later, is marked below with
+the source "P8".
+
+The last finished phase,
 [Phase 7: Reliability and Music](Done/Phase7-ReliabilityAndMusic.md)
 (planned 2026-12-15, finished 2026-12-16), took every P1 item, the four
 decisions on tests and scenes, P2 item 12 and the scene fixes of §7. It
@@ -17,9 +26,12 @@ left open is below, with the source "P7".
 The order was proposed when the documents were restructured on
 2026-12-13, from the phase logs, the rework log and a reading of the
 code and the scenes. The owner has not reviewed it: reorder freely.
+The owner set the subject of Phase 8 directly on 2026-12-16; it was
+not the top of this list.
 
-Sources: "P1" to "P6" are the phase documents in [Done](Done/) ("P6 M7"
-is milestone 7 of Phase 6), "Rework" is
+Sources: "P1" to "P7" are the phase documents in [Done](Done/) ("P6 M7"
+is milestone 7 of Phase 6), "P8" is the plan that is not started yet,
+[Phase8-Contact.md](Phase8-Contact.md), "Rework" is
 [Done/Rework-AfterPhase6.md](Done/Rework-AfterPhase6.md), "Design" and
 "Demos" are the current documents, "Overview 2026-12" is the overview as
 it was before the restructure (in the git history).
@@ -50,6 +62,8 @@ importer) is planned in the
 
 | Decision | Context | From |
 | --- | --- | --- |
+| **Confirm or change the defaults D1 to D21 of Phase 8** | The planner's defaults for the phase that is planned. Two shape what a touch looks like most: the wave pushes the spring solver as a force and is not an offset added after it (D3), and a strike enters the wave at the three vertices of the triangle touched, over a short contact time, with nothing measured in a straight line (D4). D1 (how the closest triangle is found) and D19 (what happens if a spike fails) matter before the first spike | [Phase 8](Phase8-Contact.md) §2.2 |
+| **Whether contacts may be read back for other code** | Phase 8 keeps contact on the GPU and reads nothing back (owner, 2026-12-16), so no script, sound or channel can know that a touch happened. Item 17 gives the options | P8 |
 | **Confirm or change the defaults D1 to D16 of Phase 7** | The planner's defaults, built as written except for the departures its log records, §9 (scene name and staging, the parameter interface and adapter, test assemblies, budget values, the mesher time box, how thresholds are set, the scene fixes of D11). To undo one, change the code or the builder that applies it | [Phase 7](Done/Phase7-ReliabilityAndMusic.md) §2.2 |
 | **The Phase 7 scene in the Control Signals showcase** | `Phase7/01_TreeAndMembraneOnTrack` is built as a Phase 9 scene is (one root, *Stage*, *Playback*, *Content*, a `ShowcaseView`), so the showcase could host it. Adding it changes the showcase's catalogue (`Phase10Showcase`), which belongs to Control Signals | P7 D3 |
 | **The allocation tests of the other areas measure nothing** | `GC.GetAllocatedBytesForCurrentThread()` returns 0 in the Editor whatever is allocated, so every "does not allocate" test that uses it passes regardless. Procgeo's tests were moved to a profiler counter in Phase 7 M4, which then found 1.5 KB per frame in the simulation ([Design](Design.md) §13.1). The same call is in tests of Control Signals (`ControlLaneTests`, `ControlRouteGroupTests`, `ControlShapingTests`, `ControlSourceTests`, `DisplaySlotTests`, `PhysicsSlotTests`; invariant 2 rests on `SteadyStateEvaluation_DoesNotAllocate`), XAS, the model importer (`ImportedPerformanceTests`) and the sound probe. Phase 7 may not edit those packages: decide who changes them. `PerformanceProbe.SteadyAllocation` (procgeo tests) shows one way | P7 M4 |
@@ -70,26 +84,97 @@ M7 and M8: every scene has a builder, and the panels are kept).
 
 ## 3. P1: next
 
-None. Phase 7 took items 1 to 5 (settle the failing tests, scene tests,
+| # | Item | Note | From |
+| --- | --- | --- | --- |
+| | **[Phase 8: Contact](Phase8-Contact.md)**, planned and not started | The plan, with its decisions, design, milestones and, once work begins, its log. It starts with two spikes (the closest triangle to each sphere on the GPU; a wave equation on the neighbour graph), then builds the surface wave, the spheres and exact contact, four scenes and the budgets. It took the P4 idea "Diffusion and second-order wave propagation", the part of P3 "Collision with simple shapes" where shapes collide with the surface, and the touch and impact part of P4 "Interaction as geometry attributes" | Owner, 2026-12-16 |
+
+Phase 7 took items 1 to 5 (settle the failing tests, scene tests,
 scene builders, the missing measurements, a scene driven by music) and
-did them all. The next phase would start from P2, where items 13 and 14
-came out of Phase 7.
+did them all.
 
 ## 4. P2: soon
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 6 | **Simulation and paths on the same geometry.** A tube that also ripples; a tree whose surface reacts to fields | They exclude each other in the host. The simplest form is the simulation as a displacement on top of the skinned surface, in the vertex stage | Rework R7 "not done"; Design §17 |
-| 7 | **A dynamic response for branches**: spring-back and overshoot when a force stops, per branch and scaled by response | The dynamic path mode exists and `DynamicPathWaveDeformer` uses it. No deformer makes a tree answer an impulse | P6 §8.4, status |
+| 6 | **Simulation and paths on the same geometry.** A tube that also ripples; a tree whose surface reacts to fields | They exclude each other in the host. The simplest form is the simulation as a displacement on top of the skinned surface, in the vertex stage. The surface wave of Phase 8 gives a second form: its deformation layer as an offset along the normal of the skinned surface (item 16, layer b) | Rework R7 "not done"; Design §17 |
+| 7 | **A dynamic response for branches**: spring-back and overshoot when a force stops, per branch and scaled by response | The dynamic path mode exists and `DynamicPathWaveDeformer` uses it. No deformer makes a tree answer an impulse. A touch is the natural source of one (item 16, layer c) | P6 §8.4, status |
 | 8 | **More vertex deformers**: noise and spring on the skinned surface | The vertex stage has one deformer. `VertexNoise` and `VertexSpring` were planned in Phase 5 | P5 §9, §10; Design §17 |
 | 9 | **Bend branches by rotation** instead of offset plus projection | Stiffness becomes an angle limit per segment, and length is kept by construction. The projection was the cheaper fix | Rework P3 |
 | 10 | **Fill the demo gaps**: offset, twist and wave deformers; one deformer on a tube and a tree together; the other tube types | Built and tested, shown nowhere | Demos §11 |
 | 13 | **A junction patch that starts on the surface**, not on the convex hull of the rings | At three or more children, or splayed children, the hull spans the open space between the children like a tent; the remesher cannot pull it into the well below without folding it, so vertices stay up to three edge lengths above the surface and neighbouring faces meet at up to about 160°. These cases set the smoothness thresholds, which therefore only guard against regressions. Two things that did not help are recorded ([Design](Design.md) §16.9). Candidates: march the hull vertices down the field in stages with remeshing between, or build the patch from the field (a local polygonisation) and stitch it to the rings. Measure with `BranchMeshQualityReport`; then tighten the thresholds. The M2 and M3 corrections also made generation 6 to 46 % slower ([Design](Design.md) §13.2); a patch that starts on the surface needs fewer remeshing rounds | P7 M3 |
-| 14 | **An impulse independent of the frame rate** | An impulse is a force that acts for every fixed step of the frame that records it, so the same impulse is stronger on a frame with two steps than on a frame with one. Apply it in the first step only (a separate impulse buffer, read and cleared by the integrate kernel), or as a velocity change, as `ApplyImpulse` does for the host's own impulses | P7 M6 ([Design](Design.md) §6.2) |
-| 11 | **Measure on a second API or machine** | Everything on record is D3D12 on one laptop GPU. Vulkan and a standalone headset are unmeasured, and the limit of 8 writable buffers is a D3D finding | Design §17; P1 §3 (spikes S2, S3) |
+| 14 | **An impulse independent of the frame rate** | An impulse is a force that acts for every fixed step of the frame that records it, so the same impulse is stronger on a frame with two steps than on a frame with one. Apply it in the first step only (a separate impulse buffer, read and cleared by the integrate kernel), or as a velocity change, as `ApplyImpulse` does for the host's own impulses. Phase 8 does not take this (its D20): a strike enters the surface wave inside a fixed step, and contact does not use the impulse field | P7 M6 ([Design](Design.md) §6.2) |
+| 11 | **Measure on a second API or machine** | Everything on record is D3D12 on one laptop GPU. Vulkan and a standalone headset are unmeasured, and the limit of 8 writable buffers is a D3D finding. Phase 8 adds two things to check there: the atomic minimum its contact search uses, and the cost of testing every triangle against every sphere on a mobile GPU | Design §17; P1 §3 (spikes S2, S3); P8 |
 
 Item 12 (separate the wall-clock tests) was taken into Phase 7 on
 2026-12-15 and done in its M1 ([Design](Design.md) §13.1).
+
+### Contact, after Phase 8
+
+What [Phase 8](Phase8-Contact.md) leaves on purpose, with enough of the
+thinking to start from. The owner asked for this detail on 2026-12-16.
+Nothing here is decided; the order is the planner's. Phase 8 is planned
+so that none of it needs a redesign: contact reads its positions from
+whatever buffer it is given, strikes are records that any stage can
+gather, and a probe is a sphere on a transform.
+
+| # | Item | Note | From |
+| --- | --- | --- | --- |
+| 15 | **A press that lasts** | Phase 8 answers the moment of a touch. A fingertip also rests and pushes. Three parts. (1) The surface yields: a force on the solver's vertices that are inside a sphere, pushing them out along the line from the sphere's centre, against live positions. It is a gather per vertex over the spheres, so a sphere that covers many triangles needs no list of contacts. (2) The life cycle gains outputs while a touch is held and when it ends: glow fed into the glow layer for as long as the sphere stays, by its depth, and a second, smaller pulse at the release. (3) A free sphere that comes to rest then sinks into a soft membrane instead of sitting on it. Phase 8 already keeps the states (clear, in contact, resting); it acts only on the first strike | P8, owner 2026-12-16 ("strike in this phase, press later") |
+| 16 | **Contact on tubes and trees** | See the discussion under this table | P8, owner 2026-12-16 |
+| 17 | **Contacts that other code can hear** | With no readback, a touch exists only on the GPU. Sound (a note per touch), Control Channels (a touch is a stream: it begins, has values, ends) and Control Signals (an event) cannot know of it. Options: (a) an asynchronous readback of the strike records, a few hundred bytes, one to three frames late; about 16 to 50 ms, which is audible on a percussive touch; (b) for driven probes only, the CPU knows where the probe is, so a cheap estimate against the rest surface could time a sound while the GPU does what is seen; (c) nothing. The owner decides whether any readback is allowed (§2). Either way it would be a bridge package, as `com.sonosthesia.procgeo.signals` is; procgeo gains no dependency | P8 |
+| 18 | **Spheres on XR fingertips** | A `ContactProbe` on a tracked transform is all procgeo needs; tracking belongs to [XR Interaction](../XRInteraction/Overview.md). That section's overview (§4) puts spatial queries in its own adapter; with Phase 8 the query of a sphere against a surface is procgeo's, on the GPU, and that document needs a line saying so when XR work starts (Phase 8 does not edit it). It will want the press (item 15), a smoothed velocity (a tracked point is noisy, and the impulse of a strike is mass times speed), and probably capsules for the segments of a finger (§5) | P8, owner 2026-12-16 |
+
+**Item 16, tubes and trees: approaches.** Phase 8 covers geometry that
+the spring solver moves. A tube or a tree is skinned to paths and has
+no solver, so both halves of contact need another answer.
+
+*Finding the contact.* The search of Phase 8 needs only a buffer of
+positions and the triangles. On path geometry that buffer is the
+skinned surface, written once per frame by the path stage, so spheres
+would step once per frame against it (with a bounded step), not on the
+solver's fixed steps. Two things are missing. The first is the
+surface's own velocity at the point touched: none is on record
+(`PreviousPositions` is refreshed only on reset; see "Motion vectors"
+in §5), so until then the strength of a strike can use the sphere's
+speed alone, which is wrong on a branch that swings into a sphere. The
+second is cost: a large tree has 27,000 triangles. A tree offers a
+cheaper first pass than a grid: its path samples are a few hundred
+capsules and each vertex knows its branch, so a sphere can be tested
+against the capsules and then against the triangles of the nearest
+branches only.
+
+*The response.* Three layers, which can be combined:
+
+| Layer | What happens | Needs |
+| --- | --- | --- |
+| a. Glow on the skin | The surface wave runs on the skin's neighbour graph (a tree is one closed surface, so the glow crosses junctions with no extra work) and its glow layer goes to a channel, as in Phase 8 | The wave stage called by the host once per frame, with sub-steps, where there is no solver. The cheapest first step |
+| b. A ripple of the skin | A vertex deformer offsets the skinned surface along its normal by the wave's deformation layer, beside `VertexNormalOffsetDeformer` | Layer a. This is also the simplest form of item 6 |
+| c. The path answers | The strike is passed to the path under the triangle touched, and the branch bends and springs back. The owner suggested this on 2026-12-16 | See below. This is item 7 with a source |
+
+*Layer c in more detail.* The vertices of the triangle touched carry
+skin indices and weights, which name path samples. A path deformer
+holds an offset and a rate per sample. In its kernel each sample
+gathers the strikes that name it, as the wave gathers strikes by
+vertex, so nothing is scattered and the order is fixed. The offset
+then travels along the chain of samples as a damped wave in one
+dimension, towards the tip and towards the root. Children follow their
+parents as they do today. The response attribute and the radius scale
+it, so a thin tip moves more than a trunk, and the existing projection
+keeps each branch at its length. The direction of the push is the
+contact normal, and its size the sphere's momentum. The dynamic path
+mode and `DynamicPathWaveDeformer` are where to start.
+
+Together: a heavy sphere bends the branch (c), every sphere ripples
+the bark (b) and lights it (a), all from one strike record.
+
+*Open questions.* How a bend crosses a junction (from a child's first
+sample into its parent's sample, and with what loss). Whether a sphere
+should bounce off a branch that has no velocity on record. Whether
+contact against a pose that changes per frame, not per step, is exact
+enough at low frame rates. Region geometry (rigid pieces) is a fourth
+case: a struck piece would move as a whole (§5).
+
+*A suggested order:* a, then c, then b.
 
 ## 5. P3: later
 
@@ -110,9 +195,28 @@ Item 12 (separate the wall-clock tests) was taken into Phase 7 on
 | Shear and bending edges | `EdgeType` reserves them; only structural edges are generated. Surfaces fold more easily than cloth or skin would | P2 §2; Design §6.1 |
 | Constraints: edge length, pinned vertices, area or volume | A path constraint deformer (`PathConstraint`) was also planned | P2 §2; P5 §9 |
 | A position-based solver (XPBD) | Only if stiffness beyond what the explicit solver can hold is needed | P2 §2 |
-| Collision with simple shapes | Nothing collides today | Design §17 |
+| The surface held back by simple shapes | Phase 8 makes spheres collide with the surface: they bounce, and the surface is not pushed aside. A surface that a shape holds back or dents is the press (item 15) | Design §17; P8 |
 | Graph distance by frontier | The operator relaxes the whole graph a bounded number of times. Fine at the measured sizes | P3 status |
 | A sort that copes with high-degree vertices | A vertex with more neighbours than the sort allows fails generation; a radix-sort fallback was noted | P1 §14 |
+
+### Contact
+
+Smaller follow-ups to [Phase 8](Phase8-Contact.md). The larger ones are
+items 15 to 18.
+
+| Item | Note | From |
+| --- | --- | --- |
+| A broad phase for many spheres or large meshes | Phase 8 tests every triangle against every sphere, which suits tens of spheres on a few thousand triangles. Beyond what its budgets show: a uniform grid built on the GPU, or each sphere walking the graph from the triangle it had at the last step, with a periodic search of the whole mesh so that it cannot stay on the wrong side of a hole | P8 D1 |
+| Sphere against sphere | Spheres pass through each other | P8 D13 |
+| Spheres and probes on several surfaces | A sphere set and a probe belong to one surface. A probe that touches whatever is near needs a registry of surfaces and a test of bounds | P8 D12 |
+| Other probe shapes | Capsules (a finger segment, a stick), boxes | P8 |
+| A strike on region geometry | A piece that is struck moves as a whole: an impulse on the region's transform | P8 |
+| Momentum given to the solver | A strike reaches the surface only through the wave. It could also change the velocity of the vertices touched, which would dent the surface under the sphere in the same step | P8 D3 |
+| Spheres drawn between steps | At a display rate above the step rate the spheres move on some frames only, as the mesh does. The sphere mesh could be advanced by velocity for the frames between | P8 D10 |
+| Spheres with inertia in the world | Spheres live in the host's space, so a host that moves carries them rigidly | P8 D9 |
+| Instanced spheres | The sphere mesh is written vertex by vertex. Thousands of spheres would want an instanced draw from the sphere buffer, which needs a shader of the package and would be the first draw path that is not a mesh | P8 D8 |
+| More from the wave | Edges that absorb instead of reflecting; a speed per vertex from an attribute, so that a wave slows in a region; the wave as an attribute that operators and the debug overlay can read | P8 |
+| A touch scene on the demo track | The surface's contact values are controllable parameters, so music can change what a touch looks like. No scene is planned for it | P8 D16 |
 
 ### Generators
 
@@ -137,8 +241,7 @@ Item 12 (separate the wall-clock tests) was taken into Phase 7 on
 | A particle network: points with neighbours found through a spatial grid on the GPU, drawn as points and lines | Overview 2026-12 §9 |
 | Voronoi structures with stable region identity and shared boundaries | Overview 2026-12 §9 |
 | Cell-based (volume) geometry | Overview 2026-12 §3 |
-| Interaction as geometry attributes: touch, push, grab and impact weights that XR sources act through | Overview 2026-12 §13; [XR Interaction](../XRInteraction/Overview.md) |
-| Diffusion and second-order wave propagation as attribute operators, apart from the spring solver | Overview 2026-12 §10 |
+| Interaction as geometry attributes: push and grab weights that XR sources act through. Touch and impact are in [Phase 8](Phase8-Contact.md), where the weight is the deformation weight; the press is item 15 | Overview 2026-12 §13; [XR Interaction](../XRInteraction/Overview.md) |
 | Level of detail: several resolutions of one structure sharing a path set | |
 
 ## 7. Small fixes

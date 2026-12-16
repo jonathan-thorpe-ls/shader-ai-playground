@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`) and the sound synthesis engine (`com.sonosthesia.sound*`). Control Channels (`com.sonosthesia.channels*`) is planned and has no package yet |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`; Phase 1 built on 2026-12-16) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Docs/` | Documentation, one folder per section |
 
@@ -141,7 +141,7 @@ not confirmed that placement (`Docs/ModelImporter/Backlog.md` §2).
 
 `Docs/ControlChannels` was started in this structure on 2026-12-16, at
 the owner's request: the 2.0 form of the 1.x channel and interaction
-packages. Nothing of it is built. Its first design made each stream a
+packages. Its first design made each stream a
 lane of the Control Signals graph; the owner replaced it the same day.
 **Control Channels and Control Signals are separate libraries**: the
 channels core (`com.sonosthesia.channels`) depends on no signals
@@ -149,8 +149,11 @@ package, no signals package is changed for channels, and the two meet
 only in an optional bridge package
 (`com.sonosthesia.channels.signals`, as
 `com.sonosthesia.procgeo.signals` does for procedural geometry). Its
-three plans (phases 1 to 3) are at the section root: Phase 1 is the
-plan to build next, phases 2 and 3 are written and not started, and
+three plans (phases 1 to 3) were written at the section root. Phase 1
+(the core, its hub, the stream pool, the sequencer, pointer and
+collision sources, five scenes) was built and finished the same day;
+its plan and log are in `Done/Phase1-ChannelCore.md`. Phases 2 and 3
+are written and not started, Phase 2 is next, and
 the owner has not confirmed that placement
 (`Docs/ControlChannels/Backlog.md` §2). Phases 4 and 5 have no plan
 yet. The study it came from is

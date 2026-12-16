@@ -63,6 +63,8 @@
     }
   ],
   "testables": [
+    "com.sonosthesia.channels",
+    "com.sonosthesia.channels.interaction",
     "com.sonosthesia.modelimporter",
     "com.sonosthesia.procgeo",
     "com.sonosthesia.procgeo.signals",

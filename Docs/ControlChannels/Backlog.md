@@ -6,7 +6,8 @@ plan and leaves this file; when a phase finishes, what it left open is
 added here.
 
 Rewritten on 2026-12-16, the day the section started, after the owner
-separated channels from Control Signals. Nothing is built. Sources:
+separated channels from Control Signals. Phase 1 was built and finished
+the same day (its log is [Done/Phase1-ChannelCore.md](Done/Phase1-ChannelCore.md)). Sources:
 "Study" is [Done/Preliminary.md](Done/Preliminary.md); "Design" is
 [Design.md](Design.md); "P1" to "P3" are the phase plans; "the first
 design" is the design and the three plans as committed at `05cffa0`,
@@ -25,9 +26,19 @@ which git keeps.
 
 ## 1. Checks only the owner can make
 
-Nothing is built, so nothing waits to be seen or heard. Each phase
-plan lists its checks in its §7, and the milestone that names one adds
-it here.
+Each phase plan lists its checks in its §7, and the milestone that
+names one adds it here. None has been reported yet. Phase 1's are all
+open; how to make each is in its plan's §7 and [Demos](Demos.md) §3.
+
+| From | Check |
+| --- | --- |
+| P1 M0 | Confirm or change the defaults D1 to D15 of [Phase 1](Done/Phase1-ChannelCore.md) §2.2 (also §2 below) |
+| P1 M4 | Look at the hub's Inspector while a scene plays: is the live table readable; is one row per channel the right way to declare them; are 16 and 1024 the right defaults |
+| P1 M5 | Read the two ten-line examples ([Demos](Demos.md) §2): is this the amount of code a consumer should take |
+| P1 M9 | `2 Pointer Pad` with a mouse, then on a touch screen with several fingers: does each finger keep its marker; do the lines start where the finger did. Also: should a pointer pressed off the pad that slides onto it begin a stream (it does) |
+| P1 M9 | `3 Collisions`: do the bursts match what is seen. Is a minimum impulse of 1 N·s right, or should a contact at rest be told apart another way (§5 below) |
+| P1 M9 | `4 Limits And Growth`: are the three policies the ones wanted, and are their names right; is growth the behaviour wanted |
+| P1 M11 | Judge the core against the 1.x set-up it replaces: the number of components, and what is still missing before the bridge and the operations of Phase 2 (the Phase 1 log's summary has a first answer) |
 
 ## 2. Decisions to confirm
 
@@ -35,12 +46,12 @@ The documents were written with these defaults. None is confirmed.
 
 | What | Where | Note |
 | --- | --- | --- |
-| The fifteen defaults of Phase 1 | [P1](Phase1-ChannelCore.md) §2.2 | Among them: 16 strands at start and 1024 at most, doubling (D3); the lowest free strand first (D4); the section's own field types (D6); the core ships no general handlers (D10) |
+| The fifteen defaults of Phase 1 | [P1](Done/Phase1-ChannelCore.md) §2.2 | Among them: 16 strands at start and 1024 at most, doubling (D3); the lowest free strand first (D4); the section's own field types (D6); the core ships no general handlers (D10) |
 | The fifteen defaults of Phase 2 | [P2](Phase2-OperationsAndSignalsBridge.md) §2.2 | Among them: an operation is a component and a derived channel a row of the hub (D1); what *Map* can express (D5); the three forms of the bridge (D9); the bridge goes without what the public API of Control Signals does not offer (D12) |
 | The nine defaults of Phase 3 | [P3](Phase3-InteractionAndR3.md) §2.2 | Among them: how R3 is installed (D1); XR code in a channels package (D5); which XR packages, and for the desktop only (D6) |
 | The cut into five phases, and notes before the graph | [Design](Design.md) §20.7 | The owner said the core comes first, the graph later, and that parity may come after Phase 3. The rest is the planner's |
 | The six packages | [Design](Design.md) §3 | The owner decided a core, a bridge, an R3 adapter and extension packages; the cut into six is the planner's |
-| Three plans at the section root, two of them not started | This folder | The structure of `AGENTS.md` keeps "the plan of the phase being built" at the root. `Docs/ModelImporter` has the same unconfirmed case |
+| Two plans at the section root, neither started (phases 2 and 3) | This folder | The structure of `AGENTS.md` keeps "the plan of the phase being built" at the root. `Docs/ModelImporter` has the same unconfirmed case. Phase 1's plan moved to `Done/` when it finished |
 | The first three plans were replaced, not moved to `Done/` | This folder | They were never started, so they are no log of work. Git keeps them at `05cffa0`, and [Design](Design.md) §20.2 records what they showed. The plans have new file names; phase numbers 1 to 3 are kept |
 | What a synthesizer voice consumer depends on | [Design](Design.md) §11.4, §20.12 | The owner said of the first design that Sound would depend on Signals by then. With the separation the consumer needs channels and the sound engine only |
 
@@ -48,8 +59,7 @@ The documents were written with these defaults. None is confirmed.
 
 | # | Item | State |
 | --- | --- | --- |
-| 1 | **[Phase 1: The channel core](Phase1-ChannelCore.md).** The table that grows, the life cycle, the hub, listeners, handlers and the stream pool, the sequencer, pointer and collision sources, five scenes. No other Sonosthesia package | Planned on 2026-12-16. The plan to build next; not started |
-| 2 | **[Phase 2: Operations, and the bridge to Control Signals](Phase2-OperationsAndSignalsBridge.md).** *Map*, *Envelope*, *Smooth*, *Admit*, *Merge*, *Split* in the core; `com.sonosthesia.channels.signals` with *Channel Signals*, *Stream Signals* and their nodes; seven scenes | Planned. Starts after Phase 1 |
+| 2 | **[Phase 2: Operations, and the bridge to Control Signals](Phase2-OperationsAndSignalsBridge.md).** *Map*, *Envelope*, *Smooth*, *Admit*, *Merge*, *Split* in the core; `com.sonosthesia.channels.signals` with *Channel Signals*, *Stream Signals* and their nodes; seven scenes | **Next.** Planned, not started; Phase 1, which it stands on, finished on 2026-12-16. Read the Phase 1 log's summary first (what Phase 2 should reconsider), and the P1 items of §4 and §5 |
 | 3 | **[Phase 3: Interaction, XR and the R3 adapter](Phase3-InteractionAndR3.md).** Endpoints, gates, groups, kill zones, touch volumes; hands and controllers; the R3 adapter; seven scenes | Planned. Starts after Phase 2 |
 | 4 | **Phase 4: Notes.** No plan yet; it is written when Phase 3 ends. A package `com.sonosthesia.channels.midi` over `jp.keijiro.rtmidi` with scripted ports for tests; the `note` schema (pitch in MIDI note numbers with fractions, the 0 to 1 values, bend in semitones); MIDI and MPE note sources (the same key twice is two streams; a note-off ends the oldest); MIDI and MPE outputs as listeners (every note that starts, stops; the MPE output gives each stream a member channel and holds 15); the *Arpeggio* operation (a schedule of derived streams per held stream, at times that do not depend on the frame rate, parents kept); the 1.x instrument mappings as chains of *Map*; `Aftertoucher` and the spawn packages; and an account of every runtime type of the 1.x channel and interaction packages and of those built on them, `sculpt` and `visualflow` included, as ported, replaced or left out with the reason. No test opens a real MIDI port | To plan. The notes half of the first design's third plan (`Phase3-ChannelWiresAndNotes.md` §5.5 to §5.11 at `05cffa0`) is a text to start from; its graph nodes are not |
 | 5 | **Phase 5: A graph for channels.** No plan yet. An editor graph of this section's own, in which a wire is a channel and a node an operation, a source or a consumer; drawing it declares what a hub and its operation components hold by hand, and the same operation code runs it. It starts with spikes on what Graph Toolkit allows | To plan, against the operations and consumers that exist by then. Direction in [Design](Design.md) §14 |
@@ -58,6 +68,8 @@ The documents were written with these defaults. None is confirmed.
 
 | Item | Note | From |
 | --- | --- | --- |
+| **Report a schema that does not fit what a component needs** (a field missing, or of another type), on the component and on the hub, as [Design](Design.md) §8 describes | Not built in Phase 1: sources and handlers leave out a field their channel lacks, without a word. Best done before or in Phase 2, since the bridge maps fields to signals by name, and a typo there would be silent | P1 M4 |
+| **A burst larger than the maximum in one frame is dropped before the policy sees it** | The pending list is bounded by the maximum ([Design](Design.md) §5.5). Scene 4 spreads its bursts over frames to avoid it; a long frame in Play Mode, or an operation that fans one stream out, can still drop. Options: let refused begins be decided at issue time, or let the pending list hold more than the maximum | P1 M3, M9 |
 | **The synthesizer's voices as a consumer.** A strand is a voice: a begin with its offset is a note start at a sample frame, a fixed field its pitch, changing fields its per-voice offsets, the end its release | A package that depends on channels and on the sound engine. That dependency between areas is the owner's decision (§2). It needs the per-voice offsets of Sound Phase 4 | Study §5 (S1), §12.2; Design §11.4 |
 | **Notes from an XAS file as a channel.** A source that is a function of the time: the table follows the playhead, so it scrubs where a live channel does not | Needs a rule that gives a note the same strand whether it is reached by playing or by a seek (study spike K5), and a clock to follow. `com.sonosthesia.xas` (the readers) has no dependency on signals, so the package can depend on it and on channels alone | Study §5 (S3), §12.1 |
 | **What Phase 4's account of 1.x leaves unported** | Filled by that phase | §3 item 4 |
@@ -66,6 +78,10 @@ The documents were written with these defaults. None is confirmed.
 
 | Item | Note | From |
 | --- | --- | --- |
+| Setting a row of fields at once | With five fields set per stream, the step with every strand in use costs about 1.5 µs per stream in Debug code ([Design](Design.md) §20.14); each `Set` looks up the stream and the field. Phase 2's operations write every field of every stream each frame. Time the writes apart from the step first | P1 M10 |
+| The cost of a pool's turnover | Every stream replaced in one frame: 2.4 ms at 256 streams with two handlers per object (Debug). Activation of the objects is the likely part and was not timed apart; a pool set not to deactivate would show it | P1 M10 |
+| A contact at rest on a collision source | A body at rest or rolling touches its floor again now and then, with an impulse of about m·g·Δt; with a low minimum impulse, each touch is a new stream. Scene 3 uses 1 N·s. A minimum per mass, or a short time before a parted pair may begin again, may be better | P1 M9 |
+| Numbers in a player build | The numbers of Phase 1 are of Debug code in the Editor. Measure the step and the pool in a Release player | P1 M10 |
 | Operation parameters that vary: an arpeggio whose rate follows the music, a range set by another stream | Constants in Phase 2. A parameter read from a channel fits the core; one read from a signal would come through the bridge | P2 D4 |
 | A library of general stream handlers in the core (transform, material property, light, particle burst) | Phase 1 ships the contract and the scenes' own handlers. Decide after Phase 2, when it is known how much the bridge's graph per stream covers | P1 D10; Design §11.1 |
 | A signal graph that writes a channel | Not in the bridge of Phase 2. The public `TryGetOutput<T>(name)` of a target reads an output by name; whether that is enough without a lookup per frame is to be found out | Design §12.4 |
@@ -80,6 +96,8 @@ The documents were written with these defaults. None is confirmed.
 | Item | Note | From |
 | --- | --- | --- |
 | A log of every update of a field, for a consumer that needs more than one value per frame | Nothing planned needs it | Design §20.11 |
+| `ExamplePulseWriter` (the ten-line example) does not end its pulse on the old channel when its channel changes | It makes a new writer and leaves the old pulse live on the old channel until that channel is reset or the object is destroyed. Kept short on purpose; the sequencer and the sources do end theirs. Say so in the example, or add the two lines | P1 M5 |
+| An `.Editor` assembly for the interaction package (an Inspector for the pointer pad: its rectangle drawn in the Scene view) | Nothing needed one in Phase 1 | P1 M7 |
 | Giving memory back: a table or a pool that shrinks on request | The owner asked that allocated space stay for reuse; a scene change may want it back | Design §4.3 |
 | MIDI output at the event's time within the frame | Needs a scheduler on a thread of its own | Design §19 |
 | MIDI clock, MIDI files, control surfaces | Beyond what a note needs | §3 item 4 |

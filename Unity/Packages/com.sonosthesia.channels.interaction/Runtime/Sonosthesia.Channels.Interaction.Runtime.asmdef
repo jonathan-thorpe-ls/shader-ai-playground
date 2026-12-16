@@ -1,0 +1,16 @@
+{
+    "name": "Sonosthesia.Channels.Interaction.Runtime",
+    "rootNamespace": "Sonosthesia.Channels.Interaction",
+    "references": [
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

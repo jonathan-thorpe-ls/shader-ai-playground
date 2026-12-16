@@ -1,0 +1,14 @@
+{
+    "name": "Sonosthesia.Channels.Runtime",
+    "rootNamespace": "Sonosthesia.Channels",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

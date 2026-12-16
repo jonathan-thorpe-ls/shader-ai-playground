@@ -6,20 +6,24 @@ keyboard, the fingers on a surface, the collisions of a body. It is
 the 2.0 form of the channel and interaction packages of Sonosthesia
 1.x, a library of its own in the repository's Unity project.
 
-**Nothing is built yet.** The section was started on 2026-12-16 with a
-design and three phase plans. The same day the owner changed its
-direction: channels and [Control Signals](../ControlSignals/Overview.md)
+**Phase 1 is built; Phase 2 is next.** The section was started on
+2026-12-16 with a design and three phase plans. The same day the owner
+changed its direction: channels and [Control Signals](../ControlSignals/Overview.md)
 are separate libraries that meet only in an optional bridge package,
-and the documents were rewritten for that.
+and the documents were rewritten for that. Phase 1 was built and
+finished the same day: a channel package of its own with its hub, the
+stream pool, the sequencer, a pointer source and a collision source,
+and five demo scenes, all tested, using no other Sonosthesia package.
+The owner has not yet tried them.
 
 | Document | Read it for |
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
-| [Design](Design.md) | The architecture, the reasons for the decisions, how the 1.x features map |
-| [Demos](Demos.md) | The demo scenes. None exists yet |
+| [Design](Design.md) | The architecture, the reasons for the decisions, how the 1.x features map, the measured costs |
+| [Demos](Demos.md) | The five demo scenes of Phase 1, and how to write and read a channel |
 | [Backlog](Backlog.md) | The phases planned, candidate work after them, and what the owner has still to confirm |
-| [Phase 1](Phase1-ChannelCore.md), [Phase 2](Phase2-OperationsAndSignalsBridge.md), [Phase 3](Phase3-InteractionAndR3.md) | The plans. Phase 1 is the one to build next |
-| [Done](Done/) | The study the section came from. A log, not a description of the current state |
+| [Phase 2](Phase2-OperationsAndSignalsBridge.md), [Phase 3](Phase3-InteractionAndR3.md) | The plans written and not started. Phase 2 is next |
+| [Done](Done/) | The study the section came from, and the plan and log of Phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
 [Control Signals](../ControlSignals/Overview.md) owns static signals,
@@ -131,8 +135,8 @@ flowchart LR
 
 | Phase | Builds | Ports from 1.x | State |
 | --- | --- | --- | --- |
-| [1: The channel core](Phase1-ChannelCore.md) | The table that grows, the life cycle, the hub, handlers and the stream pool. No other Sonosthesia package | The channel itself, the sequencer, pointer and collision sources, one object per stream, limits | Planned on 2026-12-16; next |
-| [2: Operations, and the bridge](Phase2-OperationsAndSignalsBridge.md) | Map, envelope, smooth, admit, merge, split in the core; the bridge to Control Signals in a package of its own | Extractors and processors, the envelopes, links, merge and split; triggers and counts through the bridge | Planned; after Phase 1 |
+| [1: The channel core](Done/Phase1-ChannelCore.md) | The table that grows, the life cycle, the hub, handlers and the stream pool. No other Sonosthesia package | The channel itself, the sequencer, pointer and collision sources, one object per stream, limits | Done on 2026-12-16 (owner checks open) |
+| [2: Operations, and the bridge](Phase2-OperationsAndSignalsBridge.md) | Map, envelope, smooth, admit, merge, split in the core; the bridge to Control Signals in a package of its own | Extractors and processors, the envelopes, links, merge and split; triggers and counts through the bridge | Planned; next |
 | [3: Interaction, XR and R3](Phase3-InteractionAndR3.md) | Endpoints, gates, groups, touch volumes; hands and controllers; the R3 adapter | The interaction and touch packages | Planned; after Phase 2 |
 | 4: Notes | MIDI and MPE in and out, the arpeggio, the instrument mappings, an account of every 1.x type | The MIDI, instrument, arpeggiator and spawn packages | No plan yet |
 | 5: A graph for channels | An editor graph of the section's own, in which a wire is a channel and a node an operation | The configuration assets, as something drawn | No plan yet |

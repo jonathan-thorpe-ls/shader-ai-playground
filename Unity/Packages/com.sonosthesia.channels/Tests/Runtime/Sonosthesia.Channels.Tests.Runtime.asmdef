@@ -1,0 +1,18 @@
+{
+    "name": "Sonosthesia.Channels.Tests.Runtime",
+    "rootNamespace": "Sonosthesia.Channels.Tests",
+    "references": [
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

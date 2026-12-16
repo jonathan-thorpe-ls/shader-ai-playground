@@ -6,29 +6,31 @@ hub that names channels, consumers in code (listeners, stream handlers
 and the stream pool), the first sources and the first demo scenes. It
 uses no other Sonosthesia package.
 
-**Status: planned on 2026-12-16. Nothing is built.** It is the first
-phase of the section and can start at once. This plan replaces
+**Status: planned on 2026-12-16, built and finished the same day**
+(M0 to M11; the summary is at the top of §9; the owner checks of §7
+are open). It was the first
+phase of the section. This plan replaced
 `Phase1-StreamsAsLanes.md`, written earlier the same day and never
 started: the owner separated channels from Control Signals
-([Design](Design.md) §20.2). The earlier text is in git at `05cffa0`.
+([Design](../Design.md) §20.2). The earlier text is in git at `05cffa0`.
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Design.md](Design.md), all of it. Sections 4 to 8, 10.1, 10.4, 11.1,
+- [Design.md](../Design.md), all of it. Sections 4 to 8, 10.1, 10.4, 11.1,
   11.2, 15, 16 and 17 are what this phase builds.
-- [`Unity/AGENTS.md`](../../Unity/AGENTS.md): the command line, how
+- [`Unity/AGENTS.md`](../../../Unity/AGENTS.md): the command line, how
   packages, demo scenes and scene tests are made in this project.
-- The repository's [`AGENTS.md`](../../AGENTS.md), "Documentation
+- The repository's [`AGENTS.md`](../../../AGENTS.md), "Documentation
   structure". Rule 9 of §3 below says what to update and when.
-- [Done/Preliminary.md](Done/Preliminary.md) §3 for the 1.x defects
+- [Done/Preliminary.md](Preliminary.md) §3 for the 1.x defects
   that the tests of this phase are named after. It is a log, not the
   design, and its central idea (strands as lanes) was set aside.
 
 Do not read the Control Signals code for this phase. Nothing here
 calls it.
 
-Where this document and [Design.md](Design.md) disagree, stop and
+Where this document and [Design.md](../Design.md) disagree, stop and
 correct one of them, and record which in the log.
 
 ## Contents
@@ -83,7 +85,7 @@ graph of channels (Phase 5); a consumer for the sound engine; notes
 from an XAS file; recording or scrubbing a channel; a schema authored
 as an asset; a library of general stream handlers.
 
-1.x features this phase ports ([Design](Design.md) §18): `Channel`,
+1.x features this phase ports ([Design](../Design.md) §18): `Channel`,
 `ScriptableChannel`, `ChannelDriver`, `ChannelSequencer`,
 `PointerSource`, `CollideSource`, `ChannelInstantiator` and its stream
 handlers, `InteractionAffordance` and `AffordanceController` (as the
@@ -160,7 +162,7 @@ in the log.
    section's tests, not referenced).
    `GC.GetAllocatedBytesForCurrentThread` returns 0 in this Editor
    whatever is allocated (Reactive Geometry
-   [Design](../ReactiveGeometry/Design.md) §13.1). Each allocation
+   [Design](../../ReactiveGeometry/Design.md) §13.1). Each allocation
    test first shows that its meter sees a deliberate allocation. A
    test of steady state warms up first: growth and pool fills happen
    before the measured frames, and a separate test measures that they
@@ -168,7 +170,7 @@ in the log.
 6. **A number is recorded with its conditions**: the machine, the
    Unity version, windowed or headless, focus, capacity, strands in
    use, the median and the range of at least five runs, the commit.
-7. **The invariants of [Design](Design.md) §16** apply to every
+7. **The invariants of [Design](../Design.md) §16** apply to every
    milestone. A test that passes while one is broken is a defect.
 8. **Tests come with the code.** A milestone is not done while a rule
    it implements has no test. Tests named in §5 after a 1.x defect
@@ -194,7 +196,7 @@ in the log.
 Unity 6000.7.0f1, URP, Windows 11. The Unity CLI is at
 `~/AppData/Local/Unity/bin/unity`, run from `Unity/`. There is no
 `python`; `node` is available. Commands, reload behaviour and the test
-assemblies are in [`Unity/AGENTS.md`](../../Unity/AGENTS.md).
+assemblies are in [`Unity/AGENTS.md`](../../../Unity/AGENTS.md).
 
 ### 4.2 The repository when this plan was written
 
@@ -221,7 +223,7 @@ to call:
 Fixed so that work done at different times fits together. Anything not
 stated is the implementer's choice; record choices that later work
 depends on. Type and method names are proposals: keep them unless the
-code gives a reason, and record a change. [Design.md](Design.md) holds
+code gives a reason, and record a change. [Design.md](../Design.md) holds
 the reasons; this section holds what the milestones need beyond it.
 
 ### 5.1 The package and its separation (M1)
@@ -229,7 +231,10 @@ the reasons; this section holds what the milestones need beyond it.
 - `com.sonosthesia.channels`: `package.json` at 2.0.0 with no
   dependency on a `com.sonosthesia.*` package; assemblies
   `Sonosthesia.Channels.Runtime`, `.Editor`, `.Tests.EditMode`; listed
-  in `testables`.
+  in `testables`. *(Corrected at M5: a fourth assembly,
+  `.Tests.Runtime`, holds the test handlers that the pool's prefabs
+  carry, because a component in an Editor-only assembly cannot be
+  added to a GameObject. Log, M5.)*
 - `ChannelsDependencyTests`: finds every assembly definition under
   `Packages/com.sonosthesia.channels*` and fails if one refers to an
   assembly whose name starts with `Sonosthesia.` and is not a channels
@@ -240,7 +245,7 @@ the reasons; this section holds what the milestones need beyond it.
 
 ### 5.2 The table (M2, M3)
 
-As [Design](Design.md) §4 to §7. Plain C#, in `Runtime/Core`, with no
+As [Design](../Design.md) §4 to §7. Plain C#, in `Runtime/Core`, with no
 `MonoBehaviour` and no read of `UnityEngine.Time`.
 
 - `ChannelFieldType`, `ChannelSchema`, `ChannelField`,
@@ -300,7 +305,7 @@ in `Runtime/Unity`.
 - `EnsureStepped()`: steps every channel of the hub once per frame, in
   Play Mode. `StepManual(time)` for tests. Before a step, the streams
   of a writer whose owner object was destroyed are ended with
-  `SourceLost` ([Design](Design.md) §5.5). The step is written so that
+  `SourceLost` ([Design](../Design.md) §5.5). The step is written so that
   Phase 2 can put operations between channels (Design §9.3): the hub
   steps a list in order, and in this phase the list is the
   declarations.
@@ -308,13 +313,13 @@ in `Runtime/Unity`.
   not parse or that use a reserved name, a second scene default, names
   asked for and not found.
 - The Inspector (UI Toolkit, in the Editor assembly): the declarations,
-  and per channel the live table of [Design](Design.md) §15, refreshed
+  and per channel the live table of [Design](../Design.md) §15, refreshed
   while playing. It is checked by building it from code and reading
   its elements.
 
 ### 5.4 Handlers and the stream pool (M5)
 
-As [Design](Design.md) §11.1, in `Runtime/Unity`.
+As [Design](../Design.md) §11.1, in `Runtime/Unity`.
 
 - `IStreamHandler`.
 - `StreamPool`: the channel name, a prefab, a parent for the
@@ -356,7 +361,7 @@ authored list.
 - `Configure(...)` for builders and tests. It has no reference to
   anything.
 - Not ported from 1.x: pushing a cold observable per element
-  ([study](Done/Preliminary.md) §3.1).
+  ([study](Preliminary.md) §3.1).
 
 ### 5.6 What the scenes need from a handler
 
@@ -390,7 +395,7 @@ In `com.sonosthesia.channels.interaction`.
 - A stream begins when a pointer is pressed on the pad and ends when
   it is released, leaves the pad (an option: end, or keep until
   release), or the source is disabled. Fields of the `pointer` schema
-  ([Design](Design.md) §4.1): `position` is 0 to 1 across the pad,
+  ([Design](../Design.md) §4.1): `position` is 0 to 1 across the pad,
   `world` the hit point, `speed` in pad widths per second.
 - 1.x defects that tests are named after: `StartTime` returned 0
   (defect 8: `age` is right from the first frame); no `OnDisable`
@@ -400,16 +405,19 @@ In `com.sonosthesia.channels.interaction`.
 
 - `CollisionChannelSource`, on a rigid body or a collider: the channel
   name, a minimum impulse, a maximum length (D13).
-- A stream per other collider, keyed by the collider's instance
-  identifier, never by the `Collision` object, which Unity reuses
-  (1.x defect 9). It begins in `OnCollisionEnter`, updates
+- A stream per other collider, keyed by the collider itself (the
+  object reference: `GetInstanceID` is obsolete as an error in Unity
+  6.7; corrected at M8), never by the `Collision` object, which Unity
+  reuses (1.x defect 9). It begins in `OnCollisionEnter`, updates
   `relativeVelocity` and `force` in `OnCollisionStay`, and ends in
   `OnCollisionExit`, at the maximum length, or when either object is
   disabled.
-- `source` and `actor` are instance identifiers in this phase; Phase 3
+- `source` and `actor` are identifiers of objects in this phase
+  (`ChannelObjectIds`: small whole numbers, since an instance
+  identifier may not fit a float exactly; corrected at M7); Phase 3
   replaces them with endpoint identifiers.
 - Issued in the physics step, so the stamps are fixed times
-  ([Design](Design.md) §6). A test with `Physics.Simulate` checks the
+  ([Design](../Design.md) §6). A test with `Physics.Simulate` checks the
   offsets.
 
 ### 5.9 The scenes (M9)
@@ -425,7 +433,7 @@ phase asserts it for all five.
 | `1 Sequencer Lamps` | A sequencer plays a loop of overlapping streams. A stream pool gives each a lamp, placed along a row by `pitch`, lit while the stream lives and faded over a tail of 0.5 s. A text shows the number of live streams | Scene test with a manual clock: a lamp per stream at the place its field says; none lit after the last tail; exact event times |
 | `2 Pointer Pad` | A pad. Each pointer is a stream: a pooled marker at `world`, its size from `speed`, a line from `startWorld` to `world`. A scripted pointer plays three fingers when no one touches it | Scene test with the scripted provider: three markers, the lines start where the fixed field says |
 | `3 Collisions` | Balls fall on a floor. Each collision is a short stream with a tail of 0.4 s: a particle burst at `point`, a flash scaled by `impulse` | Play Mode test: bursts counted equal collisions counted; no stream live after the balls rest |
-| `4 Limits And Growth` | Four channels fed by the same sequencer, which asks for 6 streams at once, then 40. Three have a maximum of 4, one per policy (*Refuse*, *Steal Oldest*, *Steal Lowest*). The fourth starts at 4 strands and may grow to 64. Capacity and counters are on screen | Scene test: the counters and the capacity match values worked out by hand; the fourth refuses nothing |
+| `4 Limits And Growth` | Four channels fed by the same sequence, which asks for 6 streams at once, then 40 (*corrected at M9:* four sequencers with the same steps, one per channel; "at once" is 10 ms apart, since more begins in one frame than the maximum are dropped before the policy, Design §5.5). Three have a maximum of 4, one per policy (*Refuse*, *Steal Oldest*, *Steal Lowest*). The fourth starts at 4 strands and may grow to 64. Capacity and counters are on screen | Scene test: the counters and the capacity match values worked out by hand; the fourth refuses nothing |
 | `5 Listener` | A consumer written in code against `IChannelListener`: a trail per stream, faded over the tail | Scene test: one trail per begin, none left after the tails |
 
 A scene's builder names the folder in one constant
@@ -447,7 +455,7 @@ nothing changed outside rule 1.
 - `unity status`; the git commit; whether the tree holds other
   sections' work; the versions of Unity and of the Input System.
 - Run the test assemblies of
-  [`Unity/AGENTS.md`](../../Unity/AGENTS.md) that are quick and record
+  [`Unity/AGENTS.md`](../../../Unity/AGENTS.md) that are quick and record
   the counts: this phase must not change them. Say which were not run.
 
 **Docs:** `Backlog.md`: the first item names this plan as in progress.
@@ -456,7 +464,7 @@ nothing changed outside rule 1.
 #### M1: the package, kept separate
 
 §5.1. New package folders need a resolve
-([`Unity/AGENTS.md`](../../Unity/AGENTS.md), "New package folders").
+([`Unity/AGENTS.md`](../../../Unity/AGENTS.md), "New package folders").
 
 Checks: the project compiles; `ChannelsDependencyTests` passes and was
 shown to fail on a forbidden reference; core checks.
@@ -600,7 +608,7 @@ deviations, and what Phase 2 should reconsider.
   open, deferred or unverified is added with the source "P1"; the
   owner checks of §7 that are still open;
 - `Overview.md`: the phase table;
-- [`Unity/AGENTS.md`](../../Unity/AGENTS.md): the layout rows and the
+- [`Unity/AGENTS.md`](../../../Unity/AGENTS.md): the layout rows and the
   test assemblies of this section, with their counts.
 
 ## 7. Checks only the owner can make
@@ -650,11 +658,454 @@ milestone that names it.
 
 ## 9. Implementation log
 
-State at hand-over (2026-12-16): nothing is built. This plan,
-[Design.md](Design.md), [Overview.md](Overview.md),
-[Demos.md](Demos.md), [Backlog.md](Backlog.md) and the plans of phases
+### Phase summary (M11, 2026-12-16): finished
+
+**Built**, in one session on 2026-12-16, uncommitted, on commit
+`e446ece`:
+
+- `com.sonosthesia.channels` (core): the schema and its registry, the
+  table of strands that grows, the writer, the life cycle with tails
+  and the three policies, the frame step with listeners, the hub with
+  its clock, scene default, version and problems, the binding that
+  components resolve names through, stream handlers and the stream
+  pool, the sequencer source, the hub's Inspector (UI Toolkit).
+- `com.sonosthesia.channels.interaction`: the pointer source with its
+  provider interface, a scripted provider and an Input System provider
+  (in an assembly of its own, compiled only with the Input System); the
+  collision source.
+- Five demo scenes under `Unity/Assets/Scenes/ControlChannels/Phase1`
+  with their builder, their handlers and scripts
+  (`Sonosthesia.ControlChannels.Demos`), Edit Mode scene tests and
+  Play Mode tests; the measurements of M10 as explicit tests.
+
+**Done when**, with the evidence:
+
+| # | Criterion | Evidence |
+| --- | --- | --- |
+| 1 | A stream gets a pooled object through its handlers, begin to end of tail, in scenes with no Control Signals component | `StreamPoolTests` (11 tests: begin to free, the tail keeps the instance, reuse, late enable, stolen strands, a handler cannot keep its instance). Scenes 1 to 4 use `StreamPool`; `NoComponentOfAnotherSonosthesiaPackage_AndNoProblem` passes for all five scenes and their pooled prefabs |
+| 2 | `ChannelsDependencyTests` passes; no change under `com.sonosthesia.signals*` | 4 tests pass, among them `TheCheckFailsOnAForbiddenReference`. `git diff --stat` on every other `com.sonosthesia.*` package is empty at M11; `git status` shows changes only within rule 1 (and the other sections' work that was there before) |
+| 3 | No stream left live when its source is disabled; every refusal, theft, cut tail and growth counted; six enable orders give the same events | `ControlChannelTests` (36), `ChannelSequencerTests.DisablingEndsTheStreamsWithSourceLost`, `PointerChannelSourceTests.Defect8_DisablingTheSourceEndsItsStreams`, `CollisionChannelSourceTests.DisablingTheSourceEndsTheStream`, `EnableOrderTests` (the six orders of hub, source and pool) |
+| 4 | Growth from initial to maximum without losing a stream; a second run of the same load allocates 0 bytes | `ABeginWithNoFreeStrandGrowsTheTable_StreamsInFlightAreUnchanged`, `GrowthStopsAtTheMaximum`, `ReserveGrowsAhead_AndTheBeginsThatFollowAllocateNothing`, `AnInstanceIsReused_ASecondRunOfTheSameLoadMakesNone_AndAllocatesNothing`; scene 4's fourth channel grows 4 to 64 with nothing refused or dropped. The growth from 16 to 1024 is measured in M10 |
+| 5 | The step's cost follows the strands in use, on record at three capacities | M10: 0.4, 0.5 and 0.6 µs with 8 strands in use at 16, 256 and 1024 ([Design](../Design.md) §20.14) |
+| 6 | Five scenes built by their builders pass their scene tests | `Sonosthesia.ControlChannels.SceneTests` 15 passed; `Sonosthesia.ControlChannels.PlayModeTests` 7 passed |
+
+**Owner checks (§7): all open.** None was made; each is in
+[Backlog](../Backlog.md) §1: D1 to D15 (M0), the hub's Inspector while a
+scene plays (M4), the two ten-line examples (M5), `2 Pointer Pad` with
+a mouse and with several fingers, `3 Collisions`, `4 Limits And
+Growth` (M9), and the core against the 1.x set-up (M11). For the
+last: a 1.x scene with a channel needed a `ScriptableChannel` asset, a
+driver, a source and a `ChannelInstantiator` with one handler
+subclass per payload type; here it is a hub row, a source and a
+`StreamPool` whose prefab carries the handlers, with no asset. What is
+still missing before Phase 2: operations, the bridge, a schema check
+of what a component needs, and a way to set a row of fields at once.
+
+**Deviations** (each in its milestone below): a `.Tests.Runtime`
+assembly (M5); `ChannelObjectIds` in place of instance identifiers
+(M7); a pressed pointer sliding onto the pad begins a stream, and
+leaving the pad ends with `Gated` (M7); contacts keyed by the collider
+reference (M8); a minimum impulse of 1 N·s in scene 3, and the
+collision test waits for the balls to sleep (M9); the bursts of scene
+4 spread over frames, played by four sequencers (M9); `StreamPlacement`
+and `StreamGlow` built at M9, not M5 (M5); the check of a schema
+against what a component needs is not built (M4); no `.Editor`
+assembly in the interaction package (M7).
+
+**What Phase 2 should reconsider:**
+
+- The pending list bounded by the maximum drops a burst larger than
+  the maximum before the policy sees it ([Design](../Design.md) §5.5).
+  An operation that fans one stream out to many may hit it.
+- `Set` costs about 1.5 µs per stream with five fields; operations
+  write every field of every stream each frame.
+- A pool's turnover (every stream replaced in one frame) costs 2.4 ms
+  at 256 streams in Debug code; most likely the activation of the
+  objects.
+- Report a schema that does not fit (Design §8), before the bridge
+  maps fields to signals by name.
+
+State at hand-over (2026-12-16), before the build: nothing is built. This plan,
+[Design.md](../Design.md), [Overview.md](../Overview.md),
+[Demos.md](../Demos.md), [Backlog.md](../Backlog.md) and the plans of phases
 2 and 3 were rewritten on that day, after the owner separated channels
 from Control Signals and answered four questions (§2.1: a bridge, the
 core first, growth, channels declared statically). The defaults of
 §2.2 are not confirmed. No Editor was opened and no code was run for
 this plan.
+
+### M0: start of phase (2026-12-16) Done
+
+Built: nothing.
+
+Verified by machine: `unity status` showed no Editor; this session
+opened one (pid 68816, port 7800, windowed) and is the only one used.
+Git: `dev` at `e446ece` (two commits after the plan was written:
+`3cd0c12`, `e446ece`), with other sections' uncommitted work in the
+tree (`Docs/ReactiveGeometry/Backlog.md`, `Overview.md`,
+`Phase8-Contact.md`, one line of `Unity/AGENTS.md`), left alone.
+Unity 6000.7.0f1; Input System 6.7.0, whose
+`Unity.InputSystem.TestFramework` is in the project. Baseline, Edit
+Mode: `Sonosthesia.Signals.Tests.EditMode` 141 passed,
+`Sonosthesia.Xas.Tests.EditMode` 45, `Sonosthesia.ProcGeo.Signals.Tests.EditMode`
+6, `Sonosthesia.ModelImporter.Tests.EditMode` 87,
+`Sonosthesia.Sound.Midi.Tests` 21, `Sonosthesia.Sound.UI.Tests` 83.
+Not run (slow, need the demo track, or Play Mode): `Sonosthesia.Sound.Tests`,
+`Sonosthesia.Sound.PlayTests`, the signals spikes, Timeline, XAS and
+Slots assemblies, `Sonosthesia.ControlSignals.SceneTests`, every Play
+Mode suite, `Sonosthesia.ProcGeo.Tests.EditMode`.
+
+Captures: none.
+
+Docs: `Backlog.md` §3 item 1 (in progress); `Overview.md` (status
+paragraph, the phase table).
+
+Owner checks open: D1 to D15 (§2.2), added to `Backlog.md` §1.
+
+Deviations: none.
+
+Notes for the next milestone: a new package folder needs
+`PackageManager.Client.Resolve()` before a recompile sees it.
+
+### M1: the package, kept separate (2026-12-16) Done
+
+Built: `Unity/Packages/com.sonosthesia.channels` (`package.json` 2.0.0,
+no dependency; `Sonosthesia.Channels.Runtime`, `.Editor`,
+`.Tests.EditMode`); listed in `testables`. `ChannelsDependencyTests`:
+reads every assembly definition and `package.json` under
+`Packages/com.sonosthesia.channels*` and the references of the
+compiled channels assemblies; fails on any `Sonosthesia.*` assembly or
+`com.sonosthesia.*` package that is not a channels one, with the
+exception for `com.sonosthesia.channels.signals` named in the test.
+
+Verified by machine: the project compiles; 4 tests pass, among them
+`TheCheckFailsOnAForbiddenReference`, which gives the check a
+definition that refers to `Sonosthesia.Signals.Runtime` and sees it
+fail.
+
+Captures: none. Docs: `Design.md` §3. Owner checks open: none new.
+Deviations: the test also reads `package.json` and the compiled
+references (more than §5.1 asked). Notes for the next milestone: none.
+
+### M2: schema, table, growth, admission (2026-12-16) Done
+
+Built: `Runtime/Core`: `ChannelFieldType`, `ChannelField`,
+`ChannelFieldHandle`, `ChannelFieldMode`, `ChannelSchema`
+(`TryExtend`, `Extend`), `ChannelSchemas` (`empty`, `pointer`,
+`collision`), `ChannelTypes` (`StreamId`, `StrandState`,
+`StrandPhase`, `StreamEndReason`, `StrandEvent`, `ChannelCounters`,
+`ChannelSettings`, `ManualChannelClock`), `ControlChannel`,
+`ChannelWriter`, `StreamView`.
+
+Verified by machine: `ChannelSchemaTests` (reserved, invalid and
+duplicate names, an unknown type, the text of added fields and its
+errors, the registry and a clash, channel names) and the admission
+and growth rows of §5.2 in `ControlChannelTests`; the meter of rule 5
+(`ChannelsProbe`: `MeterSeesADeliberateAllocation`,
+`MeterSeesNothingWithoutAllocation`), copied from the technique of
+`PerformanceProbe`, not referenced.
+
+Captures: none. Docs: `Design.md` §4, §5. Owner checks open: none new.
+
+Deviations: an `empty` schema, so that a hub row can declare a channel
+with only the fields it adds (the scenes use it).
+
+Notes for the next milestone: counters are `long`.
+
+### M3: the step (2026-12-16) Done
+
+Built: the step in `ControlChannel` (time order, offsets, tails,
+`ExtendTail`, listeners and their order, `EndAll`, `Clear`, the end of
+the streams of gone owners), `IChannelListener`.
+
+Verified by machine: every row of §5.2 in `ControlChannelTests` (36
+tests in all), among them the tests named after 1.x defects
+(`EndAllLeavesNoLiveStreamOfThatWriter_Defects8And13`,
+`TheSameIdentifierIsNeverIssuedTwice_Defect5`,
+`AnEndForALiveStreamAlwaysApplies_EvenWithThePendingListFull_NotesThatStick`,
+`AReaderAddedAfterABeginFindsTheStreamInActiveStrands_StreamsInFlightNotReplayed`),
+30 and 120 frames per second giving the same event times, and 0 bytes
+for a step with no command and for a step with begins, sets and ends
+after warm-up.
+
+Captures: none. Docs: `Design.md` §5.4, §5.5, §6, §7.
+
+Owner checks open: none new.
+
+Deviations: none. Found: the pending list is bounded by the maximum,
+so a burst larger than the maximum within one frame is dropped (counted
+as `dropped`) before admission, and the policy never sees it. That is
+what Design §5.5 said; its consequence is now written there.
+
+Notes for the next milestone: commands a listener issues during a step
+wait for the next step.
+
+### M4: the hub (2026-12-16) Done
+
+Built: `Runtime/Unity`: `ControlChannelHub` (`[ExecuteAlways]`,
+`[DefaultExecutionOrder(900)]`; rows, clock, scene default,
+`TryFind`, `Version`, `EnsureStepped`, `StepManual`, `Problems`,
+`Configure` for builders), `ChannelDeclaration`, `ChannelBinding`
+(resolves again when the version changes), `ChannelObjectIds`.
+`Editor/ControlChannelHubEditor` (UI Toolkit).
+
+Verified by machine: `ChannelHubTests` (16): nested hubs, a prefab
+instantiated twice, the scene default, a disabled hub or an inactive
+object, each problem once, a second scene default, a name not found
+reported on the component, a changed row ending its streams with
+`Reset` while the others go on, the version, a row with added fields,
+the manual clock, a gone owner's streams ended before the step, and
+the Inspector built from code (`Editor.CreateEditor` then
+`CreateInspectorGUI`) showing one row per strand in use, the capacity,
+the counters, and the problems.
+
+Captures: none (rule 12: the Inspector was built from code).
+
+Docs: `Design.md` §8, §15.
+
+Owner checks open: the Inspector while a scene plays; one row per
+channel; the defaults 16 and 1024. Added to `Backlog.md` §1.
+
+Deviations: Design §8's report of a schema that does not fit what a
+component needs is not built: sources and handlers leave out a field
+their channel lacks, without a report. Design §8 marks it **Not
+built**; it is in `Backlog.md`.
+
+Notes for the next milestone: Edit Mode tests drive the hub with
+`ClockMode = Manual` and `StepManual`; `EnsureStepped` only runs in
+Play Mode.
+
+### M5: handlers and the stream pool (2026-12-16) Done
+
+Built: `IStreamHandler`, `StreamPool` (prefab, parent, prewarm,
+deactivate when free; activates the instance before `OnStreamBegin`;
+free instances first in, first out; takes up streams in flight; logs a
+handler that throws). `Tests/Runtime` (`Sonosthesia.Channels.Tests.Runtime`):
+`RecordingStreamHandler`, `StubbornHandler`.
+
+Verified by machine: `StreamPoolTests` (11), as in the summary's
+criterion 1, among them `AHandlerCannotKeepItsInstance` and the reuse
+test at 0 bytes; `EnableOrderTests.EnabledInAnyOrder_TheSameCallsAfterTwoFrames`
+over the six orders of hub, sequencer and pool.
+
+Captures: none. Docs: `Design.md` §11.1, §11.2; `Demos.md` §2.
+
+Owner checks open: the two ten-line examples. Added to `Backlog.md` §1.
+
+Deviations: a `.Tests.Runtime` assembly, since a component in an
+Editor-only assembly cannot be added to a GameObject (§5.1 corrected).
+`StreamPlacement` and `StreamGlow` were not built here: the checks used
+the test handlers, and the two came at M9 with the other scene
+handlers in the Demos assembly.
+
+**Hand-over note (checkpoint, D15).** The core works on its own. To
+write a channel: declare a row on a hub (name, schema, added fields),
+then in a component `binding.Refresh(this, name)`, `CreateWriter(this)`,
+`GetHandle(field)`, and `Begin`, `Set`, `End`, `EndAll` in
+`OnDisable`. To read it: put `IStreamHandler` components on a prefab
+and a `StreamPool` naming the channel. The two examples of ten lines
+are in `Demos.md` §2 and in `Unity/Assets/Scenes/ControlChannels/Demos`
+(`ExamplePulseWriter`, `ExampleLevelHandler`); a scene test runs them.
+The work went on.
+
+Notes for the next milestone: NUnit reuses one instance of a test
+class for all its tests: clear list fields in `SetUp`.
+
+### M6: the sequencer (2026-12-16) Done
+
+Built: `ChannelSequencer` (steps of start, length and a row of floats;
+loop; play on enable; `Configure`, `Play`, `Stop`, `Tick`; streams on
+an old channel end with `SourceLost` when the channel changes).
+
+Verified by machine: `ChannelSequencerTests` (6): event times equal to
+the authored times at 30 and 120 frames per second (to 10⁻⁶ s), the
+row in schema order, a loop, disabling ends with `SourceLost`, a
+missing channel reported, a steady loop at 0 bytes.
+
+Captures: none. Docs: `Design.md` §10.4. Owner checks open: none new.
+Deviations: none. Notes for the next milestone: none.
+
+### M7: the pointer source (2026-12-16) Done
+
+Built: `com.sonosthesia.channels.interaction` (2.0.0; depends on
+`com.sonosthesia.channels` and the physics module; in `testables`).
+`Sonosthesia.Channels.Interaction.Runtime`: `PointerSample`,
+`IPointerProvider`, `ScriptedPointerProvider` (strokes in viewport
+coordinates or pixels, a loop, and an optional live provider that
+takes over while pressed, the script coming back after 2 s idle),
+`PointerChannelSource` (collider or screen-rectangle pad, leave mode,
+up to 32 pointers). `Sonosthesia.Channels.Interaction.Pointer`
+(compiled only when `com.unity.inputsystem` is present, through a
+version define): `InputSystemPointerProvider` (mouse 1, pen 2 with
+pressure, fingers 16 + touch number).
+
+Verified by machine: `PointerChannelSourceTests` (12) with the
+scripted provider: one stream per pointer; the fixed fields hold the
+start while `position` and `world` follow; leaving the pad under each
+option; a screen-rectangle pad; `Defect8_DisablingTheSourceEndsItsStreams`;
+`Defect8_AgeIsRightFromTheFirstFrame`; three pointers on a channel of
+two strands under *Refuse*, *Steal Oldest* and *Steal Lowest*; a
+looping script; a problem without a pad. `InputSystemPointerProviderTests`
+(5) **ran** with the Input System's `InputTestFixture`: the mouse, the
+pen's pressure, two fingers, the devices left out, and the mouse on a
+screen pad while the script waits.
+
+Captures: none. Docs: `Design.md` §3, §4.1, §10.4. Owner checks open:
+none new.
+
+Deviations: `source` holds `ChannelObjectIds.Of(this)`, not an
+instance identifier, which may not fit a float exactly (§5.8
+corrected). Leaving the pad ends with `Gated`. A pointer pressed off
+the pad that slides onto it begins a stream (the plan did not say);
+whether that is wanted is in `Backlog.md`. The interaction package has
+no `.Editor` assembly: nothing needed one.
+
+Notes for the next milestone: `Object.GetInstanceID()` is an error in
+Unity 6.7; key by the object.
+
+### M8: the collision source (2026-12-16) Done
+
+Built: `CollisionChannelSource` (minimum impulse, maximum length 2 s;
+contacts keyed by the other collider; fixed fields at the first
+contact; `relativeVelocity` and `force` in `OnCollisionStay`; ends at
+parting, at the maximum length at its exact time, and when either
+object is disabled; `Tick` from `FixedUpdate`).
+
+Verified by machine, in Play Mode (`Sonosthesia.Channels.Interaction.Tests.PlayMode`,
+`Physics.simulationMode` Script, `reuseCollisionCallbacks` on, hub on
+a manual clock, two substeps of 0.02 s per frame): 7 tests pass:
+`OneStreamPerPair_TwoSimultaneousContactsStayTwoStreams`,
+`OffsetsEqualThePhysicsStepTimes`, `EndsWhenTheBodiesPart`,
+`EndsAtTheMaximumLength_AndDoesNotBeginAgainWhileTouching`,
+`DisablingTheSourceEndsTheStream`,
+`DisablingTheOtherObjectEndsTheStream` (`SourceLost`),
+`AContactBelowTheMinimumImpulseBeginsNoStream`.
+
+Captures: none. Docs: `Design.md` §10.4. Owner checks open: none new.
+
+Deviations: contacts keyed by the `Collider` reference (§5.8
+corrected).
+
+Notes for the next milestone: Play Mode test assemblies need
+`includePlatforms: []`; an Editor-only one is run as Edit Mode and its
+`[UnityTest]`s do not run in Play Mode.
+
+### M9: the scenes (2026-12-16) Done
+
+Built: `Unity/Assets/Scenes/ControlChannels/Demos`
+(`Sonosthesia.ControlChannels.Demos`): `StreamPlacement`, `StreamGlow`,
+`StreamScale`, `StreamLine`, `StreamBurst`, `StreamTrails` (the
+listener of scene 5), `BallDropper`, `ChannelStatusOverlay`,
+`ExamplePulseWriter`, `ExampleLevelHandler`.
+`Unity/Assets/Editor/ControlChannels` (`Sonosthesia.ControlChannels.Editor`):
+`ControlChannelsDemoUtility` (`SceneRoot`), `ControlChannelsPhase1Builder`
+(menu **Sonosthesia > Control Channels > Phase 1**). The five scenes
+in `Phase1/`, with `Materials/` and `Prefabs/`.
+`Unity/Assets/Tests/ControlChannels/EditMode`
+(`Sonosthesia.ControlChannels.SceneTests`) and `PlayMode`
+(`Sonosthesia.ControlChannels.PlayModeTests`).
+
+Verified by machine: scene tests 15 passed (one per scene as in §5.9,
+no foreign component and no problem in each of the five, 0 bytes over
+1000 frames for scenes 1, 2, 4 and 5, the ten-line examples). Play
+Mode 7 passed: each scene ten seconds (597 to 600 frames) with no
+warning or error and no problem; scene 3 with its balls let fall once: 12 balls, 41
+collisions, 41 bursts, no stream live after the balls sleep; scene 3
+at 0 bytes over 1000 physics steps (80 collisions). Ten seconds of
+scene 4 (two loops) gave twice the hand-worked counts, nothing dropped.
+
+Captures (`Unity/Temp/ControlChannelsScenes`, each opened): 1, the
+rail with pitch labels 48 to 72, one lamp lit orange at 55, one dark
+at 67; 2, the pad with three cyan markers of different brightness,
+each with a line back to its start; 3, grey balls on the floor, one in
+the air, a small yellow flash; 4, four labelled rows, *Refuse*,
+*Steal Oldest* and *Steal Lowest* each with four lamps at different
+levels, *Grow* with forty small blue lamps; 5, five coloured arcs
+around the centre, fading.
+
+Docs: `Demos.md` (all of it).
+
+Owner checks open: `2 Pointer Pad` with a mouse and several fingers;
+`3 Collisions`; `4 Limits And Growth`. Added to `Backlog.md` §1.
+
+Deviations:
+- Scene 3: with a minimum impulse of 0.2, a ball at rest left two
+  streams live after the balls rested (the ball touches the floor
+  again now and then, about m·g·Δt per touch). The scene's minimum is
+  1 N·s, and the test waits until every body sleeps, then the maximum
+  length and 0.6 s. Recorded in Design §10.4.
+- Scene 4: four sequencers with the same steps (a sequencer writes one
+  channel); the bursts spread 10 ms apart, since a burst larger than
+  the maximum in one frame is dropped before the policy (§5.9
+  corrected).
+- `BallDropper.Finished` was true before `Start`; fixed.
+- The builders add an `InputSystemPointerProvider` to scene 2, so the
+  Demos and Editor assemblies refer to `.Pointer`.
+
+**Hand-over note (checkpoint, D15).** Open
+`Unity/Assets/Scenes/ControlChannels/Phase1/2 Pointer Pad.unity`, press
+Play, wait 2 s for the three scripted fingers, then press and drag on
+the pad with the mouse: a marker follows, its line starts where you
+pressed, and the script stops while you press. On a touch screen,
+put down several fingers. Then `3 Collisions` (do the bursts match
+the bounces) and `4 Limits And Growth` (watch the counters in the
+corner and the hub's Inspector). Rebuild any scene with
+**Sonosthesia > Control Channels > Phase 1 > Create All**. The work
+went on.
+
+Notes for the next milestone: a builder leaves its last scene open,
+and the Edit Mode scene tests skip a scene open in the Editor: open a
+new scene first.
+
+### M10: the numbers (2026-12-16) Done
+
+Built: `ChannelsPerformanceTests` (explicit, category
+`ChannelsPerformance`, reports in `Unity/Temp/ChannelsPerformance`).
+
+Verified by machine: 6 passed. Conditions: 11th Gen Intel Core
+i7-11800H, Unity 6000.7.0f1, windowed Editor with focus, Debug code,
+commit `e446ece` plus this phase uncommitted; medians of 7 runs
+(growth: 5). The numbers, with ranges in the reports, are in
+`Design.md` §20.14: the step with 8 strands in use 0.4 / 0.5 / 0.6 µs
+at 16 / 256 / 1024; every strand in use with five sets 0.022 / 0.40 /
+1.55 ms; each doubling of growth from 0.007 ms and 15 KB (16 to 32) to
+0.044 ms and 471 KB (512 to 1024); a pool with two handlers 2.8 / 25 /
+97 µs steady and 0.037 / 0.39 / 2.4 ms for a full turnover at 8 / 64 /
+256 streams; 0 bytes everywhere, and 0 bytes for each scene's scripts
+over 1000 frames (M9).
+
+Captures: none. Docs: `Design.md` §20.14, §17, §19. Owner checks open:
+none new.
+
+Deviations: the zero-allocation checks of the scenes are in the scene
+tests of M9, not explicit.
+
+Notes for the next milestone: the scenes' status text is not in the
+allocation check; it rebuilds only when a number changes.
+
+### M11: phase report and close-out (2026-12-16) Done
+
+Built: nothing.
+
+Verified by machine: `Sonosthesia.Channels.Tests.EditMode` 106 passed,
+`Sonosthesia.Channels.Interaction.Tests.EditMode` 17,
+`Sonosthesia.ControlChannels.SceneTests` 15 (rerun at M11);
+`Sonosthesia.Channels.Interaction.Tests.PlayMode` 7 and
+`Sonosthesia.ControlChannels.PlayModeTests` 7 (M8, M9). The M0
+baseline again: 141, 45, 6, 87, 21, 83 passed, unchanged. `git diff`
+shows no change under any other `com.sonosthesia.*` package; the
+manifest gains only the two `testables` lines, and Unity added the two
+packages to `packages-lock.json`. A clean rebuild shows no warning in
+this section's files.
+
+Captures: none.
+
+Docs: the summary at the top of §9; this plan moved to `Done/`;
+`Design.md` read through (no **Not built (Phase 1)** left); `Demos.md`;
+`Backlog.md` (§1 owner checks, Phase 2 as the next item, what P1 left
+open); `Overview.md`; `Unity/AGENTS.md` (this section's rows only);
+the repository's `AGENTS.md` (the lines about Control Channels).
+
+Owner checks open: all of §7 (see the summary).
+
+Deviations: none.

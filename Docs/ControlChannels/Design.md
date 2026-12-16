@@ -4,19 +4,22 @@ The architecture of Control Channels: what a channel is, how streams
 live and end, how channels are shaped and consumed, where they meet
 Control Signals, and why it is built this way.
 
-**Status: rewritten on 2026-12-16, the day the section started.
-Nothing is built.** The first design of that day made each strand a
-lane of the Control Signals graph. The owner replaced it the same day:
-channels and signals are separate, and meet only in a bridge package
-(§20.2). Every section describes the design that the phase plans
-build. A section marked **Not built (Phase N)** is built by that
-phase; a milestone that builds part of it removes the mark from that
-part and corrects the text against the code. Type and member names are
+**Status: rewritten on 2026-12-16, the day the section started; Phase
+1 built the same day.** The first design of that day made each strand
+a lane of the Control Signals graph. The owner replaced it the same
+day: channels and signals are separate, and meet only in a bridge
+package (§20.2). Every section describes the design that the phase
+plans build. What Phase 1 built (the core package and the interaction
+package's pointer and collision sources: §3 to §8, the Phase 1 rows of
+§10.4, §11.1, §11.2, §15, §17, the costs of §20.14) describes the code as it is. A section marked
+**Not built (Phase N)** is built by that phase; a milestone that builds
+part of it removes the mark from that part and corrects the text
+against the code. Type and member names in those sections are
 proposals until then.
 
 Related documents: [Overview](Overview.md), [Demos](Demos.md),
 [Backlog](Backlog.md), the plans
-[Phase 1](Phase1-ChannelCore.md),
+[Phase 1](Done/Phase1-ChannelCore.md),
 [Phase 2](Phase2-OperationsAndSignalsBridge.md) and
 [Phase 3](Phase3-InteractionAndR3.md), and the study this design came
 from, [Done/Preliminary.md](Done/Preliminary.md) (a log: its review of
@@ -140,11 +143,13 @@ own channels are always written "MIDI channel".
 
 ## 3. Packages and assemblies
 
-**Not built.** The owner decided on 2026-12-16 that the core is a
-package of its own with no dependency on Control Signals, that the two
-meet in a bridge package, that R3 is an optional adapter, and that
-interaction for touch, pointer, XR and others goes in extension
-packages (§20.2, §20.4).
+The owner decided on 2026-12-16 that the core is a package of its own
+with no dependency on Control Signals, that the two meet in a bridge
+package, that R3 is an optional adapter, and that interaction for
+touch, pointer, XR and others goes in extension packages (§20.2,
+§20.4). **Phase 1 built** `com.sonosthesia.channels` and the Phase 1
+part of `com.sonosthesia.channels.interaction`; the other four
+packages are **Not built**.
 
 ```mermaid
 flowchart TB
@@ -173,8 +178,8 @@ flowchart TB
 
 | Package | Assemblies | Contents | Phase |
 | --- | --- | --- | --- |
-| `com.sonosthesia.channels` | `Sonosthesia.Channels.Runtime`, `.Editor`, `.Tests.EditMode` | Schema, table, writer, life cycle, hub, listeners, stream handlers and the stream pool, the sequencer source, Inspectors (Phase 1); operations (Phase 2) | 1, 2 |
-| `com.sonosthesia.channels.interaction` | `Sonosthesia.Channels.Interaction.Runtime` (physics), `.Pointer` (its own assembly, the only one that needs the Input System), `.Editor`, tests | Pointer and collision sources (Phase 1); endpoints, layers, gates, groups, touch volumes (Phase 3) | 1, 3 |
+| `com.sonosthesia.channels` | `Sonosthesia.Channels.Runtime` (`Runtime/Core`: the table, with no Unity component; `Runtime/Unity`: hub, binding, pool, sequencer), `.Editor` (the hub's Inspector), `.Tests.EditMode`, `.Tests.Runtime` (handlers that the tests put on pooled objects: a component must live in a runtime assembly to be added) | Schema, table, writer, life cycle, hub, listeners, stream handlers and the stream pool, the sequencer source, the hub's Inspector (Phase 1); operations (Phase 2) | 1, 2 |
+| `com.sonosthesia.channels.interaction` | `Sonosthesia.Channels.Interaction.Runtime` (the pointer source, the scripted provider, the collision source), `.Pointer` (the Input System provider; its own assembly, the only one that names the Input System, compiled only when that package is present), `.Tests.EditMode` (with the Input System's test fixture), `.Tests.PlayMode` (physics). No `.Editor` yet: nothing needed one | Pointer and collision sources (Phase 1); endpoints, layers, gates, groups, touch volumes (Phase 3) | 1, 3 |
 | `com.sonosthesia.channels.signals` | `Sonosthesia.Channels.Signals.Runtime`, `.Editor`, tests | The bridge: *Channel Signals*, *Stream Signals*, and their nodes for the Control Signals graph | 2 |
 | `com.sonosthesia.channels.r3` | `Sonosthesia.Channels.R3`, tests | A channel as `Observable<ChannelStream>` and a writer fed by observables | 3 |
 | `com.sonosthesia.channels.xr` | `Sonosthesia.Channels.XR`, tests | Hands and controllers as touch actors; hand fields; a hand-shape gate | 3 |
@@ -190,8 +195,10 @@ Rules:
 - **`com.sonosthesia.channels.signals` is the only package that
   depends on both channels and signals.** A test in the core
   (`ChannelsDependencyTests`, after `ProcGeoDependencyTests`) reads the
-  assembly definitions and fails if any other channels assembly refers
-  to a `Sonosthesia.Signals` assembly.
+  assembly definitions, the `package.json` files and the compiled
+  assemblies, and fails if any channels assembly or package other than
+  the bridge refers to another Sonosthesia assembly or package (a
+  first case shows that the check fails on a forbidden reference).
 - **Nothing in `com.sonosthesia.signals*` is changed for this
   section**, in any phase. The bridge uses that library's public API
   as it finds it. What the bridge would need and does not find is
@@ -205,15 +212,17 @@ Rules:
 
 ## 4. The data model
 
-**Not built (Phase 1).**
+Built in Phase 1 (`Runtime/Core`), except the `touch` and `note`
+schemas.
 
 ```mermaid
 classDiagram
     direction LR
     class ControlChannelHub {
         <<MonoBehaviour>>
-        +TryFind(from, name, out channel) bool
+        +TryFind(from, name, out channel, out hub) bool
         +EnsureStepped()
+        +StepManual(time)
         +Problems
     }
     class ControlChannel {
@@ -234,9 +243,10 @@ classDiagram
     }
     class ChannelSchema {
         +Name
-        +FieldCount int
+        +Fields ReadOnlySpan~ChannelField~
         +Width int
         +GetHandle(name) ChannelFieldHandle
+        +TryExtend(schema, text, out extended, out error) bool
     }
     class ChannelField {
         <<struct>>
@@ -312,6 +322,7 @@ A schema is made once, in code, and registered by name
 
 | Schema | Fixed | Changing | Final | Phase |
 | --- | --- | --- | --- | --- |
+| `empty` | | | | 1. No field: a hub row adds what it needs (`pitch:fixed, level`). The scenes of Phase 1 declare their sequenced channels this way |
 | `pointer` | `source`, `pointer` (Id), `startPosition` (Vector2), `startWorld` (Vector3) | `position` (Vector2), `world` (Vector3), `speed`, `pressure` | | 1 |
 | `collision` | `source`, `actor` (Id), `point` (Vector3), `normal` (Vector3), `impulse`, `speed` | `relativeVelocity` (Vector3), `force` | | 1 |
 | `touch` | `source`, `actor` (Id), `startPosition` (Vector3) | `position`, `velocity` (Vector3), `speed`, `distance`, `twist`, `pinch`, `curl`, `grip` | | 3 |
@@ -330,9 +341,13 @@ them by these names. A field may not use them, nor `begin`, `end`,
 channel's events and counters wherever a channel is read by name. A
 channel name holds letters, digits, `_` and `-`, and no dot.
 
-Fields that name scene objects (`source`, `actor`, `pointer`) hold
-identifiers. A registry turns an identifier into an object for the
-consumers that need one (§10.2).
+Fields that name scene objects (`source`, `actor`) hold identifiers.
+In Phase 1 they come from `ChannelObjectIds`, which gives an object a
+small whole number at its first use and turns the number back into
+the object for a consumer that needs it. An instance identifier is not
+used: it can be larger than a float holds exactly. Phase 3's endpoints
+replace these identifiers for `source` and `actor` (§10.2). `pointer`
+is the provider's own number for the pointer.
 
 ### 4.2 The table
 
@@ -379,7 +394,8 @@ allocated, and has a high maximum (§20.3).
 
 ## 5. The life cycle
 
-**Not built (Phase 1).**
+Built in Phase 1 (`ControlChannel`). `Gated` and `Killed` are not
+used by any Phase 1 source except the pointer pad (§10.4).
 
 ```mermaid
 stateDiagram-v2
@@ -450,18 +466,37 @@ release.
 ### 5.5 No stuck stream
 
 - The pending list grows with the table and is bounded by the
-  channel's maximum. A begin that does not fit is dropped and counted,
-  and its identifier never becomes live. An end needs no room in that
-  list: there is one place for it per strand and per pending begin.
+  channel's maximum. A begin that does not fit is dropped and counted
+  (`dropped`), and its identifier never becomes live. An end needs no
+  room in that list: there is one place for it per strand and per
+  pending begin. **A consequence found in Phase 1:** more begins in one
+  frame than the maximum are dropped before admission, so the policy
+  never sees them. On a channel with a maximum of 4, six begins in one
+  frame give two drops, not two refusals or two steals. Scene
+  `4 Limits And Growth` spreads its bursts over several frames for that
+  reason (6 begins within 50 ms, 40 within 400 ms; at 60 frames per
+  second no frame holds more than two), and its scene test checks that
+  nothing is dropped. A long frame in Play Mode can still drop.
 - A source ends its streams when it is disabled (`EndAll` with
-  `SourceLost`). A writer that is dropped without doing so is found by
-  the channel when its owner is destroyed.
+  `SourceLost`). A writer whose owner is destroyed without doing so
+  is found by the hub before each step
+  (`ControlChannel.EndStreamsOfGoneOwners`), and its streams end with
+  `SourceLost`.
 - Clearing a channel or disabling its hub ends every stream with
   `Reset`.
 
 ## 6. Time and the frame step
 
-**Not built (Phase 1; operations in Phase 2).**
+Built in Phase 1, except the operations of the diagram (**Not built**,
+Phase 2). The step's order within a channel, as built: growth first
+(the capacity the frame needs is worked out from the strands in use,
+the tails that expire and the pending begins, so `OnCapacityChanged`
+comes before anything else), then the strands whose tail is over are
+freed, the written values are copied (changing fields always, final
+fields when a stream is released), and the begins and ends are
+applied in time order with the listeners called as each applies. An
+end with no tail frees its strand right after `OnEnd`, which may still
+call `ExtendTail`. `OnStepped` comes last.
 
 ```mermaid
 sequenceDiagram
@@ -495,9 +530,11 @@ sequenceDiagram
   operation followed by the channels it writes, in dependency order
   (§9.3). A reader that comes first makes the step happen
   (`EnsureStepped`); the step never runs twice in a frame.
-- **The clock** is the hub's: game time by default, unscaled time as an
-  option, and a manual time for tests. Table code never reads
-  `UnityEngine.Time`.
+- **The clock** is the hub's (`ChannelClockMode`): game time by
+  default, unscaled time as an option (inside a physics step, the
+  unscaled time of that step), and a manual time for tests
+  (`ManualTime`, `StepManual`). A hub on a manual clock never steps by
+  itself. Table code never reads `UnityEngine.Time`.
 - **Live channels do not scrub** (owner, 2026-12-16). A channel does
   not follow a Timeline.
 - **Edit Mode.** Channels are declared and their names resolve, so
@@ -508,13 +545,18 @@ sequenceDiagram
 
 ## 7. Writing and reading in code
 
-**Not built (Phase 1).**
+Built in Phase 1. [Demos](Demos.md) §2 has a ten-line writer and a
+ten-line handler that compile and are tested.
 
 ```csharp
-// Setup: names become handles once.
-ControlChannel channel = hub.Find(transform, "pad");          // or TryFind
-ChannelWriter writer = channel.CreateWriter(owner: this);
-ChannelFieldHandle pressure = channel.Schema.GetHandle("pressure");
+// Setup: names become handles once. A ChannelBinding resolves again
+// only when a hub changed (one integer compared per frame).
+readonly ChannelBinding binding = new();
+if (binding.Refresh(this, "pad") && binding.Channel != null)  // or ControlChannelHub.TryFind
+{
+    writer = binding.Channel.CreateWriter(this);
+    pressure = binding.Channel.Schema.GetHandle("pressure");
+}
 
 // A source, in any callback on the main thread.
 StreamId id = writer.Begin();
@@ -549,7 +591,9 @@ channel.AddListener(this);                                    // IChannelListene
 
 ## 8. Names and the hub
 
-**Not built (Phase 1).** The owner chose a hub scoped by the hierarchy
+Built in Phase 1 (`ControlChannelHub`, `ChannelDeclaration`,
+`ChannelBinding`), except the check of a schema against what a
+component needs (below). The owner chose a hub scoped by the hierarchy
 on 2026-12-16 (§20.9), and confirmed the same day that channels are
 declared statically: only their streams are dynamic.
 
@@ -584,12 +628,23 @@ wiring with it. Two instances do not meet, because each resolves to its
 own hub.
 
 **Problems.** A name that does not resolve is reported once, on the
-component that asked and on the hub it reached, with the names that
-were available. A schema that does not fit (a field that is missing or
-of another type) is reported the same way. Nothing throws, and the
-other channels go on working. A hub that appears or disappears later
-raises a version number; components that resolved names check it each
-frame (one integer) and resolve again.
+component that asked (its `Problem`) and on the hub it reached (its
+`Problems`, and a warning in Play Mode), with the names that were
+available. A row that cannot be built is reported on the hub: an
+invalid or repeated name, an unknown schema, added fields that do not
+parse, *Steal Lowest* without a float ranking field (it then steals the
+oldest), more initial strands than the maximum, a maximum beyond
+65,536. Nothing throws, and the other channels go on working. A hub
+that is enabled, disabled or changed raises a version number
+(`ControlChannelHub.Version`); a `ChannelBinding` compares it each
+frame (one integer) and resolves again. A row that changes keeps its
+channel if the row is the same, and otherwise ends its streams with
+`Reset` and builds it again.
+
+**Not built:** a schema that does not fit what a component needs (a
+field missing, or of another type) is not reported. In Phase 1 a
+source or a handler leaves out a field its channel does not have, and
+says nothing ([Backlog](Backlog.md)).
 
 No component of this section has a serialized reference to a channel,
 a source or a consumer.
@@ -722,6 +777,56 @@ each with layers, a domain and gates, is kept as an idea.
 | Hands and controllers | xr | Touch actors on fingertips, palms and controllers, with `pinch`, `curl` and `grip` | 3 |
 | MIDI notes, MPE | midi | One per held note; MPE folds slide, pressure and bend of the note's MIDI channel into the stream | 4 |
 
+The three sources of Phase 1, as built:
+
+- **Channel Sequencer** (`ChannelSequencer`, core). A list of steps
+  (start, length, a row of floats in the schema's order), played once
+  or in a loop from the channel's time at `Play`. Each begin and end is
+  issued with the offset of its exact time within the frame, so the
+  events are the same at 30 and at 120 frames per second (tested to
+  10⁻⁶ s). When its channel changes, the streams on the old one end
+  with `SourceLost` and the sequence goes on; disabling it ends its
+  streams with `SourceLost`. It plays from `Update` in Play Mode; a
+  test calls `Play` and `Tick`.
+- **Pointer Channel Source** (`PointerChannelSource`, interaction).
+  A provider (`IPointerProvider`) fills a span of samples once per
+  frame: the Input System provider gives the mouse's left button
+  (pointer 1), the pen's tip (2, with its pressure) and each finger
+  (16 plus the touch's own number); the scripted provider plays
+  strokes in viewport coordinates or pixels, once or in a loop, and
+  may stand in for a live provider while no one presses (the scene's
+  three fingers). The pad is a collider seen by a camera (its two
+  longest local axes are x and y) or a rectangle of the screen. A
+  pointer pressed on the pad begins a stream; the fixed fields hold
+  where it began; `position` is 0 to 1 across the pad, `world` the hit
+  point, `speed` in pad widths per second (the first frame's is 0). It
+  ends at the release (`Released`), on leaving the pad if the source
+  is set to (`Gated`: the pad works as a gate that closed; with *Keep
+  Until Release* the stream goes on and `position` leaves 0 to 1, on
+  the plane of the last hit), and when the source is disabled
+  (`SourceLost`). A pointer whose stream was refused or stolen waits
+  for its release; it does not ask again every frame. A pointer
+  pressed off the pad that slides onto it begins a stream there.
+- **Collision Channel Source** (`CollisionChannelSource`,
+  interaction), on a body or a static collider. One stream per other
+  collider, keyed by the collider object, never by the reused
+  `Collision` (1.x defect 9; tested with `reuseCollisionCallbacks` on).
+  It begins at the first contact if the impulse reaches the minimum
+  (the fixed fields are read then), follows `relativeVelocity` and
+  `force` (the impulse over the fixed step) in `OnCollisionStay`, and
+  ends when the bodies part (`Released`), when the contact reaches the
+  maximum length (`TimedOut`, at the exact time; no new stream until
+  they part; checked in `FixedUpdate` too, since a body at rest gets no
+  `OnCollisionStay`), or when either object is disabled
+  (`SourceLost`). Commands are issued in the physics step, so they
+  carry its time: a test with `Physics.Simulate` and a manual clock
+  finds each begin at the time of its physics step. **What Phase 1
+  showed:** a ball at rest on the floor, or rolling, leaves and touches
+  it again now and then, with an impulse of about m·g·Δt (0.2 N·s for
+  1 kg at 50 Hz); with a minimum below that, each touch is a new
+  stream. Scene `3 Collisions` uses a minimum of 1 N·s, against about
+  10 N·s for a ball's first bounce.
+
 ### 10.5 MIDI
 
 **Not built (Phase 4, which has no plan yet).** Messages arrive on a
@@ -734,8 +839,9 @@ sent it as one more value and its sink logged an error.
 
 ### 11.1 One object per stream: handlers and the pool
 
-**Not built (Phase 1).** The usual consumer: each stream gets an
-object of its own for as long as it lasts, tail included.
+Built in Phase 1 (`IStreamHandler`, `StreamPool`). The usual
+consumer: each stream gets an object of its own for as long as it
+lasts, tail included.
 
 ```csharp
 public interface IStreamHandler
@@ -753,8 +859,15 @@ public interface IStreamHandler
   kept for reuse, as strands are, and a *Prewarm* count makes them at
   load.
 - The handlers of an instance are the components on it that implement
-  `IStreamHandler`, found once when the instance is made. The pool
-  calls them from the channel's step.
+  `IStreamHandler`, found once when the instance is made. The pool is
+  a listener of its channel and calls them from the channel's step:
+  the instance is activated before `OnStreamBegin`, and deactivated
+  after `OnStreamFree` unless the pool is told to leave it active. A
+  handler that throws is logged and the others are still called. Free
+  instances are taken first in, first out. A pool enabled after
+  streams began takes them up (ending at once those already
+  released), so the order of enabling changes nothing (invariant 6;
+  tested in all six orders of hub, source and pool).
 - This is the 1.x `ChannelInstantiator` and `IStreamHandler`, and its
   `AffordanceController` (`Setup`, `Update`, `Teardown`), with one
   definition of the life cycle: `OnStreamBegin` is the setup,
@@ -773,6 +886,13 @@ public interface IStreamHandler
 
 A consumer that needs every begin with its exact time, or that keeps
 one thing for the whole channel, implements `IChannelListener` (§7).
+Built in Phase 1. Scene `5 Listener` has one written in a page of
+code (`StreamTrails`: a line per stream, kept per strand, sized at
+`OnCapacityChanged`, drawn at `OnStepped`, given back at `OnFree`).
+A listener may remove itself or another during a step; the one
+removed is not called again. A listener that throws is logged and the
+others are still called. Commands that a listener issues during a step
+are kept for the next step.
 
 ### 11.3 MIDI and MPE output
 
@@ -951,12 +1071,19 @@ the hub and a component per operation.
 
 ## 15. Seeing what happens
 
-**Not built (Phase 1).** The hub's Inspector shows, per channel, the
-strands in use, one row each: phase, stream identifier, parent, age,
-the fields, the end reason; then the channel's capacity and its
-counters. In Play Mode it follows the table. From Phase 2 it also
-shows which operation writes a channel and the order of the step. 1.x
-had a button that logged the number of streams.
+Built in Phase 1 (`ControlChannelHubEditor`, UI Toolkit). The hub's
+Inspector shows its problems, then, per channel, a summary (capacity
+of maximum, strands in use, live streams, tail, policy), the counters,
+and the strands in use, one row each: strand, phase, stream
+identifier, parent, age, the fields, the end reason. In Play Mode it
+follows the table every 200 ms. It was checked by building it from
+code in a test (capturing an Inspector crashed the Editor; plan rule
+12); how readable it is while a scene plays is the owner's check
+([Backlog](Backlog.md) §1). **Not built (Phase 2):** which operation
+writes a channel and the order of the step. 1.x had a button that
+logged the number of streams. The scenes of Phase 1 also show their
+channels' numbers in the Game view, with a text of their own
+(`ChannelStatusOverlay`).
 
 ## 16. Invariants
 
@@ -1015,8 +1142,22 @@ every channels package.
 - **Separation**: `ChannelsDependencyTests` (§3), and from Phase 2 a
   check that `git diff` shows no change under the signals packages.
 - **Sources are tested through scripted providers**; devices are for
-  the owner's checks.
-- **Every demo scene has a builder and a scene test.**
+  the owner's checks. The Input System provider's mapping is tested
+  with the Input System's own test fixture (`InputTestFixture`: the
+  test makes a mouse, a pen and a touch screen).
+- **Physics** is tested in Play Mode with `Physics.Simulate` called by
+  the test and the hub on a manual clock, each physics step given its
+  own time.
+- **Every demo scene has a builder and a scene test.** The Edit Mode
+  scene tests open a scene additively, put its hub on a manual clock
+  and drive it at 60 frames per second; the Play Mode tests play each
+  scene for ten seconds with no warning in the Console, and leave a
+  capture of its camera in `Unity/Temp/ControlChannelsScenes`. A test
+  checks that no scene and no pooled prefab holds a component of
+  another Sonosthesia package.
+- **Measurements** are explicit tests of the category
+  `ChannelsPerformance` (§20.14); the zero-allocation checks are not
+  explicit and run with the others.
 
 ## 18. How the 1.x features map
 
@@ -1093,6 +1234,12 @@ What the design does not do. Work that would lift a limit is in the
 - **MIDI output is sent at the frame**, not at the event's time within
   it.
 - **Names are text**, and checked when a component resolves.
+- **A burst larger than the maximum in one frame is dropped**, not
+  refused or stolen (§5.5).
+- **A schema that lacks a field a component needs is not reported**
+  (§8): the field is left out.
+- **A collision source needs a minimum impulse** above what a body at
+  rest makes, or a resting contact begins stream after stream (§10.4).
 
 ## 20. Decisions and their reasons
 
@@ -1284,3 +1431,23 @@ The study's §3 is the source of these rules, each a defect or a gap of
 | A subclass per pairing of a payload with a component | One channel type, schemas as data |
 | Leaked subscriptions, notes that stick, a pool never released | Invariant 7, the pool owns its objects (§11.1), and no subscription in the core |
 | No test | §17 |
+
+### 20.14 Measured costs (Phase 1)
+
+Measured on 2026-12-16 by the explicit tests of the category
+`ChannelsPerformance` (`ChannelsPerformanceTests`, plan M10): an
+11th Gen Intel Core i7-11800H at 2.30 GHz, Unity 6000.7.0f1, a
+windowed Editor with focus, code in Debug mode (the Editor's default),
+working tree at commit `e446ece` with Phase 1 uncommitted. Each time is
+the median of 7 runs of many calls, with the range; growth is 5 runs.
+Allocation is read with the profiler counter *GC Allocated In Frame*,
+shown to count by `ChannelsProbeTests` (§17).
+
+| What | Result |
+| --- | --- |
+| The step, 8 strands in use, no write, at capacity 16 / 256 / 1024 | 0.4 / 0.5 / 0.6 µs. Close, as invariant 11 asks: the cost follows the strands in use. 0 bytes |
+| The step with every strand in use, 5 fields set per stream per frame (the writes counted), at capacity 16 / 256 / 1024 | 0.022 / 0.40 / 1.55 ms, about 1.4 to 1.5 µs per stream. 0 bytes. The writes were not timed apart from the step; each `Set` looks up the stream and the field, so Phase 2 may want a way to set a row at once |
+| Growth by `Reserve`, schema of 6 floats, each doubling from 16 to 1024 | 16→32: 0.007 ms, 15 KB; 32→64: 0.008 ms, 29 KB; 64→128: 0.011 ms, 59 KB; 128→256: 0.017 ms, 116 KB; 256→512: 0.023 ms, 234 KB; 512→1024: 0.044 ms, 471 KB (one run of the last took 4.8 ms; not explained). About 460 bytes per strand, of which the six floats are 48: the strand state, the pending lists and the lookup take the rest |
+| A stream pool, 2 handlers per object, a frame in which every stream sets one field, at 8 / 64 / 256 streams | 2.8 / 25 / 97 µs. 0 bytes |
+| The same pool when every stream ends and a new one begins in one frame | 0.037 / 0.39 / 2.4 ms. 0 bytes. Not timed apart: deactivating and activating the objects is a likely part, which a pool told not to deactivate would avoid |
+| Each scene's scripts over 1000 frames after 1000 frames of warm-up (scenes 1, 2, 4 and 5 in Edit Mode at 60 frames per second; scene 3 in Play Mode over 1000 physics steps simulated by the test, a ball lifted every 25 steps) | 0 bytes in every scene, with 42, 12, 417, 44 and 80 streams begun while measured. The status text of the scenes is not in it: it is made again only when a number changes |

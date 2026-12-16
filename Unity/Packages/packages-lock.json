@@ -1,5 +1,20 @@
 {
   "dependencies": {
+    "com.sonosthesia.channels": {
+      "version": "file:com.sonosthesia.channels",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
+    "com.sonosthesia.channels.interaction": {
+      "version": "file:com.sonosthesia.channels.interaction",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.channels": "2.0.0",
+        "com.unity.modules.physics": "1.0.0"
+      }
+    },
     "com.sonosthesia.modelimporter": {
       "version": "file:com.sonosthesia.modelimporter",
       "depth": 0,

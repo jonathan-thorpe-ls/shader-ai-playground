@@ -1,0 +1,28 @@
+{
+    "name": "Sonosthesia.ControlChannels.SceneTests",
+    "rootNamespace": "Sonosthesia.ControlChannels.SceneTests",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.Interaction.Pointer",
+        "Sonosthesia.ControlChannels.Demos",
+        "Sonosthesia.ControlChannels.Editor",
+        "Sonosthesia.Channels.Tests.EditMode"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}

@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.ControlChannels.Editor",
+    "rootNamespace": "Sonosthesia.ControlChannels.Editor",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.Interaction.Pointer",
+        "Sonosthesia.ControlChannels.Demos"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

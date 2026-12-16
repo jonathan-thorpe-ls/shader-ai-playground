@@ -1,0 +1,8 @@
+{
+  "name": "com.sonosthesia.channels",
+  "displayName": "Sonosthesia Control Channels",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "Streams with an identity (notes, touches, collisions) as tables of strands that grow: schemas, the life cycle with tails, the channel hub, listeners, stream handlers and the stream pool, the sequencer source. Depends on no other Sonosthesia package.",
+  "dependencies": {}
+}
