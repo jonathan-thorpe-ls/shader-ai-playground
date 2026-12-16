@@ -158,6 +158,8 @@ MonoBehaviour:
   target: {fileID: 4748656894224999161}
   field: level
   hueField: 
+  colorField: 
+  fadeOverTail: 1
   color: {r: 1, g: 0.62, b: 0.25, a: 1}
   dark: {r: 0.08, g: 0.08, b: 0.1, a: 1}
-  intensity: 4
+  intensity: 1

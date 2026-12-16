@@ -22,6 +22,8 @@ namespace Sonosthesia.Channels.Editor
         public const string SummaryName = "channel-summary";
         public const string CountersName = "channel-counters";
         public const string StrandPrefix = "strand-";
+        public const string OrderName = "hub-order";
+        public const string WriterName = "channel-writer";
 
         private VisualElement _problems;
         private VisualElement _live;
@@ -64,13 +66,14 @@ namespace Sonosthesia.Channels.Editor
                 _problems.Add(new HelpBox(problem, HelpBoxMessageType.Warning));
 
             _live.Clear();
+            _live.Add(new Label("Step: " + hub.DescribeOrder()) { name = OrderName });
             for (int i = 0; i < hub.ChannelCount; i++)
-                _live.Add(BuildChannel(hub.GetChannel(i)));
+                _live.Add(BuildChannel(hub, hub.GetChannel(i)));
             if (hub.ChannelCount == 0)
                 _live.Add(new Label("No channel."));
         }
 
-        private static VisualElement BuildChannel(ControlChannel channel)
+        private static VisualElement BuildChannel(ControlChannelHub hub, ControlChannel channel)
         {
             VisualElement box = new() { name = ChannelPrefix + channel.Name };
             box.style.marginTop = 4;
@@ -79,6 +82,9 @@ namespace Sonosthesia.Channels.Editor
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
             box.Add(title);
             box.Add(new Label(Summary(channel)) { name = SummaryName });
+            ChannelOperation writer = hub.WriterOf(channel);
+            box.Add(new Label(writer != null ? $"written by the operation '{writer.name}' ({writer.GetType().Name})" : "written by sources")
+                { name = WriterName });
             box.Add(new Label(channel.Counters.ToString()) { name = CountersName });
             foreach (int strand in channel.ActiveStrands)
             {

@@ -231,8 +231,28 @@ namespace Sonosthesia.Channels
                         return new ChannelWriter(this, i + 1);
             }
             _owners.Add(owner);
+            WriterVersion++;
             return new ChannelWriter(this, _owners.Count);
         }
+
+        /// <summary>Ends the streams of a writer that are pending or live, and forgets its owner (a source that changed channel, an operation that let go).</summary>
+        internal void ReleaseWriter(int owner, StreamEndReason reason)
+        {
+            EndAll(owner, reason);
+            if (owner >= 1 && owner <= _owners.Count && _owners[owner - 1] != null)
+            {
+                _owners[owner - 1] = null;
+                WriterVersion++;
+            }
+        }
+
+        /// <summary>Raised each time a writer is made for a new owner or one is released; a hub compares it to check who writes a channel (D2).</summary>
+        public int WriterVersion { get; private set; }
+
+        /// <summary>The owners writers were made for, in order; an entry is null for a writer made with no owner or whose owner was destroyed.</summary>
+        public int WriterOwnerCount => _owners.Count;
+
+        public object GetWriterOwner(int index) => _owners[index];
 
         internal StreamId Begin(int owner, double timeOffset, StreamId parent)
         {

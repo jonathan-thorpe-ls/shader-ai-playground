@@ -181,7 +181,7 @@ namespace Sonosthesia.Channels
             if (!_binding.Refresh(this, channelName))
                 return;
             // A new channel: the streams on the old one end, the sequence goes on.
-            _writer.EndAll(StreamEndReason.SourceLost);
+            _writer.Release(StreamEndReason.SourceLost);
             _runningCount = 0;
             _writer = _binding.Channel != null ? _binding.Channel.CreateWriter(this) : default;
         }
@@ -195,6 +195,7 @@ namespace Sonosthesia.Channels
         private void OnDisable()
         {
             Stop(StreamEndReason.SourceLost);
+            _writer.Release(StreamEndReason.SourceLost);
             _binding.Clear();
             _writer = default;
         }

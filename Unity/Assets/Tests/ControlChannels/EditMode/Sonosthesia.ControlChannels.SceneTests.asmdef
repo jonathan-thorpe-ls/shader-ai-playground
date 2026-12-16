@@ -7,7 +7,12 @@
         "Sonosthesia.Channels.Interaction.Pointer",
         "Sonosthesia.ControlChannels.Demos",
         "Sonosthesia.ControlChannels.Editor",
-        "Sonosthesia.Channels.Tests.EditMode"
+        "Sonosthesia.Channels.Tests.EditMode",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Signals.Editor",
+        "Sonosthesia.Signals.Slots.Runtime",
+        "Sonosthesia.Channels.Signals.Runtime",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

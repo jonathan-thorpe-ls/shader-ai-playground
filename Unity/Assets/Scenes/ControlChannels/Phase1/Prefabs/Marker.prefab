@@ -322,9 +322,11 @@ MonoBehaviour:
   target: {fileID: 3790620717963165211}
   field: pressure
   hueField: 
+  colorField: 
+  fadeOverTail: 1
   color: {r: 0.3, g: 0.85, b: 1, a: 1}
   dark: {r: 0.08, g: 0.08, b: 0.1, a: 1}
-  intensity: 4
+  intensity: 1
 --- !u!114 &7288283617574889543
 MonoBehaviour:
   m_ObjectHideFlags: 0

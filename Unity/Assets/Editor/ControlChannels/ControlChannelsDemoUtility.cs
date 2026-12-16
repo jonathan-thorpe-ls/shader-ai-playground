@@ -82,11 +82,17 @@ namespace Sonosthesia.ControlChannels.Editor
             material.SetFloat("_Smoothness", smoothness);
             if (emissive)
             {
-                material.EnableKeyword("_EMISSION");
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+                // URP validates a material each time it is loaded and keeps _EMISSION on only when
+                // the GI flags hold RealtimeDirectEmission (BaseShaderGUI.SetMaterialKeywords). With
+                // the indirect flag alone the keyword went at the next load, and the emission that
+                // handlers and slots write through property blocks never showed.
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission
+                                                   | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
                 material.SetColor("_EmissionColor", Color.black);
+                material.EnableKeyword("_EMISSION");
             }
             EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssetIfDirty(material);
             return material;
         }
 

@@ -114,9 +114,11 @@ namespace Sonosthesia.Channels.Tests
             Assert.That(error, Does.Contain("already registered"));
             Assert.That(ChannelSchemas.Register(ChannelSchemas.Pointer, out _), Is.True, "The same schema again is accepted.");
 
-            ChannelSchema own = ChannelSchema.Create("test-schema-registry", ChannelFieldDefinition.Fixed("pitch"));
+            // The registry outlives a test run (no domain reload between runs): a name of its own each run.
+            string ownName = "test-schema-registry-" + System.Guid.NewGuid().ToString("N");
+            ChannelSchema own = ChannelSchema.Create(ownName, ChannelFieldDefinition.Fixed("pitch"));
             Assert.That(ChannelSchemas.Register(own, out _), Is.True);
-            Assert.That(ChannelSchemas.TryGet("test-schema-registry", out ChannelSchema found), Is.True);
+            Assert.That(ChannelSchemas.TryGet(ownName, out ChannelSchema found), Is.True);
             Assert.That(found, Is.SameAs(own));
         }
 

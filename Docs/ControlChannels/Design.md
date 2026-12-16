@@ -4,23 +4,25 @@ The architecture of Control Channels: what a channel is, how streams
 live and end, how channels are shaped and consumed, where they meet
 Control Signals, and why it is built this way.
 
-**Status: rewritten on 2026-12-16, the day the section started; Phase
-1 built the same day.** The first design of that day made each strand
-a lane of the Control Signals graph. The owner replaced it the same
-day: channels and signals are separate, and meet only in a bridge
-package (§20.2). Every section describes the design that the phase
-plans build. What Phase 1 built (the core package and the interaction
-package's pointer and collision sources: §3 to §8, the Phase 1 rows of
-§10.4, §11.1, §11.2, §15, §17, the costs of §20.14) describes the code as it is. A section marked
-**Not built (Phase N)** is built by that phase; a milestone that builds
-part of it removes the mark from that part and corrects the text
-against the code. Type and member names in those sections are
-proposals until then.
+**Status: rewritten on 2026-12-16, the day the section started;
+phases 1 and 2 built the same day.** The first design of that day made
+each strand a lane of the Control Signals graph. The owner replaced it
+the same day: channels and signals are separate, and meet only in a
+bridge package (§20.2). Every section describes the design that the
+phase plans build. What Phase 1 built (the core package and the
+interaction package's pointer and collision sources: §3 to §8, the
+Phase 1 rows of §10.4, §11.1, §11.2, §15, §17, the costs of §20.14)
+and what Phase 2 built (the operations of §9 and their part of §6 and
+§15; the bridge of §12; the costs of §20.15) describe the code as it
+is. A section marked **Not built (Phase N)** is built by that phase; a
+milestone that builds part of it removes the mark from that part and
+corrects the text against the code. Type and member names in those
+sections are proposals until then.
 
 Related documents: [Overview](Overview.md), [Demos](Demos.md),
 [Backlog](Backlog.md), the plans
 [Phase 1](Done/Phase1-ChannelCore.md),
-[Phase 2](Phase2-OperationsAndSignalsBridge.md) and
+[Phase 2](Done/Phase2-OperationsAndSignalsBridge.md) and
 [Phase 3](Phase3-InteractionAndR3.md), and the study this design came
 from, [Done/Preliminary.md](Done/Preliminary.md) (a log: its review of
 the 1.x code is the source of several rules here; its central idea,
@@ -148,8 +150,10 @@ with no dependency on Control Signals, that the two meet in a bridge
 package, that R3 is an optional adapter, and that interaction for
 touch, pointer, XR and others goes in extension packages (§20.2,
 §20.4). **Phase 1 built** `com.sonosthesia.channels` and the Phase 1
-part of `com.sonosthesia.channels.interaction`; the other four
-packages are **Not built**.
+part of `com.sonosthesia.channels.interaction`. Phase 2 built
+`com.sonosthesia.channels.signals` (*Channel Signals*, *Stream
+Signals*, their nodes). The other three packages are
+**Not built**.
 
 ```mermaid
 flowchart TB
@@ -178,9 +182,9 @@ flowchart TB
 
 | Package | Assemblies | Contents | Phase |
 | --- | --- | --- | --- |
-| `com.sonosthesia.channels` | `Sonosthesia.Channels.Runtime` (`Runtime/Core`: the table, with no Unity component; `Runtime/Unity`: hub, binding, pool, sequencer), `.Editor` (the hub's Inspector), `.Tests.EditMode`, `.Tests.Runtime` (handlers that the tests put on pooled objects: a component must live in a runtime assembly to be added) | Schema, table, writer, life cycle, hub, listeners, stream handlers and the stream pool, the sequencer source, the hub's Inspector (Phase 1); operations (Phase 2) | 1, 2 |
+| `com.sonosthesia.channels` | `Sonosthesia.Channels.Runtime` (`Runtime/Core`: the table, with no Unity component; `Runtime/Unity`: hub, binding, pool, sequencer; `Runtime/Operations`: the operations of §9), `.Editor` (the hub's and the operations' Inspectors), `.Tests.EditMode`, `.Tests.Runtime` (handlers that the tests put on pooled objects: a component must live in a runtime assembly to be added) | Schema, table, writer, life cycle, hub, listeners, stream handlers and the stream pool, the sequencer source, the hub's Inspector (Phase 1); operations (Phase 2) | 1, 2 |
 | `com.sonosthesia.channels.interaction` | `Sonosthesia.Channels.Interaction.Runtime` (the pointer source, the scripted provider, the collision source), `.Pointer` (the Input System provider; its own assembly, the only one that names the Input System, compiled only when that package is present), `.Tests.EditMode` (with the Input System's test fixture), `.Tests.PlayMode` (physics). No `.Editor` yet: nothing needed one | Pointer and collision sources (Phase 1); endpoints, layers, gates, groups, touch volumes (Phase 3) | 1, 3 |
-| `com.sonosthesia.channels.signals` | `Sonosthesia.Channels.Signals.Runtime`, `.Editor`, tests | The bridge: *Channel Signals*, *Stream Signals*, and their nodes for the Control Signals graph | 2 |
+| `com.sonosthesia.channels.signals` | `Sonosthesia.Channels.Signals.Runtime` (*Channel Signals*, *Stream Signals*, `ChannelRequestNames`), `.Editor` (*Channel Summary*, *Channel Strands*, *Stream*), `.Tests.EditMode`, `.Tests.Spikes` (the four spikes of Phase 2, kept as a record, §12.5) | The bridge: *Channel Signals*, *Stream Signals*, and their nodes for the Control Signals graph | 2 |
 | `com.sonosthesia.channels.r3` | `Sonosthesia.Channels.R3`, tests | A channel as `Observable<ChannelStream>` and a writer fed by observables | 3 |
 | `com.sonosthesia.channels.xr` | `Sonosthesia.Channels.XR`, tests | Hands and controllers as touch actors; hand fields; a hand-shape gate | 3 |
 | `com.sonosthesia.channels.midi` | `Sonosthesia.Channels.Midi`, tests | Note and MPE sources, MIDI and MPE output | 4 |
@@ -310,7 +314,7 @@ know that it does.
 | Mode | Set | Example |
 | --- | --- | --- |
 | Fixed | In the frame the stream begins. Later writes are ignored and counted | The pitch of a note; where a touch started |
-| Changing | At any time while the stream lives, and during its tail by whoever writes the channel (an envelope's release). The last value written in a frame is the value of that frame | Pressure; the position of a finger |
+| Changing | At any time while the stream lives, and during its tail by whoever writes the channel: an operation goes on writing its output's changing fields every step until the strand is freed (an envelope's release). The last value written in a frame is the value of that frame | Pressure; the position of a finger |
 | Final | When the stream ends. It reads as the type's default before | Release velocity |
 
 The split replaces the static and dynamic extractors of 1.x, and makes
@@ -461,7 +465,11 @@ setting its changing fields. A consumer or an operation may
 lengthen the tail of one strand before it expires (`ExtendTail`), for
 a release whose length depends on how the stream ended. This replaces
 the `Observable.Timer` that each 1.x affordance started for its own
-release.
+release. *Envelope* (§9.2) does this at its input's end: the output's
+tail reaches the time the level is 0 for good. A released strand is
+freed at the start of a step at which its tail is over, so a strand
+whose end and whose end of tail fall in the same frame is freed one
+frame later (with a tail of 0, it is freed right after `OnEnd`).
 
 ### 5.5 No stuck stream
 
@@ -487,8 +495,12 @@ release.
 
 ## 6. Time and the frame step
 
-Built in Phase 1, except the operations of the diagram (**Not built**,
-Phase 2). The step's order within a channel, as built: growth first
+Built in Phase 1; the operations of the diagram were built in Phase 2
+(§9). An operation that follows streams is a listener of its inputs:
+it begins, ends and copies as each input applies a begin or an end
+(so a stream that begins and ends within one frame, on a channel with
+no tail, is followed with its values), and writes its changing fields
+when the hub runs it. The step's order within a channel, as built: growth first
 (the capacity the frame needs is worked out from the strands in use,
 the tails that expire and the pending begins, so `OnCapacityChanged`
 comes before anything else), then the strands whose tail is over are
@@ -510,8 +522,10 @@ sequenceDiagram
     H->>C: Step(frame time)
     Note over C: free the strands whose tail is over<br/>apply begins and ends in time order, growing if needed<br/>copy the written values<br/>fill Begun and Ended
     C->>K: OnCapacityChanged, OnFree, OnEnd, OnBegin, OnStepped
+    C->>O: OnBegin, OnEnd (a follower is a listener)
+    O->>D: Begin / End, with the times, reason and parent of what it follows
     H->>O: Run (its inputs have stepped)
-    O->>D: Begin / Set / End, with the times of what it read
+    O->>D: Set the changing fields (also during the tail)
     H->>D: Step(frame time)
     D->>K: the same callbacks
 ```
@@ -526,9 +540,9 @@ sequenceDiagram
   field in a frame leave the last value. Begins and ends keep their
   times and are applied in time order (ties in arrival order).
 - **One step per frame.** The hub steps its channels in `LateUpdate`
-  at execution order 900: channels that sources write first, then each
-  operation followed by the channels it writes, in dependency order
-  (§9.3). A reader that comes first makes the step happen
+  at execution order 900, walking one order of channels and operations:
+  each operation after every channel it reads, each channel after the
+  operation that writes it (§9.3). A reader that comes first makes the step happen
   (`EnsureStepped`); the step never runs twice in a frame.
 - **The clock** is the hub's (`ChannelClockMode`): game time by
   default, unscaled time as an option (inside a physics step, the
@@ -651,18 +665,21 @@ a source or a consumer.
 
 ## 9. Operations on channels
 
-**Not built (Phase 2; *Arpeggio* in Phase 4).** This is where a
-mapping lives in the core: what 1.x did with extractors, processors,
-envelopes, links, mergers and dispatchers, and what the first design
-of this section sent through the signal graph.
+Built in Phase 2 (stage B of its plan, 2026-12-16) in
+`com.sonosthesia.channels/Runtime/Operations`; *Arpeggio* is for
+Phase 4. This is where a mapping lives in the core: what 1.x did with
+extractors, processors, envelopes, links, mergers and dispatchers, and
+what the first design of this section sent through the signal graph.
+How to set one up in a scene is in [Demos](Demos.md) §3.
 
 ### 9.1 What an operation is
 
-An operation is a component that names its input channels and its
-output channel, all declared on the hub. It is a consumer and a source
-in one, run by the hub inside the step: it reads its inputs after they
-have stepped and writes its output before that channel steps, so the
-output is of the same frame.
+An operation is a component (`ChannelOperation`) that names its input
+channels and its output channels, all declared on one hub, which it
+finds from its own transform as any component does (§8). It is a
+consumer and a source in one, run by the hub inside the step: it reads
+its inputs after they have stepped and writes its outputs before they
+step, so the output is of the same frame.
 
 ```mermaid
 flowchart LR
@@ -672,55 +689,131 @@ flowchart LR
     KEYS --> OUT[MIDI output<br/>Phase 4]
 ```
 
+```mermaid
+classDiagram
+    class ChannelOperation {
+        <<abstract>>
+        +Problems
+        +Hub
+        +IsBound
+        +ClosesCycle
+        #DeclareChannels(inputs, outputs)
+        #OnConfigure(problems)
+        #OnBind() / OnUnbind()
+        #OnRun(time)
+        #MarkChanged()
+    }
+    class FollowOperation {
+        <<abstract>>
+        +FollowedCount
+        +NotFollowed
+        #ChooseOutput(input, stream) int
+        #OnFollowBegin / OnFollowUpdate / OnFollowEnd
+        #KeepUntil(slot, input) double
+        #ExcludeFromCopy(output, field)
+    }
+    ChannelOperation <|-- FollowOperation
+    FollowOperation ..|> IChannelListener
+    FollowOperation <|-- ChannelMap
+    FollowOperation <|-- ChannelEnvelope
+    FollowOperation <|-- ChannelSmooth
+    FollowOperation <|-- ChannelAdmit
+    FollowOperation <|-- ChannelMerge
+    FollowOperation <|-- ChannelSplit
+```
+
+- **Every operation of Phase 2 is a follower** (`FollowOperation`): it
+  keeps, for each input stream it takes, one output stream. It is a
+  listener of its inputs, so it sees each begin and end as the input
+  applies it, with the stream's values at that moment. At an input
+  begin it chooses an output (or none: *Admit*, *Split*), begins a
+  stream there at the same time, with the input stream as `Parent`; at
+  the input's end it ends that stream at the same time and with the
+  same reason, and lengthens its tail to the input's, or to what the
+  operation needs (*Envelope*). Each step it writes the changing
+  fields of every stream it follows, during the tail included, until
+  the output strand is freed.
 - **A derived channel is an ordinary channel.** It is a row of the
   hub, with its own strands, maximum, policy, tail and counters, and
-  it appears in the Inspector beside its inputs. An operation checks
-  that the row's schema has the fields it writes, and reports a
-  problem if not.
-- **Identity is kept.** A stream that an operation begins carries the
-  input stream as its `Parent`, and its begin and end carry the times
-  and the reason of the stream they follow.
-- **State is per stream.** An operation keeps what it needs per input
-  strand, sized with the table (`OnCapacityChanged`), and starts it
-  when the stream begins. Nothing carries over from the stream that
-  held the strand before.
-- **Work follows the streams in use** (`ActiveStrands`).
+  it appears in the Inspector beside its inputs. It admits the
+  operation's begins by its own rules: a refused begin leaves the input
+  stream with no output, a stolen output stream is dropped, and both
+  are that channel's counters. Into a channel with a lower maximum, a
+  follower is a limit.
+- **Fields are copied by name and type.** An output field that the
+  operation does not write itself takes the input field of the same
+  name and type: a fixed field at the begin, a changing field at the
+  begin and every step, a final field at the end. Otherwise it keeps
+  its default.
+- **State is per stream.** A follower keeps what it needs per followed
+  stream in a slot, taken at the begin and given back when the output
+  strand is freed; slots grow with the streams and are kept. Nothing
+  carries over from the stream that held a strand before (each
+  operation has a test of this: two streams in turn on one strand).
+- **Order of enabling changes nothing.** Enabled while input streams
+  are in flight, a follower begins an output stream for each, at the
+  present time.
+- **Settings are checked against the schemas** when the operation
+  binds, and each mismatch is a problem on the operation (an output
+  field missing, of another type or mode, a component a field does not
+  have). A bad setting is left out; the others work.
 - **Parameters are constants** in Phase 2. A parameter driven by a
   signal or by another channel is in the [Backlog](Backlog.md).
-- An operation allocates nothing per frame, and ends every stream it
-  began when it is disabled.
+- An operation allocates nothing per frame (each has a test at 0
+  bytes over 100 frames under eight looping streams), and when it is
+  disabled it ends every stream it began with `SourceLost` and gives
+  up its outputs (`ChannelWriter.Release`), leaving its inputs alone.
 
 ### 9.2 The operations
 
-Those that keep one output stream for each input stream ("follow"):
+Those that shape the streams they follow:
 
 | Operation | Does | 1.x |
 | --- | --- | --- |
-| **Map** | Writes each field of the output from a source: a field of the input (or one component of it), a built-in value, or a constant, through an optional range (from, to, clamped or not), curve and step (rounding, for a pitch). An assignment applies at the begin or all through the stream; a fixed output field always takes it at the begin. An output field with no assignment copies the input field of the same name and type | Extractors, processors, `ChannelLink` and its mappers, the instrument configurations |
-| **Envelope** | Writes one float field from the life of the stream. *Hold*: attack, decay, sustain while the stream lives, release after its end. *Pulse*: attack and decay from the begin, whatever the length. The level is a function of the begin and end times, so it does not depend on the frame rate. It may be scaled by a field read at the begin. The output stream's tail is lengthened to cover the release | *Hold* and *Pulse* of `InteractiveEnvelopeSettings`; the release timers |
-| **Smooth** | Filters chosen changing fields, per stream: One Euro (minimum cutoff, beta, derivative cutoff) or a time constant. The filter starts at the stream's first value | The One Euro filter of the interactive envelopes |
+| **Map** (`ChannelMap`) | A list of assignments, each writing an output field or one component of it (`position.x`, or `.r` to `.a`) from a source: a field of the input or one component of it, a built-in value (`gate`, `active`, `age`, `release`), or a constant. Through an optional range (*From* to *To*, clamped or not), curve over the normalised value, and step (1 for a semitone); a colour field may take a float through a gradient. *When*: at the begin or all through the stream; a fixed output field takes its value at the begin whatever it says, and a final one at the end. A range on a vector applies to each component, and a float source may fill every component of a vector. A field assigned twice is a problem (the last wins) | Extractors, processors, `ChannelLink` and its mappers, the instrument configurations |
+| **Envelope** (`ChannelEnvelope`) | Writes one changing float field (`level` by default) from the life of the stream. *Hold*: attack, decay, sustain while the stream lives, release after its end, from the level reached (an end during the attack releases from there). *Pulse*: attack and decay from the begin, whatever the length. The stages are linear. The level is a function of the begin time, the end time and the hub's frame time, so it does not depend on the frame rate. It may be multiplied by a float field read at the begin (*Scale*, a velocity). At the input's end the output's tail is lengthened to the time the level is 0 for good; with *Pulse*, an input longer than the pulse keeps its length, at level 0 | *Hold* and *Pulse* of `InteractiveEnvelopeSettings`; the release timers |
+| **Smooth** (`ChannelSmooth`) | Filters the changing fields it names, per component and per stream: One Euro (minimum cutoff, beta, derivative cutoff; Casiez, Roussel and Vogel, 2012, written from the authors' reference, which the file names) or a time constant. Each filter starts at the stream's first value, integrates with the hub's time step and holds on a frame with no time. A quaternion or an id named there is a problem and is copied | The One Euro filter of the interactive envelopes |
 
 A limit on the number of streams needs no operation of its own: a
 *Map* with no assignment into a channel with a lower maximum is the
-1.x limit, with that channel's policy and counters.
+1.x limit, with that channel's policy and counters (*Refuse* is 1.x
+*Block*, *Steal Oldest* is *Switch*; a test is named after them).
 
-Those that decide which streams exist:
+Those that decide which streams exist and where they go, at the begin
+only: a stream stays where it was sent until its end, whatever its
+fields do later.
 
 | Operation | Does | 1.x |
 | --- | --- | --- |
-| **Admit** | Lets a begin through when a field is within a range, with a probability (seeded), or every n-th | Affordance gates |
-| **Merge** | The streams of several inputs on one channel. Fields are matched by name and type | `ChannelMerger` |
-| **Split** | The streams of one input shared among several outputs: in turn, at random (seeded), or by ranges of a field (a keyboard split) | `ChannelDispatcher` |
-| **Arpeggio** (Phase 4) | Derives a schedule of streams from each held stream | `ScheduledArpeggiator` |
+| **Admit** (`ChannelAdmit`) | Lets a begin through by the rules that are on, in this order: a float field within a range (ends included); every n-th of the begins that passed; a probability drawn from a seeded generator. Begins not admitted are counted (`NotAdmitted`) | Affordance gates |
+| **Merge** (`ChannelMerge`) | The streams of several inputs on one output, fields matched by name and type per input (a field an input lacks keeps its default). *Origin* writes the index of each stream's input into an id field. Into a lower maximum it is a shared limit | `ChannelMerger` |
+| **Split** (`ChannelSplit`) | The streams of one input shared among several outputs: in turn, at random (seeded), or by field, one range per output, the first that holds the value winning (a keyboard split); a value in no range goes nowhere and is counted | `ChannelDispatcher` |
+| **Arpeggio** (Phase 4, **Not built**) | Derives a schedule of streams from each held stream | `ScheduledArpeggiator` |
+
+The seeded generator (`ChannelRandom`, SplitMix64) starts again from
+its seed when the operation binds, so the same seed gives the same
+choices for the same begins. *In Turn* also starts again.
 
 ### 9.3 Order
 
-The hub orders its operations by their channel names: an operation
-runs after every channel it reads has stepped, and the channel it
-writes steps after it. A channel may have one operation writing it, or
-any number of sources, not both. A cycle is found when the hub
-resolves; it is reported as a problem, and the operation that closes
-it reads its input as it was in the last frame.
+The hub builds one order of its channels and operations when its
+`Version` changes (an operation enabled, disabled or changed raises
+it, as a hub does): each operation after every channel it reads, each
+channel after the operation that writes it; the rest keep the order of
+their rows. `DescribeOrder` gives it as text, and the hub's Inspector
+shows it (§15).
+
+- **One writer.** A channel may be written by one operation, or by any
+  number of sources, not both. A second operation writing a channel
+  does not run, and the problem is on the hub and on both operations.
+  A source writing a channel that an operation writes is found at each
+  step, by one integer per written channel
+  (`ControlChannel.WriterVersion`), and reported on the hub and on the
+  operation, naming the source.
+- **Cycles.** A cycle is found when the order is built: it is broken at
+  the first operation found on it, which is reported (on the hub, once,
+  and on that operation, `ClosesCycle`) and reads its input as it was
+  in the last frame. A stream that goes round arrives one frame later.
 
 ## 10. Sources and the interaction layer
 
@@ -914,8 +1007,10 @@ the owner's to decide ([Backlog](Backlog.md)).
 
 ## 12. The bridge to Control Signals
 
-**Not built (Phase 2).** The owner asked for a bridge on 2026-12-16,
-after the pattern of `com.sonosthesia.procgeo.signals` (§20.6).
+**Built (Phase 2, M7 to M9)**: *Channel Signals* (§12.2), *Stream
+Signals* (§12.3) and their three nodes. The owner
+asked for a bridge on 2026-12-16, after the pattern of
+`com.sonosthesia.procgeo.signals` (§20.6).
 
 `com.sonosthesia.channels.signals` depends on both libraries, and
 neither knows it. It gives a channel to a signal graph in the forms a
@@ -988,6 +1083,108 @@ editor write the requests:
   strand; every lane runs whether its strand is in use or not. For
   streams as such, use §12.3.
 
+**As built (M7).** The component is in `Sonosthesia.Channels.Signals.Runtime`
+with `ChannelRequestNames`, which writes the canonical names (the
+nodes and graphs made in code use it) and reads them back
+(`ChannelRequest`). Field types map to the value type of the same
+name, and an `id` field to a float (D11). A rule fits a type as
+follows: `latest` and `oldest` fit every type; `max` and `min` fit
+every type but a quaternion; `sum` and `mean` fit neither a
+quaternion nor an id. `latest` and `oldest` compare begin times, then
+stream identifiers. A payload is a float or an id field.
+
+- **What it claims.** Every graph input of the namespace, with the
+  kind and type the graph gives it, so the schema depends only on the
+  graph and never changes while the graph is the same. A request that
+  cannot be answered is reported on the target (once, as Control
+  Signals keeps its problems) and is never written, so its input is
+  unavailable. The problems are:
+  - a name that does not read (no dot, an unknown key, a field with
+    neither `reduce` nor `strand`, both, a built-in without `strand`);
+  - a channel not found, with the names within reach;
+  - a field the schema lacks, with its fields;
+  - a kind or a type that differs from the graph's;
+  - a rule that does not fit the type;
+  - a payload that is not a float.
+- **When a hub changes** (`ControlChannelHub.Version`), the requests
+  are resolved again in place: the channels, the field handles. This
+  happens before the target evaluates (the component runs its
+  `LateUpdate` at order 950, between the hubs at 900 and the target at
+  1000), and again at the start of `Contribute`. The target is rebuilt
+  (`ControlSignalTarget.Rebuild`) only when that changes the list of
+  problems, because a rebuild is the only way to take a stale problem
+  off the target's list. A rebuild resets the graph's state. Disposing
+  of the binding and binding again would do the same at a higher cost,
+  so that way was not used.
+- **Each evaluation**, `Contribute` calls `BeginFrame`, then
+  `EnsureStepped` on each hub in use, then writes:
+  - `count`, `refused` and `stolen`;
+  - the events with their offsets (exact to 10⁻⁶ s in the tests);
+  - a reduced field, in one pass over the active strands, live streams
+    only;
+  - a strand's value while the strand is in use, during its tail
+    included.
+
+  The binding holds 64 events a frame for each `begun` or `ended`
+  request and 4 for each strand event, and at least 64 in all.
+- **Edit Mode.** Values are written only from a hub on a manual clock
+  (tests step it). Otherwise no hub steps, and the inputs are
+  unavailable, while the names resolve and the problems show.
+- **A stream beyond the strands read.** When a channel is read only by
+  strand (no `count`, events or reduced field of it in the graph), the
+  first stream that begins on a strand beyond the highest one read is
+  reported on the target. That stream is not seen. A graph that also
+  reads the channel as a whole does see it, so it is not reported
+  then.
+
+The tests (`Sonosthesia.Channels.Signals.Tests.EditMode`,
+`ChannelSignalsTests`) cover the following:
+- every signal against the channel;
+- each rule on each type it fits;
+- the problems, each once, with the other inputs still working;
+- the six orders in which hub, component and target can be enabled;
+- a hub enabled after the target;
+- a table that grows from 4 to 64 strands under the target;
+- Edit Mode;
+- 0 bytes over 100 frames with 64 live streams, five fields and
+  events every frame.
+
+**The nodes as built (M8)** are in `Sonosthesia.Channels.Signals.Editor`
+(`ChannelNodes.cs`), category *Channels*, wide.
+
+- **Shared options.** Both take *Channel*, *Schema* (a registered
+  schema, `empty` by default) and *Fields* (the fields the hub row
+  adds, in the row's own text). Their field ports are made from that
+  schema. The ports and the inputs are made from one list, so they
+  cannot disagree.
+- **Channel Summary.** *Reduce* applies to every field port, and a
+  field the rule does not fit has no port. *Event Payload* names a
+  float or id field for `Begun` and `Ended`.
+- **Channel Strands.** *Strands* (K, 1 to 64, 8 by default) gives the
+  lane keys `0` to `K−1`, and lane k reads strand k. Its ports are the
+  fields, then `Gate`, `Active`, `Age`, `Release`, `Begin` and `End`.
+  *Begin Payload* applies to `Begin`.
+- **Errors.** Each of these is an error on the node at compile, when a
+  port is connected:
+  - an unknown schema, or added fields that do not read;
+  - an empty or invalid channel name;
+  - a payload that is missing or not a float;
+  - *Strands* out of range.
+
+The tests (`ChannelNodeTests`) make graph assets in code. They check
+four things:
+- the compiled inputs are the names `ChannelRequestNames` writes, with
+  the right kinds and types;
+- the port types follow the schema;
+- the errors above;
+- a *Channel Strands* graph runs through *Channel Signals* with lane k
+  on strand k.
+
+They also apply `ControlGraphLayout.Check` to each graph, since
+`ControlGraphLayoutTests` reads only the Control Signals scenes.
+`ControlNodeTooltipTests` covers both nodes. K4's test now uses
+*Channel Summary*, and the spike node was removed.
+
 ### 12.3 A graph per stream: Stream Signals
 
 *Stream Signals* (`StreamSignals`) is a stream handler (§11.1) that
@@ -1005,11 +1202,66 @@ its object was given: `stream:<signal>`, where the signal is a field,
   evaluate: idle strands cost nothing.
 - A **Stream** node for the graph editor writes the requests, with one
   port per field of a schema.
-- **State at a new stream.** A pooled object's graph should start
-  afresh when the object is given a new stream. Phase 2 starts with a
-  spike on whether the public API allows that with no allocation. If
-  it does not, state carries over, which is stated as a limit, and the
-  need goes to Backlog §8.
+- **State at a new stream.** A pooled object's graph starts afresh
+  when the object is given a new stream: at `OnStreamBegin` the
+  handler asks the target's executor for a reset, which the public API
+  allows with no allocation (§12.5, K2).
+
+**As built (M9).** `StreamSignals` is in
+`Sonosthesia.Channels.Signals.Runtime`, and the *Stream* node
+(`StreamNode`, options *Schema*, *Fields* and *Begin Payload*) is in
+the Editor assembly. Names: `stream:<signal>[;payload=<field>]`
+(`ChannelRequestNames.Stream`), the payload only on `begin` and
+`end`.
+
+- **Two checks.** The component names a schema (*Schema*, *Fields*,
+  as the node does), because a prefab resolves before it holds any
+  stream. The graph's requests are checked against that schema when
+  the target resolves, and against the real channel at the first
+  stream on a channel. A mismatch is a problem on the target, and that
+  input is never written.
+- **What it writes.** It holds the stream from `OnStreamBegin` to
+  `OnStreamFree`. Each evaluation it writes the fields and built-in
+  values of that stream, tail included, and `begin` and `end` in the
+  evaluation after they happen, with their offsets. All of it is
+  unavailable while it holds no stream.
+- **The reset.** At `OnStreamBegin` it calls
+  `target.Executor.Reset(ControlDiscontinuity.Reset)` (K2). A reused
+  object starts afresh, whether the pool deactivates it or not
+  (tested both ways).
+- **The binding is kept while the object is inactive.** It is disposed
+  only when the component is destroyed, so that a pool that
+  deactivates free objects does not bind again at each stream. A
+  target rebuilt with the same graph is answered from what was read
+  before.
+- **The cost of deactivating.** Control Signals rebuilds a target
+  (a new executor) whenever its object is activated. With the pool's
+  *Deactivate When Free*, each begin therefore costs from about 1.4 KB
+  (1411 bytes measured, a graph of 2 inputs) to about 2 KB (1928 and
+  2304 bytes per begin in two runs of scene 6, whose target has three
+  routes into two slots). In return, a free object costs
+  nothing a frame. With objects kept active, begins and ends allocate
+  nothing, but every made object evaluates every frame, about 4 to
+  5 µs for a graph of nine operations (§12.5). Choose by the number of
+  objects and the rate of begins. The need is in
+  [Backlog](Backlog.md) §8.
+
+The tests (`StreamSignalsTests`) cover the following:
+- an object's graph sees its own stream's fields, colour, built-in
+  values and events, with exact offsets and the payload;
+- two objects do not see each other's streams;
+- a reused object restarts its *Counter*, with the pool deactivating
+  objects and without;
+- the problems, against the named schema and against the channel;
+- 0 bytes over 100 frames with 64 live objects;
+- 0 bytes with a begin and an end every frame on objects kept active.
+
+That an inactive object's target does not evaluate is Unity's player
+loop (no `LateUpdate` on an inactive object). An Edit Mode test cannot
+tick it, so the Play Mode test of scene 6 checks it: over 9 s of the
+scene, about 14,400 frames of free objects and none of them evaluated,
+while each object in use evaluated at most once a frame (Phase 2
+M10).
 
 ### 12.4 What the bridge does not do
 
@@ -1017,6 +1269,37 @@ its object was given: `stream:<signal>`, where the signal is a field,
   another is an operation (§9).
 - It does not make the signal graph aware of streams: no reset per
   lane, no channel wire, no change to the compiled format.
+
+### 12.5 What the spikes showed
+
+Phase 2 asked four questions of the public API of Control Signals
+before building the bridge on it (M6, 2026-12-16; the tests are kept
+in `com.sonosthesia.channels.signals/Tests/Spikes`). All four answers
+were yes, and nothing in Control Signals was changed:
+
+- **A request source fed by a channel** (K1). A source bound to a
+  target claims the graph inputs of its namespace and writes values
+  and events with their offsets each evaluation; the graph sees the
+  offsets exactly. It calls `ControlSourceBinding.BeginFrame()` at
+  the start of `Contribute`, because a binding clears what it held
+  only at the first write of an evaluation: without it, an entry left
+  unwritten keeps the last frame's value instead of being unavailable.
+  The table can grow under the target. 0 bytes per frame.
+- **A fresh graph for a new stream** (K2).
+  `ControlSignalTarget.Executor` and `ControlGraphExecutor.Reset` are
+  public: a reset asked for before an evaluation clears every
+  operation's state in that evaluation, with no allocation and without
+  touching the target's clock. *Stream Signals* does this at each
+  `OnStreamBegin`.
+- **Many targets on one graph** (K3). Each target makes its own
+  executor from the shared compiled graph. With a graph of 9
+  operations: about 4 to 5 µs per target per frame (8, 64 and 256
+  targets: 0.03, 0.30 and 1.19 ms, Debug code, i7-11800H), in
+  proportion; about 3.1 KB per target at setup; 0 bytes per frame.
+  Scene 6 measured the same in use: §20.15.
+- **Nodes in this package** (K4). A `ControlSourceNode` in another
+  package's editor assembly is found, compiles and passes the
+  tooltip and layout tests of Control Signals, as the XAS 2 nodes do.
 
 ## 13. The R3 adapter
 
@@ -1079,8 +1362,14 @@ identifier, parent, age, the fields, the end reason. In Play Mode it
 follows the table every 200 ms. It was checked by building it from
 code in a test (capturing an Inspector crashed the Editor; plan rule
 12); how readable it is while a scene plays is the owner's check
-([Backlog](Backlog.md) §1). **Not built (Phase 2):** which operation
-writes a channel and the order of the step. 1.x had a button that
+([Backlog](Backlog.md) §1). Since Phase 2 it also shows the order of
+the step (`hub-order`: channels and operations, as `DescribeOrder`
+gives it) and, per channel, who writes it (an operation, named with
+its type, or sources). Every operation has an Inspector of its own
+(`ChannelOperationEditor`): its settings, its problems (with those of
+the order: a cycle, a second writer, a source on its output), the hub
+it runs on and its step, and the number of streams it follows and of
+those it did not. 1.x had a button that
 logged the number of streams. The scenes of Phase 1 also show their
 channels' numbers in the Game view, with a text of their own
 (`ChannelStatusOverlay`).
@@ -1218,19 +1507,33 @@ What the design does not do. Work that would lift a limit is in the
   separation (§20.2). The channel side is kept to what a stream
   needs.
 - **Operation parameters are constants.**
+- **An envelope's stages are linear**, and *Smooth* does not filter a
+  quaternion (it is copied, and the operation reports it).
+- **An operation decides at the begin.** *Admit* and *Split* do not
+  move a stream later, and a follower whose output refused or stole a
+  stream counts it as followed until its next run, one frame later.
 - **A field has one value per frame.** A consumer cannot see two
   updates of a field within a frame. Begins and ends keep their times.
 - **Growth allocates**, once per doubling, and a pool makes objects
   when it runs out. A scene that must not hitch reserves at load.
 - **At most 65,536 strands per channel.**
 - **Live channels do not scrub or record.**
+- **A target per stream has a cost**: about 4 to 5 µs a frame for a
+  graph of nine operations (Debug code) and about 3 KB at setup, per
+  active pooled object (§12.5). A pool that deactivates free objects
+  makes each begin rebuild the target in Control Signals, 1.4 to 2.3 KB
+  as measured;
+  one that keeps them active makes every object evaluate every frame
+  (§12.3).
 - **Through the bridge:** a signal graph cannot write a channel;
   *Channel Strands* sees only the first K strands and carries state
   from one stream to the next; an event port of a signal graph holds a
   bounded number of events per frame (8 by default, 32 at most, read
   on 2026-12-16), so `begun` on a busy channel may drop events there,
   which that library counts; a hub and a target on different clocks
-  agree on the frame, not on absolute time.
+  agree on the frame, not on absolute time; the `ended` payload of a
+  stream that was stolen, or whose tail was cut, in the step that gave
+  its strand to a new stream is 0, since its values are gone (§12.2).
 - **MIDI output is sent at the frame**, not at the event's time within
   it.
 - **Names are text**, and checked when a component resolves.
@@ -1451,3 +1754,76 @@ shown to count by `ChannelsProbeTests` (§17).
 | A stream pool, 2 handlers per object, a frame in which every stream sets one field, at 8 / 64 / 256 streams | 2.8 / 25 / 97 µs. 0 bytes |
 | The same pool when every stream ends and a new one begins in one frame | 0.037 / 0.39 / 2.4 ms. 0 bytes. Not timed apart: deactivating and activating the objects is a likely part, which a pool told not to deactivate would avoid |
 | Each scene's scripts over 1000 frames after 1000 frames of warm-up (scenes 1, 2, 4 and 5 in Edit Mode at 60 frames per second; scene 3 in Play Mode over 1000 physics steps simulated by the test, a ball lifted every 25 steps) | 0 bytes in every scene, with 42, 12, 417, 44 and 80 streams begun while measured. The status text of the scenes is not in it: it is made again only when a number changes |
+
+### 20.15 Measured costs (Phase 2)
+
+Measured on 2026-12-16 by the explicit tests of the category
+`ChannelsPerformance` (plan M11): `ChannelOperationPerformanceTests`
+(the channels package), `BridgePerformanceTests` (the bridge) and
+`ControlChannelsPhase2Measurements` (scene 6). Same machine and
+conditions as §20.14: i7-11800H, Unity 6000.7.0f1, a windowed Editor
+with focus, Debug code, working tree on `d4b75c3` with Phase 2
+uncommitted; medians of 7 runs. Phase 1's six measurements, run again
+in the same batch, gave the numbers of §20.14 to within the spread of
+runs.
+
+**The operations.** Each case writes four fields of every input stream
+each frame and steps the hub. The cost of the operation is the frame
+with it, less the same frame without it (the writes and the step of the
+input row alone).
+
+| Operation (set-up) | 8 streams | 64 streams | 256 streams |
+| --- | --- | --- | --- |
+| *Map* (a range, a step, a component) | 9 µs (1.2 µs a stream) | 104 µs (1.6) | 410 µs (1.6) |
+| *Envelope* (*Hold*, scaled by a field) | 6.5 µs (0.8) | 54 µs (0.8) | 180 µs (0.7) |
+| *Smooth* (One Euro on x, y, z) | 21 µs (2.7) | 134 µs (2.1) | 518 µs (2.0) |
+| *Admit* (a range of a field, every stream admitted) | 13 µs (1.7) | 165 µs (2.6) | 466 µs (1.8) |
+| *Merge* (two inputs, one live; an origin id) | 16 µs (2.0) | 76 µs (1.2) | 364 µs (1.4) |
+| *Split* (in turn, two outputs) | 14 µs (1.7) | 108 µs (1.7) | 302 µs (1.2) |
+| *Map*, then *Envelope*, then *Smooth* | 61 µs (7.6) | 368 µs (5.7) | 1375 µs (5.4) |
+
+Every case: 0 bytes in steady frames. An operation costs about 1 to
+2.5 µs a stream a frame in Debug code, which is about what the step
+with five writes costs per stream (§20.14): an output row is a table
+like any other, written by the operation as a source would. The chain
+costs about the sum of its parts. The spread between runs is wide (up
+to a third at 64 streams), so differences under a factor of 1.5
+between operations mean little.
+
+**The bridge.** One evaluation of a target whose graph reads a
+channel through *Channel Signals* (the source's `Contribute` and the
+graph together), with the hub stepped outside the timing:
+
+| Graph | No stream | 8 streams | 64 streams |
+| --- | --- | --- | --- |
+| *Channel Summary*: count, begun, ended, three fields reduced | 4.5 µs | 8.3 µs | 19 µs (about 0.2 to 0.5 µs a stream) |
+| *Channel Strands*, 8 strands: level, gate and begin of each | 9.4 µs | 21 µs | 20 µs (only 8 strands are read) |
+
+Both: 0 bytes.
+
+**Scene 6 at 8, 64 and 256 objects** (the scene's graph per object:
+an envelope, an HSV colour, three routes into a material slot and a
+light slot), with the hub step, the pool and every target's evaluation
+in each frame:
+
+| Objects | A frame | Per object | First begin of every object |
+| --- | --- | --- | --- |
+| 8 | 0.050 ms | 6.2 µs | 116 KB (14.5 KB each) |
+| 64 | 0.34 ms | 5.3 µs | 807 KB (12.6 KB each) |
+| 256 | 1.46 ms | 5.7 µs | 3.2 MB (12.6 KB each) |
+
+0 bytes in steady frames. Beside spike K3 (§12.5: 4 to 5 µs per
+target for a graph of nine operations, evaluation alone), a stream's
+object costs about 1 µs more a frame for its share of the step, the
+pool and the routes into two slots. The first begin of an object is
+the pool making it (the prefab's objects and components) and the
+target building its executor (about 3 KB of it); later begins of the
+same object cost the target's rebuild only, 1.4 to 2.3 KB (§12.3), or
+nothing when the pool keeps its objects active.
+
+**Each scene's scripts over 1000 frames** after 2000 frames of warm-up
+(Phase 2's scene tests, at 60 frames per second): 0 bytes in scenes 1
+to 5 and 7, with 14, 60, 14, 121, 9 and 26 to 48 streams begun while
+measured; scene 6, 1928 and 2304 bytes per begin in two runs (88
+begins each), all of it the target's rebuild. The status texts are not
+in it.

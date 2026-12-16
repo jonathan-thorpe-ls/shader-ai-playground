@@ -67,6 +67,16 @@ namespace Sonosthesia.Channels
 
         public ReadOnlySpan<float> Values => _channel.Values(_strand);
 
+        /// <summary>The floats of one field, as many as it is wide; empty for a handle that does not fit.</summary>
+        public ReadOnlySpan<float> Field(ChannelFieldHandle field) =>
+            field.IsValid && field.Offset + field.Width <= _channel.Width ? Values.Slice(field.Offset, field.Width) : default;
+
+        /// <summary>The begin's time relative to the channel's last step (≤ 0 in the frame of the begin).</summary>
+        public double BeginOffset => State.BeginTime - _channel.FrameTime;
+
+        /// <summary>The end's time relative to the channel's last step; meaningful once released.</summary>
+        public double EndOffset => State.EndTime - _channel.FrameTime;
+
         public float GetFloat(ChannelFieldHandle field) =>
             field.IsValid && field.Offset < _channel.Width ? Values[field.Offset] : 0f;
 

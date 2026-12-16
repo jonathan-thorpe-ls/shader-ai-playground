@@ -68,9 +68,11 @@ MonoBehaviour:
   target: {fileID: 877099736126304400}
   field: level
   hueField: 
+  colorField: 
+  fadeOverTail: 1
   color: {r: 0.45, g: 1, b: 0.5, a: 1}
   dark: {r: 0.08, g: 0.08, b: 0.1, a: 1}
-  intensity: 4
+  intensity: 1
 --- !u!1 &3575261865817046898
 GameObject:
   m_ObjectHideFlags: 0

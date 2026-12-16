@@ -1,0 +1,27 @@
+{
+  "name": "Sonosthesia.Channels.Signals.Tests.EditMode",
+  "rootNamespace": "Sonosthesia.Channels.Signals.Tests",
+  "references": [
+    "Sonosthesia.Channels.Runtime",
+    "Sonosthesia.Signals.Runtime",
+    "Sonosthesia.Channels.Signals.Runtime",
+    "Sonosthesia.Signals.Editor",
+    "Sonosthesia.Channels.Signals.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

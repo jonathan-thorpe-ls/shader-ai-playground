@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`; Phase 1 built on 2026-12-16) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Docs/` | Documentation, one folder per section |
 
@@ -152,9 +152,13 @@ only in an optional bridge package
 three plans (phases 1 to 3) were written at the section root. Phase 1
 (the core, its hub, the stream pool, the sequencer, pointer and
 collision sources, five scenes) was built and finished the same day;
-its plan and log are in `Done/Phase1-ChannelCore.md`. Phases 2 and 3
-are written and not started, Phase 2 is next, and
-the owner has not confirmed that placement
+its plan and log are in `Done/Phase1-ChannelCore.md`. Phase 2 (the
+operations in the core, the bridge package
+`com.sonosthesia.channels.signals`, seven scenes and their
+measurements) was built and finished the same day, with no change to
+any signals package; its plan and log are in
+`Done/Phase2-OperationsAndSignalsBridge.md`. Phase 3 is written and
+not started, and the owner has not confirmed that placement
 (`Docs/ControlChannels/Backlog.md` §2). Phases 4 and 5 have no plan
 yet. The study it came from is
 `Docs/ControlChannels/Done/Preliminary.md`; its central proposal,

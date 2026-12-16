@@ -4,7 +4,9 @@
     "references": [
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
-        "Sonosthesia.ControlChannels.Demos"
+        "Sonosthesia.ControlChannels.Demos",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Channels.Signals.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

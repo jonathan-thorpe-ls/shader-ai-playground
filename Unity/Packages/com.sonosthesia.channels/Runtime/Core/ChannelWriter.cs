@@ -93,6 +93,13 @@ namespace Sonosthesia.Channels
         /// <summary>Ends every stream this writer began that is pending or live (1.x defects 8 and 13).</summary>
         public void EndAll(StreamEndReason reason = StreamEndReason.SourceLost) => _channel?.EndAll(_owner, reason);
 
+        /// <summary>
+        /// Ends every stream this writer began that is pending or live, and tells the channel that
+        /// this owner no longer writes it. A source calls it when it changes channel or is
+        /// disabled, so that a hub does not count it as a writer of that channel (D2).
+        /// </summary>
+        public void Release(StreamEndReason reason = StreamEndReason.SourceLost) => _channel?.ReleaseWriter(_owner, reason);
+
         /// <summary>True while the stream is pending or live: false once it ended, was refused or was stolen.</summary>
         public bool IsLive(StreamId id) => _channel != null && _channel.IsLive(id);
 

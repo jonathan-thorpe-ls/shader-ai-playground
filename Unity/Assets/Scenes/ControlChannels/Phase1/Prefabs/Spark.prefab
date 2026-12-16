@@ -180,9 +180,11 @@ MonoBehaviour:
   target: {fileID: 412532468176804655}
   field: 
   hueField: 
+  colorField: 
+  fadeOverTail: 1
   color: {r: 1, g: 0.75, b: 0.35, a: 1}
   dark: {r: 0.08, g: 0.08, b: 0.1, a: 1}
-  intensity: 5
+  intensity: 1.5
 --- !u!114 &3837710635825911324
 MonoBehaviour:
   m_ObjectHideFlags: 0

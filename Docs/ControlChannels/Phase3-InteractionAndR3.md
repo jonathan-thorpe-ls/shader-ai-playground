@@ -5,8 +5,8 @@ interaction layer of 1.x rebuilt on channels (endpoints, layers,
 gates, groups, kill zones, touch volumes), hands and controllers as
 touch actors, and R3 offered as an optional adapter.
 
-**Status: planned on 2026-12-16. Nothing is built. It starts when
-[Phase 2](Phase2-OperationsAndSignalsBridge.md) is finished.** It was
+**Status: planned on 2026-12-16. Nothing is built. It can start:
+[Phase 2](Done/Phase2-OperationsAndSignalsBridge.md) finished the same day.** It was
 written before Phases 1 and 2 were built, against the design and not
 against code: M0 corrects it. This plan takes the stages C to F of
 `Phase2-StrandsAndInteraction.md`, written earlier the same day and

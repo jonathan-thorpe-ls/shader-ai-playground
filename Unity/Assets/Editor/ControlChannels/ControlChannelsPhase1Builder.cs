@@ -97,7 +97,7 @@ namespace Sonosthesia.ControlChannels.Editor
             GameObject bulb = Shape(PrimitiveType.Sphere, "Bulb", lamp, prefab.transform);
             bulb.transform.localScale = Vector3.one * 0.7f;
             prefab.AddComponent<StreamPlacement>().Configure(StreamPlacementMode.FloatAlongLine, "pitch", LampFrom, LampTo, LampPitches);
-            prefab.AddComponent<StreamGlow>().Configure(bulb.GetComponent<Renderer>(), "level", new Color(1f, 0.62f, 0.25f), 4f);
+            prefab.AddComponent<StreamGlow>().Configure(bulb.GetComponent<Renderer>(), "level", new Color(1f, 0.62f, 0.25f), 1f);
             GameObject lampPrefab = Prefab(prefab, folder, "Lamp");
 
             GameObject pool = new("Lamps");
@@ -158,7 +158,7 @@ namespace Sonosthesia.ControlChannels.Editor
             GameObject ball = Shape(PrimitiveType.Sphere, "Ball", marker, prefab.transform);
             ball.transform.localScale = Vector3.one * 0.3f;
             prefab.AddComponent<StreamScale>().Configure(ball.transform, "speed", 0.3f, 1f, 1.5f, 2f);
-            prefab.AddComponent<StreamGlow>().Configure(ball.GetComponent<Renderer>(), "pressure", new Color(0.3f, 0.85f, 1f), 4f);
+            prefab.AddComponent<StreamGlow>().Configure(ball.GetComponent<Renderer>(), "pressure", new Color(0.3f, 0.85f, 1f), 1f);
             GameObject lineObject = new("Line");
             lineObject.transform.SetParent(prefab.transform, false);
             LineRenderer line = lineObject.AddComponent<LineRenderer>();
@@ -236,7 +236,7 @@ namespace Sonosthesia.ControlChannels.Editor
             prefab.AddComponent<StreamPlacement>().Configure(StreamPlacementMode.Vector3Field, "point");
             GameObject flashObject = Shape(PrimitiveType.Sphere, "Flash", flash, prefab.transform);
             prefab.AddComponent<StreamScale>().Configure(flashObject.transform, "impulse", 0.25f, 0.4f, 0.12f, 8f);
-            prefab.AddComponent<StreamGlow>().Configure(flashObject.GetComponent<Renderer>(), "", new Color(1f, 0.75f, 0.35f), 5f);
+            prefab.AddComponent<StreamGlow>().Configure(flashObject.GetComponent<Renderer>(), "", new Color(1f, 0.75f, 0.35f), 1.5f);
             GameObject burstObject = new("Burst");
             burstObject.transform.SetParent(prefab.transform, false);
             ParticleSystem system = burstObject.AddComponent<ParticleSystem>();
@@ -341,7 +341,7 @@ namespace Sonosthesia.ControlChannels.Editor
                 Vector3 from = grows ? new Vector3(-6.3f, y, 0f) : new Vector3(-1.5f, y, 0f);
                 Vector3 spacing = grows ? new Vector3(0.2f, 0f, 0f) : new Vector3(1f, 0f, 0f);
                 template.GetComponent<StreamPlacement>().Configure(StreamPlacementMode.Strand, "", from, default, default, spacing);
-                template.GetComponent<StreamGlow>().Configure(template.GetComponentInChildren<Renderer>(), "level", colors[r], 4f);
+                template.GetComponent<StreamGlow>().Configure(template.GetComponentInChildren<Renderer>(), "level", colors[r], 1f);
                 GameObject rowPrefab = Prefab(template, folder, $"Lamp {row.name}");
 
                 new GameObject($"Pool {row.name}").AddComponent<StreamPool>().Configure(row.name, rowPrefab, null, row.maximum);
