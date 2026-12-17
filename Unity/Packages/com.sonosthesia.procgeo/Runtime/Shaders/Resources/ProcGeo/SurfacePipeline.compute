@@ -1,0 +1,149 @@
+#pragma kernel PrepareSurface
+#pragma kernel ComposeSurface
+#pragma kernel PublishSurfaceRecomputed
+#pragma kernel PublishSurfaceRest
+#pragma kernel PublishRest
+
+// The surface stage (model importer phase 2, §1.1): vertex deformers on geometry
+// that has neither paths nor regions. Nothing is carried from one frame to the
+// next: each update starts from the rest surface. Order per update
+// (SurfaceDeformationPipeline chooses):
+//
+//   normals     vertex deformers  kernels
+//   recomputed  some              PrepareSurface -> deformers -> ComposeSurface
+//                                 -> PublishSurfaceRecomputed
+//   rest        some              PrepareSurface -> deformers -> PublishSurfaceRest
+//   either      none, no shape    PublishRest
+//
+// The base the deformers read is the rest surface, plus the shape pass's offsets
+// when a shape is set (Shapes.compute; a shape with no deformer takes the first
+// two rows, with no deformer between the kernels). The deformers' offsets are
+// clamped to the stage's maximum displacement, which is also the margin of the
+// bounds; the shapes are not.
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/ProcGeoCommon.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
+
+StructuredBuffer<float3> _RestPositions;
+StructuredBuffer<float3> _RestNormals;
+StructuredBuffer<float4> _RestTangents;
+// The shape pass's offsets, in the geometry's space; read when _ShapeActive is set.
+StructuredBuffer<float3> _ShapeOffsets;
+uint _ShapeActive;
+
+RWStructuredBuffer<float3> _BasePositions;
+RWStructuredBuffer<float3> _BaseNormals;
+RWStructuredBuffer<float3> _BaseTangents;
+RWStructuredBuffer<float3> _VertexOffsets;
+RWStructuredBuffer<float3> _FinalPositions;
+
+ByteAddressBuffer _Indices;
+StructuredBuffer<uint> _VertexFaceOffsets;
+StructuredBuffer<uint> _VertexFaces;
+RWByteAddressBuffer _DynamicVertices;
+RWByteAddressBuffer _StaticVertices;
+
+uint _VertexCount;
+float _Epsilon;
+float _SurfaceMaximumDisplacement;
+
+float3 ClampedOffset(uint vertex)
+{
+    float3 offset = PG_FiniteOrZero(_VertexOffsets[vertex]);
+    float length2 = dot(offset, offset);
+    float limit = _SurfaceMaximumDisplacement;
+    if (length2 > limit * limit)
+        offset *= limit * rsqrt(max(length2, 1e-20));
+    return offset;
+}
+
+// The rest tangent turned into the plane of the new normal, keeping its sign.
+float4 FollowTangent(uint vertex, float3 normal)
+{
+    float4 rest = _RestTangents[vertex];
+    float3 tangent = rest.xyz - normal * dot(rest.xyz, normal);
+    float sign = rest.w < 0.0 ? -1.0 : 1.0;
+    return float4(PG_SafeNormalize(tangent, rest.xyz, 1e-12), sign);
+}
+
+void Publish(uint vertex, float3 position, float3 normal, float4 tangent)
+{
+    PG_StoreDynamicVertex(_DynamicVertices, vertex, position, normal);
+    PG_StoreStaticTangent(_StaticVertices, vertex, tangent);
+}
+
+// The mean of the unit normals of the faces around a vertex, from final positions.
+float3 FaceNormal(uint vertex, float3 fallback)
+{
+    uint begin = _VertexFaceOffsets[vertex];
+    uint finish = _VertexFaceOffsets[vertex + 1];
+    float3 sum = 0.0;
+    for (uint cursor = begin; cursor < finish; cursor++)
+    {
+        uint3 tri = PG_LoadTriangle(_Indices, _VertexFaces[cursor]);
+        float3 edgeA = _FinalPositions[tri.y] - _FinalPositions[tri.x];
+        float3 edgeB = _FinalPositions[tri.z] - _FinalPositions[tri.x];
+        float3 faceNormal = cross(edgeA, edgeB);
+        float lengthSquared = dot(faceNormal, faceNormal);
+        if (lengthSquared > _Epsilon)
+            sum += faceNormal * rsqrt(lengthSquared);
+    }
+    return dot(sum, sum) > _Epsilon ? normalize(sum) : fallback;
+}
+
+// The base the deformers read is the rest surface with its shapes; their offsets start at zero.
+[numthreads(64, 1, 1)]
+void PrepareSurface(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    float3 position = _RestPositions[vertex];
+    if (_ShapeActive != 0)
+        position += _ShapeOffsets[vertex];
+    _BasePositions[vertex] = position;
+    _BaseNormals[vertex] = _RestNormals[vertex];
+    _BaseTangents[vertex] = _RestTangents[vertex].xyz;
+    _VertexOffsets[vertex] = 0.0;
+}
+
+[numthreads(64, 1, 1)]
+void ComposeSurface(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex < _VertexCount)
+        _FinalPositions[vertex] = _BasePositions[vertex] + ClampedOffset(vertex);
+}
+
+// Every final position is written before this runs, so a thread may read its neighbours'.
+[numthreads(64, 1, 1)]
+void PublishSurfaceRecomputed(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    float3 normal = FaceNormal(vertex, _BaseNormals[vertex]);
+    Publish(vertex, _FinalPositions[vertex], normal, FollowTangent(vertex, normal));
+}
+
+// Moves the surface and keeps its authored normals: cheaper, and blind to the
+// deformers' change of shape.
+[numthreads(64, 1, 1)]
+void PublishSurfaceRest(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    float3 position = _BasePositions[vertex] + ClampedOffset(vertex);
+    Publish(vertex, position, _BaseNormals[vertex], _RestTangents[vertex]);
+}
+
+// No deformer: the rest surface as it was authored.
+[numthreads(64, 1, 1)]
+void PublishRest(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    Publish(vertex, _RestPositions[vertex], _RestNormals[vertex], _RestTangents[vertex]);
+}

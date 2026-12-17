@@ -41,11 +41,12 @@ def ring_points(centres, radii, around):
     return centres[:, None, :] + offsets * radii[:, None, None]
 
 
-def add_tube(work, centres, radii, around=8, capped=True, flat_start=False):
+def add_tube(work, centres, radii, around=8, capped=True, flat_start=False, flat_end=False):
     """Add a tube of quads to a bmesh; with ``capped``, close both ends on a point.
 
     The closing points stand one radius beyond the ends, so the ends are
-    rounded; ``flat_start`` puts the first one in the plane of the first ring.
+    rounded; ``flat_start`` and ``flat_end`` put the first or the last in the
+    plane of its ring.
 
     Returns the ring vertices as a list of lists. Face winding is not
     decided here: call ``bmesh.ops.recalc_face_normals`` when the mesh is done.
@@ -63,7 +64,7 @@ def add_tube(work, centres, radii, around=8, capped=True, flat_start=False):
     if capped:
         tangents, _, _ = ring_frames(centres)
         start = work.verts.new((centres[0] - tangents[0] * (0.0 if flat_start else radii[0])).tolist())
-        end = work.verts.new((centres[-1] + tangents[-1] * radii[-1]).tolist())
+        end = work.verts.new((centres[-1] + tangents[-1] * (0.0 if flat_end else radii[-1])).tolist())
         for step in range(around):
             following = (step + 1) % around
             work.faces.new((start, grid[0][following], grid[0][step]))

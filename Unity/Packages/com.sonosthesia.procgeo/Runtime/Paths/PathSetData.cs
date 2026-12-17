@@ -406,6 +406,8 @@ namespace Sonosthesia.ProcGeo
         public SkinBindingData Skin { get; }
         /// <summary>Clips the path set can play as a pose, or null.</summary>
         public PathClipSetData Clips { get; private set; }
+        /// <summary>Shapes in the geometry's space, one delta per vertex each, or null.</summary>
+        public ShapeSetData Shapes { get; private set; }
 
         public PathSkinningData WithClips(PathClipSetData clips)
         {
@@ -414,6 +416,17 @@ namespace Sonosthesia.ProcGeo
                     $"The clips have {clips.SampleCount} samples per frame; the path set has {Paths.SampleCount}.",
                     nameof(clips));
             Clips = clips;
+            return this;
+        }
+
+        /// <summary>Adds shapes; the path pipeline carries their deltas into the skin's rest frames.</summary>
+        public PathSkinningData WithShapes(ShapeSetData shapes)
+        {
+            if (shapes != null && shapes.VertexCount != Skin.VertexCount)
+                throw new ArgumentException(
+                    $"The shapes have {shapes.VertexCount} vertices; the skin binds {Skin.VertexCount}.",
+                    nameof(shapes));
+            Shapes = shapes != null && shapes.Count > 0 ? shapes : null;
             return this;
         }
 

@@ -1,0 +1,28 @@
+#pragma kernel AccumulateShape
+
+// The shape pass (model importer phase 2, M13; ShapeStage.cs). One dispatch per
+// layer: offset (+)= weight x mask x delta, the first layer of an update writing
+// and the others adding. The mask is the shared attribute weight. The deltas are
+// in the geometry's space for the surface stage, or in each vertex's blended rest
+// frame for the path pipeline, which adds the offset to the rest offset.
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/ProcGeoCommon.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/AttributeWeight.hlsl"
+
+StructuredBuffer<float3> _ShapeDeltas;
+RWStructuredBuffer<float3> _ShapeOffsets;
+uint _VertexCount;
+uint _ShapeStart;
+float _ShapeWeight;
+uint _ShapeFirst;
+
+[numthreads(64, 1, 1)]
+void AccumulateShape(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _VertexCount)
+        return;
+    float3 offset = PG_FiniteOrZero(
+        _ShapeDeltas[_ShapeStart + vertex] * (_ShapeWeight * PG_AttributeWeight(vertex)));
+    _ShapeOffsets[vertex] = _ShapeFirst != 0 ? offset : _ShapeOffsets[vertex] + offset;
+}

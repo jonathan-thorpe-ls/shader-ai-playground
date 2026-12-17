@@ -15,7 +15,7 @@ namespace Sonosthesia.ModelImporter.Editor
     [ScriptedImporter(Version, Extension)]
     public sealed class ReactiveModelImporter : ScriptedImporter
     {
-        public const int Version = 5;
+        public const int Version = 7;
         public const string Extension = "rglb";
 
         [SerializeField] private ModelBakeOptions options = new();

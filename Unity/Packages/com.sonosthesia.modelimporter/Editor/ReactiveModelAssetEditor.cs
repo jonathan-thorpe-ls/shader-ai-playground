@@ -45,12 +45,20 @@ namespace Sonosthesia.ModelImporter.Editor
                 text.AppendLine(
                     $"Paths: {report.paths} from {report.joints} bones, {report.pathSamples} samples, " +
                     $"{report.pathDepth + 1} level(s)");
+            if (report.curvePaths)
+                text.AppendLine(
+                    $"Paths: {report.paths} from curves ({report.closedPaths} closed), {report.pathSamples} samples, " +
+                    $"{report.pathDepth + 1} level(s)");
             if (report.trimmedPoints > 0)
                 text.AppendLine($"Points trimmed to four path samples: {report.trimmedPoints}");
             foreach (ImportedClip clip in content.clips)
                 text.AppendLine(
                     $"Clip '{clip.name}': {clip.Duration:0.##} s, {clip.frameCount} frames at {clip.frameRate:0.#} per second" +
                     (clip.loops ? ", loops" : string.Empty));
+            ImportedShapeSet shapes = content.shapes;
+            for (int shape = 0; shape < shapes.Count; shape++)
+                text.AppendLine(
+                    $"Shape '{shapes.names[shape]}': moves {shapes.moving[shape]} point(s), at most {shapes.largest[shape]:0.###} m");
             text.AppendLine($"Profile {report.profile}, Blender {report.blender}, exporter {report.exporter}");
             return text.ToString().TrimEnd();
         }

@@ -12,7 +12,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from sonosthesia_rgeo import attributes, clips, export, paths, schema
+from sonosthesia_rgeo import attributes, clips, export, nodes, paths, schema, shapekeys
 from sonosthesia_rgeo.shapes import ring_frames
 
 
@@ -34,13 +34,16 @@ def straight_spine(t, length):
 
 
 def build(path, name="Tentacle", length=3.0, rings=49, around=16, bones=14,
-          base_radius=0.28, tip_radius=0.05, curl=1.0, straight=False, blend=1.0, animated=False):
+          base_radius=0.28, tip_radius=0.05, curl=1.0, straight=False, blend=1.0, animated=False,
+          shapes=False, fields=False, swallow=False):
     """Build and export the model.
 
     ``blend`` is how far, in bone lengths, a bone's influence reaches past
     the nearest bone. A very small value gives each ring to the bones it
     touches and nothing else. ``animated`` adds two looping clips, ``Curl``
-    and ``Swirl``.
+    and ``Swirl``. ``shapes`` adds two shape keys with closed-form deltas
+    (``add_shapes``). ``swallow`` adds one key, ``Bulge``, that swells the whole
+    length, for a mask to confine to a travelling band (``add_swallow``).
     """
     bpy.ops.wm.read_factory_settings(use_empty=True)
     capped = not straight
@@ -65,6 +68,8 @@ def build(path, name="Tentacle", length=3.0, rings=49, around=16, bones=14,
     point_t = np.repeat(ring_t, around)
     point_u = np.tile(np.arange(around) / around, rings)
     point_radius = np.repeat(radii, around)
+    point_ring = np.repeat(np.arange(rings), around)
+    point_offset = offsets.reshape(-1, 3)
     for ring in range(rings - 1):
         for step in range(around):
             following = (step + 1) % around
@@ -80,6 +85,8 @@ def build(path, name="Tentacle", length=3.0, rings=49, around=16, bones=14,
         point_t = np.concatenate([point_t, [0.0, 1.0]])
         point_u = np.concatenate([point_u, [0.5, 0.5]])
         point_radius = np.concatenate([point_radius, [0.0, 0.0]])
+        point_ring = np.concatenate([point_ring, [-1, rings]])
+        point_offset = np.concatenate([point_offset, np.zeros((2, 3))])
     bmesh.ops.triangulate(work, faces=work.faces[:])
     bmesh.ops.recalc_face_normals(work, faces=work.faces[:])
     work.to_mesh(mesh)
@@ -119,6 +126,16 @@ def build(path, name="Tentacle", length=3.0, rings=49, around=16, bones=14,
     band = np.clip(np.floor(point_t[corners].mean(axis=1) * 3.0), 0, 2).astype(np.int32)
     attributes.write(mesh, schema.blender_name("RegionId"), band, domain="Primitive", integer=True)
 
+    if fields:
+        # Phase 2 (M9b): the way along the tentacle, for a bulge that slides to the tip.
+        nodes.flow_direction(obj, distance="DistanceFromRoot")
+
+    if shapes:
+        # Keys go on last, after the armature (spike S7).
+        add_shapes(obj, point_ring, point_offset, point_radius, rings)
+    if swallow:
+        add_swallow(obj, point_ring, point_offset, point_radius, rings)
+
     specs = [
         schema.spec("DistanceFromRoot", range=[0.0, spine_length]),
         schema.spec("LocalBranchPosition"),
@@ -128,7 +145,39 @@ def build(path, name="Tentacle", length=3.0, rings=49, around=16, bones=14,
         schema.spec("DeformationWeight"),
         schema.spec("RegionId"),
     ]
+    if fields:
+        specs.append(schema.spec("FlowDirection"))
     return export.export_model(obj, path, specs, name=name)
+
+
+BULGE = 0.1        # of the radius, outwards
+LEAN = (0.15, 0.0, 0.0)  # metres, Blender axes
+
+
+def add_shapes(obj, ring, offset, radius, rings):
+    """Two keys whose deltas are known in closed form.
+
+    ``Bulge``: every point of the middle rings (``rings // 3`` to
+    ``rings - rings // 3``, exclusive) moves outwards by ``BULGE`` of its
+    radius. ``Lean``: every point from ring ``rings // 2`` to the tip, the
+    tip's cap point included, moves by ``LEAN``.
+    """
+    middle = (ring >= rings // 3) & (ring < rings - rings // 3)
+    shapekeys.add(obj, "Bulge", offset * (BULGE * radius * middle)[:, None])
+    tip_half = ring >= rings // 2
+    shapekeys.add(obj, "Lean", np.outer(tip_half, LEAN))
+
+
+SWALLOW = 0.6     # of the radius, outwards
+
+
+def add_swallow(obj, ring, offset, radius, rings):
+    """``Bulge`` for scene 09 (phase 2, M13): every ring but the first and the last
+    two outwards by ``SWALLOW`` of its radius. A mask over ``DistanceFromRoot``
+    shows it round a band, so the swelling travels.
+    """
+    inside = (ring >= 1) & (ring < rings - 2)
+    shapekeys.add(obj, "Bulge", offset * (SWALLOW * radius * inside)[:, None])
 
 
 def add_clips(rig, chain):

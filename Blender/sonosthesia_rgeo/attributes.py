@@ -22,6 +22,13 @@ def positions(mesh):
     return out.reshape(-1, 3)
 
 
+def normals(mesh):
+    """Smooth point normals as an (n, 3) float32 array."""
+    out = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertex_normals.foreach_get("vector", out)
+    return out.reshape(-1, 3)
+
+
 def triangles(mesh):
     """Vertex indices of a triangulated mesh as an (n, 3) int32 array."""
     out = np.empty(len(mesh.loops), dtype=np.int32)

@@ -4,6 +4,9 @@
 #pragma kernel ComputeSampleValues
 #pragma kernel WriteSkinnedSampleValues
 #pragma kernel WriteRegionActivity
+#pragma kernel WriteAttributeWave
+#pragma kernel WriteAttributeNoise
+#pragma kernel WriteTrail
 
 #include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Channels.hlsl"
 #include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
@@ -25,15 +28,12 @@ void ClearChannels(uint3 dispatchId : SV_DispatchThreadID)
         _ChannelStream.Store(address + offset, 0u);
 }
 
-// ---- Attribute band: a soft band centred on one value of a vertex scalar.
+// ---- Attribute band: the shared attribute weight (AttributeWeight.hlsl) over a
+// vertex scalar: a soft band, a front, a ramp or everywhere. A one-, three- or
+// four-wide channel gets the weight in every component; a two-wide channel gets
+// (weight, rim), the rim being the edge of a band or front.
 
-StructuredBuffer<float> _BandAttribute;
-float _BandMinimum;
-float _BandInverseRange;
-float _BandCentre;
-float _BandWidth;
-float _BandAmplitude;
-uint _BandLoop;
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/AttributeWeight.hlsl"
 
 [numthreads(64, 1, 1)]
 void WriteAttributeBand(uint3 dispatchId : SV_DispatchThreadID)
@@ -41,12 +41,11 @@ void WriteAttributeBand(uint3 dispatchId : SV_DispatchThreadID)
     uint vertex = dispatchId.x;
     if (vertex >= _ChannelVertexCount)
         return;
-    float value = saturate((_BandAttribute[vertex] - _BandMinimum) * _BandInverseRange);
-    float distance = abs(value - _BandCentre);
-    if (_BandLoop != 0)
-        distance = min(distance, 1.0 - distance);
-    float band = 1.0 - smoothstep(0.0, max(_BandWidth, 1e-5), distance);
-    PG_WriteChannel(vertex, _ChannelValue * (_BandAmplitude * band));
+    float weight = PG_AttributeWeight(vertex);
+    float4 value = _ChannelWidth == 2
+        ? float4(weight, PG_AttributeRim(vertex), 0.0, 0.0)
+        : weight.xxxx;
+    PG_WriteChannel(vertex, _ChannelValue * value);
 }
 
 // ---- Displacement: how far each vertex is from its rest position.
@@ -128,4 +127,84 @@ void WriteRegionActivity(uint3 dispatchId : SV_DispatchThreadID)
         return;
     float activity = _ChannelRegionActivity[_ChannelVertexRegions[vertex]];
     PG_WriteChannel(vertex, _ChannelValue * min(activity * _RegionActivityGain, _RegionActivityMaximum));
+}
+
+// ---- Attribute wave (model importer phase 2): crests whose phase is a scalar
+// attribute, the glow twin of AddVertexAttributeWave, scaled by the shared weight.
+
+static const float PG_CHANNEL_TWO_PI = 6.28318530718;
+
+StructuredBuffer<float> _ChannelPhaseValues;
+float _ChannelPhaseMinimum;
+float _ChannelPhaseInverseRange;
+float _ChannelWaveAmplitude;
+float _ChannelWaveCycles;
+float _ChannelWaveSpeed;
+float _ChannelWaveSharpness;
+
+[numthreads(64, 1, 1)]
+void WriteAttributeWave(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    float a = saturate((_ChannelPhaseValues[vertex] - _ChannelPhaseMinimum) * _ChannelPhaseInverseRange);
+    float crest = 0.5 + 0.5 * sin(PG_CHANNEL_TWO_PI * (_ChannelWaveCycles * a - _ChannelWaveSpeed * _ChannelTime));
+    float value = _ChannelWaveAmplitude * pow(max(crest, 0.0), _ChannelWaveSharpness) * PG_AttributeWeight(vertex);
+    PG_WriteChannel(vertex, _ChannelValue * value);
+}
+
+// ---- Attribute noise: the noise deformer's field in 0..1, above a threshold,
+// scaled by the shared weight.
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Noise.hlsl"
+
+StructuredBuffer<float3> _ChannelNoiseRestPositions;
+float _ChannelNoiseAmplitude;
+float _ChannelNoiseFrequency;
+float _ChannelNoiseSpeed;
+float _ChannelNoiseThreshold;
+int _ChannelNoiseSeed;
+
+[numthreads(64, 1, 1)]
+void WriteAttributeNoise(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    float noise = 0.5 + 0.5 * PG_DriftingNoise3(
+        _ChannelNoiseRestPositions[vertex] * _ChannelNoiseFrequency, _ChannelNoiseSpeed * _ChannelTime,
+        _ChannelNoiseSeed);
+    float shimmer = max(0.0, noise - _ChannelNoiseThreshold) / (1.0 - _ChannelNoiseThreshold);
+    PG_WriteChannel(vertex, _ChannelValue * (_ChannelNoiseAmplitude * shimmer * PG_AttributeWeight(vertex)));
+}
+
+// ---- Trail: per vertex, the larger of the kept value decayed by the time since
+// the last update and the gain times what earlier effects wrote to the source
+// channel this frame. The only state of the channel pipeline.
+
+RWStructuredBuffer<float4> _TrailState;
+uint _TrailSourceOffset;
+uint _TrailSourceWidth;
+float _TrailRetain;
+float _TrailGain;
+
+[numthreads(64, 1, 1)]
+void WriteTrail(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    uint address = vertex * _ChannelStride + _TrailSourceOffset;
+    float4 source = 0.0;
+    [unroll(4)]
+    for (uint component = 0; component < 4; component++)
+    {
+        // A wider trail than its source repeats the source's last component.
+        uint read = min(component, max(_TrailSourceWidth, 1u) - 1u);
+        source[component] = asfloat(_ChannelStream.Load(address + read * 4));
+    }
+    float4 kept = max(PG_FiniteOrZero4(_TrailState[vertex]) * _TrailRetain, PG_FiniteOrZero4(source) * _TrailGain);
+    _TrailState[vertex] = kept;
+    PG_WriteChannel(vertex, _ChannelValue * kept);
 }

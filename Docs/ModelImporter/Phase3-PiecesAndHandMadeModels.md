@@ -17,8 +17,8 @@ is in [Design.md](Design.md), and the rules every phase follows are in
 [Overview.md](Overview.md#9-how-work-is-done-here). The log of phase 1 is
 [Done/Phase1-Foundation.md](Done/Phase1-Foundation.md); milestone names
 such as M5 and M6 refer to its entries. Phase 3 builds on the node
-library, the fields and the surface mode of the
-[phase 2 plan](Phase2-AttributesThatMoveAndShade.md). Track numbers are the ones
+library, the fields and the surface mode of
+[phase 2](Done/Phase2-AttributesThatMoveAndShade.md) (built 2026-12-16). Track numbers are the ones
 the tracks were proposed under. Spikes and milestones continue the numbering
 of phase 2.
 

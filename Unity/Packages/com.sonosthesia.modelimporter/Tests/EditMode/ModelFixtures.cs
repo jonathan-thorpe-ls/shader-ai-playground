@@ -45,6 +45,40 @@ namespace Sonosthesia.ModelImporter.Tests
         public const string ShellAssetPath =
             "Packages/com.sonosthesia.modelimporter/Tests/EditMode/Fixtures/FixtureShell.rglb";
 
+        /// <summary>
+        /// A short arch of tube (phase 2, M8): two legs and a half circle, with the fields
+        /// SurfaceDistance (from the first foot), ArrivalTime (both feet, the second later),
+        /// FlowDirection and Thickness baked from Geometry Nodes groups.
+        /// </summary>
+        public const string FieldsAssetPath =
+            "Packages/com.sonosthesia.modelimporter/Tests/EditMode/Fixtures/FixtureFields.rglb";
+
+        /// <summary>
+        /// The straight tube of <see cref="TubeAssetPath"/> carried as a curve (phase 2, M10):
+        /// profile 2, one open path of 17 samples, 12 points around.
+        /// </summary>
+        public const string CurveTubeAssetPath =
+            "Packages/com.sonosthesia.modelimporter/Tests/EditMode/Fixtures/FixtureCurveTube.rglb";
+
+        /// <summary>A ring of tube round one closed path of 16 samples, 8 points around.</summary>
+        public const string RingAssetPath =
+            "Packages/com.sonosthesia.modelimporter/Tests/EditMode/Fixtures/FixtureRing.rglb";
+
+        /// <summary>
+        /// A trunk of 9 samples with two branches of 5, attached at its samples 4 and 6, each
+        /// a tube of its own, carried as curves.
+        /// </summary>
+        public const string CurveBranchAssetPath =
+            "Packages/com.sonosthesia.modelimporter/Tests/EditMode/Fixtures/FixtureCurveBranch.rglb";
+
+        /// <summary>
+        /// The fixture tentacle (13 rings of 8, six bones) with two shape keys known in closed
+        /// form (phase 2, M12): Bulge moves the 40 points of rings 4 to 8 outwards by a tenth of
+        /// their radius; Lean moves the 57 points from ring 6 to the tip by 0.15 m along Blender +X.
+        /// </summary>
+        public const string ShapesAssetPath =
+            "Packages/com.sonosthesia.modelimporter/Tests/EditMode/Fixtures/FixtureShapes.rglb";
+
         public static byte[] BlobBytes() => File.ReadAllBytes(Path.GetFullPath(BlobAssetPath));
 
         public static byte[] Bytes(string assetPath) => File.ReadAllBytes(Path.GetFullPath(assetPath));

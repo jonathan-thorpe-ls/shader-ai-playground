@@ -10,6 +10,7 @@ namespace Sonosthesia.ProcGeo
         private GraphicsBuffer _indices;
         private GraphicsBuffer _drawArgs;
         private GraphicsBuffer _validationResult;
+        private GraphicsBuffer _neutral;
         private bool _disposed;
 
         public GeometryResource(GeometryLayout layout)
@@ -91,6 +92,13 @@ namespace Sonosthesia.ProcGeo
         public GraphicsBuffer Indices => _indices;
         public GraphicsBuffer DrawArgs => _drawArgs;
         public GraphicsBuffer ValidationResult => _validationResult;
+
+        /// <summary>
+        /// One float, made on first use: what a kernel binds for a per-element input that its
+        /// current settings do not read (an attribute weight of uniform shape, say).
+        /// </summary>
+        public GraphicsBuffer Neutral =>
+            _neutral ??= GpuBuffers.Upload(new[] { 0f }, $"{Layout.Name}.Neutral", this);
         public TopologyBuffers Topology { get; }
         public AttributeSet Attributes { get; }
         public LiveStateBuffers Live { get; }
@@ -163,6 +171,7 @@ namespace Sonosthesia.ProcGeo
             GpuBufferRegistry.Release(ref _header);
             GpuBufferRegistry.Release(ref _drawArgs);
             GpuBufferRegistry.Release(ref _validationResult);
+            GpuBufferRegistry.Release(ref _neutral);
             if (Application.isPlaying)
                 UnityEngine.Object.Destroy(Mesh);
             else

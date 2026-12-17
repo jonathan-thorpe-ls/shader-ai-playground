@@ -19,7 +19,10 @@ namespace Sonosthesia.ReactiveGeometry.Editor
     /// Blender actions, each showing one way to play them.
     /// <list type="bullet">
     /// <item>Left: a clip on the player's own clock, its speed routed from a Timeline
-    /// curve, with a path wave added on top of the animation.</item>
+    /// curve, with a path wave added on top of the animation. A band over
+    /// DistanceFromRoot (model importer phase 2, use case 4) slides a bulge to the tip, pushes
+    /// the surface along FlowDirection and lights its colour, from one weight source; per
+    /// pixel a cloud scrolls along the surface ahead of it.</item>
     /// <item>Middle: a clip scrubbed by a Timeline curve routed to its time, faded in
     /// and out by another routed to its weight.</item>
     /// <item>Right: two clips in turn, cross-faded from a script.</item>
@@ -36,10 +39,15 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public const string RippleChannel = "ripple";
         public const string ScrubChannel = "scrub";
         public const string PresenceChannel = "presence";
+        public const string SqueezeChannel = "squeeze";
+        public const string DriftChannel = "drift";
         public const string SpeedOutput = "curl.speed";
         public const string RippleOutput = "curl.ripple";
         public const string TimeOutput = "swirl.time";
         public const string WeightOutput = "swirl.weight";
+        public const string SqueezeOutput = "curl.squeeze";
+        public const string DriftOutput = "curl.drift";
+        public const string BandChannel = "Band";
 
         public const string PlayedName = "Tentacle (clock)";
         public const string ScrubbedName = "Tentacle (scrubbed)";
@@ -65,6 +73,8 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             Scaled(graph, RippleChannel, 0f, 0.06f, RippleOutput);
             Scaled(graph, ScrubChannel, 0f, SwirlSeconds, TimeOutput);
             Scaled(graph, PresenceChannel, 0f, 1f, WeightOutput);
+            Scaled(graph, SqueezeChannel, 0f, 1f, SqueezeOutput);
+            Scaled(graph, DriftChannel, 0f, 1f, DriftOutput);
             return Compile(graph, GraphPath);
         }
 
@@ -91,6 +101,10 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             // Forwards through the clip, a pause, then back at twice the pace.
             Channel(clip, ScrubChannel, ControlValueTypeOption.Float, Curve(0, 0, 6, 1, 8, 1, 11, 0, Loop, 0));
             Channel(clip, PresenceChannel, ControlValueTypeOption.Float, Curve(0, 0, 1.5f, 1, 10, 1, 11.5f, 0, Loop, 0));
+            // The band runs from root to tip in ten seconds, then starts again below the root.
+            Channel(clip, SqueezeChannel, ControlValueTypeOption.Float,
+                Curve(0, -0.15f, 10, 1.15f, 10.5f, -0.15f, Loop, -0.15f));
+            Channel(clip, DriftChannel, ControlValueTypeOption.Float, Curve(0, 0, Loop, 2f));
             EditorUtility.SetDirty(timeline);
             return timeline;
         }
@@ -118,6 +132,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             PathClipPlayer playedPlayer = Player(played, "Curl", playing: true);
             PathWaveDeformer ripple = played.gameObject.AddComponent<PathWaveDeformer>();
             Set(ripple, ("localDirection", Vector3.right), ("spatialFrequency", 9f), ("speed", 6f), ("amplitude", 0f));
+            Peristalsis(played, out AttributeWeightSource band, out MaterialPropertyControlSlot bandMaterial);
 
             // Middle: the clock is off; a curve is the clip's time and another its weight.
             ProceduralMeshRenderer scrubbed = Host(ScrubbedName, model, Vector3.zero);
@@ -136,11 +151,57 @@ namespace Sonosthesia.ReactiveGeometry.Editor
                 new ControlRoute(SpeedOutput, GeometryControlSlots.For(playedPlayer), "procgeo.clip.speed"),
                 new ControlRoute(RippleOutput, GeometryControlSlots.For(ripple), "procgeo.pathWave.amplitude"),
                 new ControlRoute(TimeOutput, GeometryControlSlots.For(scrubbedPlayer), "procgeo.clip.time"),
-                new ControlRoute(WeightOutput, GeometryControlSlots.For(scrubbedPlayer), "procgeo.clip.weight"));
+                new ControlRoute(WeightOutput, GeometryControlSlots.For(scrubbedPlayer), "procgeo.clip.weight"),
+                new ControlRoute(SqueezeOutput, GeometryControlSlots.For(band), "procgeo.attributeWeight.position"),
+                new ControlRoute(SqueezeOutput, bandMaterial, "material.bandPosition"),
+                new ControlRoute(DriftOutput, bandMaterial, "material.drift"));
             Director("Timeline", timeline, target);
 
             Save(scene, ScenePath);
             Debug.Log($"Created {ScenePath}.");
+        }
+
+        /// <summary>
+        /// Use case 4 of model importer phase 2: one band over DistanceFromRoot for a bulge along
+        /// the normal, a push along FlowDirection and a colour; the material, made from the field
+        /// demo's peristalsis graph, scrolls a cloud ahead of it. The band's position and the
+        /// material's are routed from one signal.
+        /// </summary>
+        private static void Peristalsis(
+            ProceduralMeshRenderer host, out AttributeWeightSource band, out MaterialPropertyControlSlot material)
+        {
+            ImportedModelGeneratorSettings settings = (ImportedModelGeneratorSettings)host.GeneratorSettings;
+            settings.staticChannels.Add(new ImportedStaticChannel("DistanceFromRoot", ChannelSlot.TexCoord1, 0));
+            host.SetGeneratorSettings(settings);
+            host.SetDynamicChannels(new[] { new ChannelDeclaration(BandChannel, ChannelSlot.Color, 0, 1) });
+            host.Material = ModelImporterFieldDemoBuilder.MaterialFor(ModelImporterFieldDemoBuilder.PeristalsisGraphPath);
+
+            band = host.gameObject.AddComponent<AttributeWeightSource>();
+            AttributeWeightSettings weight = AttributeWeightSettings.Default("DistanceFromRoot", AttributeWeightShape.Band);
+            weight.position = -0.15f;
+            weight.width = 0.12f;
+            band.Settings = weight;
+            VertexAttributeOffsetDeformer bulge = host.gameObject.AddComponent<VertexAttributeOffsetDeformer>();
+            bulge.Amount = 0.07f;
+            bulge.WeightSource = band;
+            // One offset deformer per GameObject: the push is on a child of the host.
+            GameObject pushObject = new("Push Along The Flow");
+            pushObject.transform.SetParent(host.transform, false);
+            VertexAttributeOffsetDeformer push = pushObject.AddComponent<VertexAttributeOffsetDeformer>();
+            push.Amount = 0.05f;
+            push.Direction = VertexOffsetDirection.Attribute;
+            push.DirectionAttribute = "FlowDirection";
+            push.WeightSource = band;
+            AttributeBandChannelEffect glow = host.gameObject.AddComponent<AttributeBandChannelEffect>();
+            glow.Channel = BandChannel;
+            glow.Blend = ChannelBlend.Replace;
+            glow.Value = Vector4.one;
+            glow.WeightSource = band;
+            glow.Amplitude = 1f;
+            material = ModelImporterFieldDemoBuilder.MaterialSlot(host,
+                new MaterialPropertyEntry("bandPosition", ModelImporterFieldDemoBuilder.BandPositionProperty,
+                    MaterialPropertyKind.Float),
+                new MaterialPropertyEntry("drift", ModelImporterFieldDemoBuilder.DriftProperty, MaterialPropertyKind.Float));
         }
 
         private static PathClipPlayer Player(ProceduralMeshRenderer host, string clip, bool playing)

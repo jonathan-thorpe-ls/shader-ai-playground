@@ -3,15 +3,16 @@
 How a model authored in Blender becomes geometry that the
 [Reactive Geometry](../ReactiveGeometry/Overview.md) pipeline deforms,
 animates, breaks apart and shades on the GPU, as the code is now: after
-phase 1 (2026-12-08) and the move into the one Unity project
-(2026-12-15). It describes the file format, the Blender tooling, the
+phase 1 (2026-12-08), the move into the one Unity project
+(2026-12-15) and phase 2 (2026-12-16: baked fields, curves as paths,
+shape keys). It describes the file format, the Blender tooling, the
 import, how an imported model is hosted, what was measured, and why
 each part is built the way it is (§17).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md) and the two phase plans at the root
-of this folder. The plan and log of phase 1 are in [Done](Done/): they
+planned, the [Backlog](Backlog.md) and the phase 3 plan at the root of
+this folder. The plans and logs of phases 1 and 2 are in [Done](Done/): they
 are the source of the measurements and decisions cited here. Where a
 document in `Done/` and this one disagree, this one describes the code.
 
@@ -24,6 +25,7 @@ The section owns:
 | Demo models (build products) | `Unity/Assets/Models` |
 | Demo scenes and their assets | `Unity/Assets/Scenes/ModelImporter` |
 | Demo builders | `Unity/Assets/Editor/ModelImporter*DemoBuilder.cs`, `ShaderGraphWriter.cs` |
+| Scene tests (since phase 2, M9b) | `Unity/Assets/Tests/ModelImporter/EditMode` (`Sonosthesia.ModelImporter.SceneTests`) |
 
 Channels, regions, the pose layer and the path pipeline are **framework
 features**: their code is in `com.sonosthesia.procgeo` and its
@@ -46,7 +48,7 @@ start with a package folder name. Diagrams use
 6. [The Blender side](#6-the-blender-side)
 7. [Import in Unity](#7-import-in-unity)
 8. [Hosting an imported model](#8-hosting-an-imported-model)
-9. [Paths from bones](#9-paths-from-bones)
+9. [Paths from bones and curves](#9-paths-from-bones-and-curves)
 10. [Clips as a pose](#10-clips-as-a-pose)
 11. [Regions](#11-regions)
 12. [Channels](#12-channels)
@@ -99,7 +101,7 @@ Principles, each with its reason in §17:
 ```mermaid
 flowchart LR
     subgraph BL[Blender 5.2 LTS, headless or through MCP]
-        REC[Recipe<br/>recipes/*.py] --> PKG[sonosthesia_rgeo<br/>attributes, paths, clips, regions]
+        REC[Recipe<br/>recipes/*.py] --> PKG[sonosthesia_rgeo<br/>attributes, paths, curves, nodes, clips, regions]
         PKG --> PRE[Preflight<br/>validate.py]
         PRE --> EXP[Stock glTF exporter<br/>with the profile's options]
         EXP --> RB[Read-back check]
@@ -108,7 +110,7 @@ flowchart LR
     subgraph UN[Unity Editor]
         FILE --> RD[ModelReader<br/>Format assembly]
         RD --> DOC[ModelDocument<br/>plain arrays]
-        DOC --> BK[ModelBaker, PathBaker, ClipBaker]
+        DOC --> BK[ModelBaker, PathBaker,<br/>CurvePathBaker, ClipBaker]
         BK --> AS[(ReactiveModelAsset)]
     end
     AS --> SET[ImportedModelGeneratorSettings]
@@ -180,9 +182,9 @@ flowchart TB
 
 | Assembly | Owns | Must not |
 | --- | --- | --- |
-| `Sonosthesia.ModelImporter.Format` | The GLB container (`GlbContainer`), the profile reader (`ModelReader`), the neutral document (`ModelDocument` and its parts), `ModelFormatException` | Reference the Unity engine or any ProcGeo type. It compiles with `noEngineReferences`, so it is tested without a graphics device |
-| `Sonosthesia.ModelImporter.Runtime` | The baked asset (`ReactiveModelAsset`, `ReactiveModelContent`, `ImportedAttribute`, `ImportReport`), the baked tables (`ImportedPathSet`, `ImportedClip`, `ImportedRegionSet`), the settings class and its generator | Reference `Format` (which is Editor-only) or a concrete procedural generator |
-| `Sonosthesia.ModelImporter.Editor` | The scripted importer, the three bakers, the asset Inspector, the reimport hook | |
+| `Sonosthesia.ModelImporter.Format` | The GLB container (`GlbContainer`), the profile reader (`ModelReader`, profiles 1 and 2), the neutral document (`ModelDocument` and its parts, `ModelCurves` for curve paths), `ModelFormatException` | Reference the Unity engine or any ProcGeo type. It compiles with `noEngineReferences`, so it is tested without a graphics device |
+| `Sonosthesia.ModelImporter.Runtime` | The baked asset (`ReactiveModelAsset`, `ReactiveModelContent`, `ImportedAttribute`, `ImportReport`), the baked tables (`ImportedPathSet`, `ImportedClip`, `ImportedRegionSet`, `ImportedShapeSet`), the settings class and its generator | Reference `Format` (which is Editor-only) or a concrete procedural generator |
+| `Sonosthesia.ModelImporter.Editor` | The scripted importer, the four bakers (`ModelBaker`, `PathBaker` for bones, `CurvePathBaker` for curves, `ClipBaker`), the asset Inspector, the reimport hook | |
 | `Sonosthesia.ModelImporter.Tests.EditMode` | Tests and the fixture models (`Fixtures/*.rglb`) | |
 
 The package depends on `com.sonosthesia.procgeo` and on nothing else of
@@ -195,7 +197,7 @@ importer code was written, the importer never sees a generator type:
 
 ```text
 Sonosthesia.ProcGeo.Runtime          core: resource, attributes, topology,
-   ^        ^         ^              simulation, fields, paths, regions,
+   ^        ^         ^              simulation, fields, paths, regions, shapes,
    |        |         |              channels, CPU upload, generator contract
    |        |    Sonosthesia.ModelImporter.Runtime
    |   Sonosthesia.ProcGeo.Generators       icosphere, parametric, branches
@@ -218,12 +220,17 @@ Blender/
     export.py           profile export, manifest, read-back check
     glb.py              minimal GLB reader used by the read-back check
     paths.py            polyline chains -> armature; bone properties; weights
+    curves.py           curves -> chains; sweeps; the curve carrier (profile 2)
     shapes.py           tubes along a polyline
+    nodes.py            Geometry Nodes groups built from code: fields stored as
+                        attributes (surface distance, arrival time, flow, ...)
     clips.py            actions from a pose function; probes that check the bake
     regions.py          region ids, per-region values, cells, borders
-  recipes/              one module per model: blob, tentacle, coral, shell
-  spikes/               investigations kept for reference (s1_export_roundtrip.py)
-  tests/run_tests.py    37 headless tests
+  recipes/              one module per model: blob, tentacle, coral, shell,
+                        horseshoe, finned, ring, ribbon, kelp; curve_fixtures
+  spikes/               investigations kept for reference (s1_export_roundtrip.py,
+                        s5 to s7 of phase 2)
+  tests/run_tests.py    54 headless tests
   build/                scratch output, ignored by git
 ```
 
@@ -255,6 +262,9 @@ Two rules hold the Blender side together:
 | Path hierarchy | Armature bone chains | glTF skin: joint nodes, inverse bind matrices | `PathSetData` (§9) |
 | Per-sample response | Bone custom properties | `extras` on joint nodes (`rgeo_*`) | `PathSetData.Responses` |
 | Binding | Vertex groups | `JOINTS_0`, `WEIGHTS_0` | `SkinBindingData` |
+| Paths drawn as curves (profile 2) | Curve objects, or curves a Geometry Nodes group grows, resampled | A second mesh of lines, the carrier (§5.7): one vertex per sample, `_SAMPLE_INDEX`, `_PATH_ID`, `_RESPONSE`, and a table of paths in its `extras` | `PathSetData`, closed paths included (§9.6) |
+| Binding to curve paths | Captured before the sweep: the path and where along it | `_PATH_ID`, `_PATH_PARAMETER`, point attributes of the model | `SkinBindingData`, two samples per point |
+| Shape keys | Shape keys, added after the modifiers and the armature | One point attribute per key, `_SK_<NAME>`: the key minus its reference key, kind `displacement` (§5.8) | `ImportedShapeSet`: one delta per point per shape, in model space |
 | Animation | Actions on the armature | One sampled glTF animation per action | `PathClipSetData` (§10) |
 | Schema: id, domain, format, interpolation, unit, range, vector kind | The recipe's `specs` | `extras` on the mesh | Attribute descriptors with metadata |
 | Expected counts and probes | The export | `extras` on the mesh (the manifest) | Import-time assertions (§7.4) |
@@ -319,6 +329,7 @@ does all conversion:
 | --- | --- | --- |
 | `direction` | A direction of unit length | Blender `(x, y, z)` to Unity `(-x, z, -y)` |
 | `position` | A point | The same |
+| `displacement` | A difference of positions, of any length: a shape-key delta, a flow with a magnitude | The same (the change of axes is linear, so the length is kept) |
 | `data` | Numbers that happen to be a vector (four audio bands, a colour) | None |
 
 Standard streams arrive in glTF space and are mirrored in X
@@ -329,23 +340,29 @@ is negated. The two routes are tied together by a test: a swirl field
 built from positions in Blender must still match the positions in
 Unity.
 
-An untagged vector is an import error, not a guess. A fourth kind,
-`displacement` (axis-converted, with a length), is **not built**; the
-[phase 2 plan](Phase2-AttributesThatMoveAndShade.md) §1.3 adds it for
-shape-key deltas.
+An untagged vector is an import error, not a guess. Which kinds are
+converted is decided in one place, `ModelBaker.ConvertsAxes`; the Python
+package lists the same four kinds (`schema.VECTOR_KINDS`), and
+`SchemaTests` checks that every vector of `schema.json` has one of them.
+`displacement` was added in phase 2 (M7, 2026-12-16) for shape-key
+deltas and flows with a magnitude.
 
 ## 5. The file format
 
 A `.rglb` file is a standard binary glTF 2.0 file under a private
 extension (§17.4). **Profile 1** is the subset of glTF, plus naming
-rules, that the export writes and the importer accepts. Rename a file
-to `.glb` and any glTF viewer opens it.
+rules, that the export writes and the importer accepts. **Profile 2**
+(phase 2, M10 and M11, 2026-12-16) adds one thing, a second mesh of
+lines that carries paths drawn as curves (§5.7); a file is written in
+profile 2 only when it has one, so every earlier file is still
+profile 1. Rename a file to `.glb` and any glTF viewer opens it.
 
 ### 5.1 Container and mesh
 
 - GLB: a 12-byte header, one JSON chunk, one binary chunk.
 - One mesh node with no transform, one mesh, **one primitive**,
-  triangles, no material.
+  triangles, no material. In profile 2, also the carrier: one more
+  mesh node with no transform, one primitive of lines (§5.7).
 - No required extensions, no Draco, no sparse accessors, no morph
   targets, no `COLOR_0`.
 - Custom attributes on the point or face domain, with names beginning
@@ -396,14 +413,16 @@ clips and regions has all of this:
 The known attribute ids are in one file, `Blender/sonosthesia_rgeo/schema.json`,
 read by the Python package and by a Unity test (`SchemaTests`), so the
 Blender names and the framework's `AttributeIds` cannot drift apart
-unnoticed. It holds 17 ids today:
+unnoticed. It holds 25 ids today, and its `profile` is the highest the
+reader accepts (2):
 
 | Kind | Ids |
 | --- | --- |
-| Consumed by the importer (a `role`) | `PointId`, `RegionId`, `Mass`, `DeformationWeight` |
+| Consumed by the importer (a `role`) | `PointId`, `RegionId`, `Mass`, `DeformationWeight`; for curve paths `PathId` and `PathParameter` (§9.6) |
 | Framework ids a model may supply | `DistanceFromRoot`, `DistanceToTip`, `LocalBranchPosition`, `TipWeight`, `BranchRadius`, `BranchId`, `GenerationDepth` |
 | Ids of this section | `Stiffness`, `FlowDirection`, `AudioSensitivity` (four bands), `Tint` |
 | Per region | `RegionAxis`, `RegionOrder` |
+| Fields of phase 2, computed by `nodes.py` | `SurfaceDistance` (metres), `ArrivalTime` (0 to 1), `Thickness` (metres), `Sharpness` (radians), `GuideDistance` (metres), `GuideDirection` (a direction) |
 
 A recipe may declare ids of its own (the shell's `Outside`). Ids that
 the pipeline computes itself (curvature, boundary weight and the like)
@@ -456,6 +475,7 @@ The profile's options are one table, `EXPORT_OPTIONS` in
 | `export_yup` | on | glTF axes for the standard streams |
 | `export_materials`, `export_vertex_color` | `NONE` | Materials are Unity's. With defaults the exporter also writes the active colour attribute as a normalised 16-bit `COLOR_0` |
 | `export_morph` | off | Shape keys are not in profile 1 |
+| `use_mesh_edges`, `use_mesh_vertices` | on with a carrier only | The carrier is loose edges and their vertices; the preflight refuses both on the model, so only the carrier is affected |
 | `export_skins`, `export_def_bones` | on | Deform bones only |
 | `export_influence_nb` | 4 | The binding holds four |
 | `export_animation_mode` | `ACTIONS` | One animation per action |
@@ -471,10 +491,62 @@ The profile's options are one table, `EXPORT_OPTIONS` in
   distance grid, baked caches. JSON `extras` is the wrong place for
   them. If one is ever needed, an exporter extension that adds binary
   accessors, or a writer of our own, keeps one file (§17.2).
-- **Shape keys, curves, several materials, several primitives.** Each
-  is a planned addition that bumps the profile number
-  (phase [2](Phase2-AttributesThatMoveAndShade.md) and
-  [3](Phase3-PiecesAndHandMadeModels.md) plans).
+- **Several materials, several primitives.** A planned addition that
+  bumps the profile number ([phase 3 plan](Phase3-PiecesAndHandMadeModels.md)).
+  Curves are profile 2 (§5.7); shape keys travel as point attributes
+  and need no new profile (§5.8).
+
+### 5.7 Curve paths (profile 2)
+
+Paths drawn as curves travel without an armature, in a **carrier**:
+a second mesh in the file, of loose edges only, one vertex per sample
+(spike S6 chose it over a table in `extras`, which grows as JSON).
+
+| Part | Holds |
+| --- | --- |
+| `POSITION` | The sample's position, converted by the exporter like any position |
+| `_SAMPLE_INDEX` | The sample's place among all samples. The exporter keeps a line mesh's vertex order, but the reader does not rely on it |
+| `_PATH_ID` | The path the sample belongs to; a path's samples are consecutive |
+| `_RESPONSE` | The deformation response at the sample, 0 to 1 |
+| Edges (`LINES`) | Each path's run of samples, closed with one more edge on a closed path. For a glTF viewer; the reader ignores them |
+| `extras.sonosthesia_rgeo_paths.paths` | One row per path, parents first: `name`, `closed`, `parent` (a row index or -1) and `parent_sample` (a sample of the parent, counted within it, or -1) |
+
+The model mesh binds its points with two attributes, `_PATH_ID` and
+`_PATH_PARAMETER` (0 to 1 by sample index, §9.6), and its manifest
+counts the paths and samples. The reader refuses: a carrier in a
+profile 1 file, profile 2 without a carrier, a carrier beside a skin,
+more than one carrier, a carrier with a transform, a primitive that is
+not lines, a missing or non-float carrier attribute, a sample index
+that repeats or is out of range, a path id or a parent that does not
+exist, a path whose samples are not consecutive or come before its
+predecessor's, a parent that does not come before its child, a
+parent sample the parent does not have, a closed path that is
+attached, a path with fewer than two samples (three if closed), and a
+response outside 0 to 1. `ModelBaker` refuses a binding without
+carrier, a carrier without binding, and a point bound to a path that
+does not exist.
+
+### 5.8 Shape keys
+
+Added in phase 2 (M12, 2026-12-16), with carrier A of spike S7: each
+shape key is one point attribute, so the exporter carries it like any
+other and no profile changes. (Its morph targets came out as sparse
+accessors, which the profile excludes.)
+
+| Part | Holds |
+| --- | --- |
+| `_SK_<NAME>` | The key minus its reference key (what it adds at weight 1), per point, `Float3`, kind `displacement`, in Blender's axes. The schema entry has id `Shape.<Name>`, role `shape` and the key's name under `shape` |
+| `manifest.shapes` | One row per key: `name`, `largest` (the longest delta, metres) and `moving` (points whose delta is longer than 1e-6) |
+| `schema.json`, `shapes` | The rule above (prefixes, format, kind, role), read by the Python package and checked by `SchemaTests` |
+
+The reader refuses a shape attribute that is not a per-point `Float3`
+of kind `displacement`, one without a name, one whose id is not
+`Shape.` and its name, an attribute named `_SK_` without the role, and
+a manifest that names a shape twice. `ModelBaker` refuses a file whose
+shape attributes and manifest rows differ in number or names, and a
+shape that moves a different number of points or a different longest
+distance (1e-5) from what Blender measured. The rest positions are the
+basis: the export removes the keys before the exporter runs.
 
 ## 6. The Blender side
 
@@ -492,10 +564,16 @@ registered in `build.py` under one or more target names.
 
 | Recipe | Builds | Targets |
 | --- | --- | --- |
-| `blob.py` | A welded blob for the neighbour simulation, with stiffness, mass, deformation weight and a distance from its base | `blob`, `fixture_blob` |
-| `tentacle.py` | A tapered tube on one chain of 14 bones. `straight=True` builds the open tube the parity test compares with a procedural one; `animated=True` adds two looping clips, Curl and Swirl | `tentacle`, `fixture_tentacle`, `fixture_tube`, `tentacle_animated`, `fixture_animated` |
-| `coral.py` | A trunk with branches and twigs (9 chains, 34 bones, 13,330 points), fused into one closed surface | `coral`, `fixture_coral` |
+| `blob.py` | A welded blob for the neighbour simulation, with stiffness, mass, deformation weight and a distance from its base. `fields=True` (the `blob` target, phase 2 M9b) adds `ArrivalTime` from its top and, 0.6 s later, its far side, for the frost of scene 07; `shapes=True` (the `blob` target, M13) adds four shape keys over the fields: Spikes (twelve points pushed out along the icosahedron's directions, up to 0.45 m), Swell (0.18 m along the normal everywhere), Pinch (a waist drawn in, 0.35 m) and Lobes (four lobes around the vertical axis, 0.22 m), for scene 09 | `blob`, `fixture_blob` |
+| `tentacle.py` | A tapered tube on one chain of 14 bones. `straight=True` builds the open tube the parity test compares with a procedural one; `animated=True` adds two looping clips, Curl and Swirl; `fields=True` (the `tentacle_animated` target, M9b) adds `FlowDirection` along `DistanceFromRoot`; `shapes=True` adds two shape keys (§5.8); `swallow=True` (the `tentacle_animated` target, M13) adds the key Bulge, every ring but the root's and the last two's widened by 0.6 of its radius, which scene 09 plays under a band that runs along the tentacle | `tentacle`, `fixture_tentacle`, `fixture_tube`, `tentacle_animated`, `fixture_animated` |
+| `coral.py` | A trunk with branches and twigs (9 chains, 34 bones, 13,330 points), fused into one closed surface. `fields=True` (the `coral` target, M9b) adds `SurfaceDistance` from the root and `ArrivalTime` from the root, the top (0.5 s later) and the far side (0.8 s later), for the nerves of scene 07; `bloom=True` (the `coral` target, M13) adds the key Open, which swells the last 45 % of every twig along its normal (up to 0.09 m at a tip, 1,046 points), for scene 09 | `coral`, `fixture_coral` |
 | `shell.py` | A sphere cut into 40 plates with thickness, each a closed part and a region, with `RegionAxis`, `RegionOrder` and a per-point `Outside` | `shell`, `fixture_shell` |
+| `horseshoe.py` | A tube of constant radius bent into an arch: two straight legs and a half circle, closed at the feet. Fields from `nodes.py`: `SurfaceDistance` from the first foot, `ArrivalTime` from both feet (the second starts later), `FlowDirection`, `Thickness`. On a tube of constant radius each has a value known in closed form, which the Blender tests compare with. `straight=True` (the `horseshoe` target, M9b) adds `GuideDistance` to a guide that is a speck (radius 1 mm) at the first foot's centre: the straight-line distance from it, for scene 07's comparison | `horseshoe`, `fixture_fields` |
+| `finned.py` | A rounded body with three thin plates (fins: one on the back, one on each side) joined to it, with `Thickness` and `Sharpness`: thin fins and a thick body | `finned` |
+| `ring.py` | A (2, 3) torus knot swept along one **closed** curve path of 120 samples; `knot=False` makes a plain circle of tube | `ring`, `fixture_ring` |
+| `ribbon.py` | A thin band swept along a Bezier curve drawn with handles and hand-set tilt, resampled to 48 samples; its profile is an ellipse a twelfth as thick as it is wide, so it shows from both sides | `ribbon` |
+| `kelp.py` | Two hundred strands grown by a Geometry Nodes group (a jittered grid of roots, lines of random height, bent by noise), read back as 200 open paths of 8 samples and swept into tapered tubes | `kelp` |
+| `curve_fixtures.py` | `tube`: the parity tube of `fixture_tube` carried as a curve; `branch`: a trunk with two branches attached at its samples, each its own tube | `fixture_curve_tube`, `fixture_curve_branch` |
 
 ### 6.2 What `export_model` does
 
@@ -510,6 +588,18 @@ flowchart TD
     F -- mismatch --> Y[raise ExportError]
     F -- ok --> G[copy to the target path]
 ```
+
+Shape keys on the mesh are read before the bake, which would drop
+them, written back as `_sk_` point attributes on the baked points
+(the bake must keep every point where it was, or the export stops),
+checked on the way back (each point's delta, the counts), and removed
+from the mesh (`shapekeys.py`, §5.8).
+
+With `curve_paths` (a list of chains carried as curves, §5.7) the
+export also adds the binding's two attributes to the specs, checks the
+chains and the binding in the preflight, writes the carrier as a second
+object, exports it with the model, removes it again, and writes
+profile 2.
 
 The read-back check compares the written file with what Blender holds:
 one primitive, every declared attribute present, the welded mesh
@@ -538,6 +628,13 @@ so the failure arrives in Blender with element indices that
 - **Regions**: `region_attribute_varies` (the faces of a region
   disagree), `region_attribute_without_regions`, `region_unused` (ids
   must run from 0 without gaps).
+- **Curve paths**: `paths` (the chains break a rule of
+  `paths.check(chains, curves=True)`: fewer than two samples, or three
+  on a closed one; coinciding samples; a closed path that is attached;
+  a child that does not start exactly on a sample of its parent;
+  responses outside 0 to 1), `path_id_unknown` (a point bound to no
+  existing path), `carrier_and_armature`; a path no point is bound to
+  is a warning (`path_unused`).
 - **Warning only**: very high-valence points, because the topology
   builder's per-vertex neighbour sort is quadratic in valence.
 
@@ -551,7 +648,29 @@ so the failure arrives in Blender with element indices that
 | Skin weights | `paths.proximity_weights`; automatic weights and weight paint | The first |
 | Hand-painted masks | Vertex groups, converted by `attributes.py` | Converter exists; no recipe uses it |
 | Fusing overlapping tubes | Voxel Remesh modifier, then an Euler-characteristic check | Yes (the coral) |
-| Smooth masks, transfers from a guide, thickness, sharpness | Geometry Nodes *Blur Attribute*, *Sample Nearest Surface*, *Raycast*, *Edge Angle* | **Not built** ([phase 2 plan](Phase2-AttributesThatMoveAndShade.md) §2) |
+| Surface distance, arrival time, flow direction, thickness, sharpness, guide proximity, smoothed masks | Geometry Nodes groups built by `nodes.py` (*Shortest Edge Paths*, *Raycast*, *Edge Angle*, *Geometry Proximity*, *Blur Attribute*), stored as point attributes. Spike S5 matched *Shortest Edge Paths* with `measures.edge_distance` to 1.4e-6 on the coral, about 20 times faster | Yes: `horseshoe.py` and `finned.py` (phase 2, M8). Every group is checked against closed-form values (§15) |
+
+How each field is computed, and what M8 learnt:
+
+- **Surface distance** is the total cost of *Shortest Edge Paths*: the
+  shortest path over edges, so it runs a little longer than the true
+  geodesic where edges zigzag (on the horseshoe it equals the Dijkstra of
+  `measures.edge_distance` to 1e-6, and the arc length of the centre line
+  within the tube's half circumference).
+- **Arrival time** is the minimum over sources of `distance / speed +
+  start`, normalised to 0 to 1.
+- **Flow direction** is the gradient of the distance: each triangle
+  carries the gradient of the linear function through its three corner
+  values, and a point takes the mean over its triangles, projected on its
+  tangent plane and normalised. A first version averaged one gradient per
+  edge; on a triangulated grid both diagonals at a point lean the same
+  way, and the flow tilted by about ten degrees (a dot product of 0.983
+  with the centre line, against 0.999 now).
+- **Thickness** is a *Raycast* from each point along its inverted normal,
+  against the model itself; within 1% of the diameter on the horseshoe,
+  and 0.035 on the fins (their real thickness).
+- **Sharpness** is the mean unsigned *Edge Angle* at a point; on a ring of
+  `n` points it is `4π / n` divided by the valence.
 
 Attributes written by a Geometry Nodes modifier reach the file when the
 modifier is applied, as long as they exist on the realised mesh (spike
@@ -582,7 +701,7 @@ that is an open check in the [Backlog](Backlog.md).
 ```mermaid
 classDiagram
     class ReactiveModelImporter {
-        +int Version = 5
+        +int Version = 6
         +string Extension = rglb
         +ModelBakeOptions options
         +OnImportAsset(context)
@@ -600,12 +719,14 @@ classDiagram
         +List~ModelAttribute~ Attributes
         +ModelManifest Manifest
         +ModelSkin Skin
+        +ModelCurves Curves
     }
     class ModelBaker {
         +Bake(document, options) ReactiveModelContent
         +Failed(name, error) ReactiveModelContent
     }
     class PathBaker
+    class CurvePathBaker
     class ClipBaker
     class ReactiveModelAsset {
         +ReactiveModelContent Content
@@ -621,6 +742,7 @@ classDiagram
         +ImportedPathSet paths
         +ImportedClip[] clips
         +ImportedRegionSet regionSet
+        +ImportedShapeSet shapes
         +int[] renderPoints
         +ImportReport report
     }
@@ -643,6 +765,7 @@ classDiagram
     ReactiveModelImporter --> ModelBaker
     ReactiveModelImporter --> ModelBakeOptions
     ModelBaker --> PathBaker : skin
+    ModelBaker --> CurvePathBaker : curves
     ModelBaker --> ClipBaker : clips
     ModelBaker --> ReactiveModelContent
     ReactiveModelAsset *-- ReactiveModelContent
@@ -689,7 +812,8 @@ nothing throws in a scene.
 Warnings so far: points on a UV seam and points on a hard edge (with
 what was lost), a point that lost more than 15% of its weight when its
 influences were trimmed to four samples, scale keys dropped from a
-clip, points shared between regions.
+clip, points shared between regions, a curve path no point is bound
+to.
 
 ### 7.3 Import options and versions
 
@@ -698,14 +822,17 @@ clip, points shared between regions.
 | **Samples Per Bone** | 1 to 16 | 1 | Divides each bone into several path segments, so path deformers bend a finer path without more bones in Blender. The extra samples lie on the straight bone |
 | **Clip Frame Rate** | 1 to 120 | 30 | Frames per second that clips are baked at. Each clip uses the nearest rate that divides its length evenly |
 
-The importer version is **5**. It goes up whenever the baked content
+The importer version is **7** (since phase 2 M12, which added shape
+keys; 6 added curve paths and the closed flag). It goes up whenever the baked content
 changes, so existing files reimport. A change to what the file holds
 bumps the profile number as well.
 
 ### 7.4 Checks at import
 
-- The manifest's point, triangle, edge, region and joint counts match
-  what the reader and the bake produced.
+- The manifest's point, triangle, edge, region and joint counts, and
+  in profile 2 its path and sample counts, match what the reader and
+  the bake produced; every shape moves the points and the distance the
+  manifest says.
 - Every attribute in the schema exists with the declared type; every
   `_` attribute in the file is in the schema.
 - Weld consistency: every render vertex has a point, every point has at
@@ -747,6 +874,8 @@ that menu lists every concrete settings class found by `TypeCache`.
 | **Path Deformation** | | Limits of the path stage, **Maximum Displacement** (which also pads the bounds) and **Normals** (recomputed or skinned, §13.3) |
 | **Use Regions** | off | Host a model that has more than one region as rigid pieces |
 | **Region Deformation** | | **Maximum Offset** (default 4) and **Maximum Scale** (default 2), which pad the bounds |
+| **Use Surface** | off | Host a model that is driven neither by paths nor by regions on the surface stage (§8.3) instead of the simulation |
+| **Surface Deformation** | | **Maximum Displacement** (default 1, model units, also pads the bounds) and **Normals** (recomputed, the default, or skinned: the model's own, kept) |
 | **Static Channels** | empty | Per-point attributes of the model to put in mesh streams for materials (§12.2) |
 
 `CreateGenerator` returns an `ImportedModelGenerator`, a
@@ -766,30 +895,204 @@ flowchart TD
     A{Model has paths<br/>and Use Paths is on?} -- yes --> P[Paths:<br/>path deformers, clips, vertex deformers]
     A -- no --> B{Model has more than one region<br/>and Use Regions is on?}
     B -- yes --> R[Regions:<br/>each region a rigid piece]
-    B -- no --> C{Simulation Enabled on the host?}
+    B -- no --> D{Use Surface is on?}
+    D -- yes --> U[Surface:<br/>vertex deformers on the rest surface]
+    D -- no --> C{Simulation Enabled on the host?}
     C -- yes --> S[Neighbour simulation and fields,<br/>with imported mass and deformation weight]
     C -- no --> T[Static]
 ```
 
 | Model | Hosted as | Demo |
 | --- | --- | --- |
-| Blob (no armature, one region) | Simulation | `01_ImportedBlob` |
-| Tentacle, coral (armature) | Paths | `02`, `03`, `06` |
-| Animated tentacle (armature and actions) | Paths with a pose | `04`, `06` |
+| Blob (no armature, one region) | Simulation; the surface stage with **Use Surface** | `01_ImportedBlob`; `07`, `09` |
+| Tentacle, coral (armature) | Paths | `02`, `03`, `06`, `07`, `09` |
+| Animated tentacle (armature and actions) | Paths with a pose | `04`, `06`, `07`, `09` |
 | Shell (40 regions, no armature) | Regions | `05_ImportedShell` |
+| Ring, ribbon, kelp (curve paths, profile 2) | Paths | `08_ImportedCurves` |
 
-The three ways **exclude each other**. A path-bound model ignores
-**Use Regions** and is never simulated; a region-bound model has no
-springs and takes no impulses; clips need paths. Combining them is the
-largest open theme of the section (§18).
+The ways **exclude each other**. A path-bound model ignores
+**Use Regions** and **Use Surface** and is never simulated; a
+region-bound model has no springs and takes no impulses and ignores
+**Use Surface**; a model on the surface stage is not simulated; clips
+need paths. Combining them is the largest open theme of the section
+(§18). The blob is still hosted by the simulation in `01_ImportedBlob`:
+the surface stage is off by default so that no existing scene changes.
 
-## 9. Paths from bones
+### 8.3 The surface stage
+
+Added in phase 2 (M7, 2026-12-16) to close gap G10: before it, vertex
+deformers were a step of the path pipeline and a model without paths
+could not use them. `SurfaceDeformationPipeline` (procgeo,
+`Runtime/Surface`, kernels in `SurfacePipeline.compute`) runs the path
+pipeline's vertex deformers, unchanged, on the rest surface:
+
+| Normals | Vertex deformers | Kernels | Dispatches |
+| --- | --- | --- | --- |
+| Recomputed | Some | `PrepareSurface` (rest into the base buffers, offsets cleared), the deformers, `ComposeSurface`, `PublishSurfaceRecomputed` | 3 |
+| Skinned (kept) | Some | `PrepareSurface`, the deformers, `PublishSurfaceRest` | 2 |
+| Either | None | `PublishRest` | 1 |
+
+- **Nothing is carried over.** Each update starts from rest, so a
+  scrubbed Timeline shows what a played one does, as on the region stage.
+- **Offsets are clamped** to the maximum displacement in the compose and
+  publish kernels, and the host pads the bounds by twice that.
+- **Deformers do not know which stage runs them.** A
+  `VertexDeformerContext` made by the surface stage names the four
+  buffers it binds and has no paths (`Paths` and `Buffers` are null); no
+  deformer reads them.
+- **Tangents.** Recomputed normals turn the rest tangent into the new
+  tangent plane and keep its sign; kept normals keep the rest tangent.
+- **The host.** `UsesSurfaceStage` and `SurfaceDeformationSettings` are
+  virtual members of `GeometryGeneratorSettings`; the host tries paths,
+  then regions, then the surface stage, then the simulation, and steps
+  the surface stage with its own clock (`SurfaceDeformationTime`,
+  `StepSurfaceDeformation`, `ResetSurfaceDeformation`). It skips the
+  stage out of view like the others (§13.4).
+
+### 8.4 Vertex deformers that follow attributes
+
+Added in phase 2 (M9a, 2026-12-16). Three vertex deformers whose
+strength at each vertex is the attribute weight of §12.6, so that a
+field baked in Blender decides where the surface moves. They run on
+the surface stage and in the path pipeline alike, after skinning.
+Operations in procgeo `Runtime/Paths/Deformers/VertexAttributeDeformerOperations.cs`,
+kernels in `Deformers/VertexAttribute.compute`, components in
+`Runtime.URP/Authoring` (one per file, on the abstract
+`AttributeWeightedVertexDeformer`).
+
+| Component | Offset of a vertex | Default weight |
+| --- | --- | --- |
+| **Vertex Attribute Offset Deformer** | `direction × amount × weight`; the direction is the base normal, a per-vertex `Float3` attribute (such as `FlowDirection`), or a fixed axis | A front over `ArrivalTime` |
+| **Vertex Attribute Wave Deformer** | Along the base normal, `amplitude × sin(2π (cycles × a − speed × time)) × weight`, where `a` is a scalar attribute mapped to 0 to 1 by its range (`SurfaceDistance` by default): its crests are lines of equal attribute value | Uniform (the weight is the envelope) |
+| **Vertex Attribute Noise Deformer** | Along the base normal, smooth value noise of the rest position (so it sticks to the surface) drifting with time, `× amplitude × weight` | An inverted ramp over `Thickness`: thin parts move |
+
+- **The weight** is the deformer's own (`AttributeWeightSettings`) or
+  an `AttributeWeightSource` it refers to, so a swelling and the glow
+  that marks it share one position. Its position moves at its speed on
+  the deformation clock (`VertexDeformerComponent` now passes the
+  context to `Configure`).
+- **A direction attribute turns with the surface.** It is authored at
+  rest; the kernel writes it in the rest tangent frame (rest normal and
+  tangent) and rebuilds it in the base frame, so on a path-skinned model
+  a flow that ran along the tentacle still runs along it when it bends.
+  On the surface stage the two frames are the same and the attribute
+  arrives as authored.
+- **Missing attributes do nothing**, as with the weight: an absent or
+  wrongly typed direction or phase attribute sets the deformer's
+  amount to zero, and `Problem` (shown by the Inspector) says why.
+- **Clamped and padded.** The stage clamps the summed offsets to its
+  maximum displacement and pads the bounds by it. Skinned normals do not
+  see vertex deformers; a model that wants shading to follow uses
+  recomputed normals (one more dispatch).
+- **One dispatch each.** Nothing allocates per update.
+
+Each has a twin among the channel effects (§12.3): the wave effect can follow a wave
+deformer, and the noise effect draws the same field for the same frequency, speed and
+seed, so a look can sit on the motion it marks.
+
+Checked by `VertexAttributeDeformerTests` (procgeo: each kernel against
+its CPU formula on a tetrahedron, missing attributes, allocation) and
+`ImportedVertexDeformerTests` (the wave's phase at every point of the
+fields fixture within 1e-4; a direction on a bent tentacle keeping its
+length and its normal part within 2e-5 while turning by more than 20
+degrees; Blender's `SurfaceDistance` bounded by the framework's
+`GraphDistanceOperator`, which counts edges, times the shortest and
+longest edge).
+
+### 8.5 Shape keys played
+
+Added in phase 2 (M13, 2026-12-16, track 4). The keys a model carries
+(§5.8) are played by a **shape stage** in procgeo that runs before
+anything else moves the surface. A key so becomes part of the rest shape
+that the skin and the vertex deformers see.
+
+```mermaid
+flowchart LR
+    A[ImportedShapeSet<br/>in the asset] -->|CreateShapes| B[ShapeSetData]
+    B --> C[ShapeStage<br/>deltas, offsets]
+    D[Shape Key Deformer<br/>and other IShapeDriver] -->|AddLayer each update| C
+    C -->|AccumulateShape,<br/>one dispatch per layer| E[Offsets]
+    E -->|added to the rest offset<br/>in the rest frame| F[Path pipeline: skin]
+    E -->|added to rest| G[Surface stage: prepare]
+```
+
+| Part | Where | Does |
+| --- | --- | --- |
+| `ShapeSetData` | procgeo `Runtime/Shapes` | The names and the deltas of a set of shapes (model space, one block of points per shape) and the vertex count. Measures each shape's longest delta and the points it moves. Refuses duplicate or empty names, a wrong length and deltas that are not finite |
+| `ShapeStage` | same | The deltas on the GPU and one offsets buffer. Each update its drivers add **layers** (a shape, a weight and an optional mask), and `Record` dispatches `AccumulateShape` (`Shapes.compute`) once per layer: the first writes, the rest add. `Reach` is the farthest the layers can move a point |
+| `IShapeDriver`, `IShapeHost` | same | A driver adds layers in `Drive(stage, time)`, as pose drivers do for clips. The host registers drivers and gives its stage |
+| `GeometryGeneratorSettings.CreateShapes` | procgeo `Runtime/Generators` | Virtual, null by default. `ImportedModelGeneratorSettings` returns the model's shapes when it is hosted on paths or on the surface stage |
+| **Shape Key Deformer** | procgeo `Runtime.URP/Authoring` | One key by name, a weight, a weight range and a mask (§14). Several on one host add up; each needs its own GameObject under the host, as a scene's other deformers do |
+
+- **Where a key is added.** On the surface stage, `PrepareSurface`
+  starts from rest plus the offsets. A shaped model with no vertex
+  deformer takes the deforming route, 3 dispatches with recomputed
+  normals and 2 with kept ones, in place of `PublishRest`. In the path
+  pipeline the skin kernel adds the offsets to each vertex's rest offset
+  in its blended rest frame (§9.2) before the frames move it. So a key
+  turns with the bones under it: the deltas are converted from model
+  space into those frames once, when the pipeline is built
+  (`ShapeSetData.DeltasInRestFrames`).
+- **The fused orders stay.** With no layer the kernels read a flag and
+  not a buffer (a one-element buffer is bound in its place). A model
+  without keys, or with all its keys at 0, costs what it did before:
+  `WithoutAShape_ThePathPipelineKeepsItsFusedOrders` checks the
+  dispatch count.
+- **Weights** are any finite number. The component clamps them to its
+  **Weight Range** (−1 to 2 by default): below 0 the key pulls the other
+  way, above 1 it overdrives.
+- **Masks.** A layer's mask is an attribute weight (§12.6), the
+  component's own (uniform by default) or that of an **Attribute Weight
+  Source**. A key can so play in a band that travels (the swallow of
+  scene 09) or behind a front (the bloom), and the same source moves the
+  glow that marks it.
+- **Every update starts from zero.** The host asks its drivers for
+  layers before it records, on the clock of the stage it steps. A
+  disabled driver adds none, and the surface returns to rest.
+- **Bounds** are padded by twice the reach (the sum over layers of
+  |weight × mask amount| × the shape's longest delta), at the weight
+  limits too (`Bounds_HoldTheMeshAtTheWeightLimits`).
+- **Normals.** Recomputed normals follow a key; kept (skinned) normals
+  do not, because the file carries no normal deltas (§18).
+- **Not on regions or the simulation.** `CreateShapes` returns nothing
+  for a model hosted as regions or simulated, and the component reports
+  that the geometry has no shapes.
+- **Problems are reported.** A name the model does not have adds
+  nothing; `Problem` says so and lists the names the model has. The
+  Inspector shows each key's reach: how many points it moves and how
+  far.
+- **Costs.** The stage is made for every host of a shaped model,
+  whether a key plays or not. It holds 12 bytes per point per shape for
+  the deltas and 12 per point for the offsets. An update dispatches
+  once per layer and allocates nothing (§13.5).
+
+Checked by `ShapeStageTests` (procgeo, 3: the data's measures and
+refusals; weighted shapes on a tetrahedron's surface stage, under a
+deformer and back to rest; shapes that do not match the geometry
+refused before anything is allocated) and `ImportedShapeStageTests`
+(importer, 12). Those check:
+
+- the deltas added on the surface stage;
+- on a tentacle bent by 90 degrees, a key that keeps its length and
+  turns with its frames (within 15 %);
+- a masked key that moves only inside its band;
+- the coral's Open key moving exactly the 1,046 points the import
+  counted, and the others by no more than the skin's rounding (1e-5 m);
+- the bounds at weights −1 and 2;
+- a missing name;
+- the fused orders;
+- no allocation.
+
+Scene 09's test plays the scene, and §13.5 gives two budgets.
+
+## 9. Paths from bones and curves
 
 The framework's path pipeline is a skinned-mesh pipeline with paths in
 place of bones: a path sample has a position and an orthonormal frame,
 and each vertex is bound to four samples with weights and one rest
 offset expressed in the blended frame. `PathBaker` turns an armature
-into that.
+into that (§9.1 to §9.5); `CurvePathBaker` turns curve paths into it
+(§9.6).
 
 ### 9.1 Chains to paths
 
@@ -871,6 +1174,70 @@ both. Surface positions agree within 1e-3 at rest and deformed. The
 rest pose is reproduced within 1e-5, and the first small contribution
 moves the surface by less than 1e-3, so the rest frames match the
 kernel's.
+
+`CurveTube_DeformsLikeAProceduralTube` does the same with the tube
+carried as a curve (`fixture_curve_tube`). Its rings need not start at
+the generator's angle, so it compares the paths (within 1e-3 under the
+three deformers) and checks that every point stays at the radius from
+its deformed sample and next to the procedural surface.
+
+### 9.6 Paths from curves
+
+Added in phase 2 (M10 and M11, 2026-12-16). A Blender curve is a path
+already, and *Curve to Mesh* is the same construction as the
+framework's skin, so a model swept along curves needs no armature.
+
+**In Blender** (`curves.py`). `from_object(curve, samples)` resamples
+a curve object evenly (Bezier handles followed) and keeps each point's
+radius and tilt; `from_evaluated(obj)` reads the curves a Geometry
+Nodes group produces, so a node group can author the paths (the kelp).
+Both return `paths.Chain` objects, which now have a `closed` flag and
+optional per-point radius and tilt. `sweep(chains, ...)` builds the
+surface with a node group that captures, on each curve point, the
+curve's index and its index-based parameter, then runs *Curve to Mesh*
+with the radius as scale and triangulates; the two captured values
+become `_path_id` and `_path_parameter`. `bake(obj)` applies it, shades
+the surface smooth (*Curve to Mesh* marks cap rims sharp) and writes a
+UV map (round the profile, along the path), which is also what makes
+the exporter write tangents.
+
+**The parameter is by sample index**, not by length: sample `k` of `n`
+is `k / (n - 1)` on an open path and `k / n` on a closed one (spike S6
+found that a closed spline's own factor runs to `(n - 1) / n`). A ring
+swept at a sample then sits exactly on it, whatever the spacing.
+
+**In Unity** (`CurvePathBaker`):
+
+- **Order.** Paths are packed by depth, keeping the file's order within
+  a depth, because `PathSetData` needs depth never to decrease and the
+  file only promises parents first. Parent samples become indices among
+  all samples.
+- **Rest frames** are built by `PathFrames.Build` as for bones (§9.2).
+  The curve's own normals and tilt are not carried: the tilt is in the
+  rest shape, and the binding stores each point's offset in the frames
+  the importer builds, so the rest pose is exact. A root path's normal
+  starts from world up, an attached path's from its parent's normal
+  where it starts.
+- **Binding.** A point with parameter `t` on a path of `n` samples sits
+  at `t × (n - 1)`, or `t × n` wrapping round a closed path, and is
+  bound to the two samples either side with a linear blend, the
+  stronger first. Every point of a ring has the same weights, so rings
+  stay rigid and no weight is lost.
+- **Closed paths** keep their flag (`ImportedPathSet.pathClosed`), and
+  `CreatePathSet` makes them `Closed` and never `Inextensible`, which
+  the framework does not allow together. **Preserve Length** applies to
+  the open paths only. The rest length of a closed path includes its
+  closing segment.
+- **Branches** start exactly on a parent sample (the preflight checks
+  it) and bind to their own samples. Unlike bones (§9.3), nothing moves
+  the surface around a junction to the parent: the fixture's branches
+  are separate tubes, and a fused junction would follow whichever tube
+  the sweep gave it.
+
+**Limits.** Curve paths have no clips (clips are actions on bones).
+The veins use case of the plan (curves traced over a surface by
+*Edge Paths to Curves*) is not built. No recipe fuses swept tubes at
+a junction yet.
 
 ## 10. Clips as a pose
 
@@ -1136,10 +1503,13 @@ a message listing the attributes it has.
 
 | Component | Writes | Needs |
 | --- | --- | --- |
-| **Attribute Band Channel Effect** | A soft band on a per-vertex scalar attribute, at position + speed × time over the attribute's range, optionally looping. On `DistanceFromRoot` it is a front running from root to tip | Any geometry with the attribute |
+| **Attribute Band Channel Effect** | The shared attribute weight (§12.6) on a per-vertex scalar: a soft band (the default, optionally looping), a front that keeps what it has passed, a ramp, or uniform, at position + speed × time over the attribute's range. On `DistanceFromRoot` a band is a pulse running from root to tip. In a two-wide channel it writes the weight and the rim (the edge of a band or front). It can take its weight from an **Attribute Weight Source** | Any geometry with the attribute |
 | **Displacement Channel Effect** | How far each vertex is from its rest position, scaled and limited. Measures from rest, so a playing clip shows in it | Any |
 | **Path Sample Channel Effect** | A value measured per path sample (distance from the pose, or the sample's own offset) and carried to vertices by the skin's indices and weights. For the coral, 43 samples are measured, not 13,330 vertices | A path-bound host |
 | **Region Activity Channel Effect** | Each region's activity × gain | A region-bound host |
+| **Attribute Wave Channel Effect** (phase 2, M9b) | Crests whose phase is a scalar attribute, `amplitude × weight × c^sharpness` with `c = 0.5 + 0.5 sin(2π (cycles × a − speed × time))`: the glow twin of the wave deformer (§8.4). Given that deformer in **Follow**, it takes its phase attribute, range, cycles and speed, routed values included, so its crests stay on the wave's | Any geometry with the attribute |
+| **Attribute Noise Channel Effect** (M9b) | The noise deformer's field in 0 to 1, above a **threshold** (0 for a shimmer, near 1 for glitter), × amplitude × weight. By default the weight is an inverted ramp over `Thickness` | Any |
+| **Trail Channel Effect** (M9b) | Per vertex and component, the larger of what it kept decayed by `decay^elapsed` (the share left after a second) and **gain** × what other effects wrote to a **source channel** this frame: an afterglow | Any; a dynamic source channel |
 
 An effect naming a channel that is not declared, a static one, or one
 that needs paths or regions the host lacks, is skipped and listed in
@@ -1148,14 +1518,34 @@ running. Channel time is the host's own clock, not the Timeline's, so
 scrubbing a Timeline does not scrub a band's drift: drive the position
 slot for a controlled sweep.
 
+The wave and noise effects take their weight like the vertex deformers:
+their own, or an **Attribute Weight Source** (`AttributeWeightedChannelEffect`,
+the base they share).
+
+**The trail is the one effect with state.** The dynamic stream is
+cleared every update; the trail keeps a buffer of its own, four floats
+a vertex. Three rules follow from that:
+
+- **It runs after the effects it reads.** An effect that reads the
+  channels implements `IChannelReadingEffect`, and the pipeline records
+  every such effect after all the others, whatever the order of the
+  components.
+- **It decays by the clock, not by the step.** The elapsed time is the
+  channel clock's advance since the trail last ran. A host out of view
+  advances its clock without dispatching (§13.4) and catches up with a
+  zero step; the trail then decays by all the time missed. The clock
+  never runs backwards, so scrubbing a Timeline back does not rewind it.
+- **It starts empty** with each new geometry (a host that regenerates)
+  and when its component is enabled.
+
 ### 12.4 Three tiers of look
 
 Prefer the lowest tier that can express an effect.
 
 | Tier | How | State |
 | --- | --- | --- |
-| 1. Static channel and material | The fragment shader computes the effect per pixel from a static field and a few material properties. A glow front is a `smoothstep` of `DistanceFromRoot` against a property: free, and sharper than the mesh | The static channels exist. **Not built as a feature**: a material property has no control slot of its own, and there are no graph helpers ([phase 2 plan](Phase2-AttributesThatMoveAndShade.md) §2.4) |
-| 2. Dynamic channel | One compute dispatch per effect per frame, per vertex. For values that depend on run-time state: displacement, path motion, region activity | Built: the four effects above |
+| 1. Static channel and material | The fragment shader computes the effect per pixel from a static field and a few material properties. A glow front is a `smoothstep` of `DistanceFromRoot` against a property: free, and sharper than the mesh | Built in phase 2 (M9b): fields in static channels, a material property driven by the **Material Property Control Slot** of the signals package (`material.<name>`), and graph helpers that write the per-pixel looks (§12.5) |
+| 2. Dynamic channel | One compute dispatch per effect per frame, per vertex. For values that depend on run-time state: displacement, path motion, region activity | Built: the seven effects above |
 | 3. Textures | Masks finer than the mesh, baked in Blender | **Not built**; needs UVs that survive import (gap G1) |
 
 ### 12.5 Materials
@@ -1176,6 +1566,73 @@ from its builder. Shader Graph has no public authoring API: the writer
 calls internal types by reflection and names the missing type or member
 if an update moves one. A generated `.shadergraph` is an ordinary asset
 and does not depend on the writer.
+
+Since phase 2 (M9b) the writer has **helpers**: functions that emit a
+small cluster of stock nodes and return its output, so a graph is a few
+calls. They are code that writes nodes, not sub-graph assets.
+
+| Helper | Computes |
+| --- | --- |
+| `StaticChannel`, `DynamicChannel`, `ObjectPosition`, `Constant`, `Op` | One component of a UV set or of the vertex colour; the object-space position; a constant; any node by name, fed by ports |
+| `Front` | Coverage (1 behind the position, 0 ahead, easing over the width) and rim (4c(1 − c)) of a field: the per-pixel twin of the Front weight |
+| `Rings` | `(0.5 + 0.5 sin(2π (cycles × field − phase)))^sharpness`: broad waves or thin rings |
+| `Pattern` | Cells (stock *Voronoi*) or a cloud (stock *Gradient Noise*) over 2D coordinates; an object-space position may be connected directly |
+| `Scroll` | Coordinates that slide along a field (such as `SurfaceDistance`) by an offset property |
+| `Translucency` | Colour × strength where the thickness is below a reach |
+| `EdgeGlow` | Colour where the sharpness passes a threshold |
+
+A per-pixel look cannot refer to a weight source, which lives on the
+CPU. **It shares the signal instead**: the control graph routes one
+output to the source's position slot and to the material's position
+property (through a Material Property Control Slot on the host's
+renderer), as scene 07's frost and scene 04's peristalsis do. A
+source's own drift (its speed) has no per-pixel twin.
+
+`FieldLookRenderTests` (`Sonosthesia.ModelImporter.SceneTests`) renders
+the frost graph on a quad whose UV1.x runs from 0 to 1, and finds the
+rim where the formula puts it, before and after a property block moves
+the position.
+
+### 12.6 One weight from an attribute
+
+Phase 2 (M7, 2026-12-16) gave every component that weights its work by
+an attribute one definition of that weight, so a deformer and an effect
+that act in the same place agree on it. It is `AttributeWeight` (procgeo,
+`Runtime/Attributes`, plain C#) and its HLSL twin `AttributeWeight.hlsl`.
+For an element whose attribute, mapped to 0 to 1 by a range (the one
+given, else the one the attribute declares, else 0 to 1), is `a`:
+
+| Shape | Weight, before the amount | Rim |
+| --- | --- | --- |
+| Uniform | 1; no attribute is read | 0 |
+| Band | 1 at the position, 0 at a distance of the width; may wrap from 1 to 0 | 4s(1 - s), s the weight: 1 half way down each flank |
+| Front | 1 behind the position (`a` below it), 0 ahead, easing over the width | The same, on the easing zone |
+| Ramp | `a`, or `1 - a` inverted | 0 |
+
+- **Who uses it.** The band channel effect (per vertex) and the region
+  motion deformer (per region; its `RegionWeightShape` keeps the same
+  numbers, so serialized scenes keep their meaning). Both were moved
+  onto it with no change of behaviour (their existing tests pass
+  unchanged). Since M9a the three vertex deformers (§8.4) and since
+  M9b the wave and noise channel effects use it too; shape masks are to.
+- **A missing attribute gives weight 0 everywhere**, never an exception:
+  the kernel is bound a uniform shape with amount 0 and the geometry's
+  one-float `Neutral` buffer. `AttributeWeight.Problem` says why, and the
+  channel effect Inspector shows it. The band effect keeps its older
+  rule of writing nothing when its attribute is missing, which is the
+  same with the default **Maximum** blend.
+- **Names resolve once.** `SetAttribute` rebuilds the id only when the
+  name changes, so a frame allocates nothing.
+- **Shared weights.** An **Attribute Weight Source** (`AttributeWeightSource`,
+  `Runtime.URP/Authoring`) holds one weight with the slots
+  `procgeo.attributeWeight.position`, `.width`, `.speed` and `.amount`.
+  A component that refers to one (the band, wave and noise effects and
+  the three vertex deformers, by their **Weight Source** field) takes its shape, attribute, range, position,
+  width and amount from it; routing one slot moves every user. A
+  position that moves at a speed follows the clock of the component
+  reading it, the channel clock for effects and the deformation clock
+  for deformers; on one host those agree except after the path base pose
+  is reset.
 
 ## 13. Performance
 
@@ -1277,15 +1734,38 @@ allocation.
 
 | Model | Points | Stage | Update (ms) | Dispatches | GPU buffers | Budget |
 | --- | --- | --- | --- | --- | --- | --- |
-| Coral | 13,330 | 9 paths, recomputed normals | 0.088 | 8 | 8.2 MiB | 10 MiB |
-| Coral | 13,330 | 9 paths, skinned normals | 0.072 | 7 | 8.2 MiB | 10 MiB |
+| Coral | 13,330 | 9 paths, recomputed normals | 0.076 | 8 | 8.6 MiB | 10 MiB |
+| Coral | 13,330 | 9 paths, skinned normals | 0.075 | 7 | 8.6 MiB | 10 MiB |
 | Tentacle | 786 | 1 path, skinned normals | 0.060 | 5 | 490 KiB | 640 KiB |
-| Animated tentacle | 786 | 1 path, skinned normals, clip playing | 0.088 | 5 and the pose stage | 541 KiB | 704 KiB |
+| Animated tentacle | 786 | 1 path, skinned normals, clip playing | 0.067 | 5 and the pose stage | 568 KiB | 704 KiB |
 | Shell | 6,646 | 40 regions | 0.044 | 4 | 3.1 MiB | 4 MiB |
+| Kelp (curves) | 9,600 | 200 paths, 1,600 samples, recomputed normals | 0.078 to 0.088 | 6 | 5.9 MiB | 8 MiB |
+| Ring (curves) | 1,440 | 1 closed path, 120 samples, recomputed normals | 0.159 to 0.174 | 6 | 902 KiB | 1,200 KiB |
+| Horseshoe (fields) | 2,186 | Surface stage: wave deformer; wave channel effect | 0.055 | 3 and 2 channel | 1.24 MiB | 1.75 MiB |
+| Finned (fields) | 2,666 | Surface stage: noise deformer; noise channel effect | 0.060 | 3 and 2 channel | 1.42 MiB | 1.75 MiB |
+| Blob (fields) | 2,562 | Surface stage: offset deformer; noise channel effect and trail | 0.062 | 3 and 3 channel | 1.59 MiB | 1.75 MiB |
+| Blob (shapes) | 2,562 | Surface stage: four shape keys, no mask | 0.051 | 4 shape and 3 | 1.59 MiB | 1.91 MiB |
+| Animated tentacle (shapes) | 786 | 1 path, skinned normals, clip Curl at 0.8, the key Bulge under a band | 0.062 | 1 shape, 5 and the pose stage | 568 KiB | 688 KiB |
 
 Budgets for a new model follow these: 0.5 ms per update, no allocation
 in steady state, and a GPU buffer budget a fifth to a third above what
 the model takes. Budgets cover the update, not the draw.
+
+The three field rows (phase 2 M9b, `FieldModelMeetsBudget`, 2026-12-16,
+Unity 6000.7.0f1) count the channel update in the time, and measure
+allocation with the profiler counter *GC Allocated In Frame* (as procgeo's
+`PerformanceProbe` does). The older rows use
+`GC.GetAllocatedBytesForCurrentThread`, which returns 0 in this Editor
+([Backlog](Backlog.md)).
+
+The two shape rows (phase 2 M13, `ShapedModelMeetsBudget`, 2026-12-16)
+play scene 09's keys every update through a test driver, and measure
+allocation in the same way. M13 gave the blob, the coral and the
+animated tentacle their keys (§6.1), and every host of a shaped model
+holds its shape stage whether a key plays or not: the coral, animated
+tentacle and blob rows were measured again that day (8.2 MiB, 541 KiB
+and 1.45 MiB before). The blob's fields row is now a tenth under its
+budget, which was left as it was.
 
 ## 14. Control slots
 
@@ -1297,6 +1777,15 @@ framework's components. The slots this section's features added:
 | --- | --- |
 | Path Clip Player | `procgeo.clip.time` (replaces the player's clock: seconds into the clip), `procgeo.clip.weight`, `procgeo.clip.speed` |
 | Attribute Band Channel Effect | `procgeo.channelBand.amplitude`, `.position`, `.width`, `.speed` |
+| Attribute Weight Source | `procgeo.attributeWeight.position`, `.width`, `.speed`, `.amount` |
+| Vertex Attribute Offset Deformer | `procgeo.vertexOffset.amount`, `.position`, `.width`, `.speed` |
+| Vertex Attribute Wave Deformer | `procgeo.vertexWave.amplitude`, `.cycles`, `.speed`, `.position`, `.width` |
+| Vertex Attribute Noise Deformer | `procgeo.vertexNoise.amplitude`, `.frequency`, `.speed` |
+| Attribute Wave Channel Effect | `procgeo.channelWave.amplitude`, `.cycles`, `.speed`, `.sharpness` |
+| Attribute Noise Channel Effect | `procgeo.channelNoise.amplitude`, `.frequency`, `.speed`, `.threshold` |
+| Trail Channel Effect | `procgeo.channelTrail.decay`, `.gain` |
+| Shape Key Deformer | `procgeo.shapeKey.weight` (−1 to 2 by default), `.position`, `.width`, `.speed` (its own mask) |
+| Material Property Control Slot (signals package, not new) | `material.<name>`: a float, colour or vector property of the host's material, through a property block |
 | Displacement Channel Effect | `procgeo.channelDisplacement.gain` |
 | Path Sample Channel Effect | `procgeo.channelPathSample.gain` |
 | Region Motion Deformer | `procgeo.regionMotion.amount`, `.position`, `.width`, `.speed`, `.lift`, `.spin`, `.tumble`, `.scale`, `.drift` |
@@ -1319,13 +1808,16 @@ that day ([Demos](Demos.md) §2).
 
 | Suite | Count | Covers |
 | --- | --- | --- |
-| `Sonosthesia.ModelImporter.Tests.EditMode` | 87, all passing on 2026-12-15 (Unity 6000.7.0f1) | The reader and its rejections; the baker (axes, weld, regions, attributes, manifest); schema agreement with `schema.json`; path baking; clips (reading, baking against the probe, the player, cross-fade, bounds); regions (tables, errors, rigid motion); static and dynamic channels; hosts generating through GPU validation; tube parity; the budgets of §13.5 |
-| Blender, `Blender/tests/run_tests.py` | 37, all passing on 2026-12-08 | Attribute IO, measures, the preflight's rules, export and read-back, chains and weights, clips and probes, regions |
-| ProcGeo tests that exist because of this section | In the ProcGeo counts | `TriangleTopology`, `CpuGeometryData` overloads, `PathFrames`, `ChannelTests`, `PathPoseTests`, `RegionDeformationTests`, `PathSurfaceStageTests`, `OffscreenUpdateTests`, and the explicit `SkinningCostSpike` |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 132, all passing on 2026-12-16 (Unity 6000.7.0f1, after phase 2 M13) | The reader and its rejections; the baker (axes and the four vector kinds, weld, regions, attributes, manifest); schema agreement with `schema.json`; path baking; clips (reading, baking against the probe, the player, cross-fade, bounds); regions (tables, errors, rigid motion); static and dynamic channels; hosts generating through GPU validation; the surface stage on the blob (`ImportedSurfaceTests`); fields baked by Geometry Nodes, on the fields fixture and the two field models (`ImportedFieldTests`); curve paths (`ImportedCurveTests`: the fixtures' paths, binding and wrapping, packing by depth, closed paths never inextensible, malformed carriers rejected with a reason, the rest pose of the three curve models, a seamless ring under a wave, branches on a bending trunk, curve-tube parity); tube parity; shape keys (`ImportedShapeTests`: the fixture's two shapes against their closed form, kept out of the attribute table, and rejections when they disagree with the manifest); the attribute-weighted vertex deformers on imported models (`ImportedVertexDeformerTests`); looks that follow motion (`ImportedFieldLookTests`: a wave effect in phase with the deformer it follows at every point, and one weight source moving the surface, a coverage and rim channel and a trail together); shape keys played (`ImportedShapeStageTests`: deltas on the surface stage, a key turning with a bent tentacle's frames, a masked key, the coral's local key moving exactly the points the import counted, bounds at the weight limits, a missing name, the fused orders kept, no allocation); the budgets of §13.5 |
+| `Sonosthesia.ModelImporter.SceneTests` (`Unity/Assets/Tests/ModelImporter/EditMode`, phase 2 M9b) | 3, passing on 2026-12-16 (after M13) | `FieldLookRenderTests` (the frost graph rendered: the rim where the formula puts it, and moved by a property block); `ImportedFieldsSceneTests` (scene 07 played from code for 7 s: every route reaches its slot, every host generates with its channels, the coat's material position equals the routed front, the blob swells, every dynamic channel lights); `ImportedShapesSceneTests` (scene 09 played from code for 7.9 s: every route reaches its slot, every host has its shape stage, every key finds its shape, the swell is driven below 0 and past 1 within its range with the blob inside its bounds, the swallowing band lights, the coral's tips open and close again). Ignored when the scene or graph has not been built |
+| Blender, `Blender/tests/run_tests.py` | 62, all passing on 2026-12-16 (after phase 2 M13) | Attribute IO, measures, the preflight's rules, export and read-back, chains and weights, clips and probes, regions; the field groups of `nodes.py` against closed-form values on the horseshoe (surface distance against Dijkstra and the arc length, arrival time from two sources, flow along the centre line, thickness as the diameter, sharpness times valence as 4π/n), a guide plane, the straight-line distance from a speck at the horseshoe's first foot, a blurred mask, the fins' thickness, and the fields fixture's round trip; curves (the carrier rules, rings on their samples facing out, a closed ring wrapping its parameter, a drawn curve resampled evenly with its tilt, the kelp's 200 rooted strands, the branch fixture's round trip, files without curves staying profile 1, the preflight refusing bad bindings); shape keys (names, the fixture's closed-form deltas through the file, keys under a modifier that keeps the points, relative keys, refusals; the demo keys of the blob and the swallowing tentacle on their fields) |
+| ProcGeo tests that exist because of this section | In the ProcGeo counts | `TriangleTopology`, `CpuGeometryData` overloads, `PathFrames`, `ChannelTests`, `PathPoseTests`, `RegionDeformationTests`, `PathSurfaceStageTests`, `OffscreenUpdateTests`, the explicit `SkinningCostSpike`, and since phase 2 `AttributeWeightTests` (shapes, rim, weight source, the band kernel against the CPU), `SurfaceStageTests`, `VertexAttributeDeformerTests`, `ShapeStageTests` (M13) and `FieldChannelEffectTests` (the wave and noise effects against their CPU twins, the trail over frames, across a skipped update and after a new geometry, reading effects run last, allocation) |
 
-Fixtures are six `.rglb` files in the test folder (`FixtureBlob`,
+Fixtures are eleven `.rglb` files in the test folder (`FixtureBlob`,
 `FixtureTentacle`, `FixtureTube`, `FixtureCoral`, `FixtureAnimated`,
-`FixtureShell`), each a small build of a demo recipe. They are build
+`FixtureShell`, `FixtureFields`, and the curve fixtures
+`FixtureCurveTube`, `FixtureRing`, `FixtureCurveBranch`, and `FixtureShapes`, the
+fixture tentacle with two shape keys), each a small build of a demo recipe. They are build
 products of `Blender/build.py`.
 
 How the tests are run is in `Unity/AGENTS.md`; the importer's GPU tests
@@ -1333,10 +1825,13 @@ need a graphics-enabled Editor.
 
 What no test covers:
 
-- **The six demo scenes.** No test opens them; each was checked by hand
-  when built ([Demos](Demos.md)).
-- **Rendered output.** Channel values are read back from the mesh
-  stream and compared with CPU expectations; no test compares pixels.
+- **Seven of the nine demo scenes.** No test opens them; each was checked
+  by hand or rendered when built ([Demos](Demos.md)). Scene 07 has
+  `ImportedFieldsSceneTests` and scene 09 `ImportedShapesSceneTests`.
+- **Rendered output, beyond the frost rim.** Channel values are read back
+  from the mesh stream and compared with CPU expectations; one test
+  renders a per-pixel look (`FieldLookRenderTests`); the other helpers
+  and graphs are checked by eye.
 - **The surface under a clip against Blender's.** Only the bones are
   compared (the probe).
 - **The interactive MCP bridge.**
@@ -1529,9 +2024,8 @@ the Blender preview for some rigs.
 A **polyline carrier** for paths (a loose-edge mesh with a sample
 index) was considered for dense, script-generated paths. It is **not
 built**: nothing so far needs paths denser than an armature gives, and
-**Samples Per Bone** covers smoothness. The
-[phase 2 plan](Phase2-AttributesThatMoveAndShade.md) §3 takes it up as
-curves.
+**Samples Per Bone** covers smoothness. Phase 2 carried dense paths as
+curves instead (§9.6, §17.17).
 
 No radius is written on bones: nothing in the framework reads a path
 radius for an imported surface, and `BranchRadius` is an ordinary point
@@ -1621,33 +2115,125 @@ catch-up step has a time step of zero, so integrated motion does not
 jump when a mesh returns, and does not make up the time it missed
 either.
 
+### 17.16 The surface stage is a pipeline of its own; the weight is one type
+
+Phase 2's plan described the surface stage as a mode of the path
+pipeline's surface stage with the skin replaced by a copy. It was built
+(M7, 2026-12-16) as a separate `SurfaceDeformationPipeline` with its own
+small compute file, because the path pipeline is built from a path set
+and binds path buffers in every kernel; a mode without paths would have
+needed a dummy path set or a branch in each binding. The vertex
+deformers are what the two share, and they only ever bound the four
+buffers of `VertexDeformerContext`, so a context that names its buffers
+was enough to run them unchanged. The normal choice reuses
+`PathNormalMode` (recomputed or skinned, here meaning kept) rather than
+adding an enum that says the same.
+
+The band and region weights became one type with an HLSL twin rather
+than a shared include alone, so that the CPU side (tests, Inspectors,
+the weight source) computes exactly what the kernels do, and so that
+the rule for a missing attribute is written once. The new shape enum
+keeps the numbers of `RegionWeightShape`, so no serialized deformer
+changes meaning.
+
+### 17.17 Curves travel in a second mesh, in profile 2 only where needed
+
+Spike S6 compared a mesh of lines with a table in `extras`. The line
+mesh won: binary, compact at any size, kept in order, visible in a glTF
+viewer, and it needs only the exporter's `use_mesh_edges` and
+`use_mesh_vertices`, which change nothing for a model the preflight
+has accepted. `_SAMPLE_INDEX` stays so that the reader does not depend
+on the exporter keeping the order.
+
+The profile number marks what a file needs, not when it was written: a
+file without curve paths is still profile 1, so no model had to be
+rebuilt, and a reader of profile 1 rejects only the files it cannot
+read. `schema.json` carries the highest profile the reader accepts.
+
+The binding is a path id and a parameter by sample index rather than a
+projection on the path, because the sweep knows exactly where each
+ring was made; Unity needs no geometry to bind, and a ring is never
+shared between samples that bend apart. Packing by depth is the
+importer's job rather than the recipe's, so a recipe lists chains in
+any parent-first order.
+
+### 17.18 Looks follow motion through shared weights and shared signals
+
+Phase 2 (M9b, 2026-12-16). A deformer and a look that each hold a
+position drift apart as soon as one is routed and the other is not.
+Per vertex, one **Attribute Weight Source** is the answer: the deformer
+and the effects refer to it. Per pixel there is no shared object (the
+material is on the GPU, the source on the CPU), so one control signal is
+routed to both. The material property is written by the signals
+package's existing **Material Property Control Slot**, which the plan
+had listed as a new component; it already wrote `material.<name>`
+through a property block on any renderer, the host's included, so no
+signals package changed. The wave effect's **Follow** copies a wave
+deformer's phase rather than sharing a source, because a wave is a
+phase, not a weight.
+
+The graph helpers write nodes rather than sub-graph assets, as M3 found
+a graph of stock nodes enough; the writer's reach (Voronoi, Gradient
+Noise, a vector connected to a UV input, a read-only node property set
+through its serialized field) was found while writing them. The trail
+is the one effect with memory; it decays by the clock rather than the
+step so that the catch-up step of a host out of view, which is zero
+(§17.15), still ages it.
+
+### 17.19 Shape keys under the skin, as a stage of their own
+
+Phase 2 (M13, 2026-12-16). Blender applies shape keys before the
+armature, so a key rides with the skin; added after the skin, a bulge on
+a bent tentacle would point the way it pointed at rest, and the Blender
+preview would lie. The skin kernel already stores each vertex's rest
+offset in its blended rest frame, so the deltas are converted into that
+frame once and added to the rest offset: one buffer read and no frame
+arithmetic. They are converted when the host builds its pipeline
+(`DeltasInRestFrames`), not at import as the plan said: the asset keeps
+one model-space copy that serves the surface stage as well, and the
+skin binding the conversion needs is the pipeline's.
+
+The stage is procgeo's and knows nothing of the importer: a shape set is
+names and deltas, and settings return one through a virtual, as they do
+path and region bindings. Drivers add layers each update, as pose
+drivers add clips, so a key, its weight and its mask belong to the
+component and the stage holds no per-key state. One dispatch per layer
+keeps masks free (each layer binds its own weight); blending unmasked
+keys in one dispatch is left until a model with many keys shows the
+count matters. The plan bound a zero buffer when no key plays; a flag
+and a one-element buffer do the same without a read per vertex and
+without a buffer the size of the model.
+
 ## 18. Known limitations
 
 What the code does today. Work that would lift these is in the
 [Backlog](Backlog.md). The gap numbers (G1 to G11) are the ones phase 1
 gave the framework gaps that imported models expose; the phase plans
-use them. G2 to G6, G8 and G9 were closed in phase 1.
+use them. G2 to G6, G8 and G9 were closed in phase 1, G10 in phase 2 (M7).
 
 | # | Limitation | Consequence |
 | --- | --- | --- |
 | G1 | **One vertex is a simulation node, a deformation element and a drawn vertex at once**, so models import welded | Hard edges are smoothed, UV seams lost, one material per model. Panelled or textured models look wrong |
 | G7 | **Simulation and path deformation exclude each other** | No secondary motion on a skinned model |
-| G10 | **Vertex deformers run only inside the path pipeline** | A model without paths can be moved only by the simulation or by regions. The baked fields of a blob cannot displace it |
 | G11 | **Paths and regions exclude each other** | Pieces cannot ride on a body that bends: no scales on a tentacle |
 | | **Clips need paths, and play two layers at most** | A simulated or region-bound model has no clips |
 | | **The frame-blend skin is not Blender's** | The Blender preview and clip playback are approximate (§10.6) |
 | | **Recipes only** | No hand-made `.blend` has been through the loop; non-manifold meshes are rejected |
 | | **Editor import only**, one model per host, no batching | About 0.1 ms per host; no models loaded at run time |
-| | **No Blender materials, no textures from Blender, no shape keys, no curves** | Profile 1 |
+| | **No Blender materials, no textures from Blender** | Profiles 1 and 2 |
+| | **Shape keys only on paths and the surface stage**, with no normal deltas | A region-bound or simulated model plays no key; kept (skinned) normals do not follow a key, so a shaped model that must shade right uses recomputed normals (§8.5) |
+| | **Shapes are stored dense**, one dispatch per layer | 12 bytes per point per shape even for a key that moves a few points; a model with many keys pays a dispatch for each one playing |
+| | **Curve paths have no clips**, and swept junctions are not fused | Clips need an armature; a branching curve model is separate tubes (§9.6) |
 | | **A material and its host agree on channel slots by hand** | A graph reading the wrong slot shows the wrong value silently |
+| | **A per-pixel look follows a routed position only** | A weight source's own drift (its speed) has no per-pixel twin; a look that must stay on a drifting front is per vertex (§12.5) |
+| | **The trail is the only channel state** | No other effect remembers; a trail is reset with its host, not by a Timeline seek |
 | | **No motion vectors** | Temporal effects smear moving imported geometry, as for all ProcGeo geometry |
 | | **One machine, one graphics API measured**, in the Editor | The crossover points of §13 will move elsewhere |
-| | **The demo scenes have no tests** | A change can break a scene without a test failing |
+| | **Seven of the nine demo scenes have no tests** | A change can break a scene without a test failing; scenes 07 and 09 have one (§15) |
 
-Designs for G1, G10 and G11 exist and are **not built**: the
-[phase 2 plan](Phase2-AttributesThatMoveAndShade.md) (a surface stage
-for every model, baked fields, curves as paths, shape keys) and the
-[phase 3 plan](Phase3-PiecesAndHandMadeModels.md) (pieces on paths,
+G10 (vertex deformers only inside the path pipeline) was closed by phase 2's
+surface stage (§8.3). Designs for G1 and G11 exist and are **not built**:
+the [phase 3 plan](Phase3-PiecesAndHandMadeModels.md) (pieces on paths,
 hand markup, points and render vertices).
 
 ## 19. Sources

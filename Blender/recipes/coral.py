@@ -13,7 +13,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from sonosthesia_rgeo import attributes, export, paths, schema, shapes
+from sonosthesia_rgeo import attributes, export, nodes, paths, schema, shapekeys, shapes
 
 
 def skeleton(seed=5, branches=4, twigs=True):
@@ -98,7 +98,7 @@ def _surface(name, chains, radii, voxel):
     return obj
 
 
-def build(path, name="Coral", seed=5, branches=4, twigs=True, voxel=0.022):
+def build(path, name="Coral", seed=5, branches=4, twigs=True, voxel=0.022, fields=False, bloom=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     chains, radii = skeleton(seed, branches, twigs)
 
@@ -159,4 +159,28 @@ def build(path, name="Coral", seed=5, branches=4, twigs=True, voxel=0.022):
         schema.spec("DeformationWeight"),
         schema.spec("RegionId"),
     ]
+    if fields:
+        # Phase 2 (M9b): distance along the surface from the root, and a process that
+        # starts at the root and, later, at the top and at the far side.
+        nodes.surface_distance(obj, sources="lowest")
+        top, side = int(np.argmax(points[:, 2])), int(np.argmax(points[:, 0]))
+        nodes.arrival_time(obj, sources={"lowest": 0.0, (top,): 0.5, (side,): 0.8}, speed=1.0)
+        specs += [nodes.measured_spec(obj, "SurfaceDistance"), schema.spec("ArrivalTime")]
+    if bloom:
+        # Phase 2 (M13): the tips open. Keys go on last (spike S7).
+        leaf = ~has_child[where["chain"]]
+        add_bloom(obj, local, leaf)
     return export.export_model(obj, path, specs, name=name)
+
+
+BLOOM = 0.09      # metres, along the normal, at a tip
+
+
+def add_bloom(obj, local, leaf):
+    """``Open`` for scene 09 (phase 2, M13): the outer part of every branch
+    with no child swells along its normal, most at its tip; the rest of the
+    coral does not move."""
+    s = np.clip((local - 0.55) / 0.45, 0.0, 1.0)
+    s = s * s * (3.0 - 2.0 * s) * leaf
+    normals = attributes.normals(obj.data).astype(np.float64)
+    shapekeys.add(obj, "Open", normals * (BLOOM * s)[:, None])

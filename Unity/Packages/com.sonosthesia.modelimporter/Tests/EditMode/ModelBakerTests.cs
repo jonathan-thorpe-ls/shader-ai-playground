@@ -67,6 +67,28 @@ namespace Sonosthesia.ModelImporter.Tests
         }
 
         [Test]
+        public void Displacements_AreConverted_AndKeepTheirLength()
+        {
+            // A displacement (a shape-key delta, a flow with a magnitude) turns like a
+            // direction and keeps its length like a position difference.
+            ModelDocument document = ModelFixtures.Tetrahedron();
+            ModelAttribute attribute = ModelFixtures.Attribute(document, "_UP");
+            attribute.Kind = "displacement";
+            for (int index = 0; index < attribute.Values.Length; index += 3)
+            {
+                attribute.Values[index] = 0f;
+                attribute.Values[index + 1] = -0.5f;
+                attribute.Values[index + 2] = 2f;
+            }
+            ReactiveModelContent content = ModelBaker.Bake(document);
+            content.TryFindAttribute("Up", out ImportedAttribute up);
+            Assert.That(up.kind, Is.EqualTo("displacement"));
+            Assert.That((Vector3[])up.CreateArray(), Has.All.EqualTo(new Vector3(0f, 2f, 0.5f)));
+            Assert.That(ModelBaker.ConvertsAxes("displacement"), Is.True);
+            Assert.That(ModelBaker.ConvertsAxes("data"), Is.False);
+        }
+
+        [Test]
         public void ManifestMismatch_IsAnError()
         {
             ModelDocument document = ModelFixtures.Tetrahedron();

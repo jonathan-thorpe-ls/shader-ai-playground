@@ -39,6 +39,8 @@ namespace Sonosthesia.ModelImporter
         public ImportedClip[] clips = Array.Empty<ImportedClip>();
         /// <summary>Region tables for the region pipeline; empty for a model without region ids.</summary>
         public ImportedRegionSet regionSet = new();
+        /// <summary>Shape keys, one delta per point each; empty for a model without any.</summary>
+        public ImportedShapeSet shapes = new();
 
         // Render vertices, as the file had them: a point is repeated wherever its
         // UVs, normals or region differ. Not used by welded import; kept so a later
@@ -93,7 +95,7 @@ namespace Sonosthesia.ModelImporter
         public AttributeFormat format;
         public AttributeInterpolation interpolation;
         public string unit = string.Empty;
-        /// <summary>For vectors: direction, position or data.</summary>
+        /// <summary>For vectors: direction, position, displacement or data.</summary>
         public string kind = string.Empty;
         public bool hasRange;
         public float minimum;
@@ -194,6 +196,10 @@ namespace Sonosthesia.ModelImporter
         /// <summary>Deforming bones in the file; zero for an unskinned model.</summary>
         public int joints;
         public int paths;
+        /// <summary>The paths came from curves (profile 2), not from bones.</summary>
+        public bool curvePaths;
+        /// <summary>Paths that close on themselves; only curves can carry them.</summary>
+        public int closedPaths;
         public int pathSamples;
         /// <summary>Levels of attachment below the root paths.</summary>
         public int pathDepth;
@@ -201,5 +207,7 @@ namespace Sonosthesia.ModelImporter
         public int trimmedPoints;
         /// <summary>Armature animations baked to the paths.</summary>
         public int clips;
+        /// <summary>Shape keys carried as point attributes.</summary>
+        public int shapes;
     }
 }

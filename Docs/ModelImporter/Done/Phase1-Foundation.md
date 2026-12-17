@@ -1204,10 +1204,10 @@ Departures from the design, and things to know:
 | Points and render vertices (gap G1): UV seams, hard edges, several materials | Not built. Models import welded. Planned with hand markup in [Phase 3](../Phase3-PiecesAndHandMadeModels.md) |
 | Simulation on a path-driven model (gap G7) | Not built. Paths, regions and the neighbour simulation exclude each other |
 | Regions that ride on a path-skinned model | Not built. Planned in [Phase 3](../Phase3-PiecesAndHandMadeModels.md) |
-| Vertex deformers on a model without paths | Not built: vertex deformers run in the path pipeline only. Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md) |
-| Per-pixel effects from static channels (tier 1 of Overview section 8.4) | Not built as a feature: a material property has no control slot. Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md), track 1 |
-| Polyline carrier for paths (the unbuilt half of S3) | Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md) as curves |
-| Morph targets | Planned in [Phase 2](../Phase2-AttributesThatMoveAndShade.md) as shape keys |
+| Vertex deformers on a model without paths | Not built: vertex deformers run in the path pipeline only. Planned in [Phase 2](Phase2-AttributesThatMoveAndShade.md) |
+| Per-pixel effects from static channels (tier 1 of Overview section 8.4) | Not built as a feature: a material property has no control slot. Planned in [Phase 2](Phase2-AttributesThatMoveAndShade.md), track 1 |
+| Polyline carrier for paths (the unbuilt half of S3) | Planned in [Phase 2](Phase2-AttributesThatMoveAndShade.md) as curves |
+| Morph targets | Planned in [Phase 2](Phase2-AttributesThatMoveAndShade.md) as shape keys |
 | Matrix-palette skin, batching several hosts, motion vectors | Unscheduled |
 | Interactive MCP bridge (S0) | Installed and smoke-tested headless; no interactive call has been made |
 | `.mcp.json` | In the repository root, uncommitted; whether to commit it is undecided |

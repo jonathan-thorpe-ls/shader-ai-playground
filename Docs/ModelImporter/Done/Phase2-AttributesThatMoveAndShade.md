@@ -11,15 +11,17 @@ purpose. Three tracks:
 | 2. Curves as paths | A model is driven by curves, not an armature | Curves to path samples; surfaces swept along them with exact bindings | A second path baker; closed paths |
 | 4. Shape keys | Sculpted shapes become deformation bases blended by control signals | Shape keys to delta attributes | A shape stage under the skin; a shape deformer |
 
-**State: planned, not started. Nothing here is built.** Written on
-2026-12-08 as a design; kept at the section root as the plan of the next
-phase since the documents were restructured on 2026-12-15. How imported
+**State: finished on 2026-12-16**, the day the owner asked for it to be
+built. Written on 2026-12-08 as a design; kept at the section root as
+the plan of the next phase from the restructure of 2026-12-15 until it
+was built, then moved to `Done/`. The log (§6) and the summary (§7) say
+what was built; the four documents describe it. How imported
 models work today (the file format, the import, channels, regions, clips)
-is in [Design.md](Design.md), and the rules every phase follows are in
-[Overview.md](Overview.md#9-how-work-is-done-here). The log of phase 1 is
-[Done/Phase1-Foundation.md](Done/Phase1-Foundation.md); milestone names
+is in [Design.md](../Design.md), and the rules every phase follows are in
+[Overview.md](../Overview.md#9-how-work-is-done-here). The log of phase 1 is
+[Done/Phase1-Foundation.md](Phase1-Foundation.md); milestone names
 such as M3 and M6 refer to its entries. Track numbers are the ones the
-tracks were proposed under (tracks 3 and 5 are [Phase 3](Phase3-PiecesAndHandMadeModels.md)).
+tracks were proposed under (tracks 3 and 5 are [Phase 3](../Phase3-PiecesAndHandMadeModels.md)).
 Spikes and milestones continue the numbering of phase 1.
 
 What is known and what is inferred:
@@ -132,7 +134,7 @@ is described in version-controlled Python, not saved in a binary `.blend`.
 - The preflight checks them like any attribute: present, finite, in range.
 
 Hand-authored node groups kept in a `.blend` asset library are a later
-option (they fit [Phase 3](Phase3-PiecesAndHandMadeModels.md), with hand-made files).
+option (they fit [Phase 3](../Phase3-PiecesAndHandMadeModels.md), with hand-made files).
 
 ## 2. Track 1: Baked fields driving deformation and shading
 
@@ -237,7 +239,7 @@ Things that follow from the framework as it is:
 
 ### 2.4 What Unity gains: looks
 
-There are two places to compute a look, and [Design](Design.md#124-three-tiers-of-look) §12.4
+There are two places to compute a look, and [Design](../Design.md#124-three-tiers-of-look) §12.4
 already ranks them: per pixel in the material where that is possible, per
 vertex in a channel where it is not.
 
@@ -352,7 +354,7 @@ back from the material. The per-pixel helpers cannot be checked that way,
 so one PlayMode test renders the fixture with a front at a known position
 and compares the colour at pixels on either side of it. The demo's graphs
 are otherwise checked by eye, from captures and the manual checks in the
-scene's section of [Demos.md](Demos.md).
+scene's section of [Demos.md](../Demos.md).
 
 Demo: `07_ImportedFields`, stations for use cases 1, 2, 3 and 6 on a
 Timeline with a control-curve track, and use case 4 added to the existing
@@ -411,7 +413,7 @@ armature. Two candidates, to be settled by spike S6:
 | --- | --- | --- |
 | How | A second object in the file: vertices and loose edges only, exported with `use_mesh_edges`, with point attributes `_SAMPLE_INDEX`, `_PATH_ID` and `_RESPONSE`. The per-path table (parent, parent sample, closed) is JSON in `extras` | Everything in the mesh's `extras`: positions and responses as arrays of numbers, plus the per-path table |
 | For | Binary, compact at any size, visible in a glTF viewer | Certain to work: S1 showed nested `extras` arrive intact. A small change to the reader |
-| Against | Not run: the exporter may reorder or merge vertices of a line primitive (hence `_SAMPLE_INDEX`), and whether point attributes are written for one is unknown | JSON grows with the sample count: about 150 KB for 2,000 samples. The rule of [Design](Design.md#56-what-the-profile-cannot-hold) §5.6 is that large tables do not belong in `extras` |
+| Against | Not run: the exporter may reorder or merge vertices of a line primitive (hence `_SAMPLE_INDEX`), and whether point attributes are written for one is unknown | JSON grows with the sample count: about 150 KB for 2,000 samples. The rule of [Design](../Design.md#56-what-the-profile-cannot-hold) §5.6 is that large tables do not belong in `extras` |
 
 Prefer A if the spike shows it carries point attributes; otherwise B, with a
 limit on the sample count stated in the preflight. Either way the profile
@@ -625,7 +627,7 @@ M9  M11  M13        Unity side, demo and log entry of each track
 | Sixteen channel components do not hold every field and every effect | A layout per model (section 2.4); per-pixel looks need only the static fields; UV6 and UV7 remain unused if a model outgrows four slots |
 | The Shader Graph writer reaches Shader Graph internals by reflection, and the helpers add to what it touches | The spike tries the new node types first; a generated graph is an ordinary asset once written, and a hand-made graph can read the same channels |
 | The trail effect is state that Timeline scrubbing does not rewind | Stated on the component; every other look is a pure function of time and controls |
-| The surface mode becomes a fourth exclusive mode, and users want two at once | Out of scope here; regions on paths are [Phase 3](Phase3-PiecesAndHandMadeModels.md), simulation on paths is gap G7 |
+| The surface mode becomes a fourth exclusive mode, and users want two at once | Out of scope here; regions on paths are [Phase 3](../Phase3-PiecesAndHandMadeModels.md), simulation on paths is gap G7 |
 
 Decisions this design assumes, to confirm or change before building:
 
@@ -637,5 +639,560 @@ Decisions this design assumes, to confirm or change before building:
 
 ## 6. Implementation log
 
-Nothing yet. Entries are added here as spikes and milestones finish, in the
-form the [phase 1 log](Done/Phase1-Foundation.md#3-implementation-log) uses.
+Entries are added here as spikes and milestones finish, in the form the
+[phase 1 log](Phase1-Foundation.md#3-implementation-log) uses. The
+owner asked on 2026-12-16 for the plan to be built as written; the four
+assumptions of §5 were taken as they stand (none was confirmed one by
+one, [Backlog](../Backlog.md) §2).
+
+### S5: node groups built from Python (2026-12-16)
+
+[Blender/spikes/s5_node_fields.py](../../../Blender/spikes/s5_node_fields.py),
+on Blender 5.2.5 with exporter 5.2.42. The node groups are built by the
+first version of
+[sonosthesia_rgeo/nodes.py](../../../Blender/sonosthesia_rgeo/nodes.py),
+written for the spike and kept (M7 and M8 extend it). Report in
+`Blender/build/s5/s5_report.json` (not in git).
+
+| Question | Result |
+| --- | --- |
+| A float (`_SURFACE_DISTANCE`) and a vector (`_FLOW_DIRECTION`) stored by a group built from Python, through `export_model` | Both in the file. After the bake the modifier is gone, the ids are stamped on the final points, and the file's values equal the evaluated ones by point id (largest difference 7e-7 for the float, 6e-6 for the vector). The vector arrives **unconverted**, in Blender's axes, like any custom vector (S1) |
+| *Shortest Edge Paths* against `measures.edge_distance` | The same to 7e-7 on the tentacle (106 points) and 1.4e-6 on the coral (13,330 points). On the coral the node group evaluates in 4 ms; the package's Dijkstra in numpy takes 88 ms |
+| A simulation zone, headless | Advances when `scene.frame_set` steps the frames (an age that adds the delta time: 0 at frame 1, 0.033 at 2, 0.967 at 30), and its state at the current frame **survives the bake**. Simulation zones are **in**: a process-driven arrival time can be stepped and baked by a recipe |
+| A measured range | `nodes.measured_spec` reads the evaluated values before the bake and declares their minimum and maximum (0 to 3.87 m on the tentacle) |
+
+The Unity half (the Shader Graph writer's reach and a material property
+written from a control slot) is recorded with M9b, where it is used.
+
+### S6: a carrier for curves (2026-12-16)
+
+[Blender/spikes/s6_curve_carrier.py](../../../Blender/spikes/s6_curve_carrier.py).
+
+| Question | Result |
+| --- | --- |
+| Carrier A: a second object of loose edges with point attributes, `use_mesh_edges` and `use_mesh_vertices` on | A mesh of its own with one primitive in mode 1 (`LINES`): 25 samples, 48 indices for 24 edges, `_SAMPLE_INDEX`, `_PATH_ID` and `_RESPONSE` all written, and vertex order kept (no point is split, since a loose edge has no corner data). Positions axis-converted like any position. The surface beside it is unchanged |
+| Carrier B: arrays in `extras` | Intact; 82 KB of JSON for 2,000 samples |
+| The binding: spline index and factor captured before *Curve to Mesh* | On the mesh after the bake, ring by ring: every ring's centre lies on the curve at its factor (within 1e-7). The spline's index comes from *Curve of Point* (*Spline Parameter*'s Index is the point's index within its spline). On a **closed** spline of `n` points the factor runs from 0 to `(n - 1) / n`, so a binding uses `t × n`, wrapping, where an open path uses `t × (n - 1)` |
+| Curves made by a Geometry Nodes modifier, headless | `Object.evaluated_geometry().curves` gives them: points, curves and the `cyclic` attribute |
+
+Decision: **carrier A**. It is binary, keeps its order, and needs only a
+second mesh in the file. `_SAMPLE_INDEX` stays, so a reader does not
+rely on the order.
+
+### S7: a carrier for shape keys (2026-12-16)
+
+[Blender/spikes/s7_shape_carrier.py](../../../Blender/spikes/s7_shape_carrier.py),
+on the fixture tentacle (modifiers baked, armature bound) with a radial
+"Bulge" key on its middle third.
+
+| Question | Result |
+| --- | --- |
+| Carrier A: `_SK_BULGE`, key minus basis, keys removed before export | Exact (2e-8 against Blender's delta), in Blender's axes; the exporter writes the basis as the rest positions. 34 of 106 points move |
+| Carrier B: `export_morph` and `export_morph_normal` on, the profile otherwise unchanged | The exporter finishes and writes one morph target, but as a **sparse accessor** (49 entries), which profile 1 and both readers exclude |
+| A node modifier baked after keys were added | `bake_modifiers` (`new_from_object`) drops the keys without a word |
+
+Decision: **carrier A**. The order of operations in a recipe: build,
+add node modifiers, add the armature, **then** add shape keys;
+`export_model` bakes the modifiers, writes each key as a `_SK_` point
+attribute of kind `displacement`, records it in the manifest and removes
+the keys before calling the exporter.
+
+### M7: groundwork (2026-12-16)
+
+Built as §1 describes, with two differences of form (Design §17.16):
+
+- **The surface stage is a pipeline of its own**, `SurfaceDeformationPipeline`
+  (procgeo `Runtime/Surface`, kernels in `SurfacePipeline.compute`), not a
+  mode of the path pipeline: that one is built from a path set and binds
+  path buffers in every kernel. The vertex deformers run on it unchanged,
+  through a second `VertexDeformerContext` constructor that names the four
+  buffers (its `Paths` and `Buffers` are null). Three dispatches with
+  recomputed normals, two with kept ones, one with no deformer. Offsets
+  are clamped to **Maximum Displacement** (default 1), which pads the
+  bounds. The settings class gains **Use Surface** (off, so no scene
+  changes) and **Surface Deformation**; the generator contract gains
+  `UsesSurfaceStage` and `SurfaceDeformationSettings`; the host tries
+  paths, regions, the surface, then the simulation, and its Inspector
+  shows a *Surface Deformation* section.
+- **The weight is a type with an HLSL twin**: `AttributeWeight`
+  (`Runtime/Attributes`) and `AttributeWeight.hlsl`, with the shapes
+  Uniform, Band, Front, Ramp (numbered as `RegionWeightShape`), a rim
+  (4s(1 - s) on the flanks of a band or front), and a one-float
+  `GeometryResource.Neutral` buffer bound where no attribute is read.
+  `WriteAttributeBand` and `RegionMotion.compute` now include it.
+
+Also built: the band effect's shapes, invert and two-wide output
+(weight, rim) from M9b's list, since they fell out of the refactor;
+**Attribute Weight Source** (`procgeo.attributeWeight.position`,
+`.width`, `.speed`, `.amount`, a row in the Control Signals Manual §7)
+with its Inspector, referable from the band effect's **Weight Source**;
+the channel effect Inspector's message for a weight that cannot resolve;
+the `displacement` kind in `schema.py`, `ModelReader` and
+`ModelBaker.ConvertsAxes`. `nodes.py` with its groups was written in S5.
+
+| Check | Result |
+| --- | --- |
+| The blob runs a `VertexNormalOffsetDeformer` in surface mode (`ImportedSurfaceTests`) | Passes: every offset along the model's normal and within the amplitude, most points move, back at rest when the deformer is off |
+| Existing band and region tests, unchanged | Pass: `Sonosthesia.ProcGeo.Tests.EditMode` 221 of 221 after the refactor alone |
+| New ProcGeo tests (`AttributeWeightTests`, `SurfaceStageTests`) | 10 more; the assembly 231 passed |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 90 passed (87 and three new: the surface host, the stage's precedence, displacement conversion) |
+| `Sonosthesia.ProcGeo.Signals.Tests.EditMode` | 6 passed |
+| Blender, `run_tests.py` | 37 passed |
+
+`GeometryParameterTests` counts the parameter-bearing components: 16
+now, with the weight source.
+
+Left for later milestones: the vertex deformers that take a weight
+(M9a), and a weight source used by a deformer and an effect at once (the
+peristalsis case, M9b). A speed-driven position follows the clock of the
+component that reads it (Design §12.6); not a problem while the sources'
+users are on one host's clocks.
+
+### M8: field library (2026-12-16)
+
+Built as §2.2 and §2.6 describe. `nodes.py` has the seven groups
+(surface distance, arrival time from several sources, flow direction,
+thickness, sharpness, guide proximity, blur), `schema.json` the six new
+ids (`SurfaceDistance`, `ArrivalTime`, `Thickness`, `Sharpness`,
+`GuideDistance`, `GuideDirection`; `FlowDirection` existed). Two new
+recipes, each with build targets:
+
+- `horseshoe.py`: a tube of constant radius bent into an arch (two legs
+  and a half circle, capped feet), with `SurfaceDistance` from the first
+  foot, `ArrivalTime` from both feet (the second 0.4 later),
+  `FlowDirection` and `Thickness`. Targets `horseshoe`
+  (`Assets/Models/Horseshoe.rglb`, 2,186 points) and `fixture_fields`
+  (`FixtureFields.rglb`, 138 points). `shapes.add_tube` gained
+  `flat_end` for the caps.
+- `finned.py`: a rounded body with three fins 0.035 thick, each built in
+  its own bmesh and appended, with `Thickness` and `Sharpness`. Target
+  `finned` (`Assets/Models/Finned.rglb`, 2,666 points).
+
+One change from the plan: **the flow direction is the per-triangle
+gradient**, not the edge-weighted mean of §2.2. Each triangle carries
+the gradient of the linear function through its corner values (on the
+face domain, through *Corners of Face* and *Vertex of Corner*), and a
+point averages its triangles. The edge mean tilted the flow on a
+triangulated grid, where both diagonals at a point lean the same way: a
+dot product of 0.983 with the centre line, about ten degrees.
+
+| Check | Result |
+| --- | --- |
+| Surface distance against `measures.edge_distance` (Dijkstra) on the horseshoe | 9.5e-7 |
+| Surface distance against the arc length of the centre line, on the first leg | Within the tube's half circumference (the Dijkstra can hug the inside of the bend) |
+| Arrival time from two sources at speed 2 | Exact to 1.2e-7 |
+| Flow against the centre line's tangent, on the first leg | Dot product above 0.999 (0.983 with the edge mean) |
+| Thickness against the diameter 2r | Within 1% (0.239 to 0.2402 against 0.24) |
+| Sharpness times valence against 4π/n on a ring of n points | 1.0472 against 1.0472 |
+| Fins: thickness | Minimum 0.035, at least a quarter of the fin points within 2% of it; the body's median 0.76 |
+| Blender, `run_tests.py` | 46 passed (37 and nine `FieldTests`) |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 92 passed: `ImportedFieldTests` checks the fixture's fields, kinds and ranges (the flow up the first leg is +Y in Unity, the thickness 0.2), and that the two demo models import with theirs |
+
+Not done here: viewing the fields in the Blender viewport through MCP
+(step 2 of §2.2). The tests compare every group with arithmetic instead,
+and the importer's debug view colours the models by any field.
+
+### M10: curves in Blender (2026-12-16)
+
+Built as §3.2, §3.3 and §3.5 describe, with carrier A of spike S6.
+
+- `paths.Chain` gained `closed`, and optional per-point `radius` and
+  `tilt`. `paths.check(chains, curves=True)` applies the curve rules (a
+  closed root is allowed, a closed attached path is not, a child must
+  start within 0.1 mm of a sample of its parent); without `curves` a
+  closed chain is still refused, since bones cannot close a path.
+- `curves.py`: `from_object` (a curve object resampled evenly, through
+  a temporary node group), `from_evaluated` (the curves a Geometry Nodes
+  modifier produces), `guide`, `sweep` (captures the curve index and
+  the index-based parameter, then *Curve to Mesh* with the radius as
+  scale, an optional flattened profile, triangulate), `bake` (applies
+  it, writes the binding and a UV map, removes the sharp-edge marks),
+  `write_carrier`, `table`, `along`, `distance_from_root`.
+- `export.export_model(..., curve_paths=chains)`: adds the binding to
+  the specs, writes the carrier, exports with `use_mesh_edges` and
+  `use_mesh_vertices`, removes the carrier again, and writes profile 2.
+  The read-back checks the carrier: one only, lines, the table, the
+  sample permutation, positions after the change of axes, ids and
+  responses. `validate.preflight` gained the curve rules (§6.3 of the
+  Design).
+- `schema.json`: `PathId` and `PathParameter`, profile 2.
+- Recipes `ring.py`, `ribbon.py`, `kelp.py` and `curve_fixtures.py`,
+  with targets `ring`, `ribbon`, `kelp`, `fixture_curve_tube`,
+  `fixture_ring`, `fixture_curve_branch`.
+
+Departures from the plan:
+
+- **The ribbon is a thin closed band**, an ellipse a twelfth as thick as
+  it is wide, not a single-sided strip: the strip showed one face only
+  under back-face culling, and an open strip is a boundary the importer
+  then has to explain.
+- **The parameter is by sample index** (`k / (n - 1)`, or `k / n` on a
+  closed path), captured on the curve before the sweep, not the
+  spline's own factor, which S6 found runs to `(n - 1) / n` on a closed
+  spline.
+- **A UV map is written** by `bake`, round the profile and along the
+  path. Without one the exporter writes no tangents and the importer
+  warns.
+- **Use case 4 (veins) is not built.** It needs *Edge Paths to Curves*
+  over the blob and a pulse effect; it moves to the Backlog.
+
+| Model or fixture | Points | Paths | Samples |
+| --- | --- | --- | --- |
+| `Ring.rglb` | 1,440 | 1 (closed) | 120 |
+| `Ribbon.rglb` | 576 | 1 | 48 |
+| `Kelp.rglb` | 9,600 | 200 | 1,600 |
+| `FixtureCurveTube` | 204 | 1 | 17 |
+| `FixtureRing` | 128 | 1 (closed) | 16 |
+| `FixtureCurveBranch` | 152 | 3 | 19 |
+
+| Check | Result |
+| --- | --- |
+| Blender, `run_tests.py` | 54 passed (46 and eight `CurveTests`: carrier rules; rings on their samples and caps facing out; a closed ring wrapping its parameter; a drawn curve resampled evenly with its tilt kept; kelp's 200 rooted strands; the branch fixture's round trip; a file without curves staying profile 1; the preflight refusing bad bindings) |
+| Files written | Every model and fixture verified against its manifest at export |
+
+### M11: curve import (2026-12-16)
+
+Built as §3.2 and §3.5 describe.
+
+- `ModelReader` accepts profiles 1 and 2 and reads the carrier into
+  `ModelCurves`, with the checks listed in Design §5.7. A carrier in a
+  profile 1 file, profile 2 without one, and a carrier beside a skin are
+  errors.
+- `CurvePathBaker` (Editor) turns `ModelCurves` and the two binding
+  attributes into an `ImportedPathSet`: paths packed by depth, parent
+  samples made global, rest frames from `PathFrames.Build` (seeded from
+  world up, or the parent's normal at the attachment), rest lengths
+  (closed paths include the closing segment), and two samples per point.
+- `ImportedPathSet` keeps the closed flag (`pathClosed`, `IsClosed`); a
+  closed path is created `Closed` and never `Inextensible`.
+- `ModelBaker` routes curves through `CurvePathBaker`, checks the
+  manifest's path and sample counts, warns about an unbound path, and
+  refuses a binding without curves. The report counts closed paths and
+  the asset Inspector says "from curves".
+- Importer version 6.
+- `ImportedCurveTests` (11 tests); two presets in
+  `ImportedPerformanceTests`; demo `08_ImportedCurves`
+  (`ModelImporterCurveDemoBuilder.cs`).
+
+| Check | Result |
+| --- | --- |
+| Rest pose of ring, ribbon and kelp hosted on paths | Within 1e-5 of the imported positions |
+| First small contribution (a 0.1 mm offset deformer) | Moves the surface by less than 1e-3: the rest frames are the kernel's |
+| Seam of the ring under a wave | The gap between the last ring and the first is within 25% of a typical gap; largest over smallest gap under 1.6; normals of unit length |
+| Branch fixture with its trunk bent | Each branch's first sample stays on its parent's sample within 1e-4; the trunk's base held within 1e-5 |
+| Curve tube against the line-tube generator | Paths within 1e-4 at rest, within 1e-3 under bend, wave and twist; every point at the radius from its sample within 2e-3 and beside the procedural surface |
+| Malformed carriers | Eight rewrites of the branch fixture (profile 1, no table, not lines, a missing attribute, a parent after its child, a parent sample out of range, a closed attached path, a path id with no row) each rejected with its reason |
+| Budget, kelp (200 paths, 1,600 samples, recomputed normals) | 0.078 to 0.088 ms per update against 0.5 ms; 5.9 MiB of GPU buffers against 8 MiB; 6 dispatches; no allocation |
+| Budget, ring (one closed path, 120 samples) | 0.159 to 0.174 ms; 902 KiB against 1,200 KiB |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 105 passed |
+| Demo `08_ImportedCurves` | Built from the command line with no console error; one frame rendered from the scene camera with the deformers set to mid values and looked at. Not played by hand (Backlog §1) |
+
+Not built: **fused junctions** on a curve model (the branch fixture is
+three separate tubes; a fused junction would follow whichever tube the
+sweep gave it, where bones bind it to the parent), and **clips on curve
+paths**. Both are in the Backlog.
+
+### M12: shape keys in Blender and at import (2026-12-16)
+
+Built as §4.2 and §4.5 describe, with carrier A of spike S7.
+
+- `shapekeys.py`: `add` (a key from deltas or a function of the basis),
+  `names`, `capture` (every key as key minus its `relative_key`, then the
+  keys removed and the basis restored), `attach` (the deltas written as
+  `_sk_<name>` attributes on the baked mesh; refuses a bake that moved or
+  added points, and names that collide), `summary` (largest delta and
+  moving points). `export_model` captures before `bake_modifiers` and
+  attaches after it; the read-back welds each shape and checks its
+  summary.
+- `schema.json` gained a `shapes` rule (id prefix `Shape.`, file prefix
+  `_SK_`, `Float3`, `displacement`, role `shape`), read by `schema.py`
+  (`shape_id`, `shape_spec`, and `blender_name` for shape ids) and
+  checked against the reader by `SchemaTests.ShapeRuleMatchesTheReader`.
+- `tentacle.build(..., shapes=True)` adds Bulge (rings 4 to 8 outwards by
+  a tenth of their radius) and Lean (0.15 m along +X from ring 6 to the
+  tip); target `fixture_shapes` (`FixtureShapes.rglb`, 106 points).
+- Unity: `ModelAttribute.Shape`, `ModelRoles.Shape`,
+  `ModelManifest.Shapes` (`ModelShapeSummary`); the reader's shape rules;
+  `ModelBaker.BakeShapes` (the manifest's order, its counts and longest
+  delta checked); `ImportedShapeSet` on the content (names, largest,
+  moving, dense deltas); the report's `shapes`; one Inspector line per
+  shape; importer version 7.
+
+One change from the plan: **deltas stay in model space in the asset**.
+§4.2 had them turned into each vertex's blended rest frame at import.
+The rest offsets themselves are computed when a host is created
+(`SkinBindingData.FromRestPose`), not at import, and a model may be
+hosted on the surface stage, which has no frames; so M13 turns the
+deltas into frames where it builds the offsets.
+
+| Check | Result |
+| --- | --- |
+| Fixture, Blender side | Bulge moves 40 points, Lean 57, as the closed form says; the file's deltas equal it within 1e-6 (Lean exactly 0.15 m in Blender's axes); the rest positions are the basis |
+| Fixture, Unity side | The same counts; Lean is (-0.15, 0, 0) in Unity axes within 1e-6; Bulge is a tenth of `BranchRadius` within 1e-5 and along the normal (dot above 0.95); no `Shape.` id in the attribute table |
+| Rejections | Seven rewrites (moving count, longest delta, a row missing, a name twice, wrong kind, name and id disagreeing, `_SK_` without the role) each refused with its reason |
+| Blender, `run_tests.py` | 60 passed (54 and six `ShapeKeyTests`) |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 110 passed (four `ImportedShapeTests`, one schema test) |
+
+No model of `Assets/Models` has shape keys yet: the demo models of use
+cases 1 to 3 are built with scene 09 in M13.
+
+### M9a: motion (2026-12-16)
+
+Built as §2.3 and §2.6 describe: the three vertex deformers, as
+operations (`VertexAttributeDeformerOperations.cs`), kernels
+(`Deformers/VertexAttribute.compute`), components on a shared abstract
+base (`AttributeWeightedVertexDeformer`: its own weight or an
+`AttributeWeightSource`), Inspectors with a status line (the host's
+stage, or the deformer's `Problem`), and rows in the Control Signals
+manual §7 (`procgeo.vertexOffset.*`, `procgeo.vertexWave.*`,
+`procgeo.vertexNoise.*`). Design §8.4 describes them.
+
+Departures from the plan:
+
+- **A direction attribute is carried through the tangent frame.** The
+  plan said only "a `Float3` attribute (`FlowDirection`)". Authored at
+  rest, it would point the wrong way once a path bends the surface, so
+  the kernel writes it in the rest tangent frame and rebuilds it in the
+  base one.
+- **The graph-distance comparison is a bound, not an equality.**
+  `GraphDistanceOperator` counts edges (a breadth-first search); it does
+  not add lengths. The test checks that Blender's surface distance lies
+  between the edge count times the shortest and times the longest edge,
+  from the same sources, at every point.
+- **`VertexDeformerComponent` passes the context to `Configure`** (a new
+  virtual overload; the old one is still called by default), so a
+  weight's position moves on the deformation clock.
+- `GeometryParameterTests` counts components: 16 became 19.
+
+| Check | Result |
+| --- | --- |
+| Offset along the normal, under a front | Each vertex moved by amount × the CPU weight, within 1e-5 |
+| Offset along an attribute and along an axis (surface stage) | As authored, within 1e-5 |
+| Wave | At 0, 0.3 and 1.7 s, every vertex at its CPU value within 1e-5; on the fields fixture, every point within 1e-4 |
+| Noise | Deterministic, within the amplitude times the weight, along the normal, still where the weight is 0, smooth over 1/600 s, moving over 2.6 s |
+| Direction on a tentacle bent by 70 degrees | Length and normal part kept within 2e-5; turned by more than 20 degrees where it bends |
+| Surface distance against the graph distance | Within the bound at every point of the fields fixture |
+| Missing attributes | Surface left at rest; each problem named |
+| Allocation | 0 bytes over 30 updates of the three operations |
+| `Sonosthesia.ProcGeo.Tests.EditMode` | 237 passed (six `VertexAttributeDeformerTests`) |
+| `Sonosthesia.ProcGeo.Signals.Tests.EditMode` | 6 passed |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 113 passed (three `ImportedVertexDeformerTests`) |
+
+Not checked: the Inspectors were compiled, not opened (capturing an
+Inspector crashed the Editor before, `Unity/AGENTS.md`). No scene uses
+the deformers yet; scene 07 comes with M9b.
+
+### M9b: looks (2026-12-16)
+
+Built as §2.4 and §3 (use cases 1 to 4) describe:
+
+- three channel effects in procgeo (`FieldChannelEffectOperations.cs`:
+  `AttributeWaveChannelOperation`, `AttributeNoiseChannelOperation`,
+  `TrailChannelOperation`; kernels in `Channels/ChannelEffects.compute`;
+  components `AttributeWaveChannelEffect`, `AttributeNoiseChannelEffect`,
+  `TrailChannelEffect` on a shared base `AttributeWeightedChannelEffect`;
+  rows in the Control Signals manual §7);
+- graph helpers in `ShaderGraphWriter` (`Front`, `Rings`, `Pattern`,
+  `Scroll`, `Translucency`, `EdgeGlow`, and the ports and operators they
+  are made of);
+- the fields demo (`ModelImporterFieldDemoBuilder.cs`: scene
+  `07_ImportedFields`, five field graphs and their materials, a control
+  graph and a Timeline), and use case 4 on scene 4's first tentacle;
+- fields on three existing models (blob, coral, animated tentacle) and
+  the straight-line distance on the horseshoe;
+- budgets for the three field models, and a scene-test assembly.
+
+Design §8.4, §12.3 to §12.6, §13.5, §14, §15, §17.18 and Demos §6 and
+§9 describe them.
+
+Departures from the plan:
+
+- **No new material slot component.** The plan listed a "Material
+  Property Control" in the signals package. Its *Material Property
+  Control Slot* already writes `material.<name>` through a property
+  block on any renderer, the host's included; the builders use it, and
+  no signals package changed.
+- **The straight-line ripple uses a guide distance.** Use case 2
+  compares surface distance with straight-line distance. The second is
+  `GuideDistance` to an icosphere of radius 1 mm at the first foot's
+  centre (`horseshoe.py`, `straight=True`), so it is a baked field like
+  the first, with no new kind of field; the Blender test checks it
+  against |d − r| at every point.
+- **The render test is an Edit Mode test** in a new assembly under
+  `Unity/Assets/Tests/ModelImporter/EditMode` (it renders a camera into
+  a texture and reads it back), not a Play Mode test. The scene test
+  there plays scene 07 from code.
+- **The blob, coral and animated tentacle gained fields** behind a
+  `fields` flag that only their demo targets set, so the fixtures are
+  unchanged. The plan had left open which models carry the demos'
+  fields; the frost needs the blob's arrival time, the nerves the
+  coral's surface distance, the peristalsis the tentacle's flow.
+- **The trail decays by the clock.** The plan said "decays over time";
+  a host out of view catches up with a zero step (§17.15), so the trail
+  takes the channel clock's advance since it last ran. It does not
+  rewind when the clock goes back, and it empties on a new geometry or
+  when disabled.
+- **Reading effects run last.** An effect that reads the channels
+  (`IChannelReadingEffect`, so far only the trail) is recorded after
+  every effect that writes, whatever the component order.
+- **One noise for the deformer and the effect.** The noise deformer's
+  local hash moved to `Noise.hlsl` (`PG_DriftingNoise3`), with a CPU
+  twin (`ValueNoise`), so the shimmer sits on the flutter.
+- **A per-pixel look shares the signal, not the source.** The control
+  graph routes one output to the weight source's position and to the
+  material's; a source's own drift has no per-pixel twin (Backlog).
+- **Measured allocation with the profiler counter.** The new budget
+  test uses *GC Allocated In Frame*; the importer's older budget tests
+  still use `GC.GetAllocatedBytesForCurrentThread`, which returns 0 in
+  this Editor (Backlog §7).
+- `GeometryParameterTests` counts components: 19 became 22.
+
+| Check | Result |
+| --- | --- |
+| Wave effect | Against its CPU twin within 1e-5; following the deformer, glow = 0.5 + 0.5 × displacement ÷ amplitude within 2e-3 on the horseshoe, on the same clock |
+| Noise effect | Against its CPU twin with a threshold, within 1e-5 |
+| Trail | Over frames, across a skipped update (decays by the time missed), when the clock goes back (no rewind), on a new geometry (empty) |
+| One source, three consumers (frost on the fields fixture) | Offset deformer, a coverage and rim band, and a trail all follow the routed position |
+| Frost graph rendered | Rim where the formula puts it, before and after a property block moves the position to 0.85 |
+| Scene 07 played from code for 7 s | Every route reaches its slot; five hosts with no channel problem; the coat's material position equals the front's; the blob swells by more than 0.03; every dynamic channel above 0.05 |
+| Horseshoe ripple (2,186 points) | 0.055 ms per update, 1,238 KiB, 0 B |
+| Finned flutter (2,666 points) | 0.060 ms, 1,456 KiB, 0 B |
+| Blob frost (2,562 points) | 0.058 ms, 1,481 KiB, 0 B (budget 0.5 ms, 1,792 KiB) |
+| `Sonosthesia.ProcGeo.Tests.EditMode` | 242 passed (five `FieldChannelEffectTests`) |
+| `Sonosthesia.ProcGeo.Signals.Tests.EditMode` | 6 passed |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 118 passed (two `ImportedFieldLookTests`, three budgets) |
+| `Sonosthesia.ModelImporter.SceneTests` | 2 passed |
+| `Sonosthesia.ReactiveGeometry.SceneTests` | 19 passed |
+| Blender | 61 passed |
+
+Frames of scene 07 at 3, 6 and 9 s and of scene 04 at 4 and 7 s were
+rendered from the scene cameras and looked at. Not checked: the scenes
+were not played by hand; the new Inspectors were compiled, not opened;
+ProcGeo Play Mode and the explicit `ProcGeoPerformance` tests were not
+run.
+
+### M13: shape stage, deformer and demo (2026-12-16)
+
+Built as §4.2 and §4.3 describe:
+
+- the shape stage in procgeo (`Runtime/Shapes`: `ShapeSetData`,
+  `ShapeStage`, `IShapeDriver`, `IShapeHost`; kernel `AccumulateShape`
+  in `Shapes.compute`);
+- the shape offsets in the skin kernel (`PathPipeline.compute`) and in
+  `PrepareSurface` (`SurfacePipeline.compute`);
+- `GeometryGeneratorSettings.CreateShapes` and its override in
+  `ImportedModelGeneratorSettings`;
+- the host's shape drivers, clock and bounds;
+- the **Shape Key Deformer** (four controllable parameters, a row in the
+  Control Signals manual §7), and its Inspector, which lists each key's
+  reach;
+- keys on three demo models: the blob's Spikes, Swell, Pinch and Lobes;
+  the animated tentacle's Bulge; the coral's Open;
+- scene `09_ImportedShapes` (`ModelImporterShapeDemoBuilder.cs`), its
+  scene test, and two budgets.
+
+Design §5.8, §6.1, §8.5, §13.5, §14, §15, §17.19 and §18 and Demos §11
+describe them.
+
+Departures from the plan:
+
+- **Deltas turn into rest frames when the host is built, not at
+  import.** §4.2 step 1 converts them at import. The asset keeps one
+  model-space copy that serves the surface stage too, and the skin
+  binding that the conversion needs is the pipeline's
+  (`DeltasInRestFrames`, one pass over the points, when the pipeline is
+  built).
+- **A flag, not a zero buffer.** The skin and prepare kernels read the
+  offsets only when a layer was recorded, and a one-element buffer is
+  bound otherwise. There is no read per vertex when no key plays, and no
+  buffer the size of the model.
+- **Drivers, as for the pose.** Components add layers to the stage each
+  update through `IShapeDriver`, as clip players add clips, instead of
+  holding buffers of their own. Every update starts from zero.
+- **The stage is made for every host of a shaped model**, whether a key
+  plays or not: the blob, the coral and the animated tentacle each hold
+  their deltas from now on (blob fields 1,481 → 1,631 KiB, still under
+  its 1,792 KiB budget; coral 8.2 → 8.6 MiB; animated tentacle 541 →
+  568 KiB).
+- **The keys went on the demo models behind flags** (`shapes`,
+  `swallow`, `bloom`), as the fields did in M9b, so the fixtures are
+  unchanged. The tentacle's swallow key is on `tentacle_animated`, so
+  it plays under the clip; the blob's keys sit on top of its fields.
+  `Coral.rglb`'s Open key was made 0.09 m at a tip after the first
+  frames showed 0.05 m too faint at the scene's distance.
+- **Use case 1 plays the Control Signals Phase 4 analysis fixture**, not
+  "an XAS analysis of an audio file": the low band, the high band, the
+  loudness and the main peak drive the four keys. The repository commits
+  no audio track ([Backlog](../Backlog.md) item 4).
+- **Use case 3's check is on the coral's own key.** "Points outside the
+  key's support never move" holds to the skin's rounding, 3e-6 m on the
+  coral: with a layer active the skin's arithmetic changes by a few ulps.
+  The test allows 1e-5 m.
+- **Use case 1's check is on the fixture.** Blender's shaped positions
+  are what the file carries, so the surface-stage test compares the
+  played positions with rest + Σ weight × delta from the file (1e-4 m),
+  at weights 1 and 0.5.
+- `GeometryParameterTests` counts components: 22 became 23.
+
+| Check | Result |
+| --- | --- |
+| Use case 1 (surface stage) | Two keys on the shapes fixture, at 1 and 0.5, within 1e-4 m of rest plus the weighted deltas; one dispatch per layer |
+| Use case 2 (path bent 90 degrees) | The bulge's offset keeps its length within 1e-4 m, its part along the skinned tangent equals its rest-frame part, and it turns with its frame within 15 % (frames turn about 9 degrees under the bulge) |
+| Masked key | A band moves only part of the key's support; moved plus held equals the import's count (40) |
+| Use case 3 (coral, Open) | 1,046 points move, as counted at import; the rest stay within 1e-5 m |
+| Use case 4 (overdrive) | Bounds hold the mesh at weights −1 and 2, on paths and on the surface stage |
+| Missing name; fused orders | Reported with the names the model has, nothing added; a key at 0 or none leaves the path pipeline's dispatch count unchanged |
+| Allocation | 0 B per update, on paths and on the surface stage (*GC Allocated In Frame*) |
+| Scene 09 played from code for 7.9 s | Every route reaches its slot; every host plays its keys; Swell from below 0 to past 1, within its range, the blob inside its bounds; the band glows above 0.5; the coral opens by more than 0.05 m and closes again |
+| Blob, four keys (2,562 points) | 0.051 ms per update, 1,631 KiB, 0 B (budget 0.5 ms, 1,952 KiB) |
+| Animated tentacle, Bulge under a band, clip Curl (786 points) | 0.062 ms, 568 KiB, 0 B (budget 0.5 ms, 688 KiB) |
+| `Sonosthesia.ProcGeo.Tests.EditMode` | 245 passed (three `ShapeStageTests`) |
+| `Sonosthesia.ProcGeo.Tests.PlayMode` | 10 passed |
+| `Sonosthesia.ProcGeo.Signals.Tests.EditMode` | 6 passed |
+| `Sonosthesia.ModelImporter.Tests.EditMode` | 132 passed (twelve `ImportedShapeStageTests`, two budgets) |
+| `Sonosthesia.ModelImporter.SceneTests` | 3 passed |
+| `Sonosthesia.ReactiveGeometry.SceneTests`, `.PlayModeTests` | 19 and 17 passed |
+| Blender | 62 passed (`ShapeKeyTests.test_demo_keys_ride_with_their_fields`) |
+
+Frames of scene 09 at 2, 4.5 and 6.5 s were rendered from the scene
+camera and looked at:
+
+- the glowing bulge near the curling tentacle's tip, then at its root,
+  then gone;
+- the blob lobed and spiky;
+- the coral's tips swollen, then closing.
+
+Not checked:
+
+- the scene was not played by hand;
+- the new Inspector was compiled, not opened;
+- scenes 1 to 8 were not rebuilt, although three of their models gained
+  keys. The keys play only under a Shape Key Deformer, and scene 07's
+  test passes;
+- the explicit `ProcGeoPerformance` tests were not run.
+
+## 7. Phase summary (2026-12-16)
+
+All three tracks were built in one day, at the owner's request, on the
+plan's four assumptions (§5), none confirmed one by one:
+
+- spikes S5 to S7;
+- milestones M7 to M13;
+- three scenes (`07_ImportedFields`, `08_ImportedCurves`,
+  `09_ImportedShapes`) and a band on scene 4;
+- five new models (horseshoe, finned, ring, ribbon, kelp);
+- fields or keys on three existing ones.
+
+What the plan asked for and the phase did not build, now in the
+[Backlog](../Backlog.md):
+
+- use case 4 of track 2 (veins traced over the blob, M10);
+- use case 5 of track 1 (a ridge that swells by `Sharpness`);
+- fused junctions on curve models (M11);
+- normal deltas for shape keys, so that kept normals follow a key
+  (§4.2 left them for later);
+- shapes on regions and the simulation (left out by §4.2);
+- sparse shapes and blended layers (§4.3, if a model shows they
+  matter).
+
+Every scene of the phase is owed a run by hand (Backlog check 1).

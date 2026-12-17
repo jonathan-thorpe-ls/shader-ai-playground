@@ -56,8 +56,12 @@ class PreflightError(Exception):
         self.report = report
 
 
-def preflight(obj, specs=()):
-    """Check ``obj`` and the attributes described by ``specs`` (schema.spec dicts)."""
+def preflight(obj, specs=(), curve_paths=None):
+    """Check ``obj`` and the attributes described by ``specs`` (schema.spec dicts).
+
+    ``curve_paths`` are the chains a profile 2 file carries as curves
+    (``curves.py``); the surface's binding to them is checked too.
+    """
     report = Report()
     error = lambda *args, **kwargs: report.errors.append(Issue(*args, **kwargs))
     warning = lambda *args, **kwargs: report.warnings.append(Issue(*args, **kwargs))
@@ -215,7 +219,34 @@ def preflight(obj, specs=()):
     rig = obj.find_armature()
     if rig is not None:
         report.counts["joints"] = _preflight_rig(obj, rig, error, warning)
+    if curve_paths is not None:
+        if rig is not None:
+            error("carrier_and_armature", "The model has an armature and curve paths; a file carries one or the other.")
+        _preflight_curves(mesh, list(curve_paths), report, error, warning)
     return report
+
+
+def _preflight_curves(mesh, chains, report, error, warning):
+    """The rules of curve-carried paths: valid chains, and every point bound to one."""
+    try:
+        paths.check(chains, curves=True)
+    except ValueError as problem:
+        error("paths", str(problem))
+        return
+    report.counts["paths"] = len(chains)
+    report.counts["samples"] = int(sum(len(chain.points) for chain in chains))
+    name = schema.blender_name("PathId")
+    if mesh.attributes.get(name) is None:
+        return   # reported as a missing attribute
+    ids = attributes.read(mesh, name)
+    unknown = np.nonzero((ids < 0) | (ids >= len(chains)) | (ids != np.floor(ids)))[0]
+    if len(unknown):
+        error("path_id_unknown", f"Points bound to a path that does not exist (0 to {len(chains) - 1}):",
+              "POINT", unknown.tolist())
+        return
+    unused = sorted(set(range(len(chains))) - set(ids.astype(np.int64).tolist()))
+    if unused:
+        warning("path_unused", f"Paths no point is bound to: {[chains[index].name for index in unused]}.")
 
 
 def _preflight_rig(obj, rig, error, warning):

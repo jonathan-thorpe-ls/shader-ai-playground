@@ -50,6 +50,23 @@ namespace Sonosthesia.ProcGeo
         public virtual RegionDeformationSettings RegionDeformationSettings =>
             RegionDeformationSettings.Default;
 
+        /// <summary>
+        /// True when geometry with neither paths nor regions runs the surface stage (vertex
+        /// deformers on the rest surface) instead of the simulation. A path or region
+        /// binding takes precedence.
+        /// </summary>
+        public virtual bool UsesSurfaceStage => false;
+
+        public virtual SurfaceDeformationSettings SurfaceDeformationSettings =>
+            SurfaceDeformationSettings.Default;
+
+        /// <summary>
+        /// Shapes of the generated geometry, one delta per vertex each, or null (model importer
+        /// phase 2, M13). Path-bound geometry and the surface stage play them; region-bound and
+        /// simulated geometry ignore them.
+        /// </summary>
+        public virtual ShapeSetData CreateShapes(IGeometryGenerator generator) => null;
+
         /// <summary>Summary logged after generation.</summary>
         public virtual string Describe(IGeometryGenerator generator, GeometryLayout layout) =>
             $"{layout.VertexCount} vertices and {layout.PrimitiveCount} triangles";

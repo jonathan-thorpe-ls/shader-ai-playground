@@ -1,0 +1,112 @@
+#pragma kernel AddVertexAttributeOffset
+#pragma kernel AddVertexAttributeWave
+#pragma kernel AddVertexAttributeNoise
+
+// Vertex deformers whose strength is an attribute weight (model importer phase 2,
+// M9a). Each adds direction x amount x weight x falloff to _VertexOffsets. The
+// C# side is VertexAttributeDeformerOperations.cs.
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexDeformer.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SpatialFalloff.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/AttributeWeight.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Noise.hlsl"
+
+StructuredBuffer<float3> _RestPositions;
+StructuredBuffer<float3> _RestNormals;
+StructuredBuffer<float4> _RestTangents;
+
+// Offset
+float _OffsetAmount;
+uint _OffsetMode;          // VertexOffsetDirection: 0 normal, 1 attribute, 2 axis
+float3 _OffsetAxis;
+StructuredBuffer<float3> _OffsetDirections;
+
+// Wave
+StructuredBuffer<float> _WavePhaseValues;
+float _WavePhaseMinimum;
+float _WavePhaseInverseRange;
+float _WaveAmplitude;
+float _WaveCycles;
+float _WaveSpeed;
+
+// Noise
+float _NoiseAmplitude;
+float _NoiseFrequency;
+float _NoiseSpeed;
+int _NoiseSeed;
+
+static const float PG_TWO_PI = 6.28318530718;
+
+float3 SafeNormal(float3 value, float3 fallback)
+{
+    float lengthSquared = dot(value, value);
+    return lengthSquared > 1e-12 ? value * rsqrt(lengthSquared) : fallback;
+}
+
+float3 AnyPerpendicular(float3 normal)
+{
+    float3 other = abs(normal.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0);
+    return normalize(cross(other, normal));
+}
+
+// An orthonormal tangent frame from a normal and a rough tangent.
+void TangentFrame(float3 normal, float3 tangent, out float3 n, out float3 t, out float3 b)
+{
+    n = SafeNormal(normal, float3(0.0, 1.0, 0.0));
+    t = SafeNormal(tangent - n * dot(tangent, n), AnyPerpendicular(n));
+    b = cross(n, t);
+}
+
+// Weight and falloff together: what every kernel here scales its offset by.
+float Strength(uint id)
+{
+    return PG_AttributeWeight(id) * PG_SpatialFalloff(_BasePositions[id]);
+}
+
+[numthreads(64, 1, 1)]
+void AddVertexAttributeOffset(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _VertexCount)
+        return;
+    float3 direction;
+    if (_OffsetMode == 0)
+        direction = SafeNormal(_BaseNormals[id], float3(0.0, 0.0, 0.0));
+    else if (_OffsetMode == 2)
+        direction = _OffsetAxis;
+    else
+    {
+        // The attribute is a direction at rest: carry its coordinates in the rest
+        // tangent frame over to the base frame, so it turns with the surface.
+        float3 rn, rt, rb, bn, bt, bb;
+        TangentFrame(_RestNormals[id], _RestTangents[id].xyz, rn, rt, rb);
+        TangentFrame(_BaseNormals[id], _BaseTangents[id], bn, bt, bb);
+        float3 rest = _OffsetDirections[id];
+        direction = dot(rest, rt) * bt + dot(rest, rb) * bb + dot(rest, rn) * bn;
+    }
+    _VertexOffsets[id] += direction * (_OffsetAmount * Strength(id));
+}
+
+[numthreads(64, 1, 1)]
+void AddVertexAttributeWave(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _VertexCount)
+        return;
+    float a = saturate((_WavePhaseValues[id] - _WavePhaseMinimum) * _WavePhaseInverseRange);
+    float wave = _WaveAmplitude * sin(PG_TWO_PI * (_WaveCycles * a - _WaveSpeed * _DeformTime));
+    _VertexOffsets[id] += SafeNormal(_BaseNormals[id], float3(0.0, 0.0, 0.0)) * (wave * Strength(id));
+}
+
+[numthreads(64, 1, 1)]
+void AddVertexAttributeNoise(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint id = dispatchId.x;
+    if (id >= _VertexCount)
+        return;
+    // Noise of the rest position, so it sticks to the surface however the surface moves;
+    // time drifts the field diagonally through the cells.
+    float noise = PG_DriftingNoise3(_RestPositions[id] * _NoiseFrequency, _NoiseSpeed * _DeformTime, _NoiseSeed);
+    _VertexOffsets[id] += SafeNormal(_BaseNormals[id], float3(0.0, 0.0, 0.0)) *
+        (_NoiseAmplitude * noise * Strength(id));
+}

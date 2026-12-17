@@ -11,7 +11,8 @@
 
 // Unified path pipeline for single paths and attached path sets (branch graphs).
 // Order per update:
-//   ClearPath (PathClear.compute) -> path deformers
+//   [the shape pass, Shapes.compute, when a shape is set] -> ClearPath (PathClear.compute)
+//   -> path deformers
 //   -> ResolvePaths (once per depth, root first)
 //   -> the surface stage, one of (PathDeformationPipeline chooses):
 //
@@ -45,6 +46,10 @@ StructuredBuffer<uint4> _SkinIndices;
 StructuredBuffer<float4> _SkinWeights;
 StructuredBuffer<float3> _SkinOffsets;
 StructuredBuffer<float3> _SkinNormals;
+// The shape pass's offsets (Shapes.compute), in each vertex's blended rest frame,
+// added to the rest offset when _ShapeActive is set. Something is always bound.
+StructuredBuffer<float3> _ShapeOffsets;
+uint _ShapeActive;
 RWStructuredBuffer<float3> _BasePositions;
 RWStructuredBuffer<float3> _BaseNormals;
 RWStructuredBuffer<float3> _BaseTangents;
@@ -343,6 +348,8 @@ SkinnedVertex SkinVertex(uint vertex)
     float3 binormal = normalize(cross(tangent, normal));
 
     float3 offset = _SkinOffsets[vertex];
+    if (_ShapeActive != 0)
+        offset += _ShapeOffsets[vertex];
     float3 restNormal = _SkinNormals[vertex];
     SkinnedVertex skinned;
     skinned.position = centre +

@@ -34,6 +34,19 @@ namespace Sonosthesia.ModelImporter.Tests
         }
 
         [Test]
+        public void ShapeRuleMatchesTheReader()
+        {
+            JObject shapes = (JObject)LoadSchema()["shapes"];
+            Assert.That(shapes, Is.Not.Null);
+            Assert.That((string)shapes["id_prefix"], Is.EqualTo(ModelReader.ShapeIdPrefix));
+            Assert.That((string)shapes["file_prefix"], Is.EqualTo(ModelReader.ShapeFilePrefix));
+            Assert.That((string)shapes["role"], Is.EqualTo(ModelRoles.Shape));
+            Assert.That((string)shapes["domain"], Is.EqualTo("Vertex"));
+            Assert.That((string)shapes["format"], Is.EqualTo("Float3"));
+            Assert.That((string)shapes["kind"], Is.EqualTo("displacement"));
+        }
+
+        [Test]
         public void FrameworkIdsExistInAttributeIds()
         {
             HashSet<string> known = typeof(AttributeIds)
@@ -52,7 +65,8 @@ namespace Sonosthesia.ModelImporter.Tests
         {
             string[] roles =
             {
-                ModelRoles.PointId, ModelRoles.RegionId, ModelRoles.Mass, ModelRoles.DeformationWeight
+                ModelRoles.PointId, ModelRoles.RegionId, ModelRoles.Mass, ModelRoles.DeformationWeight,
+                ModelRoles.PathId, ModelRoles.PathParameter
             };
             foreach (JProperty entry in ((JObject)LoadSchema()["attributes"]).Properties())
             {
@@ -67,7 +81,7 @@ namespace Sonosthesia.ModelImporter.Tests
                 if (role != null)
                     Assert.That(roles, Does.Contain(role), entry.Name);
                 if (format is "Float3" or "Float4")
-                    Assert.That(new[] { "direction", "position", "data" }, Does.Contain((string)entry.Value["kind"]), entry.Name);
+                    Assert.That(new[] { "direction", "position", "displacement", "data" }, Does.Contain((string)entry.Value["kind"]), entry.Name);
             }
         }
     }

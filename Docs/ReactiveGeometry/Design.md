@@ -348,15 +348,43 @@ flowchart TD
     A{CreatePathBinding<br/>returns a binding?} -- yes --> P[PathDeformationPipeline<br/>tubes, trees, imported models with bones]
     A -- no --> B{CreateRegionBinding<br/>returns a binding?}
     B -- yes --> RG[RegionDeformationPipeline<br/>imported models with rigid pieces]
-    B -- no --> C{Simulation Enabled?}
+    B -- no --> D{UsesSurfaceStage?}
+    D -- yes --> SF[SurfaceDeformationPipeline<br/>vertex deformers on the rest surface]
+    D -- no --> C{Simulation Enabled?}
     C -- yes --> SM[NeighbourSimulation + SimulationScheduler + FieldAccumulator]
     C -- no --> ST[Static]
 ```
 
-Exactly one of the three exists for a given geometry, and its buffers
+Exactly one of the four exists for a given geometry, and its buffers
 are allocated only then. **Simulation and path deformation do not run on
 the same geometry**: a tube or a tree cannot also be a spring mesh
 (§17).
+
+The surface stage was added by the model importer's phase 2 (M7,
+2026-12-16) so that a geometry without paths can run the path
+pipeline's vertex deformers: each update copies the rest surface into
+the deformers' base buffers, runs them, clamps their offsets and
+publishes, with normals recomputed or kept. No generator in this
+package asks for it (`UsesSurfaceStage` is false by default); the
+imported model's settings do. Its design and kernels are described in
+[Model Importer Design](../ModelImporter/Design.md) §8.3, and the
+attribute weight that deformers, channel effects and region deformers
+share (`AttributeWeight`, `AttributeWeight.hlsl`) in §12.6 there.
+
+Shape keys (model importer phase 2, M13) are not a fifth stage but a
+pass in front of two of them. `ShapeStage` (`Runtime/Shapes`) holds a
+`ShapeSetData` (names and model-space deltas) that the settings return
+from `CreateShapes` (null by default, so no generator here has shapes).
+Each update its `IShapeDriver`s add layers (a shape, a weight, an
+optional attribute weight as a mask), and it accumulates them into one
+offsets buffer, one dispatch of `Shapes.compute` per layer. The skin
+kernel of the path pipeline adds the offsets to each vertex's rest
+offset in its blended rest frame (the deltas are converted into those
+frames when the pipeline is built), so a shape turns with the paths;
+`PrepareSurface` adds them to the rest surface. With no layer both read
+a flag and not the buffer, so the fused orders keep their dispatch
+counts. Region-bound and simulated geometry gets no shapes. See
+[Model Importer Design](../ModelImporter/Design.md) §8.5.
 
 ### 5.3 A frame
 
@@ -519,7 +547,9 @@ level. One pipeline serves both.
 
 ### 7.2 The pipeline
 
-`PathDeformationPipeline.Execute` records, in order:
+`PathDeformationPipeline.Execute` records, in order, after the shape
+pass when a shape layer is active (one dispatch per layer, §5.2; the
+surface kernels of step 5 add its offsets to the rest offsets):
 
 1. **Pose** (when clips are playing): blend the layers, then build the
    posed frames, one dispatch per depth.
@@ -613,6 +643,9 @@ the code that ships.
 | `PathTurbulenceDeformer` | Path | Wind-like turbulence, scaled by response, for trees |
 | `PathAttractorDeformer` | Path | Pulls towards a target; aims from the previous pose and settles |
 | `VertexNormalOffsetDeformer` | Vertex | Offsets the skinned surface along its normal |
+| `VertexAttributeOffsetDeformer` | Vertex | Offsets by amount × an attribute weight, along the normal, a direction attribute (turned with the surface) or an axis (model importer phase 2) |
+| `VertexAttributeWaveDeformer` | Vertex | A wave along the normal whose phase is a scalar attribute, under an attribute-weight envelope (model importer phase 2) |
+| `VertexAttributeNoiseDeformer` | Vertex | Noise of the rest position along the normal, scaled by an attribute weight (model importer phase 2) |
 | `RegionMotionDeformer` | Region | Moves a rigid piece (§8) |
 
 Every spatial deformer has a falloff centred on its own transform, so
@@ -637,11 +670,22 @@ transforms, lets each `IRegionDeformer` record, and applies them
 that a shader reads as vertex data. Static channels are filled at
 generation; dynamic channels are rewritten every frame by
 `ChannelPipeline` (`Runtime/Channels`), which clears them and runs each
-`IChannelEffect` in registration order after the motion stage. Four
-effects exist: a band of an attribute (`AttributeBandChannelEffect`),
-the displacement from rest (`DisplacementChannelEffect`), a value
-sampled along a path (`PathSampleChannelEffect`) and the activity of a
-region (`RegionActivityChannelEffect`).
+`IChannelEffect` in registration order after the motion stage, except
+that an effect which reads the channels (`IChannelReadingEffect`) runs
+after every effect that writes them. Seven effects exist: a band of an
+attribute (`AttributeBandChannelEffect`), the displacement from rest
+(`DisplacementChannelEffect`), a value sampled along a path
+(`PathSampleChannelEffect`), the activity of a region
+(`RegionActivityChannelEffect`), and since model importer phase 2 (M9b)
+crests whose phase is an attribute (`AttributeWaveChannelEffect`, which
+can follow a `VertexAttributeWaveDeformer`), a thresholded noise
+(`AttributeNoiseChannelEffect`, the same field as
+`VertexAttributeNoiseDeformer`), and an afterglow of another channel
+(`TrailChannelEffect`). The trail is the only channel effect with state:
+a buffer per host that decays by the channel clock's advance, so a
+skipped update still ages it, and that empties on a new geometry. The
+noise of both the deformer and the effect is `PG_DriftingNoise3` in
+`Noise.hlsl`, with a CPU twin (`ValueNoise`) for tests.
 
 How they are authored in Blender, and the scenes that show them, are in
 [Model Importer](../ModelImporter/Overview.md).
@@ -748,11 +792,12 @@ does exactly that, on the demo track ([Demos](Demos.md) §9).
 **Compute shaders** (`Runtime/Shaders/Resources/ProcGeo/`, loaded with
 `Resources.Load`): `AttributeOps`, `EventFields`, `FieldOps`,
 `GraphDistance`, `NeighbourSimulation`, `NoiseFields`, `Normals`,
-`PathClear`, `PathPipeline`, `PathPose`, `RegionPipeline`,
-`TopologyBuild`, `Validate`; `Channels/ChannelEffects`; and under
+`PathClear`, `PathPipeline`, `PathPose`, `RegionPipeline`, `Shapes`
+(since model importer phase 2 M13, the kernel `AccumulateShape`),
+`SurfacePipeline`, `TopologyBuild`, `Validate`; `Channels/ChannelEffects` (since M9b with the kernels `WriteAttributeWave`, `WriteAttributeNoise` and `WriteTrail`); and under
 `Deformers/`: `PathAttractor`, `PathBend`, `PathNoise`, `PathOffset`,
 `PathTurbulence`, `PathTwist`, `PathWave`, `RegionMotion`,
-`VertexNormalOffset`. `Icosphere.compute` is in the generators assembly.
+`VertexAttribute` (three kernels), `VertexNormalOffset`. `Icosphere.compute` is in the generators assembly.
 
 **Shared HLSL** (`Runtime/Shaders/Includes/`): `ProcGeoCommon`,
 `VertexLayout`, `PathSet`, `RegionSet`, `Channels`, `SpatialFalloff`,
@@ -1295,6 +1340,9 @@ What the code does today. Work that would lift these is in the
   regressions only (§15, §16.9). Two-child junctions are smooth.
 - **One tree generator.** No L-system, root or vein generator, no
   multi-root or cyclic graph.
-- **The vertex stage has one deformer** (`VertexNormalOffsetDeformer`).
+- **The vertex stage has four deformers**: `VertexNormalOffsetDeformer` and
+  the three attribute-weighted ones the model importer's phase 2 added
+  ([Model Importer Design](../ModelImporter/Design.md) §8.4). The
+  procedural generators supply few attributes for them to follow.
 - **One graphics API measured.** Everything on record is D3D12 on one
   machine.

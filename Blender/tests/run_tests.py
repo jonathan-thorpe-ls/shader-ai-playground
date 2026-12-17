@@ -17,9 +17,9 @@ import bpy  # noqa: E402
 import mathutils  # noqa: E402
 import numpy as np  # noqa: E402
 
-from recipes import blob, coral, shell, tentacle  # noqa: E402
-from sonosthesia_rgeo import (EXTRAS_KEY, attributes, clips, export, glb, measures, paths, regions,  # noqa: E402
-                             schema, shapes, validate)
+from recipes import blob, coral, curve_fixtures, finned, horseshoe, kelp, ribbon, shell, tentacle  # noqa: E402
+from sonosthesia_rgeo import (EXTRAS_KEY, attributes, clips, curves, export, glb, measures, nodes, paths,  # noqa: E402
+                             regions, schema, shapekeys, shapes, validate)
 
 
 def make_object(name, build):
@@ -676,6 +676,401 @@ class ShapeTests(unittest.TestCase):
         u = uv.reshape(-1, 3, 2)[:, :, 0]
         self.assertLess(float((u.max(axis=1) - u.min(axis=1)).max()), 0.2)   # no triangle runs backwards
         self.assertGreater(float(u.max()), 1.0 - 1e-6)                        # the seam column is duplicated
+
+
+def vertex_valence(mesh):
+    edges = np.empty(len(mesh.edges) * 2, dtype=np.int32)
+    mesh.edges.foreach_get("vertices", edges)
+    return np.bincount(edges, minlength=len(mesh.vertices))
+
+
+class FieldTests(unittest.TestCase):
+    """Fields built by ``nodes.py`` against closed forms and the package's own measures (phase 2, M8)."""
+
+    def walls(self, info, first=0, last=None):
+        """Wall points (not the two cap centres) of rings first to last, inclusive."""
+        ring = info["ring_of_point"]
+        last = info["rings"] - 1 if last is None else last
+        wall = np.arange(info["rings"] * info["around"])
+        return wall[(ring[wall] >= first) & (ring[wall] <= last)]
+
+    def test_surface_distance_is_the_shortest_path_and_the_arc_length_on_the_first_leg(self):
+        obj, info = horseshoe.make()
+        nodes.surface_distance(obj, sources=tuple(info["first_foot"]))
+        distance = nodes.evaluated(obj, "SurfaceDistance")
+        np.testing.assert_allclose(distance, measures.edge_distance(obj.data, info["first_foot"]), atol=1e-5)
+        along = info["arc_length"][info["ring_of_point"]]
+        # The leg's top ring leans towards the arc (its frame looks both ways),
+        # so the straight part ends one ring before it.
+        leg = self.walls(info, last=info["leg_rings"] - 2)
+        np.testing.assert_allclose(distance[leg], along[leg], atol=1e-5)
+        # Past the bend the shortest paths hug the inside of the arch: never
+        # longer than the outer line, never shorter than the inner one.
+        beyond = self.walls(info, first=info["leg_rings"])
+        bend = info["radius"] * math.pi
+        self.assertTrue(np.all(distance[beyond] <= along[beyond] + bend + 1e-4))
+        self.assertTrue(np.all(distance[beyond] >= along[beyond] - bend - 1e-4))
+        self.assertLess(float(distance[beyond].mean()), float(along[beyond].mean()))
+
+    def test_arrival_time_takes_the_earliest_source(self):
+        obj, info = horseshoe.make()
+        horseshoe.add_fields(obj, info, delay=0.4, speed=2.0)
+        first = measures.edge_distance(obj.data, info["first_foot"]) / 2.0
+        second = measures.edge_distance(obj.data, info["second_foot"]) / 2.0 + 0.4
+        expected = np.minimum(first, second)
+        expected /= expected.max()
+        arrival = nodes.evaluated(obj, "ArrivalTime")
+        np.testing.assert_allclose(arrival, expected, atol=1e-5)
+        self.assertAlmostEqual(float(arrival.min()), 0.0, places=6)
+        self.assertAlmostEqual(float(arrival.max()), 1.0, places=6)
+        # The later source still reaches its own foot first.
+        self.assertTrue(np.all(arrival[info["second_foot"]] < 1.0))
+
+    def test_flow_follows_the_centre_line_on_the_first_leg(self):
+        obj, info = horseshoe.make()
+        horseshoe.add_fields(obj, info)
+        flow = nodes.evaluated(obj, "FlowDirection")
+        np.testing.assert_allclose(np.linalg.norm(flow, axis=1), 1.0, atol=1e-5)
+        tangents = info["tangents"][info["ring_of_point"]]
+        leg = self.walls(info, first=1, last=info["leg_rings"] - 3)
+        along = np.einsum("ij,ij->i", flow[leg], tangents[leg])
+        self.assertGreater(float(along.min()), 0.999)
+        # Everywhere on the wall the flow goes forwards, if not straight along.
+        wall = self.walls(info, first=1, last=info["rings"] - 2)
+        self.assertGreater(float(np.einsum("ij,ij->i", flow[wall], tangents[wall]).min()), 0.0)
+
+    def test_thickness_is_the_diameter(self):
+        obj, info = horseshoe.make()
+        nodes.thickness(obj)
+        thickness = nodes.evaluated(obj, "Thickness")
+        wall = self.walls(info, first=2, last=info["rings"] - 3)
+        np.testing.assert_allclose(thickness[wall], 2.0 * info["radius"], rtol=0.01)
+
+    def test_sharpness_is_the_turn_between_faces(self):
+        # On a straight leg only the edges along the tube fold, each by one
+        # step around it; the mean over a point's edges follows.
+        obj, info = horseshoe.make()
+        nodes.sharpness(obj)
+        sharpness = nodes.evaluated(obj, "Sharpness")
+        leg = self.walls(info, first=1, last=info["leg_rings"] - 2)
+        folded = sharpness[leg] * vertex_valence(obj.data)[leg]
+        np.testing.assert_allclose(folded, 4.0 * math.pi / info["around"], atol=2e-3)
+
+    def test_guide_distance_and_direction(self):
+        obj, info = horseshoe.make()
+        height = 2.5
+        plane = bpy.data.meshes.new("Guide")
+        plane.from_pydata([(-5, -5, height), (5, -5, height), (5, 5, height), (-5, 5, height)], [],
+                          [(0, 1, 2), (0, 2, 3)])
+        guide = bpy.data.objects.new("Guide", plane)
+        bpy.context.scene.collection.objects.link(guide)
+        nodes.guide_distance(obj, guide, direction_id="GuideDirection")
+        points = attributes.positions(obj.data)
+        np.testing.assert_allclose(nodes.evaluated(obj, "GuideDistance"), height - points[:, 2], atol=1e-5)
+        direction = nodes.evaluated(obj, "GuideDirection")
+        np.testing.assert_allclose(direction, np.tile([0.0, 0.0, 1.0], (len(points), 1)), atol=1e-5)
+
+    def test_straight_distance_from_the_first_foot(self):
+        # The demo's comparison field (phase 2, M9b): straight-line distance from the foot's
+        # centre, through a guide that is a speck there.
+        obj, info = horseshoe.make()
+        horseshoe.add_straight_distance(obj, info, radius=1e-3)
+        points = attributes.positions(obj.data)
+        straight = np.linalg.norm(points - np.asarray(info["centres"][0]), axis=1)
+        # The foot's centre point lies inside the speck: distance to its surface either way.
+        np.testing.assert_allclose(nodes.evaluated(obj, "GuideDistance"), np.abs(straight - 1e-3), atol=2e-4)
+        # Across the gap the second leg is nearer in a straight line than along the surface.
+        second = np.asarray(info["second_foot"][:-1])
+        assert straight[second].max() < info["arc_length"][-1] * 0.5
+
+    def test_blur_softens_a_mask(self):
+        obj, info = horseshoe.make()
+        points = attributes.positions(obj.data)
+        attributes.write(obj.data, "rgeo_mask", (points[:, 2] > 1.0).astype(np.float32))
+        nodes.blur(obj, "rgeo_mask", "SoftMask", iterations=4)
+        soft = nodes.evaluated(obj, "SoftMask")
+        self.assertTrue(np.all((soft >= -1e-6) & (soft <= 1.0 + 1e-6)))
+        # Four iterations reach four edges: rings farther than that keep their value.
+        np.testing.assert_allclose(soft[points[:, 2] < 0.3], 0.0, atol=1e-6)
+        np.testing.assert_allclose(soft[points[:, 2] > 1.5], 1.0, atol=1e-6)
+        self.assertGreater(int(np.count_nonzero((soft > 0.05) & (soft < 0.95))), 2 * info["around"])
+
+    def test_fins_are_thin_and_the_body_thick(self):
+        obj, body = finned.make()
+        nodes.thickness(obj)
+        thickness = nodes.evaluated(obj, "Thickness")
+        # Points on a fin's broad faces look straight across it: a quarter of
+        # the fins' points at least (the rest are on rims and ends).
+        fin = thickness[~body]
+        across = np.abs(fin - finned.FINS[0][1][1]) < 0.02 * finned.FINS[0][1][1]
+        self.assertGreater(float(across.mean()), 0.25)
+        self.assertGreaterEqual(float(fin.min()), finned.FINS[0][1][1] * 0.98)
+        self.assertGreater(float(np.median(thickness[body])), 0.5)
+
+    def test_fields_fixture_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "fields.rglb"
+            manifest = horseshoe.build(path, name="Fields", leg=0.6, bend=0.3, radius=0.1,
+                                       leg_rings=5, arc_rings=7, around=8)
+            self.assertTrue(manifest["closed"])
+            document = glb.Glb(path)
+            extras = document.model_mesh(EXTRAS_KEY)["extras"][EXTRAS_KEY]
+            described = extras["attributes"]
+            for name in ("_SURFACE_DISTANCE", "_ARRIVAL_TIME", "_FLOW_DIRECTION", "_THICKNESS"):
+                self.assertIn(name, described)
+            self.assertEqual(described["_FLOW_DIRECTION"]["kind"], "direction")
+            self.assertEqual(described["_ARRIVAL_TIME"]["range"], [0.0, 1.0])
+            low, high = described["_SURFACE_DISTANCE"]["range"]
+            self.assertEqual(low, 0.0)
+            self.assertGreater(high, 0.6 + 0.3 * math.pi * 0.5)
+            low, high = described["_THICKNESS"]["range"]
+            self.assertTrue(0.0 < low <= 0.2 + 1e-3 < high, (low, high))
+
+
+def arc_chain(name="arc", samples=9, radius=1.0, **extra):
+    """A quarter circle in the XZ plane, rising from the origin."""
+    angle = np.linspace(0.0, 0.5 * math.pi, samples)
+    points = np.stack([radius * (1.0 - np.cos(angle)), np.zeros(samples), radius * np.sin(angle)], axis=1)
+    return paths.Chain(name=name, points=points, **extra)
+
+
+def swept_and_baked(chains, **options):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    obj = curves.sweep(chains, "Swept", **options)
+    export.bake_modifiers(obj)
+    mesh = obj.data
+    return (obj, attributes.positions(mesh), attributes.read(mesh, schema.blender_name("PathId")),
+            attributes.read(mesh, schema.blender_name("PathParameter")))
+
+
+class CurveTests(unittest.TestCase):
+    def test_closed_chains_and_attachments_follow_the_carrier_rules(self):
+        ring = paths.Chain("ring", [(1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0)], closed=True)
+        self.assertIn("ring", paths.check([ring], curves=True))
+        with self.assertRaisesRegex(ValueError, "bones cannot close"):
+            paths.check([ring])
+        trunk = paths.Chain("trunk", [(0, 0, 0), (0, 0, 1), (0, 0, 2)])
+        on_sample = paths.Chain("twig", [(0, 0, 0), (1, 0, 0)], parent="trunk", parent_point=0)
+        paths.check([trunk, on_sample], curves=True)   # any sample, the first included
+        off_sample = paths.Chain("twig", [(0, 0, 0.5), (1, 0, 0.5)], parent="trunk", parent_point=1)
+        with self.assertRaisesRegex(ValueError, "starts on its parent's sample"):
+            paths.check([trunk, off_sample], curves=True)
+        attached_ring = paths.Chain("loop", [(0, 0, 1), (1, 0, 1), (1, 1, 1)], parent="trunk",
+                                    parent_point=1, closed=True)
+        with self.assertRaisesRegex(ValueError, "closed path cannot be attached"):
+            paths.check([trunk, attached_ring], curves=True)
+        with self.assertRaisesRegex(ValueError, "coincide"):
+            paths.check([paths.Chain("back", [(0, 0, 0), (1, 0, 0), (0, 0, 0)], closed=True)], curves=True)
+
+    def test_every_ring_sits_on_its_sample_and_faces_out(self):
+        chain = arc_chain(samples=9)
+        obj, points, ids, parameters = swept_and_baked([chain], profile=8, radius=0.2)
+        self.assertTrue(np.all(ids == 0))
+        for sample in range(9):
+            ring = points[np.abs(parameters - sample / 8.0) < 1e-6]
+            self.assertEqual(len(ring), 8, sample)
+            self.assertLess(float(np.linalg.norm(ring.mean(axis=0) - chain.points[sample])), 1e-5)
+            radii = np.linalg.norm(ring - chain.points[sample], axis=1)
+            np.testing.assert_allclose(radii, 0.2, atol=1e-5)
+        # Side faces point away from the path; caps away from the tube.
+        triangles = attributes.triangles(obj.data)
+        corners = points[triangles]
+        normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        centres = corners.mean(axis=1)
+        nearest = np.array([chain.points[int(round(8.0 * parameters[t].mean()))] for t in triangles])
+        side = np.ptp(parameters[triangles], axis=1) > 1e-6
+        self.assertTrue(np.all(np.einsum("ij,ij->i", normals[side], centres[side] - nearest[side]) > 0.0))
+        self.assertEqual(int(np.count_nonzero(~side)), 2 * 6)   # two caps of eight points, fanned
+        self.assertTrue(validate.preflight(obj, [], [chain]).ok)
+
+    def test_a_closed_ring_wraps_its_parameter(self):
+        angle = np.arange(16) * (2.0 * math.pi / 16)
+        chain = paths.Chain("ring", np.stack([np.cos(angle), np.sin(angle), np.zeros(16)], axis=1), closed=True)
+        obj, points, _, parameters = swept_and_baked([chain], profile=8, radius=0.15)
+        np.testing.assert_allclose(np.unique(np.round(parameters, 6)), np.arange(16) / 16.0, atol=1e-6)
+        report = validate.preflight(obj, [], [chain])
+        self.assertTrue(report.ok, str(report))
+        self.assertTrue(report.counts["closed"])
+        self.assertEqual((report.counts["paths"], report.counts["samples"]), (1, 16))
+
+    def test_a_drawn_curve_is_resampled_evenly_with_its_tilt(self):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        drawn = ribbon.drawn_curve()
+        [chain] = curves.from_object(drawn, 20, name="band")
+        self.assertEqual(len(chain.points), 20)
+        self.assertFalse(chain.closed)
+        np.testing.assert_allclose(chain.points[0], ribbon.CONTROLS[0][0], atol=1e-5)
+        np.testing.assert_allclose(chain.points[-1], ribbon.CONTROLS[-1][0], atol=1e-5)
+        lengths = np.linalg.norm(np.diff(chain.points, axis=0), axis=1)
+        self.assertLess(float(lengths.std() / lengths.mean()), 0.02)
+        self.assertAlmostEqual(float(chain.tilt[0]), 0.0, places=4)
+        self.assertAlmostEqual(float(chain.tilt[-1]), ribbon.CONTROLS[-1][1], places=4)
+        self.assertTrue(np.all(np.diff(chain.tilt) > -1e-6))
+        self.assertEqual(len(bpy.data.objects), 1, "The resampling helper is removed again.")
+
+    def test_kelp_grows_two_hundred_rooted_strands(self):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        holder = kelp.grower()
+        chains = curves.from_evaluated(holder, name="strand",
+                                       response=lambda index, count: np.linspace(0.0, 1.0, count))
+        self.assertEqual(len(chains), 200)
+        self.assertTrue(all(len(chain.points) == 8 and not chain.closed for chain in chains))
+        roots = np.array([chain.points[0] for chain in chains])
+        np.testing.assert_allclose(roots[:, 2], 0.0, atol=1e-6)
+        self.assertTrue(all(chain.response[0] == 0.0 for chain in chains))
+        tops = np.array([chain.points[-1, 2] for chain in chains])
+        self.assertTrue(np.all((tops > 0.5) & (tops < 1.45)), (tops.min(), tops.max()))
+        spread = np.ptp(roots[:, :2], axis=0)
+        self.assertTrue(spread[0] > 3.0 and spread[1] > 1.5, spread)
+
+    def test_branch_fixture_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "branch.rglb"
+            manifest = curve_fixtures.branch(path)
+            self.assertEqual((manifest["paths"], manifest["samples"]), (3, 19))
+            document = glb.Glb(path)
+            extras = document.model_mesh(EXTRAS_KEY)["extras"][EXTRAS_KEY]
+            self.assertEqual(extras["profile"], 2)
+            self.assertEqual(extras["attributes"]["_PATH_ID"]["role"], "path_id")
+            self.assertEqual(extras["attributes"]["_PATH_PARAMETER"]["role"], "path_parameter")
+            [carrier] = [mesh for mesh in document.json["meshes"] if curves.CARRIER_KEY in mesh.get("extras", {})]
+            rows = carrier["extras"][curves.CARRIER_KEY]["paths"]
+            self.assertEqual([row["parent"] for row in rows], [-1, 0, 0])
+            self.assertEqual([row["parent_sample"] for row in rows], [-1, 4, 6])
+            self.assertEqual(carrier["primitives"][0]["mode"], 1)
+            self.assertIn("_SAMPLE_INDEX", carrier["primitives"][0]["attributes"])
+
+    def test_models_without_curves_stay_profile_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "cube.rglb"
+            obj = make_object("Cube", lambda work: bmesh.ops.create_cube(work, size=1.0))
+            export.export_model(obj, path)
+            document = glb.Glb(path)
+            self.assertEqual(document.model_mesh(EXTRAS_KEY)["extras"][EXTRAS_KEY]["profile"], 1)
+            self.assertEqual(len(document.json["meshes"]), 1)
+
+    def test_preflight_refuses_bad_bindings(self):
+        chain = arc_chain()
+        obj, _, ids, _ = swept_and_baked([chain], profile=6, radius=0.1)
+        specs = [schema.spec("PathId"), schema.spec("PathParameter")]
+        ids[3] = 5
+        attributes.write(obj.data, schema.blender_name("PathId"), ids.astype(np.float32))
+        self.assertIn("path_id_unknown", codes(validate.preflight(obj, specs, [chain])))
+        ids[3] = 0
+        attributes.write(obj.data, schema.blender_name("PathId"), ids.astype(np.float32))
+        self.assertTrue(validate.preflight(obj, specs, [chain]).ok)
+        report = validate.preflight(obj, specs, [chain, arc_chain("spare", radius=2.0)])
+        self.assertTrue(report.ok)
+        self.assertIn("path_unused", {issue.code for issue in report.warnings})
+        rig = paths.build_armature("Rig", [paths.Chain("bones", [(0, 0, 0), (0, 0, 1)])])
+        obj.modifiers.new("Armature", "ARMATURE").object = rig
+        self.assertIn("carrier_and_armature", codes(validate.preflight(obj, specs, [chain])))
+
+
+def welded_shape(document, primitive, name):
+    """The deltas of shape ``name`` per point, in point id order."""
+    ids = document.accessor(primitive["attributes"]["_POINT_ID"]).ravel().astype(np.int64)
+    values = document.accessor(primitive["attributes"][schema.file_name(schema.shape_id(name))])
+    out = np.zeros((ids.max() + 1, 3))
+    out[ids] = values
+    return out
+
+
+class ShapeKeyTests(unittest.TestCase):
+    def test_names_follow_the_schema(self):
+        self.assertEqual(schema.blender_name(schema.shape_id("Bulge")), "_sk_bulge")
+        self.assertEqual(schema.file_name(schema.shape_id("Open Wide")), "_SK_OPEN_WIDE")
+        spec = schema.shape_spec("Bulge")
+        self.assertEqual((spec["format"], spec["kind"], spec["role"], spec["shape"]),
+                         ("Float3", "displacement", "shape", "Bulge"))
+
+    def test_fixture_round_trip_holds_the_closed_form_deltas(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "shapes.rglb"
+            manifest = tentacle.build(path, name="Shapes", rings=13, around=8, bones=6, shapes=True)
+            obj = bpy.data.objects["Shapes"]
+            self.assertIsNone(obj.data.shape_keys, "the keys are removed once written")
+            self.assertEqual([(s["name"], s["moving"]) for s in manifest["shapes"]], [("Bulge", 40), ("Lean", 57)])
+            document = glb.Glb(path)
+            mesh = document.model_mesh(EXTRAS_KEY)
+            extras = mesh["extras"][EXTRAS_KEY]
+            self.assertEqual(extras["profile"], 1, "shapes need no new profile")
+            self.assertEqual(extras["attributes"]["_SK_BULGE"]["role"], "shape")
+            self.assertEqual(extras["attributes"]["_SK_LEAN"]["shape"], "Lean")
+            primitive = mesh["primitives"][0]
+            self.assertNotIn("targets", primitive)
+            lean = welded_shape(document, primitive, "Lean")
+            moving = np.linalg.norm(lean, axis=1) > 0
+            self.assertEqual(int(moving.sum()), 57)
+            self.assertTrue(np.allclose(lean[moving], tentacle.LEAN, atol=1e-7), "Blender's axes, unconverted")
+            bulge = welded_shape(document, primitive, "Bulge")
+            radius = attributes.read(obj.data, "_branch_radius")
+            lengths = np.linalg.norm(bulge, axis=1)
+            moved = lengths > 0
+            self.assertEqual(int(moved.sum()), 40)
+            self.assertTrue(np.allclose(lengths[moved], tentacle.BULGE * radius[moved], atol=1e-6))
+            # The rest positions are the basis, not the basis plus a key.
+            rest = document.accessor(primitive["attributes"]["POSITION"])
+            ids = document.accessor(primitive["attributes"]["_POINT_ID"]).ravel().astype(np.int64)
+            points = attributes.positions(obj.data)[ids]
+            self.assertTrue(np.allclose(rest, np.stack([points[:, 0], points[:, 2], -points[:, 1]], axis=1), atol=1e-5))
+
+    def test_demo_keys_ride_with_their_fields(self):
+        # Phase 2 (M13): the blob's four keys and the swallowing tentacle's Bulge, on top of
+        # the fields their scenes also use, as build.py makes them (smaller).
+        with tempfile.TemporaryDirectory() as folder:
+            manifest = blob.build(Path(folder) / "blob.rglb", subdivisions=2, name="ShapedBlob",
+                                  fields=True, shapes=True)
+            self.assertEqual([s["name"] for s in manifest["shapes"]], ["Spikes", "Swell", "Pinch", "Lobes"])
+            swell = next(s for s in manifest["shapes"] if s["name"] == "Swell")
+            self.assertAlmostEqual(swell["largest"], 0.18, places=4)
+            self.assertEqual(swell["moving"], manifest["points"])
+            rings, around = 13, 8
+            manifest = tentacle.build(Path(folder) / "swallow.rglb", name="Swallow", rings=rings, around=around,
+                                      bones=6, fields=True, swallow=True)
+            self.assertEqual([(s["name"], s["moving"]) for s in manifest["shapes"]],
+                             [("Bulge", (rings - 3) * around)])
+
+    def test_keys_survive_a_modifier_that_keeps_the_points(self):
+        obj = make_object("Cube", lambda work: bmesh.ops.create_cube(work, size=1.0))
+        nodes.surface_distance(obj, sources="lowest")
+        shapekeys.add(obj, "Up", lambda points: np.tile([0.0, 0.0, 0.25], (len(points), 1)))
+        with tempfile.TemporaryDirectory() as folder:
+            manifest = export.export_model(obj, Path(folder) / "cube.rglb",
+                                           [nodes.measured_spec(obj, "SurfaceDistance")])
+        self.assertEqual(len(obj.modifiers), 0)
+        self.assertEqual(manifest["shapes"], [{"name": "Up", "largest": 0.25, "moving": 8}])
+
+    def test_a_relative_key_carries_what_it_adds(self):
+        obj = make_object("Cube", lambda work: bmesh.ops.create_cube(work, size=1.0))
+        base = shapekeys.add(obj, "Wide", lambda points: points * [0.5, 0.0, 0.0])
+        top = shapekeys.add(obj, "WideAndTall", lambda points: points * [0.5, 0.0, 0.5])
+        top.relative_key = base
+        basis, deltas = shapekeys.capture(obj)
+        self.assertTrue(np.allclose(deltas["WideAndTall"], basis * [0.0, 0.0, 0.5], atol=1e-6))
+        self.assertTrue(np.allclose(attributes.positions(obj.data), basis))
+
+    def test_keys_that_cannot_travel_are_refused(self):
+        obj = make_object("Cube", lambda work: bmesh.ops.create_cube(work, size=1.0))
+        obj.modifiers.new("Subdivide", "SUBSURF").levels = 1
+        obj.modifiers.new("Triangulate", "TRIANGULATE")
+        shapekeys.add(obj, "Up", np.tile([0.0, 0.0, 0.1], (8, 1)))
+        with self.assertRaisesRegex(export.ExportError, "points"):
+            export.export_model(obj, Path(tempfile.gettempdir()) / "never_written.rglb")
+        obj = make_object("Cube", lambda work: bmesh.ops.create_cube(work, size=1.0))
+        shapekeys.add(obj, "Open", np.zeros((8, 3)))
+        shapekeys.add(obj, "open", np.zeros((8, 3)))
+        with self.assertRaisesRegex(export.ExportError, "rename"):
+            export.export_model(obj, Path(tempfile.gettempdir()) / "never_written.rglb")
+        with self.assertRaises(shapekeys.ShapeError):
+            shapekeys.add(make_object("Cube", lambda work: bmesh.ops.create_cube(work, size=1.0)),
+                          "Short", np.zeros((3, 3)))
+
+    def test_models_without_keys_have_no_shapes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            obj = make_object("Cube", lambda work: bmesh.ops.create_cube(work, size=1.0))
+            manifest = export.export_model(obj, Path(folder) / "cube.rglb")
+        self.assertNotIn("shapes", manifest)
 
 
 if True:  # run on import: Blender executes this file with --python

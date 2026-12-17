@@ -89,6 +89,8 @@ namespace Sonosthesia.ProcGeo
         private static readonly int StaticVerticesId = Shader.PropertyToID("_StaticVertices");
         private static readonly int PoseTwistsId = Shader.PropertyToID("_PoseTwists");
         private static readonly int PathPoseActiveId = Shader.PropertyToID("_PathPoseActive");
+        private static readonly int ShapeOffsetsId = Shader.PropertyToID("_ShapeOffsets");
+        private static readonly int ShapeActiveId = Shader.PropertyToID("_ShapeActive");
 
         private readonly GeometryResource _geometry;
         private readonly PathSetResource _paths;
@@ -108,6 +110,9 @@ namespace Sonosthesia.ProcGeo
         private readonly int _publishSkinnedKernel;
         private PathDeformationSettings _settings;
         private int _surfaceDispatches;
+        // Bound as the shape offsets when no shape is set: the skin reads it only behind a flag.
+        private GraphicsBuffer _noShapes;
+        private bool _shaped;
         private bool _disposed;
 
         public PathDeformationPipeline(
@@ -138,6 +143,10 @@ namespace Sonosthesia.ProcGeo
             Buffers = new PathDeformationBuffers(geometry.Layout, _paths.SampleCount, name, this);
             if (data.Clips != null)
                 Pose = new PathPoseStage(_paths, data.Clips, name);
+            if (data.Shapes != null)
+                Shapes = new ShapeStage(
+                    data.Shapes, data.Shapes.DeltasInRestFrames(data.Paths, data.Skin), name);
+            _noShapes = GpuBuffers.Structured<Vector3>(1, $"{name}.NoShapes", this);
             _shader = shader != null
                 ? shader
                 : Resources.Load<ComputeShader>("ProcGeo/PathPipeline")
@@ -161,6 +170,11 @@ namespace Sonosthesia.ProcGeo
         public PathDeformationBuffers Buffers { get; }
         /// <summary>Plays the path set's clips as its pose; null when it has none.</summary>
         public PathPoseStage Pose { get; }
+        /// <summary>
+        /// The shape pass, null when the binding has no shapes (model importer phase 2, M13). Its
+        /// offsets are added to each vertex's rest offset, so a shape turns with the skin.
+        /// </summary>
+        public ShapeStage Shapes { get; }
         public GeometryResource Geometry => _geometry;
         public PathDeformationSettings Settings
         {
@@ -196,8 +210,12 @@ namespace Sonosthesia.ProcGeo
             return (skinned ? 1 : 2) + (vertexDeformers ? 1 : 0);
         }
 
-        public void Reset() => Execute(
-            Array.Empty<IPathDeformer>(), Array.Empty<IVertexDeformer>(), 0f, 0f);
+        /// <summary>Publishes the rest pose: no deformer, and no shape.</summary>
+        public void Reset()
+        {
+            Shapes?.ClearLayers();
+            Execute(Array.Empty<IPathDeformer>(), Array.Empty<IVertexDeformer>(), 0f, 0f);
+        }
 
         /// <summary>Records one update into the pipeline's own command buffer and executes it.</summary>
         public void Execute(
@@ -240,6 +258,8 @@ namespace Sonosthesia.ProcGeo
             }
             float clampedDelta = Mathf.Clamp(deltaTime, 0f, _settings.maximumDeltaTime);
 
+            // The shapes: they change only the rest offsets the skin reads.
+            _shaped = Shapes != null && Shapes.Record(command, _geometry);
             // The pose first: everything after it binds the pose where it would bind rest.
             bool posed = Pose != null && Pose.Record(command);
 
@@ -392,6 +412,8 @@ namespace Sonosthesia.ProcGeo
             _disposed = true;
             _scheduler.Dispose();
             Pose?.Dispose();
+            Shapes?.Dispose();
+            GpuBufferRegistry.Release(ref _noShapes);
             Buffers.Dispose();
             _skin.Dispose();
             _paths.Dispose();
@@ -420,6 +442,8 @@ namespace Sonosthesia.ProcGeo
             Set(command, kernel, SkinWeightsId, _skin.Weights);
             Set(command, kernel, SkinOffsetsId, _skin.Offsets);
             Set(command, kernel, SkinNormalsId, _skin.Normals);
+            Set(command, kernel, ShapeOffsetsId, _shaped ? Shapes.Offsets : _noShapes);
+            command.SetComputeIntParam(_shader, ShapeActiveId, _shaped ? 1 : 0);
             Set(command, kernel, PathShaderIds.LivePathPositions, _paths.LivePositions);
             Set(command, kernel, PathShaderIds.LivePathTangents, _paths.LiveTangents);
             Set(command, kernel, PathShaderIds.LivePathNormals, _paths.LiveNormals);

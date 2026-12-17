@@ -20,7 +20,7 @@ namespace Sonosthesia.ProcGeo
     [DisallowMultipleComponent]
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class ProceduralMeshRenderer : MonoBehaviour,
-        IPathDeformerHost, IChannelEffectHost, IPathPoseHost, IRegionDeformerHost
+        IPathDeformerHost, IChannelEffectHost, IPathPoseHost, IRegionDeformerHost, IShapeHost
     {
         [SerializeReference] private GeometryGeneratorSettings generator;
         [SerializeField] private bool autoGenerate;
@@ -56,6 +56,7 @@ namespace Sonosthesia.ProcGeo
         private SimulationScheduler _simulationScheduler;
         private PathDeformationPipeline _pathDeformation;
         private RegionDeformationPipeline _regionDeformation;
+        private SurfaceDeformationPipeline _surfaceDeformation;
         private Material _material;
         private Material _debugMaterial;
         private MeshFilter _filter;
@@ -70,12 +71,14 @@ namespace Sonosthesia.ProcGeo
         private readonly List<IChannelEffect> _channelEffects = new();
         private readonly List<IPathPoseDriver> _poseDrivers = new();
         private readonly List<IRegionDeformer> _regionDeformers = new();
+        private readonly List<IShapeDriver> _shapeDrivers = new();
         private readonly List<string> _channelProblems = new();
         private ChannelPipeline _channels;
         private float _channelTime;
         private float _simulationTime;
         private float _pathTime;
         private float _regionTime;
+        private float _surfaceTime;
         private string _generationError;
         private bool _skippedSinceSeen;
         private int _skippedUpdates;
@@ -133,6 +136,13 @@ namespace Sonosthesia.ProcGeo
         public int RegionCount => _regionDeformation?.Regions.RegionCount ?? 0;
         /// <summary>Clock passed to region deformers; advanced by the host and reset on regeneration.</summary>
         public float RegionDeformationTime => _regionTime;
+        /// <summary>
+        /// The surface stage of geometry with neither paths nor regions whose settings ask for it
+        /// (vertex deformers on the rest surface), or <c>null</c>.
+        /// </summary>
+        public SurfaceDeformationPipeline SurfaceDeformation => _surfaceDeformation;
+        /// <summary>Clock passed to vertex deformers on the surface stage; advanced by the host and reset on regeneration.</summary>
+        public float SurfaceDeformationTime => _surfaceTime;
         /// <summary>The channel pipeline, or <c>null</c> when no dynamic channel is declared.</summary>
         public ChannelPipeline Channels => _channels;
         /// <summary>The channels of the current geometry: the generator's static ones and the host's dynamic ones.</summary>
@@ -252,6 +262,10 @@ namespace Sonosthesia.ProcGeo
             {
                 StepRegionDeformation(Time.deltaTime);
             }
+            else if (_surfaceDeformation != null)
+            {
+                StepSurfaceDeformation(Time.deltaTime);
+            }
             else
             {
                 StepSimulation();
@@ -282,6 +296,10 @@ namespace Sonosthesia.ProcGeo
             {
                 _regionTime += deltaTime;
             }
+            else if (_surfaceDeformation != null)
+            {
+                _surfaceTime += deltaTime;
+            }
             if (_channels != null)
                 _channelTime += deltaTime;
         }
@@ -302,6 +320,10 @@ namespace Sonosthesia.ProcGeo
             else if (_regionDeformation != null)
             {
                 StepRegionDeformation(0f);
+            }
+            else if (_surfaceDeformation != null)
+            {
+                StepSurfaceDeformation(0f);
             }
             if (_channels != null)
                 StepChannels(0f);
@@ -390,9 +412,12 @@ namespace Sonosthesia.ProcGeo
                 _generatedSettings = generatorSettings.Clone();
                 _restBounds = _resource.Mesh.bounds;
                 RefreshDeformers();
+                ShapeSetData shapes = generatorSettings.CreateShapes(_generator);
                 PathSkinningData pathBinding = generatorSettings.CreatePathBinding(_generator);
                 if (pathBinding != null)
                 {
+                    if (shapes != null)
+                        pathBinding.WithShapes(shapes);
                     _pathDeformation = new PathDeformationPipeline(
                         _resource, pathBinding, generatorSettings.PathDeformationSettings);
                     if (pathBinding.Clips != null)
@@ -403,6 +428,12 @@ namespace Sonosthesia.ProcGeo
                 {
                     _regionDeformation = new RegionDeformationPipeline(
                         _resource, regionBinding, generatorSettings.RegionDeformationSettings);
+                    _resource.MarkUpdated(ExpandedBounds());
+                }
+                else if (generatorSettings.UsesSurfaceStage)
+                {
+                    _surfaceDeformation = new SurfaceDeformationPipeline(
+                        _resource, generatorSettings.SurfaceDeformationSettings, shapes);
                     _resource.MarkUpdated(ExpandedBounds());
                 }
                 else if (simulationEnabled)
@@ -708,6 +739,9 @@ namespace Sonosthesia.ProcGeo
             _regionDeformation?.Dispose();
             _regionDeformation = null;
             _regionTime = 0f;
+            _surfaceDeformation?.Dispose();
+            _surfaceDeformation = null;
+            _surfaceTime = 0f;
             _channels?.Dispose();
             _channels = null;
             _channelTime = 0f;
@@ -791,8 +825,12 @@ namespace Sonosthesia.ProcGeo
             Bounds bounds = _restBounds;
             if (_pathDeformation != null)
                 bounds.Expand(_pathDeformation.Settings.maximumDisplacement * 2f);
+            if (Shapes != null)
+                bounds.Expand(Shapes.Reach * 2f);
             else if (_regionDeformation != null)
                 bounds.Expand(_regionDeformation.MaximumReach * 2f);
+            else if (_surfaceDeformation != null)
+                bounds.Expand(_surfaceDeformation.MaximumReach * 2f);
             else if (simulationEnabled)
                 bounds.Expand(_validatedParameters.maximumDisplacement * 2f);
             return bounds;
@@ -806,6 +844,7 @@ namespace Sonosthesia.ProcGeo
             deltaTime = Mathf.Max(0f, deltaTime);
             _pathTime += deltaTime;
             DrivePose(deltaTime);
+            DriveShapes(_pathTime);
             _pathDeformation.Execute(_pathDeformers, _vertexDeformers, deltaTime, _pathTime);
             _resource.MarkUpdated(ExpandedBounds());
         }
@@ -823,6 +862,21 @@ namespace Sonosthesia.ProcGeo
                 IPathPoseDriver driver = _poseDrivers[index];
                 if (driver != null && driver.Enabled)
                     driver.Drive(pose, deltaTime);
+            }
+        }
+
+        // Drivers say which shapes show this update; none leaves the rest shape.
+        private void DriveShapes(float time)
+        {
+            ShapeStage shapes = Shapes;
+            if (shapes == null)
+                return;
+            shapes.ClearLayers();
+            for (int index = 0; index < _shapeDrivers.Count; index++)
+            {
+                IShapeDriver driver = _shapeDrivers[index];
+                if (driver != null && driver.Enabled)
+                    driver.Drive(shapes, time);
             }
         }
 
@@ -864,6 +918,8 @@ namespace Sonosthesia.ProcGeo
                     RegisterPoseDriver(poseDriver);
                 if (component is IRegionDeformer region)
                     RegisterRegionDeformer(region);
+                if (component is IShapeDriver shape)
+                    RegisterShapeDriver(shape);
             }
         }
 
@@ -875,6 +931,28 @@ namespace Sonosthesia.ProcGeo
             deltaTime = Mathf.Max(0f, deltaTime);
             _regionTime += deltaTime;
             _regionDeformation.Execute(_regionDeformers, deltaTime, _regionTime);
+            _resource.MarkUpdated(ExpandedBounds());
+        }
+
+        /// <summary>Advances the surface clock and runs the vertex deformers on the rest surface once.</summary>
+        public void StepSurfaceDeformation(float deltaTime)
+        {
+            if (_surfaceDeformation == null)
+                throw new InvalidOperationException("The generated geometry does not run the surface stage.");
+            deltaTime = Mathf.Max(0f, deltaTime);
+            _surfaceTime += deltaTime;
+            DriveShapes(_surfaceTime);
+            _surfaceDeformation.Execute(_vertexDeformers, deltaTime, _surfaceTime);
+            _resource.MarkUpdated(ExpandedBounds());
+        }
+
+        /// <summary>Publishes the rest surface and returns the surface clock to zero.</summary>
+        public void ResetSurfaceDeformation()
+        {
+            if (_surfaceDeformation == null)
+                throw new InvalidOperationException("The generated geometry does not run the surface stage.");
+            _surfaceTime = 0f;
+            _surfaceDeformation.Reset();
             _resource.MarkUpdated(ExpandedBounds());
         }
 
@@ -899,6 +977,25 @@ namespace Sonosthesia.ProcGeo
         {
             if (deformer != null)
                 _regionDeformers.Remove(deformer);
+        }
+
+        /// <summary>
+        /// The shape pass of the generated geometry, or null when it has no shapes or runs neither
+        /// the path pipeline nor the surface stage.
+        /// </summary>
+        public ShapeStage Shapes => _pathDeformation?.Shapes ?? _surfaceDeformation?.Shapes;
+
+        public void RegisterShapeDriver(IShapeDriver driver)
+        {
+            if (driver == null) throw new ArgumentNullException(nameof(driver));
+            if (!_shapeDrivers.Contains(driver))
+                _shapeDrivers.Add(driver);
+        }
+
+        public void UnregisterShapeDriver(IShapeDriver driver)
+        {
+            if (driver != null)
+                _shapeDrivers.Remove(driver);
         }
 
         /// <summary>The clips the generated geometry can play, or null when it has none.</summary>

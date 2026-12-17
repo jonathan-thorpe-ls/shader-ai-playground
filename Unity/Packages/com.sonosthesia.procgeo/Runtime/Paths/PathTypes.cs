@@ -221,7 +221,10 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>
-    /// What a vertex deformer sees: the path-skinned base pose and the vertex offset buffer.
+    /// What a vertex deformer sees: the base pose and the vertex offset buffer. On
+    /// path-bound geometry the base is the path-skinned pose; on the surface stage it is
+    /// the rest surface (plus any shape offsets), and <see cref="Paths"/> and
+    /// <see cref="Buffers"/> are null.
     /// </summary>
     public readonly struct VertexDeformerContext
     {
@@ -231,18 +234,44 @@ namespace Sonosthesia.ProcGeo
             PathDeformationBuffers buffers,
             float deltaTime,
             float time)
+            : this(geometry, buffers.BasePositions, buffers.BaseNormals, buffers.BaseTangents,
+                buffers.VertexOffsets, deltaTime, time)
         {
-            Geometry = geometry;
             Paths = paths;
             Buffers = buffers;
+        }
+
+        /// <summary>A context on explicit buffers, for a stage without paths.</summary>
+        public VertexDeformerContext(
+            GeometryResource geometry,
+            GraphicsBuffer basePositions,
+            GraphicsBuffer baseNormals,
+            GraphicsBuffer baseTangents,
+            GraphicsBuffer vertexOffsets,
+            float deltaTime,
+            float time)
+        {
+            Geometry = geometry;
+            Paths = null;
+            Buffers = null;
+            BasePositions = basePositions;
+            BaseNormals = baseNormals;
+            BaseTangents = baseTangents;
+            VertexOffsets = vertexOffsets;
             DeltaTime = deltaTime;
             Time = time;
             VertexThreadGroups = (geometry.Layout.VertexCount + 63) / 64;
         }
 
         public GeometryResource Geometry { get; }
+        /// <summary>The path set, or null on the surface stage.</summary>
         public PathSetResource Paths { get; }
+        /// <summary>The path pipeline's buffers, or null on the surface stage.</summary>
         public PathDeformationBuffers Buffers { get; }
+        public GraphicsBuffer BasePositions { get; }
+        public GraphicsBuffer BaseNormals { get; }
+        public GraphicsBuffer BaseTangents { get; }
+        public GraphicsBuffer VertexOffsets { get; }
         public float DeltaTime { get; }
         public float Time { get; }
         public int VertexThreadGroups { get; }
@@ -254,10 +283,10 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeFloatParam(shader, PathShaderIds.Time, Time);
             command.SetComputeFloatParam(shader, PathShaderIds.DeltaTime, DeltaTime);
             command.SetComputeFloatParam(shader, PathShaderIds.Epsilon, 1e-6f);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BasePositions, Buffers.BasePositions);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BaseNormals, Buffers.BaseNormals);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BaseTangents, Buffers.BaseTangents);
-            command.SetComputeBufferParam(shader, kernel, PathShaderIds.VertexOffsets, Buffers.VertexOffsets);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BasePositions, BasePositions);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BaseNormals, BaseNormals);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.BaseTangents, BaseTangents);
+            command.SetComputeBufferParam(shader, kernel, PathShaderIds.VertexOffsets, VertexOffsets);
         }
 
         public void Dispatch(CommandBuffer command, ComputeShader shader, int kernel) =>

@@ -14,10 +14,10 @@ import bpy
 import numpy as np
 from mathutils import Vector, noise
 
-from sonosthesia_rgeo import attributes, export, measures, schema
+from sonosthesia_rgeo import attributes, export, measures, nodes, schema, shapekeys
 
 
-def build(path, subdivisions=5, seed=3, name="Blob"):
+def build(path, subdivisions=5, seed=3, name="Blob", fields=False, shapes=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
     mesh = bpy.data.meshes.new(name)
@@ -79,8 +79,51 @@ def build(path, subdivisions=5, seed=3, name="Blob"):
         schema.spec("Tint"),
         schema.spec("RegionId"),
     ]
+    if fields:
+        # Phase 2 (M9b): a frost that starts on top and, a little later, on one side.
+        top, side = int(np.argmax(points[:, 2])), int(np.argmax(points[:, 0]))
+        nodes.arrival_time(obj, sources={(top,): 0.0, (side,): 0.6}, speed=1.0)
+        specs.append(schema.spec("ArrivalTime"))
+    if shapes:
+        # Phase 2 (M13): four sculpted shapes for four bands of the music. Keys go on
+        # last, after every modifier (spike S7).
+        add_shapes(obj)
     return export.export_model(obj, path, specs, name=name)
 
+
+CENTRE = np.array([0.0, 0.0, 0.8])
+
+
+def add_shapes(obj):
+    """Four keys, each a different kind of change, for scene 09.
+
+    ``Spikes``: twelve spikes along the directions of an icosahedron's corners.
+    ``Swell``: the whole surface outwards along its normal. ``Pinch``: a waist
+    drawn in round the middle. ``Lobes``: four lobes round the vertical axis.
+    """
+    mesh = obj.data
+    points = attributes.positions(mesh).astype(np.float64)
+    normals = attributes.normals(mesh).astype(np.float64)
+    radial = points - CENTRE
+    direction = radial / np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-6)
+
+    golden = (1.0 + math.sqrt(5.0)) / 2.0
+    corners = np.array([(x, y, z) for a, b in ((1.0, golden), (-1.0, golden), (1.0, -golden), (-1.0, -golden))
+                        for x, y, z in ((0.0, a, b), (a, b, 0.0), (b, 0.0, a))])
+    corners /= np.linalg.norm(corners, axis=1, keepdims=True)
+    spike = np.max(np.clip(direction @ corners.T, 0.0, 1.0), axis=1) ** 40
+    shapekeys.add(obj, "Spikes", normals * (0.45 * spike)[:, None])
+
+    shapekeys.add(obj, "Swell", normals * 0.18)
+
+    waist = np.exp(-((points[:, 2] - CENTRE[2]) / 0.35) ** 2)
+    across = radial * np.array([1.0, 1.0, 0.0])
+    shapekeys.add(obj, "Pinch", -0.35 * across * waist[:, None])
+
+    angle = np.arctan2(radial[:, 1], radial[:, 0])
+    height = np.clip((points[:, 2] - points[:, 2].min()) / np.ptp(points[:, 2]), 0.0, 1.0)
+    lobes = np.cos(4.0 * angle) * np.sin(math.pi * height)
+    shapekeys.add(obj, "Lobes", normals * (0.22 * lobes)[:, None])
 
 def _add_uv(mesh, points, height):
     """Cylindrical UVs with a real seam where the angle wraps."""

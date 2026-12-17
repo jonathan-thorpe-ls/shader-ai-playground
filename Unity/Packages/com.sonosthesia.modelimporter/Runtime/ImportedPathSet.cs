@@ -5,10 +5,10 @@ using UnityEngine;
 namespace Sonosthesia.ModelImporter
 {
     /// <summary>
-    /// The paths baked from a model's bone chains and the binding of its points to
-    /// them, in the layout <see cref="PathSetData"/> and <see cref="SkinBindingData"/>
-    /// expect: paths packed parent first, by non-decreasing depth. Empty for a model
-    /// without an armature.
+    /// The paths baked from a model's bone chains or curves and the binding of its
+    /// points to them, in the layout <see cref="PathSetData"/> and
+    /// <see cref="SkinBindingData"/> expect: paths packed parent first, by
+    /// non-decreasing depth. Empty for a model without paths.
     /// </summary>
     [Serializable]
     public sealed class ImportedPathSet
@@ -23,6 +23,11 @@ namespace Sonosthesia.ModelImporter
         public int[] pathParentSamples = Array.Empty<int>();
         public int[] pathDepths = Array.Empty<int>();
         public float[] pathRestLengths = Array.Empty<float>();
+        /// <summary>
+        /// Which paths close on themselves (curve paths only). Empty in assets imported before
+        /// curves, and for bones, which cannot close a path.
+        /// </summary>
+        public bool[] pathClosed = Array.Empty<bool>();
 
         public Vector3[] samplePositions = Array.Empty<Vector3>();
         public Vector3[] sampleTangents = Array.Empty<Vector3>();
@@ -41,6 +46,13 @@ namespace Sonosthesia.ModelImporter
         public int PathCount => pathSampleCounts.Length;
         public int SampleCount => samplePositions.Length;
 
+        public bool IsClosed(int path) => path < pathClosed.Length && pathClosed[path];
+
+        /// <summary>
+        /// The path set. <paramref name="flags"/> apply to every path, except that a closed
+        /// path is always <see cref="PathFlags.Closed"/> and never inextensible, and an open
+        /// one is never closed.
+        /// </summary>
         public PathSetData CreatePathSet(PathFlags flags = PathFlags.None)
         {
             if (!HasPaths)
@@ -55,7 +67,9 @@ namespace Sonosthesia.ModelImporter
                     attached ? (uint)pathParents[path] : PathRecord.NoParent,
                     attached ? (uint)pathParentSamples[path] : PathRecord.NoParent,
                     (uint)pathDepths[path],
-                    flags & ~PathFlags.Closed,
+                    IsClosed(path)
+                        ? (flags & ~PathFlags.Inextensible) | PathFlags.Closed
+                        : flags & ~PathFlags.Closed,
                     pathRestLengths[path]);
             }
             return new PathSetData(

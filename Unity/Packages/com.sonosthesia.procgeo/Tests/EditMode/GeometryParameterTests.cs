@@ -70,8 +70,10 @@ namespace Sonosthesia.ProcGeo.Tests
                 Assert.That(component.IndexOf("procgeo.unknown.parameter"), Is.EqualTo(-1));
                 components++;
             }
-            // Ten deformers, three channel effects, the clip player and the region motion deformer.
-            Assert.That(components, Is.EqualTo(15));
+            // Ten deformers, three channel effects, the clip player, the region motion deformer,
+            // the attribute weight source, and the three attribute-weighted vertex deformers
+            // (model importer phase 2, M9a), and the wave, noise and trail channel effects (M9b), and the shape key deformer (M13).
+            Assert.That(components, Is.EqualTo(23));
         }
 
         [Test]

@@ -53,6 +53,18 @@ namespace Sonosthesia.ProcGeo.Editor
                     return;
                 }
                 host.ChannelLayout.TryFind(effect.Channel, out ChannelDescriptor channel);
+                string weight = effect switch
+                {
+                    AttributeBandChannelEffect band => band.WeightProblem(host.Resource),
+                    AttributeWeightedChannelEffect weighted => weighted.Problem(host.Resource),
+                    TrailChannelEffect trail => trail.SourceProblem(host.ChannelLayout),
+                    _ => null
+                };
+                if (weight != null)
+                {
+                    Show($"Writes {channel}. {weight}", HelpBoxMessageType.Warning);
+                    return;
+                }
                 Show($"Writes {channel}.", HelpBoxMessageType.Info);
             }
 

@@ -1,11 +1,14 @@
 {
-  "profile": 1,
+  "profile": 2,
   "comment": "Attribute ids shared by the Blender package and the Unity importer. 'framework' ids must exist in Sonosthesia.ProcGeo.AttributeIds; a Unity test checks that. 'role' marks ids the importer consumes itself instead of passing through as an extra attribute.",
+  "shapes": { "comment": "Shape keys travel as one point attribute each: id 'Shape.<name>', file name '_SK_<NAME>', key minus its reference key, in Blender's axes. The manifest lists them under 'shapes' with their largest delta and the number of points they move.", "id_prefix": "Shape.", "file_prefix": "_SK_", "domain": "Vertex", "format": "Float3", "kind": "displacement", "unit": "metres", "role": "shape" },
   "attributes": {
     "PointId":             { "domain": "Vertex",    "format": "UInt",   "interpolation": "Flat", "role": "point_id" },
     "RegionId":            { "domain": "Primitive", "format": "UInt",   "interpolation": "Flat", "role": "region_id", "framework": true },
     "Mass":                { "domain": "Vertex",    "format": "Float",  "unit": "relative", "role": "mass", "framework": true },
     "DeformationWeight":   { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised", "role": "deformation_weight", "framework": true },
+    "PathId":              { "domain": "Vertex",    "format": "UInt",   "interpolation": "Flat", "role": "path_id" },
+    "PathParameter":       { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised", "role": "path_parameter" },
     "Stiffness":           { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised" },
     "DistanceFromRoot":    { "domain": "Vertex",    "format": "Float",  "unit": "metres", "framework": true },
     "DistanceToTip":       { "domain": "Vertex",    "format": "Float",  "unit": "metres", "framework": true },
@@ -18,6 +21,12 @@
     "AudioSensitivity":    { "domain": "Vertex",    "format": "Float4", "kind": "data", "range": [0.0, 1.0], "unit": "normalised" },
     "Tint":                { "domain": "Vertex",    "format": "Float4", "kind": "data", "range": [0.0, 1.0], "unit": "linear colour" },
     "RegionAxis":          { "domain": "Region",    "format": "Float3", "kind": "direction" },
-    "RegionOrder":         { "domain": "Region",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised" }
+    "RegionOrder":         { "domain": "Region",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised" },
+    "SurfaceDistance":     { "domain": "Vertex",    "format": "Float",  "unit": "metres" },
+    "ArrivalTime":         { "domain": "Vertex",    "format": "Float",  "range": [0.0, 1.0], "unit": "normalised" },
+    "Thickness":           { "domain": "Vertex",    "format": "Float",  "unit": "metres" },
+    "Sharpness":           { "domain": "Vertex",    "format": "Float",  "unit": "radians" },
+    "GuideDistance":       { "domain": "Vertex",    "format": "Float",  "unit": "metres" },
+    "GuideDirection":      { "domain": "Vertex",    "format": "Float3", "kind": "direction" }
   }
 }

@@ -276,13 +276,19 @@ namespace Sonosthesia.ProcGeo
         protected abstract VertexDeformerOperation Operation { get; }
         protected abstract void Configure(IPathDeformerHost host);
 
+        /// <summary>
+        /// Configures the operation for one update. Deformers that move on the deformation
+        /// clock (a weight whose position travels) read <see cref="VertexDeformerContext.Time"/> here.
+        /// </summary>
+        protected virtual void Configure(IPathDeformerHost host, in VertexDeformerContext context) => Configure(host);
+
         public void Record(CommandBuffer command, in VertexDeformerContext context)
         {
             IPathDeformerHost host = ResolveTarget();
             if (host == null) return;
             VertexDeformerOperation operation = Operation;
             operation.Source = ResolveSource(host);
-            Configure(host);
+            Configure(host, context);
             operation.Record(command, context);
         }
 

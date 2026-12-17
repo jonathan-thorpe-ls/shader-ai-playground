@@ -82,6 +82,14 @@ namespace Sonosthesia.ProcGeo.Editor
                 HelpBoxMessageType.Info));
             root.Add(regionStage);
 
+            Foldout surfaceStage = new() { text = "Surface Deformation" };
+            surfaceStage.Add(new HelpBox(
+                "This geometry runs the surface stage: vertex deformers on this object, its children " +
+                "or targeting it move the rest surface. Every frame is built from rest, so nothing " +
+                "accumulates. Its limits and normals are in the generator settings.",
+                HelpBoxMessageType.Info));
+            root.Add(surfaceStage);
+
             Foldout simulationStage = new() { text = "Simulation" };
             simulationStage.Add(new PropertyField(serializedObject.FindProperty("simulationEnabled")));
             simulationStage.Add(new PropertyField(serializedObject.FindProperty("simulationParameters")));
@@ -125,9 +133,11 @@ namespace Sonosthesia.ProcGeo.Editor
                     component.ResetPathDeformation();
                 if (component.RegionDeformation != null)
                     component.ResetRegionDeformation();
+                if (component.SurfaceDeformation != null)
+                    component.ResetSurfaceDeformation();
             })
             {
-                text = "Reset Paths and Regions"
+                text = "Reset Deformation"
             });
             actions.Add(new Button(() => ((ProceduralMeshRenderer)target).RefreshDeformers())
             {
@@ -192,9 +202,11 @@ namespace Sonosthesia.ProcGeo.Editor
                 GeometryGeneratorSettings current = ((ProceduralMeshRenderer)target).GeneratorSettings;
                 bool pathBound = current != null && current.IsPathBound;
                 bool regionBound = current != null && !pathBound && current.IsRegionBound;
+                bool surface = current != null && !pathBound && !regionBound && current.UsesSurfaceStage;
                 SetVisible(pathStage, pathBound);
                 SetVisible(regionStage, regionBound);
-                SetVisible(simulationStage, current != null && !pathBound && !regionBound);
+                SetVisible(surfaceStage, surface);
+                SetVisible(simulationStage, current != null && !pathBound && !regionBound && !surface);
                 if (current != null)
                     section?.Refresh(current);
             }

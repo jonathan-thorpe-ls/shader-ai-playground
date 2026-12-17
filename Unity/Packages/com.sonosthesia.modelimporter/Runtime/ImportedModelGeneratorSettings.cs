@@ -36,8 +36,9 @@ namespace Sonosthesia.ModelImporter
     /// Makes a host generate its geometry from an imported model. A model with bone
     /// chains is bound to its paths and driven by path deformers. A model with regions
     /// can instead be moved as rigid pieces by region deformers, when
-    /// <see cref="useRegions"/> is on. Any other model, or one with both choices off,
-    /// runs the neighbour simulation.
+    /// <see cref="useRegions"/> is on. Any other model can run the surface stage, where
+    /// vertex deformers move its rest surface, when <see cref="useSurface"/> is on; with
+    /// every choice off it runs the neighbour simulation.
     /// </summary>
     [Serializable]
     public sealed class ImportedModelGeneratorSettings : GeometryGeneratorSettings
@@ -56,6 +57,12 @@ namespace Sonosthesia.ModelImporter
         public bool useRegions;
         [Tooltip("Limits for region deformation. Maximum offset is in model units.")]
         public RegionDeformationSettings regionDeformation = RegionDeformationSettings.Default;
+        [Tooltip("Move the rest surface with vertex deformers (offsets, waves, noise) when the model is driven " +
+                 "neither by paths nor by regions. Off: such a model runs the neighbour simulation.")]
+        public bool useSurface;
+        [Tooltip("Limits for the surface stage, and where its normals come from. Maximum displacement is in " +
+                 "model units.")]
+        public SurfaceDeformationSettings surfaceDeformation = SurfaceDeformationSettings.Default;
         [Tooltip("Attributes of the model to hand to the material as static channels.")]
         public List<ImportedStaticChannel> staticChannels = new();
 
@@ -83,6 +90,7 @@ namespace Sonosthesia.ModelImporter
         {
             pathDeformation = PathDeformationSettings.Validate(pathDeformation);
             regionDeformation = RegionDeformationSettings.Validate(regionDeformation);
+            surfaceDeformation = SurfaceDeformationSettings.Validate(surfaceDeformation);
         }
 
         public override IGeometryGenerator CreateGenerator() => new ImportedModelGenerator(model, staticChannels);
@@ -117,6 +125,23 @@ namespace Sonosthesia.ModelImporter
             return content.regionSet.HasRegions ? content.regionSet.CreateBinding() : null;
         }
 
+        public override bool UsesSurfaceStage =>
+            useSurface && !IsPathBound && !IsRegionBound && model != null && model.IsValid;
+
+        public override SurfaceDeformationSettings SurfaceDeformationSettings =>
+            SurfaceDeformationSettings.Validate(surfaceDeformation);
+
+        /// <summary>The model's shape keys, when it has any and the host uses its paths or the surface stage.</summary>
+        public override ShapeSetData CreateShapes(IGeometryGenerator generator)
+        {
+            if (generator is not ImportedModelGenerator imported || (!IsPathBound && !UsesSurfaceStage))
+                return null;
+            ImportedShapeSet shapes = imported.Model.Content.shapes;
+            return shapes != null && shapes.HasShapes
+                ? new ShapeSetData(shapes.names, shapes.deltas, shapes.pointCount)
+                : null;
+        }
+
         public override string Describe(IGeometryGenerator generator, GeometryLayout layout)
         {
             string name = model != null ? model.Content.modelName : "model";
@@ -128,7 +153,11 @@ namespace Sonosthesia.ModelImporter
                   (pathDeformation.normals == PathNormalMode.Skinned ? ", skinned normals" : string.Empty)
                 : IsRegionBound
                     ? $", moved as {model.Content.regionSet.RegionCount} regions"
-                    : string.Empty;
+                    : UsesSurfaceStage
+                        ? ", on the surface stage"
+                        : string.Empty;
+            if (model != null && model.Content.shapes.HasShapes && (IsPathBound || UsesSurfaceStage))
+                paths += $" and {model.Content.shapes.Count} shape(s)";
             return $"imported model '{name}' with {layout.VertexCount} points, " +
                    $"{layout.PrimitiveCount} triangles and {extras} imported attribute(s){paths}";
         }

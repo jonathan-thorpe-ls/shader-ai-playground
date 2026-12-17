@@ -13,7 +13,7 @@ plans beside it. The log of phase 1, which built everything here, is
 
 | Path | Contents |
 | --- | --- |
-| `sonosthesia_rgeo/` | The Python package (bpy, bmesh and numpy only): attribute IO, measures, preflight, export, bone chains (`paths.py`), clips (`clips.py`), regions (`regions.py`) and tube building (`shapes.py`) |
+| `sonosthesia_rgeo/` | The Python package (bpy, bmesh and numpy only): attribute IO, measures, preflight, export, bone chains (`paths.py`), curve paths (`curves.py`), fields (`nodes.py`), shape keys (`shapekeys.py`), clips (`clips.py`), regions (`regions.py`) and tube building (`shapes.py`) |
 | `sonosthesia_rgeo/schema.json` | Attribute ids shared with the Unity importer; a Unity test checks them |
 | `recipes/` | One module per model. A recipe builds, annotates and exports its model from an empty scene |
 | `build.py` | Builds every model file from its recipe |
@@ -182,14 +182,110 @@ regions.write(mesh, "RegionOrder", order)       # one value per region
   Unity, so that plates go in turn. The shell measures it as the angle
   from an impact point. Any per-region scalar will do, under any id.
 
-Recipes so far:
+### Models with fields
+
+A field is a value on every point that says where the point is in the
+model's structure: how far along the surface from somewhere, when a
+spreading process reaches it, which way is "along", how thick the model is
+there. `sonosthesia_rgeo/nodes.py` computes them with Geometry Nodes groups
+built from code, one modifier per field, which the export bakes:
+
+```python
+nodes.surface_distance(obj, sources=start)                  # metres along the surface
+nodes.arrival_time(obj, sources={start: 0.0, other: 0.4})   # 0 to 1, several sources
+nodes.flow_direction(obj, distance="SurfaceDistance")       # unit, along the surface
+nodes.thickness(obj)                                        # metres, through the model
+nodes.sharpness(obj)                                        # radians, mean edge angle
+nodes.guide_distance(obj, guide)                            # metres to another object
+nodes.blur(obj, "_mask", "SoftMask", iterations=8)          # a soft mask from a hard one
+specs = [nodes.measured_spec(obj, "SurfaceDistance"), ...]  # the range as measured
+```
+
+- **Sources** are `"lowest"`, `"highest"`, a vertex group or point
+  attribute name, or a list of point indices.
+- **Ranges.** `measured_spec` reads the evaluated values and declares their
+  range, so a band in Unity maps the real values to 0 to 1.
+- **Look before exporting.** Through MCP, colour the viewport by the
+  attribute: a field that runs the wrong way or leaks through a thin wall
+  shows at once.
+- `recipes/horseshoe.py` is the worked example; `tests/run_tests.py`
+  (`FieldTests`) compares each group with closed-form values on it.
+
+### Models swept along curves
+
+A model can carry its paths as curves instead of bones (file profile 2).
+The curves are resampled into `paths.Chain` objects, the surface is swept
+along them with *Curve to Mesh*, and the export writes the paths into a
+second mesh of lines that Unity reads as its path set. No armature, no
+weights to paint: each point is bound to the place on its path where the
+sweep made it.
+
+```python
+chains = curves.from_object(curve_obj, samples=48, name="band",         # a curve object, resampled evenly
+                            response=lambda index, count: ...)          # 0 to 1 per sample, or a number
+chains = curves.from_evaluated(holder, name="strand")                   # the curves a node group produces
+chain.radius = ...                                                      # optional, per sample
+obj = curves.sweep(chains, "Ribbon", profile=12, flatness=0.08)        # the surface (a tube, or a flat band)
+ids, parameters = curves.bake(obj)                                      # apply; smooth; UV map; the binding
+distance = curves.along(chains, ids, parameters)                        # or distance_from_root, for a hierarchy
+export.export_model(obj, path, specs, curve_paths=chains)
+```
+
+- **Closed curves** (a cyclic spline) become closed paths: a ring with
+  no ends, which Unity never makes inextensible. A closed path cannot
+  hang from another one.
+- **Hierarchies.** Set `chain.parent` (the parent's name) and `chain.parent_point`; the child
+  must start exactly on that sample of its parent (within 0.1 mm). Unity
+  packs paths by depth itself, so any parent-first order will do.
+- **Tilt** on the curve is kept in the rest shape. Unity builds its own
+  frames along the path, so the tilt is not a separate value there.
+- **Bindings by parameter.** `_PATH_PARAMETER` runs by sample index (`k /
+  (n - 1)` open, `k / n` closed), not by length. Uneven samples are fine.
+- **A model has an armature or curve paths, never both.** The preflight
+  says so (`carrier_and_armature`), and refuses a point bound to no path.
+- **Files without curves stay profile 1**, so nothing else changes.
+- `recipes/ribbon.py` (a drawn curve with tilt), `ring.py` (a closed
+  knot) and `kelp.py` (200 strands grown by a node group) are the worked
+  examples; `tests/run_tests.py` (`CurveTests`) checks the carrier and the
+  binding.
+
+### Models with shape keys
+
+A shape key is a second position for every point, sculpted or computed;
+Unity blends it by a control signal. Add keys **last**, after node
+modifiers and the armature: `export_model` reads them before it bakes the
+modifiers (baking drops keys), writes each as a point attribute
+`_sk_<name>` (key minus its reference key), records its largest delta
+and moving points in the manifest, and removes the keys.
+
+```python
+shapekeys.add(obj, "Bulge", lambda points: ...)   # (n, 3) deltas from the basis, or an array
+export.export_model(obj, path, specs)             # the keys travel without a spec of their own
+```
+
+- A modifier still on the mesh must keep every point where it is (one that
+  only stores attributes is fine); otherwise the export stops and says so.
+- Key names become attribute names: two keys that differ only in case or
+  punctuation are refused.
+- Sculpted keys work the same way; nothing in the file says how a key was
+  made.
+- `recipes/tentacle.py` with `shapes=True` is the worked example
+  (`fixture_shapes`); `tests/run_tests.py` (`ShapeKeyTests`) checks it.
+
+### The recipes
 
 | Recipe | Builds | Targets in `build.py` |
 | --- | --- | --- |
-| `blob.py` | A welded blob for the neighbour simulation | `blob`, `fixture_blob` |
-| `tentacle.py` | A tapered tube on one chain. `straight=True` builds the open tube the Unity parity test compares with a procedural one; `animated=True` adds two looping clips, Curl and Swirl | `tentacle`, `fixture_tentacle`, `fixture_tube`, `tentacle_animated`, `fixture_animated` |
-| `coral.py` | A trunk with branches and twigs, fused into one closed surface | `coral`, `fixture_coral` |
+| `blob.py` | A welded blob for the neighbour simulation; `fields=True` (the `blob` target) adds `ArrivalTime` from its top and one side; `shapes=True` (the `blob` target) four shape keys on top, Spikes, Swell, Pinch and Lobes | `blob`, `fixture_blob` |
+| `tentacle.py` | A tapered tube on one chain. `straight=True` builds the open tube the Unity parity test compares with a procedural one; `animated=True` adds two looping clips, Curl and Swirl; `shapes=True` two shape keys, Bulge and Lean; `fields=True` (the `tentacle_animated` target) `FlowDirection` along `DistanceFromRoot`; `swallow=True` (the same target) the shape key Bulge, every ring but the root's and the last two's widened by 0.6 of its radius | `tentacle`, `fixture_tentacle`, `fixture_tube`, `tentacle_animated`, `fixture_animated`, `fixture_shapes` |
+| `coral.py` | A trunk with branches and twigs, fused into one closed surface; `fields=True` (the `coral` target) adds `SurfaceDistance` from the root and `ArrivalTime` from three places; `bloom=True` (the `coral` target) the shape key Open, the twigs' tips swollen along the normal | `coral`, `fixture_coral` |
 | `shell.py` | A sphere cut into plates with thickness, each a closed part and a region of its own, with `RegionAxis`, `RegionOrder` and a per-point `Outside` | `shell`, `fixture_shell` |
+| `horseshoe.py` | A tube bent into an arch, with fields from `nodes.py`: `SurfaceDistance`, `ArrivalTime`, `FlowDirection`, `Thickness`; `straight=True` (the `horseshoe` target) adds `GuideDistance` to a speck at the first foot, the straight-line distance (`add_straight_distance`) | `horseshoe`, `fixture_fields` |
+| `finned.py` | A rounded body with three thin fins, with `Thickness` and `Sharpness` | `finned` |
+| `ring.py` | A (2, 3) torus knot swept along one closed curve path; `knot=False` gives a plain ring | `ring`, `fixture_ring` |
+| `ribbon.py` | A thin band swept along a Bezier curve drawn with tilt | `ribbon` |
+| `kelp.py` | 200 strands grown by a Geometry Nodes group, swept into tapered tubes | `kelp` |
+| `curve_fixtures.py` | `tube`: the parity tube as a curve; `branch`: a trunk with two attached branches | `fixture_curve_tube`, `fixture_curve_branch` |
 
 ## What is installed (2026-12-08)
 

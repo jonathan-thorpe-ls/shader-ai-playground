@@ -8,16 +8,23 @@ _PATH = Path(__file__).with_name("schema.json")
 _DATA = json.loads(_PATH.read_text(encoding="utf-8"))
 
 KNOWN = _DATA["attributes"]
+SHAPES = _DATA["shapes"]
+SHAPE_PREFIX = SHAPES["id_prefix"]
 DOMAINS = ("Vertex", "Primitive", "Region")
 FORMATS = {"Float": 1, "Float2": 2, "Float3": 3, "Float4": 4, "UInt": 1}
-VECTOR_KINDS = ("direction", "position", "data")
+# How a three-component value crosses the axis change (Blender Z-up to Unity Y-up):
+# direction (converted, unit length), position (converted, a point), displacement
+# (converted, any length: a shape-key delta, a flow with a magnitude) or data (untouched).
+VECTOR_KINDS = ("direction", "position", "displacement", "data")
 
 
 def blender_name(attribute_id):
-    """``DistanceFromRoot`` -> ``_distance_from_root``.
+    """``DistanceFromRoot`` -> ``_distance_from_root``; ``Shape.Bulge`` -> ``_sk_bulge``.
 
     The exporter only writes attributes whose name starts with an underscore.
     """
+    if attribute_id.startswith(SHAPE_PREFIX):
+        return SHAPES["file_prefix"].lower().rstrip("_") + blender_name(attribute_id[len(SHAPE_PREFIX):])
     words = re.findall(r"[A-Z][a-z0-9]*|[a-z0-9]+", attribute_id)
     return "_" + "_".join(word.lower() for word in words)
 
@@ -25,6 +32,18 @@ def blender_name(attribute_id):
 def file_name(attribute_id):
     """The name the exporter gives the attribute in the file: upper case."""
     return blender_name(attribute_id).upper()
+
+
+def shape_id(name):
+    """The attribute id of the shape key called ``name``."""
+    return SHAPE_PREFIX + name
+
+
+def shape_spec(name):
+    """The description of the attribute that carries shape key ``name``."""
+    entry = {key: SHAPES[key] for key in ("domain", "format", "kind", "unit", "role")}
+    entry["shape"] = name
+    return spec(shape_id(name), **entry)
 
 
 def spec(attribute_id, **overrides):

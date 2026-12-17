@@ -806,13 +806,21 @@ costs nothing more per frame.
 | Path Attractor Deformer | `procgeo.pathAttractor.strength`, `.power` | Float |
 | | `procgeo.pathAttractor.target` | Vector3, host local space; replaces the attractor transform |
 | Vertex Normal Offset Deformer | `procgeo.vertexNormalOffset.amplitude`, `.frequency`, `.speed`, `.phase` | Float |
+| Vertex Attribute Offset Deformer | `procgeo.vertexOffset.amount`, `.position`, `.width`, `.speed` | Float. Pushes vertices along their normal, a direction attribute or an axis by amount × weight; `.position`, `.width` and `.speed` place its own weight (a band or front over an attribute). With a **Weight Source** set, the source's slots place it instead |
+| Vertex Attribute Wave Deformer | `procgeo.vertexWave.amplitude`, `.cycles`, `.speed`, `.position`, `.width` | Float. A wave along the normal whose phase is an attribute (SurfaceDistance by default); `.position` and `.width` place its envelope |
+| Vertex Attribute Noise Deformer | `procgeo.vertexNoise.amplitude`, `.frequency`, `.speed` | Float. Noise along the normal scaled by the weight (by default more where Thickness is small) |
 | Region Motion Deformer | `procgeo.regionMotion.amount`, `.position`, `.width`, `.speed`, `.lift`, `.spin` (degrees), `.tumble` (degrees), `.scale` | Float. As with the band effect, the band or front is at position + speed × time, so drive `.position` to place it |
 | | `procgeo.regionMotion.drift` | Vector3, the deformer's local space |
-| Attribute Band Channel Effect | `procgeo.channelBand.amplitude`, `.position`, `.width`, `.speed` | Float. The band's centre is position + speed × time, so drive `.position` to place the band and leave `.speed` for a steady drift |
+| Attribute Band Channel Effect | `procgeo.channelBand.amplitude`, `.position`, `.width`, `.speed` | Float. The band's centre is position + speed × time, so drive `.position` to place the band and leave `.speed` for a steady drift. With a **Weight Source** set, `.amplitude` still scales the effect and the source's slots place it |
+| Attribute Wave Channel Effect | `procgeo.channelWave.amplitude`, `.cycles`, `.speed`, `.sharpness` | Float. Crests whose phase is a scalar attribute, scaled by its weight; a sharpness above 1 thins them into rings. With **Follow** set to a Vertex Attribute Wave Deformer, the deformer's cycles and speed (and their slots) are used and `.cycles` and `.speed` here do nothing |
+| Attribute Noise Channel Effect | `procgeo.channelNoise.amplitude`, `.frequency`, `.speed`, `.threshold` | Float. Noise of the rest position scaled by its weight; `.threshold` (0 to 0.99) darkens that share of the noise, for glitter |
+| Trail Channel Effect | `procgeo.channelTrail.decay`, `.gain` | Float. An afterglow of another dynamic channel: `.decay` is the share kept after one second (0 to 1), `.gain` scales the source |
+| Attribute Weight Source | `procgeo.attributeWeight.position`, `.width`, `.speed`, `.amount` | Float. One weight (band, front, ramp or uniform over an attribute) shared by the components that refer to it: driving `.position` moves all of them together |
 | Displacement Channel Effect | `procgeo.channelDisplacement.gain` | Float |
 | Path Sample Channel Effect | `procgeo.channelPathSample.gain` | Float |
 | Region Activity Channel Effect | `procgeo.channelRegion.gain` | Float |
 | Path Clip Player | `procgeo.clip.time`, `.weight`, `.speed` | Float. A value routed to `.time` replaces the player's clock (seconds into the clip), so a curve can scrub the clip; `.weight` 0 is the rest shape |
+| Shape Key Deformer | `procgeo.shapeKey.weight`, `.position`, `.width`, `.speed` | Float. Plays one of the model's shape keys (by name) by weight × mask; the weight may go below 0 or above 1, within the component's **Weight Range** (−1 to 2 by default). `.position`, `.width` and `.speed` place its own mask (a band or front over an attribute; uniform by default). With a **Weight Source** set, the source's slots place it instead. Keys on the same host add up |
 | Text Value Control Slot | `text.value`, `text.value1`, `text.value2`, `text.value3` | Float: arguments `{0}` to `{3}` of *Format*, each shown by its *Mode* (below) |
 | | `text.color` | Color, the text colour |
 | | `text.alpha` | Float, 0 to 1 |

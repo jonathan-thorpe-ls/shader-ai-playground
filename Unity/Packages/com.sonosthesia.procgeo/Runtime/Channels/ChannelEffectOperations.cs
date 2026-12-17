@@ -48,60 +48,55 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>
-    /// A soft band centred on one value of a vertex scalar attribute: with distance
-    /// from the root as the attribute, a front that travels from root to tip as
-    /// <see cref="Centre"/> goes from 0 to 1.
+    /// The shared attribute weight (<see cref="AttributeWeight"/>) over a vertex scalar,
+    /// written into a channel. Its first shape, the band, is a soft band centred on one
+    /// value: with distance from the root as the attribute, a front that travels from root
+    /// to tip as <see cref="Centre"/> goes from 0 to 1. A two-wide channel receives the
+    /// weight and the rim (the edge of a band or front), for a material that lights the
+    /// edge of what has been reached.
     /// </summary>
     public sealed class AttributeBandChannelOperation : ChannelEffectOperation
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteAttributeBand");
-        private static readonly int AttributeId = Shader.PropertyToID("_BandAttribute");
-        private static readonly int MinimumId = Shader.PropertyToID("_BandMinimum");
-        private static readonly int InverseRangeId = Shader.PropertyToID("_BandInverseRange");
-        private static readonly int CentreId = Shader.PropertyToID("_BandCentre");
-        private static readonly int WidthId = Shader.PropertyToID("_BandWidth");
-        private static readonly int AmplitudeId = Shader.PropertyToID("_BandAmplitude");
-        private static readonly int LoopId = Shader.PropertyToID("_BandLoop");
 
+        /// <summary>How the weight follows the attribute. Band, the original shape, by default.</summary>
+        public AttributeWeightShape Shape = AttributeWeightShape.Band;
         /// <summary>The vertex scalar the band travels over.</summary>
         public AttributeId Attribute;
         /// <summary>Attribute values mapped to 0 and 1. Equal values mean "use the declared range".</summary>
         public float Minimum;
         public float Maximum;
-        /// <summary>Where the band is, in the 0 to 1 range of the attribute.</summary>
+        /// <summary>Where the band or front is, in the 0 to 1 range of the attribute.</summary>
         public float Centre;
-        /// <summary>Distance from the centre at which the band reaches zero, in the same range.</summary>
+        /// <summary>Band: distance from the centre at which it reaches zero. Front: how soft its edge is.</summary>
         public float Width = 0.15f;
         public float Amplitude = 1f;
-        /// <summary>Treat the range as a loop, so a band leaving at 1 enters at 0.</summary>
+        /// <summary>Band only: treat the range as a loop, so a band leaving at 1 enters at 0.</summary>
         public bool Loop;
+        /// <summary>Ramp only: more where the attribute is smaller.</summary>
+        public bool Invert;
+
+        private readonly AttributeWeight _weight = new();
 
         protected override ComputeKernelReference Kernel => KernelReference;
 
         protected override bool Prepare(
             CommandBuffer command, ComputeShader shader, int kernel, in ChannelEffectContext context)
         {
-            if (string.IsNullOrEmpty(Attribute.Value) ||
-                !context.Geometry.Attributes.TryGet(Attribute, out AttributeSet.Entry entry) ||
-                entry.Descriptor.Domain != AttributeDomain.Vertex ||
-                entry.Descriptor.Format != AttributeFormat.Float)
+            _weight.Shape = Shape;
+            _weight.Attribute = Attribute;
+            // A shape that cannot find its attribute writes nothing, as the band always did.
+            if (Shape != AttributeWeightShape.Uniform &&
+                !_weight.TryResolve(context.Geometry, AttributeDomain.Vertex, out _))
                 return false;
-            float minimum = Minimum;
-            float maximum = Maximum;
-            if (maximum <= minimum)
-            {
-                AttributeMetadata metadata = entry.Descriptor.Metadata;
-                bool declared = metadata != null && metadata.HasRange;
-                minimum = declared ? metadata.Minimum : 0f;
-                maximum = declared ? metadata.Maximum : 1f;
-            }
-            command.SetComputeBufferParam(shader, kernel, AttributeId, entry.Buffer);
-            command.SetComputeFloatParam(shader, MinimumId, minimum);
-            command.SetComputeFloatParam(shader, InverseRangeId, 1f / Mathf.Max(maximum - minimum, 1e-6f));
-            command.SetComputeFloatParam(shader, CentreId, Loop ? Mathf.Repeat(Centre, 1f) : Centre);
-            command.SetComputeFloatParam(shader, WidthId, Mathf.Max(0f, Width));
-            command.SetComputeFloatParam(shader, AmplitudeId, Amplitude);
-            command.SetComputeIntParam(shader, LoopId, Loop ? 1 : 0);
+            _weight.Minimum = Minimum;
+            _weight.Maximum = Maximum;
+            _weight.Position = Centre;
+            _weight.Width = Width;
+            _weight.Loop = Loop;
+            _weight.Invert = Invert;
+            _weight.Amount = Amplitude;
+            _weight.Bind(command, shader, kernel, context.Geometry, AttributeDomain.Vertex);
             return true;
         }
     }

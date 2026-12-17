@@ -34,6 +34,10 @@ namespace Sonosthesia.ModelImporter.Format
         public ModelManifest Manifest;
         /// <summary>The armature the mesh is skinned to, or <c>null</c> for an unskinned model.</summary>
         public ModelSkin Skin;
+        /// <summary>
+        /// Paths drawn as curves (profile 2), or <c>null</c>. A file has a skin or curve paths, never both.
+        /// </summary>
+        public ModelCurves Curves;
 
         public ModelAttribute FindRole(string role)
         {
@@ -63,6 +67,8 @@ namespace Sonosthesia.ModelImporter.Format
         public string Kind;
         /// <summary>What the importer does with it itself (<see cref="ModelRoles"/>), or empty.</summary>
         public string Role;
+        /// <summary>For a shape key (role <see cref="ModelRoles.Shape"/>): the key's name in Blender.</summary>
+        public string Shape;
         public string Unit;
         public bool HasRange;
         public float Minimum;
@@ -79,6 +85,12 @@ namespace Sonosthesia.ModelImporter.Format
         public const string RegionId = "region_id";
         public const string Mass = "mass";
         public const string DeformationWeight = "deformation_weight";
+        /// <summary>The curve path a point is bound to (profile 2).</summary>
+        public const string PathId = "path_id";
+        /// <summary>Where along that path, 0 to 1 by sample index (profile 2).</summary>
+        public const string PathParameter = "path_parameter";
+        /// <summary>A shape key: the key minus its reference key, one delta per point.</summary>
+        public const string Shape = "shape";
     }
 
     /// <summary>What the Blender package counted before export; the import must reproduce it.</summary>
@@ -91,10 +103,25 @@ namespace Sonosthesia.ModelImporter.Format
         public bool Closed;
         /// <summary>Deforming bones of the armature; zero for an unskinned model.</summary>
         public int Joints;
+        /// <summary>Curve paths and their samples (profile 2); -1 where the manifest does not say.</summary>
+        public int Paths = -1;
+        public int Samples = -1;
         /// <summary>Names of the armature's clips; empty for a model without any.</summary>
         public string[] Clips = Array.Empty<string>();
         /// <summary>Where Blender had the bones at one moment of each clip, for the importer to check its bake against.</summary>
         public ModelClipProbe[] ClipProbes = Array.Empty<ModelClipProbe>();
+        /// <summary>The shape keys the file carries, with what Blender measured of them.</summary>
+        public ModelShapeSummary[] Shapes = Array.Empty<ModelShapeSummary>();
+    }
+
+    /// <summary>What the Blender package measured of one shape key, for the importer to check.</summary>
+    public sealed class ModelShapeSummary
+    {
+        public string Name;
+        /// <summary>The longest delta, in metres.</summary>
+        public float Largest;
+        /// <summary>Points whose delta is longer than <see cref="ModelReader.ShapeMovingThreshold"/>.</summary>
+        public int Moving;
     }
 
     /// <summary>
@@ -230,5 +257,37 @@ namespace Sonosthesia.ModelImporter.Format
                     target[part] *= scale;
             }
         }
+    }
+}
+
+namespace Sonosthesia.ModelImporter.Format
+{
+    /// <summary>
+    /// Paths drawn as curves in Blender and carried by a second mesh of lines
+    /// (model profile 2): every sample in sample order, and a table of paths in
+    /// file order, parents before children.
+    /// </summary>
+    public sealed class ModelCurves
+    {
+        public readonly System.Collections.Generic.List<ModelCurvePath> Paths = new();
+        /// <summary>Three floats per sample, in glTF space.</summary>
+        public float[] Positions;
+        /// <summary>The path of each sample; a path's samples are consecutive.</summary>
+        public int[] PathIds;
+        public float[] Responses;
+        /// <summary>For each path, its first sample.</summary>
+        public int[] Offsets;
+        /// <summary>For each path, its number of samples.</summary>
+        public int[] Counts;
+    }
+
+    public sealed class ModelCurvePath
+    {
+        public string Name;
+        public bool Closed;
+        /// <summary>The path this one starts on, in file order, or -1.</summary>
+        public int Parent = -1;
+        /// <summary>The parent's sample it starts on, counted within the parent, or -1.</summary>
+        public int ParentSample = -1;
     }
 }

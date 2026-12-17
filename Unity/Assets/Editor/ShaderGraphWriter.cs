@@ -87,6 +87,13 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public void Set(object node, string property, object value)
         {
             PropertyInfo info = Property(node.GetType(), property);
+            if (!info.CanWrite)
+            {
+                // A read-only property (the Position node's space): its serialized field, m_<Name>.
+                FieldInfo field = BackingField(node.GetType(), "m_" + char.ToUpperInvariant(property[0]) + property.Substring(1));
+                field.SetValue(node, field.FieldType.IsEnum ? Enum.ToObject(field.FieldType, value) : value);
+                return;
+            }
             info.SetValue(node, info.PropertyType.IsEnum ? Enum.ToObject(info.PropertyType, value) : value);
         }
 
@@ -135,6 +142,171 @@ namespace Sonosthesia.ReactiveGeometry.Editor
                     $"{to.GetType().Name}.{input ?? "input"}.");
         }
 
+        // ---- Ports and helpers (model importer phase 2, M9b). A helper emits a small cluster
+        // of stock nodes, laid out from (x, y) towards the right, and returns its output. They
+        // are code that writes nodes, not sub-graph assets.
+
+        /// <summary>An output of a node: the node and the slot name, null for its only output.</summary>
+        public readonly struct Port
+        {
+            public readonly object Node;
+            public readonly string Slot;
+
+            public Port(object node, string slot = null)
+            {
+                Node = node;
+                Slot = slot;
+            }
+        }
+
+        /// <summary>Connects a port to an input, by the slot name the node shows.</summary>
+        public void Connect(Port from, object to, string input) => Connect(from.Node, from.Slot, to, input);
+
+        /// <summary>A float property on the blackboard, as a port.</summary>
+        public Port FloatPort(string displayName, string referenceName, float value, float x, float y) =>
+            new(Float(displayName, referenceName, value, x, y));
+
+        /// <summary>A colour property on the blackboard, as a port.</summary>
+        public Port ColorPort(string displayName, string referenceName, Color value, bool hdr, float x, float y) =>
+            new(Color(displayName, referenceName, value, hdr, x, y));
+
+        /// <summary>A constant: a Float node with its value set.</summary>
+        public Port Constant(float value, float x, float y)
+        {
+            object node = Node("Vector1Node", x, y);
+            SetInput(node, "X", value);
+            return new Port(node, "Out");
+        }
+
+        /// <summary>Sets the value an unconnected input holds, in every component.</summary>
+        public void SetInput(object node, string input, float value)
+        {
+            object slot = FindSlot(node, input, true);
+            PropertyInfo property = Property(slot.GetType(), "value");
+            Type type = property.PropertyType;
+            object boxed;
+            if (type == typeof(float)) boxed = value;
+            else if (type == typeof(Vector2)) boxed = new Vector2(value, value);
+            else if (type == typeof(Vector3)) boxed = new Vector3(value, value, value);
+            else if (type == typeof(Vector4)) boxed = new Vector4(value, value, value, value);
+            else if (type == typeof(Matrix4x4))
+            {
+                Matrix4x4 matrix = default;
+                for (int index = 0; index < 16; index++)
+                    matrix[index] = value;
+                boxed = matrix;
+            }
+            else
+                throw new InvalidOperationException($"{node.GetType().Name}.{input} holds a {type.Name}, not a number.");
+            property.SetValue(slot, boxed);
+        }
+
+        /// <summary>A node of <paramref name="typeName"/> fed by the given ports, returning its output <paramref name="output"/>.</summary>
+        public Port Op(string typeName, float x, float y, string output, params (string input, Port from)[] inputs)
+        {
+            object node = Node(typeName, x, y);
+            foreach ((string input, Port from) in inputs)
+                Connect(from, node, input);
+            return new Port(node, output);
+        }
+
+        private Port Binary(string typeName, Port a, Port b, float x, float y) =>
+            Op(typeName, x, y, "Out", ("A", a), ("B", b));
+
+        public Port Add(Port a, Port b, float x, float y) => Binary("AddNode", a, b, x, y);
+        public Port Subtract(Port a, Port b, float x, float y) => Binary("SubtractNode", a, b, x, y);
+        public Port Multiply(Port a, Port b, float x, float y) => Binary("MultiplyNode", a, b, x, y);
+        public Port Lerp(Port a, Port b, Port t, float x, float y) => Op("LerpNode", x, y, "Out", ("A", a), ("B", b), ("T", t));
+        public Port OneMinus(Port value, float x, float y) => Op("OneMinusNode", x, y, "Out", ("In", value));
+        public Port Smoothstep(Port edge1, Port edge2, Port value, float x, float y) =>
+            Op("SmoothstepNode", x, y, "Out", ("Edge1", edge1), ("Edge2", edge2), ("In", value));
+
+        /// <summary>One component (R, G, B or A) of a texture coordinate set: a static channel slot.</summary>
+        public Port StaticChannel(int uvChannel, string component, float x, float y)
+        {
+            object uv = Node("UVNode", x, y);
+            Set(uv, "uvChannel", uvChannel);
+            return Op("SplitNode", x + 200f, y, component, ("In", new Port(uv, "Out")));
+        }
+
+        /// <summary>One component (R, G, B or A) of the vertex colour: a dynamic channel slot.</summary>
+        public Port DynamicChannel(string component, float x, float y) =>
+            Op("SplitNode", x + 200f, y, component, ("In", new Port(Node("VertexColorNode", x, y), "Out")));
+
+        /// <summary>The position in object space: patterns that stay on the model as it moves.</summary>
+        public Port ObjectPosition(float x, float y)
+        {
+            object node = Node("PositionNode", x, y);
+            Set(node, "space", 0);
+            return new Port(node, "Out");
+        }
+
+        /// <summary>
+        /// A front over a field in 0 to 1: coverage is 1 where the field is below the position
+        /// (reached) and 0 ahead of it, easing over the width; the rim, 4c(1 - c), is a bright
+        /// line on its edge. The per-pixel twin of the Front weight.
+        /// </summary>
+        public Port Front(Port field, Port position, Port width, out Port rim, float x, float y)
+        {
+            Port start = Subtract(position, width, x, y);
+            Port eased = Smoothstep(start, position, field, x + 200f, y);
+            Port coverage = OneMinus(eased, x + 400f, y);
+            rim = Multiply(Multiply(coverage, eased, x + 600f, y + 120f), Constant(4f, x + 400f, y + 240f), x + 800f, y + 120f);
+            return coverage;
+        }
+
+        /// <summary>
+        /// Rings of equal field value: (0.5 + 0.5 sin(2π (cycles × field − phase)))^sharpness.
+        /// A sharpness of 1 gives broad waves, larger values thin rings.
+        /// </summary>
+        public Port Rings(Port field, Port cycles, Port phase, Port sharpness, float x, float y)
+        {
+            Port turns = Subtract(Multiply(field, cycles, x, y), phase, x + 200f, y);
+            Port sine = Op("SineNode", x + 600f, y, "Out", ("In", Multiply(turns, Constant(2f * Mathf.PI, x + 200f, y + 120f), x + 400f, y)));
+            Port half = Constant(0.5f, x + 600f, y + 120f);
+            Port crest = Add(Multiply(sine, half, x + 800f, y), half, x + 1000f, y);
+            return Op("PowerNode", x + 1200f, y, "Out", ("A", crest), ("B", sharpness));
+        }
+
+        public enum PatternKind
+        {
+            /// <summary>Cells, as crystals or scales: Voronoi distance.</summary>
+            Cells,
+            /// <summary>A cloud: gradient noise.</summary>
+            Cloud
+        }
+
+        /// <summary>A pattern with no texture asset, from stock nodes, over 2D coordinates.</summary>
+        public Port Pattern(PatternKind kind, Port coordinates, Port scale, float x, float y) =>
+            kind == PatternKind.Cells
+                ? Op("VoronoiNode", x, y, "Out", ("UV", coordinates), ("CellDensity", scale))
+                : Op("GradientNoiseNode", x, y, "Out", ("UV", coordinates), ("Scale", scale));
+
+        /// <summary>
+        /// Coordinates that slide along the surface: the field (such as SurfaceDistance) plus an
+        /// offset as the first, <paramref name="across"/> (such as an object-space height) as the
+        /// second. Feed them to <see cref="Pattern"/> and drive the offset.
+        /// </summary>
+        public Port Scroll(Port along, Port offset, Port across, float x, float y) =>
+            Op("CombineNode", x + 200f, y, "RG", ("R", Add(along, offset, x, y)), ("G", across));
+
+        /// <summary>
+        /// Light through thin parts: colour × strength where the thickness (0 to 1 by its range)
+        /// is below the reach, fading to nothing at it.
+        /// </summary>
+        public Port Translucency(Port thickness, Port reach, Port color, Port strength, float x, float y)
+        {
+            Port thin = OneMinus(Smoothstep(Constant(0f, x, y + 120f), reach, thickness, x + 200f, y), x + 400f, y);
+            return Multiply(Multiply(color, strength, x + 400f, y + 160f), thin, x + 600f, y);
+        }
+
+        /// <summary>A highlight on ridges: colour where the sharpness passes the threshold, easing over the softness.</summary>
+        public Port EdgeGlow(Port sharpness, Port threshold, Port softness, Port color, float x, float y)
+        {
+            Port edge = Smoothstep(threshold, Add(threshold, softness, x, y + 120f), sharpness, x + 200f, y);
+            return Multiply(color, edge, x + 400f, y);
+        }
+
         /// <summary>Writes the graph, imports it and returns its shader; throws on shader errors.</summary>
         public Shader Write(string assetPath)
         {
@@ -171,25 +343,38 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             return node;
         }
 
-        private int SlotId(object node, string name, bool input)
+        private int SlotId(object node, string name, bool input) =>
+            (int)Property(_slotType, "id").GetValue(FindSlot(node, name, input));
+
+        private object FindSlot(object node, string name, bool input)
         {
             IList slots = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(_slotType));
             Method(_nodeType, input ? "GetInputSlots" : "GetOutputSlots", 1)
                 .MakeGenericMethod(_slotType).Invoke(node, new object[] { slots });
             MethodInfo displayName = Method(_slotType, "RawDisplayName", 0);
-            PropertyInfo id = Property(_slotType, "id");
             if (name == null && slots.Count == 1)
-                return (int)id.GetValue(slots[0]);
+                return slots[0];
             List<string> names = new();
             foreach (object slot in slots)
             {
                 string slotName = (string)displayName.Invoke(slot, null);
                 if (slotName == name)
-                    return (int)id.GetValue(slot);
+                    return slot;
                 names.Add(slotName);
             }
             throw new InvalidOperationException(
                 $"{node.GetType().Name} has no {(input ? "input" : "output")} '{name}'. It has: {string.Join(", ", names)}.");
+        }
+
+        private static FieldInfo BackingField(Type type, string name)
+        {
+            for (Type current = type; current != null; current = current.BaseType)
+            {
+                FieldInfo field = current.GetField(name, Any | BindingFlags.DeclaredOnly);
+                if (field != null)
+                    return field;
+            }
+            throw new InvalidOperationException($"{type.Name} has no writable property or field for {name}.");
         }
 
         private Type GraphType(string name) => Required(_assembly, GraphNamespace + name);

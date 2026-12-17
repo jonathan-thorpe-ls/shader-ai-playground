@@ -17,6 +17,19 @@ float3 PG_FiniteOrZero(float3 value)
     return PG_IsFinite(value) ? value : 0.0;
 }
 
+// Per component: a NaN or infinite component becomes 0, the others are kept.
+float4 PG_FiniteOrZero4(float4 value)
+{
+    float4 result = value;
+    [unroll]
+    for (uint component = 0; component < 4; component++)
+    {
+        if (isnan(value[component]) || isinf(value[component]))
+            result[component] = 0.0;
+    }
+    return result;
+}
+
 float3 PG_SafeNormalize(float3 value, float3 fallback, float epsilon)
 {
     return dot(value, value) > epsilon ? normalize(value) : fallback;

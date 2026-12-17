@@ -5,14 +5,29 @@ using Newtonsoft.Json.Linq;
 namespace Sonosthesia.ModelImporter.Format
 {
     /// <summary>
-    /// Reads a profile 1 model file (a GLB written by the <c>sonosthesia_rgeo</c>
-    /// Blender package) into a <see cref="ModelDocument"/>. It accepts exactly the
-    /// profile and says what is wrong otherwise; it is not a general glTF reader.
+    /// Reads a model file (a GLB written by the <c>sonosthesia_rgeo</c> Blender
+    /// package) into a <see cref="ModelDocument"/>. It accepts exactly the profiles
+    /// and says what is wrong otherwise; it is not a general glTF reader. Profile 1
+    /// is one annotated triangle mesh, with an optional armature; profile 2 adds a
+    /// second mesh, of lines, that carries paths drawn as curves.
     /// </summary>
     public static class ModelReader
     {
-        public const int SupportedProfile = 1;
+        public const int MinimumProfile = 1;
+        /// <summary>The highest profile this reader understands; also the profile of <c>schema.json</c>.</summary>
+        public const int SupportedProfile = 2;
+        /// <summary>The profile of a file whose paths are carried as curves.</summary>
+        public const int CurvesProfile = 2;
         public const string ExtrasKey = "sonosthesia_rgeo";
+        /// <summary>The extras key of the mesh of lines that carries curve paths.</summary>
+        public const string CarrierKey = "sonosthesia_rgeo_paths";
+        /// <summary>Shape-key attributes: id prefix and file prefix (Blender/sonosthesia_rgeo/schema.json, "shapes").</summary>
+        public const string ShapeIdPrefix = "Shape.";
+        public const string ShapeFilePrefix = "_SK_";
+        /// <summary>A point whose delta is longer than this is counted as moved, as the Blender package counts it.</summary>
+        public const float ShapeMovingThreshold = 1e-6f;
+
+        private const int LinesMode = 1;
 
         private const int TrianglesMode = 4;
         private const float IdentityTolerance = 1e-5f;
@@ -50,9 +65,10 @@ namespace Sonosthesia.ModelImporter.Format
                 Exporter = (string)extras["exporter"] ?? string.Empty,
                 Generator = (string)json["asset"]?["generator"] ?? string.Empty
             };
-            if (document.Profile != SupportedProfile)
+            if (document.Profile < MinimumProfile || document.Profile > SupportedProfile)
                 throw new ModelFormatException(
-                    $"The file uses model profile {document.Profile}; this importer reads profile {SupportedProfile}.");
+                    $"The file uses model profile {document.Profile}; this importer reads profiles " +
+                    $"{MinimumProfile} to {SupportedProfile}.");
 
             JArray nodes = Nodes(json, out int[] parents);
             int meshNode = RequireIdentityTransform(nodes, parents, meshIndex);
@@ -64,7 +80,7 @@ namespace Sonosthesia.ModelImporter.Format
             if (((int?)primitive["mode"] ?? TrianglesMode) != TrianglesMode)
                 throw new ModelFormatException("The mesh primitive is not a triangle list.");
             if (primitive["targets"] != null)
-                throw new ModelFormatException("Morph targets are outside model profile 1.");
+                throw new ModelFormatException("Morph targets are outside the model profiles.");
             if (primitive["attributes"] is not JObject attributes)
                 throw new ModelFormatException("The mesh primitive has no attributes.");
             if (primitive["indices"] == null)
@@ -94,6 +110,16 @@ namespace Sonosthesia.ModelImporter.Format
             ReadAttributes(container, attributes, extras, document);
             document.Skin = ReadSkin(
                 container, json, nodes, parents, meshNode, attributes, document.RenderVertexCount);
+            document.Curves = ReadCurves(container, json, nodes, parents);
+            if (document.Curves != null && document.Profile < CurvesProfile)
+                throw new ModelFormatException(
+                    $"The file carries curve paths, which need model profile {CurvesProfile}; it says {document.Profile}.");
+            if (document.Curves == null && document.Profile >= CurvesProfile)
+                throw new ModelFormatException(
+                    $"The file uses model profile {document.Profile} but has no mesh of curve paths ('{CarrierKey}').");
+            if (document.Curves != null && document.Skin != null)
+                throw new ModelFormatException(
+                    "The model has an armature and curve paths; a file carries one or the other.");
             document.Manifest = ReadManifest(extras);
             return document;
         }
@@ -185,6 +211,7 @@ namespace Sonosthesia.ModelImporter.Format
                     Interpolation = (string)description["interpolation"] ?? "Smooth",
                     Kind = (string)description["kind"] ?? string.Empty,
                     Role = (string)description["role"] ?? string.Empty,
+                    Shape = (string)description["shape"] ?? string.Empty,
                     Unit = (string)description["unit"] ?? string.Empty
                 };
                 if (string.IsNullOrEmpty(attribute.Id))
@@ -210,11 +237,25 @@ namespace Sonosthesia.ModelImporter.Format
                 // Custom vectors are stored in Blender's axes. Without a kind the
                 // importer cannot know whether to convert them, and will not guess.
                 if (width == 3 && attribute.Kind != "direction" && attribute.Kind != "position" &&
-                    attribute.Kind != "data")
+                    attribute.Kind != "displacement" && attribute.Kind != "data")
                     throw new ModelFormatException(
-                        $"{entry.Name} is a vector without a kind (direction, position or data).");
+                        $"{entry.Name} is a vector without a kind (direction, position, displacement or data).");
                 if (width == 4 && attribute.Kind != "data")
                     throw new ModelFormatException($"{entry.Name} has four components and must be of kind 'data'.");
+
+                if (attribute.Role == ModelRoles.Shape)
+                {
+                    if (attribute.Domain != "Vertex" || attribute.Format != "Float3" || attribute.Kind != "displacement")
+                        throw new ModelFormatException(
+                            $"{entry.Name} is a shape key and must be a per-point Float3 of kind 'displacement'.");
+                    if (string.IsNullOrEmpty(attribute.Shape))
+                        throw new ModelFormatException($"{entry.Name} is a shape key without a name.");
+                    if (attribute.Id != ShapeIdPrefix + attribute.Shape)
+                        throw new ModelFormatException(
+                            $"{entry.Name} carries shape '{attribute.Shape}' but has id '{attribute.Id}'.");
+                }
+                else if (entry.Name.StartsWith(ShapeFilePrefix, StringComparison.Ordinal))
+                    throw new ModelFormatException($"{entry.Name} is named as a shape key but has no shape role.");
 
                 int accessor = (int)attributes[entry.Name];
                 if (!container.AccessorIsFloat(accessor))
@@ -252,12 +293,39 @@ namespace Sonosthesia.ModelImporter.Format
                 Edges = (int?)manifest["edges"] ?? -1,
                 Regions = (int?)manifest["regions"] ?? 1,
                 Joints = (int?)manifest["joints"] ?? 0,
+                Paths = (int?)manifest["paths"] ?? -1,
+                Samples = (int?)manifest["samples"] ?? -1,
                 Clips = ReadNames(manifest["clips"]),
                 ClipProbes = ReadProbes(manifest["clip_probes"]),
+                Shapes = ReadShapes(manifest["shapes"]),
                 // Blender may write a boolean property as true/false or as 1/0.
                 Closed = closed != null &&
                     (closed.Type == JTokenType.Boolean ? (bool)closed : (double)closed != 0.0)
             };
+        }
+
+        private static ModelShapeSummary[] ReadShapes(JToken token)
+        {
+            if (token == null)
+                return Array.Empty<ModelShapeSummary>();
+            if (token is not JArray rows)
+                throw new ModelFormatException("The manifest's shapes are not a list.");
+            ModelShapeSummary[] shapes = new ModelShapeSummary[rows.Count];
+            HashSet<string> names = new();
+            for (int index = 0; index < shapes.Length; index++)
+            {
+                if (rows[index] is not JObject row || string.IsNullOrEmpty((string)row["name"]))
+                    throw new ModelFormatException($"Shape {index} of the manifest has no name.");
+                shapes[index] = new ModelShapeSummary
+                {
+                    Name = (string)row["name"],
+                    Largest = (float?)row["largest"] ?? -1f,
+                    Moving = (int?)row["moving"] ?? -1
+                };
+                if (!names.Add(shapes[index].Name))
+                    throw new ModelFormatException($"The manifest names shape '{shapes[index].Name}' twice.");
+            }
+            return shapes;
         }
 
         private static ModelClipProbe[] ReadProbes(JToken token)
@@ -311,6 +379,155 @@ namespace Sonosthesia.ModelImporter.Format
             for (int index = 0; index < names.Length; index++)
                 names[index] = (string)values[index] ?? string.Empty;
             return names;
+        }
+
+        /// <summary>
+        /// The paths carried by the mesh of lines whose extras hold <see cref="CarrierKey"/>,
+        /// or <c>null</c> when there is none. Samples are put in sample order; every rule of
+        /// the framework's path sets that the table can break is checked here.
+        /// </summary>
+        private static ModelCurves ReadCurves(GlbContainer container, JObject json, JArray nodes, int[] parents)
+        {
+            int carrierIndex = -1;
+            if (json["meshes"] is JArray meshes)
+            {
+                for (int index = 0; index < meshes.Count; index++)
+                {
+                    if (meshes[index]["extras"]?[CarrierKey] == null)
+                        continue;
+                    if (carrierIndex >= 0)
+                        throw new ModelFormatException("The file holds more than one mesh of curve paths.");
+                    carrierIndex = index;
+                }
+            }
+            if (carrierIndex < 0)
+                return null;
+            JObject mesh = (JObject)json["meshes"][carrierIndex];
+            RequireIdentityTransform(nodes, parents, carrierIndex);
+            if (mesh["primitives"] is not JArray primitives || primitives.Count != 1)
+                throw new ModelFormatException("The mesh of curve paths must have exactly one primitive.");
+            JObject primitive = (JObject)primitives[0];
+            if (((int?)primitive["mode"] ?? TrianglesMode) != LinesMode)
+                throw new ModelFormatException("The mesh of curve paths is not a list of lines.");
+            if (primitive["attributes"] is not JObject attributes)
+                throw new ModelFormatException("The mesh of curve paths has no attributes.");
+
+            float[] positions = ReadStream(container, attributes, "POSITION", 3, required: true);
+            int sampleCount = positions.Length / 3;
+            float[] order = ReadCarrierScalar(container, attributes, "_SAMPLE_INDEX", sampleCount);
+            float[] pathOfSample = ReadCarrierScalar(container, attributes, "_PATH_ID", sampleCount);
+            float[] responses = ReadCarrierScalar(container, attributes, "_RESPONSE", sampleCount);
+
+            JToken tableToken = mesh["extras"][CarrierKey];
+            if (tableToken.Type == JTokenType.String)
+            {
+                try
+                {
+                    tableToken = JToken.Parse((string)tableToken);
+                }
+                catch (Exception exception)
+                {
+                    throw new ModelFormatException($"The '{CarrierKey}' extras string is not JSON.", exception);
+                }
+            }
+            if (tableToken?["paths"] is not JArray rows || rows.Count == 0)
+                throw new ModelFormatException("The mesh of curve paths has no table of paths.");
+
+            ModelCurves curves = new()
+            {
+                Positions = new float[sampleCount * 3],
+                PathIds = new int[sampleCount],
+                Responses = new float[sampleCount],
+                Offsets = new int[rows.Count],
+                Counts = new int[rows.Count]
+            };
+            bool[] seen = new bool[sampleCount];
+            for (int vertex = 0; vertex < sampleCount; vertex++)
+            {
+                int sample = WholeNumber(order[vertex], sampleCount, "_SAMPLE_INDEX");
+                if (seen[sample])
+                    throw new ModelFormatException($"Sample {sample} appears twice in the mesh of curve paths.");
+                seen[sample] = true;
+                curves.PathIds[sample] = WholeNumber(pathOfSample[vertex], rows.Count, "_PATH_ID");
+                float response = responses[vertex];
+                if (!(response >= 0f && response <= 1f))
+                    throw new ModelFormatException($"Sample {sample} has response {response}; responses lie in 0 to 1.");
+                curves.Responses[sample] = response;
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    float value = positions[vertex * 3 + axis];
+                    if (float.IsNaN(value) || float.IsInfinity(value))
+                        throw new ModelFormatException($"Sample {sample} has a position that is not finite.");
+                    curves.Positions[sample * 3 + axis] = value;
+                }
+            }
+
+            // A path's samples are consecutive, and paths follow the table's order.
+            Array.Fill(curves.Offsets, -1);
+            for (int sample = 0; sample < sampleCount; sample++)
+            {
+                int path = curves.PathIds[sample];
+                if (curves.Offsets[path] < 0)
+                {
+                    if (path > 0 && curves.Offsets[path - 1] < 0)
+                        throw new ModelFormatException($"The samples of path {path} come before those of path {path - 1}.");
+                    curves.Offsets[path] = sample;
+                }
+                else if (curves.PathIds[sample - 1] != path)
+                    throw new ModelFormatException($"The samples of path {path} are not consecutive.");
+                curves.Counts[path]++;
+            }
+
+            for (int path = 0; path < rows.Count; path++)
+            {
+                if (rows[path] is not JObject row)
+                    throw new ModelFormatException($"Entry {path} of the table of paths is not an object.");
+                JToken closedToken = row["closed"];
+                ModelCurvePath description = new()
+                {
+                    Name = (string)row["name"] ?? $"path {path}",
+                    Closed = closedToken != null &&
+                        (closedToken.Type == JTokenType.Boolean ? (bool)closedToken : (double)closedToken != 0.0),
+                    Parent = (int?)row["parent"] ?? -1,
+                    ParentSample = (int?)row["parent_sample"] ?? -1
+                };
+                int minimum = description.Closed ? 3 : 2;
+                if (curves.Counts[path] < minimum)
+                    throw new ModelFormatException(
+                        $"Path '{description.Name}' has {curves.Counts[path]} sample(s); it needs at least {minimum}.");
+                if (description.Parent >= 0)
+                {
+                    if (description.Parent >= path)
+                        throw new ModelFormatException(
+                            $"Path '{description.Name}' is attached to path {description.Parent}, which does not come before it.");
+                    if (description.Closed)
+                        throw new ModelFormatException($"Path '{description.Name}' is closed and attached; a closed path is a root.");
+                    if (description.ParentSample < 0 || description.ParentSample >= curves.Counts[description.Parent])
+                        throw new ModelFormatException(
+                            $"Path '{description.Name}' is attached at sample {description.ParentSample}, which its parent does not have.");
+                }
+                else if (description.Parent != -1)
+                    throw new ModelFormatException($"Path '{description.Name}' has parent {description.Parent}.");
+                curves.Paths.Add(description);
+            }
+            return curves;
+        }
+
+        private static float[] ReadCarrierScalar(GlbContainer container, JObject attributes, string name, int count)
+        {
+            float[] values = ReadStream(container, attributes, name, 1, required: true);
+            if (!container.AccessorIsFloat((int)attributes[name]))
+                throw new ModelFormatException($"{name} of the curve paths is not stored as 32-bit floats.");
+            if (values.Length != count)
+                throw new ModelFormatException($"{name} of the curve paths does not have one value per sample.");
+            return values;
+        }
+
+        private static int WholeNumber(float value, int limit, string name)
+        {
+            if (!(value >= 0f) || value >= limit || value != MathF.Floor(value))
+                throw new ModelFormatException($"{name} of the curve paths holds {value}, which is not from 0 to {limit - 1}.");
+            return (int)value;
         }
 
         private static JArray Nodes(JObject json, out int[] parents)

@@ -40,14 +40,24 @@ class Chain:
     parent: str = None             # name of the chain this one starts on
     parent_point: int = None       # which of the parent's points; default its last
     response: object = 1.0         # one number, or one per point
+    closed: bool = False           # the last point joins the first (curve carrier only)
+    radius: object = None          # per point, for a sweep (curves.py); None for bones
+    tilt: object = None            # per point, radians, for a sweep; None for bones
 
     def __post_init__(self):
         self.points = np.asarray(self.points, dtype=np.float64).reshape(-1, 3)
         count = len(self.points)
-        response = np.asarray(self.response, dtype=np.float64)
-        self.response = np.full(count, float(response)) if response.ndim == 0 else response
-        if len(self.response) != count:
-            raise ValueError(f"Chain '{self.name}': {len(self.response)} responses for {count} points.")
+        self.response = _per_point(self.response, count, self.name, "responses")
+        if self.radius is not None:
+            self.radius = _per_point(self.radius, count, self.name, "radii")
+        if self.tilt is not None:
+            self.tilt = _per_point(self.tilt, count, self.name, "tilts")
+
+    @property
+    def segments(self):
+        """Point pairs that are joined: one more than the bones on a closed chain."""
+        ends = self.points if not self.closed else np.vstack([self.points, self.points[:1]])
+        return ends[:-1], ends[1:]
 
     @property
     def bone_count(self):
@@ -58,37 +68,66 @@ class Chain:
         return np.linalg.norm(np.diff(self.points, axis=0), axis=1)
 
 
+def _per_point(value, count, name, what):
+    value = np.asarray(value, dtype=np.float64)
+    value = np.full(count, float(value)) if value.ndim == 0 else value.ravel()
+    if len(value) != count:
+        raise ValueError(f"Chain '{name}': {len(value)} {what} for {count} points.")
+    return value
+
+
 def bone_name(chain_name, index):
     return f"{chain_name}.{index:03d}"
 
 
-def check(chains):
-    """Raise ``ValueError`` if the chains cannot become an armature the importer accepts."""
+ATTACH_TOLERANCE = 1e-4
+
+
+def check(chains, curves=False):
+    """Raise ``ValueError`` if the chains cannot become paths the importer accepts.
+
+    With ``curves`` the rules are those of the curve carrier (``curves.py``):
+    a chain may be closed if it is a root, and a child starts exactly on a
+    sample of its parent, any sample. Without it, those of an armature: no
+    closed chain, and a child starts on a bone's tail (point 1 or later).
+    """
     by_name = {}
     for chain in chains:
         if chain.name in by_name:
             raise ValueError(f"Chain name '{chain.name}' is used twice.")
-        if len(chain.points) < 2:
-            raise ValueError(f"Chain '{chain.name}' needs at least two points.")
+        if len(chain.points) < (3 if chain.closed else 2):
+            raise ValueError(f"Chain '{chain.name}' needs at least {3 if chain.closed else 2} points.")
         if not np.all(np.isfinite(chain.points)):
             raise ValueError(f"Chain '{chain.name}' has a point that is not finite.")
-        short = np.nonzero(chain.lengths < MINIMUM_BONE_LENGTH)[0]
+        heads, tails = chain.segments
+        short = np.nonzero(np.linalg.norm(tails - heads, axis=1) < MINIMUM_BONE_LENGTH)[0]
         if len(short):
-            raise ValueError(f"Chain '{chain.name}': points {short[0]} and {short[0] + 1} coincide.")
+            following = (short[0] + 1) % len(chain.points)
+            raise ValueError(f"Chain '{chain.name}': points {short[0]} and {following} coincide.")
         if np.any(chain.response < 0.0) or np.any(chain.response > 1.0):
             raise ValueError(f"Chain '{chain.name}': responses must lie in [0, 1].")
+        if chain.closed and not curves:
+            raise ValueError(f"Chain '{chain.name}' is closed; bones cannot close a path. Use the curve carrier.")
         if chain.parent is not None:
             # Parents come first, which is also the order the importer needs.
             if chain.parent not in by_name:
                 raise ValueError(f"Chain '{chain.name}' must come after its parent '{chain.parent}'.")
+            if chain.closed:
+                raise ValueError(f"Chain '{chain.name}' is closed, and a closed path cannot be attached.")
             parent = by_name[chain.parent]
             if chain.parent_point is None:
                 chain.parent_point = len(parent.points) - 1
-            if not 1 <= chain.parent_point < len(parent.points):
-                # Point 0 is the head of the parent's first bone, and a bone can
-                # only be parented to another bone's tail.
+            first = 0 if curves else 1
+            if not first <= chain.parent_point < len(parent.points):
+                # Without curves, point 0 is the head of the parent's first
+                # bone, and a bone can only be parented to another bone's tail.
                 raise ValueError(
-                    f"Chain '{chain.name}': parent_point must be from 1 to {len(parent.points) - 1}.")
+                    f"Chain '{chain.name}': parent_point must be from {first} to {len(parent.points) - 1}.")
+            if curves:
+                gap = float(np.linalg.norm(chain.points[0] - parent.points[chain.parent_point]))
+                if gap > ATTACH_TOLERANCE:
+                    raise ValueError(f"Chain '{chain.name}' starts {gap:.2g} from sample {chain.parent_point} "
+                                     f"of '{chain.parent}'; an attached path starts on its parent's sample.")
         by_name[chain.name] = chain
     return by_name
 
@@ -164,9 +203,9 @@ def _distances(points, heads, tails):
     return np.linalg.norm(points[:, None, :] - nearest, axis=2), along
 
 
-def root_distances(chains):
+def root_distances(chains, curves=False):
     """For each chain, the distance along the chains from the root to its first point."""
-    by_name = check(chains)
+    by_name = check(chains, curves)
     result = {}
     for chain in chains:
         if chain.parent is None:
@@ -179,9 +218,9 @@ def root_distances(chains):
     return [result[chain.name] for chain in chains]
 
 
-def depths(chains):
+def depths(chains, curves=False):
     """For each chain, how many chains lie between it and a root."""
-    by_name = check(chains)
+    by_name = check(chains, curves)
     result = {}
     for chain in chains:
         result[chain.name] = 0 if chain.parent is None else result[by_name[chain.parent].name] + 1

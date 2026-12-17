@@ -52,14 +52,6 @@ namespace Sonosthesia.ProcGeo
     {
         private static readonly ComputeKernelReference KernelReference =
             new("ProcGeo/Deformers/RegionMotion", "AddRegionMotion");
-        private static readonly int AttributeId = Shader.PropertyToID("_MotionAttribute");
-        private static readonly int ShapeId = Shader.PropertyToID("_MotionShape");
-        private static readonly int MinimumId = Shader.PropertyToID("_MotionMinimum");
-        private static readonly int InverseRangeId = Shader.PropertyToID("_MotionInverseRange");
-        private static readonly int PositionId = Shader.PropertyToID("_MotionPosition");
-        private static readonly int WidthId = Shader.PropertyToID("_MotionWidth");
-        private static readonly int LoopId = Shader.PropertyToID("_MotionLoop");
-        private static readonly int AmountId = Shader.PropertyToID("_MotionAmount");
         private static readonly int LiftId = Shader.PropertyToID("_MotionLift");
         private static readonly int DriftId = Shader.PropertyToID("_MotionDrift");
         private static readonly int SpinId = Shader.PropertyToID("_MotionSpin");
@@ -97,6 +89,8 @@ namespace Sonosthesia.ProcGeo
         public float Variation;
         public int Seed;
 
+        private readonly AttributeWeight _weight = new();
+
         protected override ComputeKernelReference Kernel => KernelReference;
 
         /// <summary>
@@ -118,40 +112,17 @@ namespace Sonosthesia.ProcGeo
         protected override void SetParameters(
             CommandBuffer command, ComputeShader shader, int kernel, in RegionDeformerContext context)
         {
-            RegionWeightShape shape = Shape;
-            float amount = Amount;
-            float minimum = Minimum;
-            float maximum = Maximum;
-            GraphicsBuffer values = context.Buffers.Neutral;
-            if (shape != RegionWeightShape.Uniform)
-            {
-                if (TryResolve(context.Geometry, out AttributeSet.Entry entry))
-                {
-                    values = entry.Buffer;
-                    if (maximum <= minimum)
-                    {
-                        AttributeMetadata metadata = entry.Descriptor.Metadata;
-                        bool declared = metadata != null && metadata.HasRange;
-                        minimum = declared ? metadata.Minimum : 0f;
-                        maximum = declared ? metadata.Maximum : 1f;
-                    }
-                }
-                else
-                {
-                    // Without its attribute a band or front has nowhere to be: nothing moves.
-                    shape = RegionWeightShape.Uniform;
-                    amount = 0f;
-                }
-            }
-            command.SetComputeBufferParam(shader, kernel, AttributeId, values);
-            command.SetComputeIntParam(shader, ShapeId, (int)shape);
-            command.SetComputeFloatParam(shader, MinimumId, minimum);
-            command.SetComputeFloatParam(shader, InverseRangeId, 1f / Mathf.Max(maximum - minimum, 1e-6f));
-            command.SetComputeFloatParam(shader, PositionId,
-                Loop && shape == RegionWeightShape.Band ? Mathf.Repeat(Position, 1f) : Position);
-            command.SetComputeFloatParam(shader, WidthId, Mathf.Max(0f, Width));
-            command.SetComputeIntParam(shader, LoopId, Loop ? 1 : 0);
-            command.SetComputeFloatParam(shader, AmountId, amount);
+            // The shared weight (AttributeWeight.hlsl) over a per-region scalar.
+            _weight.Shape = (AttributeWeightShape)Shape;
+            _weight.Attribute = Attribute;
+            _weight.Minimum = Minimum;
+            _weight.Maximum = Maximum;
+            _weight.Position = Position;
+            _weight.Width = Width;
+            _weight.Loop = Loop;
+            _weight.Invert = false;
+            _weight.Amount = Amount;
+            _weight.Bind(command, shader, kernel, context.Geometry, AttributeDomain.Region);
             command.SetComputeFloatParam(shader, LiftId, Lift);
             command.SetComputeVectorParam(shader, DriftId, Drift);
             command.SetComputeFloatParam(shader, SpinId, SpinRadians);

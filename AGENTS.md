@@ -135,9 +135,13 @@ Rules:
    comments, `AGENTS.md`, package READMEs) and fix every reference.
 
 `Docs/ModelImporter` was converted to this structure on 2026-12-15, at
-the owner's request. Its two unbuilt plans (phases 2 and 3) stay at the
-section root as plans that are written and not started; the owner has
-not confirmed that placement (`Docs/ModelImporter/Backlog.md` §2).
+the owner's request. Its two plans (phases 2 and 3) were left at the
+section root as written and not started; the owner has not confirmed
+that placement (`Docs/ModelImporter/Backlog.md` §2). Phase 2 (baked
+fields, curves as paths, shape keys) was built and finished on
+2026-12-16, at the owner's request; its plan and log are in
+`Done/Phase2-AttributesThatMoveAndShade.md`. Phase 3 is written and not
+started, and no model importer phase is in progress.
 
 `Docs/ControlChannels` was started in this structure on 2026-12-16, at
 the owner's request: the 2.0 form of the 1.x channel and interaction

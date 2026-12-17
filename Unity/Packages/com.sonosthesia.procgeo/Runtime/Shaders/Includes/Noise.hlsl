@@ -46,4 +46,36 @@ float PG_Fbm(float2 coordinate, int octaves, float lacunarity, float gain, int s
     return sum / max(normalizer, 0.0001);
 }
 
+
+// Integer hash of a 3D cell to [0, 1) (PCG-style), the same on every GPU.
+float PG_Hash31(int3 cell, int seed)
+{
+    uint h = uint(cell.x) * 0x8da6b343u ^ uint(cell.y) * 0xd8163841u ^ uint(cell.z) * 0xcb1ab31fu ^
+        uint(seed) * 0x165667b1u;
+    h = h * 747796405u + 2891336453u;
+    h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
+    h = (h >> 22u) ^ h;
+    return float(h) * (1.0 / 4294967296.0);
+}
+
+// Smooth 3D value noise in [-1, 1], used by the attribute-weighted vertex deformer and
+// channel effect (model importer phase 2).
+float PG_ValueNoise3(float3 p, int seed)
+{
+    int3 cell = int3(floor(p));
+    float3 f = frac(p);
+    float3 w = f * f * (3.0 - 2.0 * f);
+    float x00 = lerp(PG_Hash31(cell, seed), PG_Hash31(cell + int3(1, 0, 0), seed), w.x);
+    float x10 = lerp(PG_Hash31(cell + int3(0, 1, 0), seed), PG_Hash31(cell + int3(1, 1, 0), seed), w.x);
+    float x01 = lerp(PG_Hash31(cell + int3(0, 0, 1), seed), PG_Hash31(cell + int3(1, 0, 1), seed), w.x);
+    float x11 = lerp(PG_Hash31(cell + int3(0, 1, 1), seed), PG_Hash31(cell + int3(1, 1, 1), seed), w.x);
+    return 2.0 * lerp(lerp(x00, x10, w.y), lerp(x01, x11, w.y), w.z) - 1.0;
+}
+
+// The noise drifting through its cells at <speed x time>, as both noise users drift it.
+float PG_DriftingNoise3(float3 p, float drift, int seed)
+{
+    return PG_ValueNoise3(p + float3(drift, 0.61803 * drift, 0.38197 * drift), seed);
+}
+
 #endif

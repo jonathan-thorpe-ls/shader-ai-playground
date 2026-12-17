@@ -170,10 +170,12 @@ namespace Sonosthesia.ProcGeo
             new ChannelTarget(_geometry.DynamicChannels, layout.DynamicStride, 0, 0)
                 .Bind(command, clear, Clear.Kernel, ChannelBlend.Replace);
             context.Dispatch(command, clear, Clear.Kernel);
+            // Two passes: effects that read the channels (a trail) run after the ones that write them.
+            for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < effects.Count; i++)
             {
                 IChannelEffect effect = effects[i];
-                if (effect == null || !effect.Enabled)
+                if (effect == null || !effect.Enabled || (effect is IChannelReadingEffect) != (pass == 1))
                     continue;
                 if (!layout.TryFind(effect.Channel, out ChannelDescriptor channel) ||
                     channel.Rate != ChannelRate.Dynamic ||

@@ -101,10 +101,76 @@ namespace Sonosthesia.ProcGeo.Editor
             };
     }
 
+    [CustomEditor(typeof(VertexAttributeOffsetDeformer))]
+    public sealed class VertexAttributeOffsetDeformerEditor : AttributeWeightedVertexDeformerEditor
+    {
+        protected override string[] Properties =>
+            new[] { "deformationEnabled", "amount", "direction", "directionAttribute", "axis", "weightSource", "weight" };
+    }
+
+    [CustomEditor(typeof(VertexAttributeWaveDeformer))]
+    public sealed class VertexAttributeWaveDeformerEditor : AttributeWeightedVertexDeformerEditor
+    {
+        protected override string[] Properties =>
+            new[]
+            {
+                "deformationEnabled", "phaseAttribute", "phaseRange", "amplitude", "cycles", "speed",
+                "weightSource", "weight"
+            };
+    }
+
+    [CustomEditor(typeof(VertexAttributeNoiseDeformer))]
+    public sealed class VertexAttributeNoiseDeformerEditor : AttributeWeightedVertexDeformerEditor
+    {
+        protected override string[] Properties =>
+            new[] { "deformationEnabled", "amplitude", "frequency", "speed", "seed", "weightSource", "weight" };
+    }
+
+    /// <summary>The attribute-weighted vertex deformers: what stops one acting, or that it acts.</summary>
+    public abstract class AttributeWeightedVertexDeformerEditor : PathDeformerEditorBase
+    {
+        protected override bool IsPathDeformer => false;
+
+        protected override string Status(out bool warning)
+        {
+            warning = false;
+            AttributeWeightedVertexDeformer deformer = (AttributeWeightedVertexDeformer)target;
+            if (deformer.Target is not ProceduralMeshRenderer host)
+            {
+                warning = true;
+                return "No host found. Put this component on a Procedural Mesh Renderer or one of its children.";
+            }
+            if (!host.IsGenerated)
+                return "The host has not generated its geometry.";
+            if (host.PathDeformation == null && host.SurfaceDeformation == null)
+            {
+                warning = true;
+                return "The host runs neither paths nor the surface stage, so vertex deformers do not run. " +
+                       "Turn on Use Surface (or paths) in the generator settings.";
+            }
+            string problem = deformer.Problem(host.Resource);
+            if (problem != null)
+            {
+                warning = true;
+                return problem;
+            }
+            return "Acts on this host. Offsets are clamped to the stage's maximum displacement " +
+                   "(generator settings), which also pads the bounds; normals are recomputed only in " +
+                   "the Recomputed normal mode.";
+        }
+    }
+
     public abstract class PathDeformerEditorBase : UnityEditor.Editor
     {
         protected virtual bool IsPathDeformer => true;
         protected abstract string[] Properties { get; }
+
+        /// <summary>A line shown under the help box and refreshed twice a second, or null for none.</summary>
+        protected virtual string Status(out bool warning)
+        {
+            warning = false;
+            return null;
+        }
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -115,6 +181,13 @@ namespace Sonosthesia.ProcGeo.Editor
                       "attachment and skinning. Per-sample response scales it on branches."
                     : "Vertex deformer: runs after path skinning and uses the committed live normal basis.",
                 HelpBoxMessageType.Info));
+            HelpBox status = new(string.Empty, HelpBoxMessageType.Info);
+            if (Status(out _) != null)
+            {
+                root.Add(status);
+                root.schedule.Execute(UpdateStatus).Every(500);
+                UpdateStatus();
+            }
             AddField("target");
             foreach (string propertyName in Properties)
             {
@@ -152,6 +225,13 @@ namespace Sonosthesia.ProcGeo.Editor
             root.Add(reset);
             root.Bind(serializedObject);
             return root;
+
+            void UpdateStatus()
+            {
+                if (target == null) return;
+                status.text = Status(out bool warning) ?? string.Empty;
+                status.messageType = warning ? HelpBoxMessageType.Warning : HelpBoxMessageType.Info;
+            }
 
             void AddField(string propertyName)
             {

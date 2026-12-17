@@ -37,6 +37,7 @@ namespace Sonosthesia.ModelImporter.Editor
         private const float PositionTolerance = 1e-5f;
         private const float CoordinateTolerance = 1e-5f;
         private const float AttributeTolerance = 1e-5f;
+        private const float ShapeTolerance = 1e-5f;
         /// <summary>Cosine of one degree: render normals closer than this count as equal.</summary>
         private const float NormalAgreement = 0.99985f;
         private const float MaximumExactInteger = 16777216f;
@@ -65,6 +66,14 @@ namespace Sonosthesia.ModelImporter.Editor
         public static Vector3 GltfToUnity(float x, float y, float z) => new(-x, y, z);
 
         public static Vector3 BlenderToUnity(float x, float y, float z) => new(-x, z, -y);
+
+        /// <summary>
+        /// Whether a three-component attribute of this kind is turned from Blender's axes into
+        /// Unity's: directions, positions and displacements are; data is left as it is. The
+        /// change of axes is linear, so a displacement keeps its length.
+        /// </summary>
+        public static bool ConvertsAxes(string kind) =>
+            kind == "direction" || kind == "position" || kind == "displacement";
 
         public static ReactiveModelContent Bake(ModelDocument document) => Bake(document, new ModelBakeOptions());
 
@@ -224,7 +233,10 @@ namespace Sonosthesia.ModelImporter.Editor
 
             float[] masses = Array.Empty<float>();
             float[] deformationWeights = Array.Empty<float>();
+            float[] curvePathIds = null;
+            float[] curveParameters = null;
             List<ImportedAttribute> attributes = new();
+            List<(string Name, float[] Values)> shapeDeltas = new();
             foreach (ModelAttribute source in document.Attributes)
             {
                 if (source.Role == ModelRoles.PointId || source.Role == ModelRoles.RegionId)
@@ -244,7 +256,7 @@ namespace Sonosthesia.ModelImporter.Editor
                 RequireFinite(source, values);
                 if (source.Format == "UInt")
                     RequireWholeNumbers(source, values);
-                if (source.Width == 3 && (source.Kind == "direction" || source.Kind == "position"))
+                if (source.Width == 3 && ConvertsAxes(source.Kind))
                 {
                     for (int index = 0; index < values.Length; index += 3)
                     {
@@ -256,6 +268,21 @@ namespace Sonosthesia.ModelImporter.Editor
                 }
                 WarnOutsideRange(source, values, warnings);
 
+                if (source.Role == ModelRoles.Shape)
+                {
+                    shapeDeltas.Add((source.Shape, values));
+                    continue;
+                }
+                if (source.Role == ModelRoles.PathId || source.Role == ModelRoles.PathParameter)
+                {
+                    if (!perPoint || source.Width != 1)
+                        throw new ModelFormatException($"{source.FileName} must be a per-point scalar.");
+                    if (source.Role == ModelRoles.PathId)
+                        curvePathIds = values;
+                    else
+                        curveParameters = values;
+                    continue;
+                }
                 if (source.Role == ModelRoles.Mass || source.Role == ModelRoles.DeformationWeight)
                 {
                     if (!perPoint || source.Format != "Float")
@@ -307,6 +334,11 @@ namespace Sonosthesia.ModelImporter.Editor
             RequireManifest("edges", manifest.Edges, topology.EdgeCount);
             RequireManifest("regions", manifest.Regions, regionCount);
             RequireManifest("joints", manifest.Joints, document.Skin?.Joints.Count ?? 0);
+            if (manifest.Paths >= 0 && document.Curves != null)
+                RequireManifest("curve paths", manifest.Paths, document.Curves.Paths.Count);
+            if (manifest.Samples >= 0 && document.Curves != null)
+                RequireManifest("curve samples", manifest.Samples, document.Curves.PathIds.Length);
+            ImportedShapeSet shapes = BakeShapes(shapeDeltas, manifest.Shapes, pointCount);
             if (manifest.Closed != topology.Closed)
                 throw new ModelFormatException(
                     $"The manifest says the surface is {(manifest.Closed ? "closed" : "open")}, " +
@@ -347,6 +379,29 @@ namespace Sonosthesia.ModelImporter.Editor
                     manifest.ClipProbes,
                     warnings);
             }
+            int closedPaths = 0;
+            if (document.Curves != null)
+            {
+                if (curvePathIds == null || curveParameters == null)
+                    throw new ModelFormatException(
+                        "The file carries curve paths, but its points have no path id and parameter to bind them.");
+                CurvePathBaker.Result baked = CurvePathBaker.Bake(document.Curves, curvePathIds, curveParameters);
+                paths = baked.Paths;
+                pathDepth = baked.Depth;
+                closedPaths = baked.ClosedPaths;
+                int[] bound = CurvePathBaker.PointsPerPath(document.Curves.Paths.Count, curvePathIds);
+                List<string> unbound = new();
+                for (int path = 0; path < bound.Length; path++)
+                {
+                    if (bound[path] == 0)
+                        unbound.Add(document.Curves.Paths[path].Name);
+                }
+                if (unbound.Count > 0)
+                    warnings.Add($"No point is bound to the curve path(s) {string.Join(", ", unbound)}.");
+            }
+            else if (curvePathIds != null || curveParameters != null)
+                throw new ModelFormatException(
+                    "The points carry curve path bindings, but the file has no curve paths.");
             RequireClips(manifest.Clips, clips);
 
             int seamPoints = Count(seam);
@@ -379,6 +434,7 @@ namespace Sonosthesia.ModelImporter.Editor
                 paths = paths,
                 clips = clips,
                 regionSet = regionSet,
+                shapes = shapes,
                 renderPoints = renderPoints,
                 renderNormals = renderNormals,
                 renderTangents = renderTangents,
@@ -404,12 +460,64 @@ namespace Sonosthesia.ModelImporter.Editor
                     smoothedPoints = smoothedPoints,
                     joints = document.Skin?.Joints.Count ?? 0,
                     paths = paths.PathCount,
+                    curvePaths = document.Curves != null,
+                    closedPaths = closedPaths,
                     pathSamples = paths.SampleCount,
                     pathDepth = pathDepth,
                     trimmedPoints = trimmedPoints,
-                    clips = clips.Length
+                    clips = clips.Length,
+                    shapes = shapes.Count
                 }
             };
+        }
+
+        /// <summary>
+        /// The shape keys, dense, in the manifest's order, checked against what Blender
+        /// measured: the same names, the same number of points moved, the same longest delta.
+        /// </summary>
+        private static ImportedShapeSet BakeShapes(
+            List<(string Name, float[] Values)> found, ModelShapeSummary[] expected, int pointCount)
+        {
+            if (found.Count != expected.Length)
+                throw new ModelFormatException(
+                    $"The file carries {found.Count} shape key attribute(s); the manifest lists {expected.Length}.");
+            ImportedShapeSet shapes = new()
+            {
+                names = new string[expected.Length],
+                largest = new float[expected.Length],
+                moving = new int[expected.Length],
+                deltas = new Vector3[expected.Length * pointCount],
+                pointCount = pointCount
+            };
+            for (int shape = 0; shape < expected.Length; shape++)
+            {
+                ModelShapeSummary summary = expected[shape];
+                int index = found.FindIndex(entry => entry.Name == summary.Name);
+                if (index < 0)
+                    throw new ModelFormatException($"The manifest lists shape '{summary.Name}', which the file does not carry.");
+                float[] values = found[index].Values;
+                float largest = 0f;
+                int moving = 0;
+                for (int point = 0; point < pointCount; point++)
+                {
+                    Vector3 delta = new(values[point * 3], values[point * 3 + 1], values[point * 3 + 2]);
+                    shapes.deltas[shape * pointCount + point] = delta;
+                    float length = delta.magnitude;
+                    largest = Mathf.Max(largest, length);
+                    if (length > ModelReader.ShapeMovingThreshold)
+                        moving++;
+                }
+                if (moving != summary.Moving)
+                    throw new ModelFormatException(
+                        $"Shape '{summary.Name}' moves {moving} point(s); Blender counted {summary.Moving}.");
+                if (Mathf.Abs(largest - summary.Largest) > ShapeTolerance)
+                    throw new ModelFormatException(
+                        $"Shape '{summary.Name}' moves a point at most {largest} m; Blender measured {summary.Largest} m.");
+                shapes.names[shape] = summary.Name;
+                shapes.largest[shape] = largest;
+                shapes.moving[shape] = moving;
+            }
+            return shapes;
         }
 
         /// <summary>Content for a file that was rejected: no geometry, one error.</summary>
