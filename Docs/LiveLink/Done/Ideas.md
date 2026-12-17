@@ -1,4 +1,4 @@
-The idea of this section is to create the tooling required to connect DAWs to game engines, some of these ideas have been explored sonosthesia v1 (C:\Users\jonathan.thorpe\Dev\sonosthesia\sonosthesia-unity-packages). There are multiple components to this system:
+The idea of this section is to create the tooling required to connect DAWs to game engines, some of these ideas have been explored sonosthesia v1 (C:\Users\jonathan.thorpe\Dev\sonosthesia\sonosthesia-unity-packages), this is sonosthesia v2 and is meant to be a full blown reimplementation. There are multiple components to this system:
 
 # General notes
 
