@@ -7,7 +7,11 @@ phase 4 (finished 2026-12-16).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md). No phase is in progress. What
+planned, the [Backlog](Backlog.md). No phase is in progress. Phase 5
+(a wavetable instrument and environments) is planned and not started:
+its [plan](Phase5-WavetableInstrumentAndEnvironments.md) was written on
+2026-12-17, and nothing of it is described below except the owner's
+decisions in [§13.8](#138-taken-by-the-owner-on-2026-12-17-for-phase-5). What
 phase 4 built is marked "phase 4" with its milestone.
 The plans and logs of phases 1 to 4 are in [Done](Done/).
 
@@ -3889,6 +3893,22 @@ became "sound work edits and depends on none of the other sections'
 packages or assets" ([§13.1](#131-taken-by-the-owner-on-2026-12-11));
 and the product name and Android identifier stay those of the sound
 project ([§4.8](#48-the-unity-project)).
+
+### 13.8 Taken by the owner on 2026-12-17, for phase 5
+
+Recorded in full in the
+[phase 5 plan](Phase5-WavetableInstrumentAndEnvironments.md), §2.1. Its
+§2.2 lists the planner's defaults (D1 to D24), which the owner has not
+confirmed. Phase 5 is planned and not started; nothing of it is built.
+In short:
+
+| Question | Decision |
+| --- | --- |
+| The direction | Work towards instruments in the manner of MASSIVE and ABSYNTH; demo scenes with more patches over wider ground, geared to real-time control, artistic physics sonification and immersive environments ranging from soothing to electrifying |
+| How much instrument work phase 5 holds | The wavetable instrument, whole: three wavetable oscillators with warp modes, a modulation oscillator, noise, feedback, two filters with a serial-to-parallel blend, insert and master effects, looping breakpoint envelopes, step and pattern modulators, eight macros. The ABSYNTH-like instrument is the phase after and reuses what this one builds. Not the core only, not both at once, not a DSP graph first |
+| Whether the demo scenes may depend on other sections | No: sound only, as in phases 1 to 4. No bridge to Control Signals ([§9.3](#93-control-signals-bridge) stays deferred) or Control Channels, and no Reactive Geometry visuals |
+| How the environments place sound in space | Positioned sources: several instrument instances in one scene, each on its own 3D `AudioSource`, spatialised by Unity, with a camera that moves through them. No XR. What several instances cost, and what Unity does with a positioned generator, are measured first |
+| The interface of the new instrument | A panel generated from the parameter metadata, which later instruments reuse, with three hand-made controls (a wavetable view, a breakpoint envelope editor, a step editor); on the phone, a band with the patches and the eight macros |
 
 ## 14. Sources
 

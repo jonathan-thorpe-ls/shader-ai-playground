@@ -13,7 +13,8 @@ Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.
 "P2" the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md),
 "P3" the [phase 3 plan](Done/Phase3-LatencyRobustnessAndPhoneLayout.md)
 and its log, "P4" the [phase 4 plan](Done/Phase4-FineGrainedControl.md)
-and its log,
+and its log, "P5" the
+[phase 5 plan](Phase5-WavetableInstrumentAndEnvironments.md),
 "Design" the [Design](Design.md).
 
 ## Contents
@@ -159,23 +160,25 @@ note's drag can be tried in the Editor.
 | Confirm the defaults of the phase 2 plan | The interface before engine work, presets as JSON, a flat dark theme, knobs moved by a vertical drag: proposed by the planner and not objected to | P2 §2 |
 | Confirm the defaults of the phase 3 plan | D1 to D12 in its §2.2: how the phone layout is chosen, the band, the 9 mm minimum key, the settings tabs, the direct queue, MIDI on its own thread, the limiter, smooth modulation, the scale source, golden renders, checkpoints, the measurement harness. D3 and D6 were already adjusted by the owner on 2026-12-14. The phase is built on them | [Phase 3](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) §2.2 |
 | Confirm the defaults of the phase 4 plan | D1 to D18 in its §2.2: when it starts, the ramp of a stream, what "on the intended sample" means for a parameter, the units of the per-voice offsets, the zipper measure, the state published, the resonator's shape and host, the touch surface's mapping, the scene menu. The owner's own decisions of 2026-12-15 are in its §2.1 | [Phase 4](Done/Phase4-FineGrainedControl.md) §2.2 |
+| Confirm the defaults of the phase 5 plan | D1 to D24 in its §2.2: the names, the table format and the sixteen factory tables, the warps, the envelopes and modulators, the routes and destinations, the filter and insert types, the patch's new fields, the 44 new patches with their categories, energy bands and descriptor windows, the cost budgets, the generated panel, the three environments, the spatial settings, the listener, the builds. The owner's own decisions of 2026-12-17 are in its §2.1 | [Phase 5](Phase5-WavetableInstrumentAndEnvironments.md) §2.2 |
 | Target platforms and their order | Windows desktop first is assumed, standalone VR second. Android is settled (owner, 2026-12-14): a development aid for testing multitouch without a multitouch screen, with no MIDI; Android-only issues may be worked around after the owner confirms. Still open: desktop against VR, and which phone | Design §13.2 |
 | The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
-| Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule that sound work leaves the other sections' packages alone. Since 2026-12-15 both are in the one Unity project, so the bridge no longer needs a change of project | Design §9.3, §13.2 |
+| Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule that sound work leaves the other sections' packages alone. Since 2026-12-15 both are in the one Unity project, so the bridge no longer needs a change of project. On 2026-12-17 the owner kept phase 5 sound only: no bridge to Control Signals or Control Channels in it | Design §9.3, §13.2, §13.8 |
 | What to do with `SampleScene.unity` | The unused template scene. Since phase 4 (M16) it is the last of five scenes in the Build Settings, disabled, and in no build (plan D15); before, it was the only one | [Demos](Demos.md) |
-| Keep or refuse Back opening the list of scenes in `VoiceSwarm` and `ScrapeTable` | Proposed under the plan's rule 10 (a shortcut for an issue that shows on Android): their bands keep desktop sizes, so the Scenes button is about 2.5 mm on a 6.5-inch phone. M16 built it as a field of `SceneMenu` (`backOpens`) that the builders set in those two scenes only; Escape does the same on a desktop. Refusing it means clearing the field in the builders until the bands have a phone layout (§4, item 28) | P4, M16 |
+| Keep or refuse Back opening the list of scenes in `VoiceSwarm` and `ScrapeTable` | Proposed under the plan's rule 10 (a shortcut for an issue that shows on Android): their bands keep desktop sizes, so the Scenes button is about 2.5 mm on a 6.5-inch phone. M16 built it as a field of `SceneMenu` (`backOpens`) that the builders set in those two scenes only; Escape does the same on a desktop. Refusing it means clearing the field in the builders until the bands have a phone layout. Phase 5 (M16) gives both bands a phone form and clears the field, after which the question falls away | P4, M16; P5 §5.13 |
 | Keep the display on during long unattended tests | Proposal. On an unattended machine Windows turns the display off after 15 minutes, and the Editor then stalls for up to 0.85 s every 20 to 40 s; with the display kept on (`EditorProcessQoS.KeepDisplayOn`, a request of the process only) there were no stalls. `ThirtyMinuteSequenceRun` and the five-minute runs could make that request, so they measure the synth rather than Windows' display-off state. Not done: the plan leaves any change to that test to the owner | P3, M4 |
 
 ## 3. P1: in progress and next
 
 No phase is in progress. Phase 4 finished on 2026-12-16 (its plan and
 log in [Done](Done/Phase4-FineGrainedControl.md)); what it left open is
-in §1, §2, §4 and §7 (source "P4"). The next phase is the owner's
-choice: §5 holds the candidates, and phase 4's summary lists what it
-suggests reconsidering first.
+in §1, §2, §4 and §7 (source "P4"). Phase 5 is planned and not started:
+the owner chose its scope on 2026-12-17, and its plan is the first item
+below.
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
+| 29 | **[Phase 5: a wavetable instrument and environments](Phase5-WavetableInstrumentAndEnvironments.md).** Planned on 2026-12-17, not started | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters in series or parallel, feedback, inserts, four looping breakpoint envelopes, four step modulators, eight macros, sixteen routes, per-voice offsets on every destination), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, the instrument on the touch surface, and three environments played by physics from positioned sources (`Drift`, `Orbits`, `Storm`). It took from this file: "A wavetable instrument" (§5); the shaper, the breakpoint envelopes, the mono and legato modes and the extra filters of "The rest of the effects and hosts" (§5); more per-voice destinations, for the new instrument (§5); item 28 (§4); and three small fixes (§7). Its M0 also makes item 22's runs if the machine is unlocked. The ABSYNTH-like instrument is the phase after | Owner, 2026-12-17; [§6](#6-p4-ideas) |
 | 22 | **Phase 3's Editor measurements.** M9 chose the direct path and 384 frames from a player run only: the machine was locked for the rest of the phase, and a locked Editor stalls (M6) | With the machine unlocked (no `LogonUI`): `SynthMeasurement` in M6's configurations 1 to 3 (headless Editor; windowed in an empty scene; windowed with `SynthPlay`) on the new defaults; `Sonosthesia.Sound.PlayTests` three times, windowed, unfocused (it includes live equals offline and `SceneTests`). If an Editor configuration has late events at 384 frames, raise `directLatencyFrames` or the floor and record why. The commands are in the M6 and M9 entries of the phase 3 log. Done so far: configuration 2 (windowed, unfocused, empty scene, display kept on) during phase 4's M1, five minutes, 0 late; `PlayTests` once whole in a headless Editor, unlocked, at the close of phase 4 (81 passed, every live test included). Still owed: configurations 1 and 3, and `PlayTests` windowed and unfocused | P3, M9; P4, M1, M17 |
 
 ## 4. P2: soon
@@ -186,7 +189,10 @@ limiter, a spare voice slot, MIDI hot-plug, notes across a reset, the
 delay network against MSVC, a second source per slot) moved into
 [phase 3](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) on 2026-12-14,
 which built them all by 2026-12-16. What it left open is here and in
-§1, §3 and §7 (source "P3").
+§1, §3 and §7 (source "P3"). Item 28 (a phone layout for the bands of
+`VoiceSwarm` and `ScrapeTable`) moved into
+[phase 5](Phase5-WavetableInstrumentAndEnvironments.md) (its M16) on
+2026-12-17.
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
@@ -198,13 +204,12 @@ which built them all by 2026-12-16. What it left open is here and in
 | 25 | **Ramp a decibel parameter in gain.** A `RampParameter` on `MasterGainDb` ramps in decibels: a level streamed at 60 Hz that dips towards silence keeps sidebands of −59.3 dB at multiples of 60 Hz, as with `SetParameter`, where the note's `Level` offset (a gain) reaches the floor of linear ramps, −64.2 dB (Design §10.11). `CutoffHz` ramps in hertz: residual 3.1 dB above the floor | Only if the owner hears it (phase 4, M8). Ramping `RampParameter` events of decibel parameters in gain, and of `CutoffHz` in octaves, would touch only ramp events, so the golden renders would hold; the smoother would need a mapped value | P4, M1, M2 |
 | 26 | **The floor of linear ramps.** Streams joined by straight lines (phase 4, D2) leave −64 dB sidebands on a level and a −33.8 dB residual on a resonant cutoff moving two octaves at 2 Hz, above the plan's −40 dB (Design §10.11). Only a curve through the points (a Catmull-Rom segment, which needs the next point, so one more frame of delay, or extrapolation, which D2 excludes) would go lower | Only if the owner hears stepping or roughness at 60 Hz control. The measure (`ZipperMeasure`) and its floor are there to compare | P4, M1 |
 | 21 | **Lanes across notes.** Since M14 the unison parts of a note run in `float4` lanes (twice as fast at unison 4); notes of one voice are still scalar, so eight ladder notes at unison 1 cost what they did (about 40 times real time, the ladder four times the SVF) | Pack the parts of several notes into groups of four, as the phase 3 plan first described. The obstacle: each note updates its control values on its own 32-frame grid and starts on its own frame, so the voice loop would run sample by sample across notes. Worth it only if a scene needs many single-voice ladder notes; the cost is under 3 % of a core today | P3, M14 |
-| 28 | **A phone layout for the bands of `VoiceSwarm` and `ScrapeTable`.** Both bands keep desktop sizes on a phone: at 2400 × 1080 (405 dpi) the Scenes button is about 2.5 mm, as are the preset walker, **Drop** and **Clear**. `SynthPlay` and `TouchSurface` have compact documents chosen by `SynthLayoutChooser` | Give `SynthBand.uxml` and `ScrapeTableBand.uxml` a compact form (as `SynthTouchSurfaceCompact.uxml` is to the touch surface's) under the compact panel settings, chosen by the layout chooser; lay them out at the three phone sizes with every target at least 9 mm. Until then Back opens the list of scenes in those two scenes (a decision in §2) | P4, M16 |
 | 27 | **An Inspector for the resonator.** `ResonatorGenerator` has the default Inspector: its `initialPatch` shows as a list of entries. The synth has its panel as an Inspector (`SubtractiveSynthGeneratorEditor`) | Do as the synth's does: `ResonatorPanel.uxml` with an Inspector class that hides the scope, meter and lamps, and `ResonatorBinding`'s two hooks for undo and dirty marking. Its test as `SynthInspectorTests` | P4, M13 |
 
 ## 5. P3: later
 
-Each is a phase of its own. The first two were proofs of concept 4 and
-5 in the original research. Proof of concept 3, "Fine-grained control"
+Each is a phase of its own. The graph-defined instrument was proof of
+concept 5 in the original research. Proof of concept 3, "Fine-grained control"
 (per-voice parameters and streams, an instrument with no note model,
 the synth's state published to the scene), moved into
 [phase 4](Done/Phase4-FineGrainedControl.md) on 2026-12-15 and was built
@@ -212,17 +217,10 @@ there on 2026-12-16. The owner did
 not choose an XR hand as a source for it: that stays under "XR
 interaction with a headset" in [§6](#6-p4-ideas).
 
-### A wavetable instrument
-
-Can the engine carry a modern wavetable architecture? Wavetable import
-with mip levels, a morph position and warp modes; three wavetable
-oscillators and a modulation oscillator (ring, phase and position
-modulation); two filters with a serial-to-parallel blend; a feedback
-path; breakpoint envelopes with loop points.
-
-Done when: sweeps are free of audible aliasing and stepping; a set of
-self-made patches covers bass, lead, pad and motion sounds; there is a
-CPU figure per voice.
+"A wavetable instrument", proof of concept 4, moved into
+[phase 5](Phase5-WavetableInstrumentAndEnvironments.md) on 2026-12-17,
+planned and not started; its three criteria are that plan's **Done
+when** 1, 3 and 4.
 
 ### A graph-defined instrument
 
@@ -238,22 +236,26 @@ within tolerance.
 ### The rest of the effects and hosts
 
 - From the original second proof of concept, left out of phase 2: a
-  shaper with anti-aliasing, a compressor, a plate reverb beside the
-  FDN.
+  compressor, a plate reverb beside the FDN. (The shaper with
+  anti-aliasing is in phase 5's plan.)
 - An effect host: any effect primitive as an `IAudioEffect` component
   beside an `AudioSource` (possible since Unity 6.7).
 - A root output host, for a global effect bus and for rendering voices
   on several cores.
-- Multi-stage breakpoint envelopes; mono and legato modes; more
-  filters, noise colours and interpolators from the catalogue
-  (Design §8).
+- More filters, noise colours and interpolators from the catalogue
+  (Design §8), beyond the comb, the drive filter and the noise tilt of
+  phase 5's plan; mono and legato modes, and breakpoint envelopes, for
+  the subtractive synth (phase 5 plans them for the wavetable
+  instrument only).
 
 ### Control beyond phase 4
 
 What phase 4's summary asks a later phase to reconsider (source: P4,
 M17). Each is a question before it is a task; the owner's listening
 (checks 4a to 4f) may answer some.
-- **More per-voice destinations.** Offsets reach the ten modulation
+- **More per-voice destinations.** Phase 5's plan gives the wavetable
+  instrument an offset on every one of its destinations; what follows
+  is still open for the subtractive synth. Offsets reach the ten modulation
   destinations. Per-voice envelope times, unison spread or effect sends
   would need more destinations, or an absolute per-voice value for a
   few parameters (the owner chose offsets over absolute values for
@@ -292,7 +294,9 @@ stay out of shipped code, assets and interfaces. The summaries are from
 memory of the products' manuals and are to be checked against them when
 a study is planned.
 
-**MASSIVE (Native Instruments, 2007)**, after the wavetable instrument:
+**MASSIVE (Native Instruments, 2007)**. Phase 5's plan builds these
+blocks as its wavetable instrument (its §5.6 and §5.7); the table stays
+here until that phase's report says what was built and what was left:
 
 | Block | What the engine needs |
 | --- | --- |
@@ -305,8 +309,12 @@ a study is planned.
 | Four envelopes; four slots that are LFO, pattern or step modulators | Breakpoint envelopes, step sequencers |
 | Eight macro controls; drag-and-drop routing with a sidechain modulator | A modulation matrix with a scaling source |
 
-**ABSYNTH (Native Instruments, from 2000)**, after the graph-defined
-instrument:
+**ABSYNTH (Native Instruments, from 2000)**, the phase after phase 5
+(owner, 2026-12-17). It was placed after the graph-defined instrument;
+whether its semi-modular patch needs a DSP graph or fixed slots with
+selectable modules is a question for that phase's plan. It is to reuse
+the breakpoint envelopes, combs, shapers and generated panel of
+phase 5:
 
 | Block | What the engine needs |
 | --- | --- |
@@ -342,7 +350,6 @@ instrument:
 | Item | From |
 | --- | --- |
 | The comment on `SynthStamp` says Stopwatch ticks; the code uses `ProfilerUnsafeUtility.Timestamp` | Code |
-| `KeyboardSynthInput` plays notes while a text field has focus (typing a patch name in Save as) | P2 §11, M9 |
 | `MonitoredSequenceAllocatesNothingOnTheAudioThread` does not assert that no event was late | P2 §11, M6 |
 | `LiveSequenceEqualsOfflineRender` failed once in a full run, with 6 late events | P2 §11, M6 |
 | The keyboard row of the panel has no maximum height | P2 §11, M7 |
@@ -370,9 +377,7 @@ instrument:
 | `DirectPathTests.ThreadProducerSurvivesInstanceChurn` (phase 3, M7) failed twice on 2026-12-16 (phase 4, M8), just after an Editor restart, with Spotify running (whether it played was not checked): the thread ring was full 28 and 27 times where 0 is expected, so the instance did not drain the 1024-event ring for over a second at one of its audio resets or stops. It passed in M7's run that morning and no runtime file had changed since. Find out whether a reset stalls that long (log the longest gap between drains), and whether the test should allow a full ring across a reset or the ring should be larger | P4, M8 |
 | Read the two papers the resonator's primitives were derived without (rule 7): Mathews and Smith, "Methods for synthesizing very high Q parametrically well behaved two pole filters" (2003), against `ModalBank`'s complex one-pole; van den Doel, Kry and Pai, "FoleyAutomatic" (2001), for a better surface profile than held noise in `ScrapeExciter` | P4, M11 |
 | The scraped resonator drives the free bar and the plate with the string's mode shapes sin(π k x), so a contact at the middle silences the even modes of all three bodies, though only the string's are silent there. The bar's shapes (cosh and cos terms of the free-free beam) and the plate's (products of sines along its two sides, with a second coordinate for the contact) would make position mean the same on each body | P4, M12 |
-| The resonator's bound (rule 8) is tested with strikes every 10 ms at random positions; strikes repeated at a mode's period build up further, and only the host's limiter catches them. Measure the worst periodic case and decide whether the strike drive should fall with the decay time | P4, M12 |
 | In Edit Mode `SynthPresets` subscribes to its generator only when its library is first read (`OnEnable` runs only in Play Mode), so a change made before that is not marked as modified; seen in M13's panel test, as it was before the extraction | P4, M13 |
 | The resonator's contacts are not sent again to a new instance after an audio reset (the synth's held notes are): a scraping finger falls silent until it lifts and touches again. M14's touch surface could start them again, as the synth's generator does for notes | P4, M13 |
 | `NotesAcrossResetTests.HeldNotesContinueAcrossAnAudioReset` failed in the headless Editor with the machine locked (M13, M14): its computer-keyboard note (an Input System keyboard device added by the test, read by `KeyboardSynthInput`) never started, while the on-screen and MIDI notes continued across the reset. At the close of phase 4 it passed in the same headless Editor with the machine unlocked, so the Game view was not the cause; the Input System apparently gives no keyboard input while the session is locked. If locked runs matter, make the test drive `KeyboardSynthInput` without the device | P4, M13, M14, M17 |
 | `VoiceSwarmLiveTests.SixVoicesStreamedLiveEqualOffline` asks for more than 200 rendered frames in its run; the locked headless Editor rendered 184 and 200 (about 30 a second), and 182 at M15, with the audio still equal to offline bit for bit and nothing late. The bound should follow the run's length and frame rate, or the test should run for a number of frames. In the same M15 run `SceneTests.VoiceSwarmWorks` failed once ("body 0's voice 0 is not published") and passed in the next full run, with no swarm code changed. Both passed with the machine unlocked (M16, M17) | P4, M14, M15 |
-| The generator sends a frame's events to the audio thread at a point of the frame after `Update`; an event sent later in the frame (a coroutine resumed after `Update`, `LateUpdate`, a UI callback dispatched late) goes with the next frame's events and, after a stall, arrives late. Found at M15 (Design §2.8, "Ends are sent from `Update`"); `ScrapeTable` now sends from `Update`. Find where in the player loop the control update runs, say so in Design §2.3, and check the other inputs and the tests that send from coroutines (the scene tests' touches pass, but by margin, not by design) | P4, M15 |

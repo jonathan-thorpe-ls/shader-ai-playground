@@ -24,6 +24,7 @@ notes, a scraped modal resonator.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
+| [Phase 5 plan](Phase5-WavetableInstrumentAndEnvironments.md) | The next phase, planned on 2026-12-17 and not started: a wavetable instrument, many more patches, and three environments played by physics |
 | [Done](Done/) | The plans and logs of phases 1 to 4. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -199,6 +200,7 @@ top of the [Backlog](Backlog.md).
 | [2: playable interface, presets, effects and modulation](Done/Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 to 13 | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix. Stage E: unison. Stage F: an Android build for touch | Finished. Nothing of it has been played, heard or touched yet; the APK has not been run |
 | [3: latency, robustness and a phone layout](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) | 2026-12-14 to 16 | An Editor that keeps time unfocused; scene builders and scene tests; the cause of the long stalls (Windows' display-off state); a phone layout; a direct path to the audio thread (8 ms) and MIDI on its own thread with hot-plug; measurements in a player; a limiter; a spare voice slot; notes kept across a reset; aliasing under -80 dB; unison in SIMD lanes; the delay network near MSVC; a scale source per slot and smooth pitch, pulse width and cutoff | Finished. The Editor latency runs are owed (they need the machine unlocked); nothing has been played, heard or run on a phone |
 | [4: fine-grained control](Done/Phase4-FineGrainedControl.md) | 2026-12-16 | Per-voice offsets and continuous streams in the engine's API, the synth's state published to the scene (voice state, measured levels, timed voice events, band energies), a scraped modal resonator with no note model, scenes driven by a script, a touch surface and scene objects, and a scene menu in the Android build | Finished. All three of its criteria met by machine; nobody has listened to it or played it, and the APK of four scenes has not been run |
+| [5: a wavetable instrument and environments](Phase5-WavetableInstrumentAndEnvironments.md) | Planned 2026-12-17 | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters, feedback, inserts, looping breakpoint envelopes, step modulators, eight macros), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, and three environments, from soothing to electrifying, played by physics from positioned sources | **Planned, not started.** The owner chose its scope on 2026-12-17; the plan's defaults are not confirmed |
 
 What exists today is two instruments. The first is a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
@@ -245,13 +247,24 @@ In order:
    more destinations, whether streams should extrapolate, friction
    feedback on the resonator, and the hand in XR, which it left out.
 4. **A wavetable instrument**: imported tables, morphing and warping,
-   several oscillators, two filters, breakpoint envelopes.
-5. **Instruments described as data**: a compiled DSP graph in the manner
+   several oscillators, two filters, breakpoint envelopes. Planned as
+   [phase 5](Phase5-WavetableInstrumentAndEnvironments.md) (2026-12-17,
+   not started), which builds it whole, in the manner of MASSIVE, with
+   original code, tables and patches, and with it the scenes the owner
+   asked for: more patches over wider ground, real-time control, and
+   environments from soothing to electrifying in which physics plays
+   the instruments from positioned sources.
+5. **A semi-modular instrument**, in the manner of ABSYNTH: the phase
+   after (owner, 2026-12-17). It reuses phase 5's envelopes, combs,
+   shapers and generated panel.
+6. **Instruments described as data**: a compiled DSP graph in the manner
    of the Control Signals executor, authored in Graph Toolkit, without
-   losing the speed of hand-written code.
-6. **Studies of known architectures**, built on 4 and 5.
+   losing the speed of hand-written code. Whether item 5 needs it, or
+   fixed slots with selectable modules are enough, is a question for
+   that phase's plan.
 
-Beside that path: the bridge to Control Signals (deferred by the owner),
+Beside that path: the bridge to Control Signals (deferred by the owner,
+and kept out of phase 5, whose scenes are sound only),
 XR input with a headset, and a first run on a standalone headset, where
 Burst's performance and the output latency are both unknown.
 
