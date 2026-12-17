@@ -1,22 +1,26 @@
-# Live Link
+# Link
 
-Live Link connects digital audio workstations to game engines in real
-time: notes, musical time, the state of a session and, later, sound
-analysis travel from the workstation to a running scene, and notes and
-commands travel back. Everything passes through one application, the
-hub.
+Link connects digital audio workstations to game engines in real time:
+notes, musical time, the state of a session and, later, sound analysis
+travel from the workstation to a running scene, and notes and commands
+travel back. Everything passes through one application, the hub.
 
 **Nothing is built.** The section was started on 2026-12-17 from the
-owner's brief ([Done/Ideas.md](Done/Ideas.md)). The owner answered
-eight questions that day (§7); these documents are stubs written from
-the brief and those answers. [Phase 1](Phase1-HubAndUnityClient.md) is
-proposed and not started: it builds the hub, a mock of Ableton Live and
-the Unity packages. Ableton Live and Max for Live are not available
-yet, so nothing in Phase 1 needs them.
+owner's brief ([Done/Ideas.md](Done/Ideas.md)). The owner answered the
+planner's questions that day (§7); these documents are stubs written
+from the brief and those answers. [Phase 1](Phase1-HubAndUnityClient.md)
+is proposed and not started: it builds the hub, a mock of Ableton Live
+and the Unity packages. Ableton Live and Max for Live are not available
+yet, so nothing in Phase 1 needs them. The owner asked for documents
+only for now.
 
 Sonosthesia 1.x explored some of these ideas. This section is not a
-port of it: the owner said on 2026-12-17 that 1.x is a source of ideas
-and not a constraint.
+port of it: the owner said that 1.x is a source of ideas and not a
+constraint.
+
+The section was first named Live Link and renamed the same day. "Link"
+here is never Ableton Link, the tempo protocol, which these documents
+always call by its full name.
 
 | Document | Read it for |
 | --- | --- |
@@ -29,8 +33,8 @@ and not a constraint.
 
 Neighbouring sections:
 [Control Channels](../ControlChannels/Overview.md) owns streams that
-come and go; a bridge package gives it the notes that arrive from the
-hub and sends the notes it makes.
+come and go; a bridge package turns MIDI notes into its streams and its
+streams into notes.
 [Control Signals](../ControlSignals/Overview.md) owns static signals
 and their graph; a bridge to it (musical time, analysis) is later work.
 [Sound](../Sound/Overview.md) owns synthesis inside Unity and has MIDI
@@ -46,7 +50,7 @@ on one machine. It does not cross a network without set-up, it does not
 say where the bar is or that the tempo will change in two bars, and it
 says nothing of the tracks, clips and devices of the session.
 
-Live Link carries all of that over one connection that a scene finds by
+Link carries all of that over one connection that a scene finds by
 itself on the local network. Delay and its variation are measured in
 every part, from the first milestone.
 
@@ -79,29 +83,32 @@ extrapolate from, not as a stream of ticks, and a change that the
 workstation knows of in advance is announced before it happens. A scene
 can then prepare for the next bar instead of reacting to it.
 
-### 2.5 The session as state
+### 2.5 The session as state, and commands back
 
 The tracks, clips, devices and parameters of a session are published as
 a tree: a snapshot when a scene subscribes, then only what changed. A
-scene asks for the part it needs.
+scene asks for the part it needs, and can send a command to a part of
+the tree: launch this clip, set this parameter.
 
 ### 2.6 A mock of Live
 
-The patches for Ableton Live come in a later phase. Until then a mock
-publishes a scripted session and its musical time to the hub in the way
-the patches will, so the hub and the Unity side are built and tested
-against something that behaves like Live.
+The patches for Ableton Live come in a later phase. Until then a mock,
+a development tool, publishes a scripted session and its musical time
+to the hub in the way the patches will, and takes commands. The hub and
+the Unity side are built and tested against something that behaves
+like Live.
 
 ### 2.7 Found, not configured
 
 The hub advertises itself on the local network. A scene lists the hubs
 it sees and connects to one; a typed address always works too.
 
-### 2.8 Unity packages that stand alone
+### 2.8 MIDI handled in one place
 
-The Unity client depends on no other Sonosthesia package. Bridges give
-its feeds to the other sections: first to Control Channels, where a
-note is a stream.
+A Unity package of its own holds what is needed to handle MIDI
+wherever it comes from: the messages, MPE and notes, and later
+MIDI 2.0. The Link client gives it the MIDI of the hub. A bridge
+package turns its notes into the streams of Control Channels and back.
 
 ## 3. How the parts fit
 
@@ -117,11 +124,13 @@ flowchart LR
         K <--> H
     end
     subgraph scene["Client: Unity Editor or build"]
-        C["Live Link client:<br/>MIDI, MPE notes,<br/>musical time, state"]
+        C["Link client:<br/>connection, feeds,<br/>musical time, state, commands"]
+        MI["MIDI package:<br/>messages, MPE, notes"]
         B["Bridge<br/>(optional)"]
         CC["Control Channels:<br/>a note is a stream"]
-        C --> B --> CC
-        CC --> B --> C
+        C <--> MI
+        MI <--> B
+        B <--> CC
     end
     H <-- "local network" --> C
 ```
@@ -130,8 +139,8 @@ flowchart LR
 
 | Phase | Builds | Needs | State |
 | --- | --- | --- | --- |
-| [1: Hub, mock and Unity client](Phase1-HubAndUnityClient.md) | The hub with MIDI ports, the wire format, discovery and its monitor; a mock of Live; the Unity client with MPE notes, musical time and state; the bridge to Control Channels; demo scenes and latency on record | No workstation | Proposed, not started |
-| 2: Ableton Live | The Max for Live patches: the session's state, musical time with lookahead, commands from scenes. They replace the mock | Live and Max for Live | No plan |
+| [1: Hub, mock and Unity client](Phase1-HubAndUnityClient.md) | The hub with MIDI ports, the wire format, discovery and its monitor; a mock of Live that takes commands; the MIDI package with MPE notes; the Unity client with musical time, state and commands; the bridge from MIDI to Control Channels; demo scenes and latency on record | No workstation | Proposed, not started |
+| 2: Ableton Live | The Max for Live patches: the session's state, musical time with lookahead, commands carried out in Live. The mock is corrected against Live | Live and Max for Live | No plan |
 | 3: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
 | 4: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
 | 5: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |
@@ -158,28 +167,31 @@ The cut into phases after the first is the planner's and not confirmed
 ## 6. Scope
 
 In scope: the hub application; the wire format and its fixtures; the
-mock of Live; the Max for Live patches; the Unity client packages and
-their bridges to other sections; demo scenes; measurements of delay.
+mock of Live; the Max for Live patches; the Unity client package; a
+Unity package for MIDI, MPE and later MIDI 2.0; the bridges to other
+sections; demo scenes; measurements of delay.
 
 Out of scope: synthesis (Sound); what a scene does with a note once it
 is a stream (Control Channels) or a signal (Control Signals); offline
 analysis of audio files (the audio pipeline repository and XAS files);
-MIDI from a port on the scene's own machine (Sound and, later, Control
-Channels have that); connections across the internet.
+connections across the internet.
 
 ## 7. Rules the owner has set
 
-Decided on 2026-12-17 ([Design](Design.md) §14 has the reasons):
+Decided on 2026-12-17 ([Design](Design.md) §15 has the reasons):
 
 - Workstations never talk to client applications directly, only
   through the hub.
 - Performance and low delay come first everywhere.
 - MIDI and MPE first; MIDI 2.0 in a later phase.
 - 1.x is a source of ideas, not a constraint.
+- The section is named Link.
 - Code that is not Unity's lives under `Link/` at the root of the
   repository: the hub in `Link/Hub`, the Max for Live patches and the
   mock in `Link/Live`.
-- The hub is a Rust core with a Tauri user interface.
+- The hub is a Rust core with a Tauri user interface. It is built on
+  Windows for now; a Mac will be tested soon.
+- The mock is a development tool, written in whatever is easiest.
 - The hub and its clients talk over WebSocket first, behind a transport
   interface, and the delay is measured. Another transport is added if
   the numbers call for it.
@@ -187,8 +199,11 @@ Decided on 2026-12-17 ([Design](Design.md) §14 has the reasons):
   travels as Universal MIDI Packet words. The specification is a
   chapter of [Design](Design.md).
 - Clients find the hub through DNS-SD, and can be given an address.
-- The Unity packages are named `com.sonosthesia.livelink` and
-  `com.sonosthesia.livelink.*`.
+- Anything on the local network may connect to the hub, with no
+  approval, for now.
+- MIDI, MPE and MIDI 2.0 are handled in Sonosthesia packages made or
+  enhanced for that, and a bridge takes them to Control Channels.
 - Phase 1 has the hub and the Unity side only, with musical time,
-  state feeds exercised by a mock of Live, MPE note decoding, and a
-  bridge to Control Channels. No OSC yet.
+  state feeds exercised by a mock of Live, commands to the mock, MPE
+  note decoding, and the bridge to Control Channels. No OSC yet.
+- Documents only until the owner says otherwise.

@@ -13,8 +13,9 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) |
 | `Blender/` | The Blender add-on and build script for imported models |
+| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub application, `Link/Live` for the Max for Live patches and the mock of Live. Both are empty: the section has documents only (2026-12-17) |
 | `Docs/` | Documentation, one folder per section |
 
 Until 2026-12-15 there were two Unity projects, `ReactiveGeometry/`
@@ -161,18 +162,45 @@ operations in the core, the bridge package
 `com.sonosthesia.channels.signals`, seven scenes and their
 measurements) was built and finished the same day, with no change to
 any signals package; its plan and log are in
-`Done/Phase2-OperationsAndSignalsBridge.md`. Phase 3 is written and
-not started, and the owner has not confirmed that placement
-(`Docs/ControlChannels/Backlog.md` §2). Phases 4 and 5 have no plan
-yet. The study it came from is
+`Done/Phase2-OperationsAndSignalsBridge.md`. Phase 3 (touch volumes
+and actors, endpoints, gates, groups and kill zones in the
+interaction package; hands and controllers in
+`com.sonosthesia.channels.xr`, with XR never started by itself; R3
+as the optional adapter `com.sonosthesia.channels.r3`; seven scenes
+and their measurements) was built and finished on 2026-12-17, again
+with no change to any signals package; its plan and log are in
+`Done/Phase3-InteractionAndR3.md`. No phase is in progress. Phase 4
+(notes) is next, and neither it nor Phase 5 has a plan yet. The study it came from is
 `Docs/ControlChannels/Done/Preliminary.md`; its central proposal,
 strands as lanes, is the one that was set aside.
+
+`Docs/Link` was started in this structure on 2026-12-17, at the
+owner's request: the tooling that connects workstations (Ableton Live
+first) to game engines through a hub application. It was first named
+Live Link and the owner renamed it the same day; "Link" there is never
+Ableton Link. It has documents only, written as stubs from the owner's
+brief (`Docs/Link/Done/Ideas.md`) and the owner's answers of that day;
+**nothing is built, and nothing is to be built until the owner says
+so**. Sonosthesia 1.x explored some of its ideas and is not a
+constraint on it. Its code that is not Unity's goes under `Link/` (the
+hub in `Link/Hub`, a Rust core with a Tauri interface; the Max for Live
+patches and the mock of Live in `Link/Live`). Its Unity packages, as
+planned and not confirmed by name, are `com.sonosthesia.midi` (MIDI,
+MPE and later MIDI 2.0, depending on nothing), `com.sonosthesia.link`
+(the client) and `com.sonosthesia.midi.channels` (the bridge from MIDI
+to Control Channels, which would hold what Control Channels planned as
+`com.sonosthesia.channels.midi`); its scenes go in
+`Unity/Assets/Scenes/Link`. The plan of its Phase 1 (the hub, the mock
+and the Unity side, with no need of Live) is proposed at the section
+root and not started; its defaults are unconfirmed
+(`Docs/Link/Backlog.md` §2). Phases 2 to 5 have no plan.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and
 is not maintained.
 
-Every section's code is in the one Unity project, `Unity/`. Say which
+Every section's code is in the one Unity project, `Unity/`, except the
+parts of Link that are not Unity's, which are under `Link/`. Say which
 packages and asset folders a section owns where it describes the code;
 `Unity/AGENTS.md` has the whole layout.
 

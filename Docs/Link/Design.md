@@ -1,11 +1,11 @@
-# Live Link - Design
+# Link - Design
 
-The architecture proposed for Live Link, and the reasons for the
-decisions taken so far.
+The architecture proposed for Link, and the reasons for the decisions
+taken so far.
 
 **Not built: everything on this page is a proposal.** The section was
 started on 2026-12-17 and has no code. The owner's decisions of that
-day are in §14.1; the rest is the planner's and is listed for
+day are in §15.1; the rest is the planner's and is listed for
 confirmation in [Backlog](Backlog.md) §2 and
 [Phase 1](Phase1-HubAndUnityClient.md) §2.2. As each milestone of a
 phase is built, its part of this page is corrected against the code and
@@ -25,22 +25,24 @@ them.
 6. [MIDI on the wire](#6-midi-on-the-wire)
 7. [Clocks and delay](#7-clocks-and-delay)
 8. [Musical time](#8-musical-time)
-9. [State feeds](#9-state-feeds)
+9. [State feeds and commands](#9-state-feeds-and-commands)
 10. [The mock of Live](#10-the-mock-of-live)
 11. [Discovery](#11-discovery)
-12. [The Unity client](#12-the-unity-client)
-13. [The bridge to Control Channels](#13-the-bridge-to-control-channels)
-14. [Decisions and their reasons](#14-decisions-and-their-reasons)
-15. [What 1.x showed](#15-what-1x-showed)
-16. [Open questions](#16-open-questions)
+12. [The MIDI package](#12-the-midi-package)
+13. [The Unity client](#13-the-unity-client)
+14. [The bridge from MIDI to Control Channels](#14-the-bridge-from-midi-to-control-channels)
+15. [Decisions and their reasons](#15-decisions-and-their-reasons)
+16. [What 1.x showed](#16-what-1x-showed)
+17. [Open questions](#17-open-questions)
 
 ## 1. Vocabulary
 
-Two words that the brief uses are already taken in this repository, so
-this section avoids them.
+Some words of the brief are already taken, in this repository or among
+musicians, so this section fixes what each means here.
 
 | Word | Meaning here | Not to be confused with |
 | --- | --- | --- |
+| **Link** | This section and what it builds | Ableton Link, the tempo protocol, always written with both words |
 | **Hub** | The application that everything connects to | The hub component of Control Channels, which declares the channels of a scene. Where both appear, this page says "channel hub" for that one |
 | **Port** | Something on the hub's machine that the hub opens: a MIDI input or output | |
 | **Feed** | A named flow of messages of one kind that the hub carries. The brief calls it a communication channel | A MIDI channel (1 to 16), and a channel of Control Channels |
@@ -55,43 +57,53 @@ this section avoids them.
 
 ```mermaid
 flowchart TB
-    subgraph link["Link/ (not Unity)"]
-        HC["Link/Hub<br/>Rust workspace: protocol crate,<br/>hub core, headless binary,<br/>Tauri application"]
+    subgraph link["Link/ (not Unity): one Cargo workspace"]
+        HC["Link/Hub<br/>protocol crate, hub core,<br/>headless binary,<br/>Tauri application"]
         LM["Link/Live/Mock<br/>the mock of Live"]
         LP["Link/Live<br/>Max for Live patches<br/>(later phase)"]
         FX["Link/Fixtures<br/>frames as bytes, with<br/>what each decodes to"]
+        LM --> HC
     end
     subgraph unity["Unity/Packages"]
-        UC["com.sonosthesia.livelink<br/>client: protocol, transport,<br/>discovery, feeds, MPE notes"]
-        UB["com.sonosthesia.livelink.channels<br/>bridge to Control Channels"]
+        MI["com.sonosthesia.midi<br/>messages, MPE, notes"]
+        UC["com.sonosthesia.link<br/>client: protocol, transport,<br/>discovery, feeds, commands"]
+        UB["com.sonosthesia.midi.channels<br/>bridge: notes as streams"]
         CH["com.sonosthesia.channels"]
-        UB --> UC
+        UC --> MI
+        UB --> MI
         UB --> CH
     end
     FX -. "tested against" .- HC
     FX -. "tested against" .- UC
-    FX -. "tested against" .- LM
 ```
 
 | Part | Where | Language | Phase |
 | --- | --- | --- | --- |
 | Hub | `Link/Hub` | Rust; TypeScript for the user interface | 1 |
-| Mock of Live | `Link/Live/Mock` | TypeScript on Node (proposed, §10) | 1 |
+| Mock of Live | `Link/Live/Mock` | Rust (§10) | 1 |
 | Max for Live patches | `Link/Live` | Max, with scripts | 2 |
 | Fixtures | `Link/Fixtures` (proposed) | Data files | 1 |
-| Unity client | `Unity/Packages/com.sonosthesia.livelink` | C# | 1 |
-| Bridge to Control Channels | `Unity/Packages/com.sonosthesia.livelink.channels` | C# | 1 |
-| Demo scenes | `Unity/Assets/Scenes/LiveLink` | | 1 |
+| MIDI package | `Unity/Packages/com.sonosthesia.midi` | C# | 1 |
+| Unity client | `Unity/Packages/com.sonosthesia.link` | C# | 1 |
+| Bridge from MIDI to Control Channels | `Unity/Packages/com.sonosthesia.midi.channels` | C# | 1 |
+| Demo scenes | `Unity/Assets/Scenes/Link` | | 1 |
 
-The client package depends on no other Sonosthesia package. The bridge
-is the only package that depends on both the client and
-`com.sonosthesia.channels`, as `com.sonosthesia.channels.signals` and
-`com.sonosthesia.procgeo.signals` do for their two sides.
+Dependencies between the Unity packages:
 
-The wire format has three implementations in Phase 1 (Rust, C# and the
-mock's). None is generated from another. They are held together by the
-specification (§5) and by the fixture files, which every implementation
-decodes and encodes in its tests.
+- `com.sonosthesia.midi` depends on no other package.
+- `com.sonosthesia.link` depends on `com.sonosthesia.midi` only.
+- `com.sonosthesia.midi.channels` depends on `com.sonosthesia.midi` and
+  `com.sonosthesia.channels`. It is the only package of the three that
+  knows Control Channels, as `com.sonosthesia.channels.signals` and
+  `com.sonosthesia.procgeo.signals` are for their two sides. It does
+  not know Link: it turns MIDI into streams wherever the MIDI comes
+  from.
+
+The wire format has two implementations in Phase 1: Rust (the hub and
+the mock share one crate) and C# (the Unity client). Neither is
+generated from the other. They are held together by the specification
+(§5) and by the fixture files, which both decode and encode in their
+tests.
 
 ## 3. The hub
 
@@ -103,6 +115,8 @@ decodes and encodes in its tests.
 - Keeps the last state of every state feed, so that a client that
   subscribes late gets a snapshot from the hub without the source
   being asked.
+- Carries a command from a client to the source of a state feed, and
+  the answer back (§9.2).
 - Keeps one clock that every time stamp refers to (§7).
 - Follows MIDI clock on a port the user chooses and publishes it as a
   musical time feed (§8).
@@ -113,14 +127,16 @@ decodes and encodes in its tests.
 
 ### 3.2 Structure
 
-A Cargo workspace in `Link/Hub`:
+One Cargo workspace at `Link/`, so that the mock uses the hub's
+protocol crate:
 
-| Crate | Holds |
-| --- | --- |
-| Protocol | Encoding and decoding of frames. No input or output, so it is tested against the fixtures alone |
-| Core | Ports, feeds, the router, peer sessions, the state store, the MIDI clock follower, discovery, the WebSocket server. A library with no user interface |
-| Headless binary | The core with a command line, for tests, for the Unity scene tests that want a real hub, and for running without a window |
-| Application | The Tauri shell and the user interface in TypeScript |
+| Crate | Where | Holds |
+| --- | --- | --- |
+| Protocol | `Link/Hub` | Encoding and decoding of frames. No input or output, so it is tested against the fixtures alone |
+| Core | `Link/Hub` | Ports, feeds, the router, peer sessions, the state store, the MIDI clock follower, discovery, the WebSocket server. A library with no user interface |
+| Headless binary | `Link/Hub` | The core with a command line, for tests, for end-to-end runs with the Editor, and for running without a window |
+| Application | `Link/Hub` | The Tauri shell and the user interface in TypeScript |
+| Mock | `Link/Live/Mock` | The mock of Live (§10) |
 
 The user interface is not on the path of any message. The core gives it
 summaries at a fixed rate (counts, rates, the last events of a feed it
@@ -133,6 +149,9 @@ Phase 1 **[memory]**: `midir` for MIDI ports, `tokio` with
 the application. The user interface is TypeScript built with Vite and
 tested with Vitest, without a framework unless one is needed, as the
 web viewer of the audio pipeline repository is.
+
+The hub is built and tested on Windows for now. Nothing is chosen that
+prevents macOS, and the owner will test on a Mac soon (§15.1).
 
 ### 3.3 The path of a MIDI message
 
@@ -186,6 +205,13 @@ ends every note, and asks for a new snapshot of a state feed. The hub
 counts every dropped frame and shows the count. Nothing is dropped
 silently, and one slow peer never delays another.
 
+### 3.6 Who may connect
+
+Anything on the local network may connect, with no approval; the owner
+accepted this for now (§15.1). The hub has a switch to listen on its
+own machine only. Approval of peers is a candidate for later
+([Backlog](Backlog.md) §5).
+
 ## 4. Feeds
 
 A feed has a name, a kind and an id.
@@ -194,7 +220,7 @@ A feed has a name, a kind and an id.
 | --- | --- | --- | --- |
 | **Events** | Ordered messages, each stamped with its time; every one matters | Nothing from before it subscribed | `midi/in/<port>`, `midi/out/<port>` |
 | **Time** | Musical time as segments (§8) | The current segment and any announced | `time/midi-clock/<port>`, `live/time` |
-| **State** | A tree of values: a snapshot, then changes (§9) | A snapshot | `live/state` |
+| **State** | A tree of values: a snapshot, then changes; commands in the other direction (§9) | A snapshot | `live/state` |
 
 - **Names** are paths. A client subscribes by name or by a pattern, and
   the subscription holds whether or not the feed exists yet: a scene
@@ -205,14 +231,15 @@ A feed has a name, a kind and an id.
   mock declares `live/state`). A feed of a MIDI output is one that
   peers publish to and the hub plays on the port.
 - **Switches.** Each feed is on or off in the hub. A feed that is off
-  carries nothing, and its subscribers are told that it is off.
+  carries nothing, and its subscribers are told that it is off. A
+  state feed has a second switch, for the commands sent to it.
 - **Feeds are declared, their content is dynamic**: the same rule as
   the channels of Control Channels.
 
 ## 5. The wire format
 
 The owner decided on a binary format of the section's own, specified in
-this chapter (§14.1). This is its outline. Milestone M2 of Phase 1
+this chapter (§15.1). This is its outline. Milestone M2 of Phase 1
 replaces the outline with the full specification, every field with its
 offset and size, and writes the first fixture files.
 
@@ -251,6 +278,7 @@ offset and size, and writes the first fixture files.
 | Events | An events frame: a base time, then records of a time offset and a message |
 | Time | A time frame: one or more segments |
 | State | Snapshot, changes, a request for a snapshot |
+| Commands | Command, command result |
 
 ### 5.4 Connecting
 
@@ -297,7 +325,7 @@ same parser reads MIDI 2.0 later without a second format; and the
 operating systems' new MIDI interfaces speak it.
 
 **MPE** needs nothing from the wire: it is MIDI 1.0 messages on several
-channels. The client decodes it (§12.4).
+channels. The MIDI package decodes it (§12).
 
 ## 7. Clocks and delay
 
@@ -321,6 +349,7 @@ Delays that are measured, each with its name:
 | Age at arrival | The message stamped | Decoded on the client's receive thread |
 | Age at application | The message stamped | The frame that applies it. At 60 frames a second this adds up to 16.7 ms, and no network makes it smaller |
 | Loop | A message sent by the hub to a MIDI output | The same message read from a MIDI input through a loopback port |
+| Command | A command sent by a client | Its result received |
 
 A client sends its statistics to the hub, which shows them per client.
 A consumer that cannot wait for a frame (a synthesizer) takes events on
@@ -358,10 +387,12 @@ Sources of musical time in Phase 1:
   it knows no time signature; the user sets one in the hub. It works
   with any workstation.
 
-Ableton Link, the tempo sync protocol, is a third possible source and
-is not planned ([Backlog](Backlog.md) §5).
+Ableton Link is a third possible source and is not planned
+([Backlog](Backlog.md) §5).
 
-## 9. State feeds
+## 9. State feeds and commands
+
+### 9.1 State
 
 A state feed is a tree of named nodes that hold values. The session of
 a workstation is one: song, tracks, clip slots, clips, devices,
@@ -383,34 +414,74 @@ parameters.
 - **The hub holds the tree.** The source sends each change once, and
   the hub serves snapshots and filters for every client.
 
-Commands from a client to a source (launch a clip, set a parameter) are
-not designed yet and are not in Phase 1 ([Backlog](Backlog.md) §3).
+### 9.2 Commands
+
+The owner put commands in Phase 1, against the mock (§15.1). A command
+goes from a client to the source of a state feed and names a node of
+its tree.
+
+| Command | Means | Examples |
+| --- | --- | --- |
+| **Set** | Give this node this value | A parameter's value, a track's mute, the tempo |
+| **Call** | Carry out this named action on this node, with these values | Launch a clip, stop a track, start or stop the transport |
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant H as Hub
+    participant S as Source
+    C->>H: command (its number, node, set or call, values)
+    alt the feed's command switch is on
+        H->>S: command
+        S->>H: result (done, or refused with a reason)
+        H->>C: result
+        S->>H: changes of the state, if any
+        H->>C: changes, as to every subscriber
+    else off, or no source
+        H->>C: result (refused)
+    end
+```
+
+- **The effect is the state.** A client does not change its mirror when
+  it sends a command. It learns what happened as every other client
+  does, from the changes the source publishes. The result says only
+  whether the source took the command.
+- **The hub decides whether commands pass**: a switch per state feed,
+  and every command is shown in the monitor with its sender.
+- **A value being dragged** sends many sets for one node. The hub keeps
+  only the latest one waiting for a node from a peer, so a slow source
+  gets the last value and not a queue of old ones.
+- To be fixed at M15 of Phase 1: how a source declares which actions a
+  node takes, and the reasons a result may give.
 
 ## 10. The mock of Live
 
-A program in `Link/Live/Mock` that connects to the hub as a source and
-publishes what the Max for Live patches will: a state feed
-(`live/state`) and a time feed (`live/time`).
+A development tool in `Link/Live/Mock` that connects to the hub as a
+source and stands in for the Max for Live patches: it declares a state
+feed (`live/state`) and a time feed (`live/time`), publishes them, and
+takes commands.
 
 - It reads a **session file**: tracks, clip slots, clips, devices and
   parameters, a tempo map and a signature map.
 - It runs a **script** on its own musical time: launch this clip at
   bar 5, move this parameter over four bars, change the tempo at bar 9.
+- It **carries out commands** on its session: a clip that is launched
+  plays from the next bar, a parameter that is set changes, the
+  transport starts and stops. What it does is published as state.
 - It runs with no window, started from a command line, and is
-  deterministic: the same files give the same frames at the same beats.
+  deterministic when no command arrives: the same files give the same
+  frames at the same beats.
 
-Proposed language: **TypeScript on Node**. A Max for Live device can
-run a Node script **[memory]**, so the mock's protocol code may become
-the patches' in Phase 2, and the mock then proves the path the patches
-will take. The other choice is Rust, which reuses the hub's protocol
-crate and proves less. This is the planner's default and is not
-confirmed.
+The owner said the mock is a development tool and may be written in
+whatever is easiest. The planner chose **Rust**: the mock is a member
+of the hub's workspace and uses its protocol crate, so the wire format
+is written twice (Rust and C#) and not three times.
 
-The shape of the mock's tree is a guess at what the patches will
-publish, made from the names of the Live Object Model **[memory]**.
-Phase 2 corrects it against Live. A client written against the mock may
-need changes then, and this risk is accepted in return for starting the
-Unity side now.
+The shape of the mock's tree, and the commands it takes, are a guess at
+what the patches will offer, made from the names of the Live Object
+Model **[memory]**. Phase 2 corrects them against Live. A client
+written against the mock may need changes then, and this risk is
+accepted in return for starting the Unity side now.
 
 ## 11. Discovery
 
@@ -428,12 +499,65 @@ Unity side now.
   resolver of the operating system on Windows, and receiving multicast
   on Android, which needs a lock and a permission **[memory]**.
 
-## 12. The Unity client
+## 12. The MIDI package
 
-**Not built.** Package `com.sonosthesia.livelink`, with no dependency
-on another Sonosthesia package.
+**Not built.** Package `com.sonosthesia.midi`, with no dependency on
+any other package. The owner asked that MIDI, MPE and MIDI 2.0 be
+handled in Sonosthesia packages made or enhanced for that, with a
+bridge to Control Channels (§15.1). No package of the 2.0 repository
+handles MIDI in general today: `com.sonosthesia.sound.midi` reads a
+local port for the synthesizer alone. So this is a new package, and it
+knows nothing of Link, of ports or of Control Channels.
 
-### 12.1 Layers
+### 12.1 What it holds
+
+| Part | Does |
+| --- | --- |
+| **Messages** | A MIDI message as UMP words, with the readers and writers for MIDI 1.0 channel voice and system messages. The MIDI 2.0 channel voice messages have their place in the same type and are read in a later phase |
+| **Bytes** | Conversion between a MIDI 1.0 byte stream and UMP, for anything that reads a local port |
+| **Inputs and outputs** | Two small interfaces: something that gives timed messages, something that takes them. The Link client's MIDI feeds are one implementation; a local port can be another |
+| **Notes** | A decoder that turns messages into notes that begin, change and end, and an encoder for the other direction |
+
+All of it is plain C# with no Unity type in the decoding, tested with
+recorded message sequences, and it allocates nothing per message.
+
+### 12.2 Notes
+
+A note has an id, a pitch, a velocity and, while it lasts, a bend in
+semitones, a pressure and a slide.
+
+- **Plain MIDI**: the bend and the pressure of a channel apply to every
+  note on it; polyphonic pressure applies to its note.
+- **MPE**: zones are set by hand or by the MPE configuration message.
+  In a zone each member channel carries one note's bend, pressure and
+  slide (controller 74), and the master channel's apply to all. Bend
+  ranges default to 48 semitones per note and 2 for the master, and
+  follow the registered parameter that sets them.
+- **The same key pressed twice gives two notes**; a note-off ends the
+  oldest. This is the rule Control Channels states for its own note
+  sources.
+- **The encoder** gives each note a member channel of a zone, sends its
+  messages, and ends every note when it is told to stop.
+- **MIDI 2.0**, later: per-note pitch and per-note controllers map onto
+  the same note, with more resolution. The note model is written so
+  that they fit.
+
+### 12.3 Who uses it
+
+In Phase 1: the Link client (§13) and the bridge to Control Channels
+(§14). Later, and for their owners to decide
+([Backlog](Backlog.md) §8): a package that opens local MIDI ports and
+gives them as inputs and outputs, and the synthesizer's MIDI input.
+
+Whether MIDI becomes a section of its own in `Docs/` is the owner's
+decision. Until then the package is described here.
+
+## 13. The Unity client
+
+**Not built.** Package `com.sonosthesia.link`. It depends on
+`com.sonosthesia.midi` and on no other Sonosthesia package.
+
+### 13.1 Layers
 
 ```mermaid
 classDiagram
@@ -449,7 +573,7 @@ classDiagram
     class LoopbackTransport {
         for tests
     }
-    class LiveLinkClient {
+    class LinkClient {
         connection state
         clock offset
         subscriptions
@@ -457,22 +581,26 @@ classDiagram
     class Discovery {
         browse DNS-SD
     }
-    class MidiFeed
+    class MidiFeed {
+        a MIDI input or output
+        of the MIDI package
+    }
     class TimeFeed
-    class StateFeed
-    class MpeDecoder
+    class StateFeed {
+        mirror
+        commands
+    }
     ITransport <|.. WebSocketTransport
     ITransport <|.. LoopbackTransport
-    LiveLinkClient --> ITransport
-    LiveLinkClient --> Protocol
-    LiveLinkClient --> Discovery
-    LiveLinkClient --> MidiFeed
-    LiveLinkClient --> TimeFeed
-    LiveLinkClient --> StateFeed
-    MidiFeed --> MpeDecoder
+    LinkClient --> ITransport
+    LinkClient --> Protocol
+    LinkClient --> Discovery
+    LinkClient --> MidiFeed
+    LinkClient --> TimeFeed
+    LinkClient --> StateFeed
 ```
 
-### 12.2 Connection
+### 13.2 Connection
 
 ```mermaid
 stateDiagram-v2
@@ -490,11 +618,12 @@ stateDiagram-v2
     Connected --> Idle: disabled
 ```
 
-When a connection is lost, the client ends every note it holds and
-marks its state mirrors as stale. It reconnects by itself and
-subscribes again. 1.x had neither discovery nor reconnection (§15).
+When a connection is lost, the client tells its MIDI inputs, so that
+whatever decodes notes from them ends every note, and marks its state
+mirrors as stale. It reconnects by itself and subscribes again. 1.x had
+neither discovery nor reconnection (§16).
 
-### 12.3 Threads and allocation
+### 13.3 Threads and allocation
 
 - The socket is read on a thread of the client's own. Frames are
   decoded there into ring buffers allocated at set-up.
@@ -504,31 +633,14 @@ subscribes again. 1.x had neither discovery nor reconnection (§15).
 - Sending from the main thread writes into a ring that the socket
   thread empties at once.
 
-### 12.4 MIDI and MPE notes
+### 13.4 MIDI
 
-Two levels are offered:
+A MIDI feed of the hub is, in a scene, a MIDI input or a MIDI output of
+the MIDI package (§12.1). The client adds nothing to the messages but
+their time. Notes, MPE and everything else about MIDI are the MIDI
+package's.
 
-- **Messages**: the UMP messages of a feed, each with its time, as they
-  came.
-- **Notes**: a decoder turns the messages into notes that begin, change
-  and end. Each has an id, a pitch, a velocity and, while it lasts, a
-  bend in semitones, a pressure and a slide.
-  - Plain MIDI: the bend and the pressure of a channel apply to every
-    note on it; polyphonic pressure applies to its note.
-  - MPE: zones are set by hand or by the MPE configuration message. In
-    a zone each member channel carries one note's bend, pressure and
-    slide (controller 74), and the master channel's apply to all. Bend
-    ranges default to 48 semitones per note and 2 for the master, and
-    follow the registered parameter that sets them.
-  - The same key pressed twice gives two notes; a note-off ends the
-    oldest. This is the rule Control Channels states for its own note
-    sources.
-
-The decoder is plain C# with no Unity type, tested with recorded
-message sequences. In the other direction an encoder gives each note a
-member channel and sends its messages.
-
-### 12.5 Musical time and state
+### 13.5 Musical time, state and commands
 
 - A **clock** component follows a time feed and gives, for the current
   frame, the beat, the bar, the position in the bar, the tempo, and the
@@ -536,8 +648,11 @@ member channel and sends its messages.
 - A **state mirror** holds the part of a state feed that the scene
   subscribed to, lets code read a value by path and be told of changes,
   and says whether it is current or stale.
+- **Commands** are sent through the mirror: set the value of a path,
+  or call an action on it. The caller may ask to be told the result.
+  The mirror itself changes only when the hub sends the change (§9.2).
 
-### 12.6 Components
+### 13.6 Components
 
 One connection component for a scene, on a root object, with the hub to
 use (by name, first found, or an address). Feed components below it
@@ -545,50 +660,69 @@ name a feed and find the connection in their parents, as the components
 of Control Channels find their channel hub. Nothing is dragged from one
 object to another.
 
-## 13. The bridge to Control Channels
+## 14. The bridge from MIDI to Control Channels
 
-**Not built.** Package `com.sonosthesia.livelink.channels`, the only
-one that depends on both `com.sonosthesia.livelink` and
-`com.sonosthesia.channels`. No channels package is changed for it, and
-it uses only the public interface of the channels core.
+**Not built.** Package `com.sonosthesia.midi.channels`, which depends
+on `com.sonosthesia.midi` and `com.sonosthesia.channels`. No channels
+package is changed for it, and it uses only the public interface of the
+channels core. It does not depend on Link: it works with any MIDI input
+or output.
 
 | Component | Does |
 | --- | --- |
-| Note source | Writes the notes of a MIDI feed to a channel: a stream begins at each note and ends with it, and its fields follow the note |
-| Note output | Reads a channel and sends each stream as a note to a MIDI feed, as plain MIDI or as MPE with a member channel per stream |
+| Note source | Decodes the notes of a MIDI input and writes them to a channel: a stream begins at each note and ends with it, and its fields follow the note |
+| Note output | Reads a channel and sends each stream as a note to a MIDI output, as plain MIDI or as MPE with a member channel per stream |
 
 The streams use a `note` schema: pitch as a MIDI note number with a
 fraction, velocity, pressure and slide from 0 to 1, bend in semitones.
-Control Channels plans this schema for its own Phase 4, which is not
-built. The bridge registers it itself, following what that section's
-backlog says of it, through the public registration call of the
-channels core. When Control Channels builds its own, the bridge's is
-removed in its favour ([Backlog](Backlog.md) §8).
+The bridge registers it through the public registration call of the
+channels core.
 
-With the two components and a hub, a touch pad of Control Channels
-plays a synth in a workstation, and a keyboard in the workstation makes
-streams in a scene.
+Control Channels plans, for its Phase 4, a package
+`com.sonosthesia.channels.midi` with this schema and with note and MPE
+sources and outputs over a local port. With the owner's decision this
+bridge is built first, by this section, on the MIDI package. The
+planner reads the decision as: this bridge takes the place of that
+package's notes, and Control Channels Phase 4 builds what remains on
+top of it (the arpeggio, the instrument mappings, the account of 1.x),
+with local ports coming through the MIDI package. That reading, and
+the bridge's name, are not confirmed ([Backlog](Backlog.md) §2, §8).
 
-## 14. Decisions and their reasons
+With the two components, a Link connection and a hub, a touch pad of
+Control Channels plays a synth in a workstation, and a keyboard in the
+workstation makes streams in a scene.
 
-### 14.1 Taken by the owner on 2026-12-17
+## 15. Decisions and their reasons
+
+### 15.1 Taken by the owner on 2026-12-17
 
 | # | Decision | Reason |
 | --- | --- | --- |
 | 1 | Workstations never talk to clients directly, only through the hub | From the brief. One place to see, switch and measure everything |
-| 2 | 1.x is not a constraint | The owner's word on 2026-12-17: some ideas were explored there, no more |
+| 2 | 1.x is not a constraint | The owner's word: some ideas were explored there, no more |
 | 3 | Non-Unity code under `Link/`: the hub in `Link/Hub`, the patches and the mock in `Link/Live` | The owner created the folders and said so |
-| 4 | Only documents for now | The owner's word on 2026-12-17. Phase 1 is a proposal until the owner starts it |
+| 4 | Only documents for now | The owner's word. Phase 1 is a proposal until the owner starts it |
 | 5 | The hub is a Rust core with a Tauri user interface | No garbage collector and threads under control on the path of a message; a rich interface in web technology; a core that runs without a window for tests. The cost is that the protocol is written once per language |
 | 6 | WebSocket first, behind a transport interface, measured | The quickest to a working, inspectable connection. On a wired or local connection its delay is small. On Wi-Fi one lost packet holds back everything behind it, so the delay is measured from the start and a UDP lane is added if the numbers call for it |
 | 7 | Phase 1 adds musical time, state feeds with a mock of Live, and MPE note decoding to the baseline. No OSC yet | The Unity side can be built against all three kinds of feed before Live is available |
 | 8 | Phase 1 includes a bridge to Control Channels | Notes as streams is the first use of the section. It is a dependency between areas, which the owner decides |
-| 9 | Unity packages are `com.sonosthesia.livelink` and `com.sonosthesia.livelink.*` | It matches the documents and the scene folder. `com.sonosthesia.link` was a 1.x package with another purpose, and "Link" alone means Ableton Link to musicians |
-| 10 | DNS-SD for discovery, and a typed address | A standard that other tools and later clients can use |
-| 11 | A binary format of the section's own, with MIDI as UMP | Compact, no allocation to decode, and MIDI 2.0 fits later (§6) |
-| 12 | `Ideas.md` moved to `Done/`; the specification is a chapter of this page | The section keeps to the structure of the other sections |
+| 9 | DNS-SD for discovery, and a typed address | A standard that other tools and later clients can use |
+| 10 | A binary format of the section's own, with MIDI as UMP | Compact, no allocation to decode, and MIDI 2.0 fits later (§6) |
+| 11 | `Ideas.md` moved to `Done/`; the specification is a chapter of this page | The section keeps to the structure of the other sections |
+| 12 | The mock is a development tool, written in whatever is easiest | The planner chose Rust for it (§10) |
+| 13 | Commands to the mock are in Phase 1 | Launching a clip and setting a parameter can be built and tried before Live is there (§9.2) |
+| 14 | Anything on the local network may connect, with no approval, for now | Accepted by the owner as the starting point (§3.6) |
+| 15 | MIDI, MPE and MIDI 2.0 are handled in Sonosthesia packages, existing ones enhanced or new ones made, and a bridge takes them to Control Channels | MIDI is not Link's alone: a local port, the synthesizer and Control Channels need the same handling. The planner's answer is a new package `com.sonosthesia.midi` and the bridge `com.sonosthesia.midi.channels` (§12, §14) |
+| 16 | Windows for now; a Mac will be tested soon | The development machine is Windows. Nothing may be chosen that prevents macOS |
+| 17 | The section is named Link, not Live Link | The owner's word, asked whether to rename the section or the `Link/` folder. The documents are in `Docs/Link`, and the planner named the Unity client `com.sonosthesia.link` and the scenes `Unity/Assets/Scenes/Link` to match. Earlier the same day the owner had chosen `com.sonosthesia.livelink` for the packages |
 
-### 14.2 Why not an existing network MIDI protocol
+Two consequences of decision 17 that the owner was told of when
+choosing the first name, and may want to weigh again
+([Backlog](Backlog.md) §2): 1.x published a package named
+`com.sonosthesia.link` with another purpose, and "Link" alone means
+Ableton Link to musicians.
+
+### 15.2 Why not an existing network MIDI protocol
 
 RTP-MIDI and Network MIDI 2.0 over UDP both carry MIDI between
 machines **[memory]**. Neither carries musical time with lookahead or
@@ -597,11 +731,11 @@ hub would still be needed for the rest. The hub speaking one of them as
 a kind of port, so that an instrument on another machine reaches it, is
 a candidate for later ([Backlog](Backlog.md) §6).
 
-## 15. What 1.x showed
+## 16. What 1.x showed
 
 From a reading of the 1.x repository on 2026-12-17
 (`../sonosthesia-unity-packages/packages`). Nothing was run. It is
-recorded as background, not as a base to build on (§14.1, decision 2).
+recorded as background, not as a base to build on (§15.1, decision 2).
 
 - The transport was a WebSocket client in Unity
   (`com.sonosthesia.pack`) that sent MessagePack envelopes: an address
@@ -617,9 +751,11 @@ recorded as background, not as a base to build on (§14.1, decision 2).
 - `com.sonosthesia.packaudio` carried the energy of three or five bands
   per track.
 - `com.sonosthesia.midi` built MPE notes with a 48 semitone bend range.
+  The 2.0 package proposed in §12 has the same name and is written
+  anew.
 - The repository holds no hub, no server and no Max for Live device.
 
-## 16. Open questions
+## 17. Open questions
 
 For the spikes of Phase 1, or for the owner
 ([Backlog](Backlog.md) §2):
@@ -629,12 +765,11 @@ For the spikes of Phase 1, or for the owner
    Nagle's algorithm off or allocates per message.
 2. Whether the hub's interface should also be reachable from a browser
    on another machine.
-3. Whether peers must be approved in the hub before they receive
-   anything. Phase 1 proposes no approval and a local network only.
-4. How commands reach a source, and how a client learns whether one was
-   carried out.
-5. How a Max for Live patch reaches the hub with the least delay: a
-   Node script over WebSocket, or Max's own UDP objects.
-6. Whether the mock should also publish the notes of its playing clips.
-7. Which platforms the hub is built for first. Phase 1 proposes
-   Windows, where it is developed, with nothing that prevents macOS.
+3. How a source declares the actions its nodes take, and what a result
+   may say (§9.2).
+4. How a Max for Live patch reaches the hub with the least delay: a
+   script over WebSocket, or Max's own UDP objects. The mock, in Rust,
+   does not answer this.
+5. Whether the mock should also publish the notes of its playing clips.
+6. How a note source of the bridge finds its MIDI input: on its own
+   object, in its parents, or by a reference.
