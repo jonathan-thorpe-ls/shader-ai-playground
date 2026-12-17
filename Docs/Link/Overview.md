@@ -26,15 +26,19 @@ always call by its full name.
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
 | [Design](Design.md) | The proposed architecture and the reasons for the decisions taken so far. All of it is **Not built** |
+| [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other. It is in `Link/Specs`, beside the code, and is an outline today |
 | [Demos](Demos.md) | The demo scenes. None exists yet |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
 | [Phase 1](Phase1-HubAndUnityClient.md) | The plan proposed for the first phase |
 | [Done](Done/) | The owner's brief. A log, not a description of the current state |
 
 Neighbouring sections:
+[MIDI](../MIDI/Overview.md) owns MIDI inside Unity: messages, MPE,
+notes, and the bridge that makes a stream of each note. The Link client
+is built on its core package and hands it the MIDI of the hub.
 [Control Channels](../ControlChannels/Overview.md) owns streams that
-come and go; a bridge package turns MIDI notes into its streams and its
-streams into notes.
+come and go; notes from the hub reach it through the MIDI section's
+bridge, and no package of Link knows it.
 [Control Signals](../ControlSignals/Overview.md) owns static signals
 and their graph; a bridge to it (musical time, analysis) is later work.
 [Sound](../Sound/Overview.md) owns synthesis inside Unity and has MIDI
@@ -103,12 +107,19 @@ like Live.
 The hub advertises itself on the local network. A scene lists the hubs
 it sees and connects to one; a typed address always works too.
 
-### 2.8 MIDI handled in one place
+### 2.8 MIDI handled elsewhere, once
 
-A Unity package of its own holds what is needed to handle MIDI
-wherever it comes from: the messages, MPE and notes, and later
-MIDI 2.0. The Link client gives it the MIDI of the hub. A bridge
-package turns its notes into the streams of Control Channels and back.
+What a scene does with MIDI (the messages, MPE, notes, and later
+MIDI 2.0) is the [MIDI](../MIDI/Overview.md) section's, whatever
+carried it. The Link client only delivers: a MIDI feed of the hub is,
+in a scene, an input or an output of that section. Its bridge then
+turns the notes into the streams of Control Channels and back.
+
+### 2.9 A protocol written down
+
+What a hub and its peers send each other is specified in a document
+beside the code, [`Link/Specs`](../../Link/Specs/Protocol.md), with
+files of bytes that every implementation is tested against.
 
 ## 3. How the parts fit
 
@@ -125,8 +136,8 @@ flowchart LR
     end
     subgraph scene["Client: Unity Editor or build"]
         C["Link client:<br/>connection, feeds,<br/>musical time, state, commands"]
-        MI["MIDI package:<br/>messages, MPE, notes"]
-        B["Bridge<br/>(optional)"]
+        MI["MIDI section:<br/>messages, MPE, notes"]
+        B["MIDI section's bridge<br/>(optional)"]
         CC["Control Channels:<br/>a note is a stream"]
         C <--> MI
         MI <--> B
@@ -139,7 +150,7 @@ flowchart LR
 
 | Phase | Builds | Needs | State |
 | --- | --- | --- | --- |
-| [1: Hub, mock and Unity client](Phase1-HubAndUnityClient.md) | The hub with MIDI ports, the wire format, discovery and its monitor; a mock of Live that takes commands; the MIDI package with MPE notes; the Unity client with musical time, state and commands; the bridge from MIDI to Control Channels; demo scenes and latency on record | No workstation | Proposed, not started |
+| [1: Hub, mock and Unity client](Phase1-HubAndUnityClient.md) | The protocol specified; the hub with MIDI ports, discovery and its monitor; a mock of Live that takes commands; the Unity client with MIDI feeds, musical time, state and commands; demo scenes and latency on record | No workstation. The core package of the [MIDI](../MIDI/Overview.md) section for its Unity client | Proposed, not started |
 | 2: Ableton Live | The Max for Live patches: the session's state, musical time with lookahead, commands carried out in Live. The mock is corrected against Live | Live and Max for Live | No plan |
 | 3: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
 | 4: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
@@ -166,13 +177,15 @@ The cut into phases after the first is the planner's and not confirmed
 
 ## 6. Scope
 
-In scope: the hub application; the wire format and its fixtures; the
-mock of Live; the Max for Live patches; the Unity client package; a
-Unity package for MIDI, MPE and later MIDI 2.0; the bridges to other
-sections; demo scenes; measurements of delay.
+In scope: the hub application; the protocol specification and its
+fixtures; the mock of Live; the Max for Live patches; the Unity client
+package; bridges from its musical time and state to other sections;
+demo scenes; measurements of delay.
 
-Out of scope: synthesis (Sound); what a scene does with a note once it
-is a stream (Control Channels) or a signal (Control Signals); offline
+Out of scope: MIDI inside Unity, from messages to notes and their
+bridge to Control Channels (MIDI); synthesis (Sound); what a scene
+does with a note once it is a stream (Control Channels) or a signal
+(Control Signals); offline
 analysis of audio files (the audio pipeline repository and XAS files);
 connections across the internet.
 
@@ -185,7 +198,8 @@ Decided on 2026-12-17 ([Design](Design.md) §15 has the reasons):
 - Performance and low delay come first everywhere.
 - MIDI and MPE first; MIDI 2.0 in a later phase.
 - 1.x is a source of ideas, not a constraint.
-- The section is named Link.
+- The section is named Link, and its Unity client
+  `com.sonosthesia.link`.
 - Code that is not Unity's lives under `Link/` at the root of the
   repository: the hub in `Link/Hub`, the Max for Live patches and the
   mock in `Link/Live`.
@@ -196,14 +210,16 @@ Decided on 2026-12-17 ([Design](Design.md) §15 has the reasons):
   interface, and the delay is measured. Another transport is added if
   the numbers call for it.
 - The wire format is the section's own binary specification. MIDI
-  travels as Universal MIDI Packet words. The specification is a
-  chapter of [Design](Design.md).
+  travels as Universal MIDI Packet words. The specification is in
+  `Link/Specs`.
 - Clients find the hub through DNS-SD, and can be given an address.
 - Anything on the local network may connect to the hub, with no
   approval, for now.
 - MIDI, MPE and MIDI 2.0 are handled in Sonosthesia packages made or
-  enhanced for that, and a bridge takes them to Control Channels.
+  enhanced for that, and a bridge takes them to Control Channels. MIDI
+  is a section of its own.
 - Phase 1 has the hub and the Unity side only, with musical time,
   state feeds exercised by a mock of Live, commands to the mock, MPE
-  note decoding, and the bridge to Control Channels. No OSC yet.
+  note decoding, and the bridge to Control Channels. No OSC yet. The
+  last two are now built by the MIDI section.
 - Documents only until the owner says otherwise.

@@ -5,7 +5,7 @@ it shows and what it needs.
 
 **No scene exists yet.** The section was started on 2026-12-17 and
 nothing is built. The scenes that [Phase 1](Phase1-HubAndUnityClient.md)
-proposes are listed in its §5.9; each is added here when it is built,
+proposes are listed in its §5.8; each is added here when it is built,
 with how it was last checked.
 
 When scenes exist they will be under `Unity/Assets/Scenes/Link`, one

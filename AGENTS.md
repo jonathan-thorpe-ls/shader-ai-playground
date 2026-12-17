@@ -15,7 +15,7 @@ Unity project.
 | --- | --- |
 | `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) |
 | `Blender/` | The Blender add-on and build script for imported models |
-| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub application, `Link/Live` for the Max for Live patches and the mock of Live. Both are empty: the section has documents only (2026-12-17) |
+| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub application, `Link/Live` for the Max for Live patches and the mock of Live, both empty, and `Link/Specs` for the specification of its protocol. The section has documents only (2026-12-17) |
 | `Docs/` | Documentation, one folder per section |
 
 Until 2026-12-15 there were two Unity projects, `ReactiveGeometry/`
@@ -184,16 +184,32 @@ brief (`Docs/Link/Done/Ideas.md`) and the owner's answers of that day;
 so**. Sonosthesia 1.x explored some of its ideas and is not a
 constraint on it. Its code that is not Unity's goes under `Link/` (the
 hub in `Link/Hub`, a Rust core with a Tauri interface; the Max for Live
-patches and the mock of Live in `Link/Live`). Its Unity packages, as
-planned and not confirmed by name, are `com.sonosthesia.midi` (MIDI,
-MPE and later MIDI 2.0, depending on nothing), `com.sonosthesia.link`
-(the client) and `com.sonosthesia.midi.channels` (the bridge from MIDI
-to Control Channels, which would hold what Control Channels planned as
-`com.sonosthesia.channels.midi`); its scenes go in
-`Unity/Assets/Scenes/Link`. The plan of its Phase 1 (the hub, the mock
-and the Unity side, with no need of Live) is proposed at the section
-root and not started; its defaults are unconfirmed
+patches and the mock of Live in `Link/Live`). **Its protocol is
+specified in `Link/Specs/Protocol.md`**, beside the code and not in
+`Docs/`, as the owner decided; `Docs/Link/Design.md` keeps the
+reasons. Its Unity client will be `com.sonosthesia.link` (the owner
+confirmed the name), built on the MIDI section's core package, with
+scenes in `Unity/Assets/Scenes/Link`. The plan of its Phase 1 (the
+hub, the mock and the Unity client, with no need of Live) is proposed
+at the section root and not started; its defaults are unconfirmed
 (`Docs/Link/Backlog.md` §2). Phases 2 to 5 have no plan.
+
+`Docs/MIDI` was started in this structure the same day, when the owner
+decided that MIDI, MPE and MIDI 2.0 are handled in packages made for
+that, bridged to Control Channels, and that MIDI is a section of its
+own. It has documents only and no `Done/` folder yet; **nothing is
+built, and nothing is to be built until the owner says so**. Its
+packages, as planned and not confirmed by name, are
+`com.sonosthesia.midi` (messages, inputs and outputs, notes with MPE;
+it depends on nothing), `com.sonosthesia.midi.channels` (the bridge,
+which would hold the `note` schema and the note sources and outputs
+that Control Channels planned for its Phase 4 as
+`com.sonosthesia.channels.midi`; that section's documents still
+describe the earlier plan) and `com.sonosthesia.midi.rtmidi` (local
+ports); its scenes go in `Unity/Assets/Scenes/MIDI`. The plan of its
+Phase 1 is proposed at the section root and not started; its defaults
+are unconfirmed (`Docs/MIDI/Backlog.md` §2). Link's Unity client waits
+for the core package of that phase.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and
