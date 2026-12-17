@@ -1,0 +1,18 @@
+{
+    "name": "Sonosthesia.Midi.RtMidi",
+    "rootNamespace": "Sonosthesia.Midi.Ports",
+    "references": [
+        "Sonosthesia.Midi",
+        "Sonosthesia.Midi.Unity",
+        "RtMidi.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

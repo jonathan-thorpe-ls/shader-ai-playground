@@ -42,7 +42,7 @@ decisions the owner did take on 2026-12-17 are in
 | What | Where | Note |
 | --- | --- | --- |
 | The twenty-one defaults of Phase 1 | [P1](Phase1-HubAndUnityClient.md) §2.2 | Among them: the word "feed" (D1); one specification document with its fixtures beside it (D2); one Cargo workspace at `Link/` (D3); the mock in Rust (D5); the two commands and how their effect is seen (D12); what the client takes from the MIDI section (D16) |
-| The order of this phase and the MIDI section's | [P1](Phase1-HubAndUnityClient.md) §1, D17 | The Unity client waits for the core package of [MIDI Phase 1](../MIDI/Phase1-NotesAndChannelsBridge.md). The Rust work does not. Say which starts first |
+| The order of this phase and the MIDI section's | [P1](Phase1-HubAndUnityClient.md) §1, D17 | The Unity client waits for the core package of [MIDI Phase 1](../MIDI/Done/Phase1-NotesAndChannelsBridge.md). The Rust work does not. Say which starts first |
 | How `Link/Specs` is laid out | [Protocol](../../Link/Specs/Protocol.md) | The owner said the protocol goes in `Link/Specs`. One file `Protocol.md` and a `Fixtures` folder are the planner's |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner fixed what Phase 1 holds. Phases 2 to 5 and their order are the planner's |
 | "Hub" has two meanings in the repository | [Design](Design.md) §1 | The application here, and the component of Control Channels that declares channels. The documents say "channel hub" for the second where both appear |
@@ -121,7 +121,7 @@ section's to change.
 
 - **MIDI.** The Link client is built on `com.sonosthesia.midi` and
   needs from it the message type and the input and output interfaces
-  ([MIDI Phase 1](../MIDI/Phase1-NotesAndChannelsBridge.md) M2), and
+  ([MIDI Phase 1](../MIDI/Done/Phase1-NotesAndChannelsBridge.md) M2), and
   for its scenes the notes and the bridge (M4, M5). What this section
   asks of those interfaces: a time on a clock the input states, so
   that hub time passes through; a way to say an input was interrupted,

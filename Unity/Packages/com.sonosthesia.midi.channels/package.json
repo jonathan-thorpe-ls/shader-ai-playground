@@ -1,0 +1,11 @@
+{
+  "name": "com.sonosthesia.midi.channels",
+  "displayName": "Sonosthesia MIDI Channels",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "The bridge between MIDI and Control Channels: the 'note' schema, a note source that makes a stream of each note of a MIDI input, and a note output that plays each stream of a channel as a note, plain or MPE. The only package that knows both com.sonosthesia.midi and com.sonosthesia.channels, neither of which depends on the other.",
+  "dependencies": {
+    "com.sonosthesia.midi": "2.0.0",
+    "com.sonosthesia.channels": "2.0.0"
+  }
+}

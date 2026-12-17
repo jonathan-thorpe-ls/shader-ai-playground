@@ -1,0 +1,26 @@
+{
+    "name": "Sonosthesia.Midi.RtMidi.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.Midi.Ports.Tests",
+    "references": [
+        "Sonosthesia.Midi",
+        "Sonosthesia.Midi.Unity",
+        "Sonosthesia.Midi.RtMidi",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

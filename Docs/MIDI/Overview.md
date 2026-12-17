@@ -4,24 +4,24 @@ MIDI handles MIDI inside Unity wherever it comes from: the messages,
 MPE, notes that begin, change and end, and later MIDI 2.0. A bridge
 turns its notes into the streams of Control Channels and back.
 
-**Nothing is built.** The section was started on 2026-12-17, when the
-owner decided that MIDI, MPE and MIDI 2.0 are handled in packages made
-for that, and then that MIDI is a section of its own. These documents
-are stubs written from those decisions and from what the
-[Link](../Link/Overview.md) section had planned for MIDI the same day.
-[Phase 1](Phase1-NotesAndChannelsBridge.md) is proposed and not
-started. The owner asked for documents only for now.
+The section was started on 2026-12-17, when the owner decided that
+MIDI, MPE and MIDI 2.0 are handled in packages made for that, and then
+that MIDI is a section of its own. **Phase 1 was built and finished the
+same day**, at the owner's request: the core package, the bridge to
+Control Channels, local ports and five scenes. Its plan and log are in
+[Done/Phase1-NotesAndChannelsBridge.md](Done/Phase1-NotesAndChannelsBridge.md).
+No phase is in progress. The defaults Phase 1 was built on are not yet
+confirmed ([Backlog](Backlog.md) §2).
 
 | Document | Read it for |
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
-| [Design](Design.md) | The proposed packages and the reasons for the decisions taken so far. All of it is **Not built** |
-| [Demos](Demos.md) | The demo scenes. None exists yet |
-| [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
-| [Phase 1](Phase1-NotesAndChannelsBridge.md) | The plan proposed for the first phase |
+| [Design](Design.md) | The packages as built, their measurements, and the reasons for the decisions |
+| [Demos](Demos.md) | The five demo scenes: how to build and run them, what each shows |
+| [Backlog](Backlog.md) | Candidate work, the owner's checks, and what the owner has still to confirm |
+| [Done/](Done/) | The plan and log of Phase 1 |
 
-There is no `Done/` folder yet: no phase is finished and the section
-has no brief of its own.
+The section has no brief of its own.
 
 Neighbouring sections:
 [Link](../Link/Overview.md) brings MIDI from a workstation over the
@@ -31,7 +31,8 @@ or an output of this section.
 section's bridge makes a stream of each note. That section had planned
 the same for its own Phase 4.
 [Sound](../Sound/Overview.md) has MIDI input of its own for the
-synthesizer, from a local port; it is not changed by this section.
+synthesizer, from local ports; it is not changed by this section, and
+on Windows the two cannot open the same port at once.
 
 ## 1. Purpose
 
@@ -110,12 +111,13 @@ flowchart LR
 
 | Phase | Builds | State |
 | --- | --- | --- |
-| [1: Notes, and the bridge to Control Channels](Phase1-NotesAndChannelsBridge.md) | The MIDI package (messages, inputs and outputs, notes with MPE); the bridge to Control Channels; local ports; demo scenes | Proposed, not started |
+| [1: Notes, and the bridge to Control Channels](Done/Phase1-NotesAndChannelsBridge.md) | The MIDI package (messages, inputs and outputs, notes with MPE); the bridge to Control Channels; local ports; five demo scenes | Finished on 2026-12-17. A keyboard and a synth on real ports are still the owner's to try ([Backlog](Backlog.md) §1) |
 | 2: MIDI 2.0 | MIDI 2.0 messages read and written, per-note expression at full resolution, with the Link hub carrying them | No plan |
 
-Link's first phase needs the messages and the two interfaces of this
-section's Phase 1 before its Unity client can be built
-([Phase 1](Phase1-NotesAndChannelsBridge.md) §1).
+Link's first phase needed the messages and the two interfaces of this
+section's Phase 1 before its Unity client could be built; they exist
+now, with a note for the agent who builds that client
+([Phase 1](Done/Phase1-NotesAndChannelsBridge.md) §9.3).
 
 The cut into phases is the planner's and not confirmed
 ([Backlog](Backlog.md) §2).
@@ -146,11 +148,12 @@ synthesizer's own MIDI input (Sound); musical time and tempo sync
 
 ## 7. Rules the owner has set
 
-Decided on 2026-12-17 ([Design](Design.md) §9 has the reasons):
+Decided on 2026-12-17 ([Design](Design.md) §10.1 has the reasons):
 
 - MIDI, MPE and MIDI 2.0 are handled in Sonosthesia packages made or
   enhanced for that, not inside the Link client.
 - A bridge takes them to Control Channels.
 - MIDI is a section of its own in `Docs/`.
 - MIDI and MPE first; MIDI 2.0 in a later phase.
-- Documents only until the owner says otherwise.
+- Phase 1 was built when the owner asked for it. A later phase starts
+  when the owner says so.

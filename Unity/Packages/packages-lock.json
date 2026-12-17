@@ -59,6 +59,30 @@
         "com.unity.modules.physics": "1.0.0"
       }
     },
+    "com.sonosthesia.midi": {
+      "version": "file:com.sonosthesia.midi",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
+    "com.sonosthesia.midi.channels": {
+      "version": "file:com.sonosthesia.midi.channels",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.midi": "2.0.0",
+        "com.sonosthesia.channels": "2.0.0"
+      }
+    },
+    "com.sonosthesia.midi.rtmidi": {
+      "version": "file:com.sonosthesia.midi.rtmidi",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.midi": "2.0.0",
+        "jp.keijiro.rtmidi": "2.2.0"
+      }
+    },
     "com.sonosthesia.modelimporter": {
       "version": "file:com.sonosthesia.modelimporter",
       "depth": 0,

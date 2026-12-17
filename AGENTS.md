@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub application, `Link/Live` for the Max for Live patches and the mock of Live, both empty, and `Link/Specs` for the specification of its protocol. The section has documents only (2026-12-17) |
 | `Docs/` | Documentation, one folder per section |
@@ -49,7 +49,7 @@ the sound scenes `Assets/Scenes/<name>.unity` as
   decision for the owner, recorded in the plan that adds it.
 - **Scenes by section.** Each section's demo scenes are under
   `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
-  (`ControlChannels`, `ControlSignals`, `ModelImporter`,
+  (`ControlChannels`, `ControlSignals`, `MIDI`, `ModelImporter`,
   `ReactiveGeometry`, `Sound`), in
   subfolders as the section needs (for example one per phase). The
   owner set this on 2026-12-15. Builders and tests name a section's
@@ -197,19 +197,20 @@ at the section root and not started; its defaults are unconfirmed
 `Docs/MIDI` was started in this structure the same day, when the owner
 decided that MIDI, MPE and MIDI 2.0 are handled in packages made for
 that, bridged to Control Channels, and that MIDI is a section of its
-own. It has documents only and no `Done/` folder yet; **nothing is
-built, and nothing is to be built until the owner says so**. Its
-packages, as planned and not confirmed by name, are
-`com.sonosthesia.midi` (messages, inputs and outputs, notes with MPE;
-it depends on nothing), `com.sonosthesia.midi.channels` (the bridge,
-which would hold the `note` schema and the note sources and outputs
-that Control Channels planned for its Phase 4 as
+own. Its Phase 1 was built and finished the same day, at the owner's
+request; its plan and log are in
+`Docs/MIDI/Done/Phase1-NotesAndChannelsBridge.md`. It built
+`com.sonosthesia.midi` (messages as UMP words, inputs and outputs,
+notes with MPE; it depends on nothing), `com.sonosthesia.midi.channels`
+(the bridge: the `note` schema, the note source and the note output
+that Control Channels had planned for its Phase 4 as
 `com.sonosthesia.channels.midi`; that section's documents still
 describe the earlier plan) and `com.sonosthesia.midi.rtmidi` (local
-ports); its scenes go in `Unity/Assets/Scenes/MIDI`. The plan of its
-Phase 1 is proposed at the section root and not started; its defaults
-are unconfirmed (`Docs/MIDI/Backlog.md` §2). Link's Unity client waits
-for the core package of that phase.
+ports over RtMidi), with five scenes in `Unity/Assets/Scenes/MIDI`. No
+channels or sound package was changed for it. The package names and
+the plan's defaults are unconfirmed (`Docs/MIDI/Backlog.md` §2). No
+phase is in progress; Phase 2 (MIDI 2.0) has no plan. Link's Unity
+client can now be built on the core package.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and

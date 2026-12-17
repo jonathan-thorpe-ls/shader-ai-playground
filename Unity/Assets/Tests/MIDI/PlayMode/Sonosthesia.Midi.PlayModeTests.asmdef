@@ -1,0 +1,26 @@
+{
+    "name": "Sonosthesia.Midi.PlayModeTests",
+    "rootNamespace": "Sonosthesia.Midi.PlayModeTests",
+    "references": [
+        "Sonosthesia.Midi",
+        "Sonosthesia.Midi.Unity",
+        "Sonosthesia.Midi.Channels",
+        "Sonosthesia.Midi.RtMidi",
+        "Sonosthesia.Midi.Demos",
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}

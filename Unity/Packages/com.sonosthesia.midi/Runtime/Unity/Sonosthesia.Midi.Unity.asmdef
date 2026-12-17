@@ -1,0 +1,16 @@
+{
+    "name": "Sonosthesia.Midi.Unity",
+    "rootNamespace": "Sonosthesia.Midi",
+    "references": [
+        "Sonosthesia.Midi"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

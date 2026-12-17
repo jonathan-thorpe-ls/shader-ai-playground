@@ -1,0 +1,11 @@
+{
+  "name": "com.sonosthesia.midi.rtmidi",
+  "displayName": "Sonosthesia MIDI Ports",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "Local MIDI ports for com.sonosthesia.midi, through RtMidi: an input component that reads a port on RtMidi's thread and gives its messages to the frame, and an output component that sends to a port. Ports are reached through a library layer that tests replace with a scripted one.",
+  "dependencies": {
+    "com.sonosthesia.midi": "2.0.0",
+    "jp.keijiro.rtmidi": "2.2.0"
+  }
+}

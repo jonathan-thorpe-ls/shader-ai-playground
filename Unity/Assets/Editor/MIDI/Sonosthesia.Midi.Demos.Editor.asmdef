@@ -1,0 +1,25 @@
+{
+    "name": "Sonosthesia.Midi.Demos.Editor",
+    "rootNamespace": "Sonosthesia.Midi.Demos.Editor",
+    "references": [
+        "Sonosthesia.Midi",
+        "Sonosthesia.Midi.Unity",
+        "Sonosthesia.Midi.Channels",
+        "Sonosthesia.Midi.RtMidi",
+        "Sonosthesia.Midi.Demos",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.Interaction.Pointer"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -25,7 +25,7 @@ implementation. Read these first:
   [Unity/AGENTS.md](../../Unity/AGENTS.md): the rules of the
   repository and of the Unity project, and how tests are run.
 - [MIDI Design](../MIDI/Design.md) and
-  [MIDI Phase 1](../MIDI/Phase1-NotesAndChannelsBridge.md): the section
+  [MIDI Phase 1](../MIDI/Done/Phase1-NotesAndChannelsBridge.md): the section
   whose core package the Unity client is built on.
 
 ## Contents
@@ -60,7 +60,7 @@ built on `com.sonosthesia.midi`:
 
 | This phase's | Needs | Which is |
 | --- | --- | --- |
-| M4, the Unity client | The message type and the input and output interfaces | [MIDI Phase 1](../MIDI/Phase1-NotesAndChannelsBridge.md) M2 |
+| M4, the Unity client | The message type and the input and output interfaces | [MIDI Phase 1](../MIDI/Done/Phase1-NotesAndChannelsBridge.md) M2 |
 | M9 and the scenes that show notes | Notes with MPE, and the bridge to Control Channels | MIDI Phase 1 M4 and M5 |
 
 Stage A, M3 and stage C are Rust and need nothing from it.

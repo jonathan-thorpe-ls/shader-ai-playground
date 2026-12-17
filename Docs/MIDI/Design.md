@@ -1,19 +1,14 @@
 # MIDI - Design
 
-The packages proposed for MIDI, and the reasons for the decisions taken
-so far.
+The packages of MIDI as they are built, and the reasons for the
+decisions taken.
 
-**Not built: everything on this page is a proposal.** The section was
-started on 2026-12-17 and has no code. The owner's decisions of that
-day are in §9.1; the rest is the planner's and is listed for
-confirmation in [Backlog](Backlog.md) §2 and
-[Phase 1](Phase1-NotesAndChannelsBridge.md) §2.2. As each milestone of
-a phase is built, its part of this page is corrected against the code
-and its **Not built** mark removed.
-
-Facts marked **[memory]** were written from the planner's memory and
-not checked against a source. The first milestone of Phase 1 checks
-them.
+Phase 1 built everything on this page on 2026-12-17, except where a
+part is marked **Not built** (MIDI 2.0, §9). Its plan and log are in
+[Done/Phase1-NotesAndChannelsBridge.md](Done/Phase1-NotesAndChannelsBridge.md).
+The owner's decisions are in §10.1. The rest are the planner's
+defaults (D1 to D13 of that plan), built as written and not yet
+confirmed ([Backlog](Backlog.md) §2).
 
 ## Contents
 
@@ -24,269 +19,493 @@ them.
 5. [Notes](#5-notes)
 6. [The bridge to Control Channels](#6-the-bridge-to-control-channels)
 7. [Local ports](#7-local-ports)
-8. [MIDI 2.0](#8-midi-20)
-9. [Decisions and their reasons](#9-decisions-and-their-reasons)
-10. [What exists elsewhere](#10-what-exists-elsewhere)
-11. [Open questions](#11-open-questions)
+8. [Measurements](#8-measurements)
+9. [MIDI 2.0](#9-midi-20)
+10. [Decisions and their reasons](#10-decisions-and-their-reasons)
+11. [What exists elsewhere](#11-what-exists-elsewhere)
+12. [Open questions](#12-open-questions)
 
 ## 1. Vocabulary
 
 | Word | Meaning here |
 | --- | --- |
 | **Message** | One MIDI message, held as Universal MIDI Packet (UMP) words |
-| **Timed message** | A message with the time it was captured or is meant for |
+| **Timed message** | A message with the time it was captured or is meant for, in microseconds on its input's or output's clock |
 | **Input** | Something that gives timed messages |
 | **Output** | Something that takes timed messages |
-| **Note** | What lasts from a note-on to its note-off: a pitch, a velocity, and a bend, a pressure and a slide that change while it lasts |
+| **Note** | What lasts from a note-on to its note-off: a key, a velocity, and a bend, a pressure and a slide that change while it lasts, then a release velocity |
 | **Zone** | In MPE, a master channel and the member channels it governs |
-| **Channel** | Always a MIDI channel (1 to 16) on this page. A channel of Control Channels is called a "control channel" where both appear |
+| **Channel** | Always a MIDI channel on this page, 1 to 16 in text and 0 to 15 in code. A channel of Control Channels is called a "control channel" where both appear |
 
 ## 2. The packages
 
 ```mermaid
 flowchart TB
-    MI["com.sonosthesia.midi<br/>messages, inputs and outputs, notes"]
-    MC["com.sonosthesia.midi.channels<br/>bridge: notes as streams"]
-    MR["com.sonosthesia.midi.rtmidi<br/>local ports"]
+    subgraph MI["com.sonosthesia.midi"]
+        CORE["Sonosthesia.Midi<br/>messages, bytes, interfaces, notes<br/>(no Unity type)"]
+        UNI["Sonosthesia.Midi.Unity<br/>input and output components"]
+        UNI --> CORE
+    end
+    MC["com.sonosthesia.midi.channels<br/>Sonosthesia.Midi.Channels<br/>note schema, source, output"]
+    MR["com.sonosthesia.midi.rtmidi<br/>Sonosthesia.Midi.RtMidi<br/>local ports"]
     CH["com.sonosthesia.channels"]
     RT["jp.keijiro.rtmidi"]
-    LK["com.sonosthesia.link<br/>(Link section)"]
+    LK["com.sonosthesia.link<br/>(Link section, not built)"]
     MC --> MI
     MC --> CH
     MR --> MI
     MR --> RT
-    LK --> MI
+    LK -.-> MI
 ```
 
-| Package | Holds | Depends on |
-| --- | --- | --- |
-| `com.sonosthesia.midi` | Messages, conversion from and to bytes, the input and output interfaces, the note decoder and encoder | Nothing |
-| `com.sonosthesia.midi.channels` | The `note` schema, the note source and the note output | `com.sonosthesia.midi`, `com.sonosthesia.channels` |
-| `com.sonosthesia.midi.rtmidi` | Local MIDI ports as inputs and outputs | `com.sonosthesia.midi`, `jp.keijiro.rtmidi` |
+| Package | Assemblies | Holds | Depends on |
+| --- | --- | --- | --- |
+| `com.sonosthesia.midi` | `Sonosthesia.Midi` (`Runtime/Core`, no engine references), `Sonosthesia.Midi.Unity` (`Runtime/Unity`) | Messages and bytes, the input and output interfaces, scripted inputs and recording outputs, the note decoder and encoder, patterns; the input and output components | Nothing |
+| `com.sonosthesia.midi.channels` | `Sonosthesia.Midi.Channels`, its Editor assembly | The `note` schema, the note source, the note output | `com.sonosthesia.midi`, `com.sonosthesia.channels` |
+| `com.sonosthesia.midi.rtmidi` | `Sonosthesia.Midi.RtMidi` | Local ports as an input and an output component, over a library layer | `com.sonosthesia.midi`, `jp.keijiro.rtmidi` |
 
-- The core package is a leaf. Any section may use it without meeting
-  another.
+- The core package is a leaf. Its first assembly refers to no Unity
+  assembly at all, so the decoder and the encoder run anywhere.
 - The bridge is the only package that knows both MIDI and Control
-  Channels, as `com.sonosthesia.channels.signals` and
-  `com.sonosthesia.procgeo.signals` are for their two sides. It does
-  not know Link or ports: it works with any input and output.
-- Nothing here knows Link. The Link client depends on the core package
-  and gives the hub's MIDI feeds as inputs and outputs.
+  Channels. It knows no port and no Link: it works with any input and
+  output.
+- Nothing here knows Link. The Link client will depend on the core
+  package and give the hub's feeds as inputs and outputs (§4.4).
+- `MidiDependencyTests` (in the core's tests) fail if a package lists
+  another dependency, if the core's assembly gains a reference, or if
+  a compiled MIDI assembly refers to a Sonosthesia assembly it may not.
+- The bridge's assembly is named `Sonosthesia.Midi.Channels`, not
+  `Sonosthesia.Channels.Midi`: Control Channels' own dependency test
+  checks every assembly whose name starts with `Sonosthesia.Channels`
+  and would count it as one of its own.
 
-Scenes are in `Unity/Assets/Scenes/MIDI`.
+Scenes are in `Unity/Assets/Scenes/MIDI` ([Demos](Demos.md)).
 
 ## 3. Messages
 
-A message is held as UMP words, in memory as on the Link hub's wire
-([the Link protocol](../../Link/Specs/Protocol.md) §9).
+A message is a `readonly struct MidiMessage` of two `uint` words, 8
+bytes, in memory as on the Link hub's wire
+([the Link protocol](../../Link/Specs/Protocol.md) §9). A
+`TimedMidiMessage` adds a `long` time in microseconds.
 
-| UMP message type | Words | Carries | Phase |
+| UMP message type | Words | Carries | State |
 | --- | --- | --- | --- |
-| 1 | 1 | System common and real time: clock, start, stop, continue, song position | 1 |
-| 2 | 1 | MIDI 1.0 channel voice: notes, controllers, pitch bend, pressure, program change | 1 |
-| 3 | 2 | System exclusive in 7-bit data | 1, read and passed on |
-| 4 | 2 | MIDI 2.0 channel voice | 2 |
+| 1 | 1 | System common and real time: clock, start, stop, continue, song position | Built |
+| 2 | 1 | MIDI 1.0 channel voice: notes, controllers, pitch bend, pressure, program change | Built |
+| 3 | 2 | System exclusive in 7-bit data, up to 6 bytes a packet | Built: read, written and passed on; nothing interprets it |
+| 4 | 2 | MIDI 2.0 channel voice | Recognised as a kind; **Not built** (§9) |
 
-- One value type holds a message of any length the section handles.
-  Reading a field of a message costs a shift and a mask, and nothing
-  is allocated.
-- The package converts between a MIDI 1.0 byte stream and messages,
-  with running status understood on the way in and never written on
-  the way out. Local ports need this; the Link hub does it itself.
+- Every field is a shift and a mask: status, channel, key, velocity,
+  controller, value, 14-bit bend, group. `Kind` names what a message
+  is; `IsNoteStart` treats a note-on of velocity 0 as an end.
+  Factories build each kind. Nothing allocates, and the type boxes
+  nowhere on the message path (spike S3, §10.3).
+- `MidiBytes.Write` writes a message as MIDI 1.0 bytes, never with
+  running status. `MidiByteParser` reads a byte stream: running
+  status, real-time bytes between the bytes of another message, system
+  exclusive cut into packets of six, a status byte inside system
+  exclusive ending it, and system common clearing running status. What
+  it cannot read it counts (`Dropped`).
 
-Why UMP in memory, and not a set of types per message as 1.x had: one
-type passes through buffers and interfaces with no boxing and no
-switch on a class; MIDI 2.0 arrives later as more message types of the
-same value; and what the Link client receives is already in this form,
-so nothing is converted between the socket and the scene.
+Why UMP in memory, and not a type per message as 1.x had: one type
+passes through buffers and interfaces with no boxing and no switch on
+a class; MIDI 2.0 comes later as more message types of the same value;
+and what the Link client receives is already in this form.
 
 ## 4. Inputs and outputs
 
-Two interfaces, and nothing else, stand between a way of carrying MIDI
-and everything that uses it.
+### 4.1 The interfaces
 
-- **An input** gives the timed messages that arrived since it was last
-  read, in order. It is read once per frame. It also says when it was
-  interrupted (a connection lost, a port unplugged), so that whatever
-  decodes notes from it ends them.
-- **An output** takes timed messages. It can be asked to silence
-  everything it has sounding.
-- **Time.** A timed message carries microseconds on a clock that its
-  input states, with what that clock reads now. A decoder can then
-  tell how old a message is, whatever carried it.
-- **A second way to read**, for a consumer that cannot wait for a
-  frame (a synthesizer): an input may offer its messages on the thread
-  that receives them. Phase 1 defines the interface; nothing in this
-  section uses it.
-- **For tests**: a scripted input that plays a recorded sequence at
-  stated times, and an output that records what it was given.
+```mermaid
+classDiagram
+    class IMidiClock {
+        long Now
+    }
+    class IMidiInput {
+        string Name
+        IMidiClock Clock
+        int Read(Span~TimedMidiMessage~)
+        long Interruptions
+    }
+    class IMidiOutput {
+        string Name
+        IMidiClock Clock
+        Send(in TimedMidiMessage)
+        Silence()
+    }
+    class IMidiThreadInput {
+        AddReceiver(IMidiReceiver)
+        RemoveReceiver(IMidiReceiver)
+    }
+    class IMidiReceiver {
+        Receive(in TimedMidiMessage)
+    }
+    IMidiInput --> IMidiClock
+    IMidiOutput --> IMidiClock
+    IMidiThreadInput --> IMidiReceiver
+```
 
-How a component finds its input or output in a scene (on its own
-object, in its parents, by a reference) is set at the first milestone
-of Phase 1, in the way the components of Control Channels find their
-channel hub.
+- **An input** moves the messages that arrived since the last read
+  into a span, oldest first. Fewer than the span holds means there are
+  no more now. `Interruptions` rises each time it was interrupted (a
+  port gone, a pattern restarted). A decoder that sees it change ends
+  its notes.
+- **An output** takes timed messages: a time at or before its clock's
+  `Now` means now, and an output that cannot schedule sends at once.
+  `Silence` ends every note it has sounding; `MidiSoundingNotes` (a
+  bit set by group, channel and key) keeps the count for the outputs
+  that need it.
+- **Time.** Microseconds on the clock the input or output states.
+  `StopwatchMidiClock` reads the system's high-resolution timer;
+  `ManualMidiClock` is set by tests.
+- **The second way to read.** `IMidiThreadInput` gives each message to
+  receivers on the thread that receives it, for a consumer that cannot
+  wait for a frame. The port input offers it; nothing in this section
+  uses it.
+- **For tests.** `ScriptedMidiInput` plays messages added at stated
+  times against its clock (`AddBytes` parses bytes) and can be
+  interrupted. `RecordingMidiOutput` keeps what it was given, counts
+  by kind and silences.
+
+### 4.2 Components in a scene
+
+A component that reads MIDI holds a `MidiInputComponent`; one that
+writes holds a `MidiOutputComponent`. **A component finds its input or
+output by its reference, or else on its own object or above it**
+(`Find`), as the components of Control Channels find their hub. This
+answers open question 1 of the first design.
+
+`MidiInputComponent` gathers its source's messages **once per frame**,
+at the first read of the frame, into a buffer that every reader of the
+frame shares (`Messages`, `Interruptions`). So several components can
+read one input, and none takes the others' messages. The buffer
+starts at 1,024 messages and doubles, each time counted, up to 65,536;
+beyond that a frame's messages are dropped and counted. In Edit Mode a
+frame is a counter that tests move on
+(`MidiInputComponent.AdvanceEditFrame`). One consequence: every
+reader of a frame sees the same messages, and a component that does
+not read in a frame misses that frame's messages.
+
+| Component | Does |
+| --- | --- |
+| `MidiInputHost` | Gives an `IMidiInput` set in code: how the Link client, or a script, puts an input in a scene |
+| `MidiPatternInput` | Plays a list of timed byte messages in a loop, at their exact times, against a stopwatch or a clock a test gives. Each start counts as an interruption. Its steps are serialised, so a scene keeps its pattern |
+| `MidiInputSwitch` | Takes the first of its inputs that is available. A change of input counts as an interruption. The demo scenes put a port first and their pattern second, so the pattern plays until a port is open |
+| `MidiOutputHost` | Sends to an `IMidiOutput` set in code |
+| `MidiOutputMonitor` | Keeps the last 64 messages sent, counts by kind and the notes sounding, and passes everything on to a next output |
+| `MidiPortInput`, `MidiPortOutput` | Local ports (§7) |
+
+### 4.3 Patterns
+
+`MidiPattern` builds the steps of a pattern in code: notes, bends,
+pressures and slides, ramps of each, the MPE configuration and an MPE
+note with its glide, swell and slide. The demo scenes and the tests
+use it.
+
+### 4.4 For the Link client
+
+The Link client gives each feed of the hub as an `IMidiInput` (and an
+`IMidiOutput`) on the hub's clock and puts it in a scene with
+`MidiInputHost` (`MidiOutputHost`). Everything downstream, notes and
+the bridge included, then works unchanged. The hand-over note of M2 in
+the [plan's log](Done/Phase1-NotesAndChannelsBridge.md) says more.
 
 ## 5. Notes
 
 ### 5.1 The model
 
-A note has an id, a pitch, a velocity and, while it lasts, a bend in
-semitones, a pressure and a slide, then a release velocity.
+A `MidiNote` has an id, a channel, a key, a velocity, a bend in
+semitones, a pressure and a slide, a release velocity, its begin time
+and the time of its last change, and its role in MPE. Its `Pitch` is
+the key plus the bend. Values are floats from 0 to 1, more resolution
+than MIDI 1.0 gives.
 
-- **The same key pressed twice gives two notes**; a note-off ends the
-  oldest. This is the rule Control Channels wrote for its own note
-  sources.
-- A note belongs to one decoder. Ids are not reused while a consumer
-  may still hold one.
+- **The same key pressed twice gives two notes**, and a note-off ends
+  the oldest of its channel and key. A note-off that matches nothing
+  is counted (`UnmatchedEnds`).
+- **Ids are never reused** by a decoder.
+- A note takes its channel's bend, pressure and slide at its note-on,
+  so the expression sent just before it applies (as MPE senders do).
+- A consumer implements `IMidiNoteListener`: `OnNoteBegin`,
+  `OnNoteChange` (with what changed: bend, pressure, slide), `OnNoteEnd`
+  (with why: released, all notes off, interrupted, reconfigured,
+  reset), and `OnControl` for every controller message.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Sounding: note-on (velocity above 0)
+    Sounding --> Sounding: bend, pressure, slide
+    Sounding --> [*]: note-off, or note-on of velocity 0 (Released)
+    Sounding --> [*]: All Notes Off or All Sound Off (AllNotesOff)
+    Sounding --> [*]: the input interrupted (Interrupted)
+    Sounding --> [*]: MPE zones changed under it (Reconfigured)
+```
 
 ### 5.2 Decoding
 
+`MidiNoteDecoder` is plain C# with no Unity type. It takes timed
+messages one at a time and tells a listener. It allocates nothing per
+message, and holds at most `maximumNotes` (256) notes, counting the
+rest.
+
 | Mode | Bend | Pressure | Slide |
 | --- | --- | --- | --- |
-| Plain MIDI | The channel's, for every note on it | The channel's, and polyphonic pressure for its note | Controller 74 of the channel, for every note on it |
-| MPE | The member channel's for its note, plus the master channel's for all | The member channel's | Controller 74 of the member channel |
+| Plain MIDI | The channel's, for every note on it, over the channel's range (2 semitones by default) | The channel's, and polyphonic pressure for its key | Controller 74 of the channel |
+| MPE | The member channel's over its range (48), plus the master channel's over its range (2) for every note of the zone | The member channel's | Controller 74 of the member channel |
 
-- **Zones** are set by hand or by the MPE configuration message. The
-  default is one lower zone with fifteen member channels.
-- **Bend ranges** default to 48 semitones on member channels and 2 on
-  the master, and follow the registered parameter that sets them.
-- Sustain and the other controllers are passed to the consumer as
-  controllers; the decoder does not hold notes for a pedal. Whether it
-  should is an open question (§11).
-
-The decoder is plain C# with no Unity type, tested with recorded
-sequences, and allocates nothing per message.
+- **Zones.** One lower zone of fifteen members by default. When
+  `followConfiguration` is on, the MPE configuration message
+  (registered parameter 6 on channel 1 or 16) sets the zones; a note
+  whose channel changes role ends as reconfigured, and the bend ranges
+  return to their defaults. Notes on a master channel are played too;
+  the master's pressure and slide apply to them only.
+- **Bend ranges** follow registered parameter 0 (data entry, with
+  cents). In MPE a range set on a member sets every member of the
+  zone. A non-registered parameter in progress keeps data entry from
+  changing a range.
+- **All Notes Off and All Sound Off** end the notes of the channel, of
+  the whole zone when sent on a master. **Reset All Controllers** sets
+  bend and pressure back.
+- **The sustain pedal** is passed on as a controller like any other.
+  The decoder does not hold notes for it (D7).
+- **Groups.** The decoder ignores the UMP group: the messages of every
+  group are read as one.
+- `Interrupt` ends every note as interrupted and forgets the
+  channels' state; `EndAll` ends them with a reason given.
 
 ### 5.3 Encoding
 
-The encoder takes notes that begin, change and end, and writes
-messages.
+`MidiNoteEncoder` takes notes that begin, change and end, as
+`MidiNoteValues` (a pitch with a fraction, a velocity, a bend, a
+pressure, a slide), and writes messages to an output.
 
-- In MPE it gives each note a member channel: a free one first, then
-  the one whose note ended longest ago. With more notes than member
-  channels, notes share a channel and their expression with it; the
-  count is reported.
-- It sends a change only when the value changed by a step of the
-  message's resolution.
-- Told to stop, it ends every note it started.
+- **Key and bend.** The key is the pitch at the begin, rounded. What
+  is left of the pitch, plus the bend, is sent as pitch bend. A pitch
+  that moves while the note lasts (a finger gliding on a pad) keeps
+  its key and bends.
+- **MPE channels.** Each note gets a member channel: the one with the
+  fewest notes, then the one whose last note ended longest ago. With
+  more notes than members, notes share a channel and its expression,
+  and the encoder counts it (`Shared`).
+- **Only changes are sent**: a bend, a pressure or a slide is sent
+  when its value at the message's resolution changed. In MPE the order
+  before a note-on is bend, slide (controller 74), pressure, then the
+  note-on. In plain mode pressure is polyphonic and sent after the
+  note-on.
+- **Configuration.** Before its first note, the encoder sends the MPE
+  configuration message on the master channel, and the bend range on
+  the members when it is not 48 (in plain mode, when it is not 2).
+- `End` sends the note-off with a release velocity; `EndAll` ends
+  every note it started; a full encoder returns no handle and counts
+  the note.
 
 ## 6. The bridge to Control Channels
 
-**Not built.** Package `com.sonosthesia.midi.channels`. No channels
-package is changed for it, and it uses only the public interface of the
-channels core.
+Package `com.sonosthesia.midi.channels`. **No channels package was
+changed for it**, and it uses only the public interface of the
+channels core (spike S1, §10.3).
+
+### 6.1 The `note` schema
+
+Registered by the bridge with `ChannelSchemas.Register`.
+
+| Field | Kind | Value |
+| --- | --- | --- |
+| `pitch` | changing | A note number with a fraction. From MIDI it is the key; a stream from a pad may glide |
+| `velocity` | fixed | 0 to 1 |
+| `bend` | changing | Semitones, apart from the pitch |
+| `pressure`, `slide` | changing | 0 to 1 |
+| `channel` | fixed, an id | The MIDI channel the note came on, 1 to 16 |
+| `releaseVelocity` | final | 0 to 1, written at the end. Named so because `release` is taken by the channels core |
+
+The pitch does not include the bend, as the first design proposed
+(open question 3 is left as written; the note's own `Pitch` does
+include it). The two sections have not agreed the fields yet
+([Backlog](Backlog.md) §2).
+
+**When it is registered.** At `SubsystemRegistration` in a player, by
+an `[InitializeOnLoadMethod]` in the Editor, and by every component of
+the bridge when it is enabled. A hub enabled before the schema was
+registered has reported its `note` rows as unknown; registration tells
+each such hub to build again.
+
+### 6.2 The note source and the note output
+
+```mermaid
+sequenceDiagram
+    participant In as MIDI input component
+    participant Src as MidiNoteSource
+    participant Dec as MidiNoteDecoder
+    participant Ch as control channel
+    participant Out as MidiNoteOutput
+    participant Enc as MidiNoteEncoder
+    participant O as MIDI output
+    Note over Src: Update, before the hub steps
+    Src->>In: Messages, Interruptions (gathered once per frame)
+    Src->>Dec: Process(message), each in order
+    Dec-->>Src: OnNoteBegin / OnNoteChange / OnNoteEnd
+    Src->>Ch: Begin(offset), Set fields, End(reason, offset)
+    Note over Ch: the hub steps (LateUpdate)
+    Ch-->>Out: OnBegin, OnStepped, OnEnd (listener)
+    Out->>Enc: Begin, Change, End
+    Enc->>O: note-on, bend, pressure, slide, note-off
+```
 
 | Component | Does |
 | --- | --- |
-| Note source | Decodes the notes of an input and writes them to a control channel: a stream begins at each note and ends with it, and its fields follow the note |
-| Note output | Reads a control channel and sends each stream as a note to an output, as plain MIDI or as MPE with a member channel per stream |
+| `MidiNoteSource` | Decodes the notes of an input (plain or MPE, its own decoder settings) and writes each as a stream of a control channel. A stream begins at its message's time within the frame: the offset is the message's time from the input's clock now, at most 0, and 0 for a message more than a second old (another clock). An interruption of the input, or a change of input, ends the streams as `SourceLost`; all notes off and reconfiguration end them as `Killed`. It follows up to 256 streams and counts the notes beyond |
+| `MidiNoteOutput` | Listens to a control channel and plays each live stream as a note: it begins in the hub's step, its expression follows the fields at each step, and it ends with the stream with its release velocity (0.5 without the field). Fields are found by name and can be renamed, so a channel need not have the `note` schema: without `velocity` a note plays at the default velocity (0.8), without `pitch` nothing plays and the component reports it. Times are mapped from the channel's clock to the output's. Disabling it ends every note it started |
 
-The streams use a `note` schema, registered by the bridge through the
-public registration call of the channels core:
-
-| Field | Value |
-| --- | --- |
-| Pitch | A MIDI note number with a fraction |
-| Velocity, pressure, slide | 0 to 1 |
-| Bend | Semitones |
-| Channel | The MIDI channel the note came on |
-
-The first three rows are what Control Channels wrote for the schema in
-its backlog; the MIDI channel is the planner's addition. The two
-sections must agree on the fields before the bridge is built
-([Backlog](Backlog.md) §8).
-
-**What this replaces.** Control Channels planned, for its Phase 4, a
-package `com.sonosthesia.channels.midi` over RtMidi with this schema
-and with note and MPE sources and outputs. The owner decided that MIDI
-is handled in packages of its own and bridged to channels. The planner
-reads that as: the schema, the note source and the note output are
-built here, and Control Channels Phase 4 builds what remains on top
-(the arpeggio, the instrument mappings, its account of 1.x), with
-local ports from this section (§7). That reading is not confirmed, and
-the documents of Control Channels still describe the earlier plan.
+Both report problems through `Problem` and do not throw. A test can
+give the output an `IMidiOutput` in code (`OutputOverride`).
 
 ## 7. Local ports
 
-**Not built.** Package `com.sonosthesia.midi.rtmidi`, over
-`jp.keijiro.rtmidi`, which is already in the project for the
-synthesizer.
+Package `com.sonosthesia.midi.rtmidi`, over `jp.keijiro.rtmidi` 2.2.0,
+which the synthesizer already used. Its manifest entry was not
+changed, and `com.sonosthesia.sound.midi` was not touched.
 
-- An input component names a port, or takes the first, and gives its
-  messages; an output component does the same in the other direction.
-- Messages are read on the thread the library calls on, stamped there,
-  and handed to the frame through a buffer allocated at set-up.
-- A port that goes away and comes back is opened again.
-- Tests use scripted inputs. No test opens a real port.
+- **A library layer.** `IMidiPortLibrary` lists the input and output
+  ports, counts them without allocating, and opens one by name.
+  `RtMidiPortLibrary` is RtMidi's; `ScriptedPortLibrary` is one in
+  code, used by every test, which opens a port once only as Windows
+  does. `MidiPorts.Library` is the one the components use: RtMidi's,
+  made at first use, unless a test sets another. A missing native
+  plug-in leaves it null and the components say so.
+- **`MidiPortInput`** names a port, `*` for the first there is, or
+  nothing for none. Bytes are parsed on RtMidi's thread, stamped there
+  with the clock, given to the thread receivers, and kept in a ring
+  made at set-up until the frame gathers them; a full ring drops the
+  newest and counts them. RtMidi is told to keep system exclusive and
+  to drop timing clock and active sensing.
+- **`MidiPortOutput`** names a port the same way, writes each message
+  as bytes at once (it cannot schedule) and keeps the notes it has
+  sounding. `Silence`, disabling and a lost port end or forget them.
+- **Ports come and go.** A component counts the ports each frame, a
+  call that allocates nothing, and lists them again (which allocates
+  their names) only when the count changes, or once a second while the
+  port it names is missing. A port that goes away interrupts the input
+  and is opened again when it comes back.
+- **Play Mode only.** A component opens its port in Play Mode, unless
+  told to in Edit Mode too: a port the Editor holds is held from every
+  other program. With no port named, RtMidi is not even started.
+- **No test opens a real port** or needs a device.
 
-Two things are for a spike: whether a second package can open ports
-beside `com.sonosthesia.sound.midi`, and whether one input port can be
-opened twice on Windows, where the classic MIDI interface gives a port
-to one program at a time **[memory]**.
+What spike S2 found on Windows (2026-12-17, RtMidi on the Windows MM
+interface): the machine had no input port and one output, the system's
+GS Wavetable Synth. Opening that output a second time while it was
+open failed ("error creating Windows MM MIDI output port"). So **a
+port opens for one handle at a time**, even within one program. The
+same was not checked for an input, for want of one. If it holds, a
+scene's port input and the synthesizer's `MidiSynthInput`, which opens
+every input port it finds, cannot both have the same keyboard; that is
+for the owners of both ([Backlog](Backlog.md) §1 and §8).
 
-Including local ports in Phase 1 is the planner's default, so that the
-section's scenes work with a keyboard and no hub. It is not confirmed.
+## 8. Measurements
 
-## 8. MIDI 2.0
+Measured on 2026-12-17 in the Editor (Debug code, Intel i7-11800H),
+by the explicit tests of the category `MidiPerformance`. Reports go to
+`Unity/Temp/MidiPerformance`. The load is a dense MPE instrument:
+fifteen notes held, each moving its bend, pressure and slide 250 times
+a second, 11,265 messages a second.
 
-Later. What Phase 1 does so that it fits:
+| What | Cost | Budget of the test |
+| --- | --- | --- |
+| Parsing bytes into messages | 0.24 µs a message | 1 µs |
+| Decoding MPE | 0.53 µs a message; 5.9 ms for one second of the load, 0.6 % of a core | 2 µs |
+| Encoding MPE | 1.47 µs a change of three expressions | 3 µs |
+| The bridge through: input, note source, hub, note output, recording output | 373 µs a frame at 60 frames a second (187 messages in, 42 out a frame); 2.0 µs a message in | 2 ms a frame |
 
-- The message type has room for the two-word messages of type 4.
-- A note's velocity, pressure, slide and bend are held with more
-  resolution than MIDI 1.0 gives.
-- A note has a place for per-note controllers beyond the three of MPE.
+Allocation is **0 bytes** in every one of these, and over 1,000 frames
+of each demo scene's scripts after 1,000 of warm-up (the scene tests).
+Measured with the profiler counter *GC Allocated In Frame*, the
+smallest of three windows, because `GC.GetAllocatedBytesForCurrentThread`
+reads 0 in this Editor. In Play Mode in the Editor every frame
+allocates, the Editor's own threads included, so the Play Mode tests
+report allocating frames and do not assert them. IL2CPP was not
+measured ([Backlog](Backlog.md) §5).
 
-What it needs from others: a port or a hub that delivers MIDI 2.0. The
-Link protocol reserves the message type
+## 9. MIDI 2.0
+
+**Not built.** What Phase 1 did so that it fits:
+
+- The message type holds two words, the size of the channel voice
+  messages of type 4, and names them as a kind.
+- A note's values are floats, with more resolution than MIDI 1.0.
+
+What it needs: messages of type 4 read into notes and written by the
+encoder; per-note controllers and per-note pitch; and a port or a hub
+that delivers MIDI 2.0. RtMidi's C# wrapper 2.2.0 gives bytes only (it
+was read on 2026-12-17). The Link protocol reserves the message type
 ([the Link protocol](../../Link/Specs/Protocol.md) §9).
 
-## 9. Decisions and their reasons
+## 10. Decisions and their reasons
 
-### 9.1 Taken by the owner on 2026-12-17
+### 10.1 Taken by the owner on 2026-12-17
 
 | # | Decision | Reason |
 | --- | --- | --- |
 | 1 | MIDI, MPE and MIDI 2.0 are handled in Sonosthesia packages, existing ones enhanced or new ones made, and a bridge takes them to Control Channels | Asked where MPE decoding and the `note` schema should live, the owner answered with this. MIDI is not Link's alone: a local port, the synthesizer and Control Channels need the same handling |
 | 2 | MIDI is a section of its own in `Docs/` | The owner's word, asked whether the MIDI package should stay documented inside Link |
 | 3 | MIDI and MPE first; MIDI 2.0 later | From the brief of the Link section |
-| 4 | Documents only for now | The owner's word. Phase 1 is a proposal until the owner starts it |
+| 4 | Phase 1 is built | Asked the same day to implement its plan. The defaults of the plan were built as written and are still to be confirmed |
 
-### 9.2 Why a new package and not an existing one
+### 10.2 Why a new package and not an existing one
 
-No package of the 2.0 repository handles MIDI in general.
+No package of the 2.0 repository handled MIDI in general.
 `com.sonosthesia.sound.midi` is the synthesizer's input from a local
 port and depends on the sound engine, so nothing else can build on it
 without depending on Sound. A leaf package had to be new. Whether the
-synthesizer's input should then be rebuilt on it is for the owner of
-Sound ([Backlog](Backlog.md) §8).
+synthesizer's input should be rebuilt on it is for the owner of Sound
+([Backlog](Backlog.md) §8).
 
-## 10. What exists elsewhere
+### 10.3 What the spikes of Phase 1 found
 
-- **`com.sonosthesia.sound.midi`** (2.0, Sound): MIDI input for the
-  synthesizer through RtMidi, on a thread of its own with hot-plug,
-  with a direct path to the audio thread
-  ([Sound Overview](../Sound/Overview.md)). Its code was not read for
-  this stub; M0 of Phase 1 reads it.
-- **Control Channels** (2.0): no MIDI code. Its plan for Phase 4 is
-  described in §6.
+| # | Question | Answer |
+| --- | --- | --- |
+| S1 | Can a package outside Control Channels register a schema, write streams to a control channel and read them, through the public interface alone? | **Yes.** `ChannelSchemas.Register`, writers, listeners and the hub's declarations are public. The test `SpikeS1_...` in the bridge's tests keeps the check. A hub enabled before registration builds again when told (§6.1) |
+| S2 | Can a second package open ports beside the synthesizer's input, and can one port be opened twice on Windows? | **A port opens for one handle at a time** (an output, checked; an input, not checked: no input port on the machine). See §7 |
+| S3 | Does the message type pass through buffers and interfaces with no boxing and no allocation? | **Yes in the Editor**: 0 bytes through parsing, decoding, encoding, gathering and the bridge. IL2CPP was not checked |
+
+### 10.4 Smaller decisions of Phase 1
+
+| Decision | Reason |
+| --- | --- |
+| An input is gathered once per frame and shared | Several components read one input (a display and a note source in the same scene); none should take another's messages |
+| An interruption is a counter, not an event | A reader that sees it change, whenever it reads, knows its notes are stale. No callback to register or miss |
+| The schema's `pitch` is changing | A pad glides. The encoder keeps the key of the begin and bends, so a note from MIDI, whose pitch does not move, is unchanged |
+| The channel field is 1 to 16 | What a musician reads. Code uses 0 to 15 everywhere else |
+| The decoder ignores the group | Phase 1 reads MIDI 1.0 from one port or one feed; groups matter with MIDI 2.0 |
+| Ports open in Play Mode only, by default | Edit Mode would hold a keyboard from every other program while a scene is merely open |
+| A scene's port names none; `*` takes the first | The scenes must play their pattern on any machine; naming a port is the user's choice |
+| The core's first assembly has no static field | The attribute that the Unity 6.7 analyser asks for on static fields is in a Unity assembly, which that assembly may not refer to |
+
+## 11. What exists elsewhere
+
+- **`com.sonosthesia.sound.midi`** (2.0, Sound): the synthesizer's
+  input. It lists ports through an `IMidiPortSource` (RtMidi's or a
+  fake), opens every input port it finds in `MidiSynthInput`, parses
+  bytes with its own parser on RtMidi's thread and feeds the sound
+  engine directly. It was read for Phase 1 and not changed. Its port
+  layer was the model for this section's.
+- **Control Channels** (2.0): no MIDI code. Its documents still
+  describe the package it had planned for its Phase 4
+  (`com.sonosthesia.channels.midi`); see [Backlog](Backlog.md) §8.
 - **1.x**, from a reading of its repository on 2026-12-17, as
   background and not as a base: `com.sonosthesia.adaptivemidi` held a
-  type per message (note on, note off, control, both pressures, bend,
-  clock, sync, song position) and input and output abstractions;
-  `com.sonosthesia.midi` built MPE notes (note, velocity, slide,
-  pressure, bend in semitones) assuming a 48 semitone range;
+  type per message and input and output abstractions;
+  `com.sonosthesia.midi` built MPE notes assuming a 48 semitone range;
   `com.sonosthesia.rtmidi` opened ports; `com.sonosthesia.timelinemidi`
   played MIDI files on the Timeline; `com.sonosthesia.metronome`
   followed MIDI clock.
 
-## 11. Open questions
+## 12. Open questions
 
-1. How a component finds its input or output in a scene (§4).
-2. Whether the decoder should hold notes while the sustain pedal is
+1. Whether the decoder should hold notes while the sustain pedal is
    down, or leave the pedal to the consumer (§5.2).
-3. Whether a note's pitch in the `note` schema includes its bend, or
-   the two stay apart as written (§6).
-4. Whether local ports belong in Phase 1, and under which package
-   name (§7).
-5. Whether MIDI clock read from a local port should become musical
-   time in Unity, as the Link hub does for its own ports.
+2. Whether the `note` schema's pitch should include the bend (§6.1).
+3. Whether MIDI clock read from a local port should become musical
+   time in Unity, as the Link hub does for its own ports. The port
+   input drops timing clock today (§7).
+4. Whether the synthesizer and this section should share a port
+   reader, given that a port opens for one handle (§7).
