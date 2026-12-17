@@ -1,0 +1,25 @@
+{
+    "name": "Sonosthesia.Channels.XR.Hands",
+    "rootNamespace": "Sonosthesia.Channels.XR",
+    "references": [
+        "Sonosthesia.Channels.XR",
+        "Unity.XR.Hands"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "SONOSTHESIA_XR_HANDS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.xr.hands",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_XR_HANDS"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -138,7 +138,7 @@ namespace Sonosthesia.ControlChannels.PlayModeTests
                 foreach (int strand in channel.ActiveStrands)
                 {
                     StreamView view = channel.View(strand);
-                    ChannelObjectIds.TryGet(view.GetId(actor), out Collider other);
+                    Collider other = InteractionEndpoints.TryGet(view.GetId(actor), out InteractionEndpoint endpoint) ? endpoint.GetComponent<Collider>() : null;
                     Rigidbody body = other != null ? other.attachedRigidbody : null;
                     lines.Add($"strand {strand} {view.Phase} age {view.Age:0.000} impulse {view.GetFloat(impulse):0.00} " +
                               $"{(other != null ? other.name : "?")} at {(body != null ? body.position.ToString("F3") : "-")} " +

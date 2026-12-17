@@ -127,6 +127,18 @@ namespace Sonosthesia.Channels.Interaction.Tests
         }
 
         [Test]
+        public void SourceIsTheIdentifierOfTheEndpointAboveTheSource()
+        {
+            Build();
+            InteractionEndpoint endpoint = _hub.gameObject.AddComponent<InteractionEndpoint>();
+            Script(0f, new ScriptedStroke(4, 0f, 1f, new Vector2(0.5f, 0.5f)));
+            Frame(3.0);
+            Assert.That(endpoint.Id, Is.GreaterThan(0));
+            Assert.That(ViewOf(4).GetId(_channel.Schema.GetHandle("source")), Is.EqualTo(endpoint.Id));
+            Assert.That(InteractionEndpoints.TryGet(endpoint.Id, out InteractionEndpoint found) && found == endpoint, Is.True);
+        }
+
+        [Test]
         public void FixedFieldsHoldTheStart_PositionAndWorldFollow()
         {
             Build();
@@ -138,7 +150,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             Assert.That(Vector2Of(view, "position").x, Is.EqualTo(0.25f).Within(1e-3f));
             Assert.That(Vector3Of(view, "startWorld").x, Is.EqualTo(-2.5f).Within(1e-2f));
             Assert.That(Vector3Of(view, "world").y, Is.EqualTo(0.05f).Within(1e-3f), "on the pad's top face");
-            Assert.That(view.GetId(_channel.Schema.GetHandle("source")), Is.EqualTo(ChannelObjectIds.Of(_source)));
+            Assert.That(view.GetId(_channel.Schema.GetHandle("source")), Is.Zero, "no endpoint: 0 (Phase 3 §5.2)");
 
             Frame(3.25);
             Frame(3.5);

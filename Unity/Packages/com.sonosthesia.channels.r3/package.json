@@ -1,0 +1,10 @@
+{
+  "name": "com.sonosthesia.channels.r3",
+  "displayName": "Sonosthesia Control Channels R3 Adapter",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "An optional adapter between Control Channels and R3 (Cysharp's Reactive Extensions): a channel as an observable of streams, each with observables of its updates, its end and its free, and a writer fed by an observable of observables. For the edge: gesture logic and rules in time, never the path of a channel's step. Needs R3, which a package manifest cannot declare: the core library from NuGet through NuGetForUnity and com.cysharp.r3 from its git URL, as Unity/Packages/manifest.json does. Its assemblies compile only when com.cysharp.r3 is present.",
+  "dependencies": {
+    "com.sonosthesia.channels": "2.0.0"
+  }
+}

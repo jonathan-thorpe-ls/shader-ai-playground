@@ -12,7 +12,8 @@ namespace Sonosthesia.Channels.Interaction
     /// (<see cref="StreamEndReason.TimedOut"/>, with no new stream until they part), or when either
     /// object is disabled (<see cref="StreamEndReason.SourceLost"/>). Commands are issued in the
     /// physics step, so they carry its fixed time (Design §6). <c>source</c> names this component
-    /// and <c>actor</c> the other collider, through <see cref="ChannelObjectIds"/>.
+    /// and <c>actor</c> the other collider, as the identifiers of their <see cref="InteractionEndpoint"/>s
+    /// (on them or above them), or 0 where there is none (Phase 3 §5.2).
     /// </summary>
     [AddComponentMenu("Sonosthesia/Channels/Collision Channel Source")]
     public sealed class CollisionChannelSource : MonoBehaviour
@@ -141,8 +142,8 @@ namespace Sonosthesia.Channels.Interaction
             contact.Id = id;
             ContactPoint first = collision.contactCount > 0 ? collision.GetContact(0) : default;
             Vector3 relative = collision.relativeVelocity;
-            _writer.SetId(id, _source, ChannelObjectIds.Of(this));
-            _writer.SetId(id, _actor, ChannelObjectIds.Of(other));
+            _writer.SetId(id, _source, InteractionEndpoint.IdOf(this));
+            _writer.SetId(id, _actor, InteractionEndpoint.IdOf(other));
             _writer.Set(id, _point, collision.contactCount > 0 ? first.point : other.ClosestPoint(transform.position));
             _writer.Set(id, _normal, first.normal);
             _writer.Set(id, _impulse, impulse);

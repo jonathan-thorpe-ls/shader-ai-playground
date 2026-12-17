@@ -1,0 +1,28 @@
+{
+    "name": "Sonosthesia.Channels.XR.Tests.PlayMode",
+    "rootNamespace": "Sonosthesia.Channels.XR.Tests",
+    "references": [
+        "Sonosthesia.Channels.XR",
+        "Unity.XR.Management",
+        "UnityEngine.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.xr.management",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_XR_MANAGEMENT"
+        }
+    ],
+    "noEngineReferences": false
+}

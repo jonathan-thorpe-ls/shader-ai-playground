@@ -7,7 +7,7 @@ namespace Sonosthesia.Channels
     /// <summary>
     /// The registry of schemas by name (Design §4.1), with the standard schemas of Phase 1
     /// registered from the start: <c>empty</c> (no field; a hub row adds what it needs),
-    /// <c>pointer</c> and <c>collision</c>. Schemas are immutable, so the registry keeps them
+    /// <c>pointer</c> and <c>collision</c>, and since Phase 3 <c>touch</c>. Schemas are immutable, so the registry keeps them
     /// across Play sessions on purpose.
     /// </summary>
     [NoAutoStaticsCleanup]
@@ -16,6 +16,7 @@ namespace Sonosthesia.Channels
         public const string EmptyName = "empty";
         public const string PointerName = "pointer";
         public const string CollisionName = "collision";
+        public const string TouchName = "touch";
 
         /// <summary>Field names of the <c>pointer</c> schema.</summary>
         public static class PointerFields
@@ -43,6 +44,22 @@ namespace Sonosthesia.Channels
             public const string Force = "force";
         }
 
+        /// <summary>Field names of the <c>touch</c> schema.</summary>
+        public static class TouchFields
+        {
+            public const string Source = "source";
+            public const string Actor = "actor";
+            public const string StartPosition = "startPosition";
+            public const string Position = "position";
+            public const string Velocity = "velocity";
+            public const string Speed = "speed";
+            public const string Distance = "distance";
+            public const string Twist = "twist";
+            public const string Pinch = "pinch";
+            public const string Curl = "curl";
+            public const string Grip = "grip";
+        }
+
         /// <summary>No field. A hub row adds the fields it needs (<c>pitch:fixed, level</c>).</summary>
         public static readonly ChannelSchema Empty = ChannelSchema.Create(EmptyName);
 
@@ -68,11 +85,31 @@ namespace Sonosthesia.Channels
             ChannelFieldDefinition.Changing(CollisionFields.RelativeVelocity, ChannelFieldType.Vector3),
             ChannelFieldDefinition.Changing(CollisionFields.Force));
 
+        /// <summary>
+        /// An actor in a touch volume (Design §4.1, Phase 3 §5.2, D4): endpoint identifiers, then the
+        /// raw values in the volume's frame (metres, metres per second, degrees). One schema for
+        /// physics actors and hands: <c>pinch</c>, <c>curl</c> and <c>grip</c> read 0 for an actor that
+        /// is not a hand.
+        /// </summary>
+        public static readonly ChannelSchema Touch = ChannelSchema.Create(TouchName,
+            ChannelFieldDefinition.Fixed(TouchFields.Source, ChannelFieldType.Id),
+            ChannelFieldDefinition.Fixed(TouchFields.Actor, ChannelFieldType.Id),
+            ChannelFieldDefinition.Fixed(TouchFields.StartPosition, ChannelFieldType.Vector3),
+            ChannelFieldDefinition.Changing(TouchFields.Position, ChannelFieldType.Vector3),
+            ChannelFieldDefinition.Changing(TouchFields.Velocity, ChannelFieldType.Vector3),
+            ChannelFieldDefinition.Changing(TouchFields.Speed),
+            ChannelFieldDefinition.Changing(TouchFields.Distance),
+            ChannelFieldDefinition.Changing(TouchFields.Twist),
+            ChannelFieldDefinition.Changing(TouchFields.Pinch),
+            ChannelFieldDefinition.Changing(TouchFields.Curl),
+            ChannelFieldDefinition.Changing(TouchFields.Grip));
+
         private static readonly Dictionary<string, ChannelSchema> Registered = new(StringComparer.Ordinal)
         {
             { EmptyName, Empty },
             { PointerName, Pointer },
             { CollisionName, Collision },
+            { TouchName, Touch },
         };
 
         /// <summary>

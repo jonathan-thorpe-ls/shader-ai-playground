@@ -121,6 +121,10 @@ namespace Sonosthesia.Channels.Interaction.Tests
         {
             Rigidbody left = Ball(-3f, 0.5f);
             Rigidbody right = Ball(3f, 0.5f);
+            // Endpoints (Phase 3 §5.2): the left ball has one, the right none; the floor's is on the
+            // object above it.
+            InteractionEndpoint leftEndpoint = left.gameObject.AddComponent<InteractionEndpoint>();
+            InteractionEndpoint floorEndpoint = _hub.gameObject.AddComponent<InteractionEndpoint>();
             Frames(1f);
             Assert.That(_begun.Count, Is.EqualTo(2), "two balls landing in the same step: two streams. " + History());
             Assert.That(_begun[0].Time, Is.EqualTo(_begun[1].Time), "in the same physics step");
@@ -138,8 +142,8 @@ namespace Sonosthesia.Channels.Interaction.Tests
                 Collider collider = ball.GetComponent<Collider>();
                 Assert.That(_channel.TryGetStrand(_source.StreamOf(collider), out int strand), Is.True);
                 StreamView view = _channel.View(strand);
-                Assert.That(view.GetId(actor), Is.EqualTo(ChannelObjectIds.Of(collider)));
-                Assert.That(view.GetId(source), Is.EqualTo(ChannelObjectIds.Of(_source)));
+                Assert.That(view.GetId(actor), Is.EqualTo(ball == left ? leftEndpoint.Id : 0));
+                Assert.That(view.GetId(source), Is.EqualTo(floorEndpoint.Id));
                 Assert.That(view.GetVector3(point).x, Is.EqualTo(ball.position.x).Within(0.05f), "the contact is under the ball");
                 Assert.That(view.GetVector3(point).y, Is.EqualTo(0f).Within(0.05f));
                 Assert.That(Mathf.Abs(view.GetVector3(normal).y), Is.EqualTo(1f).Within(0.01f));

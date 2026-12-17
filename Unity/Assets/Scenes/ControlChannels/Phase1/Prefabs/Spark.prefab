@@ -179,6 +179,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Sonosthesia.ControlChannels.Demos::Sonosthesia.ControlChannels.Demos.StreamGlow
   target: {fileID: 412532468176804655}
   field: 
+  scaleField: 
   hueField: 
   colorField: 
   fadeOverTail: 1

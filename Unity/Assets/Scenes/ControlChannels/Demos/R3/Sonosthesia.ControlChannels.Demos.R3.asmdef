@@ -1,0 +1,25 @@
+{
+    "name": "Sonosthesia.ControlChannels.Demos.R3",
+    "rootNamespace": "Sonosthesia.ControlChannels.Demos.Reactive",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.R3"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "SONOSTHESIA_R3"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.cysharp.r3",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_R3"
+        }
+    ],
+    "noEngineReferences": false
+}

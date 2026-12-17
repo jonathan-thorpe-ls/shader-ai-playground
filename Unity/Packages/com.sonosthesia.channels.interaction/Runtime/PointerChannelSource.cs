@@ -192,7 +192,7 @@ namespace Sonosthesia.Channels.Interaction
                     track.Id = _writer.Begin(offset);
                     track.Position = position;
                     track.Time = time;
-                    _writer.SetId(track.Id, _source, ChannelObjectIds.Of(this));
+                    _writer.SetId(track.Id, _source, InteractionEndpoint.IdOf(this));
                     _writer.SetId(track.Id, _pointer, sample.Id);
                     _writer.Set(track.Id, _startPosition, position);
                     _writer.Set(track.Id, _startWorld, world);

@@ -212,6 +212,7 @@ namespace Sonosthesia.ControlChannels.Editor
             floor.transform.position = new Vector3(0f, -0.5f, 0f);
             floor.transform.localScale = new Vector3(10f, 1f, 8f);
             floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
+            floor.AddComponent<InteractionEndpoint>();
             floor.AddComponent<CollisionChannelSource>().Configure("collision", MinimumImpulse, MaximumContact);
 
             GameObject dropper = new("Ball Dropper");
@@ -225,6 +226,7 @@ namespace Sonosthesia.ControlChannels.Editor
                 ball.transform.localScale = Vector3.one * 0.5f;
                 ball.GetComponent<Renderer>().sharedMaterial = ballMaterial;
                 ball.GetComponent<Collider>().sharedMaterial = bouncy;
+                ball.AddComponent<InteractionEndpoint>();
                 Rigidbody body = ball.AddComponent<Rigidbody>();
                 body.mass = 1f;
                 body.angularDamping = 0.8f;

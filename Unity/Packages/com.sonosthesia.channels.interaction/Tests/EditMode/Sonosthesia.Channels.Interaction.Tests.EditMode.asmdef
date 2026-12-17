@@ -5,6 +5,7 @@
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Channels.Interaction.Pointer",
+        "Sonosthesia.Channels.Interaction.Tests.Runtime",
         "Sonosthesia.Channels.Tests.EditMode",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",

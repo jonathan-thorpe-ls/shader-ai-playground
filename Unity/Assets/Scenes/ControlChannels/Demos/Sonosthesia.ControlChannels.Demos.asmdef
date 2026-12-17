@@ -3,7 +3,8 @@
     "rootNamespace": "Sonosthesia.ControlChannels.Demos",
     "references": [
         "Sonosthesia.Channels.Runtime",
-        "Sonosthesia.Channels.Interaction.Runtime"
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.XR"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

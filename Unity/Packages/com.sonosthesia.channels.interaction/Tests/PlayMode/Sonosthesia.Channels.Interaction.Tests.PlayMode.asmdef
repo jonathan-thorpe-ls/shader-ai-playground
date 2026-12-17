@@ -4,6 +4,7 @@
     "references": [
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.Interaction.Tests.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

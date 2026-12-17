@@ -12,7 +12,11 @@
         "Sonosthesia.Signals.Editor",
         "Sonosthesia.Signals.Slots.Runtime",
         "Sonosthesia.Channels.Signals.Runtime",
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Sonosthesia.Channels.XR",
+        "Sonosthesia.ControlChannels.Demos.R3",
+        "Sonosthesia.ProcGeo.Runtime",
+        "Sonosthesia.ProcGeo.Runtime.URP"
     ],
     "includePlatforms": [
         "Editor"
@@ -25,7 +29,13 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.cysharp.r3",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_R3"
+        }
+    ],
     "noEngineReferences": false,
     "optionalUnityReferences": [
         "TestAssemblies"

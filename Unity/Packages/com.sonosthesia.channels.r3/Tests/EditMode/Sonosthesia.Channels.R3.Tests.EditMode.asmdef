@@ -1,0 +1,35 @@
+{
+    "name": "Sonosthesia.Channels.R3.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.Channels.Reactive.Tests",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.R3",
+        "Sonosthesia.Channels.Tests.EditMode",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "R3.dll",
+        "Microsoft.Bcl.TimeProvider.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "SONOSTHESIA_R3"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.cysharp.r3",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_R3"
+        }
+    ],
+    "noEngineReferences": false
+}

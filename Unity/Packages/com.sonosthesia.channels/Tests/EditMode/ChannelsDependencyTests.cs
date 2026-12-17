@@ -16,6 +16,7 @@ namespace Sonosthesia.Channels.Tests
     /// that is not a channels assembly, and no such package lists another Sonosthesia package.
     /// One exception, for Phase 2: the bridge, <c>com.sonosthesia.channels.signals</c>, may refer
     /// to the <c>Sonosthesia.Signals</c> assemblies. After <c>ProcGeoDependencyTests</c>.
+    /// Since Phase 3, also: only <c>com.sonosthesia.channels.r3</c> refers to R3.
     /// </summary>
     [NoAutoStaticsCleanup]
     public sealed class ChannelsDependencyTests
@@ -149,6 +150,92 @@ namespace Sonosthesia.Channels.Tests
                     .Where(reference => IsForbidden(package, reference))
                     .ToArray();
                 Assert.That(forbidden, Is.Empty, $"{assembly.name} references {string.Join(", ", forbidden)}.");
+            }
+        }
+
+        // R3 stays at the edge (Phase 3 rule 6, D2): only com.sonosthesia.channels.r3 refers to it.
+        // R3's DLLs are auto-referenced (NuGetForUnity imports them so, and R3.Unity.Editor relies
+        // on it), so every assembly that does not override references is offered them. The rule is
+        // therefore checked on what the definitions name and on what the compiler emitted.
+
+        public const string R3Package = "com.sonosthesia.channels.r3";
+        private const string R3AssemblyPrefix = "Sonosthesia.Channels.R3";
+
+        private static bool IsR3(string assemblyOrFile)
+        {
+            string name = Path.GetFileNameWithoutExtension(assemblyOrFile);
+            return name == "R3" || name.StartsWith("R3.", StringComparison.Ordinal);
+        }
+
+        [Serializable]
+        private class PrecompiledDefinition
+        {
+            public string[] references;
+            public string[] precompiledReferences;
+        }
+
+        /// <summary>The references to R3 an assembly definition holds that the rule forbids for a package.</summary>
+        public static List<string> ForbiddenR3References(string packageName, string assemblyDefinitionJson)
+        {
+            List<string> forbidden = new();
+            if (packageName == R3Package)
+                return forbidden;
+            PrecompiledDefinition definition = JsonUtility.FromJson<PrecompiledDefinition>(assemblyDefinitionJson);
+            foreach (string reference in definition.references ?? Array.Empty<string>())
+            {
+                string name = ResolveReference(reference);
+                if (IsR3(name)) forbidden.Add(name);
+            }
+            foreach (string file in definition.precompiledReferences ?? Array.Empty<string>())
+                if (IsR3(file)) forbidden.Add(file);
+            return forbidden;
+        }
+
+        [Test]
+        public void TheR3CheckFailsOnAReferenceOutsideTheAdapter()
+        {
+            const string definition = "{\"name\":\"Sonosthesia.Channels.Bad\",\"references\":[\"Sonosthesia.Channels.Runtime\",\"R3.Unity\"],\"precompiledReferences\":[\"R3.dll\",\"nunit.framework.dll\"]}";
+            Assert.That(ForbiddenR3References("com.sonosthesia.channels.interaction", definition), Is.EqualTo(new[] { "R3.Unity", "R3.dll" }));
+            Assert.That(ForbiddenR3References(R3Package, definition), Is.Empty, "The adapter may refer to R3.");
+            Assert.That(IsR3("R3"), Is.True);
+            Assert.That(IsR3("R3Something"), Is.False);
+        }
+
+        [Test]
+        public void OnlyTheAdapterDefinitionsReferToR3()
+        {
+            int adapterFiles = 0;
+            foreach (string package in ChannelsPackageFolders())
+            {
+                string packageName = Path.GetFileName(package);
+                foreach (string file in Directory.GetFiles(package, "*.asmdef", SearchOption.AllDirectories))
+                {
+                    List<string> forbidden = ForbiddenR3References(packageName, File.ReadAllText(file));
+                    Assert.That(forbidden, Is.Empty, $"{file} refers to {string.Join(", ", forbidden)}.");
+                    if (packageName == R3Package) adapterFiles++;
+                }
+                if (packageName != R3Package)
+                    Assert.That(File.ReadAllText(Path.Combine(package, "package.json")), Does.Not.Contain("com.cysharp.r3"),
+                        $"{packageName} lists R3.");
+            }
+            Assume.That(adapterFiles, Is.GreaterThan(0), $"{R3Package} is not in the project.");
+        }
+
+        [Test]
+        public void OnlyTheAdapterAssembliesWereCompiledAgainstR3()
+        {
+            System.Reflection.Assembly[] channels = AppDomain.CurrentDomain.GetAssemblies()
+                .Where(a => a.GetName().Name.StartsWith(ChannelsAssemblyPrefix, StringComparison.Ordinal))
+                .ToArray();
+            Assert.That(channels.Select(a => a.GetName().Name), Does.Contain("Sonosthesia.Channels.Runtime"));
+            foreach (System.Reflection.Assembly assembly in channels)
+            {
+                string name = assembly.GetName().Name;
+                string[] r3 = assembly.GetReferencedAssemblies().Select(r => r.Name).Where(IsR3).ToArray();
+                if (name == R3AssemblyPrefix)
+                    Assert.That(r3, Does.Contain("R3"), "The adapter is compiled against R3: the check can see a reference.");
+                else if (!name.StartsWith(R3AssemblyPrefix, StringComparison.Ordinal))
+                    Assert.That(r3, Is.Empty, $"{name} was compiled against {string.Join(", ", r3)}.");
             }
         }
     }

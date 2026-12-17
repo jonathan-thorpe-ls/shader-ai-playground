@@ -1,0 +1,33 @@
+{
+    "name": "Sonosthesia.Channels.XR.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.Channels.XR.Tests",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.XR",
+        "Sonosthesia.Channels.XR.Hands",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.xr.hands",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_XR_HANDS"
+        }
+    ],
+    "noEngineReferences": false
+}

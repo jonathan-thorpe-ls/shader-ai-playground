@@ -5,7 +5,10 @@
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Channels.Interaction.Pointer",
-        "Sonosthesia.ControlChannels.Demos"
+        "Sonosthesia.ControlChannels.Demos",
+        "Sonosthesia.ControlChannels.Demos.R3",
+        "Sonosthesia.Channels.XR",
+        "Sonosthesia.Channels.XR.Hands"
     ],
     "includePlatforms": [
         "Editor"
@@ -16,6 +19,12 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.cysharp.r3",
+            "expression": "1.0.0",
+            "define": "SONOSTHESIA_R3"
+        }
+    ],
     "noEngineReferences": false
 }

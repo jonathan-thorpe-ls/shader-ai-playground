@@ -1,0 +1,13 @@
+{
+  "name": "com.sonosthesia.channels.xr",
+  "displayName": "Sonosthesia Control Channels XR",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "Hands and controllers as touch actors of Control Channels: providers of hand and controller poses (scripted ones for tests and scenes, one over XR Hands, one over Unity's XR input devices), an actor per chosen joint, and a gate on the shape of a hand. The XR Hands provider compiles only when com.unity.xr.hands is present. Nothing here starts XR.",
+  "dependencies": {
+    "com.sonosthesia.channels": "2.0.0",
+    "com.sonosthesia.channels.interaction": "2.0.0",
+    "com.unity.modules.xr": "1.0.0",
+    "com.unity.modules.physics": "1.0.0"
+  }
+}
