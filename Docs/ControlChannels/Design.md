@@ -5,16 +5,18 @@ live and end, how channels are shaped and consumed, where they meet
 Control Signals, and why it is built this way.
 
 **Status: rewritten on 2026-12-16, the day the section started;
-phases 1 and 2 built the same day.** The first design of that day made
-each strand a lane of the Control Signals graph. The owner replaced it
-the same day: channels and signals are separate, and meet only in a
-bridge package (§20.2). Every section describes the design that the
-phase plans build. What Phase 1 built (the core package and the
-interaction package's pointer and collision sources: §3 to §8, the
-Phase 1 rows of §10.4, §11.1, §11.2, §15, §17, the costs of §20.14)
-and what Phase 2 built (the operations of §9 and their part of §6 and
-§15; the bridge of §12; the costs of §20.15) describe the code as it
-is. A section marked **Not built (Phase N)** is built by that phase; a
+phases 1 and 2 built the same day, Phase 3 on 2026-12-17.** The first
+design of that day made each strand a lane of the Control Signals
+graph. The owner replaced it the same day: channels and signals are
+separate, and meet only in a bridge package (§20.2). Every section
+describes the design that the phase plans build. What Phase 1 built
+(the core package and the interaction package's pointer and collision
+sources: §3 to §8, the Phase 1 rows of §10.4, §11.1, §11.2, §15, §17,
+the costs of §20.14), what Phase 2 built (the operations of §9 and
+their part of §6 and §15; the bridge of §12; the costs of §20.15) and
+what Phase 3 built (endpoints, gates, groups and touch in §10.2 to
+§10.4, hands and controllers in §10.4, the R3 adapter of §13; §20.16
+to §20.19) describe the code as it is. A section marked **Not built (Phase N)** is built by that phase; a
 milestone that builds part of it removes the mark from that part and
 corrects the text against the code. Type and member names in those
 sections are proposals until then.
@@ -23,7 +25,7 @@ Related documents: [Overview](Overview.md), [Demos](Demos.md),
 [Backlog](Backlog.md), the plans
 [Phase 1](Done/Phase1-ChannelCore.md),
 [Phase 2](Done/Phase2-OperationsAndSignalsBridge.md) and
-[Phase 3](Phase3-InteractionAndR3.md), and the study this design came
+[Phase 3](Done/Phase3-InteractionAndR3.md), and the study this design came
 from, [Done/Preliminary.md](Done/Preliminary.md) (a log: its review of
 the 1.x code is the source of several rules here; its central idea,
 strands as lanes, is the one the owner set aside).
@@ -152,8 +154,9 @@ touch, pointer, XR and others goes in extension packages (§20.2,
 §20.4). **Phase 1 built** `com.sonosthesia.channels` and the Phase 1
 part of `com.sonosthesia.channels.interaction`. Phase 2 built
 `com.sonosthesia.channels.signals` (*Channel Signals*, *Stream
-Signals*, their nodes). The other three packages are
-**Not built**.
+Signals*, their nodes). Phase 3 built `com.sonosthesia.channels.r3`
+(§13), `com.sonosthesia.channels.xr` (§10.4) and the rest of the
+interaction package (endpoints, gates, groups, kill zones, touch). `com.sonosthesia.channels.midi` is **Not built**.
 
 ```mermaid
 flowchart TB
@@ -183,10 +186,10 @@ flowchart TB
 | Package | Assemblies | Contents | Phase |
 | --- | --- | --- | --- |
 | `com.sonosthesia.channels` | `Sonosthesia.Channels.Runtime` (`Runtime/Core`: the table, with no Unity component; `Runtime/Unity`: hub, binding, pool, sequencer; `Runtime/Operations`: the operations of §9), `.Editor` (the hub's and the operations' Inspectors), `.Tests.EditMode`, `.Tests.Runtime` (handlers that the tests put on pooled objects: a component must live in a runtime assembly to be added) | Schema, table, writer, life cycle, hub, listeners, stream handlers and the stream pool, the sequencer source, the hub's Inspector (Phase 1); operations (Phase 2) | 1, 2 |
-| `com.sonosthesia.channels.interaction` | `Sonosthesia.Channels.Interaction.Runtime` (the pointer source, the scripted provider, the collision source), `.Pointer` (the Input System provider; its own assembly, the only one that names the Input System, compiled only when that package is present), `.Tests.EditMode` (with the Input System's test fixture), `.Tests.PlayMode` (physics). No `.Editor` yet: nothing needed one | Pointer and collision sources (Phase 1); endpoints, layers, gates, groups, touch volumes (Phase 3) | 1, 3 |
+| `com.sonosthesia.channels.interaction` | `Sonosthesia.Channels.Interaction.Runtime` (the pointer source, the scripted provider, the collision source), `.Pointer` (the Input System provider; its own assembly, the only one that names the Input System, compiled only when that package is present), `.Tests.EditMode` (with the Input System's test fixture; since Phase 3 also the endpoint, touch, gate and group tests, through `TouchRig`), `.Tests.PlayMode` (physics), `.Tests.Runtime` (Phase 3: `CountingGate`, a gate for tests, which must be in a runtime assembly to be added), `.Editor` (Phase 3: the layer mask's drawer). Phase 3 added `Runtime/Endpoints` (endpoints, layers, gates, groups, kill zones) and `Runtime/Touch` (the touch source and actor, the overlap test) | Pointer and collision sources (Phase 1); endpoints, layers, gates, groups, kill zones, touch volumes (Phase 3) | 1, 3 |
 | `com.sonosthesia.channels.signals` | `Sonosthesia.Channels.Signals.Runtime` (*Channel Signals*, *Stream Signals*, `ChannelRequestNames`), `.Editor` (*Channel Summary*, *Channel Strands*, *Stream*), `.Tests.EditMode`, `.Tests.Spikes` (the four spikes of Phase 2, kept as a record, §12.5) | The bridge: *Channel Signals*, *Stream Signals*, and their nodes for the Control Signals graph | 2 |
-| `com.sonosthesia.channels.r3` | `Sonosthesia.Channels.R3`, tests | A channel as `Observable<ChannelStream>` and a writer fed by observables | 3 |
-| `com.sonosthesia.channels.xr` | `Sonosthesia.Channels.XR`, tests | Hands and controllers as touch actors; hand fields; a hand-shape gate | 3 |
+| `com.sonosthesia.channels.r3` | `Sonosthesia.Channels.R3` (namespace `Sonosthesia.Channels.Reactive`: `ChannelObservables`, `ChannelStream`), `.Tests.EditMode`, `.Tests.Spikes` (the M1 spike, kept as a record). All three compile only when `com.cysharp.r3` is present | A channel as `Observable<ChannelStream>` and a writer fed by observables (§13) | 3 |
+| `com.sonosthesia.channels.xr` | `Sonosthesia.Channels.XR` (the provider interfaces and hand state, the scripted providers, `XRControllerPoseProvider` over Unity's XR input devices, `HandTouchActors`, `ControllerTouchActor`, `HandShapeGate`), `.Hands` (`XRHandsPoseProvider`; its own assembly, the only one that names XR Hands, compiled only when `com.unity.xr.hands` is present), `.Tests.EditMode` (scripted providers only), `.Tests.PlayMode` (XR is not running after entering Play Mode) | Hands and controllers as touch actors, with `pinch`, `curl` and `grip`; a hand-shape gate (§10.4) | 3 |
 | `com.sonosthesia.channels.midi` | `Sonosthesia.Channels.Midi`, tests | Note and MPE sources, MIDI and MPE output | 4 |
 
 Rules:
@@ -203,6 +206,15 @@ Rules:
   assemblies, and fails if any channels assembly or package other than
   the bridge refers to another Sonosthesia assembly or package (a
   first case shows that the check fails on a forbidden reference).
+- **`com.sonosthesia.channels.r3` is the only package that refers to
+  R3** (Phase 3, D2). The same test checks it on the definitions, the
+  `package.json` files and the references the compiled assemblies
+  hold (§13).
+- **XR is installed and does not start** (Phase 3, D6). OpenXR is set
+  up for the desktop target only, with *Initialize XR on Startup* off;
+  the Android target has no XR settings. No test needs a device: the
+  tests use the scripted providers, and a Play Mode test checks that
+  no XR display or input subsystem runs (§20.17).
 - **Nothing in `com.sonosthesia.signals*` is changed for this
   section**, in any phase. The bridge uses that library's public API
   as it finds it. What the bridge would need and does not find is
@@ -329,7 +341,7 @@ A schema is made once, in code, and registered by name
 | `empty` | | | | 1. No field: a hub row adds what it needs (`pitch:fixed, level`). The scenes of Phase 1 declare their sequenced channels this way |
 | `pointer` | `source`, `pointer` (Id), `startPosition` (Vector2), `startWorld` (Vector3) | `position` (Vector2), `world` (Vector3), `speed`, `pressure` | | 1 |
 | `collision` | `source`, `actor` (Id), `point` (Vector3), `normal` (Vector3), `impulse`, `speed` | `relativeVelocity` (Vector3), `force` | | 1 |
-| `touch` | `source`, `actor` (Id), `startPosition` (Vector3) | `position`, `velocity` (Vector3), `speed`, `distance`, `twist`, `pinch`, `curl`, `grip` | | 3 |
+| `touch` | `source`, `actor` (Id), `startPosition` (Vector3) | `position`, `velocity` (Vector3), `speed`, `distance`, `twist`, `pinch`, `curl`, `grip` | | 3 (built). In the touch volume's frame: its position and rotation without its scale, so metres, metres per second and degrees (§10.4). `pinch`, `curl` and `grip` are 0 for an actor that is not a hand (D4) |
 | `note` | `pitch`, `velocity`, `midiChannel` | `pressure`, `slide`, `bend` | `releaseVelocity` | 4 |
 
 A project adds its own with `ChannelSchema.Create`. A hub row may also
@@ -346,12 +358,16 @@ channel's events and counters wherever a channel is read by name. A
 channel name holds letters, digits, `_` and `-`, and no dot.
 
 Fields that name scene objects (`source`, `actor`) hold identifiers.
-In Phase 1 they come from `ChannelObjectIds`, which gives an object a
-small whole number at its first use and turns the number back into
-the object for a consumer that needs it. An instance identifier is not
-used: it can be larger than a float holds exactly. Phase 3's endpoints
-replace these identifiers for `source` and `actor` (§10.2). `pointer`
-is the provider's own number for the pointer.
+Since Phase 3 (M3) they are the identifiers of **endpoints** (§10.2):
+the pointer, collision and touch sources write the identifier of the
+enabled `InteractionEndpoint` on the object or above it, and 0 where
+there is none, and `InteractionEndpoints.TryGet` turns one back into
+the endpoint. An endpoint's identifier is a small whole number issued
+at its first use and never issued again in the session. An instance
+identifier is not used: it can be larger than a float holds exactly.
+`ChannelObjectIds` (Phase 1), which numbers any object the same way,
+stays in the core for other uses; no source of this section writes it
+any more. `pointer` is the provider's own number for the pointer.
 
 ### 4.2 The table
 
@@ -832,32 +848,100 @@ follows:
 
 ### 10.2 Endpoints
 
-**Not built (Phase 3).** The 1.x model of a *source* and an *actor*,
-each with layers, a domain and gates, is kept as an idea.
+**Built in Phase 3 (M3)**, in `com.sonosthesia.channels.interaction`
+(`Runtime/Endpoints`). The 1.x model of a *source* and an *actor*,
+each with layers, a domain and gates, is kept.
 
-- An **endpoint** is a component on a scene object that takes part in
-  interaction. It has an identifier (a small integer given at run
-  time), a set of layers (a 32-bit mask of the section's own, with no
-  XR type) and a domain (a name).
-- A stream names its two endpoints in the fields `source` and `actor`.
-  A registry turns an identifier into the endpoint, for a consumer
-  that needs a transform (a drag line).
+- An **endpoint** (`InteractionEndpoint`) is a component on a scene
+  object that takes part in interaction: a touch pad, a touch actor, a
+  pointer pad, a body that collides. It has a domain (a name), layers
+  (`InteractionLayers`, a 32-bit mask of the section's own, with no XR
+  type; D3) and, at run time, an identifier.
+- **The registry** (`InteractionEndpoints`) issues the identifiers at
+  an endpoint's first use, one after another from 1, and never issues
+  one again in the session, even when its endpoint is destroyed. It
+  finds an endpoint while it is enabled, and forgets it when it is
+  disabled or destroyed (`TryGet` then answers false); the identifier
+  stays the endpoint's own.
+- **The rule.** Two endpoints may interact when their layers intersect
+  and their domains are equal or one of them is empty. It is not a
+  gate: it always applies.
+- **Layer names** are in one `InteractionLayerSettings` asset (32
+  names; layer 0 is *Default*, the others *Layer N* until named). Only
+  the Editor reads it: the mask's drawer
+  (`com.sonosthesia.channels.interaction`'s editor assembly) shows the
+  names from the first such asset in the project.
+- A stream names its two endpoints in `source` and `actor` (§4.1).
+  `InteractionEndpoint.IdOf(component)` gives the identifier of the
+  nearest enabled endpoint on a component's object or above it (a
+  disabled one is passed over), or 0. A consumer that needs a
+  transform (a drag line) asks the registry for the endpoint.
 - "The streams of this actor" is a filter on one channel, not a second
   push as in 1.x.
+- The components run in Edit Mode as well (`ExecuteAlways`), so that
+  they register there and tests can drive them; their work per step
+  runs only in Play Mode or when a test calls it.
 
 ### 10.3 Admission in the interaction layer
 
-**Not built (Phase 3).**
+**Built in Phase 3 (M5, M6)**, in `Runtime/Endpoints`. A touch
+source asks, in this order, at each physics step for an actor inside
+it with no stream yet:
 
-- **Gates** decide whether a stream may begin: layers and domains
-  match, the direction of approach, the shape of a hand. A gate marked
-  *continuous* is checked again every frame and ends the stream with
-  `Gated` when it closes. In 1.x an affordance gate ran once.
-- **Groups** limit the number of concurrent streams across several
-  sources, along the hierarchy. Each group applies its own limit and
-  its own rule; in 1.x a child's rule was applied to its ancestors.
-- **Kill zones** end the streams of the actors that enter them, with
-  `Killed`.
+```mermaid
+flowchart TB
+    A[Actor inside, no stream, not waiting] --> K{In a kill zone?}
+    K -- yes --> W1[No begin this step; asked again next step]
+    K -- no --> R{Endpoints may interact?<br/>layers, domains}
+    R -- no --> W1
+    R -- yes --> G{Every gate of both endpoints allows?}
+    G -- no --> W1
+    G -- yes --> L{Every group above the source admits?}
+    L -- a full group refuses --> W2[Refused: the actor waits until it leaves]
+    L -- yes; full groups that steal end their oldest --> B[Begin]
+```
+
+- **Gates** (`InteractionGate`, on an endpoint: the source's or the
+  actor's). `Allows(in InteractionCandidate)` gets the two endpoints,
+  the actor, its position and velocity in the source's frame now and
+  at entry, the `distance` and the hand values. Every gate of both
+  endpoints is asked once at the begin; a gate that refuses is asked
+  again, once, at each later step until it allows. A gate marked
+  *Continuous* is asked once at every step while the stream lives,
+  and when it closes the stream ends with `Gated`; the actor then
+  waits until it leaves. In 1.x an affordance gate ran once (defect
+  12), and gates were asked twice per step (defect 10). Built in:
+  - *Approach Gate*: the actor came from within a cone (60° by
+    default) about an axis of the source's frame (up by default). The
+    direction it came from is the reverse of its velocity at entry, or,
+    for an entry slower than 5 cm/s (or the first sample of an actor),
+    the direction from the centre to where it entered. It reads the
+    entry only.
+  - *Distance Gate*: `distance` within a range; continuous by default.
+- **Groups** (`InteractionGroup`, one per object, anywhere above
+  sources): *Maximum Concurrent* and *When Full* (`Refuse` or `Steal
+  Oldest`). A begin asks every enabled group on its source's object
+  and above it, nearest first. If any full group refuses, nothing
+  begins and nothing is stolen; otherwise each full group that steals
+  ends its oldest stream with `Stolen`, whichever source and channel
+  it is on. So each group applies its own limit and its own rule; in
+  1.x a child's rule was applied to its ancestors (defect 11). A
+  stream counts in its groups from its begin until it ends, however it
+  ends (a group also drops a stream its channel refused or stole). A
+  channel's own maximum (§4.3) still limits that channel. Counters:
+  admitted, refused, stolen, peak.
+- **Kill zones** (`InteractionKillZone`, a collider): an actor inside
+  one has its streams ended with `Killed` at the next step of each
+  source, and none begins while it is inside. A zone acts on the
+  actors whose endpoint layers intersect its own. It holds no state,
+  so the order of zones and sources in a step changes nothing.
+- After any end but a release (refused, stolen, timed out, gated,
+  killed), the actor begins no new stream on that source until it has
+  left it. A condition that only holds a begin back (a kill zone, the
+  rule, a gate) does not make it wait: it begins as soon as the
+  condition allows.
+- `InteractionGroups.TryAdmit` and `Register` are public, for any
+  other source of streams that wants groups.
 
 ### 10.4 The sources
 
@@ -866,8 +950,8 @@ each with layers, a domain and gates, is kept as an idea.
 | Sequencer | core | An authored list of streams with times, lengths and values, looped or once. Deterministic: it is the test source | 1 |
 | Pointer | interaction | One per pointer on a pad (a collider seen by a camera, or a screen rectangle). Mouse, pen and touch screen through the Input System | 1 |
 | Collision | interaction | One per pair of colliding bodies, ended when they part or after a maximum length | 1 |
-| Touch | interaction | One per actor inside a source's trigger volume, with the raw fields of the `touch` schema | 3 |
-| Hands and controllers | xr | Touch actors on fingertips, palms and controllers, with `pinch`, `curl` and `grip` | 3 |
+| Touch | interaction | One per actor inside a touch volume, with the raw fields of the `touch` schema | 3 (built) |
+| Hands and controllers | xr | Touch actors on fingertips, palms and controllers, with `pinch`, `curl` and `grip` | 3 (built) |
 | MIDI notes, MPE | midi | One per held note; MPE folds slide, pressure and bend of the note's MIDI channel into the stream | 4 |
 
 The three sources of Phase 1, as built:
@@ -919,6 +1003,117 @@ The three sources of Phase 1, as built:
   1 kg at 50 Hz); with a minimum below that, each touch is a new
   stream. Scene `3 Collisions` uses a minimum of 1 N·s, against about
   10 N·s for a ball's first bounce.
+
+The pointer and collision sources write endpoint identifiers in
+`source` and `actor` since Phase 3 (§4.1).
+
+The touch source of Phase 3 (M4), as built:
+
+- **Touch Source** (`TouchSource`, interaction, `Runtime/Touch`), on
+  an object with a collider, its volume. **Touch Actor** (`TouchActor`)
+  on anything that touches: a body, a scripted finger, a tracked
+  fingertip. Each has an endpoint (added with it). The actor needs no
+  rigidbody.
+- **Contact by overlap, not triggers.** At each physics step
+  (`FixedUpdate`; a test calls `Tick`) the source tests every enabled
+  actor against its volume with `Physics.ComputePenetration` at the
+  two colliders' poses, after a bounding-sphere reject
+  (`TouchGeometry`). Chosen because a test drives it frame by frame in
+  Edit Mode, with no simulation step, no trigger callback, no
+  rigidbody and no transform sync; trigger callbacks arrive only from
+  a simulation step, with a rigidbody on one side. The cost is a test
+  per actor per source per step (measured in M10).
+- **Raw fields** in the source's frame: its transform's position and
+  rotation, without its scale, so lengths are in metres whatever the
+  pad's size. `position` and `startPosition` (where it was at the
+  begin), `velocity` (the actor's world velocity in the frame's axes,
+  by finite difference of its positions at the times it is sampled;
+  each actor is sampled once per step whichever source asks first, and
+  sampled while outside too, so its velocity at entry is known),
+  `speed`, `distance` (from the centre, or along the up axis: an
+  option), `twist` (the actor's turn about the frame's up axis since
+  the begin, in degrees, accumulated step by step so that it goes past
+  ±180°), and `pinch`, `curl`, `grip` from the actor (`SetHandValues`,
+  clamped to 0 to 1).
+- **Ends:** the actor leaves (`Released`); *Maximum Length* passes
+  (`TimedOut`, issued with the offset of the exact time; it ends only
+  its own stream, and the actor begins again only after leaving: 1.x
+  defect 10); the actor or its collider is disabled or destroyed, or
+  the source is disabled (`SourceLost`); and the ends of §10.3
+  (`Gated`, `Killed`, `Stolen`). A begin the channel refuses makes the
+  actor wait until it leaves.
+- **No allocation per step**: eight actors circling a pad, crossing in
+  and out, allocate 0 bytes over 120 steps (`ChannelsProbe`).
+
+Hands and controllers (Phase 3, M7 and M8), as built, in
+`com.sonosthesia.channels.xr`. A hand is not a source: it is a set of
+touch actors, and the touch source does the rest.
+
+```mermaid
+flowchart LR
+    XRH[XR Hands<br/>XRHandsPoseProvider] --> IHP[IHandPoseProvider]
+    SCH[ScriptedHandProvider] --> IHP
+    IHP --> HTA[HandTouchActors<br/>one per hand]
+    HTA --> A1[TouchActor<br/>index tip]
+    HTA --> A2[TouchActor<br/>palm]
+    XRC[XRControllerPoseProvider] --> ICP[IControllerPoseProvider]
+    SCC[ScriptedControllerProvider] --> ICP
+    ICP --> CTA[ControllerTouchActor] --> A3[TouchActor]
+    A1 & A2 & A3 --> TS[TouchSource]
+    HSG[HandShapeGate] -. asked by .-> TS
+```
+
+- **Providers.** `IHandPoseProvider.ReadHand(side, state)` fills a
+  `HandState`: tracked or not, seven joint poses (wrist, palm, the five
+  tips), `pinch`, a `curl` per finger and `grip`, all 0 to 1.
+  `IControllerPoseProvider.ReadController(side)` gives a pose, a
+  trigger and a grip. Each has a scripted implementation, the one the
+  tests and the scenes without a headset use: a hand worked out from a
+  wrist pose and the three numbers (or a transform it follows, or every
+  joint given), a controller at a pose or following a transform. Each
+  has an implementation over the XR packages:
+  - `XRControllerPoseProvider` reads Unity's XR input devices at the
+    left and right hand nodes (`isTracked`, position, rotation,
+    `trigger`, `grip`);
+  - `XRHandsPoseProvider` (assembly `.Hands`) reads the first running
+    `XRHandSubsystem` and works the shape out from the joints: `pinch`
+    from the distance between the thumb and index tips (1 at 1.5 cm or
+    less, 0 at 7 cm or more), each finger's `curl` from how much
+    shorter the straight line from its proximal joint to its tip is
+    than the finger (0 straight, 1 at 35 % of its length), `grip` the
+    mean curl of the middle, ring and little fingers. These thresholds
+    are first guesses, for the owner to tune with a headset.
+
+  Both take an optional origin transform, since XR poses are relative
+  to the XR origin. Neither starts XR: with XR not running, nothing is
+  tracked.
+- **`HandTouchActors`**, one per hand, makes a child per chosen joint
+  (the five tips and the palm by default): a trigger sphere (1 cm for a
+  tip, 3 cm for the palm) and a `TouchActor`, not saved with the scene.
+  Each step (before the touch sources, by execution order; a test calls
+  `Tick`) it reads the provider, moves each child to its joint and
+  gives it the hand's `pinch` and `grip` and the joint's `curl` (its
+  finger's; the palm's is the mean of the four fingers). The actors
+  carry the hand's endpoint settings (domain, layers).
+- **Tracking lost.** The actors are disabled, so the touch source ends
+  their streams with `SourceLost`. Found again, they begin new streams;
+  their samples are reset, so the first velocity is not a jump from
+  where the hand was lost.
+- **`ControllerTouchActor`** moves its own object (with its collider
+  and `TouchActor`) to the controller's pose and gives `pinch` = the
+  trigger, `curl` = 0, `grip` = the grip. Not tracked: disabled.
+- **`HandShapeGate`**, an `InteractionGate` (§10.3) with a range for
+  each of `pinch`, `curl` and `grip`; by default a pinch of at least
+  0.7 and any curl or grip. *Continuous* ends a stream with `Gated`
+  when the hand leaves the ranges; otherwise it is asked at the begin
+  only. An actor that is not a hand reads 0 for all three, so it passes
+  only ranges that hold 0.
+- **Tests** use the scripted providers: an actor per chosen joint
+  follows its pose; the three numbers reach the `touch` fields; losing
+  tracking ends the streams with `SourceLost`; the gate, continuous
+  and not; a controller as an actor; both XR providers report nothing
+  tracked while XR is not running. The tracked hand is the owner's
+  check (Phase 3 §7, M9).
 
 ### 10.5 MIDI
 
@@ -1303,27 +1498,89 @@ were yes, and nothing in Control Signals was changed:
 
 ## 13. The R3 adapter
 
-**Not built (Phase 3).** Optional (owner, 2026-12-16). The package
-`com.sonosthesia.channels.r3` presents a channel in the 1.x shape for
-code that wants it:
+Optional (owner, 2026-12-16). **Built in Phase 3 (M1, M2)**: the
+package `com.sonosthesia.channels.r3`, namespace
+`Sonosthesia.Channels.Reactive` (so that `R3` stays the name of the
+library). It presents a channel in the 1.x shape for code that wants
+it:
 
 ```csharp
-Observable<ChannelStream> streams = channel.ObserveStreams();   // streams in flight first, then new ones
-// ChannelStream: Id, Parent, Strand, Values, Updated (once per frame while live), Ended (the reason), Freed
+using R3;
+using Sonosthesia.Channels.Reactive;
+
+IDisposable reading = channel.ObserveStreams().Subscribe(stream =>
+{
+    // stream: Channel, Strand, Id, Parent, BeginTime, View, Values, IsLive, EndReason
+    stream.Updated.Subscribe(s => Debug.Log(s.View.GetFloat(level)));   // once per step while live
+    stream.Ended.Subscribe(reason => Debug.Log(reason));                // the reason, kept for late subscribers
+    stream.Freed.Subscribe(_ => { });                                   // after the tail
+});
+
+// Writing: each inner observable begins a stream, sets a field with each value, ends it when it completes.
+IDisposable writing = channel.WriteStreams(touches, "level");          // Observable<Observable<float>>
+IDisposable custom = channel.WriteStreams(poses, (in ChannelWriter w, StreamId id, Pose p) =>
+    w.Set(id, position, p.position));
 ```
 
-and lets a pipeline write: an `Observable` of begins whose inner
-observables set fields and complete.
+```mermaid
+sequenceDiagram
+    participant C as ControlChannel
+    participant S as ChannelStreamSource (one per channel)
+    participant P as ChannelStream (pooled)
+    participant O as Subscribers
+    O->>S: ObserveStreams().Subscribe
+    S->>C: AddListener (first subscriber)
+    S-->>O: the streams in flight
+    C->>S: OnBegin(strand)
+    S->>P: Begin (from the pool)
+    S-->>O: OnNext(stream)
+    C->>S: OnStepped
+    S->>P: Updated, each live stream
+    C->>S: OnEnd(strand, reason)
+    P-->>O: Ended(reason), then complete
+    C->>S: OnFree(strand)
+    P-->>O: Freed; back to the pool
+    O->>S: Dispose (last subscriber)
+    S->>C: RemoveListener; streams abandoned
+```
 
-- A stream is always hot and always has a current value, so the number
-  of subscribers does not change behaviour, and a subscriber that
-  arrives late receives the streams in flight. These were the open
-  points of the 1.x model.
-- It is for the edge: gesture logic, one-off temporal rules. It
-  allocates per stream and per operator, so it is never in the path of
-  a channel's step.
-- No other package depends on it. Code in an interaction package that
-  wants R3 lives in an assembly that compiles only when R3 is present.
+- **Driven by a listener** (§7). One `ChannelStreamSource` per channel,
+  shared by its subscribers and counted by them: the first adds the
+  listener, the last removes it. It keeps only the `ChannelStream`
+  object of each strand; the life cycle is the table's. It follows a
+  table that grows (`OnCapacityChanged`).
+- **Always hot, always a current value.** A subscriber that arrives
+  late is given the streams in flight first, and `Ended` keeps the
+  reason for one that subscribes after the end. So the number of
+  subscribers does not change behaviour. These were the open points of
+  the 1.x model; the M1 spike showed them again on a hand-made
+  `Subject` of `Subject`s, whose late subscriber saw none of the
+  streams in flight (§20.16).
+- **The writer.** `WriteStreams` subscribes to an observable of
+  observables. Each inner observable begins a stream; each value is
+  written by the given delegate (or to one float field); completion
+  ends the stream with `Released`, an error with `Killed`; disposing
+  the subscription ends every stream it holds with `SourceLost`.
+- **Cost** (M1, M2; Debug code, windowed Editor): a frame where one
+  stream ends and another begins, with one subscriber on `Updated` and
+  `Ended`, allocates 176 B (R3's subscriptions and closures), against
+  160 B per stream for the hand-made `Subject` shape and 0 B for the
+  channel itself; a frame of updates only allocates nothing, and takes
+  0.010 ms for 8 live streams. It is for the edge: gesture logic,
+  rules in time. It is never in the path of a channel's step.
+- **R3 stays at the edge.** No other package depends on it. The
+  adapter's assemblies compile only when `com.cysharp.r3` is present
+  (a version define, `SONOSTHESIA_R3`, as their constraint), and the
+  core compiles and passes without the adapter (checked in M2 by taking
+  the package out). `ChannelsDependencyTests` fails if a definition
+  outside the adapter names R3, if a package other than the adapter
+  lists it, or if a compiled channels assembly other than the
+  adapter's references it. The check is on compiled references because
+  R3's DLLs are auto-referenced (§20.16). Code in an interaction
+  package that wants R3 goes in an assembly that compiles only when R3
+  is present.
+- **How R3 is installed** is in §20.16 and in
+  [`Unity/AGENTS.md`](../../Unity/AGENTS.md).
 
 ## 14. A graph for channels
 
@@ -1827,3 +2084,176 @@ to 5 and 7, with 14, 60, 14, 121, 9 and 26 to 48 streams begun while
 measured; scene 6, 1928 and 2304 bytes per begin in two runs (88
 begins each), all of it the target's rebuild. The status texts are not
 in it.
+
+### 20.16 R3: how it is installed, and what it costs (Phase 3)
+
+Found by Phase 3 M1 on 2026-12-17 (the plan's log has the detail).
+
+**The install.** As R3's README says (D1), with one change of place:
+
+| What | Version | Licence | From |
+| --- | --- | --- | --- |
+| `com.github-glitchenzo.nugetforunity` (NuGetForUnity) | 4.5.0 | MIT | its git URL, in `Unity/Packages/manifest.json` |
+| `com.cysharp.r3` (`R3.Unity`, with `R3.Unity.Editor`, `R3.Unity.TextMeshPro`, `R3.Unity.XRInteractionToolkit`) | 1.3.1 | MIT | its git URL, in the manifest |
+| R3 (the core library) | 1.3.1 | MIT | NuGet, through NuGetForUnity |
+| Microsoft.Bcl.TimeProvider, System.ComponentModel.Annotations, System.Threading.Channels (R3's dependencies) | 8.0.0, 5.0.0, 8.0.0 | MIT | NuGet, with R3 |
+
+- NuGetForUnity puts its packages under `Unity/Assets/Packages` by
+  default, with `NuGet.config` and `packages.config` in `Unity/Assets`.
+  There, Unity's preview importer failed on `Assets/NuGet.config` in a
+  loop (about eight errors a second, hundreds in all), and Unity warned
+  that it could not import it as a plug-in. NuGetForUnity's other
+  placement, *In Packages Folder*, removed both: it keeps everything in
+  an embedded package, `Unity/Packages/nuget-packages` (its own
+  `package.json`, `NuGet.config`, `packages.config` and
+  `InstalledPackages/`). Nothing of R3 is under `Unity/Assets`.
+- No account, licence prompt or download outside the Package Manager
+  and NuGetForUnity was asked for.
+- Unity 6000.7 provides `Microsoft.Bcl.AsyncInterfaces` (10.0.0.8 is
+  loaded in the Editor), so the README's extra step for recent Unity
+  versions was not needed.
+- **The DLLs are auto-referenced**, as NuGetForUnity imports them, so
+  every assembly that does not override its references is offered R3.
+  Making them explicit broke `R3.Unity.Editor`, which relies on it, so
+  they were left so. Hence D2 is checked on what the compiled
+  assemblies reference (§3, §13), not on import settings.
+- A player build with IL2CPP was not made: no Windows IL2CPP module is
+  installed, and the Android one is the sound section's target, which
+  needs the owner's agreement (plan §7).
+
+**After the install**, the Editor session that had done it allocated
+456 bytes on a background thread every 15.6 ms (one Windows timer
+tick), and so every allocation test whose window lasted more than a
+tick failed with 456 bytes or a multiple: 20 tests across the bridge,
+the channels scenes and procgeo's performance tests. The source was
+not found in R3 or NuGetForUnity, neither of which runs a timer in the
+Editor. After the Editor was restarted, every one passed. A first run
+of the tests after installing a package should be made in a fresh
+Editor.
+
+**The cost** (Debug code, windowed Editor, i7-11800H):
+
+| Case | Allocation | Time |
+| --- | --- | --- |
+| Phase 1's `1 Sequencer Lamps` (10 steps, a 4 s loop, 40 streams) as a hand-made `Subject` of `Subject`s | 160 B per stream; 0 B in frames of updates only. A late subscriber saw none of the streams in flight | |
+| The same as a channel | 0 B per stream, 0 B per frame | |
+| The adapter, 8 live streams, 1 subscriber on `Updated` and `Ended` of each: a frame where one stream ends and one begins | 176 B | 0.019 ms |
+| The same, a frame of updates only | 0 B | 0.010 ms |
+
+R3 costs an allocation per stream and per operator, as the study said
+([Done/Preliminary.md](Done/Preliminary.md) §7); its per-frame path
+does not allocate. That is the reason it stays at the edge.
+
+### 20.17 XR: what is installed, and how it is kept off (Phase 3)
+
+Installed by Phase 3 M7 on 2026-12-17 (D6; the plan's log has the
+detail). Through the Package Manager, with no account, licence prompt
+or other download asked for:
+
+| What | Version | Licence | Why |
+| --- | --- | --- | --- |
+| `com.unity.xr.hands` (XR Hands) | 1.10.0 | Unity Package Distribution License | Hand joints, read by `XRHandsPoseProvider` |
+| `com.unity.xr.management` (XR Plug-in Management) | 6.0.0 | the same | Loaders and their settings per target |
+| `com.unity.xr.openxr` (OpenXR) | 1.19.0 | the same | The runtime for desktop headsets |
+| `com.unity.xr.core-utils`, `com.unity.xr.legacyinputhelpers` | 6.0.0, 6.0.0 | the same | Pulled in by the above |
+
+What the install wrote outside `Unity/Packages`:
+
+- `Unity/Assets/XR`: `XRGeneralSettingsPerBuildTarget.asset` (settings
+  for **Standalone only**, the OpenXR loader assigned, *Initialize XR
+  on Startup* off), `Loaders/OpenXRLoader.asset`, and
+  `Settings/OpenXR Package Settings.asset`, which holds a feature set
+  for Standalone and one for Android, written by OpenXR itself. Every
+  feature was off; hand tracking and the Oculus Touch controller
+  profile were turned on **for Standalone only**, as defaults for the
+  owner to confirm. Every Android feature is off, and Android has no XR
+  settings, so no loader.
+- `Unity/ProjectSettings/EditorBuildSettings.asset`: two entries in
+  `m_configObjects` (`com.unity.xr.management.loader_settings` and
+  `com.unity.xr.openxr.settings4`), which is how XR Management finds
+  its settings. `ProjectSettings.asset` is unchanged, Android's player
+  settings with it.
+
+The project already took input from the Input System alone, so
+OpenXR asked for no change there. After the install the Editor was
+restarted before the allocation tests (§20.16), and every test
+assembly gave the counts it gave before, apart from one timing check
+of the sound section that failed once and passed three times alone. The Play Mode test
+`XRNotStartedTests` shows that after entering Play Mode no XR device
+is active, no XR display or input subsystem runs, XR Management does
+not initialise on start and no loader is active.
+
+### 20.18 What the scenes of Phase 3 showed (M9)
+
+The seven scenes ([Demos](Demos.md) §7) passed their tests at the
+first full run but two, and both of those were mistakes in the tests.
+Their captures, opened and looked at, showed four faults that no test
+had caught. Each is fixed, and two are now tested.
+
+- **A vertex deformer on a parametric plane does nothing.** Procgeo
+  runs vertex deformers in its path stage (geometry bound to a path:
+  its tubes and branch trees) or on the surface stage (an imported
+  model). A parametric plane has neither, so scene 5's deformers
+  registered, took their slots' values and changed nothing. M0 had
+  read how a deformer attaches to its host, not which hosts run it.
+  Scene 5 now deforms a *Line Tube*, and its test checks that the host
+  runs vertex deformers.
+- **A rigidbody with no collider has an inertia of 1 on each axis.**
+  Scene 4's wheel turned at 0.2 rad/s at most under torques of up to
+  0.4 N·m. The builder now gives it a disc's inertia, and the Play
+  Mode test reads its angular velocity.
+- **Invisible actors make a scene hard to read.** Hands give touch
+  actors that are triggers with no renderer; scene 6 showed two small
+  boxes and nothing of the fingers. `HandJointDots` draws them.
+- **Labels sized by guess overlapped.** The pad labels are now
+  centred on their pads, at a size set so that 40 letters span 50 cm.
+
+**Allocation is counted in frames.** The Editor allocated about
+3.5 KB/s on threads other than the main one on 2026-12-17, measured
+with the main thread asleep, before and after a restart. *GC Allocated
+In Frame* counts every thread, so a window of 1000 frames measured in
+bytes was rarely 0 even for scenes that allocate nothing. Split call
+by call, the bytes came as single events of odd sizes (17 to 458
+bytes) at no begin, gate or steal. Phase 3's scene tests count the
+frames in which the meter moved: a cost per frame would show in all
+1000, and a cost per begin in each frame that begins. A scene passes
+with at most 10 such frames, and fewer than half its begins. They
+read 2 or 3 frames on 2026-12-17. Scenes 5 and 7 allocate at each
+begin by design: about 1.5 KB for scene 5 (a target rebuilt when its
+pooled object comes back, §19) and about 146 bytes for scene 7 (R3's
+inner observable and its operators, §20.16). Each stayed the same per
+begin over four runs (1455 to 1547 bytes, and 136 to 147). The source of the Editor's allocation is not known
+([Backlog](Backlog.md) §5).
+
+### 20.19 Measured costs (Phase 3)
+
+Measured on 2026-12-17 (M10) by the explicit tests of the category
+`ChannelsPerformance`, on an i7-11800H, Unity 6000.7.0f1, windowed
+Editor, Debug code, the working tree on `72c8ec3`. Each time is the
+median of 7 runs, with the range of the runs in brackets. Reports are
+in `Unity/Temp/ChannelsPerformance`. The other 16 measurements of the
+category (Phases 1 and 2) passed in the same run.
+
+| What | Per call | Allocation |
+| --- | --- | --- |
+| A physics step of four touch pads (`TouchSource.Tick` for each, then the hub's step), 2 actors | 0.061 ms (0.048 to 0.081) | 0 bytes in 500 steps |
+| The same, 8 actors | 0.216 ms (0.165 to 0.238) | 877 bytes in 2 of 500 steps, 35 begins |
+| The same, 32 actors (about 20 live, 2.7 begins a step) | 0.758 ms (0.601 to 1.475) | 2809 bytes in 4 of 500 steps, 185 begins |
+| A frame of scene `1 Touch Pads`: 4 movers, 5 actors, 3 pads, its pool and the hub | 0.154 ms (0.129 to 0.205) | |
+| A frame of scene `6 Hands`: 2 puppets, 2 hands of 6 actors, 3 pads, its pool, the hub with *Smooth* on two channels | 0.403 ms (0.358 to 0.580) | |
+| The R3 adapter, 8 live streams, 1 subscriber on `Updated` and `Ended` of each: a frame where one stream ends and one begins | 0.028 ms (0.020 to 0.050) | 176 B |
+| The same, a frame of updates only | 0.019 ms (0.017 to 0.026) | 0 B |
+
+- **A touch step costs about 24 µs per actor with four pads.** Each
+  actor is sampled once a step and tested against every pad from the
+  transforms, with no broad phase. That is about 6 µs per actor and
+  pad, and the cost grows with their product. A scene with many actors
+  and many pads would want a broad phase: physics triggers, or a grid
+  of the pads ([Backlog](Backlog.md) §5).
+- **The allocations are the Editor's.** The steps with bytes are a
+  few in 500, against tens or hundreds of begins (§20.18): no begin,
+  end or step of the touch source allocates.
+- **The adapter costs what M1 measured by hand** (§20.16): the same
+  176 B where a stream ends and one begins, and nothing in a frame of
+  updates. Its times are 0.01 ms above M1's, within the spread of runs
+  that short.

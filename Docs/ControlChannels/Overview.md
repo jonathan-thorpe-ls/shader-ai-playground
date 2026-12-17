@@ -6,7 +6,9 @@ keyboard, the fingers on a surface, the collisions of a body. It is
 the 2.0 form of the channel and interaction packages of Sonosthesia
 1.x, a library of its own in the repository's Unity project.
 
-**Phases 1 and 2 are built** (both on 2026-12-16); no phase is in progress. The section was started on
+**Phases 1 to 3 are built** (1 and 2 on 2026-12-16, 3 on
+2026-12-17); no phase is in progress, and **Phase 4 (notes) is next**,
+with no plan yet. The section was started on
 2026-12-16 with a design and three phase plans. The same day the owner
 changed its direction: channels and [Control Signals](../ControlSignals/Overview.md)
 are separate libraries that meet only in an optional bridge package,
@@ -18,17 +20,29 @@ Phase 2 followed the same day: operations that shape channels and
 derive one from another (map, envelope, smooth, admit, merge, split),
 the bridge package through which a channel drives Control Signals
 graphs and slots in three forms, with no change to that library, and
-seven more scenes. The owner has not yet tried the scenes of either
-phase.
+seven more scenes. Phase 3 followed on 2026-12-17: things in space
+that touch each other (touch volumes and actors, endpoints with layers,
+gates, nested groups, kill zones), hands and controllers as touch
+actors in an XR package that never starts XR by itself, R3 as an
+optional adapter at the edge, and seven more scenes. The owner has not
+yet tried the scenes of any phase.
+
+**How far the port of 1.x has come.** Of the 34 parts of 1.x that the
+design maps ([Design](Design.md) §18), the 26 that phases 1 to 3 take
+are ported: the channel itself, its sources, the operations, the
+bridge, and the interaction and touch layer with hands. What is left
+is the notes (MIDI, MPE, the arpeggio, the instrument mappings: five
+parts, Phase 4), the mapping drawn as a graph (Phase 5), and two parts
+left out or not yet read (FMOD, which the sound engine replaces; two
+packages that Phase 4's account of 1.x will review).
 
 | Document | Read it for |
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
 | [Design](Design.md) | The architecture, the reasons for the decisions, how the 1.x features map, the measured costs |
-| [Demos](Demos.md) | The twelve demo scenes of phases 1 and 2; how to write and read a channel, set up an operation and read a channel in a signal graph |
+| [Demos](Demos.md) | The nineteen demo scenes of phases 1 to 3; how to write and read a channel, set up an operation and read a channel in a signal graph |
 | [Backlog](Backlog.md) | The phases planned, candidate work after them, and what the owner has still to confirm |
-| [Phase 3](Phase3-InteractionAndR3.md) | The next phase: written and not started |
-| [Done](Done/) | The study the section came from, and the plans and logs of phases 1 and 2. A log, not a description of the current state |
+| [Done](Done/) | The study the section came from, and the plans and logs of phases 1 to 3. A log, not a description of the current state |
 
 Neighbouring sections:
 [Control Signals](../ControlSignals/Overview.md) owns static signals,
@@ -142,8 +156,8 @@ flowchart LR
 | --- | --- | --- | --- |
 | [1: The channel core](Done/Phase1-ChannelCore.md) | The table that grows, the life cycle, the hub, handlers and the stream pool. No other Sonosthesia package | The channel itself, the sequencer, pointer and collision sources, one object per stream, limits | Done on 2026-12-16 (owner checks open) |
 | [2: Operations, and the bridge](Done/Phase2-OperationsAndSignalsBridge.md) | Map, envelope, smooth, admit, merge, split in the core; the bridge to Control Signals in a package of its own | Extractors and processors, the envelopes, links, merge and split; triggers and counts through the bridge | Done on 2026-12-16 (owner checks open) |
-| [3: Interaction, XR and R3](Phase3-InteractionAndR3.md) | Endpoints, gates, groups, touch volumes; hands and controllers; the R3 adapter | The interaction and touch packages | Planned; next |
-| 4: Notes | MIDI and MPE in and out, the arpeggio, the instrument mappings, an account of every 1.x type | The MIDI, instrument, arpeggiator and spawn packages | No plan yet |
+| [3: Interaction, XR and R3](Done/Phase3-InteractionAndR3.md) | Endpoints, gates, groups, touch volumes; hands and controllers; the R3 adapter | The interaction and touch packages | Done on 2026-12-17 (owner checks open) |
+| 4: Notes | MIDI and MPE in and out, the arpeggio, the instrument mappings, an account of every 1.x type | The MIDI, instrument, arpeggiator and spawn packages | Next; no plan yet |
 | 5: A graph for channels | An editor graph of the section's own, in which a wire is a channel and a node an operation | The configuration assets, as something drawn | No plan yet |
 
 The order of phases 4 and 5, and the cut of all five, are the

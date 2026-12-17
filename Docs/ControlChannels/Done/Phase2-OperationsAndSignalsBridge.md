@@ -17,7 +17,7 @@ written earlier the same day and never started ([Design](../Design.md)
 by changing Control Signals (state that starts with a stream, an
 envelope held by a gate, the One Euro filter) is built here as
 operations of the core; its interaction layer is now
-[Phase 3](../Phase3-InteractionAndR3.md).
+[Phase 3](Phase3-InteractionAndR3.md).
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:

@@ -7,8 +7,10 @@ added here.
 
 Rewritten on 2026-12-16, the day the section started, after the owner
 separated channels from Control Signals. Phases 1 and 2 were built and
-finished the same day (their logs are [Done/Phase1-ChannelCore.md](Done/Phase1-ChannelCore.md)
-and [Done/Phase2-OperationsAndSignalsBridge.md](Done/Phase2-OperationsAndSignalsBridge.md)). Sources:
+finished the same day, and Phase 3 on 2026-12-17 (their logs are
+[Done/Phase1-ChannelCore.md](Done/Phase1-ChannelCore.md),
+[Done/Phase2-OperationsAndSignalsBridge.md](Done/Phase2-OperationsAndSignalsBridge.md)
+and [Done/Phase3-InteractionAndR3.md](Done/Phase3-InteractionAndR3.md)). Sources:
 "Study" is [Done/Preliminary.md](Done/Preliminary.md); "Design" is
 [Design.md](Design.md); "P1" to "P3" are the phase plans; "the first
 design" is the design and the three plans as committed at `05cffa0`,
@@ -29,8 +31,8 @@ which git keeps.
 
 Each phase plan lists its checks in its §7, and the milestone that
 names one adds it here. None has been reported yet. Those of phases 1
-and 2 are all open; how to make each is in its plan's §7 and
-[Demos](Demos.md) §5 and §6.
+to 3 are all open; how to make each is in its plan's §7 and
+[Demos](Demos.md) §5 to §7.
 
 | From | Check |
 | --- | --- |
@@ -48,6 +50,14 @@ and 2 are all open; how to make each is in its plan's §7 and
 | P2 M10 | `1 Map` and `2 Envelopes` with a mouse or a touch screen ([Demos](Demos.md) §6.1, §6.2): does the held envelope feel right; is the fixed step what was wanted |
 | P2 M10 | `6 Stream Graphs` against `7 Strand Lanes` ([Demos](Demos.md) §6.6, §6.7): is a graph per stream the right main road, and is the lanes form worth keeping. Also: are the lamps' brightness and colours right now that their emission shows (both phases' scenes were lit through their base colour alone until M10) |
 | P2 M12 | Judge the separation: does anything in the bridge pull the two libraries towards each other |
+| P3 M0 | Confirm or change the defaults D1 to D9 of [Phase 3](Done/Phase3-InteractionAndR3.md) §2.2 (also §2 below) |
+| P3 M1 | Is a player build with IL2CPP wanted for R3? No Windows IL2CPP module is installed; the Android one is the sound section's target. And should NuGetForUnity stay in the manifest (it restores R3 on a fresh clone)? ([Design](Design.md) §20.16) |
+| P3 M6 | Set up a touch pad by hand from an empty scene (the steps are in the M6 hand-over note of [Phase 3](Done/Phase3-InteractionAndR3.md) §9). Are they few enough; are the names of the components and their options right |
+| P3 M7 | Confirm the XR packages (XR Hands 1.10.0, XR Management 6.0.0, OpenXR 1.19.0) and that OpenXR is set up for the desktop only, with *Initialize XR on Startup* off. Hand tracking and the Oculus Touch profile were turned on for Standalone as defaults: keep them, or name the headset's profile. OpenXR keeps a feature list for Android in its settings asset, every feature off ([Design](Design.md) §20.17) |
+| P3 M9 | `6 Hands` with a headset ([Demos](Demos.md) §7.6): start XR by hand, enable the *XR Hands Pose Provider* on `Hands` and give it to both *Hand Touch Actors*. Do the fingertips touch the pads where they are seen; do `pinch` and `curl` follow the hand; is *Smooth* (One Euro, 1 Hz, β 2) tuned. No test uses a headset |
+| P3 M9 | `7 Double Tap` ([Demos](Demos.md) §7.7): is the rule written with R3 easier to read than the same rule written on the channel would be, and is the adapter worth keeping as a package |
+| P3 M9 | Look at the seven scenes of Phase 3 ([Demos](Demos.md) §7): are they what the plan meant. Scene 5 deforms a tube, not a plane as the plan's table suggests (vertex deformers do not run on a parametric plane) |
+| P3 M11 | The order of what follows: notes (Phase 4) before the graph (Phase 5), or the other way (§2, §3) |
 | P2 M12 | Remove `com.sonosthesia.channels.signals` from the project in a scratch copy, compile, run the other channels assemblies, and put it back (the plan's fifth aim). Not done by the agent: with the shared Editor, the section's scene tests and the bridge builder in `Assets` would stop compiling and the Editor would not reload. What was checked instead: no channels package assembly names the bridge (only the bridge's own four and the section's two scene-test assemblies do), and `ChannelsDependencyTests` passes |
 
 ## 2. Decisions to confirm
@@ -58,10 +68,9 @@ The documents were written with these defaults. None is confirmed.
 | --- | --- | --- |
 | The fifteen defaults of Phase 1 | [P1](Done/Phase1-ChannelCore.md) §2.2 | Among them: 16 strands at start and 1024 at most, doubling (D3); the lowest free strand first (D4); the section's own field types (D6); the core ships no general handlers (D10) |
 | The fifteen defaults of Phase 2 | [P2](Done/Phase2-OperationsAndSignalsBridge.md) §2.2 | Among them: an operation is a component and a derived channel a row of the hub (D1); what *Map* can express (D5); the three forms of the bridge (D9); the bridge goes without what the public API of Control Signals does not offer (D12) |
-| The nine defaults of Phase 3 | [P3](Phase3-InteractionAndR3.md) §2.2 | Among them: how R3 is installed (D1); XR code in a channels package (D5); which XR packages, and for the desktop only (D6) |
+| The nine defaults of Phase 3 | [P3](Done/Phase3-InteractionAndR3.md) §2.2 | Among them: how R3 is installed (D1); XR code in a channels package (D5); which XR packages, and for the desktop only (D6) |
 | The cut into five phases, and notes before the graph | [Design](Design.md) §20.7 | The owner said the core comes first, the graph later, and that parity may come after Phase 3. The rest is the planner's |
 | The six packages | [Design](Design.md) §3 | The owner decided a core, a bridge, an R3 adapter and extension packages; the cut into six is the planner's |
-| A plan at the section root that is not started (Phase 3) | This folder | The structure of `AGENTS.md` keeps "the plan of the phase being built" at the root. `Docs/ModelImporter` has the same unconfirmed case. The plans of phases 1 and 2 moved to `Done/` when they finished |
 | The first three plans were replaced, not moved to `Done/` | This folder | They were never started, so they are no log of work. Git keeps them at `05cffa0`, and [Design](Design.md) §20.2 records what they showed. The plans have new file names; phase numbers 1 to 3 are kept |
 | What a synthesizer voice consumer depends on | [Design](Design.md) §11.4, §20.12 | The owner said of the first design that Sound would depend on Signals by then. With the separation the consumer needs channels and the sound engine only |
 
@@ -69,8 +78,7 @@ The documents were written with these defaults. None is confirmed.
 
 | # | Item | State |
 | --- | --- | --- |
-| 3 | **[Phase 3: Interaction, XR and the R3 adapter](Phase3-InteractionAndR3.md).** Endpoints, gates, groups, kill zones, touch volumes; hands and controllers; the R3 adapter; seven scenes | Planned; next. Phase 2, which it follows, finished on 2026-12-16 |
-| 4 | **Phase 4: Notes.** No plan yet; it is written when Phase 3 ends. A package `com.sonosthesia.channels.midi` over `jp.keijiro.rtmidi` with scripted ports for tests; the `note` schema (pitch in MIDI note numbers with fractions, the 0 to 1 values, bend in semitones); MIDI and MPE note sources (the same key twice is two streams; a note-off ends the oldest); MIDI and MPE outputs as listeners (every note that starts, stops; the MPE output gives each stream a member channel and holds 15); the *Arpeggio* operation (a schedule of derived streams per held stream, at times that do not depend on the frame rate, parents kept); the 1.x instrument mappings as chains of *Map*; `Aftertoucher` and the spawn packages; and an account of every runtime type of the 1.x channel and interaction packages and of those built on them, `sculpt` and `visualflow` included, as ported, replaced or left out with the reason. No test opens a real MIDI port | To plan. The notes half of the first design's third plan (`Phase3-ChannelWiresAndNotes.md` §5.5 to §5.11 at `05cffa0`) is a text to start from; its graph nodes are not |
+| 4 | **Phase 4: Notes. The next phase.** No plan yet: Phase 3 finished on 2026-12-17 ([Done/Phase3-InteractionAndR3.md](Done/Phase3-InteractionAndR3.md)), so it can be written now. A package `com.sonosthesia.channels.midi` over `jp.keijiro.rtmidi` with scripted ports for tests; the `note` schema (pitch in MIDI note numbers with fractions, the 0 to 1 values, bend in semitones); MIDI and MPE note sources (the same key twice is two streams; a note-off ends the oldest); MIDI and MPE outputs as listeners (every note that starts, stops; the MPE output gives each stream a member channel and holds 15); the *Arpeggio* operation (a schedule of derived streams per held stream, at times that do not depend on the frame rate, parents kept); the 1.x instrument mappings as chains of *Map*; `Aftertoucher` and the spawn packages; and an account of every runtime type of the 1.x channel and interaction packages and of those built on them, `sculpt` and `visualflow` included, as ported, replaced or left out with the reason. No test opens a real MIDI port | To plan. The notes half of the first design's third plan (`Phase3-ChannelWiresAndNotes.md` §5.5 to §5.11 at `05cffa0`) is a text to start from; its graph nodes are not. What Phase 3 learned that the plan needs: (1) **look at every scene's capture**, since four Phase 3 scenes passed every test while wrong ([Design](Design.md) §20.18), and read what a host or engine of another section actually runs before building on it; (2) **measure allocation in frames that allocate**, not in bytes over a long window: the Editor allocates on its own threads; (3) **restart the Editor after installing a package** before allocation tests; (4) `jp.keijiro.rtmidi` is already in the manifest for the sound section (`com.sonosthesia.sound.midi`); depending on it from a channels package is fine, but changing its entry is the sound section's business; (5) a source that is a function of the time (`TouchMover`, `TapPattern`) makes scene tests exact at any frame rate, and a scripted MIDI port should be one |
 | 5 | **Phase 5: A graph for channels.** No plan yet. An editor graph of this section's own, in which a wire is a channel and a node an operation, a source or a consumer; drawing it declares what a hub and its operation components hold by hand, and the same operation code runs it. It starts with spikes on what Graph Toolkit allows | To plan, against the operations and consumers that exist by then. Direction in [Design](Design.md) §14 |
 
 ## 4. P1: next, after the phases
@@ -90,6 +98,8 @@ The documents were written with these defaults. None is confirmed.
 | Setting a row of fields at once | With five fields set per stream, the step with every strand in use costs about 1.5 µs per stream in Debug code ([Design](Design.md) §20.14); each `Set` looks up the stream and the field. Phase 2's operations write every field of every stream each frame and cost about the same, 1 to 2.5 µs a stream ([Design](Design.md) §20.15): a faster write would speed them up too. Time the writes apart from the step first | P1 M10, P2 M11 |
 | The cost of a pool's turnover | Every stream replaced in one frame: 2.4 ms at 256 streams with two handlers per object (Debug). Activation of the objects is the likely part and was not timed apart; a pool set not to deactivate would show it. With a target per object (*Stream Signals*), the first begin of an object costs 12.6 to 14.5 KB and later begins 1.4 to 2.3 KB ([Design](Design.md) §20.15) | P1 M10, P2 M11 |
 | A contact at rest on a collision source | A body at rest or rolling touches its floor again now and then, with an impulse of about m·g·Δt; with a low minimum impulse, each touch is a new stream. Scene 3 uses 1 N·s. A minimum per mass, or a short time before a parted pair may begin again, may be better | P1 M9 |
+| A broad phase for touch sources | A touch step tests every actor against every pad from the transforms: about 6 µs per actor and pad in Debug code, 0.76 ms for 32 actors and four pads ([Design](Design.md) §20.19). Fine at a hand's scale; a room of pads and many actors would want physics triggers or a grid of the pads | P3 M10 |
+| What allocates on the Editor's other threads | On 2026-12-17 the Editor allocated about 3.5 KB/s with the main thread asleep, before and after a restart (*GC Allocated In Frame* counts every thread). Phase 3's scene tests count the frames that allocate rather than the bytes, so the scenes still show they allocate nothing; a long window measured in bytes no longer reads 0. Find the source with the Profiler (the CLI's Pipeline server, the XR packages and NuGetForUnity are the candidates) and tell the other sections, whose allocation tests read the same counter ([Design](Design.md) §20.18) | P3 M9 |
 | Numbers in a player build | The numbers of Phase 1 are of Debug code in the Editor. Measure the step and the pool in a Release player | P1 M10 |
 | Operation parameters that vary: an arpeggio whose rate follows the music, a range set by another stream | Constants in Phase 2. A parameter read from a channel fits the core; one read from a signal would come through the bridge | P2 D4 |
 | A library of general stream handlers in the core (transform, material property, light, particle burst) | Phase 1 ships the contract and the scenes' own handlers. Phase 2's graph per stream (*Stream Signals*) reaches every slot of Control Signals, at about 5 to 6 µs an object a frame and a rebuild at each begin (scene 6). Decide whether plain handlers are still wanted for scenes without Control Signals | P1 D10; Design §11.1 |

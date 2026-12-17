@@ -3,13 +3,13 @@
 The demo scenes of Control Channels: where each one is, how to build
 and run it, what it shows, what it needs and how it was last checked.
 
-**Status on 2026-12-16: the five scenes of Phase 1 (§5) and the seven
-of Phase 2 (§6) exist and pass their tests.** §3 says how to set up an
-operation, and §4 how to read a channel in a signal graph through the
-bridge. The Phase 1 scenes and Phase 2's scenes 1 to 4 use the channels
-packages alone, and a test checks it; Phase 2's scenes 5 to 7 need the
-bridge to Control Signals. Phase 3 adds its scenes here when it builds
-them.
+**Status on 2026-12-17: the five scenes of Phase 1 (§5), the seven of
+Phase 2 (§6) and the seven of Phase 3 (§7) exist and pass their
+tests.** §3 says how to set up an operation, and §4 how to read a
+channel in a signal graph through the bridge. The Phase 1 scenes,
+Phase 2's scenes 1 to 4 and Phase 3's scenes 1 to 3, 6 and 7 use the
+channels packages alone, and a test checks it; Phase 2's scenes 5 to 7
+and Phase 3's scenes 4 and 5 need the bridge to Control Signals.
 
 ## Contents
 
@@ -19,15 +19,16 @@ them.
 4. [How to read a channel in a signal graph](#4-how-to-read-a-channel-in-a-signal-graph)
 5. [The scenes of Phase 1](#5-the-scenes-of-phase-1)
 6. [The scenes of Phase 2](#6-the-scenes-of-phase-2)
-7. [The tests](#7-the-tests)
+7. [The scenes of Phase 3](#7-the-scenes-of-phase-3)
+8. [The tests](#8-the-tests)
 
 ## 1. Where the scenes are
 
 | What | Where |
 | --- | --- |
 | Scenes | `Unity/Assets/Scenes/ControlChannels/PhaseN`, generated, with the materials and prefabs their builder writes (`Materials/`, `Prefabs/`) |
-| Builders | `Unity/Assets/Editor/ControlChannels` (`Sonosthesia.ControlChannels.Editor`: `ControlChannelsDemoUtility`, whose `SceneRoot` names the folder, `ControlChannelsPhase1Builder` and `ControlChannelsPhase2Builder`), and `Unity/Assets/Editor/ControlChannelsBridge` (`ControlChannelsBridgeBuilder`, the scenes that use the bridge; no assembly definition, see §6), under the menu **Sonosthesia > Control Channels > Phase N** |
-| Scripts that only a scene uses | `Unity/Assets/Scenes/ControlChannels/Demos` (`Sonosthesia.ControlChannels.Demos`) |
+| Builders | `Unity/Assets/Editor/ControlChannels` (`Sonosthesia.ControlChannels.Editor`: `ControlChannelsDemoUtility`, whose `SceneRoot` names the folder, `ControlChannelsPhase1Builder`, `ControlChannelsPhase2Builder` and `ControlChannelsPhase3Builder`), and `Unity/Assets/Editor/ControlChannelsBridge` (`ControlChannelsBridgeBuilder` and `ControlChannelsPhase3BridgeBuilder`, the scenes that use the bridge; no assembly definition, see §6), under the menu **Sonosthesia > Control Channels > Phase N** |
+| Scripts that only a scene uses | `Unity/Assets/Scenes/ControlChannels/Demos` (`Sonosthesia.ControlChannels.Demos`), and `Demos/R3` (`Sonosthesia.ControlChannels.Demos.R3`, compiled only with R3: the rule of Phase 3's scene 7) |
 | Scene tests | `Unity/Assets/Tests/ControlChannels/EditMode` (`Sonosthesia.ControlChannels.SceneTests`) and `PlayMode` (`Sonosthesia.ControlChannels.PlayModeTests`) |
 
 Change a builder, not a scene: each phase's **Create All** writes its scenes
@@ -39,9 +40,9 @@ Each phase plan describes the scenes it adds:
 [Phase 1](Done/Phase1-ChannelCore.md) §5.9 (five, with channels alone),
 [Phase 2](Done/Phase2-OperationsAndSignalsBridge.md) §5.10 (seven: four
 with channels alone, three through the bridge to Control Signals) and
-[Phase 3](Phase3-InteractionAndR3.md) §5.6 (seven). The milestone that
-builds a scene adds it here, and says for each whether it needs the
-bridge.
+[Phase 3](Done/Phase3-InteractionAndR3.md) §5.6 (seven: five with channels
+alone, two through the bridge). The milestone that builds a scene adds
+it here, and says for each whether it needs the bridge.
 
 ## 2. How to write and read a channel
 
@@ -270,6 +271,12 @@ lit lamp keeps its colour instead of turning white. The scenes were
 played and captured again after that change; the captures still show
 what is described below, with brighter lamps.
 
+**Checked again on 2026-12-17** in Phase 3 (M9), after Phase 3
+changed the pointer and collision sources (their `source` and `actor`
+fields are endpoint identifiers now) and wrote scene 3 again: every
+scene passes its Edit Mode scene test and plays ten seconds in Play
+Mode with no warning or error.
+
 ### 5.1 `1 Sequencer Lamps`
 
 - **Shows.** A sequencer (`ChannelSequencer`) plays a loop of 4 s of
@@ -402,6 +409,11 @@ the working tree of Phase 2 (on `d4b75c3`, uncommitted). Every scene:
 The bridge scenes' graphs pass the layout check of the Control
 Signals graphs. A capture of each scene was opened and looked at
 (described below). The owner has not yet seen them (§6.8).
+
+**Checked again on 2026-12-17** in Phase 3 (M9), with the Phase 3
+packages installed (R3, the XR packages): every scene passes its Edit
+Mode scene tests and plays ten seconds in Play Mode with no warning or
+error other than scene 7's.
 
 ### 6.1 `1 Map`
 
@@ -602,11 +614,243 @@ Listed in [Backlog](Backlog.md) §1:
 - `6 Stream Graphs` against `7 Strand Lanes`: is a graph per stream
   the right main road, and is the lanes form worth keeping.
 
-## 7. The tests
+## 7. The scenes of Phase 3
+
+All seven are in `Unity/Assets/Scenes/ControlChannels/Phase3`, with
+the graphs of scenes 4 and 5 in `Graphs/`. **Sonosthesia > Control
+Channels > Phase 3 > Create All** writes them all, or one at a time by
+the menu item of the same name. Two builders write them:
+- `ControlChannelsPhase3Builder` (`Unity/Assets/Editor/ControlChannels`)
+  writes scenes 1 to 3, 6 and 7 and holds every scene's names and
+  numbers, which the tests read;
+- `ControlChannelsPhase3BridgeBuilder`
+  (`Unity/Assets/Editor/ControlChannelsBridge`) writes scenes 4 and 5,
+  whose signal graphs it builds with the Control Signals builders'
+  helpers, as `ControlChannelsBridgeBuilder` does.
+
+**Scenes 1 to 3, 6 and 7 use the channels packages alone** (scene 6
+the XR package, scene 7 the R3 adapter), and a test checks that they
+hold no component of another Sonosthesia package. **Scenes 4 and 5
+need the bridge**, and scene 5 procedural geometry and its bridge
+(`com.sonosthesia.procgeo.signals`) too. **Scene 7 needs R3**: its
+rule is in `Unity/Assets/Scenes/ControlChannels/Demos/R3`
+(`Sonosthesia.ControlChannels.Demos.R3`, compiled only when
+`com.cysharp.r3` is present), and without R3 the builder skips it.
+
+The scenes are at the scale of a hand: pads of 50 to 60 cm, actors of
+8 cm, the camera 1.5 m away. A touch source is a box with *Touch
+Source* (its endpoint added with it); an actor is a sphere with *Touch
+Actor*, moved by `TouchMover` (a Lissajous figure about a centre,
+turning about its up axis if asked) or `TapPattern` (taps at given
+times in a loop). Both are functions of the time, so a test puts them
+where they are at any time. A marker per stream (`TouchMarker`, in
+`Demos`) stands at the stream's `position` in its pad's frame, found
+through the endpoint registry from `source`, lifted by `distance` on a
+stem; `StreamScale` sizes it by `speed`.
+
+**Last checked: 2026-12-17**, Unity 6000.7.0f1, windowed Editor, at
+the working tree of Phase 3 (on `15b074a`, uncommitted). Every scene:
+- passes its Edit Mode scene tests;
+- has no problem on its hub, sources, pools, operations or targets
+  after ten seconds;
+- plays ten seconds in Play Mode with no warning or error;
+- allocates nothing in its scripts over 1000 frames, except scenes 5
+  and 7, which allocate at each begin and nothing per frame (below).
+  The test counts the frames that allocate. The Editor allocates
+  about 3.5 KB/s on its own threads, so 2 or 3 frames of 1000 show
+  some bytes; a cost per begin would show in every frame that begins.
+  [Design](Design.md) §20.18 has the figures.
+
+The graphs of scenes 4 and 5 pass the layout check. A capture of each
+scene was opened and looked at (described below). The owner has not
+yet seen them (§7.8).
+
+### 7.1 `1 Touch Pads`
+
+- **Shows.** Three pads (channel `touch`, schema `touch`, tail 0.3 s)
+  and four scripted actors crossing them, one of them turning (90° a
+  second). A fifth actor follows the mouse while a button is pressed
+  (`PointerTouchFollower`, through the Input System's pointer
+  provider), and is parked below the floor otherwise. A marker per
+  stream: its ball at the touch point, lifted by `distance` from the
+  pad's centre (half a metre per metre), sized by `speed`.
+- **Try.** Press the mouse on a pad and drag: a stream begins, its
+  marker follows; drag off the pad: it ends.
+- **Needs.** The channels core and the interaction package (the Input
+  System for the mouse).
+- **Checked by.** `TouchPads_EveryPadIsTouched_AndEachMarkerIsAtItsStreamsTouchPoint`
+  (20 s at 60 frames per second): every live stream's `position` is
+  inside its pad, in the pad's frame; each marker's touch point is the
+  pad's position plus `position`; each pad is touched; the mouse actor
+  is parked.
+
+  The capture (after ten seconds): the three pads on the floor, three
+  actors on or at the edge of them, each with its cyan marker on a
+  stem, the one furthest from its pad's centre lifted highest.
+
+### 7.2 `2 Gates`
+
+- **Shows.** On the left, a pad with an *Approach Gate* (from above,
+  within 45°): one actor comes down onto it and begins streams; one
+  slides in from the side, at the height of the pad, and is refused
+  every time. On the right, two pads on two layers (red, layer 1;
+  blue, layer 2) and an actor of each colour crossing both: each
+  touches only the pad of its colour.
+- **Needs.** The channels core and the interaction package.
+- **Checked by.** `Gates_ApproachFromAboveOnly_AndLayersIgnoreEachOther`
+  (20 s): the actor from above has streams on the approach pad; the
+  side actor goes into it (more than a second in all) and never has
+  one; each layer's actor has streams on its own pad and never on the
+  other.
+
+  The capture: the side actor beside the approach pad with no marker,
+  the one from above at the pad's back edge; on the red and blue pads,
+  one marker each, over the actor of the pad's colour. The two labels
+  stand on the pads' back edges.
+
+### 7.3 `3 Groups And Kill Zone`
+
+- **Shows.** Six pads in a row under two nested *Interaction Groups*:
+  pads 1 to 3 (violet) under an inner group of 2 that steals the
+  oldest, all six under an outer group of 3 that refuses. A red *Kill
+  Zone* above pad 5 ends what enters it. Six actors sweep the row,
+  bobbing. The status text counts begins, refusals, steals and kills.
+- **Needs.** The channels core and the interaction package.
+- **Checked by.** `GroupsAndKillZone_LimitsHoldEveryFrame_AndEachRuleActs`
+  (30 s): at every frame at most 2 live streams on pads 1 to 3 and at
+  most 3 in all; both limits are reached; the outer group refuses, the
+  inner group steals (`Stolen`), the zone kills (`Killed`).
+
+  The capture: the three violet inner pads and the three grey outer
+  ones, two markers on pads 1 and 2, the red zone over pad 5, and the
+  three labels (inner group, outer group, kill zone) apart from each
+  other.
+
+### 7.4 `4 Drag And Torque`
+
+- **Shows.** A pad and two turning actors, each with an orange mark
+  that shows its turn. A line per stream joins the pad and the actor
+  (`TouchLine`, in `Demos`: the `source` and `actor` fields are
+  endpoint identifiers, and the registry gives their objects), faded
+  over the tail. On the right a wheel (a rigidbody free to turn about
+  its up axis, given a disc's inertia because it has no collider) is
+  turned by the `twist` of the latest touch: *Channel
+  Signals* reads `touch`, a *Channel Summary* node (reduce *Latest*)
+  gives `twist`, *Remap* turns ±360° into ±0.6 N·m, *Compose* makes it
+  a torque about y, to `rigidbody.torque` of a *Rigidbody Control
+  Slot*.
+- **Needs.** The bridge and the Control Signals packages.
+- **Checked by.** `DragAndTorque_ALinePerStream_AndTheTorqueFollowsTheLatestTwist`
+  (20 s): every live stream's line has found both endpoints and ends
+  at the actor; the graph's torque is the remapped twist of the live
+  stream that began last (ties broken by the larger stream identifier,
+  as *Channel Signals* does), with no x or z. In Play Mode, the wheel
+  turns (`Scene_PlaysTenSeconds_WithoutWarnings` reads its angular
+  velocity).
+
+  The capture: the two actors on the pad with their orange marks and a
+  cyan line from one of them, and the wheel on the right, its spoke
+  turned from where it started.
+
+### 7.5 `5 Deform`
+
+- **Shows.** A procedural tube lying on the floor (procgeo, a
+  parametric *Line Tube* 1.6 m long, radius 14 cm) inside a touch
+  volume, and three actors running along it, over its skin and out
+  past its ends. A deformer per stream (a *Vertex Normal Offset
+  Deformer* with a spatial source of 4 to 30 cm) swells and ripples
+  the tube around the touch. It comes from a *Stream Pool* whose
+  objects are children of the tube's host, so each registers with it;
+  `TouchMarker` puts it at the touch point. A tube, not a plane:
+  vertex deformers run only on geometry bound to a path (procgeo's
+  tubes and trees) or on an imported model's surface stage, and a
+  deformer on a parametric plane does nothing. The first build used a
+  plane, and only its capture showed it; the test now checks the host.
+  Its amplitude comes from
+  the stream's `speed` (0 to 1.5 m/s to 2 to 12 cm) through a stream
+  graph (*Stream Signals*, a *Stream* node, *Remap*) and the deformer's
+  slots (`GeometryControlSlots`). This is the first form of plan §5.6:
+  a pooled deformer per stream.
+- **Needs.** The bridge, the Control Signals packages, procgeo and its
+  bridge; compute shaders.
+- **Checked by.** `Deform_EachStreamsDeformerIsAtItsTouch_AndItsSlotReceivesTheStreamsValue`
+  (20 s): the host runs vertex deformers (its geometry is bound to a
+  path); every live stream's object is under the host, its deformer
+  is registered with the host and stands at the touch point, and its
+  amplitude slot holds the remapped speed of that frame. The pool
+  deactivates free objects, so a target rebuilds when its object comes
+  back (Design §19): the allocation test allows that cost at each
+  begin and nothing per frame.
+
+  The capture: the blue tube along the floor, bulging up near its
+  middle where a touch has passed and pinched in at its left end
+  around an actor; the third actor is outside the volume.
+
+### 7.6 `6 Hands`
+
+- **Shows.** Two scripted hands over the pads of scene 1: each wrist
+  moves on a Lissajous figure, tilted 30° down, and `HandPuppet`
+  closes its pinch for 40 % of a cycle (2.4 s and 3.1 s).
+  `HandTouchActors` puts touch actors on the wrist, the palm and the
+  five fingertips of each; they are invisible triggers, so
+  `HandJointDots` (in `Demos`) draws a dot on each joint. The middle pad (violet) has a *Hand Shape Gate*
+  (pinch at least 0.7, continuous): open fingers are refused, and a
+  pinch that lets go ends its streams. A *Channel Smooth* (One Euro,
+  minimum cutoff 1 Hz, β 2) smooths `position` from `touch` into
+  `touch-smooth`, and the markers follow the smoothed streams. The
+  `Hands` object also holds an *XR Hands Pose Provider*, disabled: to
+  play with a headset, start XR, enable it and give it to the two
+  *Hand Touch Actors* in place of the scripted provider.
+- **Needs.** The channels core, the interaction and XR packages. The
+  tracked hand needs XR Hands, OpenXR and a headset, and XR started by
+  hand (it does not start by itself).
+- **Checked by.** `Hands_FingertipsTouchThePads_ThePinchPadNeedsAPinch_AndTheMarkersFollowTheSmoothedStreams`
+  (30 s): an actor per joint on each hand; every pad touched; every
+  live stream on the middle pad has a pinch of at least 0.7, and the
+  gate ended some; each marker stands at its smoothed stream's touch
+  point; a smoothed stream per raw stream.
+
+  The capture: both hands, as dots, over the violet pad at a moment
+  when neither pinches, so the gate holds no stream and no marker
+  shows; the side pads take streams when a hand crosses them.
+
+### 7.7 `7 Double Tap`
+
+- **Shows.** Two pads and a tapper above each (`TapPattern`, a loop of
+  2.4 s, each tap 80 ms down). The left one taps at 0, 0.2, 1.0, 1.6
+  and 1.85 s: two double taps a loop. The right one taps every 0.6 s:
+  never a double tap. `DoubleTapRule`, written with R3, reads `touch`
+  with `ObserveStreams`, keeps the last begin per pad, and for a
+  second begin within 300 ms makes an inner observable that lasts as
+  long as that touch; `WriteStreams` writes one stream on `double`
+  (field `level`) for each, and a lamp lights per stream. The window
+  is measured on the channel's clock (the streams' begin times), so
+  the hub's manual clock is the rule's fake time.
+- **Needs.** The channels core, the interaction package, the R3
+  adapter and R3.
+- **Checked by.** `DoubleTap_TwoDoubleTapsALoop_OnlyOnTheFastPad_AtAnyFrameRate`
+  at 30, 60 and 120 frames per second (three loops): 6 double taps, 6
+  streams on `double`, every single tap a touch. R3 allocates per
+  stream and per operator (Design §20.16): the allocation test allows
+  a cost at each begin and nothing per frame.
+
+  The capture: the two tappers up between taps, the labels on the
+  pads' back edges; no lamp at that moment (a lamp lights for each
+  double tap and fades over half a second).
+
+### 7.8 What the owner checks
+
+Listed in [Backlog](Backlog.md) §1:
+- `6 Hands` with a headset: do fingertips touch the pads where they
+  are seen; do `pinch` and `curl` follow the hand; is *Smooth* tuned;
+- `7 Double Tap`: is the reactive style worth keeping as a package;
+- all seven: are they what the plan meant.
+
+## 8. The tests
 
 | Assembly | Mode | What |
 | --- | --- | --- |
-| `Sonosthesia.ControlChannels.SceneTests` | Edit Mode | One test per scene as above, for both phases. For every scene, no problem on the hub, operations, pools, sequencers, sources or targets. For the Phase 1 scenes and Phase 2's scenes 1 to 4, no component of another Sonosthesia package (scene and pooled prefabs). The bridge scenes' graphs pass `ControlGraphLayout.Check`. The scripts of every scene but the collisions allocate 0 bytes over 1000 frames, except Phase 2's scene 6 (its begins only). The two examples of §2. Explicit, category `ChannelsPerformance`: scene 6 at 8, 64 and 256 objects |
-| `Sonosthesia.ControlChannels.PlayModeTests` | Play Mode (`--mode playmode --async-tests true`) | Each scene of both phases ten seconds with no warning or error (scene 7's warning excepted), numbers and a capture in `Unity/Temp/ControlChannelsScenes`; Phase 1's scene 3: its bursts and collisions, and 0 bytes over 1000 physics steps; Phase 2's scene 6: no target evaluates on a free object |
+| `Sonosthesia.ControlChannels.SceneTests` | Edit Mode | One test per scene as above, for the three phases. For every scene, no problem on the hub, operations, pools, sequencers, sources or targets. For the Phase 1 scenes, Phase 2's scenes 1 to 4 and Phase 3's scenes 1 to 3, 6 and 7, no component of another Sonosthesia package (scene and pooled prefabs). The bridge scenes' graphs pass `ControlGraphLayout.Check`. The scripts of every scene but the collisions allocate 0 bytes over 1000 frames, except Phase 2's scene 6 and Phase 3's scenes 5 and 7 (their begins only); Phase 3's scenes are measured frame by frame, a few frames allowed for the Editor's own threads (§7). The two examples of §2. Explicit, category `ChannelsPerformance`: Phase 2's scene 6 at 8, 64 and 256 objects; one frame of Phase 3's scenes 1 and 6 (`ControlChannelsPhase3Measurements`) |
+| `Sonosthesia.ControlChannels.PlayModeTests` | Play Mode (`--mode playmode --async-tests true`) | Each scene of the three phases ten seconds with no warning or error (Phase 2 scene 7's warning excepted), numbers and a capture in `Unity/Temp/ControlChannelsScenes`; Phase 1's scene 3: its bursts and collisions, and 0 bytes over 1000 physics steps; Phase 2's scene 6: no target evaluates on a free object; Phase 3's scene 4: the wheel turns |
 
 The counts of the last run are in [`Unity/AGENTS.md`](../../Unity/AGENTS.md).
