@@ -198,10 +198,19 @@ Rust workspace `Link/Cargo.toml` (protocol, hub core, headless hub,
 the hub's Tauri application in `Link/Hub/app`, and the mock of Live in
 `Link/Live/Mock`), `com.sonosthesia.link` with MIDI both ways, musical
 time, state and commands, seven scenes, and the delays measured. No
-package of another section changed. No phase is in progress; Phases 2
-to 5 have no plan. Rust is built with `cargo` from `Link/` (rustup,
+package of another section changed. No phase is in progress. Phase 2
+(Ableton Live, through a Max for Live device) has a plan at the section
+root, `Docs/Link/Phase2-AbletonLive.md`, written on 2026-12-18 at the
+owner's request and not started: it waits for the owner's word, and its
+defaults are unconfirmed. Phases 3 to 5 have no plan. Rust is built
+with `cargo` from `Link/`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
-`~/.cargo/bin` on the `PATH`).
+`~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development
+machine is a Mac (Apple silicon, macOS 15) with Ableton Live 11 Suite
+on it; Rust and Unity 6000.7.0f1 are not installed there yet (the
+plan's M0 installs the first, the owner the second), and the
+instructions of `Unity/AGENTS.md` for running the Editor are still
+those of Windows.
 
 `Docs/MIDI` was started in this structure the same day, when the owner
 decided that MIDI, MPE and MIDI 2.0 are handled in packages made for

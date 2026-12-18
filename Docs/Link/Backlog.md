@@ -6,12 +6,15 @@ leaves this file; when a phase finishes, what it left open is added
 here.
 
 Written on 2026-12-17, the day the section started. Updated on
-2026-12-18, when [Phase 1](Done/Phase1-HubAndUnityClient.md) finished.
-No phase is in progress.
+2026-12-18, when [Phase 1](Done/Phase1-HubAndUnityClient.md) finished,
+and again that day, when the plan of
+[Phase 2](Phase2-AbletonLive.md) was written. **That plan is the first
+item (§3). It is not started**, and no phase is in progress.
 Sources: "Brief" is [Done/Ideas.md](Done/Ideas.md); "Design" is
 [Design.md](Design.md); "Protocol" is
 [the specification](../../Link/Specs/Protocol.md); "P1" is the plan
-and log of [Phase 1](Done/Phase1-HubAndUnityClient.md).
+and log of [Phase 1](Done/Phase1-HubAndUnityClient.md); "P2" is the
+plan of [Phase 2](Phase2-AbletonLive.md).
 
 ## Contents
 
@@ -32,8 +35,16 @@ M0 (may the phase start, the defaults D1 to D21, the Rust toolchain)
 were answered on 2026-12-17: yes, accepted as proposed, and rustup
 through `winget`.
 
+The work moved to a Mac on 2026-12-18. The checks of Phase 1 below
+were written for the Windows machine; where the Mac changes one, the
+plan of Phase 2 says so (its §7). The checks that plan asks before it
+starts are the first rows.
+
 | From | Check |
 | --- | --- |
+| P2, before M0 | Say that Phase 2 may start, and confirm or change its defaults D1 to D21 ([P2](Phase2-AbletonLive.md) §2.2). The first of them to matter: the device is generated from text and never edited in the Max editor (D8); a Max for Live device as the source, unless the spikes measure a Remote Script clearly better (D5); nothing of a third party installed in Live without the owner's word (D17) |
+| P2, before M1 | Install Unity 6000.7.0f1 on the Mac and say so: Unity Hub there has 2022.3.62f3 and 6000.3.4f1 only. The Rust part of Phase 2 and its spikes with Live do not wait for it |
+| P2, M2 | Say when Live is an agent's for a session: Live is the owner's instrument, and an agent does not quit it, start it or open a set in it before that ([P2](Phase2-AbletonLive.md) §3, rule 5) |
 | P1, M1 | Decide the loopback port on Windows (D18): loopMIDI, or the tools of Windows MIDI Services, whose service is installed without them. Install it if it is a driver: drivers are the owner's to install. Only the loop delay of scene 7 needs it ([P1](Done/Phase1-HubAndUnityClient.md) §9.3, S3) |
 | P1, M2 | Read the specification (`Link/Specs/Protocol.md`). Is it what was meant by a compact binary format, and is `Link/Specs` laid out as wanted |
 | P1, M5 | Play a MIDI keyboard into the hub and watch `2 MIDI Monitor` ([Demos](Demos.md)). Is the delay acceptable for the first cut. Measured with the hub's test pattern: [P1](Done/Phase1-HubAndUnityClient.md) §9.7 |
@@ -54,6 +65,8 @@ decisions the owner did take on 2026-12-17 are in
 
 | What | Where | Note |
 | --- | --- | --- |
+| The defaults of Phase 2, D1 to D21 | [P2](Phase2-AbletonLive.md) §2.2 | The planner's, written on 2026-12-18. The owner fixed only what its §2.1 lists |
+| A second document of the specification, `Link/Specs/LiveSession.md`, for the tree a Live source publishes | [P2](Phase2-AbletonLive.md) D10 | The owner said the protocol goes in `Link/Specs`. The tree is a contract between the device, the mock and the scenes, so the planner put it there too. Not written yet |
 | Two defaults of Phase 1 changed while building | [P1](Done/Phase1-HubAndUnityClient.md) §9.3, §9.5; [Design](Design.md) §15.3 | The owner accepted D1 to D21 on 2026-12-17. Two took their fallbacks: D3, the hub on plain threads with a WebSocket layer of its own rather than tokio; D14, the Unity client's own WebSocket client over a socket, because Mono's cannot turn Nagle off and allocates on each message |
 | How `Link/Specs` is laid out | [Protocol](../../Link/Specs/Protocol.md) | The owner said the protocol goes in `Link/Specs`. One file `Protocol.md` and a `Fixtures` folder are the planner's |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner fixed what Phase 1 holds. Phases 2 to 5 and their order are the planner's |
@@ -66,11 +79,11 @@ Phase 1 (the hub, the mock and the Unity client) was built and
 finished on 2026-12-18; its plan and log are in
 [Done](Done/Phase1-HubAndUnityClient.md). Its measurements did not call
 for a UDP lane on one machine (Phase 5); across a network they are not
-taken yet (§5).
+taken yet (§5). Phase 2 has a plan and is the next thing to build.
 
 | # | Item | State |
 | --- | --- | --- |
-| 2 | **Phase 2: Ableton Live.** No plan. The Max for Live patches in `Link/Live`: the session's state from the Live Object Model, as compact as possible, with the part to publish chosen by the user; tempo, bar and signature with the changes that Live knows of in advance; any musical data that helps a generative scene; the commands of Phase 1 carried out in Live, with a look at how Live takes commands from its hardware controllers. The mock is corrected against Live and kept for tests | To plan when Live and Max for Live are available. It starts with spikes: how a patch reaches the hub with the least delay ([Design](Design.md) §17), and what the Live Object Model can observe without cost to Live |
+| 2 | **[Phase 2: Ableton Live](Phase2-AbletonLive.md). Plan written on 2026-12-18, not started.** The hub, the mock and the Unity client on the Mac, with the hub as a virtual MIDI port. A Max for Live device in `Link/Live/Session`: the session's state from the Live Object Model, with the part to publish chosen by the user; tempo, bar and signature with the changes that Live knows of in advance; musical data that helps a generative scene; the commands of Phase 1 carried out in Live, with a look at how Live takes commands from its hardware controllers. The tree specified beside the protocol. The mock corrected against Live and kept for tests. Four scenes | Waits for the owner's word (§1). It starts with the Rust toolchain on the Mac and with spikes: how an agent writes a device and works with Live; how a source in Live reaches the hub with the least delay; what Live knows in advance; what observing costs Live. Its §4.2 holds what was already checked on the machine |
 | 3 | **Phase 3: Sound analysis.** No plan. Analysis of any track in real time inside Live (energy by band, peaks, measures in time and in spectrum) published as feeds; a bridge to Control Signals so that the values drive graphs and slots | After Phase 2. The feed kind for a stream of values at a fixed rate is not designed |
 | 4 | **Phase 4: A session in space.** No plan. An immersive view of the session built on the state mirror, with elements that send commands as a Push would | After Phase 2. It meets XR Interaction and Control Channels |
 | 5 | **Phase 5: Wider protocols.** No plan. MIDI 2.0 messages through the hub, with the MIDI section reading them; OSC ports in the hub; a UDP lane beside WebSocket if the measurements of Phase 1 call for one | After Phase 1; each part can be taken alone |
@@ -79,7 +92,6 @@ taken yet (§5).
 
 | Item | Note | From |
 | --- | --- | --- |
-| **The hub on macOS** | The owner will test on a Mac soon. Phase 1 keeps the code free of anything that prevents it; what the Mac shows is added here | Owner, 2026-12-17 |
 | **A bridge to Control Signals**: musical time as a clock for graphs, a state value as a signal | Phase 3 needs it for analysis; musical time could come sooner | Brief |
 | **Hub MIDI to the synthesizer** on the audio thread's own path, not once per frame | The client offers events on its receive thread for this ([Design](Design.md) §7). The consumer is the MIDI section's candidate, and the dependency is for the owner to decide. It gives the section a delay that can be heard | Brief; offered for Phase 1 and not chosen |
 
@@ -93,7 +105,8 @@ taken yet (§5).
 | The hub sends MIDI clock from a time feed | So that hardware follows Live's tempo through the hub | Design §8 |
 | A headset on Wi-Fi | Discovery on Android (the multicast lock) and the delays there, if Phase 1 could not test it | P1 S2, M14 |
 | The delays from a player build, and across a network | Phase 1 measured in the Editor (Debug code) on one machine ([Design](Design.md) §7.1). A Windows player in release and a second machine on the same network would give the numbers a user meets; the frame still dominates | P1 M14 |
-| The loop delay of record | Scene 7 measures it once a loopback port is installed (§1); then add it to [Design](Design.md) §7.1 | P1 M13, M14 |
+| The loop delay of record | Scene 7 measures it once a loopback port is installed (§1); then add it to [Design](Design.md) §7.1. On the Mac, Phase 2 takes this up at its M1: the hub makes virtual ports there, so no driver is needed | P1 M13, M14; P2 D4 |
+| A device that carries a track's MIDI to and from the hub | A Max for Live MIDI effect on a track: the track's notes become an events feed, and a scene plays the track's instrument through a feed, with no MIDI port between Live and the hub. 1.x sent notes with their track's name. Found while planning Phase 2 and left out of it; it needs that phase's device and its spike on the path | P2 §1; Design §16 |
 | Approval of peers | A new peer waits until the user allows it in the hub; remembered per peer. The owner accepted no approval for now | Design §3.6 |
 
 ## 6. P3: later
@@ -103,6 +116,9 @@ taken yet (§5).
 | The hub speaks RTP-MIDI or Network MIDI 2.0 as a kind of port | An instrument or a workstation on another machine reaches the hub with no software of ours | Design §15.2 |
 | State changes decoded without allocating | The client decodes state frames through objects: about 300 B for each value changed (Design §7.1, M14). Not on a message's path, so rule 9 allows it; a session whose values change many times a second (a mixer's meters published as state) would make garbage. Decode changes into the mirror's nodes directly | P1 M14 |
 | A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 3 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
+| Live 12 and Max 9 | Phase 2 is built on Live 11.3.22 with Max 8.5.6. Max 9 brings a newer JavaScript engine for the Live API **[memory]**, and Live 12 more of the Live Object Model; the device is checked there and may be made simpler | P2 D20 |
+| A device made to be given to others | Phase 2's device is generated, not frozen, and lives in the repository with its scripts beside it. A frozen device with everything inside, installed in the User Library, is how others would get it | P2 §1 |
+| A Max external that holds the Rust protocol crate | The fastest path from a device to the hub, with threads of its own and no third implementation of the protocol; it needs the Max SDK and a build per system. Only if Phase 2's spike on the path shows that scripts are too slow | P2 S5 |
 | Recording and replaying what passed through the hub | A recorded session replaces a performer for tests and demos; the fixtures are the same idea in small | |
 | The hub's interface in a browser on another machine | A tablet beside the performer | Design §17 |
 | A client for Unreal, then Godot | Written from the specification and the fixtures, with the features of the Unity packages | Brief |

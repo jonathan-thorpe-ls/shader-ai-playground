@@ -10,7 +10,10 @@ the mock of Live (§10), the Unity client (§13) and seven scenes exist
 and are tested, and the delays are measured (§7.1). Live and Max for
 Live (Phase 2) and what comes after are not built: a chapter or
 paragraph that describes something not built says so with
-**Not built**. The owner's decisions are in §15.1; the planner's
+**Not built**. Phase 2 has a plan, written on 2026-12-18 and not
+started ([Phase2-AbletonLive.md](Phase2-AbletonLive.md)); what was
+checked on the Mac about Live and Max while planning is in its §4.2,
+and comes to this page when its spikes are run. The owner's decisions are in §15.1; the planner's
 defaults, accepted by the owner when the phase started, in
 [Phase 1](Done/Phase1-HubAndUnityClient.md) §2.2; what the work changed, in
 §15.3.
@@ -1029,7 +1032,9 @@ phases:
    may say (§9.2).
 4. How a Max for Live patch reaches the hub with the least delay: a
    script over WebSocket, or Max's own UDP objects. The mock, in Rust,
-   does not answer this.
+   does not answer this. Spike S5 of the
+   [Phase 2 plan](Phase2-AbletonLive.md) (§5.3) is to measure it, with
+   a MIDI Remote Script in Python as a third candidate.
 5. Whether the mock should also publish the notes of its playing clips.
 6. Whether the specification should be split into several files as it
    grows, and whether it carries its own version history.
