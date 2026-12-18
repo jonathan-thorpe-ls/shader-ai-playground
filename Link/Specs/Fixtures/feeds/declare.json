@@ -1,0 +1,2 @@
+{ "kind": "declare", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "kind": 3, "flags": 64, "name": "live/state" } }

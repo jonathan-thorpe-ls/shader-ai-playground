@@ -1,0 +1,5 @@
+{ "kind": "events", "flags": 0, "feed": 1, "sequence": 6,
+  "body": { "baseTime": 2000000, "records": [
+    { "offset": 0, "words": [ "10f80000" ] },
+    { "offset": 10, "words": [ "50000000", "01020304", "05060708", "090a0b0c" ] },
+    { "offset": 20, "words": [ "30037e7f", "09000000" ] } ] } }

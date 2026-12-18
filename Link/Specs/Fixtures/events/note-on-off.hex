@@ -1,0 +1,4 @@
+30 00 0100 05000000         # header: events, feed 1, sequence 5
+40 42 0F 00 00 00 00 00     # base time 1 000 000
+00 00 00 00  64 3C 90 20    # offset 0: 0x20903C64, note-on, channel 1, key 60, velocity 100
+90 D0 03 00  00 3C 80 20    # offset 250 000: 0x20803C00, note-off, channel 1, key 60

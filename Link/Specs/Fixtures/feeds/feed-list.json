@@ -1,0 +1,4 @@
+{ "kind": "feed-list", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "mode": 0, "entries": [
+    { "id": 1, "kind": 1, "flags": 9, "publisher": 0, "name": "midi/in/Keystation" },
+    { "id": 2, "kind": 3, "flags": 67, "publisher": 7, "name": "live/state" } ] } }

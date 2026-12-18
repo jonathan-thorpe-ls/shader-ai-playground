@@ -1,0 +1,5 @@
+{ "kind": "client-statistics", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "offset": -5000, "gaps": 2,
+            "roundTrip": { "count": 10, "median": 350, "p99": 900, "worst": 1200 },
+            "arrival": { "count": 500, "median": 180, "p99": 420, "worst": 2500 },
+            "application": { "count": 0, "median": 0, "p99": 0, "worst": 0 } } }

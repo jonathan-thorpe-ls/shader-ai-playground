@@ -1,0 +1,2 @@
+{ "kind": "command", "flags": 0, "feed": 2, "sequence": 1,
+  "body": { "number": 2, "node": 3, "op": "call", "action": "stop", "arguments": [ { "type": "int", "value": 1 } ] } }

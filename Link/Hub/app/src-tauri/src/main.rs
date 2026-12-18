@@ -1,0 +1,153 @@
+//! The Link hub with its window (Docs/Link/Design.md §3.2). The core runs as in the headless
+//! hub; the window gets a summary at a fixed rate (event `summary`, 10 a second by default) and
+//! sends its switches as commands. The window never speaks the Link protocol, and nothing on
+//! the message path waits for it (plan rule 9): the summary is taken on a thread of its own.
+//!
+//! Options, for runs by hand: `--local-only`, `--port <n>`, `--name <name>`, `--test-pattern`,
+//! `--clock-port <port>` (`"Link Test Pattern"` follows the test pattern's clock).
+//! They apply to this run and are not saved; the window's settings are saved for the next.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use link_hub_core::settings::HubSettings;
+use link_hub_core::{Hub, HubSummary, MidirBackend};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{Emitter, Manager, RunEvent, State};
+
+struct HubState {
+    hub: Mutex<Option<Hub>>,
+    rate: AtomicU32,
+    running: AtomicBool,
+}
+
+impl HubState {
+    fn with<T>(&self, f: impl FnOnce(&Hub) -> T) -> Result<T, String> {
+        self.hub.lock().unwrap().as_ref().map(f).ok_or_else(|| "the hub is not running".to_string())
+    }
+}
+
+#[tauri::command]
+fn summary(state: State<Arc<HubState>>) -> Result<HubSummary, String> {
+    state.with(|h| h.summary())
+}
+
+#[tauri::command]
+fn switch_feed(state: State<Arc<HubState>>, id: u16, on: bool) -> Result<bool, String> {
+    state.with(|h| h.switch_feed(id, on))
+}
+
+#[tauri::command]
+fn switch_commands(state: State<Arc<HubState>>, id: u16, on: bool) -> Result<bool, String> {
+    state.with(|h| h.switch_commands(id, on))
+}
+
+#[tauri::command]
+fn set_port(state: State<Arc<HubState>>, port: String, input: bool, open: bool) -> Result<(), String> {
+    state.with(|h| match (input, open) {
+        (true, true) => h.open_input(&port),
+        (true, false) => Ok(h.close_input(&port)),
+        (false, true) => h.open_output(&port),
+        (false, false) => Ok(h.close_output(&port)),
+    })?
+}
+
+#[tauri::command]
+fn set_test_pattern(state: State<Arc<HubState>>, on: bool) -> Result<(), String> {
+    state.with(|h| h.set_test_pattern(on))
+}
+
+#[tauri::command]
+fn set_clock_port(state: State<Arc<HubState>>, port: Option<String>) -> Result<(), String> {
+    state.with(|h| h.set_clock_port(port))
+}
+
+#[tauri::command]
+fn set_rate(state: State<Arc<HubState>>, hz: u32) {
+    state.rate.store(hz.clamp(1, 60), Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn settings() -> HubSettings {
+    HubSettings::load_or_create()
+}
+
+#[tauri::command]
+fn save_settings(settings: HubSettings) {
+    settings.save();
+}
+
+/// This run's options, over the saved settings.
+fn options(mut settings: HubSettings) -> HubSettings {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--local-only" => settings.local_only = true,
+            "--test-pattern" => settings.test_pattern = true,
+            "--port" if i + 1 < args.len() => {
+                settings.port = args[i + 1].parse().unwrap_or(settings.port);
+                i += 1;
+            }
+            "--name" if i + 1 < args.len() => {
+                settings.name = args[i + 1].clone();
+                i += 1;
+            }
+            "--clock-port" if i + 1 < args.len() => {
+                settings.clock_port = Some(args[i + 1].clone());
+                i += 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    settings
+}
+
+fn main() {
+    let this_run = options(HubSettings::load_or_create());
+    let hub = Hub::start(this_run.config(), Arc::new(MidirBackend));
+    let problem = hub.as_ref().err().map(|e| format!("the hub could not start: {e}"));
+    let state = Arc::new(HubState { hub: Mutex::new(hub.ok()), rate: AtomicU32::new(10), running: AtomicBool::new(true) });
+
+    let app = tauri::Builder::default()
+        .manage(state.clone())
+        .invoke_handler(tauri::generate_handler![summary, switch_feed, switch_commands, set_port, set_test_pattern, set_clock_port, set_rate, settings, save_settings])
+        .setup(move |app| {
+            if let Some(p) = &problem {
+                eprintln!("link-hub-app: {p}");
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_title(&format!("Link Hub: {p}"));
+                }
+            }
+            // Summaries at a fixed rate, on a thread of their own.
+            let handle = app.handle().clone();
+            let state = state.clone();
+            std::thread::Builder::new().name("link-hub-summaries".into()).spawn(move || {
+                while state.running.load(Ordering::Relaxed) {
+                    let hz = state.rate.load(Ordering::Relaxed).max(1);
+                    std::thread::sleep(Duration::from_micros(1_000_000 / hz as u64));
+                    let s = state.hub.lock().unwrap().as_ref().map(|h| h.summary());
+                    if let Some(s) = s {
+                        let _ = handle.emit("summary", s);
+                    }
+                }
+            })?;
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("the window could not be made");
+
+    app.run(move |handle, event| {
+        if let RunEvent::Exit = event {
+            // Stop the hub with a goodbye to every peer.
+            let state = handle.state::<Arc<HubState>>();
+            state.running.store(false, Ordering::Relaxed);
+            let hub = state.hub.lock().unwrap().take();
+            if let Some(hub) = hub {
+                hub.stop();
+            }
+        }
+    });
+}

@@ -1,0 +1,2 @@
+{ "kind": "command", "flags": 0, "feed": 2, "sequence": 0,
+  "body": { "number": 1, "node": 1, "op": "set", "value": { "type": "float", "value": 128.0 } } }

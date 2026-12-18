@@ -1,0 +1,4 @@
+51 00 0200 01000000         # header: changes, feed 2, sequence 1
+02 00 00 00 00 00 00 00     # revision 2
+02 06000000 01 01           # set 6 bool true
+03 07000000                 # remove 7

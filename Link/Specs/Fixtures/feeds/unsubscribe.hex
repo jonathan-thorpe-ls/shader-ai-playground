@@ -1,0 +1,2 @@
+23 00 0000 00000000         # header: unsubscribe
+09 6D 69 64 69 2F 69 6E 2F 2A   # "midi/in/*"

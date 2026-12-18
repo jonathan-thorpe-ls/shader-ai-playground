@@ -1,0 +1,10 @@
+{
+  "name": "com.sonosthesia.link",
+  "displayName": "Sonosthesia Link",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "The Unity client of the Link hub, which connects workstations to game engines: the Link protocol, a WebSocket transport of its own, discovery through DNS-SD, MIDI feeds as inputs and outputs of com.sonosthesia.midi, musical time, a mirror of a state feed with commands, and a scripted hub for tests. Depends on com.sonosthesia.midi only.",
+  "dependencies": {
+    "com.sonosthesia.midi": "2.0.0"
+  }
+}

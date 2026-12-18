@@ -1,0 +1,2 @@
+24 00 0200 00000000         # header: feed switched, feed 2
+01                          # flags: on, commands off

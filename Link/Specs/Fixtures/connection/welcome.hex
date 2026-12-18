@@ -1,0 +1,7 @@
+02 00 0000 00000000         # header: welcome
+00 00                       # major 0
+01 00                       # minor 1
+EF CD AB 89 67 45 23 01     # hub id 0x0123456789abcdef
+07 00 00 00                 # peer id 7
+60 E3 16 00 00 00 00 00     # hub time 1 500 000
+06 53 74 75 64 69 6F        # hub name "Studio"

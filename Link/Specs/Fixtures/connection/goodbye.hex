@@ -1,0 +1,3 @@
+04 00 0000 00000000         # header: goodbye
+01 00                       # reason 1: the hub is stopping
+00 00                       # text, empty

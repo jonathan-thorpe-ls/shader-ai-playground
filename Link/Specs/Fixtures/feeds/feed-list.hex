@@ -1,0 +1,7 @@
+20 00 0000 00000000         # header: feed list
+00                          # mode 0: complete
+02 00                       # 2 entries
+01 00  01  09  00 00 00 00  # feed 1, events, on + subscribed, published by the hub
+12 6D 69 64 69 2F 69 6E 2F 4B 65 79 73 74 61 74 69 6F 6E   # "midi/in/Keystation"
+02 00  03  43  07 00 00 00  # feed 2, state, on + commands on + takes commands, published by peer 7
+0A 6C 69 76 65 2F 73 74 61 74 65                           # "live/state"

@@ -1,0 +1,4 @@
+{ "kind": "changes", "flags": 0, "feed": 2, "sequence": 1,
+  "body": { "revision": 2, "records": [
+    { "record": "set", "id": 6, "value": { "type": "bool", "value": true } },
+    { "record": "remove", "id": 7 } ] } }

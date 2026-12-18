@@ -23,7 +23,7 @@ implementation. Read these first:
   source writes a control channel, how a consumer reads one, how a
   schema is registered. And its [Backlog](../../ControlChannels/Backlog.md)
   §3, item 4: what that section had planned for notes.
-- [Link Phase 1](../../Link/Phase1-HubAndUnityClient.md): the phase that
+- [Link Phase 1](../../Link/Done/Phase1-HubAndUnityClient.md): the phase that
   waits for this one's M2.
 
 ## Contents
@@ -50,7 +50,7 @@ implementation. Read these first:
 | F | Five demo scenes, the measurements, the close | M7 to M9 |
 
 **Link waits for M2.** The Unity client of
-[Link Phase 1](../../Link/Phase1-HubAndUnityClient.md) needs the message
+[Link Phase 1](../../Link/Done/Phase1-HubAndUnityClient.md) needs the message
 type and the two interfaces, and nothing else of this phase. After M2
 the two phases can be built side by side. Link's scenes that show
 notes as streams need this phase's M5.
@@ -320,7 +320,7 @@ committed.
 ### 9.3 M2: the core package. Hand-over note for Link
 
 Written for the agent who builds the Link client
-([Link Phase 1](../../Link/Phase1-HubAndUnityClient.md)).
+([Link Phase 1](../../Link/Done/Phase1-HubAndUnityClient.md)).
 
 - **What exists.** `com.sonosthesia.midi`, assembly `Sonosthesia.Midi`
   (no engine references) and `Sonosthesia.Midi.Unity`. Depend on the

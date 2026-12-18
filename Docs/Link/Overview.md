@@ -5,14 +5,16 @@ notes, musical time, the state of a session and, later, sound analysis
 travel from the workstation to a running scene, and notes and commands
 travel back. Everything passes through one application, the hub.
 
-**Nothing is built.** The section was started on 2026-12-17 from the
-owner's brief ([Done/Ideas.md](Done/Ideas.md)). The owner answered the
-planner's questions that day (§7); these documents are stubs written
-from the brief and those answers. [Phase 1](Phase1-HubAndUnityClient.md)
-is proposed and not started: it builds the hub, a mock of Ableton Live
-and the Unity packages. Ableton Live and Max for Live are not available
-yet, so nothing in Phase 1 needs them. The owner asked for documents
-only for now.
+**[Phase 1](Done/Phase1-HubAndUnityClient.md) is built** (2026-12-17
+to 2026-12-18): the protocol specified with its fixtures; the hub, with
+a window and without; a mock of Ableton Live that publishes a session
+and its musical time and takes commands; the Unity package, which reads
+and sends MIDI, follows musical time, mirrors a session and sends it
+commands; and seven demo scenes. Ableton Live and Max for Live are not
+available yet, so nothing in it needs them. No phase is in progress;
+Phase 2 (Live itself) has no plan. The section was started on
+2026-12-17 from the owner's brief ([Done/Ideas.md](Done/Ideas.md)), and
+the owner answered the planner's questions (§7).
 
 Sonosthesia 1.x explored some of these ideas. This section is not a
 port of it: the owner said that 1.x is a source of ideas and not a
@@ -25,12 +27,11 @@ always call by its full name.
 | Document | Read it for |
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
-| [Design](Design.md) | The proposed architecture and the reasons for the decisions taken so far. All of it is **Not built** |
-| [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other. It is in `Link/Specs`, beside the code, and is an outline today |
-| [Demos](Demos.md) | The demo scenes. None exists yet |
+| [Design](Design.md) | The architecture and the reasons for the decisions taken so far. What is not built yet is marked **Not built** |
+| [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.1, with its fixtures. It is in `Link/Specs`, beside the code |
+| [Demos](Demos.md) | The demo scenes built so far, and how to start the hub they connect to |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
-| [Phase 1](Phase1-HubAndUnityClient.md) | The plan proposed for the first phase |
-| [Done](Done/) | The owner's brief. A log, not a description of the current state |
+| [Done](Done/) | The owner's brief, and the plan and log of Phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
 [MIDI](../MIDI/Overview.md) owns MIDI inside Unity: messages, MPE,
@@ -150,7 +151,7 @@ flowchart LR
 
 | Phase | Builds | Needs | State |
 | --- | --- | --- | --- |
-| [1: Hub, mock and Unity client](Phase1-HubAndUnityClient.md) | The protocol specified; the hub with MIDI ports, discovery and its monitor; a mock of Live that takes commands; the Unity client with MIDI feeds, musical time, state and commands; demo scenes and latency on record | No workstation. The core package of the [MIDI](../MIDI/Overview.md) section for its Unity client | Proposed, not started |
+| [1: Hub, mock and Unity client](Done/Phase1-HubAndUnityClient.md) | The protocol specified; the hub with MIDI ports, discovery and its monitor; a mock of Live that takes commands; the Unity client with MIDI feeds, musical time, state and commands; demo scenes and latency on record | No workstation. The core package of the [MIDI](../MIDI/Overview.md) section for its Unity client | **Finished** on 2026-12-18 |
 | 2: Ableton Live | The Max for Live patches: the session's state, musical time with lookahead, commands carried out in Live. The mock is corrected against Live | Live and Max for Live | No plan |
 | 3: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
 | 4: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
@@ -222,4 +223,6 @@ Decided on 2026-12-17 ([Design](Design.md) §15 has the reasons):
   state feeds exercised by a mock of Live, commands to the mock, MPE
   note decoding, and the bridge to Control Channels. No OSC yet. The
   last two are now built by the MIDI section.
-- Documents only until the owner says otherwise.
+- Documents only until the owner says otherwise. The owner asked for
+  Phase 1 to be built later the same day; a later phase waits for the
+  owner's word too.

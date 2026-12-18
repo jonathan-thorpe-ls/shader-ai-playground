@@ -1,0 +1,1717 @@
+//! The hub (Docs/Link/Design.md §3): the WebSocket server, peer sessions, feeds and their
+//! router, MIDI ports, the state store of each state feed, commands, the MIDI clock follower,
+//! the test pattern and the summary for the user interface.
+//!
+//! Threads. One accepts connections. Each peer has a reading thread (its session) and a
+//! writing thread fed by a bounded queue of frames already encoded, WebSocket header included;
+//! a full queue drops the frame and counts it (Design §3.5). Each input port calls back on its
+//! driver's thread, which stamps the message, encodes it once and queues it for every
+//! subscriber. Each output port has a thread that writes to it. One thread watches the ports.
+//! One lock, the registry's, guards the feeds and peers; nothing holds it across input or
+//! output, and the user interface only reads summaries made under it.
+
+use crate::clock_follower::MidiClockFollower;
+use crate::discovery::Discovery;
+use crate::ports::{OpenInput, OpenOutput, PortBackend};
+use crate::state::{Part, StateStore};
+use crate::stats::{SampleRing, Summary};
+use crate::ws;
+use crossbeam_channel::{bounded, Receiver, Sender, TrySendError};
+use link_protocol::pattern;
+use link_protocol::ump::{self, ByteParser};
+use link_protocol::*;
+use serde::Serialize;
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::io::{self, Write};
+use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+/// The name of the hub's test pattern, an input that exists in the hub only (plan M8).
+pub const TEST_PATTERN_PORT: &str = "Link Test Pattern";
+
+/// The name of the hub's load, an input that exists in the hub only and sends messages at a
+/// set rate, one a frame, to measure the limits (plan M14).
+pub const LOAD_PORT: &str = "Link Load";
+
+#[derive(Clone, Debug)]
+pub struct HubConfig {
+    pub name: String,
+    pub hub_id: u64,
+    /// 0 for any free port.
+    pub port: u16,
+    /// Listen on this machine only (Design §3.6).
+    pub local_only: bool,
+    pub discovery: bool,
+    /// Input ports to open: names, or `*` for every one.
+    pub open_inputs: Vec<String>,
+    /// Output ports to open: names, or `*` for every one.
+    pub open_outputs: Vec<String>,
+    /// The input port whose MIDI clock the hub follows.
+    pub clock_port: Option<String>,
+    pub signature: (u8, u8),
+    /// Pass timing clock and active sensing on in `midi/in` feeds; by default they are taken
+    /// out (the clock goes to the follower).
+    pub pass_clock: bool,
+    /// Frames a peer's queue holds before frames for it are dropped.
+    pub queue_capacity: usize,
+    /// How often the ports are listed again.
+    pub port_scan: Duration,
+    /// Start the test pattern.
+    pub test_pattern: bool,
+    /// Messages a second of the load port; 0 for none.
+    pub load: u32,
+}
+
+impl Default for HubConfig {
+    fn default() -> Self {
+        HubConfig {
+            name: "Link Hub".into(),
+            hub_id: 0,
+            port: DEFAULT_PORT,
+            local_only: false,
+            discovery: true,
+            open_inputs: vec!["*".into()],
+            open_outputs: vec!["*".into()],
+            clock_port: None,
+            signature: (4, 4),
+            pass_clock: false,
+            queue_capacity: 1024,
+            port_scan: Duration::from_secs(1),
+            test_pattern: false,
+            load: 0,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- the registry
+
+/// A frame queued for a peer: its bytes, WebSocket header included, and the hub time stamp of
+/// the event it carries (0 when there is none), from which the writer measures the hub delay.
+#[derive(Clone)]
+struct Out {
+    bytes: Arc<[u8]>,
+    stamp: i64,
+}
+
+struct Sub {
+    peer: u32,
+    tx: Sender<Out>,
+    dropped: Arc<AtomicU64>,
+    /// For a state feed: the part this peer was sent, and its own sequence count.
+    part: Part,
+    seq: u32,
+}
+
+struct Feed {
+    id: u16,
+    name: String,
+    kind: FeedKind,
+    publisher: u32,
+    on: bool,
+    commands_on: bool,
+    takes_commands: bool,
+    writable: bool,
+    subs: Vec<Sub>,
+    seq: u32,
+    /// The last time frame, as a payload (Protocol §10).
+    last_time: Option<Vec<u8>>,
+    state: Option<StateStore>,
+    output: Option<Sender<[u32; 2]>>,
+    port: Option<String>,
+    frames: u64,
+    messages: u64,
+    dropped: u64,
+    commands: u64,
+}
+
+impl Feed {
+    fn flags_for(&self, peer: u32) -> u8 {
+        let mut f = 0;
+        if self.on {
+            f |= feed_flags::ON;
+        }
+        if self.commands_on && self.takes_commands {
+            f |= feed_flags::COMMANDS_ON;
+        }
+        if self.takes_commands {
+            f |= feed_flags::TAKES_COMMANDS;
+        }
+        if self.writable {
+            f |= feed_flags::WRITABLE;
+        }
+        if self.subs.iter().any(|s| s.peer == peer) {
+            f |= feed_flags::SUBSCRIBED;
+        }
+        if self.publisher != 0 && self.publisher == peer {
+            f |= feed_flags::YOURS;
+        }
+        f
+    }
+
+    fn entry_for(&self, peer: u32) -> FeedEntry {
+        FeedEntry { id: self.id, kind: self.kind as u8, flags: self.flags_for(peer), publisher: self.publisher, name: self.name.clone() }
+    }
+}
+
+struct PeerEntry {
+    id: u32,
+    stream: Option<TcpStream>,
+    name: String,
+    application: String,
+    role: u8,
+    address: SocketAddr,
+    tx: Sender<Out>,
+    dropped: Arc<AtomicU64>,
+    sent: Arc<AtomicU64>,
+    hub_delay: Arc<Mutex<SampleRing>>,
+    subscriptions: Vec<Subscribe>,
+    statistics: Option<ClientStatistics>,
+    statistics_at: i64,
+    frames_in: u64,
+    connected_at: i64,
+}
+
+struct Pending {
+    client: u32,
+    client_number: u32,
+    feed: u16,
+    node: u32,
+    is_set: bool,
+    sent_at: i64,
+}
+
+/// One line of the monitor: what passed, without text, so that the path allocates nothing.
+#[derive(Copy, Clone)]
+struct MonitorEvent {
+    time: i64,
+    feed: u16,
+    words: [u32; 2],
+    outgoing: bool,
+}
+
+struct OpenIn {
+    feed: u16,
+    _conn: Box<dyn OpenInput>,
+}
+
+struct OpenOut {
+    feed: u16,
+}
+
+struct Registry {
+    feeds: BTreeMap<u16, Feed>,
+    next_feed: u16,
+    peers: BTreeMap<u32, PeerEntry>,
+    inputs: BTreeMap<String, OpenIn>,
+    outputs: BTreeMap<String, OpenOut>,
+    /// Ports the user closed: not opened again by the watcher.
+    closed_by_user: Vec<String>,
+    port_errors: BTreeMap<String, String>,
+    follower: Option<(String, u16, MidiClockFollower)>,
+    pending: HashMap<u32, Pending>,
+    next_command: u32,
+    /// Sets that wait for the one in flight: (client, feed, node) → (client's number, value).
+    waiting_sets: HashMap<(u32, u16, u32), (u32, Value)>,
+    in_flight_sets: HashMap<(u32, u16, u32), u32>,
+    monitor: VecDeque<MonitorEvent>,
+    command_log: VecDeque<CommandLine>,
+    test_pattern: Option<u16>,
+    known_inputs: Vec<String>,
+    known_outputs: Vec<String>,
+}
+
+const MONITOR_SIZE: usize = 256;
+
+pub(crate) struct Shared {
+    start: Instant,
+    pub config: Mutex<HubConfig>,
+    hub_id: u64,
+    name: String,
+    reg: Mutex<Registry>,
+    backend: Arc<dyn PortBackend>,
+    running: AtomicBool,
+    next_peer: AtomicU32,
+    test_pattern_on: AtomicBool,
+}
+
+impl Shared {
+    fn now(&self) -> i64 {
+        self.start.elapsed().as_micros() as i64
+    }
+}
+
+fn send_out(tx: &Sender<Out>, dropped: &AtomicU64, out: Out) -> bool {
+    match tx.try_send(out) {
+        Ok(()) => true,
+        Err(TrySendError::Full(_)) => {
+            dropped.fetch_add(1, Ordering::Relaxed);
+            false
+        }
+        Err(TrySendError::Disconnected(_)) => false,
+    }
+}
+
+fn frame_out(frame: &Frame) -> Out {
+    Out { bytes: ws::server_frame(&frame.to_bytes()), stamp: 0 }
+}
+
+// ---------------------------------------------------------------------------- the hub
+
+pub struct Hub {
+    shared: Arc<Shared>,
+    address: SocketAddr,
+    threads: Vec<JoinHandle<()>>,
+    discovery: Option<Discovery>,
+    pub discovery_error: Option<String>,
+}
+
+impl Hub {
+    /// Starts the hub: binds its port (or a free one when it is taken), opens the ports the
+    /// configuration names, and advertises itself.
+    pub fn start(config: HubConfig, backend: Arc<dyn PortBackend>) -> io::Result<Hub> {
+        let ip = if config.local_only { Ipv4Addr::LOCALHOST } else { Ipv4Addr::UNSPECIFIED };
+        let listener = TcpListener::bind((ip, config.port)).or_else(|_| TcpListener::bind((ip, 0)))?;
+        let address = listener.local_addr()?;
+        let shared = Arc::new(Shared {
+            start: Instant::now(),
+            hub_id: config.hub_id,
+            name: config.name.clone(),
+            config: Mutex::new(config.clone()),
+            reg: Mutex::new(Registry {
+                feeds: BTreeMap::new(),
+                next_feed: 1,
+                peers: BTreeMap::new(),
+                inputs: BTreeMap::new(),
+                outputs: BTreeMap::new(),
+                closed_by_user: Vec::new(),
+                port_errors: BTreeMap::new(),
+                follower: None,
+                pending: HashMap::new(),
+                next_command: 1,
+                waiting_sets: HashMap::new(),
+                in_flight_sets: HashMap::new(),
+                monitor: VecDeque::with_capacity(MONITOR_SIZE),
+                command_log: VecDeque::new(),
+                test_pattern: None,
+                known_inputs: Vec::new(),
+                known_outputs: Vec::new(),
+            }),
+            backend,
+            running: AtomicBool::new(true),
+            next_peer: AtomicU32::new(1),
+            test_pattern_on: AtomicBool::new(false),
+        });
+        let mut threads = Vec::new();
+        {
+            let s = shared.clone();
+            threads.push(thread::Builder::new().name("link-accept".into()).spawn(move || accept_loop(s, listener))?);
+        }
+        scan_ports(&shared);
+        {
+            let s = shared.clone();
+            threads.push(thread::Builder::new().name("link-ports".into()).spawn(move || port_watch(s))?);
+        }
+        if config.test_pattern {
+            set_test_pattern(&shared, true);
+        }
+        if config.load > 0 {
+            start_load(&shared, config.load);
+        }
+        let (discovery, discovery_error) = if config.discovery {
+            match Discovery::register(&config.name, config.hub_id, address.port(), config.local_only) {
+                Ok(d) => (Some(d), None),
+                Err(e) => (None, Some(e)),
+            }
+        } else {
+            (None, None)
+        };
+        Ok(Hub { shared, address, threads, discovery, discovery_error })
+    }
+
+    pub fn address(&self) -> SocketAddr {
+        self.address
+    }
+
+    /// The WebSocket URL of this machine's own address.
+    pub fn url(&self) -> String {
+        format!("ws://127.0.0.1:{}{}", self.address.port(), WEBSOCKET_PATH)
+    }
+
+    /// The hub clock now, in microseconds.
+    pub fn now(&self) -> i64 {
+        self.shared.now()
+    }
+
+    pub fn summary(&self) -> HubSummary {
+        summary(&self.shared, self.address, self.discovery.is_some())
+    }
+
+    /// Switches a feed on or off (Design §4).
+    pub fn switch_feed(&self, id: u16, on: bool) -> bool {
+        switch(&self.shared, id, Some(on), None)
+    }
+
+    /// Switches the commands of a state feed on or off (Design §9.2).
+    pub fn switch_commands(&self, id: u16, on: bool) -> bool {
+        switch(&self.shared, id, None, Some(on))
+    }
+
+    pub fn open_input(&self, port: &str) -> Result<(), String> {
+        self.shared.reg.lock().unwrap().closed_by_user.retain(|p| p != port);
+        open_input(&self.shared, port)
+    }
+
+    pub fn close_input(&self, port: &str) {
+        let mut reg = self.shared.reg.lock().unwrap();
+        reg.closed_by_user.push(port.into());
+        close_input_locked(&mut reg, port);
+    }
+
+    pub fn open_output(&self, port: &str) -> Result<(), String> {
+        self.shared.reg.lock().unwrap().closed_by_user.retain(|p| p != port);
+        open_output(&self.shared, port)
+    }
+
+    pub fn close_output(&self, port: &str) {
+        let mut reg = self.shared.reg.lock().unwrap();
+        reg.closed_by_user.push(port.into());
+        close_output_locked(&mut reg, port);
+    }
+
+    /// Starts or stops the test pattern, an input of the hub's own.
+    pub fn set_test_pattern(&self, on: bool) {
+        set_test_pattern(&self.shared, on);
+    }
+
+    /// Follows the MIDI clock of an input port, or none.
+    pub fn set_clock_port(&self, port: Option<String>) {
+        self.shared.config.lock().unwrap().clock_port = port;
+        let mut reg = self.shared.reg.lock().unwrap();
+        update_follower(&self.shared, &mut reg);
+    }
+
+    pub fn set_signature(&self, numerator: u8, denominator: u8) {
+        self.shared.config.lock().unwrap().signature = (numerator, denominator);
+        if let Some((_, _, f)) = self.shared.reg.lock().unwrap().follower.as_mut() {
+            f.numerator = numerator;
+            f.denominator = denominator;
+        }
+    }
+
+    /// Lists the ports again now, rather than at the next scan.
+    pub fn rescan(&self) {
+        scan_ports(&self.shared);
+    }
+
+    /// Stops the hub: says goodbye to every peer and closes everything.
+    pub fn stop(mut self) {
+        self.stop_inner();
+    }
+
+    fn stop_inner(&mut self) {
+        if !self.shared.running.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        if let Some(d) = self.discovery.take() {
+            d.unregister();
+        }
+        {
+            let mut reg = self.shared.reg.lock().unwrap();
+            let bye = frame_out(&Frame::connection(Body::Goodbye(Reason { reason: goodbye_reason::HUB_STOPPING, text: "the hub is stopping".into() })));
+            for p in reg.peers.values() {
+                let _ = p.tx.try_send(bye.clone());
+            }
+            let streams: Vec<TcpStream> = reg.peers.values_mut().filter_map(|p| p.stream.take()).collect();
+            drop(reg);
+            // Time for the goodbyes to be written, then every session ends.
+            thread::sleep(Duration::from_millis(50));
+            for s in streams {
+                let _ = s.shutdown(Shutdown::Both);
+            }
+            let mut reg = self.shared.reg.lock().unwrap();
+            reg.inputs.clear();
+            reg.outputs.clear();
+            for f in reg.feeds.values_mut() {
+                f.output = None;
+                f.subs.clear();
+            }
+            reg.peers.clear();
+        }
+        // Wake the accepting thread.
+        let _ = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, self.address.port())), Duration::from_millis(200));
+        for t in self.threads.drain(..) {
+            let _ = t.join();
+        }
+    }
+}
+
+impl Drop for Hub {
+    fn drop(&mut self) {
+        self.stop_inner();
+    }
+}
+
+// ---------------------------------------------------------------------------- feeds
+
+fn add_feed(reg: &mut Registry, name: &str, kind: FeedKind, publisher: u32, writable: bool, takes_commands: bool) -> u16 {
+    let id = reg.next_feed;
+    reg.next_feed = reg.next_feed.wrapping_add(1).max(1);
+    let feed = Feed {
+        id,
+        name: name.into(),
+        kind,
+        publisher,
+        on: true,
+        commands_on: true,
+        takes_commands,
+        writable,
+        subs: Vec::new(),
+        seq: 0,
+        last_time: None,
+        state: (kind == FeedKind::State).then(StateStore::new),
+        output: None,
+        port: None,
+        frames: 0,
+        messages: 0,
+        dropped: 0,
+        commands: 0,
+    };
+    reg.feeds.insert(id, feed);
+    // Bind every subscription that matches.
+    let peer_ids: Vec<u32> = reg.peers.keys().copied().collect();
+    for p in peer_ids {
+        bind_peer(reg, p, id);
+    }
+    announce(reg, id);
+    id
+}
+
+/// Removes a feed: its subscribers and every peer are told (flag removed).
+fn remove_feed(reg: &mut Registry, id: u16) {
+    let Some(mut feed) = reg.feeds.remove(&id) else { return };
+    feed.subs.clear();
+    for p in reg.peers.values() {
+        let mut e = feed.entry_for(p.id);
+        e.flags |= feed_flags::REMOVED;
+        let _ = send_out(&p.tx, &p.dropped, frame_out(&Frame::connection(Body::FeedList(FeedList { mode: 1, entries: vec![e] }))));
+    }
+    // Commands waiting on it are refused.
+    let refused: Vec<u32> = reg.pending.iter().filter(|(_, p)| p.feed == id).map(|(n, _)| *n).collect();
+    for n in refused {
+        if let Some(p) = reg.pending.remove(&n) {
+            answer_client(reg, p.client, p.feed, p.client_number, command_status::REFUSED, command_reason::NO_PUBLISHER, "the feed is gone");
+        }
+    }
+    reg.waiting_sets.retain(|k, _| k.1 != id);
+    reg.in_flight_sets.retain(|k, _| k.1 != id);
+}
+
+/// Tells every peer how a feed looks to it.
+fn announce(reg: &Registry, id: u16) {
+    let Some(feed) = reg.feeds.get(&id) else { return };
+    for p in reg.peers.values() {
+        let list = FeedList { mode: 1, entries: vec![feed.entry_for(p.id)] };
+        let _ = send_out(&p.tx, &p.dropped, frame_out(&Frame::connection(Body::FeedList(list))));
+    }
+}
+
+fn announce_to(reg: &Registry, id: u16, peer: u32) {
+    let (Some(feed), Some(p)) = (reg.feeds.get(&id), reg.peers.get(&peer)) else { return };
+    let list = FeedList { mode: 1, entries: vec![feed.entry_for(peer)] };
+    let _ = send_out(&p.tx, &p.dropped, frame_out(&Frame::connection(Body::FeedList(list))));
+}
+
+/// The path patterns of a peer for a feed: None when no subscription of it matches, an empty
+/// list when one of them asks for everything.
+fn paths_for(peer: &PeerEntry, name: &str) -> Option<Vec<String>> {
+    let mut any = false;
+    let mut all = false;
+    let mut paths = Vec::new();
+    for s in &peer.subscriptions {
+        if pattern::matches(&s.pattern, name) {
+            any = true;
+            if s.paths.is_empty() {
+                all = true;
+            }
+            for p in &s.paths {
+                if !paths.contains(p) {
+                    paths.push(p.clone());
+                }
+            }
+        }
+    }
+    if !any {
+        None
+    } else if all {
+        Some(Vec::new())
+    } else {
+        Some(paths)
+    }
+}
+
+/// Makes the peer's subscriptions hold for a feed: binds, rebinds or unbinds. Sends the feed
+/// list entry, and a time feed's last frame or a state feed's snapshot on binding.
+fn bind_peer(reg: &mut Registry, peer_id: u32, feed_id: u16) {
+    let Some(peer) = reg.peers.get(&peer_id) else { return };
+    let Some(feed) = reg.feeds.get(&feed_id) else { return };
+    let wanted = if feed.publisher == peer_id { None } else { paths_for(peer, &feed.name) };
+    let (tx, dropped) = (peer.tx.clone(), peer.dropped.clone());
+    let feed = reg.feeds.get_mut(&feed_id).unwrap();
+    let existing = feed.subs.iter().position(|s| s.peer == peer_id);
+    match (wanted, existing) {
+        (None, None) => {}
+        (None, Some(i)) => {
+            feed.subs.remove(i);
+            announce_to(reg, feed_id, peer_id);
+        }
+        (Some(paths), Some(i)) => {
+            if feed.subs[i].part.paths != paths {
+                feed.subs[i].part = Part::new(paths);
+                if feed.on {
+                    send_snapshot(feed, i);
+                }
+            }
+        }
+        (Some(paths), None) => {
+            feed.subs.push(Sub { peer: peer_id, tx, dropped, part: Part::new(paths), seq: 0 });
+            announce_to(reg, feed_id, peer_id);
+            let feed = reg.feeds.get_mut(&feed_id).unwrap();
+            let i = feed.subs.len() - 1;
+            if feed.on {
+                match feed.kind {
+                    FeedKind::Time => {
+                        if let Some(payload) = &feed.last_time {
+                            let s = &feed.subs[i];
+                            send_out(&s.tx, &s.dropped, Out { bytes: ws::server_frame(payload), stamp: 0 });
+                        }
+                    }
+                    FeedKind::State => send_snapshot(feed, i),
+                    FeedKind::Events => {}
+                }
+            }
+        }
+    }
+}
+
+/// Sends a subscriber of a state feed a snapshot of its part.
+fn send_snapshot(feed: &mut Feed, i: usize) {
+    let Some(store) = &feed.state else { return };
+    let sub = &mut feed.subs[i];
+    let records = store.snapshot_for(&mut sub.part);
+    let frame = Frame::on_feed(feed.id, sub.seq, Body::Snapshot { revision: store.revision, records });
+    sub.seq = sub.seq.wrapping_add(1);
+    send_out(&sub.tx, &sub.dropped, frame_out(&frame));
+}
+
+fn switch(shared: &Shared, id: u16, on: Option<bool>, commands: Option<bool>) -> bool {
+    let mut reg = shared.reg.lock().unwrap();
+    let Some(feed) = reg.feeds.get_mut(&id) else { return false };
+    let was_on = feed.on;
+    if let Some(on) = on {
+        feed.on = on;
+    }
+    if let Some(c) = commands {
+        feed.commands_on = c;
+    }
+    let mut flags = 0;
+    if feed.on {
+        flags |= feed_flags::ON;
+    }
+    if feed.commands_on && feed.takes_commands {
+        flags |= feed_flags::COMMANDS_ON;
+    }
+    let frame = frame_out(&Frame::on_feed(id, 0, Body::FeedSwitched { flags }));
+    let writable = feed.writable;
+    if !writable {
+        for s in &feed.subs {
+            send_out(&s.tx, &s.dropped, frame.clone());
+        }
+    }
+    let publisher = feed.publisher;
+    if feed.on && !was_on && feed.kind == FeedKind::State {
+        for i in 0..feed.subs.len() {
+            send_snapshot(feed, i);
+        }
+    }
+    if writable {
+        // Any peer may send on a hub's output: each is told (Protocol §8).
+        for p in reg.peers.values() {
+            send_out(&p.tx, &p.dropped, frame.clone());
+        }
+    } else if let Some(p) = reg.peers.get(&publisher) {
+        send_out(&p.tx, &p.dropped, frame);
+    }
+    if feed_switched_off_output(&reg, id) {
+        // A MIDI output switched off: end what it has sounding.
+        if let Some(tx) = reg.feeds.get(&id).and_then(|f| f.output.clone()) {
+            let _ = tx.try_send([ALL_NOTES_OFF_MARK, 0]);
+        }
+    }
+    true
+}
+
+fn feed_switched_off_output(reg: &Registry, id: u16) -> bool {
+    reg.feeds.get(&id).map(|f| !f.on && f.output.is_some()).unwrap_or(false)
+}
+
+/// A word that is no UMP message the hub sends: tells an output thread to end its notes.
+const ALL_NOTES_OFF_MARK: u32 = 0xFFFF_FFFF;
+
+/// Encodes an events frame for a feed and queues it for each subscriber. Called with the
+/// registry locked, on the thread that received the messages.
+fn publish_events(reg: &mut Registry, feed_id: u16, time: i64, records: &[EventRecord], stamp: i64) {
+    let Some(feed) = reg.feeds.get_mut(&feed_id) else { return };
+    feed.messages += records.len() as u64;
+    if !feed.on {
+        return;
+    }
+    let mut payload = Vec::with_capacity(HEADER_SIZE + 8 + records.len() * 12);
+    Header { kind: kind::EVENTS, flags: 0, feed: feed_id, sequence: feed.seq }.write(&mut payload);
+    payload.extend_from_slice(&time.to_le_bytes());
+    for r in records {
+        encode_event_record(r, &mut payload);
+    }
+    feed.seq = feed.seq.wrapping_add(1);
+    feed.frames += 1;
+    let out = Out { bytes: ws::server_frame(&payload), stamp };
+    for s in &feed.subs {
+        if !send_out(&s.tx, &s.dropped, out.clone()) {
+            feed.dropped += 1;
+        }
+    }
+    for r in records {
+        if reg.monitor.len() == MONITOR_SIZE {
+            reg.monitor.pop_front();
+        }
+        reg.monitor.push_back(MonitorEvent { time: time + r.offset as i64, feed: feed_id, words: [r.words[0], r.words[1]], outgoing: false });
+    }
+}
+
+// ---------------------------------------------------------------------------- ports
+
+fn feed_name(direction: &str, port: &str) -> String {
+    format!("midi/{direction}/{}", pattern::segment(port))
+}
+
+fn wanted(list: &[String], port: &str) -> bool {
+    list.iter().any(|p| p == "*" || p == port)
+}
+
+fn scan_ports(shared: &Arc<Shared>) {
+    let inputs = shared.backend.inputs();
+    let outputs = shared.backend.outputs();
+    let (want_in, want_out) = {
+        let c = shared.config.lock().unwrap();
+        (c.open_inputs.clone(), c.open_outputs.clone())
+    };
+    let (closed, open_in, open_out) = {
+        let mut reg = shared.reg.lock().unwrap();
+        reg.known_inputs = inputs.clone();
+        reg.known_outputs = outputs.clone();
+        // Ports that went away.
+        let gone_in: Vec<String> = reg.inputs.keys().filter(|p| !inputs.contains(p)).cloned().collect();
+        for p in gone_in {
+            close_input_locked(&mut reg, &p);
+        }
+        let gone_out: Vec<String> = reg.outputs.keys().filter(|p| !outputs.contains(p)).cloned().collect();
+        for p in gone_out {
+            close_output_locked(&mut reg, &p);
+        }
+        (reg.closed_by_user.clone(), reg.inputs.keys().cloned().collect::<Vec<_>>(), reg.outputs.keys().cloned().collect::<Vec<_>>())
+    };
+    for p in &inputs {
+        if wanted(&want_in, p) && !closed.contains(p) && !open_in.contains(p) {
+            let _ = open_input(shared, p);
+        }
+    }
+    for p in &outputs {
+        if wanted(&want_out, p) && !closed.contains(p) && !open_out.contains(p) {
+            let _ = open_output(shared, p);
+        }
+    }
+}
+
+fn port_watch(shared: Arc<Shared>) {
+    let mut last = Instant::now();
+    while shared.running.load(Ordering::SeqCst) {
+        thread::sleep(Duration::from_millis(50));
+        let every = shared.config.lock().unwrap().port_scan;
+        if last.elapsed() >= every {
+            last = Instant::now();
+            scan_ports(&shared);
+        }
+    }
+}
+
+/// What an input's callback keeps between messages.
+struct InputState {
+    parser: ByteParser,
+    records: Vec<EventRecord>,
+}
+
+/// Takes the bytes of one callback of an input port: stamps, parses, and publishes.
+fn on_input(shared: &Shared, port: &str, feed_id: u16, st: &mut InputState, bytes: &[u8]) {
+    let t = shared.now();
+    let pass_clock = shared.config.lock().map(|c| c.pass_clock).unwrap_or(false);
+    st.records.clear();
+    let mut clock_messages: [(u8, u8, u8); 4] = [(0, 0, 0); 4];
+    let mut n_clock = 0;
+    let records = &mut st.records;
+    st.parser.parse(bytes, |w| {
+        if w[0] >> 28 == 1 {
+            let status = ump::status_byte(w[0]);
+            if matches!(status, 0xF8 | 0xFA | 0xFB | 0xFC | 0xF2) && n_clock < clock_messages.len() {
+                clock_messages[n_clock] = (status, ((w[0] >> 8) & 0x7F) as u8, (w[0] & 0x7F) as u8);
+                n_clock += 1;
+            }
+            if !pass_clock && (status == 0xF8 || status == 0xFE) {
+                return;
+            }
+        }
+        records.push(EventRecord::new(0, w));
+    });
+    let mut reg = shared.reg.lock().unwrap();
+    follow_clock(&mut reg, port, &clock_messages[..n_clock], t);
+    if !st.records.is_empty() {
+        publish_events(&mut reg, feed_id, t, &st.records, t);
+    }
+}
+
+/// Gives the clock messages of a port (status, data 1, data 2) to the follower if it follows
+/// that port, and publishes the segments it makes on its time feed.
+fn follow_clock(reg: &mut Registry, port: &str, messages: &[(u8, u8, u8)], t: i64) {
+    if messages.is_empty() {
+        return;
+    }
+    let mut segs: [Option<Segment>; 4] = [None; 4];
+    let Some((fport, ffeed, follower)) = reg.follower.as_mut() else { return };
+    if fport != port {
+        return;
+    }
+    let id = *ffeed;
+    for (i, (s, d1, d2)) in messages.iter().take(segs.len()).enumerate() {
+        segs[i] = follower.on_message(*s, *d1, *d2, t);
+    }
+    for seg in segs.iter().flatten() {
+        publish_time(reg, id, &[*seg]);
+    }
+}
+
+fn open_input(shared: &Arc<Shared>, port: &str) -> Result<(), String> {
+    let feed = {
+        let mut reg = shared.reg.lock().unwrap();
+        if reg.inputs.contains_key(port) {
+            return Ok(());
+        }
+        let name = feed_name("in", port);
+        match reg.feeds.values().find(|f| f.name == name) {
+            Some(f) => f.id,
+            None => add_feed(&mut reg, &name, FeedKind::Events, 0, false, false),
+        }
+    };
+    let s = shared.clone();
+    let p = port.to_string();
+    let mut st = InputState { parser: ByteParser::new(), records: Vec::with_capacity(64) };
+    let result = shared.backend.open_input(port, Box::new(move |bytes| on_input(&s, &p, feed, &mut st, bytes)));
+    let mut reg = shared.reg.lock().unwrap();
+    match result {
+        Ok(conn) => {
+            reg.port_errors.remove(port);
+            if let Some(f) = reg.feeds.get_mut(&feed) {
+                f.port = Some(port.into());
+            }
+            reg.inputs.insert(port.into(), OpenIn { feed, _conn: conn });
+            update_follower(shared, &mut reg);
+            Ok(())
+        }
+        Err(e) => {
+            reg.port_errors.insert(port.into(), e.clone());
+            remove_feed(&mut reg, feed);
+            Err(e)
+        }
+    }
+}
+
+fn close_input_locked(reg: &mut Registry, port: &str) {
+    if let Some(open) = reg.inputs.remove(port) {
+        remove_feed(reg, open.feed);
+    }
+}
+
+fn open_output(shared: &Arc<Shared>, port: &str) -> Result<(), String> {
+    if shared.reg.lock().unwrap().outputs.contains_key(port) {
+        return Ok(());
+    }
+    let mut conn: Box<dyn OpenOutput> = match shared.backend.open_output(port) {
+        Ok(c) => c,
+        Err(e) => {
+            shared.reg.lock().unwrap().port_errors.insert(port.into(), e.clone());
+            return Err(e);
+        }
+    };
+    let (tx, rx): (Sender<[u32; 2]>, Receiver<[u32; 2]>) = bounded(4096);
+    thread::Builder::new()
+        .name(format!("link-out {port}"))
+        .spawn(move || {
+            let mut sounding = [[false; 128]; 16];
+            let mut bytes = [0u8; 8];
+            while let Ok(words) = rx.recv() {
+                if words[0] == ALL_NOTES_OFF_MARK {
+                    for (ch, keys) in sounding.iter_mut().enumerate() {
+                        for (key, on) in keys.iter_mut().enumerate() {
+                            if *on {
+                                let _ = conn.send(&[0x80 | ch as u8, key as u8, 0]);
+                                *on = false;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                let n = ump::to_bytes(&words, &mut bytes);
+                if n == 0 {
+                    continue;
+                }
+                let status = bytes[0] & 0xF0;
+                if status == 0x90 || status == 0x80 {
+                    sounding[(bytes[0] & 0xF) as usize][(bytes[1] & 0x7F) as usize] = status == 0x90 && bytes[2] > 0;
+                }
+                let _ = conn.send(&bytes[..n]);
+            }
+            // Closed: end what is sounding.
+            for (ch, keys) in sounding.iter().enumerate() {
+                for (key, on) in keys.iter().enumerate() {
+                    if *on {
+                        let _ = conn.send(&[0x80 | ch as u8, key as u8, 0]);
+                    }
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let mut reg = shared.reg.lock().unwrap();
+    reg.port_errors.remove(port);
+    let name = feed_name("out", port);
+    let id = add_feed(&mut reg, &name, FeedKind::Events, 0, true, false);
+    if let Some(f) = reg.feeds.get_mut(&id) {
+        f.output = Some(tx);
+        f.port = Some(port.into());
+    }
+    reg.outputs.insert(port.into(), OpenOut { feed: id });
+    Ok(())
+}
+
+fn close_output_locked(reg: &mut Registry, port: &str) {
+    if let Some(open) = reg.outputs.remove(port) {
+        remove_feed(reg, open.feed);
+    }
+}
+
+/// Makes the follower match the configuration: a time feed for the clock port while that port
+/// is open.
+fn update_follower(shared: &Shared, reg: &mut Registry) {
+    let (port, sig) = {
+        let c = shared.config.lock().unwrap();
+        (c.clock_port.clone(), c.signature)
+    };
+    let want = port.filter(|p| reg.inputs.contains_key(p) || (p == TEST_PATTERN_PORT && reg.test_pattern.is_some()));
+    let current = reg.follower.as_ref().map(|(p, _, _)| p.clone());
+    if want == current {
+        return;
+    }
+    if let Some((_, feed, _)) = reg.follower.take() {
+        remove_feed(reg, feed);
+    }
+    if let Some(p) = want {
+        let id = add_feed(reg, &format!("time/midi-clock/{}", pattern::segment(&p)), FeedKind::Time, 0, false, false);
+        let follower = MidiClockFollower::new(sig.0, sig.1);
+        let stopped = Segment { time: shared.now(), beat: 0.0, tempo: follower.tempo(), bar_origin: 0.0, numerator: sig.0, denominator: sig.1, flags: 0 };
+        reg.follower = Some((p, id, follower));
+        publish_time(reg, id, &[stopped]);
+    }
+}
+
+fn publish_time(reg: &mut Registry, feed_id: u16, segments: &[Segment]) {
+    let Some(feed) = reg.feeds.get_mut(&feed_id) else { return };
+    let payload = Frame::on_feed(feed_id, feed.seq, Body::Time(segments.to_vec())).to_bytes();
+    feed.seq = feed.seq.wrapping_add(1);
+    feed.messages += 1;
+    feed.last_time = Some(payload.clone());
+    if !feed.on {
+        return;
+    }
+    feed.frames += 1;
+    let out = Out { bytes: ws::server_frame(&payload), stamp: 0 };
+    for s in &feed.subs {
+        if !send_out(&s.tx, &s.dropped, out.clone()) {
+            feed.dropped += 1;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- test pattern
+
+fn set_test_pattern(shared: &Arc<Shared>, on: bool) {
+    if shared.test_pattern_on.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    if !on {
+        let mut reg = shared.reg.lock().unwrap();
+        if let Some(id) = reg.test_pattern.take() {
+            remove_feed(&mut reg, id);
+        }
+        update_follower(shared, &mut reg);
+        return;
+    }
+    let id = {
+        let mut reg = shared.reg.lock().unwrap();
+        let id = add_feed(&mut reg, &feed_name("in", TEST_PATTERN_PORT), FeedKind::Events, 0, false, false);
+        reg.feeds.get_mut(&id).unwrap().port = Some(TEST_PATTERN_PORT.into());
+        reg.test_pattern = Some(id);
+        update_follower(shared, &mut reg);
+        id
+    };
+    let s = shared.clone();
+    thread::Builder::new()
+        .name("link-test-pattern".into())
+        .spawn(move || test_pattern_loop(s, id))
+        .expect("test pattern thread");
+}
+
+/// An arpeggio at 120 quarter notes a minute: eight notes a bar over two octaves of a minor
+/// chord, velocities rising through the bar, a bend and a pressure on the last note. It also
+/// sends MIDI clock, 24 a quarter note from a start, as a port that sends clock does: the
+/// follower takes it when the clock port is the test pattern, and a note falls on every
+/// twelfth clock (an eighth note). Like a port's, the clock is not in the events feed unless clock is passed.
+fn test_pattern_loop(shared: Arc<Shared>, feed: u16) {
+    const NOTES: [u8; 8] = [57, 60, 64, 69, 72, 76, 72, 64];
+    // An eighth note: 250 ms.
+    const CLOCKS_PER_NOTE: u64 = 12;
+    // 120 quarter notes a minute, 24 clocks each: 48 a second.
+    let clock = Duration::from_nanos(1_000_000_000 / 48);
+    let start = Instant::now();
+    let mut tick: u64 = 0;
+    let mut previous: Option<u8> = None;
+    let mut records = Vec::with_capacity(8);
+    while shared.running.load(Ordering::SeqCst) && shared.test_pattern_on.load(Ordering::SeqCst) {
+        let due = start + clock * tick as u32;
+        let now = Instant::now();
+        if due > now {
+            thread::sleep(due - now);
+        }
+        let pass_clock = shared.config.lock().map(|c| c.pass_clock).unwrap_or(false);
+        records.clear();
+        let mut clock_messages: [(u8, u8, u8); 2] = [(0xF8, 0, 0); 2];
+        let n_clock = if tick == 0 {
+            clock_messages[0] = (0xFA, 0, 0);
+            2
+        } else {
+            1
+        };
+        if pass_clock {
+            for (s, _, _) in &clock_messages[..n_clock] {
+                records.push(EventRecord::new(0, &[ump::system(*s, 0, 0)]));
+            }
+        }
+        if tick % CLOCKS_PER_NOTE == 0 {
+            let i = tick / CLOCKS_PER_NOTE;
+            let key = NOTES[(i % 8) as usize];
+            let velocity = 60 + ((i % 8) * 8) as u8;
+            if let Some(k) = previous {
+                records.push(EventRecord::new(0, &[ump::note_off(0, k, 0)]));
+            }
+            if i % 8 == 7 {
+                records.push(EventRecord::new(0, &[ump::channel_voice(0xE0, 0, 72)]));
+                records.push(EventRecord::new(0, &[ump::channel_voice(0xD0, 90, 0)]));
+            } else if i % 8 == 0 {
+                records.push(EventRecord::new(0, &[ump::channel_voice(0xE0, 0, 64)]));
+            }
+            records.push(EventRecord::new(0, &[ump::note_on(0, key, velocity)]));
+            previous = Some(key);
+        }
+        let t = shared.now();
+        let mut reg = shared.reg.lock().unwrap();
+        if reg.test_pattern != Some(feed) {
+            break;
+        }
+        follow_clock(&mut reg, TEST_PATTERN_PORT, &clock_messages[..n_clock], t);
+        if !records.is_empty() {
+            publish_events(&mut reg, feed, t, &records, t);
+        }
+        drop(reg);
+        tick += 1;
+    }
+    let t = shared.now();
+    let mut reg = shared.reg.lock().unwrap();
+    follow_clock(&mut reg, TEST_PATTERN_PORT, &[(0xFC, 0, 0)], t);
+    if let Some(k) = previous {
+        publish_events(&mut reg, feed, t, &[EventRecord::new(0, &[ump::note_off(0, k, 0)])], t);
+    }
+}
+
+// ---------------------------------------------------------------------------- load
+
+fn start_load(shared: &Arc<Shared>, rate: u32) {
+    let id = {
+        let mut reg = shared.reg.lock().unwrap();
+        let id = add_feed(&mut reg, &feed_name("in", LOAD_PORT), FeedKind::Events, 0, false, false);
+        reg.feeds.get_mut(&id).unwrap().port = Some(LOAD_PORT.into());
+        id
+    };
+    let s = shared.clone();
+    thread::Builder::new()
+        .name("link-load".into())
+        .spawn(move || load_loop(s, id, rate))
+        .expect("load thread");
+}
+
+/// Note on and note off in turn, the key rising, at `rate` messages a second: each message is
+/// published as its own frame, as a driver gives one message at a time. Paced every
+/// millisecond, catching up with what is due, so the rate holds on average.
+fn load_loop(shared: Arc<Shared>, feed: u16, rate: u32) {
+    let start = Instant::now();
+    let mut sent: u64 = 0;
+    while shared.running.load(Ordering::SeqCst) {
+        let due = (start.elapsed().as_micros() as u64) * rate as u64 / 1_000_000;
+        while sent < due {
+            let key = (sent / 2 % 128) as u8;
+            let word = if sent % 2 == 0 { ump::note_on(0, key, 100) } else { ump::note_off(0, key, 0) };
+            let t = shared.now();
+            let mut reg = shared.reg.lock().unwrap();
+            publish_events(&mut reg, feed, t, &[EventRecord::new(0, &[word])], t);
+            drop(reg);
+            sent += 1;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+// ---------------------------------------------------------------------------- sessions
+
+fn accept_loop(shared: Arc<Shared>, listener: TcpListener) {
+    for stream in listener.incoming() {
+        if !shared.running.load(Ordering::SeqCst) {
+            break;
+        }
+        let Ok(stream) = stream else { continue };
+        let s = shared.clone();
+        let _ = thread::Builder::new().name("link-session".into()).spawn(move || {
+            let address = stream.peer_addr().unwrap_or_else(|_| SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)));
+            let _ = session(s, stream, address);
+        });
+    }
+}
+
+fn write_now(stream: &mut TcpStream, frame: &Frame) -> io::Result<()> {
+    stream.write_all(&ws::server_frame(&frame.to_bytes()))
+}
+
+fn session(shared: Arc<Shared>, mut stream: TcpStream, address: SocketAddr) -> io::Result<()> {
+    stream.set_nodelay(true)?;
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    ws::accept(&mut stream, WEBSOCKET_PATH, SUBPROTOCOL)?;
+    let mut reader = ws::MessageReader::new();
+    // The first frame must be hello (Protocol §6).
+    let hello = loop {
+        match reader.read(&mut stream)? {
+            ws::Incoming::Binary => break Frame::decode(&reader.buffer),
+            ws::Incoming::Close => return Ok(()),
+            _ => continue,
+        }
+    };
+    let hello = match hello {
+        Ok(Frame { body: Body::Hello(h), .. }) => h,
+        Ok(_) | Err(DecodeError::BadMagic) => {
+            let _ = write_now(&mut stream, &Frame::connection(Body::Refuse(Reason { reason: refuse_reason::NOT_HELLO, text: "the first frame must be hello".into() })));
+            return Ok(());
+        }
+        Err(e) => {
+            let _ = write_now(&mut stream, &Frame::connection(Body::Refuse(Reason { reason: refuse_reason::MALFORMED, text: e.to_string() })));
+            return Ok(());
+        }
+    };
+    if hello.major != MAJOR {
+        let text = format!("the hub speaks version {MAJOR}.{MINOR}, the peer {}.{}", hello.major, hello.minor);
+        let _ = write_now(&mut stream, &Frame::connection(Body::Refuse(Reason { reason: refuse_reason::VERSION, text })));
+        return Ok(());
+    }
+    stream.set_read_timeout(None)?;
+    let peer_id = shared.next_peer.fetch_add(1, Ordering::SeqCst);
+    let capacity = shared.config.lock().unwrap().queue_capacity;
+    let (tx, rx) = bounded::<Out>(capacity);
+    let dropped = Arc::new(AtomicU64::new(0));
+    let sent = Arc::new(AtomicU64::new(0));
+    let hub_delay = Arc::new(Mutex::new(SampleRing::new(4096)));
+    // The writing thread.
+    let writer = {
+        let mut out_stream = stream.try_clone()?;
+        let (s, sent, hub_delay) = (shared.clone(), sent.clone(), hub_delay.clone());
+        thread::Builder::new().name(format!("link-write {peer_id}")).spawn(move || {
+            while let Ok(out) = rx.recv() {
+                if out_stream.write_all(&out.bytes).is_err() {
+                    break;
+                }
+                sent.fetch_add(1, Ordering::Relaxed);
+                if out.stamp != 0 {
+                    let d = s.now() - out.stamp;
+                    hub_delay.lock().unwrap().add(d);
+                }
+            }
+            let _ = out_stream.shutdown(Shutdown::Both);
+        })?
+    };
+    {
+        let mut reg = shared.reg.lock().unwrap();
+        let welcome = Frame::connection(Body::Welcome(Welcome { major: MAJOR, minor: MINOR, hub_id: shared.hub_id, peer_id, hub_time: shared.now(), hub_name: shared.name.clone() }));
+        let _ = tx.try_send(frame_out(&welcome));
+        let entries = reg.feeds.values().map(|f| f.entry_for(peer_id)).collect();
+        let _ = tx.try_send(frame_out(&Frame::connection(Body::FeedList(FeedList { mode: 0, entries }))));
+        let now = shared.now();
+        reg.peers.insert(
+            peer_id,
+            PeerEntry {
+                id: peer_id,
+                stream: stream.try_clone().ok(),
+                name: hello.name.clone(),
+                application: hello.application.clone(),
+                role: hello.role,
+                address,
+                tx: tx.clone(),
+                dropped,
+                sent,
+                hub_delay,
+                subscriptions: Vec::new(),
+                statistics: None,
+                statistics_at: 0,
+                frames_in: 0,
+                connected_at: now,
+            },
+        );
+    }
+    let result = read_loop(&shared, &mut stream, &mut reader, peer_id, &tx);
+    // The peer left.
+    {
+        let mut reg = shared.reg.lock().unwrap();
+        reg.peers.remove(&peer_id);
+        let ids: Vec<u16> = reg.feeds.keys().copied().collect();
+        for id in ids {
+            let f = reg.feeds.get_mut(&id).unwrap();
+            f.subs.retain(|s| s.peer != peer_id);
+            if f.publisher == peer_id {
+                remove_feed(&mut reg, id);
+            }
+        }
+        reg.pending.retain(|_, p| p.client != peer_id);
+        reg.waiting_sets.retain(|k, _| k.0 != peer_id);
+        reg.in_flight_sets.retain(|k, _| k.0 != peer_id);
+    }
+    drop(tx);
+    let _ = stream.shutdown(Shutdown::Both);
+    let _ = writer.join();
+    result
+}
+
+fn read_loop(shared: &Arc<Shared>, stream: &mut TcpStream, reader: &mut ws::MessageReader, peer_id: u32, tx: &Sender<Out>) -> io::Result<()> {
+    loop {
+        if !shared.running.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        match reader.read(stream)? {
+            ws::Incoming::Close => {
+                let _ = tx.try_send(Out { bytes: ws::server_control(ws::OP_CLOSE, &[]).into(), stamp: 0 });
+                return Ok(());
+            }
+            ws::Incoming::Ping => {
+                let _ = tx.try_send(Out { bytes: ws::server_control(ws::OP_PONG, reader.control()).into(), stamp: 0 });
+                continue;
+            }
+            ws::Incoming::Text => continue,
+            ws::Incoming::Binary => {}
+        }
+        let bytes = &reader.buffer;
+        let Ok(header) = Header::read(bytes) else { continue };
+        // The paths that matter for delay are read without decoding into a Frame.
+        if header.kind == kind::PING && bytes.len() >= 16 {
+            let peer_time = i64::from_le_bytes(bytes[8..16].try_into().unwrap());
+            let pong = Frame::connection(Body::Pong { peer_time, hub_time: shared.now() });
+            let _ = tx.try_send(frame_out(&pong));
+            continue;
+        }
+        if header.kind == kind::EVENTS {
+            on_peer_events(shared, peer_id, header.feed, bytes);
+            continue;
+        }
+        let frame = match Frame::decode(bytes) {
+            Ok(f) => f,
+            Err(e) => {
+                let bye = Frame::connection(Body::Goodbye(Reason { reason: goodbye_reason::MALFORMED, text: e.to_string() }));
+                let _ = tx.try_send(frame_out(&bye));
+                return Ok(());
+            }
+        };
+        let mut reg = shared.reg.lock().unwrap();
+        if let Some(p) = reg.peers.get_mut(&peer_id) {
+            p.frames_in += 1;
+        }
+        match frame.body {
+            Body::Goodbye(_) => return Ok(()),
+            Body::ClientStatistics(s) => {
+                let now = shared.now();
+                if let Some(p) = reg.peers.get_mut(&peer_id) {
+                    p.statistics = Some(s);
+                    p.statistics_at = now;
+                }
+            }
+            Body::Declare(d) => on_declare(&mut reg, peer_id, d),
+            Body::Subscribe(s) => {
+                if let Some(p) = reg.peers.get_mut(&peer_id) {
+                    p.subscriptions.retain(|x| x.pattern != s.pattern);
+                    p.subscriptions.push(s);
+                }
+                let ids: Vec<u16> = reg.feeds.keys().copied().collect();
+                for id in ids {
+                    bind_peer(&mut reg, peer_id, id);
+                }
+            }
+            Body::Unsubscribe { pattern } => {
+                if let Some(p) = reg.peers.get_mut(&peer_id) {
+                    p.subscriptions.retain(|x| x.pattern != pattern);
+                }
+                let ids: Vec<u16> = reg.feeds.keys().copied().collect();
+                for id in ids {
+                    bind_peer(&mut reg, peer_id, id);
+                }
+            }
+            Body::Time(segments) => {
+                if reg.feeds.get(&frame.feed).map(|f| f.publisher == peer_id && f.kind == FeedKind::Time).unwrap_or(false) {
+                    publish_time(&mut reg, frame.feed, &segments);
+                }
+            }
+            Body::Snapshot { revision, records } => on_source_state(&mut reg, peer_id, frame.feed, revision, records, true),
+            Body::Changes { revision, records } => on_source_state(&mut reg, peer_id, frame.feed, revision, records, false),
+            Body::SnapshotRequest => {
+                if let Some(f) = reg.feeds.get_mut(&frame.feed) {
+                    if let Some(i) = f.subs.iter().position(|s| s.peer == peer_id) {
+                        if f.on {
+                            send_snapshot(f, i);
+                        }
+                    }
+                }
+            }
+            Body::Command(c) => {
+                let now = shared.now();
+                on_command(&mut reg, peer_id, frame.feed, c, now);
+            }
+            Body::CommandResult(r) => {
+                let now = shared.now();
+                on_command_result(&mut reg, peer_id, frame.feed, r, now);
+            }
+            // Hello again, welcome, pong and the hub's own kinds are not a peer's to send;
+            // unknown kinds are skipped (Protocol §5).
+            _ => {}
+        }
+    }
+}
+
+/// Events from a peer: on a writable feed they go to its port; on a feed the peer publishes,
+/// to its subscribers.
+fn on_peer_events(shared: &Shared, peer_id: u32, feed_id: u16, bytes: &[u8]) {
+    if bytes.len() < HEADER_SIZE + 8 {
+        return;
+    }
+    let base = i64::from_le_bytes(bytes[8..16].try_into().unwrap());
+    let mut guard = shared.reg.lock().unwrap();
+    let reg = &mut *guard;
+    if let Some(p) = reg.peers.get_mut(&peer_id) {
+        p.frames_in += 1;
+    }
+    let Some(feed) = reg.feeds.get_mut(&feed_id) else { return };
+    if feed.writable {
+        if !feed.on {
+            return;
+        }
+        let Some(out) = feed.output.clone() else { return };
+        let mut count = 0;
+        let mut events: [MonitorEvent; 16] = [MonitorEvent { time: 0, feed: 0, words: [0; 2], outgoing: true }; 16];
+        let _ = read_event_records(&bytes[HEADER_SIZE + 8..], |r| {
+            if r.len <= 2 {
+                let _ = out.try_send([r.words[0], r.words[1]]);
+            }
+            if count < events.len() {
+                events[count] = MonitorEvent { time: base + r.offset as i64, feed: feed_id, words: [r.words[0], r.words[1]], outgoing: true };
+            }
+            count += 1;
+        });
+        feed.messages += count as u64;
+        feed.frames += 1;
+        for e in &events[..count.min(16)] {
+            if reg.monitor.len() == MONITOR_SIZE {
+                reg.monitor.pop_front();
+            }
+            reg.monitor.push_back(*e);
+        }
+    } else if feed.publisher == peer_id && feed.kind == FeedKind::Events {
+        let mut records = Vec::new();
+        let _ = read_event_records(&bytes[HEADER_SIZE + 8..], |r| records.push(r));
+        publish_events(reg, feed_id, base, &records, 0);
+    }
+}
+
+fn on_declare(reg: &mut Registry, peer_id: u32, d: Declare) {
+    let Some(kind) = FeedKind::from_u8(d.kind) else { return };
+    let valid = !d.name.is_empty() && !d.name.split('/').any(|s| s.is_empty() || s == "*" || s == "**");
+    if let Some(existing) = reg.feeds.values().find(|f| f.name == d.name).map(|f| f.id) {
+        // Taken, or declared again by its own publisher: either way the entry says whose it is.
+        announce_to(reg, existing, peer_id);
+        return;
+    }
+    if !valid {
+        return;
+    }
+    add_feed(reg, &d.name, kind, peer_id, false, kind == FeedKind::State && d.flags & feed_flags::TAKES_COMMANDS != 0);
+}
+
+fn on_source_state(reg: &mut Registry, peer_id: u32, feed_id: u16, revision: u64, records: Vec<Record>, snapshot: bool) {
+    let Some(feed) = reg.feeds.get_mut(&feed_id) else { return };
+    if feed.publisher != peer_id || feed.kind != FeedKind::State {
+        return;
+    }
+    let store = feed.state.as_mut().unwrap();
+    if snapshot {
+        store.apply_snapshot(revision, &records);
+    } else {
+        store.apply_changes(revision, &records);
+    }
+    feed.messages += records.len() as u64;
+    if !feed.on {
+        return;
+    }
+    for i in 0..feed.subs.len() {
+        if snapshot {
+            send_snapshot(feed, i);
+            continue;
+        }
+        let store = feed.state.as_ref().unwrap();
+        let sub = &mut feed.subs[i];
+        let part_records = store.changes_for(&records, &mut sub.part);
+        if part_records.is_empty() {
+            continue;
+        }
+        let frame = Frame::on_feed(feed_id, sub.seq, Body::Changes { revision, records: part_records });
+        sub.seq = sub.seq.wrapping_add(1);
+        if !send_out(&sub.tx, &sub.dropped, frame_out(&frame)) {
+            feed.dropped += 1;
+        }
+        feed.frames += 1;
+    }
+}
+
+fn answer_client(reg: &Registry, client: u32, feed: u16, number: u32, status: u8, reason: u8, text: &str) {
+    if let Some(p) = reg.peers.get(&client) {
+        let f = Frame::on_feed(feed, 0, Body::CommandResult(CommandResult { number, status, reason, text: text.into() }));
+        send_out(&p.tx, &p.dropped, frame_out(&f));
+    }
+}
+
+/// One command, for the monitor.
+#[derive(Clone, Debug, Serialize)]
+pub struct CommandLine {
+    pub time: i64,
+    pub peer: u32,
+    pub feed: u16,
+    pub node: String,
+    pub what: String,
+    pub result: String,
+    /// From the command to its result, in microseconds.
+    pub delay: Option<i64>,
+    #[serde(skip)]
+    hub_number: u32,
+}
+
+fn log_command(reg: &mut Registry, line: CommandLine) {
+    if reg.command_log.len() == 64 {
+        reg.command_log.pop_front();
+    }
+    reg.command_log.push_back(line);
+}
+
+fn on_command(reg: &mut Registry, client: u32, feed_id: u16, c: Command, now: i64) {
+    let Some(feed) = reg.feeds.get(&feed_id) else {
+        return answer_client(reg, client, feed_id, c.number, command_status::REFUSED, command_reason::NO_SUCH_NODE, "no such feed");
+    };
+    let what = match &c.op {
+        CommandOp::Set(v) => format!("set {v:?}"),
+        CommandOp::Call { action, .. } => format!("call {action}"),
+    };
+    let node_path = feed.state.as_ref().and_then(|s| s.path(c.node)).unwrap_or_else(|| format!("#{}", c.node));
+    let publisher = feed.publisher;
+    let refuse = |reason: u8, text: &str| (reason, text.to_string());
+    let refusal = if feed.kind != FeedKind::State || !feed.takes_commands {
+        Some(refuse(command_reason::OTHER, "the feed takes no commands"))
+    } else if !feed.on || !feed.commands_on {
+        Some(refuse(command_reason::COMMANDS_OFF, "commands are off"))
+    } else if !reg.peers.contains_key(&feed.publisher) {
+        Some(refuse(command_reason::NO_PUBLISHER, "the feed has no publisher"))
+    } else if !feed.state.as_ref().unwrap().nodes.contains_key(&c.node) {
+        Some(refuse(command_reason::NO_SUCH_NODE, "no such node"))
+    } else {
+        let sub = feed.subs.iter().find(|s| s.peer == client);
+        match sub {
+            Some(s) if feed.state.as_ref().unwrap().in_part(c.node, &s.part) => None,
+            _ => Some(refuse(command_reason::NOT_IN_PART, "the node is not in the client's part")),
+        }
+    };
+    if let Some((reason, text)) = refusal {
+        log_command(reg, CommandLine { time: now, peer: client, feed: feed_id, node: node_path, what, result: format!("refused: {text}"), delay: None, hub_number: 0 });
+        return answer_client(reg, client, feed_id, c.number, command_status::REFUSED, reason, &text);
+    }
+    let is_set = matches!(c.op, CommandOp::Set(_));
+    let key = (client, feed_id, c.node);
+    if is_set && reg.in_flight_sets.contains_key(&key) {
+        // A set waits for the one in flight; a later one replaces it (Protocol §12).
+        if let CommandOp::Set(v) = c.op {
+            if let Some((old, _)) = reg.waiting_sets.insert(key, (c.number, v)) {
+                answer_client(reg, client, feed_id, old, command_status::REPLACED, command_reason::NONE, "");
+            }
+        }
+        return;
+    }
+    forward_command(reg, client, feed_id, publisher, c, node_path, what, now);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn forward_command(reg: &mut Registry, client: u32, feed_id: u16, publisher: u32, c: Command, node_path: String, what: String, now: i64) {
+    let number = reg.next_command;
+    reg.next_command = reg.next_command.wrapping_add(1).max(1);
+    let is_set = matches!(c.op, CommandOp::Set(_));
+    if is_set {
+        reg.in_flight_sets.insert((client, feed_id, c.node), number);
+    }
+    reg.pending.insert(number, Pending { client, client_number: c.number, feed: feed_id, node: c.node, is_set, sent_at: now });
+    if let Some(f) = reg.feeds.get_mut(&feed_id) {
+        f.commands += 1;
+    }
+    log_command(reg, CommandLine { time: now, peer: client, feed: feed_id, node: node_path, what, result: "sent".into(), delay: None, hub_number: number });
+    let forwarded = Frame::on_feed(feed_id, 0, Body::Command(Command { number, node: c.node, op: c.op }));
+    if let Some(p) = reg.peers.get(&publisher) {
+        send_out(&p.tx, &p.dropped, frame_out(&forwarded));
+    }
+}
+
+fn on_command_result(reg: &mut Registry, source: u32, feed_id: u16, r: CommandResult, now: i64) {
+    if reg.feeds.get(&feed_id).map(|f| f.publisher != source).unwrap_or(true) {
+        return;
+    }
+    let Some(p) = reg.pending.remove(&r.number) else { return };
+    answer_client(reg, p.client, p.feed, p.client_number, r.status, r.reason, &r.text);
+    let result = if r.status == command_status::DONE { "done".to_string() } else { format!("refused ({}): {}", r.reason, r.text) };
+    if let Some(line) = reg.command_log.iter_mut().rev().find(|l| l.hub_number == r.number) {
+        line.result = result;
+        line.delay = Some(now - p.sent_at);
+    }
+    if p.is_set {
+        let key = (p.client, p.feed, p.node);
+        reg.in_flight_sets.remove(&key);
+        if let Some((number, value)) = reg.waiting_sets.remove(&key) {
+            let node_path = reg.feeds.get(&feed_id).and_then(|f| f.state.as_ref()).and_then(|s| s.path(p.node)).unwrap_or_default();
+            let what = format!("set {value:?}");
+            forward_command(reg, p.client, feed_id, source, Command { number, node: p.node, op: CommandOp::Set(value) }, node_path, what, now);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- summary
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PortSummary {
+    pub name: String,
+    pub input: bool,
+    pub open: bool,
+    pub feed: Option<u16>,
+    pub error: Option<String>,
+    pub clock: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct FeedSummary {
+    pub id: u16,
+    pub name: String,
+    pub kind: String,
+    pub publisher: u32,
+    pub on: bool,
+    pub takes_commands: bool,
+    pub commands_on: bool,
+    pub writable: bool,
+    pub subscribers: Vec<u32>,
+    pub frames: u64,
+    pub messages: u64,
+    pub dropped: u64,
+    pub commands: u64,
+    pub nodes: usize,
+    pub revision: u64,
+    pub tempo: Option<f64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PeerSummary {
+    pub id: u32,
+    pub name: String,
+    pub application: String,
+    pub role: u8,
+    pub address: String,
+    pub connected_for: f64,
+    pub frames_in: u64,
+    pub frames_out: u64,
+    pub dropped: u64,
+    pub queued: usize,
+    pub subscriptions: Vec<String>,
+    /// From an event's stamp to its frame written to this peer's socket.
+    pub hub_delay: Summary,
+    pub round_trip: Option<Summary>,
+    pub arrival: Option<Summary>,
+    pub application_age: Option<Summary>,
+    pub offset: Option<i64>,
+    pub gaps: Option<u32>,
+    pub statistics_age: Option<f64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MonitorLine {
+    pub time: i64,
+    pub feed: u16,
+    pub outgoing: bool,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct HubSummary {
+    pub name: String,
+    pub id: String,
+    pub address: String,
+    pub port: u16,
+    pub local_only: bool,
+    pub discovery: bool,
+    pub now: i64,
+    pub backend: String,
+    pub test_pattern: bool,
+    pub ports: Vec<PortSummary>,
+    pub feeds: Vec<FeedSummary>,
+    pub peers: Vec<PeerSummary>,
+    pub monitor: Vec<MonitorLine>,
+    pub commands: Vec<CommandLine>,
+}
+
+/// A message as text for the monitor.
+pub fn describe(words: [u32; 2]) -> String {
+    let w = words[0];
+    match w >> 28 {
+        2 => {
+            let status = ((w >> 16) & 0xF0) as u8;
+            let ch = ((w >> 16) & 0xF) + 1;
+            let (d1, d2) = ((w >> 8) & 0x7F, w & 0x7F);
+            match status {
+                0x90 if d2 > 0 => format!("note on  ch{ch} {d1} {d2}"),
+                0x90 | 0x80 => format!("note off ch{ch} {d1} {d2}"),
+                0xA0 => format!("poly pressure ch{ch} {d1} {d2}"),
+                0xB0 => format!("control ch{ch} {d1} {d2}"),
+                0xC0 => format!("program ch{ch} {d1}"),
+                0xD0 => format!("pressure ch{ch} {d1}"),
+                0xE0 => format!("bend ch{ch} {}", (d1 | (d2 << 7)) as i32 - 8192),
+                _ => format!("{w:08X}"),
+            }
+        }
+        1 => format!("system {:02X}", (w >> 16) & 0xFF),
+        3 => format!("sysex {} bytes", (w >> 16) & 0xF),
+        _ => format!("{:08X} {:08X}", words[0], words[1]),
+    }
+}
+
+fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary {
+    let config = shared.config.lock().unwrap().clone();
+    let reg = shared.reg.lock().unwrap();
+    let now = shared.now();
+    let mut ports = Vec::new();
+    for p in &reg.known_inputs {
+        let open = reg.inputs.get(p);
+        ports.push(PortSummary {
+            name: p.clone(),
+            input: true,
+            open: open.is_some(),
+            feed: open.map(|o| o.feed),
+            error: reg.port_errors.get(p).cloned(),
+            clock: config.clock_port.as_deref() == Some(p),
+        });
+    }
+    for p in &reg.known_outputs {
+        let open = reg.outputs.get(p);
+        ports.push(PortSummary { name: p.clone(), input: false, open: open.is_some(), feed: open.map(|o| o.feed), error: reg.port_errors.get(p).cloned(), clock: false });
+    }
+    let follower_feed = reg.follower.as_ref().map(|(_, id, f)| (*id, f.tempo()));
+    let feeds = reg
+        .feeds
+        .values()
+        .map(|f| FeedSummary {
+            id: f.id,
+            name: f.name.clone(),
+            kind: format!("{:?}", f.kind).to_lowercase(),
+            publisher: f.publisher,
+            on: f.on,
+            takes_commands: f.takes_commands,
+            commands_on: f.commands_on,
+            writable: f.writable,
+            subscribers: f.subs.iter().map(|s| s.peer).collect(),
+            frames: f.frames,
+            messages: f.messages,
+            dropped: f.dropped,
+            commands: f.commands,
+            nodes: f.state.as_ref().map(|s| s.len()).unwrap_or(0),
+            revision: f.state.as_ref().map(|s| s.revision).unwrap_or(0),
+            tempo: follower_feed.filter(|(id, _)| *id == f.id).map(|(_, t)| t),
+        })
+        .collect();
+    let peers = reg
+        .peers
+        .values()
+        .map(|p| {
+            let st = p.statistics.as_ref();
+            PeerSummary {
+                id: p.id,
+                name: p.name.clone(),
+                application: p.application.clone(),
+                role: p.role,
+                address: p.address.to_string(),
+                connected_for: (now - p.connected_at) as f64 / 1e6,
+                frames_in: p.frames_in,
+                frames_out: p.sent.load(Ordering::Relaxed),
+                dropped: p.dropped.load(Ordering::Relaxed),
+                queued: p.tx.len(),
+                subscriptions: p.subscriptions.iter().map(|s| if s.paths.is_empty() { s.pattern.clone() } else { format!("{} [{}]", s.pattern, s.paths.join(", ")) }).collect(),
+                hub_delay: p.hub_delay.lock().unwrap().summary(),
+                round_trip: st.map(|s| s.round_trip.into()),
+                arrival: st.map(|s| s.arrival.into()),
+                application_age: st.map(|s| s.application.into()),
+                offset: st.map(|s| s.offset),
+                gaps: st.map(|s| s.gaps),
+                statistics_age: st.map(|_| (now - p.statistics_at) as f64 / 1e6),
+            }
+        })
+        .collect();
+    let monitor = reg.monitor.iter().rev().take(64).map(|e| MonitorLine { time: e.time, feed: e.feed, outgoing: e.outgoing, text: describe(e.words) }).collect();
+    HubSummary {
+        name: shared.name.clone(),
+        id: format!("{:016x}", shared.hub_id),
+        address: address.to_string(),
+        port: address.port(),
+        local_only: config.local_only,
+        discovery,
+        now,
+        backend: shared.backend.name(),
+        test_pattern: shared.test_pattern_on.load(Ordering::SeqCst),
+        ports,
+        feeds,
+        peers,
+        monitor,
+        commands: reg.command_log.iter().rev().cloned().collect(),
+    }
+}

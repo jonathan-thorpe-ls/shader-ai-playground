@@ -1,0 +1,18 @@
+50 00 0200 00000000         # header: snapshot, feed 2
+01 00 00 00 00 00 00 00     # revision 1
+01 01000000 00000000 05 74 65 6D 70 6F          # declare 1 under 0 "tempo"
+02 01000000 03 00 00 00 00 00 00 5E 40          # set 1 float 120
+01 02000000 00000000 06 74 72 61 63 6B 73       # declare 2 under 0 "tracks"
+02 02000000 00                                  # set 2 nothing
+01 03000000 02000000 01 30                      # declare 3 under 2 "0"
+04 03000000 01 04 73 74 6F 70                   # actions of 3: "stop"
+01 04000000 03000000 04 6E 61 6D 65             # declare 4 under 3 "name"
+02 04000000 04 05 00 44 72 75 6D 73             # set 4 text "Drums"
+01 05000000 03000000 06 63 6F 6C 6F 75 72       # declare 5 under 3 "colour"
+02 05000000 05 FF 80 00 FF                      # set 5 colour 255 128 0 255
+01 06000000 03000000 04 6D 75 74 65             # declare 6 under 3 "mute"
+02 06000000 01 00                               # set 6 bool false
+01 07000000 03000000 05 6D 65 74 65 72          # declare 7 under 3 "meter"
+02 07000000 06 02 00 00 00 00 3F 00 00 80 3E    # set 7 floats 0.5 0.25
+01 08000000 00000000 03 62 61 72                # declare 8 under 0 "bar"
+02 08000000 02 03 00 00 00 00 00 00 00          # set 8 int 3

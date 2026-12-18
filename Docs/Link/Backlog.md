@@ -5,11 +5,13 @@ priority first. When an item is taken up it moves into a phase plan and
 leaves this file; when a phase finishes, what it left open is added
 here.
 
-Written on 2026-12-17, the day the section started. Nothing is built.
+Written on 2026-12-17, the day the section started. Updated on
+2026-12-18, when [Phase 1](Done/Phase1-HubAndUnityClient.md) finished.
+No phase is in progress.
 Sources: "Brief" is [Done/Ideas.md](Done/Ideas.md); "Design" is
 [Design.md](Design.md); "Protocol" is
 [the specification](../../Link/Specs/Protocol.md); "P1" is the plan
-proposed for [Phase 1](Phase1-HubAndUnityClient.md).
+and log of [Phase 1](Done/Phase1-HubAndUnityClient.md).
 
 ## Contents
 
@@ -24,14 +26,25 @@ proposed for [Phase 1](Phase1-HubAndUnityClient.md).
 
 ## 1. Checks only the owner can make
 
-The plan of Phase 1 lists its checks in its §7, and the milestone that
-names one adds it here. These are open before anything is built.
+The plan of Phase 1 listed its checks in its §7, and the milestone that
+named one added it here; all are still open. The three asked before
+M0 (may the phase start, the defaults D1 to D21, the Rust toolchain)
+were answered on 2026-12-17: yes, accepted as proposed, and rustup
+through `winget`.
 
 | From | Check |
 | --- | --- |
-| P1, before M0 | Say that Phase 1 may start. Until then the section has documents only |
-| P1, before M0 | Confirm or change the defaults D1 to D21 of [Phase 1](Phase1-HubAndUnityClient.md) §2.2 (also §2 below) |
-| P1, before M0 | Say whether the Rust toolchain may be installed on the development machine. It is not there ([Phase 1](Phase1-HubAndUnityClient.md) §4) |
+| P1, M1 | Decide the loopback port on Windows (D18): loopMIDI, or the tools of Windows MIDI Services, whose service is installed without them. Install it if it is a driver: drivers are the owner's to install. Only the loop delay of scene 7 needs it ([P1](Done/Phase1-HubAndUnityClient.md) §9.3, S3) |
+| P1, M2 | Read the specification (`Link/Specs/Protocol.md`). Is it what was meant by a compact binary format, and is `Link/Specs` laid out as wanted |
+| P1, M5 | Play a MIDI keyboard into the hub and watch `2 MIDI Monitor` ([Demos](Demos.md)). Is the delay acceptable for the first cut. Measured with the hub's test pattern: [P1](Done/Phase1-HubAndUnityClient.md) §9.7 |
+| P1, M8 | Use the hub's application ([Demos](Demos.md) §2): is the state of everything readable; are the switches where they should be; what is missing |
+| P1, M7 and M8 | Run the hub on the network once (`Link/target/release/link-hub-app` or `link-hub`, with no `--local-only`; each executable is asked about separately) and answer the firewall prompt: which networks it may use. Then run the explicit test `Sonosthesia.Link.Tests.LinkHubEndToEndTests.M7_TheBrowserFindsTheRealHub` (`--include-explicit true`), or ask an agent to: the Unity browser has not yet found the real hub ([P1](Done/Phase1-HubAndUnityClient.md) §9.9) |
+| P1, M9 | Play `4 Pad To Synth` into a synthesizer that understands MPE, on the hub's first MIDI output ([Demos](Demos.md)): do the pitch, slide and pressure of each touch sound as meant. Play a keyboard into `3 Notes From The Hub`: does each note's object follow it |
+| P1, M3 | The headless hub writes `%APPDATA%\Sonosthesia\Link\hub.json` (its name and id) at its first run, the spikes' runs included. Say whether that place is right |
+| P1, M13 | Open the seven scenes in Play Mode with the hub and the mock running ([Demos](Demos.md)): are they readable, and does each show what it says. In `6 Mock Session`, click clips and drag bars. The tests drive them from code; no person has looked at them yet |
+| P1, M13 | With a loopback port installed (above), open `7 Latency` with the hub opening that port both ways: does the loop row fill, and what does it read |
+| P1, M14 | Run a build on another machine, and on a headset over Wi-Fi if one is at hand: is the hub found, and what are the delays. Phase 1 measured on one machine only ([Design](Design.md) §7.1) |
+| P1, M15 | Judge the phase: is the hub the right heart for what comes next; is the cut of the later phases right ([Overview](Overview.md) §4) |
 
 ## 2. Decisions to confirm
 
@@ -41,8 +54,7 @@ decisions the owner did take on 2026-12-17 are in
 
 | What | Where | Note |
 | --- | --- | --- |
-| The twenty-one defaults of Phase 1 | [P1](Phase1-HubAndUnityClient.md) §2.2 | Among them: the word "feed" (D1); one specification document with its fixtures beside it (D2); one Cargo workspace at `Link/` (D3); the mock in Rust (D5); the two commands and how their effect is seen (D12); what the client takes from the MIDI section (D16) |
-| The order of this phase and the MIDI section's | [P1](Phase1-HubAndUnityClient.md) §1, D17 | The Unity client waits for the core package of [MIDI Phase 1](../MIDI/Done/Phase1-NotesAndChannelsBridge.md). The Rust work does not. Say which starts first |
+| Two defaults of Phase 1 changed while building | [P1](Done/Phase1-HubAndUnityClient.md) §9.3, §9.5; [Design](Design.md) §15.3 | The owner accepted D1 to D21 on 2026-12-17. Two took their fallbacks: D3, the hub on plain threads with a WebSocket layer of its own rather than tokio; D14, the Unity client's own WebSocket client over a socket, because Mono's cannot turn Nagle off and allocates on each message |
 | How `Link/Specs` is laid out | [Protocol](../../Link/Specs/Protocol.md) | The owner said the protocol goes in `Link/Specs`. One file `Protocol.md` and a `Fixtures` folder are the planner's |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner fixed what Phase 1 holds. Phases 2 to 5 and their order are the planner's |
 | "Hub" has two meanings in the repository | [Design](Design.md) §1 | The application here, and the component of Control Channels that declares channels. The documents say "channel hub" for the second where both appear |
@@ -50,9 +62,14 @@ decisions the owner did take on 2026-12-17 are in
 
 ## 3. The phases planned
 
+Phase 1 (the hub, the mock and the Unity client) was built and
+finished on 2026-12-18; its plan and log are in
+[Done](Done/Phase1-HubAndUnityClient.md). Its measurements did not call
+for a UDP lane on one machine (Phase 5); across a network they are not
+taken yet (§5).
+
 | # | Item | State |
 | --- | --- | --- |
-| 1 | **[Phase 1: Hub, mock and Unity client](Phase1-HubAndUnityClient.md).** The protocol specified; the hub with MIDI ports, discovery and its monitor; the mock of Live with commands; the Unity client with MIDI feeds, musical time, state and commands; seven scenes; the delays measured | **Proposed on 2026-12-17, not started.** The owner asked for documents only. It waits for the defaults of its §2.2 and for the owner's word to start |
 | 2 | **Phase 2: Ableton Live.** No plan. The Max for Live patches in `Link/Live`: the session's state from the Live Object Model, as compact as possible, with the part to publish chosen by the user; tempo, bar and signature with the changes that Live knows of in advance; any musical data that helps a generative scene; the commands of Phase 1 carried out in Live, with a look at how Live takes commands from its hardware controllers. The mock is corrected against Live and kept for tests | To plan when Live and Max for Live are available. It starts with spikes: how a patch reaches the hub with the least delay ([Design](Design.md) §17), and what the Live Object Model can observe without cost to Live |
 | 3 | **Phase 3: Sound analysis.** No plan. Analysis of any track in real time inside Live (energy by band, peaks, measures in time and in spectrum) published as feeds; a bridge to Control Signals so that the values drive graphs and slots | After Phase 2. The feed kind for a stream of values at a fixed rate is not designed |
 | 4 | **Phase 4: A session in space.** No plan. An immersive view of the session built on the state mirror, with elements that send commands as a Push would | After Phase 2. It meets XR Interaction and Control Channels |
@@ -75,6 +92,8 @@ decisions the owner did take on 2026-12-17 are in
 | OSC ports | Offered for Phase 1 and not chosen. Needed for workstations and tools that speak OSC and not Max for Live | Brief |
 | The hub sends MIDI clock from a time feed | So that hardware follows Live's tempo through the hub | Design §8 |
 | A headset on Wi-Fi | Discovery on Android (the multicast lock) and the delays there, if Phase 1 could not test it | P1 S2, M14 |
+| The delays from a player build, and across a network | Phase 1 measured in the Editor (Debug code) on one machine ([Design](Design.md) §7.1). A Windows player in release and a second machine on the same network would give the numbers a user meets; the frame still dominates | P1 M14 |
+| The loop delay of record | Scene 7 measures it once a loopback port is installed (§1); then add it to [Design](Design.md) §7.1 | P1 M13, M14 |
 | Approval of peers | A new peer waits until the user allows it in the hub; remembered per peer. The owner accepted no approval for now | Design §3.6 |
 
 ## 6. P3: later
@@ -82,6 +101,8 @@ decisions the owner did take on 2026-12-17 are in
 | Item | Note | From |
 | --- | --- | --- |
 | The hub speaks RTP-MIDI or Network MIDI 2.0 as a kind of port | An instrument or a workstation on another machine reaches the hub with no software of ours | Design §15.2 |
+| State changes decoded without allocating | The client decodes state frames through objects: about 300 B for each value changed (Design §7.1, M14). Not on a message's path, so rule 9 allows it; a session whose values change many times a second (a mixer's meters published as state) would make garbage. Decode changes into the mirror's nodes directly | P1 M14 |
+| A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 3 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
 | Recording and replaying what passed through the hub | A recorded session replaces a performer for tests and demos; the fixtures are the same idea in small | |
 | The hub's interface in a browser on another machine | A tablet beside the performer | Design §17 |
 | A client for Unreal, then Godot | Written from the specification and the fixtures, with the features of the Unity packages | Brief |

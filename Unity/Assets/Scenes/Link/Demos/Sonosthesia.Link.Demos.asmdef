@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.Link.Demos",
+    "rootNamespace": "Sonosthesia.Link.Demos",
+    "references": [
+        "Sonosthesia.Link",
+        "Sonosthesia.Link.Unity",
+        "Sonosthesia.Midi",
+        "Sonosthesia.Midi.Unity",
+        "Sonosthesia.Channels.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

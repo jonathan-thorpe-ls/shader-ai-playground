@@ -1,0 +1,12 @@
+[package]
+name = "link-protocol"
+description = "The Link protocol (Link/Specs/Protocol.md): frames encoded and decoded, MIDI bytes and UMP, patterns. No input or output."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde_json.workspace = true

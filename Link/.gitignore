@@ -1,0 +1,5 @@
+# Build output of the Link workspace (plan rule 13)
+target/
+node_modules/
+dist/
+Hub/app/src-tauri/gen/

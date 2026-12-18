@@ -1,0 +1,6 @@
+12 00 0000 00000000         # header: client statistics
+78 EC FF FF FF FF FF FF     # offset -5000
+02 00 00 00                 # gaps 2
+0A 00 00 00  5E 01 00 00  84 03 00 00  B0 04 00 00   # round trip: 10 samples, 350, 900, 1200
+F4 01 00 00  B4 00 00 00  A4 01 00 00  C4 09 00 00   # arrival: 500 samples, 180, 420, 2500
+00 00 00 00  00 00 00 00  00 00 00 00  00 00 00 00   # application: no sample

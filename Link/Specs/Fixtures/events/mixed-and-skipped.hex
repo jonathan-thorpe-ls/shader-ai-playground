@@ -1,0 +1,7 @@
+30 00 0100 06000000         # header: events, feed 1, sequence 6
+80 84 1E 00 00 00 00 00     # base time 2 000 000
+00 00 00 00  00 00 F8 10    # offset 0: 0x10F80000, timing clock
+0A 00 00 00                 # offset 10: a message of type 5, four words, that a MIDI reader skips
+00 00 00 50  04 03 02 01  08 07 06 05  0C 0B 0A 09
+14 00 00 00                 # offset 20: system exclusive, complete, 3 bytes 7E 7F 09
+7F 7E 03 30  00 00 00 09

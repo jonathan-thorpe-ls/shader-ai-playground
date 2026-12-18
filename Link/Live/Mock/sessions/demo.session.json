@@ -1,0 +1,78 @@
+{
+  "name": "Mock Session",
+  "tempo": 120,
+  "signature": [4, 4],
+  "changes": [
+    { "bar": 9, "tempo": 96 },
+    { "bar": 13, "signature": [3, 4] }
+  ],
+  "loop_bars": 16,
+  "slots": 4,
+  "tracks": [
+    {
+      "name": "Drums",
+      "colour": [230, 96, 64],
+      "volume": 0.85,
+      "clips": [
+        { "name": "Beat A", "bars": 2 },
+        { "name": "Beat B", "bars": 2 },
+        null,
+        { "name": "Fill", "bars": 1 }
+      ],
+      "devices": [
+        { "name": "Drum Bus", "parameters": [
+          { "name": "Drive", "value": 0.2 },
+          { "name": "Boom", "value": 0.4 }
+        ] }
+      ]
+    },
+    {
+      "name": "Bass",
+      "colour": [240, 190, 60],
+      "volume": 0.8,
+      "clips": [
+        { "name": "Root", "bars": 4 },
+        { "name": "Walk", "bars": 4 }
+      ],
+      "devices": [
+        { "name": "Filter", "parameters": [
+          { "name": "Cutoff", "value": 0.3 },
+          { "name": "Resonance", "value": 0.2 }
+        ] }
+      ]
+    },
+    {
+      "name": "Keys",
+      "colour": [90, 200, 120],
+      "volume": 0.7,
+      "clips": [
+        { "name": "Chords", "bars": 4 },
+        null,
+        { "name": "Stabs", "bars": 2 }
+      ],
+      "devices": [
+        { "name": "Reverb", "parameters": [
+          { "name": "Size", "value": 0.5 },
+          { "name": "Mix", "value": 0.25 }
+        ] }
+      ]
+    },
+    {
+      "name": "Pad",
+      "colour": [100, 140, 240],
+      "volume": 0.6,
+      "mute": false,
+      "clips": [
+        null,
+        { "name": "Swell", "bars": 8 },
+        { "name": "Air", "bars": 4 }
+      ],
+      "devices": [
+        { "name": "Auto Filter", "parameters": [
+          { "name": "Frequency", "value": 0.6, "min": 0, "max": 1 },
+          { "name": "LFO Amount", "value": 0.1 }
+        ] }
+      ]
+    }
+  ]
+}

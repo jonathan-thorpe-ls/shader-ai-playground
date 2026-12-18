@@ -1,0 +1,5 @@
+20 00 0000 00000000         # header: feed list
+01                          # mode 1: changes
+01 00                       # 1 entry
+03 00  01  24  00 00 00 00  # feed 3, events, removed + writable, published by the hub
+0E 6D 69 64 69 2F 6F 75 74 2F 53 79 6E 74 68               # "midi/out/Synth"

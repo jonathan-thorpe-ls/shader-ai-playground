@@ -1,0 +1,5 @@
+61 00 0200 00000000         # header: command result, feed 2
+02 00 00 00                 # number 2
+01                          # refused
+05                          # reason 5: the node does not take that action
+0E 6E 6F 20 73 75 63 68 20 61 63 74 69 6F 6E   # "no such action"

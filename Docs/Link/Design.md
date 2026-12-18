@@ -1,15 +1,19 @@
 # Link - Design
 
-The architecture proposed for Link, and the reasons for the decisions
-taken so far.
+The architecture of Link, and the reasons for the decisions taken so
+far.
 
-**Not built: everything on this page is a proposal.** The section was
-started on 2026-12-17 and has no code. The owner's decisions of that
-day are in §15.1; the rest is the planner's and is listed for
-confirmation in [Backlog](Backlog.md) §2 and
-[Phase 1](Phase1-HubAndUnityClient.md) §2.2. As each milestone of a
-phase is built, its part of this page is corrected against the code and
-its **Not built** mark removed.
+**Phase 1 built** (2026-12-17 to 2026-12-18; its plan and log are
+[Done/Phase1-HubAndUnityClient.md](Done/Phase1-HubAndUnityClient.md)):
+the specification and its fixtures, the hub (§3) with its application,
+the mock of Live (§10), the Unity client (§13) and seven scenes exist
+and are tested, and the delays are measured (§7.1). Live and Max for
+Live (Phase 2) and what comes after are not built: a chapter or
+paragraph that describes something not built says so with
+**Not built**. The owner's decisions are in §15.1; the planner's
+defaults, accepted by the owner when the phase started, in
+[Phase 1](Done/Phase1-HubAndUnityClient.md) §2.2; what the work changed, in
+§15.3.
 
 What is sent between a hub and its peers, byte by byte, is not on this
 page: it is in the protocol specification,
@@ -17,8 +21,8 @@ page: it is in the protocol specification,
 explains the architecture and the reasons.
 
 Facts marked **[memory]** were written from the planner's memory and
-not checked against a source. The first milestone of Phase 1 checks
-them.
+not checked against a source. The spikes of Phase 1 checked some of
+them (§3.4, §11, §13.3); the others still carry the mark.
 
 ## Contents
 
@@ -81,8 +85,8 @@ flowchart TB
 | Part | Where | Language | Phase |
 | --- | --- | --- | --- |
 | Protocol specification | [`Link/Specs/Protocol.md`](../../Link/Specs/Protocol.md) | A document | 1 |
-| Fixtures | `Link/Specs/Fixtures` (proposed) | Data files | 1 |
-| Hub | `Link/Hub` | Rust; TypeScript for the user interface | 1 |
+| Fixtures | `Link/Specs/Fixtures` | Data files: `.hex` and `.json` | 1 |
+| Hub | `Link/Hub` | Rust; TypeScript for the window | 1 |
 | Mock of Live | `Link/Live/Mock` | Rust (§10) | 1 |
 | Max for Live patches | `Link/Live` | Max, with scripts | 2 |
 | Unity client | `Unity/Packages/com.sonosthesia.link` | C# | 1 |
@@ -122,31 +126,76 @@ fixture files, which both decode and encode in their tests.
 
 ### 3.2 Structure
 
-One Cargo workspace at `Link/`, so that the mock uses the hub's
-protocol crate:
+One Cargo workspace at `Link/` (`Link/Cargo.toml`), so that the mock
+uses the hub's protocol crate:
 
 | Crate | Where | Holds |
 | --- | --- | --- |
-| Protocol | `Link/Hub` | Encoding and decoding of frames. No input or output, so it is tested against the fixtures alone |
-| Core | `Link/Hub` | Ports, feeds, the router, peer sessions, the state store, the MIDI clock follower, discovery, the WebSocket server. A library with no user interface |
-| Headless binary | `Link/Hub` | The core with a command line, for tests, for end-to-end runs with the Editor, and for running without a window |
-| Application | `Link/Hub` | The Tauri shell and the user interface in TypeScript |
-| Mock | `Link/Live/Mock` | The mock of Live (§10) |
+| `link-protocol` | `Link/Hub/protocol` | Encoding and decoding of frames, UMP and MIDI 1.0 bytes, patterns, segments. No input or output, so it is tested against the fixtures alone |
+| `link-hub-core` | `Link/Hub/core` | Ports (`PortBackend`: midir, or scripted for tests), feeds, the router, peer sessions, the state store, the MIDI clock follower, discovery, the WebSocket server, the settings, a test pattern, and `Peer`, a Rust peer for tests and the mock. A library with no user interface |
+| `link-hub` | `Link/Hub/headless` | The core with a command line, for tests, for end-to-end runs with the Editor, and for running without a window |
+| `link-hub-app` | `Link/Hub/app` (`src-tauri` for the Rust, `src` for the window) | The core with a window: Tauri 2 (2.13), and the window in TypeScript with Vite, no framework (D4) |
+| `link-mock` | `Link/Live/Mock` | The mock of Live (§10): its engine, its runner, the binary `link-mock`, and the demo session and script in `sessions/` |
 
 The user interface is not on the path of any message. The core gives it
-summaries at a fixed rate (counts, rates, the last events of a feed it
-is showing) and takes commands from it (open a port, switch a feed). A
-slow or closed window cannot delay a note.
+summaries (`Hub::summary`: ports, feeds, peers with their delays, the
+last messages and commands) and takes commands from it (open a port,
+switch a feed, the test pattern). A slow or closed window cannot delay a
+note.
 
-Crates the planner expects to use, to be confirmed by the spikes of
-Phase 1 **[memory]**: `midir` for MIDI ports, `tokio` with
-`tokio-tungstenite` for WebSocket, `mdns-sd` for DNS-SD, Tauri 2 for
-the application. The user interface is TypeScript built with Vite and
-tested with Vitest, without a framework unless one is needed, as the
-web viewer of the audio pipeline repository is.
+**The application.** `link-hub-app` starts the core as the headless hub
+does (the settings file, then `--local-only`, `--port`, `--name`,
+`--test-pattern` for one run) and opens one window. A thread of its own
+takes a summary at a fixed rate, 10 a second by default (2 to 30 from
+the window), and sends it to the window as a Tauri event; the window's
+controls call Tauri commands (switch a feed or its commands, open or
+close a port, follow a port's MIDI clock, the test pattern, the rate,
+the settings for the next start). The window never speaks the Link
+protocol. It shows the hub (address, whether it is on the network and
+announced), the peers with their four delays (§7), the feeds with
+their switches, publisher, subscribers and counts, the ports, a
+monitor of the last messages with a filter and a pause, and the
+commands with their results and delays. Its view is pure functions of
+a summary (`src/view.ts`), tested with Vitest against a summary the
+real hub wrote; controls act on pointer down, because the tables are
+replaced several times a second. Closing the window stops the hub with
+a goodbye to every peer. Spike S4 measured the cost of the summaries
+(§3.3).
+
+**Threads, not an async runtime.** The core uses plain threads: one
+listening, two per peer (reading, writing), one per open output port,
+one watching for ports that come and go. The WebSocket layer is its own
+(the handshake with `sha1_smol` and `base64`, frames read and written
+by hand), so that a frame meant for many peers is encoded once,
+WebSocket header included, and the same bytes (`Arc<[u8]>`) are queued
+to each. The planner had proposed `tokio` with `tokio-tungstenite`
+(D3); the change is in §15.3. Crates used: `midir` 0.11 (MIDI ports),
+`mdns-sd` 0.23 (DNS-SD), `crossbeam-channel` (bounded queues), `clap`
+(command line), `serde`, `dirs`, `getrandom`; for the application,
+`tauri` 2.13 (with `wry` 0.58 over WebView2 on Windows, and `tao`),
+and in the window `@tauri-apps/api`, with TypeScript 7.1, Vite 8.4,
+Vitest 5.1 and `@tauri-apps/cli` 2.13 to build and test it.
+
+A hub in debug serving two peers at about 10,000 messages a second
+drops nothing; at 60,000 a second unpaced it dropped frames for a peer
+that read them all. A MIDI port gives at most about 11,000 a second
+([MIDI Design](../MIDI/Design.md)). A release hub, one message a
+frame, carries 50,000 a second to a client on the same machine and
+drops for it at 100,000 (§7.1, measured at M14 of Phase 1).
+
+The hub keeps its settings (its name, its id, the ports to open) in
+`<the system's configuration folder>/Sonosthesia/Link/hub.json`
+(`%APPDATA%` on Windows), made at its first run.
+
+The headless hub: `link-hub [--port N] [--name N] [--local-only]
+[--no-discovery] [--inputs a,b|*|-] [--outputs …] [--clock-port P]
+[--signature 4/4] [--test-pattern] [--list-ports] [--for SECONDS]
+[--summary SECONDS] [--json]`, and on its standard input `s` (a
+summary), `t` (the test pattern on or off), `q` (quit).
 
 The hub is built and tested on Windows for now. Nothing is chosen that
-prevents macOS, and the owner will test on a Mac soon (§15.1).
+prevents macOS: `cargo check --workspace --target aarch64-apple-darwin`
+passes. Linking and running on a Mac are the owner's check.
 
 ### 3.3 The path of a MIDI message
 
@@ -167,11 +216,41 @@ sequenceDiagram
 Rules for this path:
 
 - The time stamp is taken on the driver's thread, before any queue.
-- Nothing waits to fill a batch. Messages that are already waiting
-  when the session writes go in one frame; no timer holds one back.
+  midir's own time stamps are not used.
+- Nothing waits to fill a batch: the driver's thread encodes the
+  frame and queues it to each subscriber's writing thread at once.
 - Sockets have Nagle's algorithm off.
 - No lock is held across input or output, and nothing on this path
   writes a log line or touches the user interface.
+- MIDI clock (`F8`) and active sensing (`FE`) do not go into a
+  `midi/in` feed unless the hub is told to pass them: clock becomes a
+  time feed (§8), and the two together are most of what a port sends.
+
+First numbers on one machine (Phase 1 M4, the hub in release, the
+Editor in Debug code, the hub's test pattern): hub delay 0.109 ms, age
+at arrival 0.154 ms (medians). The measurements of record are in
+§7.1.
+
+**The window's summaries and the router (spike S4).** A summary takes
+the registry's lock while it is copied, so a window could delay a note
+that waits for that lock. Measured (`Link/Hub/core/tests/s4_summaries.rs`,
+ignored by default; release, i7-11800H, 2026-12-18): 3000 messages one a
+millisecond to one peer, while another thread takes summaries and makes
+them JSON, as the window gets them:
+
+| Summaries a second | Hub delay median | 99th percentile | Worst | One summary as JSON (5.5 KB): median, 99th percentile |
+| --- | --- | --- | --- | --- |
+| none | 0.050 ms | 0.136 ms | 0.333 ms | |
+| 10 | 0.047 ms | 0.111 ms | 0.173 ms | 0.052 ms, 0.078 ms |
+| 30 | 0.048 ms | 0.134 ms | 0.167 ms | 0.053 ms, 0.120 ms |
+| 100 | 0.048 ms | 0.138 ms | 1.177 ms | 0.045 ms, 0.115 ms |
+| 1000 | 0.051 ms | 0.136 ms | 0.186 ms | 0.041 ms, 0.078 ms |
+
+No rate up to 1000 a second moves the median or the 99th percentile;
+the one worst of 1.2 ms at 100 a second is a single sample of one run
+(the run with no summaries had a worst of 0.33 ms). The window's 10 a
+second, at most 30, costs the router nothing measurable. What WebView2
+then does with the event is on the window's side, not on the path.
 
 ### 3.4 How a workstation sees the hub
 
@@ -184,12 +263,19 @@ needed between them.
 - **Windows**: the classic MIDI API has no virtual ports. A loopback
   driver such as loopMIDI provides them, and Windows MIDI Services (the
   new MIDI stack of Windows 11) has loopback endpoints and lets an
-  application create a virtual device **[memory]**. Which of these the
-  hub relies on is a spike of Phase 1. No loopMIDI was found on the
-  development machine on 2026-12-17.
+  application create a virtual device **[memory]**. Spike S3 (Phase 1)
+  found on the development machine: midir sees the Windows multimedia
+  ports (one output, the GS Wavetable Synth, and no input); the Windows
+  MIDI Services service is installed but not its SDK or tools; no
+  loopMIDI. The hub opens whatever ports exist and needs no particular
+  driver. Which loopback to install is the owner's choice (D18,
+  [Backlog](Backlog.md) §1).
 
 Tests never need a real port: the core has scripted ports that exist
-only in the process.
+only in the process (`ScriptedBackend`). The hub also has a **test
+pattern**: a port of its own, "Link Test Pattern", that plays an
+arpeggio with bends and pressure at 120 beats a minute, so that a scene
+can be tried with no device.
 
 ### 3.5 When a peer is too slow
 
@@ -238,8 +324,9 @@ A feed has a name, a kind and an id
 [`Link/Specs/Protocol.md`](../../Link/Specs/Protocol.md)**, beside the
 code, as the owner decided (§15.1). It says what is sent and is the
 contract that every implementation is written from. This chapter says
-why. Today the specification is an outline; milestone M2 of Phase 1
-completes its first chapters and writes the first fixture files.
+why. Version 0.1 is complete (Phase 1 M2): every kind of frame, with 22
+fixtures written by hand from it, which the Rust and the C#
+implementations both decode and encode.
 
 The choices behind it:
 
@@ -250,8 +337,12 @@ The choices behind it:
 3. **No name travels with a message.** Names of feeds and paths of
    state are declared once and then referred to by number. 1.x sent a
    text address with every message (§16).
-4. **Sequence numbers per feed.** A gap is seen at once, and a receiver
-   knows which feed to reset (§3.5).
+4. **Sequence numbers per feed**, counted by the sender. A gap is seen
+   at once, and a receiver knows which feed to reset (§3.5). The
+   receiver takes the first number it gets as the start, so the hub can
+   count an events feed once for every subscriber and encode each frame
+   once; it counts a state feed per client, because each gets its own
+   part.
 5. **Times on one clock**, the hub's, in every frame (§7).
 6. **Versions that let the protocol grow**: within a major version a
    receiver skips what it does not know.
@@ -302,13 +393,79 @@ Delays that are measured, each with its name:
 | Round trip | A ping sent | Its pong received |
 | Age at arrival | The message stamped | Decoded on the client's receive thread |
 | Age at application | The message stamped | The frame that applies it. At 60 frames a second this adds up to 16.7 ms, and no network makes it smaller |
-| Loop | A message sent by the hub to a MIDI output | The same message read from a MIDI input through a loopback port |
+| Loop | A message stamped by a client and sent through the hub to a MIDI output | The same message stamped at the hub's MIDI input, through a loopback port (scene 7) |
 | Command | A command sent by a client | Its result received |
 
 A client sends its statistics to the hub, which shows them per client.
 A consumer that cannot wait for a frame (a synthesizer) takes events on
 the receive thread instead; the MIDI section defines that interface
 and the client offers it, and nothing uses it yet.
+
+The Unity client takes the offset from the pong with the shortest
+round trip among the last 32. Its first ten pings after the welcome
+come every 20 ms, then one every 250 ms. Until a pong comes it uses the
+welcome's hub time, which is late by one way of the trip.
+
+### 7.1 Measured
+
+Each with how it was measured (rule 8 of Phase 1).
+
+**Of record** (Phase 1 M14, 2026-12-18; i7-11800H; the hub and the mock
+in release; the client in the Unity 6000.7.0f1 Editor, Debug code; one
+machine, 127.0.0.1; tests `LinkMeasurements`, explicit, reports in
+`Unity/Temp/LinkPerformance`):
+
+| What | How | Samples | Median | 99th percentile | Worst |
+| --- | --- | --- | --- | --- | --- |
+| Hub delay | Test pattern; the hub's own summary | 128 | 0.092 ms | 0.150 ms | 0.154 ms |
+| Round trip | Play Mode, 60 frames a second, 30 s; the client's summary of each second (median of the 30 medians; highest p99; worst) | 119 | 0.208 ms | 0.330 ms | 0.330 ms |
+| Age at arrival | The same | 285 | 0.099 ms | 0.194 ms | 0.194 ms |
+| Age at application | The same; every message, read by the frame | 285 | 8.46 ms | 16.67 ms | 16.67 ms |
+| Frame length | The same | 1799 | 16.67 ms | 16.80 ms | 19.45 ms |
+| Command, call to result | 200 sets of a parameter of the mock, one at a time, the client read in a tight loop | 200 | 0.133 ms | 0.229 ms | 2.58 ms |
+| Command, call to its value back as state | The same | 200 | 0.145 ms | 0.246 ms | 2.85 ms |
+| Loop | Not measured: no loopback port is installed (scene 7 measures it when there is one) | | | | |
+
+On one machine the network path (hub delay and arrival) is a fifth of
+a millisecond; what a message waits is the frame, up to one frame and
+half of one at the median, as expected. Across a network, from a
+player build and on a headset, nothing is measured yet
+([Backlog](Backlog.md)).
+
+**The limits** (M14, `M14_TheRateBeforeTheFirstDrop`): the hub's load
+port (`--load <rate>`) sends note on and off at a rate, each as its own
+frame, as a driver gives them; a client reads them every 16.7 ms, three
+seconds a rate. With the default ring of 1024 messages, nothing is lost
+up to 20,000 a second; at 50,000 the ring overflows (7,476 of 150,000
+dropped), and a ring of 16,384 carries it whole. At 100,000 a second
+the client's socket does not keep up with one frame per message: the
+hub drops for it (about 140,000 in four seconds) whatever the ring. A
+MIDI port gives about 11,000 a second at most (the MIDI section
+measured 11,265), so the default leaves room; a scene that reads a
+faster source raises its input's capacity.
+
+**Allocation** (M14, `M14_AllocationInPlayMode`, Play Mode, 20 s a
+phase, *GC Allocated In Frame* on every thread): the Editor allocates
+18,323 B every frame by itself in Play Mode, and that is both the least
+and the median of every phase. Connected to the hub and the mock with
+an input and a clock, the average is unchanged (18,491 B against
+18,514 B without Link): events and time allocate nothing. A mirror of
+the mock's state adds about 300 B for each value that changes (192
+changes, 57 KB in 20 s): state changes are decoded through objects
+(§13.3), which rule 9 allows because they are not on a message's path;
+[Backlog](Backlog.md) has the item to remove it.
+
+**Before M14**, the spikes' (M1):
+
+| What | Build and connection | Samples | Median | 99th percentile | Worst |
+| --- | --- | --- | --- | --- | --- |
+| Round trip of an empty ping, the Unity client's own WebSocket over a socket | Hub in release, Editor in Debug code, one machine (127.0.0.1), i7-11800H, 2026-12-18 | 2000 | 0.070 ms | 0.117 ms | 0.158 ms |
+| The same with Mono's `ClientWebSocket` | Same | 2000 | 0.261 ms | 0.400 ms | 0.529 ms |
+| Hub delay, test pattern | Same | 20 | 0.109 ms | 0.141 ms | 0.141 ms |
+| Age at arrival, test pattern | Same | 11 | 0.154 ms | 0.176 ms | 0.176 ms |
+
+The spike tests are `LinkHubSpikes` in the package's Edit Mode tests,
+explicit; they start the headless hub on this machine only.
 
 ## 8. Musical time
 
@@ -334,6 +491,28 @@ Sources of musical time in Phase 1:
   estimates the tempo and publishes segments. It cannot look ahead and
   it knows no time signature; the user sets one in the hub. It works
   with any workstation.
+
+**The MIDI clock follower** (built at Phase 1 M3, `clock_follower.rs`)
+fits a line through the times of the last 48 clocks (two beats), which
+smooths a driver's jitter. When the last eight clocks part from that
+line by more than 3 %, the tempo changed, and the window starts again
+from the last four, so a new tempo is followed within a beat. It
+publishes a segment on each beat, and at once when the tempo moves by
+more than 0.5 %. Start, continue and song position are jumps; stop
+holds the position. Its time feed is `time/midi-clock/<port>`, made
+while the clock port is open.
+
+The hub's test pattern sends MIDI clock too (M10): 24 a beat at 120
+from a start, with its notes on the eighth notes. With the clock port
+set to `Link Test Pattern` the follower takes it as a driver's port,
+which gives musical time on a machine with no MIDI device.
+
+**Measured** (Phase 1 M10, `M10_TheClientFollowsTheHubsMidiClock`,
+2026-12-18; one machine, the hub in release, the client in the Editor):
+the follower's tempo was 120.02. The beat the client computed at each
+note's time was within 0.51 ms of the note's eighth note over 32 notes
+(median 0: a note on the beat falls where a segment was published; the
+error is in the off-beats, half a beat from the last segment).
 
 Ableton Link is a third possible source and is not planned
 ([Backlog](Backlog.md) §5).
@@ -395,8 +574,13 @@ sequenceDiagram
 - **A value being dragged** sends many sets for one node. The hub keeps
   only the latest one waiting for a node from a peer, so a slow source
   gets the last value and not a queue of old ones.
-- To be fixed at M12 of Phase 1: how a source declares which actions a
-  node takes, and the reasons a result may give.
+- A source says which actions a node takes with an Actions record of
+  the tree, and a result gives one of eight reasons when refused
+  ([the protocol](../../Link/Specs/Protocol.md) §11, §12; settled at
+  M2, used by the mock since M12). The hub gives the first four
+  (commands off, no publisher, no such node, not in the client's
+  part); the source the others (no such action, a value it does not
+  take, a node that cannot be set, another reason in text).
 
 ## 10. The mock of Live
 
@@ -427,6 +611,59 @@ Model **[memory]**. Phase 2 corrects them against Live. A client
 written against the mock may need changes then, and this risk is
 accepted in return for starting the Unity side now.
 
+**Built** (Phase 1 M11 and M12): the crate `link-mock`, a library and
+the binary `link-mock`. Its engine (`Mock`) has no clock and no
+network: it is given hub times and commands and returns the frames to
+publish, which is what makes it deterministic and testable. The runner
+connects through the hub core's peer, declares the two feeds, sends a
+snapshot and the time, then sleeps until the next thing to do or a
+command; it connects again a second after the hub goes.
+
+*Files* (`Link/Live/Mock/sessions`, read with `--session` and
+`--script`; the demo pair is built in). Bars are counted from 1 in
+them, as a workstation shows them.
+
+| File | Holds |
+| --- | --- |
+| Session | Name; tempo and signature at bar 1; `changes`, the tempo and signature map, each at a bar; `loop_bars`, after which the transport goes back to bar 1; the number of clip slots; tracks with name, colour, volume, mute, clips (name, length in bars, colour; `null` for an empty slot) and devices with parameters (name, value, min, max) |
+| Script | Events at bars: `launch` a track's clip, `stop` a track, `ramp` a parameter to a value over some bars (a step a sixteenth note), `mute` a track. They play again after each loop |
+
+The demo session has four tracks of up to four clips, tempo 120 in 4/4,
+96 from bar 9, 3/4 from bar 13, and a loop of 16 bars (33.5 s).
+
+*Time* (`live/time`). Each section of the map is a segment. A frame
+carries the current segment, every later section and the jump back to
+bar 1 at the loop's end, so a client knows a change of tempo or
+signature, and the loop, before they happen. The bar origin of each
+segment keeps the bars counted from the start of the session across a
+change of signature. A frame is sent when the transport starts, stops
+or continues, at the loop's jump, and when the tempo is set.
+
+*The tree* (`live/state`):
+
+| Path | Value | Set | Actions |
+| --- | --- | --- | --- |
+| `song` | | | `start` (from bar 1), `stop`, `continue` |
+| `song/name`, `tempo`, `numerator`, `denominator`, `playing` | text, float, integer, integer, bool | `tempo` (20 to 999), `playing` (as stop and continue) | |
+| `tracks/<i>` | | | `stop` (at the next bar) |
+| `tracks/<i>/name`, `colour`, `mute`, `volume`, `playing_slot` | text, colour, bool, float, integer (−1 for none) | `mute`, `volume` (0 to 1) | |
+| `tracks/<i>/clips/<j>` | | | `launch` (at the next bar), only where there is a clip |
+| `tracks/<i>/clips/<j>/has_clip`, `name`, `colour`, `length`, `playing`, `triggered` | bool, text, colour, float (beats), bool, bool | | |
+| `tracks/<i>/devices/<k>/name`, `parameters/<p>/name`, `value`, `min`, `max` | text, then float | `value` (within min and max; it takes over from a ramp) | |
+
+A launch, or a track's stop, waits for the next bar, as Live's launch
+quantisation of one bar does; the slot is `triggered` until then. A
+launch while the transport is stopped happens when it plays. A tempo
+set holds until the next change of the map. Every other set is refused
+as a node that cannot be set; a value of the wrong type or range as one
+the node does not take; an action the node did not list as no such
+action.
+
+**Measured** (M12, `M11_M12_...`, release hub and mock on this machine,
+the client in the Editor): a launch's result came back 4.7 ms after it
+was sent and its `triggered` state 5.2 ms after, read by a test loop
+that sleeps 2 ms; the clip played at the next bar.
+
 ## 11. Discovery
 
 - The hub registers a DNS-SD service on the local network through
@@ -436,12 +673,30 @@ accepted in return for starting the Unity side now.
 - A client browses for that service, lists what it finds, and connects
   to the hub it is set to (by name) or to the first found.
 - A typed address always works and skips discovery.
-- The Unity client browses with a small implementation of its own
-  (a query, and the reading of the four record types it needs). Unity
-  has none built in.
-- Two things are for spikes: sharing the multicast DNS port with the
-  resolver of the operating system on Windows, and receiving multicast
-  on Android, which needs a lock and a permission **[memory]**.
+- The Unity client browses with a small implementation of its own,
+  `DnsSdBrowser` (a query, and the reading of the PTR, SRV, TXT and A
+  records). Unity has none built in.
+- **The multicast DNS port.** On Windows the system's resolver holds
+  port 5353. The browser does not bind it: it sends its query from an
+  ephemeral port, to the multicast group and to this machine, and a
+  responder answers such a "legacy" query by unicast to the port it
+  came from (RFC 6762 §6.7). Spike S2 checked that `mdns-sd`, the hub's
+  crate, does so (it answers at once, with TTLs capped). The browser
+  connects to the address the answer came from. The browser is tested
+  on a built answer. Its run against the real hub is the explicit test
+  `M7_TheBrowserFindsTheRealHub`, **not yet run**: a hub that announces
+  itself listens on the network, and its first run shows the system's
+  firewall prompt, which is the owner's to answer (Phase 1 rule 11).
+  It is to be run after that answer.
+- **Reconnection.** A client that loses its hub (a goodbye, a closed
+  socket, a greeting that times out) waits and tries again, from 0.5 s
+  doubling to 8 s, and keeps its subscriptions: they are sent again
+  after the next welcome, and its feeds are interrupted in between.
+  Against the real hub stopped and started again on the same port, the
+  client was back 0.47 s after the new hub listened, and read events
+  with no new subscription (Phase 1 §9.9).
+- Receiving multicast on Android needs a lock and a permission
+  **[memory]**; unicast answers to a legacy query may not. Not tried.
 
 ## 12. MIDI in Unity
 
@@ -461,51 +716,74 @@ at milestone M2 of its Phase 1.
 
 ## 13. The Unity client
 
-**Not built.** Package `com.sonosthesia.link`. It depends on
-`com.sonosthesia.midi` (§12) and on no other Sonosthesia package.
+Package `com.sonosthesia.link` (Phase 1 M4). It depends on
+`com.sonosthesia.midi` (§12) and on no other Sonosthesia package;
+`LinkDependencyTests` fails otherwise.
+
+| Assembly | Folder | Holds |
+| --- | --- | --- |
+| `Sonosthesia.Link` | `Runtime/Core` | Everything but the components. No engine references; refers to `Sonosthesia.Midi` only |
+| `Sonosthesia.Link.Unity` | `Runtime/Unity` | The components (§13.6) |
+| `Sonosthesia.Link.Tests.EditMode` | `Tests/EditMode` | The fixtures, the client against `ScriptedHub`, the dependency, allocation; explicit spikes against the real hub |
 
 ### 13.1 Layers
 
 ```mermaid
 classDiagram
-    class Protocol {
-        encode and decode frames
+    class LinkFrames {
+        encode and decode every kind
         no UnityEngine type
     }
-    class ITransport {
+    class ILinkTransport {
         <<interface>>
-        connect, send, receive, close
+        Open, Send, Close
     }
-    class WebSocketTransport
+    class WebSocketTransport {
+        own client over a Socket
+    }
     class LoopbackTransport {
-        for tests
+        to a ScriptedHub, pumped
     }
     class LinkClient {
         connection state
         clock offset
-        subscriptions
+        subscriptions and routes
+        commands waiting
     }
-    class Discovery {
-        browse DNS-SD
+    class ILinkHubBrowser {
+        <<interface>>
     }
-    class MidiFeed {
-        a MIDI input or output
-        of the MIDI section
+    class DnsSdBrowser
+    class LinkEventsFeed {
+        IMidiInput, IMidiThreadInput
     }
-    class TimeFeed
-    class StateFeed {
-        mirror
-        commands
+    class LinkEventsOutput {
+        IMidiOutput
     }
-    ITransport <|.. WebSocketTransport
-    ITransport <|.. LoopbackTransport
-    LinkClient --> ITransport
-    LinkClient --> Protocol
-    LinkClient --> Discovery
-    LinkClient --> MidiFeed
-    LinkClient --> TimeFeed
-    LinkClient --> StateFeed
+    class LinkTimeFeed {
+        merged segments
+    }
+    class LinkStateFeed {
+        mirror tree
+        Set and Call
+    }
+    ILinkTransport <|.. WebSocketTransport
+    ILinkTransport <|.. LoopbackTransport
+    ILinkHubBrowser <|.. DnsSdBrowser
+    LinkClient --> ILinkTransport
+    LinkClient --> LinkFrames
+    LinkClient --> ILinkHubBrowser
+    LinkClient --> LinkEventsFeed
+    LinkClient --> LinkEventsOutput
+    LinkClient --> LinkTimeFeed
+    LinkClient --> LinkStateFeed
 ```
+
+A subscription is a `LinkFeedSink` made by the client
+(`SubscribeEvents`, `SubscribeTime`, `SubscribeState`) and ended by
+disposing it. Several subscriptions of one pattern are sent once, with
+the union of their path patterns. A state subscription names one feed,
+not a pattern, because commands go to one feed.
 
 ### 13.2 Connection
 
@@ -527,18 +805,48 @@ stateDiagram-v2
 
 When a connection is lost, the client marks its MIDI inputs as
 interrupted, so that whatever decodes notes from them ends every note,
-and marks its state mirrors as stale. It reconnects by itself and
-subscribes again. 1.x had neither discovery nor reconnection (§16).
+and marks its state mirrors as stale; commands waiting for a result are
+answered `Lost`. It reconnects by itself and subscribes again. The
+delay before the next try starts at 0.5 s and doubles up to 8 s; a
+welcome sets it back. 1.x had neither discovery nor reconnection (§16).
+
+An events input is also interrupted by a gap in the sequence numbers,
+by its feed being switched off, and by its feed going away. A state
+mirror that finds a gap asks for a snapshot.
 
 ### 13.3 Threads and allocation
 
-- The socket is read on a thread of the client's own. Frames are
-  decoded there into ring buffers allocated at set-up.
-- The main thread drains the buffers once per frame, before scripts
-  that read them.
-- Nothing allocates per message once the connection is set up.
-- Sending from the main thread writes into a ring that the socket
-  thread empties at once.
+- The socket is read on a thread of the transport's own. Events, time
+  frames and pongs are decoded there straight into the feeds: events
+  into a ring per subscription made at set-up, segments into a
+  timeline of fixed capacity, pongs into the offset. None of it
+  allocates.
+- Frames about the connection, feed lists, state and command results
+  are decoded there too (they allocate: names, text values) and queued
+  for the main thread. Feed lists update the routes from feed ids to
+  subscriptions on the receiving thread itself, so that events that
+  follow a binding are not lost.
+- `LinkClient.Update`, called once per frame on the main thread
+  (`LinkConnection` runs early in the frame), applies what was queued
+  and sends pings and statistics. A MIDI input is read when the MIDI
+  section's components gather it, once per frame.
+- Sending (events, pings, commands) is done on the calling thread,
+  under a lock, with a buffer made once: a frame goes to the socket at
+  once. The plan's ring emptied by the socket thread was not needed.
+- **Measured** (Phase 1 M4): receiving 256 messages and a time frame,
+  draining and reading them allocates 0 bytes (`LinkAllocationTests`,
+  *GC Allocated In Frame*); 2000 round trips of pings over the real
+  socket allocate 0 bytes on all threads.
+
+**The WebSocket client is the package's own** (D14's fallback). Spike
+S1 found that Mono 6.13's `ClientWebSocket`, which Unity 6000.7 uses,
+has no way to turn Nagle's algorithm off, runs its continuations on
+pool threads, and allocated about 2 KB per round trip; its round trip
+was 3.7 times longer (§7.1). `WebSocketTransport` does only what the
+protocol needs: the opening handshake with the subprotocol, binary
+messages (fragments joined), ping answered, close; client frames
+masked with a key from a xorshift generator, which is enough on a local
+network and allocates nothing.
 
 ### 13.4 MIDI
 
@@ -547,25 +855,70 @@ the MIDI section (§12). The client adds nothing to the messages but
 their time, on the hub clock. Notes, MPE and everything else about
 MIDI are the MIDI section's.
 
+- `LinkEventsFeed` is an `IMidiInput` whose clock is the hub clock as
+  the client knows it (`LinkHubClock`: this machine's clock minus the
+  offset), and an `IMidiThreadInput` whose receivers are called on the
+  receiving thread. Messages of three or four words, and utility
+  messages, are skipped and counted: the MIDI section's message holds
+  two words. A pattern such as `midi/in/*` merges every feed it
+  matches.
+- `LinkEventsOutput` is an `IMidiOutput` on a feed the client may send
+  on (flag Writable or Yours). It sends one frame per message, at
+  once; a time before now is sent as now. Messages sent while the feed
+  is missing, off or the connection down are counted as unsent.
+  `Silence` ends the notes it has sounding (`MidiSoundingNotes`).
+- An output names its feed exactly or by a pattern (Phase 1 M9). A
+  pattern takes the matching feed of lowest id that may be sent on, so
+  `midi/out/*`, the default of `LinkMidiOutput`, is the hub's first
+  MIDI output whatever its port is called; if that feed goes, the next
+  match is taken. A feed that is switched off keeps the output: it
+  sends nothing and counts it until the feed is on again, rather than
+  moving to another port behind the user's back. A feed switched on
+  again, or a new feed, starts its sequence numbers again.
+- The output looks for its feed again whenever the client's list of
+  feeds has changed, when it sends and when it is asked `IsOpen` or
+  `FeedId` (M13). Before that it looked only when sending, so a scene
+  that waits for an open output before sending, such as the loop probe
+  of scene 7, never sent.
+
 ### 13.5 Musical time, state and commands
 
-- A **clock** component follows a time feed and gives, for the current
-  frame, the beat, the bar, the position in the bar, the tempo, and the
-  segments announced for later.
-- A **state mirror** holds the part of a state feed that the scene
-  subscribed to, lets code read a value by path and be told of changes,
-  and says whether it is current or stale.
-- **Commands** are sent through the mirror: set the value of a path,
-  or call an action on it. The caller may ask to be told the result.
-  The mirror itself changes only when the hub sends the change (§9.2).
+Built in the core and as components (Phase 1 M4). Tested end to end
+against the hub's MIDI clock follower (M10) and against the mock (M11,
+M12: `LinkHubEndToEndTests`). Shown by the scenes `5 Musical Time`
+and `6 Mock Session` (M13; [Demos](Demos.md)), the second tested
+against the release hub and mock too.
+
+- A **clock** component (`LinkClock`) follows a time feed and gives,
+  for the current frame, the beat, the bar, the position in the bar,
+  the beat in the bar, the tempo, the signature, and the next segment
+  announced; it raises an event when a bar or a beat begins, and gives
+  the time of a coming beat. Corrections are applied as they come, not
+  eased (the specification allows easing; [Backlog](Backlog.md)).
+- A **state mirror** (`LinkStateMirror`, over `LinkStateFeed`) holds
+  the part of a state feed that the scene subscribed to, lets code read
+  a node by path or id and be told of value and tree changes, and says
+  whether it is current or stale.
+- **Commands** are sent through the mirror: `Set` a path's value, or
+  `Call` an action on it. The caller may pass a function that receives
+  the result. The mirror itself changes only when the hub sends the
+  change (§9.2).
 
 ### 13.6 Components
 
-One connection component for a scene, on a root object, with the hub to
-use (by name, first found, or an address). Feed components below it
-name a feed and find the connection in their parents, as the components
-of Control Channels find their channel hub. Nothing is dragged from one
-object to another.
+One connection component for a scene, `LinkConnection`, on a root
+object, with the hub to use (first found, by name, or an address). It
+connects in Play Mode, and in Edit Mode only when told. It runs early
+in each frame (`DefaultExecutionOrder(-1000)`) and moves the client on.
+Given a `ScriptedHub`, it connects to that hub in memory and pumps it
+each frame: this is how the scenes' tests run, and how a scene can be
+shown with no hub.
+
+Feed components below it name a feed and find the connection in their
+parents, as the components of Control Channels find their channel hub.
+Nothing is dragged from one object to another: `LinkMidiInput` (a
+`MidiInputComponent`), `LinkMidiOutput` (a `MidiOutputComponent`),
+`LinkClock`, `LinkStateMirror`.
 
 ## 14. Notes as streams
 
@@ -581,6 +934,14 @@ bridge's note source or note output on a channel of Control Channels.
 With them a touch pad plays a synth in a workstation, and a keyboard
 in the workstation makes streams in a scene. Link's Phase 1 shows both
 in its scenes, and no package of Link refers to Control Channels.
+
+Built at Phase 1 M9 as the scenes `3 Notes From The Hub` and
+`4 Pad To Synth` ([Demos](Demos.md)): the first is the MIDI section's
+note source on a `LinkMidiInput`; the second a pointer pad of Control
+Channels mapped to the `note` schema and played by the MIDI section's
+note output, with MPE, into a `LinkMidiOutput` through a
+`MidiOutputMonitor` that shows what was sent. Nothing was added to any
+package for them: the scenes are made of the three sections' components.
 
 ## 15. Decisions and their reasons
 
@@ -617,6 +978,20 @@ hub would still be needed for the rest. The hub speaking one of them as
 a kind of port, so that an instrument on another machine reaches it, is
 a candidate for later ([Backlog](Backlog.md) §6).
 
+### 15.3 Changed or settled while building Phase 1
+
+| # | What | Reason |
+| --- | --- | --- |
+| 1 | The hub uses threads and a WebSocket layer of its own, not `tokio` with `tokio-tungstenite` (D3) | A frame for many peers is encoded once, header included, and shared; a fixed number of threads is easy to reason about for delay; there is nothing for an async runtime to do with tens of peers. The cost is a small WebSocket implementation to keep, tested by the hub's tests and by the Unity client |
+| 2 | The Unity client has its own WebSocket client over a socket (D14's fallback) | Spike S1: Mono's client cannot turn Nagle off and allocates per message; ours took a quarter of its round trip and allocates nothing (§7.1, §13.3) |
+| 3 | Sequence numbers are the sender's, per feed, and the receiver takes the first as the start | Lets the hub encode an events frame once for all subscribers; a subscriber that joins late or after a switch on starts cleanly (§5) |
+| 4 | Clock and active sensing are left out of `midi/in` feeds unless asked for | They are most of what a port sends and nobody in a scene wants them as messages; clock becomes a time feed (§8) |
+| 5 | A hub of version 0.1 plays messages to an output at once, whatever their time | Scheduling at the port is a feature for later, when a workstation sends ahead of time; the time is in the frame already |
+| 6 | No discovery when the hub listens on its machine only | An advertisement of an address nobody else can reach would mislead |
+| 7 | The default port is 47400 (D13) | Free of the registered services the planner knew of; a free port is taken if it is in use |
+| 8 | A switch of a feed with the flag Writable (a hub's MIDI output) is sent to every peer, not only to its subscribers and publisher (M9, Protocol §8) | Nobody subscribes to an output, and any peer may send on it: without this a client writing to an output switched off in the hub was never told, and the hub dropped what it sent without a word. A peer does not send on a feed it knows to be off. The frame did not change, so no fixture did |
+| 9 | An output named by a pattern stays on its feed while that feed is off (M9) | Moving to another output when the user switches one off in the hub would send the notes somewhere the user did not choose |
+
 ## 16. What 1.x showed
 
 From a reading of the 1.x repository on 2026-12-17
@@ -643,12 +1018,11 @@ What 1.x did with MIDI itself is in [MIDI Design](../MIDI/Design.md)
 
 ## 17. Open questions
 
-For the spikes of Phase 1, or for the owner
-([Backlog](Backlog.md) §2):
+For the owner ([Backlog](Backlog.md) §2), or the spikes of the next
+phases:
 
-1. Which WebSocket client the Unity package uses: the one in .NET, or
-   a small one of its own over a socket, if the first cannot turn
-   Nagle's algorithm off or allocates per message.
+1. Answered by spike S1: the Unity package uses a WebSocket client of
+   its own (§13.3, §15.3).
 2. Whether the hub's interface should also be reachable from a browser
    on another machine.
 3. How a source declares the actions its nodes take, and what a result

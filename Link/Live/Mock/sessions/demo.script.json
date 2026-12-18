@@ -1,0 +1,22 @@
+{
+  "events": [
+    { "bar": 1, "launch": [0, 0] },
+    { "bar": 1, "launch": [1, 0] },
+    { "bar": 1, "launch": [2, 0] },
+    { "bar": 1, "ramp": { "track": 1, "device": 0, "parameter": 0, "to": 0.3, "bars": 1 } },
+    { "bar": 5, "launch": [0, 1] },
+    { "bar": 5, "launch": [3, 1] },
+    { "bar": 5, "ramp": { "track": 1, "device": 0, "parameter": 0, "to": 0.9, "bars": 4 } },
+    { "bar": 8, "launch": [0, 3] },
+    { "bar": 9, "launch": [0, 0] },
+    { "bar": 9, "launch": [1, 1] },
+    { "bar": 9, "launch": [2, 2] },
+    { "bar": 9, "ramp": { "track": 3, "device": 0, "parameter": 0, "to": 0.15, "bars": 4 } },
+    { "bar": 11, "mute": [0, true] },
+    { "bar": 13, "mute": [0, false] },
+    { "bar": 13, "stop": 2 },
+    { "bar": 13, "launch": [3, 2] },
+    { "bar": 13, "ramp": { "track": 1, "device": 0, "parameter": 0, "to": 0.3, "bars": 4 } },
+    { "bar": 13, "ramp": { "track": 3, "device": 0, "parameter": 0, "to": 0.6, "bars": 4 } }
+  ]
+}

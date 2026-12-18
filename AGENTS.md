@@ -13,9 +13,9 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only; Phase 1 built on 2026-12-18) |
 | `Blender/` | The Blender add-on and build script for imported models |
-| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub application, `Link/Live` for the Max for Live patches and the mock of Live, both empty, and `Link/Specs` for the specification of its protocol. The section has documents only (2026-12-17) |
+| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for the mock of Live and later the Max for Live patches, and `Link/Specs` for the specification of its protocol and its fixtures. Phase 1 built and finished on 2026-12-18 |
 | `Docs/` | Documentation, one folder per section |
 
 Until 2026-12-15 there were two Unity projects, `ReactiveGeometry/`
@@ -49,7 +49,7 @@ the sound scenes `Assets/Scenes/<name>.unity` as
   decision for the owner, recorded in the plan that adds it.
 - **Scenes by section.** Each section's demo scenes are under
   `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
-  (`ControlChannels`, `ControlSignals`, `MIDI`, `ModelImporter`,
+  (`ControlChannels`, `ControlSignals`, `Link`, `MIDI`, `ModelImporter`,
   `ReactiveGeometry`, `Sound`), in
   subfolders as the section needs (for example one per phase). The
   owner set this on 2026-12-15. Builders and tests name a section's
@@ -178,21 +178,30 @@ strands as lanes, is the one that was set aside.
 owner's request: the tooling that connects workstations (Ableton Live
 first) to game engines through a hub application. It was first named
 Live Link and the owner renamed it the same day; "Link" there is never
-Ableton Link. It has documents only, written as stubs from the owner's
-brief (`Docs/Link/Done/Ideas.md`) and the owner's answers of that day;
-**nothing is built, and nothing is to be built until the owner says
-so**. Sonosthesia 1.x explored some of its ideas and is not a
+Ableton Link. Its documents were written as stubs from the owner's
+brief (`Docs/Link/Done/Ideas.md`) and the owner's answers of that day.
+Sonosthesia 1.x explored some of its ideas and is not a
 constraint on it. Its code that is not Unity's goes under `Link/` (the
 hub in `Link/Hub`, a Rust core with a Tauri interface; the Max for Live
 patches and the mock of Live in `Link/Live`). **Its protocol is
 specified in `Link/Specs/Protocol.md`**, beside the code and not in
 `Docs/`, as the owner decided; `Docs/Link/Design.md` keeps the
-reasons. Its Unity client will be `com.sonosthesia.link` (the owner
+reasons. Its Unity client is `com.sonosthesia.link` (the owner
 confirmed the name), built on the MIDI section's core package, with
-scenes in `Unity/Assets/Scenes/Link`. The plan of its Phase 1 (the
-hub, the mock and the Unity client, with no need of Live) is proposed
-at the section root and not started; its defaults are unconfirmed
-(`Docs/Link/Backlog.md` §2). Phases 2 to 5 have no plan.
+scenes in `Unity/Assets/Scenes/Link`. Its Phase 1 (the hub, the mock
+and the Unity client, with no need of Live) was built and finished on
+2026-12-18, at the owner's request of 2026-12-17, when the owner
+allowed the Rust toolchain and accepted the plan's defaults; its plan
+and log are in `Docs/Link/Done/Phase1-HubAndUnityClient.md` (summary
+at the top of §9). It built the specification and its fixtures, the
+Rust workspace `Link/Cargo.toml` (protocol, hub core, headless hub,
+the hub's Tauri application in `Link/Hub/app`, and the mock of Live in
+`Link/Live/Mock`), `com.sonosthesia.link` with MIDI both ways, musical
+time, state and commands, seven scenes, and the delays measured. No
+package of another section changed. No phase is in progress; Phases 2
+to 5 have no plan. Rust is built with `cargo` from `Link/` (rustup,
+installed through `winget` on 2026-12-17; in Git Bash put
+`~/.cargo/bin` on the `PATH`).
 
 `Docs/MIDI` was started in this structure the same day, when the owner
 decided that MIDI, MPE and MIDI 2.0 are handled in packages made for

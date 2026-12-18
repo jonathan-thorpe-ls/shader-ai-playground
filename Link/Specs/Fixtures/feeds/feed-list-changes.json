@@ -1,0 +1,3 @@
+{ "kind": "feed-list", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "mode": 1, "entries": [
+    { "id": 3, "kind": 1, "flags": 36, "publisher": 0, "name": "midi/out/Synth" } ] } }

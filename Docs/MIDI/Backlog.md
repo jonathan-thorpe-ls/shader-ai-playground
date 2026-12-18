@@ -129,5 +129,5 @@ are not this section's to change.
   synthesizer cannot both open the same keyboard. Both are for the
   owner of Sound to decide.
 - **Link.** Its Unity client can now be built on `com.sonosthesia.midi`
-  ([Link Phase 1](../Link/Phase1-HubAndUnityClient.md)); the hand-over
+  ([Link Phase 1](../Link/Done/Phase1-HubAndUnityClient.md)); the hand-over
   note for it is in [P1](Done/Phase1-NotesAndChannelsBridge.md) §9.3.

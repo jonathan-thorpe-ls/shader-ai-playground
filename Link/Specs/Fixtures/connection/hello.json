@@ -1,0 +1,2 @@
+{ "kind": "hello", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "major": 0, "minor": 1, "role": 1, "name": "Editor", "application": "Unity" } }

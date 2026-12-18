@@ -1,0 +1,2 @@
+{ "kind": "welcome", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "major": 0, "minor": 1, "hubId": "0123456789abcdef", "peerId": 7, "hubTime": 1500000, "hubName": "Studio" } }

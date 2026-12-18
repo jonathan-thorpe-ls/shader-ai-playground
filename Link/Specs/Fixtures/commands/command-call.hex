@@ -1,0 +1,7 @@
+60 00 0200 01000000         # header: command, feed 2, sequence 1
+02 00 00 00                 # number 2
+03 00 00 00                 # node 3
+02                          # call
+04 73 74 6F 70              # action "stop"
+01                          # 1 argument
+02 01 00 00 00 00 00 00 00  # int 1

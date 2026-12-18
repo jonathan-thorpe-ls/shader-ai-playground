@@ -1,0 +1,4 @@
+03 00 0000 00000000         # header: refuse
+01 00                       # reason 1: the major version differs
+15 00                       # text, 21 bytes
+6D 61 6A 6F 72 20 76 65 72 73 69 6F 6E 20 64 69 66 66 65 72 73   # "major version differs"

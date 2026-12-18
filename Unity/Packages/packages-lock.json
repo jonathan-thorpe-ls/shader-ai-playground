@@ -59,6 +59,14 @@
         "com.unity.modules.physics": "1.0.0"
       }
     },
+    "com.sonosthesia.link": {
+      "version": "file:com.sonosthesia.link",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.midi": "2.0.0"
+      }
+    },
     "com.sonosthesia.midi": {
       "version": "file:com.sonosthesia.midi",
       "depth": 0,

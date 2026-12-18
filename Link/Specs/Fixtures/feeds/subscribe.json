@@ -1,0 +1,2 @@
+{ "kind": "subscribe", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "pattern": "live/state", "paths": [ "tracks/*/name", "tracks/*/clips/*/playing" ] } }

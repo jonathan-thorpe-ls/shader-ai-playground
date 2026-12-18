@@ -1,0 +1,4 @@
+{ "kind": "time", "flags": 0, "feed": 4, "sequence": 0,
+  "body": { "segments": [
+    { "time": 1000000, "beat": 16.0, "tempo": 120.0, "barOrigin": 0.0, "numerator": 4, "denominator": 4, "flags": 1 },
+    { "time": 9000000, "beat": 32.0, "tempo": 90.0, "barOrigin": 32.0, "numerator": 3, "denominator": 4, "flags": 1 } ] } }

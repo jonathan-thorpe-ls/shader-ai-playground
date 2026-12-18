@@ -1,0 +1,4 @@
+21 00 0000 00000000         # header: declare
+03                          # kind: state
+40                          # flags: takes commands
+0A 6C 69 76 65 2F 73 74 61 74 65   # "live/state"

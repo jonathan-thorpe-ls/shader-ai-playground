@@ -1,0 +1,2 @@
+{ "kind": "refuse", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "reason": 1, "text": "major version differs" } }

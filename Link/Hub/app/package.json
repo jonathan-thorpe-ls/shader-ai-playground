@@ -1,0 +1,23 @@
+{
+  "name": "link-hub-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The window of the Link hub (Docs/Link/Design.md §3.2): TypeScript with Vite, no framework, talking to the hub's core through Tauri.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  }
+}
