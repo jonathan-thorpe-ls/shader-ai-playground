@@ -96,19 +96,23 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(blocks(), Is.GreaterThan(first), what + " stopped reporting blocks");
         }
 
-        static IEnumerator AssertNoteSounds(SubtractiveSynthGenerator synth, int voiceId, string how)
+        static IEnumerator AssertNoteSounds(NoteSynthGeneratorBase synth, int voiceId, string how)
         {
             Assert.That(voiceId, Is.GreaterThan(0), how + " did not start a note");
             var voices = new VoiceState[64];
             float start = Time.realtimeSinceStartup;
+            int read = 0;
             while (Time.realtimeSinceStartup - start < 1f)
             {
-                int n = synth.ReadVoices(voices);
-                for (int i = 0; i < n; i++)
+                read = synth.ReadVoices(voices);
+                for (int i = 0; i < read; i++)
                     if (voices[i].voiceId == voiceId && voices[i].stage != EnvelopeStage.Idle) yield break;
                 yield return null;
             }
-            Assert.Fail(how + ": voice " + voiceId + " never became active");
+            SynthReport report = synth.LatestReport;
+            string seen = string.Join(", ", voices.Take(read).Where(v => v.voiceId != 0).Select(v => v.voiceId + " " + v.stage));
+            Assert.Fail(how + ": voice " + voiceId + " never became active (slots read " + read + ": " + seen + "; events late " +
+                        report.eventsLate + ", dropped " + report.eventsDropped + ", blocks " + report.blockCounter + ")");
         }
 
         /// <summary>The panels of the scene have a size, and between them bind every stored parameter once.</summary>
@@ -199,6 +203,16 @@ namespace Sonosthesia.Sound.PlayTests
             Knob knob = root.Q<Knob>();
             Assert.That(knob, Is.Not.Null, "the gallery shows no knob");
             Assert.That(knob.layout.width > 0f && knob.layout.height > 0f, Is.True, "the gallery's knob has no size");
+            // Phase 5, M12: the wavetable instrument's three controls, laid out and fed.
+            foreach (VisualElement control in new VisualElement[] { root.Q<WavetableView>(), root.Q<BreakpointEditor>(), root.Q<StepEditor>() })
+            {
+                Assert.That(control, Is.Not.Null, "the gallery lacks one of the wavetable controls");
+                Assert.That(control.layout.width > 1f && control.layout.height > 1f, Is.True, control.GetType().Name + " has no size");
+            }
+            Assert.That(root.Q<WavetableView>().Model.FrameCount, Is.EqualTo(32), "the gallery gave the view its table");
+            Assert.That(root.Q<BreakpointEditor>().Model.Count, Is.EqualTo(5), "the UXML's points");
+            Assert.That((root.Q<BreakpointEditor>().Model.LoopStart, root.Q<BreakpointEditor>().Model.LoopEnd, root.Q<BreakpointEditor>().Model.Sustain), Is.EqualTo((2, 3, 3)));
+            Assert.That(root.Q<StepEditor>().Model.Count, Is.EqualTo(16));
             yield break;
         }
 
@@ -300,11 +314,60 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(instruments.Back(), Is.True);
             Assert.That(instruments.OverlayOpen, Is.False);
 
+            // The wavetable instrument (phase 5, M15): the switch gives the pad to it; two touches
+            // are two sounding voices with their own positions, a cycle drawn at each; its band
+            // group binds the patch's first four macros; switching away ends its touches.
+            WavetableSynthGenerator wavetable = Object.FindAnyObjectByType<WavetableSynthGenerator>();
+            Assert.That(wavetable, Is.Not.Null, "no wavetable instrument");
+            yield return AssertBlocksRise(() => wavetable.LatestReport.blockCounter, "the wavetable instrument");
+            Assert.That(instruments.HasWavetable, Is.True);
+            instruments.Choose(TouchInstrument.Wavetable);
+            Assert.That(instruments.Current, Is.EqualTo(TouchInstrument.Wavetable));
+            Assert.That(instruments.ResonatorSurface, Is.Null, "the resonator's surface was let go");
+            WavetableTouchSurface waves = instruments.WavetableSurface;
+            Assert.That(waves, Is.Not.Null);
+            Assert.That(waves.Pad, Is.SameAs(pad));
+            Assert.That(instruments.WavetableBinding.UnknownNames, Is.Empty);
+            if (!panel.Root.ClassListContains("synth-touch--compact") && panel.Root.Q(className: "synth-touch--compact") == null)
+            {
+                Assert.That(instruments.WavetableBinding.BoundParameters, Is.EqualTo(new[] { WavetableParam.Macro1, WavetableParam.Macro2, WavetableParam.Macro3, WavetableParam.Macro4 }),
+                    "the band binds the first four macros");
+                Knob macro = panel.Root.Q("wavetableGroup").Q<Knob>("Macro1");
+                Assert.That(macro.label, Is.EqualTo(wavetable.GetMacroName(0)), "named by the patch");
+                Assert.That(panel.Binding.BoundParameters, Is.Empty, "the synth's binding left the wavetable's macros alone (the band has no synth knob)");
+            }
+            var wavePlaces = new[] { new Vector2(0.3f, 0.8f), new Vector2(0.7f, 0.2f) };
+            for (int i = 0; i < wavePlaces.Length; i++) SendTouch<PointerDownEvent>(pad, 6 + i, Panel(wavePlaces[i]), TouchPhase.Began);
+            var waveIds = new List<int>();
+            for (int i = 0; i < wavePlaces.Length; i++)
+            {
+                Assert.That(waves.VoiceIds.TryGetValue(PointerId.touchPointerIdBase + 6 + i, out int id), Is.True, $"wavetable touch {i} started no voice");
+                waveIds.Add(id);
+            }
+            Assert.That(waveIds.Distinct().Count(), Is.EqualTo(2));
+            foreach (int id in waveIds) yield return AssertNoteSounds(wavetable, id, "a touch on the pad, wavetable");
+            Assert.That(wavetable.TryGetVoiceOffset(waveIds[0], (int)WavetableDestination.Position, out float high), Is.True);
+            Assert.That(wavetable.TryGetVoiceOffset(waveIds[1], (int)WavetableDestination.Position, out float low), Is.True);
+            Assert.That(high, Is.GreaterThan(low), "the higher touch has the higher position");
+            for (int f = 0; f < 5; f++) yield return null; // the surface reads the voices once a frame
+            Assert.That(waves.Cycles.Count, Is.EqualTo(2), "a cycle drawn at each touch");
+            Assert.That(waves.Cycles.HasTable, Is.True);
+            // Switching away with the touches held ends their notes.
             instruments.Choose(TouchInstrument.Synth);
+            Assert.That(instruments.WavetableSurface, Is.Null);
+            Assert.That(waves.Cycles.parent, Is.Null, "the cycle layer left the pad");
+            yield return LiveSynth.WaitRealtime(0.3f);
+            var waveVoices = new VoiceState[WavetableSynth.SlotCount];
+            int wn = wavetable.ReadVoices(waveVoices);
+            for (int i = 0; i < wn; i++)
+                if (waveIds.Contains(waveVoices[i].voiceId))
+                    Assert.That(waveVoices[i].stage == EnvelopeStage.Release || waveVoices[i].stage == EnvelopeStage.Idle, Is.True,
+                        $"wavetable voice {waveVoices[i].voiceId} still held after the switch");
+
             Assert.That(panel.TouchSurface, Is.Not.Null, "the synth has the pad again");
         }
 
-        [UnityTest, Category("P4M10"), Category("P4M14")]
+        [UnityTest, Category("P4M10"), Category("P4M14"), Category("P5M15")]
         public IEnumerator TouchSurfaceWorks()
         {
             Open("TouchSurface");
@@ -346,6 +409,219 @@ namespace Sonosthesia.Sound.PlayTests
             yield return Check(CheckSynthPlayCompact);
             yield return new ExitPlayMode();
             Close("SynthPlay");
+        }
+
+        /// <summary>The wavetable panel's pages, in order (phase 5, M13).</summary>
+        static readonly string[] WavetablePages =
+            { "oscillatorsPage", "filtersPage", "envelopesPage", "modulatorsPage", "routesPage", "effectsPage", "voicePage" };
+
+        /// <summary>
+        /// WavetablePlay (phase 5, M13): the synth reports blocks; the panel binds every stored
+        /// parameter once with nothing in Other; the macro knobs carry the patch's names; a table
+        /// chosen in the panel is sent to the instance; a key of the panel's keyboard starts a voice;
+        /// every page passes the layout checks at the Game view's size (and, compact, the 9 mm targets).
+        /// </summary>
+        static IEnumerator CheckWavetablePlay(string scene, bool compact)
+        {
+            WavetableSynthGenerator synth = Object.FindAnyObjectByType<WavetableSynthGenerator>();
+            Assert.That(synth, Is.Not.Null, scene + " has no wavetable synth");
+            Assert.That(synth.tables, Is.Not.Null, scene + "'s synth has no table set");
+            yield return AssertBlocksRise(() => synth.LatestReport.blockCounter, scene + "'s synth");
+            WavetableSynthPanel panel = Object.FindAnyObjectByType<WavetableSynthPanel>();
+            Assert.That(panel, Is.Not.Null, scene + " has no wavetable panel");
+            Assert.That(panel.Root, Is.Not.Null, "no root");
+            Rect r = panel.Root.layout;
+            Assert.That(r.width > 0f && r.height > 0f, Is.True, FormattableString.Invariant($"root is {r.width} x {r.height}"));
+            Assert.That(panel.Binding, Is.Not.Null, "not bound");
+            Assert.That(panel.Binding.UnknownNames, Is.Empty);
+            Assert.That(panel.Pages.Other, Is.Empty, "the Other section");
+            for (int i = 0; i < WavetableParameters.Count; i++)
+            {
+                var p = (WavetableParam)i;
+                Assert.That(panel.Binding.BoundParameters.Count(b => b == p), Is.EqualTo(WavetableParameters.Info(p).persist ? 1 : 0), scene + " binding of " + p);
+            }
+            foreach (VoiceLamps lamps in panel.Root.Query<VoiceLamps>().ToList())
+                Assert.That(lamps.count, Is.EqualTo(WavetableSynth.SlotCount), "voice lamps");
+            Assert.That(panel.Root.Q<Label>("patchName").text, Does.StartWith(synth.initialPatch.name), "the patch, marked when changed");
+            for (int m = 0; m < WavetableParameters.Macros; m++)
+            {
+                string expected = synth.GetMacroName(m) ?? WavetableParameters.Info(WavetableParam.Macro1 + m).label;
+                Assert.That(panel.Root.Q<Knob>((WavetableParam.Macro1 + m).ToString()).label, Is.EqualTo(expected), "macro " + (m + 1));
+            }
+            Assert.That(panel.PresetBar, Is.Not.Null, "the preset bar");
+            if (!compact)
+            {
+                // The full panel has the category chooser and the audition button of M11.
+                var category = panel.Root.Q<DropdownField>("presetCategory");
+                Assert.That(category, Is.Not.Null, "the category chooser");
+                Assert.That(category.choices.Count, Is.GreaterThan(1), "the categories of the eight patches");
+                Assert.That(panel.Root.Q<Button>("presetAudition"), Is.Not.Null, "the audition button");
+            }
+
+            // A table chosen in the panel is sent to the instance.
+            synth.recordEvents = true;
+            synth.RecordedEvents.Clear();
+            var chooser = panel.Root.Q<DropdownField>(nameof(WavetableParam.Osc1Table));
+            int table = ((int)synth.GetParameterTarget(WavetableParam.Osc1Table) + 3) % synth.tables.Count;
+            chooser.index = table;
+            Assert.That(synth.GetParameterTarget(WavetableParam.Osc1Table), Is.EqualTo(table));
+            Assert.That(synth.RecordedEvents.Any(e => e.kind == SynthEventKind.SetParameter && e.parameter == (int)WavetableParam.Osc1Table && e.value0 == table),
+                Is.True, "the table choice was sent to the instance");
+            synth.recordEvents = false;
+
+            // A key of the panel's keyboard.
+            var keyboard = panel.Root.Q<PianoKeyboard>("keyboard");
+            Assert.That(keyboard, Is.Not.Null, "no keyboard");
+            Rect key = keyboard.Model.KeyRect(keyboard.Model.LowestNote);
+            Assert.That(key.width > 0f && key.height > 0f, Is.True, "the keyboard has no size");
+            const int pointer = 7;
+            NoteInstance instance = keyboard.Press(pointer, new Vector2(key.center.x, key.yMin + key.height * 0.9f));
+            Assert.That(instance, Is.Not.Null, "the press hit no key");
+            Assert.That(panel.KeyboardInput.VoiceIds.TryGetValue(instance, out int id), Is.True, "the press started no note");
+            yield return AssertNoteSounds(synth, id, "the on-screen keyboard");
+            keyboard.Release(pointer);
+
+            // Every page, laid out.
+            var problems = new List<string>();
+            if (compact)
+            {
+                problems.AddRange(PanelLayoutChecks.Problems(panel.Root, phone: true).Select(p => "closed: " + p));
+                panel.Compact.OpenSettings();
+            }
+            var tabs = panel.Pages.Root;
+            VisualElement checkedRoot = compact ? panel.Root.Q(className: "synth-compact__settings") : panel.Root;
+            foreach (string page in WavetablePages)
+            {
+                tabs.activeTab = tabs.Q<Tab>(page);
+                for (int i = 0; i < 3; i++) yield return null;
+                problems.AddRange(PanelLayoutChecks.Problems(checkedRoot, compact).Select(p => page + ": " + p));
+            }
+            if (compact) panel.Compact.CloseSettings();
+            Assert.That(problems, Is.Empty, FormattableString.Invariant($"{scene} at {Screen.width} x {Screen.height}"));
+        }
+
+        [UnityTest, Category("P5M13")]
+        public IEnumerator WavetablePlayWorks()
+        {
+            Open("WavetablePlay");
+            yield return new EnterPlayMode();
+            yield return Check(() => CheckWavetablePlay("WavetablePlay", false));
+            yield return new ExitPlayMode();
+            Close("WavetablePlay");
+        }
+
+        static IEnumerator CheckWavetablePlayCompact()
+        {
+            SynthLayoutChooser chooser = Object.FindAnyObjectByType<SynthLayoutChooser>();
+            Assert.That(chooser, Is.Not.Null, "WavetablePlay has no layout chooser");
+            chooser.layout = SynthLayout.Compact;
+            chooser.Apply();
+            Assert.That(chooser.Current, Is.EqualTo(SynthLayout.Compact));
+            for (int i = 0; i < 10; i++) yield return null;
+            WavetableSynthPanel panel = Object.FindAnyObjectByType<WavetableSynthPanel>();
+            Assert.That(panel.Compact, Is.Not.Null, "the compact layout is not driven");
+            yield return CheckWavetablePlay("WavetablePlay (compact)", true);
+        }
+
+        [UnityTest, Category("P5M13")]
+        public IEnumerator WavetablePlayCompactWorks()
+        {
+            Open("WavetablePlay");
+            yield return new EnterPlayMode();
+            yield return Check(CheckWavetablePlayCompact);
+            yield return new ExitPlayMode();
+            Close("WavetablePlay");
+        }
+
+        /// <summary>The sizes of the layout checks: phase 2's desktops (DPI 0: the full panel) and phase 3's phones.</summary>
+        static (int width, int height, float dpi)[] LayoutSizes => PanelLayoutChecks.Sizes;
+
+        /// <summary>WavetablePlay's checks at each size of <see cref="LayoutSizes"/>, the Game view resized; then its size is put back.</summary>
+        static IEnumerator CheckWavetablePlayAtEverySize()
+        {
+            UnityEditor.PlayModeWindow.GetRenderingResolution(out uint oldWidth, out uint oldHeight);
+            SynthLayoutChooser chooser = Object.FindAnyObjectByType<SynthLayoutChooser>();
+            try
+            {
+                foreach (var (width, height, dpi) in LayoutSizes)
+                {
+                    UnityEditor.PlayModeWindow.SetCustomRenderingResolution((uint)width, (uint)height, "WavetablePlay check");
+                    bool phone = dpi > 0f;
+                    chooser.layout = phone ? SynthLayout.Compact : SynthLayout.Full;
+                    chooser.simulatedDpi = dpi;
+                    for (int i = 0; i < 10 && (Screen.width != width || Screen.height != height); i++) yield return null;
+                    Assert.That((Screen.width, Screen.height), Is.EqualTo((width, height)), "the Game view did not take the size");
+                    chooser.Apply();
+                    for (int i = 0; i < 10; i++) yield return null;
+                    yield return CheckWavetablePlay(FormattableString.Invariant($"WavetablePlay {width} x {height} at {dpi} DPI"), phone);
+                }
+            }
+            finally
+            {
+                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(oldWidth, oldHeight, "WavetablePlay check");
+            }
+        }
+
+        /// <summary>The layout checks at the five sizes (phase 5, M13). Explicit: it needs a windowed Editor with a Game view.</summary>
+        [UnityTest, Explicit, Category("P5M13")]
+        public IEnumerator WavetablePlayLayoutAtEverySize()
+        {
+            Open("WavetablePlay");
+            yield return new EnterPlayMode();
+            yield return Check(CheckWavetablePlayAtEverySize);
+            yield return new ExitPlayMode();
+            Close("WavetablePlay");
+        }
+
+        /// <summary>
+        /// TouchSurface at each size of <see cref="LayoutSizes"/> with each of its three instruments
+        /// chosen (phase 5, M15): the band and the pad laid out with nothing outside the panel, no
+        /// overlap and, on a phone, every target 9 mm (<see cref="PanelLayoutChecks"/>).
+        /// </summary>
+        static IEnumerator CheckTouchSurfaceAtEverySize()
+        {
+            UnityEditor.PlayModeWindow.GetRenderingResolution(out uint oldWidth, out uint oldHeight);
+            SynthLayoutChooser chooser = Object.FindAnyObjectByType<SynthLayoutChooser>();
+            SubtractiveSynthPanel panel = Object.FindAnyObjectByType<SubtractiveSynthPanel>();
+            var problems = new List<string>();
+            try
+            {
+                foreach (var (width, height, dpi) in LayoutSizes)
+                {
+                    UnityEditor.PlayModeWindow.SetCustomRenderingResolution((uint)width, (uint)height, "TouchSurface check");
+                    bool phone = dpi > 0f;
+                    chooser.layout = phone ? SynthLayout.Compact : SynthLayout.Full;
+                    chooser.simulatedDpi = dpi;
+                    for (int i = 0; i < 10 && (Screen.width != width || Screen.height != height); i++) yield return null;
+                    Assert.That((Screen.width, Screen.height), Is.EqualTo((width, height)), "the Game view did not take the size");
+                    chooser.Apply();
+                    for (int i = 0; i < 10; i++) yield return null;
+                    foreach (TouchInstrument instrument in new[] { TouchInstrument.Synth, TouchInstrument.Resonator, TouchInstrument.Wavetable })
+                    {
+                        panel.InstrumentSwitch.Choose(instrument);
+                        for (int i = 0; i < 5; i++) yield return null;
+                        string where = FormattableString.Invariant($"TouchSurface {width} x {height} at {dpi} DPI, {instrument}: ");
+                        foreach (string p in PanelLayoutChecks.Problems(panel.Root, phone)) problems.Add(where + p);
+                    }
+                    panel.InstrumentSwitch.Choose(TouchInstrument.Synth);
+                }
+            }
+            finally
+            {
+                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(oldWidth, oldHeight, "TouchSurface check");
+            }
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+
+        /// <summary>The touch surface's layout at the five sizes and three instruments (phase 5, M15). Explicit: it needs a windowed Editor with a Game view.</summary>
+        [UnityTest, Explicit, Category("P5M15")]
+        public IEnumerator TouchSurfaceLayoutAtEverySize()
+        {
+            Open("TouchSurface");
+            yield return new EnterPlayMode();
+            yield return Check(CheckTouchSurfaceAtEverySize);
+            yield return new ExitPlayMode();
+            Close("TouchSurface");
         }
 
         [UnityTest]

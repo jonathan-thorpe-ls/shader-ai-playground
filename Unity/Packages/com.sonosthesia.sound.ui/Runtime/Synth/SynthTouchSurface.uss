@@ -198,3 +198,49 @@
 .synth-touch.synth-touch--compact .synth-touch__page .unity-scroller--vertical > .unity-scroller__high-button {
     display: none;
 }
+
+/* Phase 5, M15: the wavetable instrument's group. On a desktop its first four macros sit in the
+   band, each a small dial after its name (the value is in the dial's arc); the phone has no room
+   for them. Its voice lamps are narrower than the synth's to make room. */
+
+.synth-touch__macros {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 16px;
+}
+
+.sound-knob.synth-touch__macro {
+    flex-direction: row;
+    width: 128px;
+    padding: 0;
+    margin: 0 4px 0 0;
+}
+
+.synth-touch__macro > .sound-knob__label {
+    width: 84px;
+    -unity-text-align: middle-right;
+    margin-right: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.synth-touch__macro > .sound-knob__dial {
+    width: 36px;
+    height: 36px;
+    margin: 0;
+}
+
+.synth-touch__macro > .sound-knob__value {
+    display: none;
+}
+
+.synth-touch__wavetable-voices {
+    width: 180px;
+}
+
+.synth-touch.synth-touch--compact .synth-touch__wavetable-voices {
+    width: 64px;
+}

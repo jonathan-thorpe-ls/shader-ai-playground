@@ -46,6 +46,8 @@ namespace Sonosthesia.Sound.Engine
         /// M5). The host takes it at the end of each block, which clears it.
         /// </summary>
         public float outputPeak;
+        /// <summary>The wavetable synthesizer's oscillator 1 table position after modulation, 0..1 (phase 5, M8); 0 for the other instruments.</summary>
+        public float position;
     }
 
     /// <summary>

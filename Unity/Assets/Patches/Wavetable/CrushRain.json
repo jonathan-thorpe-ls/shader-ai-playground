@@ -1,0 +1,201 @@
+{
+    "name": "Crush Rain",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Osc1Position",
+            "value": 0.6
+        },
+        {
+            "id": "Osc2Level",
+            "value": 0.5
+        },
+        {
+            "id": "Osc2Pitch",
+            "value": 24
+        },
+        {
+            "id": "NoiseLevel",
+            "value": 0.2
+        },
+        {
+            "id": "NoiseColour",
+            "value": 0.7
+        },
+        {
+            "id": "Filter1Type",
+            "value": 4
+        },
+        {
+            "id": "Filter1Cutoff",
+            "value": 1200
+        },
+        {
+            "id": "Insert1Type",
+            "value": 3
+        },
+        {
+            "id": "Insert1Place",
+            "value": 2
+        },
+        {
+            "id": "Insert1Amount",
+            "value": 0.4
+        },
+        {
+            "id": "Modulator1Shape",
+            "value": 5
+        },
+        {
+            "id": "Modulator1Rate",
+            "value": 12
+        },
+        {
+            "id": "Env4Point2Time",
+            "value": 0.05
+        },
+        {
+            "id": "Env4Point3Time",
+            "value": 0.3
+        },
+        {
+            "id": "Env4Point3Level",
+            "value": 0.8
+        },
+        {
+            "id": "Env4Point4Time",
+            "value": 0.8
+        },
+        {
+            "id": "DelayOn",
+            "value": 1
+        },
+        {
+            "id": "DelayTimeSeconds",
+            "value": 0.23
+        },
+        {
+            "id": "DelayFeedback",
+            "value": 0.5
+        },
+        {
+            "id": "DelayMix",
+            "value": 0.25
+        },
+        {
+            "id": "Route1Source",
+            "value": 12
+        },
+        {
+            "id": "Route1Destination",
+            "value": 6
+        },
+        {
+            "id": "Route1Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route2Source",
+            "value": 13
+        },
+        {
+            "id": "Route2Destination",
+            "value": 22
+        },
+        {
+            "id": "Route2Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route3Source",
+            "value": 8
+        },
+        {
+            "id": "Route3Scale",
+            "value": 15
+        },
+        {
+            "id": "Route3Destination",
+            "value": 22
+        },
+        {
+            "id": "Route3Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Route4Source",
+            "value": 16
+        },
+        {
+            "id": "Route4Destination",
+            "value": 30
+        },
+        {
+            "id": "Route4Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Route5Source",
+            "value": 17
+        },
+        {
+            "id": "Route5Destination",
+            "value": 32
+        },
+        {
+            "id": "Route5Amount",
+            "value": -0.4
+        },
+        {
+            "id": "Route6Source",
+            "value": 18
+        },
+        {
+            "id": "Route6Destination",
+            "value": 3
+        },
+        {
+            "id": "Route6Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Macro1",
+            "value": 0.5
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -2
+        }
+    ],
+    "instrument": "Wavetable",
+    "texts": [
+        {
+            "id": "Osc1Table",
+            "text": "Bit Steps"
+        },
+        {
+            "id": "Osc2Table",
+            "text": "Bell"
+        },
+        {
+            "id": "Macro1Name",
+            "text": "Rain"
+        },
+        {
+            "id": "Macro2Name",
+            "text": "Crush"
+        },
+        {
+            "id": "Macro3Name",
+            "text": "Echo"
+        },
+        {
+            "id": "Macro4Name",
+            "text": "Pitch"
+        }
+    ],
+    "tags": [
+        "Effect",
+        "Charged"
+    ]
+}

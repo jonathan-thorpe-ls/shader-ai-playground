@@ -15,7 +15,9 @@ namespace Sonosthesia.Sound.UI.Synth
     /// each, counted again whenever its width changes. Opening the settings releases nothing: held
     /// notes keep sounding, and the overlay covers the keyboard so no new note starts under it.
     /// The controls are bound by <see cref="SubtractiveSynthBinding"/> and the preset bar by
-    /// <see cref="SynthPresetBar"/>, as in the full panel. Main thread only.
+    /// <see cref="SynthPresetBar"/>, as in the full panel. Since phase 5 (M13) it drives any
+    /// generator's compact layout (the wavetable synth's, <c>WavetableSynthCompact.uxml</c>); the
+    /// measurement stays the subtractive synth's. Main thread only.
     /// </summary>
     public sealed class SynthCompactLayout : IDisposable
     {
@@ -28,7 +30,7 @@ namespace Sonosthesia.Sound.UI.Synth
         public const string StatusTabName = "statusTab";
 
         readonly VisualElement _root;
-        readonly SubtractiveSynthGenerator _synth;
+        readonly SynthGeneratorBase _synth;
         readonly PianoKeyboard _keyboard;
         readonly TabView _tabs;
         readonly Label _range;
@@ -62,7 +64,7 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>Millimetres of a length in the compact layout's panel units.</summary>
         public static float ToMillimetres(float panelUnits) => panelUnits * 25.4f / DesignDpi;
 
-        public SynthCompactLayout(VisualElement root, SubtractiveSynthGenerator synth)
+        public SynthCompactLayout(VisualElement root, SynthGeneratorBase synth)
         {
             _root = root.Q(className: UssClassName) ?? throw new ArgumentException("not a compact layout", nameof(root));
             _synth = synth;
@@ -76,6 +78,8 @@ namespace Sonosthesia.Sound.UI.Synth
             _measureButton = _root.Q<Button>("measureButton");
             _measure = () => StartMeasurement();
             if (_measureButton != null) _measureButton.clicked += _measure;
+            // The measurement plays the subtractive synth's sequence (phase 3, M6): another instrument has no button.
+            if (_measureButton != null && !(synth is SubtractiveSynthGenerator)) _measureButton.style.display = DisplayStyle.None;
 
             _open = () => OpenSettings();
             _close = CloseSettings;
@@ -161,14 +165,14 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>
         /// Starts the measurement of phase 3, M6 on the synth (the Status tab's button): five
         /// minutes, held notes stop, the default sequence plays. False when one is running or there
-        /// is no synth.
+        /// is no synth (or the instance is not the subtractive synth's, phase 5, M13).
         /// </summary>
         public bool StartMeasurement()
         {
-            if (_synth == null) return false;
-            if (_measurement == null) _measurement = _synth.GetComponent<SynthMeasurement>();
-            if (_measurement == null) _measurement = _synth.gameObject.AddComponent<SynthMeasurement>();
-            _measurement.synth = _synth;
+            if (!(_synth is SubtractiveSynthGenerator synth)) return false;
+            if (_measurement == null) _measurement = synth.GetComponent<SynthMeasurement>();
+            if (_measurement == null) _measurement = synth.gameObject.AddComponent<SynthMeasurement>();
+            _measurement.synth = synth;
             return _measurement.StartMeasurement();
         }
 

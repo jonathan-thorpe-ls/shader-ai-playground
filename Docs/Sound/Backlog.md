@@ -14,7 +14,7 @@ Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.
 "P3" the [phase 3 plan](Done/Phase3-LatencyRobustnessAndPhoneLayout.md)
 and its log, "P4" the [phase 4 plan](Done/Phase4-FineGrainedControl.md)
 and its log, "P5" the
-[phase 5 plan](Phase5-WavetableInstrumentAndEnvironments.md),
+[phase 5 plan](Done/Phase5-WavetableInstrumentAndEnvironments.md) and its log,
 "Design" the [Design](Design.md).
 
 ## Contents
@@ -139,7 +139,50 @@ note's drag can be tried in the Editor.
 
 | # | Check | What to look for | From |
 | --- | --- | --- | --- |
-| 4f | Install the APK ([Demos](Demos.md) §3, "On an Android device"; it now holds `SynthPlay`, `TouchSurface`, `VoiceSwarm` and `ScrapeTable`), volume low; move between the scenes with the **Scenes** button and back; in each, play with several fingers (the keys of `SynthPlay`, three or four fingers on `TouchSurface` on both instruments, a finger on `ScrapeTable`'s bar while marbles roll) | That every scene loads from the menu, sounds, and stops sounding when left; where the Scenes button sits in `SynthPlay`'s phone band (after ☰; the patch name keeps 77 units, enough for "Ladder Bass") and whether it should go elsewhere; whether the list's rows (9 mm and more) are easy to hit; whether the touch surface's band, which hides the scene's title on a phone to make room for the button, is still clear; that Back opens the list in `VoiceSwarm` and `ScrapeTable`, whose Scenes button is about 2.5 mm on a phone; and checks 3h, 4b, 4d and 4e on the device | P4, M16 |
+| 4f | Install the APK ([Demos](Demos.md) §3, "On an Android device"; it held `SynthPlay`, `TouchSurface`, `VoiceSwarm` and `ScrapeTable`, and since phase 5 (M20) the eight play scenes: check 5h), volume low; move between the scenes with the **Scenes** button and back; in each, play with several fingers (the keys of `SynthPlay`, three or four fingers on `TouchSurface` on both instruments, a finger on `ScrapeTable`'s bar while marbles roll) | That every scene loads from the menu, sounds, and stops sounding when left; where the Scenes button sits in `SynthPlay`'s phone band (after ☰; the patch name keeps 77 units, enough for "Ladder Bass") and whether it should go elsewhere; whether the list's rows (9 mm and more) are easy to hit; whether the touch surface's band, which hides the scene's title on a phone to make room for the button, is still clear; the phone bands of `VoiceSwarm` and `ScrapeTable` (since phase 5, M16: 9 mm, Back no longer opens the list there; [Demos](Demos.md) §8, §10); and checks 3h, 4b, 4d and 4e on the device | P4, M16 |
+
+### The first eight wavetable patches (phase 5, M11)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 5a | Run *Sonosthesia > Sound > Bounce Factory Patches* ([Demos](Demos.md) §1) and listen, volume low, to `Unity/Builds/Audition/Wavetable`: each patch's own phrase, then its P5 files (one per named macro) | Whether each of the eight sounds like its category and name (Deep Growl, Glass Lead, Vowel Pad, Bell Pluck, Step Sweep, Slow Drift, Metal Hit, Comb Wash); whether the energy bands, which were set to what the harness measured and not by ear (Design §10.22), match what you hear; whether each macro's sweep is clearly audible: the weakest by the numbers are Comb Wash's Tune and Vowel Pad's Sweep; whether the harness's windows and thresholds should change before M14 writes the other 24 | P5, M11 |
+
+### WavetablePlay (phase 5, M13)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 5b | Open `WavetablePlay.unity` ([Demos](Demos.md) §11), volume low, in Play Mode; walk the eight patches and play each from the keys, the computer keyboard or MIDI; on each page change something while a chord sounds; sweep an oscillator's position (drag its view) and its warp amount from end to end on a held high note (note 72 and up); drag envelope points and paint steps while notes play; turn the eight macros; on a phone-sized Game view (or a device after M20) open ☰ and use the pages | Whether the pages are easy to find your way in, and whether anything should move between pages or sections; whether the table view, the breakpoint editor and the step editor feel right with a mouse (and by touch); whether a position or warp sweep is heard stepping (zipper) or aliasing (by machine: Design §10.14 for the oscillator and its warps, §10.18 for audio-rate modulation); whether the macro names say what each macro does; whether a change heard matches the control moved; whether the category chooser and Audition are useful; whether the phone layout's targets are easy to hit | P5, M13 |
+
+### The factory sets (phase 5, M14)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 5c | Run *Sonosthesia > Sound > Bounce Factory Patches* ([Demos](Demos.md) §1) and listen, volume low, to `Unity/Builds/Audition` (each patch's own phrase, then its P5 files), or walk the patches in `WavetablePlay.unity` ([Demos](Demos.md) §11) with the category chooser and **Audition**; the resonator's six new bodies in `TouchSurface.unity` or `ScrapeTable.unity`, the subtractive synth's six in `SynthPlay.unity`. Mark each patch **keep**, **change** (say what) or **drop** | Whether each of the 32 wavetable patches sounds like its category and name, and its energy band (set to what the harness measured, Design §10.23) like what you hear; whether the weakest macros by the numbers (Metal Swarm's Chaos, Ring Bass's Growl, Drawbar Pluck's Odd, Vowel Pad's Sweep, Soft Pluck's Decay) are heard; whether the pads, which crowd together by the numbers (Vowel Pad, Glass Choir, Drift Strings, Feedback Choir), sound too alike; the level between patches and between instruments (each wavetable and new subtractive patch was set near -25 dB RMS on its phrase, each new resonator to an R2 scrape peak of -18 to -6 dBFS); whether Sweep Lead's wheel vibrato answers check 3f; what ground is missing | P5, M14 |
+| 5d | Open `TouchSurface.unity` ([Demos](Demos.md) §9), volume low, in Play Mode; choose **Wavetable** in the band; play the pad with the mouse (one touch) on Sync Lead and a few other patches (`<`, `>`), moving up and down as well as across; turn the four macros in the band while a touch is held; after M20, on a phone, several fingers, and on a device that measures pressure (a pen, or a screen that reports force) press harder and softer | Whether height as table position reads well, by ear and by eye (the cycle at each touch should change as the finger rises); whether ±0.5 of position across the height is too much or too little (`wavetableMapping.positionRange`); whether the cycle drawn at each touch helps or hides the mark; whether Sync Lead is the right first patch; whether the four macros in the band are the ones to show; on the phone, whether the switch's "Wave" reads, and whether pressure to note Y is felt (every factory wavetable patch routes note Y on its second route, so a device that measures pressure plays it; the mouse and most phone screens do not, and leave it at 0) | P5, M15 |
+
+### Drift (phase 5, M17)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 5e | Open `Drift.unity` ([Demos](Demos.md) §12.1), volume low, in Play Mode, for a few minutes in each mood (the band's arrows), with the energy slider at 0, 0.5 and 1; tap the water and the rods; let the view drift, then turn and move it | Whether it soothes, from energy 0 to 1 (by machine its mix is brighter and rougher than the Calm patches it plays: item 35); whether the lanterns' notes are heard where the lanterns are as the view moves; whether the lanterns' changes are heard as they ride the swell, speed up and meet (table position ±0.35 at ±0.35 m, up to 1.5 octaves of cutoff at 0.5 m/s, beating within 1.5 m, half the level in a trough), or too much or too little; whether the chime is struck often enough at 0.5 (by machine a few times a minute) and still enough at 0, and whether a rod's strike sounds like that rod; the three moods (Dusk, Glass, Deep: their patches, chimes, scales and colours); whether the water, which barely shows, needs light; whether a ring and a struck rod answer the tap well | P5, M17 |
+
+### Orbits (phase 5, M18)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 5f | Open `Orbits.unity` ([Demos](Demos.md) §12.2), volume low, in Play Mode, for a few minutes in each mood (the band's arrows), with the energy slider at 0, 0.5 and 1; drag an attractor across the plane and let it go; let the view drift, then turn and move it | Whether it flows, from wide slow orbits at 0 to tight fast ones at 1; whether a body's glissando follows its distance to its attractor (±7 semitones), and in Clockwork whether the stepped notes and the 96 BPM steps tick together; whether the collisions (a few a minute at 0, about forty at 1) are too few or too many, and whether a struck plate is heard where the bodies met; whether the orbits, held by a spring and a governor rather than free (Design §2.16), look natural enough, and whether a dragged attractor carries its bodies well; the three moods (Tidal, Clockwork, Ember: their patches, plates, scales and colours) | P5, M18 |
+
+### Storm (phase 5, M19)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 5g | Open `Storm.unity` ([Demos](Demos.md) §12.3), **volume low**, in Play Mode, for a few minutes in each mood (the band's arrows), with the energy slider at 0, 0.5 and 1; hold an electrode's tip and let it go; let the view drift, then turn and move it | Whether it electrifies (by machine every mood is Charged at energy 1, M21), from a hum with a rare spark at 0 (about one in 18 s by machine) to arcs without pause at 1, and **whether `Storm` at full energy is too much** (the plan's question); whether an arc's pitch follows its length and its sound its jitter and dying current; whether the hum is heard opening before a discharge; whether the debris is heard: the floor takes most strikes (about ten a second at 1), the hanging plates 10 to 20 in 40 s; whether the throw, the dished floor and the fixed plates look right; in Coil whether the arcs' steps at 120 BPM make a figure; the three moods (Static, Coil, Overload: their patches, plates, scales and colours), and whether Small Glass suits Static's plates; whether holding and letting go of an electrode answers well | P5, M19 |
+
+### The scene menu of eight scenes and the builds (phase 5, M20)
+
+| # | Check | What to look for | From |
+| --- | --- | --- | --- |
+| 5h | Run the Windows player (`Unity/Builds/Windows/SynthPlay.exe`, [Demos](Demos.md) §3) or install the APK, volume low; move round the eight scenes with the **Scenes** button and back; in each environment slide the energy from 0 to 1 | That every scene loads from the menu, sounds and stops sounding when left; whether eight rows are easy to read and hit on a phone (the list scrolls); whether the environments run smoothly in the player and on a phone (by machine in the Windows player they take 16 to 19 % of a core at energy 1, within the budget); on a device, checks 5d to 5g there | P5, M20 |
 
 ### Listening (phase 1)
 
@@ -160,26 +203,30 @@ note's drag can be tried in the Editor.
 | Confirm the defaults of the phase 2 plan | The interface before engine work, presets as JSON, a flat dark theme, knobs moved by a vertical drag: proposed by the planner and not objected to | P2 §2 |
 | Confirm the defaults of the phase 3 plan | D1 to D12 in its §2.2: how the phone layout is chosen, the band, the 9 mm minimum key, the settings tabs, the direct queue, MIDI on its own thread, the limiter, smooth modulation, the scale source, golden renders, checkpoints, the measurement harness. D3 and D6 were already adjusted by the owner on 2026-12-14. The phase is built on them | [Phase 3](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) §2.2 |
 | Confirm the defaults of the phase 4 plan | D1 to D18 in its §2.2: when it starts, the ramp of a stream, what "on the intended sample" means for a parameter, the units of the per-voice offsets, the zipper measure, the state published, the resonator's shape and host, the touch surface's mapping, the scene menu. The owner's own decisions of 2026-12-15 are in its §2.1 | [Phase 4](Done/Phase4-FineGrainedControl.md) §2.2 |
-| Confirm the defaults of the phase 5 plan | D1 to D24 in its §2.2: the names, the table format and the sixteen factory tables, the warps, the envelopes and modulators, the routes and destinations, the filter and insert types, the patch's new fields, the 44 new patches with their categories, energy bands and descriptor windows, the cost budgets, the generated panel, the three environments, the spatial settings, the listener, the builds. The owner's own decisions of 2026-12-17 are in its §2.1 | [Phase 5](Phase5-WavetableInstrumentAndEnvironments.md) §2.2 |
+| Confirm the defaults of the phase 5 plan | D1 to D24 in its §2.2: the names, the table format and the sixteen factory tables, the warps, the envelopes and modulators, the routes and destinations, the filter and insert types, the patch's new fields, the 44 new patches with their categories, energy bands and descriptor windows, the cost budgets, the generated panel, the three environments, the spatial settings, the listener, the builds. The owner's own decisions of 2026-12-17 are in its §2.1 | [Phase 5](Done/Phase5-WavetableInstrumentAndEnvironments.md) §2.2 |
 | Target platforms and their order | Windows desktop first is assumed, standalone VR second. Android is settled (owner, 2026-12-14): a development aid for testing multitouch without a multitouch screen, with no MIDI; Android-only issues may be worked around after the owner confirms. Still open: desktop against VR, and which phone | Design §13.2 |
 | The frame-rate policy | The control part runs once per rendered frame, so the frame period adds to control latency. Nothing is fixed | Design §4.8 |
 | Whether to reopen the Control Signals bridge | Deferred on 2026-12-11. Reopening touches the rule that sound work leaves the other sections' packages alone. Since 2026-12-15 both are in the one Unity project, so the bridge no longer needs a change of project. On 2026-12-17 the owner kept phase 5 sound only: no bridge to Control Signals or Control Channels in it | Design §9.3, §13.2, §13.8 |
 | What to do with `SampleScene.unity` | The unused template scene. Since phase 4 (M16) it is the last of five scenes in the Build Settings, disabled, and in no build (plan D15); before, it was the only one | [Demos](Demos.md) |
-| Keep or refuse Back opening the list of scenes in `VoiceSwarm` and `ScrapeTable` | Proposed under the plan's rule 10 (a shortcut for an issue that shows on Android): their bands keep desktop sizes, so the Scenes button is about 2.5 mm on a 6.5-inch phone. M16 built it as a field of `SceneMenu` (`backOpens`) that the builders set in those two scenes only; Escape does the same on a desktop. Refusing it means clearing the field in the builders until the bands have a phone layout. Phase 5 (M16) gives both bands a phone form and clears the field, after which the question falls away | P4, M16; P5 §5.13 |
+| How hard the environments may strike a resonator in step with a mode | A resonator struck at one of its modes' periods builds up in proportion to its decay time: 13.8 (+22.8 dBFS) at 20 s with no limiter ([Design](Design.md) §10.24). Phase 5 (M16) took the strict bound, a strike's strength times min(1, 1.2 s / decay), which holds at any striking rate; a scene that never strikes faster than 20 ms apart could use about 3.7 s / decay (the second row of §10.24), so long bodies would ring three times louder. Keep the strict factor, take the looser one with a minimum spacing enforced by the scene, or leave it to the limiter. **`Storm` (M19) shows the price**: its hanging plates, struck a few times a minute each, peak at 0.002 to 0.006 at energy 1 against the arcs' 0.2 to 0.3 (one full strike on Bronze Plate, 8 s: 0.045 before the factor, about 0.007 after), so the "plates crashing" of the plan are barely heard ([Demos](Demos.md) §12.3) | P5, M16; M19 |
 | Keep the display on during long unattended tests | Proposal. On an unattended machine Windows turns the display off after 15 minutes, and the Editor then stalls for up to 0.85 s every 20 to 40 s; with the display kept on (`EditorProcessQoS.KeepDisplayOn`, a request of the process only) there were no stalls. `ThirtyMinuteSequenceRun` and the five-minute runs could make that request, so they measure the synth rather than Windows' display-off state. Not done: the plan leaves any change to that test to the owner | P3, M4 |
 
 ## 3. P1: in progress and next
 
-No phase is in progress. Phase 4 finished on 2026-12-16 (its plan and
-log in [Done](Done/Phase4-FineGrainedControl.md)); what it left open is
-in §1, §2, §4 and §7 (source "P4"). Phase 5 is planned and not started:
-the owner chose its scope on 2026-12-17, and its plan is the first item
-below.
+No phase is in progress. Phase 5 (a wavetable instrument and
+environments) finished on 2026-12-18; its plan and log are in
+[Done](Done/Phase5-WavetableInstrumentAndEnvironments.md), with its
+summary at the top of §9, and what it left open is in §1 to §7
+(source "P5"). Phase 4 finished on 2026-12-16 (its plan and log in
+[Done](Done/Phase4-FineGrainedControl.md)); what it left open is in §1,
+§2, §4 and §7 (source "P4").
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 29 | **[Phase 5: a wavetable instrument and environments](Phase5-WavetableInstrumentAndEnvironments.md).** Planned on 2026-12-17, not started | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters in series or parallel, feedback, inserts, four looping breakpoint envelopes, four step modulators, eight macros, sixteen routes, per-voice offsets on every destination), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, the instrument on the touch surface, and three environments played by physics from positioned sources (`Drift`, `Orbits`, `Storm`). It took from this file: "A wavetable instrument" (§5); the shaper, the breakpoint envelopes, the mono and legato modes and the extra filters of "The rest of the effects and hosts" (§5); more per-voice destinations, for the new instrument (§5); item 28 (§4); and three small fixes (§7). Its M0 also makes item 22's runs if the machine is unlocked. The ABSYNTH-like instrument is the phase after | Owner, 2026-12-17; [§6](#6-p4-ideas) |
-| 22 | **Phase 3's Editor measurements.** M9 chose the direct path and 384 frames from a player run only: the machine was locked for the rest of the phase, and a locked Editor stalls (M6) | With the machine unlocked (no `LogonUI`): `SynthMeasurement` in M6's configurations 1 to 3 (headless Editor; windowed in an empty scene; windowed with `SynthPlay`) on the new defaults; `Sonosthesia.Sound.PlayTests` three times, windowed, unfocused (it includes live equals offline and `SceneTests`). If an Editor configuration has late events at 384 frames, raise `directLatencyFrames` or the floor and record why. The commands are in the M6 and M9 entries of the phase 3 log. Done so far: configuration 2 (windowed, unfocused, empty scene, display kept on) during phase 4's M1, five minutes, 0 late; `PlayTests` once whole in a headless Editor, unlocked, at the close of phase 4 (81 passed, every live test included). Still owed: configurations 1 and 3, and `PlayTests` windowed and unfocused | P3, M9; P4, M1, M17 |
+| 33 | **The next phase: a semi-modular instrument**, in the manner of ABSYNTH (owner, 2026-12-17: the phase after phase 5). No plan yet | Its blocks are in [§6](#6-p4-ideas). What phase 5's summary asks its plan to reconsider: what it can take from the wavetable instrument as it is (the breakpoint envelopes, step modulators, combs, shapers, drive filters, inserts, routes with a scaling source and per-voice offsets, the generated panel, the descriptors and the bounce); whether its semi-modular patch needs a DSP graph (the graph-defined instrument of §5) or fixed slots with selectable modules; oversampling and lanes for the wavetable voice (item 30, §5); a reverb shared by an environment's emitters (each emitter has its own effects today; a root output host or an effect bus, §5); the bridges to Control Channels and Control Signals, left out of phase 5 by the owner (§2) | Owner, 2026-12-17; P5, M21 |
+| 34 | **`SixVoicesStreamedLiveEqualOffline` short of frames at the close of phase 5.** It asks for more than 200 rendered frames in its run and got 190 (machine locked) and 188 (unlocked at the start of the run, locked again by its end); phase 4 saw 184 to 200 with the machine locked, and it passed unlocked at phase 4's close | Run `Sonosthesia.Sound.Demos.Tests` whole with no `LogonUI` before and after. If it still fails unlocked, find what lowered the frame rate (the scene was rebuilt at M20 with the phone band of M16) or lower the count with the reason. The rest of phase 5's live tests passed unlocked at the close (`PlayTests` 112 of 113, the churn test of §7 the one failure) | P5, M21 |
+| 35 | **`Drift` is outside the Calm band by machine.** `SceneTests.DriftMoodsAreCalm` (explicit) failed twice at the close of phase 5: Dusk and Glass too bright (centroid 2.4 to 3.3 kHz against at most 1.5), Deep too rough (0.04 to 0.08 against under 0.01), Dusk and Glass a little rough too (0.012 to 0.017) ([Demos](Demos.md) §12.1) | From the measurements, in order, each measured with the test (about four minutes): put the lanterns in the register their patches were measured in (the pad chord C3 to B3: Dusk's degrees 0 to 4 from D3, Glass's 0 to 4 from E3, instead of A3 to A4 and E4 to E5); for Deep, a patch with a slow attack (only Vowel Pad and Glass Choir among the Calm patches) or Deep Growl's notes held longer and spread by fifths and octaves; then the beating of lanterns that drift together (detune within 1.5 m) and the cutoff by speed, which raise roughness at energy 1: halve their ranges, or the owner accepts Flowing at energy 1. The scene's values are in `SoundSceneBuilders.DriftMoods`. Check 5e may decide first whether it soothes | P5, M17, M21 |
+| 22 | **Phase 3's Editor measurements.** M9 chose the direct path and 384 frames from a player run only: the machine was locked for the rest of the phase, and a locked Editor stalls (M6) | With the machine unlocked (no `LogonUI`): `SynthMeasurement` in M6's configurations 1 to 3 (headless Editor; windowed in an empty scene; windowed with `SynthPlay`) on the new defaults; `Sonosthesia.Sound.PlayTests` three times, windowed, unfocused (it includes live equals offline and `SceneTests`). If an Editor configuration has late events at 384 frames, raise `directLatencyFrames` or the floor and record why. The commands are in the M6 and M9 entries of the phase 3 log. Done so far: configuration 2 (windowed, unfocused, empty scene, display kept on) during phase 4's M1, five minutes, 0 late; `PlayTests` once whole in a headless Editor, unlocked, at the close of phase 4 (81 passed, every live test included). Phase 5's M0 made the first of the three windowed, unfocused `PlayTests` runs (unlocked: 78 passed; two timing failures passed alone, and `HeldNotesContinueAcrossAnAudioReset` needs focus, §7). Still owed: configurations 1 and 3 (configuration 1 cannot run while the owner's Editor holds the project), and two more windowed `PlayTests` runs | P3, M9; P4, M1, M17; P5, M0 |
 
 ## 4. P2: soon
 
@@ -191,8 +238,8 @@ delay network against MSVC, a second source per slot) moved into
 which built them all by 2026-12-16. What it left open is here and in
 §1, §3 and §7 (source "P3"). Item 28 (a phone layout for the bands of
 `VoiceSwarm` and `ScrapeTable`) moved into
-[phase 5](Phase5-WavetableInstrumentAndEnvironments.md) (its M16) on
-2026-12-17.
+[phase 5](Done/Phase5-WavetableInstrumentAndEnvironments.md) (its M16) on
+2026-12-17, which built it on 2026-12-18.
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
@@ -204,7 +251,10 @@ which built them all by 2026-12-16. What it left open is here and in
 | 25 | **Ramp a decibel parameter in gain.** A `RampParameter` on `MasterGainDb` ramps in decibels: a level streamed at 60 Hz that dips towards silence keeps sidebands of −59.3 dB at multiples of 60 Hz, as with `SetParameter`, where the note's `Level` offset (a gain) reaches the floor of linear ramps, −64.2 dB (Design §10.11). `CutoffHz` ramps in hertz: residual 3.1 dB above the floor | Only if the owner hears it (phase 4, M8). Ramping `RampParameter` events of decibel parameters in gain, and of `CutoffHz` in octaves, would touch only ramp events, so the golden renders would hold; the smoother would need a mapped value | P4, M1, M2 |
 | 26 | **The floor of linear ramps.** Streams joined by straight lines (phase 4, D2) leave −64 dB sidebands on a level and a −33.8 dB residual on a resonant cutoff moving two octaves at 2 Hz, above the plan's −40 dB (Design §10.11). Only a curve through the points (a Catmull-Rom segment, which needs the next point, so one more frame of delay, or extrapolation, which D2 excludes) would go lower | Only if the owner hears stepping or roughness at 60 Hz control. The measure (`ZipperMeasure`) and its floor are there to compare | P4, M1 |
 | 21 | **Lanes across notes.** Since M14 the unison parts of a note run in `float4` lanes (twice as fast at unison 4); notes of one voice are still scalar, so eight ladder notes at unison 1 cost what they did (about 40 times real time, the ladder four times the SVF) | Pack the parts of several notes into groups of four, as the phase 3 plan first described. The obstacle: each note updates its control values on its own 32-frame grid and starts on its own frame, so the voice loop would run sample by sample across notes. Worth it only if a scene needs many single-voice ladder notes; the cost is under 3 % of a core today | P3, M14 |
-| 27 | **An Inspector for the resonator.** `ResonatorGenerator` has the default Inspector: its `initialPatch` shows as a list of entries. The synth has its panel as an Inspector (`SubtractiveSynthGeneratorEditor`) | Do as the synth's does: `ResonatorPanel.uxml` with an Inspector class that hides the scope, meter and lamps, and `ResonatorBinding`'s two hooks for undo and dirty marking. Its test as `SynthInspectorTests` | P4, M13 |
+| 30 | **The wavetable voice's costs miss their budgets.** M9's session (Design §10.20, machine locked, render calls alone, Editor): Plain 22.4 times real time against 25, Typical 9.5 against 15, Worst 1.7 against 3. Plain missed after one session of optimisation at M6 (Design §10.17). The effects and the EQ add about 17 ns per note-sample and are not the cause. Worst's profile (`WorstProfile`): unison 4 costs 3.85 times unison 1; without the inserts −28 %, without the warps −19 %, 12 dB filters instead of the drive filters −10 %. A drive insert costs about 55 ns per note-sample, filter FM 34 to 79 (Design §10.18) | By the plan's stop rule (its §5.6) this work is not part of phase 5 unless the owner asks. In order: lanes over the unison parts (four parts in `float4`, as phase 3's M14 did for the subtractive voice), which is where Worst's cost is; a cheaper shaper for the inserts (the antiderivative takes a log and an exp per sample; a table or a cheaper log-cosh); lanes over a part's three oscillators; one table read for two oscillators on the same table and position; finding the 23 to 28 ns per note-sample spent with no oscillator and no filter (envelope, pan, the copy of the part); for filter FM, one division fewer with the ladder's G computed from g by a reciprocal shared with a1. Oversampling the nonlinear stages would raise the cost and is an aliasing question, not this one. Measure with `WavetableSynthTests.PlainProfile` and `WavetableEffectTests.ThreeBudgets` and `WorstProfile` (explicit, category P5Cost), with the machine unlocked | P5, M6, M9 |
+| 27 | **An Inspector for the resonator.** `ResonatorGenerator` has the default Inspector: its `initialPatch` shows as a list of entries. The synth has its panel as an Inspector (`SubtractiveSynthGeneratorEditor`). Since phase 5 (M13) the wavetable instrument has one made by `ParamPanelBuilder` from a layout list (Design §2.7, "The generated panel") | The generated panel is now the way to do it: a list of three lines (Body, Excitation, Output) gives the twelve knobs, as `WavetablePanelTests.TheResonatorsTwelveParametersFromAThreeLineLayout` shows, bound through `ParamControlBinder` with the two hooks for undo and dirty marking, as `WavetableSynthGeneratorEditor` does. Or, as before, do as the synth's does: `ResonatorPanel.uxml` with an Inspector class that hides the scope, meter and lamps, and `ResonatorBinding`'s two hooks for undo and dirty marking. Its test as `SynthInspectorTests` | P4, M13 |
+| 32 | **Two earlier subtractive patches are outside the level windows.** Phase 5's M14 measured the earlier patches against the new patches' windows (Design §2.9, §10.23) and exempts them (`FactoryPatchTests.EarlierPatches`), as their sound is the owner's to change: on P3, Noise Pluck's RMS is -38.2 dB (window -30 to -20) and Pulse Lead's DC -0.027 (limit 0.01); a first draft of the test, on P2, had Pulse Lead reach the limiter (DC -0.11) and Ladder Bass at DC 0.012. Bronze Plate's R2 scrape peak, -22.3 dBFS, is under the new resonators' -18 | After the owner's check 5c, or with the owner's word: raise Noise Pluck's master gain by about 13 dB; find where Pulse Lead's DC comes from (not measured; its pulse width is a candidate) and lower its gain; raise Bronze Plate's gain by about 4 dB; then take them out of `EarlierPatches` so the windows hold for every patch | P5, M14 |
+| 31 | **Live envelope level and playing step on the wavetable panel.** `BreakpointEditor.liveLevel` and `StepEditor.playingStep` can draw where a held note's envelope is and which step plays (phase 5, M12), but `WavetableSynthGenerator` publishes neither, so the generated panel (M13) shows neither | Publish, per voice, each envelope's level and each sequence's step through the voice state (`SynthState`, phase 4), and have `WavetableBinding.Poll` show the newest voice's; measure the cost on the audio thread | P5, M13 |
 
 ## 5. P3: later
 
@@ -218,9 +268,11 @@ not choose an XR hand as a source for it: that stays under "XR
 interaction with a headset" in [§6](#6-p4-ideas).
 
 "A wavetable instrument", proof of concept 4, moved into
-[phase 5](Phase5-WavetableInstrumentAndEnvironments.md) on 2026-12-17,
-planned and not started; its three criteria are that plan's **Done
-when** 1, 3 and 4.
+[phase 5](Done/Phase5-WavetableInstrumentAndEnvironments.md) on 2026-12-17
+and was built there on 2026-12-18; its three criteria are that plan's
+**Done when** 1, 3 and 4: sweeps free of aliasing and stepping by
+machine, a cost per voice (its budgets missed: item 30) and 32 patches
+over eight categories (the owner's listening is check 5c).
 
 ### A graph-defined instrument
 
@@ -237,15 +289,55 @@ within tolerance.
 
 - From the original second proof of concept, left out of phase 2: a
   compressor, a plate reverb beside the FDN. (The shaper with
-  anti-aliasing is in phase 5's plan.)
+  anti-aliasing was built in phase 5, M5.)
+- **The shapers' anti-aliasing, short of its starting target** (P5,
+  M5). First-order antiderivative anti-aliasing gains about 12 dB below
+  10 kHz and 6 dB up to 20 kHz on a 1 kHz sine through `Drive` at drives
+  8 to 32 (Design §10.15), against the plan's starting target of 20 dB.
+  The aliases left are those that fold to near the top of the band,
+  which a first-order average hardly touches. Next steps: second-order
+  antiderivatives (Bilbao, Esqueda, Parker and Välimäki, 2017), or the
+  shaper run at twice the rate through a half-band pair (de Soras,
+  HIIR), measured the same way and costed against M5's 24 to 29 ns a
+  sample.
+- **Sync at the top of the keyboard** (P5, M3). Above note 84 the
+  warps are reported, not held. At note 108 `Sync` at amount 1 aliases
+  at full level: eight cycles of a 4186 Hz note put the fundamental at
+  33 kHz, beyond any level of the table (Design §10.14). Capping the
+  ratio so that it never puts the fundamental above the limit (as
+  `Squeeze` keeps 8 samples) would remove it, at the cost of a sync that
+  stops opening at the top. Wait until a patch plays sync that high.
+- **The comb's higher peaks** (P5, M5). Only the first peak is
+  compensated for the phase delay of the loop's low-pass: with damping
+  at 1.5 kHz the fourth peak of a 440 Hz comb is 18 cents sharp (0.6
+  cent at 5 kHz). An all-pass in the loop, tuned to straighten the
+  low-pass's phase delay, would keep the harmonics in tune; worth it
+  only if a resonator patch is heard to be out of tune.
+- **Oversample the wavetable instrument's inserts** (P5, M7). A drive
+  insert on an unfiltered bright mix aliases at −32 to −54 dB by the
+  oversampled measure (Design §10.18, §11); behind the filters, as
+  patches usually place it, −67 to −84 dB. Running the shaper at twice
+  the rate through a half-band pair (de Soras, HIIR), or second-order
+  antiderivatives, as for the shapers above; measure with
+  `WavetableAudioRateTests.TypicalAliasing` and cost against M7's 55 ns.
+  Wait for the patches of M11: if none puts a drive on an open mix, it
+  may not matter.
+- **The wavetable comb's damping is fixed** (P5, M6). The voice's comb
+  filter is damped at 12 kHz whatever the patch: the filter has only a
+  cutoff (the comb's pitch), a resonance (its feedback) and a key
+  tracking. A parameter for it would be appended; wait for a patch that
+  needs a darker comb.
 - An effect host: any effect primitive as an `IAudioEffect` component
   beside an `AudioSource` (possible since Unity 6.7).
 - A root output host, for a global effect bus and for rendering voices
-  on several cores.
+  on several cores. Since phase 5 (P5, M21) it is also how an
+  environment's emitters could share one reverb: each emitter now runs
+  its own effects, so a scene of ten emitters runs up to ten reverbs,
+  and their tails do not meet in one space.
 - More filters, noise colours and interpolators from the catalogue
-  (Design §8), beyond the comb, the drive filter and the noise tilt of
-  phase 5's plan; mono and legato modes, and breakpoint envelopes, for
-  the subtractive synth (phase 5 plans them for the wavetable
+  (Design §8), beyond the comb, the drive filter and the noise tilt
+  that phase 5 built; mono and legato modes, and breakpoint envelopes,
+  for the subtractive synth (phase 5 built them for the wavetable
   instrument only).
 
 ### Control beyond phase 4
@@ -253,9 +345,10 @@ within tolerance.
 What phase 4's summary asks a later phase to reconsider (source: P4,
 M17). Each is a question before it is a task; the owner's listening
 (checks 4a to 4f) may answer some.
-- **More per-voice destinations.** Phase 5's plan gives the wavetable
-  instrument an offset on every one of its destinations; what follows
-  is still open for the subtractive synth. Offsets reach the ten modulation
+- **More per-voice destinations.** Answered for the wavetable
+  instrument: since phase 5 (M8) its offsets reach every one of its 38
+  destinations (Design §2.14). What follows is still open for the
+  subtractive synth. Offsets reach the ten modulation
   destinations. Per-voice envelope times, unison spread or effect sends
   would need more destinations, or an absolute per-voice value for a
   few parameters (the owner chose offsets over absolute values for
@@ -294,20 +387,24 @@ stay out of shipped code, assets and interfaces. The summaries are from
 memory of the products' manuals and are to be checked against them when
 a study is planned.
 
-**MASSIVE (Native Instruments, 2007)**. Phase 5's plan builds these
-blocks as its wavetable instrument (its §5.6 and §5.7); the table stays
-here until that phase's report says what was built and what was left:
+**MASSIVE (Native Instruments, 2007)**. Built as the wavetable
+instrument in [phase 5](Done/Phase5-WavetableInstrumentAndEnvironments.md)
+(finished 2026-12-18; [Design](Design.md) §2.14): three wavetable
+oscillators with five warps (`Bend`, `Sync`, `Mirror`, `Squeeze`, which
+acts as a formant shift, and `Spectrum`), a modulation oscillator (ring,
+phase and position modulation, filter FM), noise and feedback, two
+filters with a serial-to-parallel blend (low-pass 12 and 24 dB,
+band-pass, high-pass, notch, comb and drive types), two inserts with a choice of place, the effects and
+an EQ, four looping breakpoint envelopes, four modulators (LFO or
+steps), eight macros, and sixteen routes each scaled by a second
+source. What is left of the table:
 
 | Block | What the engine needs |
 | --- | --- |
-| Three wavetable oscillators with position and an intensity control whose meaning depends on a mode (spectrum, bend, formant) | A wavetable oscillator with warp modes |
-| A modulation oscillator: ring, phase and position modulation, filter FM | Audio-rate modulation destinations |
-| A noise source and a feedback path from after the filters | Noise primitives; feedback per sample or per block |
-| Two multi-mode filters with a serial-to-parallel blend, including comb and aggressive nonlinear types | Dual filter routing; ladder, comb and nonlinear filters |
-| Two insert effects whose place in the signal path can be chosen | Flexible routing points |
-| Two master effects and an EQ | An effect chain |
-| Four envelopes; four slots that are LFO, pattern or step modulators | Breakpoint envelopes, step sequencers |
-| Eight macro controls; drag-and-drop routing with a sidechain modulator | A modulation matrix with a scaling source |
+| Drag-and-drop routing (a source dragged onto a knob) | A gesture in the generated panel that adds a route; today routes are set in the Routes page |
+| Two master effects chosen from many (the original has dozens) | More effect primitives: the compressor and plate reverb of §5, a phaser, a flanger; the wavetable instrument has a chorus, a delay, a reverb and a three-band EQ |
+| Envelope loops and delays synced to tempo | A tempo source for envelopes and the delay (the step modulators already follow `Tempo`) |
+| A cost per voice that leaves room for many voices | Item 30: lanes over the unison parts, a cheaper insert shaper |
 
 **ABSYNTH (Native Instruments, from 2000)**, the phase after phase 5
 (owner, 2026-12-17). It was placed after the graph-defined instrument;
@@ -344,6 +441,25 @@ phase 5:
   parameters.
 - A GPL extension package (`com.sonosthesia.sound.gpl`), created when
   the first port of GPL code is wanted.
+- **Free orbits in `Orbits`** (from phase 5, M18, by the plan's stop
+  rule, §5.14). The scene's bodies are held to rings round their home
+  attractors by a spring and a speed governor; free motion under the
+  attractors' pull collapsed onto them or came to rest in their cores
+  (Design §2.16). A free version would need an integrator that keeps
+  energy (the physics engine's step loses it at close passes), a way
+  to keep the bodies apart without the rings, and energy as the
+  bodies' total energy rather than a radius. Wanted only if the owner
+  finds the held orbits unnatural (check 5f).
+- **Swinging plates in `Storm`** (from phase 5, M19). Its three hanging
+  plates are fixed colliders; hung on joints, they would swing when
+  struck, and a swinging plate could scrape or strike again. Wanted if
+  the owner finds the fixed plates dead (check 5g).
+- **Fewer floor strikes in `Storm`** (from phase 5, M19). The floor takes
+  about ten strikes a second at energy 1, many of them a ball's later
+  bounces (Design §9.4). A strike per landing only (a ball strikes
+  again only after it has risen past a height), or a floor that absorbs
+  more, would leave the hanging plates more room. Wanted if check 5g
+  finds the floor too busy.
 
 ## 7. Small fixes
 
@@ -360,6 +476,7 @@ phase 5:
 | Measurement logs in tests print numbers in the machine's culture (decimal commas); the UI formats invariantly | P2 §11, M10 |
 | A patch applied at an instance's first frame glides from the defaults over the smoothing time instead of starting at its values | P2 §11, M11 |
 | The output device's period was never read | P1 §10, M4 |
+| The Windows player's log shows OpenXR starting to look for a headset (`xrGetSystem: XR_ERROR_FORM_FACTOR_UNAVAILABLE`, "Error setting active audio output driver. Falling back to default") although *Initialize XR on Startup* is off (Unity/AGENTS.md, Control Channels Phase 3). The sound is not affected. The XR settings are Control Channels'; say so to that section rather than change them here. The build also writes `Assets/XR/Settings/OpenXR Editor Settings.asset`, discarded with the other reserialised settings | P5, M20 |
 | The phase 2 plan, §7.2, says `SetParameter` writes the patch only outside Play Mode; it writes in both | P2 §11, M2 |
 | A slot whose destination is `None` shows its amount as a bare number (`0.00`); it could show a dash | P2 §11, M13 |
 | The live tests read a stereo capture that is still recording; `LiveSynth.ReadStereo` now reads both channels at one length (a race made the M13 test fail once) | P2 §11, M13 |
@@ -373,11 +490,11 @@ phase 5:
 | The triangle's aliasing has never been measured; it still uses the two-sample PolyBLAMP. A four-sample BLAMP (the integral of M13's residual) would match the saw and pulse | P3, M13 |
 | The probe tests report themselves as ignored without the DLLs of `Native/build.bat`, which git does not keep, so a change to a `Dsp` primitive used by the probe kernels goes unseen: M13's BLEP broke `NativeAndBurstOutputsAgree` (K1 scalar 2.6e-2) until M15 rebuilt the DLLs and changed the C++ K1 to match. Rebuild the DLLs and run the probe tests after changing `PolyBlepOscillator`, `StateVariableFilter` or `LadderFilter` | P3, M15 |
 | The `float4` form of the probe's delay network (K3 vector) was not changed in M15: Burst 24.9 against MSVC SSE 10.0 ns per sample. The engine has no such code; the same two changes would likely apply | P3, M15 |
-| Two timing tests fail now and then in a full `Sonosthesia.Sound.Tests` run on this machine: `ReverbTailDoesNotSlowDownAsItDecays` (managed, not Burst: counts 0.25 s chunks slower than three times the median, allows 2; on 2026-12-16 it gave 3 in a full run, then passed, then gave 8, with `FdnReverb` unchanged by phase 4) and `SmoothModulationTests.RampCost(Cutoff)` (0.17 against the limit 0.10 once, then passed twice). Each passed in the other full runs of phase 4 (M0 to M6). Time them through Burst with the best of several runs, as `BlockCostTests` does, or make them explicit | P4, M7 |
-| `DirectPathTests.ThreadProducerSurvivesInstanceChurn` (phase 3, M7) failed twice on 2026-12-16 (phase 4, M8), just after an Editor restart, with Spotify running (whether it played was not checked): the thread ring was full 28 and 27 times where 0 is expected, so the instance did not drain the 1024-event ring for over a second at one of its audio resets or stops. It passed in M7's run that morning and no runtime file had changed since. Find out whether a reset stalls that long (log the longest gap between drains), and whether the test should allow a full ring across a reset or the ring should be larger | P4, M8 |
+| Two timing tests fail now and then in a full `Sonosthesia.Sound.Tests` run on this machine: `ReverbTailDoesNotSlowDownAsItDecays` (managed, not Burst: counts 0.25 s chunks slower than three times the median, allows 2; on 2026-12-16 it gave 3 in a full run, then passed, then gave 8, with `FdnReverb` unchanged by phase 4) and `SmoothModulationTests.RampCost(Cutoff)` (0.17 against the limit 0.10 once, then passed twice), and 0.109 in a run of every Edit Mode assembly of the project on 2026-12-18 (phase 5, M0, the machine locked for part of it), and 0.122 in a full `Sonosthesia.Sound.Tests` run the same day (phase 5, M5, machine unlocked; it passed alone just after), and 0.125 in the full run after phase 5's M10 extraction (machine locked; it passed alone, unlocked). Each passed in the other full runs of phase 4 (M0 to M6). Time them through Burst with the best of several runs, as `BlockCostTests` does, or make them explicit | P4, M7 |
+| `DirectPathTests.ThreadProducerSurvivesInstanceChurn` (phase 3, M7) failed twice on 2026-12-16 (phase 4, M8), just after an Editor restart, with Spotify running (whether it played was not checked): the thread ring was full 28 and 27 times where 0 is expected, so the instance did not drain the 1024-event ring for over a second at one of its audio resets or stops. It passed in M7's run that morning and no runtime file had changed since. Find out whether a reset stalls that long (log the longest gap between drains), and whether the test should allow a full ring across a reset or the ring should be larger. On 2026-12-18 (phase 5, M10, after the note base was extracted, no audio-thread code changed) it failed in a full `PlayTests` run with the machine locked, and again alone with it unlocked (ring full 5 times; no allocation on the audio thread); it passed in the full run at the end of M10. On 2026-12-18 (M13, windowed Editor, machine unlocked, Spotify running) it failed in a full `PlayTests` run (ring full 8 times) and twice alone (4 and 6); its log line gave 12 s, about 14 500 attempts, 3 200 to 4 000 with no instance, about 50 stale, about 500 left, and no allocation on the audio thread. It now fails more often than it passes. At M14 (16:33 to 16:57, unlocked) it failed in a full `PlayTests` run (ring full 3 times) and alone (12) | P4, M8; P5, M10, M13, M14 |
 | Read the two papers the resonator's primitives were derived without (rule 7): Mathews and Smith, "Methods for synthesizing very high Q parametrically well behaved two pole filters" (2003), against `ModalBank`'s complex one-pole; van den Doel, Kry and Pai, "FoleyAutomatic" (2001), for a better surface profile than held noise in `ScrapeExciter` | P4, M11 |
 | The scraped resonator drives the free bar and the plate with the string's mode shapes sin(π k x), so a contact at the middle silences the even modes of all three bodies, though only the string's are silent there. The bar's shapes (cosh and cos terms of the free-free beam) and the plate's (products of sines along its two sides, with a second coordinate for the contact) would make position mean the same on each body | P4, M12 |
 | In Edit Mode `SynthPresets` subscribes to its generator only when its library is first read (`OnEnable` runs only in Play Mode), so a change made before that is not marked as modified; seen in M13's panel test, as it was before the extraction | P4, M13 |
 | The resonator's contacts are not sent again to a new instance after an audio reset (the synth's held notes are): a scraping finger falls silent until it lifts and touches again. M14's touch surface could start them again, as the synth's generator does for notes | P4, M13 |
-| `NotesAcrossResetTests.HeldNotesContinueAcrossAnAudioReset` failed in the headless Editor with the machine locked (M13, M14): its computer-keyboard note (an Input System keyboard device added by the test, read by `KeyboardSynthInput`) never started, while the on-screen and MIDI notes continued across the reset. At the close of phase 4 it passed in the same headless Editor with the machine unlocked, so the Game view was not the cause; the Input System apparently gives no keyboard input while the session is locked. If locked runs matter, make the test drive `KeyboardSynthInput` without the device | P4, M13, M14, M17 |
+| `NotesAcrossResetTests.HeldNotesContinueAcrossAnAudioReset` failed in the headless Editor with the machine locked (M13, M14): its computer-keyboard note (an Input System keyboard device added by the test, read by `KeyboardSynthInput`) never started, while the on-screen and MIDI notes continued across the reset. At the close of phase 4 it passed in the same headless Editor with the machine unlocked, so the Game view was not the cause; the Input System apparently gives no keyboard input while the session is locked. If locked runs matter, make the test drive `KeyboardSynthInput` without the device. On 2026-12-18 (phase 5, M0) it failed the same way in the owner's windowed Editor with the machine unlocked but the Editor not focused, twice (in the full run and alone): the device gets no input while the Editor is not the active application either | P4, M13, M14, M17; P5, M0 |
 | `VoiceSwarmLiveTests.SixVoicesStreamedLiveEqualOffline` asks for more than 200 rendered frames in its run; the locked headless Editor rendered 184 and 200 (about 30 a second), and 182 at M15, with the audio still equal to offline bit for bit and nothing late. The bound should follow the run's length and frame rate, or the test should run for a number of frames. In the same M15 run `SceneTests.VoiceSwarmWorks` failed once ("body 0's voice 0 is not published") and passed in the next full run, with no swarm code changed. Both passed with the machine unlocked (M16, M17) | P4, M14, M15 |

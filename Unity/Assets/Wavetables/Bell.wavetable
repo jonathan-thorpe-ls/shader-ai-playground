@@ -1,0 +1,7 @@
+{
+  "name": "Bell",
+  "generator": "Bell",
+  "frames": 32,
+  "seed": 1,
+  "values": [{"name":"ratio","value":3}, {"name":"index","value":8}]
+}

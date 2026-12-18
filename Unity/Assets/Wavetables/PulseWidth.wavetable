@@ -1,0 +1,7 @@
+{
+  "name": "Pulse Width",
+  "generator": "PulseWidth",
+  "frames": 32,
+  "seed": 1,
+  "values": [{"name":"from","value":0.5}, {"name":"to","value":0.05}]
+}

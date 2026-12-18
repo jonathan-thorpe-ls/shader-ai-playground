@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// Drives the control gallery (phase 2 plan M3 onwards): shows each knob's value as text, gives
+/// Drives the control gallery (phase 2 plan M3 onwards; the wavetable controls since phase 5, M12): shows each knob's value as text, gives
 /// one knob the focus, holds notes on one keyboard and touches on one pad (phase 4, M9), and feeds the monitors a made-up signal, so
 /// every state can be seen without input. No audio.
 /// </summary>
@@ -55,6 +55,29 @@ public sealed class ControlGallery : MonoBehaviour
         _scope = root.Q<Scope>("scope");
         _meter = root.Q<Meter>("meter");
         _meterClipped = root.Q<Meter>("meterClipped");
+        // Phase 5, M12: a made-up table (a saw becoming a square over 32 frames), a held level on
+        // the breakpoint editor, and a step marker that moves (in Update).
+        Label wavetableReadout = root.Q<Label>("wavetableReadout");
+        void Show(string text)
+        {
+            if (wavetableReadout != null) wavetableReadout.text = text;
+        }
+        WavetableView view = root.Q<WavetableView>("wavetableView");
+        if (view != null)
+        {
+            view.SetFrames(SawToSquare(32, 256), 32, 256);
+            view.changed += p => Show("table position " + p.ToString("0.000", CultureInfo.InvariantCulture));
+        }
+        BreakpointEditor breakpoints = root.Q<BreakpointEditor>("breakpoints");
+        if (breakpoints != null)
+        {
+            breakpoints.liveLevel = 0.6f;
+            breakpoints.changed += (c, v) => Show("envelope " + c + " " + v.ToString("0.000", CultureInfo.InvariantCulture));
+        }
+        _steps = root.Q<StepEditor>("steps");
+        if (_steps != null)
+            _steps.changed += (s, v) => Show("step " + s + " " + v.ToString("0.000", CultureInfo.InvariantCulture));
+
         VoiceLamps lamps = root.Q<VoiceLamps>("lamps");
         if (lamps != null)
         {
@@ -74,6 +97,7 @@ public sealed class ControlGallery : MonoBehaviour
     readonly float[] _tone = new float[4096];
     Scope _scope;
     Meter _meter, _meterClipped;
+    StepEditor _steps;
     double _phase;
     long _clamps;
     int _meterFrames;
@@ -81,6 +105,7 @@ public sealed class ControlGallery : MonoBehaviour
     void Update()
     {
         float dt = Time.unscaledDeltaTime;
+        if (_steps != null) _steps.playingStep = (int)(Time.unscaledTime * 4f) % _steps.steps;
         if (_scope != null)
         {
             const double cyclesPerSample = 220.0 / SampleRate;
@@ -124,6 +149,23 @@ public sealed class ControlGallery : MonoBehaviour
         keyboard.Keys.MarkDirtyRepaint();
     }
 
+
+    /// <summary>Frames of one cycle each: odd harmonics to 15 always, the even ones fading out from the first frame to the last.</summary>
+    static float[] SawToSquare(int frames, int length)
+    {
+        var samples = new float[frames * length];
+        for (int f = 0; f < frames; f++)
+        {
+            float even = 1f - f / (float)(frames - 1);
+            for (int i = 0; i < length; i++)
+            {
+                double x = 2 * System.Math.PI * i / length, s = 0;
+                for (int h = 1; h <= 15; h++) s += System.Math.Sin(h * x) / h * (h % 2 == 1 ? 1.0 : even);
+                samples[f * length + i] = (float)(0.6 * s);
+            }
+        }
+        return samples;
+    }
 
     static float[] SemitoneLines(int semitones)
     {

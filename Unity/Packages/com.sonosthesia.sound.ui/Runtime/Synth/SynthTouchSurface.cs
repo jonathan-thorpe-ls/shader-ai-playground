@@ -11,7 +11,7 @@ using UnityEngine;
 namespace Sonosthesia.Sound.UI.Synth
 {
     /// <summary>
-    /// Plays a <see cref="SubtractiveSynthGenerator"/> from a <see cref="TouchPad"/> (phase 4 plan
+    /// Plays a <see cref="NoteSynthGeneratorBase"/> (since phase 5, M10, either note instrument) from a <see cref="TouchPad"/> (phase 4 plan
     /// §5.5, D13): every touch is a voice. A touch starts its note at the generator's
     /// <c>StreamFrame</c>, with its first offsets in force from the first sample, and ends it when
     /// it lifts. <see cref="Update"/>, once per frame, flushes the pad and streams each touch's
@@ -25,7 +25,9 @@ namespace Sonosthesia.Sound.UI.Synth
     {
         static readonly ModDestination[] Destinations = { ModDestination.Pitch, ModDestination.Cutoff, ModDestination.Level, ModDestination.Pan };
 
-        readonly SubtractiveSynthGenerator _synth;
+        readonly NoteSynthGeneratorBase _synth;
+        /// <summary>The instrument's destinations for <see cref="Destinations"/>; 0 where it has none, which is not sent.</summary>
+        readonly int[] _destinations = new int[4];
         readonly TouchPad _pad;
         readonly Dictionary<int, int> _voiceIds = new Dictionary<int, int>();
         readonly VoiceState[] _voices = new VoiceState[SubtractiveSynth.SlotCount];
@@ -46,9 +48,10 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>The voice of each touch, by pointer identifier.</summary>
         public IReadOnlyDictionary<int, int> VoiceIds => _voiceIds;
 
-        public SynthTouchSurface(SubtractiveSynthGenerator synth, TouchPad pad, SynthTouchMapping mapping)
+        public SynthTouchSurface(NoteSynthGeneratorBase synth, TouchPad pad, SynthTouchMapping mapping)
         {
             _synth = synth ? synth : throw new ArgumentNullException(nameof(synth));
+            for (int i = 0; i < Destinations.Length; i++) _destinations[i] = synth.VoiceDestination(Destinations[i]);
             _pad = pad ?? throw new ArgumentNullException(nameof(pad));
             Mapping = mapping;
             _pad.Model.started += OnStarted;
@@ -108,10 +111,15 @@ namespace Sonosthesia.Sound.UI.Synth
         void Stream(PadTouch touch, int id)
         {
             TouchOffsets o = Mapping.Map(touch);
-            _synth.StreamVoiceParameter(id, Destinations[0], o.pitch);
-            _synth.StreamVoiceParameter(id, Destinations[1], o.cutoff);
-            _synth.StreamVoiceParameter(id, Destinations[2], o.level);
-            _synth.StreamVoiceParameter(id, Destinations[3], o.pan);
+            StreamOne(id, 0, o.pitch);
+            StreamOne(id, 1, o.cutoff);
+            StreamOne(id, 2, o.level);
+            StreamOne(id, 3, o.pan);
+        }
+
+        void StreamOne(int id, int k, float value)
+        {
+            if (_destinations[k] > 0) _synth.StreamVoiceParameter(id, _destinations[k], value);
         }
 
         /// <summary>Once per frame: flushes the pad, streams every touch's offsets, and sets the marks from the voices' state.</summary>

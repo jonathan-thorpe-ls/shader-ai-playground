@@ -10,10 +10,12 @@ using UnityEngine;
 namespace Sonosthesia.Sound.Builds
 {
     /// <summary>
-    /// Builds the demo scenes as a Windows development player (since phase 4, M16, the four play
-    /// scenes, <c>SynthPlay</c> first; the file keeps its name), for measuring outside the Editor
-    /// (phase 3 plan, M6 and M9): run it with <c>-soundMeasure 300</c> and it measures for five
-    /// minutes, writes its result and quits (<c>SynthMeasurement</c>).
+    /// Builds the demo scenes as a Windows development player (the play scenes of the
+    /// scene menu, <c>SynthPlay</c> first: four since phase 4, M16, eight since phase 5, M20; the file
+    /// keeps its name), for measuring outside the Editor (phase 3 plan, M6 and M9): run it with
+    /// <c>-soundMeasure 300</c> and it measures <c>SynthPlay</c> for five minutes, writes its result and
+    /// quits (<c>SynthMeasurement</c>); add <c>-soundScene &lt;name&gt;</c> to measure another scene's
+    /// generators together instead (<c>SceneSoundMeasurement</c>, phase 5, M20).
     /// </summary>
     public static class SynthPlayWindowsBuild
     {

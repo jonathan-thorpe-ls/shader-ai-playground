@@ -1,0 +1,55 @@
+{
+    "name": "Long Tube",
+    "formatVersion": 1,
+    "instrument": "Resonator",
+    "entries": [
+        {
+            "id": "Tune",
+            "value": 43
+        },
+        {
+            "id": "Shape",
+            "value": 0.3
+        },
+        {
+            "id": "Modes",
+            "value": 28
+        },
+        {
+            "id": "DecaySeconds",
+            "value": 8
+        },
+        {
+            "id": "Damping",
+            "value": 0.2
+        },
+        {
+            "id": "Brightness",
+            "value": 0
+        },
+        {
+            "id": "Roughness",
+            "value": 0.4
+        },
+        {
+            "id": "Hardness",
+            "value": 0.6
+        },
+        {
+            "id": "Width",
+            "value": 0.6
+        },
+        {
+            "id": "ReverbMix",
+            "value": 0.3
+        },
+        {
+            "id": "ReverbDecaySeconds",
+            "value": 4
+        },
+        {
+            "id": "MasterGainDb",
+            "value": 0
+        }
+    ]
+}

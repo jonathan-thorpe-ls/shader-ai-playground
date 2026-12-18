@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 509013ae9f4d76e46bf53905942687f0, type: 3}
+  m_Name: FactoryWavetables
+  m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.WavetableSet
+  tables:
+  - {fileID: 7568403758388835323, guid: 95266c7ffc67ea1428b6b22d716b9e23, type: 3}
+  - {fileID: 7568403758388835323, guid: 4732cc5631816654aba88db72cfa6767, type: 3}
+  - {fileID: 7568403758388835323, guid: 428f9e788972dc54886faab05c6d27a1, type: 3}
+  - {fileID: 7568403758388835323, guid: e7e16107d91ce0e49957b7ded77e2df2, type: 3}
+  - {fileID: 7568403758388835323, guid: 4349a775aacf3694cb8642d5db134daf, type: 3}
+  - {fileID: 7568403758388835323, guid: 70d30f910855cc84fa182c1334f41bde, type: 3}
+  - {fileID: 7568403758388835323, guid: 592a31f23f0f02e4aba894fff6d1a5c9, type: 3}
+  - {fileID: 7568403758388835323, guid: 1b4f23603bd609540a4c2950074cfdcc, type: 3}
+  - {fileID: 7568403758388835323, guid: 558ba47d566613441aecaf4a6d80148f, type: 3}
+  - {fileID: 7568403758388835323, guid: 67dbabdcff124ae498b48929df6e5e1b, type: 3}
+  - {fileID: 7568403758388835323, guid: a7d16e6d75f055b4685bf79504185dad, type: 3}
+  - {fileID: 7568403758388835323, guid: 1feb028508a2ce34a8011b79e20288e1, type: 3}
+  - {fileID: 7568403758388835323, guid: 4c71f9429e49945448aade7d1b43dfc3, type: 3}
+  - {fileID: 7568403758388835323, guid: b31ac23bbca21ac46968e9e79cc25efd, type: 3}
+  - {fileID: 7568403758388835323, guid: 0a3fd50ff37a08241bbc5cd36aeea84f, type: 3}
+  - {fileID: 7568403758388835323, guid: 8204bb42b8151dd40844482675e9eaa8, type: 3}

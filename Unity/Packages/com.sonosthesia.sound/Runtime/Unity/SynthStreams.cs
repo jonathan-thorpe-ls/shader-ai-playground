@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Origin: written for this project (phase 4 plan §5.3, M4).
+// Origin: written for this project (phase 4 plan §5.3, M4). Counts per instrument: phase 5, M10.
 
 using System.Collections.Generic;
 using Sonosthesia.Sound.Engine;
@@ -13,7 +13,8 @@ namespace Sonosthesia.Sound.Unity
     /// the frame of its stream's last send. A stream's ramp is the time since its last send, between
     /// one control block and 50 ms; its first send ramps over 0 when its note starts at the same
     /// frame, otherwise over 10 ms. Allocates only when a note is first seen (entries are pooled).
-    /// Main thread only; plain C#, so tests use it without a generator.
+    /// Main thread only; plain C#, so tests use it without a generator. Its counts are the
+    /// subtractive synth's unless given (phase 5, M10: each note instrument has its own).
     /// </summary>
     public sealed class SynthStreams
     {
@@ -33,15 +34,24 @@ namespace Sonosthesia.Sound.Unity
             public long releasedFrame = -1;
             /// <summary>The latest frame anything was sent for it.</summary>
             public long lastActivity = -1;
-            public readonly float[] targets = new float[SubtractiveVoice.OffsetCount];
-            public readonly bool[] has = new bool[SubtractiveVoice.OffsetCount];
-            public readonly long[] lastSend = new long[SubtractiveVoice.OffsetCount];
+            public readonly float[] targets;
+            public readonly bool[] has;
+            public readonly long[] lastSend;
+
+            public Note() : this(SubtractiveVoice.OffsetCount) { }
+
+            public Note(int offsetCount)
+            {
+                targets = new float[offsetCount];
+                has = new bool[offsetCount];
+                lastSend = new long[offsetCount];
+            }
 
             internal void Clear(int noteId)
             {
                 id = noteId;
                 noteOnFrame = releasedFrame = lastActivity = -1;
-                for (int k = 0; k < SubtractiveVoice.OffsetCount; k++)
+                for (int k = 0; k < targets.Length; k++)
                 {
                     targets[k] = 0f;
                     has[k] = false;
@@ -52,11 +62,17 @@ namespace Sonosthesia.Sound.Unity
 
         readonly Dictionary<int, Note> _notes = new Dictionary<int, Note>(64);
         readonly Stack<Note> _pool = new Stack<Note>(64);
-        readonly long[] _globalLastSend = new long[SubtractiveParameters.Count];
+        readonly long[] _globalLastSend;
+        readonly int _offsetCount;
         readonly List<int> _remove = new List<int>(64);
 
-        public SynthStreams()
+        public SynthStreams() : this(SubtractiveVoice.OffsetCount, SubtractiveParameters.Count) { }
+
+        /// <summary>Streams for an instrument with <paramref name="offsetCount"/> per-voice destinations and <paramref name="parameterCount"/> global parameters.</summary>
+        public SynthStreams(int offsetCount, int parameterCount)
         {
+            _offsetCount = offsetCount;
+            _globalLastSend = new long[parameterCount];
             for (int p = 0; p < _globalLastSend.Length; p++) _globalLastSend[p] = -1;
         }
 
@@ -68,7 +84,7 @@ namespace Sonosthesia.Sound.Unity
         Note GetOrAdd(int id)
         {
             if (_notes.TryGetValue(id, out Note note)) return note;
-            note = _pool.Count > 0 ? _pool.Pop() : new Note();
+            note = _pool.Count > 0 ? _pool.Pop() : new Note(_offsetCount);
             note.Clear(id);
             _notes.Add(id, note);
             return note;
@@ -112,10 +128,14 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>Records a stream's send of a note's offset and returns its ramp.</summary>
-        public int VoiceStream(int id, ModDestination destination, float target, long frame, int sampleRate)
+        public int VoiceStream(int id, ModDestination destination, float target, long frame, int sampleRate) =>
+            VoiceStream(id, (int)destination, target, frame, sampleRate);
+
+        /// <summary>Records a stream's send of a note's offset on a destination by index (1 to the count) and returns its ramp.</summary>
+        public int VoiceStream(int id, int destination, float target, long frame, int sampleRate)
         {
-            int k = (int)destination - 1;
-            if (k < 0 || k >= SubtractiveVoice.OffsetCount) return 0;
+            int k = destination - 1;
+            if (k < 0 || k >= _offsetCount) return 0;
             Note n = GetOrAdd(id);
             int ramp = StreamRamp(frame, n.lastSend[k], sampleRate, n.noteOnFrame == frame);
             Record(n, k, target, frame);
@@ -123,10 +143,14 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>Records a send of a note's offset that is not a stream (its ramp chosen by the caller).</summary>
-        public void VoiceSet(int id, ModDestination destination, float target, long frame)
+        public void VoiceSet(int id, ModDestination destination, float target, long frame) =>
+            VoiceSet(id, (int)destination, target, frame);
+
+        /// <summary>Records a send of a note's offset on a destination by index.</summary>
+        public void VoiceSet(int id, int destination, float target, long frame)
         {
-            int k = (int)destination - 1;
-            if (k < 0 || k >= SubtractiveVoice.OffsetCount) return;
+            int k = destination - 1;
+            if (k < 0 || k >= _offsetCount) return;
             Record(GetOrAdd(id), k, target, frame);
         }
 
@@ -148,9 +172,12 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>Records a global parameter's stream send and returns its ramp.</summary>
-        public int GlobalStream(SubtractiveParam parameter, long frame, int sampleRate)
+        public int GlobalStream(SubtractiveParam parameter, long frame, int sampleRate) => GlobalStream((int)parameter, frame, sampleRate);
+
+        /// <summary>Records a global parameter's stream send, by index, and returns its ramp.</summary>
+        public int GlobalStream(int parameter, long frame, int sampleRate)
         {
-            int p = (int)parameter;
+            int p = parameter;
             if (p < 0 || p >= _globalLastSend.Length) return 0;
             int ramp = StreamRamp(frame, _globalLastSend[p], sampleRate, false);
             _globalLastSend[p] = frame;

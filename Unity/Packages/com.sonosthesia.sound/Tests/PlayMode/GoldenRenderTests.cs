@@ -181,6 +181,77 @@ namespace Sonosthesia.Sound.PlayTests
             AssertGolden("right", right, EngineSequenceHash, EngineSequenceProbes);
         }
 
+        // The scraped resonator (phase 5 plan §3, rule 3): four contacts streaming, strikes and a tune
+        // ramp, two seconds, reverb 0.2, limiter off (OfflineRenderer's default). Same hash at host blocks of 256 and 37. Recorded on 2026-12-18 at phase 5's M0, from commit
+        // 171e8cc (the resonator as phase 4 left it), Burst as resolved in 6000.7.0f1, x64 Windows.
+        const ulong ResonatorHash = 0x97FCEE17B71B78E9UL;
+        static readonly (int, float)[] ResonatorProbes = { (1000, -0.004119486f), (30017, 0.0144595f), (61111, -0.0290484577f) };
+
+        /// <summary>The resonator's render of <see cref="ScrapedResonatorTests.Performance"/>, at a host block size.</summary>
+        public static (float[] left, float[] right) RenderResonator(int hostBlock)
+        {
+            var events = new List<SynthEvent> { ResonatorEvents.Set(0, ResonatorParam.ReverbMix, 0.2f) };
+            events.AddRange(ScrapedResonatorTests.Performance(2 * Sr));
+            return OfflineRenderer.RenderResonator(events, 2 * Sr, hostBlock);
+        }
+
+        [Test]
+        public void ResonatorMatchesPhase4([Values(256, 37)] int hostBlock)
+        {
+            var (left, right) = RenderResonator(hostBlock);
+            Debug.Log("Golden resonator: left " + Describe(left) + "; right " + Describe(right));
+            AssertGolden("resonator left", left, ResonatorHash, ResonatorProbes);
+            Assert.That(Hash(right), Is.Not.EqualTo(Hash(left)), "the resonator is stereo");
+        }
+
+        // The wavetable synthesizer (phase 5 plan D13): WavetableSynthTests.Sequence (twelve notes with
+        // steals, a position ramp, filter type and cutoff moves, a comb, a bend) over SequenceSetup
+        // (two oscillators, sync warp, noise, unison 2 with position spread; from M7 every audio-rate
+        // modulation, feedback and both inserts; from M8 modulators, routes, offsets and an expression; from M9 every effect and the EQ), tables Basics, Vowels
+        // and Harmonic Sweep in slots 0 to 2, two seconds, master gain 0 dB, limiter off. Same hash
+        // at host blocks of 256 and 37. Recorded at M6 (2026-12-18), Burst as resolved in
+        // 6000.7.0f1, x64 Windows; recorded again at M7, M8 and M9 as the voice grows, then frozen.
+        // M6's values: left 0xE6E1D6DE2B17E919UL, right 0x99B339B459FE73D8UL (the sequence is silent from about frame 50000).
+        // M7 (2026-12-18): the setup gained every audio-rate modulation, feedback and both inserts, and the
+        // sequence a position-modulation ramp, so the hash changed; M6's held until then, with the M7 code in.
+        // M7's values: left 0x6FE32D7D3DA75E3AUL, right 0xA17006702C863EC5UL.
+        // M8 (2026-12-18): the setup gained two modulators, envelope 1 and six routes (two scaled), and the
+        // sequence offsets, an expression, a macro ramp and the mod wheel, so the hash changed; M7's held
+        // with the M8 code in (no route, no offset). M8's values: left 0x084A1B6D3EC2F096UL, right 0x91E9696FF5C1440CUL.
+        // M9 (2026-12-18): the setup gained every effect and the EQ, so the hash changed; M8's still holds
+        // with them off (WavetableWithoutEffectsMatchesM8). M9's values: left 0xC0EEA057D45431E1UL,
+        // right 0xC333A526D829A893UL. **Frozen from M9 (plan D13): a change that needs a new hash stops and
+        // asks the owner.**
+        const ulong WavetableHash = 0xC0EEA057D45431E1UL;
+        static readonly (int, float)[] WavetableProbes = { (1000, -0.176628739f), (30017, 1.77600336f), (61111, 0.183242857f) };
+
+        /// <summary>
+        /// The same render with chorus, delay, reverb and the EQ switched off is M8's golden, bit for bit
+        /// (M9): everything before the effects is unchanged by them.
+        /// </summary>
+        [Test]
+        public void WavetableWithoutEffectsMatchesM8()
+        {
+            using (var bank = new WavetableTestBank("Basics", "Vowels", "Harmonic Sweep"))
+            {
+                WavetableSynthTests.Render r = WavetableSynthTests.Run(bank.Bank, WavetableEffectTests.NoEffects(WavetableSynthTests.SequenceSetup()),
+                    WavetableSynthTests.Sequence(Sr), 2 * Sr);
+                AssertGolden("wavetable without effects", r.left, 0x084A1B6D3EC2F096UL, new[] { (1000, -0.236231759f), (30017, 0.419793963f) });
+            }
+        }
+
+        [Test]
+        public void WavetableMatchesItsGolden([Values(256, 37)] int hostBlock)
+        {
+            using (var bank = new WavetableTestBank("Basics", "Vowels", "Harmonic Sweep"))
+            {
+                WavetableSynthTests.Render r = WavetableSynthTests.Run(bank.Bank, WavetableSynthTests.SequenceSetup(),
+                    WavetableSynthTests.Sequence(Sr), 2 * Sr, hostBlock);
+                Debug.Log("Golden wavetable: left " + Describe(r.left) + "; right " + Describe(r.right));
+                AssertGolden("wavetable left", r.left, WavetableHash, WavetableProbes);
+            }
+        }
+
         [Test]
         public void SequenceInputMatchesPhase1()
         {

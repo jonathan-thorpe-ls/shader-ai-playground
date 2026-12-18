@@ -1,0 +1,93 @@
+{
+    "name": "Resonant Sweep",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Osc1Shape",
+            "value": 0
+        },
+        {
+            "id": "Osc2Shape",
+            "value": 1
+        },
+        {
+            "id": "Osc2Level",
+            "value": 0.5
+        },
+        {
+            "id": "Osc2Semitones",
+            "value": -12
+        },
+        {
+            "id": "FilterType",
+            "value": 3
+        },
+        {
+            "id": "CutoffHz",
+            "value": 400
+        },
+        {
+            "id": "Resonance",
+            "value": 0.75
+        },
+        {
+            "id": "LfoRateHz",
+            "value": 0.3
+        },
+        {
+            "id": "LfoToCutoffOctaves",
+            "value": 2
+        },
+        {
+            "id": "AmpAttack",
+            "value": 0.01
+        },
+        {
+            "id": "AmpSustain",
+            "value": 0.9
+        },
+        {
+            "id": "AmpRelease",
+            "value": 0.3
+        },
+        {
+            "id": "DelayOn",
+            "value": 1
+        },
+        {
+            "id": "DelayMix",
+            "value": 0.2
+        },
+        {
+            "id": "Mod1Source",
+            "value": 7
+        },
+        {
+            "id": "Mod1Destination",
+            "value": 1
+        },
+        {
+            "id": "Mod1Amount",
+            "value": 0.0833
+        },
+        {
+            "id": "Mod2Source",
+            "value": 8
+        },
+        {
+            "id": "Mod2Destination",
+            "value": 8
+        },
+        {
+            "id": "Mod2Amount",
+            "value": 0.2
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -6.2
+        }
+    ],
+    "tags": [
+        "Motion"
+    ]
+}

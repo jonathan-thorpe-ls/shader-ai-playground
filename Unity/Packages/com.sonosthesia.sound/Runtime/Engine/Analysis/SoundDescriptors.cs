@@ -1,0 +1,388 @@
+// SPDX-License-Identifier: MIT
+// Origin: written for this project (phase 5 plan §5.1, M1); moved from the tests into the engine at M11, for the bounce and the audition.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Sonosthesia.Sound.Engine
+{
+    /// <summary>A note of a phrase, in frames of the render (phase 5 plan §5.1).</summary>
+    public struct PhraseNote
+    {
+        public int id;
+        public long start;
+        /// <summary>The frame of its release (note-off).</summary>
+        public long end;
+        public float pitch;
+        public float velocity;
+
+        public PhraseNote(int id, long start, long end, float pitch, float velocity)
+        {
+            this.id = id;
+            this.start = start;
+            this.end = end;
+            this.pitch = pitch;
+            this.velocity = velocity;
+        }
+    }
+
+    /// <summary>
+    /// The numbers that describe a render (phase 5 plan §5.1, M1). A sound is described by them,
+    /// never by an adjective (rule 7): a category, an energy band or a mood is a claim these test.
+    /// </summary>
+    public struct SoundDescription
+    {
+        /// <summary>Largest magnitude of either channel, dBFS.</summary>
+        public double peakDb;
+        /// <summary>RMS of the mid signal while a note is held, dBFS.</summary>
+        public double rmsDb;
+        /// <summary>Magnitude-weighted mean frequency, 20 Hz to 20 kHz, averaged over 50 ms frames while a note is held.</summary>
+        public double centroidHz;
+        /// <summary>The standard deviation of the per-frame centroid, in octaves, while a note is held.</summary>
+        public double motion;
+        /// <summary>
+        /// The share of the energy of the amplitude envelope (10 ms RMS under a Hann weighting, every millisecond) at 20 to
+        /// 150 Hz, DC included in the whole, while a note is held, the first 100 ms left out: 0 for a steady tone.
+        /// </summary>
+        public double roughness;
+        /// <summary>From the first note's start to half the peak of the 10 ms RMS envelope, timed at the end of the window that reaches it; -1 if it is never reached.</summary>
+        public double attackMs;
+        /// <summary>From the last note's end to 40 dB under the level held then; -1 if it is not reached before the render ends.</summary>
+        public double releaseMs;
+        /// <summary>The side signal's energy over the mid signal's while a note is held, dB (-120 for mono).</summary>
+        public double width;
+        /// <summary>The energy below 250 Hz over the whole, while a note is held.</summary>
+        public double lowShare;
+        /// <summary>The mean of the mid signal over the render.</summary>
+        public double dc;
+        /// <summary>Frames the engine's limiter turned down, when the caller knows it; otherwise -1.</summary>
+        public long limitedFrames;
+        public long nonFinite;
+
+        public override string ToString() => string.Format(CultureInfo.InvariantCulture,
+            "peak {0:F1} dB, rms {1:F1} dB, centroid {2:F0} Hz, motion {3:F3} oct, roughness {4:F4}, attack {5:F1} ms, release {6:F0} ms, width {7:F1} dB, low {8:F3}, dc {9:E1}, limited {10}, non-finite {11}",
+            peakDb, rmsDb, centroidHz, motion, roughness, attackMs, releaseMs, width, lowShare, dc, limitedFrames, nonFinite);
+    }
+
+    /// <summary>
+    /// Computes a <see cref="SoundDescription"/> from a stereo render and the frames of its notes
+    /// (phase 5 plan §5.1, M1). Managed and allocating: for tests and the Editor's bounce, never
+    /// the audio thread.
+    /// </summary>
+    public static class SoundDescriptors
+    {
+        public const int FrameMs = 50;
+        public const int EnvelopeWindowMs = 10;
+        public const double MinHz = 20, MaxHz = 20000;
+        /// <summary>A 50 ms frame quieter than this (mid RMS, dBFS) is left out of the centroid and the motion.</summary>
+        public const double SilentFrameDb = -90;
+        /// <summary>Milliseconds after the held span starts that the roughness leaves out (the attack).</summary>
+        public const int RoughnessSkipMs = 100;
+
+        static double Db(double x) => 20 * Math.Log10(Math.Max(x, 1e-12));
+
+        /// <summary>
+        /// Describes a render. "While a note is held" is from the earliest start to the latest end
+        /// of <paramref name="notes"/>; with no note, the whole render.
+        /// </summary>
+        public static SoundDescription Describe(float[] left, float[] right, IReadOnlyList<PhraseNote> notes, double sampleRate, long limitedFrames = -1)
+        {
+            int n = left.Length;
+            var mid = new float[n];
+            var side = new float[n];
+            long nonFinite = 0;
+            double peak = 0, dcSum = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float l = left[i], r = right[i];
+                if (!float.IsFinite(l) || !float.IsFinite(r))
+                {
+                    nonFinite++;
+                    l = float.IsFinite(l) ? l : 0f;
+                    r = float.IsFinite(r) ? r : 0f;
+                }
+                peak = Math.Max(peak, Math.Max(Math.Abs(l), Math.Abs(r)));
+                mid[i] = 0.5f * (l + r);
+                side[i] = 0.5f * (l - r);
+                dcSum += mid[i];
+            }
+
+            long heldStart = 0, heldEnd = n, firstStart = 0, lastEnd = n;
+            if (notes != null && notes.Count > 0)
+            {
+                heldStart = long.MaxValue;
+                heldEnd = long.MinValue;
+                foreach (PhraseNote note in notes)
+                {
+                    heldStart = Math.Min(heldStart, note.start);
+                    heldEnd = Math.Max(heldEnd, note.end);
+                }
+                firstStart = heldStart;
+                lastEnd = heldEnd;
+                heldStart = Math.Max(0, heldStart);
+                heldEnd = Math.Min(n, heldEnd);
+            }
+            int hs = (int)heldStart, he = (int)Math.Max(heldStart, heldEnd);
+
+            var d = new SoundDescription { peakDb = Db(peak), dc = n > 0 ? dcSum / n : 0, limitedFrames = limitedFrames, nonFinite = nonFinite };
+
+            // Levels and width while held.
+            double midEnergy = 0, sideEnergy = 0;
+            for (int i = hs; i < he; i++)
+            {
+                midEnergy += (double)mid[i] * mid[i];
+                sideEnergy += (double)side[i] * side[i];
+            }
+            int held = Math.Max(1, he - hs);
+            d.rmsDb = Db(Math.Sqrt(midEnergy / held));
+            d.width = midEnergy > 0 && sideEnergy > 0 ? Math.Max(-120, 10 * Math.Log10(sideEnergy / midEnergy)) : -120;
+
+            // Centroid, motion and low share from 50 ms frames, Hann window, zero-padded to 4096.
+            int frame = (int)Math.Round(sampleRate * FrameMs / 1000.0);
+            const int fft = 4096;
+            var re = new double[fft];
+            var im = new double[fft];
+            var centroids = new List<double>();
+            double lowPower = 0, allPower = 0;
+            for (int start = hs; start + frame <= he; start += frame)
+            {
+                double frameEnergy = 0;
+                for (int i = 0; i < fft; i++)
+                {
+                    re[i] = 0;
+                    im[i] = 0;
+                }
+                for (int i = 0; i < frame; i++)
+                {
+                    double x = mid[start + i];
+                    frameEnergy += x * x;
+                    re[i] = x * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (frame - 1)));
+                }
+                if (Db(Math.Sqrt(frameEnergy / frame)) < SilentFrameDb) continue;
+                Fft(re, im);
+                double sum = 0, weighted = 0;
+                for (int k = 1; k <= fft / 2; k++)
+                {
+                    double hz = k * sampleRate / fft;
+                    double power = re[k] * re[k] + im[k] * im[k];
+                    allPower += power;
+                    if (hz < 250) lowPower += power;
+                    if (hz < MinHz || hz > MaxHz) continue;
+                    double magnitude = Math.Sqrt(power);
+                    sum += magnitude;
+                    weighted += magnitude * hz;
+                }
+                if (sum > 0) centroids.Add(weighted / sum);
+            }
+            if (centroids.Count > 0)
+            {
+                double mean = 0, meanOct = 0;
+                foreach (double c in centroids)
+                {
+                    mean += c;
+                    meanOct += Math.Log(c, 2);
+                }
+                mean /= centroids.Count;
+                meanOct /= centroids.Count;
+                double variance = 0;
+                foreach (double c in centroids) variance += Math.Pow(Math.Log(c, 2) - meanOct, 2);
+                d.centroidHz = mean;
+                d.motion = Math.Sqrt(variance / centroids.Count);
+            }
+            d.lowShare = allPower > 0 ? lowPower / allPower : 0;
+
+            // The amplitude envelope: 10 ms RMS every millisecond, over the whole render.
+            double[] envelope = Envelope(mid, sampleRate, out int hop);
+            // The first 100 ms after the start are left out, so an attack does not count as roughness.
+            d.roughness = Roughness(envelope, sampleRate / hop, hs / hop + RoughnessSkipMs, he / hop);
+
+            // Attack: from the first start to half the envelope's peak while held.
+            int windowFrames = (int)Math.Round(sampleRate * EnvelopeWindowMs / 1000.0);
+            int e0 = (int)Math.Max(0, firstStart / hop), e1 = (int)Math.Min(envelope.Length, Math.Max(e0, lastEnd / hop));
+            double envelopePeak = 0;
+            for (int i = e0; i < e1; i++) envelopePeak = Math.Max(envelopePeak, envelope[i]);
+            d.attackMs = -1;
+            // Windows that start before the note and end in it count too.
+            for (int i = (int)Math.Max(0, (firstStart - windowFrames) / hop); i < e1; i++)
+            {
+                if (envelope[i] < 0.5 * envelopePeak) continue;
+                // The window ending at hop i: its time is its end, the frame by which the level was reached.
+                d.attackMs = Math.Max(0, (i * (double)hop + EnvelopeWindowMs * sampleRate / 1000.0 - firstStart) * 1000.0 / sampleRate);
+                break;
+            }
+
+            // Release: from the last end to 40 dB under the level held then.
+            d.releaseMs = -1;
+            int endIndex = (int)(lastEnd / hop) - EnvelopeWindowMs;
+            if (endIndex >= 0 && endIndex < envelope.Length)
+            {
+                double heldLevel = envelope[endIndex];
+                double target = heldLevel * 0.01;
+                for (int i = (int)(lastEnd / hop); i < envelope.Length; i++)
+                {
+                    if (envelope[i] > target) continue;
+                    d.releaseMs = Math.Max(0, ((i * (double)hop + EnvelopeWindowMs * sampleRate / 1000.0) - lastEnd) * 1000.0 / sampleRate);
+                    break;
+                }
+                if (heldLevel <= 0) d.releaseMs = 0;
+            }
+            return d;
+        }
+
+        /// <summary>
+        /// The centroid of each 50 ms frame of the mid signal from <paramref name="from"/> to
+        /// <paramref name="to"/>, in Hz, as <see cref="Describe"/> computes it (Hann window, 4096
+        /// points, 20 Hz to 20 kHz); a silent frame gives NaN (phase 5, M11: the drone window).
+        /// </summary>
+        public static double[] CentroidTrack(float[] left, float[] right, long from, long to, double sampleRate)
+        {
+            int frame = (int)Math.Round(sampleRate * FrameMs / 1000.0);
+            from = Math.Max(0, from);
+            to = Math.Min(left.Length, to);
+            int count = (int)Math.Max(0, (to - from) / frame);
+            var track = new double[count];
+            const int fft = 4096;
+            var re = new double[fft];
+            var im = new double[fft];
+            for (int f = 0; f < count; f++)
+            {
+                long start = from + (long)f * frame;
+                Array.Clear(re, 0, fft);
+                Array.Clear(im, 0, fft);
+                double frameEnergy = 0;
+                for (int i = 0; i < frame; i++)
+                {
+                    float l = left[start + i], r = right[start + i];
+                    double x = float.IsFinite(l) && float.IsFinite(r) ? 0.5 * (l + r) : 0;
+                    frameEnergy += x * x;
+                    re[i] = x * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (frame - 1)));
+                }
+                track[f] = double.NaN;
+                if (Db(Math.Sqrt(frameEnergy / frame)) < SilentFrameDb) continue;
+                Fft(re, im);
+                double sum = 0, weighted = 0;
+                for (int k = 1; k <= fft / 2; k++)
+                {
+                    double hz = k * sampleRate / fft;
+                    if (hz < MinHz || hz > MaxHz) continue;
+                    double magnitude = Math.Sqrt(re[k] * re[k] + im[k] * im[k]);
+                    sum += magnitude;
+                    weighted += magnitude * hz;
+                }
+                if (sum > 0) track[f] = weighted / sum;
+            }
+            return track;
+        }
+
+        /// <summary>
+        /// The 10 ms RMS of <paramref name="x"/> under a Hann weighting, one value per millisecond
+        /// (<paramref name="hop"/> frames), each for the window that starts there. A plain mean
+        /// leaves the ripple of a tone's square (twice its frequency), which the 1 ms hop folds into
+        /// the roughness band: 880 Hz to 120 Hz for a 440 Hz sine (M1).
+        /// </summary>
+        public static double[] Envelope(float[] x, double sampleRate, out int hop)
+        {
+            hop = Math.Max(1, (int)Math.Round(sampleRate / 1000.0));
+            int window = (int)Math.Round(sampleRate * EnvelopeWindowMs / 1000.0);
+            int count = Math.Max(0, (x.Length - window) / hop + 1);
+            var e = new double[count];
+            var weights = new double[window];
+            double total = 0;
+            for (int i = 0; i < window; i++)
+            {
+                weights[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * (i + 0.5) / window);
+                total += weights[i];
+            }
+            for (int k = 0; k < count; k++)
+            {
+                int s = k * hop;
+                double sum = 0;
+                for (int i = 0; i < window; i++) sum += weights[i] * x[s + i] * x[s + i];
+                e[k] = Math.Sqrt(sum / total);
+            }
+            return e;
+        }
+
+        /// <summary>
+        /// The share of the envelope's energy between 20 and 150 Hz (DC in the whole), over [from, to)
+        /// of the envelope. The mean is taken out before the transform and the rest goes under a
+        /// Hann window: through a plain window, the DC of a steady tone leaked 0.0025 into the band
+        /// (M1).
+        /// </summary>
+        static double Roughness(double[] envelope, double envelopeRate, int from, int to)
+        {
+            from = Math.Max(0, from);
+            to = Math.Min(envelope.Length, to);
+            int length = to - from;
+            if (length < 64) return 0;
+            double mean = 0, total = 0;
+            for (int i = 0; i < length; i++)
+            {
+                mean += envelope[from + i];
+                total += envelope[from + i] * envelope[from + i];
+            }
+            mean /= length;
+            double fluctuation = 0;
+            for (int i = 0; i < length; i++) fluctuation += Math.Pow(envelope[from + i] - mean, 2);
+            if (total <= 0 || fluctuation <= 0) return 0;
+
+            int fft = 1;
+            while (fft < length) fft <<= 1;
+            var re = new double[fft];
+            var im = new double[fft];
+            for (int i = 0; i < length; i++)
+                re[i] = (envelope[from + i] - mean) * (0.5 - 0.5 * Math.Cos(2 * Math.PI * (i + 0.5) / length));
+            Fft(re, im);
+            double band = 0, all = 0;
+            for (int k = 0; k <= fft / 2; k++)
+            {
+                double power = re[k] * re[k] + im[k] * im[k];
+                // Bins 1 to n/2 - 1 stand for two (positive and negative frequency).
+                if (k > 0 && k < fft / 2) power *= 2;
+                all += power;
+                double hz = k * envelopeRate / fft;
+                if (hz >= 20 && hz <= 150) band += power;
+            }
+            // The band's share of the fluctuation, times the fluctuation's share of the whole.
+            return all > 0 ? band / all * (fluctuation / total) : 0;
+        }
+
+        /// <summary>In-place iterative radix-2 FFT; the length must be a power of two (the tests' <c>Spectrum.Fft</c>, copied so the descriptors need no test assembly).</summary>
+        static void Fft(double[] re, double[] im)
+        {
+            int n = re.Length;
+            for (int i = 1, j = 0; i < n; i++)
+            {
+                int bit = n >> 1;
+                for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+                j ^= bit;
+                if (i < j)
+                {
+                    (re[i], re[j]) = (re[j], re[i]);
+                    (im[i], im[j]) = (im[j], im[i]);
+                }
+            }
+            for (int len = 2; len <= n; len <<= 1)
+            {
+                double angle = -2 * Math.PI / len;
+                double wr = Math.Cos(angle), wi = Math.Sin(angle);
+                for (int i = 0; i < n; i += len)
+                {
+                    double cr = 1, ci = 0;
+                    for (int k = 0; k < len / 2; k++)
+                    {
+                        int a = i + k, b = a + len / 2;
+                        double tr = re[b] * cr - im[b] * ci;
+                        double ti = re[b] * ci + im[b] * cr;
+                        re[b] = re[a] - tr; im[b] = im[a] - ti;
+                        re[a] += tr; im[a] += ti;
+                        double nr = cr * wr - ci * wi;
+                        ci = cr * wi + ci * wr;
+                        cr = nr;
+                    }
+                }
+            }
+        }
+    }
+}

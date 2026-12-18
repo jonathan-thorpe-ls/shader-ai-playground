@@ -102,3 +102,23 @@
     flex-basis: 0;
     margin-right: 6px;
 }
+
+/* Phase 5, M12: the wavetable instrument's three controls in a row. */
+.gallery__wavetable-row {
+    flex-wrap: nowrap;
+    height: 180px;
+}
+
+.gallery__wavetable {
+    width: 170px;
+    margin-right: 6px;
+}
+
+.gallery__breakpoints {
+    flex-grow: 1;
+    margin-right: 6px;
+}
+
+.gallery__steps {
+    width: 150px;
+}

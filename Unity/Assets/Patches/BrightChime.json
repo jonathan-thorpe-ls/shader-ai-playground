@@ -1,0 +1,55 @@
+{
+    "name": "Bright Chime",
+    "formatVersion": 1,
+    "instrument": "Resonator",
+    "entries": [
+        {
+            "id": "Tune",
+            "value": 79
+        },
+        {
+            "id": "Shape",
+            "value": 1
+        },
+        {
+            "id": "Modes",
+            "value": 12
+        },
+        {
+            "id": "DecaySeconds",
+            "value": 1.2
+        },
+        {
+            "id": "Damping",
+            "value": 0.4
+        },
+        {
+            "id": "Brightness",
+            "value": 0.2
+        },
+        {
+            "id": "Roughness",
+            "value": 0.8
+        },
+        {
+            "id": "Hardness",
+            "value": 1
+        },
+        {
+            "id": "Width",
+            "value": 0.6
+        },
+        {
+            "id": "ReverbMix",
+            "value": 0.3
+        },
+        {
+            "id": "ReverbDecaySeconds",
+            "value": 3
+        },
+        {
+            "id": "MasterGainDb",
+            "value": 0
+        }
+    ]
+}

@@ -38,6 +38,15 @@
                     <s:VoiceLamps name="lamps" count="8" class="gallery__lamps" />
                     <ui:Label text="free, sounding loud, sounding quiet, released, released quiet, stolen, free, sounding" class="gallery__readout" />
                 </ui:VisualElement>
+                <ui:VisualElement class="gallery__section">
+                    <ui:Label text="Wavetable view; breakpoints (loop, sustain, held level); steps" class="gallery__heading" />
+                    <ui:VisualElement class="gallery__row gallery__wavetable-row">
+                        <s:WavetableView name="wavetableView" position="0.35" class="gallery__wavetable" />
+                        <s:BreakpointEditor name="breakpoints" point-values="0 0 0; 0.02 1 0.5; 0.3 0.45 -0.4; 0.25 0.7 0; 0.6 0 -0.6" sustain="3" loop="2 3" class="gallery__breakpoints" />
+                        <s:StepEditor name="steps" steps="16" values="1 -0.5 0.25 0.75 -1 0 0.5 -0.25 1 0.5 0 -0.75 0.25 -0.5 0.75 -1" playing-step="5" class="gallery__steps" />
+                    </ui:VisualElement>
+                    <ui:Label name="wavetableReadout" class="gallery__readout" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="gallery__column">
                 <ui:VisualElement class="gallery__section">

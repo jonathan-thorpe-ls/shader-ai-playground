@@ -10,7 +10,7 @@ namespace Sonosthesia.Sound.Builds
 {
     /// <summary>
     /// Builds the demo scenes as an Android development APK, the track for testing multitouch
-    /// (phase 2, M15): since phase 4 (M16) the four play scenes of the scene menu, <c>SynthPlay</c>
+    /// (phase 2, M15): the play scenes of the scene menu (four since phase 4, M16; eight since phase 5, M20), <c>SynthPlay</c>
     /// first (<see cref="SoundSceneBuilders.PlayScenePaths"/>); the file keeps its name. The player
     /// settings it relies on (landscape only, the application identifier, the safe area) are stored
     /// in the project; this only chooses the scenes, the options and the path.

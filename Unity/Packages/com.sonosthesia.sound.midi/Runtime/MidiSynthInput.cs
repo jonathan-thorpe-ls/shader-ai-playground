@@ -14,11 +14,12 @@ using Debug = UnityEngine.Debug;
 namespace Sonosthesia.Sound.Midi
 {
     /// <summary>
-    /// Plays a <see cref="SubtractiveSynthGenerator"/> from every MIDI input port (phase 3 plan
-    /// §5.4, M8). Each message is parsed and mapped on the port's own thread (RtMidi's callback)
+    /// Plays a <see cref="NoteSynthGeneratorBase"/> (the subtractive or the wavetable synthesizer,
+    /// phase 5, M10) from every MIDI input port (phase 3 plan §5.4, M8). The mapper's bend,
+    /// wheel, volume and brightness go to the instrument through its performance controls. Each message is parsed and mapped on the port's own thread (RtMidi's callback)
     /// and written straight to the generator's thread ring, stamped at its arrival, so MIDI keeps
     /// its timing while the main thread stalls. What needs the main thread (the generator's
-    /// <c>NoteStarted</c>, <c>NoteEnded</c> and <c>ParameterChanged</c>, which light keys and move
+    /// <c>NoteStarted</c>, <c>NoteEnded</c> and its parameter events, which light keys and move
     /// knobs, and the patch write-back of a parameter) goes through a preallocated queue and is
     /// applied in <c>Update</c>. The port list is read again every <see cref="rescanSeconds"/>:
     /// new ports are opened, vanished ones closed and their held notes released. No port is not
@@ -26,7 +27,7 @@ namespace Sonosthesia.Sound.Midi
     /// </summary>
     public sealed class MidiSynthInput : MonoBehaviour
     {
-        public SubtractiveSynthGenerator synth;
+        public NoteSynthGeneratorBase synth;
         [Tooltip("Semitones at full pitch bend.")]
         public float bendRangeSemitones = 2f;
         [Tooltip("Seconds between two reads of the port list, to open ports plugged in later and close vanished ones.")]
@@ -86,6 +87,9 @@ namespace Sonosthesia.Sound.Midi
             public SynthThreadInput input;
             public NoticeQueue notices;
             public long arrival;
+            /// <summary>The instrument, for its performance mapping (plain C#, safe on this thread).</summary>
+            public NoteSynthGeneratorBase generator;
+            public float bendRangeSemitones = 2f;
 
             public int NoteOn(float pitch, float velocity)
             {
@@ -110,12 +114,25 @@ namespace Sonosthesia.Sound.Midi
                 notices.Push(new Notice { kind = NoticeKind.AllNotesEnded });
             }
 
+            /// <summary>The mapper names the subtractive synth's parameters; they are its performance controls, mapped to the instrument's.</summary>
             public void SetParameter(SubtractiveParam parameter, float value)
             {
-                if (input == null) return;
-                value = SubtractiveParameters.Spec(parameter).Clamp(value);
-                input.SetParameter(parameter, value, arrival);
-                notices.Push(new Notice { kind = NoticeKind.Parameter, id = (int)parameter, a = value });
+                if (input == null || generator is null) return;
+                PerformanceControl control;
+                switch (parameter)
+                {
+                    case SubtractiveParam.PitchBendSemitones:
+                        control = PerformanceControl.Bend;
+                        value = bendRangeSemitones > 0f ? value / bendRangeSemitones : 0f;
+                        break;
+                    case SubtractiveParam.ModWheel: control = PerformanceControl.ModWheel; break;
+                    case SubtractiveParam.MasterGainDb: control = PerformanceControl.GainDb; break;
+                    case SubtractiveParam.CutoffHz: control = PerformanceControl.Brightness; break;
+                    default: return;
+                }
+                if (!generator.MapPerformance(control, value, bendRangeSemitones, out int index, out float target)) return;
+                input.SetParameterIndex(index, target, arrival);
+                notices.Push(new Notice { kind = NoticeKind.Parameter, id = index, a = target });
             }
         }
 
@@ -135,7 +152,7 @@ namespace Sonosthesia.Sound.Midi
         readonly NoticeQueue _notices = new NoticeQueue();
         readonly ThreadTarget _target = new ThreadTarget();
         SynthThreadInput _input;
-        SubtractiveSynthGenerator _inputFor;
+        NoteSynthGeneratorBase _inputFor;
         IMidiPortSource _source;
         bool _ownsSource;
         int _lock;
@@ -242,6 +259,8 @@ namespace Sonosthesia.Sound.Midi
             _input = input;
             _inputFor = synth;
             _target.input = input;
+            _target.generator = synth;
+            _target.bendRangeSemitones = bendRangeSemitones;
             Exit();
         }
 
@@ -254,6 +273,7 @@ namespace Sonosthesia.Sound.Midi
                 _input.MarginFrames = synth.directMarginFrames;
             }
             foreach (Port p in _ports) p.mapper.bendRangeSemitones = bendRangeSemitones;
+            _target.bendRangeSemitones = bendRangeSemitones;
             if (Time.unscaledTime >= _nextScan) Scan();
             ApplyNotices();
         }
@@ -261,7 +281,7 @@ namespace Sonosthesia.Sound.Midi
         /// <summary>Raises the generator's events for what the MIDI threads did since the last call.</summary>
         void ApplyNotices()
         {
-            SubtractiveSynthGenerator s = _inputFor != null ? _inputFor : synth;
+            NoteSynthGeneratorBase s = _inputFor != null ? _inputFor : synth;
             while (_notices.TryPop(out Notice n))
             {
                 if (s == null) continue;
@@ -270,7 +290,7 @@ namespace Sonosthesia.Sound.Midi
                     case NoticeKind.NoteStarted: s.NotifyNoteStarted(n.id, n.a, n.b, n.generation); break;
                     case NoticeKind.NoteEnded: s.NotifyNoteEnded(n.id); break;
                     case NoticeKind.AllNotesEnded: s.NotifyAllNotesEnded(); break;
-                    case NoticeKind.Parameter: s.NotifyParameterSet((SubtractiveParam)n.id, n.a); break;
+                    case NoticeKind.Parameter: s.NotifyParameterIndexSet(n.id, n.a); break;
                 }
             }
         }

@@ -1,0 +1,7 @@
+{
+  "name": "Fold",
+  "generator": "Fold",
+  "frames": 32,
+  "seed": 1,
+  "values": [{"name":"gain","value":8}]
+}

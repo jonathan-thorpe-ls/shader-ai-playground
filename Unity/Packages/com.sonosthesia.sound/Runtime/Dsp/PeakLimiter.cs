@@ -49,6 +49,13 @@ namespace Sonosthesia.Sound.Dsp
             ResetStatistics();
         }
 
+        /// <summary>
+        /// For tests of a host's safety stage (phase 5, M10): the gain becomes minus infinity, so
+        /// every frame is multiplied by it and the output is not finite until <see cref="Reset"/>
+        /// (a NaN gain would not do: every comparison with it is false, so it is never applied).
+        /// </summary>
+        public void PoisonForTest() => _gain = float.NegativeInfinity;
+
         public void Reset()
         {
             _gain = 1f;

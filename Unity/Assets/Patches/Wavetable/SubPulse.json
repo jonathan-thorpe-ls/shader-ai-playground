@@ -1,0 +1,177 @@
+{
+    "name": "Sub Pulse",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "VoiceMode",
+            "value": 1
+        },
+        {
+            "id": "GlideSeconds",
+            "value": 0.03
+        },
+        {
+            "id": "Osc1Position",
+            "value": 0.05
+        },
+        {
+            "id": "Osc2Level",
+            "value": 0.4
+        },
+        {
+            "id": "Osc2Position",
+            "value": 0.5
+        },
+        {
+            "id": "Osc2Pitch",
+            "value": 12
+        },
+        {
+            "id": "Filter1Type",
+            "value": 2
+        },
+        {
+            "id": "Filter1Cutoff",
+            "value": 600
+        },
+        {
+            "id": "Filter1KeyTrack",
+            "value": 0.4
+        },
+        {
+            "id": "Insert1Type",
+            "value": 1
+        },
+        {
+            "id": "Insert1Place",
+            "value": 2
+        },
+        {
+            "id": "Insert1Amount",
+            "value": 0
+        },
+        {
+            "id": "Env4Point2Time",
+            "value": 0.004
+        },
+        {
+            "id": "Env4Point3Time",
+            "value": 0.3
+        },
+        {
+            "id": "Env4Point3Level",
+            "value": 0.85
+        },
+        {
+            "id": "Env4Point4Time",
+            "value": 0.5
+        },
+        {
+            "id": "Route1Source",
+            "value": 12
+        },
+        {
+            "id": "Route1Destination",
+            "value": 1
+        },
+        {
+            "id": "Route1Amount",
+            "value": 0.0833
+        },
+        {
+            "id": "Route2Source",
+            "value": 13
+        },
+        {
+            "id": "Route2Destination",
+            "value": 22
+        },
+        {
+            "id": "Route2Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Route3Source",
+            "value": 15
+        },
+        {
+            "id": "Route3Destination",
+            "value": 22
+        },
+        {
+            "id": "Route3Amount",
+            "value": 0.35
+        },
+        {
+            "id": "Route4Source",
+            "value": 16
+        },
+        {
+            "id": "Route4Destination",
+            "value": 25
+        },
+        {
+            "id": "Route4Amount",
+            "value": 0.6
+        },
+        {
+            "id": "Route5Source",
+            "value": 17
+        },
+        {
+            "id": "Route5Destination",
+            "value": 13
+        },
+        {
+            "id": "Route5Amount",
+            "value": -0.6
+        },
+        {
+            "id": "Route6Source",
+            "value": 18
+        },
+        {
+            "id": "Route6Destination",
+            "value": 30
+        },
+        {
+            "id": "Route6Amount",
+            "value": 0.8
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -12
+        }
+    ],
+    "instrument": "Wavetable",
+    "texts": [
+        {
+            "id": "Osc1Table",
+            "text": "Basics"
+        },
+        {
+            "id": "Osc2Table",
+            "text": "Pulse Width"
+        },
+        {
+            "id": "Macro1Name",
+            "text": "Tone"
+        },
+        {
+            "id": "Macro2Name",
+            "text": "Resonance"
+        },
+        {
+            "id": "Macro3Name",
+            "text": "Sub"
+        },
+        {
+            "id": "Macro4Name",
+            "text": "Drive"
+        }
+    ],
+    "tags": [
+        "Bass",
+        "Calm"
+    ]
+}

@@ -242,7 +242,9 @@ namespace Sonosthesia.Sound.PlayTests
                 Assert.That(SynthPresetLibrary.SanitiseName(patch.name), Is.EqualTo(patch.name), path);
                 // Since phase 4 (M13) the folder also holds the resonator's patches, resolved against its parameters.
                 int unknown;
+                // Since phase 5 (M11) its Wavetable folder holds the wavetable synth's, resolved against its own.
                 if (patch.IsResonator) patch.ResolveResonator(out unknown);
+                else if (patch.IsWavetable) patch.ResolveWavetable(out unknown);
                 else patch.Resolve(out unknown);
                 Assert.That(unknown, Is.EqualTo(0), $"{path} names unknown parameters");
                 names.Add(patch.name);

@@ -9,3 +9,4 @@
 @import url("EnvelopeGraph.uss");
 @import url("Monitors.uss");
 @import url("TouchPad.uss");
+@import url("WavetableControls.uss");

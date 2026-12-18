@@ -9,11 +9,11 @@ using Unity.Profiling.LowLevel.Unsafe;
 namespace Sonosthesia.Sound.Unity
 {
     /// <summary>
-    /// Plays a <see cref="SubtractiveSynthGenerator"/> from one thread other than the main thread
+    /// Plays a <see cref="NoteSynthGeneratorBase"/> from one thread other than the main thread
     /// (the MIDI callback, phase 3 plan §5.4): events go straight to the generator's
     /// <see cref="SynthDirectLink.ThreadRing"/>, stamped by the shared clock at their arrival plus
     /// <see cref="LatencyFrames"/>. Created on the main thread by
-    /// <see cref="SubtractiveSynthGenerator.CreateThreadInput"/>; then used from one thread at a
+    /// <see cref="SynthGeneratorBase.CreateThreadInput"/>; then used from one thread at a
     /// time. It calls no Unity API and allocates nothing per event. It holds a reference to the
     /// link, so the memory stays valid until <see cref="Dispose"/>, whatever happens to the
     /// generator; with no live instance, events are counted and dropped.
@@ -97,6 +97,10 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Sets a parameter's target, clamped. The generator's own copy of the target is not updated here: the caller hands that to the main thread.</summary>
         public bool SetParameter(SubtractiveParam parameter, float value, long arrivalTicks = 0) =>
             Send(SynthEvent.SetParameter(0, parameter, SubtractiveParameters.Spec(parameter).Clamp(value)), arrivalTicks);
+
+        /// <summary>Sets a parameter of any instrument by its index; the value must already be clamped (<see cref="NoteSynthGeneratorBase.MapPerformance"/> does it). Phase 5, M10.</summary>
+        public bool SetParameterIndex(int parameter, float value, long arrivalTicks = 0) =>
+            Send(new SynthEvent { kind = SynthEventKind.SetParameter, parameter = parameter, value0 = value }, arrivalTicks);
 
         public bool SetNoteExpression(int voiceId, NoteExpression expression, float value, long arrivalTicks = 0) =>
             Send(SynthEvent.Expression(0, voiceId, expression, math.clamp(value, -1f, 1f)), arrivalTicks);

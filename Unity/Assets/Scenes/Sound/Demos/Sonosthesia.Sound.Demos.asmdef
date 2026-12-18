@@ -5,7 +5,9 @@
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.UI",
         "Sonosthesia.Sound.UI.Synth",
+        "Unity.InputSystem",
         "Unity.Mathematics"
     ],
     "includePlatforms": [],

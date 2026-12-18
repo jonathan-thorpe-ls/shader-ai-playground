@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Sonosthesia.Sound.Dsp;
 
 namespace Sonosthesia.Sound.Engine
 {
@@ -119,6 +120,60 @@ namespace Sonosthesia.Sound.Engine
                 if (voiceEvents != null)
                     for (int i = 0; i < ready; i++) voiceEvents.Add(resonator->ReadyVoiceEvent(i));
                 resonator->ConsumeVoiceEvents(ready);
+            }
+        }
+
+        /// <summary>
+        /// Renders the wavetable synthesizer (phase 5, M6), both channels, as a host would.
+        /// <paramref name="bank"/> holds up to <see cref="WavetableParameters.TableSlots"/>
+        /// descriptors whose samples the caller owns; <paramref name="setup"/> runs on the new
+        /// instance before rendering (initial parameter values).
+        /// </summary>
+        public static (float[] left, float[] right) RenderWavetable(IEnumerable<SynthEvent> events, int frames, WavetableDescriptor[] bank,
+            int hostBlock = 256, float sampleRate = 48000f, uint seed = 1, bool limiter = false, List<VoiceEvent> voiceEvents = null,
+            Action<IntPtr> setup = null)
+        {
+            WavetableSynth* synth = WavetableSynth.Create(sampleRate, seed);
+            synth->limiterOn = limiter;
+            var slots = (WavetableDescriptor*)Unity.Collections.LowLevel.Unsafe.UnsafeUtility.Malloc(
+                sizeof(WavetableDescriptor) * WavetableParameters.TableSlots, 16, Unity.Collections.Allocator.Persistent);
+            try
+            {
+                for (int i = 0; i < WavetableParameters.TableSlots; i++)
+                    slots[i] = bank != null && i < bank.Length ? bank[i] : default;
+                synth->SetBank(slots);
+                setup?.Invoke((IntPtr)synth);
+                var left = new float[frames];
+                var right = new float[frames];
+                fixed (float* l = left)
+                fixed (float* r = right)
+                    RenderStereo(synth, events, l, r, frames, hostBlock, voiceEvents);
+                return (left, right);
+            }
+            finally
+            {
+                WavetableSynth.Destroy(synth);
+                Unity.Collections.LowLevel.Unsafe.UnsafeUtility.Free(slots, Unity.Collections.Allocator.Persistent);
+            }
+        }
+
+        /// <summary>Renders both channels with a wavetable synthesizer the caller owns, from its current frame.</summary>
+        public static void RenderStereo(WavetableSynth* synth, IEnumerable<SynthEvent> events, float* left, float* right, int frames, int hostBlock,
+            List<VoiceEvent> voiceEvents = null)
+        {
+            if (hostBlock <= 0) throw new ArgumentOutOfRangeException(nameof(hostBlock));
+            SynthEvent[] sorted = events.OrderBy(e => e.time).ToArray();
+            int next = 0;
+            for (int offset = 0; offset < frames; offset += hostBlock)
+            {
+                int n = Math.Min(hostBlock, frames - offset);
+                long end = synth->Frame + n;
+                while (next < sorted.Length && sorted[next].time < end) synth->Enqueue(sorted[next++]);
+                WavetableSynthBurst.RenderStereo(synth, left + offset, right + offset, n);
+                int ready = synth->SortReadyVoiceEvents();
+                if (voiceEvents != null)
+                    for (int i = 0; i < ready; i++) voiceEvents.Add(synth->ReadyVoiceEvent(i));
+                synth->ConsumeVoiceEvents(ready);
             }
         }
 

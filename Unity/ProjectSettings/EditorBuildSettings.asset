@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/Scenes/Sound/SynthPlay.unity
     guid: 1f2a2fd5510bf3a42a780e52cfba4819
   - enabled: 1
+    path: Assets/Scenes/Sound/WavetablePlay.unity
+    guid: 4e286df545af6b642ae094fcefaf9fc1
+  - enabled: 1
     path: Assets/Scenes/Sound/TouchSurface.unity
     guid: 65af9afe436c1bc4d920587b1811add2
   - enabled: 1
@@ -17,6 +20,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Sound/ScrapeTable.unity
     guid: 4c5140b3b20c8d14db360cc5b408c35f
+  - enabled: 1
+    path: Assets/Scenes/Sound/Drift.unity
+    guid: d9f59cd4221e8e046b2a717952cc5900
+  - enabled: 1
+    path: Assets/Scenes/Sound/Orbits.unity
+    guid: d48b636a7eff1844785a2254ab41f1ae
+  - enabled: 1
+    path: Assets/Scenes/Sound/Storm.unity
+    guid: 39b413cac0ebf07498fe6ac03878f07b
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05

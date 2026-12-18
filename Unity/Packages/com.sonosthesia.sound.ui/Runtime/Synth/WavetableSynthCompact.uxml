@@ -1,0 +1,41 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:s="Sonosthesia.Sound.UI">
+    <!--
+        SPDX-License-Identifier: MIT
+        Origin: written for this project (phase 5 plan §5.11, M13).
+        The wavetable synth's phone layout: the band of the subtractive synth's (SubtractiveSynthCompact.uxml),
+        the strip of the eight macros, the keyboard, and the settings overlay, whose tabs
+        WavetableSynthPanel builds into "pagesHost" from WavetablePanelLayout, one section a row.
+        Sizes are in panel units of 1/96 inch, under CompactPanelSettings.
+    -->
+    <ui:Style src="SubtractiveSynthPanel.uss" />
+    <ui:Style src="SubtractiveSynthCompact.uss" />
+    <ui:Style src="ParamPanel.uss" />
+    <ui:Style src="WavetableSynthPanel.uss" />
+    <ui:Style src="SceneMenu.uss" />
+    <ui:VisualElement name="synthCompact" class="sound-ui synth-compact wavetable-panel">
+        <ui:VisualElement name="band" class="synth-compact__band">
+            <ui:Button name="settingsOpen" text="≡" class="synth-compact__band-button synth-compact__settings-button" />
+            <ui:VisualElement name="bandButtons" class="synth-compact__buttons" />
+            <ui:VisualElement name="presetBar" class="synth-presets synth-compact__presets">
+                <ui:Button name="presetPrevious" text="&lt;" class="synth-presets__step synth-compact__band-button" />
+                <ui:Label name="patchName" text="Init" class="synth-panel__patch synth-presets__name synth-compact__name" />
+                <ui:Button name="presetNext" text="&gt;" class="synth-presets__step synth-compact__band-button" />
+            </ui:VisualElement>
+            <ui:Button name="octaveDown" text="−" class="synth-compact__band-button" />
+            <ui:Label name="rangeLabel" text="C3-D5" class="synth-compact__range" />
+            <ui:Button name="octaveUp" text="+" class="synth-compact__band-button" />
+            <s:VoiceLamps name="voices" count="9" class="synth-compact__voices" />
+            <s:Meter name="meter" class="synth-compact__meter" />
+            <ui:Button name="statusMark" text="256" class="synth-compact__band-button synth-compact__status" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="macroStrip" class="wavetable-panel__macros" />
+
+        <s:PianoKeyboard name="keyboard" lowest-note="48" white-keys="16" class="synth-compact__keyboard" />
+
+        <ui:VisualElement name="settings" class="synth-compact__settings">
+            <ui:VisualElement name="pagesHost" class="wavetable-panel__pages" />
+            <ui:Button name="settingsClose" text="×" class="synth-compact__close" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

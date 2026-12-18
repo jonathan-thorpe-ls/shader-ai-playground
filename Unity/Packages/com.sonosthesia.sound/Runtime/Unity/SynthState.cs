@@ -25,10 +25,11 @@ namespace Sonosthesia.Sound.Unity
     public class SynthState : MonoBehaviour
     {
         [Tooltip("The synthesizer to read; empty: the one on this object.")]
-        [SerializeField] SubtractiveSynthGenerator generator;
+        [SerializeField] NoteSynthGeneratorBase generator;
         [Tooltip("Ask for the output's energy in eight octave bands (63 Hz to 8 kHz), measured on the audio thread while asked.")]
         public bool bands;
 
+        // Nine slots for both note instruments (the wavetable synth has the same, phase 5).
         readonly VoiceState[] _voices = new VoiceState[SubtractiveSynth.SlotCount];
         readonly VoiceEvent[] _events = new VoiceEvent[SynthMonitor.EventRingLength];
         long _eventCursor;
@@ -39,14 +40,14 @@ namespace Sonosthesia.Sound.Unity
         readonly float[] _bandValues = new float[Dsp.BandEnergyMeter.Bands];
         long _bandsBlock = -1;
         /// <summary>The generator this component asked for bands, while it asks.</summary>
-        SubtractiveSynthGenerator _bandsAsked;
+        NoteSynthGeneratorBase _bandsAsked;
         long _blockFrame = -1;
         long _engineFrame = -1;
         int _sampleRate = -1;
         int _snapshots;
 
         /// <summary>The synthesizer read.</summary>
-        public SubtractiveSynthGenerator Generator
+        public NoteSynthGeneratorBase Generator
         {
             get => generator;
             set => generator = value;
@@ -126,7 +127,7 @@ namespace Sonosthesia.Sound.Unity
 
         void Awake()
         {
-            if (generator == null) generator = GetComponent<SubtractiveSynthGenerator>();
+            if (generator == null) generator = GetComponent<NoteSynthGeneratorBase>();
             Clear();
         }
 
@@ -135,7 +136,7 @@ namespace Sonosthesia.Sound.Unity
         void OnDisable() => AskBands(null);
 
         /// <summary>Keeps the band request in step with <see cref="bands"/> and the generator: one request, to the generator read, while set.</summary>
-        void AskBands(SubtractiveSynthGenerator wanted)
+        void AskBands(NoteSynthGeneratorBase wanted)
         {
             if (wanted == _bandsAsked) return;
             if (_bandsAsked != null) _bandsAsked.ReleaseBands();

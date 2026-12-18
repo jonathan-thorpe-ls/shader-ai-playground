@@ -1,0 +1,7 @@
+{
+  "name": "Sync Sweep",
+  "generator": "SyncSweep",
+  "frames": 32,
+  "seed": 1,
+  "values": [{"name":"ratio","value":8}]
+}

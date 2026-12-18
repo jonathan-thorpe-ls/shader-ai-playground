@@ -44,6 +44,10 @@ namespace Sonosthesia.Sound.UI.Synth
         public ResonatorGenerator resonator;
         [Tooltip("How a touch on the pad plays the resonator.")]
         public ResonatorTouchMapping resonatorMapping = ResonatorTouchMapping.Default;
+        [Tooltip("A wavetable instrument the band's switch can also give the pad to (the TouchSurface scene, phase 5, M15). None: its choice is hidden.")]
+        public WavetableSynthGenerator wavetable;
+        [Tooltip("How a touch on the pad plays the wavetable instrument.")]
+        public WavetableTouchMapping wavetableMapping = WavetableTouchMapping.Default;
 
         PanelRenderer _renderer;
         SubtractiveSynthBinding _binding;
@@ -128,12 +132,12 @@ namespace Sonosthesia.Sound.UI.Synth
             if (compact) _compact = new SynthCompactLayout(root, synth);
             TouchPad pad = root.Q<TouchPad>("pad");
             if (pad != null && resonator != null && root.Q("instrumentSwitch") != null)
-                _switch = new TouchInstrumentSwitch(root, pad, synth, touchMapping, resonator, resonatorMapping, _instrument);
+                _switch = new TouchInstrumentSwitch(root, pad, synth, touchMapping, resonator, resonatorMapping, _instrument, wavetable, wavetableMapping);
             else
             {
                 if (pad != null) _touch = new SynthTouchSurface(synth, pad, touchMapping);
                 // No resonator: the switch and the resonator's parts go.
-                foreach (string name in new[] { "instrumentSwitch", "resonatorGroup", "resonatorOverlay" })
+                foreach (string name in new[] { "instrumentSwitch", "resonatorGroup", "resonatorOverlay", "wavetableGroup" })
                 {
                     VisualElement e = root.Q(name);
                     if (e != null) e.style.display = DisplayStyle.None;

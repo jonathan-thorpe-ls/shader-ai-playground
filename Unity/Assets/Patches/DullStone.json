@@ -1,0 +1,55 @@
+{
+    "name": "Dull Stone",
+    "formatVersion": 1,
+    "instrument": "Resonator",
+    "entries": [
+        {
+            "id": "Tune",
+            "value": 55
+        },
+        {
+            "id": "Shape",
+            "value": 1.6
+        },
+        {
+            "id": "Modes",
+            "value": 10
+        },
+        {
+            "id": "DecaySeconds",
+            "value": 0.4
+        },
+        {
+            "id": "Damping",
+            "value": 0.95
+        },
+        {
+            "id": "Brightness",
+            "value": -0.8
+        },
+        {
+            "id": "Roughness",
+            "value": 0.9
+        },
+        {
+            "id": "Hardness",
+            "value": 0.2
+        },
+        {
+            "id": "Width",
+            "value": 0.3
+        },
+        {
+            "id": "ReverbMix",
+            "value": 0.1
+        },
+        {
+            "id": "ReverbDecaySeconds",
+            "value": 1.5
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -14
+        }
+    ]
+}

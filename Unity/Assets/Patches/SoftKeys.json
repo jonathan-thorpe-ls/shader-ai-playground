@@ -1,0 +1,93 @@
+{
+    "name": "Soft Keys",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Osc1Shape",
+            "value": 2
+        },
+        {
+            "id": "Osc2Shape",
+            "value": 3
+        },
+        {
+            "id": "Osc2Level",
+            "value": 0.3
+        },
+        {
+            "id": "Osc2Semitones",
+            "value": 12
+        },
+        {
+            "id": "CutoffHz",
+            "value": 1800
+        },
+        {
+            "id": "FilterKeyTrack",
+            "value": 0.5
+        },
+        {
+            "id": "FilterEnvOctaves",
+            "value": 1
+        },
+        {
+            "id": "FilterDecay",
+            "value": 0.4
+        },
+        {
+            "id": "AmpAttack",
+            "value": 0.003
+        },
+        {
+            "id": "AmpDecay",
+            "value": 1.2
+        },
+        {
+            "id": "AmpSustain",
+            "value": 0
+        },
+        {
+            "id": "AmpRelease",
+            "value": 0.3
+        },
+        {
+            "id": "ChorusOn",
+            "value": 1
+        },
+        {
+            "id": "ChorusMix",
+            "value": 0.35
+        },
+        {
+            "id": "Mod1Source",
+            "value": 7
+        },
+        {
+            "id": "Mod1Destination",
+            "value": 1
+        },
+        {
+            "id": "Mod1Amount",
+            "value": 0.0833
+        },
+        {
+            "id": "Mod2Source",
+            "value": 8
+        },
+        {
+            "id": "Mod2Destination",
+            "value": 7
+        },
+        {
+            "id": "Mod2Amount",
+            "value": 0.2
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -12
+        }
+    ],
+    "tags": [
+        "Pluck"
+    ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "Spectral Noise",
+  "generator": "SpectralNoise",
+  "frames": 32,
+  "seed": 7,
+  "values": []
+}

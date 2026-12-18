@@ -28,7 +28,7 @@ namespace Sonosthesia.Sound.Demos.Tests
     /// package's scene tests because the scenes' scripts are in <c>Sonosthesia.Sound.Demos</c>,
     /// which a package cannot reference. Run with the machine unlocked (plan §3, rule 5).
     /// </summary>
-    public class SceneTests
+    public partial class SceneTests
     {
         const string SceneFolder = "Assets/Scenes/Sound/";
         const int SettleFrames = 60;
@@ -609,7 +609,9 @@ namespace Sonosthesia.Sound.Demos.Tests
 
         static IEnumerator CheckSceneMenu()
         {
-            string[] order = { "SynthPlay", "TouchSurface", "VoiceSwarm", "ScrapeTable", "SynthPlay" };
+            // Phase 5 (M20, plan §5.15): the eight play scenes in the menu's order, and back to the first.
+            string[] scenes = { "SynthPlay", "WavetablePlay", "TouchSurface", "VoiceSwarm", "ScrapeTable", "Drift", "Orbits", "Storm" };
+            string[] order = scenes.Concat(new[] { "SynthPlay" }).ToArray();
             var report = new List<string>();
             var generators = new List<SynthGeneratorBase>();
             var previous = new List<SynthGeneratorBase>();
@@ -622,10 +624,10 @@ namespace Sonosthesia.Sound.Demos.Tests
                 yield return CheckGenerators(scene, generators);
                 var menu = Object.FindAnyObjectByType<UI.Synth.SceneMenu>();
                 Assert.That(menu, Is.Not.Null, scene + " has no scene menu");
-                Assert.That(menu.Entries.Select(e => e.scene), Is.EqualTo(new[] { "SynthPlay", "TouchSurface", "VoiceSwarm", "ScrapeTable" }), scene + ": the menu's list");
+                Assert.That(menu.Entries.Select(e => e.scene), Is.EqualTo(scenes), scene + ": the menu's list");
                 Assert.That(menu.OpenButton, Is.Not.Null, scene + ": no Scenes button");
-                // Back opens the list where the band is a desktop band with no overlay of its own.
-                Assert.That(menu.backOpens, Is.EqualTo(scene == "VoiceSwarm" || scene == "ScrapeTable"), scene + ": Back opens the list");
+                // Back closes the list only: every band has a phone layout since phase 5 (M16), so none opens the list on Back.
+                Assert.That(menu.backOpens, Is.False, scene + ": Back opens the list");
                 Rect button = menu.OpenButton.worldBound;
                 Assert.That(button.width > 0f && button.height > 0f, Is.True, scene + ": the Scenes button has no size");
                 Assert.That(menu.IsOpen, Is.False, scene + ": the list is open at the start");
@@ -635,7 +637,7 @@ namespace Sonosthesia.Sound.Demos.Tests
                 Assert.That(menu.IsOpen, Is.True, scene + ": the list did not open");
                 Rect list = menu.Menu.worldBound;
                 Rect root = menu.Menu.parent.worldBound;
-                Assert.That(menu.Rows.Count, Is.EqualTo(4), scene + ": rows");
+                Assert.That(menu.Rows.Count, Is.EqualTo(scenes.Length), scene + ": rows");
                 float smallestRow = menu.Rows.Min(r => r.worldBound.height);
                 int current = menu.Rows.Count(r => r.ClassListContains(UI.Synth.SceneMenu.CurrentRowUssClassName));
                 Assert.That(current, Is.EqualTo(1), scene + ": one row is the current scene");
@@ -659,11 +661,80 @@ namespace Sonosthesia.Sound.Demos.Tests
         }
 
         /// <summary>
+        /// A scene's band at each size of <see cref="PanelLayoutChecks.Sizes"/> (phase 5, M16): the
+        /// full band on a desktop, the compact one on a phone, with nothing outside the panel, no
+        /// overlap and, on a phone, every target 9 mm; the scene's script bound to the document shown.
+        /// </summary>
+        static IEnumerator CheckBandAtEverySize(string scene, Func<VisualElement> bandRoot, Func<VisualElement> boundRoot)
+        {
+            UnityEditor.PlayModeWindow.GetRenderingResolution(out uint oldWidth, out uint oldHeight);
+            var chooser = Object.FindAnyObjectByType<UI.Synth.SynthLayoutChooser>();
+            Assert.That(chooser, Is.Not.Null, scene + " has no layout chooser");
+            var problems = new List<string>();
+            var report = new List<string>();
+            try
+            {
+                foreach (var (width, height, dpi) in PanelLayoutChecks.Sizes)
+                {
+                    UnityEditor.PlayModeWindow.SetCustomRenderingResolution((uint)width, (uint)height, scene + " band check");
+                    bool phone = dpi > 0f;
+                    chooser.layout = phone ? UI.Synth.SynthLayout.Compact : UI.Synth.SynthLayout.Full;
+                    chooser.simulatedDpi = dpi;
+                    for (int i = 0; i < 10 && (Screen.width != width || Screen.height != height); i++) yield return null;
+                    Assert.That((Screen.width, Screen.height), Is.EqualTo((width, height)), "the Game view did not take the size");
+                    chooser.Apply();
+                    for (int i = 0; i < 10; i++) yield return null;
+                    string where = Inv($"{scene} {width} x {height} at {dpi} DPI: ");
+                    VisualElement root = bandRoot();
+                    Assert.That(root, Is.Not.Null, where + "no document");
+                    Assert.That(root.Q(className: "env-band--compact") != null, Is.EqualTo(phone), where + "the layout shown");
+                    if (boundRoot != null) Assert.That(boundRoot(), Is.SameAs(root), where + "the scene's script is bound to another document");
+                    foreach (string p in PanelLayoutChecks.Problems(root, phone)) problems.Add(where + p);
+                    foreach (string p in EnvironmentChecks.TextOverflows(root)) problems.Add(where + p);
+                    var menu = Object.FindAnyObjectByType<UI.Synth.SceneMenu>();
+                    Assert.That(menu.OpenButton, Is.Not.Null, where + "no Scenes button");
+                    Rect button = menu.OpenButton.worldBound;
+                    report.Add(Inv($"{width} x {height} at {dpi}: band {root.Q(className: "synth-band__bar")?.worldBound.height ?? root.worldBound.height:F1} high, Scenes {button.width:F0} x {button.height:F1}"));
+                }
+            }
+            finally
+            {
+                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(oldWidth, oldHeight, scene + " band check");
+            }
+            Debug.Log("P5M16 " + scene + " band: " + string.Join("; ", report));
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+
+        /// <summary>The VoiceSwarm band at the five sizes (phase 5, M16). Explicit: it needs a windowed Editor with a Game view.</summary>
+        [UnityTest, Explicit, Category("P5M16")]
+        public IEnumerator VoiceSwarmBandAtEverySize()
+        {
+            Open("VoiceSwarm");
+            yield return new EnterPlayMode();
+            yield return Check(() => CheckBandAtEverySize("VoiceSwarm", () => Object.FindAnyObjectByType<UI.Synth.SubtractiveSynthPanel>().Root, null));
+            yield return new ExitPlayMode();
+            Close("VoiceSwarm");
+        }
+
+        /// <summary>The ScrapeTable band at the five sizes (phase 5, M16), with the table bound to the band shown. Explicit, as above.</summary>
+        [UnityTest, Explicit, Category("P5M16")]
+        public IEnumerator ScrapeTableBandAtEverySize()
+        {
+            Open("ScrapeTable");
+            yield return new EnterPlayMode();
+            yield return Check(() => CheckBandAtEverySize("ScrapeTable", () => Object.FindAnyObjectByType<UI.Synth.ResonatorPanel>().Root,
+                () => Object.FindAnyObjectByType<ScrapeTable>().BandRoot));
+            yield return new ExitPlayMode();
+            Close("ScrapeTable");
+        }
+
+        /// <summary>
         /// Phase 4, M16: from SynthPlay, each play scene is loaded through the scene menu, its
         /// generators report blocks, the scene left has no generator left, the list opens over the
-        /// document with four rows, the current one marked, and Back closes it; and the way back.
+        /// document with a row per scene, the current one marked, and Back closes it; and the way back.
+        /// Since phase 5 (M20) round the eight play scenes.
         /// </summary>
-        [UnityTest, Category("P4M16"), Timeout(240000)]
+        [UnityTest, Category("P4M16"), Category("P5M20"), Timeout(300000)]
         public IEnumerator SceneMenuSwitches()
         {
             Open("SynthPlay");

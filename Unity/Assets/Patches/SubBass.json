@@ -1,0 +1,77 @@
+{
+    "name": "Sub Bass",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Osc1Shape",
+            "value": 3
+        },
+        {
+            "id": "Osc2Shape",
+            "value": 2
+        },
+        {
+            "id": "Osc2Level",
+            "value": 0.25
+        },
+        {
+            "id": "Osc2Semitones",
+            "value": 12
+        },
+        {
+            "id": "FilterType",
+            "value": 3
+        },
+        {
+            "id": "CutoffHz",
+            "value": 300
+        },
+        {
+            "id": "AmpAttack",
+            "value": 0.005
+        },
+        {
+            "id": "AmpSustain",
+            "value": 1
+        },
+        {
+            "id": "AmpRelease",
+            "value": 0.1
+        },
+        {
+            "id": "GlideSeconds",
+            "value": 0.03
+        },
+        {
+            "id": "Mod1Source",
+            "value": 7
+        },
+        {
+            "id": "Mod1Destination",
+            "value": 1
+        },
+        {
+            "id": "Mod1Amount",
+            "value": 0.0833
+        },
+        {
+            "id": "Mod2Source",
+            "value": 8
+        },
+        {
+            "id": "Mod2Destination",
+            "value": 7
+        },
+        {
+            "id": "Mod2Amount",
+            "value": 0.2
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -15
+        }
+    ],
+    "tags": [
+        "Bass"
+    ]
+}
