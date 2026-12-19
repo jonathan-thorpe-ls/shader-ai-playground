@@ -1,4 +1,4 @@
-//! The Live bridge (Link/Specs/LiveSession.md §7; Docs/Link/Phase2-AbletonLive.md §5.6): the
+//! The Live bridge (Link/Specs/LiveSession.md §7; Docs/Link/Done/Phase2-AbletonLive.md §5.6): the
 //! hub's end of the Max for Live device and of the Remote Script. Together they are the source
 //! of `live/state` and `live/time`.
 //!
@@ -48,6 +48,20 @@ pub const BREAK: i64 = 50_000;
 pub const CORRECTION: i64 = 100;
 /// The time over which the earliest pair holds the line, in µs.
 const WINDOW: i64 = 1_000_000;
+/// Arrivals closer than this, in µs, are one burst of Live's audio thread: one buffer.
+const BURST_GAP: i64 = 250;
+/// A note of Live reaches the hub this long after the end of the buffer it was computed in,
+/// against the line the bridge draws from the time pairs, in ms: `link-bench beats`, 512
+/// samples at 48 kHz, three runs of 40 notes, median 11.81 ms after the beat (Design §20.7).
+/// Design §18.9 found 1.6 ms against a line stamped inside Live, before the UDP path.
+pub const MIDI_AFTER_BUFFER: f64 = 1.14;
+/// The sample rates a measured rate is taken as, within 2 %.
+const RATES: [i64; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+/// The nodes the bridge watches for what it announces in advance (§6.2), asked of the teller
+/// besides what clients ask.
+pub const AHEAD_PATTERNS: [&str; 4] = ["scenes/*/triggered", "scenes/*/tempo", "scenes/*/numerator", "scenes/*/denominator"];
+const BUFFER_PATH: &str = "source/buffer";
+const OFFSET_PATH: &str = "source/output_offset";
 
 /// What the bridge shows in the hub's summary.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -74,6 +88,9 @@ pub struct LiveSummary {
     pub time_pairs: u64,
     pub late_pairs: u64,
     pub segments: u64,
+    /// Live's audio buffer and sample rate, as the time pairs show them.
+    pub buffer: Option<i64>,
+    pub sample_rate: Option<i64>,
     /// Messages the bridge could not read or that came out of order.
     pub errors: u64,
     /// The last few of them, for a person.
@@ -228,6 +245,20 @@ pub struct TimeLine {
     pub pairs: u64,
     pub late: u64,
     pub segments: u64,
+    /// The bar origin: bars are counted on from the start across a change of signature.
+    origin: f64,
+    /// When the last new sample count arrived, and the first of the burst it is in.
+    last_arrival: Option<i64>,
+    burst_first: Option<i64>,
+    /// The sample counts of the first pairs of the last 64 bursts.
+    starts: VecDeque<i64>,
+    /// The sample counts between the first pairs of successive bursts, the last 64.
+    deltas: VecDeque<i64>,
+    /// Where the measure of the sample rate started: hub time and samples.
+    rate_from: Option<(i64, i64)>,
+    /// Live's audio buffer in samples, and its sample rate, once measured.
+    pub buffer: Option<i64>,
+    pub sample_rate: Option<i64>,
 }
 
 impl TimeLine {
@@ -262,10 +293,20 @@ impl TimeLine {
             // Earlier: the audio engine started again; the line starts again.
             Some(last) if s < last => {
                 self.segment = None;
+                self.last_arrival = None;
+                self.burst_first = None;
+                self.starts.clear();
+                self.deltas.clear();
+                self.rate_from = None;
             }
             _ => {}
         }
         self.samples = Some(s);
+        // Only the first pair of each of Live's bursts, at a buffer's start, is a pair: the
+        // later vectors of a burst arrive with it and are up to a buffer ahead (Design §18.4).
+        if !self.measure(t, s) {
+            return None;
+        }
         self.pairs += 1;
         let flags = if playing { segment_flags::PLAYING } else { 0 };
         let fresh = |time: i64, jump: bool| Segment {
@@ -323,11 +364,250 @@ impl TimeLine {
         None
     }
 
-    fn publish(&mut self, s: Segment) -> Vec<Segment> {
+    /// Live's buffer and sample rate from the pairs. Live computes a buffer's signal vectors in
+    /// one burst, so the sample count advances by a buffer from the first pair of one burst to
+    /// the first of the next.
+    ///
+    /// True when the pair starts a buffer: the first of its burst and, once the buffer is
+    /// known, at the sample count where most bursts start (a poll may catch a burst half done).
+    fn measure(&mut self, t: i64, s: i64) -> bool {
+        let new_burst = self.last_arrival.map_or(true, |a| (t - a).abs() > BURST_GAP);
+        self.last_arrival = Some(t);
+        let mut starts = false;
+        if new_burst {
+            self.starts.push_back(s);
+            if self.starts.len() > 64 {
+                self.starts.pop_front();
+            }
+            starts = match self.buffer {
+                Some(b) => {
+                    let mut counts: HashMap<i64, usize> = HashMap::new();
+                    for x in &self.starts {
+                        *counts.entry(x.rem_euclid(b)).or_default() += 1;
+                    }
+                    let phase = counts.into_iter().max_by_key(|(p, n)| (*n, -*p)).map(|(p, _)| p).unwrap_or(0);
+                    s.rem_euclid(b) == phase
+                }
+                None => true,
+            };
+            if let Some(first) = self.burst_first {
+                let d = s - first;
+                if d > 0 && d <= 8192 {
+                    self.deltas.push_back(d);
+                    if self.deltas.len() > 64 {
+                        self.deltas.pop_front();
+                    }
+                }
+            }
+            self.burst_first = Some(s);
+            if self.deltas.len() >= 16 {
+                // The most common: a poll that missed a burst gives a multiple, one that caught
+                // a burst half done gives less.
+                let mut counts: HashMap<i64, usize> = HashMap::new();
+                for d in &self.deltas {
+                    *counts.entry(*d).or_default() += 1;
+                }
+                self.buffer = counts.into_iter().max_by_key(|(d, n)| (*n, -*d)).map(|(d, _)| d);
+            }
+        }
+        match self.rate_from {
+            None => self.rate_from = Some((t, s)),
+            Some((t0, s0)) if t - t0 >= 2_000_000 => {
+                let r = (s - s0) as f64 * 1_000_000.0 / (t - t0) as f64;
+                if let Some(rate) = RATES.iter().copied().find(|x| (r - *x as f64).abs() < *x as f64 * 0.02) {
+                    self.sample_rate = Some(rate);
+                }
+                self.rate_from = Some((t, s));
+            }
+            _ => {}
+        }
+        starts
+    }
+
+    /// The buffer and the offset from the beat to Live's MIDI output, in ms (§6.3), once both
+    /// the buffer and the rate are known.
+    pub fn output(&self) -> Option<(i64, f64)> {
+        let (b, r) = (self.buffer?, self.sample_rate?);
+        let ms = b as f64 * 1000.0 / r as f64 + MIDI_AFTER_BUFFER;
+        Some((b, (ms * 100.0).round() / 100.0))
+    }
+
+    /// The segment published last.
+    pub fn current(&self) -> Option<Segment> {
+        self.segment
+    }
+
+    fn publish(&mut self, mut s: Segment) -> Vec<Segment> {
+        if let Some(prev) = self.segment {
+            if prev.numerator != s.numerator || prev.denominator != s.denominator {
+                // Live changes the signature at a bar line: the last one at or before the beat.
+                let old = prev.bar_length();
+                let k = ((s.beat - self.origin) / old + 1e-6).floor();
+                let line = self.origin + k * old;
+                self.origin = line - k * s.bar_length();
+            }
+        }
+        s.bar_origin = self.origin;
         self.segment = Some(s);
         self.window.clear();
         self.segments += 1;
         vec![s]
+    }
+}
+
+// ---------------------------------------------------------------------------- lookahead
+
+/// What a scene says of itself, as far as the lookahead needs it.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct SceneWatch {
+    triggered: bool,
+    tempo: Option<f64>,
+    numerator: Option<u8>,
+    denominator: Option<u8>,
+}
+
+/// The few values of the tree the bridge watches to announce what Live knows in advance
+/// (LiveSession.md §6.2): the Arrangement's loop, the launch quantisation, and the scenes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Watch {
+    looping: bool,
+    loop_start: f64,
+    loop_length: f64,
+    quantisation: i64,
+    scenes: BTreeMap<usize, SceneWatch>,
+    /// A triggered scene and the beat it starts at.
+    pending: Option<(usize, f64)>,
+}
+
+impl Default for Watch {
+    fn default() -> Watch {
+        Watch { looping: false, loop_start: 0.0, loop_length: 16.0, quantisation: 4, scenes: BTreeMap::new(), pending: None }
+    }
+}
+
+/// What a value told means to the watch.
+#[derive(Debug, PartialEq)]
+enum Noted {
+    Nothing,
+    /// The lookahead may change.
+    Changed,
+    /// A scene was triggered now.
+    Triggered(usize),
+}
+
+fn as_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::Float(f) => Some(*f),
+        Value::Int(i) => Some(*i as f64),
+        _ => None,
+    }
+}
+
+impl Watch {
+    fn note(&mut self, path: &str, v: &Value) -> Noted {
+        let before = self.clone();
+        match path {
+            "song/loop" => self.looping = matches!(v, Value::Bool(true)),
+            "song/loop_start" => self.loop_start = as_f64(v).unwrap_or(0.0),
+            "song/loop_length" => self.loop_length = as_f64(v).unwrap_or(16.0),
+            "song/quantisation" => self.quantisation = as_f64(v).map_or(4, |q| q as i64),
+            _ => {
+                let parts: Vec<&str> = path.split('/').collect();
+                let [ "scenes", j, field ] = parts[..] else { return Noted::Nothing };
+                let Ok(j) = j.parse::<usize>() else { return Noted::Nothing };
+                let scene = self.scenes.entry(j).or_default();
+                match field {
+                    "triggered" => {
+                        let on = matches!(v, Value::Bool(true));
+                        let was = scene.triggered;
+                        scene.triggered = on;
+                        if on && !was {
+                            return Noted::Triggered(j);
+                        }
+                        if !on && self.pending.map(|p| p.0) == Some(j) {
+                            self.pending = None;
+                        }
+                    }
+                    "tempo" => scene.tempo = as_f64(v),
+                    "numerator" => scene.numerator = as_f64(v).map(|x| x as u8),
+                    "denominator" => scene.denominator = as_f64(v).map(|x| x as u8),
+                    _ => return Noted::Nothing,
+                }
+            }
+        }
+        if *self == before {
+            Noted::Nothing
+        } else {
+            Noted::Changed
+        }
+    }
+
+    /// A scene was triggered at `beat` of `seg`: it starts at the next boundary of the launch
+    /// quantisation, as the device counts a clip's (§3.3).
+    fn trigger(&mut self, j: usize, seg: &Segment, beat: f64) {
+        let len = quantum(self.quantisation, seg.bar_length());
+        let start = if len <= 0.0 { beat } else { seg.bar_origin + (((beat - seg.bar_origin) / len + 1e-9).floor() + 1.0) * len };
+        self.pending = Some((j, start));
+    }
+
+    /// The segments known in advance after `seg`, the transport at `beat` (§6.2): a triggered
+    /// scene's tempo and signature at its start, then the loop's jump.
+    pub fn ahead(&self, seg: &Segment, beat: f64) -> Vec<Segment> {
+        let mut out = Vec::new();
+        if !seg.playing() {
+            return out;
+        }
+        let loop_end = self.loop_start + self.loop_length;
+        let in_loop = self.looping && beat >= self.loop_start - 1e-9 && beat < loop_end - 1e-9;
+        let mut last = *seg;
+        if let Some((j, start)) = self.pending {
+            let scene = self.scenes.get(&j).cloned().unwrap_or_default();
+            let sig = scene.numerator.zip(scene.denominator);
+            if (scene.tempo.is_some() || sig.is_some()) && start > beat && !(in_loop && start >= loop_end) {
+                if let Some(time) = seg.time_of(start) {
+                    let mut s = Segment { time, beat: start, flags: segment_flags::PLAYING, ..*seg };
+                    if let Some(t) = scene.tempo {
+                        s.tempo = t;
+                    }
+                    if let Some((n, d)) = sig {
+                        if (n, d) != (seg.numerator, seg.denominator) {
+                            let k = ((start - seg.bar_origin) / seg.bar_length() - 1e-6).ceil();
+                            s.numerator = n;
+                            s.denominator = d;
+                            s.bar_origin = start - k * s.bar_length();
+                        }
+                    }
+                    out.push(s);
+                    last = s;
+                }
+            }
+        }
+        if in_loop {
+            if let Some(time) = last.time_of(loop_end) {
+                out.push(Segment { time, beat: self.loop_start, flags: segment_flags::PLAYING | segment_flags::JUMP, ..last });
+            }
+        }
+        out
+    }
+}
+
+/// The beats of a launch quantisation, as Live counts them (LiveSession.md §3.7); 0 for none.
+fn quantum(q: i64, bar: f64) -> f64 {
+    match q {
+        1 => 8.0 * bar,
+        2 => 4.0 * bar,
+        3 => 2.0 * bar,
+        4 => bar,
+        5 => 2.0,
+        6 => 4.0 / 3.0,
+        7 => 1.0,
+        8 => 2.0 / 3.0,
+        9 => 0.5,
+        10 => 1.0 / 3.0,
+        11 => 0.25,
+        12 => 1.0 / 6.0,
+        13 => 0.125,
+        _ => 0.0,
     }
 }
 
@@ -409,6 +689,11 @@ struct Source {
     steps: BTreeMap<i64, Step>,
     revision: u64,
     time: TimeLine,
+    watch: Watch,
+    /// What the teller last said of `source/buffer` and `source/output_offset`.
+    told: HashMap<&'static str, Value>,
+    /// The buffer and offset the bridge last put in those nodes.
+    output_shown: Option<(i64, f64)>,
     interest: Option<Option<Vec<String>>>,
     /// When the bridge last asked for the whole tree again: at most once a second.
     asked_again: Option<Instant>,
@@ -632,6 +917,9 @@ impl Bridge {
                 steps: BTreeMap::new(),
                 revision: 0,
                 time: TimeLine::new(),
+                watch: Watch::default(),
+                told: HashMap::new(),
+                output_shown: None,
                 interest: None,
                 asked_again: None,
             });
@@ -742,14 +1030,99 @@ impl Bridge {
         let f = |i: usize| args.get(i).and_then(Arg::float);
         let (Some(playing), Some(beat), Some(tempo), Some(num), Some(den), Some(samples)) = (n(0), f(1), f(2), n(3), n(4), n(5)) else { return Err("not playing, beats, tempo, numerator, denominator, samples".into()) };
         let segments = d.time.pair(t, playing != 0, beat, tempo, num.clamp(1, 255) as u8, den.clamp(1, 255) as u8, samples);
-        if let Some(segments) = segments {
+        if let Some(mut segments) = segments {
+            let first = segments[0];
+            segments.extend(d.watch.ahead(&first, first.beat));
             hub::local_frame(&self.shared, d.peer, Frame::on_feed(d.time_feed, 0, Body::Time(segments)));
+        }
+        if d.time.output() != d.output_shown {
+            let mut out = Vec::new();
+            self.show_output(d, &mut out);
+            self.publish_changes(d, out);
         }
         let mut s = self.summary.lock().unwrap();
         s.time_pairs = d.time.pairs;
         s.late_pairs = d.time.late;
         s.segments = d.time.segments;
+        s.buffer = d.time.buffer;
+        s.sample_rate = d.time.sample_rate;
         Ok(())
+    }
+
+    fn publish_changes(&self, d: &mut Source, out: Vec<Record>) {
+        if !out.is_empty() {
+            d.revision += 1;
+            hub::local_frame(&self.shared, d.peer, Frame::on_feed(d.state_feed, 0, Body::Changes { revision: d.revision, records: out }));
+        }
+    }
+
+    /// The teller's records before they are published: the watch takes what it needs, and
+    /// `source/buffer` and `source/output_offset`, which the script cannot know and the device
+    /// cannot read in Live (LiveSession.md §6.3), get the bridge's measure where the teller says
+    /// nothing. A snapshot starts the watch again.
+    fn look_at(&self, d: &mut Source, out: &mut Vec<Record>, snapshot: bool) {
+        if snapshot {
+            d.watch = Watch::default();
+            d.told.clear();
+            d.output_shown = None;
+        }
+        let mut ahead = false;
+        let mut set_ids = std::collections::HashSet::new();
+        let now = self.shared.now();
+        for r in out.iter() {
+            let Record::Set { id, value } = r else { continue };
+            set_ids.insert(*id);
+            let Some(path) = d.tree.paths.get(id) else { continue };
+            match d.watch.note(path, value) {
+                Noted::Nothing => {}
+                Noted::Changed => ahead = true,
+                Noted::Triggered(j) => {
+                    if let Some(seg) = d.time.current() {
+                        d.watch.trigger(j, &seg, seg.beat_at(now));
+                    }
+                    ahead = true;
+                }
+            }
+            for key in [BUFFER_PATH, OFFSET_PATH] {
+                if path == key {
+                    d.told.insert(key, value.clone());
+                }
+            }
+        }
+        // A node declared now and not set holds nothing.
+        for r in out.iter() {
+            if let Record::Declare { id, .. } = r {
+                if !set_ids.contains(id) {
+                    if let Some(key) = d.tree.paths.get(id).and_then(|p| [BUFFER_PATH, OFFSET_PATH].into_iter().find(|k| p == k)) {
+                        d.told.insert(key, Value::Nothing);
+                    }
+                }
+            }
+        }
+        d.output_shown = None;
+        self.show_output(d, out);
+        if ahead {
+            if let Some(seg) = d.time.current() {
+                let mut segments = vec![seg];
+                segments.extend(d.watch.ahead(&seg, seg.beat_at(now)));
+                hub::local_frame(&self.shared, d.peer, Frame::on_feed(d.time_feed, 0, Body::Time(segments)));
+            }
+        }
+    }
+
+    /// Puts the bridge's measure of the buffer and the offset into the nodes the teller left
+    /// empty.
+    fn show_output(&self, d: &mut Source, out: &mut Vec<Record>) {
+        let Some((buffer, offset)) = d.time.output() else { return };
+        for (key, value) in [(BUFFER_PATH, Value::Int(buffer)), (OFFSET_PATH, Value::Float(offset))] {
+            if d.told.get(key) != Some(&Value::Nothing) {
+                continue;
+            }
+            let Some(id) = d.tree.ids.get(key).copied() else { continue };
+            out.retain(|r| !matches!(r, Record::Set { id: i, .. } if *i == id));
+            out.push(Record::Set { id, value });
+        }
+        d.output_shown = Some((buffer, offset));
     }
 
     fn on_snapshot(&self, d: &mut Source, args: &[Arg]) -> Result<(), String> {
@@ -780,6 +1153,7 @@ impl Bridge {
         }
         d.tree = tree;
         d.generation = b.generation;
+        self.look_at(d, &mut out, true);
         d.revision += 1;
         hub::local_frame(&self.shared, d.peer, Frame::on_feed(d.state_feed, 0, Body::Snapshot { revision: d.revision, records: out }));
         d.next_step = 1;
@@ -868,10 +1242,8 @@ impl Bridge {
         let mut out = Vec::new();
         let result = records(&mut d.tree, args, 0, &mut out);
         // What was read before an error is applied: the tree stays as the teller described it.
-        if !out.is_empty() {
-            d.revision += 1;
-            hub::local_frame(&self.shared, d.peer, Frame::on_feed(d.state_feed, 0, Body::Changes { revision: d.revision, records: out }));
-        }
+        self.look_at(d, &mut out, false);
+        self.publish_changes(d, out);
         let mut s = self.summary.lock().unwrap();
         s.changes += 1;
         s.nodes = d.tree.len();
@@ -957,11 +1329,15 @@ impl Bridge {
         }
         d.interest = Some(now.clone());
         drop(guard);
-        let patterns: Vec<String> = match now {
+        let mut patterns: Vec<String> = match now {
             None => Vec::new(),
             Some(p) if p.is_empty() => vec!["**".to_string()],
             Some(p) => p,
         };
+        // The bridge's own: what it announces in advance (§6.2).
+        if !patterns.iter().any(|p| p == "**") {
+            patterns.extend(AHEAD_PATTERNS.iter().map(|p| p.to_string()));
+        }
         self.send(to, "/link/interest", &patterns.iter().map(|p| Arg::Text(p.clone())).collect::<Vec<_>>());
         self.summary.lock().unwrap().interest = patterns;
     }
@@ -1115,5 +1491,97 @@ mod tests {
         let mut line = TimeLine::new();
         line.pair(0, false, 0.0, 120.0, 4, 4, i32::MAX as i64 - 63).unwrap();
         assert_eq!(line.unwrap(i32::MIN as i64), i32::MAX as i64 + 1);
+    }
+
+    /// Live's bursts: a buffer of `buffer` samples at 48 kHz, each read by polls of the
+    /// scheduler a vector of 64 at a time, all within microseconds of the burst.
+    fn bursts(line: &mut TimeLine, buffer: i64, count: i64) {
+        for k in 0..count {
+            let first = buffer * k;
+            let t = first * 1_000_000 / 48_000 + 40;
+            for v in 0..buffer / 64 {
+                let samples = first + 64 * v;
+                let beat = samples as f64 / 48_000.0 * 2.0;
+                line.pair(t + v * 5, true, beat, 120.0, 4, 4, samples);
+            }
+        }
+    }
+
+    #[test]
+    fn the_buffer_and_the_rate_come_from_the_bursts_of_pairs() {
+        for buffer in [64, 128, 512, 2048] {
+            let mut line = TimeLine::new();
+            bursts(&mut line, buffer, 48_000 * 3 / buffer);
+            assert_eq!(line.buffer, Some(buffer), "buffer {buffer}");
+            assert_eq!(line.sample_rate, Some(48_000));
+            let (b, ms) = line.output().unwrap();
+            assert_eq!(b, buffer);
+            assert!((ms - (buffer as f64 / 48.0 + MIDI_AFTER_BUFFER)).abs() < 0.01, "{ms}");
+        }
+        // Not before enough bursts.
+        let mut line = TimeLine::new();
+        bursts(&mut line, 512, 10);
+        assert_eq!(line.output(), None);
+        // Only the first pair of a burst is a pair: the line is the buffers' starts.
+        let mut line = TimeLine::new();
+        bursts(&mut line, 512, 300);
+        assert_eq!(line.pairs, 300);
+        let seg = line.current().unwrap();
+        // Buffer 100 starts at sample 51,200 (1,066,666 µs, beat 2.1333), arriving 40 µs after.
+        assert!((seg.beat_at(1_066_667 + 40) - 51_200.0 / 24_000.0).abs() < 1e-4, "{seg:?}");
+    }
+
+    #[test]
+    fn bars_are_counted_on_across_a_change_of_signature() {
+        let mut line = TimeLine::new();
+        line.pair(0, true, 0.0, 120.0, 4, 4, 0).unwrap();
+        // 3/4 told at beat 8.02, just after the bar line at 8: bars of 3 from beat 8, bar 2 there.
+        let s = line.pair(4_010_000, true, 8.02, 120.0, 3, 4, 192_480).unwrap()[0];
+        assert_eq!(s.bar_origin, 2.0);
+        assert_eq!(s.bar_of(14.0).0, 4, "the bar of 3 at beat 14 (S7)");
+        // Back to 4/4 at beat 17 (bar 5 of 3 starts at 17).
+        let s = line.pair(8_510_000, true, 17.02, 120.0, 4, 4, 408_480).unwrap()[0];
+        assert_eq!(s.bar_of(17.0), (5, 0.0));
+    }
+
+    fn playing(beat: f64, tempo: f64) -> Segment {
+        Segment { time: 1_000_000, beat, tempo, bar_origin: 0.0, numerator: 4, denominator: 4, flags: segment_flags::PLAYING }
+    }
+
+    #[test]
+    fn a_triggered_scene_with_a_tempo_and_the_loop_are_announced() {
+        let mut w = Watch::default();
+        for (p, v) in [("song/loop", Value::Bool(true)), ("song/loop_start", Value::Float(4.0)), ("song/loop_length", Value::Float(16.0)), ("scenes/1/tempo", Value::Float(100.0)), ("scenes/1/numerator", Value::Int(3)), ("scenes/1/denominator", Value::Int(4))] {
+            // 16 is the default length already: no change.
+            let expect = if p == "song/loop_length" { Noted::Nothing } else { Noted::Changed };
+            assert_eq!(w.note(p, &v), expect, "{p}");
+        }
+        assert_eq!(w.note("scenes/1/name", &Value::Text("x".into())), Noted::Nothing);
+        let seg = playing(5.0, 120.0);
+        // Only the loop's jump: at beat 20, 7.5 s after beat 5, back to 4.
+        let a = w.ahead(&seg, 5.0);
+        assert_eq!(a.len(), 1);
+        assert_eq!((a[0].time, a[0].beat, a[0].flags), (8_500_000, 4.0, segment_flags::PLAYING | segment_flags::JUMP));
+        // Scene 1 triggered at beat 5.5: it starts at the next bar, 8, at 100 in 3/4.
+        assert_eq!(w.note("scenes/1/triggered", &Value::Bool(true)), Noted::Triggered(1));
+        w.trigger(1, &seg, 5.5);
+        let a = w.ahead(&seg, 5.5);
+        assert_eq!(a.len(), 2);
+        assert_eq!((a[0].time, a[0].beat, a[0].tempo, a[0].numerator, a[0].flags), (2_500_000, 8.0, 100.0, 3, segment_flags::PLAYING));
+        assert_eq!(a[0].bar_of(8.0), (2, 0.0), "bars counted on");
+        // The loop's end at 20: 12 beats at 100 after beat 8.
+        assert_eq!((a[1].time, a[1].beat, a[1].tempo), (2_500_000 + 7_200_000, 4.0, 100.0));
+        // The scene no longer triggered (launched or cancelled): only the loop again.
+        assert_eq!(w.note("scenes/1/triggered", &Value::Bool(false)), Noted::Changed);
+        assert_eq!(w.ahead(&seg, 6.0).len(), 1);
+        // Outside the loop, or stopped: nothing.
+        assert!(w.ahead(&playing(24.0, 120.0), 24.0).is_empty());
+        let mut stopped = seg;
+        stopped.flags = 0;
+        assert!(w.ahead(&stopped, 5.0).is_empty());
+        // A scene with no tempo or signature of its own announces nothing.
+        w.note("scenes/0/triggered", &Value::Bool(true));
+        w.trigger(0, &seg, 5.5);
+        assert_eq!(w.ahead(&seg, 5.5).len(), 1);
     }
 }

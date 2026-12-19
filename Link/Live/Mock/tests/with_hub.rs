@@ -171,6 +171,12 @@ fn a_capture_through_the_hub_gives_the_set_the_mock_plays() {
     // Both through the session's own form, so that 0 and 0.0 are the same number.
     let mut expected = serde_json::to_value(Session::parse(text).unwrap()).unwrap();
     expected["source"]["form"] = "mock".into();
+    // No clip plays: the tree holds no notes (LiveSession §3.3).
+    for track in expected["tracks"].as_array_mut().unwrap() {
+        for clip in track["clips"].as_array_mut().unwrap().iter_mut().filter_map(|c| c.as_object_mut()) {
+            clip.remove("notes");
+        }
+    }
     let captured = serde_json::to_value(&captured).unwrap();
     // The small set is stopped at beat 0; its values pass through the protocol unchanged.
     assert_eq!(captured, expected, "the capture of the small set");

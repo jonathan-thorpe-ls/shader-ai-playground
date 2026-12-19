@@ -301,6 +301,10 @@ impl Mock {
                 self.add(sn, "triggered", Value::Bool(fired));
                 let start = clip.as_ref().and_then(|c| c.start_beat).filter(|_| fired);
                 self.add(sn, "start_beat", start.map_or(Value::Nothing, Value::Float));
+                if track.kind == "midi" && clip.is_some() {
+                    let active = fired || self.playing_slot[ti] == j as i64;
+                    self.add(sn, "notes", self.notes_value(ti, j, active));
+                }
             }
             self.add_devices(tn, Mixer::Track(ti), &track.devices);
         }
@@ -645,12 +649,14 @@ impl Mock {
         out
     }
 
-    /// Sets the cursors for playing from a beat; what is pending happens at the first beat.
+    /// Sets the cursors for playing from a beat. What is pending for a beat already passed happens
+    /// at the first beat; what is pending for a later beat (a launch of a session file that was
+    /// playing, with its `start_beat`) keeps its beat.
     fn reset_cursors(&mut self, beat: f64, records: &mut Vec<Record>) {
         self.next_section = self.sections.iter().position(|s| s.beat > beat + EPS).unwrap_or(self.sections.len());
         self.script_cursor = self.script.iter().position(|(b, _)| *b >= beat - EPS).unwrap_or(self.script.len());
         for p in &mut self.pending {
-            p.0 = beat;
+            p.0 = p.0.max(beat);
         }
         self.ramps.retain(|r| r.end > beat + EPS && r.start <= beat + EPS);
         self.section_state(self.section_at(beat), records);
@@ -822,6 +828,25 @@ impl Mock {
         self.pending.retain(|(_, p)| !matches!(p, Pending::Launch(t, _) | Pending::Stop(t) if *t == track));
     }
 
+    /// The value of a MIDI clip's `notes`: its notes while it plays or is triggered, else nothing.
+    fn notes_value(&self, track: usize, slot: usize, active: bool) -> Value {
+        match self.session.tracks[track].clips.get(slot).cloned().flatten() {
+            Some(c) if active => Value::Floats(c.notes_value()),
+            _ => Value::Nothing,
+        }
+    }
+
+    /// A slot's `notes` after its playing or triggered state changed (a slot with no such node
+    /// is left alone).
+    fn notes_for(&mut self, track: usize, slot: i64, records: &mut Vec<Record>) {
+        if slot < 0 {
+            return;
+        }
+        let active = self.playing_slot[track] == slot || self.fired_slot[track] == slot;
+        let value = self.notes_value(track, slot as usize, active);
+        self.put(&format!("tracks/{track}/clips/{slot}/notes"), value, records);
+    }
+
     fn set_fired(&mut self, track: usize, fired: i64, start: Option<f64>, records: &mut Vec<Record>) {
         let old = self.fired_slot[track];
         if old >= 0 && old != fired {
@@ -834,6 +859,8 @@ impl Mock {
             self.put(&format!("tracks/{track}/clips/{fired}/triggered"), Value::Bool(true), records);
             self.put(&format!("tracks/{track}/clips/{fired}/start_beat"), start.map_or(Value::Nothing, Value::Float), records);
         }
+        self.notes_for(track, old, records);
+        self.notes_for(track, fired, records);
     }
 
     /// Triggers a launch, at a beat.
@@ -859,6 +886,8 @@ impl Mock {
         self.set_fired(track, -1, None, records);
         self.put(&format!("tracks/{track}/clips/{slot}/playing"), Value::Bool(true), records);
         self.put(&format!("tracks/{track}/playing_slot"), Value::Int(slot as i64), records);
+        self.notes_for(track, old, records);
+        self.notes_for(track, slot as i64, records);
     }
 
     fn stop_track_now(&mut self, track: usize, records: &mut Vec<Record>) {
@@ -869,6 +898,7 @@ impl Mock {
         self.playing_slot[track] = -1;
         self.set_fired(track, -1, None, records);
         self.put(&format!("tracks/{track}/playing_slot"), Value::Int(-1), records);
+        self.notes_for(track, old, records);
     }
 
     /// A scene's own launch at its boundary: no longer triggered, and its tempo and signature,

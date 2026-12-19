@@ -1,4 +1,4 @@
-// The Link device's code (Link/Specs/LiveSession.md; Docs/Link/Phase2-AbletonLive.md §5.6): the
+// The Link device's code (Link/Specs/LiveSession.md; Docs/Link/Done/Phase2-AbletonLive.md §5.6): the
 // Live API in Max's js object. It says hello to the hub's Live bridge, walks the set in slices
 // and sends it as records, observes what clients asked for and sends its changes, and carries
 // out commands. Musical time does not pass here: the patcher sends it from plugsync~.
@@ -19,6 +19,10 @@ var PORT = 47402;
 // A slice of the snapshot is sent when it reaches this many bytes, estimated. Max's udpsend
 // cut messages of about 5 KB in Live 11.3.22 (M8, 2026-12-19): a slice stays well below.
 var SLICE_BYTES = 3000;
+// A clip's notes: at most this many, the first by start, so that the record (about 21 bytes
+// a note) passes through udpsend in one message. The script, not bound by Max, gives 256
+// (LiveSession.md §3.3).
+var MAX_NOTES = 128;
 // The walk runs this long, then lets Live run (Design §18.7).
 var SLICE_MS = 5;
 var SILENT_MS = 2000;
@@ -330,8 +334,11 @@ function emit(path, tag, value) {
     if (sink === null || !(tag == "x" ? wantedBelow(path) : wanted(path))) return;
     // Texts after a guard (§7.3): Max reads "1" as a number and drops an empty text.
     if (tag == "s" || tag == "v") value = ":" + value;
+    var size = recordBytes(path, value);
+    // A large record (a clip's notes) goes in the next slice rather than past the limit.
+    if (sink === walk && walk.records.length && walk.bytes + size > SLICE_BYTES) flushSlice(false);
     sink.records.push(path, tag, value);
-    sink.bytes += recordBytes(path, value);
+    sink.bytes += size;
     if (sink === walk && walk.bytes > SLICE_BYTES) flushSlice(false);
 }
 
@@ -363,8 +370,14 @@ function sendStep(records) {
     var cur = [];
     var bytes = 0;
     for (var i = 0; i < records.length; i += 3) {
+        var size = recordBytes(records[i], records[i + 2]);
+        if (cur.length && bytes + size > SLICE_BYTES) {
+            slices.push(cur);
+            cur = [];
+            bytes = 0;
+        }
         cur.push(records[i], records[i + 1], records[i + 2]);
-        bytes += recordBytes(records[i], records[i + 2]);
+        bytes += size;
         if (bytes > SLICE_BYTES) {
             slices.push(cur);
             cur = [];
@@ -771,7 +784,7 @@ function walkTrack(kind, i) {
         emit(path + "/fired_slot", "i", fired);
         emit(path + "/clips", "n", 0);
         var nc = count(t, "clip_slots");
-        var slots = { path: path, lom: t, n: nc, playing: playing, fired: fired };
+        var slots = { path: path, lom: t, n: nc, playing: playing, fired: fired, midi: !!get(t, "has_midi_input"), notesOn: {} };
         if (wantedBelow(path + "/clips") || wanted(path + "/playing_slot") || wanted(path + "/fired_slot")) watchSlots(slots);
         for (var j = 0; j < nc; j++) units.push(slotUnit(slots, j));
     }
@@ -803,17 +816,88 @@ function walkSlot(slots, j) {
     emit(path + "/playing", "b", slots.playing == j ? 1 : 0);
     emit(path + "/triggered", "b", slots.fired == j ? 1 : 0);
     emitStart(path, c, slots.fired == j);
+    if (has) watchNotes(slots, j);
+    owner = path;
     if (wantedBelow(path)) {
         observe(c, "has_clip", function (v) {
             var has = one(v) ? 1 : 0;
             soon(function () {
                 emitActions(path, has ? ["launch"] : []);
                 emit(path + "/has_clip", "b", has);
-                if (has) emitClip(path, c);
-                else for (var k = 0; k < CLIP.length; k++) emit(path + "/" + CLIP[k][0], "x", 0);
+                // The notes' observer of the clip that was there is freed with it.
+                release(path + "/clip");
+                if (has) {
+                    emitClip(path, c);
+                    watchNotes(slots, j);
+                } else {
+                    for (var k = 0; k < CLIP.length; k++) emit(path + "/" + CLIP[k][0], "x", 0);
+                    emit(path + "/notes", "x", 0);
+                    delete slots.notesOn[j];
+                }
             });
         });
     }
+}
+
+// A MIDI clip's notes, while it plays or is triggered (LiveSession.md §3.3, M13): five numbers
+// a note, pitch, start and duration in beats of the clip, velocity, muted; sorted by start then
+// pitch. Published with the part `notes`.
+function readNotes(cl) {
+    var r = one(at(cl).call("get_notes_extended", 0, 128, -16384, 32768));
+    var notes = (typeof r == "string" ? JSON.parse(r) : r).notes || [];
+    notes.sort(function (a, b) {
+        return a.start_time - b.start_time || a.pitch - b.pitch;
+    });
+    var out = [];
+    for (var k = 0; k < notes.length && k < MAX_NOTES; k++) {
+        var n = notes[k];
+        out.push(n.pitch, num(n.start_time), num(n.duration), num(n.velocity), n.mute ? 1 : 0);
+    }
+    return out.join(" ");
+}
+
+function num(x) {
+    return Number(Number(x).toPrecision(7));
+}
+
+function notesActive(slots, j) {
+    return slots.playing == j || slots.fired == j;
+}
+
+// The notes when the slot starts or stops being active, or when they changed.
+function emitNotes(slots, j, changed) {
+    var path = slots.path + "/clips/" + j + "/notes";
+    if (!slots.midi || !partHas("notes") || !wanted(path)) return;
+    var c = slots.lom + " clip_slots " + j;
+    if (!get(c, "has_clip")) return;
+    var active = notesActive(slots, j);
+    if (active && (changed || !slots.notesOn[j])) {
+        slots.notesOn[j] = true;
+        emit(path, "v", readNotes(c + " clip"));
+    } else if (!active && (changed || slots.notesOn[j])) {
+        delete slots.notesOn[j];
+        emit(path, "n", 0);
+    }
+}
+
+function watchNotes(slots, j) {
+    var path = slots.path + "/clips/" + j;
+    if (!slots.midi || !partHas("notes") || !wanted(path + "/notes")) return;
+    delete slots.notesOn[j];
+    emitNotes(slots, j, true);
+    var saved = owner;
+    owner = path + "/clip";
+    observe(slots.lom + " clip_slots " + j + " clip", "notes", function () {
+        soon(function () {
+            if (notesActive(slots, j)) emitNotes(slots, j, true);
+        });
+    });
+    owner = saved;
+}
+
+function notesMoved(slots, old, now) {
+    if (old >= 0 && old < slots.n) emitNotes(slots, old, false);
+    if (now != old && now >= 0 && now < slots.n) emitNotes(slots, now, false);
 }
 
 var CLIP = [
@@ -872,6 +956,7 @@ function watchSlots(slots) {
         emit(slots.path + "/playing_slot", "i", p < 0 ? -1 : p);
         if (old >= 0 && old < slots.n) emit(slots.path + "/clips/" + old + "/playing", "b", 0);
         if (p >= 0 && p < slots.n) emit(slots.path + "/clips/" + p + "/playing", "b", 1);
+        notesMoved(slots, old, p);
     });
     observe(slots.lom, "fired_slot_index", function (v) {
         var f = one(v);
@@ -887,6 +972,7 @@ function watchSlots(slots) {
             emit(slots.path + "/clips/" + f + "/triggered", "b", 1);
             emit(slots.path + "/clips/" + f + "/start_beat", "f", startBeat(c));
         }
+        notesMoved(slots, old, f);
     });
 }
 

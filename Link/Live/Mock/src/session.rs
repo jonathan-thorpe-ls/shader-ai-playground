@@ -137,6 +137,22 @@ pub struct Clip {
     /// plus one (LOM `launch_quantization`).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub launch_quantization: i64,
+    /// A MIDI clip's notes: pitch, start and duration in beats of the clip, velocity, muted
+    /// (0 or 1), in any order (LiveSession §3.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<[f64; 5]>,
+}
+
+/// The most notes a clip's `notes` holds (LiveSession §3.3).
+pub const MAX_NOTES: usize = 256;
+
+impl Clip {
+    /// The value of its `notes` node: sorted by start then pitch, at most [`MAX_NOTES`].
+    pub fn notes_value(&self) -> Vec<f32> {
+        let mut notes = self.notes.clone();
+        notes.sort_by(|a, b| a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0])));
+        notes.iter().take(MAX_NOTES).flat_map(|n| n.iter().map(|x| *x as f32)).collect()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -357,6 +373,7 @@ impl DemoSession {
                             loop_end: Some(c.bars as f64 * bar),
                             start_beat: None,
                             launch_quantization: 0,
+                            notes: Vec::new(),
                         })
                     })
                     .collect(),

@@ -11,7 +11,8 @@
       "mute": false, "solo": false, "arm": false, "volume": 0.85, "pan": 0.0, "sends": [0.0],
       "playing_slot": -1, "fired_slot": -1,
       "clips": [
-        { "name": "Line", "colour": [255, 148, 166], "length": 4.0, "looping": true, "loop_start": 0.0, "loop_end": 4.0 },
+        { "name": "Line", "colour": [255, 148, 166], "length": 4.0, "looping": true, "loop_start": 0.0, "loop_end": 4.0,
+          "notes": [[45, 0.0, 1.0, 100, 0], [48, 1.0, 0.5, 90, 0], [52, 2.0, 1.0, 100, 1]] },
         null
       ],
       "devices": [

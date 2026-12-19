@@ -67,7 +67,7 @@ class Obj(object):
 
     def _check(self, prop):
         # Live has no listener on a clip's length, a device's class or a parameter's range.
-        if prop not in self._values or prop in ("length", "class_name", "min", "max", "is_quantized", "group_track", "is_foldable", "has_midi_input", "can_be_armed", "launch_quantization", "mixer_device", "clip"):
+        if prop not in self._values or prop in ("length", "class_name", "min", "max", "is_quantized", "group_track", "is_foldable", "has_midi_input", "can_be_armed", "launch_quantization", "mixer_device", "clip", "is_midi_clip"):
             raise AttributeError("add_%s_listener" % prop)
 
     def __setattr__(self, name, value):
@@ -78,6 +78,19 @@ class Obj(object):
         self._values[prop] = value
         for f in list(self._listeners.get(prop, [])):
             f()
+
+
+class Note(object):
+    def __init__(self, n):
+        self.pitch, self.start_time, self.duration, self.velocity, self.mute = int(n[0]), float(n[1]), float(n[2]), float(n[3]), bool(n[4])
+
+
+class Clip(Obj):
+    """A clip; a MIDI clip has notes, which Live 11 gives through get_notes_extended."""
+
+    def get_notes_extended(self, from_pitch, pitch_span, from_time, time_span):
+        self._live.calls.append((self, "get_notes_extended"))
+        return tuple(Note(n) for n in self._values["notes"] if from_pitch <= n[0] < from_pitch + pitch_span and from_time <= n[1] < from_time + time_span)
 
 
 class Parameter(Obj):
@@ -119,11 +132,11 @@ class FakeLive(Live):
             for d in items or []
         )
 
-    def clip(self, c):
-        return Obj(self, name=c["name"], color=rgb(c["colour"]), length=c["length"], looping=c["looping"], loop_start=c["loop_start"], loop_end=c["loop_end"], launch_quantization=c.get("launch_quantization", 0))
+    def clip(self, c, midi=True):
+        return Clip(self, name=c["name"], color=rgb(c["colour"]), length=c["length"], looping=c["looping"], loop_start=c["loop_start"], loop_end=c["loop_end"], launch_quantization=c.get("launch_quantization", 0), is_midi_clip=midi, notes=[tuple(n) for n in c.get("notes", [])])
 
-    def slot(self, c):
-        return Obj(self, calls=("fire",), has_clip=c is not None, clip=self.clip(c) if c else None)
+    def slot(self, c, midi=True):
+        return Obj(self, calls=("fire",), has_clip=c is not None, clip=self.clip(c, midi) if c else None)
 
     def track(self, t, group=None):
         return Obj(
@@ -141,7 +154,7 @@ class FakeLive(Live):
             can_be_armed=t.get("arm") is not None,
             playing_slot_index=t.get("playing_slot", -1),
             fired_slot_index=t.get("fired_slot", -1),
-            clip_slots=tuple(self.slot(c) for c in t.get("clips", [])),
+            clip_slots=tuple(self.slot(c, t.get("type", "midi") == "midi") for c in t.get("clips", [])),
             devices=self.devices(t.get("devices")),
             mixer_device=self.mixer(t),
         )

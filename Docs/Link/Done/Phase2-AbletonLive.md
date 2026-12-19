@@ -21,7 +21,12 @@ built and measured the same night. Its test was not met on the
 64 × 32 set, for a reason in the Live API itself (§9.13). The owner
 answered with a Remote Script beside the device. It was built the next
 morning, and with it M9's test is met (§9.15). M10 (commands) passed at
-64 and 512 samples (§9.14). M11 is next.
+64 and 512 samples (§9.14). M11 (the mock on LiveSession and the
+capture) was done the same day (§9.16), and M12 (time from Live) at
+512 samples (§9.17), M13 (a clip's notes) the same day (§9.18), and
+M14 (the four scenes) the same day (§9.19). M15 (the measurements with Live, at 512
+and 64 samples) the same day (§9.20, §9.21). **Finished on 2026-12-19**
+with M16 (§9.22): the summary is §9.0.
 Discovery's network check in M1 remains the owner's. The defaults
 of §2.2 are not confirmed. The milestones are outlined, as those of
 Phase 1 were: M0 details them, and M5 rewrites everything after it for
@@ -30,17 +35,17 @@ the source that was chosen.
 This document is written for the agent, or agents, who will do the
 work. Read these first:
 
-- [Overview.md](Overview.md) and [Design.md](Design.md): what exists.
+- [Overview.md](../Overview.md) and [Design.md](../Design.md): what exists.
   Design §8 to §10 (musical time, state and commands, the mock) are
   what this phase meets with Live.
-- [The protocol specification](../../Link/Specs/Protocol.md),
+- [The protocol specification](../../../Link/Specs/Protocol.md),
   version 0.1.
-- [Done/Phase1-HubAndUnityClient.md](Done/Phase1-HubAndUnityClient.md):
+- [Done/Phase1-HubAndUnityClient.md](Phase1-HubAndUnityClient.md):
   the plan and log of Phase 1, with its last hand-over note in §9.17.
-- [Done/Ideas.md](Done/Ideas.md): the owner's brief. Its chapter on the
+- [Done/Ideas.md](Ideas.md): the owner's brief. Its chapter on the
   Max for Live patches is what this phase builds, sound analysis apart.
-- The root [AGENTS.md](../../AGENTS.md) and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md): the rules of the
+- The root [AGENTS.md](../../../AGENTS.md) and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md): the rules of the
   repository and of the Unity project, and how tests are run.
 - §4.2 below: what was checked on the Mac about Live and Max while
   this plan was written.
@@ -84,14 +89,14 @@ source", and M5 rewrites them for what was chosen.
 1. On the Mac, the workspace builds, its tests pass, the hub's
    application runs, Live lists the hub as a MIDI port with no driver
    installed, the Unity tests of the section pass in Unity 6000.7.0f1,
-   and the delays of [Design](Design.md) §7.1 are measured again on
+   and the delays of [Design](../Design.md) §7.1 are measured again on
    this machine (M1).
 2. An agent can change a source and see the effect in Live without the
    owner's hands, or the acts that need the owner are listed and few
    (M2).
 3. Every candidate of §5.3 has been built as a prototype, or set aside
    with the evidence, and measured by the same bench; the comparison
-   is in [Design](Design.md) with its numbers, and the choice is made
+   is in [Design](../Design.md) with its numbers, and the choice is made
    and recorded with its reasons (M3 to M5).
 4. A source in a Live set publishes the session as `live/state`, as
    the specification says, with the part to publish chosen by the
@@ -117,7 +122,7 @@ Not in phase 2, and not to be started: sound analysis (Phase 3),
 though each candidate is judged on whether it can serve it; an
 immersive view of the session (Phase 4); MIDI 2.0, OSC as a feature of
 the hub, and a UDP lane (Phase 5); a device that carries a track's
-MIDI to and from the hub (a candidate, [Backlog](Backlog.md) §5);
+MIDI to and from the hub (a candidate, [Backlog](../Backlog.md) §5);
 Ableton Link; anything that needs Live 12 or Max 9; a source packaged
 to be given to others; a bridge to Control Signals; clients for other
 engines; any change to a package of another section.
@@ -127,7 +132,7 @@ engines; any change to a package of another section.
 ### 2.1 Taken by the owner
 
 Those of 2026-12-17 that bind this phase
-([Design](Design.md) §15.1 has all of them):
+([Design](../Design.md) §15.1 has all of them):
 
 | Question | Decision |
 | --- | --- |
@@ -159,7 +164,7 @@ Said later the same day, after reading the first version of this plan:
 | Compiled Max externals | **Worth investigating**, in C, if they might give better performance and offer the right access to Live |
 | Build tools | **CMake and uv installed**, at the owner's request (§4.1) |
 
-Said on 2026-12-19, at M5, after the comparison ([Design](Design.md)
+Said on 2026-12-19, at M5, after the comparison ([Design](../Design.md)
 §19):
 
 | Question | Decision |
@@ -167,11 +172,11 @@ Said on 2026-12-19, at M5, after the comparison ([Design](Design.md)
 | The form of the source | **One Max for Live device, as recommended**: the Live API in `js` with Max's own `udpsend` and `udpreceive` (candidate A2), and `plugsync~` polled on the scheduler for time (B2). No compiled external, no Node. A companion Remote Script is left for later |
 
 Said on 2026-12-19, after M9 found that a device cannot observe a large
-set ([Design](Design.md) §20.4):
+set ([Design](../Design.md) §20.4):
 
 | Question | Decision |
 | --- | --- |
-| How a large set's tree is observed | **"Implement both remote script and device"**: a Remote Script tells the tree, and the device keeps commands and time ([Design](Design.md) §21; §5.6) |
+| How a large set's tree is observed | **"Implement both remote script and device"**: a Remote Script tells the tree, and the device keeps commands and time ([Design](../Design.md) §21; §5.6) |
 | The buffer for M10 | **Set to 512 samples** by the owner |
 
 The brief speaks of Max for Live patches. After these answers the form
@@ -221,7 +226,7 @@ the choice is put to the owner with them (D5).
    `~/Documents/Max 8/Packages`).
 2. **No package of another section is changed**, the MIDI section's
    included. What is missing there is written in
-   [Backlog](Backlog.md) §8.
+   [Backlog](../Backlog.md) §8.
 3. **The client's one dependency holds and is tested**:
    `com.sonosthesia.link` refers to `com.sonosthesia.midi` only.
 4. **One Editor.** The owner's Editor was open on `Unity/` when this
@@ -249,7 +254,7 @@ the choice is put to the owner with them (D5).
    `Link/Specs/Protocol.md`, a change to the tree in
    `Link/Specs/LiveSession.md`, then in the fixtures, then in every
    implementation, in one change. The reasons go in
-   [Design](Design.md). Prototypes are outside this rule (D7).
+   [Design](../Design.md). Prototypes are outside this rule (D7).
 9. **Every delay is recorded with how it was measured**: the build,
    the connection, the number of samples, the median, the 99th
    percentile and the worst; and for anything that passes through
@@ -273,7 +278,7 @@ the choice is put to the owner with them (D5).
     queue.
 13. **The source must not cost Live its audio or its interface.** What
     it observes is measured (S8), a budget is written in
-    [Design](Design.md), and the source stays within it.
+    [Design](../Design.md), and the source stays within it.
 14. **Facts marked [memory] or [search]** are not checked. M0 and the
     spikes check each and correct the page.
 15. **Git.** Work on `dev`. Commit or push only when asked. What Live
@@ -370,7 +375,7 @@ What this gives, before any spike:
 
 ## 5. Design fixed for this phase
 
-[Design](Design.md) and [the protocol](../../Link/Specs/Protocol.md)
+[Design](../Design.md) and [the protocol](../../../Link/Specs/Protocol.md)
 are the description of what exists. This chapter adds what the phase
 fixes beyond them, and it fixes little: §5.2 to §5.5 are questions,
 and §5.6 to §5.12 are written for a source whose form M5 decides. M0
@@ -386,7 +391,7 @@ fills the outline; the log says when a spike changes it.
   feeds are `midi/in/<name>` and `midi/out/<name>` like any port's.
   Live then sends to the hub and receives from it with no loopback
   driver, which also gives scene 7 its loop delay. On Windows the hub
-  is unchanged ([Design](Design.md) §3.4).
+  is unchanged ([Design](../Design.md) §3.4).
 - Discovery: the hub announces itself, and the Unity browser finds it,
   on macOS, where the system's own responder holds the multicast DNS
   port as on Windows. `M7_TheBrowserFindsTheRealHub` is run once the
@@ -397,14 +402,14 @@ fills the outline; the log says when a spike changes it.
   systems. What the Mac changes for every section is written in
   `Unity/AGENTS.md` in a short paragraph of its own; this phase does
   not rewrite that guide.
-- The measurements of [Design](Design.md) §7.1 are taken again on this
+- The measurements of [Design](../Design.md) §7.1 are taken again on this
   machine. The numbers of record so far are from another machine and
   another system, so they cannot be compared with what Live adds.
 
 ### 5.2 Working with Live as an agent (M2)
 
 The first question of the phase (§2.1). Four spikes, each with its
-result written in [Design](Design.md) and in the log. Live is the
+result written in [Design](../Design.md) and in the log. Live is the
 agent's to open and close, which makes most of them plain to try.
 
 | # | Question | If the answer is no |
@@ -481,7 +486,7 @@ matters; the test set and the largest set of S8.
 
 **The floor**: the same measures against the mock through the hub
 (0.13 ms and 0.15 ms for a command on the Windows machine,
-[Design](Design.md) §7.1), taken again at M1.
+[Design](../Design.md) §7.1), taken again at M1.
 
 ### 5.5 Time, lookahead and cost (M4), and the choice (M5)
 
@@ -490,12 +495,12 @@ On the candidates still standing after M3:
 | # | Question | If the answer is no |
 | --- | --- | --- |
 | S6 | **Musical time.** Where is a pair of a time and a beat best taken: the patcher's transport objects on the scheduler thread with `cpuclock`; an external on the audio thread; the Live API's song time; a script's listener? Step 5 of the bench for each. Then end to end with the best: a clip with a note on every beat plays into the hub's virtual port (D4), and the beat computed from the pairs at each note's time is compared with the note's beat, as M10 of Phase 1 did for MIDI clock (0.51 ms at worst). Which "now" does Live report: what it computes, or what is heard after the output delay? | The best is used and its error recorded. A fixed offset that the user sets, if the output delay cannot be read |
-| S7 | **What Live knows in advance, and says.** From the reference on the machine and by trying, in the Live Object Model and in the Python interface: a clip or scene that is triggered and waits for its quantisation; a scene with a tempo or a time signature of its own; the loop of the Arrangement; a jump to a locator; tempo automation and signature changes in the Arrangement, which the Live Object Model does not seem to give and the Python interface may. And the musical data of D17: locators, root and scale, the notes of a playing clip. For each: which form can observe it, and how long before it happens is it known | What cannot be known is listed in [Design](Design.md) as such, so that it is not looked for again |
-| S8 | **The cost of observing.** Sets of 8 tracks by 8 scenes, 32 by 16 and 64 by 32, with devices: how long the first walk takes, how many observers it makes, and what Live's processing load and its interface do while 10, 100 and 1000 values change a second. What a track added in the middle costs with index names (D14). Whether meters can be published at all (the reference warns of their cost) | A budget in [Design](Design.md); less observed by default; D14 or D15 changed; the interest of clients sent to the source (a protocol change) |
+| S7 | **What Live knows in advance, and says.** From the reference on the machine and by trying, in the Live Object Model and in the Python interface: a clip or scene that is triggered and waits for its quantisation; a scene with a tempo or a time signature of its own; the loop of the Arrangement; a jump to a locator; tempo automation and signature changes in the Arrangement, which the Live Object Model does not seem to give and the Python interface may. And the musical data of D17: locators, root and scale, the notes of a playing clip. For each: which form can observe it, and how long before it happens is it known | What cannot be known is listed in [Design](../Design.md) as such, so that it is not looked for again |
+| S8 | **The cost of observing.** Sets of 8 tracks by 8 scenes, 32 by 16 and 64 by 32, with devices: how long the first walk takes, how many observers it makes, and what Live's processing load and its interface do while 10, 100 and 1000 values change a second. What a track added in the middle costs with index names (D14). Whether meters can be published at all (the reference warns of their cost) | A budget in [Design](../Design.md); less observed by default; D14 or D15 changed; the interest of clients sent to the source (a protocol change) |
 | S9 | **The ways of controllers.** What a control surface script does that the Live Object Model in Max cannot (§4.2 names three), read from AbletonOSC, ableton-mcp and what is public about Live's own scripts; and what the model's `control_surfaces` lets a device take from a controller. The result is a list for Phase 4, and a line in the comparison | Nothing: it is a list |
 | S10 | **Undo and the saved state.** Does a command add a step to Live's undo history, or mark the set as changed: a launch, a mute, a parameter, the tempo? Is it the same from a device and from a script? A performer who launches clips from a scene should not find a hundred undo steps | Recorded in the specification of each action, so that a client knows |
 
-**The comparison** (M5) is a chapter of [Design](Design.md): one row a
+**The comparison** (M5) is a chapter of [Design](../Design.md): one row a
 candidate, with its numbers from the bench and these columns.
 
 | Column | Asks |
@@ -560,7 +565,7 @@ Rewritten at M5 for the owner's choice (§2.1, D24, D25). Two parts:
   the bridge does not answer; the bridge treats a device silent for
   2 s as gone and marks the feeds so. It shows little, as before.
 - **The Remote Script** (added after M9, at the owner's choice;
-  [Design](Design.md) §21, `LiveSession.md` §7.7):
+  [Design](../Design.md) §21, `LiveSession.md` §7.7):
   `Link/Live/Script/SonosthesiaLink`. It tells the tree when it is
   there, at a small part of the device's cost. The device keeps
   commands and time, and tells the tree only when it is alone. The
@@ -569,7 +574,7 @@ Rewritten at M5 for the owner's choice (§2.1, D24, D25). Two parts:
 ### 5.7 The session's tree (M6, M9)
 
 The tree of `live/state` is specified in `Link/Specs/LiveSession.md`
-(D13), written at M6 from the mock's tree ([Design](Design.md) §10)
+(D13), written at M6 from the mock's tree ([Design](../Design.md) §10)
 corrected by S7 and S8. With it, in the same document, **the device's
 messages** (D24): hello, a snapshot of a part in slices, a change, an
 answer to a command, a time pair; and from the bridge: a command, the
@@ -614,7 +619,7 @@ Then:
 - a jump to a locator.
 
 The bridge passes each command to the device, and the device answers
-it with the reasons of [the protocol](../../Link/Specs/Protocol.md)
+it with the reasons of [the protocol](../../../Link/Specs/Protocol.md)
 §12. The effect is told by the state, never assumed.
 
 - A launch waits for Live's quantisation, and the tree says so
@@ -638,7 +643,7 @@ it with the reasons of [the protocol](../../Link/Specs/Protocol.md)
   - Late packets are recognised because they lie above the line of
     the earlier ones, and are dropped.
 - **`live/time`** carries segments, as the mock's does
-  ([the protocol](../../Link/Specs/Protocol.md) §10). A segment is
+  ([the protocol](../../../Link/Specs/Protocol.md) §10). A segment is
   sent when the transport starts, stops or jumps (a break in the
   beat), and when the tempo or the signature changes. A correction is
   sent when the position drifts from the last segment by more than a
@@ -721,7 +726,7 @@ for the source the owner chose: the device alone (§2.1, §5.6).
 | M2 | B | Working with Live as an agent: spikes S1 to S4 (§5.2). AbletonOSC and ableton-mcp installed. The test set. The bench, proved on AbletonOSC and on ableton-mcp's script, which gives candidates D1 and D2 their numbers. **Hand-over note**: how an agent works with Live |
 | M3 | B | The candidates A, A2, B and C as prototypes (§5.3), each measured by the bench under every condition (§5.4). Any mix that the first numbers suggest |
 | M4 | B | Spikes S6 to S10 on the candidates still standing (§5.5) |
-| M5 | B | The comparison in [Design](Design.md), with a recommendation. **Hand-over note. The work stops for the owner's choice.** Then this plan rewritten from §5.6 on, and M6 to M16 detailed |
+| M5 | B | The comparison in [Design](../Design.md), with a recommendation. **Hand-over note. The work stops for the owner's choice.** Then this plan rewritten from §5.6 on, and M6 to M16 detailed |
 | M6 | C | **The specification.** `Link/Specs/LiveSession.md`: the tree of §5.7, the actions of §5.8, the time of §5.9, and the device's messages (D24) with their OSC types. Session fixtures in `Link/Specs/Fixtures/session`: at least the test set (8 × 8), an empty set, and a set with groups, returns and a scene tempo. The protocol stays 0.1 unless the tree needs new bytes (D16). **Passes when** the fixtures parse in a Rust test and the mock's present tree is listed against them, difference by difference |
 | M7 | C | **The bridge and the device, with no Live.** `live.rs` in `link-hub-core`: hello, snapshot in slices, changes, commands and answers, interest, silence, a second source refused; its tests against a fake device. `Link/Live/Session`: `make_device.py`, `link.js` and their Node tests against a fake Live API on the fixtures. **Passes when** both suites give each fixture's tree, the hub's other tests still pass, and the workspace still checks for Windows |
 | M8 | C | **The device in Live.** `Link.amxd` loaded on the master track of the test set (D25, checked here). The song's own values published; scene 5 of Phase 1 shows them from Live. The first delays on record: a change in Live (driven by LinkSpike) to a client, and a command to its change told, through the hub. **Hand-over note** |
@@ -730,13 +735,13 @@ for the source the owner chose: the device alone (§2.1, §5.6).
 | M11 | D | **The mock and the capture** (§5.10): the mock on `LiveSession.md` and the fixtures, its behaviour corrected; the capture tool. Scenes 5 and 6 of Phase 1 on the corrected tree, their tests run. **Hand-over note** |
 | M12 | E | **`live/time` from Live** (§5.9): pairs from `plugsync~`, the earliest-arrival filter, segments, corrections, the offset to Live's output, lookahead for triggered clips and scenes and the Arrangement's loop. **Passes when** notes played into the hub's port fall within 0.5 ms of the beat that `live/time` gives at their time, once the offset is applied, at 64 and 512 samples (Phase 1's MIDI clock had 0.51 ms at worst) |
 | M13 | E | **The musical data** (§5.9): locators, root and scale, the notes of playing clips, their form settled; what cannot be known in advance listed in the specification |
-| M14 | F | The builder, the four scenes, their tests, [Demos](Demos.md). The seven scenes of Phase 1 checked |
-| M15 | F | The measurements of rule 9 with Live, at 64 and 512 samples: every delay of [Design](Design.md) §7, the loop through a track of Live, the time error, the device's cost to Live at the three sizes of S8, allocation in Unity with a real session |
+| M14 | F | The builder, the four scenes, their tests, [Demos](../Demos.md). The seven scenes of Phase 1 checked |
+| M15 | F | The measurements of rule 9 with Live, at 64 and 512 samples: every delay of [Design](../Design.md) §7, the loop through a track of Live, the time error, the device's cost to Live at the three sizes of S8, allocation in Unity with a real session |
 | M16 | F | The close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents brought up to date, the two `AGENTS.md` files given what changed. The spikes stay in `Link/Live/Spikes` (D8) |
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 The checks of Phase 1 still open there are not repeated; several are
 easier on the Mac (a loopback port is no longer needed once D4 is
 built).
@@ -764,7 +769,7 @@ built).
   early, with the evidence (rule 10), and a question that a spike
   raises is tried then, not saved for later.
 - **Try, measure, write down.** A result that closes a path is worth
-  as much as one that opens it, and goes in [Design](Design.md) the
+  as much as one that opens it, and goes in [Design](../Design.md) the
   same day (rule 16). No candidate is argued for without its numbers.
 - A hand-over note is written in §9 at M2, M5, M8 and M11 and at the
   close: what exists, how to run it, what was measured, what differs
@@ -779,12 +784,78 @@ built).
 
 ## 9. Implementation log
 
+### 9.0 Summary
+
+Built on 2026-12-18 and 2026-12-19 (M0 to M16). M0 to M10, with M11
+under way, were committed at the owner's request on 2026-12-19
+(`a9696f6`); the rest is not committed.
+
+- **The source chosen** (§9.9, §9.15): one Max for Live device on the
+  master track (`Link/Live/Session`) for commands and time, and a
+  Remote Script (`Link/Live/Script/SonosthesiaLink`) for the
+  session's tree, both reaching the hub through its Live bridge
+  (`live.rs`). Either works alone; a large set needs the script
+  (Design §20.4, §21).
+- **Done when** (§1):
+  1. Met at M1. Discovery on the network is the owner's check.
+  2. Met at M2: the acts that need the owner are listed (§9.5).
+  3. Met at M3 to M5 (Design §18, §19).
+  4. Met. The part chosen by the user works with the device alone;
+     with the script the device's part does not reach the script, and
+     only clients' interest narrows the tree (Backlog).
+  5. Met (M10; `link-bench commands` 35 of 35 at 64 and 512 samples).
+     A scene launches a clip and stops its track in Live
+     (`M16_TheSessionSceneDrivesLive`); the bench sets parameters and
+     starts and stops the transport; the hub's switch is tested.
+  6. Met at 512 samples. **At 64 samples the offset to Live's output
+     is 0.43 ms short**, and the test was met in one run of two
+     (§9.21). Lookahead for triggered clips, scenes and the loop is
+     built (Design §20.7).
+  7. Met at M13: locators, root and scale, the notes of clips that
+     play or are triggered.
+  8. Met for the tree: the mock is on LiveSession, the capture writes
+     its files, the fixtures agree. Phase 1's scenes 5 and 6 pass
+     against the mock; against Live, their grid ran as Phase 2's
+     scene 1. Scenes 5 and 6 themselves were not opened against Live.
+  9. Met: `LiveSession.md` 0.4, its fixtures passed by the bridge, the
+     device, the script and the mock.
+  10. Met: Design §18 to §23.
+  11. Met in batch Editors. No person has opened the scenes (owner's
+      check).
+- **Code**: `Link/Specs/LiveSession.md` and `Fixtures/session`;
+  `link-hub-core`'s Live bridge (`live.rs`) and virtual ports; the
+  mock on LiveSession with its capture; the bench `link-bench`
+  (`Link/Live/Bench`); the device (`Link/Live/Session`); the Remote
+  Script (`Link/Live/Script`); the spikes, kept (`Link/Live/Spikes`,
+  D8); four Unity scenes with their builder, scripts and tests. No
+  package of another section changed; `com.sonosthesia.link` changed
+  only in its tests.
+- **Tests at the close** (2026-12-19): `cargo test --workspace` all
+  passed (protocol 8 and 4; hub core 17, hub 20, Live bridge 11,
+  virtual ports 1, one ignored; mock 17, 3 and 2); the device's
+  `node --test` 17; the script's `unittest` 16. Unity, every test
+  whose name starts `Sonosthesia.Link` (the explicit ones included):
+  130 of 132 passed; `M7_TheBrowserFindsTheRealHub` failed (it needs
+  the network, the owner's check) and `M15_TheDelaysThroughLive` was
+  skipped (it needs `LINK_LIVE_HUB`; it passed against Live).
+  `M16_TheSessionSceneDrivesLive`, added after, passed against Live.
+- **Changed from the plan**: the Remote Script beside the device
+  (the owner's answer to M9); the hub opens its virtual ports by name
+  (`--inputs`, `--outputs`); the offset to Live's output is the
+  buffer plus a constant measured at 512 samples; two faults of
+  earlier work fixed: the headless hub spun a core with its input
+  closed (M13), and the mock started a pending launch at once on
+  resuming a playing file (M14).
+- **Measured**: Design §18 to §23. At 64 samples a change in Live
+  reaches a client in 0.9 ms and a command is answered in 2.7 ms;
+  at 512, 1.5 and 10.2 ms. A scene sees either a frame later.
+
 ### 9.1 Start, M0 and M1 begun (2026-12-18)
 
 **Started** on 2026-12-18 at the owner's word ("go ahead with" this
 plan). The planner read that as the word to start and as acceptance of
 D1 to D23, as the same words were for Phase 1; the defaults stay listed
-as unconfirmed in [Backlog](Backlog.md) §2 until the owner says so.
+as unconfirmed in [Backlog](../Backlog.md) §2 until the owner says so.
 
 **Rust** (D3), installed with rustup's own installer
 (`sh.rustup.rs`, read before it ran), `-y`, stable, default profile:
@@ -822,7 +893,7 @@ build` and `npx tauri build` pass on the machine's Node 23.1.0, so the
 machine's Node needs no change. The binary is
 `Link/target/release/link-hub-app`; the window was not opened.
 
-**Virtual ports** (D4), built: [Design](Design.md) §3.4. The setting
+**Virtual ports** (D4), built: [Design](../Design.md) §3.4. The setting
 is `virtual_port`, the ports' name, `Link Hub` by default off Windows,
 rather than the hub's name, which by default holds the machine's name
 and makes a long port name in Live. The new test
@@ -855,7 +926,7 @@ built in release on the Mac: the three spikes, `M7_TheClientComesBack...`,
 `M10`, `M11_M12`, the four `M14` measurements and the scene tests `M5`
 and `M13`. Not run: `M7_TheBrowserFindsTheRealHub`, which needs the
 hub on the network and its prompts. The measurements are in
-[Design](Design.md) §7.1 under "On the Mac": every delay is lower than
+[Design](../Design.md) §7.1 under "On the Mac": every delay is lower than
 on the Windows machine, and the hub kept up with 100,000 messages a
 second. M1 is done but for discovery, the hub's window opened once, and
 the hub's ports seen from Live (M2).
@@ -920,7 +991,7 @@ its settings file was made at
 
 ### 9.4 M2: spikes S1 to S4 answered, first numbers (2026-12-18)
 
-The results are in [Design](Design.md) §18.1 and §18.2. In short:
+The results are in [Design](../Design.md) §18.1 and §18.2. In short:
 
 - **S1, yes.** A device generated from text loads, finds its scripts
   beside it, and starts Node by itself; no shell saved by the owner is
@@ -992,10 +1063,10 @@ D1 and D2, the hand-over note) is next.
 "Link Hub"`) before Live, so that Live finds the port of slot 4; then
 `open -a "Ableton Live 11 Suite"`, wait for port 9880, `link-bench
 testset`, then the measures. Quit Live with the Apple event of
-[Design](Design.md) §18.1, and stop the hub by its process id. After a
+[Design](../Design.md) §18.1, and stop the hub by its process id. After a
 crash, move Live's crash files aside before starting it again.
 
-**What was measured**: [Design](Design.md) §18.2, both tables. The
+**What was measured**: [Design](../Design.md) §18.2, both tables. The
 existing tools (D1, D2) are served at Live's display tick like any
 Remote Script; ableton-mcp is three times slower again and pushes
 nothing. LinkSpike woken by MIDI is the fastest so far by a factor of
@@ -1611,4 +1682,336 @@ D14 on 64 × 32: a track added at the start, the tree whole again in
 script; commands through the script alone are not measured in Live;
 the device alone at the three sizes is not measured again at 512
 samples.
+
+
+### 9.16 M11: the mock on LiveSession, and the capture (2026-12-19)
+
+At the owner's word ("Go ahead with M11 to M16"). The work was
+committed half-way at the owner's request (`a9696f6`), so that remote
+work could be merged; nothing of another section was touched.
+
+**Built** (Design §10):
+- **The mock's session is a Live set** as LiveSession §8 writes one;
+  the Phase 1 demo format is still read and made into a set. The mock
+  adds `changes`, a tempo map that acts as automation.
+- **Its tree is LiveSession §3** but the clips' notes (M13).
+  `tests/session_fixtures.rs` now asserts it: for each fixture, the
+  mock's snapshot is the fixture's tree, node by node in order, values
+  within 1e-6.
+- **Its behaviour is corrected:**
+  - launches are triggered, with `fired_slot` and `start_beat`, until
+    the boundary of their quantisation (the clip's own, else the song's);
+  - a launch while stopped plays at once and starts the transport;
+  - `stop_clips` and a track's stop mark `fired_slot` −2 and stop at
+    the boundary;
+  - a scene launches its row at the boundary with its tempo and
+    signature, bars counted on from there;
+  - a locator jump waits for the boundary and is told only by the time;
+  - the Arrangement loop jumps to its start;
+  - every set of LiveSession §5 is taken, in its range.
+  15 engine tests, 6 of them new.
+- **The capture**, `link-mock --capture <file>`: a client of the hub
+  that writes the set `live/state` and `live/time` tell. It listens
+  until the tree is whole. Tests: the capture of each fixture's tree
+  gives the fixture back (no network), and through a hub in this
+  process.
+
+**Measured in Live** (LinkSpike on the test set, 120 in 4/4, one bar,
+512 samples). These are now in Design §10's table:
+- a launch while stopped plays at once and starts the transport;
+- the transport's stop leaves the clips in their slots, and continue
+  plays on;
+- `stop_all_clips` makes every track's `fired_slot` −2 at once, even
+  tracks that play nothing; at the bar `playing_slot` is −2 (published
+  −1) and `fired_slot` −1; stopped, at once;
+- a track's stop is the same for one track.
+
+**The capture of Live** (the 64 × 32 test set, the script telling):
+583 KB, 64 tracks, 32 scenes, 2,048 clips, 2 returns, in 0.4 s. The
+mock played the file on a second hub (port 47410, no virtual ports),
+and its capture gave the same file back with no difference.
+
+- **The first try failed** with "no master/volume in the tree". The
+  bench showed the node there a moment later. The capture had read a
+  tree being walked, so it now listens until the tree is whole.
+
+**Unity** (`unity test`, EditMode, filter `Sonosthesia.Link`, batch
+mode on the Mac). The keychain was not asked for: `unity open`
+started an Editor, which was closed again, since `unity test` runs
+its own.
+- 121 of 122 pass, the explicit tests included:
+  - scene 5's test and `M11_M12_...` (the launch's result and its
+    `triggered` 2.3 ms after it was sent, played at the next bar);
+  - scene 6's test and `M13_...` (the click's clip played 1951 ms
+    later);
+  - the four `M14` measurements.
+- The one failure is `M7_TheBrowserFindsTheRealHub`. It needs a hub
+  announced on the network and was never run on the Mac (§9.2).
+- Scenes 5 and 6 needed no change: they read only paths that
+  LiveSession keeps.
+
+**Hand-over note (M11).**
+- **State:**
+  - the hub runs from this session (release, `--summary 2`);
+  - Live is open on the 64 × 32 test set, the device on the master
+    (told tree 0), the script in slot 5;
+  - audio buffer 512.
+- **To build or check the mock:**
+  - `cargo test -p link-mock`;
+  - `cargo build --release -p link-mock` before Unity's explicit tests,
+    which start the release binaries.
+- **The mock and Live** are never on the same hub: both publish
+  `live/state` and `live/time`. Use a second hub (`--port 47410
+  --no-virtual-port`) for a mock beside Live.
+- **Not done at M11:**
+  - the scenes against Live itself (M14);
+  - a person's look in Play Mode;
+  - a scene's launch over an empty slot is not measured (the test set
+    has no empty slot);
+  - the clips' notes are not in the mock (M13).
+
+### 9.17 M12: time from Live (2026-12-19)
+
+**Built** (Design §20.2, §20.7; LiveSession 0.3):
+- **The line uses the first pair of each burst only.** A pair is the
+  first new sample count after a gap of 0.25 ms, at the usual buffer
+  boundary once the buffer is known.
+  - Found in Live: taking every new sample count as a pair pulled the
+    line 8.8 ms early at 512 samples. The notes came 21 ms after the
+    beat instead of a buffer and a little after it.
+- **The bar origin** is counted on across a change of signature.
+- **Live's buffer and sample rate** are read from the pairs, and the
+  bridge puts them into `source/buffer` and `source/output_offset`
+  where the teller says nothing.
+  - `adstatus` answers nothing in the device, and the script cannot
+    know the buffer.
+  - Live gave 512 at 48,000 Hz.
+- **What is announced in advance:**
+  - the bridge watches the loop, the quantisation and the scenes;
+  - it adds the scene nodes to its interest;
+  - it sends a frame with a triggered scene's tempo and signature, and
+    the loop's jump.
+- The correction threshold stays at 0.1 ms.
+- The headless summary shows the buffer and the rate.
+- Two bench commands:
+  - `link-bench beats`: notes into the hub's port against
+    `live/time`;
+  - `link-bench ahead`: the scene and the loop, announced against what
+    happened.
+- Tests: four new unit tests in `live.rs` (bursts, the buffer at four
+  sizes, the bar origin, the lookahead) and one end-to-end test in
+  `live_bridge.rs`.
+
+**Measured** (512 samples at 48 kHz, MacBook Pro speakers, the 64 × 32
+test set, device and script, release hub with `--inputs "Link Hub"`):
+- **Notes, with the offset of §18.9** (buffer + 1.6 ms): three runs
+  came 11.80–11.82 ms after the beat (median), so the offset was
+  0.46 ms too long on this path. Live's part after the buffer is
+  1.14 ms against the hub's line; the constant is set to that.
+- **M12's test with 1.14 ms**: every note within 0.23 ms and 0.22 ms in
+  two runs of 40 (reports `1797668463-beats.txt` and the two after
+  it). **Met at 512 samples.**
+- **Lookahead:**
+  - the scene was announced 877–962 ms ahead, and Live's own segment
+    came 0.43–0.68 ms after the announced time;
+  - the loop's jump was announced 773 ms ahead and came 0.55 ms later
+    (`*-ahead.txt`).
+
+**Not done:**
+- M12's test at 64 samples. The buffer is the owner's; it is asked for
+  once, at M15.
+- A segment's half millisecond (Backlog).
+
+**Found on the way:** the hub's MIDI clock test failed once under the
+load of Live and passed alone three times (Backlog).
+
+### 9.18 M13: musical data (2026-12-19)
+
+Locators, root and scale were already in the tree (M6 to M10). M13
+added the notes of clips and settled the open points of the
+specification that were left to M12 and M13.
+
+**Built** (Design §22; LiveSession 0.4, §3.3, §6.2, §9):
+- **The form.** `tracks/<i>/clips/<j>/notes`: five numbers a note
+  (pitch, start, duration, velocity, muted), sorted by start then
+  pitch, while the clip plays or is triggered, nothing otherwise; only
+  on MIDI tracks. At most 256 from the script and 128 from the device,
+  whose messages Max cuts at about 5 KB.
+- **The script** (`session.py`): `read_notes` and `notes_text`, a
+  listener on the clip's notes owned with the clip, the notes moved
+  with the playing and fired slots. `emit` now starts a new slice
+  before a record that would pass the limit. Two tests: the launch
+  with its notes, an edit, the stop; 1,000-note clips cut to 256 with
+  every slice under 8,000 bytes (16 tests).
+- **The device** (`link.js`): the same, under the part `notes`;
+  `get_notes_extended`'s JSON parsed; the same rule for slices, in the
+  walk and in steps. Two tests (17).
+- **The mock**: `Clip.notes`; the node on MIDI tracks; the notes moved
+  with launches, stops and triggers. The capture reads them. A new
+  engine test (16).
+- **The fixtures**: `small`'s stopped clip (the node holds nothing),
+  `group`'s triggered chord written out of order, and its playing pad.
+- **The specification**: open points 1, 4 and 7 settled; §6.2 lists a
+  clip's notes before its trigger, and where a clip launched before a
+  client joined is, as not known; a new open point 9 for the latter.
+- **LinkSpike's `call`** takes `"tuples": true`, for Live's calls that
+  take tuples (`set_notes`).
+
+**Checked in Live** (512 samples at 48 kHz, the 64 × 32 test set,
+device and script, the script telling the tree, through
+`link-bench tree`): clip 0 of track 0 launched gave its four notes,
+stopped gave nothing; a note added while it played came sorted into
+place, and its removal was told. The test set was left as it was.
+
+**Found and fixed:** the headless hub spun one core when its standard
+input was closed, as when it is started in the background (since
+Phase 1: `recv_timeout` on a channel whose sender had gone returns at
+once). It now waits 100 ms instead. M12's test was run again on the
+fixed hub: median 11.73 ms, worst 0.30 ms, still met (report
+`1797669347-beats.txt`).
+
+**Not done:**
+- The device's notes in Live: with the script present the device
+  tells no tree. They are tested on its fake.
+- Where a playing clip started, for a client that joins later
+  (LiveSession §9, point 9; Backlog).
+
+**Found on the way:** the MIDI clock test failed again under the load
+of the spinning hub and passed alone three times.
+
+### 9.19 M14: the scenes (2026-12-19)
+
+**Built** (Demos §4; Design §10, §22):
+- `LinkPhase2Builder.cs` and four scenes in
+  `Unity/Assets/Scenes/Link/Phase2`, as §5.12 planned them:
+  - `1 Live Session`: Phase 1's grid, with a countdown to a triggered
+    clip's `start_beat` and a click on the clip that plays stopping its
+    track;
+  - `2 Live Time`: Phase 1's beat display, and `LinkSourceView` (the
+    teller, the buffer, the offset to Live's output, the quantisation,
+    loop, scale, locators);
+  - `3 Clip Notes`: `LinkClipNotes`, a lane per MIDI track with the
+    notes coming to the line of now, lit as they sound at the hub;
+  - `4 Live Latency`: Phase 1's latency view with a sixth row, a
+    command to its effect (`LinkEffectProbe`, setting `tracks/0/mute`),
+    and its loop through the hub's own ports and a track of Live.
+- Phase 1's builder shares its parts (`internal`), and its scene 7 was
+  rebuilt with the sixth row. Scene 6 gained the grid's countdown and
+  stop.
+- `LinkPhase2SceneTests`: each scene whole and connected, one test per
+  scene against the scripted hub, and the explicit
+  `M14_ClipNotesLightTheChordTheMockStarts` against the release hub
+  and the mock on the `group` fixture.
+- The scenes were built and the tests run in batch-mode Editors
+  (`-executeMethod`, then `unity test`), with no Editor open.
+
+**Found and fixed:** the mock started every pending launch at once when
+it played, so a session file that was playing with a triggered slot
+started the slot at once rather than at its `start_beat`. It now keeps
+a later beat (a new engine test).
+
+**Checked:** `Sonosthesia.Link` in batch mode: 130 of 131 passed. The
+one failure is `M7_TheBrowserFindsTheRealHub`, which needs the network
+(Backlog). Phase 1's seven scenes pass their tests, `M13_...`
+included (the click's clip 1972 ms later). The chord of `M14_...` lit
+at beat 8.006 and 8.016 in two runs.
+
+**Not done:**
+- No scene was opened in Play Mode by a person, and none run against
+  Live: scene 4's loop needs a track of the test set set up and the
+  hub with `--outputs "Link Hub"`, which M15 does.
+
+### 9.20 M15: the measurements with Live, at 512 samples (2026-12-19)
+
+**Measured** (Design §23.1; Live 11.3.22, 512 samples at 48 kHz, the
+64 × 32 test set, the device and the script, the release hub with
+`--inputs "Link Hub" --outputs "Link Hub"`):
+- `link-bench device -n 200`: a change in Live to a client 1.54 ms
+  median; a command to its answer 10.19 ms, to its change told 9.59 ms;
+  the whole tree (27,826 nodes) in 657 ms.
+- `link-bench commands`: 35 of 35.
+- `M15_TheDelaysThroughLive` (new, explicit, in
+  `LinkPhase2SceneTests`; the scene `4 Live Latency` in Play Mode
+  against the hub given by `LINK_LIVE_HUB`): the loop through track 64
+  of the set 6.32 ms median (122 of 122 back); a command to its effect
+  17.51 ms; the round trip 0.35 ms.
+- `M14_AllocationInPlayMode` with `LINK_LIVE_HUB` (the test now takes
+  a running hub when that is set): events, time and the mirror of the
+  whole tree allocate nothing beyond the Editor's own.
+- The offset to Live's output was measured at M12 and again at M13
+  (§9.17, Design §20.7).
+
+**Set up on the test set:** track 64 takes "LinkSpike Input (Link
+Hub)" with monitoring In and sends to "Link Hub" on channel 16 (Live
+sent on channel 1 until the channel was set, and the loop came back
+empty); track 2 sends to "Link Hub" (from M12).
+
+**Left:** the same runs at 64 samples (`beats`, `device`, `commands`,
+`M15_TheDelaysThroughLive`), which also settle M12's test at 64. The
+buffer is the owner's to change. The device alone at the three sizes at
+512 samples was not run: the script is what a large set uses (§9.15),
+and the device alone was measured at 64 samples (Design §20.4).
+
+### 9.21 M15 at 64 samples (2026-12-19)
+
+The owner set the buffer to 64 samples. The same runs (Design §23.2):
+- `link-bench beats`, twice: notes 2.92 and 2.88 ms after their beat,
+  spread about 0.1 ms. The published offset is 2.47 ms (the buffer plus
+  1.14 ms), so notes land about 0.43 ms late: M12's test (0.5 ms) met
+  in one run (0.45 ms) and not in the other (0.52 ms). The constant
+  after the buffer is 1.57 ms here against 1.06 to 1.15 ms at 512. It
+  was left unchanged: two sizes do not give its law (Backlog).
+- `link-bench device -n 200`: a change in Live to a client 0.90 ms; a
+  command to its answer 2.67 ms, to its change told 2.40 ms; the whole
+  tree in 570 ms.
+- `link-bench commands`: 35 of 35.
+- `M15_TheDelaysThroughLive`: the loop 2.47 ms median (124 of 124); a
+  command to its effect 17.26 ms, as at 512. That row counts the
+  scene's frames, not Live (Design §23.1).
+- Allocation was not run again: the buffer changes nothing the client
+  does.
+
+**Fixed:** `M14_AllocationInPlayMode` read `LINK_LIVE_HUB` as a port,
+where `M15_TheDelaysThroughLive` reads it as an address; both now take
+the address.
+
+**M15 is done**, with M12's test at 64 samples not reliably met.
+
+### 9.22 M16: the close (2026-12-19)
+
+**Done:**
+- `M16_TheSessionSceneDrivesLive` (explicit, `LinkPhase2SceneTests`):
+  scene 1 against Live, at 64 samples. A click launched clip 0 of
+  track 0 with the transport stopped (37 ms) and Live started its
+  transport; a second click stopped the track at the next bar
+  (974 ms, beat 12.0).
+- Every suite run again (§9.0).
+- The four documents brought up to date: Design §23 (M15) and its
+  opening lines; Demos (scenes 1 and 4 against Live); the Backlog (the
+  phase's open work and the owner's checks); the Overview (the phase
+  finished). This plan moved to `Done/`, its references fixed in
+  documents and code comments. The two `AGENTS.md` files say what
+  changed.
+
+**Hand-over note.** The state of the machine at the close:
+- Live 11.3.22 is open on the 64 × 32 test set, which is not saved
+  (`link-bench testset` builds it on an open set; for M15 track 64 was
+  routed for the loop and track 2 to `Link Hub` by LinkSpike), stopped
+  at 120, buffer 64 samples. The device is on its master track;
+  AbletonOSC, AbletonMCP and LinkSpike are in control-surface slots 2
+  to 4 and `SonosthesiaLink` in slot 5. Set the buffer back to
+  what you use.
+- The hub the measurements used was stopped at the close. Start it as
+  `Link/target/release/link-hub --local-only --no-discovery --inputs
+  "Link Hub" --outputs "Link Hub"`.
+- The explicit tests against Live take the hub's address from
+  `LINK_LIVE_HUB` (`127.0.0.1:47400`), and a note of the conditions
+  from `LINK_LIVE_NOTE`.
+- `unity test` hides compile errors ("exited with code 1"): run the
+  Editor with `-runTests ... -logFile` to read them. With no Editor
+  open, scenes are built by `-executeMethod` in a batch Editor.
+
+**Next** (Backlog §3): Phase 3, sound analysis, has no plan; the
+Backlog's P2 items from this phase come first where Phase 3 needs
+them (the offset at every buffer, the device's part for the script).
 

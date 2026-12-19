@@ -72,7 +72,7 @@ namespace Sonosthesia.Link.Demos.Editor
 
         // ---------------------------------------------------------------- shared parts
 
-        private static LinkSceneStatus Status(Camera camera, string caption, LinkConnection connection, LinkKeysDisplay keys = null,
+        internal static LinkSceneStatus Status(Camera camera, string caption, LinkConnection connection, LinkKeysDisplay keys = null,
             LinkMidiOutput output = null)
         {
             GameObject status = new("Status");
@@ -302,7 +302,7 @@ namespace Sonosthesia.Link.Demos.Editor
 
         // ---------------------------------------------------------------- 5 Musical Time
 
-        private static LinkClock Clock(LinkConnection connection)
+        internal static LinkClock Clock(LinkConnection connection)
         {
             GameObject o = new("Clock");
             o.transform.SetParent(connection.transform, false);
@@ -363,7 +363,7 @@ namespace Sonosthesia.Link.Demos.Editor
 
         public const float CellWidth = 2.2f;
 
-        private static GameObject CellPrefab(string folder, Material glow)
+        internal static GameObject CellPrefab(string folder, Material glow)
         {
             GameObject root = new("Clip Cell");
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -376,7 +376,7 @@ namespace Sonosthesia.Link.Demos.Editor
             return Prefab(root, folder, "Clip Cell");
         }
 
-        private static GameObject BarPrefab(string folder, Material frameMaterial, Material glow)
+        internal static GameObject BarPrefab(string folder, Material frameMaterial, Material glow)
         {
             GameObject root = new("Parameter Bar");
             GameObject frame = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -392,7 +392,7 @@ namespace Sonosthesia.Link.Demos.Editor
             return Prefab(root, folder, "Parameter Bar");
         }
 
-        private static GameObject HeaderPrefab(string folder)
+        internal static GameObject HeaderPrefab(string folder)
         {
             TextMesh label = Label("", Vector3.zero, 0.07f, TextAnchor.LowerCenter);
             label.name = "Track Header";
@@ -434,30 +434,13 @@ namespace Sonosthesia.Link.Demos.Editor
 
         public const float LatencyWidth = 10f;
 
-        [MenuItem(Menu + Latency)]
-        public static void CreateLatency()
+        /// <summary>The rows of <see cref="LinkLatencyView"/>, on a scale from 10 µs to 100 ms (Phase 1 scene 7, Phase 2 scene 4).</summary>
+        internal static LinkLatencyView LatencyRows(string folder, LinkConnection connection, LinkLoopProbe probe, LinkEffectProbe effect)
         {
-            Scene scene = NewScene();
-            string folder = Folder(Phase);
-            Camera camera = Stage(new Vector3(0f, -0.6f, -10f), new Vector3(0f, 0f, 0f));
             Material track = Lit(folder, "Guide", new Color(0.3f, 0.32f, 0.36f));
             Material median = Lit(folder, "Median", new Color(0.3f, 0.75f, 1f));
             Material mark = Lit(folder, "Mark", new Color(1f, 0.6f, 0.25f));
             Material worst = Lit(folder, "Worst", new Color(1f, 0.25f, 0.25f));
-
-            LinkConnection connection = Connection();
-            GameObject outputObject = new("Loop Out");
-            outputObject.transform.SetParent(connection.transform, false);
-            LinkMidiOutput output = outputObject.AddComponent<LinkMidiOutput>();
-            output.Feed = LoopOutput;
-            GameObject inputObject = new("Loop In");
-            inputObject.transform.SetParent(connection.transform, false);
-            LinkMidiInput input = inputObject.AddComponent<LinkMidiInput>();
-            input.Feed = LoopInput;
-            LinkLoopProbe probe = new GameObject("Loop Probe").AddComponent<LinkLoopProbe>();
-            probe.transform.SetParent(connection.transform, false);
-            probe.Configure(output, input);
-
             GameObject view = new("Delays");
             view.transform.position = new Vector3(-4f, 2f, 0f);
             int rows = LinkLatencyView.Rows;
@@ -490,7 +473,31 @@ namespace Sonosthesia.Link.Demos.Editor
                 tick.transform.localPosition = new Vector3(x, -(rows - 1) * 0.55f, 0.1f);
                 tick.transform.localScale = new Vector3(0.015f, rows * 1.1f + 0.2f, 0.015f);
             }
-            view.AddComponent<LinkLatencyView>().Configure(connection, probe, medians, p99s, worsts, values, LatencyWidth);
+            LinkLatencyView latency = view.AddComponent<LinkLatencyView>();
+            latency.Configure(connection, probe, medians, p99s, worsts, values, LatencyWidth, effect);
+            return latency;
+        }
+
+        [MenuItem(Menu + Latency)]
+        public static void CreateLatency()
+        {
+            Scene scene = NewScene();
+            string folder = Folder(Phase);
+            Camera camera = Stage(new Vector3(0f, -0.6f, -10f), new Vector3(0f, 0f, 0f));
+            LinkConnection connection = Connection();
+            GameObject outputObject = new("Loop Out");
+            outputObject.transform.SetParent(connection.transform, false);
+            LinkMidiOutput output = outputObject.AddComponent<LinkMidiOutput>();
+            output.Feed = LoopOutput;
+            GameObject inputObject = new("Loop In");
+            inputObject.transform.SetParent(connection.transform, false);
+            LinkMidiInput input = inputObject.AddComponent<LinkMidiInput>();
+            input.Feed = LoopInput;
+            LinkLoopProbe probe = new GameObject("Loop Probe").AddComponent<LinkLoopProbe>();
+            probe.transform.SetParent(connection.transform, false);
+            probe.Configure(output, input);
+
+            LatencyRows(folder, connection, probe, null);
 
             Status(camera, "7 Latency: the delays the client measures over its last second (round trip, a message's age at arrival " +
                            "and when the frame reads it, a command's answer) and the loop: a note sent to midi/out/loopMIDI Port every " +

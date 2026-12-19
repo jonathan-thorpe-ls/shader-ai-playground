@@ -1,8 +1,8 @@
-//! The Live bridge against a fake device (Docs/Link/Phase2-AbletonLive.md §5.11, M7): a UDP
+//! The Live bridge against a fake device (Docs/Link/Done/Phase2-AbletonLive.md §5.11, M7): a UDP
 //! peer in the test speaks the device's OSC (Link/Specs/LiveSession.md §7), and a client of the
 //! hub reads what the bridge publishes. Every session fixture must come out as its tree.
 
-use link_hub_core::live::{STATE_FEED, TIME_FEED};
+use link_hub_core::live::{AHEAD_PATTERNS, STATE_FEED, TIME_FEED};
 use link_hub_core::osc::{self, Arg};
 use link_hub_core::peer::{hello, Peer};
 use link_hub_core::state::StateStore;
@@ -348,16 +348,20 @@ fn changes_commands_and_results_pass_both_ways() {
 fn interest_follows_what_clients_subscribe_to() {
     let hub = start();
     let d = Device::new(&hub);
-    assert_eq!(d.connect(), vec![], "no client: nothing beyond the song");
+    // Besides the clients' patterns, the bridge always asks for what it announces in advance.
+    let ahead: Vec<Arg> = AHEAD_PATTERNS.iter().map(|p| Arg::Text(p.to_string())).collect();
+    assert_eq!(d.connect(), ahead, "no client: nothing beyond the song but the bridge's own");
     let a = client(&hub, &["tracks/*/name", "song/**"]);
     let i = d.wait("/link/interest");
-    assert_eq!(i, vec![Arg::Text("tracks/*/name".into()), Arg::Text("song/**".into())]);
+    let mut expected = vec![Arg::Text("tracks/*/name".into()), Arg::Text("song/**".into())];
+    expected.extend(ahead.clone());
+    assert_eq!(i, expected);
     let b = client(&hub, &[]);
     assert_eq!(d.wait("/link/interest"), vec![Arg::Text("**".into())]);
     b.close();
-    assert_eq!(d.wait("/link/interest").len(), 2);
+    assert_eq!(d.wait("/link/interest").len(), 2 + ahead.len());
     a.close();
-    assert_eq!(d.wait("/link/interest"), vec![]);
+    assert_eq!(d.wait("/link/interest"), ahead);
 }
 
 #[test]
@@ -533,6 +537,72 @@ fn time_pairs_become_segments_on_the_hub_clock() {
         })
         .expect("a stopped segment");
     assert_eq!(seg.beat, 20.0);
+    println!("{s:?}");
+}
+
+#[test]
+fn the_buffer_is_read_from_the_bursts_and_a_triggered_scene_is_announced() {
+    let hub = start();
+    let p = client(&hub, &[]);
+    let d = Device::new(&hub);
+    d.connect();
+    let time = wait_feed(&p, TIME_FEED, 0).id;
+    // A tree that knows neither the buffer nor the offset, as the script's, a scene of 100 bpm
+    // in 3/4, and the loop off.
+    let tree = [
+        r("song", "a", Arg::Text("start,stop".into())),
+        r("song/loop", "b", Arg::Int(0)),
+        r("song/quantisation", "i", Arg::Int(4)),
+        r("scenes/1/triggered", "b", Arg::Int(0)),
+        r("scenes/1/tempo", "f", Arg::Float(100.0)),
+        r("scenes/1/numerator", "i", Arg::Int(3)),
+        r("scenes/1/denominator", "i", Arg::Int(4)),
+        r("source/buffer", "n", Arg::Int(0)),
+        r("source/output_offset", "n", Arg::Int(0)),
+    ];
+    d.snapshot(1, &tree, 50);
+    let mut store = StateStore::default();
+    let state = wait_snapshot(&p, &mut store);
+    assert_eq!(store.find("source/buffer").map(|id| store.nodes[&id].value.clone()), Some(Value::Nothing));
+    // Live's audio thread: a buffer of 512 samples at 48 kHz (10.67 ms), its eight vectors
+    // read in one burst, for 2.5 s, at 120 a minute from beat 0.
+    let start = Instant::now();
+    for k in 0..(48_000 * 5 / 2 / 512) as i64 {
+        let due = start + Duration::from_micros((k * 512 * 1_000_000 / 48_000) as u64);
+        while Instant::now() < due {
+            std::hint::spin_loop();
+        }
+        for v in 0..8i64 {
+            let samples = k * 512 + v * 64;
+            let beat = samples as f64 / 48_000.0 * 2.0;
+            d.send("/link/time", &[Arg::Int(1), Arg::Float(beat as f32), Arg::Float(120.0), Arg::Int(4), Arg::Int(4), Arg::Int(samples as i32)]);
+        }
+    }
+    let s = summary_when(&hub, |s| s.buffer == Some(512) && s.sample_rate == Some(48_000));
+    let until = Instant::now() + T;
+    while store.find("source/output_offset").map(|id| store.nodes[&id].value.clone()) == Some(Value::Nothing) && Instant::now() < until {
+        if let Some(f) = p.recv(Duration::from_millis(20)) {
+            if let Body::Changes { revision, records } = f.body {
+                if f.feed == state {
+                    store.apply_changes(revision, &records);
+                }
+            }
+        }
+    }
+    assert_eq!(store.nodes[&store.find("source/buffer").unwrap()].value, Value::Int(512));
+    assert_eq!(store.nodes[&store.find("source/output_offset").unwrap()].value, Value::Float(11.81), "512 / 48 kHz + 1.14 ms");
+    // Scene 1 triggered: a frame announces its tempo and signature at the next bar.
+    d.changes(1, 1, &[r("scenes/1/triggered", "b", Arg::Int(1))]);
+    let frame = p
+        .wait_for(T, |f| match &f.body {
+            Body::Time(s) if f.feed == time && s.len() == 2 => Some(s.clone()),
+            _ => None,
+        })
+        .expect("a frame with the scene announced");
+    let bar = |beat: f64| (beat / 4.0).floor() * 4.0 + 4.0;
+    assert_eq!((frame[1].tempo, frame[1].numerator, frame[1].flags), (100.0, 3, segment_flags::PLAYING));
+    assert!((frame[1].beat - bar(frame[0].beat)).abs() < 4.0 + 1e-6, "{frame:?}");
+    assert_eq!(frame[1].beat % 4.0, 0.0, "at a bar line: {frame:?}");
     println!("{s:?}");
 }
 

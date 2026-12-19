@@ -1,4 +1,4 @@
-"""Candidate B of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.3, spike S6): a Max for Live
+"""Candidate B of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.3, spike S6): a Max for Live
 MIDI effect, generated, holding the external linkb~ (linkb_tilde/linkb_tilde.c), which stamps
 Live's transport as plugsync~ reports it, polled by `metro 1` on Max's scheduler (in the audio
 interrupt in Max for Live), and sends it to 127.0.0.1:9884. The same list also goes, as OSC /b2 through Max's

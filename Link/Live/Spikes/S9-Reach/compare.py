@@ -1,4 +1,4 @@
-"""Spike S9 of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.5): what of Live the Python
+"""Spike S9 of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.5): what of Live the Python
 interface of Remote Scripts names and the Live Object Model of Max for Live does not, and the
 reverse. The LOM's names are read from its reference in Live's Max; the Python names from Live
 itself, through LinkSpike's "dir" request (9880). Listener methods (add_x_listener and the like)

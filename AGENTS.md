@@ -13,9 +13,9 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only; Phase 1 built on 2026-12-18) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only; Phase 1 built on 2026-12-18, Phase 2 on 2026-12-19) |
 | `Blender/` | The Blender add-on and build script for imported models |
-| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for the mock of Live and later the Max for Live patches, and `Link/Specs` for the specification of its protocol and its fixtures. Phase 1 built and finished on 2026-12-18 |
+| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for what runs with Live (the mock in `Mock`, the Max for Live device in `Session`, the Remote Script in `Script`, the bench in `Bench`, the spikes of Phase 2 in `Spikes`), and `Link/Specs` for the specification of its protocol and of a Live session, with their fixtures. Phase 1 built and finished on 2026-12-18, Phase 2 on 2026-12-19 |
 | `Docs/` | Documentation, one folder per section |
 
 Until 2026-12-15 there were two Unity projects, `ReactiveGeometry/`
@@ -198,12 +198,13 @@ Rust workspace `Link/Cargo.toml` (protocol, hub core, headless hub,
 the hub's Tauri application in `Link/Hub/app`, and the mock of Live in
 `Link/Live/Mock`), `com.sonosthesia.link` with MIDI both ways, musical
 time, state and commands, seven scenes, and the delays measured. No
-package of another section changed. No phase is in progress. Phase 2
-(Ableton Live, through a Max for Live device) has a plan at the section
-root, `Docs/Link/Phase2-AbletonLive.md`, written on 2026-12-18 at the
-owner's request, and in progress since the same day at the owner's
-word; its defaults are unconfirmed. Its investigations (M2 to M4) were
-done on 2026-12-18 and 19, and on 2026-12-19 the owner chose the source from
+package of another section changed. Phase 2 (Ableton Live) was built
+and finished on 2026-12-18 and 19 at the owner's request; its plan and
+log are in `Docs/Link/Done/Phase2-AbletonLive.md` (summary at the top
+of §9, hand-over note in §9.22), and its defaults are unconfirmed. No
+phase is in progress. It began as an investigation: several forms of
+source in Live were built small and measured, and on 2026-12-19 the
+owner chose the source from
 the comparison in `Docs/Link/Design.md` §19: one Max for Live device
 (`Link/Live/Session`, built from M7: `link.js` and `make_device.py`,
 tests with `node --test tests/link.test.js` there), reaching the hub
@@ -218,9 +219,16 @@ tree, the device keeps commands and time (`Docs/Link/Design.md` §21).
 On this Mac it is linked into the User Library's `Remote Scripts` and
 chosen in control-surface slot 5; the OSC message `/link/reload` to
 its port 47403 reloads its session from disk. The spikes and the bench of the
-investigation are in `Link/Live/Spikes` and `Link/Live/Bench`. The owner made it an investigation: several
-forms of source in Live are built small and measured before one is
-chosen. Phases 3 to 5 have no plan. Rust is built
+investigation are in `Link/Live/Spikes` and `Link/Live/Bench`
+(`link-bench`, whose `beats`, `device` and `commands` give the delays
+through Live). For Live the hub runs with `--inputs "Link Hub"
+--outputs "Link Hub"`, its own virtual ports, which Live lists; the
+offset to Live's MIDI output it publishes is the buffer plus a constant
+measured at 512 samples (`MIDI_AFTER_BUFFER` in `live.rs`), 0.43 ms
+short at 64 (`Docs/Link/Design.md` §23.2). The mock follows
+`LiveSession.md`, and `link-mock --capture <file>` writes a session file from
+Live. Unity's explicit tests against Live take the hub's address from
+`LINK_LIVE_HUB`. Phases 3 to 5 have no plan. Rust is built
 with `cargo` from `Link/`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
 `~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development

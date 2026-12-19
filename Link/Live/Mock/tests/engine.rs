@@ -443,3 +443,37 @@ fn the_mixer_and_return_sets_of_livesession_are_taken_in_their_ranges() {
     let (r, _) = call(&mut m, T0, "returns/0", "stop");
     assert_eq!(r.status, command_status::DONE);
 }
+
+#[test]
+fn a_midi_clips_notes_are_published_while_it_is_triggered_or_plays() {
+    let mut m = live_set(SMALL);
+    let line = [45.0, 0.0, 1.0, 100.0, 0.0, 48.0, 1.0, 0.5, 90.0, 0.0, 52.0, 2.0, 1.0, 100.0, 1.0].to_vec();
+    // Stopped, the clip is not active: its notes are nothing; an audio track's clip has no node.
+    assert_eq!(m.value_at("tracks/0/clips/0/notes"), Some(&Value::Nothing));
+    assert_eq!(m.value_at("tracks/1/clips/1/notes"), None);
+    // A launch while stopped plays at once.
+    call(&mut m, T0, "tracks/0/clips/0", "launch");
+    assert!(bool_at(&m, "tracks/0/clips/0/playing"));
+    assert_eq!(m.value_at("tracks/0/clips/0/notes"), Some(&Value::Floats(line)));
+    call(&mut m, T0 + 100_000, "tracks/0", "stop");
+    m.advance(T0 + 2_100_000);
+    assert!(!bool_at(&m, "tracks/0/clips/0/playing"));
+    assert_eq!(m.value_at("tracks/0/clips/0/notes"), Some(&Value::Nothing));
+    // The group set: the chord that is triggered, sorted by start then pitch.
+    let g = live_set(GROUP);
+    assert_eq!(g.value_at("tracks/1/clips/0/notes"), Some(&Value::Floats([60.0, 0.0, 2.0, 80.0, 0.0, 64.0, 0.0, 2.0, 80.0, 0.0, 67.0, 0.0, 2.0, 80.0, 0.0].to_vec())));
+}
+
+#[test]
+fn a_playing_set_resumed_keeps_its_triggered_launch_for_its_start_beat() {
+    // The group set plays from beat 5 at 90, with the piano's chord triggered for beat 8.
+    let mut m = live_set(GROUP);
+    m.resume(T0);
+    assert!(bool_at(&m, "tracks/1/clips/0/triggered"));
+    assert!(!bool_at(&m, "tracks/1/clips/0/playing"), "not at once: it waits for its start beat");
+    // Beat 8 is 3 beats, 2 s, later.
+    m.advance(T0 + 1_990_000);
+    assert!(!bool_at(&m, "tracks/1/clips/0/playing"));
+    m.advance(T0 + 2_010_000);
+    assert!(bool_at(&m, "tracks/1/clips/0/playing"));
+}

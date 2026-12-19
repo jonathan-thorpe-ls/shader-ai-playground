@@ -1,4 +1,4 @@
-"""Spike S8 of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.5): the cost of observing.
+"""Spike S8 of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.5): the cost of observing.
 
 For each set size: build it (LinkSpike), load device A on its last track, walk it from the Remote
 Script (LinkSpike, 9880) and from the device (A, 9881), then for each form observe every walked

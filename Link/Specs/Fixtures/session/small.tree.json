@@ -45,6 +45,7 @@
     ["tracks/0/clips/0/playing", "bool", false],
     ["tracks/0/clips/0/triggered", "bool", false],
     ["tracks/0/clips/0/start_beat", "nothing", null],
+    ["tracks/0/clips/0/notes", "nothing", null],
     ["tracks/0/clips/1", "nothing", null],
     ["tracks/0/clips/1/has_clip", "bool", false],
     ["tracks/0/clips/1/playing", "bool", false],

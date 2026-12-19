@@ -1,4 +1,4 @@
-"""Spike S7 of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.5), part 1: which of the things
+"""Spike S7 of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.5), part 1: which of the things
 Live may know in advance, and of the musical data of D17, can be read and observed, from a Remote
 Script (LinkSpike, 9880) and from a device (candidate A, 9881). On the test set.
 

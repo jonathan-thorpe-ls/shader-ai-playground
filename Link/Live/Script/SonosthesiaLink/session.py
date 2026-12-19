@@ -115,6 +115,27 @@ def floats(v):
     return " ".join(repr(float(x)) if isinstance(x, float) and x != int(x) else str(int(x)) for x in v)
 
 
+# A clip's notes: at most this many, the first by start, so that one record fits a datagram
+# (LiveSession §3.3).
+MAX_NOTES = 256
+
+
+def notes_text(notes):
+    """Five numbers a note: pitch, start and duration in beats of the clip, velocity, muted."""
+    out = []
+    for n in notes[:MAX_NOTES]:
+        out.append("%d %s %s %s %d" % (int(n[0]), "%.7g" % n[1], "%.7g" % n[2], "%.7g" % n[3], 1 if n[4] else 0))
+    return " ".join(out)
+
+
+def read_notes(clip):
+    """A MIDI clip's notes, sorted by start then pitch (Live 11's get_notes_extended)."""
+    found = clip.get_notes_extended(0, 128, -16384.0, 2 * 16384.0)
+    notes = [(n.pitch, n.start_time, n.duration, n.velocity, n.mute) for n in found]
+    notes.sort(key=lambda n: (n[1], n[0]))
+    return notes
+
+
 class Session(object):
     def __init__(self, song, live_version, send, log=None, name="Live", clock=time.monotonic):
         self.song = song
@@ -245,7 +266,7 @@ class Session(object):
         if tag == "s":
             value = ":" + str(value)
         elif tag == "v":
-            value = ":" + floats(value)
+            value = ":" + (value if isinstance(value, str) else floats(value))
         elif tag == "f":
             value = float(value)
         elif tag == "b":
@@ -255,9 +276,14 @@ class Session(object):
         elif tag in ("n", "x"):
             value = 0
         sink = self.sink
+        size = osc.size(path) + osc.size(tag) + osc.size(value) + 3
+        walking = self.walk is not None and sink is self.walk.sink
+        # A large record (a clip's notes) goes in the next slice rather than past the limit.
+        if walking and sink.records and sink.bytes + size > SLICE_BYTES:
+            self.flush(False)
         sink.records.append((path, tag, value))
-        sink.bytes += osc.size(path) + osc.size(tag) + osc.size(value) + 3
-        if self.walk is not None and sink is self.walk.sink and sink.bytes > SLICE_BYTES:
+        sink.bytes += size
+        if walking and sink.bytes > SLICE_BYTES:
             self.flush(False)
 
     def actions(self, path, names):
@@ -579,8 +605,45 @@ class Session(object):
             self.emit(p + "/start_beat", "f", self.start_beat(c))
         else:
             self.emit(p + "/start_beat", "n", 0)
+        if has:
+            self.watch_notes(state, j)
         self.owner = p
-        self.listen(c, "has_clip", lambda: self.has_clip_changed(p, c))
+        self.listen(c, "has_clip", lambda: self.has_clip_changed(state, j))
+
+    # A MIDI clip's notes, while it plays or is triggered (LiveSession §3.3, M13).
+
+    def notes_active(self, state, j):
+        return state["playing"] == j or state["fired"] == j
+
+    def emit_notes(self, state, j, changed=False):
+        """The notes when the slot starts or stops being active, or when they changed."""
+        p = "%s/clips/%d/notes" % (state["path"], j)
+        if not self.wanted(p):
+            return
+        c = state["slots"][j]
+        if not (c.has_clip and c.clip.is_midi_clip):
+            return
+        on = state.setdefault("notes_on", set())
+        active = self.notes_active(state, j)
+        if active and (changed or j not in on):
+            on.add(j)
+            self.emit(p, "v", notes_text(read_notes(c.clip)))
+        elif not active and (changed or j in on):
+            on.discard(j)
+            self.emit(p, "n", 0)
+
+    def watch_notes(self, state, j):
+        """The notes node of a MIDI clip, and a listener on its notes owned with the clip."""
+        p = "%s/clips/%d" % (state["path"], j)
+        c = state["slots"][j]
+        if not (c.clip.is_midi_clip and self.wanted(p + "/notes")):
+            return
+        state.setdefault("notes_on", set()).discard(j)
+        self.emit_notes(state, j, changed=True)
+        saved = self.owner
+        self.owner = p + "/clip"
+        self.listen(c.clip, "notes", lambda: self.emit_notes(state, j, changed=True) if self.notes_active(state, j) else None)
+        self.owner = saved
 
     def emit_clip(self, p, clip):
         """A clip's values, observed by listeners owned by `<slot>/clip`, freed with the clip."""
@@ -597,15 +660,18 @@ class Session(object):
                 self.value(p + "/" + name, clip, prop, tag, also=length if prop in ("looping", "loop_start", "loop_end") else None)
         self.owner = saved
 
-    def has_clip_changed(self, p, c):
+    def has_clip_changed(self, state, j):
+        p = "%s/clips/%d" % (state["path"], j)
+        c = state["slots"][j]
         self.release(p + "/clip")
         has = bool(c.has_clip)
         self.actions(p, ["launch"] if has else [])
         self.emit(p + "/has_clip", "b", has)
         if has:
             self.emit_clip(p, c.clip)
+            self.watch_notes(state, j)
         else:
-            for name, _, _ in CLIP:
+            for name, _, _ in CLIP + [("notes", None, None)]:
                 self.emit(p + "/" + name, "x", 0)
 
     def playing_changed(self, state):
@@ -619,6 +685,7 @@ class Session(object):
             self.emit("%s/clips/%d/playing" % (path, old), "b", 0)
         if 0 <= p < n:
             self.emit("%s/clips/%d/playing" % (path, p), "b", 1)
+        self.notes_moved(state, old, p)
 
     def fired_changed(self, state):
         f = state["track"].fired_slot_index
@@ -633,6 +700,14 @@ class Session(object):
         if 0 <= f < n:
             self.emit("%s/clips/%d/triggered" % (path, f), "b", 1)
             self.emit("%s/clips/%d/start_beat" % (path, f), "f", self.start_beat(state["slots"][f]))
+        self.notes_moved(state, old, f)
+
+    def notes_moved(self, state, old, new):
+        """The notes of the slots whose playing or triggered state changed."""
+        n = len(state["slots"])
+        for j in sorted(set([old, new])):
+            if 0 <= j < n and state["slots"][j].has_clip:
+                self.emit_notes(state, j)
 
     def quantum(self, q):
         s = self.song

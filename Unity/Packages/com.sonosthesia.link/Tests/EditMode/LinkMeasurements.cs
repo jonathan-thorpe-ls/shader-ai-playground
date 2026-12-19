@@ -182,14 +182,22 @@ namespace Sonosthesia.Link.Tests
         /// the Link objects inactive, then with them connected to the release hub's test pattern
         /// and the mock (events, time and state flowing, the clock evaluated every frame). The
         /// Editor allocates on its own threads now and then, so both phases are counted.
+        /// <para>
+        /// With the environment variable <c>LINK_LIVE_HUB</c> set to the address of a hub on this
+        /// machine (127.0.0.1:47400; its port is what counts) that Live is connected to (Phase 2 M15), it starts neither the hub nor the mock
+        /// and measures Live's session instead: Live playing, with a track sending its notes to the
+        /// hub's port.
+        /// </para>
         /// </summary>
         [UnityTest, Timeout(180000)]
         public IEnumerator M14_AllocationInPlayMode()
         {
             const float Duration = 20f;
-            int port = LinkHubSpikes.FreePort();
-            using LinkHubSpikes.HubProcess hub = new(port, "--test-pattern");
-            using LinkHubEndToEndTests.MockProcess mock = new(port);
+            string live = Environment.GetEnvironmentVariable("LINK_LIVE_HUB");
+            bool withLive = !string.IsNullOrEmpty(live);
+            int port = withLive ? int.Parse(live.Substring(live.LastIndexOf(':') + 1), System.Globalization.CultureInfo.InvariantCulture) : LinkHubSpikes.FreePort();
+            using LinkHubSpikes.HubProcess hub = withLive ? null : new(port, "--test-pattern");
+            using LinkHubEndToEndTests.MockProcess mock = withLive ? null : new(port);
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             yield return new EnterPlayMode();
             int vSync = QualitySettings.vSyncCount;
@@ -262,7 +270,8 @@ namespace Sonosthesia.Link.Tests
 
             LinkProbe.Report($"Play Mode in the Editor, frames at 60 a second, {Duration:0} s a phase, every thread counted (GC Allocated In Frame); " +
                              $"without Link: {Count(baseline)}; " +
-                             $"connected to the release hub (test pattern) and mock with an input on midi/in/* and a clock on live/time: {Count(eventsAndTime)}, {eventsAndTime.Messages} messages read; " +
+                             (withLive ? $"connected to a hub with Live ({Environment.GetEnvironmentVariable("LINK_LIVE_NOTE")}) " : "connected to the release hub (test pattern) and mock ") +
+                             $"with an input on midi/in/* and a clock on live/time: {Count(eventsAndTime)}, {eventsAndTime.Messages} messages read; " +
                              $"and a mirror of live/state ({nodes} nodes, {changes} values changed): {Count(withState)}; {beats} beats in all, gaps {gaps}");
             Assert.That(eventsAndTime.Messages, Is.GreaterThan(50));
             Assert.That(beats, Is.GreaterThan(20));

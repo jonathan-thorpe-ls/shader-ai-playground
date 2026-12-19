@@ -1,6 +1,6 @@
 [package]
 name = "link-bench"
-description = "The bench of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.4): gives each candidate source in Live the same job and takes the same measures."
+description = "The bench of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.4): gives each candidate source in Live the same job and takes the same measures."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

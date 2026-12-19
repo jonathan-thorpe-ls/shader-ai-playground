@@ -67,7 +67,7 @@ fn load(args: &Args) -> Result<(Session, Script), String> {
 fn main() {
     let args = Args::parse();
     if let Some(path) = &args.capture {
-        match link_mock::capture(&args.hub, Duration::from_secs(5)) {
+        match link_mock::capture(&args.hub, Duration::from_secs(10)) {
             Ok(session) => {
                 let text = serde_json::to_string_pretty(&session).expect("a session is JSON");
                 if let Err(e) = std::fs::write(path, text + "\n") {

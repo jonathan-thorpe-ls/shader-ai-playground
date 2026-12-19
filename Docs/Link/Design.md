@@ -7,13 +7,16 @@ far.
 [Done/Phase1-HubAndUnityClient.md](Done/Phase1-HubAndUnityClient.md)):
 the specification and its fixtures, the hub (§3) with its application,
 the mock of Live (§10), the Unity client (§13) and seven scenes exist
-and are tested, and the delays are measured (§7.1). Live and Max for
-Live (Phase 2) and what comes after are not built: a chapter or
+and are tested, and the delays are measured (§7.1).
+
+**Phase 2 built** (2026-12-18 to 2026-12-19; its plan and log are
+[Done/Phase2-AbletonLive.md](Done/Phase2-AbletonLive.md)): the
+investigations of sources in Live (§18), the comparison and the
+owner's choice (§19), the device and the hub's Live bridge (§20), the
+Remote Script beside it (§21), a clip's notes (§22) and the delays
+through Live (§23). What comes after is not built: a chapter or
 paragraph that describes something not built says so with
-**Not built**. Phase 2 has a plan, written on 2026-12-18 and not
-started ([Phase2-AbletonLive.md](Phase2-AbletonLive.md)); what was
-checked on the Mac about Live and Max while planning is in its §4.2,
-and comes to this page when its spikes are run. The owner's decisions are in §15.1; the planner's
+**Not built**. The owner's decisions are in §15.1; the planner's
 defaults, accepted by the owner when the phase started, in
 [Phase 1](Done/Phase1-HubAndUnityClient.md) §2.2; what the work changed, in
 §15.3.
@@ -659,19 +662,25 @@ whatever is easiest. The planner chose **Rust**: the mock is a member
 of the hub's workspace and uses its protocol crate, so the protocol is
 written twice (Rust and C#) and not three times.
 
-The shape of the mock's tree, and the commands it takes, are a guess at
-what the patches will offer, made from the names of the Live Object
-Model **[memory]**. Phase 2 corrects them against Live. A client
-written against the mock may need changes then, and this risk is
-accepted in return for starting the Unity side now.
+In Phase 1 the shape of the mock's tree and its commands were a guess
+made from the names of the Live Object Model. **Since Phase 2's M11
+(2026-12-19) the mock publishes the tree of
+[`LiveSession.md`](../../Link/Specs/LiveSession.md) §3**, the tree that
+the device and the Remote Script publish for the same set, and it
+behaves as Live was seen to. The session fixtures hold it: given each
+fixture's set, the mock must publish that fixture's tree node by node,
+in order, values within 1e-6 (`tests/session_fixtures.rs`).
 
-**Built** (Phase 1 M11 and M12): the crate `link-mock`, a library and
-the binary `link-mock`. Its engine (`Mock`) has no clock and no
-network: it is given hub times and commands and returns the frames to
-publish, which is what makes it deterministic and testable. The runner
-connects through the hub core's peer, declares the two feeds, sends a
-snapshot and the time, then sleeps until the next thing to do or a
-command; it connects again a second after the hub goes.
+**Built** (Phase 1 M11 and M12, rebuilt at Phase 2 M11): the crate
+`link-mock`, a library and the binary `link-mock`. Its engine (`Mock`)
+has no clock and no network: it is given hub times and commands and
+returns the frames to publish, which is what makes it deterministic
+and testable. The runner connects through the hub core's peer,
+declares the two feeds, sends a snapshot and the time, then sleeps
+until the next thing to do or a command; it connects again a second
+after the hub goes. It stays a peer from outside the hub: the Live
+bridge in the hub publishes the same two feeds, so the mock and Live
+are not run on one hub together.
 
 *Files* (`Link/Live/Mock/sessions`, read with `--session` and
 `--script`; the demo pair is built in). Bars are counted from 1 in
@@ -679,44 +688,75 @@ them, as a workstation shows them.
 
 | File | Holds |
 | --- | --- |
-| Session | Name; tempo and signature at bar 1; `changes`, the tempo and signature map, each at a bar; `loop_bars`, after which the transport goes back to bar 1; the number of clip slots; tracks with name, colour, volume, mute, clips (name, length in bars, colour; `null` for an empty slot) and devices with parameters (name, value, min, max) |
+| Session | A Live set as LiveSession §8 writes it (`song`, `tracks` with `clips` and `devices`, `scenes`, `returns`, `master`, `source`): the session fixtures, and what the capture writes, are such files. The mock adds `changes`, a tempo and signature map at bars, which acts as the Arrangement's automation. The demo format of Phase 1 (a name, a tempo, tracks of clips in bars, `loop_bars`) is still read and made into a set: one MIDI track a demo track, a scene a slot, a launch quantisation of one bar, the Arrangement's loop over `loop_bars` |
 | Script | Events at bars: `launch` a track's clip, `stop` a track, `ramp` a parameter to a value over some bars (a step a sixteenth note), `mute` a track. They play again after each loop |
 
 The demo session has four tracks of up to four clips, tempo 120 in 4/4,
 96 from bar 9, 3/4 from bar 13, and a loop of 16 bars (33.5 s).
 
 *Time* (`live/time`). Each section of the map is a segment. A frame
-carries the current segment, every later section and the jump back to
-bar 1 at the loop's end, so a client knows a change of tempo or
-signature, and the loop, before they happen. The bar origin of each
-segment keeps the bars counted from the start of the session across a
-change of signature. A frame is sent when the transport starts, stops
-or continues, at the loop's jump, and when the tempo is set.
+carries the current segment, every later section and the jump at the
+loop's end, so a client knows a change of tempo or signature, and the
+loop, before they happen. Bars are counted from each section's origin,
+which keeps them counted from the start across a change of signature.
+A frame is sent when the transport starts, stops or continues, at the
+loop's jump and a locator's, when the tempo or the loop is set, and
+when a scene brings its tempo or signature.
 
-*The tree* (`live/state`):
+*The tree* (`live/state`) is LiveSession §3, all of it: the song with its quantisation, loop, scale and
+locators; tracks with id, type, group, mute, solo, arm, volume, pan,
+sends, playing and fired slots, clips (with loop, `start_beat`, and on
+MIDI tracks the `notes` of a clip that plays or is triggered, §22) and
+devices (with class, on, and each parameter's display and quantized);
+scenes; returns; the master; `names`; and `source`, which says `mock`
+unless the file says otherwise. The mock's sets have no changes of
+structure.
 
-| Path | Value | Set | Actions |
-| --- | --- | --- | --- |
-| `song` | | | `start` (from bar 1), `stop`, `continue` |
-| `song/name`, `tempo`, `numerator`, `denominator`, `playing` | text, float, integer, integer, bool | `tempo` (20 to 999), `playing` (as stop and continue) | |
-| `tracks/<i>` | | | `stop` (at the next bar) |
-| `tracks/<i>/name`, `colour`, `mute`, `volume`, `playing_slot` | text, colour, bool, float, integer (−1 for none) | `mute`, `volume` (0 to 1) | |
-| `tracks/<i>/clips/<j>` | | | `launch` (at the next bar), only where there is a clip |
-| `tracks/<i>/clips/<j>/has_clip`, `name`, `colour`, `length`, `playing`, `triggered` | bool, text, colour, float (beats), bool, bool | | |
-| `tracks/<i>/devices/<k>/name`, `parameters/<p>/name`, `value`, `min`, `max` | text, then float | `value` (within min and max; it takes over from a ramp) | |
+*What it does* (LiveSession §5), as measured in Live on 2026-12-19
+(Phase 2 M11, through LinkSpike on the test set, 120 in 4/4, launch
+quantisation one bar) where Design §18.6 did not already say:
 
-A launch, or a track's stop, waits for the next bar, as Live's launch
-quantisation of one bar does; the slot is `triggered` until then. A
-launch while the transport is stopped happens when it plays. A tempo
-set holds until the next change of the map. Every other set is refused
-as a node that cannot be set; a value of the wrong type or range as one
-the node does not take; an action the node did not list as no such
-action.
+| Command | Live, and the mock |
+| --- | --- |
+| A clip's `launch`, playing | `fired_slot` and `triggered` at once, with `start_beat`: the next boundary of the clip's launch quantisation, else the song's, counted from the bars and strictly after now (as the device counts it). At the boundary the slot plays and `fired_slot` is −1. With no quantisation (0) it plays at once |
+| A clip's `launch`, stopped | **Measured:** the clip plays at once and Live starts the transport from where it stopped |
+| The transport's stop, then `continue` | **Measured:** the clips keep their playing slot, and play on with continue |
+| `stop_clips` | **Measured:** every track's `fired_slot` is −2 at once, also tracks that play nothing; each stops at the boundary (`playing_slot` −1). While stopped, at once |
+| A track's `stop` | **Measured:** the same for one track |
+| A session file that was playing, with a slot triggered | The mock plays on from the file's position, and the slot starts at its `start_beat` if that is still ahead, at once otherwise. Its own choice, not measured (Live opens no set playing). Until Phase 2's M14 every pending action started at once on a start or a continue; scene 3's test against the mock found it |
+| A scene's `launch` | The scene is `triggered`, and each slot of its row is triggered as a launch; a track whose slot in the row is empty stops (not measured: the test set has a clip in every slot). At the boundary the scene's tempo and signature, where it has them, hold from that beat, and bars are counted on from it (S7). While stopped, at once, and the transport starts |
+| A locator's `jump` | At the boundary; no node shows it pending, the time tells it with a jump (S7). While stopped, at once |
+| Sets | Tempo (20 to 999), playing, quantisation (0 to 13), the loop and its start and length, mute, solo, arm, volume, pan, sends, and a parameter's value (its display follows, as `0.00`) |
 
-**Measured** (M12, `M11_M12_...`, release hub and mock on this machine,
-the client in the Editor): a launch's result came back 4.7 ms after it
-was sent and its `triggered` state 5.2 ms after, read by a test loop
-that sleeps 2 ms; the clip played at the next bar.
+A tempo set holds until the next change of the map. A scene's tempo or
+signature replaces the map from its beat, as a tempo set in Live does
+when no automation holds it; a start or the loop's jump puts back the
+file's map when it has changes, and otherwise keeps the tempo and
+signature of the moment, as Live does. Refusals are those of
+LiveSession §5: reason 7 for a node with no set, 6 for a value of the
+wrong type or range, 5 for an action the node does not list.
+
+*The capture.* `link-mock --capture <file>` plays nothing: it
+subscribes to the whole of `live/state` and to `live/time` on the hub,
+and writes the set they tell as a session file, the transport's
+position from the time. It listens until the tree is whole, since a
+source in Live may still be walking it. What the tree does not tell is
+left at Live's defaults: a clip's own launch quantisation, and the
+Arrangement's tempo automation, which Live does not show (§18.6).
+`source/form` is written as `mock`.
+
+**Measured** (2026-12-19): Live's 64×32 test set (25,778 nodes, from
+the Remote Script) was captured through the hub into a file of 583 KB
+(64 tracks, 32 scenes, 2,048 clips, 2 returns) in about 0.4 s. The
+mock read that file and played it on a second hub, and the capture of
+the mock gave the same file again, value for value: the mock stands in
+for that set.
+
+**Measured** (Phase 1 M12, `M11_M12_...`, release hub and mock on this
+machine, the client in the Editor): a launch's result came back 4.7 ms
+after it was sent and its `triggered` state 5.2 ms after, read by a
+test loop that sleeps 2 ms; the clip played at the next bar. On the
+Mac at Phase 2 M11: 2.3 ms and 2.3 ms, the clip at the next bar.
 
 ## 11. Discovery
 
@@ -1081,23 +1121,22 @@ phases:
    on another machine.
 3. How a source declares the actions its nodes take, and what a result
    may say (§9.2).
-4. How a Max for Live patch reaches the hub with the least delay: a
-   script over WebSocket, or Max's own UDP objects. The mock, in Rust,
-   does not answer this. The [Phase 2 plan](Phase2-AbletonLive.md)
-   (§5.3, §5.4) is to measure it with one bench across several
-   candidates: a device with scripts, one with a compiled external, a
-   MIDI Remote Script in Python, and two existing tools.
-5. Whether the mock should also publish the notes of its playing clips.
+4. Answered at Phase 2's M5: a `js` script with Max's own `udpsend`,
+   to a Live bridge in the hub, measured by one bench against a
+   compiled external, a Remote Script and two existing tools (§18,
+   §19).
+5. Answered at Phase 2's M13: the mock publishes the notes of its
+   clips that play or are triggered, as Live does (§10, §22).
 6. Whether the specification should be split into several files as it
    grows, and whether it carries its own version history.
 
 ## 18. Sources in Live: what the investigations found
 
-Phase 2 ([plan](Phase2-AbletonLive.md) §5) compares several forms of
-source in Live before one is chosen. This section holds what each
+Phase 2 ([plan](Done/Phase2-AbletonLive.md) §5) compared several forms
+of source in Live before one was chosen. This section holds what each
 spike found, with its numbers, whether it helped or not (the plan's
-rule 16). It is filled as the work goes; the comparison and the choice
-come at the plan's M5. Measured on the Mac of Design §7.1: Live 11.3.22
+rule 16). The comparison and the choice, made at the plan's M5, are
+§19. Measured on the Mac of Design §7.1: Live 11.3.22
 Suite, the default set (4 tracks, 2 returns), audio at 512 samples and
 48 kHz (Live's log; the 44.1 kHz first written here was wrong),
 transport stopped, Live in front, unless said otherwise.
@@ -1850,14 +1889,26 @@ flowchart LR
 ### 20.2 Time
 
 **Time pairs become segments** (`TimeLine`; LiveSession §6.4):
-- The first message of each sample count is the pair: B2's 0.05 ms at
-  64 samples (§18.9).
+- **Only the first pair of each of Live's bursts is a pair.** Live
+  computes a buffer's signal vectors in one burst, and the device's
+  metro reads `plugsync~` between them. The later vectors arrive with
+  the first, with beats up to a buffer ahead (§18.4). A pair is the
+  first new sample count after a gap of more than 250 µs. Once the
+  buffer is known, it must also lie at the sample count where most
+  bursts start, since a poll can catch a burst half done.
+  - Found at M12, in Live. Taking every new sample count as a pair
+    pulled the line 8.8 ms early at 512 samples (seven vectors of 64).
 - The line is held at the earliest arrivals. Pairs more than 0.5 ms
   above it are dropped as late; one more than 0.1 ms below it moves
   it; a second of pairs all late by more than 0.1 ms moves it later.
-  This follows the drift between the audio clock and the hub's.
+  This follows the drift between the audio clock and the hub's. The
+  correction threshold is 0.1 ms (M12).
 - A start, a stop or a break of more than 50 ms of beat is a jump.
-  The thresholds are first values, checked against Live at M12.
+- **The bar origin** is counted on across a change of signature. Live
+  changes the signature at a bar line, the last one at or before the
+  beat where the pairs first show it, and bars go on being counted
+  from the start. S7's scene of 3/4 from beat 8 puts a bar at beat 14,
+  as Live does.
 
 ### 20.3 The device's walk, and what Max does to messages
 
@@ -1992,13 +2043,78 @@ at 48 kHz, as M5 found (§19). With the script telling the tree: §21.3.
 
 ### 20.6 Not built yet
 
-- lookahead and corrections checked against Live (M12);
-- the buffer and the offset to Live's output (`adstatus` answered
-  nothing in the device);
-- the notes of clips (M13);
+- an offset to Live's output that holds at every buffer size: at 64
+  samples the constant of 1.14 ms is 0.43 ms short (§23.2);
 - a way for the device alone to observe a large set (§20.4): the
   Remote Script is the answer when it is installed (§21); the device
   alone stays for small sets.
+
+### 20.7 What Live's time knows, and when the notes sound (M12)
+
+**Live's buffer, from the pairs.** `adstatus` answered nothing in the
+device, and the Remote Script cannot know the buffer. The bridge reads
+it from the time pairs instead:
+- **The buffer** is the most common step in the sample count from one
+  burst's first pair to the next.
+- **The sample rate** is the sample count over two seconds of hub time,
+  taken as the nearest of the usual rates within 2 %.
+- In Live at 512 samples on the MacBook's speakers, this gave 512 at
+  48,000 Hz.
+- The bridge puts both into `source/buffer` and `source/output_offset`
+  where the teller says nothing (the script always, the device when
+  `adstatus` fails). A value the teller does give is kept.
+
+**The offset to Live's MIDI output** is the buffer plus 1.14 ms.
+- Measured with `link-bench beats` (2026-12-19; 512 samples at 48 kHz,
+  64 × 32 test set, the device and the script, release hub with its
+  port open). Track 2 plays a note on every beat into the hub's own
+  port; the hub stamps each on arrival. Its time is compared with the
+  time that `live/time` gives for its beat.
+- Three runs of 40 notes: median 11.80–11.82 ms after the beat, with
+  the notes spread over 0.4 ms. That is the buffer (10.67 ms) plus
+  1.14 ms.
+- §18.9 found 1.6 ms against a line stamped inside Live (B), before the
+  UDP path. The hub's line is drawn from the hub's arrival times, and
+  the published offset is the one a client of the hub needs.
+- **M12's test, with 1.14 ms:** two runs of 40 notes. Every note was
+  within 0.23 ms and 0.22 ms of its beat plus the offset (median 0.07
+  and 0.10 ms). **Met at 512 samples.** At 64 samples the notes come
+  1.57 ms after the buffer, not 1.14, and the test is met in one run of
+  two (§23.2).
+- The hub of those runs was the headless one started in the
+  background, whose main loop spun one core when its standard input
+  was closed (a fault of Phase 1, found and fixed at M13). Run again
+  at M13 with the fault fixed, same conditions: median 11.73 ms, every
+  note within 0.30 ms of its beat plus the offset. The spinning core
+  made no difference that matters.
+
+**What is announced in advance** (LiveSession §6.2). The bridge
+watches, besides what clients ask for:
+- the song's loop, its start and length;
+- the launch quantisation;
+- each scene's `triggered`, tempo and signature.
+
+It asks the teller for the scene nodes in its interest. When a scene
+with a tempo or a signature of its own is triggered, the bridge
+reckons its start at the next boundary of the quantisation, as the
+device reckons a clip's. It then sends a frame: the current segment,
+the scene's segment at its start, and the loop's jump when the
+transport is inside the loop.
+
+Measured with `link-bench ahead` (2026-12-19, same conditions; the
+loop over 0–12, scene 4 of the test set at 100 in 3/4 fired just after
+beat 2, quantisation one bar):
+
+| | Announced | Ahead of it | Live's own segment against the announced time |
+| --- | --- | --- | --- |
+| The scene's tempo and signature at beat 4 | 28–32 ms after the fire | 877–962 ms | 0.43–0.68 ms later, bar origin the same (1) |
+| The loop's jump back to 0 | With each segment | 773 ms (the last frame before it) | 0.55 ms later |
+
+Live's own segments come about half a millisecond after what was
+announced. A fresh segment, a jump or a change, starts at one pair's
+arrival, not at the line of the earliest arrivals. The line's next
+corrections bring it back (Backlog). Locator jumps and tempo
+automation are announced by nothing, as S7 found.
 
 ## 21. The Remote Script beside the device
 
@@ -2180,3 +2296,163 @@ from the device's observer.
 - A device that walked before the script came keeps its LiveAPI
   objects until it is removed; the bridge tells it not to walk as soon
   as the script says hello.
+
+## 22. A clip's notes (M13)
+
+A clip's `notes` node (LiveSession §3.3) holds five numbers a note
+(pitch, start and duration in beats of the clip, velocity, muted),
+sorted by start then pitch, **while the clip plays or is triggered**,
+and nothing otherwise. It is only on slots with a clip on a MIDI
+track. The script, the device and the mock publish it the same way,
+and the session fixtures hold it.
+
+**Why only while it can sound.** The large test set has 2,048 clips.
+Every note of every clip in the snapshot would make it several times
+larger, and an observer on every clip's notes would add 2,048 to the
+16,000 listeners that the script already holds (§21.3). A client that
+shows what is about to play gets the notes when the clip is triggered,
+a quantum ahead of its `start_beat`, which is when it needs them. The
+listener on a clip's notes is added with the clip, and a change is
+told only while the clip is active.
+
+**Why a single value, and a cap.** One `floats` value keeps a clip's
+notes in one record: a client reads them whole, never half updated.
+The limit is the message:
+
+| Teller | Its limit | Most notes | One record at the most |
+| --- | --- | --- | --- |
+| Script | A datagram of 9,216 bytes (macOS's `net.inet.udp.maxdgram`); its slices stay under 7,000 | 256 | about 5.3 KB |
+| Device | Max's `udpsend` cut messages of about 5 KB (M8); its slices stay under 3,000 | 128 | about 2.7 KB |
+
+A clip with more notes gives its first by start. Both tellers now
+start a new slice **before** a record that would take the slice past
+its limit; before M13 a slice was flushed only after it passed, which
+a record of 5 KB could have taken past the datagram. On the fake, a
+4 × 4 set of 1,000-note clips gave records of 5,295 bytes and slices
+of at most 7,016.
+
+**Live's call.** `get_notes_extended(0, 128, -16384, 32768)` covers
+every pitch and every time: a clip's notes may start before its
+start marker. Live 11.3.22 accepted the negative start. From Python it
+gives `MidiNote` objects; from Max's `js` it gives a JSON text, which
+the device parses. Live gives the notes in no promised order, so both
+tellers sort them.
+
+**Checked in Live** (2026-12-19; Live 11.3.22, 512 samples at 48 kHz,
+the 64 × 32 test set, the device and the script, the script telling
+the tree): clip 0 of track 0 launched gave its four notes to a client
+of the hub, and stopped gave nothing. A note added to it while it
+played (LinkSpike's `set_notes`) was told sorted into place, and its
+removal was told too. The device's notes are tested on its fake only:
+with the script present, the device tells no tree in Live.
+
+**A client placing the notes in time** (Phase 2 scene 3, `LinkClipNotes`
+in the demos) needs three things the tree gives and one it does not:
+the notes, the clip's loop, the beat it started at (its `start_beat`,
+seen while it was triggered) and the beat that sounds now, the
+clock's beat less `source/output_offset` in beats. What it lacks is
+where a clip was when the client joined while it played (LiveSession
+§9, point 9): the scene then counts from the moment it saw the clip
+play. It also takes a clip to start at its loop's start, since the
+start marker is not published. Against the mock, a chord triggered for
+beat 8 lit at beat 8.006 and 8.016 as the scene computed it, in Edit
+Mode at 60 Hz (M14).
+
+
+## 23. The delays through Live (M15)
+
+What Phase 1 measured against the mock (§7.1), measured again with
+Live as the source. Every figure is from one machine: the Apple M3
+Pro, macOS 15, Live 11.3.22 on the 64 × 32 test set with the device on
+the master track and the Remote Script telling the tree, the release
+hub (`--inputs "Link Hub" --outputs "Link Hub"`), MacBook Pro Speakers
+at 48 kHz. Live was behind the editor unless said.
+
+### 23.1 At 512 samples (2026-12-19)
+
+| What | How | Samples | Median | p99 | Worst |
+| --- | --- | --- | --- | --- | --- |
+| A change made in Live to a client | `link-bench device -n 200` | 200 | 1.54 ms | 2.58 ms | 3.01 ms |
+| A command (the tempo) to its answer | The same | 200 | 10.19 ms | 13.89 ms | 13.98 ms |
+| A command to its change told | The same | 200 | 9.59 ms | 13.23 ms | 13.27 ms |
+| The whole tree (27,826 nodes) to a client | The same | 1 | 657 ms | | |
+| A command to its effect (`tracks/0/mute` toggled, seen in the client's mirror) | `M15_TheDelaysThroughLive`: scene 4 (Phase 2) stepped at 60 Hz in real time, in Edit Mode, 30 s | 31 | 17.51 ms | 17.95 ms | 17.95 ms |
+| The loop: a note from the client, through the hub's port, track 64 of the set monitoring it and sending it back to the hub's port | The same | 122 sent, 122 back | 6.32 ms | 12.55 ms | 12.56 ms |
+| Round trip to the hub | The same | | 0.35 ms | 0.88 ms | 0.88 ms |
+| Age at arrival | The same | | 0.21 ms | 0.98 ms | |
+| Age when read by the frame | The same | | 11.29 ms | 15.69 ms | |
+| A note on Live's beat, at the hub, against `live/time` plus the published offset | `link-bench beats`, 40 notes (§20.7) | 40 | 11.73 ms after the beat | | within 0.30 ms of the offset |
+
+`link-bench commands` passed its 35 checks on the 64 × 32 set.
+
+- **Commands wait for Live's audio buffer.** The answer and the change
+  told spread over one buffer (10.7 ms), as at 8 × 8 (§21.3).
+- **The effect seen by a scene is counted in frames.** The scene sends
+  in one frame and reads the state in the next, so a command to its
+  effect is a frame (16.7 ms) and the read, whatever the buffer: 17.5 ms
+  here, 17.3 ms at 64 samples (§23.2). The bench's command to its
+  change told is the delay of the path itself.
+- **The loop through Live** is a note in and out of a track, so it
+  waits for one buffer on the way in at most (6.3 ms at the median,
+  12.6 at worst). Phase 1 had no loop to measure.
+- **The size of the set barely shows.** A change in Live reached a
+  client in 1.54 ms on 64 × 32 against 1.50 ms on 8 × 8 (§21.3); only
+  the whole tree takes longer, 657 ms against 144 ms.
+- **Live's cost** at the three sizes is §21.3's: the script's walk and
+  the observers of the whole 64 × 32 tree cost Live about 0.1 % of its
+  CPU at rest and 0.5 % at 1,000 changes a second. The device alone at
+  the three sizes was measured at 64 samples only (§20.4).
+
+**Allocation in Unity with Live** (`M14_AllocationInPlayMode` with
+`LINK_LIVE_HUB`, Play Mode, 20 s a phase, *GC Allocated In Frame* on
+every thread; the set playing its first scene, track 2 sending its
+notes to the hub's port):
+
+| Phase | Frames | Median a frame | Average | Most |
+| --- | --- | --- | --- | --- |
+| Without Link | 1,191 | 290 B | 324 B | 29,723 B |
+| Connected, an input on `midi/in/*` (80 messages) and a clock on `live/time` (89 beats) | 1,191 | 290 B | 354 B | 29,947 B |
+| And a mirror of `live/state` (27,826 nodes, none changed in the window) | 1,189 | 290 B | 331 B | 30,271 B |
+
+The median is the Editor's own in every phase, and the averages are
+within what the Editor's other threads vary: events and time from Live
+allocate nothing, as from the mock (§7.1). The 27,826-node mirror
+costs nothing while no value changes; a changing value costs what
+§7.1 says.
+
+### 23.2 At 64 samples (2026-12-19)
+
+The same conditions, the buffer at 64 samples (1.33 ms) by the owner.
+
+| What | How | Samples | Median | p99 | Worst |
+| --- | --- | --- | --- | --- | --- |
+| A change made in Live to a client | `link-bench device -n 200` | 200 | 0.90 ms | 1.66 ms | 5.24 ms |
+| A command (the tempo) to its answer | The same | 200 | 2.67 ms | 3.74 ms | 3.91 ms |
+| A command to its change told | The same | 200 | 2.40 ms | 3.51 ms | 3.75 ms |
+| The whole tree (27,826 nodes) to a client | The same | 1 | 570 ms | | |
+| A command to its effect, seen by the scene | `M15_TheDelaysThroughLive`, as at 512 | 31 | 17.26 ms | 17.51 ms | 17.51 ms |
+| The loop through track 64 | The same | 124 sent, 124 back | 2.47 ms | 3.39 ms | 3.84 ms |
+| Round trip to the hub | The same | 134 | 0.20 ms | 9.82 ms | 9.82 ms |
+| Age at arrival | The same | 236 | 0.11 ms | 1.87 ms | |
+| A note on Live's beat, at the hub, after `live/time`'s beat | `link-bench beats`, two runs of 40 notes | 80 | 2.92 and 2.88 ms | | spread 0.12 and 0.09 ms |
+
+`link-bench commands` passed its 35 checks; sets were answered in 2.0
+to 2.9 ms.
+
+**What the buffer changes.** Commands and the loop wait for the next
+buffer, so they shrink with it: a command to its answer from 10.19 to
+2.67 ms, the loop from 6.32 to 2.47 ms. A change made in Live does not
+wait for a buffer (1.54 against 0.90 ms: Live's own tick, then the
+script's or device's message). What a scene sees stays a frame long.
+
+**The offset to Live's output at 64 samples is not the buffer plus
+1.14 ms.** Notes reach the hub 2.90 ms after their beat, which is the
+buffer (1.33 ms) plus 1.57 ms, where at 512 samples it was the buffer
+plus 1.06 to 1.15 ms. The bridge publishes 2.47 ms, so every note lands
+about 0.43 ms after the published time, steadily (the spread is
+0.1 ms). M12's test (every note within 0.5 ms) was met in one run
+(worst 0.45 ms) and missed in the other (worst 0.52 ms). Two buffer
+sizes do not say how the constant varies with the buffer: the sizes
+between are not measured ([Backlog](Backlog.md)). The constant is
+unchanged.
+

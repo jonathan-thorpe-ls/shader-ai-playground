@@ -186,6 +186,21 @@ fn a_capture_of_the_tree_gives_back_the_session_fixture() {
         let mut expected = file.clone();
         // The capture is the mock's: its form says so.
         expected["source"]["form"] = json!("mock");
+        // A clip's notes are in the tree only while it plays or is triggered, sorted (§3.3).
+        for track in expected["tracks"].as_array_mut().unwrap() {
+            let (playing, fired) = (track["playing_slot"].as_i64().unwrap_or(-1), track["fired_slot"].as_i64().unwrap_or(-1));
+            for (j, clip) in track["clips"].as_array_mut().unwrap().iter_mut().enumerate() {
+                let Some(clip) = clip.as_object_mut() else { continue };
+                let Some(notes) = clip.get("notes").cloned() else { continue };
+                if j as i64 != playing && j as i64 != fired {
+                    clip.remove("notes");
+                } else {
+                    let mut n: Vec<Vec<f64>> = serde_json::from_value(notes).unwrap();
+                    n.sort_by(|a, b| a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0])));
+                    clip.insert("notes".into(), json!(n));
+                }
+            }
+        }
         let paths = differences(&captured, &expected, String::new());
         assert!(paths.is_empty(), "{name}: the capture differs at {paths:?}");
         // And the mock of the capture publishes the same tree but for the form.

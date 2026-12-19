@@ -205,6 +205,9 @@ class Fixtures(unittest.TestCase):
                 self.assertEqual(diff, [], "\n".join(diff))
 
 
+LINE = "45 0 1 100 0 48 1 0.5 90 0 52 2 1 100 1"
+
+
 class Changes(unittest.TestCase):
     def test_a_value_changed_in_live_is_one_step_of_changes(self):
         run = started("small")
@@ -239,9 +242,21 @@ class Changes(unittest.TestCase):
             changes_of(run.sent()),
             [
                 # 1 Bar in 4/4 after beat 5.5.
-                [("tracks/0/fired_slot", "i", 0), ("tracks/0/clips/0/triggered", "b", 1), ("tracks/0/clips/0/start_beat", "f", 8.0)],
+                # The notes from the launch on, sorted, five numbers each (LiveSession §3.3).
+                [("tracks/0/fired_slot", "i", 0), ("tracks/0/clips/0/triggered", "b", 1), ("tracks/0/clips/0/start_beat", "f", 8.0), ("tracks/0/clips/0/notes", "v", LINE)],
                 [("tracks/0/playing_slot", "i", 0), ("tracks/0/clips/0/playing", "b", 1)],
                 [("tracks/0/fired_slot", "i", -1), ("tracks/0/clips/0/triggered", "b", 0), ("tracks/0/clips/0/start_beat", "n", 0)],
+            ],
+        )
+        # Notes edited while it plays; then stopped: nothing.
+        clip = t.clip_slots[0].clip
+        clip.change("notes", [(45, 0.0, 1.0, 100, False)])
+        t.change("playing_slot_index", -2)
+        self.assertEqual(
+            changes_of(run.sent()),
+            [
+                [("tracks/0/clips/0/notes", "v", "45 0 1 100 0")],
+                [("tracks/0/playing_slot", "i", -1), ("tracks/0/clips/0/playing", "b", 0), ("tracks/0/clips/0/notes", "n", 0)],
             ],
         )
 
@@ -425,6 +440,24 @@ class Large(unittest.TestCase):
             ticks += 1
             self.assertLess(ticks, 1000)
         return longest, ticks
+
+    def test_a_long_clips_notes_are_cut_to_256_and_every_slice_fits_a_datagram(self):
+        live = large(4, 4)
+        # Every track plays its first clip, of 1,000 notes, and the next is triggered.
+        for t in live.song.tracks:
+            for c in t.clip_slots[:2]:
+                c.clip.__dict__["_values"]["notes"] = [(36 + k % 48, k * 0.125, 0.125, 100, False) for k in range(1000)]
+            t.__dict__["_values"]["playing_slot_index"] = 0
+            t.__dict__["_values"]["fired_slot_index"] = 1
+        run = Run(live)
+        run.start()
+        self.until_walked(run)
+        g, records, slices = snapshot_of(run.sent())
+        nodes = tree_of(records)
+        notes = nodes["tracks/0/clips/0/notes"]
+        self.assertEqual(len(notes["value"]), 5 * session.MAX_NOTES)
+        self.assertLessEqual(max(run.sizes), 8000, "each slice under the bridge's 8,000 bytes")
+        print("\n4 x 4 of 1,000-note clips: notes of %d bytes, largest slice %d bytes, %d slices" % (len(" ".join("%g" % x for x in notes["value"])), max(run.sizes), slices))
 
     def test_a_64_by_32_set_a_budget_at_a_time_in_slices_under_the_largest_datagram(self):
         live = large(64, 32)

@@ -1,5 +1,5 @@
 /*
- * linkb~ : candidate B of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.3, spike S6).
+ * linkb~ : candidate B of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.3, spike S6).
  *
  * Live's transport, as Max for Live's plugsync~ reports it, stamped where it is read. The device
  * (make_device.py) polls plugsync~ with `metro 1`, which runs on Max's scheduler, kept in the

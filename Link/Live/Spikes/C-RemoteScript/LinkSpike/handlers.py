@@ -101,7 +101,13 @@ def handle(surface, client, req):
         setattr(resolve(surface, head), prop, req["value"])
         return None
     if op == "call":
-        return plain(resolve(surface, req["path"])(*req.get("args", [])))
+        args = req.get("args", [])
+        if req.get("tuples"):
+            # Live's older calls (set_notes) take tuples, which JSON cannot give.
+            def tup(v):
+                return tuple(tup(x) for x in v) if isinstance(v, list) else v
+            args = [tup(a) for a in args]
+        return plain(resolve(surface, req["path"])(*args))
     if op == "many":
         # Several gets in one request: [path, ...].
         return [plain(resolve(surface, p)) for p in req["paths"]]
@@ -165,8 +171,29 @@ def handle(surface, client, req):
         for t in track.available_output_routing_types:
             if str(t.display_name) == req["name"]:
                 track.output_routing_type = t
-                return str(track.output_routing_type.display_name)
+                if "channel" in req:
+                    # Its channel by the name Live shows, as "Ch. 16".
+                    channels = [str(c.display_name) for c in track.available_output_routing_channels]
+                    for c in track.available_output_routing_channels:
+                        if str(c.display_name) == req["channel"]:
+                            track.output_routing_channel = c
+                            break
+                    else:
+                        raise ValueError("no channel %s among %s" % (req["channel"], channels))
+                return [str(track.output_routing_type.display_name), str(track.output_routing_channel.display_name)]
         raise ValueError("no output %s among %s" % (req["name"], names))
+    if op == "route_in":
+        # A track's input, by the name Live shows, and its monitoring (0 In, 1 Auto, 2 Off):
+        # {"track": i, "name": "Link Hub", "monitor": 0}.
+        track = list(surface.song().tracks)[req["track"]]
+        names = [str(t.display_name) for t in track.available_input_routing_types]
+        for t in track.available_input_routing_types:
+            if str(t.display_name) == req["name"]:
+                track.input_routing_type = t
+                if "monitor" in req:
+                    track.current_monitoring_state = req["monitor"]
+                return [str(track.input_routing_type.display_name), int(track.current_monitoring_state)]
+        raise ValueError("no input %s among %s" % (req["name"], names))
     if op == "places":
         app = Live.Application.get_application()
         return [str(p.name) for p in app.browser.user_folders]

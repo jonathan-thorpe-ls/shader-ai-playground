@@ -192,6 +192,8 @@ test("a launch: triggered with its start beat, then playing", () => {
             ["tracks/0/clips/0/triggered", "b", 1],
             // 1 Bar in 4/4 after beat 5.5.
             ["tracks/0/clips/0/start_beat", "f", 8],
+            // The notes from the launch on, sorted, five numbers each (LiveSession.md §3.3).
+            ["tracks/0/clips/0/notes", "v", "45 0 1 100 0 48 1 0.5 90 0 52 2 1 100 1"],
         ],
         [
             ["tracks/0/playing_slot", "i", 0],
@@ -203,6 +205,42 @@ test("a launch: triggered with its start beat, then playing", () => {
             ["tracks/0/clips/0/start_beat", "n", 0],
         ],
     ]);
+    // Notes edited while it plays, in the next task; then stopped: nothing.
+    const clip = max.live.obj(max.live.obj(max.live.obj(max.live.liveSet).lists.tracks[0]).lists.clip_slots[0]).singles.clip;
+    max.live.setNotes(clip, [[45, 0, 1, 100, 0]]);
+    max.advance(10);
+    max.live.change("live_set tracks 0", "playing_slot_index", -2);
+    assert.deepEqual(changesOf(max.sent()), [
+        [["tracks/0/clips/0/notes", "v", "45 0 1 100 0"]],
+        [
+            ["tracks/0/playing_slot", "i", -1],
+            ["tracks/0/clips/0/playing", "b", 0],
+            ["tracks/0/clips/0/notes", "n", 0],
+        ],
+    ]);
+});
+
+test("a clip's notes are cut to 128, and only with the part notes", () => {
+    const session = readSession("small");
+    session.tracks[0].playing_slot = 0;
+    session.tracks[0].clips[0].notes = Array.from({ length: 300 }, (_, k) => [36 + (k % 48), k * 0.125, 0.125, 100, 0]);
+    let max = load(session);
+    max.call("ready");
+    max.sent();
+    max.receive("/link/welcome", 1, "Test Hub");
+    max.receive("/link/interest", "**");
+    max.advance(100);
+    const { records } = snapshotOf(max.sent());
+    const notes = records.find((r) => r[0] == "tracks/0/clips/0/notes");
+    assert.equal(unguard(notes[2]).split(" ").length, 5 * 128);
+    max = load(session);
+    max.call("part", "mixer", "clips");
+    max.call("ready");
+    max.sent();
+    max.receive("/link/welcome", 1, "Test Hub");
+    max.receive("/link/interest", "**");
+    max.advance(100);
+    assert.equal(snapshotOf(max.sent()).records.find((r) => r[0] == "tracks/0/clips/0/notes"), undefined);
 });
 
 test("a clip added to a slot brings its nodes, in the next task", () => {

@@ -1,4 +1,4 @@
-"""Spike S10 of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.5): does a command add a step to
+"""Spike S10 of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.5): does a command add a step to
 Live's undo history? Asked of a Remote Script (LinkSpike, TCP 9880) and of a device (candidate A,
 TCP 9881), which speak the same JSON lines, on the test set.
 

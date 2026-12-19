@@ -1,4 +1,4 @@
-"""The Link device (Link/Specs/LiveSession.md; Docs/Link/Phase2-AbletonLive.md §5.6, D10, D25):
+"""The Link device (Link/Specs/LiveSession.md; Docs/Link/Done/Phase2-AbletonLive.md §5.6, D10, D25):
 generates Link.amxd, a Max for Live audio effect for the master track. Audio passes through.
 
 - link.js, in the js object, speaks to the hub's Live bridge over OSC: udpsend to

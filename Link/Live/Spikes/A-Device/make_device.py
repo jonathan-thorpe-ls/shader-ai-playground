@@ -1,4 +1,4 @@
-"""Candidates A and A2 of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.3): one Max for Live
+"""Candidates A and A2 of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.3): one Max for Live
 MIDI effect, generated, whose js object reads and changes Live through LiveAPI and answers
 requests reaching it two ways:
 

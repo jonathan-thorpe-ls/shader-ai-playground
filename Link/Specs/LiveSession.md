@@ -1,11 +1,14 @@
 # The Live session
 
-Version **0.2**, written on 2026-12-19 at Phase 2's M6 and corrected at
+Version **0.4**, written on 2026-12-19 at Phase 2's M6 and corrected at
 M7 and M8 the same day, when the bridge and the device were built and
 first run in Live
-([plan](../../Docs/Link/Phase2-AbletonLive.md) §5.7, D13, D24, D25).
+([plan](../../Docs/Link/Done/Phase2-AbletonLive.md) §5.7, D13, D24, D25).
 0.2, the same day: the Remote Script tells the tree beside the device,
-at the owner's choice after M9 (§7.7).
+at the owner's choice after M9 (§7.7). 0.3, at M12: the bridge's own
+part in time, `source/buffer` and `source/output_offset` (§3.8, §6),
+and its interest (§7.4); the messages are unchanged. 0.4, at M13: a
+clip's `notes` (§3.3), with open points 1, 4 and 7 settled (§9).
 It is the second document of the specification, beside
 [the protocol](Protocol.md). It says:
 
@@ -151,9 +154,21 @@ way.
 | `.../playing` | bool | | | `playing_slot_index` of the track is `<j>` |
 | `.../triggered` | bool | | | `fired_slot_index` of the track is `<j>` |
 | `.../start_beat` | float while `triggered`, nothing otherwise; on every slot | | | Computed by the device: the next boundary of the launch quantisation (the clip's own, else the song's) after the song's position when it was triggered (S7) |
-| `.../notes` | floats, while the clip plays; see §9 | | | `get_notes_extended`, for MIDI clips only. Its form is settled at M13 |
+| `.../notes` | floats while the clip plays or is triggered, nothing otherwise; only on a slot with a clip of a MIDI track | | | `get_notes_extended` over every pitch and time; told again when `notes` changes. Five numbers a note: pitch, start and duration in beats of the clip (from its start, not its loop), velocity, muted (0 or 1). Sorted by start, then pitch. At most 256 notes from the script, 128 from the device, the first by start (below) |
 
 `...` stands for `tracks/<i>/clips/<j>`.
+
+A clip's notes are told only while they can sound: a set of 64 × 32
+clips would otherwise send every note of every clip in its snapshot
+and observe them all. A client that wants a clip's notes before it
+plays launches it, or reads them when it is triggered, a quantum
+ahead. A value of 256 notes is about 5.3 KB, which fits in one
+datagram of the script; Max's `udpsend` cut messages of about 5 KB
+(M8), so the device gives at most 128 (about 2.7 KB). A clip with
+more gives its first notes by start, and nothing says that it was cut:
+a client that sees exactly the most notes may assume it was. Both
+tellers start a new slice before a record that would take a slice
+past its limit (§7.3).
 
 ### 3.4 Devices and parameters
 
@@ -206,8 +221,8 @@ interface and none here.
 | `source/version` | text | The teller's version |
 | `source/live` | text | Live's version, `11.3.22` |
 | `source/part` | text | What the user has chosen to publish in the device: `all`, or a list of `mixer`, `clips`, `devices`, `notes` joined by commas. The script publishes `all` |
-| `source/buffer` | int | The audio buffer in samples, where the device can read it, else nothing; nothing from the script |
-| `source/output_offset` | float, ms | From the beat of `live/time` to Live's MIDI output (§6.3) |
+| `source/buffer` | int | The audio buffer in samples. Where the teller says nothing (the script always; the device, whose `adstatus` answers nothing in Live), the bridge gives what it reads from the time pairs (§6.4), else nothing |
+| `source/output_offset` | float, ms | From the beat of `live/time` to Live's MIDI output at the hub (§6.3); given by the bridge as `source/buffer` is |
 | `source/errors` | int | Errors the device met since it started |
 
 ## 4. Changes of structure
@@ -274,11 +289,13 @@ set or an action.
   - when a launch that brings a tempo or a signature is triggered or
     cancelled;
   - when the position drifts from what the last segment gives by more
-    than a threshold, which is set at M12 and written here then.
+    than 0.1 ms (§6.4).
 - **Jumps.** A start, a stop, a locator's jump and a loop's return are
   segments with the jump flag. A drift is a correction, without it.
-- **The bar origin** is the beat of the last change of signature, so
-  that bars are counted as Live counts them.
+- **The bar origin** is such that bars go on being counted from the
+  start across a change of signature, which Live makes at a bar line:
+  after a change to 3/4 at beat 8 (bar 2 of 4/4), the origin is 2 and
+  beat 14 starts bar 4, as in Live.
 
 ### 6.2 What is known in advance (S7)
 
@@ -294,16 +311,21 @@ announced:
 - a jump to a locator;
 - the Arrangement's tempo automation;
 - signature changes in the Arrangement;
-- a change made in Live's interface.
+- a change made in Live's interface;
+- a clip's notes before it is triggered (§3.3), and their changes
+  while it plays;
+- where in its loop a clip is that was launched before a client
+  joined: `start_beat` holds only while it is triggered, and the
+  clip's playing position is not published (§9).
 
 ### 6.3 Which "now"
 
 The beat of `live/time` is the beat that Live computes for the start
-of an audio buffer. Live sends a note's MIDI about one audio buffer
-plus 1.6 ms later (Design §18.9).
+of an audio buffer. A note Live plays reaches the hub one audio buffer
+plus 1.14 ms later (Design §20.7, measured at 512 samples).
 
 - `source/output_offset` gives that delay in milliseconds, so that a
-  client may add it.
+  client may add it: the buffer over the sample rate, plus 1.14 ms.
 - The offset to the audio heard, which adds the interface's output
   latency, is not published in 0.1.
 
@@ -311,15 +333,28 @@ plus 1.6 ms later (Design §18.9).
 
 From the device's time messages (§7.5):
 
-- **The first message of each sample count** is the pair taken at the
-  start of a buffer (Design §18.4): the bridge keeps the earliest
-  arrival for each new sample count. Arrivals that lie later than the
-  line of the earlier pairs by more than 0.5 ms are late packets and
-  are dropped.
+- **The first message of each of Live's bursts** is the pair taken at
+  the start of a buffer (Design §18.4, §20.2). Live computes a
+  buffer's signal vectors together, and the messages of the later
+  vectors arrive with the first, up to a buffer ahead. A pair is
+  therefore the first new sample count after a gap of more than
+  0.25 ms, at the sample count where most bursts start. Arrivals that
+  lie later than the line of the earlier pairs by more than 0.5 ms are
+  late packets and are dropped.
+- **The buffer and the sample rate** come from the same messages: the
+  buffer is the most common step of the sample count from one burst
+  to the next; the rate, the sample count over two seconds, taken as
+  the nearest usual rate.
 - **The line** of those pairs, beat against the hub's time, gives the
   tempo and the position. A change of tempo or signature in the
-  messages, or a break in the beat larger than one buffer's worth,
-  starts a segment.
+  messages, or a break in the beat of more than 50 ms, starts a
+  segment. An earlier pair by more than 0.1 ms moves the line to it; a
+  second of pairs all later by more than 0.1 ms moves it later.
+- **What it announces** (§6.2) the bridge reckons from the tree: the
+  loop's start and length, and a triggered scene's tempo and
+  signature at the next boundary of the song's launch quantisation
+  after the beat at which `triggered` was told. A frame is sent again
+  with them whenever they change.
 - **Stamped by the hub.** The pairs are stamped on arrival with the
   hub's clock: the device and the hub are on one machine, and Design
   §18.4 measured that path at 0.05 ms (p99) at 64 samples and 0.17 ms
@@ -418,7 +453,7 @@ A record is three arguments: `s` path, `s` tag, and a value.
 | --- | --- | --- |
 | `/link/command` | bridge, to the device when it is there, else to the script | `i` number, `s` path, then for a set: `s` `set`, `s` tag and its value as in §7.3; for a call: `s` `call`, `s` action, then each argument as a tag and a value |
 | `/link/result` | device, script | `i` number, `i` status, `i` reason, `s` `:` then the text (Protocol §12) |
-| `/link/interest` | bridge, to the teller | `s` patterns, as the paths of subscriptions (Protocol §11), all clients' joined. None means nothing beyond the song |
+| `/link/interest` | bridge, to the teller | `s` patterns, as the paths of subscriptions (Protocol §11), all clients' joined, and the bridge's own unless a client asks for all (`scenes/*/triggered`, `scenes/*/tempo`, `scenes/*/numerator`, `scenes/*/denominator`, for §6.2). None means nothing beyond the song |
 
 - The bridge sends a command's result back to the hub as the source's
   result.
@@ -514,7 +549,9 @@ In [`Fixtures/session`](Fixtures/session). Each fixture is two files:
   `[path, type, value, actions]`, parents before children. `type` is
   one of the protocol's value types as the fixtures of the protocol
   name them (`nothing`, `bool`, `int`, `float`, `text`, `colour`,
-  `floats`), with `value` `null` for nothing.
+  `floats`), with `value` `null` for nothing. A clip's `notes` in a
+  session file are `[pitch, start, duration, velocity, muted]`
+  arrays, in any order.
 
 The mock, the bridge fed the device's messages, and the device's own
 code run on a fake Live, all given the same session, must publish
@@ -522,8 +559,9 @@ that tree (plan §5.11). The fixtures are written by hand.
 
 - Floats are compared to within 1e-6: Live's values pass through
   32-bit floats.
-- A clip's `notes` are left out of the fixtures until their form is
-  settled (§9).
+- A clip's `notes`: `small`'s clip is stopped (the node holds
+  nothing); `group`'s triggered chord is written out of order, so the
+  sorting is checked, and its playing pad holds one note.
 - `playing` and `triggered` are on every slot, as the mock has them.
   `playing_slot` and `fired_slot` in the session give them.
 
@@ -535,16 +573,17 @@ that tree (plan §5.11). The fixtures are written by hand.
 
 ## 9. Open points
 
-1. **The form of a clip's notes** (`notes`), settled at M13: a
-   `floats` value of five numbers per note (pitch, start, duration,
-   velocity, muted) is the first candidate.
+1. **The form of a clip's notes** (`notes`). Settled at M13
+   (2026-12-19): five numbers a note, while the clip plays or is
+   triggered (§3.3).
 2. **Devices inside racks**, and a rack's macros, are not published in
    0.1.
 3. **The cost of D14** for a track added at the start of a large set
    (§4): measured at M9 (Design §20.4). The step is cheap to describe
    but walks every later track again; on 64 × 32 that is a minute for
    the device. The script was the owner's answer (§7.7; Design §21).
-4. **The threshold of corrections** in `live/time` (§6.1), set at M12.
+4. **The threshold of corrections** in `live/time` (§6.1). Settled at
+   M12 (2026-12-19): 0.1 ms, with the first pair of each burst (§6.4).
 5. **The offset to the audio heard** (§6.3), once a loopback is at
    hand.
 6. **Meters** are not published: in Live 11.3 their values were seen
@@ -552,6 +591,13 @@ that tree (plan §5.11). The fixtures are written by hand.
 7. **The audio buffer.** The device asks Max's `adstatus` for it and
    for the sample rate; in Live 11.3.22 neither answered (M8), and
    `source/buffer` and `source/output_offset` hold nothing. Settled at
-   M12.
+   M12 (2026-12-19): the bridge reads the buffer and the rate from the
+   time pairs and fills both nodes (§3.8, §6.4).
 8. **Scenes and returns** changed are sent as a new snapshot (§4);
    built as steps if the cost of a whole walk is found too high.
+9. **Where a playing clip started.** The plan (§5.9) named it with the
+   notes. A client that sees the trigger has the beat in `start_beat`;
+   one that joins later does not. Keeping `start_beat` while the clip
+   plays would give it, but what Live does to a playing clip's place
+   when the song's position jumps is not measured. Left for a later
+   version.

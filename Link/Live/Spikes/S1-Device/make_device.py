@@ -1,4 +1,4 @@
-"""Spike S1 of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.2): writes S1.amxd, a Max for
+"""Spike S1 of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.2): writes S1.amxd, a Max for
 Live MIDI effect, from the description below, never opened in the Max editor.
 
 The file is a 32-byte header (`ampf`, 4, the type `mmmm`, `meta`, 4, 0, `ptch`, the length) and

@@ -1,8 +1,10 @@
-//! The bench of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.4, D7). It speaks to each
+//! The bench of Link Phase 2 (Docs/Link/Done/Phase2-AbletonLive.md §5.4, D7). It speaks to each
 //! candidate source in Live in whatever that candidate speaks, gives each the same job, and
 //! writes one report a run to `Link/Live/Bench/Reports`. It needs Live, with the candidates
 //! installed, and for the wake the hub with its virtual ports: it is never a default test.
 
+#[cfg(target_os = "macos")]
+mod beats;
 #[cfg(target_os = "macos")]
 mod commands;
 #[cfg(target_os = "macos")]
@@ -86,6 +88,22 @@ enum What {
         track: usize,
         #[arg(short, default_value_t = 10.0)]
         seconds: f64,
+    },
+    /// M12's test: the notes Live plays into the hub's own port against `live/time`, with the
+    /// source's offset. The hub runs with `--inputs "Link Hub"`.
+    Beats {
+        /// The track routed to the port (from 0).
+        #[arg(long, default_value_t = 1)]
+        track: usize,
+        #[arg(short, default_value_t = 20.0)]
+        seconds: f64,
+    },
+    /// M12's lookahead: the Arrangement's loop and a scene with a tempo and a signature of its
+    /// own, as `live/time` announces them and as they happen.
+    Ahead {
+        /// The scene (from 0) with a tempo and signature: the test set's fourth.
+        #[arg(long, default_value_t = 3)]
+        scene: usize,
     },
     /// The Link device through the hub (M8, M10): its tree, a change in Live to a client, a
     /// command to its answer and its change told. Needs the hub, the device and LinkSpike.
@@ -205,6 +223,10 @@ fn main() {
         #[cfg(target_os = "macos")]
         What::Notes { track, seconds } => notes::run(&args.port, *track, *seconds).map(|l| ("notes-B".to_string(), l)),
         #[cfg(target_os = "macos")]
+        What::Beats { track, seconds } => beats::run(&args.hub, &args.port, *track, *seconds).map(|l| ("beats".to_string(), l)),
+        #[cfg(target_os = "macos")]
+        What::Ahead { scene } => beats::ahead(&args.hub, *scene).map(|l| ("ahead".to_string(), l)),
+        #[cfg(target_os = "macos")]
         What::Device { n } => device::run(&args.hub, *n).map(|l| ("device".to_string(), l)),
         #[cfg(target_os = "macos")]
         What::Commands => commands::run(&args.hub).map(|l| ("commands".to_string(), l)),
@@ -216,7 +238,7 @@ fn main() {
         What::Transport { seconds } => transport::run(*seconds).map(|l| ("transport-B".to_string(), l)),
         // The raw clock of candidate B and midir's virtual ports are those of macOS.
         #[cfg(not(target_os = "macos"))]
-        What::Notes { .. } | What::Transport { .. } | What::Device { .. } | What::Walk { .. } | What::Tree { .. } | What::Commands => Err("this command needs macOS".to_string()),
+        What::Notes { .. } | What::Beats { .. } | What::Ahead { .. } | What::Transport { .. } | What::Device { .. } | What::Walk { .. } | What::Tree { .. } | What::Commands => Err("this command needs macOS".to_string()),
     };
     match result {
         Ok((title, mut lines)) => {

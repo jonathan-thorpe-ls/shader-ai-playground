@@ -5,10 +5,12 @@ using UnityEngine;
 namespace Sonosthesia.Link.Demos
 {
     /// <summary>
-    /// A session as a grid (scene 6), made from a state mirror: a column per track with its name,
-    /// a cell per clip slot (the clip's colour, lit while it plays, blinking while it is
-    /// triggered, pulsing on the beat of a clock), and a bar per parameter of its devices. A
-    /// click on a clip launches it; pressing and dragging a bar sets its parameter. What the
+    /// A session as a grid (Phase 1 scene 6, Phase 2 scene 1), made from a state mirror: a column
+    /// per track with its name, a cell per clip slot (the clip's colour, lit while it plays,
+    /// blinking while it is triggered, with the beats left to its <c>start_beat</c> when the
+    /// clock has time, pulsing on the beat of a clock), and a bar per parameter of its devices. A
+    /// click on a clip launches it, a click on the clip that plays stops its track (LiveSession
+    /// §5); pressing and dragging a bar sets its parameter. What the
     /// grid shows changes only when the mirror does: a command's effect comes back as state
     /// (Design §9.2). The grid is made again when the mirror's tree changes.
     /// </summary>
@@ -45,7 +47,8 @@ namespace Sonosthesia.Link.Demos
             public Renderer Renderer;
             public TextMesh Label;
             public Collider Collider;
-            public LinkStateNode HasClip, Playing, Triggered, Name, Colour, Mute;
+            public string TrackPath;
+            public LinkStateNode HasClip, Playing, Triggered, StartBeat, Name, Colour, Mute;
             public float Level;
         }
 
@@ -204,6 +207,7 @@ namespace Sonosthesia.Link.Demos
                         Track = t,
                         Slot = s,
                         Path = path,
+                        TrackPath = track,
                         Object = o,
                         Renderer = body.GetComponent<Renderer>(),
                         Collider = body.GetComponent<Collider>(),
@@ -211,6 +215,7 @@ namespace Sonosthesia.Link.Demos
                         HasClip = _bound.Find(path + "/has_clip"),
                         Playing = _bound.Find(path + "/playing"),
                         Triggered = _bound.Find(path + "/triggered"),
+                        StartBeat = _bound.Find(path + "/start_beat"),
                         Name = _bound.Find(path + "/name"),
                         Colour = _bound.Find(path + "/colour"),
                         Mute = _bound.Find(track + "/mute")
@@ -291,6 +296,12 @@ namespace Sonosthesia.Link.Demos
                 cell.Level = level;
                 LinkDemoGlow.Set(cell.Renderer, _block, dark, colour, level, 1.2f);
                 string label = hasClip && cell.Name != null ? cell.Name.Value.AsText : "";
+                // A triggered clip counts down to its start beat (LiveSession §3.3).
+                if (Bool(cell.Triggered) && cell.StartBeat != null && cell.StartBeat.Value.Type == LinkValueType.Float && clock != null && clock.HasTime)
+                {
+                    double left = System.Math.Max(0.0, cell.StartBeat.Value.AsDouble - clock.Beat);
+                    label += "\nin " + left.ToString("0.0", CultureInfo.InvariantCulture);
+                }
                 if (cell.Label != null && cell.Label.text != label) cell.Label.text = label;
             }
             foreach (Bar bar in _bars)
@@ -329,7 +340,9 @@ namespace Sonosthesia.Link.Demos
             {
                 if (cell.Collider != hit.collider) continue;
                 if (!Bool(cell.HasClip)) return true;
-                if (mirror.Call(cell.Path, "launch", r => LastResult = r)) CommandsSent++;
+                // The clip that plays: its track stops; another: it launches.
+                bool stop = Bool(cell.Playing) && !Bool(cell.Triggered);
+                if (stop ? mirror.Call(cell.TrackPath, "stop", r => LastResult = r) : mirror.Call(cell.Path, "launch", r => LastResult = r)) CommandsSent++;
                 return true;
             }
             foreach (Bar bar in _bars)

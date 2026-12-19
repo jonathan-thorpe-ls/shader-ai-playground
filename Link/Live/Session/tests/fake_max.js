@@ -1,4 +1,4 @@
-// A fake of what link.js uses in Max (Docs/Link/Phase2-AbletonLive.md §5.11): the js object's
+// A fake of what link.js uses in Max (Docs/Link/Done/Phase2-AbletonLive.md §5.11): the js object's
 // globals (outlet, post, messagename, arrayfromargs, Task) and a Live API built from a session
 // fixture of Link/Specs/Fixtures/session (LiveSession.md §8). The Live is small but behaves as
 // Live 11's API does where link.js depends on it: values come as arrays, observers are called
@@ -54,6 +54,23 @@ class FakeLive {
         return this.add(null, {}, { sends }, { volume: this.parameter("Volume", t.volume, 0, 1, false), panning: this.parameter("Pan", t.pan, -1, 1, false) });
     }
 
+    // A clip; its notes as Live 11 gives them, a JSON text from get_notes_extended, in no order.
+    clip(c) {
+        const notes = (c.notes || []).map(([pitch, start, duration, velocity, mute], k) => ({ note_id: k + 1, pitch, start_time: start, duration, velocity, mute: mute ? 1 : 0, probability: 1, velocity_deviation: 0, release_velocity: 64 }));
+        const o = { notes: notes.slice().reverse() };
+        const id = this.add(null, { name: c.name, color: rgb(c.colour), length: c.length, looping: c.looping ? 1 : 0, loop_start: c.loop_start, loop_end: c.loop_end, launch_quantization: c.launch_quantization || 0, notes: "bang" }, {}, {}, {
+            get_notes_extended: () => JSON.stringify(o),
+        });
+        this.obj(id).notesOf = o;
+        return id;
+    }
+
+    // The notes of a clip changed: Live tells the observers of `notes`.
+    setNotes(clip, notes) {
+        this.obj(clip).notesOf.notes = notes.map(([pitch, start, duration, velocity, mute], k) => ({ note_id: k + 1, pitch, start_time: start, duration, velocity, mute }));
+        this.change(clip, "notes", "bang");
+    }
+
     devices(list) {
         return (list || []).map((d) =>
             this.add(null, { name: d.name, class_name: d.class, is_active: d.on ? 1 : 0 }, {
@@ -66,7 +83,7 @@ class FakeLive {
         const song = s.song;
         const tracks = s.tracks.map((t) => {
             const slots = t.clips.map((c) => {
-                const clip = c ? this.add(null, { name: c.name, color: rgb(c.colour), length: c.length, looping: c.looping ? 1 : 0, loop_start: c.loop_start, loop_end: c.loop_end, launch_quantization: c.launch_quantization || 0 }) : null;
+                const clip = c ? this.clip(c) : null;
                 return this.add(null, { has_clip: c ? 1 : 0 }, {}, clip ? { clip } : {});
             });
             return {

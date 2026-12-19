@@ -76,6 +76,15 @@ impl Mirror {
         }
     }
 
+    /// A clip's notes, where the tree holds them (while it plays or is triggered).
+    fn notes(&self, path: &str) -> Result<Vec<[f64; 5]>, String> {
+        match self.values.get(path) {
+            None | Some(Value::Nothing) => Ok(Vec::new()),
+            Some(Value::Floats(f)) if f.len() % 5 == 0 => Ok(f.chunks(5).map(|n| [n[0], n[1], n[2], n[3], n[4]].map(|x| x as f64)).collect()),
+            Some(v) => Err(format!("{path} is {v:?}, not notes")),
+        }
+    }
+
     fn int(&self, path: &str) -> Result<i64, String> {
         match self.value(path)? {
             Value::Int(v) => Ok(*v),
@@ -183,6 +192,7 @@ impl Mirror {
                         loop_end: Some(self.float(&format!("{c}/loop_end"))?),
                         start_beat: self.float_or_none(&format!("{c}/start_beat"))?,
                         launch_quantization: 0,
+                        notes: self.notes(&format!("{c}/notes"))?,
                     })
                 } else {
                     None
@@ -271,13 +281,33 @@ pub fn capture(address: &str, timeout: Duration) -> io::Result<Session> {
     let mut segments: Vec<Segment> = Vec::new();
     // After the snapshot, a short wait for the changes that follow it.
     let mut quiet_until: Option<Instant> = None;
+    let mut last_error = String::new();
     loop {
         let now = Instant::now();
         if quiet_until.is_some_and(|q| now >= q) && !segments.is_empty() {
-            break;
+            // The tree may still be told in parts (a walk of Live's set): until it is whole,
+            // listen on.
+            match mirror.session(beat_of(&segments, peer.hub_now())) {
+                Ok(session) => {
+                    peer.close();
+                    return Ok(session);
+                }
+                Err(e) => {
+                    last_error = e;
+                    quiet_until = Some(now + Duration::from_millis(300));
+                }
+            }
         }
         if now >= until {
-            let what = if state.is_none() { "no live/state on the hub" } else if !snapshot { "no snapshot of live/state" } else { "no time on live/time" };
+            let what = if state.is_none() {
+                "no live/state on the hub".to_string()
+            } else if !snapshot {
+                "no snapshot of live/state".to_string()
+            } else if segments.is_empty() {
+                "no time on live/time".to_string()
+            } else {
+                format!("the tree was not whole: {last_error} ({} nodes)", mirror.values.len())
+            };
             return Err(io::Error::new(io::ErrorKind::TimedOut, what));
         }
         let Some(f) = peer.recv(Duration::from_millis(20)) else { continue };
@@ -304,7 +334,4 @@ pub fn capture(address: &str, timeout: Duration) -> io::Result<Session> {
             _ => {}
         }
     }
-    let position = beat_of(&segments, peer.hub_now());
-    peer.close();
-    mirror.session(position).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }

@@ -7,14 +7,13 @@ here.
 
 Written on 2026-12-17, the day the section started. Updated on
 2026-12-18, when [Phase 1](Done/Phase1-HubAndUnityClient.md) finished,
-and again that day, when the plan of
-[Phase 2](Phase2-AbletonLive.md) was written. **That plan is the first
-item (§3). It is not started**, and no phase is in progress.
+and on 2026-12-19, when [Phase 2](Done/Phase2-AbletonLive.md)
+finished. **No phase is in progress**, and none has a plan.
 Sources: "Brief" is [Done/Ideas.md](Done/Ideas.md); "Design" is
 [Design.md](Design.md); "Protocol" is
 [the specification](../../Link/Specs/Protocol.md); "P1" is the plan
 and log of [Phase 1](Done/Phase1-HubAndUnityClient.md); "P2" is the
-plan of [Phase 2](Phase2-AbletonLive.md).
+plan and log of [Phase 2](Done/Phase2-AbletonLive.md).
 
 ## Contents
 
@@ -37,15 +36,22 @@ through `winget`.
 
 The work moved to a Mac on 2026-12-18. The checks of Phase 1 below
 were written for the Windows machine; where the Mac changes one, the
-plan of Phase 2 says so (its §7). The checks that plan asks before it
-starts are the first rows.
+plan of Phase 2 says so (its §7). The checks of Phase 2 are the first
+rows, the most useful first; its milestones added them at its close.
 
 | From | Check |
 | --- | --- |
-| P2, before M0 | Say that Phase 2 may start, and confirm or change its defaults D1 to D23 ([P2](Phase2-AbletonLive.md) §2.2). The owner has already given, on 2026-12-18: Live to open and close, Unity 6000.7 installed, AbletonOSC and ableton-mcp, compiled Max externals to investigate, CMake and uv, and that the phase is an investigation whose measurements inform the choice |
+| P2, M16 | **Judge the phase**: is the source (the device with the Remote Script) the right one for Phases 3 and 4, and is their cut still right ([P2](Done/Phase2-AbletonLive.md) §9.0) |
+| P2, M15 | Put the device and the Remote Script in a large set of your own, as a user would: does it connect, does Live keep its audio and its interface, and is what the scenes show readable |
+| P2, M10 | Launch clips and move parameters of a real set from scene `1 Live Session` while it plays: is the delay acceptable; does Live stay as it should (undo, the set's saved state) |
+| P2, M12 | Watch `2 Live Time` against Live's own metronome, at your buffer: does the beat fall where it is heard |
+| P2, M6 | Read `Link/Specs/LiveSession.md`: is this the part of a session that matters, and are the commands the ones wanted first |
+| P2, M2 | Read the hand-over note of M2 ([P2](Done/Phase2-AbletonLive.md) §9.5): is the way an agent works with Live acceptable, and are the acts left to you few enough. AbletonOSC, AbletonMCP and LinkSpike are still chosen in control-surface slots 2 to 4; they can be removed when no agent needs them |
+| P2, M1 | Play `4 Pad To Synth` into an instrument of Live through the hub's port: does it play as an instrument should. Say whether `~/Library/Application Support/Sonosthesia/Link` is the right place for the hub's settings on the Mac |
+| P2, M15 | The hub, the source and the Unity client on Windows, when a Windows machine with Live is at hand |
 | P2, after M9 | **Install the Remote Script on your machine and say whether that is acceptable for users**: it is a folder in the User Library's `Remote Scripts` and a choice in a control-surface slot of Live's preferences, beside the device on the master track ([Design](Design.md) §21.4). An agent installed it on this Mac in slot 5 by writing `Preferences.cfg`; look at Live's preferences once to see it there |
-| P2, after M9 | Set Live's buffer back to what you use when the measurements at 512 samples are no longer needed (M15 measures at 64 and 512) |
-| P2, M9 | **Answered on 2026-12-19: "implement both remote script and device"**, and the buffer set to 512 for M10. Asked: how a large set's tree is observed, since a device alone cannot (Design §20.4). Built the same day: Design §21, [P2](Phase2-AbletonLive.md) §9.15 |
+| P2, M15 | Set Live's buffer back to what you use: the phase ended with it at 64 samples |
+| P2, M9 | **Answered on 2026-12-19: "implement both remote script and device"**, and the buffer set to 512 for M10. Asked: how a large set's tree is observed, since a device alone cannot (Design §20.4). Built the same day: Design §21, [P2](Done/Phase2-AbletonLive.md) §9.15 |
 | P2, M5 | **Answered on 2026-12-19: the device alone, as recommended.** Asked: choose the form of the source in Live from the comparison in [Design](Design.md) §19. Recommended: one Max for Live device, `js` with Max's `udpsend` for commands and state (A2), and `plugsync~` polled on the scheduler for time (B2), with no compiled external and no Node; a companion Remote Script left for later. The alternatives are listed in §19.1 |
 | P1, M1 | Decide the loopback port on Windows (D18): loopMIDI, or the tools of Windows MIDI Services, whose service is installed without them. Install it if it is a driver: drivers are the owner's to install. Only the loop delay of scene 7 needs it ([P1](Done/Phase1-HubAndUnityClient.md) §9.3, S3) |
 | P1, M2 | Read the specification (`Link/Specs/Protocol.md`). Is it what was meant by a compact binary format, and is `Link/Specs` laid out as wanted |
@@ -54,7 +60,7 @@ starts are the first rows.
 | P1, M7 and M8 | Run the hub on the network once (`Link/target/release/link-hub-app` or `link-hub`, with no `--local-only`; each executable is asked about separately) and answer the firewall prompt: which networks it may use. Then run the explicit test `Sonosthesia.Link.Tests.LinkHubEndToEndTests.M7_TheBrowserFindsTheRealHub` (`--include-explicit true`), or ask an agent to: the Unity browser has not yet found the real hub ([P1](Done/Phase1-HubAndUnityClient.md) §9.9) |
 | P1, M9 | Play `4 Pad To Synth` into a synthesizer that understands MPE, on the hub's first MIDI output ([Demos](Demos.md)): do the pitch, slide and pressure of each touch sound as meant. Play a keyboard into `3 Notes From The Hub`: does each note's object follow it |
 | P1, M3 | The headless hub writes `%APPDATA%\Sonosthesia\Link\hub.json` (its name and id) at its first run, the spikes' runs included. Say whether that place is right |
-| P1, M13 | Open the seven scenes in Play Mode with the hub and the mock running ([Demos](Demos.md)): are they readable, and does each show what it says. In `6 Mock Session`, click clips and drag bars. The tests drive them from code; no person has looked at them yet |
+| P1, M13 | Open the seven scenes of Phase 1, and the four of Phase 2 with Live and with the mock, in Play Mode with the hub running ([Demos](Demos.md)): are they readable, and does each show what it says. In `6 Mock Session`, click clips and drag bars. The tests drive them from code; no person has looked at them yet |
 | P1, M13 | With a loopback port installed (above), open `7 Latency` with the hub opening that port both ways: does the loop row fill, and what does it read |
 | P1, M14 | Run a build on another machine, and on a headset over Wi-Fi if one is at hand: is the hub found, and what are the delays. Phase 1 measured on one machine only ([Design](Design.md) §7.1) |
 | P1, M15 | Judge the phase: is the hub the right heart for what comes next; is the cut of the later phases right ([Overview](Overview.md) §4) |
@@ -67,13 +73,13 @@ decisions the owner did take on 2026-12-17 are in
 
 | What | Where | Note |
 | --- | --- | --- |
-| The defaults of Phase 2, D1 to D25 (D24, the device's way to the hub through a Live bridge in the hub, and D25, the device on the master track, were added at M5) | [P2](Phase2-AbletonLive.md) §2.2 | The planner's, written on 2026-12-18. The owner fixed only what its §2.1 lists |
-| A second document of the specification, `Link/Specs/LiveSession.md`, for the tree a Live source publishes | [P2](Phase2-AbletonLive.md) D13 | The owner said the protocol goes in `Link/Specs`. The tree is a contract between the device, the mock and the scenes, so the planner put it there too. Not written yet |
+| The defaults of Phase 2, D1 to D25 (D24, the device's way to the hub through a Live bridge in the hub, and D25, the device on the master track, were added at M5). The phase was started and finished at the owner's word, which the planner took as acceptance, as for Phase 1 | [P2](Done/Phase2-AbletonLive.md) §2.2 | The planner's, written on 2026-12-18. The owner fixed only what its §2.1 lists |
+| A second document of the specification, `Link/Specs/LiveSession.md`, for the tree a Live source publishes | [P2](Done/Phase2-AbletonLive.md) D13 | The owner said the protocol goes in `Link/Specs`. The tree is a contract between the device, the mock and the scenes, so the planner put it there too. Written at M6, version 0.4 since M13 (a clip's notes) |
 | Two defaults of Phase 1 changed while building | [P1](Done/Phase1-HubAndUnityClient.md) §9.3, §9.5; [Design](Design.md) §15.3 | The owner accepted D1 to D21 on 2026-12-17. Two took their fallbacks: D3, the hub on plain threads with a WebSocket layer of its own rather than tokio; D14, the Unity client's own WebSocket client over a socket, because Mono's cannot turn Nagle off and allocates on each message |
 | How `Link/Specs` is laid out | [Protocol](../../Link/Specs/Protocol.md) | The owner said the protocol goes in `Link/Specs`. One file `Protocol.md` and a `Fixtures` folder are the planner's |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner fixed what Phase 1 holds. Phases 2 to 5 and their order are the planner's |
 | "Hub" has two meanings in the repository | [Design](Design.md) §1 | The application here, and the component of Control Channels that declares channels. The documents say "channel hub" for the second where both appear |
-| The mock's session and commands are a guess at what Live will offer | [Design](Design.md) §10 | Scenes built on it may change in Phase 2 |
+| The mock's choices where Live was not measured | [Design](Design.md) §10 | Since Phase 2 M11 the mock follows LiveSession and what was measured in Live. Its own: a scene over an empty slot stops the track; a scene's tempo replaces the file's map until a start or the loop; a parameter's display after a change is `0.00`; a captured set that was playing plays on from where it was |
 
 ## 3. The phases planned
 
@@ -81,11 +87,13 @@ Phase 1 (the hub, the mock and the Unity client) was built and
 finished on 2026-12-18; its plan and log are in
 [Done](Done/Phase1-HubAndUnityClient.md). Its measurements did not call
 for a UDP lane on one machine (Phase 5); across a network they are not
-taken yet (§5). Phase 2 has a plan and is the next thing to build.
+taken yet (§5). Phase 2 (Ableton Live) was built and finished on
+2026-12-19; its plan and log are in [Done](Done/Phase2-AbletonLive.md),
+its summary at the top of its §9. Its source is a Max for Live device
+with a Remote Script beside it. Phase 3 is next and has no plan.
 
 | # | Item | State |
 | --- | --- | --- |
-| 2 | **[Phase 2: Ableton Live](Phase2-AbletonLive.md). Plan written on 2026-12-18; in progress since that day.** An investigation, as the owner asked. The hub, the mock and the Unity client on the Mac, with the hub as a virtual MIDI port. How an agent writes for Live and works with it. Several sources built small and measured by one bench: a Max for Live device with `js` and Node, one with a compiled external, a MIDI Remote Script, and AbletonOSC and ableton-mcp as they are. Then the chosen one built: the session's state with the part to publish chosen by the user; tempo, bar and signature with the changes that Live knows of in advance; musical data that helps a generative scene; the commands of Phase 1 carried out in Live. The tree specified beside the protocol. The mock corrected against Live and kept for tests. Four scenes | Started on 2026-12-18 (its §9). M2 to M5 done. On 2026-12-19 the owner chose one Max for Live device as the source ([Design](Design.md) §19); the plan was rewritten from its §5.6. M6 to M10 were done by 2026-12-19. M9's test was not met by the device alone on the large set; the owner added a Remote Script for the tree, built the same day, and with it the test is met ([Design](Design.md) §21). M11 is next. Its §4.2 holds what was already checked on the machine |
 | 3 | **Phase 3: Sound analysis.** No plan. Analysis of any track in real time inside Live (energy by band, peaks, measures in time and in spectrum) published as feeds; a bridge to Control Signals so that the values drive graphs and slots | After Phase 2. The feed kind for a stream of values at a fixed rate is not designed |
 | 4 | **Phase 4: A session in space.** No plan. An immersive view of the session built on the state mirror, with elements that send commands as a Push would | After Phase 2. It meets XR Interaction and Control Channels |
 | 5 | **Phase 5: Wider protocols.** No plan. MIDI 2.0 messages through the hub, with the MIDI section reading them; OSC ports in the hub; a UDP lane beside WebSocket if the measurements of Phase 1 call for one | After Phase 1; each part can be taken alone |
@@ -111,7 +119,11 @@ taken yet (§5). Phase 2 has a plan and is the next thing to build.
 | A device that carries a track's MIDI to and from the hub | A Max for Live MIDI effect on a track: the track's notes become an events feed, and a scene plays the track's instrument through a feed, with no MIDI port between Live and the hub. 1.x sent notes with their track's name. Found while planning Phase 2 and left out of it; it needs that phase's device and its spike on the path | P2 §1; Design §16 |
 | The device's part for the Remote Script | The user's choice of a part in the device (`source/part`) does not reach the script, which publishes `all`; clients' interest still narrows what is walked. Pass the part from the device through the bridge to the script | P2 §9.15; Design §21.4 |
 | Commands through the Remote Script alone, measured | Built and tested on the fake Live; not driven in Live. They wait for the script's tick (about 100 ms), so `link-bench commands` with the device removed would give the number | P2 §9.15 |
-| The device alone at the three sizes again, at 512 samples and in a fresh Live | The device's M9 figures were taken at 64 samples in a Live open three hours, the script's at 512 in a fresh one (Design §21.3). Times differ by far more than that, but the CPU figures are not comparable as they stand. M15 can take it | P2 §9.15 |
+| The device alone at the three sizes again, at 512 samples and in a fresh Live | The device's M9 figures were taken at 64 samples in a Live open three hours, the script's at 512 in a fresh one (Design §21.3). Times differ by far more than that, but the CPU figures are not comparable as they stand. M15 did not take it: a large set uses the script | P2 §9.15, §9.20 |
+| Live's own segments half a millisecond late | A fresh segment (a jump, a tempo or signature change) starts at one pair's arrival, not on the line of the earliest arrivals: Live's segment came 0.43–0.68 ms after the announced time, and the line's corrections bring it back within a second. Start a fresh segment at the arrival less the pairs' usual lateness | P2 §9.17; Design §20.7 |
+| Where a playing clip started, for a client that joins later | `start_beat` holds only while a clip is triggered, so a client that joins while it plays cannot place its notes in time. Keeping `start_beat` while the clip plays would answer it: first measure what a jump of the song's position does to a playing clip in Live (LiveSession §9, point 9) | P2 §9.18 |
+| The device's notes in Live | Tested on the device's fake only: with the Remote Script present the device tells no tree. Check them with the script taken out of its slot, at the same time as the device alone is measured again | P2 §9.18 |
+| **The offset to Live's output at every buffer size** | The bridge publishes the buffer plus 1.14 ms, measured at 512 samples. At 64 samples notes reach the hub the buffer plus 1.57 ms after their beat, steadily (spread 0.1 ms), so they land 0.43 ms late and M12's test (0.5 ms) was met in one run of two. Measure at 128, 256 and 1024 with `link-bench beats` to find how the constant goes with the buffer, or let the bridge learn it from a loop through Live | P2 §9.21; Design §23.2 |
 | Approval of peers | A new peer waits until the user allows it in the hub; remembered per peer. The owner accepted no approval for now | Design §3.6 |
 
 ## 6. P3: later
@@ -121,6 +133,8 @@ taken yet (§5). Phase 2 has a plan and is the next thing to build.
 | The hub speaks RTP-MIDI or Network MIDI 2.0 as a kind of port | An instrument or a workstation on another machine reaches the hub with no software of ours | Design §15.2 |
 | State changes decoded without allocating | The client decodes state frames through objects: about 300 B for each value changed (Design §7.1, M14). Not on a message's path, so rule 9 allows it; a session whose values change many times a second (a mixer's meters published as state) would make garbage. Decode changes into the mirror's nodes directly | P1 M14 |
 | A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 3 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
+| The hub's MIDI clock test under load | `the_test_pattern_sends_clock_that_the_follower_turns_into_time` read a tempo of 117.9 once while Live played a large set beside it, and failed again at M13 while the headless hub spun a core (since fixed); it passed alone each time. Make its tolerance follow the load, or mark the run | P2 §9.17 |
+| `adstatus` in the device | It answers nothing inside Live, so the device publishes no buffer of its own; the bridge reads it from the time pairs instead (Design §20.7). Remove it, or find what Max for Live needs | P2 §9.17 |
 | Live 12 and Max 9 | Phase 2 is built on Live 11.3.22 with Max 8.5.6. Max 9 brings a newer JavaScript engine for the Live API **[memory]**, and Live 12 more of the Live Object Model; the source is checked there and may be made simpler | P2 D22 |
 | A source made to be given to others | Phase 2's source lives in the repository and is installed from it. Packaged for others it would be a frozen device with everything inside, an installer for a Remote Script, or an external built and signed for each system, as the choice of Phase 2 has it | P2 §1 |
 | Recording and replaying what passed through the hub | A recorded session replaces a performer for tests and demos; the fixtures are the same idea in small | |

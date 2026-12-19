@@ -103,7 +103,7 @@ fn print_summary(s: &HubSummary, json: bool) {
     }
     if let Some(l) = &s.live {
         println!(
-            "   live {} device {} ({}) script {} ({}) Live {}, tree from {} gen {} nodes {}{} snapshots {} changes {} commands {} pairs {} late {} segments {} errors {}{}",
+            "   live {} device {} ({}) script {} ({}) Live {}, tree from {} gen {} nodes {}{} snapshots {} changes {} commands {} pairs {} late {} segments {}{} errors {}{}",
             l.address,
             l.device.as_deref().unwrap_or("none"),
             l.device_version,
@@ -120,6 +120,10 @@ fn print_summary(s: &HubSummary, json: bool) {
             l.time_pairs,
             l.late_pairs,
             l.segments,
+            match (l.buffer, l.sample_rate) {
+                (Some(b), Some(r)) => format!(" buffer {b} at {r} Hz"),
+                _ => String::new(),
+            },
             l.errors,
             l.refused.as_ref().map(|r| format!(", refused: {r}")).unwrap_or_default()
         );
@@ -226,7 +230,13 @@ fn main() {
     let mut last_summary = Instant::now();
     let mut pattern = config.test_pattern;
     loop {
-        if let Ok(cmd) = rx.recv_timeout(Duration::from_millis(100)) {
+        let typed = rx.recv_timeout(Duration::from_millis(100));
+        // Standard input closed (a hub run in the background): the channel is gone and returns
+        // at once, so wait as recv_timeout would have, rather than spin a core.
+        if let Err(std::sync::mpsc::RecvTimeoutError::Disconnected) = typed {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if let Ok(cmd) = typed {
             match cmd.as_str() {
                 "q" | "quit" => break,
                 "t" => {
