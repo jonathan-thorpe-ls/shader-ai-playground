@@ -212,6 +212,8 @@ namespace Sonosthesia.Sound.Unity
         public override int VoiceDestinationCount => SubtractiveVoice.OffsetCount;
         public override void VoiceOffsetLimits(int destination, out float min, out float max) =>
             SubtractiveVoice.OffsetLimits((ModDestination)destination, out min, out max);
+        public override float ClampVoiceValue(int destination, float value) =>
+            SubtractiveParameters.ClampAbsolute((ModDestination)destination, value);
         public override int ParameterCount => SubtractiveParameters.Count;
         protected override float ReleaseSeconds => _targets[(int)SubtractiveParam.AmpRelease];
         public override int SlotCount => SubtractiveSynth.SlotCount;
@@ -360,6 +362,28 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>The offsets remembered for a note (its latest targets), for tests and followers; false when none.</summary>
         public bool TryGetVoiceOffset(int voiceId, ModDestination destination, out float value) =>
             TryGetVoiceOffset(voiceId, (int)destination, out value);
+
+        // Sound phase 6 (M5 to M7): a note's shape, its absolute values and predicted streams, by the subtractive voice's destinations.
+
+        /// <summary>An offset of a note's shape or release on one of the subtractive voice's destinations (sound phase 6, D5).</summary>
+        public static VoiceOffset Offset(ModDestination destination, float value) => new VoiceOffset((int)destination, value);
+
+        public void StreamVoiceParameter(int voiceId, ModDestination destination, float value, StreamMode mode) =>
+            StreamVoiceParameter(voiceId, (int)destination, value, mode);
+
+        public void SetVoiceValue(int voiceId, ModDestination destination, float value) =>
+            SetVoiceValue(voiceId, (int)destination, value);
+
+        public void SetVoiceValueAt(int voiceId, ModDestination destination, float value, long engineFrame, int rampFrames) =>
+            SetVoiceValueAt(voiceId, (int)destination, value, engineFrame, rampFrames);
+
+        public void ClearVoiceValue(int voiceId, ModDestination destination) => ClearVoiceValue(voiceId, (int)destination);
+
+        public void ClearVoiceValueAt(int voiceId, ModDestination destination, long engineFrame) =>
+            ClearVoiceValueAt(voiceId, (int)destination, engineFrame);
+
+        public bool TryGetVoiceValue(int voiceId, ModDestination destination, out float value) =>
+            TryGetVoiceValue(voiceId, (int)destination, out value);
 
         /// <summary>
         /// A stream of a global parameter: the parameter itself moving (D6). It does what

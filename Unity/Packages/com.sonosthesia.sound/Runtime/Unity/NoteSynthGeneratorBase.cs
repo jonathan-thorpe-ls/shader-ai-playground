@@ -66,6 +66,8 @@ namespace Sonosthesia.Sound.Unity
         public abstract int VoiceDestinationCount { get; }
         /// <summary>The limits of a note's offset on a destination (1 to <see cref="VoiceDestinationCount"/>), in its real unit.</summary>
         public abstract void VoiceOffsetLimits(int destination, out float min, out float max);
+        /// <summary>A note's absolute value of a destination clamped to what it may be, in the unit of the parameter it replaces (sound phase 6, M5).</summary>
+        public abstract float ClampVoiceValue(int destination, float value);
         /// <summary>The instrument's count of global parameters.</summary>
         public abstract int ParameterCount { get; }
         /// <summary>The note's release time now, in seconds: how long a released note's streams are remembered.</summary>
@@ -176,12 +178,14 @@ namespace Sonosthesia.Sound.Unity
                 if (!Send(SynthEvent.NoteOn(frame, id, n.pitch, n.velocity))) continue;
                 if (n.hasX) Send(SynthEvent.Expression(frame, id, NoteExpression.X, n.x));
                 if (n.hasY) Send(SynthEvent.Expression(frame, id, NoteExpression.Y, n.y));
-                // Its offsets come back with it, in force from its first sample (phase 4 plan §5.3).
+                // Its offsets come back with it, in force from its first sample (phase 4 plan §5.3), and
+                // its absolute values (sound phase 6, M5).
                 if (Streams.TryGet(id, out SynthStreams.Note s))
                 {
                     s.noteOnFrame = frame;
                     for (int k = 0; k < count; k++)
                     {
+                        if (s.hasAbsolute[k]) Send(SynthEvent.VoiceValue(frame, id, k + 1, s.absolute[k], 0));
                         if (!s.has[k]) continue;
                         Send(VoiceEvent(frame, id, k + 1, s.targets[k], 0));
                         s.lastSend[k] = frame;
@@ -232,6 +236,53 @@ namespace Sonosthesia.Sound.Unity
             Streams.NoteStarted(id, engineFrame);
             NoteStarted?.Invoke(id, pitch, velocity);
             return id;
+        }
+
+        /// <summary>
+        /// A note sent with its shape (sound phase 6, M7, D5): the note-on, then each offset at the
+        /// same frame with a ramp of 0, so the shape is in force from the note's first sample. The
+        /// offsets are remembered as any other (sent again after a reset). Allocates nothing.
+        /// </summary>
+        /// <param name="arrivalTicks">When the input happened, as a Profiler timestamp; 0 for now.</param>
+        public int NoteOn(float pitch, float velocity, ReadOnlySpan<VoiceOffset> shape, long arrivalTicks = 0) =>
+            HasInstance ? NoteOnAt(pitch, velocity, ScheduleFrame(arrivalTicks), shape) : -1;
+
+        /// <summary>A note sent with its shape at an engine frame (sound phase 6, M7, D5).</summary>
+        public int NoteOnAt(float pitch, float velocity, long engineFrame, ReadOnlySpan<VoiceOffset> shape)
+        {
+            int id = NoteOnAt(pitch, velocity, engineFrame);
+            if (id < 0) return id;
+            SendOffsets(id, engineFrame, shape);
+            return id;
+        }
+
+        /// <summary>
+        /// A note-off sent with its release (sound phase 6, M7): each offset at the note-off's frame
+        /// with a ramp of 0, then the note-off, so the release takes them from its first update
+        /// (a stage factor of the release, for example). Without an instance only the note-off acts.
+        /// </summary>
+        public void NoteOff(int voiceId, ReadOnlySpan<VoiceOffset> release, long arrivalTicks = 0)
+        {
+            if (HasInstance) NoteOffAt(voiceId, ScheduleFrame(arrivalTicks), release);
+            else NoteOff(voiceId, arrivalTicks);
+        }
+
+        /// <summary>A note-off at an engine frame, after its release's offsets at the same frame (sound phase 6, M7).</summary>
+        public void NoteOffAt(int voiceId, long engineFrame, ReadOnlySpan<VoiceOffset> release)
+        {
+            SendOffsets(voiceId, engineFrame, release);
+            NoteOffAt(voiceId, engineFrame);
+        }
+
+        void SendOffsets(int voiceId, long engineFrame, ReadOnlySpan<VoiceOffset> offsets)
+        {
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                int d = offsets[i].destination;
+                float value = ClampOffset(d, offsets[i].value);
+                Streams.VoiceSet(voiceId, d, value, engineFrame);
+                if (HasInstance) Send(VoiceEvent(engineFrame, voiceId, d, value, 0));
+            }
         }
 
         /// <summary>Without an instance (during a reset) the note is only forgotten, so it is not played again.</summary>
@@ -303,12 +354,27 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>
+        /// How <see cref="StreamVoiceParameter(int, int, float)"/> sends (sound phase 6, M6):
+        /// <see cref="StreamMode.Ramp"/> by default, as before.
+        /// </summary>
+        public StreamMode VoiceStreamMode { get; set; } = StreamMode.Ramp;
+
+        /// <summary>
         /// A stream of one note's offset: call once per frame. The target is sent at
         /// <see cref="SynthGeneratorBase.StreamFrame"/> and ramps over the time since this stream's
         /// last send, one control block to 50 ms; its first send ramps over 0 when the note started
         /// at the same frame, otherwise over 10 ms (phase 4 plan §5.3, D2). No C# event is raised.
+        /// In <see cref="VoiceStreamMode"/>.
         /// </summary>
-        public void StreamVoiceParameter(int voiceId, int destination, float value)
+        public void StreamVoiceParameter(int voiceId, int destination, float value) =>
+            StreamVoiceParameter(voiceId, destination, value, VoiceStreamMode);
+
+        /// <summary>
+        /// A stream of one note's offset in a given mode (sound phase 6, M6, D10): with
+        /// <see cref="StreamMode.Predict"/>, each send aims at the value expected one ramp ahead, on
+        /// the line through the stream's last two values, clamped to the destination's limits.
+        /// </summary>
+        public void StreamVoiceParameter(int voiceId, int destination, float value, StreamMode mode)
         {
             value = ClampOffset(destination, value);
             long frame = StreamFrame;
@@ -317,8 +383,53 @@ namespace Sonosthesia.Sound.Unity
                 Streams.VoiceSet(voiceId, destination, value, -1);
                 return;
             }
-            int ramp = Streams.VoiceStream(voiceId, destination, value, frame, StreamSampleRate);
-            Send(VoiceEvent(frame, voiceId, destination, value, ramp));
+            int ramp = Streams.VoiceStream(voiceId, destination, value, frame, StreamSampleRate, mode, out float send);
+            Send(VoiceEvent(frame, voiceId, destination, mode == StreamMode.Predict ? ClampOffset(destination, send) : value, ramp));
+        }
+
+        // Absolute values (sound phase 6, M5, D9).
+
+        /// <summary>
+        /// Gives one note its own base value of a destination (1 to <see cref="VoiceDestinationCount"/>),
+        /// in the unit of the parameter it replaces, in place of the patch's, over 10 ms; routes
+        /// and offsets still add to it. Remembered, and sent again with the note after a reset.
+        /// </summary>
+        public void SetVoiceValue(int voiceId, int destination, float value)
+        {
+            int rate = StreamSampleRate > 0 ? StreamSampleRate : SampleRate;
+            long frame = HasInstance ? ScheduleFrame() : -1;
+            SetVoiceValueAt(voiceId, destination, value, frame, (int)math.round(DefaultVoiceRampSeconds * math.max(rate, 0)));
+        }
+
+        /// <summary>One note's own base value of a destination from an engine frame over a ramp in frames (0: at the next update).</summary>
+        public void SetVoiceValueAt(int voiceId, int destination, float value, long engineFrame, int rampFrames)
+        {
+            if (destination < 1 || destination > VoiceDestinationCount) return;
+            value = ClampVoiceValue(destination, value);
+            Streams.VoiceValue(voiceId, destination, value, engineFrame);
+            if (HasInstance && engineFrame >= 0) Send(SynthEvent.VoiceValue(engineFrame, voiceId, destination, value, math.max(0, rampFrames)));
+        }
+
+        /// <summary>One note returns to the patch's value of a destination (sound phase 6, M5).</summary>
+        public void ClearVoiceValue(int voiceId, int destination) =>
+            ClearVoiceValueAt(voiceId, destination, HasInstance ? ScheduleFrame() : -1);
+
+        /// <summary>One note returns to the patch's value of a destination from an engine frame.</summary>
+        public void ClearVoiceValueAt(int voiceId, int destination, long engineFrame)
+        {
+            if (destination < 1 || destination > VoiceDestinationCount) return;
+            Streams.VoiceValue(voiceId, destination, float.NaN, engineFrame);
+            if (HasInstance && engineFrame >= 0) Send(SynthEvent.ClearVoiceValue(engineFrame, voiceId, destination));
+        }
+
+        /// <summary>The absolute value remembered for a note, for tests and followers; false when it follows the patch.</summary>
+        public bool TryGetVoiceValue(int voiceId, int destination, out float value)
+        {
+            value = 0f;
+            int k = destination - 1;
+            if (k < 0 || k >= VoiceDestinationCount || !Streams.TryGet(voiceId, out SynthStreams.Note n) || !n.hasAbsolute[k]) return false;
+            value = n.absolute[k];
+            return true;
         }
 
         /// <summary>The offset clamped to the destination's limits (unchanged for an unknown destination, which the engine ignores).</summary>

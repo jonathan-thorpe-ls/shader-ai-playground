@@ -2,6 +2,7 @@
 // Origin: written for this project (phase 3 plan, M2).
 using System;
 using Sonosthesia.Sound.Demos;
+using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Midi;
 using Sonosthesia.Sound.Probe;
 using Sonosthesia.Sound.UI.Synth;
@@ -77,6 +78,7 @@ namespace Sonosthesia.Sound.Builds
             ("Drift", BuildDrift),
             ("Orbits", BuildOrbits),
             ("Storm", BuildStorm),
+            ("ShapePlay", BuildShapePlay),
         };
 
         public static string ScenePath(string name) => SceneFolder + name + ".unity";
@@ -242,6 +244,45 @@ namespace Sonosthesia.Sound.Builds
             foreach (string p in WavetablePatchNames.Split(','))
                 presets.factoryPatches.Add(Load<TextAsset>("Assets/Patches/Wavetable/" + p + ".json"));
             return synth;
+        }
+
+        /// <summary>The ShapePlay scene's patch (sound phase 6, D11): polyphonic, quick and held, so that every factor is heard both ways.</summary>
+        public const string ShapePlayPatch = "SyncLead";
+        const string ShapePlayUxml = SceneFolder + "Demos/ShapePlay.uxml";
+        /// <summary>The amount of the route ShapePlay's patch adds from velocity to envelope 4's attack: a whole velocity is −2 octaves.</summary>
+        public const float ShapePlayVelocityToAttack = -1f / 3f;
+
+        /// <summary>
+        /// ShapePlay (sound phase 6, M8, D11): the wavetable instrument on keys of the scene's own,
+        /// where a touch's height sets the attack and the speed of the lift the release, a sweep of
+        /// one stage factor, and the patch's amplitude envelope beside the last note's. The patch is
+        /// a copy of Sync Lead in the scene, with a route from velocity to the attack (D12: no factory
+        /// patch changes), which the computer keyboard and MIDI play. Not in the scene menu (D11).
+        /// </summary>
+        [MenuItem("Sonosthesia/Sound/Scenes/ShapePlay")]
+        public static void BuildShapePlay()
+        {
+            Scene scene = NewScene();
+            Camera(new Vector3(0f, 0f, -10f), Quaternion.identity, DarkBackground, listener: true);
+            WavetableSynthGenerator synth = Wavetable("Wavetable Synth", ShapePlayPatch, inputs: true);
+            SynthPatch patch = synth.initialPatch;
+            patch.name = patch.name + " (shape)";
+            float[] values = patch.ResolveWavetable();
+            int route = -1;
+            for (int r = 0; r < WavetableParameters.Routes && route < 0; r++)
+                if ((int)values[(int)WavetableParameters.RouteSource(r)] == (int)WavetableSource.None) route = r;
+            if (route < 0) throw new InvalidOperationException(ShapePlayPatch + " has no free route");
+            WavetableParam source = WavetableParameters.RouteSource(route);
+            patch.SetEntry(source.ToString(), (float)WavetableSource.Velocity);
+            patch.SetEntry((source + 2).ToString(), (float)WavetableParameters.StageDestination(3, StageFactor.Attack));
+            patch.SetEntry((source + 3).ToString(), ShapePlayVelocityToAttack);
+
+            var panel = new GameObject("ShapePlay");
+            var renderer = panel.AddComponent<PanelRenderer>();
+            renderer.panelSettings = Load<PanelSettings>(ScreenPanelSettings);
+            renderer.visualTreeAsset = Load<VisualTreeAsset>(ShapePlayUxml);
+            panel.AddComponent<Sonosthesia.Sound.Demos.ShapePlay>().synth = synth;
+            Save(scene, "ShapePlay");
         }
 
         [MenuItem("Sonosthesia/Sound/Scenes/SynthWorldSpace")]

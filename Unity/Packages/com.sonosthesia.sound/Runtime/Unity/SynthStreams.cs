@@ -7,6 +7,19 @@ using Unity.Mathematics;
 
 namespace Sonosthesia.Sound.Unity
 {
+    /// <summary>How a stream's value reaches the engine (sound phase 6, M6, D10).</summary>
+    public enum StreamMode
+    {
+        /// <summary>The value ramps over the time since the last send: heard one interval late (phase 4).</summary>
+        Ramp,
+        /// <summary>
+        /// The ramp aims at the value expected one interval ahead, by a straight line through the
+        /// last two values, clamped to the destination's limits: no delay on a steady movement, an
+        /// overshoot on a sudden one.
+        /// </summary>
+        Predict,
+    }
+
     /// <summary>
     /// The main thread's memory of streams (phase 4 plan §5.3, M4): for each note, its ten latest
     /// offset targets and the schedule frame of each stream's last send; for each global parameter,
@@ -37,6 +50,9 @@ namespace Sonosthesia.Sound.Unity
             public readonly float[] targets;
             public readonly bool[] has;
             public readonly long[] lastSend;
+            /// <summary>Absolute values (sound phase 6, M5), by destination index less one: sent again with the note after a reset.</summary>
+            public readonly float[] absolute;
+            public readonly bool[] hasAbsolute;
 
             public Note() : this(SubtractiveVoice.OffsetCount) { }
 
@@ -45,6 +61,8 @@ namespace Sonosthesia.Sound.Unity
                 targets = new float[offsetCount];
                 has = new bool[offsetCount];
                 lastSend = new long[offsetCount];
+                absolute = new float[offsetCount];
+                hasAbsolute = new bool[offsetCount];
             }
 
             internal void Clear(int noteId)
@@ -56,6 +74,8 @@ namespace Sonosthesia.Sound.Unity
                     targets[k] = 0f;
                     has[k] = false;
                     lastSend[k] = -1;
+                    absolute[k] = 0f;
+                    hasAbsolute[k] = false;
                 }
             }
         }
@@ -132,14 +152,51 @@ namespace Sonosthesia.Sound.Unity
             VoiceStream(id, (int)destination, target, frame, sampleRate);
 
         /// <summary>Records a stream's send of a note's offset on a destination by index (1 to the count) and returns its ramp.</summary>
-        public int VoiceStream(int id, int destination, float target, long frame, int sampleRate)
+        public int VoiceStream(int id, int destination, float target, long frame, int sampleRate) =>
+            VoiceStream(id, destination, target, frame, sampleRate, StreamMode.Ramp, out _);
+
+        /// <summary>
+        /// Records a stream's send of a note's offset and returns its ramp; <paramref name="send"/>
+        /// is the value to send: the target itself (<see cref="StreamMode.Ramp"/>), or the value
+        /// predicted one ramp ahead (<see cref="StreamMode.Predict"/>, sound phase 6, M6), not yet
+        /// clamped. What is remembered is the target, never the prediction.
+        /// </summary>
+        public int VoiceStream(int id, int destination, float target, long frame, int sampleRate, StreamMode mode, out float send)
         {
+            send = target;
             int k = destination - 1;
             if (k < 0 || k >= _offsetCount) return 0;
             Note n = GetOrAdd(id);
             int ramp = StreamRamp(frame, n.lastSend[k], sampleRate, n.noteOnFrame == frame);
+            if (mode == StreamMode.Predict && n.has[k])
+                send = Predict(n.targets[k], n.lastSend[k], target, frame, ramp, sampleRate);
             Record(n, k, target, frame);
             return ramp;
+        }
+
+        /// <summary>
+        /// The value a stream expects <paramref name="ramp"/> frames after <paramref name="frame"/>
+        /// (sound phase 6, D10): on the straight line through the previous value at
+        /// <paramref name="previousFrame"/> and this one. The value itself after a first send, a
+        /// pause longer than the longest ramp, or a ramp of 0.
+        /// </summary>
+        public static float Predict(float previous, long previousFrame, float value, long frame, int ramp, int sampleRate)
+        {
+            long interval = frame - previousFrame;
+            long longest = (long)math.round(MaxRampSeconds * sampleRate);
+            if (previousFrame < 0 || interval <= 0 || interval > longest || ramp <= 0) return value;
+            return value + (value - previous) * (ramp / (float)interval);
+        }
+
+        /// <summary>Records a note's absolute value of a destination by index (sound phase 6, M5); NaN forgets it.</summary>
+        public void VoiceValue(int id, int destination, float value, long frame)
+        {
+            int k = destination - 1;
+            if (k < 0 || k >= _offsetCount) return;
+            Note n = GetOrAdd(id);
+            n.absolute[k] = value;
+            n.hasAbsolute[k] = !float.IsNaN(value);
+            if (frame >= 0) n.lastActivity = math.max(n.lastActivity, frame);
         }
 
         /// <summary>Records a send of a note's offset that is not a stream (its ramp chosen by the caller).</summary>

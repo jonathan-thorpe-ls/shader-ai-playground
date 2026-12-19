@@ -259,6 +259,9 @@ namespace Sonosthesia.Sound.Tests
         public void EachDestinationMovesWhatItNames([Values] ModDestination destination)
         {
             if (destination == ModDestination.None) return;
+            // The stage times and the filter envelope's peak do not act on this held note (instant attack,
+            // no release, no filter envelope): StageFactorTests cover them (sound phase 6).
+            if (destination >= ModDestination.AmpAttack && destination != ModDestination.AmpPeak) return;
             // From velocity 1 with amount 0.25: compared with a render that sets the moved value directly.
             (P, float)[] common = { (P.Osc2Shape, 3f), (P.CutoffHz, 1000f), (P.Resonance, 0.2f), (P.Osc1Shape, 1f) };
             var modulated = Slot(Plain(common), 0, ModSource.Velocity, destination, 0.25f);
@@ -275,6 +278,8 @@ namespace Sonosthesia.Sound.Tests
                 case ModDestination.Cutoff: reference = Plain(common.Append((P.CutoffHz, 4000f)).ToArray()); break;
                 case ModDestination.Resonance: reference = Plain(common.Append((P.Resonance, 0.45f)).ToArray()); break;
                 case ModDestination.Level: reference = Plain(common.Append((P.Osc1Level, 0.5f * 1.25f)).ToArray()); break;
+                // The amplitude envelope's peak is added to Level (sound phase 6).
+                case ModDestination.AmpPeak: reference = Plain(common.Append((P.Osc1Level, 0.5f * 1.25f)).ToArray()); break;
                 default: reference = Plain(common); break; // Pan
             }
             var (ml, mr) = Note(modulated, 57);

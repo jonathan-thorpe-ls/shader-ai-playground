@@ -33,6 +33,16 @@ namespace Sonosthesia.Sound.Dsp
     /// segment from the current value over what is left of its time: no jump.</item>
     /// <item>Gate on while running starts again towards point 1 from the current value; from idle,
     /// from point 0's level.</item>
+    /// <item><b>Stage factors</b> (sound phase 6, M2): the note's own scaling of its three stages,
+    /// set by <see cref="SetStageFactors"/> and never written into the points. The <b>attack</b> is
+    /// the first segment after a gate on; the <b>release</b> every segment after a gate off that
+    /// had somewhere to go (a sustain or a loop); the <b>decay</b> everything else, a loop's
+    /// segments included. A stage's times are multiplied by 2^x (x within
+    /// ±<see cref="MaxTimeOctaves"/>), and the attack's and release's curves take a bend added to
+    /// their own, the sum within ±1. A change while a segment plays keeps the envelope's value:
+    /// a new time keeps the segment's place along its curve and plays the rest at the new speed;
+    /// a new bend re-aims the rest of the segment from the present value. With every factor at 0
+    /// the arithmetic is the one without factors, bit for bit.</item>
     /// </list>
     /// </remarks>
     public unsafe struct BreakpointEnvelope
@@ -41,6 +51,10 @@ namespace Sonosthesia.Sound.Dsp
         public const float MaxSeconds = 20f;
         /// <summary>The exponent of the steepest curve (curve ±1).</summary>
         public const float CurveExponent = 6f;
+        /// <summary>A stage factor's time scale is 2^x with x within ±this (sound phase 6, D3): a sixty-fourth to sixty-four times.</summary>
+        public const float MaxTimeOctaves = 6f;
+        /// <summary>A curve bend is clamped to ±this before it is added (the sum is then clamped to ±1), so that it can turn a curve of +1 into one of -1.</summary>
+        public const float MaxBend = 2f;
 
         fixed float _time[MaxPoints];
         fixed float _level[MaxPoints];
@@ -59,12 +73,28 @@ namespace Sonosthesia.Sound.Dsp
         float _aimLevel, _aimCurve;
         int _aimLength;
 
+        // Stage factors (phase 6, M2): each stage's time scale, the attack's and release's bends, and
+        // the stage of the segment in progress. _factors is clear while all are neutral.
+        float _scaleAttack, _scaleDecay, _scaleRelease;
+        float _bendAttack, _bendRelease;
+        bool _factors;
+        EnvelopeSegmentStage _stage;
+        /// <summary>The segment's length in updates before its stage's time scale: tells a change of the point's time from a change of the scale.</summary>
+        int _aimPointLength;
+
         public float Value => _value;
         public bool IsActive => _active;
         public bool Gate => _gate;
         /// <summary>The point the envelope is heading for, or waiting at.</summary>
         public int TargetPoint => _target;
         public int Count => _count;
+        /// <summary>The stage of the segment in progress (phase 6): attack, decay or release.</summary>
+        public EnvelopeSegmentStage SegmentStage => _stage;
+        /// <summary>Whether any stage factor is not neutral.</summary>
+        public bool HasStageFactors => _factors;
+        public float AttackScale => _scaleAttack;
+        public float DecayScale => _scaleDecay;
+        public float ReleaseScale => _scaleRelease;
 
         public void Init(float updateRate)
         {
@@ -83,12 +113,71 @@ namespace Sonosthesia.Sound.Dsp
             Reset();
         }
 
+        /// <summary>Idle at 0, with no stage factor.</summary>
         public void Reset()
         {
             _active = _gate = _waiting = false;
             _value = 0f;
             _target = 0;
+            ClearStageFactors();
         }
+
+        /// <summary>Every stage factor neutral (phase 6). A segment in progress continues at the speed and curve it then has.</summary>
+        public void ClearStageFactors() => SetStageFactors(0f, 0f, 0f, 0f, 0f);
+
+        /// <summary>
+        /// The note's stage factors (sound phase 6, D3): the attack, decay and release times scaled
+        /// by 2^octaves (each within ±<see cref="MaxTimeOctaves"/>), and bends added to the attack's
+        /// and the release's curves (each within ±<see cref="MaxBend"/>, the sums within ±1). They
+        /// act at the next update, on the segment in progress too, with no jump in the value.
+        /// </summary>
+        public void SetStageFactors(float attackOctaves, float decayOctaves, float releaseOctaves, float attackBend, float releaseBend)
+        {
+            _scaleAttack = Scale(attackOctaves);
+            _scaleDecay = Scale(decayOctaves);
+            _scaleRelease = Scale(releaseOctaves);
+            _bendAttack = math.clamp(attackBend, -MaxBend, MaxBend);
+            _bendRelease = math.clamp(releaseBend, -MaxBend, MaxBend);
+            _factors = _scaleAttack != 1f || _scaleDecay != 1f || _scaleRelease != 1f || _bendAttack != 0f || _bendRelease != 0f;
+        }
+
+        static float Scale(float octaves) => octaves == 0f ? 1f : math.exp2(math.clamp(octaves, -MaxTimeOctaves, MaxTimeOctaves));
+
+        float ScaleOf(EnvelopeSegmentStage stage) =>
+            stage == EnvelopeSegmentStage.Attack ? _scaleAttack : stage == EnvelopeSegmentStage.Release ? _scaleRelease : _scaleDecay;
+
+        /// <summary>The curve of the segment towards <paramref name="point"/> in a stage, its bend added.</summary>
+        float CurveOf(int point, EnvelopeSegmentStage stage)
+        {
+            float curve = _curve[point];
+            if (!_factors) return curve;
+            if (stage == EnvelopeSegmentStage.Attack) return math.clamp(curve + _bendAttack, -1f, 1f);
+            if (stage == EnvelopeSegmentStage.Release) return math.clamp(curve + _bendRelease, -1f, 1f);
+            return curve;
+        }
+
+        /// <summary>The updates of a segment of <paramref name="pointUpdates"/> in a stage, its time scale applied.</summary>
+        int LengthOf(int pointUpdates, float seconds, EnvelopeSegmentStage stage)
+        {
+            if (!_factors) return pointUpdates;
+            float scale = ScaleOf(stage);
+            if (scale == 1f) return pointUpdates;
+            return math.max(1, (int)math.round(math.clamp(seconds, 0f, MaxSeconds) * scale * _updateRate));
+        }
+
+        /// <summary>
+        /// The time of the segment towards <paramref name="point"/> in seconds, as this note plays
+        /// it in a stage (phase 6; the scene's graph and tests).
+        /// </summary>
+        public float EffectiveTime(int point, EnvelopeSegmentStage stage)
+        {
+            int index = math.clamp(point, 0, MaxPoints - 1);
+            float seconds = _time[index];
+            return LengthOf(Updates(seconds), seconds, stage) / _updateRate;
+        }
+
+        /// <summary>The curve of the segment towards <paramref name="point"/> as this note plays it in a stage (phase 6).</summary>
+        public float EffectiveCurve(int point, EnvelopeSegmentStage stage) => CurveOf(math.clamp(point, 0, MaxPoints - 1), stage);
 
         public int Updates(float seconds) => math.max(1, (int)math.round(math.clamp(seconds, 0f, MaxSeconds) * _updateRate));
 
@@ -126,7 +215,7 @@ namespace Sonosthesia.Sound.Dsp
             if (!_active) _value = _level[0];
             _active = true;
             _gate = true;
-            Head(1, _time[1]);
+            Head(1, _time[1], EnvelopeSegmentStage.Attack);
         }
 
         public void GateOff()
@@ -138,19 +227,21 @@ namespace Sonosthesia.Sound.Dsp
             if (after < 0) return;
             // The sustain or loop end is the last point: fade to it again (to 0 for the amplitude) over its time.
             if (after > Last) after = Last;
-            Head(after, _time[after]);
+            Head(after, _time[after], EnvelopeSegmentStage.Release);
         }
 
-        void Head(int point, float seconds)
+        void Head(int point, float seconds, EnvelopeSegmentStage stage)
         {
             _target = point;
+            _stage = stage;
             _waiting = false;
             _from = _value;
             _elapsed = 0;
             _spent = 0;
-            _length = Updates(seconds);
+            _aimPointLength = Updates(seconds);
+            _length = LengthOf(_aimPointLength, seconds, stage);
             _aimLevel = LiveLevel(point);
-            _aimCurve = _curve[point];
+            _aimCurve = CurveOf(point, stage);
             _aimLength = _length;
         }
 
@@ -180,16 +271,40 @@ namespace Sonosthesia.Sound.Dsp
             }
 
             // A change to the point aimed at re-aims the rest of the segment from where it is.
-            float level = LiveLevel(_target), curve = _curve[_target];
-            int length = Updates(_time[_target]);
+            float level = LiveLevel(_target), curve = CurveOf(_target, _stage);
+            int pointLength = Updates(_time[_target]);
+            int length = LengthOf(pointLength, _time[_target], _stage);
             if (level != _aimLevel || curve != _aimCurve || length != _aimLength)
             {
-                _from = _value;
-                _elapsed = 0;
-                _length = math.max(1, length - _spent);
-                _aimLevel = level;
-                _aimCurve = curve;
-                _aimLength = length;
+                if (level == _aimLevel && curve == _aimCurve && pointLength == _aimPointLength)
+                {
+                    // Only the stage's time scale moved (phase 6): the same place along the same
+                    // curve, the rest played at the new speed.
+                    float ratio = length / (float)_aimLength;
+                    if (_spent == _elapsed)
+                    {
+                        _elapsed = (int)math.round(_elapsed * ratio);
+                        _length = length;
+                    }
+                    else
+                    {
+                        _elapsed = (int)math.round(_elapsed * ratio);
+                        _length = math.max(1, (int)math.round(_length * ratio));
+                    }
+                    _spent = (int)math.round(_spent * ratio);
+                    if (_elapsed >= _length) _elapsed = _length - 1;
+                    _aimLength = length;
+                }
+                else
+                {
+                    _from = _value;
+                    _elapsed = 0;
+                    _length = math.max(1, length - _spent);
+                    _aimLevel = level;
+                    _aimCurve = curve;
+                    _aimLength = length;
+                    _aimPointLength = pointLength;
+                }
             }
 
             _elapsed++;
@@ -202,7 +317,7 @@ namespace Sonosthesia.Sound.Dsp
             // A loop ending at the sustain point goes round rather than wait there.
             if (_gate && HasLoop && _target == _loopEnd)
             {
-                Head(_loopStart, _time[_loopStart]);
+                Head(_loopStart, _time[_loopStart], EnvelopeSegmentStage.Decay);
                 return _value;
             }
             if (_gate && _target == Sustain)
@@ -215,8 +330,16 @@ namespace Sonosthesia.Sound.Dsp
                 Finish();
                 return _value;
             }
-            Head(_target + 1, _time[_target + 1]);
+            Head(_target + 1, _time[_target + 1], _stage == EnvelopeSegmentStage.Release ? EnvelopeSegmentStage.Release : EnvelopeSegmentStage.Decay);
             return _value;
         }
+    }
+
+    /// <summary>The stage a segment of a <see cref="BreakpointEnvelope"/> belongs to (sound phase 6, D2).</summary>
+    public enum EnvelopeSegmentStage : byte
+    {
+        Attack,
+        Decay,
+        Release,
     }
 }

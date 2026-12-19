@@ -99,13 +99,17 @@ namespace Sonosthesia.Sound.Engine
                 case WavetableDestination.Modulator3Rate:
                 case WavetableDestination.Modulator4Rate: return 4f;
                 case WavetableDestination.None: return 0f;
-                default: return 1f;
+                default:
+                    // A stage time (phase 6): a whole amount is the whole range, 6 octaves.
+                    if (WavetableParameters.IsStageFactor(destination, out _, out StageFactor f) && StageFactors.IsTime(f))
+                        return BreakpointEnvelope.MaxTimeOctaves;
+                    return 1f;
             }
         }
 
         /// <summary>
         /// The range a per-voice offset is clamped to when it is sent, in the destination's real
-        /// unit: pitch ±96 semitones (an oscillator's or the modulation oscillator's ±48), cutoff
+        /// unit: a stage time ±6 octaves, a curve bend ±2, a peak level ±1 (phase 6); pitch ±96 semitones (an oscillator's or the modulation oscillator's ±48), cutoff
         /// ±10 octaves, a modulator's rate ±8 octaves, detune ±50 cents, pan and noise colour ±2,
         /// warp ±2, level −1..1, the rest ±1.
         /// </summary>
@@ -133,10 +137,105 @@ namespace Sonosthesia.Sound.Engine
                 case WavetableDestination.Osc2Warp:
                 case WavetableDestination.Osc3Warp: m = 2f; break;
                 case WavetableDestination.None: m = 0f; break;
-                default: m = 1f; break;
+                default:
+                    if (WavetableParameters.IsStageFactor(destination, out _, out StageFactor f)) m = StageFactors.OffsetLimit(f);
+                    else m = 1f;
+                    break;
             }
             min = -m;
             max = m;
+        }
+
+        /// <summary>
+        /// The parameters a note's absolute value of <paramref name="destination"/> replaces (sound
+        /// phase 6, M5, D9): <paramref name="count"/> of them from <paramref name="first"/>, one
+        /// <paramref name="stride"/> apart (<c>Position</c> and <c>Cutoff</c> reach every
+        /// oscillator's or filter's; the specific destinations are written after them, so they
+        /// win). False for <c>Pitch</c>, whose base is the note's pitch, and for the stage factors,
+        /// whose base is 0.
+        /// </summary>
+        public static bool BaseParameters(WavetableDestination destination, out WavetableParam first, out int count, out int stride)
+        {
+            count = 1;
+            stride = 0;
+            first = WavetableParam.MasterGainDb;
+            switch (destination)
+            {
+                case WavetableDestination.Osc1Pitch:
+                case WavetableDestination.Osc2Pitch:
+                case WavetableDestination.Osc3Pitch:
+                    first = WavetableParameters.Osc(destination - WavetableDestination.Osc1Pitch, WavetableParam.Osc1Pitch); return true;
+                case WavetableDestination.ModOscPitch: first = WavetableParam.ModOscPitch; return true;
+                case WavetableDestination.Position:
+                    first = WavetableParam.Osc1Position;
+                    count = WavetableParameters.Oscillators;
+                    stride = WavetableParameters.OscillatorStride;
+                    return true;
+                case WavetableDestination.Osc1Position:
+                case WavetableDestination.Osc2Position:
+                case WavetableDestination.Osc3Position:
+                    first = WavetableParameters.Osc(destination - WavetableDestination.Osc1Position, WavetableParam.Osc1Position); return true;
+                case WavetableDestination.Osc1Warp:
+                case WavetableDestination.Osc2Warp:
+                case WavetableDestination.Osc3Warp:
+                    first = WavetableParameters.Osc(destination - WavetableDestination.Osc1Warp, WavetableParam.Osc1WarpAmount); return true;
+                case WavetableDestination.Osc1Level:
+                case WavetableDestination.Osc2Level:
+                case WavetableDestination.Osc3Level:
+                    first = WavetableParameters.Osc(destination - WavetableDestination.Osc1Level, WavetableParam.Osc1Level); return true;
+                case WavetableDestination.NoiseLevel: first = WavetableParam.NoiseLevel; return true;
+                case WavetableDestination.NoiseColour: first = WavetableParam.NoiseColour; return true;
+                case WavetableDestination.RingAmount: first = WavetableParam.RingAmount; return true;
+                case WavetableDestination.PhaseAmount: first = WavetableParam.PhaseAmount; return true;
+                case WavetableDestination.PositionAmount: first = WavetableParam.PositionAmount; return true;
+                case WavetableDestination.FilterFmAmount: first = WavetableParam.FilterFmAmount; return true;
+                case WavetableDestination.Cutoff:
+                    first = WavetableParam.Filter1Cutoff;
+                    count = WavetableParameters.Filters;
+                    stride = WavetableParameters.FilterStride;
+                    return true;
+                case WavetableDestination.Filter1Cutoff:
+                case WavetableDestination.Filter2Cutoff:
+                    first = WavetableParameters.Filter(destination - WavetableDestination.Filter1Cutoff, WavetableParam.Filter1Cutoff); return true;
+                case WavetableDestination.Filter1Resonance:
+                case WavetableDestination.Filter2Resonance:
+                    first = WavetableParameters.Filter(destination - WavetableDestination.Filter1Resonance, WavetableParam.Filter1Resonance); return true;
+                case WavetableDestination.FilterSerial: first = WavetableParam.FilterSerial; return true;
+                case WavetableDestination.FilterMix: first = WavetableParam.FilterMix; return true;
+                case WavetableDestination.FeedbackAmount: first = WavetableParam.FeedbackAmount; return true;
+                case WavetableDestination.Insert1Amount:
+                case WavetableDestination.Insert2Amount:
+                    first = WavetableParameters.Insert(destination - WavetableDestination.Insert1Amount, WavetableParam.Insert1Amount); return true;
+                case WavetableDestination.Level: first = WavetableParam.AmpLevel; return true;
+                case WavetableDestination.Pan: first = WavetableParam.Pan; return true;
+                case WavetableDestination.UnisonDetune: first = WavetableParam.UnisonDetuneCents; return true;
+                case WavetableDestination.Modulator1Rate:
+                case WavetableDestination.Modulator2Rate:
+                case WavetableDestination.Modulator3Rate:
+                case WavetableDestination.Modulator4Rate:
+                    first = WavetableParameters.ModulatorBase(destination - WavetableDestination.Modulator1Rate) + 2; return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>The highest pitch an absolute <c>Pitch</c> may take, in MIDI note units (the lowest is 0).</summary>
+        public const float MaxAbsolutePitch = 135f;
+
+        /// <summary>
+        /// An absolute value of <paramref name="destination"/> clamped to what it may be (sound phase
+        /// 6, M5): its parameter's range, a pitch 0 to <see cref="MaxAbsolutePitch"/>, a stage factor
+        /// its offset limits. The value is returned unchanged for None.
+        /// </summary>
+        public static float ClampAbsolute(WavetableDestination destination, float value)
+        {
+            if (destination == WavetableDestination.Pitch) return math.clamp(value, 0f, MaxAbsolutePitch);
+            if (BaseParameters(destination, out WavetableParam first, out _, out _)) return WavetableParameters.Spec(first).Clamp(value);
+            if (WavetableParameters.IsStageFactor(destination, out _, out StageFactor f))
+            {
+                float m = StageFactors.OffsetLimit(f);
+                return math.clamp(value, -m, m);
+            }
+            return value;
         }
 
         /// <summary>Whether a source is the same for every note (the mod wheel, the macros); the free-running modulators are too, when free.</summary>

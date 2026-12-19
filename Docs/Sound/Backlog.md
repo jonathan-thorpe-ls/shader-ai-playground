@@ -15,6 +15,7 @@ Sources: "P1" is the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.
 and its log, "P4" the [phase 4 plan](Done/Phase4-FineGrainedControl.md)
 and its log, "P5" the
 [phase 5 plan](Done/Phase5-WavetableInstrumentAndEnvironments.md) and its log,
+"P6" the [phase 6 plan](Done/Phase6-PerNoteShapeAndDirectControl.md) and its log,
 "Design" the [Design](Design.md).
 
 ## Contents
@@ -29,8 +30,9 @@ and its log, "P5" the
 
 ## 1. Checks only the owner can make
 
-Everything built so far was verified by machine. Nobody has listened to
-it or played it. On 2026-12-13 the owner asked for phase 2 to go on
+Everything built before phase 6 was verified by machine only, and the
+checks below are still open; phase 6's scene, `ShapePlay`, was played
+by the owner at its checkpoint (2026-12-19). On 2026-12-13 the owner asked for phase 2 to go on
 through its stages without stopping at the play checkpoints, so these
 checks no longer block the work; what they find may still change it.
 There is no touch screen on the development PC: touch is checked on an
@@ -213,10 +215,11 @@ note's drag can be tried in the Editor.
 
 ## 3. P1: in progress and next
 
-No phase is in progress. **Phase 6 (per-note shape and direct
-control) has a plan, written on 2026-12-19 and not started**
-([Phase6-PerNoteShapeAndDirectControl.md](Phase6-PerNoteShapeAndDirectControl.md),
-item 36). Phase 5 (a wavetable instrument and
+No phase is in progress. Phase 6 (per-note shape and direct control)
+was built and finished on 2026-12-19; its plan and log are in
+[Done](Done/Phase6-PerNoteShapeAndDirectControl.md), with its summary
+at the top of §9, and what it left open is below and in §7 (source
+"P6"). Phase 5 (a wavetable instrument and
 environments) finished on 2026-12-18; its plan and log are in
 [Done](Done/Phase5-WavetableInstrumentAndEnvironments.md), with its
 summary at the top of §9, and what it left open is in §1 to §7
@@ -226,8 +229,8 @@ summary at the top of §9, and what it left open is in §1 to §7
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 36 | **Phase 6: per-note shape and direct control.** [Plan](Phase6-PerNoteShapeAndDirectControl.md) written on 2026-12-19, **not started**: it waits for the owner to confirm its fifteen defaults (its §2.2) and to say that it may start | A note that carries stage factors for each of its envelopes (attack, decay and release time, the bends of the attack and release curves, a peak level), on the wavetable instrument and the subtractive synth; absolute per-voice values; streams without their interval of delay; one scene and one play checkpoint. It takes up "More per-voice destinations" and "Streams without their interval of delay" from [§5](#5-p3-later). It is a prerequisite of [Virtual Instrument Phase 1](../VirtualInstrument/Phase1-ContactsToNotes.md), a new section that plays the wavetable instrument from touches and collisions, in a package of its own that depends on the sound engine; the engine depends on nothing new | Owner, 2026-12-19 |
-| 33 | **A semi-modular instrument**, in the manner of ABSYNTH (owner, 2026-12-17: the phase after phase 5; since 2026-12-19 Phase 6 is written to come before it, by its plan's default D1, not confirmed). No plan yet | Its blocks are in [§6](#6-p4-ideas). What phase 5's summary asks its plan to reconsider: what it can take from the wavetable instrument as it is (the breakpoint envelopes, step modulators, combs, shapers, drive filters, inserts, routes with a scaling source and per-voice offsets, the generated panel, the descriptors and the bounce); whether its semi-modular patch needs a DSP graph (the graph-defined instrument of §5) or fixed slots with selectable modules; oversampling and lanes for the wavetable voice (item 30, §5); a reverb shared by an environment's emitters (each emitter has its own effects today; a root output host or an effect bus, §5); the bridges to Control Channels and Control Signals, left out of phase 5 by the owner (§2) | Owner, 2026-12-17; P5, M21 |
+| 37 | **A released note's streams are forgotten by the patch's release, not the note's.** The host forgets a released note's streams `ReleaseSeconds` (plus 0.1 s) after its note-off, and `ReleaseSeconds` reads the patch: a note released with a long release factor keeps sounding after that, and a stream sent to it then starts from zero instead of from its last value | Make the host's memory follow the release factor it sent (it knows it: the release shape goes through `NoteOff(id, release)` or an offset), or keep a released note's streams until the voice reports `Ended`. Virtual Instrument's releases with long tails will meet it first | P6, §9.4 |
+| 33 | **A semi-modular instrument**, in the manner of ABSYNTH (owner, 2026-12-17: the phase after phase 5; Phase 6 came before it, by its plan's default D1, confirmed on 2026-12-19). No plan yet | Its blocks are in [§6](#6-p4-ideas). What phase 5's summary asks its plan to reconsider: what it can take from the wavetable instrument as it is (the breakpoint envelopes, step modulators, combs, shapers, drive filters, inserts, routes with a scaling source and per-voice offsets, the generated panel, the descriptors and the bounce); whether its semi-modular patch needs a DSP graph (the graph-defined instrument of §5) or fixed slots with selectable modules; oversampling and lanes for the wavetable voice (item 30, §5); a reverb shared by an environment's emitters (each emitter has its own effects today; a root output host or an effect bus, §5); the bridges to Control Channels and Control Signals, left out of phase 5 by the owner (§2) | Owner, 2026-12-17; P5, M21 |
 | 34 | **`SixVoicesStreamedLiveEqualOffline` short of frames at the close of phase 5.** It asks for more than 200 rendered frames in its run and got 190 (machine locked) and 188 (unlocked at the start of the run, locked again by its end); phase 4 saw 184 to 200 with the machine locked, and it passed unlocked at phase 4's close | Run `Sonosthesia.Sound.Demos.Tests` whole with no `LogonUI` before and after. If it still fails unlocked, find what lowered the frame rate (the scene was rebuilt at M20 with the phone band of M16) or lower the count with the reason. The rest of phase 5's live tests passed unlocked at the close (`PlayTests` 112 of 113, the churn test of §7 the one failure) | P5, M21 |
 | 35 | **`Drift` is outside the Calm band by machine.** `SceneTests.DriftMoodsAreCalm` (explicit) failed twice at the close of phase 5: Dusk and Glass too bright (centroid 2.4 to 3.3 kHz against at most 1.5), Deep too rough (0.04 to 0.08 against under 0.01), Dusk and Glass a little rough too (0.012 to 0.017) ([Demos](Demos.md) §12.1) | From the measurements, in order, each measured with the test (about four minutes): put the lanterns in the register their patches were measured in (the pad chord C3 to B3: Dusk's degrees 0 to 4 from D3, Glass's 0 to 4 from E3, instead of A3 to A4 and E4 to E5); for Deep, a patch with a slow attack (only Vowel Pad and Glass Choir among the Calm patches) or Deep Growl's notes held longer and spread by fifths and octaves; then the beating of lanterns that drift together (detune within 1.5 m) and the cutoff by speed, which raise roughness at energy 1: halve their ranges, or the owner accepts Flowing at energy 1. The scene's values are in `SoundSceneBuilders.DriftMoods`. Check 5e may decide first whether it soothes | P5, M17, M21 |
 | 22 | **Phase 3's Editor measurements.** M9 chose the direct path and 384 frames from a player run only: the machine was locked for the rest of the phase, and a locked Editor stalls (M6) | With the machine unlocked (no `LogonUI`): `SynthMeasurement` in M6's configurations 1 to 3 (headless Editor; windowed in an empty scene; windowed with `SynthPlay`) on the new defaults; `Sonosthesia.Sound.PlayTests` three times, windowed, unfocused (it includes live equals offline and `SceneTests`). If an Editor configuration has late events at 384 frames, raise `directLatencyFrames` or the floor and record why. The commands are in the M6 and M9 entries of the phase 3 log. Done so far: configuration 2 (windowed, unfocused, empty scene, display kept on) during phase 4's M1, five minutes, 0 late; `PlayTests` once whole in a headless Editor, unlocked, at the close of phase 4 (81 passed, every live test included). Phase 5's M0 made the first of the three windowed, unfocused `PlayTests` runs (unlocked: 78 passed; two timing failures passed alone, and `HeldNotesContinueAcrossAnAudioReset` needs focus, §7). Still owed: configurations 1 and 3 (configuration 1 cannot run while the owner's Editor holds the project), and two more windowed `PlayTests` runs | P3, M9; P4, M1, M17; P5, M0 |
@@ -352,17 +355,24 @@ M17). Each is a question before it is a task; the owner's listening
 - **More per-voice destinations.** Answered for the wavetable
   instrument: since phase 5 (M8) its offsets reach every one of its 38
   destinations (Design §2.14). Per-voice envelope times, for both note
-  instruments, and absolute per-voice values are **taken into the
-  [Phase 6 plan](Phase6-PerNoteShapeAndDirectControl.md)** (owner,
-  2026-12-19). What is still open, for the subtractive synth: its
+  instruments, and absolute per-voice values were built in
+  [phase 6](Done/Phase6-PerNoteShapeAndDirectControl.md) (Design
+  §2.17). What is still open, for the subtractive synth: its
   offsets reach the ten modulation destinations, and unison spread or
   effect sends would need more. Item 23 is the smaller part: smoothing
   the destinations that still step per block.
-- **Streams without their interval of delay.** **Taken into the
-  [Phase 6 plan](Phase6-PerNoteShapeAndDirectControl.md)** as a
-  predicted stream mode (owner, 2026-12-19). The other way, a curve
-  with a frame of look-ahead (item 26), stays here; whether the delay
-  is felt is check 4b.
+- **Streams without their interval of delay.** Built in
+  [phase 6](Done/Phase6-PerNoteShapeAndDirectControl.md) as a
+  predicted stream mode (Design §2.17, measured in §10.25: no delay,
+  an overshoot on a sudden change); the ramp stays the default. The
+  other way, a curve with a frame of look-ahead (item 26), stays here.
+- **Stage factors beyond phase 6** (P6). The scraped resonator takes
+  none (its strike and contact have no envelope of the same kind).
+  `SynthState` publishes no factor (D15: nothing needed it). A route
+  from an envelope to a factor of another envelope reads the previous
+  update's value, one update (0.67 ms) late. A note with every
+  subtractive factor moving costs 4.9 % more, near the 5 % budget of
+  D13 (Design §10.25). Each waits for a use.
 - **Morphing between two drawn envelopes** (owner's answers of
   2026-12-19, for [Virtual Instrument](../VirtualInstrument/Overview.md)).
   A patch holds two versions of each envelope, say soft and hard, and a
@@ -476,6 +486,10 @@ phase 5:
 | Item | From |
 | --- | --- |
 | The comment on `SynthStamp` says Stopwatch ticks; the code uses `ProfilerUnsafeUtility.Timestamp` | Code |
+| No test measures that `NoteOn(pitch, velocity, shape)`, `NoteOff(id, release)` and `SetVoiceValue` allocate nothing on the main thread beyond what `NoteOn` does (read from the code only) | P6, §9.4 |
+| In a headless Editor on the Mac four `PlayTests` fail whatever the code: `HeldNotesContinueAcrossAnAudioReset` (no computer-keyboard note in batch mode), `TouchSurfaceWorks` (the pad's height), `WavetablePlayWorks` and `WavetablePlayCompactWorks` (the windowed layout); `OrbitsWorks` and `StormWorks` fail on late events now and then. Make them skip or adapt there, or record which to expect | P6, §9.1, §9.5 |
+| `ShapePlay` is in neither the scene menu nor the builds (phase 6 plan D11): add it if it should be played on a phone or in the player | P6, M8 |
+| `Unity/AGENTS.md` still gives the Windows commands for the Editor; on the Mac the CLI is `~/.unity/bin/unity` and a headless Editor runs with `Unity -batchmode -projectPath . -logFile <log>` without `-quit` | P6, §9.1 |
 | `MonitoredSequenceAllocatesNothingOnTheAudioThread` does not assert that no event was late | P2 §11, M6 |
 | `LiveSequenceEqualsOfflineRender` failed once in a full run, with 6 late events | P2 §11, M6 |
 | The keyboard row of the panel has no maximum height | P2 §11, M7 |

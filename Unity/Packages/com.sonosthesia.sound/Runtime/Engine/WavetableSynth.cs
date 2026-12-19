@@ -553,6 +553,14 @@ namespace Sonosthesia.Sound.Engine
                     if (!matched) _voiceEventsUnmatched++;
                     break;
                 }
+                case SynthEventKind.VoiceValue:
+                {
+                    bool matched = false;
+                    int updates = SubtractiveSynth.RampUpdates(e.value1);
+                    for (int v = 0; v < SlotCount; v++) matched |= _voices[v].SetValue(e.voiceId, e.parameter, e.value0, updates);
+                    if (!matched) _voiceEventsUnmatched++;
+                    break;
+                }
                 case SynthEventKind.NoteExpression:
                     for (int v = 0; v < SlotCount; v++) _voices[v].SetExpression(e.voiceId, e.parameter, e.value0);
                     break;

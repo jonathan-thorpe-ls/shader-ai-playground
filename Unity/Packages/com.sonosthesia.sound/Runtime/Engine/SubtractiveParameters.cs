@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+using Sonosthesia.Sound.Dsp;
 using Unity.Mathematics;
 
 namespace Sonosthesia.Sound.Engine
@@ -132,6 +133,16 @@ namespace Sonosthesia.Sound.Engine
         Resonance,
         Level,
         Pan,
+        // Stage factors (sound phase 6, M4, D8): each envelope's attack, decay and release times in
+        // octaves and its peak level. The envelopes have no curve to bend.
+        AmpAttack,
+        AmpDecay,
+        AmpRelease,
+        AmpPeak,
+        FilterAttack,
+        FilterDecay,
+        FilterRelease,
+        FilterPeak,
     }
 
     /// <summary>An expression a note carries (phase 2 plan §7.8): -1..1, set per note by its identifier.</summary>
@@ -183,9 +194,21 @@ namespace Sonosthesia.Sound.Engine
         /// </summary>
         public const int ModSlots = 8;
         public const int ModSourceCount = 14;
-        public const int ModDestinationCount = 11;
+        public const int ModDestinationCount = 19;
 
         public static SubtractiveParam SlotSource(int slot) => SubtractiveParam.Mod1Source + 3 * slot;
+
+        /// <summary>Whether a slot with a source sends it to a stage factor (sound phase 6).</summary>
+        public static unsafe bool AnySlotReachesAFactor(float* values)
+        {
+            for (int k = 0; k < ModSlots; k++)
+            {
+                int p = (int)SubtractiveParam.Mod1Source + 3 * k;
+                var d = (ModDestination)(int)values[p + 1];
+                if ((int)values[p] != (int)ModSource.None && d >= ModDestination.AmpAttack && d <= ModDestination.FilterPeak) return true;
+            }
+            return false;
+        }
         public static SubtractiveParam SlotDestination(int slot) => SubtractiveParam.Mod1Destination + 3 * slot;
         public static SubtractiveParam SlotAmount(int slot) => SubtractiveParam.Mod1Amount + 3 * slot;
         /// <summary>The slot's scale source (phase 3, M16): appended after the unison parameters, one per slot.</summary>
@@ -202,6 +225,48 @@ namespace Sonosthesia.Sound.Engine
 
         static bool IsScale(SubtractiveParam parameter) =>
             parameter >= SubtractiveParam.Mod1Scale && parameter < SubtractiveParam.Mod1Scale + ModSlots;
+
+        /// <summary>
+        /// The parameter a note's absolute value of <paramref name="destination"/> replaces (sound
+        /// phase 6, M5, D9). False for <c>Pitch</c> (its base is the note's pitch), <c>Level</c> (a
+        /// gain whose base is 1), <c>Pan</c> (base 0) and the stage factors (base 0).
+        /// </summary>
+        public static bool BaseParameter(ModDestination destination, out SubtractiveParam parameter)
+        {
+            switch (destination)
+            {
+                case ModDestination.Osc2Pitch: parameter = SubtractiveParam.Osc2Semitones; return true;
+                case ModDestination.PulseWidth: parameter = SubtractiveParam.PulseWidth; return true;
+                case ModDestination.Osc1Level: parameter = SubtractiveParam.Osc1Level; return true;
+                case ModDestination.Osc2Level: parameter = SubtractiveParam.Osc2Level; return true;
+                case ModDestination.NoiseLevel: parameter = SubtractiveParam.NoiseLevel; return true;
+                case ModDestination.Cutoff: parameter = SubtractiveParam.CutoffHz; return true;
+                case ModDestination.Resonance: parameter = SubtractiveParam.Resonance; return true;
+                default: parameter = SubtractiveParam.MasterGainDb; return false;
+            }
+        }
+
+        /// <summary>The base a destination without a parameter has (sound phase 6, M5): a gain of 1 for <c>Level</c>, 0 otherwise.</summary>
+        public static float ConstantBase(ModDestination destination) => destination == ModDestination.Level ? 1f : 0f;
+
+        /// <summary>
+        /// An absolute value clamped to what it may be (sound phase 6, M5): its parameter's range, a
+        /// pitch 0 to 135, a level (a gain) 0 to 2, a pan ±1, a stage time ±6 octaves, a peak ±1.
+        /// </summary>
+        public static float ClampAbsolute(ModDestination destination, float value)
+        {
+            if (BaseParameter(destination, out SubtractiveParam p)) return Spec(p).Clamp(value);
+            switch (destination)
+            {
+                case ModDestination.Pitch: return math.clamp(value, 0f, 135f);
+                case ModDestination.Level: return math.clamp(value, 0f, 2f);
+                case ModDestination.Pan: return math.clamp(value, -1f, 1f);
+                case ModDestination.AmpPeak:
+                case ModDestination.FilterPeak: return math.clamp(value, -1f, 1f);
+                case ModDestination.None: return value;
+                default: return math.clamp(value, -BreakpointEnvelope.MaxTimeOctaves, BreakpointEnvelope.MaxTimeOctaves);
+            }
+        }
 
         /// <summary>What one unit of a slot's amount moves its destination by, and in what unit.</summary>
         public static float DestinationScale(ModDestination destination, out ParamUnit unit)
@@ -227,6 +292,19 @@ namespace Sonosthesia.Sound.Engine
                     return 1f;
                 case ModDestination.Pan:
                     unit = ParamUnit.None;
+                    return 1f;
+                case ModDestination.AmpAttack:
+                case ModDestination.AmpDecay:
+                case ModDestination.AmpRelease:
+                case ModDestination.FilterAttack:
+                case ModDestination.FilterDecay:
+                case ModDestination.FilterRelease:
+                    // A stage time (phase 6): a whole amount is the whole range, 6 octaves.
+                    unit = ParamUnit.Octaves;
+                    return BreakpointEnvelope.MaxTimeOctaves;
+                case ModDestination.AmpPeak:
+                case ModDestination.FilterPeak:
+                    unit = ParamUnit.Percent;
                     return 1f;
                 default:
                     unit = ParamUnit.None;

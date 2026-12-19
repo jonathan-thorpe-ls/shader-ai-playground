@@ -8,8 +8,10 @@ primitives that strike and hold each other.
 **Status: written on 2026-12-19, not started.** It waits for three
 things:
 
-1. [Sound Phase 6](../Sound/Phase6-PerNoteShapeAndDirectControl.md),
-   finished: a note with stage factors on its envelopes.
+1. [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md),
+   finished: a note with stage factors on its envelopes. **Done**: it
+   was built and finished on 2026-12-19, its hand-over note for this
+   phase in its §9.4.
 2. [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md),
    finished: the contact fields and the contact profile.
 3. The owner, to confirm or change the defaults of §2.2 and to say
@@ -174,7 +176,7 @@ On 2026-12-19:
 | What | State |
 | --- | --- |
 | Machine | A Mac (Apple silicon, macOS 15). Unity 6000.7.0f1, one project in `Unity/`; the CLI is `~/.unity/bin/unity` |
-| Sound | Phase 6 written and not started. Until it is finished a note cannot have envelopes of its own |
+| Sound | Phase 6 finished on 2026-12-19: a note of the wavetable instrument or the subtractive synth carries stage factors for its envelopes, sent with the note, changed while it sounds and with the note-off; absolute per-voice values; predicted streams. Its hand-over note is its §9.4. Open there: a released note's streams are forgotten after the patch's release time, not the note's (Sound [Backlog](../Sound/Backlog.md) item 37) |
 | Control Channels | Phase 6 written and not started. Until it is finished a contact stream has none of the fields the mapping needs |
 | Packages, scenes and tests of this section | None |
 

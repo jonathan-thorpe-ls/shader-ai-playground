@@ -65,13 +65,15 @@ namespace Sonosthesia.Sound.Engine
     }
 
     /// <summary>
-    /// The ten per-voice offsets of a note (phase 4 plan §5.2, M3), one per
+    /// The per-voice offsets of a note (phase 4 plan §5.2, M3), one per
     /// <see cref="ModDestination"/> from <see cref="ModDestination.Pitch"/>, in that order: reached
-    /// as an array from <see cref="o0"/>.
+    /// as an array from <see cref="o0"/>. Since sound phase 6 (M4), eighteen: the ten of phase 4
+    /// and the stage factors of the two envelopes.
     /// </summary>
     struct VoiceOffsets
     {
         public LinearSmoother o0, o1, o2, o3, o4, o5, o6, o7, o8, o9;
+        public LinearSmoother o10, o11, o12, o13, o14, o15, o16, o17;
     }
 
     /// <summary>
@@ -161,7 +163,30 @@ namespace Sonosthesia.Sound.Engine
         float _pendingX, _pendingY;
 
         /// <summary>Destinations a per-voice offset can move: every <see cref="ModDestination"/> but None.</summary>
-        public const int OffsetCount = 10;
+        public const int OffsetCount = 18;
+        /// <summary>The first stage factor's offset (sound phase 6): amp attack, decay, release, peak, then the filter envelope's four.</summary>
+        const int FirstFactorOffset = (int)ModDestination.AmpAttack - 1;
+        const int FactorCount = 8;
+        /// <summary>The stage factors of this update, in <see cref="ModDestination"/> order from <c>AmpAttack</c>, in their real units (sound phase 6).</summary>
+        fixed float _factor[FactorCount];
+        /// <summary>Set while any stage factor is not 0; clear, the envelopes run at the patch's times.</summary>
+        bool _factorsOn;
+        /// <summary>LFO 2's last value: a source of the factors, read before it advances.</summary>
+        float _lfo2Last;
+
+        // Absolute values (sound phase 6, M5, D9), by destination index: the note's own base, ramped
+        // as an offset is. A note with any on a parameter works from its own copy of the parameters.
+        const int Destinations = OffsetCount + 1;
+        fixed float _absValue[Destinations];
+        fixed float _absTarget[Destinations];
+        fixed float _absStep[Destinations];
+        fixed int _absLeft[Destinations];
+        /// <summary>Bit d is set while destination d has an absolute value.</summary>
+        uint _absMask;
+        fixed float _ownValues[SubtractiveParameters.Count];
+        fixed float _pendingAbs[Destinations];
+        uint _pendingAbsMask;
+        const uint FactorBits = ((1u << FactorCount) - 1u) << (int)ModDestination.AmpAttack;
         VoiceOffsets _offsets;
         /// <summary>Set while any offset is non-zero or moving; clear, the voice skips them (phase 4 plan §5.2).</summary>
         bool _offsetsOn;
@@ -203,6 +228,25 @@ namespace Sonosthesia.Sound.Engine
         public int Unison => _unison;
         /// <summary>Whether any per-voice offset is non-zero or moving (phase 4, M3).</summary>
         public bool HasOffsets => _offsetsOn;
+        /// <summary>Whether any stage factor of the note is not 0 (sound phase 6).</summary>
+        public bool HasStageFactors => _factorsOn;
+        /// <summary>Whether the note holds any absolute value (sound phase 6, M5).</summary>
+        public bool HasAbsoluteValues => _absMask != 0;
+
+        /// <summary>The note's absolute value of a destination (sound phase 6, M5); false when it follows the patch.</summary>
+        public bool TryGetAbsolute(ModDestination destination, out float value)
+        {
+            int d = (int)destination;
+            value = 0f;
+            if (d <= 0 || d >= Destinations || (_absMask & (1u << d)) == 0) return false;
+            value = _absValue[d];
+            return true;
+        }
+
+        /// <summary>The amplitude envelope as the note plays it (sound phase 6; tests and graphs).</summary>
+        public AdsrEnvelope AmpEnvelope => _amp;
+        /// <summary>The filter envelope as the note plays it (sound phase 6).</summary>
+        public AdsrEnvelope FilterEnvelope => _filterEnvelope;
 
         /// <summary>The current value of the note's offset on a destination, in its real unit (phase 4, M3); 0 for None.</summary>
         public float Offset(ModDestination destination)
@@ -215,7 +259,8 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>
         /// The range an offset on <paramref name="destination"/> is clamped to when it is sent (phase 4
         /// plan §5.2): pitch ±96 semitones, oscillator 2 pitch ±48, pulse width ±0.49, the levels and
-        /// resonance ±1, cutoff ±10 octaves, level −1..1, pan ±2.
+        /// resonance ±1, cutoff ±10 octaves, level −1..1, pan ±2; since sound phase 6 a stage time
+        /// ±6 octaves and a peak ±1.
         /// </summary>
         public static void OffsetLimits(ModDestination destination, out float min, out float max)
         {
@@ -228,6 +273,12 @@ namespace Sonosthesia.Sound.Engine
                 case ModDestination.Cutoff: m = 10f; break;
                 case ModDestination.Pan: m = 2f; break;
                 case ModDestination.None: m = 0f; break;
+                case ModDestination.AmpAttack:
+                case ModDestination.AmpDecay:
+                case ModDestination.AmpRelease:
+                case ModDestination.FilterAttack:
+                case ModDestination.FilterDecay:
+                case ModDestination.FilterRelease: m = BreakpointEnvelope.MaxTimeOctaves; break;
                 default: m = 1f; break;
             }
             min = -m;
@@ -366,6 +417,16 @@ namespace Sonosthesia.Sound.Engine
             _filterEnvelope.Reset();
             _ampFrom = _ampTo = 0f;
             ResetOffsets(null);
+            ClearFactors();
+            _absMask = 0;
+            _pendingAbsMask = 0;
+        }
+
+        void ClearFactors()
+        {
+            for (int k = 0; k < FactorCount; k++) _factor[k] = 0f;
+            _factorsOn = false;
+            _lfo2Last = 0f;
         }
 
         /// <param name="x">, <paramref name="y"/>: expressions sent while the note waited for a steal fade; the note starts at 0 and moves to them.</param>
@@ -406,6 +467,8 @@ namespace Sonosthesia.Sound.Engine
             _cutoffHz = values[(int)SubtractiveParam.CutoffHz];
             // A note starts with every offset at 0 (phase 4 plan §5.2); a waiting note's are set after.
             ResetOffsets(null);
+            ClearFactors();
+            _absMask = 0;
             _rampPitch = _rampWidth = _rampCutoff = false;
             _rampFresh = true;
             float spread = values[(int)SubtractiveParam.UnisonSpread];
@@ -457,6 +520,7 @@ namespace Sonosthesia.Sound.Engine
             _pendingX = _pendingY = 0f;
             for (int k = 0; k < OffsetCount; k++) _pendingOffsets[k] = 0f;
             _pendingHasOffsets = false;
+            _pendingAbsMask = 0;
         }
 
         /// <summary>
@@ -487,6 +551,68 @@ namespace Sonosthesia.Sound.Engine
             }
             return matched;
         }
+
+        /// <summary>
+        /// Gives the note with this identifier its own base value of <paramref name="destination"/>
+        /// (sound phase 6, M5, D9), in the unit of the parameter it replaces
+        /// (<see cref="SubtractiveParameters.BaseParameter"/>; a gain for <c>Level</c>, −1..1 for
+        /// <c>Pan</c>), clamped, reached over <paramref name="updates"/> control updates from the
+        /// value in force; NaN returns the note to the patch at the next update. Routes and offsets
+        /// still add to it. A note waiting for a steal fade keeps it. False when no note matches.
+        /// </summary>
+        internal bool SetValue(int id, int destination, float value, int updates, float* values)
+        {
+            if (destination <= 0 || destination >= Destinations) return false;
+            bool clear = math.isnan(value);
+            var d = (ModDestination)destination;
+            if (!clear) value = SubtractiveParameters.ClampAbsolute(d, value);
+            uint bit = 1u << destination;
+            bool matched = false;
+            if (_active && !_fading && _id == id)
+            {
+                if (clear) _absMask &= ~bit;
+                else
+                {
+                    if ((_absMask & bit) == 0)
+                        _absValue[destination] = d == ModDestination.Pitch ? _glide.Value
+                            : SubtractiveParameters.BaseParameter(d, out SubtractiveParam p) ? values[(int)p]
+                            : SubtractiveParameters.ConstantBase(d);
+                    int n = math.max(1, updates);
+                    _absTarget[destination] = value;
+                    _absStep[destination] = (value - _absValue[destination]) / n;
+                    _absLeft[destination] = n;
+                    _absMask |= bit;
+                }
+                matched = true;
+            }
+            if (_hasPending && _pendingId == id)
+            {
+                if (clear) _pendingAbsMask &= ~bit;
+                else
+                {
+                    _pendingAbs[destination] = value;
+                    _pendingAbsMask |= bit;
+                }
+                matched = true;
+            }
+            return matched;
+        }
+
+        void AdvanceAbsolutes()
+        {
+            if (_absMask == 0) return;
+            for (int d = 1; d < Destinations; d++)
+            {
+                if (_absLeft[d] <= 0) continue;
+                _absValue[d] += _absStep[d];
+                if (--_absLeft[d] == 0) _absValue[d] = _absTarget[d];
+            }
+        }
+
+        bool HasAbsolute(ModDestination d) => (_absMask & (1u << (int)d)) != 0;
+
+        /// <summary>The value an absolute destination without a parameter adds to the offsets: its value less its constant base.</summary>
+        float AbsoluteDelta(ModDestination d) => HasAbsolute(d) ? _absValue[(int)d] - SubtractiveParameters.ConstantBase(d) : 0f;
 
         /// <summary>Sets an expression of the note with this identifier, sounding or waiting for a steal fade.</summary>
         internal void SetExpression(int id, int expression, float value)
@@ -603,6 +729,70 @@ namespace Sonosthesia.Sound.Engine
 
         static float Clamped(SubtractiveParam p, float value) => SubtractiveParameters.Spec(p).Clamp(value);
 
+        /// <summary>The amplitude envelope's peak factor this update, within ±1 (sound phase 6).</summary>
+        float AmpPeak => math.clamp(_factor[(int)ModDestination.AmpPeak - 1 - FirstFactorOffset], -1f, 1f);
+
+        static bool IsFactor(ModDestination d) => d >= ModDestination.AmpAttack && d <= ModDestination.FilterPeak;
+
+        /// <summary>
+        /// Whether a slot of the patch reaches a stage factor (sound phase 6), set by the synth before
+        /// each render from <see cref="SubtractiveParameters.AnySlotReachesAFactor"/>, so that the
+        /// voices of a patch without one do not each look.
+        /// </summary>
+        internal bool factorSlots;
+
+        /// <summary>
+        /// The stage factors of this update (sound phase 6, M4): each factor's offset plus the slots
+        /// that reach it, in its real unit, set on the two envelopes before they advance. Sources are
+        /// read before anything advances: velocity, key, LFO 1 and the macros are this update's; the
+        /// envelopes, LFO 2 and the expressions the last update's. With none, nothing is computed.
+        /// </summary>
+        void UpdateStageFactors(float* values, float basePitch, float lfo, bool offsets)
+        {
+            // Whether a slot reaches a factor is the patch's: the synth finds it once per control block.
+            bool routed = factorSlots;
+            bool offsetted = (_absMask & FactorBits) != 0;
+            if (offsets)
+                fixed (LinearSmoother* o = &_offsets.o0)
+                    for (int k = 0; k < FactorCount && !offsetted; k++) offsetted = o[FirstFactorOffset + k].Value != 0f;
+            if (!routed && !offsetted)
+            {
+                if (!_factorsOn) return;
+                _amp.SetTimeScales(0f, 0f, 0f);
+                _filterEnvelope.SetTimeScales(0f, 0f, 0f);
+                for (int k = 0; k < FactorCount; k++) _factor[k] = 0f;
+                _factorsOn = false;
+                return;
+            }
+            fixed (LinearSmoother* o = &_offsets.o0)
+                for (int k = 0; k < FactorCount; k++) _factor[k] = offsets ? o[FirstFactorOffset + k].Value : 0f;
+            // An absolute stage factor is the note's base in place of the patch's 0 (phase 6, M5).
+            if ((_absMask & FactorBits) != 0)
+                for (int k = 0; k < FactorCount; k++)
+                    if ((_absMask & (1u << ((int)ModDestination.AmpAttack + k))) != 0) _factor[k] += _absValue[(int)ModDestination.AmpAttack + k];
+            if (routed)
+            {
+                float ampEnvelope = _amp.Value, filterEnvelope = _filterEnvelope.Value;
+                float noteX = _expressionX.Value, noteY = _expressionY.Value;
+                for (int k = 0; k < SubtractiveParameters.ModSlots; k++)
+                {
+                    int p = (int)SubtractiveParam.Mod1Source + 3 * k;
+                    var source = (ModSource)(int)values[p];
+                    var destination = (ModDestination)(int)values[p + 1];
+                    if (source == ModSource.None || !IsFactor(destination)) continue;
+                    float m = values[p + 2] * SourceValue(source, values, basePitch, ampEnvelope, filterEnvelope, lfo, _lfo2Last, noteX, noteY);
+                    var scale = (ModSource)(int)values[(int)SubtractiveParam.Mod1Scale + k];
+                    if (scale != ModSource.None) m *= SourceValue(scale, values, basePitch, ampEnvelope, filterEnvelope, lfo, _lfo2Last, noteX, noteY);
+                    _factor[(int)destination - 1 - FirstFactorOffset] += m * SubtractiveParameters.DestinationScale(destination, out _);
+                }
+            }
+            bool any = false;
+            for (int k = 0; k < FactorCount; k++) any |= _factor[k] != 0f;
+            _amp.SetTimeScales(_factor[0], _factor[1], _factor[2]);
+            _filterEnvelope.SetTimeScales(_factor[4], _factor[5], _factor[6]);
+            _factorsOn = any;
+        }
+
         /// <summary>
         /// Control-rate update: envelopes, the note's sources, the modulation slots (phase 2 plan
         /// §7.8), then pitch, shapes, levels, pan and filter coefficients. With no active slot the
@@ -610,13 +800,64 @@ namespace Sonosthesia.Sound.Engine
         /// </summary>
         void Update(float* values, float lfo)
         {
+            AdvanceAbsolutes();
+            if (_absMask == 0)
+            {
+                UpdateWith(values, lfo);
+                return;
+            }
+            fixed (float* own = _ownValues)
+            {
+                // The note's own parameters: the patch's, with its absolute values over the ones they replace (phase 6, M5).
+                for (int p = 0; p < SubtractiveParameters.Count; p++) own[p] = values[p];
+                for (int d = 1; d < Destinations; d++)
+                    if ((_absMask & (1u << d)) != 0 && SubtractiveParameters.BaseParameter((ModDestination)d, out SubtractiveParam p))
+                        own[(int)p] = _absValue[d];
+                UpdateWith(own, lfo);
+            }
+        }
+
+        void UpdateWith(float* values, float lfo)
+        {
+            // Per-voice offsets (phase 4, M3), in real units, advanced only while one is set; since
+            // sound phase 6 before anything reads them, since the stage factors are worked out before
+            // the envelopes advance. One that moved at this update ramps its destination across the
+            // block as a slot does (M16).
+            bool offsets = _offsetsOn;
+            bool offsetPitch = false, offsetWidth = false, offsetCutoff = false;
+            if (offsets)
+            {
+                bool any = false;
+                fixed (LinearSmoother* o = &_offsets.o0)
+                {
+                    for (int k = 0; k < OffsetCount; k++)
+                    {
+                        float before = o[k].Value;
+                        float v = o[k].Next();
+                        any |= v != 0f || o[k].IsMoving;
+                        if (v == before) continue;
+                        var d = (ModDestination)(k + 1);
+                        offsetPitch |= d == ModDestination.Pitch || d == ModDestination.Osc2Pitch;
+                        offsetWidth |= d == ModDestination.PulseWidth;
+                        offsetCutoff |= d == ModDestination.Cutoff;
+                    }
+                }
+                _offsetsOn = any;
+            }
+
             float basePitch = _glide.Next();
+            // An absolute pitch replaces the note's, glide included (phase 6, M5).
+            if (_absMask != 0 && HasAbsolute(ModDestination.Pitch)) basePitch = _absValue[(int)ModDestination.Pitch];
             ReadEnvelopeParameters(values);
+            UpdateStageFactors(values, basePitch, lfo, offsets);
             _ampFrom = _ampTo;
             float ampEnvelope = _amp.Next();
             float filterEnvelope = _filterEnvelope.Next();
+            // The filter envelope's peak factor scales it wherever it goes (phase 6); the amplitude's is added to Level.
+            if (_factorsOn) filterEnvelope *= StageFactors.PeakGain(_factor[(int)ModDestination.FilterPeak - 1 - FirstFactorOffset]);
             _lfo2.SetRate(values[(int)SubtractiveParam.Lfo2RateHz]);
             float lfo2 = _lfo2.Next();
+            _lfo2Last = lfo2;
             float noteX = _expressionX.Next();
             float noteY = _expressionY.Next();
 
@@ -638,28 +879,9 @@ namespace Sonosthesia.Sound.Engine
                 widthRouted |= destination == ModDestination.PulseWidth;
                 cutoffRouted |= destination == ModDestination.Cutoff;
             }
-            // Per-voice offsets (phase 4, M3), in real units, advanced only while one is set. One that
-            // moved at this update ramps its destination across the block as a slot does (M16).
-            bool offsets = _offsetsOn;
-            if (offsets)
-            {
-                bool any = false;
-                fixed (LinearSmoother* o = &_offsets.o0)
-                {
-                    for (int k = 0; k < OffsetCount; k++)
-                    {
-                        float before = o[k].Value;
-                        float v = o[k].Next();
-                        any |= v != 0f || o[k].IsMoving;
-                        if (v == before) continue;
-                        var d = (ModDestination)(k + 1);
-                        pitchRouted |= d == ModDestination.Pitch || d == ModDestination.Osc2Pitch;
-                        widthRouted |= d == ModDestination.PulseWidth;
-                        cutoffRouted |= d == ModDestination.Cutoff;
-                    }
-                }
-                _offsetsOn = any;
-            }
+            pitchRouted |= offsetPitch;
+            widthRouted |= offsetWidth;
+            cutoffRouted |= offsetCutoff;
             bool fresh = _rampFresh;
             _rampFresh = false;
             _rampPitch = pitchRouted && !steppedDestinations && !fresh;
@@ -677,7 +899,9 @@ namespace Sonosthesia.Sound.Engine
             float resonance = values[(int)SubtractiveParam.Resonance];
             _ampTo = ampEnvelope;
             _pan = 0f;
-            if (modulated || offsets)
+            // Absolute Level and Pan have no parameter: they move the note's gain and pan from their constant bases (phase 6, M5).
+            bool absConstant = _absMask != 0 && (HasAbsolute(ModDestination.Level) || HasAbsolute(ModDestination.Pan));
+            if (modulated || offsets || absConstant)
             {
                 // The slots' sums scaled to real units; with no offset each is the slots' term alone,
                 // so the arithmetic of a modulated note is unchanged (phase 4 plan §3, rule 2).
@@ -700,6 +924,11 @@ namespace Sonosthesia.Sound.Engine
                         dPan += o[9].Value;
                     }
                 }
+                if (absConstant)
+                {
+                    dLevel += AbsoluteDelta(ModDestination.Level);
+                    dPan += AbsoluteDelta(ModDestination.Pan);
+                }
                 pitch += dPitch;
                 osc2Semitones = Clamped(SubtractiveParam.Osc2Semitones, osc2Semitones + dOsc2);
                 width = Clamped(SubtractiveParam.PulseWidth, width + dWidth);
@@ -708,9 +937,10 @@ namespace Sonosthesia.Sound.Engine
                 _levelNoise = Clamped(SubtractiveParam.NoiseLevel, _levelNoise + dNoise);
                 cutoffBase = Clamped(SubtractiveParam.CutoffHz, cutoffBase * math.exp2(dCutoff));
                 resonance = Clamped(SubtractiveParam.Resonance, resonance + dResonance);
-                _ampTo = ampEnvelope * math.max(0f, 1f + dLevel);
+                _ampTo = ampEnvelope * math.max(0f, _factorsOn ? 1f + dLevel + AmpPeak : 1f + dLevel);
                 _pan = math.clamp(dPan, -1f, 1f);
             }
+            else if (_factorsOn) _ampTo = ampEnvelope * math.max(0f, 1f + AmpPeak);
 
             var shape1 = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc1Shape];
             var shape2 = (OscillatorShape)(int)values[(int)SubtractiveParam.Osc2Shape];
@@ -968,6 +1198,15 @@ namespace Sonosthesia.Sound.Engine
             if (_pendingHasOffsets)
                 fixed (float* pending = _pendingOffsets) ResetOffsets(pending);
             _pendingHasOffsets = false;
+            // Absolute values sent to the waiting note are in force from its first sample (phase 6).
+            _absMask = _pendingAbsMask;
+            for (int d = 1; d < Destinations; d++)
+                if ((_absMask & (1u << d)) != 0)
+                {
+                    _absValue[d] = _absTarget[d] = _pendingAbs[d];
+                    _absLeft[d] = 0;
+                }
+            _pendingAbsMask = 0;
             return true;
         }
 

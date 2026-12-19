@@ -39,6 +39,12 @@ namespace Sonosthesia.Sound.Dsp
     /// continuous. Times are read when a segment starts. A change of the sustain level during the
     /// decay re-aims the decay at the new level from the current value, keeping its end update;
     /// during the sustain the value follows the level.
+    /// <para><b>Time scales</b> (sound phase 6, M4): the note's own factors on the attack, decay
+    /// and release times (<see cref="SetTimeScales"/>), 2^x with x within
+    /// ±<see cref="BreakpointEnvelope.MaxTimeOctaves"/>. A segment starts with its stage's scale;
+    /// a scale that changes while its segment runs re-aims the segment from the current value over
+    /// what is left of it, scaled by the change, so the value does not jump. With every scale at 1
+    /// the arithmetic is the one without scales, bit for bit.</para>
     /// </remarks>
     public struct AdsrEnvelope
     {
@@ -57,6 +63,13 @@ namespace Sonosthesia.Sound.Dsp
         float _aim;
         float _coefficient;
         int _remaining;
+        float _scaleAttack, _scaleDecay, _scaleRelease;
+        /// <summary>The scale the segment in progress runs at.</summary>
+        float _segmentScale;
+
+        public float AttackScale => _scaleAttack;
+        public float DecayScale => _scaleDecay;
+        public float ReleaseScale => _scaleRelease;
 
         public EnvelopeStage Stage => _stage;
         public float Value => _value;
@@ -73,10 +86,46 @@ namespace Sonosthesia.Sound.Dsp
             Reset();
         }
 
+        /// <summary>Idle at 0, every time scale at 1.</summary>
         public void Reset()
         {
             _stage = EnvelopeStage.Idle;
             _value = 0f;
+            _scaleAttack = _scaleDecay = _scaleRelease = _segmentScale = 1f;
+        }
+
+        /// <summary>
+        /// The note's time factors in octaves (sound phase 6): each stage's time × 2^x, x within
+        /// ±<see cref="BreakpointEnvelope.MaxTimeOctaves"/>. The segment in progress takes its
+        /// stage's new scale at once, from its current value.
+        /// </summary>
+        public void SetTimeScales(float attackOctaves, float decayOctaves, float releaseOctaves)
+        {
+            _scaleAttack = Scale(attackOctaves);
+            _scaleDecay = Scale(decayOctaves);
+            _scaleRelease = Scale(releaseOctaves);
+            float scale = ScaleOf(_stage);
+            if (scale == _segmentScale) return;
+            if (_stage == EnvelopeStage.Attack || _stage == EnvelopeStage.Decay || _stage == EnvelopeStage.Release)
+            {
+                int remaining = math.max(1, (int)math.round(_remaining * (scale / _segmentScale)));
+                Enter(_stage, _target, remaining, _stage == EnvelopeStage.Attack ? AttackOvershoot : DecayReleaseOvershoot);
+            }
+            _segmentScale = scale;
+        }
+
+        static float Scale(float octaves) =>
+            octaves == 0f ? 1f : math.exp2(math.clamp(octaves, -BreakpointEnvelope.MaxTimeOctaves, BreakpointEnvelope.MaxTimeOctaves));
+
+        float ScaleOf(EnvelopeStage stage) =>
+            stage == EnvelopeStage.Attack ? _scaleAttack : stage == EnvelopeStage.Release ? _scaleRelease : _scaleDecay;
+
+        /// <summary>A stage's time as this note plays it (phase 6; tests and graphs).</summary>
+        public float EffectiveSeconds(EnvelopeStage stage)
+        {
+            float seconds = stage == EnvelopeStage.Attack ? attackSeconds : stage == EnvelopeStage.Release ? releaseSeconds : decaySeconds;
+            float scale = ScaleOf(stage);
+            return scale == 1f ? seconds : seconds * scale;
         }
 
         /// <summary>Number of updates a segment of <paramref name="seconds"/> lasts.</summary>
@@ -90,8 +139,12 @@ namespace Sonosthesia.Sound.Dsp
                 Enter(EnvelopeStage.Release, 0f, releaseSeconds, DecayReleaseOvershoot);
         }
 
-        void Enter(EnvelopeStage stage, float target, float seconds, float overshoot) =>
-            Enter(stage, target, Updates(seconds), overshoot);
+        void Enter(EnvelopeStage stage, float target, float seconds, float overshoot)
+        {
+            float scale = ScaleOf(stage);
+            _segmentScale = scale;
+            Enter(stage, target, Updates(scale == 1f ? seconds : seconds * scale), overshoot);
+        }
 
         void Enter(EnvelopeStage stage, float target, int n, float overshoot)
         {

@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!--
+        SPDX-License-Identifier: MIT
+        Origin: written for this project (sound phase 6 plan D11, M8).
+        The ShapePlay scene's panel: the theme and the envelope graph's style; ShapePlay builds
+        the bar, the two graphs and the keys inside the element named shapePlay.
+    -->
+    <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Controls/Theme.uss" />
+    <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Controls/WavetableControls.uss" />
+    <ui:Style src="ShapePlay.uss" />
+    <ui:VisualElement name="shapePlay" class="sound-ui shape-play" />
+</ui:UXML>

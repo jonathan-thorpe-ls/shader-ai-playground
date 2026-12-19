@@ -53,6 +53,8 @@ namespace Sonosthesia.Sound.Engine
         long _lastGlobalUpdate;
 
         SubtractiveVoice* _voices;
+        /// <summary>Whether a slot reaches a stage factor (sound phase 6), found at each global update.</summary>
+        bool _factorSlots;
         LinearSmoother* _smoothers;
         float* _values;
         SynthEvent* _queueStorage;
@@ -329,6 +331,7 @@ namespace Sonosthesia.Sound.Engine
                 {
                     if (!_voices[v].IsActive) continue;
                     float* t = v == tapSlot && tap != null && _frame + n <= tapLength ? tap + _frame : null;
+                    _voices[v].factorSlots = _factorSlots;
                     _voices[v].Render(l, r, t, n, _values, _lfoValue, _updateRate, _frame);
                 }
                 ProcessEffects(l, r, n);
@@ -349,6 +352,7 @@ namespace Sonosthesia.Sound.Engine
         void GlobalUpdate()
         {
             for (int p = 0; p < SubtractiveParameters.Count; p++) _values[p] = _smoothers[p].Next();
+            _factorSlots = SubtractiveParameters.AnySlotReachesAFactor(_values);
             _lfo.SetRate(_values[(int)SubtractiveParam.LfoRateHz]);
             _lfoValue = _lfo.Next();
             _masterFrom = _masterTo;
@@ -485,6 +489,14 @@ namespace Sonosthesia.Sound.Engine
                     int updates = RampUpdates(e.value1);
                     for (int v = 0; v < SlotCount; v++) matched |= _voices[v].SetOffset(e.voiceId, e.parameter, e.value0, updates);
                     // A stream that runs a frame past its note's end is normal; the count is for diagnosis.
+                    if (!matched) _voiceEventsUnmatched++;
+                    break;
+                }
+                case SynthEventKind.VoiceValue:
+                {
+                    bool matched = false;
+                    int updates = RampUpdates(e.value1);
+                    for (int v = 0; v < SlotCount; v++) matched |= _voices[v].SetValue(e.voiceId, e.parameter, e.value0, updates, _values);
                     if (!matched) _voiceEventsUnmatched++;
                     break;
                 }

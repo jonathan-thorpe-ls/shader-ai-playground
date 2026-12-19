@@ -253,6 +253,32 @@ namespace Sonosthesia.Sound.Engine
         Modulator2Rate,
         Modulator3Rate,
         Modulator4Rate,
+        // Stage factors (sound phase 6, M3), six per envelope: the attack, decay and release times in
+        // octaves, the bends of the attack's and the release's curves, and the peak level.
+        Env1Attack,
+        Env1Decay,
+        Env1Release,
+        Env1AttackCurve,
+        Env1ReleaseCurve,
+        Env1Peak,
+        Env2Attack,
+        Env2Decay,
+        Env2Release,
+        Env2AttackCurve,
+        Env2ReleaseCurve,
+        Env2Peak,
+        Env3Attack,
+        Env3Decay,
+        Env3Release,
+        Env3AttackCurve,
+        Env3ReleaseCurve,
+        Env3Peak,
+        Env4Attack,
+        Env4Decay,
+        Env4Release,
+        Env4AttackCurve,
+        Env4ReleaseCurve,
+        Env4Peak,
     }
 
     /// <summary>The factories of the wavetable synthesizer's events (phase 5 plan §5.8), as <see cref="ResonatorEvents"/>.</summary>
@@ -292,7 +318,24 @@ namespace Sonosthesia.Sound.Engine
         public const int RouteStride = 4;
         public const int TableSlots = 16;
         public const int SourceCount = 23;
-        public const int DestinationCount = 39;
+        public const int DestinationCount = 63;
+        /// <summary>The first stage factor destination (sound phase 6): six per envelope from here, in <see cref="StageFactor"/> order.</summary>
+        public const WavetableDestination FirstStageFactor = WavetableDestination.Env1Attack;
+        /// <summary>The stage factors of one envelope.</summary>
+        public const int StageFactors = 6;
+
+        /// <summary>The destination of a stage factor of envelope <paramref name="envelope"/> (0-based).</summary>
+        public static WavetableDestination StageDestination(int envelope, StageFactor factor) =>
+            FirstStageFactor + StageFactors * envelope + (int)factor;
+
+        /// <summary>Whether a destination is a stage factor; <paramref name="envelope"/> (0-based) and <paramref name="factor"/> say which.</summary>
+        public static bool IsStageFactor(WavetableDestination d, out int envelope, out StageFactor factor)
+        {
+            int k = d - FirstStageFactor;
+            envelope = k / StageFactors;
+            factor = (StageFactor)(k % StageFactors);
+            return k >= 0 && k < Envelopes * StageFactors;
+        }
         public const int FilterTypeCount = 8;
         public const int MinTempo = 20, MaxTempo = 300;
 
@@ -511,6 +554,10 @@ namespace Sonosthesia.Sound.Engine
             "Cutoff", "Filter 1 Cutoff", "Filter 2 Cutoff", "Filter 1 Resonance", "Filter 2 Resonance",
             "Serial", "Filter Mix", "Feedback", "Insert 1 Amount", "Insert 2 Amount",
             "Level", "Pan", "Unison Detune", "Mod 1 Rate", "Mod 2 Rate", "Mod 3 Rate", "Mod 4 Rate",
+            "Env 1 Attack", "Env 1 Decay", "Env 1 Release", "Env 1 Attack Curve", "Env 1 Release Curve", "Env 1 Peak",
+            "Env 2 Attack", "Env 2 Decay", "Env 2 Release", "Env 2 Attack Curve", "Env 2 Release Curve", "Env 2 Peak",
+            "Env 3 Attack", "Env 3 Decay", "Env 3 Release", "Env 3 Attack Curve", "Env 3 Release Curve", "Env 3 Peak",
+            "Env 4 Attack", "Env 4 Decay", "Env 4 Release", "Env 4 Attack Curve", "Env 4 Release Curve", "Env 4 Peak",
         };
 
         static string[] Slots()

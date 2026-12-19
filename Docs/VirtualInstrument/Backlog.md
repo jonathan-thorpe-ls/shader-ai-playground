@@ -27,7 +27,6 @@ is the [Phase 1 plan](Phase1-ContactsToNotes.md).
 | From | Check |
 | --- | --- |
 | P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2), and say that the phase may start |
-| [Sound Phase 6](../Sound/Phase6-PerNoteShapeAndDirectControl.md) §7 | Confirm or change its fifteen defaults, and say that it may start. This section's Phase 1 waits for it |
 | [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md) §7 | Confirm or change its twelve defaults, and say that it may start. This section's Phase 1 waits for it |
 
 The checkpoints of Phase 1 (the strike bench, hold and twist) are
@@ -48,14 +47,14 @@ The documents were written with these. None is confirmed.
 
 | # | Item | State |
 | --- | --- | --- |
-| 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | [Plan](Phase1-ContactsToNotes.md) written on 2026-12-19, **not started**. It waits for Sound Phase 6, Control Channels Phase 6 and the owner's word |
+| 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | [Plan](Phase1-ContactsToNotes.md) written on 2026-12-19, **not started**. It waits for Control Channels Phase 6 and the owner's word; Sound Phase 6 was finished on 2026-12-19 |
 | 2 | **Phase 2: Hands and controllers in VR.** No plan. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | To plan when Phase 1 is finished. A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
 
 ## 4. P1: next
 
 | Item | Note | From |
 | --- | --- | --- |
-| **The subtractive synth played from a gesture channel** | Sound Phase 6 gives it stage factors too. The consumer of Phase 1 is written for the wavetable instrument; a second instrument shows whether the gesture vocabulary is tied to one | Answers |
+| **The subtractive synth played from a gesture channel** | Sound Phase 6 gave it stage factors too. The consumer of Phase 1 is written for the wavetable instrument; a second instrument shows whether the gesture vocabulary is tied to one | Answers |
 | **The scraped resonator played from contacts** | It has no notes: a strike and a contact map onto it directly, and the sound section's `ScrapeTable` already does so without channels. Whether it reads the gesture channel or the contact channel is the first question | Answers |
 
 ## 5. P2: soon

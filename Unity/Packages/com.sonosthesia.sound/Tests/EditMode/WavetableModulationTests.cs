@@ -527,7 +527,8 @@ namespace Sonosthesia.Sound.Tests
             var events = new List<SynthEvent> { SynthEvent.NoteOn(0, 1, 60f, 1f), SynthEvent.NoteOn(100, 2, 36f, 1f) };
             int r = 0;
             // At -1 the levels would silence the note and prove nothing: they are left out there.
-            var silencing = new[] { D.Level, D.Osc1Level, D.Osc2Level, D.Osc3Level, D.NoiseLevel };
+            // Envelope 4's peak factor (sound phase 6) is added to Level, and silences the note as Level does.
+            var silencing = new[] { D.Level, D.Osc1Level, D.Osc2Level, D.Osc3Level, D.NoiseLevel, D.Env4Peak };
             foreach (D d in Destinations())
             {
                 if (sign < 0 && silencing.Contains(d)) continue;

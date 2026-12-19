@@ -9,11 +9,11 @@ with hands and controllers, and starts without a headset.
 owner's brief ([Done/Ideas.md](Done/Ideas.md)) and the owner's answers
 of that day. Its first phase has a plan,
 [Phase1-ContactsToNotes.md](Phase1-ContactsToNotes.md), written and
-not started. That phase waits for two others, also written and not
-started: [Sound Phase 6](../Sound/Phase6-PerNoteShapeAndDirectControl.md)
-(a note with envelopes of its own) and
-[Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md)
-(a contact described in detail).
+not started. That phase waits for two others.
+[Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
+(a note with envelopes of its own) was built and finished on
+2026-12-19. [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md)
+(a contact described in detail) is written and not started.
 
 | Document | Read it for |
 | --- | --- |
@@ -145,7 +145,7 @@ flowchart LR
 
 | Phase | Builds | State |
 | --- | --- | --- |
-| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | Written on 2026-12-19, not started. Waits for Sound Phase 6 and Control Channels Phase 6, and for the owner's word |
+| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | Written on 2026-12-19, not started. Sound Phase 6 is finished; it waits for Control Channels Phase 6 and for the owner's word |
 | 2: Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 
@@ -163,7 +163,7 @@ flowchart LR
   face, which are also gestures with an energy, a brightness and a
   pressure.
 - **Every instrument of the sound engine.** The wavetable instrument
-  first. The subtractive synth gets envelopes per note in Sound
+  first. The subtractive synth got envelopes per note in Sound
   Phase 6 and can follow; the scraped resonator has no notes, and a
   strike and a contact map onto it directly.
 - **Mappings that can be judged.** By machine where a relation can be

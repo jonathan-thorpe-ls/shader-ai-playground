@@ -296,6 +296,30 @@ namespace Sonosthesia.Sound.Engine
         fixed float _mod[Destinations];
         float _position;
 
+        // Stage factors (sound phase 6, M3): worked out at each update before the envelopes advance,
+        // from the offsets and the routes that reach them, in their real units, six per envelope.
+        const int FirstFactor = (int)WavetableParameters.FirstStageFactor;
+        const int FactorCount = WavetableParameters.Envelopes * WavetableParameters.StageFactors;
+        fixed float _factor[FactorCount];
+        /// <summary>Set while any stage factor of the note is not 0; clear, the envelopes run as the patch draws them.</summary>
+        bool _factorsOn;
+        /// <summary>Each note-triggered modulator's last value: a source of the factors, read before the modulators advance.</summary>
+        fixed float _modulatorLast[4];
+
+        // Absolute values (sound phase 6, M5, D9): the note's own base of a destination, in the unit
+        // of the parameter it replaces, ramped as an offset is. A note with any works from its own
+        // copy of the parameters, the absolute values written in.
+        fixed float _absValue[Destinations];
+        fixed float _absTarget[Destinations];
+        fixed float _absStep[Destinations];
+        fixed int _absLeft[Destinations];
+        /// <summary>Bit d is set while destination d has an absolute value.</summary>
+        ulong _absMask;
+        fixed float _ownValues[WavetableParameters.Count];
+        fixed float _pendingAbs[Destinations];
+        ulong _pendingAbsMask;
+        const ulong FactorBits = ((1UL << FactorCount) - 1UL) << FirstFactor;
+
         /// <summary>Time for a note expression to reach a new value, as the subtractive synth's.</summary>
         public const float ExpressionSeconds = SubtractiveVoice.ExpressionSeconds;
 
@@ -348,6 +372,26 @@ namespace Sonosthesia.Sound.Engine
         public float Expression(NoteExpression expression) => expression == NoteExpression.X ? _expressionX.Value : _expressionY.Value;
         /// <summary>Whether any per-voice offset is non-zero or moving (M8).</summary>
         public bool HasOffsets => _offsetsOn;
+        /// <summary>Whether any stage factor of the note is not 0 (sound phase 6).</summary>
+        public bool HasStageFactors => _factorsOn;
+        /// <summary>Whether the note holds any absolute value (sound phase 6, M5).</summary>
+        public bool HasAbsoluteValues => _absMask != 0;
+
+        /// <summary>The note's absolute value of a destination (sound phase 6, M5); false when it follows the patch.</summary>
+        public bool TryGetAbsolute(WavetableDestination destination, out float value)
+        {
+            int d = (int)destination;
+            value = 0f;
+            if (d <= 0 || d >= Destinations || (_absMask & (1UL << d)) == 0) return false;
+            value = _absValue[d];
+            return true;
+        }
+
+        /// <summary>Envelope <paramref name="k"/> (0-based; 3 is the amplitude's) as the note plays it, its stage factors in it (sound phase 6; tests and the scene's graph).</summary>
+        public BreakpointEnvelope EnvelopeOf(int k)
+        {
+            fixed (BreakpointEnvelope* e = &_env1) return e[math.clamp(k, 0, WavetableParameters.Envelopes - 1)];
+        }
 
         /// <summary>The note's offset on a destination, in its real unit (M8); 0 for None.</summary>
         public float Offset(WavetableDestination destination)
@@ -496,6 +540,16 @@ namespace Sonosthesia.Sound.Engine
             for (int m = 0; m < MixCount; m++) _mixFrom[m] = _mixTo[m] = 0f;
             ResetOffsets(null);
             for (int d = 0; d < Destinations; d++) _mod[d] = 0f;
+            ClearFactors();
+            _absMask = 0;
+            _pendingAbsMask = 0;
+        }
+
+        void ClearFactors()
+        {
+            for (int k = 0; k < FactorCount; k++) _factor[k] = 0f;
+            for (int k = 0; k < WavetableParameters.Modulators; k++) _modulatorLast[k] = 0f;
+            _factorsOn = false;
         }
 
         /// <summary>Every offset to <paramref name="values"/> (null: 0), in force at once.</summary>
@@ -545,6 +599,83 @@ namespace Sonosthesia.Sound.Engine
             return matched;
         }
 
+        /// <summary>
+        /// Gives the note with this identifier its own base value of <paramref name="destination"/>
+        /// (sound phase 6, M5, D9), in the unit of the parameter it replaces
+        /// (<see cref="WavetableModulation.BaseParameters"/>), clamped to its range, reached over
+        /// <paramref name="updates"/> control updates from the value in force (the patch's, the
+        /// first time); NaN returns the note to the patch at the next update. Routes and offsets
+        /// still add to it. A note waiting for this slot keeps it and starts with it in force.
+        /// False when neither has this identifier.
+        /// </summary>
+        internal bool SetValue(int id, int destination, float value, int updates)
+        {
+            if (destination <= 0 || destination >= Destinations) return false;
+            bool clear = math.isnan(value);
+            if (!clear) value = WavetableModulation.ClampAbsolute((WavetableDestination)destination, value);
+            ulong bit = 1UL << destination;
+            bool matched = false;
+            if (_active && !_fading && _id == id)
+            {
+                if (clear) _absMask &= ~bit;
+                else
+                {
+                    if ((_absMask & bit) == 0) _absValue[destination] = BaseValue(destination);
+                    int n = math.max(1, updates);
+                    _absTarget[destination] = value;
+                    _absStep[destination] = (value - _absValue[destination]) / n;
+                    _absLeft[destination] = n;
+                    _absMask |= bit;
+                }
+                matched = true;
+            }
+            if (_hasPending && _pendingId == id)
+            {
+                if (clear) _pendingAbsMask &= ~bit;
+                else
+                {
+                    _pendingAbs[destination] = value;
+                    _pendingAbsMask |= bit;
+                }
+                matched = true;
+            }
+            return matched;
+        }
+
+        /// <summary>What a destination's base is now without an absolute value: the patch's parameter (the first, for one that reaches several), the note's pitch, or 0 for a stage factor.</summary>
+        float BaseValue(int destination)
+        {
+            var d = (WavetableDestination)destination;
+            if (d == WavetableDestination.Pitch) return _glide.Value;
+            if (WavetableModulation.BaseParameters(d, out WavetableParam first, out _, out _)) return _shared->values[(int)first];
+            return 0f;
+        }
+
+        /// <summary>The absolute values advance one update, as the offsets do.</summary>
+        void AdvanceAbsolutes()
+        {
+            if (_absMask == 0) return;
+            for (int d = 1; d < Destinations; d++)
+            {
+                if (_absLeft[d] <= 0) continue;
+                _absValue[d] += _absStep[d];
+                if (--_absLeft[d] == 0) _absValue[d] = _absTarget[d];
+            }
+        }
+
+        /// <summary>The note's own parameters: the patch's, with its absolute values written over the parameters they replace.</summary>
+        void WriteOwnValues(float* own)
+        {
+            float* shared = _shared->values;
+            for (int p = 0; p < WavetableParameters.Count; p++) own[p] = shared[p];
+            for (int d = 1; d < FirstFactor; d++)
+            {
+                if ((_absMask & (1UL << d)) == 0) continue;
+                if (!WavetableModulation.BaseParameters((WavetableDestination)d, out WavetableParam first, out int count, out int stride)) continue;
+                for (int k = 0; k < count; k++) own[(int)first + k * stride] = _absValue[d];
+            }
+        }
+
         /// <summary>Sets an expression of the note with this identifier, sounding or waiting for this slot.</summary>
         internal void SetExpression(int id, int expression, float value)
         {
@@ -565,6 +696,8 @@ namespace Sonosthesia.Sound.Engine
         void StartModulation()
         {
             ResetOffsets(null);
+            ClearFactors();
+            _absMask = 0;
             _expressionX.Reset(0f);
             _expressionY.Reset(0f);
             _noteRandom = NoteRandom(_id);
@@ -693,6 +826,7 @@ namespace Sonosthesia.Sound.Engine
             if (id != _id)
             {
                 ResetOffsets(null);
+                _absMask = 0;
                 _expressionX.Reset(0f);
                 _expressionY.Reset(0f);
                 _noteRandom = NoteRandom(id);
@@ -735,6 +869,7 @@ namespace Sonosthesia.Sound.Engine
             _pendingX = _pendingY = 0f;
             for (int d = 0; d < Destinations; d++) _pendingOffsets[d] = 0f;
             _pendingHasOffsets = false;
+            _pendingAbsMask = 0;
         }
 
         /// <summary>Releases the note with this identifier; cancels it if it waits for this slot. True when a sounding note went into release.</summary>
@@ -770,23 +905,119 @@ namespace Sonosthesia.Sound.Engine
         /// real unit and the note's offset added (<see cref="_mod"/>). A note-triggered modulator
         /// takes its rate's modulation at the next update.
         /// </summary>
+        /// <summary>The offsets advance one update (before anything reads them: the stage factors are worked out before the envelopes advance).</summary>
+        void AdvanceOffsets()
+        {
+            if (!_offsetsOn) return;
+            bool any = false;
+            for (int d = 1; d < Destinations; d++)
+            {
+                if (_offsetLeft[d] > 0)
+                {
+                    _offsetValue[d] += _offsetStep[d];
+                    if (--_offsetLeft[d] == 0) _offsetValue[d] = _offsetTarget[d];
+                    any = true;
+                }
+                else any |= _offsetValue[d] != 0f;
+            }
+            _offsetsOn = any;
+        }
+
+        /// <summary>
+        /// A source's value before this update advances anything (sound phase 6): what a route to a
+        /// stage factor reads. Velocity, key, the random value and the shared sources are this
+        /// update's; the envelopes, the note's modulators and the expressions are the last update's.
+        /// </summary>
+        float SourceBefore(int s, float* shared, float basePitch)
+        {
+            switch ((WavetableSource)s)
+            {
+                case WavetableSource.None: return 0f;
+                case WavetableSource.Velocity: return _velocity;
+                case WavetableSource.Key: return (basePitch - 60f) * (1f / 60f);
+                case WavetableSource.Random: return _noteRandom;
+                case WavetableSource.Envelope1: return _env1.Value;
+                case WavetableSource.Envelope2: return _env2.Value;
+                case WavetableSource.Envelope3: return _env3.Value;
+                case WavetableSource.Envelope4: return _env4.Value;
+                case WavetableSource.NoteX: return _expressionX.Value;
+                case WavetableSource.NoteY: return _expressionY.Value;
+                case WavetableSource.Modulator1:
+                case WavetableSource.Modulator2:
+                case WavetableSource.Modulator3:
+                case WavetableSource.Modulator4:
+                {
+                    int k = s - (int)WavetableSource.Modulator1;
+                    if (WavetableModulator.Trigger(_shared->values, k) == ModulatorTrigger.Note) return _modulatorLast[k];
+                    return shared != null ? shared[s] : 0f;
+                }
+                default: return shared != null ? shared[s] : 0f;
+            }
+        }
+
+        /// <summary>
+        /// The stage factors of this update (sound phase 6, M3): each factor's offset plus the routes
+        /// that reach it, in its real unit, set on the four envelopes before they advance, so a
+        /// factor sent with the note is in force from its first update. With none, nothing is
+        /// computed and the envelopes run as before, bit for bit.
+        /// </summary>
+        void UpdateStageFactors(float* values, float basePitch)
+        {
+            bool routed = false;
+            for (int r = 0; r < WavetableParameters.Routes; r++)
+            {
+                int to = (int)values[(int)WavetableParameters.RouteDestination(r)];
+                if (to >= FirstFactor && to < FirstFactor + FactorCount) { routed = true; break; }
+            }
+            bool offsets = (_absMask & FactorBits) != 0;
+            if (_offsetsOn)
+                for (int k = 0; k < FactorCount && !offsets; k++) offsets = _offsetValue[FirstFactor + k] != 0f;
+            if (!routed && !offsets)
+            {
+                if (!_factorsOn) return;
+                fixed (BreakpointEnvelope* e = &_env1)
+                    for (int k = 0; k < WavetableParameters.Envelopes; k++) e[k].ClearStageFactors();
+                for (int k = 0; k < FactorCount; k++) _factor[k] = 0f;
+                _factorsOn = false;
+                return;
+            }
+            for (int k = 0; k < FactorCount; k++) _factor[k] = _offsetsOn ? _offsetValue[FirstFactor + k] : 0f;
+            // An absolute stage factor is the note's base in place of the patch's 0 (phase 6, M5).
+            if ((_absMask & FactorBits) != 0)
+                for (int k = 0; k < FactorCount; k++)
+                    if ((_absMask & (1UL << (FirstFactor + k))) != 0) _factor[k] += _absValue[FirstFactor + k];
+            if (routed)
+            {
+                float* shared = _shared->globalSources;
+                for (int r = 0; r < WavetableParameters.Routes; r++)
+                {
+                    int b = (int)WavetableParameters.RouteSource(r);
+                    int from = (int)values[b], scale = (int)values[b + 1], to = (int)values[b + 2];
+                    float amount = values[b + 3];
+                    if (to < FirstFactor || to >= FirstFactor + FactorCount) continue;
+                    if (from <= 0 || amount == 0f || from >= WavetableParameters.SourceCount) continue;
+                    float v = amount * SourceBefore(from, shared, basePitch);
+                    if (scale > 0 && scale < WavetableParameters.SourceCount) v *= SourceBefore(scale, shared, basePitch);
+                    _factor[to - FirstFactor] += v * WavetableModulation.Unit((WavetableDestination)to);
+                }
+            }
+            bool any = false;
+            for (int k = 0; k < FactorCount; k++) any |= _factor[k] != 0f;
+            fixed (BreakpointEnvelope* e = &_env1)
+                for (int k = 0; k < WavetableParameters.Envelopes; k++)
+                {
+                    int f = WavetableParameters.StageFactors * k;
+                    e[k].SetStageFactors(_factor[f + (int)StageFactor.Attack], _factor[f + (int)StageFactor.Decay], _factor[f + (int)StageFactor.Release],
+                        _factor[f + (int)StageFactor.AttackCurve], _factor[f + (int)StageFactor.ReleaseCurve]);
+                }
+            _factorsOn = any;
+        }
+
+        /// <summary>Envelope <paramref name="k"/>'s peak gain this update (1 when it has none).</summary>
+        float PeakGain(int k) => _factorsOn ? StageFactors.PeakGain(_factor[WavetableParameters.StageFactors * k + (int)StageFactor.Peak]) : 1f;
+
         void Modulate(float* values, float basePitch, float envelope4)
         {
-            if (_offsetsOn)
-            {
-                bool any = false;
-                for (int d = 1; d < Destinations; d++)
-                {
-                    if (_offsetLeft[d] > 0)
-                    {
-                        _offsetValue[d] += _offsetStep[d];
-                        if (--_offsetLeft[d] == 0) _offsetValue[d] = _offsetTarget[d];
-                        any = true;
-                    }
-                    else any |= _offsetValue[d] != 0f;
-                }
-                _offsetsOn = any;
-            }
             float* source = stackalloc float[WavetableParameters.SourceCount];
             float* shared = _shared->globalSources;
             for (int s = 0; s < WavetableParameters.SourceCount; s++) source[s] = shared != null ? shared[s] : 0f;
@@ -797,13 +1028,24 @@ namespace Sonosthesia.Sound.Engine
             source[(int)WavetableSource.Envelope1] = _env1.Next();
             source[(int)WavetableSource.Envelope2] = _env2.Next();
             source[(int)WavetableSource.Envelope3] = _env3.Next();
+            // The peak factor of envelopes 1 to 3 scales them wherever they go (phase 6); envelope 4's is added to Level.
+            if (_factorsOn)
+            {
+                source[(int)WavetableSource.Envelope1] *= PeakGain(0);
+                source[(int)WavetableSource.Envelope2] *= PeakGain(1);
+                source[(int)WavetableSource.Envelope3] *= PeakGain(2);
+            }
             source[(int)WavetableSource.Envelope4] = envelope4;
             source[(int)WavetableSource.NoteX] = _expressionX.Next();
             source[(int)WavetableSource.NoteY] = _expressionY.Next();
             fixed (WavetableModulator* m = &_modulator0)
                 for (int k = 0; k < WavetableParameters.Modulators; k++)
                     if (WavetableModulator.Trigger(values, k) == ModulatorTrigger.Note)
-                        source[(int)WavetableSource.Modulator1 + k] = m[k].Next(values, k, _modulatorOctaves[k]);
+                    {
+                        float v = m[k].Next(values, k, _modulatorOctaves[k]);
+                        source[(int)WavetableSource.Modulator1 + k] = v;
+                        _modulatorLast[k] = v;
+                    }
 
             for (int d = 0; d < Destinations; d++) _mod[d] = 0f;
             for (int r = 0; r < WavetableParameters.Routes; r++)
@@ -816,8 +1058,10 @@ namespace Sonosthesia.Sound.Engine
                 if (scale > 0 && scale < WavetableParameters.SourceCount) v *= source[scale];
                 _mod[to] += v;
             }
-            for (int d = 1; d < Destinations; d++)
+            for (int d = 1; d < FirstFactor; d++)
                 _mod[d] = _mod[d] * WavetableModulation.Unit((WavetableDestination)d) + _offsetValue[d];
+            // The stage factors were worked out before the envelopes advanced (phase 6).
+            for (int k = 0; k < FactorCount; k++) _mod[FirstFactor + k] = _factor[k];
             for (int k = 0; k < WavetableParameters.Modulators; k++)
                 _modulatorOctaves[k] = _mod[(int)WavetableDestination.Modulator1Rate + k];
         }
@@ -826,7 +1070,22 @@ namespace Sonosthesia.Sound.Engine
 
         void Update()
         {
-            float* values = _shared->values;
+            AdvanceAbsolutes();
+            if (_absMask == 0)
+            {
+                Update(_shared->values);
+                return;
+            }
+            fixed (float* own = _ownValues)
+            {
+                WriteOwnValues(own);
+                Update(own);
+            }
+        }
+
+        /// <param name="values">The parameters the note plays: the patch's, or its own with its absolute values in them (phase 6, M5).</param>
+        void Update(float* values)
+        {
             bool fresh = _fresh;
             _fresh = false;
             if (_envelopeVersion != _shared->envelopeVersion)
@@ -835,7 +1094,11 @@ namespace Sonosthesia.Sound.Engine
                     for (int k = 0; k < WavetableParameters.Envelopes; k++) ReadEnvelope(k, ref e[k], values);
                 _envelopeVersion = _shared->envelopeVersion;
             }
+            AdvanceOffsets();
             float basePitch = _glide.Next();
+            // An absolute pitch replaces the note's, glide included (phase 6, M5).
+            if ((_absMask & (1UL << (int)WavetableDestination.Pitch)) != 0) basePitch = _absValue[(int)WavetableDestination.Pitch];
+            UpdateStageFactors(values, basePitch);
             float envelope = _env4.Next();
             Modulate(values, basePitch, envelope);
 
@@ -853,7 +1116,10 @@ namespace Sonosthesia.Sound.Engine
             _mixTo[MixSerial] = math.saturate(values[(int)WavetableParam.FilterSerial] + M(WavetableDestination.FilterSerial));
             _mixTo[MixMix] = math.saturate(values[(int)WavetableParam.FilterMix] + M(WavetableDestination.FilterMix));
             float sensitivity = values[(int)WavetableParam.VelocitySensitivity];
-            _mixTo[MixAmp] = envelope * values[(int)WavetableParam.AmpLevel] * (1f - sensitivity + sensitivity * _velocity) * math.max(0f, 1f + M(WavetableDestination.Level));
+            // Envelope 4's peak factor (phase 6) is added to Level, so no factor raises a note above what Level allows.
+            float level = 1f + M(WavetableDestination.Level);
+            if (_factorsOn) level += math.clamp(M(WavetableDestination.Env4Peak), -1f, 1f);
+            _mixTo[MixAmp] = envelope * values[(int)WavetableParam.AmpLevel] * (1f - sensitivity + sensitivity * _velocity) * math.max(0f, level);
             _mixTo[MixRing] = math.saturate(values[(int)WavetableParam.RingAmount] + M(WavetableDestination.RingAmount));
             _mixTo[MixPhase] = math.saturate(values[(int)WavetableParam.PhaseAmount] + M(WavetableDestination.PhaseAmount));
             _mixTo[MixPosition] = math.saturate(values[(int)WavetableParam.PositionAmount] + M(WavetableDestination.PositionAmount));
@@ -1115,6 +1381,15 @@ namespace Sonosthesia.Sound.Engine
             _pendingHasOffsets = false;
             if (_pendingX != 0f) _expressionX.SetTarget(_pendingX);
             if (_pendingY != 0f) _expressionY.SetTarget(_pendingY);
+            // Absolute values sent to the waiting note are in force from its first sample (phase 6).
+            _absMask = _pendingAbsMask;
+            for (int d = 1; d < Destinations; d++)
+                if ((_absMask & (1UL << d)) != 0)
+                {
+                    _absValue[d] = _absTarget[d] = _pendingAbs[d];
+                    _absLeft[d] = 0;
+                }
+            _pendingAbsMask = 0;
             _startFrame = _renderFrame + i + 1;
             Emit(VoiceEventKind.Started, _startFrame, _id, _pendingPitch, _velocity);
             return true;

@@ -158,7 +158,7 @@ flowchart TB
 | `Sonosthesia.Sound.UI.Synth` | `.../Runtime/Synth` | `ParamControlBinder` (phase 4, M13: binds knobs, choices, toggles, drop-downs and sliders to parameters by index, for both panels), `SubtractiveSynthBinding`, `SubtractiveSynthPanel`, the resonator's `ResonatorBinding`, `ResonatorPanel` and `ResonatorPanel.uxml` (M13), `SynthKeyboardInput`, `SynthPresetBar`, the panel's UXML and USS; the phone layout: `SynthCompactLayout`, `SynthLayoutChooser`, the compact UXML and USS; `SynthBand.uxml` and `.uss`, the band of the phase 4 demo scenes (M8: the scene's name from the panel's `title`, the preset walker, the voice lamps, the meter; pointers pass through below it); the touch surface (M10): `SynthTouchSurface`, `SynthTouchMapping`, `SynthTouchSurface.uxml`, its compact form and `.uss` ([§2.8](#28-inputs)); on the resonator (M14): `ResonatorTouchSurface`, `ResonatorTouchMapping` and `TouchInstrumentSwitch`, the documents gaining the switch, the resonator's band group and its parameter overlay; the scene menu (M16): `SceneMenu`, `SceneMenuEntry` and `SceneMenu.uss`, the Scenes button and the list of scenes ([§2.12](#212-the-android-build)) |
 | `Sonosthesia.Sound.UI.Editor` | `.../Editor` | `SubtractiveSynthGeneratorEditor`: the same panel as an Inspector |
 | `Sonosthesia.Sound.Probe` | `Assets/Probe` | Phase 1 measurement code: `ProbeGenerator` and the comparison kernels. Not part of the engine |
-| `Sonosthesia.Sound.Demos` | `Assets/Scenes/Sound/Demos` | The scripts only the demo scenes use (phase 4, D14): `VoiceSwarmTrajectory` (M4), `SwarmMapping` and `VoiceSwarm` (M8), `ScrapeTable`, `ScrapeMarble` and `ScrapeTableMapping` (M15), with the scrape table's band (`ScrapeTableBand.uxml`, `.uss`). Since phase 5 (M16) the environment kit ([§2.15](#215-the-environment-kit-phase-5)): `SoundEmitter`, `ListenerRig`, `EnvironmentMood`, `EnvironmentDirector`, `EnvironmentBand` (with `IEnvironmentTouch`), `ResonatorStrikeBound`, the band's documents and the phone bands of `VoiceSwarm` and `ScrapeTable`; the environments ([§2.16](#216-the-environments-phase-5)): `Drift`, `DriftLantern`, `ChimeRod`, `DriftMapping` and `StepStrikes` (M17: strikes timed from their physics step, shared by the three), `Orbits`, `OrbitBody`, `OrbitImpact` and `OrbitsMapping` (M18), `Storm`, `StormElectrode`, `StormArc`, `StormPlate`, `StormBall` and `StormMapping` (M19); and `SceneSoundMeasurement` (M20: a scene's generators measured together in the player, [§2.12](#212-the-android-build)). References the core, Unity.Mathematics and, since phase 4's M15, `Sonosthesia.Sound.UI.Synth` (the scrape table binds its band's `stage` and buttons, a `ResonatorPanel`'s document); since M16 also `Sonosthesia.Sound.UI` (the band's slider, lamps and meter) and the Input System (the rig's keys); the swarm's band is a `SubtractiveSynthPanel` the builder adds. Not part of any package; its tests are `Sonosthesia.Sound.Demos.Tests` (`Demos/Tests`), whose `SceneTests` play the phase 4 scenes, since the package's `SceneTests` cannot reference an assembly of `Assets/` |
+| `Sonosthesia.Sound.Demos` | `Assets/Scenes/Sound/Demos` | The scripts only the demo scenes use (phase 4, D14): `VoiceSwarmTrajectory` (M4), `SwarmMapping` and `VoiceSwarm` (M8), `ScrapeTable`, `ScrapeMarble` and `ScrapeTableMapping` (M15), with the scrape table's band (`ScrapeTableBand.uxml`, `.uss`). Since phase 5 (M16) the environment kit ([§2.15](#215-the-environment-kit-phase-5)): `SoundEmitter`, `ListenerRig`, `EnvironmentMood`, `EnvironmentDirector`, `EnvironmentBand` (with `IEnvironmentTouch`), `ResonatorStrikeBound`, the band's documents and the phone bands of `VoiceSwarm` and `ScrapeTable`; the environments ([§2.16](#216-the-environments-phase-5)): `Drift`, `DriftLantern`, `ChimeRod`, `DriftMapping` and `StepStrikes` (M17: strikes timed from their physics step, shared by the three), `Orbits`, `OrbitBody`, `OrbitImpact` and `OrbitsMapping` (M18), `Storm`, `StormElectrode`, `StormArc`, `StormPlate`, `StormBall` and `StormMapping` (M19); and `SceneSoundMeasurement` (M20: a scene's generators measured together in the player, [§2.12](#212-the-android-build)). Since phase 6 (M8) `ShapePlay` and `ShapePlayMapping`, with the scene's panel (`ShapePlay.uxml`, `.uss`; [§2.17](#217-per-note-shape-and-direct-control-phase-6)). References the core, Unity.Mathematics and, since phase 4's M15, `Sonosthesia.Sound.UI.Synth` (the scrape table binds its band's `stage` and buttons, a `ResonatorPanel`'s document); since M16 also `Sonosthesia.Sound.UI` (the band's slider, lamps and meter) and the Input System (the rig's keys); the swarm's band is a `SubtractiveSynthPanel` the builder adds. Not part of any package; its tests are `Sonosthesia.Sound.Demos.Tests` (`Demos/Tests`), whose `SceneTests` play the phase 4 scenes, since the package's `SceneTests` cannot reference an assembly of `Assets/` |
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
@@ -1547,7 +1547,7 @@ public methods, not a component to reuse.
   pointer's hit point sized by its contact's excitation.
 - **Checked** by `ScrapeTableOfflineTests` (the mappings, and the offsets
   of steps against the frame's start) and three `SceneTests` of
-  `Sonosthesia.Sound.Demos.Tests` ([Demos](Demos.md) §14): a contact
+  `Sonosthesia.Sound.Demos.Tests` ([Demos](Demos.md) §15): a contact
   following a dragged touch, landings struck and flashed, the four
   contacts and the pointer's priority; the strike timing of §9.4; and
   ten seconds live equal to offline.
@@ -2768,7 +2768,7 @@ with capture and recording on (the scene's scripts paused meanwhile)
 sounds live as the offline render of the events it was sent, on both
 channels. `EnvironmentKitTests` checks the kit itself in an empty
 scene, and `ResonatorPeriodicBoundTests` the bound
-([Demos](Demos.md) §14).
+([Demos](Demos.md) §15).
 
 ### 2.16 The environments (phase 5)
 
@@ -2969,7 +2969,141 @@ measured on, its Deep lanterns are five bass notes re-struck with a
 roughness by design. The remedies are in the [Backlog](Backlog.md)
 (item 35).
 
-### 2.17 Not built
+### 2.17 Per-note shape and direct control (phase 6)
+
+Phase 6 was built and finished on 2026-12-19
+([plan and log](Done/Phase6-PerNoteShapeAndDirectControl.md)); its
+defaults (D1 to D15 of the plan, as corrected in its §9.1) were
+confirmed by the owner at its play checkpoint. Before it, an envelope belonged to the patch: two
+notes of one patch always rose and fell the same way. Now each note
+can carry the shape of its own envelopes, hold its own value of a
+destination in place of the patch's, and be streamed without the
+interval of delay.
+
+**Stage factors.** Every envelope of a note has six factors, zero
+meaning "as the patch":
+
+| Factor | Unit | What it does |
+| --- | --- | --- |
+| Attack, Decay, Release | octaves, clamped to ±6 | The stage's segment times are multiplied by 2^x |
+| Attack curve, Release curve | a bend, clamped to ±2 | Added to the curve of each segment of the stage; the sum clamped to ±1 |
+| Peak | −1..1 | Envelopes 1 to 3 of the wavetable instrument and the subtractive filter envelope: their output is multiplied by max(0, 1 + v). The amplitude envelopes (wavetable envelope 4, subtractive amp): **added to `Level`**, so that no factor raises a note above what `Level` allows |
+
+The stages of a breakpoint envelope of up to eight points (D2): the
+**attack** is the first segment after a gate on; the **release** is
+every segment after a gate off that has somewhere to go (after the
+sustain point, or after the loop's end); the **decay** is everything
+else, the segments of a loop included. A one-shot envelope (no
+sustain, no loop) has no release: the gate off changes nothing on it,
+and all after its attack is decay. On the factory patches this cut
+is the one heard ([§10.25](#1025-stage-factors-absolute-values-and-predicted-streams-phase-6-m1)).
+The subtractive synth's `AdsrEnvelope` has no curve, so it takes the
+times and the peak and no bend (D8: 8 factors, not 12).
+
+```mermaid
+flowchart LR
+    P[Patch: the envelope's points] --> E
+    O[Per-voice offsets and absolute values] --> F
+    R[Routes or slots to a factor] --> F
+    F[The note's factors, worked out<br/>before its envelopes advance] --> E
+    E[The note's envelope:<br/>time x 2^x, curve + bend] --> V[The voice:<br/>peak on the envelope's output,<br/>or added to Level]
+```
+
+- **Where they live.** `BreakpointEnvelope.SetStageFactors(attack,
+  decay, release, attackBend, releaseBend)` and `ClearStageFactors`
+  (`Reset` calls it); the envelope reads the patch's points through
+  them (`EffectiveTime`, `EffectiveCurve`) and tags each segment with
+  its `EnvelopeSegmentStage`. `AdsrEnvelope.SetTimeScales(attack,
+  decay, release)`. The patch's points are never copied or changed,
+  and a factor never bumps the shared version that makes every voice
+  read its envelopes again (D7): only the addressed note changes.
+- **Addressed as destinations** (D4). The wavetable instrument's 24
+  (`Env1Attack` to `Env4Peak`, after the 38 of phase 5:
+  `WavetableParameters.StageDestination(envelope, factor)`), the
+  subtractive synth's 8 (`AmpAttack`, `AmpDecay`, `AmpRelease`,
+  `AmpPeak`, `FilterAttack` ... `FilterPeak`, after its 10). A per-voice
+  offset reaches them with the calls of [§2.11](#211-modulation-and-note-expressions),
+  and so does a route or a slot: one whole amount is 6 octaves for a
+  time and 1 for a bend or a peak, so velocity to `Env4Attack` at
+  amount 1/6 adds `velocity` octaves to the attack.
+- **When they are worked out.** At each control update, in a pass
+  **before** the envelopes advance, so that a factor sent with the note
+  (an offset at the note-on's frame, ramp 0) is in force from the first
+  sample. That pass reads this update's velocity, key, random value,
+  shared sources (macros, wheel, free modulators) and LFO 1, and the
+  previous update's envelopes, note-triggered modulators, note X and Y
+  and LFO 2: a route from an envelope to a factor of another is one
+  update (0.67 ms) late. The per-voice offsets are advanced at the top
+  of the update for the same reason; the arithmetic of everything else
+  is unchanged. With no factor routed, offset or absolute, the pass
+  returns at once: a note that nobody addresses renders bit for bit as
+  before (the golden renders hold), at the cost it had
+  ([§10.25](#1025-stage-factors-absolute-values-and-predicted-streams-phase-6-m1)).
+  On the subtractive synth the synth finds once per control block
+  whether any slot reaches a factor, so its voices do not each look.
+- **A change while the note sounds** (D6). A time factor that changes
+  in the middle of a segment keeps the value's place along the
+  segment's curve (the elapsed and the whole length are both
+  rescaled), so the value goes on from where it was and only its speed
+  changes. A bend changed in the middle re-aims the rest of the segment
+  from the present value with the new curve, as a change of the patch
+  always did: no jump in the value, a kink in its slope. The ADSR
+  re-enters its stage from the present value over the rescaled
+  remaining time. A release factor sent during the release lengthens or
+  shortens what is left. `ReleaseSeconds`, which the host uses to keep a
+  released note's streams, reads the patch and ignores factors.
+
+**Absolute per-voice values** (D9, M5). A voice can hold its own value
+of a destination, in the parameter's own unit, in place of the patch's:
+`SynthEvent.VoiceValue(time, id, destination, value, rampFrames)`, a new
+event kind (`value0` the value, `value1` the ramp; NaN clears it,
+`SynthEvent.ClearVoiceValue`). A voice with any absolute value copies
+the patch's values into a fixed buffer of its own at each update and
+writes its absolute values over the parameters they replace
+(`WavetableModulation.BaseParameters`: `Position` covers the three
+oscillators and `Cutoff` both filters; `Level` is `AmpLevel`), so
+routes and offsets still add to it. An absolute `Pitch` replaces the
+note's pitch, glide included. An absolute stage factor replaces the
+factor's base of 0. On the subtractive synth `Level` (a gain whose base
+is 1) and `Pan` (base 0) are added as their difference from the base.
+The first send ramps from the patch's value; a clear returns to the
+patch at the next update. Without an absolute value the voice reads the
+patch's values as before, with no copy.
+
+**Streams without their delay** (D10, M6). `StreamMode.Predict`: each
+point of a stream aims at the value expected when its ramp ends, on the
+straight line through the last two values,
+`v + (v − previous) × ramp / interval`
+(`SynthStreams.Predict`), clamped to the destination's offset limits.
+After a first send, a pause longer than the longest ramp (50 ms) or a
+ramp of 0, it sends the value itself. The stream remembers the values,
+never the predictions. `StreamMode.Ramp` stays the default
+(`NoteSynthGeneratorBase.VoiceStreamMode`); measured in
+[§10.25](#1025-stage-factors-absolute-values-and-predicted-streams-phase-6-m1).
+
+**The host's calls** (M7), on `NoteSynthGeneratorBase` and therefore on
+the wavetable and subtractive generators:
+
+| Call | What it does |
+| --- | --- |
+| `NoteOn(pitch, velocity, ReadOnlySpan<VoiceOffset> shape)`, `NoteOnAt(..., engineFrame, shape)` | The note-on and an offset per pair, all at its frame with a ramp of 0: in force from the first sample. Returns the voice's identifier at once, as `NoteOn` does |
+| `NoteOff(id, ReadOnlySpan<VoiceOffset> release)`, `NoteOffAt(id, engineFrame, release)` | The offsets first, then the note-off, at one frame: the release they shape is that note-off's |
+| `SetVoiceValue`, `SetVoiceValueAt(..., rampFrames)`, `ClearVoiceValue`, `ClearVoiceValueAt`, `TryGetVoiceValue` | Absolute values, clamped to the destination's range (`ClampVoiceValue`); typed forms on each generator. Held notes restarted after an audio reset get theirs again |
+| `StreamVoiceParameter(id, destination, value, StreamMode)` and the `VoiceStreamMode` property | A stream in either mode |
+| `WavetableSynthGenerator.Offset(envelope, StageFactor, value)`, `Offset(destination, value)`, `SubtractiveSynthGenerator.Offset(...)` | Build the `VoiceOffset` pairs |
+
+On the wavetable generator the instrument-neutral names `AmpAttack`,
+`AmpDecay`, `AmpRelease` and `AmpPeak` of a `ModDestination` map to
+envelope 4's factors.
+
+**The scene** (M8): `ShapePlay` ([Demos](Demos.md) §13) plays all of
+it on the wavetable instrument. For its two graphs the envelope editor
+of `com.sonosthesia.sound.ui` (`BreakpointEditor`) gained `fixedSpan`,
+a time axis held whatever the points (NaN, the default, fits the
+envelope as before), so that the patch's envelope and a note's can be
+compared on one axis.
+
+### 2.18 Not built
 
 So that nobody looks for them: audio-rate modulation in the subtractive
 synth and the resonator (sources computed per sample; phase 3 ramps the
@@ -5749,6 +5883,149 @@ still relies on the limiter (on in every host) for this case
 strike faster than 20 ms (about 3.7 s / decay) is left to the owner
 ([Backlog](Backlog.md) §2).
 
+### 10.25 Stage factors, absolute values and predicted streams (phase 6, M1)
+
+Measured on the Mac (Apple silicon, macOS 15), Unity 6000.7.0f1, a
+headless Editor, on 2026-12-19: the first sound figures not taken on
+Windows. The tests named are in `Sonosthesia.Sound.Tests`
+(`StageFactorTests`, `Phase6CostTests`) and
+`Sonosthesia.Sound.PlayTests` (`PredictedStreamTests`, `Phase6Spikes`).
+
+**S1: the stages on the 32 factory wavetable patches**
+(`Phase6Spikes.S1_FactorsOnTheFactoryWavetablePatches`, explicit). Each
+patch played one note of 2 s at pitch 57, velocity 0.9, with envelope
+4's attack and release factors both at −3, 0 and +3 octaves; the attack
+and release measured by the descriptors (attack: to half the peak of
+the 10 ms RMS; release: to 40 dB under the held level).
+
+- Envelope 4 has the same form on every patch: 25 have four points
+  with the sustain at point 2 (attack, one decay, one release
+  segment); 7, the plucks and percussion, have three points and no
+  sustain (attack and one decay, no release). So D2's cut is the one
+  the patches were written with: the first segment is what is heard as
+  the attack, and the last, where there is one, is the release.
+- **Releases follow the factor on every patch that has one**: 19 of the
+  19 that could be measured both ways (the other 6 had not reached
+  −40 dB within 12 s at +3 octaves). For example Bell Pluck 39 / 254 /
+  1986 ms, Deep Growl 23 / 126 / 956 ms, Vowel Pad 1526 / 2056 /
+  11881 ms (−3 / 0 / +3).
+- **Attacks**: of the 13 over 20 ms, 10 follow both ways (Comb Wash 28 /
+  185 / 1191 ms, Metal Swarm 24 / 130 / 889 ms). The 3 that do not are
+  pads with long attacks (Deep Hum, Hollow Wind, Drift Strings) whose
+  2 s note ends before the slowed attack peaks, so the measure says
+  nothing there. Attacks of 10 ms or less measure at the descriptor's
+  floor of 10 ms whatever the factor; at +3 octaves they become 12 to
+  85 ms.
+- On a one-shot the release factor does nothing and the decay factor
+  is what shortens or lengthens the hit.
+
+**S2: a change in the middle of a segment** (`StageFactorTests`, the
+`P6Spike` category). A one-second attack segment (1500 updates) changed
+at update 600:
+
+| Change | Step before | Step at the change | Step after |
+| --- | --- | --- | --- |
+| Time −3 octaves, curve 0 | 6.67e-4 | 4.26e-3 | 5.32e-3 |
+| Time −1, curve 0 | 6.67e-4 | 1.33e-3 | 1.33e-3 |
+| Time +1, curve 0 | 6.67e-4 | 3.33e-4 | 3.33e-4 |
+| Time +3, curve −1 | 3.65e-4 | 4.55e-5 | 4.54e-5 |
+| Bend +1 (to curve 1) | 6.67e-4 | 9.98e-6 | (the new curve's) |
+| Bend −1 (to curve −1) | 6.67e-4 | 4.00e-3 | (the new curve's) |
+
+A time change keeps the value's place along the curve: the step at the
+change is the new speed's own step, never larger than the steps after
+it, and the segment ends within 2 updates of the time asked for, on
+curves −1, 0 and 0.6, at ±1 and ±3 octaves. A bend changed in the
+middle re-aims the rest of the segment from the present value: the
+value does not jump, its slope does (6 times steeper at a bend of −1,
+the steepest a curve gives at its start). A release factor sent during
+a release moves its end to within 2 updates of the rescaled remainder.
+So D6 holds as written.
+
+**S3: cost** (`Phase6CostTests.PhaseCosts`, explicit, category
+`P6Cost`): eight held notes, the best of five interleaved rounds, in
+nanoseconds per note-sample. M0 took the baseline on the code before
+phase 6 (two runs); the other figures are after M7 (three runs, the
+last after the subtractive change below).
+
+| Case | M0 | After M7 | Change |
+| --- | --- | --- | --- |
+| Wavetable Plain, nobody addresses the notes | 65.90, 65.93 | 65.47, 65.34, 65.98 | none |
+| ... a shape of 24 factors sent with each | | 67.41, 67.45, 67.57 | +2.3 to +2.5 % |
+| ... all 24 factors ramping on each, resent every 3200 frames | | 67.56, 67.29, 68.25 | +2.1 to +3.6 % |
+| ... 16 routes from the modulators to factors | | 67.68, 67.64, 68.50 | +2.6 to +3.9 % |
+| Subtractive ladder, unison 1, nobody addresses the notes | 54.11, 54.16 | 54.70, 54.70; 54.38 | +1.1 %; then +0.5 % |
+| ... a shape of 8 factors sent with each | | 56.25, 56.24, 56.32 | +3.9 to +4.0 % |
+| ... 8 slots from LFO 2 to factors | | 56.71, 56.69, 56.77 | +4.8 to +4.9 % |
+
+The first two subtractive runs were 1.1 % over the baseline, outside
+M0's spread (under 1 %): every voice scanned the eight slots at each
+update to learn whether one reached a factor. The synth now finds that
+once per control block and tells its voices, and the third run is
+within the spread. D13 holds: a note that nobody addresses costs what
+it did, and one with every factor moving costs at most 4.9 % more. The
+factors were kept in the destination set (S3's alternative, a block of
+their own, was not needed).
+
+**S4: predicted streams** (`PredictedStreamTests`, `P6Spike`). The
+control (the offset the voice follows, each send ramping linearly over
+its ramp): on a 2 Hz sine sent every 800 frames, the ramped stream is
+best aligned 800 frames late (a whole interval, 16.7 ms), the predicted
+one 28 frames late; against the sine as it is, their RMS errors are
+0.146 and 0.028. On a step of 1, the ramped stream reaches 1 and stops;
+the predicted one reaches **2** (the ramp equals the interval, so the
+line through the last two points doubles the step) and is above 1 for
+25 ms. The sound, through the zipper measure's Z1 (a level offset on a
+1 kHz carrier, [§10.11](#1011-control-at-60-hz-phase-4)), against the
+trajectory sent every control block with no delay:
+
+| Schedule | Ramped: residual at no lag | Ramped: at its best lag | Predicted: residual | Sidebands, ramped / predicted |
+| --- | --- | --- | --- | --- |
+| Every 800 frames | −18.7 dB | −52.8 dB (lag 768) | −33.8 dB (lag 0) | −64.2 / −63.9 dB |
+| Editor jitter | −18.4 dB | −47.2 dB (lag 816) | −33.6 dB (lag 48) | −63.7 / −63.3 dB |
+| Player jitter | −18.4 dB | −46.9 dB (lag 816) | −33.6 dB (lag 48) | −63.9 / −63.6 dB |
+
+Prediction takes away the interval of delay and brings the stream 15
+dB closer to the trajectory as it happens, at the cost of the shape: a
+ramped stream, once its delay is allowed for, follows the trajectory
+19 dB more closely than a predicted one does, and the prediction
+overshoots every change of slope (a whole step, for a step). The
+sidebands are the same. Prediction is worth having where the delay is
+felt (a dragged finger) and the trajectory is smooth; the ramp stays
+the default. Whether the delay or the overshoot is the more audible is
+the owner's check at M8.
+
+**Equivalences** (`StageFactorTests`, offline renders): a wavetable note
+with seven factors sent with it differs from the same note on a patch
+edited to the same shape by at most 1.2e-7 (peak 0.885); the
+subtractive case by 0. A route from velocity to `Env4Attack`, a release
+shape sent with the note-off, an envelope 1 peak against a halved
+route, and absolute values on nine wavetable and six subtractive
+destinations each equal their edited patch within 1e-5.
+
+### 10.26 The accuracy of the stage factors (phase 6, M9)
+
+`StageFactorTests.MeasuredTimesFollowTheFactors` (Edit Mode, category
+`P6M9`), the Mac, 2026-12-19. One oscillator at 880 Hz, no filter,
+envelope 4 in straight lines (attack 80 ms to 1, decay 50 ms to a
+sustain of 0.5, release 200 ms to 0), one factor at a time from −3 to
++3 octaves sent with the note. Each time is read where the output's
+envelope (the peak of each 64-frame window, 1.33 ms) has gone 90 % of
+the way through its stage, against 0.9 of the stage's time times 2^x:
+
+| Factor | −3 | −2 | −1 | 0 | +1 | +2 | +3 octaves |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Attack, expected / measured ms | 9.0 / 9.3 | 18.0 / 17.3 | 36.0 / 36.0 | 72.0 / 70.7 | 144.0 / 144.0 | 288.0 / 288.0 | 576.0 / 574.7 |
+| Decay (from the note-on) | 85.6 / 85.3 | 91.3 / 92.0 | 102.5 / 102.7 | 125.0 / 125.3 | 170.0 / 170.7 | 260.0 / 260.0 | 440.0 / 440.0 |
+| Release (from the note-off) | 22.5 / 22.7 | 45.0 / 45.3 | 90.0 / 90.7 | 180.0 / 180.0 | 360.0 / 360.0 | 720.0 / 720.0 | 1440.0 / 1440.0 |
+
+Every time is within 1.3 ms of what its factor asks, the size of the
+measure's window; the test allows 1.5 ms plus 1 %. The engine itself
+places a segment's end within an update (0.67 ms,
+[§10.25](#1025-stage-factors-absolute-values-and-predicted-streams-phase-6-m1), S2).
+With the cost and the stream modes of §10.25, these are phase 6's
+measurements (its plan's M9).
+
 ## 11. Known limitations
 
 What the code does today, after phase 4. Work that would lift these is
@@ -6125,6 +6402,21 @@ In short:
 | Whether the demo scenes may depend on other sections | No: sound only, as in phases 1 to 4. No bridge to Control Signals ([§9.3](#93-control-signals-bridge) stays deferred) or Control Channels, and no Reactive Geometry visuals |
 | How the environments place sound in space | Positioned sources: several instrument instances in one scene, each on its own 3D `AudioSource`, spatialised by Unity, with a camera that moves through them. No XR. What several instances cost, and what Unity does with a positioned generator, are measured first |
 | The interface of the new instrument | A panel generated from the parameter metadata, which later instruments reuse, with three hand-made controls (a wavetable view, a breakpoint envelope editor, a step editor); on the phone, a band with the patches and the eight macros |
+
+### 13.9 Taken by the owner on 2026-12-19, for phase 6
+
+Recorded in the
+[phase 6 plan](Done/Phase6-PerNoteShapeAndDirectControl.md), §2.1;
+its defaults (§2.2, as M0 corrected D3 and D8) were confirmed at its
+play checkpoint the same day. In short: the sound engine is changed
+(not worked around) so that every note can carry the shape of its
+envelopes, as stage factors (attack, decay and release time, attack
+and release curve, peak; zero is the patch) on every envelope of the
+wavetable instrument and the subtractive synth, addressed as
+destinations; with absolute per-voice values and a predicted stream
+mode in the same phase; for [Virtual Instrument](../VirtualInstrument/Overview.md),
+whose Phase 1 depends on it. [§2.17](#217-per-note-shape-and-direct-control-phase-6)
+describes what was built.
 
 ## 14. Sources
 

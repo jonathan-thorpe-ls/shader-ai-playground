@@ -28,6 +28,13 @@ namespace Sonosthesia.Sound.Engine
         /// <c>value0</c> the position 0..1, <c>value1</c> the strength 0..1. The synth ignores it.
         /// </summary>
         Strike,
+        /// <summary>
+        /// One note's own base value of a destination (<c>parameter</c>), in the unit of the
+        /// parameter it replaces, in place of the patch's (sound phase 6, M5, D9): <c>value0</c>
+        /// the value, or NaN to return the note to the patch; <c>value1</c> the ramp in frames.
+        /// Routes and offsets still add to it.
+        /// </summary>
+        VoiceValue,
     }
 
     public struct SynthEvent
@@ -66,5 +73,13 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>One note's offset on a destination ramps to <paramref name="value"/> over <paramref name="rampFrames"/> (phase 4, M3).</summary>
         public static SynthEvent VoiceParameter(long time, int voiceId, ModDestination destination, float value, int rampFrames) =>
             new SynthEvent { time = time, kind = SynthEventKind.VoiceParameter, voiceId = voiceId, parameter = (int)destination, value0 = value, value1 = rampFrames };
+
+        /// <summary>One note's own base value of a destination, by index, ramping over <paramref name="rampFrames"/> (sound phase 6, M5).</summary>
+        public static SynthEvent VoiceValue(long time, int voiceId, int destination, float value, int rampFrames) =>
+            new SynthEvent { time = time, kind = SynthEventKind.VoiceValue, voiceId = voiceId, parameter = destination, value0 = value, value1 = rampFrames };
+
+        /// <summary>One note returns to the patch's value of a destination, by index (sound phase 6, M5).</summary>
+        public static SynthEvent ClearVoiceValue(long time, int voiceId, int destination) =>
+            new SynthEvent { time = time, kind = SynthEventKind.VoiceValue, voiceId = voiceId, parameter = destination, value0 = float.NaN };
     }
 }

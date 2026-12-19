@@ -207,9 +207,16 @@ namespace Sonosthesia.Sound.UI
         }
 
         /// <summary>The span the time axis shows: the envelope with room after it, kept while dragging.</summary>
-        public float Span => IsDragging ? _dragSpan : NaturalSpan;
+        public float Span => IsDragging ? _dragSpan : float.IsNaN(FixedSpan) ? NaturalSpan : Mathf.Max(MinSpanSeconds, FixedSpan);
 
-        float NaturalSpan => Mathf.Max(MinSpanSeconds, StartTime(_count - 1) * (1f + SpanRoom));
+        /// <summary>
+        /// A span in seconds that the time axis keeps whatever the points, so that two graphs can be
+        /// compared on one axis (sound phase 6, the ShapePlay scene); NaN (the default) fits the envelope.
+        /// </summary>
+        public float FixedSpan { get; set; } = float.NaN;
+
+        /// <summary>The span that fits the envelope with room after it.</summary>
+        public float NaturalSpan => Mathf.Max(MinSpanSeconds, StartTime(_count - 1) * (1f + SpanRoom));
 
         // ------------------------------------------------------------------ geometry
 

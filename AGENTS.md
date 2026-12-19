@@ -269,11 +269,15 @@ Its package is to be `com.sonosthesia.instrument` (the owner confirmed
 the name), in assemblies of its own that depend on the channels core
 and on the sound engine; neither depends on it. The owner decided that
 what it needs of the other two sections is built in them first, so
-three plans were written that day and none is started:
+three plans were written that day:
 `Docs/Sound/Phase6-PerNoteShapeAndDirectControl.md` (a note that
 carries stage factors for every envelope, on the wavetable instrument
 and the subtractive synth; absolute per-voice values; streams without
-their interval of delay), `Docs/ControlChannels/Phase6-ContactDetail.md`
+their interval of delay; built and finished the same day at the
+owner's request, its defaults confirmed at its play checkpoint, the
+scene `ShapePlay`; its plan and log, with a hand-over note for Virtual
+Instrument in §9.4, are now `Docs/Sound/Done/Phase6-PerNoteShapeAndDirectControl.md`),
+`Docs/ControlChannels/Phase6-ContactDetail.md`
 (incidence, speeds, mass, momentum, authored sharpness and hardness,
 depth, slide, twist and the parting speed in the `collision` and
 `touch` schemas; numbered 6 so that that section's phases 4 and 5 keep
@@ -282,9 +286,10 @@ their numbers) and `Docs/VirtualInstrument/Phase1-ContactsToNotes.md`
 mapping asset, a response per patch, the consumer that plays the
 wavetable instrument, four scenes of primitives moved by physics and
 scripts in the Editor, with no headset and no part for Control
-Signals). The first two are prerequisites of the third. Each waits for
-the owner to confirm its defaults and to say that it may start, and
-each names checkpoints where the agent stops for the owner to listen
+Signals). The first two are prerequisites of the third. The Control Channels
+and Virtual Instrument plans wait for the owner to confirm their
+defaults and to say that they may start, and each of the three names
+checkpoints where the agent stops for the owner to listen
 or look. Its Phase 2 (hands and controllers on a PC VR headset run
 from a Windows machine) has no plan.
 

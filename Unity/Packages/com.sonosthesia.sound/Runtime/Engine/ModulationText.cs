@@ -18,6 +18,7 @@ namespace Sonosthesia.Sound.Engine
         public static string[] DestinationLabels() => new[]
         {
             "None", "Pitch", "Osc 2 Pitch", "Pulse Width", "Level 1", "Level 2", "Noise", "Cutoff", "Resonance", "Level", "Pan",
+            "Amp Attack", "Amp Decay", "Amp Release", "Amp Peak", "Filter Attack", "Filter Decay", "Filter Release", "Filter Peak",
         };
 
         /// <summary>

@@ -2,9 +2,11 @@
 
 The architecture proposed for the section. **All of it is Not built.**
 It is what [Phase 1](Phase1-ContactsToNotes.md) builds, on top of what
-[Sound Phase 6](../Sound/Phase6-PerNoteShapeAndDirectControl.md) and
+[Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md) built
+(finished on 2026-12-19; its hand-over note for this section is its
+§9.4) and what
 [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md)
-build first. Each milestone that builds a part brings its chapter up
+is to build (not started). Each milestone that builds a part brings its chapter up
 to date and removes its mark.
 
 Written on 2026-12-19 from the owner's brief
@@ -238,7 +240,7 @@ engine and says what each gesture field does to it. A row has a
 gesture field, a destination of the instrument, a range and a curve.
 The destinations are those of the wavetable instrument, with the
 stage factors that
-[Sound Phase 6](../Sound/Phase6-PerNoteShapeAndDirectControl.md) adds:
+[Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md) added:
 for each of the four envelopes, the attack, decay and release time,
 the bend of the attack and release curves, and the peak level.
 
@@ -324,7 +326,9 @@ built on them (Phase 1, spike S1):
   in the frame, and the sound generator sends its events at a point of
   the frame after which an event waits for the next frame;
 - a stream of per-voice values is heard one interval late unless it is
-  sent in the predicted form that Sound Phase 6 adds.
+  sent in the predicted form that Sound Phase 6 added (no delay, at
+  the cost of an overshoot on a sudden change: Sound
+  [Design](../Sound/Design.md) §10.25).
 
 What is to be known: the delay from a physics step to the note's first
 sample, its spread, and whether two strikes in one physics step keep
@@ -411,7 +415,7 @@ decision was put to the owner:
 | Risk or question | Where it is answered |
 | --- | --- |
 | The hub's step and the generator's send point may put a frame between a strike and its sound | Phase 1, spike S1 (§9) |
-| The three stages may not be what is heard as attack, decay and release on every patch | Sound Phase 6, spike S1 |
+| The three stages may not be what is heard as attack, decay and release on every patch | Sound Phase 6, spike S1: answered. Every measurable release follows its factor; 10 of the 13 attacks over 20 ms do (Sound [Design](../Sound/Design.md) §10.25) |
 | Physics may not say how two bodies part | Control Channels Phase 6, spike S1 |
 | A body at rest may begin many notes | Control Channels Phase 6, M4 |
 | Which way `lift` should act: a striker that leaves fast lets a bar ring, yet a key let go fast stops a note | The second checkpoint of Phase 1; it may differ per patch |

@@ -124,6 +124,17 @@ namespace Sonosthesia.Sound.UI
             }
         }
 
+        /// <summary>A fixed span of the time axis in seconds, or NaN to fit the envelope (sound phase 6).</summary>
+        public float fixedSpan
+        {
+            get => _model.FixedSpan;
+            set
+            {
+                _model.FixedSpan = value;
+                MarkDirtyRepaint();
+            }
+        }
+
         /// <summary>Distance in px from a handle within which a press takes it.</summary>
         [UxmlAttribute("handle-hit-radius")]
         public float handleHitRadius

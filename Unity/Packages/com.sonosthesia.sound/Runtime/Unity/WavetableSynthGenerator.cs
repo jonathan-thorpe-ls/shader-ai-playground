@@ -262,6 +262,8 @@ namespace Sonosthesia.Sound.Unity
         public override int VoiceDestinationCount => WavetableParameters.DestinationCount - 1;
         public override void VoiceOffsetLimits(int destination, out float min, out float max) =>
             WavetableModulation.OffsetLimits((WavetableDestination)destination, out min, out max);
+        public override float ClampVoiceValue(int destination, float value) =>
+            WavetableModulation.ClampAbsolute((WavetableDestination)destination, value);
         public override int ParameterCount => WavetableParameters.Count;
         public override int SlotCount => WavetableSynth.SlotCount;
 
@@ -291,6 +293,11 @@ namespace Sonosthesia.Sound.Unity
                 case ModDestination.Resonance: return (int)WavetableDestination.Filter1Resonance;
                 case ModDestination.Level: return (int)WavetableDestination.Level;
                 case ModDestination.Pan: return (int)WavetableDestination.Pan;
+                // The amplitude envelope's stage factors are envelope 4's (sound phase 6); the filter envelope has no single equivalent.
+                case ModDestination.AmpAttack: return (int)WavetableDestination.Env4Attack;
+                case ModDestination.AmpDecay: return (int)WavetableDestination.Env4Decay;
+                case ModDestination.AmpRelease: return (int)WavetableDestination.Env4Release;
+                case ModDestination.AmpPeak: return (int)WavetableDestination.Env4Peak;
                 default: return 0;
             }
         }
@@ -637,5 +644,31 @@ namespace Sonosthesia.Sound.Unity
 
         public bool TryGetVoiceOffset(int voiceId, WavetableDestination destination, out float value) =>
             TryGetVoiceOffset(voiceId, (int)destination, out value);
+
+        // Sound phase 6 (M5 to M7): a note's shape, its absolute values and predicted streams, by the wavetable voice's destinations.
+
+        /// <summary>An offset of a note's shape or release on one of the wavetable voice's destinations (sound phase 6, D5).</summary>
+        public static VoiceOffset Offset(WavetableDestination destination, float value) => new VoiceOffset((int)destination, value);
+
+        /// <summary>An offset on a stage factor of envelope <paramref name="envelope"/> (0-based; 3 is the amplitude's).</summary>
+        public static VoiceOffset Offset(int envelope, StageFactor factor, float value) =>
+            new VoiceOffset((int)WavetableParameters.StageDestination(envelope, factor), value);
+
+        public void StreamVoiceParameter(int voiceId, WavetableDestination destination, float value, StreamMode mode) =>
+            StreamVoiceParameter(voiceId, (int)destination, value, mode);
+
+        public void SetVoiceValue(int voiceId, WavetableDestination destination, float value) =>
+            SetVoiceValue(voiceId, (int)destination, value);
+
+        public void SetVoiceValueAt(int voiceId, WavetableDestination destination, float value, long engineFrame, int rampFrames) =>
+            SetVoiceValueAt(voiceId, (int)destination, value, engineFrame, rampFrames);
+
+        public void ClearVoiceValue(int voiceId, WavetableDestination destination) => ClearVoiceValue(voiceId, (int)destination);
+
+        public void ClearVoiceValueAt(int voiceId, WavetableDestination destination, long engineFrame) =>
+            ClearVoiceValueAt(voiceId, (int)destination, engineFrame);
+
+        public bool TryGetVoiceValue(int voiceId, WavetableDestination destination, out float value) =>
+            TryGetVoiceValue(voiceId, (int)destination, out value);
     }
 }

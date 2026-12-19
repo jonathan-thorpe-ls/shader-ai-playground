@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (sound phase 6 plan D11, M8).
+ * The ShapePlay scene: a bar, two envelope graphs side by side, a row of keys taller than wide
+ * (the height of a touch on a key is the attack).
+ */
+
+.shape-play {
+    flex-grow: 1;
+    padding: 16px;
+    background-color: var(--sound-background);
+}
+
+.shape-play__bar {
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+}
+
+.shape-play__title {
+    font-size: 22px;
+    -unity-font-style: bold;
+    margin-right: 24px;
+}
+
+.shape-play__bar DropdownField {
+    width: 260px;
+}
+
+.shape-play__button {
+    height: 36px;
+    padding: 0 16px;
+    margin: 0 16px;
+}
+
+.shape-play__status {
+    flex-grow: 1;
+}
+
+.shape-play__graphs {
+    flex-direction: row;
+    height: 260px;
+    margin: 12px 0;
+}
+
+.shape-play__graph {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 12px;
+}
+
+.shape-play__envelope {
+    flex-grow: 1;
+}
+
+.shape-play__keys {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 240px;
+}
+
+.shape-play__key {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 2px;
+    border-radius: 6px;
+    background-color: rgb(225, 228, 232);
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 8px;
+}
+
+.shape-play__key Label {
+    color: rgb(40, 44, 52);
+}
+
+.shape-play__key--black {
+    background-color: rgb(40, 44, 52);
+}
+
+.shape-play__key--black Label {
+    color: rgb(225, 228, 232);
+}
+
+.shape-play__key--down {
+    background-color: var(--sound-accent);
+}
