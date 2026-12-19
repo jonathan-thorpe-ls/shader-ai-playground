@@ -579,3 +579,86 @@ and doubles the ring, brightness moves the centroid from 314 to
 fine. Nothing changes in the mapping or the responses, and the delay
 of S1 is accepted, which also answers the check of M1. M8 starts.
 
+
+### 9.9 M8: `2 Hold And Twist`, and Checkpoint 1b (2026-12-19)
+
+Built as [Demos](Demos.md) §3: the builder's *2 Hold And Twist* (also
+in *Create All*); the scene's script `HoldBench`, and `IDemoStatus`,
+through which the strike bench and the hold bench give the overlay
+their lines (scene 1 was built again for it); the tests
+(`HoldAndTwistTests`: three, all passed, one of them the scene played
+live for one pass on each held patch, about 50 s). 22 tests pass in
+`Sonosthesia.VirtualInstrument.SceneTests`; no package code changed,
+so the 38 of `Sonosthesia.Instrument.Tests.EditMode` stand.
+
+How it was arrived at:
+
+- The scene follows the plan with one body, one pad and one synth.
+  The script holds four gestures, each moving one thing and then all
+  three, and lifts each faster than the one before (0.06, 0.3, 0.8 and
+  2 m/s), so that the question of `lift` is heard on the same patch.
+  It rests 3.5 s between the two patches, so that the longest release
+  ends before the patch changes. The mouse plays it too, with the
+  Input System, which the demos assembly now refers to (the package
+  does not).
+- **The level of the held patches was wrong.** The first run measured
+  pressure raising the glass's level by 1.4 times and the breath's by
+  1.2, where M6's rows meant 2.5 (`Level` +0.6 on a patch at 0.4).
+  The wavetable instrument multiplies a note's level by 1 plus its
+  `Level` offset plus the amplitude peak factor: an offset is a factor
+  on the patch's level, not an amount added to it, so the rows reached
+  0.64 and not 1. M6 did not see it because it measures the fields of
+  D14, and pressure is not among them. Corrected: both held patches at
+  0.34 of their level, and pressure on `Level` and on the amplitude
+  peak, +1 each, which triples the level at full pressure ([Design](Design.md)
+  §7, §11.3). Now 2.2 times on the glass and 1.8 on the breath, where
+  depth also raises damping (below). The M6 tests passed again, with
+  the numbers [Design](Design.md) §10 gives.
+- **A fault in Control Channels.** After a recompile with the scene
+  open, `FollowOperation.EnsureSlots` threw `IndexOutOfRangeException`
+  when the gesture map was enabled again. `FollowOperation` keeps its
+  free slots and their count across a domain reload (Unity serializes
+  private fields of a supported type then) but not its slots, whose
+  type is not serializable, so the count overruns the array on the
+  next bind. Any follower open in a scene across a recompile does it.
+  It is that section's code: written in [Backlog](Backlog.md) §8, not
+  changed. Opening the scene again clears it.
+- The first capture had the pad running off the right of the screen
+  and the floor's edge across the left. The camera was moved back and
+  the floor made larger; the second capture was looked at and is as
+  [Demos](Demos.md) §3 describes.
+- The mouse was not tried: no test drives it.
+
+What the scene's gestures show (the table is in [Demos](Demos.md) §3):
+each changing field moves alone where the script moves it, and the
+synth follows it: pressure the level, twist the glass's pitch by a
+semitone each way and the breath's table position, slide the pan and
+the table position. `lift` rises from 0.03 to 1 with the lift speed.
+The default touch mapping reads depth for damping as for pressure, so
+a deeper press also damps the note: the owner may want damping to read
+something else when touching.
+
+**Checkpoint 1b: the work stops here** (§8). The owner is asked to
+open `Unity/Assets/Scenes/VirtualInstrument/Phase1/2 Hold And Twist.unity`,
+press Play, and listen, on the bowed glass (gestures 1 to 4) and the
+breath (5 to 8):
+
+- do pressure, movement and twist feel like one continuous gesture;
+- which way should `lift` act: as built, a faster lift lengthens the
+  release (the four lifts are slowest first);
+- is anything among the ten fields not heard;
+- the ramped or the predicted form of the streamed values (P switches
+  them; the check of M1 for S4);
+
+and, with the mouse if wanted (press on the pad; Shift deeper, Q and
+E turn, Space while letting go lifts fast), to say what to change in
+the touch mapping and the two responses. M9 starts when the owner has
+answered.
+
+**The owner's answer**, 2026-12-19: "Commit and complete phase". Taken
+as the checkpoint passed with nothing to change: the touch mapping and
+the two responses stay as built, and so do the three choices the
+questions named (a faster lift lengthens the release; damping reads
+the depth when touching; the streamed values are ramped). The owner
+did not choose among them, so they are listed as decisions to confirm
+([Backlog](Backlog.md) §2). M9 starts.

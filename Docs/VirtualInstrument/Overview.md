@@ -149,7 +149,7 @@ flowchart LR
 
 | Phase | Builds | State |
 | --- | --- | --- |
-| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **In progress** since 2026-12-19, its defaults unconfirmed. M0 to M7 built: the package, the mapping, the response, the consumer, takes and the harness, four patches, the scene `1 Strike Bench`. The owner listened at its first checkpoint and found it fine; the second scene is next |
+| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **In progress** since 2026-12-19, its defaults unconfirmed. M0 to M8 built: the package, the mapping, the response, the consumer, takes and the harness, four patches, the scenes `1 Strike Bench` and `2 Hold And Twist`. The owner passed both checkpoints; the last two scenes, the measurements and the close are next |
 | 2: Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 

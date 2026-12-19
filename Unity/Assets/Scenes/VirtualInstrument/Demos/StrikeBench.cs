@@ -59,7 +59,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
     /// bounces off and is put away before the next.
     /// </summary>
     [AddComponentMenu("Sonosthesia/Virtual Instrument/Demos/Strike Bench")]
-    public sealed class StrikeBench : MonoBehaviour
+    public sealed class StrikeBench : MonoBehaviour, IDemoStatus
     {
         public const int StepsPerSweep = 7;
         public static readonly int SweepCount = Enum.GetValues(typeof(StrikeSweep)).Length;
@@ -153,6 +153,23 @@ namespace Sonosthesia.VirtualInstrument.Demos
         {
             Vector3 s = t.lossyScale;
             return Mathf.Max(Mathf.Abs(s.x), Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+        }
+
+        public string Status
+        {
+            get
+            {
+                if (Strikes <= 0) return "Starting";
+                StrikePlan p = Current;
+                GestureResponse r = p.Response < responses.Length ? responses[p.Response] : null;
+                string what = p.Sweep switch
+                {
+                    StrikeSweep.Incidence => $"angle {p.AngleDegrees:0}°",
+                    StrikeSweep.Sharpness => $"sharpness {p.Sharpness:0.00}, hardness {p.Hardness:0.00}",
+                    _ => $"mass {p.Mass:0.000} kg, momentum {p.Momentum:0.000}",
+                };
+                return $"Patch: {(r != null ? r.name : "-")}   strike {p.Index + 1}\nSweep: {p.Sweep}, step {p.Step + 1}/{StepsPerSweep}: {what}";
+            }
         }
 
         private void OnEnable()

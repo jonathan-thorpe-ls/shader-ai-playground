@@ -19,7 +19,17 @@ MonoBehaviour:
   - field: 4
     destination: 32
     low: 0
-    high: 0.6
+    high: 1
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - field: 4
+    destination: 62
+    low: 0
+    high: 1
     curve:
       serializedVersion: 2
       m_Curve: []

@@ -91,10 +91,13 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
                 Row(GestureField.Lift, Amp(StageFactor.Decay), 0f, 1f),
             },
             // A held note: pressure and motion are the sound; twist bends it; hardness only
-            // colours the start. The patch sits at 0.4 of its level; pressure brings the rest.
+            // colours the start. The patch sits at a third of its level, and pressure brings the
+            // rest: the instrument multiplies the level by 1 + its Level offset (at most 2) plus the
+            // amplitude envelope's peak factor (at most 1 more), so full pressure triples it.
             Phase1Patch.BowedGlass => new[]
             {
-                Row(GestureField.Pressure, W.Level, 0f, 0.6f),
+                Row(GestureField.Pressure, W.Level, 0f, 1f),
+                Row(GestureField.Pressure, Amp(StageFactor.Peak), 0f, 1f),
                 Row(GestureField.Motion, W.Level, 0f, 0.3f),
                 Row(GestureField.Motion, W.Position, 0f, 0.3f),
                 Row(GestureField.Motion, W.NoiseLevel, 0f, 0.08f),
@@ -111,7 +114,8 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             Phase1Patch.Breath => new[]
             {
                 Row(GestureField.Energy, W.Filter1Cutoff, -1f, 1f),
-                Row(GestureField.Pressure, W.Level, 0f, 0.6f),
+                Row(GestureField.Pressure, W.Level, 0f, 1f),
+                Row(GestureField.Pressure, Amp(StageFactor.Peak), 0f, 1f),
                 Row(GestureField.Pressure, W.Filter1Cutoff, 0f, 1.5f),
                 Row(GestureField.Pressure, W.NoiseLevel, 0f, 0.2f),
                 Row(GestureField.Brightness, W.Filter1Cutoff, -1f, 1.5f),

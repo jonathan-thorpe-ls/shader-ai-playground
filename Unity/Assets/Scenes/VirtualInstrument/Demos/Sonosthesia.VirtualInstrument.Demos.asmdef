@@ -6,7 +6,8 @@
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Sound.Engine",
-        "Sonosthesia.Sound.Unity"
+        "Sonosthesia.Sound.Unity",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

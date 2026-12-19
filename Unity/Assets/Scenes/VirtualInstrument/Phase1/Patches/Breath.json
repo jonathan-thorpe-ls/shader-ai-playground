@@ -172,7 +172,7 @@
         },
         {
             "id": "AmpLevel",
-            "value": 0.4
+            "value": 0.34
         }
     ],
     "instrument": "Wavetable",

@@ -6,10 +6,10 @@ is building it, since 2026-12-19, on what
 (its hand-over note for this section is its §9.4) and
 [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
 (§9.8 and §9.13) built, both finished on 2026-12-19. **Built** as of
-Phase 1's M7: the package, the gesture schema, the mapping and the
+Phase 1's M8: the package, the gesture schema, the mapping and the
 gesture map, the response and the voice consumer, takes and the
 measuring harness, the four patches and their responses, and the
-first scene (§2 to §10). **Not built**: scenes 2 to 4 and the
+first two scenes (§2 to §10). **Not built**: scenes 3 and 4 and the
 Inspector of a mapping; each is marked where it is described.
 
 Written on 2026-12-19 from the owner's brief
@@ -98,7 +98,7 @@ outside the instrument, channels and sound assemblies.
 | `Unity/Packages/com.sonosthesia.instrument/Runtime` | The schema, the mapping and the gesture map, the response, the consumer and its targets |
 | `.../Runtime/Takes` | Takes, their recorder, their player and their builder (§10) |
 | `.../Runtime/Measure` | The offline render and its measures, and the harness (§10) |
-| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings and materials; `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the flash, the overlay, the scene's bounce threshold) |
+| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings and materials; `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the flash, the overlay and `IDemoStatus`, through which a bench gives the overlay its lines, the scene's bounce threshold). It refers to the Input System, for the hold bench's mouse |
 | `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builder (`VirtualInstrumentPhase1Builder`), which holds the names and numbers the tests read |
 | `Unity/Assets/Tests/VirtualInstrument` | `Sonosthesia.VirtualInstrument.SceneTests`: the patches' tests and the scenes' |
 
@@ -343,12 +343,19 @@ them as assets and the tests measure the same rows.
 | --- | --- | --- | --- | --- |
 | Struck bar | `WoodKnock` | Attack 6 ms, ring 0.9 s, cutoff 1.6 kHz | No sustain: rings out, the decay is the ring | hardness: attack (+2.5 to −2 octaves) and the click envelope's attack; energy: decay (±1) and the click's peak; brightness: cutoff (±1.5 octaves) and wavetable position; damping: decay (to −3) and level; position: pan and wavetable position; lift: decay (+0.5) |
 | Plucked string | `SoftPluck` | Attack 6 ms, ring 1.4 s | No sustain | hardness: attack and the filter envelope's attack; brightness: cutoff (−1.5 to +2) and the filter envelope's peak; energy: decay; position: wavetable position and pan; damping: decay (to −3) and cutoff; twist: pitch (±0.5 semitone); lift: decay (+1) |
-| Bowed glass | `GlassChoir` | Attack 0.25 s, release 1.5 s, level 0.4, less reverb | Held | pressure: level (+0.6); motion: level, wavetable position, noise; twist: pitch (±1 semitone); hardness: attack (+1 to −2); energy: peak; brightness: cutoff; position: pan; damping: release and level; lift: release (+1.5) |
-| Breath | `HollowWind` | Attack 0.15 s, release 0.8 s, noise 0.25, level 0.4 | Held | energy: cutoff; pressure: level (+0.6), cutoff and noise; brightness: cutoff and noise colour; motion: wavetable position and noise; hardness: attack; twist: wavetable position; position: pan; damping: level; lift: release (+1.5) |
+| Bowed glass | `GlassChoir` | Attack 0.25 s, release 1.5 s, level 0.34, less reverb | Held | pressure: level (+1) and the amplitude peak (+1); motion: level, wavetable position, noise; twist: pitch (±1 semitone); hardness: attack (+1 to −2); energy: peak; brightness: cutoff; position: pan; damping: release and level; lift: release (+1.5) |
+| Breath | `HollowWind` | Attack 0.15 s, release 0.8 s, noise 0.25, level 0.34 | Held | energy: cutoff; pressure: level (+1), the amplitude peak (+1), cutoff and noise; brightness: cutoff and noise colour; motion: wavetable position and noise; hardness: attack; twist: wavetable position; position: pan; damping: level; lift: release (+1.5) |
 
-The held patches sit at 0.4 of their level, so that a note that is
-not pressed is quiet and pressure brings the rest; a response cannot
-lower a level at a neutral gesture, as its offsets are 0 there.
+The held patches sit at a third of their level, so that a note that
+is not pressed is quiet and pressure brings the rest; a response
+cannot lower a level at a neutral gesture, as its offsets are 0
+there. The instrument multiplies a note's level by 1 plus its `Level`
+offset (clamped to −1..1) plus the amplitude envelope's peak factor
+(clamped to −1..1): an offset is a factor on the patch's level, not
+an amount added to it. So pressure drives both, by up to +1 each, and
+full pressure triples the level, about 9.5 dB. M6 first gave pressure
+`Level` +0.6 alone on a level of 0.4, which reaches 0.64 and not 1;
+scene 2 measured it (§11.3).
 `lift` lengthens the ring or the release in all four, which is one
 answer to the question of the second checkpoint (§12).
 
@@ -530,8 +537,11 @@ the second checkpoint.
   are a function of the time, as in the other sections
   ([Demos](Demos.md)). The first, `1 Strike Bench`, is played live by
   its test for one pass: every strike a gesture and a note, and the
-  relations of the mapping seen in what physics gave. Scenes 2 to 4
-  are **Not built**.
+  relations of the mapping seen in what physics gave. The second,
+  `2 Hold And Twist`, is played live by its test for one pass on each
+  held patch, and the test reads what the synth did with each changing
+  field: the level against pressure, the pitch against twist, from the
+  synth's published voice state. Scenes 3 and 4 are **Not built**.
 - **Checkpoints.** The plan names the moments where the agent stops
   and the owner listens.
 
@@ -603,6 +613,7 @@ owner ([Backlog](Backlog.md) §1).
 | When a begin is heard (spike S1) | At `FrameAfter(its time − the previous step's time)`, unchanged | Measured: the same delay after the physics step for every strike, to 1.3 ms |
 | The form of a stream (spike S4) | Ramped by default; predicted chosen per consumer | Both smooth; the predicted form overshoots a jump by a third, and a strike's force jumps |
 | A note cut by a steal or a kill | The amplitude release 6 octaves shorter, then the note-off | The shortest release the instrument has, without a click |
+| How pressure brings a held note's level (M8) | The held patches at 0.34 of their level, and pressure on `Level` and on the amplitude peak, +1 each | A level offset is a factor on the patch's level (§7). Built first as `Level` +0.6 on 0.4, pressure raised the glass by 1.4 times, where the response meant 2.5 |
 
 ## 12. Risks and open questions
 

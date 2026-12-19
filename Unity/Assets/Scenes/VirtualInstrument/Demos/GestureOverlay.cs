@@ -9,8 +9,9 @@ namespace Sonosthesia.VirtualInstrument.Demos
     /// <summary>
     /// The overlay of the Phase 1 scenes (plan D15): the latest contact's fields that the mapping
     /// reads, the latest gesture's ten fields as bars, and the envelope of each note the synth
-    /// plays (the level of each voice over the last two seconds). With a <see cref="StrikeBench"/>,
-    /// the patch and the step of the sweep. Drawn with IMGUI; a demo's tool, it allocates.
+    /// plays (the level of each voice over the last two seconds). Under the title, the lines of the
+    /// scene's script (<see cref="IDemoStatus"/>): the patch and where the script is. Drawn with
+    /// IMGUI; a demo's tool, it allocates.
     /// </summary>
     [AddComponentMenu("Sonosthesia/Virtual Instrument/Demos/Gesture Overlay")]
     public sealed class GestureOverlay : MonoBehaviour, IChannelListener
@@ -23,7 +24,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
         [SerializeField] private string gestureChannel = "gestures";
         [SerializeField] private string[] contactFields = { "incidence", "momentum", "mass", "sourceHardness", "actorSharpness", "actorHardness", "force", "grazeSpeed", "partSpeed" };
         [SerializeField] private SynthState synthState;
-        [SerializeField] private StrikeBench bench;
+        [Tooltip("A component of the scene that implements IDemoStatus: its lines are shown under the title.")]
+        [SerializeField] private MonoBehaviour status;
 
         private readonly ChannelBinding _contactBinding = new(), _gestureBinding = new();
         private ControlChannel _contacts, _gestures;
@@ -35,13 +37,15 @@ namespace Sonosthesia.VirtualInstrument.Demos
         private GUIStyle _style;
         private float _height = 560f;
 
-        public void Configure(string heading, string contacts, string gestures, SynthState state, StrikeBench strikeBench = null)
+        public void Configure(string heading, string contacts, string gestures, SynthState state, MonoBehaviour statusSource = null,
+            string[] fields = null)
         {
             title = heading;
             contactChannel = contacts;
             gestureChannel = gestures;
             synthState = state;
-            bench = strikeBench;
+            status = statusSource;
+            if (fields != null) contactFields = fields;
             _contactBinding.Clear();
             _gestureBinding.Clear();
         }
@@ -145,20 +149,13 @@ namespace Sonosthesia.VirtualInstrument.Demos
             float titleHeight = heading.CalcHeight(new GUIContent(title), width);
             GUI.Label(new Rect(x, y, width, titleHeight), title, heading);
             y += titleHeight + 4;
-            if (bench != null && bench.Strikes > 0)
+            string lines = status is IDemoStatus source ? source.Status : null;
+            if (!string.IsNullOrEmpty(lines))
             {
-                StrikePlan p = bench.Current;
-                GestureResponse r = p.Response < bench.ResponseCount ? bench.ResponseAt(p.Response) : null;
-                GUI.Label(new Rect(x, y, width, line), $"Patch: {(r != null ? r.name : "-")}   strike {p.Index + 1}", _style);
-                y += line;
-                string what = p.Sweep switch
-                {
-                    StrikeSweep.Incidence => $"angle {p.AngleDegrees:0}°",
-                    StrikeSweep.Sharpness => $"sharpness {F(p.Sharpness)}, hardness {F(p.Hardness)}",
-                    _ => $"mass {p.Mass:0.000} kg, momentum {p.Momentum:0.000}",
-                };
-                GUI.Label(new Rect(x, y, width, line), $"Sweep: {p.Sweep}, step {p.Step + 1}/{StrikeBench.StepsPerSweep}: {what}", _style);
-                y += line + 4;
+                GUIStyle wrapped = new(_style) { wordWrap = true };
+                float height = wrapped.CalcHeight(new GUIContent(lines), width);
+                GUI.Label(new Rect(x, y, width, height), lines, wrapped);
+                y += height + 4;
             }
 
             GUI.Label(new Rect(x, y, width, line), $"Contact ({contactChannel}, {_contactsSeen} so far)", new GUIStyle(_style) { fontStyle = FontStyle.Bold });

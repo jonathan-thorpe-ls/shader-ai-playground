@@ -319,12 +319,13 @@ Signals). The first two are prerequisites of the third. The Control
 Channels plan was built and finished on 2026-12-19 at the owner's
 word. The Virtual Instrument plan is **in progress** since
 2026-12-19, at the owner's request, its defaults taken as written and
-unconfirmed: M0 to M7 are built (the package, the gesture schema and
+unconfirmed: M0 to M8 are built (the package, the gesture schema and
 map, the response, the consumer, takes and the measuring harness, four
-patches, the scene `1 Strike Bench`; tests in
+patches, the scenes `1 Strike Bench` and `2 Hold And Twist`; tests in
 `Sonosthesia.Instrument.Tests.EditMode` and
 `Sonosthesia.VirtualInstrument.SceneTests`); the owner passed its
-Checkpoint 1a the same day (its §9.8), and M8 is next. Each of
+checkpoints 1a and 1b the same day (its §9.8, §9.9), and M9 to M11
+are next. Each of
 the three names
 checkpoints where the agent stops for the owner to listen
 or look. Its Phase 2 (hands and controllers on a PC VR headset run
