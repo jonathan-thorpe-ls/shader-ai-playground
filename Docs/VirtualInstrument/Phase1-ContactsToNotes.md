@@ -12,7 +12,7 @@ things:
    finished: a note with stage factors on its envelopes. **Done**: it
    was built and finished on 2026-12-19, its hand-over note for this
    phase in its §9.4.
-2. [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md),
+2. [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md),
    finished: the contact fields and the contact profile.
 3. The owner, to confirm or change the defaults of §2.2 and to say
    that it may start.

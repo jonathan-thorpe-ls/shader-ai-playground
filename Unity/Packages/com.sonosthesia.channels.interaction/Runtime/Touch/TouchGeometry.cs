@@ -14,8 +14,20 @@ namespace Sonosthesia.Channels.Interaction
     public static class TouchGeometry
     {
         /// <summary>True when the two enabled colliders overlap.</summary>
-        public static bool Overlaps(Collider volume, Collider body)
+        public static bool Overlaps(Collider volume, Collider body) => Overlaps(volume, body, out _, out _);
+
+        /// <summary>
+        /// True when the two enabled colliders overlap, with the overlap (Phase 6, spike S3): the
+        /// world direction in which the body would leave the volume by the shortest way,
+        /// <paramref name="outward"/>, and how far it would have to go, <paramref name="depth"/>
+        /// (metres): how deep its deepest point is. For an actor pressed into the top of a pad, the
+        /// pad's up axis and how far it is under the top; past the middle of a thin volume the
+        /// shortest way out is the far face.
+        /// </summary>
+        public static bool Overlaps(Collider volume, Collider body, out Vector3 outward, out float depth)
         {
+            outward = Vector3.zero;
+            depth = 0f;
             if (volume == null || body == null || ReferenceEquals(volume, body)) return false;
             if (!volume.enabled || !body.enabled) return false;
             Transform a = volume.transform;
@@ -26,7 +38,11 @@ namespace Sonosthesia.Channels.Interaction
                 float reach = radiusA + radiusB;
                 if ((centreA - centreB).sqrMagnitude > reach * reach) return false;
             }
-            return Physics.ComputePenetration(volume, a.position, a.rotation, body, b.position, b.rotation, out _, out _);
+            // The direction is the one to move the volume by; the body leaves the other way.
+            if (!Physics.ComputePenetration(volume, a.position, a.rotation, body, b.position, b.rotation, out Vector3 direction, out depth))
+                return false;
+            outward = -direction;
+            return true;
         }
 
         /// <summary>A sphere that holds a box, sphere or capsule collider; false for other shapes.</summary>

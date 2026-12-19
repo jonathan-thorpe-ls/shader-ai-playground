@@ -5,7 +5,7 @@ It is what [Phase 1](Phase1-ContactsToNotes.md) builds, on top of what
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md) built
 (finished on 2026-12-19; its hand-over note for this section is its
 §9.4) and what
-[Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md)
+[Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
 is to build (not started). Each milestone that builds a part brings its chapter up
 to date and removes its mark.
 
@@ -150,7 +150,7 @@ it comes from:
 | How it leaves | `partSpeed` | `partSpeed` |
 
 The fields, their units and their ranges are specified in
-[Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md)
+[Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
 §5.2 and §5.3, and will be in that section's design when built.
 Sharpness and hardness are authored on each object, in a contact
 profile of the interaction package; a source writes both bodies'

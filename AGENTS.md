@@ -170,8 +170,17 @@ interaction package; hands and controllers in
 as the optional adapter `com.sonosthesia.channels.r3`; seven scenes
 and their measurements) was built and finished on 2026-12-17, again
 with no change to any signals package; its plan and log are in
-`Done/Phase3-InteractionAndR3.md`. No phase is in progress. Phase 4
-(notes) is next, and neither it nor Phase 5 has a plan yet. The study it came from is
+`Done/Phase3-InteractionAndR3.md`. Phase 6 (contact detail: the
+`collision` and `touch` schemas and their sources describe a contact
+in detail, `ContactProfile`, the hold of a parting collision, two
+scenes) was built and finished on 2026-12-19 at the owner's request,
+its defaults taken as written and unconfirmed; its plan and log are in
+`Done/Phase6-ContactDetail.md` (summary at the top of §9, hand-over
+notes for Virtual Instrument in §9.8 and §9.13). It found that PhysX
+bounces nothing slower than the project's bounce threshold (2 m/s,
+Unity's default) whatever the materials; whether to lower it for the
+project is the owner's decision. No phase is in progress. Phase 4
+(notes) and Phase 5 have no plan yet. The study it came from is
 `Docs/ControlChannels/Done/Preliminary.md`; its central proposal,
 strands as lanes, is the one that was set aside.
 
@@ -277,7 +286,7 @@ their interval of delay; built and finished the same day at the
 owner's request, its defaults confirmed at its play checkpoint, the
 scene `ShapePlay`; its plan and log, with a hand-over note for Virtual
 Instrument in §9.4, are now `Docs/Sound/Done/Phase6-PerNoteShapeAndDirectControl.md`),
-`Docs/ControlChannels/Phase6-ContactDetail.md`
+`Docs/ControlChannels/Done/Phase6-ContactDetail.md`
 (incidence, speeds, mass, momentum, authored sharpness and hardness,
 depth, slide, twist and the parting speed in the `collision` and
 `touch` schemas; numbered 6 so that that section's phases 4 and 5 keep
@@ -286,9 +295,11 @@ their numbers) and `Docs/VirtualInstrument/Phase1-ContactsToNotes.md`
 mapping asset, a response per patch, the consumer that plays the
 wavetable instrument, four scenes of primitives moved by physics and
 scripts in the Editor, with no headset and no part for Control
-Signals). The first two are prerequisites of the third. The Control Channels
-and Virtual Instrument plans wait for the owner to confirm their
-defaults and to say that they may start, and each of the three names
+Signals). The first two are prerequisites of the third. The Control
+Channels plan was built and finished on 2026-12-19 at the owner's
+word; the Virtual Instrument plan waits for the owner to confirm its
+defaults and to say that it may start. Each of
+the three names
 checkpoints where the agent stops for the owner to listen
 or look. Its Phase 2 (hands and controllers on a PC VR headset run
 from a Windows machine) has no plan.

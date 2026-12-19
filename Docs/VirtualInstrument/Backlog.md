@@ -27,7 +27,7 @@ is the [Phase 1 plan](Phase1-ContactsToNotes.md).
 | From | Check |
 | --- | --- |
 | P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2), and say that the phase may start |
-| [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md) §7 | Confirm or change its twelve defaults, and say that it may start. This section's Phase 1 waits for it |
+| [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md) §7 | Confirm or change its twelve defaults, and say that it may start. This section's Phase 1 waits for it |
 
 The checkpoints of Phase 1 (the strike bench, hold and twist) are
 added here by the milestones that reach them.

@@ -12,7 +12,7 @@ of that day. Its first phase has a plan,
 not started. That phase waits for two others.
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
 (a note with envelopes of its own) was built and finished on
-2026-12-19. [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md)
+2026-12-19. [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
 (a contact described in detail) is written and not started.
 
 | Document | Read it for |

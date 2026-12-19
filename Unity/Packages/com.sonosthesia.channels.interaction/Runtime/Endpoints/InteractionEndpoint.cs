@@ -24,7 +24,8 @@ namespace Sonosthesia.Channels.Interaction
         [Tooltip("Two endpoints interact only when their layers intersect.")]
         [SerializeField] private InteractionLayers layers = InteractionLayers.Everything;
 
-        private int _id;
+        // Not kept across a domain reload, which empties the registry: the endpoint takes a new identifier.
+        [System.NonSerialized] private int _id;
         private readonly List<InteractionGate> _gates = new();
 
         public string Domain => domain ?? "";

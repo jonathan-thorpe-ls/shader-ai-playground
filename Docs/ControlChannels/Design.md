@@ -5,7 +5,8 @@ live and end, how channels are shaped and consumed, where they meet
 Control Signals, and why it is built this way.
 
 **Status: rewritten on 2026-12-16, the day the section started;
-phases 1 and 2 built the same day, Phase 3 on 2026-12-17.** The first
+phases 1 and 2 built the same day, Phase 3 on 2026-12-17, Phase 6
+(contact detail) on 2026-12-19.** The first
 design of that day made each strand a lane of the Control Signals
 graph. The owner replaced it the same day: channels and signals are
 separate, and meet only in a bridge package (§20.2). Every section
@@ -16,7 +17,9 @@ the costs of §20.14), what Phase 2 built (the operations of §9 and
 their part of §6 and §15; the bridge of §12; the costs of §20.15) and
 what Phase 3 built (endpoints, gates, groups and touch in §10.2 to
 §10.4, hands and controllers in §10.4, the R3 adapter of §13; §20.16
-to §20.19) describe the code as it is. A section marked **Not built (Phase N)** is built by that phase; a
+to §20.19) describe the code as it is, as does what Phase 6 built
+(the fields of §4.1 and §10.4 marked *since Phase 6*, the contact
+profile, the hold of a collision, §20.20 to §20.22). A section marked **Not built (Phase N)** is built by that phase; a
 milestone that builds part of it removes the mark from that part and
 corrects the text against the code. Type and member names in those
 sections are proposals until then.
@@ -25,7 +28,8 @@ Related documents: [Overview](Overview.md), [Demos](Demos.md),
 [Backlog](Backlog.md), the plans
 [Phase 1](Done/Phase1-ChannelCore.md),
 [Phase 2](Done/Phase2-OperationsAndSignalsBridge.md) and
-[Phase 3](Done/Phase3-InteractionAndR3.md), and the study this design came
+[Phase 3](Done/Phase3-InteractionAndR3.md) and
+[Phase 6](Done/Phase6-ContactDetail.md), and the study this design came
 from, [Done/Preliminary.md](Done/Preliminary.md) (a log: its review of
 the 1.x code is the source of several rules here; its central idea,
 strands as lanes, is the one the owner set aside).
@@ -340,9 +344,16 @@ A schema is made once, in code, and registered by name
 | --- | --- | --- | --- | --- |
 | `empty` | | | | 1. No field: a hub row adds what it needs (`pitch:fixed, level`). The scenes of Phase 1 declare their sequenced channels this way |
 | `pointer` | `source`, `pointer` (Id), `startPosition` (Vector2), `startWorld` (Vector3) | `position` (Vector2), `world` (Vector3), `speed`, `pressure` | | 1 |
-| `collision` | `source`, `actor` (Id), `point` (Vector3), `normal` (Vector3), `impulse`, `speed` | `relativeVelocity` (Vector3), `force` | | 1 |
-| `touch` | `source`, `actor` (Id), `startPosition` (Vector3) | `position`, `velocity` (Vector3), `speed`, `distance`, `twist`, `pinch`, `curl`, `grip` | | 3 (built). In the touch volume's frame: its position and rotation without its scale, so metres, metres per second and degrees (§10.4). `pinch`, `curl` and `grip` are 0 for an actor that is not a hand (D4) |
+| `collision` | `source`, `actor` (Id), `point` (Vector3), `normal` (Vector3), `impulse`, `speed`; since Phase 6 `incidence`, `approachSpeed`, `grazeSpeed`, `tangent` (Vector3), `mass`, `momentum`, `sourceSharpness`, `sourceHardness`, `actorSharpness`, `actorHardness` | `relativeVelocity` (Vector3), `force`; since Phase 6 `contacts`, `slideSpeed`, `slide`, `twistRate`, `twist` | since Phase 6 `partSpeed` | 1, 6. 14 floats before Phase 6, 32 since. The fields of Phase 6 and their units: §10.4 |
+| `touch` | `source`, `actor` (Id), `startPosition` (Vector3); since Phase 6 `incidence`, `approachSpeed`, `grazeSpeed`, `mass`, `momentum`, `sourceSharpness`, `sourceHardness`, `actorSharpness`, `actorHardness` | `position`, `velocity` (Vector3), `speed`, `distance`, `twist`, `pinch`, `curl`, `grip`; since Phase 6 `depth`, `normal` (Vector3), `slideSpeed`, `slide`, `rotation` (Quaternion), `twistRate` | since Phase 6 `partSpeed` | 3, 6. 17 floats before Phase 6, 38 since. In the touch volume's frame: its position and rotation without its scale, so metres, metres per second and degrees (§10.4). `pinch`, `curl` and `grip` are 0 for an actor that is not a hand (D4) |
 | `note` | `pitch`, `velocity`, `midiChannel` | `pressure`, `slide`, `bend` | `releaseVelocity` | 4 |
+
+Phase 6 added its fields after those that were there, so every
+earlier field keeps its place in the row, its name, its type and its
+meaning. A source writes the fields of Phase 6 only when its channel's
+schema has them: a schema registered by a project with the earlier
+fields only (under another name) gets exactly the writes it got before
+(tested for both sources). The cost of the wider rows is in §20.22.
 
 A project adds its own with `ChannelSchema.Create`. A hub row may also
 add fields to a registered schema without code (§8), which is how a
@@ -1045,6 +1056,99 @@ The touch source of Phase 3 (M4), as built:
 - **No allocation per step**: eight actors circling a pad, crossing in
   and out, allocate 0 bytes over 120 steps (`ChannelsProbe`).
 
+**Contact detail (Phase 6).** Both sources describe a
+contact more fully since Phase 6: how it came in, what met, how it
+moves while it lasts and how it ends. The numbers come from what
+physics gives a source at each moment, which the spikes of Phase 6
+measured (§20.20).
+
+- **The contact profile** (`ContactProfile`, interaction,
+  `Runtime/Endpoints`): a component beside an endpoint with
+  `sharpness` and `hardness`, 0 to 1, authored per object (not
+  measured from the geometry), and a `mass` for an object that physics
+  does not move (a touch actor, a kinematic body; 0 means not known).
+  A source reads the nearest enabled profile on the object or above
+  it; with none, both values read 0.5 (`ContactProfile.Neutral`). A
+  body's mass is its rigidbody's when the rigidbody is not kinematic,
+  otherwise the profile's, otherwise infinite (static). The pair's
+  mass is m1·m2 / (m1 + m2), the other body's when one is infinite,
+  and 0 when both are.
+- **Normals.** The new fields measure along a normal that points
+  **from the source's body towards the other** (the actor), averaged
+  over all the contact points weighted by their impulse (equally when
+  none was applied). The `normal` field of Phase 1 keeps its meaning,
+  the first contact point's normal as Unity gives it, which points
+  from the other body towards the source's: the opposite sense.
+- **At the begin (fixed fields).** From `Collision.relativeVelocity`,
+  which at the first contact is the velocity of the other body minus
+  this one's before the solver acted (S1): `approachSpeed` the closing
+  speed along the normal (0 if they were not closing), `grazeSpeed`
+  the speed across it, `tangent` the world direction of that movement
+  (zero when there is none), `incidence` = approach / speed, 0
+  grazing to 1 perpendicular. `mass` the pair's mass, `momentum` =
+  mass × approach (kg·m/s). The two profiles: `source*` of the
+  source's collider, `actor*` of the other.
+- **While it lasts (changing fields).** `contacts`, the number of
+  points; `slideSpeed`, the speed at which the surfaces slide over each
+  other at the contact, from both bodies' point velocities, across the
+  normal; `slide`, its sum over the steps (metres since the begin);
+  `twistRate`, the other body's turn relative to this one about the
+  normal, degrees per second (positive in the sense of Unity's angles
+  about that axis, so with the normal up, as the touch source's
+  `twist`); `twist`, its sum (degrees since the begin, past ±180°).
+  These use the bodies' velocities in the callback, which are those
+  after the solver, the ones physics moved them by in the step (S1),
+  so the sums are the distance and the angle: 60 s of turning on a
+  tilting, turning plate drift by 0.65° in 7939° (S4).
+- **At the end (final field).** `partSpeed`, the speed along the last
+  normal at which the bodies separate, from the relative velocity of
+  the exit, which is after the solver (S1): a bounce of 0.8 from 3 m/s
+  gives 2.4. It is 0 unless the bodies part (a `TimedOut` or
+  `SourceLost` end). **A strike parts with a speed only if it bounces**,
+  and PhysX bounces nothing that arrives slower than
+  `Physics.bounceThreshold` along the normal, whatever the materials:
+  the project's is Unity's default, 2 m/s. Below it the body stays on
+  the surface and parts at 0, or along the normal of an edge it slides
+  over. Above it, the materials' combined bounciness gives the share
+  that comes back (S5, §20.20). Scene `1 Strike Detail` lowers the
+  threshold to 0.2 m/s while it plays (`PhysicsBounceThreshold`, a demo
+  script) so that every strike bounces ([Demos](Demos.md) §8.1).
+- **A contact at rest: the hold (D9).** A pair that parts is not ended
+  at once. The stream stays live, with its end stamped at the time of
+  the parting, until either `holdTime` passes (default 0.1 s) or the
+  bodies are further apart along the normal than when they touched by
+  more than the sum of their colliders' contact offsets plus
+  `holdDistance` (default 5 mm). Contacts in PhysX only exit once the
+  surfaces are further apart than those offsets (about 2 cm with the
+  defaults), so the distance is counted beyond them. A contact that
+  comes back within the hold continues the same stream (`Rejoined`
+  counts them). A hold time of 0 ends the stream at the exit, as
+  before Phase 6. What M4 measured is in §20.21: in the tests, a ball
+  at rest or rolling never parts from its floor, and in scene
+  `3 Collisions` no bounce comes back within the hold, so the hold
+  changes nothing there; it is for the lighter bounces of a body that
+  settles.
+- **Touch.** The touch source works out the same from what it has: the
+  direction of the overlap and its depth from
+  `Physics.ComputePenetration` (turned to point out of the volume, in
+  the volume's frame), the actor's velocity at entry, the actor's mass
+  (its rigidbody's when physics moves it, otherwise its profile's,
+  otherwise 0, not known; the volume is not moved, so this is the
+  pair's mass). Fixed: `incidence`, `approachSpeed`, `grazeSpeed`,
+  `mass`, `momentum` and the two profiles (the volume's and the
+  actor's). Changing: `depth` (metres, the shortest way out),
+  `normal` (out of the volume, in its frame), `slideSpeed` and `slide`
+  across that normal, `rotation` (the actor's rotation since the
+  begin, in the volume's frame), `twistRate` (degrees per second about
+  the up axis, the rate of `twist`). Final: `partSpeed`, the actor's
+  speed out along the last normal when it leaves (0 for an end that is
+  not a release). The depth is the shortest way out, so past the middle
+  of a thin volume it shrinks again and the normal turns to the far
+  face (S3).
+- **Not built:** sharpness from geometry or the contact patch (the
+  owner decided it is authored); profiles for the joints of a hand
+  (D10: the phase that puts a headset on).
+
 Hands and controllers (Phase 3, M7 and M8), as built, in
 `com.sonosthesia.channels.xr`. A hand is not a source: it is a set of
 touch actors, and the touch source does the rest.
@@ -1704,6 +1808,13 @@ every channels package.
   capture of its camera in `Unity/Temp/ControlChannelsScenes`. A test
   checks that no scene and no pooled prefab holds a component of
   another Sonosthesia package.
+- **Contacts with known answers** (Phase 6): a sphere sent at a plate
+  at seven angles, three speeds and three masses, a box turned and
+  slid, a bounce, a lift within and past the hold, all by
+  `Physics.Simulate` on a manual clock; an actor scripted into a pad
+  at known angles and speeds, pressed, slid, turned and lifted. Each
+  field is checked against its known value, and a channel declared
+  with the earlier fields only against the writes it had before.
 - **Measurements** are explicit tests of the category
   `ChannelsPerformance` (§20.14); the zero-allocation checks are not
   explicit and run with the others.
@@ -1803,6 +1914,22 @@ What the design does not do. Work that would lift a limit is in the
   (§8): the field is left out.
 - **A collision source needs a minimum impulse** above what a body at
   rest makes, or a resting contact begins stream after stream (§10.4).
+  Since Phase 6 the hold keeps a stream through a short parting; it
+  does not lower the impulse a new contact needs.
+- **A collision's impulse at the begin is not the whole impact**
+  (S1, §20.20): the solver spreads it over steps, and the first step
+  gave 0 to 0.6 of m·v·sin θ. `momentum` is worked out from the
+  velocities and is.
+- **Sharpness and hardness are authored**, not measured; an object
+  with no profile reads 0.5.
+- **A touch's depth is the shortest way out** of the volume, so it is
+  the depth only while the actor is nearer the face it came in by.
+- **`partSpeed` of a collision is 0 for a strike too gentle to
+  bounce**: below `Physics.bounceThreshold` along the normal (2 m/s in
+  this project, Unity's default), whatever the materials (§10.4, S5).
+  The threshold is a project setting; the source reports what physics
+  does. A scene that wants gentle bounces lowers it, as
+  `1 Strike Detail` does while it plays.
 
 ## 20. Decisions and their reasons
 
@@ -1929,6 +2056,9 @@ on 2026-12-16, which git keeps.
   interaction, XR and R3; 4, notes (MIDI, MPE, arpeggio, the
   instrument mappings, the account of every 1.x type); 5, the graph.
   Phases 1 to 3 have plans.
+- **Decision** (owner, 2026-12-19). A sixth phase, contact detail, for
+  Virtual Instrument, numbered 6 so that 4 and 5 keep their numbers;
+  built the same day.
 
 ### 20.8 The word "strand"
 
@@ -1981,7 +2111,8 @@ on 2026-12-16, which git keeps.
   engine. No channels package depends on either. What that section
   needs of a contact (its incidence, momentum, sharpness and more) is
   added to the `collision` and `touch` schemas and their sources here,
-  in [Phase 6](Phase6-ContactDetail.md), planned and not started.
+  in [Phase 6](Done/Phase6-ContactDetail.md), built on 2026-12-19
+  (§10.4).
 
 ### 20.13 What the 1.x review showed
 
@@ -2266,3 +2397,146 @@ category (Phases 1 and 2) passed in the same run.
   176 B where a stream ends and one begins, and nothing in a frame of
   updates. Its times are 0.01 ms above M1's, within the spread of runs
   that short.
+
+### 20.20 What physics tells a source (Phase 6 spikes)
+
+Measured on 2026-12-19 on the Mac (Apple M3 Pro, Unity 6000.7.0f1,
+PhysX, `reuseCollisionCallbacks` on), by explicit tests that write to
+`Unity/Temp/ChannelsSpikes` (`ContactSpikes`, Play Mode, and
+`TouchSpikes`, Edit Mode, in the interaction package; S4 is
+`CollisionDetailTests.S4_...`).
+
+- **S1, at the first contact** (`OnCollisionEnter`):
+  `relativeVelocity` is the velocity **before** the solver acted, the
+  other body's minus this one's (a ball at 3 m/s onto a floor reads
+  3 m/s while its own velocity already reads the 2.4 m/s of its
+  bounce). `ContactPoint.normal` points from the other body towards
+  this one. Every point has its own impulse. The impulse of that first
+  step is **not** the whole impact: the solver spreads it, and the
+  tests saw 0 to 0.6 of m·v·sin θ. So the source works the approach,
+  the incidence and the momentum out from the velocities, and keeps
+  `impulse` as the solver's.
+- **S1, while it lasts** (`OnCollisionStay`): the bodies' velocities
+  are those after the solver, and summing them times the step gives
+  the bodies' actual displacement; so slide and twist are summed step
+  by step from them.
+- **S1, at the end** (`OnCollisionExit`): no contact point and no
+  impulse; `relativeVelocity` is after the solver (the 2.4 m/s of the
+  bounce). So `partSpeed` is read there, along the last normal kept
+  from the stay.
+- **S1, at rest and rolling:** a ball at rest and one rolling for 10 s
+  on a floor each made one enter and no exit. The parting of a ball at
+  rest that Phase 1 saw needs a bounce, which PhysX gives only above
+  its bounce threshold (2 m/s by default): the hold is for the
+  settling of a bouncing body (§20.21).
+- **S3, `Physics.ComputePenetration`** for a sphere, a capsule and a
+  cube entering a slab at 15° (the sphere and the cube also at 60°,
+  where they go deeper): the direction is steady, and the depth is how
+  far the actor's lowest point is under the top, to 10⁻⁵ m. The three
+  runs at 15° had no change of direction over 1° and no decrease of
+  depth. The two at 60° went past the middle of the slab; there the
+  shortest way out is through the far face: the direction flips once
+  and the depth decreases (18 steps in each). No
+  smoothing was needed. A collider scaled after it was made needs
+  `Physics.SyncTransforms` before the call, or it is tested at its old
+  size.
+- **S4, twist without drift:** a slab spun for 60 s on a kinematic
+  plate that tilts ±5° and turns at 20°/s: the slab turned 7938.78°
+  relative to the plate and `twist` read 7939.42°, the largest
+  difference over the minute 0.646°. A kinematic plate's angular
+  velocity is read (up to 0.361 rad/s), so its turn is taken off. The
+  first form of D7 holds: `twist` about the moving normal, summed.
+- **S5, bounces** (after the checkpoint, at the owner's question:
+  `ContactSpikes.S5_...`, `Temp/ChannelsSpikes/S5.txt`). A ball thrown
+  straight down at a floor, no gravity, at 0.1 to 3 m/s:
+
+  | Bounce threshold | Materials (bounciness, combine) | Comes back |
+  | --- | --- | --- |
+  | 2 m/s (the project's) | any: 0.5 average on a default floor, 0.5 and 0.6 average, 1 maximum, 0.8 and 0.8 maximum | **nothing at 1.9 m/s and below**; at 2.1 and 3 m/s 0.25, 0.55, 1.0, 0.8 of the speed |
+  | 0.5 m/s | the same | nothing at 0.5 and below; from 1 m/s the same shares |
+  | 0.1 m/s | the same | nothing at 0.1; from 0.25 m/s the same shares |
+  | 0.2 m/s | 0.7 and 0.7 maximum, radius 0.06 or 0.5 m, discrete or continuous dynamic | 0.59 to 0.64 below about 1 m/s, 0.70 from 1.1 m/s; continuous speculative 0.57 to 0.64 throughout |
+
+  So the materials set how bouncy a contact feels, exactly, and the
+  threshold decides whether a slow one bounces at all: no material
+  makes a ball bounce below it. Below about 1 m/s PhysX gives back a
+  little less than the material says.
+
+### 20.21 A contact at rest: what M4 measured
+
+D9 asked for a hold, with defaults from measurements. Measured on
+2026-12-19 (`CollisionDetailTests.M4_...` and
+`ControlChannelsPhase6PlayModeTests.M4_...`, explicit; reports in
+`Unity/Temp/ChannelsSpikes/M4.txt` and
+`Unity/Temp/ControlChannelsScenes/m4.txt`):
+
+| Case, no hold | Streams | Gaps between a parting and the next contact (time / how far apart) |
+| --- | --- | --- |
+| A ball at rest, 10 s | 1 | none |
+| A ball rolling at 1 m/s, 10 s | 1 | none |
+| Dropped 0.5 m, bounciness 0 | 1 | none |
+| Dropped 0.5 m, bounciness 0.3 | 2 | 80 ms / 4.7 mm |
+| Dropped 0.5 m, bounciness 0.55 | 2 | 340 ms / 121 mm |
+| Scene 3's ball, dropped 2 m | 4 | 640 ms / 474 mm, 380 / 153, 200 / 37 |
+| Scene `3 Collisions`, 20 s | 110 | 102 gaps, the shortest 200 ms / 28 mm |
+
+Scene `3 Collisions` run with and without a hold of 0.1 s gave the
+same 110 streams and no rejoin. The one gap a hold would join is the
+settling bounce (80 ms, 4.7 mm). Hence the defaults: **0.1 s and
+5 mm beyond the contact offsets**. Measuring from the moment of the
+exit did not work: PhysX reports the exit only when the surfaces are
+further apart than the sum of the two colliders' contact offsets
+(about 2 cm with the defaults), so the distance is counted from the
+gap the bodies had while they touched, beyond those offsets. The
+scene run was made with 10 mm; at 5 mm nothing changes, the shortest
+gap being 28 mm and 200 ms.
+
+### 20.22 Measured costs (Phase 6)
+
+Measured on 2026-12-19 by the explicit tests of the category
+`ChannelsPerformance` (`ContactDetailPerformanceTests`), on an Apple
+M3 Pro, Unity 6000.7.0f1, windowed Editor not focused, Debug code, the
+working tree on `f4b85f4`. Medians of 7 runs. Reports in
+`Unity/Temp/ChannelsPerformance`.
+
+**S2: the wider rows.** A frame of 256 live streams: the changing
+fields a source writes each step set on each stream, then the hub's
+step.
+
+| Row | Floats | Fields set | Per frame | Per stream |
+| --- | --- | --- | --- | --- |
+| `collision`, Phase 1 | 14 | 2 | 0.0552 ms | 216 ns |
+| `collision`, Phase 6 row, Phase 1 writes | 32 | 2 | 0.0575 ms | 224 ns |
+| `collision`, Phase 6 | 32 | 7 | 0.1771 ms | 692 ns |
+| `touch`, Phase 3 | 17 | 8 | 0.1996 ms | 780 ns |
+| `touch`, Phase 6 row, Phase 3 writes | 38 | 8 | 0.2055 ms | 803 ns |
+| `touch`, Phase 6 | 38 | 14 | 0.3571 ms | 1395 ns |
+
+No run allocated. **The width costs 3 to 4 %; the writes cost about
+85 ns each.** So the first form of D1 was kept: the fields are in the
+registered schemas, and a channel pays for the fields it is written
+(a schema without them is not written them). Setting a row in one
+call would take most of the cost of the writes away
+([Backlog](Backlog.md) §5).
+
+**A touch step** (4 pads, 8 actors, 695 begins over the run): 0.0376
+ms with the fields of Phase 3, 0.0441 ms with those of Phase 6, 0.0379
+ms with Phase 3's again: **+17 %**.
+
+**A collision step** (M8, `CollisionDetailTests.M8_...`, Play Mode):
+64 boxes sliding and turning on a plate, each a live stream, the whole
+physics step timed (simulation, the source's check, the hub's step),
+medians of 7 runs of 50 steps:
+
+| Source | Per step | The source, per stream |
+| --- | --- | --- |
+| Disabled (physics and the callbacks' dispatch) | 0.0698 ms | |
+| Writing the fields of Phase 1 (a 14-float schema) | 0.0961 ms | 412 ns |
+| Writing the fields of Phase 6 | 0.1314 ms (0.1311 again) | 959 ns |
+
+The detail more than doubles what the source costs a stream, about
+0.55 µs more: reading every contact point, two point velocities and
+seven more writes. The whole step is 37 % dearer at 64 contacts.
+**Allocation:** none per step, begins and partings included
+(`TheSourceAllocatesNothingPerStep`: at most 3 frames of 120 with
+bytes, the Editor's; the touch source's own test as in Phase 3).
