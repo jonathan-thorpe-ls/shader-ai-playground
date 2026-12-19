@@ -1,0 +1,93 @@
+{
+    "name": "Noise Wash",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Osc1Shape",
+            "value": 0
+        },
+        {
+            "id": "Osc1Level",
+            "value": 0.2
+        },
+        {
+            "id": "NoiseLevel",
+            "value": 0.8
+        },
+        {
+            "id": "FilterType",
+            "value": 1
+        },
+        {
+            "id": "CutoffHz",
+            "value": 1200
+        },
+        {
+            "id": "Resonance",
+            "value": 0.5
+        },
+        {
+            "id": "LfoRateHz",
+            "value": 0.15
+        },
+        {
+            "id": "LfoToCutoffOctaves",
+            "value": 1.5
+        },
+        {
+            "id": "AmpAttack",
+            "value": 1
+        },
+        {
+            "id": "AmpSustain",
+            "value": 1
+        },
+        {
+            "id": "AmpRelease",
+            "value": 2
+        },
+        {
+            "id": "ReverbOn",
+            "value": 1
+        },
+        {
+            "id": "ReverbDecaySeconds",
+            "value": 5
+        },
+        {
+            "id": "ReverbMix",
+            "value": 0.5
+        },
+        {
+            "id": "Mod1Source",
+            "value": 7
+        },
+        {
+            "id": "Mod1Destination",
+            "value": 7
+        },
+        {
+            "id": "Mod1Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Mod2Source",
+            "value": 8
+        },
+        {
+            "id": "Mod2Destination",
+            "value": 8
+        },
+        {
+            "id": "Mod2Amount",
+            "value": 0.3
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -12
+        }
+    ],
+    "tags": [
+        "Effect"
+    ]
+}

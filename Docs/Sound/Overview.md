@@ -16,7 +16,10 @@ sturdier and cleaner, and gave the synth a phone layout. A fourth
 (2026-12-16) opened the engine to control that MIDI cannot give: every
 voice shaped continuously by a script, a finger or an object, the
 synth's state read back by the scene, and a second instrument with no
-notes, a scraped modal resonator.
+notes, a scraped modal resonator. A fifth (2026-12-18) built a third
+instrument with the architecture of a modern wavetable synthesizer, 44
+new factory patches, and three environments, from soothing to
+electrifying, played by physics from positioned sources.
 
 | Document | Read it for |
 | --- | --- |
@@ -24,8 +27,7 @@ notes, a scraped modal resonator.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Phase 5 plan](Phase5-WavetableInstrumentAndEnvironments.md) | The next phase, planned on 2026-12-17 and not started: a wavetable instrument, many more patches, and three environments played by physics |
-| [Done](Done/) | The plans and logs of phases 1 to 4. A log, not a description of the current state |
+| [Done](Done/) | The plans and logs of phases 1 to 5. A log, not a description of the current state |
 
 Neighbouring sections:
 [Control Signals](../ControlSignals/Overview.md) owns signal
@@ -75,8 +77,11 @@ C++ on the same kernels.
 - **Inputs**: an on-screen keyboard, the computer keyboard, MIDI
   devices, a built-in sequence.
 - **Interface**: UI Toolkit controls (knob, piano keyboard, wheel,
-  envelope graph, scope, meter, voice lamps) and one panel shown three
-  ways: on screen, in world space, and as the Inspector.
+  envelope graph, scope, meter, voice lamps, and since phase 5 a
+  wavetable view, a breakpoint editor and a step editor) and one panel
+  shown three ways: on screen, in world space, and as the Inspector.
+  Since phase 5 a panel can be generated from an instrument's parameter
+  metadata and a short layout list, as the wavetable instrument's is.
 
 ### 2.3 Control beyond MIDI
 
@@ -106,15 +111,38 @@ swarm of moving voices, a touch surface, and marbles on a wooden bar.
 The [Design](Design.md) lists the primitives the engine is meant to
 offer, in tiers: generators, filters, modulators, dynamics, nonlinear
 stages, delays and reverbs, and more unusual processors. They are a
-means: the unit of delivery is an instrument. Later instruments are to
-follow the architecture of well-known synthesizers (wavetable and
-semi-modular designs) with original code, tables and patches.
+means: the unit of delivery is an instrument. Later instruments follow
+the architecture of well-known synthesizers with original code, tables
+and patches. The first, built in phase 5, is a wavetable instrument:
+three oscillators reading band-limited tables built at import from
+sixteen original recipes, with five warps, a modulation oscillator
+(ring, phase, position and filter modulation), noise, feedback, two
+filters in series or parallel (with comb and drive types), two inserts,
+four looping breakpoint envelopes, four step or LFO modulators, eight
+macros, sixteen routes, effects and an EQ, and 32 factory patches in
+eight categories, each checked by sound descriptors and bounced to a
+file. A semi-modular instrument is next.
 
 ### 2.5 A licence position
 
 Most of the best open synthesizers are GPL. The engine core is MIT and
 written from papers and permissive sources. GPL code may live only in
 extension assemblies that the core never references.
+
+### 2.6 Sound worlds played by physics
+
+Phase 5 asked whether physics can play the instruments as a scene's
+sound world. An environment kit places generators in the scene as
+positioned emitters (Unity's 3D panning, one listener), switches moods
+(patches, scales and colours together) and turns one energy control
+that every mapping reads, bounded so that energy never raises the level
+past full macros. Three environments use it: `Drift` (lanterns on a
+swell and a wind chime, soothing), `Orbits` (bodies circling two
+attractors that strike plates where they meet, flowing) and `Storm`
+(electrodes whose discharges are arcs, and debris thrown onto struck
+plates, electrifying). Every emitter's live output equals the offline
+render of its recorded events, and every contact is struck at the
+sample of its physics step.
 
 ## 3. How the parts fit
 
@@ -175,7 +203,10 @@ lamps.
    frame). Whether the total to sound meets 20 ms depends on the output
    path, which is not measured yet.
 4. **Eight voices are cheap.** Under 1 % of a core with the state
-   variable filter, under 3 % with the ladder.
+   variable filter, under 3 % with the ladder. The wavetable instrument is
+   heavier: eight plain notes take about 4.5 % of a core, a typical
+   patch with effects about 11 %, and the heaviest settings (four unison
+   parts and every feature) about 60 %, all above their budgets.
 5. **The interface carries over.** One UI Toolkit document serves a
    screen panel, a world-space panel and an Inspector.
 6. **Control at the frame rate is smooth, up to the floor of straight
@@ -187,6 +218,24 @@ lamps.
    interval late on top of the scheduling margin. Events sent late in
    the frame (after the generator's send point) wait for the next
    frame's batch: inputs must send from `Update`.
+7. **Physics gives the events, not the design.** In the three
+   environments of phase 5 every contact was struck at the sample of
+   its physics step. But free motion made poor music: orbits under
+   gravity alone collapsed and had to be held to rings, and thrown
+   debris reached its targets only once the floor and the plates were
+   placed for it. A bouncing body strikes many times, so the number of
+   strikes needs limiting too. And a scene is not its patches: `Drift`'s
+   lanterns play Calm patches, yet the mix they make is brighter and
+   rougher than the Calm band, played higher than the patches were
+   measured and re-struck all the time.
+8. **Positioned instances are affordable, and their costs add.** Unity
+   spatialises a generator like any source (level and balance as
+   measured, though it sums a stereo generator to mono and applies no
+   Doppler), and renders every generator on one thread, so a scene's
+   costs add: 24 subtractive synths take about 15 % of the audio
+   block. The three environments, nine to eleven generators each, take
+   16 to 19 % of a core at full energy in a Windows player, inside their
+   budget, with no late event.
 
 Nobody has yet listened to any of it critically or played it from a
 device: every result above is by machine. The owner's checks are at the
@@ -200,21 +249,24 @@ top of the [Backlog](Backlog.md).
 | [2: playable interface, presets, effects and modulation](Done/Phase2-PlayableInterfaceAndModulation.md) | 2026-12-12 to 13 | Stage A: parameter metadata and patch storage, the controls, the panel, the Inspector, the play scenes. Stage B: presets. Stage C: stereo, chorus, delay and reverb. Stage D: note expressions and the modulation matrix. Stage E: unison. Stage F: an Android build for touch | Finished. Nothing of it has been played, heard or touched yet; the APK has not been run |
 | [3: latency, robustness and a phone layout](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) | 2026-12-14 to 16 | An Editor that keeps time unfocused; scene builders and scene tests; the cause of the long stalls (Windows' display-off state); a phone layout; a direct path to the audio thread (8 ms) and MIDI on its own thread with hot-plug; measurements in a player; a limiter; a spare voice slot; notes kept across a reset; aliasing under -80 dB; unison in SIMD lanes; the delay network near MSVC; a scale source per slot and smooth pitch, pulse width and cutoff | Finished. The Editor latency runs are owed (they need the machine unlocked); nothing has been played, heard or run on a phone |
 | [4: fine-grained control](Done/Phase4-FineGrainedControl.md) | 2026-12-16 | Per-voice offsets and continuous streams in the engine's API, the synth's state published to the scene (voice state, measured levels, timed voice events, band energies), a scraped modal resonator with no note model, scenes driven by a script, a touch surface and scene objects, and a scene menu in the Android build | Finished. All three of its criteria met by machine; nobody has listened to it or played it, and the APK of four scenes has not been run |
-| [5: a wavetable instrument and environments](Phase5-WavetableInstrumentAndEnvironments.md) | Planned 2026-12-17 | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters, feedback, inserts, looping breakpoint envelopes, step modulators, eight macros), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, and three environments, from soothing to electrifying, played by physics from positioned sources | **Planned, not started.** The owner chose its scope on 2026-12-17; the plan's defaults are not confirmed |
+| [5: a wavetable instrument and environments](Done/Phase5-WavetableInstrumentAndEnvironments.md) | 2026-12-18 | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters, feedback, inserts, looping breakpoint envelopes, step modulators, eight macros), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, and three environments, from soothing to electrifying, played by physics from positioned sources | Finished. By machine: sweeps free of aliasing up to note 84, the architecture whole, 32 patches in their windows, three environments within their cost and live equal to offline; the voice's cost budgets missed, and `Drift` outside the Calm band. Nobody has listened to it or played it, the APK of eight scenes has not been run, and the plan's defaults are not confirmed |
 
-What exists today is two instruments. The first is a subtractive synthesizer with two
+What exists today is three instruments. The first is a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
 a global LFO and one per note, glide, eight voices of up to four
 detuned unison voices each, stereo output
 through chorus, delay and reverb, an eight-slot modulation matrix whose
 routes can be scaled by a second source, with two expressions per note,
 and 80 parameters, playable from four inputs
-and editable from a panel, with six factory patches and user patches
+and editable from a panel, with twelve factory patches and user patches
 saved as files; a script can shape each of its voices every frame. The
 second is a scraped modal resonator of up to 32 modes, with three
-bodies, four contacts, strikes and three factory patches. Four scenes
-play them through a script, a touch surface and physics objects, and
-one Android build and one Windows player hold the four play scenes,
+bodies, four contacts, strikes and nine factory patches. The third is a
+wavetable instrument of eight voices (§2.4) with 32 factory patches,
+played by the same inputs from a generated panel. Eight play scenes
+play them through the keys, a script, a touch surface and physics
+objects, three of them environments with moods and an energy control;
+one Android build and one Windows player hold the eight play scenes,
 with a menu to move between them; a phone gets layouts of its own. Live input reaches the
 engine 8 ms after it arrives, a limiter holds the output under -1 dBFS,
 and every scene is built by code and opened by a test.
@@ -226,10 +278,12 @@ nuance than a keyboard allows, and whose inner state the scene can see.
 
 In order:
 
-1. **Play phases 2 to 4.** The owner's checks, on the desktop and on an
+1. **Play phases 2 to 5.** The owner's checks, on the desktop and on an
    Android phone, may still change what follows: the latency by feel
    and with a loopback, the phone layout, the limiter, the duller top
-   octave, the new modulation, the moving voices and the resonator. Android is a development aid for testing
+   octave, the new modulation, the moving voices and the resonator, the
+   wavetable instrument and its 44 new patches, and the three
+   environments. Android is a development aid for testing
    multitouch, not a target platform, and MIDI is not expected there.
 2. **What phase 1 measured and missed is fixed by machine**
    ([phase 3](Done/Phase3-LatencyRobustnessAndPhoneLayout.md),
@@ -247,16 +301,19 @@ In order:
    more destinations, whether streams should extrapolate, friction
    feedback on the resonator, and the hand in XR, which it left out.
 4. **A wavetable instrument**: imported tables, morphing and warping,
-   several oscillators, two filters, breakpoint envelopes. Planned as
-   [phase 5](Phase5-WavetableInstrumentAndEnvironments.md) (2026-12-17,
-   not started), which builds it whole, in the manner of MASSIVE, with
-   original code, tables and patches, and with it the scenes the owner
-   asked for: more patches over wider ground, real-time control, and
-   environments from soothing to electrifying in which physics plays
-   the instruments from positioned sources.
-5. **A semi-modular instrument**, in the manner of ABSYNTH: the phase
-   after (owner, 2026-12-17). It reuses phase 5's envelopes, combs,
-   shapers and generated panel.
+   several oscillators, two filters, breakpoint envelopes. Built whole in
+   [phase 5](Done/Phase5-WavetableInstrumentAndEnvironments.md)
+   (finished 2026-12-18), in the manner of MASSIVE, with original code,
+   tables and patches, and with it the scenes the owner asked for: more
+   patches over wider ground, real-time control, and environments from
+   soothing to electrifying in which physics plays the instruments from
+   positioned sources. Its cost per voice is above its budgets (lanes
+   over the unison parts are the first remedy), and what its summary
+   asks the next phase to reconsider is in the
+   [Backlog](Backlog.md) §3.
+5. **A semi-modular instrument**, in the manner of ABSYNTH: the next
+   phase (owner, 2026-12-17), not planned yet. It reuses phase 5's
+   envelopes, combs, shapers and generated panel.
 6. **Instruments described as data**: a compiled DSP graph in the manner
    of the Control Signals executor, authored in Graph Toolkit, without
    losing the speed of hand-written code. Whether item 5 needs it, or

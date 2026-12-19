@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Origin: written for this project (phase 2 plan §7.6; the category chooser and Audition, phase 5 plan §5.10, M11).
 
 using System;
 using System.Collections.Generic;
@@ -14,12 +15,16 @@ namespace Sonosthesia.Sound.UI.Synth
     /// (<c>#presetSave</c>, <c>#presetSaveAs</c>, <c>#presetRevert</c>, <c>#presetInit</c>).
     /// Save as shows a name field (<c>#presetSaveAsRow</c> with <c>#presetNameField</c>,
     /// <c>#presetSaveAsOk</c>, <c>#presetSaveAsCancel</c>) in place of the buttons
-    /// (<c>#presetActions</c>); refusals are shown in <c>#presetMessage</c>. Missing elements are
-    /// skipped. Main thread only.
+    /// (<c>#presetActions</c>); refusals are shown in <c>#presetMessage</c>. Since phase 5 (M11) a
+    /// category chooser (<c>#presetCategory</c>, a drop-down of "All" and the library's categories,
+    /// hidden when it has none) sets what Previous and Next walk, and <c>#presetAudition</c> plays
+    /// the current patch's phrase. Missing elements are skipped. Main thread only.
     /// </summary>
     public sealed class SynthPresetBar : IDisposable
     {
         public const string HiddenUssClassName = "synth-presets--hidden";
+        /// <summary>The category chooser's choice for every patch.</summary>
+        public const string AllCategories = "All";
 
         readonly SynthPresets _presets;
         readonly Label _name;
@@ -29,6 +34,8 @@ namespace Sonosthesia.Sound.UI.Synth
         readonly TextField _nameField;
         readonly Button _save;
         readonly Button _revert;
+        readonly DropdownField _category;
+        readonly Button _audition;
         readonly List<Action> _unregister = new List<Action>();
 
         public SynthPresets Presets => _presets;
@@ -45,6 +52,15 @@ namespace Sonosthesia.Sound.UI.Synth
             _nameField = root.Q<TextField>("presetNameField");
             _save = root.Q<Button>("presetSave");
             _revert = root.Q<Button>("presetRevert");
+            _category = root.Q<DropdownField>("presetCategory");
+            _audition = root.Q<Button>("presetAudition");
+            On(_audition, () => Report(_presets.Audition(), "this instrument plays no notes"));
+            if (_category != null)
+            {
+                EventCallback<ChangeEvent<string>> onCategory = e => _presets.CategoryFilter = e.newValue == AllCategories ? "" : e.newValue;
+                _category.RegisterValueChangedCallback(onCategory);
+                _unregister.Add(() => _category.UnregisterValueChangedCallback(onCategory));
+            }
 
             On(root.Q<Button>("presetPrevious"), () => Report(_presets.Previous(), "the patch could not be read"));
             On(root.Q<Button>("presetNext"), () => Report(_presets.Next(), "the patch could not be read"));
@@ -126,6 +142,16 @@ namespace Sonosthesia.Sound.UI.Synth
             if (_name != null) _name.text = _presets.CurrentName + (_presets.Modified ? " *" : "");
             _save?.SetEnabled(_presets.CurrentIndex >= 0 && !_presets.CurrentIsFactory);
             _revert?.SetEnabled(_presets.CurrentIndex >= 0);
+            _audition?.SetEnabled(_presets.CanAudition);
+            if (_category != null)
+            {
+                IReadOnlyList<string> categories = _presets.Library.Categories;
+                _category.style.display = categories.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                var choices = new List<string>(categories.Count + 1) { AllCategories };
+                choices.AddRange(categories);
+                _category.choices = choices;
+                _category.SetValueWithoutNotify(string.IsNullOrEmpty(_presets.CategoryFilter) ? AllCategories : _presets.CategoryFilter);
+            }
         }
     }
 }

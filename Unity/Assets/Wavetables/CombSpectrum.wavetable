@@ -1,0 +1,7 @@
+{
+  "name": "Comb Spectrum",
+  "generator": "CombSpectrum",
+  "frames": 32,
+  "seed": 1,
+  "values": [{"name":"period","value":6}]
+}

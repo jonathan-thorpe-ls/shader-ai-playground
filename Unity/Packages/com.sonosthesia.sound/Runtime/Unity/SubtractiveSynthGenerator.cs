@@ -164,14 +164,14 @@ namespace Sonosthesia.Sound.Unity
     /// The subtractive synthesizer on an <see cref="AudioSource"/> (plan §6.7, phase 2 plan §7.2).
     /// <see cref="initialPatch"/> holds the parameter values an instance starts with;
     /// <see cref="SetParameter"/> and <see cref="ApplyPatch"/> write it, and also send to the
-    /// engine when an instance exists. Events are scheduled at <see cref="EstimatedEngineFrame"/>
-    /// plus <see cref="latencyFrames"/>. Every method is safe to call without a generator
+    /// engine when an instance exists. Events are scheduled at <see cref="SynthGeneratorBase.EstimatedEngineFrame"/>
+    /// plus <see cref="SynthGeneratorBase.latencyFrames"/>. Every method is safe to call without a generator
     /// instance: it sends nothing and returns -1 where a value is expected. The C# events are
     /// raised on the main thread by every call that changes state, whichever input made it.
-    /// The notes started and not ended are kept here; when a new instance starts (after an audio
-    /// configuration reset) they are sent to it again with their identifiers (phase 3, M12).
+    /// Notes, their offsets and streams, and the notes held across a reset are the
+    /// <see cref="NoteSynthGeneratorBase"/>'s (phase 5, M10); the typed methods here call it.
     /// </summary>
-    public sealed class SubtractiveSynthGenerator : SynthGeneratorBase
+    public sealed class SubtractiveSynthGenerator : NoteSynthGeneratorBase
     {
         [Tooltip("Parameter values the synthesizer starts with. SetParameter and ApplyPatch write it.")]
         public SynthPatch initialPatch = SynthPatch.CreateDefault();
@@ -183,29 +183,6 @@ namespace Sonosthesia.Sound.Unity
         readonly string[] _ids = new string[SubtractiveParameters.Count];
         bool _targetsReady;
 
-        /// <summary>A note started and not ended, kept on the main thread to play again after a reset (phase 3 plan §5.6, M12).</summary>
-        struct HeldNote
-        {
-            public float pitch, velocity, x, y;
-            public bool hasX, hasY;
-            /// <summary>The instance (link generation) the note was last sent to.</summary>
-            public int generation;
-        }
-
-        readonly Dictionary<int, HeldNote> _held = new Dictionary<int, HeldNote>(64);
-        /// <summary>Each note's offsets and each stream's last send (phase 4 plan §5.3, M4).</summary>
-        readonly SynthStreams _streams = new SynthStreams();
-        readonly List<int> _restartIds = new List<int>(64);
-        /// <summary>Notes played again on the current instance; a thread producer's note-off for one is sent again from here.</summary>
-        readonly HashSet<int> _restarted = new HashSet<int>();
-        bool _restartPending;
-
-        /// <summary>A note was started: voice identifier, pitch, velocity.</summary>
-        public event Action<int, float, float> NoteStarted;
-        /// <summary>A note-off was sent for this voice identifier.</summary>
-        public event Action<int> NoteEnded;
-        /// <summary>An all-notes-off was sent.</summary>
-        public event Action AllNotesEnded;
         /// <summary>A parameter's target changed: parameter, new target (clamped).</summary>
         public event Action<SubtractiveParam, float> ParameterChanged;
 
@@ -216,12 +193,67 @@ namespace Sonosthesia.Sound.Unity
         {
             ParameterChanged?.Invoke(parameter, v);
             if (_persist[(int)parameter]) RaiseStoredParameterChanged();
+            switch (parameter)
+            {
+                case SubtractiveParam.PitchBendSemitones: RaisePerformanceChanged(PerformanceControl.Bend); break;
+                case SubtractiveParam.ModWheel: RaisePerformanceChanged(PerformanceControl.ModWheel); break;
+                case SubtractiveParam.MasterGainDb: RaisePerformanceChanged(PerformanceControl.GainDb); break;
+                case SubtractiveParam.CutoffHz: RaisePerformanceChanged(PerformanceControl.Brightness); break;
+            }
         }
 
         public override string PatchInstrument => "";
         public override string UserPatchFolderName => "Patches";
         public override SynthPatch CurrentPatch => initialPatch;
         public override SynthPatch CreateDefaultPatch() => SynthPatch.CreateDefault();
+
+        // What the note base needs (phase 5, M10).
+
+        public override int VoiceDestinationCount => SubtractiveVoice.OffsetCount;
+        public override void VoiceOffsetLimits(int destination, out float min, out float max) =>
+            SubtractiveVoice.OffsetLimits((ModDestination)destination, out min, out max);
+        public override int ParameterCount => SubtractiveParameters.Count;
+        protected override float ReleaseSeconds => _targets[(int)SubtractiveParam.AmpRelease];
+        public override int SlotCount => SubtractiveSynth.SlotCount;
+        public override int VoiceDestination(ModDestination destination) =>
+            destination > ModDestination.None && (int)destination <= SubtractiveVoice.OffsetCount ? (int)destination : 0;
+
+        /// <summary>Bend: <c>PitchBendSemitones</c> = amount × the input's range; wheel, gain, brightness: <c>ModWheel</c>, <c>MasterGainDb</c>, <c>CutoffHz</c>.</summary>
+        public override bool MapPerformance(PerformanceControl control, float value, float bendRangeSemitones, out int parameter, out float target)
+        {
+            SubtractiveParam p;
+            switch (control)
+            {
+                case PerformanceControl.Bend: p = SubtractiveParam.PitchBendSemitones; value *= bendRangeSemitones; break;
+                case PerformanceControl.ModWheel: p = SubtractiveParam.ModWheel; break;
+                case PerformanceControl.GainDb: p = SubtractiveParam.MasterGainDb; break;
+                case PerformanceControl.Brightness: p = SubtractiveParam.CutoffHz; break;
+                default:
+                    parameter = -1;
+                    target = 0f;
+                    return false;
+            }
+            parameter = (int)p;
+            target = SubtractiveParameters.Spec(p).Clamp(value);
+            return true;
+        }
+
+        public override float GetPerformance(PerformanceControl control, float bendRangeSemitones)
+        {
+            switch (control)
+            {
+                case PerformanceControl.Bend:
+                    return bendRangeSemitones > 0f ? GetParameterTarget(SubtractiveParam.PitchBendSemitones) / bendRangeSemitones : 0f;
+                case PerformanceControl.ModWheel: return GetParameterTarget(SubtractiveParam.ModWheel);
+                case PerformanceControl.GainDb: return GetParameterTarget(SubtractiveParam.MasterGainDb);
+                case PerformanceControl.Brightness: return GetParameterTarget(SubtractiveParam.CutoffHz);
+                default: return 0f;
+            }
+        }
+
+        public override void SetParameterIndex(int parameter, float value) => SetParameter((SubtractiveParam)parameter, value);
+
+        public override void NotifyParameterIndexSet(int parameter, float value) => NotifyParameterSet((SubtractiveParam)parameter, value);
 
         /// <summary>Targets start as the initial patch's values (performance parameters at their defaults).</summary>
         void EnsureTargets()
@@ -259,93 +291,8 @@ namespace Sonosthesia.Sound.Unity
                 control.initial[p] = v;
                 _initial[p] = v;
             }
-            _streams.ForgetGlobalSends();
-            _restarted.Clear();
-            _restartPending = _held.Count > 0;
+            BeginNoteInstance();
             return context.AllocateGenerator(new SubtractiveSynthRealtime(), control, nestedFormat, creationParameters);
-        }
-
-        protected override void OnDisable()
-        {
-            base.OnDisable();
-            _held.Clear();
-            _streams.Clear();
-            _restarted.Clear();
-            _restartPending = false;
-        }
-
-        /// <summary>
-        /// After a new instance starts, plays the held notes again once its schedule frame is known
-        /// (M12). Forgets the streams of notes whose release has had time to end (phase 4, M4).
-        /// </summary>
-        void Update()
-        {
-            if (_restartPending && HasInstance) RestartHeldNotes();
-            if (_streams.Count > 0)
-            {
-                long frame = StreamFrame;
-                if (frame >= 0)
-                {
-                    float release = _targets[(int)SubtractiveParam.AmpRelease];
-                    long releaseFrames = (long)math.ceil((release + 0.1f) * StreamSampleRate);
-                    _streams.Sweep(frame, releaseFrames, StreamSampleRate, _held.Keys);
-                }
-            }
-        }
-
-        /// <summary>Notes held now (started and not ended), on any input path.</summary>
-        public int HeldNoteCount => _held.Count;
-
-        /// <summary>Notes played again after a new instance started, since the component was created.</summary>
-        public long RestartedNotes { get; private set; }
-
-        /// <summary>
-        /// Sends each held note of an earlier instance to the current one with its identifier,
-        /// pitch, velocity and expressions, at one frame, oldest first. The notes start again from
-        /// their attack; <see cref="NoteStarted"/> is not raised, since they never ended.
-        /// </summary>
-        void RestartHeldNotes()
-        {
-            long frame = NextScheduleFrame;
-            if (frame < 0) return;
-            _restartPending = false;
-            _restartIds.Clear();
-            foreach (KeyValuePair<int, HeldNote> pair in _held)
-                if (pair.Value.generation != InstanceGeneration) _restartIds.Add(pair.Key);
-            _restartIds.Sort();
-            foreach (int id in _restartIds)
-            {
-                HeldNote n = _held[id];
-                if (!Send(SynthEvent.NoteOn(frame, id, n.pitch, n.velocity))) continue;
-                if (n.hasX) Send(SynthEvent.Expression(frame, id, NoteExpression.X, n.x));
-                if (n.hasY) Send(SynthEvent.Expression(frame, id, NoteExpression.Y, n.y));
-                // Its offsets come back with it, in force from its first sample (phase 4 plan §5.3).
-                if (_streams.TryGet(id, out SynthStreams.Note s))
-                {
-                    s.noteOnFrame = frame;
-                    for (int k = 0; k < SubtractiveVoice.OffsetCount; k++)
-                    {
-                        if (!s.has[k]) continue;
-                        Send(SynthEvent.VoiceParameter(frame, id, (ModDestination)(k + 1), s.targets[k], 0));
-                        s.lastSend[k] = frame;
-                    }
-                }
-                n.generation = InstanceGeneration;
-                _held[id] = n;
-                _restarted.Add(id);
-                RestartedNotes++;
-            }
-        }
-
-        void Hold(int id, float pitch, float velocity, int generation) =>
-            _held[id] = new HeldNote { pitch = pitch, velocity = velocity, generation = generation };
-
-        void HoldExpression(int id, NoteExpression expression, float value)
-        {
-            if (!_held.TryGetValue(id, out HeldNote n)) return;
-            if (expression == NoteExpression.X) { n.x = value; n.hasX = true; }
-            else { n.y = value; n.hasY = true; }
-            _held[id] = n;
         }
 
         /// <summary>
@@ -396,121 +343,23 @@ namespace Sonosthesia.Sound.Unity
             return patch;
         }
 
-        /// <summary>Copies the state of every note slot as of the latest block. Returns the count; 0 without an instance.</summary>
-        public unsafe int ReadVoices(VoiceState[] destination) => ReadVoices(destination, out _);
-
-        /// <summary>
-        /// Copies the state of every note slot, all from the latest block, and the engine frame at
-        /// the end of that block (phase 4, M5). Returns the count; 0, with
-        /// <paramref name="engineFrame"/> -1, without an instance.
-        /// </summary>
-        public unsafe int ReadVoices(VoiceState[] destination, out long engineFrame)
-        {
-            engineFrame = -1;
-            if (destination == null || !TryQuery(out SynthQuery q) || q.monitor == null) return 0;
-            return q.monitor->CopySlots(destination, out engineFrame);
-        }
-
-        /// <param name="arrivalTicks">When the input happened, as a Profiler timestamp (<see cref="SynthArrival"/>); 0 for now. Used by the direct path.</param>
-        public int NoteOn(float pitch, float velocity, long arrivalTicks = 0) =>
-            HasInstance ? NoteOnAt(pitch, velocity, ScheduleFrame(arrivalTicks)) : -1;
-
-        public int NoteOnAt(float pitch, float velocity, long engineFrame)
-        {
-            int id = NextVoiceId();
-            if (!Send(SynthEvent.NoteOn(engineFrame, id, pitch, velocity))) return -1;
-            Hold(id, pitch, velocity, InstanceGeneration);
-            _streams.NoteStarted(id, engineFrame);
-            NoteStarted?.Invoke(id, pitch, velocity);
-            return id;
-        }
-
-        /// <summary>Without an instance (during a reset) the note is only forgotten, so it is not played again.</summary>
-        public void NoteOff(int voiceId, long arrivalTicks = 0)
-        {
-            if (HasInstance) NoteOffAt(voiceId, ScheduleFrame(arrivalTicks));
-            else
-            {
-                _streams.Forget(voiceId);
-                if (_held.Remove(voiceId)) NoteEnded?.Invoke(voiceId);
-            }
-        }
-
-        public void NoteOffAt(int voiceId, long engineFrame)
-        {
-            bool held = _held.Remove(voiceId);
-            _restarted.Remove(voiceId);
-            _streams.NoteReleased(voiceId, engineFrame);
-            if (Send(SynthEvent.NoteOff(engineFrame, voiceId)) || held) NoteEnded?.Invoke(voiceId);
-        }
-
-        /// <summary>Sets an expression of one note, -1..1 (phase 2 plan §7.8); it reaches the value over 20 ms.</summary>
-        public void SetNoteExpression(int voiceId, NoteExpression expression, float value, long arrivalTicks = 0)
-        {
-            if (HasInstance) SetNoteExpressionAt(voiceId, expression, value, ScheduleFrame(arrivalTicks));
-            else HoldExpression(voiceId, expression, math.clamp(value, -1f, 1f));
-        }
-
-        public void SetNoteExpressionAt(int voiceId, NoteExpression expression, float value, long engineFrame)
-        {
-            value = math.clamp(value, -1f, 1f);
-            HoldExpression(voiceId, expression, value);
-            Send(SynthEvent.Expression(engineFrame, voiceId, expression, value));
-        }
-
-        public void AllNotesOff()
-        {
-            bool held = _held.Count > 0;
-            _held.Clear();
-            _streams.Clear();
-            _restarted.Clear();
-            if ((HasInstance && Send(SynthEvent.AllNotesOff(ScheduleFrame()))) || held) AllNotesEnded?.Invoke();
-        }
-
-        // Streams and time offsets (phase 4 plan §5.3, M4).
-
-        /// <summary>The ramp of <see cref="SetVoiceParameter"/>: 10 ms.</summary>
-        public const float DefaultVoiceRampSeconds = 0.01f;
+        // Per-voice offsets by the subtractive voice's destinations (phase 4 plan §5.2); the base does the work.
 
         /// <summary>Moves one note's offset on a modulation destination (phase 4 plan §5.2), in real units, over 10 ms.</summary>
-        public void SetVoiceParameter(int voiceId, ModDestination destination, float value)
-        {
-            if (!HasInstance)
-            {
-                _streams.VoiceSet(voiceId, destination, Clamped(destination, value), -1);
-                return;
-            }
-            long frame = ScheduleFrame();
-            int rate = StreamSampleRate > 0 ? StreamSampleRate : SampleRate;
-            SetVoiceParameterAt(voiceId, destination, value, frame, (int)math.round(DefaultVoiceRampSeconds * math.max(rate, 0)));
-        }
+        public void SetVoiceParameter(int voiceId, ModDestination destination, float value) =>
+            SetVoiceParameter(voiceId, (int)destination, value);
 
         /// <summary>Moves one note's offset from an engine frame over a ramp in frames (rounded up to whole 32-frame updates; 0: at once).</summary>
-        public void SetVoiceParameterAt(int voiceId, ModDestination destination, float value, long engineFrame, int rampFrames)
-        {
-            value = Clamped(destination, value);
-            _streams.VoiceSet(voiceId, destination, value, engineFrame);
-            if (HasInstance) Send(SynthEvent.VoiceParameter(engineFrame, voiceId, destination, value, math.max(0, rampFrames)));
-        }
+        public void SetVoiceParameterAt(int voiceId, ModDestination destination, float value, long engineFrame, int rampFrames) =>
+            SetVoiceParameterAt(voiceId, (int)destination, value, engineFrame, rampFrames);
 
-        /// <summary>
-        /// A stream of one note's offset: call once per frame. The target is sent at
-        /// <see cref="StreamFrame"/> and ramps over the time since this stream's last send, one
-        /// control block to 50 ms; its first send ramps over 0 when the note started at the same
-        /// frame, otherwise over 10 ms (phase 4 plan §5.3, D2). No C# event is raised.
-        /// </summary>
-        public void StreamVoiceParameter(int voiceId, ModDestination destination, float value)
-        {
-            value = Clamped(destination, value);
-            long frame = StreamFrame;
-            if (frame < 0)
-            {
-                _streams.VoiceSet(voiceId, destination, value, -1);
-                return;
-            }
-            int ramp = _streams.VoiceStream(voiceId, destination, value, frame, StreamSampleRate);
-            Send(SynthEvent.VoiceParameter(frame, voiceId, destination, value, ramp));
-        }
+        /// <summary>A stream of one note's offset (see <see cref="NoteSynthGeneratorBase.StreamVoiceParameter(int, int, float)"/>).</summary>
+        public void StreamVoiceParameter(int voiceId, ModDestination destination, float value) =>
+            StreamVoiceParameter(voiceId, (int)destination, value);
+
+        /// <summary>The offsets remembered for a note (its latest targets), for tests and followers; false when none.</summary>
+        public bool TryGetVoiceOffset(int voiceId, ModDestination destination, out float value) =>
+            TryGetVoiceOffset(voiceId, (int)destination, out value);
 
         /// <summary>
         /// A stream of a global parameter: the parameter itself moving (D6). It does what
@@ -528,7 +377,7 @@ namespace Sonosthesia.Sound.Unity
                 return;
             }
             float v = Target(parameter, value);
-            int ramp = _streams.GlobalStream(parameter, frame, StreamSampleRate);
+            int ramp = Streams.GlobalStream(parameter, frame, StreamSampleRate);
             Send(SynthEvent.Ramp(frame, parameter, v, ramp));
             Changed(parameter, v);
         }
@@ -552,25 +401,6 @@ namespace Sonosthesia.Sound.Unity
             if (_persist[(int)parameter]) initialPatch.SetEntry(_ids[(int)parameter], v);
             return v;
         }
-
-        static float Clamped(ModDestination destination, float value)
-        {
-            SubtractiveVoice.OffsetLimits(destination, out float min, out float max);
-            return math.clamp(value, min, max);
-        }
-
-        /// <summary>The offsets remembered for a note (its latest targets), for tests and followers; false when none.</summary>
-        public bool TryGetVoiceOffset(int voiceId, ModDestination destination, out float value)
-        {
-            value = 0f;
-            int k = (int)destination - 1;
-            if (k < 0 || k >= SubtractiveVoice.OffsetCount || !_streams.TryGet(voiceId, out SynthStreams.Note n) || !n.has[k]) return false;
-            value = n.targets[k];
-            return true;
-        }
-
-        /// <summary>Notes the generator remembers streams or offsets for.</summary>
-        public int StreamedNoteCount => _streams.Count;
 
         public void SetParameter(SubtractiveParam parameter, float value) => SetParameterAt(parameter, value, -1);
 
@@ -598,49 +428,6 @@ namespace Sonosthesia.Sound.Unity
             EnsureTargets();
             if (_persist[p] && !HasInstance) SyncPersistedTargets();
             return _targets[p];
-        }
-
-        // For producers on other threads (phase 3 plan §5.4, M8): they send through the thread ring
-        // and hand what needs the main thread to it, which calls these. Main thread only; nothing
-        // is sent to the engine, except a note-off for a note the generator played again after a
-        // reset (M12).
-
-        /// <summary>
-        /// A note started by a thread producer: it is held (to be played again after a reset, M12)
-        /// and <see cref="NoteStarted"/> is raised. <paramref name="generation"/> is the instance it
-        /// was sent to (<see cref="SynthThreadInput.LastGeneration"/>); 0 means the current one.
-        /// </summary>
-        public void NotifyNoteStarted(int voiceId, float pitch, float velocity, int generation = 0)
-        {
-            Hold(voiceId, pitch, velocity, generation != 0 ? generation : InstanceGeneration);
-            NoteStarted?.Invoke(voiceId, pitch, velocity);
-        }
-
-        /// <summary>
-        /// A note-off sent by a thread producer: raises <see cref="NoteEnded"/>. If the note was
-        /// played again on this instance by the generator, the note-off is sent again from the main
-        /// thread, since the producer's may have been scheduled before the restart.
-        /// </summary>
-        public void NotifyNoteEnded(int voiceId)
-        {
-            _held.Remove(voiceId);
-            _streams.NoteReleased(voiceId, LastStreamFrame);
-            if (_restarted.Remove(voiceId) && HasInstance) Send(SynthEvent.NoteOff(ScheduleFrame(), voiceId));
-            NoteEnded?.Invoke(voiceId);
-        }
-
-        /// <summary>An all-notes-off sent by a thread producer: raises <see cref="AllNotesEnded"/>.</summary>
-        public void NotifyAllNotesEnded()
-        {
-            _held.Clear();
-            _streams.Clear();
-            if (_restarted.Count > 0 && HasInstance)
-            {
-                long frame = ScheduleFrame();
-                foreach (int id in _restarted) Send(SynthEvent.NoteOff(frame, id));
-            }
-            _restarted.Clear();
-            AllNotesEnded?.Invoke();
         }
 
         /// <summary>

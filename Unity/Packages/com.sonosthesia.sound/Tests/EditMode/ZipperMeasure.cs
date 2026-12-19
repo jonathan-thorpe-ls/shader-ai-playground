@@ -26,6 +26,14 @@ namespace Sonosthesia.Sound.Tests
         Z5Speed,
         /// <summary>The resonator (M12), one contact at speed 0.6, roughness 0: <c>Position</c> 0.1 to 0.9 and back at 1 Hz.</summary>
         Z6Position,
+        /// <summary>The wavetable synthesizer (phase 5, M8): Basics from sine to square, note 48, filters off; <c>Position</c> 0.1 to 0.9 and back at 1 Hz.</summary>
+        Z7Position,
+        /// <summary>The wavetable synthesizer: Basics at its saw, note 48, the ladder (LP 24) at 1 kHz, resonance 0.5; <c>Filter1Cutoff</c> ±2 octaves at 2 Hz.</summary>
+        Z8FilterCutoff,
+        /// <summary>The wavetable synthesizer: Basics at its sine, 1 kHz, filters off; <c>Osc1Level</c> from -1 to 0 and back at 2 Hz.</summary>
+        Z9OscLevel,
+        /// <summary>The wavetable synthesizer: Basics at its sine, note 48, warp Bend, filters off; <c>Osc1Warp</c> ±0.8 at 1 Hz.</summary>
+        Z10Warp,
     }
 
     /// <summary>
@@ -102,6 +110,9 @@ namespace Sonosthesia.Sound.Tests
         public const int VoiceId = 1;
         public const double CarrierHz = 1000.0;
 
+        /// <summary>The tables Z7 to Z10 play, Basics in slot 0 (a <see cref="WavetableTestBank"/> the test owns); null leaves the oscillators silent.</summary>
+        public static Dsp.WavetableDescriptor[] WavetableBank;
+
         static SynthEvent Set(SubtractiveParam p, float v) => SynthEvent.SetParameter(0, p, v);
 
         /// <summary>Pitch in MIDI note units for a frequency.</summary>
@@ -116,6 +127,7 @@ namespace Sonosthesia.Sound.Tests
                 Set(SubtractiveParam.MasterGainDb, -6f),
             };
             if (IsResonator(signal)) return ResonatorVoice(signal);
+            if (IsWavetable(signal)) return WavetableVoice(signal);
             switch (signal)
             {
                 case ZipperSignal.Z1Level:
@@ -151,11 +163,68 @@ namespace Sonosthesia.Sound.Tests
                 case ZipperSignal.Z4Pan: return (float)Math.Sin(2 * Math.PI * 2.0 * seconds);
                 case ZipperSignal.Z5Speed: return (float)(0.5 - 0.5 * Math.Cos(2 * Math.PI * 2.0 * seconds));
                 case ZipperSignal.Z6Position: return (float)(0.5 - 0.4 * Math.Cos(2 * Math.PI * 1.0 * seconds));
+                case ZipperSignal.Z7Position: return (float)(0.5 - 0.4 * Math.Cos(2 * Math.PI * 1.0 * seconds));
+                case ZipperSignal.Z8FilterCutoff: return (float)(2.0 * Math.Sin(2 * Math.PI * 2.0 * seconds));
+                case ZipperSignal.Z9OscLevel: return (float)(-0.5 - 0.5 * Math.Cos(2 * Math.PI * 2.0 * seconds));
+                case ZipperSignal.Z10Warp: return (float)(0.8 * Math.Sin(2 * Math.PI * 1.0 * seconds));
                 default: return 0f;
             }
         }
 
         public static bool IsResonator(ZipperSignal signal) => signal == ZipperSignal.Z5Speed || signal == ZipperSignal.Z6Position;
+
+        public static bool IsWavetable(ZipperSignal signal) => signal >= ZipperSignal.Z7Position;
+
+        static SynthEvent SetW(WavetableParam p, float v) => WavetableEvents.Set(0, p, v);
+
+        /// <summary>The wavetable synthesizer's setup for Z7 to Z10 (plan §5.7): one note at frame 0, envelope 4 at its defaults (sustain 0.8 long before the window), no effect.</summary>
+        public static List<SynthEvent> WavetableVoice(ZipperSignal signal)
+        {
+            var e = new List<SynthEvent>
+            {
+                SetW(WavetableParam.MasterGainDb, -6f),
+                SetW(WavetableParam.Osc1Table, 0f),
+                SetW(WavetableParam.UnisonVoices, 1f),
+                SetW(WavetableParam.Filter1Type, (float)(signal == ZipperSignal.Z8FilterCutoff ? WavetableFilterType.LowPass24 : WavetableFilterType.Off)),
+                SetW(WavetableParam.Filter2Type, (float)WavetableFilterType.Off),
+            };
+            switch (signal)
+            {
+                case ZipperSignal.Z7Position:
+                    e.Add(SynthEvent.NoteOn(0, VoiceId, 48f, 1f));
+                    break;
+                case ZipperSignal.Z8FilterCutoff:
+                    e.Add(SetW(WavetableParam.Osc1Position, 2f / 3f));
+                    e.Add(SetW(WavetableParam.Filter1Cutoff, 1000f));
+                    e.Add(SetW(WavetableParam.Filter1Resonance, 0.5f));
+                    e.Add(SynthEvent.NoteOn(0, VoiceId, 48f, 1f));
+                    break;
+                case ZipperSignal.Z9OscLevel:
+                    e.Add(SynthEvent.NoteOn(0, VoiceId, NoteFor(CarrierHz), 1f));
+                    break;
+                case ZipperSignal.Z10Warp:
+                    e.Add(SetW(WavetableParam.Osc1Warp, (float)Dsp.WarpMode.Bend));
+                    e.Add(SynthEvent.NoteOn(0, VoiceId, 48f, 1f));
+                    break;
+            }
+            return e;
+        }
+
+        public static WavetableDestination WavetableDestinationOf(ZipperSignal signal) =>
+            signal == ZipperSignal.Z7Position ? WavetableDestination.Position
+            : signal == ZipperSignal.Z8FilterCutoff ? WavetableDestination.Filter1Cutoff
+            : signal == ZipperSignal.Z9OscLevel ? WavetableDestination.Osc1Level : WavetableDestination.Osc1Warp;
+
+        /// <summary>The wavetable note's own offset (M8), in real units, ramping over the stream's interval.</summary>
+        public static ZipperRoute WavetableOffset(ZipperSignal signal)
+        {
+            WavetableDestination d = WavetableDestinationOf(signal);
+            return new ZipperRoute
+            {
+                name = "VoiceParameter " + d,
+                send = (t, v, ramp) => WavetableEvents.Voice(t, VoiceId, d, v, ramp),
+            };
+        }
 
         /// <summary>The resonator's setup for Z5 and Z6: roughness 0 (the raw noise, the same in every render), no reverb, one contact at frame 0.</summary>
         public static List<SynthEvent> ResonatorVoice(ZipperSignal signal)
@@ -171,7 +240,7 @@ namespace Sonosthesia.Sound.Tests
             return e;
         }
 
-        public static bool HasCarrier(ZipperSignal signal) => signal == ZipperSignal.Z1Level || signal == ZipperSignal.Z4Pan;
+        public static bool HasCarrier(ZipperSignal signal) => signal == ZipperSignal.Z1Level || signal == ZipperSignal.Z4Pan || signal == ZipperSignal.Z9OscLevel;
 
         // Routes that exist before phase 4 (the baseline, M1).
 
@@ -411,6 +480,8 @@ namespace Sonosthesia.Sound.Tests
                 }
                 finally { ScrapedResonator.Destroy(resonator); }
             }
+            if (IsWavetable(signal))
+                return OfflineRenderer.RenderWavetable(StableByTime(events), TotalFrames, WavetableBank, 256, SampleRate, setup: p => configure?.Invoke(p));
             SubtractiveSynth* synth = SubtractiveSynth.Create(SampleRate);
             try
             {

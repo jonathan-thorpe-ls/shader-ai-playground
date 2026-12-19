@@ -8,7 +8,13 @@ namespace Sonosthesia.Sound.Engine
     /// </summary>
     public unsafe struct EventQueue
     {
-        public const int Capacity = 256;
+        /// <summary>
+        /// The events an instance can hold before they are due. A wavetable patch is 371 parameters
+        /// set at one frame: with 256, a patch applied while the instrument played lost its last 115
+        /// (found by the environment kit's mood test, phase 5, M16). 1024 holds a patch with room
+        /// for the notes and streams of the same frames, and matches the direct link's ring.
+        /// </summary>
+        public const int Capacity = 1024;
 
         SynthEvent* _items;
         int _head;

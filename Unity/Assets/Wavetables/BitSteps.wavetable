@@ -1,0 +1,7 @@
+{
+  "name": "Bit Steps",
+  "generator": "BitSteps",
+  "frames": 32,
+  "seed": 1,
+  "values": [{"name":"from","value":8}, {"name":"to","value":1}]
+}

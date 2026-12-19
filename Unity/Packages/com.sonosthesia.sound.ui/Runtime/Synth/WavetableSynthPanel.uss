@@ -1,0 +1,260 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 5 plan §5.11, M13).
+ * The wavetable synth's panel: the pages' height and the sections' widths at 1920 x 1080 (under
+ * .synth-panel), the macro strip, and the phone's sizes (under .synth-compact, panel units of
+ * 1/96 inch, every target 34 units or more).
+ */
+
+/* ---- The full panel ---- */
+
+.wavetable-panel__category {
+    width: 100px;
+    height: 26px;
+    margin: 0 2px;
+}
+
+.wavetable-panel__category > .unity-base-popup-field__input {
+    min-width: 0;
+    height: 26px;
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.synth-panel .wavetable-panel__pages {
+    height: 490px;
+    flex-shrink: 0;
+    margin-bottom: 8px;
+}
+
+.synth-panel #osc1,
+.synth-panel #osc2,
+.synth-panel #osc3 {
+    width: 270px;
+}
+
+.synth-panel #modOsc {
+    width: 580px;
+}
+
+.synth-panel #noise {
+    width: 270px;
+}
+
+.synth-panel #filter1,
+.synth-panel #filter2 {
+    width: 330px;
+}
+
+.synth-panel #insert1,
+.synth-panel #insert2 {
+    width: 380px;
+}
+
+/* "Before Filters" needs 100 units and the arrow 40 more. */
+#Insert1Place > .unity-base-popup-field__input,
+#Insert2Place > .unity-base-popup-field__input {
+    width: 170px;
+}
+
+.synth-panel #filterRouting {
+    width: 190px;
+}
+
+.synth-panel #envelopes {
+    flex-grow: 1;
+}
+
+.synth-panel #modulator1,
+.synth-panel #modulator2,
+.synth-panel #modulator3,
+.synth-panel #modulator4 {
+    width: 445px;
+}
+
+.synth-panel #routes1,
+.synth-panel #routes2 {
+    width: 900px;
+}
+
+.synth-panel #chorus,
+.synth-panel #delay,
+.synth-panel #reverb {
+    width: 345px;
+}
+
+.synth-panel #eq {
+    width: 430px;
+}
+
+.synth-panel #output,
+.synth-panel #amplitude {
+    width: 270px;
+}
+
+.synth-panel #unison {
+    width: 350px;
+}
+
+.synth-panel #voicing {
+    width: 480px;
+}
+
+.wavetable-panel__column {
+}
+
+.wavetable-panel__view {
+    height: 100px;
+    margin: 4px 0 6px 0;
+}
+
+.wavetable-panel__column > .param-dropdown {
+    flex-direction: row;
+    align-items: center;
+}
+
+.wavetable-panel__column > .param-dropdown > .unity-label {
+    margin: 0 8px 0 0;
+}
+
+.wavetable-panel__column > .param-dropdown > .unity-base-popup-field__input {
+    width: 180px;
+}
+
+.wavetable-panel__envelopes {
+    height: 290px;
+    margin: 4px 0;
+}
+
+.wavetable-panel__envelope {
+    flex-grow: 1;
+}
+
+.wavetable-panel__sequence {
+}
+
+.wavetable-panel__pattern {
+    height: 90px;
+    margin: 4px 0 0 0;
+}
+
+/* Routes: source, scale and destination drop-downs, then the amount and its value. */
+.synth-panel .param-rows__column-0,
+.synth-panel .param-rows__column-1 {
+    width: 150px;
+}
+
+.synth-panel .param-rows__column-2 {
+    width: 190px;
+}
+
+.synth-panel .param-rows__column-3 {
+    width: 260px;
+}
+
+/* The macros: one row of eight knobs above the keyboard, named by the patch. */
+.wavetable-panel__macros {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.wavetable-panel__macros > .param-section {
+    flex-grow: 1;
+    margin: 0;
+    padding: 4px 12px;
+}
+
+.synth-panel .wavetable-panel__macros {
+    margin-bottom: 8px;
+}
+
+.wavetable-panel__macros .param-section__body {
+    flex-wrap: nowrap;
+    justify-content: space-around;
+}
+
+/* ---- The phone ---- */
+
+.synth-compact .wavetable-panel__pages {
+    flex-grow: 1;
+}
+
+.synth-compact .wavetable-panel__macros {
+    margin: 0 0 2px 0;
+}
+
+.synth-compact .wavetable-panel__macros > .param-section {
+    padding: 0 2px;
+}
+
+.synth-compact .wavetable-panel__macros .sound-knob {
+    width: 66px;
+    padding: 0;
+}
+
+.synth-compact .wavetable-panel__macros .sound-knob__dial {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+}
+
+.synth-compact .wavetable-panel__macros .sound-knob__label,
+.synth-compact .wavetable-panel__macros .sound-knob__value {
+    font-size: 11px;
+}
+
+.synth-compact .wavetable-panel__view {
+    height: 100px;
+}
+
+.synth-compact .wavetable-panel__envelopes {
+    height: 180px;
+}
+
+.synth-compact .wavetable-panel__pattern {
+    height: 80px;
+}
+
+.synth-compact .param-rows__column-0,
+.synth-compact .param-rows__column-1,
+.synth-compact .param-rows__column-2 {
+    width: 104px;
+    height: 34px;
+}
+
+.synth-compact .param-rows__column-3 {
+    flex-grow: 1;
+    min-width: 80px;
+    height: 34px;
+}
+
+.synth-compact .param-rows__row > .sound-param__readout {
+    width: 56px;
+}
+
+.synth-compact .param-rows__headings {
+    height: 18px;
+}
+
+/* ---- The Inspector: one section a row, as on the phone ---- */
+
+.wavetable-panel--inspector .param-page__body {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+}
+
+.wavetable-panel--inspector .wavetable-panel__envelopes {
+    height: 200px;
+}
+
+.wavetable-panel--inspector .param-rows__column-0,
+.wavetable-panel--inspector .param-rows__column-1,
+.wavetable-panel--inspector .param-rows__column-2 {
+    width: 90px;
+}
+
+.wavetable-panel--inspector .param-rows__column-3 {
+    flex-grow: 1;
+    min-width: 60px;
+}

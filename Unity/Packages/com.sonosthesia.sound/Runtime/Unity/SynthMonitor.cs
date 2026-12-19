@@ -110,6 +110,13 @@ namespace Sonosthesia.Sound.Unity
             EndBlock(peakLeft, peakRight, clamped);
         }
 
+        /// <summary>Ends a block of the wavetable synth (phase 5, M10): its note slots have the subtractive synth's shape.</summary>
+        public void EndBlock(float peakLeft, float peakRight, long clamped, WavetableSynth* synth)
+        {
+            if (synth != null) WriteSlots(synth);
+            EndBlock(peakLeft, peakRight, clamped);
+        }
+
         /// <summary>Ends a block, whatever the instrument (phase 4, M13): its peak per channel and the total clamp count.</summary>
         public void EndBlock(float peakLeft, float peakRight, long clamped)
         {
@@ -125,6 +132,15 @@ namespace Sonosthesia.Sound.Unity
         {
             Interlocked.Increment(ref _slotsVersion);
             for (int v = 0; v < SubtractiveSynth.SlotCount; v++) _slots[v] = synth->TakeVoiceState(v);
+            _slotsFrame = synth->Frame;
+            Interlocked.Increment(ref _slotsVersion);
+        }
+
+        /// <summary>The wavetable synth's note slots (phase 5, M10), as <see cref="WriteSlots(SubtractiveSynth*)"/>.</summary>
+        public void WriteSlots(WavetableSynth* synth)
+        {
+            Interlocked.Increment(ref _slotsVersion);
+            for (int v = 0; v < WavetableSynth.SlotCount; v++) _slots[v] = synth->TakeVoiceState(v);
             _slotsFrame = synth->Frame;
             Interlocked.Increment(ref _slotsVersion);
         }
@@ -159,6 +175,14 @@ namespace Sonosthesia.Sound.Unity
         /// entry is written before the count that publishes it; the oldest are overwritten.
         /// </summary>
         public void TakeEvents(SubtractiveSynth* synth)
+        {
+            int ready = synth->SortReadyVoiceEvents();
+            for (int i = 0; i < ready; i++) AddEvent(synth->ReadyVoiceEvent(i));
+            synth->ConsumeVoiceEvents(ready);
+        }
+
+        /// <summary>The wavetable synth's complete events (phase 5, M10).</summary>
+        public void TakeEvents(WavetableSynth* synth)
         {
             int ready = synth->SortReadyVoiceEvents();
             for (int i = 0; i < ready; i++) AddEvent(synth->ReadyVoiceEvent(i));

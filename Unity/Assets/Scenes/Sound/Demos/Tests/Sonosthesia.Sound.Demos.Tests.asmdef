@@ -7,6 +7,7 @@
         "Sonosthesia.Sound.Unity",
         "Sonosthesia.Sound.Demos",
         "Sonosthesia.Sound.UI.Synth",
+        "Sonosthesia.Sound.UI",
         "Sonosthesia.Sound.Tests",
         "Sonosthesia.Sound.PlayTests",
         "Unity.Mathematics",

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Origin: written for this project (phase 1; play once, phase 5 plan §5.10, M11).
 
 using System;
 using System.Collections.Generic;
@@ -42,17 +43,21 @@ namespace Sonosthesia.Sound.Unity
     /// <summary>
     /// Plays a fixed list of timed notes and parameter changes, looped. Event times are absolute
     /// engine frames: the first loop starts at the estimated engine frame plus the generator's
-    /// latency (<see cref="SubtractiveSynthGenerator.NextScheduleFrame"/>), and events are sent once they fall within that point plus
+    /// latency (<see cref="SynthGeneratorBase.NextScheduleFrame"/>), and events are sent once they fall within that point plus
     /// <see cref="lookaheadSeconds"/>. Times in seconds from the loop start.
+    /// The notes play either note instrument; the parameter changes name the subtractive
+    /// synthesizer's parameters and are sent to it only (phase 5, M10).
     /// </summary>
     public sealed class SequenceSynthInput : MonoBehaviour
     {
-        public SubtractiveSynthGenerator synth;
+        public NoteSynthGeneratorBase synth;
         [Min(0.1f)] public float loopSeconds = 4f;
         [Tooltip("How far beyond the scheduling point events are sent ahead.")]
         [Min(0f)] public float lookaheadSeconds = 0.1f;
         public List<SequenceNote> notes = DefaultNotes();
         public List<SequenceParameter> parameters = DefaultParameters();
+        [Tooltip("Repeat the sequence every loopSeconds; off: play it once (phase 5, M11: the preset bar's Audition).")]
+        public bool loop = true;
 
         enum Kind { NoteOff, Parameter, NoteOn }
 
@@ -73,6 +78,11 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Engine frame at which the first loop started; -1 before it is scheduled.</summary>
         public long FirstLoopFrame { get; private set; } = -1;
 
+        int _loopsAppended;
+
+        /// <summary>Played once (<see cref="loop"/> off): every event has been sent.</summary>
+        public bool Finished => !loop && _loopsAppended > 0 && _next >= _pending.Count;
+
         readonly IComparer<Pending> _order = Comparer<Pending>.Create((a, b) =>
             a.frame != b.frame ? a.frame.CompareTo(b.frame) : a.kind.CompareTo(b.kind));
 
@@ -83,6 +93,7 @@ namespace Sonosthesia.Sound.Unity
             _voiceIds.Clear();
             _next = 0;
             _nextLoopStart = -1;
+            _loopsAppended = 0;
             FirstLoopFrame = -1;
         }
 
@@ -101,9 +112,10 @@ namespace Sonosthesia.Sound.Unity
             }
             long horizon = start + (long)(lookaheadSeconds * sampleRate);
             long loopFrames = Math.Max(1L, (long)Math.Round(loopSeconds * sampleRate));
-            while (_nextLoopStart <= horizon)
+            while (_nextLoopStart <= horizon && (loop || _loopsAppended == 0))
             {
                 AppendLoop(_nextLoopStart, sampleRate);
+                _loopsAppended++;
                 _nextLoopStart += loopFrames;
             }
 
@@ -150,7 +162,7 @@ namespace Sonosthesia.Sound.Unity
                 default:
                 {
                     SequenceParameter s = parameters[p.index];
-                    synth.SetParameterAt(s.parameter, s.value, p.frame);
+                    if (synth is SubtractiveSynthGenerator subtractive) subtractive.SetParameterAt(s.parameter, s.value, p.frame);
                     break;
                 }
             }

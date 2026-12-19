@@ -1,0 +1,163 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 5 plan §5.11, M13).
+ * The generated panel's elements (ParamPanelBuilder): pages of sections that flow in rows, each
+ * section a title and controls that wrap; a table's rows. An instrument's own sheet sets the
+ * sections' widths. Under the compact layout (.synth-compact) every section takes a row.
+ */
+
+.param-pages {
+    flex-grow: 1;
+}
+
+.param-pages .unity-tab-view__content-container {
+    flex-grow: 1;
+}
+
+.param-pages .unity-tab {
+    flex-grow: 1;
+}
+
+.param-page {
+    flex-grow: 1;
+}
+
+.param-page__body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.param-section {
+    margin: 0 10px 10px 0;
+}
+
+.param-section__body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.param-section__body > .sound-knob {
+    margin: 1px;
+}
+
+.param-section__body > .param-choice,
+.param-section__body > .param-dropdown,
+.param-section__body > .param-toggle {
+    margin: 2px 10px 6px 0;
+}
+
+.param-dropdown {
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 130px;
+}
+
+.param-dropdown > .unity-label {
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    min-width: 0;
+    padding: 0;
+    margin: 0 0 2px 0;
+}
+
+.param-section__body > .param-dropdown > .unity-base-popup-field__input {
+    width: 130px;
+}
+
+.param-rows__row > .param-dropdown > .unity-base-popup-field__input {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.sound-ui .param-toggle {
+    height: 30px;
+    align-self: center;
+}
+
+/* A table: rows of an index, then the columns; a slider's readout follows it. */
+.param-rows__row {
+    flex-direction: row;
+    align-items: center;
+    height: 36px;
+}
+
+.param-rows__headings {
+    height: 20px;
+}
+
+.param-rows__headings > .unity-label {
+    font-size: 12px;
+    color: var(--sound-text-dim);
+    padding: 0 0 0 4px;
+    margin: 0 6px 0 0;
+}
+
+.param-rows__index {
+    width: 22px;
+    margin: 0 6px 0 0;
+    padding: 0;
+    font-size: 13px;
+    color: var(--sound-text-dim);
+    -unity-text-align: middle-right;
+}
+
+.param-rows__row > .param-dropdown {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    margin: 0 6px 0 0;
+}
+
+.param-rows__row .unity-base-popup-field__input {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.param-rows__row .unity-base-popup-field__text {
+    margin-right: 6px;
+}
+
+.param-rows__row > .param-slider {
+    margin: 0 8px 0 0;
+    align-items: center;
+}
+
+.param-rows__row > .sound-param__readout {
+    width: 64px;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+}
+
+/* The phone: one section a row, controls 9 mm or more. */
+.synth-compact .param-page__body {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding-right: 4px;
+}
+
+.synth-compact .param-section {
+    margin: 0 0 6px 0;
+    padding: 4px 6px;
+}
+
+.sound-ui.synth-compact .param-toggle {
+    height: 34px;
+}
+
+.sound-ui.synth-compact .param-toggle .unity-toggle__checkmark {
+    width: 30px;
+    height: 30px;
+}
+
+.sound-ui.synth-compact .param-rows__row {
+    height: 38px;
+}
+
+/* A toggle's label sits beside its box, not 150 units off as a field's would. */
+.param-toggle > .unity-label {
+    min-width: 0;
+    margin-right: 8px;
+}

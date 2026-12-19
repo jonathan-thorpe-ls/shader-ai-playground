@@ -1,0 +1,55 @@
+{
+    "name": "Low Gong",
+    "formatVersion": 1,
+    "instrument": "Resonator",
+    "entries": [
+        {
+            "id": "Tune",
+            "value": 36
+        },
+        {
+            "id": "Shape",
+            "value": 2
+        },
+        {
+            "id": "Modes",
+            "value": 32
+        },
+        {
+            "id": "DecaySeconds",
+            "value": 12
+        },
+        {
+            "id": "Damping",
+            "value": 0.15
+        },
+        {
+            "id": "Brightness",
+            "value": 0.1
+        },
+        {
+            "id": "Roughness",
+            "value": 0.5
+        },
+        {
+            "id": "Hardness",
+            "value": 0.4
+        },
+        {
+            "id": "Width",
+            "value": 0.8
+        },
+        {
+            "id": "ReverbMix",
+            "value": 0.35
+        },
+        {
+            "id": "ReverbDecaySeconds",
+            "value": 6
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -2
+        }
+    ]
+}

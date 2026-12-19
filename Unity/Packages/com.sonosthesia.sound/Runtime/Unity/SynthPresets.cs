@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Sonosthesia.Sound.Engine;
 using UnityEngine;
 
 namespace Sonosthesia.Sound.Unity
@@ -120,8 +121,75 @@ namespace Sonosthesia.Sound.Unity
             return patch != null && Apply(patch, index);
         }
 
-        public bool Next() => Select(Library.Step(CurrentIndex, 1));
-        public bool Previous() => Select(Library.Step(CurrentIndex, -1));
+        /// <summary>
+        /// The category Previous and Next walk (phase 5, M11): one of the library's
+        /// <see cref="SynthPresetLibrary.Categories"/>, or "" for every patch.
+        /// </summary>
+        public string CategoryFilter
+        {
+            get => _category;
+            set
+            {
+                string c = value ?? "";
+                if (c == _category) return;
+                _category = c;
+                Changed?.Invoke();
+            }
+        }
+
+        string _category = "";
+        SequenceSynthInput _audition;
+
+        public bool Next() => Select(Library.Step(CurrentIndex, 1, CategoryFilter));
+        public bool Previous() => Select(Library.Step(CurrentIndex, -1, CategoryFilter));
+
+        /// <summary>Whether <see cref="Audition"/> can play: the generator plays notes.</summary>
+        public bool CanAudition => Generator is NoteSynthGeneratorBase;
+
+        /// <summary>The audition is sending its phrase.</summary>
+        public bool Auditioning => _audition != null && _audition.enabled && !_audition.Finished;
+
+        /// <summary>
+        /// Plays the current patch's category's phrase once (phase 5 plan §5.10: P4 for a bass, P2 for
+        /// a pad, P3 for a pluck or percussion and for a patch with no category, P1 otherwise) through
+        /// a <see cref="SequenceSynthInput"/> this component adds, hidden, to its object. Playing it
+        /// again restarts it. False when the generator plays no notes.
+        /// </summary>
+        public bool Audition()
+        {
+            if (!(Generator is NoteSynthGeneratorBase notes)) return false;
+            if (_audition == null)
+            {
+                _audition = gameObject.AddComponent<SequenceSynthInput>();
+                _audition.hideFlags = HideFlags.HideInInspector | HideFlags.DontSave;
+                _audition.enabled = false;
+            }
+            else _audition.enabled = false;
+            Phrase phrase = StandardPhrases.ForCategory(Generator.CurrentPatch != null ? Generator.CurrentPatch.Category : "");
+            _audition.synth = notes;
+            _audition.loop = false;
+            _audition.parameters = new List<SequenceParameter>();
+            _audition.notes = SequenceOf(phrase, out float seconds);
+            _audition.loopSeconds = seconds;
+            _audition.enabled = true;
+            return true;
+        }
+
+        /// <summary>A phrase's notes in seconds from its first note, and its length to the last note's end.</summary>
+        public static List<SequenceNote> SequenceOf(Phrase phrase, out float seconds)
+        {
+            var list = new List<SequenceNote>(phrase.notes.Count);
+            long first = long.MaxValue, last = 0;
+            foreach (PhraseNote n in phrase.notes)
+            {
+                first = Math.Min(first, n.start);
+                last = Math.Max(last, n.end);
+            }
+            foreach (PhraseNote n in phrase.notes)
+                list.Add(new SequenceNote((n.start - first) / (float)StandardPhrases.Sr, (n.end - n.start) / (float)StandardPhrases.Sr, n.pitch, n.velocity));
+            seconds = list.Count > 0 ? (last - first) / (float)StandardPhrases.Sr : 0.1f;
+            return list;
+        }
 
         /// <summary>Applies the current entry again, undoing changes made since it was loaded.</summary>
         public bool Revert() => CurrentIndex >= 0 && Select(CurrentIndex);

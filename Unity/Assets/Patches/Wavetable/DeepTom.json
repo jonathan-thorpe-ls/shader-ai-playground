@@ -1,0 +1,193 @@
+{
+    "name": "Deep Tom",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Osc2Level",
+            "value": 0.3
+        },
+        {
+            "id": "Osc2Position",
+            "value": 0.4
+        },
+        {
+            "id": "Filter1Type",
+            "value": 1
+        },
+        {
+            "id": "Filter1Cutoff",
+            "value": 2500
+        },
+        {
+            "id": "Env4Points",
+            "value": 3
+        },
+        {
+            "id": "Env4Sustain",
+            "value": 0
+        },
+        {
+            "id": "Env4Point2Time",
+            "value": 0.002
+        },
+        {
+            "id": "Env4Point3Time",
+            "value": 0.35
+        },
+        {
+            "id": "Env4Point3Curve",
+            "value": -0.6
+        },
+        {
+            "id": "Env1Points",
+            "value": 3
+        },
+        {
+            "id": "Env1Sustain",
+            "value": 0
+        },
+        {
+            "id": "Env1Point2Time",
+            "value": 0.001
+        },
+        {
+            "id": "Env1Point3Time",
+            "value": 0.12
+        },
+        {
+            "id": "Env1Point3Level",
+            "value": 0
+        },
+        {
+            "id": "Route1Source",
+            "value": 12
+        },
+        {
+            "id": "Route1Destination",
+            "value": 1
+        },
+        {
+            "id": "Route1Amount",
+            "value": 0.0833
+        },
+        {
+            "id": "Route2Source",
+            "value": 13
+        },
+        {
+            "id": "Route2Destination",
+            "value": 22
+        },
+        {
+            "id": "Route2Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route3Source",
+            "value": 15
+        },
+        {
+            "id": "Route3Destination",
+            "value": 1
+        },
+        {
+            "id": "Route3Amount",
+            "value": 0.25
+        },
+        {
+            "id": "Route4Source",
+            "value": 16
+        },
+        {
+            "id": "Route4Destination",
+            "value": 14
+        },
+        {
+            "id": "Route4Amount",
+            "value": 0.6
+        },
+        {
+            "id": "Route5Source",
+            "value": 4
+        },
+        {
+            "id": "Route5Scale",
+            "value": 17
+        },
+        {
+            "id": "Route5Destination",
+            "value": 1
+        },
+        {
+            "id": "Route5Amount",
+            "value": 0.6
+        },
+        {
+            "id": "Route6Source",
+            "value": 4
+        },
+        {
+            "id": "Route6Scale",
+            "value": 18
+        },
+        {
+            "id": "Route6Destination",
+            "value": 16
+        },
+        {
+            "id": "Route6Amount",
+            "value": 0.9
+        },
+        {
+            "id": "Route7Source",
+            "value": 4
+        },
+        {
+            "id": "Route7Destination",
+            "value": 1
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.2
+        },
+        {
+            "id": "Macro3",
+            "value": 0.4
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -10
+        }
+    ],
+    "instrument": "Wavetable",
+    "texts": [
+        {
+            "id": "Osc1Table",
+            "text": "Basics"
+        },
+        {
+            "id": "Osc2Table",
+            "text": "Growl"
+        },
+        {
+            "id": "Macro1Name",
+            "text": "Tune"
+        },
+        {
+            "id": "Macro2Name",
+            "text": "Skin"
+        },
+        {
+            "id": "Macro3Name",
+            "text": "Drop"
+        },
+        {
+            "id": "Macro4Name",
+            "text": "Snare"
+        }
+    ],
+    "tags": [
+        "Percussion",
+        "Flowing"
+    ]
+}

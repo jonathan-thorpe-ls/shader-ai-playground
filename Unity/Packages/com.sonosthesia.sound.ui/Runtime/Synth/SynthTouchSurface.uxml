@@ -1,14 +1,15 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:s="Sonosthesia.Sound.UI">
     <!--
         SPDX-License-Identifier: MIT
-        Origin: written for this project (phase 4 plan §5.5, M10; the resonator, §5.7, M14).
+        Origin: written for this project (phase 4 plan §5.5, M10; the resonator, §5.7, M14; the wavetable instrument, phase 5 plan §5.12, M15).
         The touch surface on a desktop screen (1920 x 1080 reference): the band of the demo scenes
         and a pad filling the rest. SubtractiveSynthPanel binds the band and gives the pad, named
         "pad", to a SynthTouchSurface. SynthTouchSurfaceCompact.uxml is the same at phone size.
-        The band holds the instrument switch (Synth, Resonator) and one group per instrument: the
-        synth's preset walker, voice lamps and meter, bound by SubtractiveSynthPanel; the
-        resonator's walker, parameters button, contact lamps and meter, bound by
-        TouchInstrumentSwitch, which also shows the resonator's parameters in the overlay. The
+        The band holds the instrument switch (Synth, Resonator, Wavetable) and one group per
+        instrument: the synth's preset walker, voice lamps and meter, bound by SubtractiveSynthPanel;
+        the resonator's walker, parameters button, contact lamps and meter, and the wavetable
+        instrument's walker, first four macros, voice lamps and meter (phase 5, M15), bound by TouchInstrumentSwitch,
+        which also shows the resonator's parameters in the overlay. The
         synth's group comes first, so the panel's searches by name find its elements.
     -->
     <ui:Style src="SubtractiveSynthPanel.uss" />
@@ -22,6 +23,7 @@
             <ui:ToggleButtonGroup name="instrumentSwitch" class="synth-touch__switch">
                 <ui:Button name="instrumentSynth" text="Synth" class="synth-band__button synth-touch__choice" />
                 <ui:Button name="instrumentResonator" text="Resonator" class="synth-band__button synth-touch__choice" />
+                <ui:Button name="instrumentWavetable" text="Wavetable" class="synth-band__button synth-touch__choice" />
             </ui:ToggleButtonGroup>
             <ui:VisualElement name="synthGroup" class="synth-touch__group">
                 <ui:VisualElement name="presetBar" class="synth-presets synth-band__presets">
@@ -40,6 +42,21 @@
                 </ui:VisualElement>
                 <ui:Button name="resonatorParameters" text="Parameters" class="synth-band__button synth-touch__wide-button" />
                 <s:VoiceLamps name="contacts" count="4" class="synth-band__voices synth-touch__contacts" />
+                <s:Meter name="meter" class="synth-band__meter" />
+            </ui:VisualElement>
+            <ui:VisualElement name="wavetableGroup" class="synth-touch__group synth-touch--hidden">
+                <ui:VisualElement name="presetBar" class="synth-presets synth-band__presets">
+                    <ui:Button name="presetPrevious" text="&lt;" class="synth-presets__step synth-band__button" />
+                    <ui:Label name="patchName" text="Init" class="synth-panel__patch synth-presets__name synth-band__name" />
+                    <ui:Button name="presetNext" text="&gt;" class="synth-presets__step synth-band__button" />
+                </ui:VisualElement>
+                <ui:VisualElement name="wavetableMacros" class="synth-touch__macros">
+                    <s:Knob name="Macro1" class="wavetable-param synth-touch__macro" />
+                    <s:Knob name="Macro2" class="wavetable-param synth-touch__macro" />
+                    <s:Knob name="Macro3" class="wavetable-param synth-touch__macro" />
+                    <s:Knob name="Macro4" class="wavetable-param synth-touch__macro" />
+                </ui:VisualElement>
+                <s:VoiceLamps name="voices" count="9" class="synth-band__voices synth-touch__wavetable-voices" />
                 <s:Meter name="meter" class="synth-band__meter" />
             </ui:VisualElement>
         </ui:VisualElement>

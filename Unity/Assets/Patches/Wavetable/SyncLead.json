@@ -1,0 +1,181 @@
+{
+    "name": "Sync Lead",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Osc1Position",
+            "value": 0.6
+        },
+        {
+            "id": "Osc1Warp",
+            "value": 2
+        },
+        {
+            "id": "Osc1WarpAmount",
+            "value": 0.4
+        },
+        {
+            "id": "Osc2Level",
+            "value": 0.5
+        },
+        {
+            "id": "Osc2Position",
+            "value": 0.3
+        },
+        {
+            "id": "Osc2Pitch",
+            "value": 7
+        },
+        {
+            "id": "Filter1Type",
+            "value": 1
+        },
+        {
+            "id": "Filter1Cutoff",
+            "value": 12000
+        },
+        {
+            "id": "UnisonVoices",
+            "value": 2
+        },
+        {
+            "id": "UnisonDetuneCents",
+            "value": 10
+        },
+        {
+            "id": "Env4Point2Time",
+            "value": 0.004
+        },
+        {
+            "id": "Env4Point3Time",
+            "value": 0.25
+        },
+        {
+            "id": "Env4Point3Level",
+            "value": 0.8
+        },
+        {
+            "id": "Env4Point4Time",
+            "value": 0.15
+        },
+        {
+            "id": "DelayOn",
+            "value": 1
+        },
+        {
+            "id": "DelayMix",
+            "value": 0
+        },
+        {
+            "id": "DelayTimeSeconds",
+            "value": 0.3
+        },
+        {
+            "id": "Route1Source",
+            "value": 12
+        },
+        {
+            "id": "Route1Destination",
+            "value": 1
+        },
+        {
+            "id": "Route1Amount",
+            "value": 0.0833
+        },
+        {
+            "id": "Route2Source",
+            "value": 13
+        },
+        {
+            "id": "Route2Destination",
+            "value": 10
+        },
+        {
+            "id": "Route2Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route3Source",
+            "value": 15
+        },
+        {
+            "id": "Route3Destination",
+            "value": 10
+        },
+        {
+            "id": "Route3Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Route4Source",
+            "value": 16
+        },
+        {
+            "id": "Route4Destination",
+            "value": 8
+        },
+        {
+            "id": "Route4Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Route5Source",
+            "value": 17
+        },
+        {
+            "id": "Route5Destination",
+            "value": 34
+        },
+        {
+            "id": "Route5Amount",
+            "value": 0.6
+        },
+        {
+            "id": "Route6Source",
+            "value": 18
+        },
+        {
+            "id": "Route6Destination",
+            "value": 22
+        },
+        {
+            "id": "Route6Amount",
+            "value": -0.4
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -14
+        }
+    ],
+    "instrument": "Wavetable",
+    "texts": [
+        {
+            "id": "Osc1Table",
+            "text": "Sync Sweep"
+        },
+        {
+            "id": "Osc2Table",
+            "text": "Pulse Width"
+        },
+        {
+            "id": "Macro1Name",
+            "text": "Sync"
+        },
+        {
+            "id": "Macro2Name",
+            "text": "Pulse"
+        },
+        {
+            "id": "Macro3Name",
+            "text": "Detune"
+        },
+        {
+            "id": "Macro4Name",
+            "text": "Delay"
+        }
+    ],
+    "tags": [
+        "Lead",
+        "Flowing"
+    ]
+}

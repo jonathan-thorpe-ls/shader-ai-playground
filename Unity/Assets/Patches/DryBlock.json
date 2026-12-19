@@ -1,0 +1,55 @@
+{
+    "name": "Dry Block",
+    "formatVersion": 1,
+    "instrument": "Resonator",
+    "entries": [
+        {
+            "id": "Tune",
+            "value": 67
+        },
+        {
+            "id": "Shape",
+            "value": 1
+        },
+        {
+            "id": "Modes",
+            "value": 8
+        },
+        {
+            "id": "DecaySeconds",
+            "value": 0.25
+        },
+        {
+            "id": "Damping",
+            "value": 0.9
+        },
+        {
+            "id": "Brightness",
+            "value": -0.2
+        },
+        {
+            "id": "Roughness",
+            "value": 0.7
+        },
+        {
+            "id": "Hardness",
+            "value": 0.7
+        },
+        {
+            "id": "Width",
+            "value": 0.2
+        },
+        {
+            "id": "ReverbMix",
+            "value": 0.05
+        },
+        {
+            "id": "ReverbDecaySeconds",
+            "value": 1
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -9
+        }
+    ]
+}

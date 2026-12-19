@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 5 plan §5.11, M12): the wavetable instrument's controls. */
+
+.sound-wavetable,
+.sound-breakpoints,
+.sound-steps {
+    background-color: var(--sound-background);
+    border-radius: var(--sound-radius);
+    border-width: 1px;
+    border-color: var(--sound-border);
+}
+
+.sound-wavetable {
+    min-width: 120px;
+    min-height: 90px;
+    --wavetable-line-color: var(--sound-accent);
+    --wavetable-stack-color: var(--sound-text-dim);
+    --wavetable-grid-color: var(--sound-surface-raised);
+    --wavetable-active-color: var(--sound-accent-alternate);
+}
+
+.sound-breakpoints {
+    min-width: 200px;
+    min-height: 130px;
+    --envelope-line-color: var(--sound-accent);
+    --envelope-fill-color: rgba(79, 179, 255, 0.18);
+    --envelope-grid-color: var(--sound-surface-raised);
+    --envelope-handle-color: var(--sound-text);
+    --envelope-active-color: var(--sound-accent-alternate);
+    --envelope-marker-color: #3fd9bf;
+}
+
+.sound-steps {
+    min-width: 96px;
+    min-height: 60px;
+    --steps-bar-color: var(--sound-accent);
+    --steps-grid-color: var(--sound-surface-raised);
+    --steps-playing-color: var(--sound-accent-alternate);
+    --steps-active-color: #8fd4ff;
+}
+
+.sound-wavetable--dragging,
+.sound-breakpoints--dragging,
+.sound-steps--dragging {
+    border-color: var(--sound-accent-alternate);
+}
+
+.sound-wavetable:disabled,
+.sound-breakpoints:disabled,
+.sound-steps:disabled {
+    opacity: 0.35;
+}

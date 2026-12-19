@@ -560,7 +560,8 @@ namespace Sonosthesia.Sound.Tests
 
         // Invariance, allocation, cost.
 
-        static List<SynthEvent> Performance(int frames)
+        /// <summary>Four contacts streaming, strikes and a tune ramp; also the resonator's golden render (phase 5, M0).</summary>
+        public static List<SynthEvent> Performance(int frames)
         {
             var e = new List<SynthEvent>();
             var rng = new System.Random(3);

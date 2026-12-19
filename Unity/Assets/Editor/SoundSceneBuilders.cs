@@ -21,7 +21,7 @@ namespace Sonosthesia.Sound.Builds
     /// and the scene rebuilt, never by editing the scene (phase 3 plan, rule 7).
     /// <c>SampleScene</c> is not built.
     /// </summary>
-    public static class SoundSceneBuilders
+    public static partial class SoundSceneBuilders
     {
         public const string SceneFolder = "Assets/Scenes/Sound/";
         const string ScreenPanelSettings = "Assets/UI/ScreenPanelSettings.asset";
@@ -31,7 +31,8 @@ namespace Sonosthesia.Sound.Builds
         const string CompactUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SubtractiveSynthCompact.uxml";
         const string KeyboardUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthKeyboard.uxml";
         const string GalleryUxml = "Assets/UI/Gallery/ControlGallery.uxml";
-        const string FactoryPatchNames = "Init,LadderBass,SlowPad,PulseLead,NoisePluck,TouchLead";
+        /// <summary>The subtractive synth's factory patches: six of phases 1 and 2, then six more of phase 5 (M14), tagged with a category.</summary>
+        const string FactoryPatchNames = "Init,LadderBass,SlowPad,PulseLead,NoisePluck,TouchLead,SubBass,SoftKeys,WidePad,SweepLead,ResonantSweep,NoiseWash";
         const string BandUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthBand.uxml";
         const string MaterialFolder = SceneFolder + "Materials/";
         /// <summary>The starting patch of the VoiceSwarm scene (phase 4, M8).</summary>
@@ -40,12 +41,24 @@ namespace Sonosthesia.Sound.Builds
         const string TouchSurfaceCompactUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthTouchSurfaceCompact.uxml";
         /// <summary>The starting patch of the TouchSurface scene (phase 4, M10).</summary>
         public const string TouchSurfacePatch = "TouchLead";
-        /// <summary>The resonator's factory patches, one per body (phase 4, M13), and its starting patch in the TouchSurface scene (M14).</summary>
-        const string ResonatorPatchNames = "SteelString,WoodenBar,BronzePlate";
+        /// <summary>The resonator's factory patches, one per body (phase 4, M13) and six more (phase 5, M14), and its starting patch in the TouchSurface scene (M14).</summary>
+        const string ResonatorPatchNames = "SteelString,WoodenBar,BronzePlate,SmallGlass,LongTube,DryBlock,LowGong,BrightChime,DullStone";
         public const string ResonatorTouchPatch = "SteelString";
         /// <summary>The starting patch of the ScrapeTable scene (phase 4, M15): the bar on the table.</summary>
         public const string ScrapeTablePatch = "WoodenBar";
         const string ScrapeTableBandUxml = SceneFolder + "Demos/ScrapeTableBand.uxml";
+        /// <summary>The phone layouts of the two bands (phase 5, M16, plan §5.13): the environment kit's compact band frame.</summary>
+        const string ScrapeTableBandCompactUxml = SceneFolder + "Demos/ScrapeTableBandCompact.uxml";
+        const string VoiceSwarmBandCompactUxml = SceneFolder + "Demos/VoiceSwarmBandCompact.uxml";
+        const string WavetablePanelUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/WavetableSynthPanel.uxml";
+        const string WavetableCompactUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/WavetableSynthCompact.uxml";
+        /// <summary>The wavetable synth's factory patches (phase 5, M11; 24 more in M14), in the preset bar's order, and the starting patch of WavetablePlay (M13).</summary>
+        public const string WavetablePatchNames = "GlassLead,VowelPad,DeepGrowl,SlowDrift,StepSweep,CombWash,BellPluck,MetalHit," +
+            "SubPulse,FoldBass,RingBass,GlassChoir,DriftStrings,NoisePad,SoftPluck,DrawbarPluck,BitPluck,ReedLead,SyncLead,HollowLead," +
+            "VowelSteps,LoopBells,GateStorm,DeepHum,HollowWind,RingDrone,WoodKnock,DeepTom,NoiseSnap,CrushRain,FeedbackChoir,MetalSwarm";
+        public const string WavetablePlayPatch = "GlassLead";
+        /// <summary>The wavetable instrument's starting patch in the TouchSurface scene (phase 5, M15): a lead that is polyphonic (Glass Lead is legato, so two touches would share one voice), quick to start and held.</summary>
+        public const string WavetableTouchPatch = "SyncLead";
 
         static Color DarkBackground => new Color(0.08f, 0.09f, 0.11f, 1f);
 
@@ -60,6 +73,10 @@ namespace Sonosthesia.Sound.Builds
             ("VoiceSwarm", BuildVoiceSwarm),
             ("TouchSurface", BuildTouchSurface),
             ("ScrapeTable", BuildScrapeTable),
+            ("WavetablePlay", BuildWavetablePlay),
+            ("Drift", BuildDrift),
+            ("Orbits", BuildOrbits),
+            ("Storm", BuildStorm),
         };
 
         public static string ScenePath(string name) => SceneFolder + name + ".unity";
@@ -71,9 +88,14 @@ namespace Sonosthesia.Sound.Builds
         public static SceneMenuEntry[] MenuEntries() => new[]
         {
             new SceneMenuEntry("SynthPlay", "Synth", "The subtractive synth with its whole panel, or the phone layout: keys, presets, effects, modulation."),
+            new SceneMenuEntry("WavetablePlay", "Wavetable", "The wavetable instrument with its panel: tables, envelopes, steps, macros and the factory patches."),
             new SceneMenuEntry("TouchSurface", "Touch surface", "A pad where every touch is a voice, or a scraped resonator: drag to scrape, tap to strike."),
             new SceneMenuEntry("VoiceSwarm", "Voice swarm", "Six moving bodies, each holding a voice it shapes as it moves. Watch and listen."),
             new SceneMenuEntry("ScrapeTable", "Scrape table", "Marbles dropped on a wooden bar strike it and roll on it; drag on the bar to scrape it."),
+            // Phase 5 (M20, plan §5.15): the three environments.
+            new SceneMenuEntry("Drift", "Drift", "Lanterns on a slow swell and a wind chime, soothing. Tap the water or a rod; slide the energy."),
+            new SceneMenuEntry("Orbits", "Orbits", "Bodies circling two moving suns, each a voice; collisions ring plates. Drag a sun; slide the energy."),
+            new SceneMenuEntry("Storm", "Storm", "Electrodes arcing, a hum, debris on plates, electrifying. Hold an electrode, let go; slide the energy."),
         };
 
         /// <summary>The template scene: kept in the Build Settings, last and disabled, in no build (D15).</summary>
@@ -111,6 +133,21 @@ namespace Sonosthesia.Sound.Builds
             var menu = panel.AddComponent<SceneMenu>();
             menu.entries = new System.Collections.Generic.List<SceneMenuEntry>(MenuEntries());
             return menu;
+        }
+
+        /// <summary>
+        /// A band's layout chooser (phase 5, M16): its own document at the screen panel's scale on a
+        /// desktop, the compact one at a constant physical size on a phone.
+        /// </summary>
+        static SynthLayoutChooser AddBandChooser(GameObject band, string fullUxml, string compactUxml)
+        {
+            var chooser = band.AddComponent<SynthLayoutChooser>();
+            chooser.layout = SynthLayout.Auto;
+            chooser.fullDocument = Load<VisualTreeAsset>(fullUxml);
+            chooser.fullSettings = Load<PanelSettings>(ScreenPanelSettings);
+            chooser.compactDocument = Load<VisualTreeAsset>(compactUxml);
+            chooser.compactSettings = EnsureCompactPanelSettings();
+            return chooser;
         }
 
         [MenuItem("Sonosthesia/Sound/Scenes/Build All")]
@@ -157,6 +194,54 @@ namespace Sonosthesia.Sound.Builds
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssetIfDirty(settings);
             return settings;
+        }
+
+        /// <summary>
+        /// The wavetable synth with its generated panel (phase 5, M13, plan §5.11): the factory
+        /// table set, the eight factory patches, the on-screen keys, the computer keyboard and
+        /// MIDI; the full panel at 1920 x 1080, or the phone layout, chosen as in SynthPlay.
+        /// </summary>
+        [MenuItem("Sonosthesia/Sound/Scenes/WavetablePlay")]
+        public static void BuildWavetablePlay()
+        {
+            Scene scene = NewScene();
+            Camera(new Vector3(0f, 0f, -10f), Quaternion.identity, DarkBackground, listener: true);
+            WavetableSynthGenerator synth = Wavetable("Wavetable Synth", WavetablePlayPatch, inputs: true);
+
+            var panel = new GameObject("Wavetable Panel");
+            var renderer = panel.AddComponent<PanelRenderer>();
+            renderer.panelSettings = Load<PanelSettings>(ScreenPanelSettings);
+            renderer.visualTreeAsset = Load<VisualTreeAsset>(WavetablePanelUxml);
+            panel.AddComponent<WavetableSynthPanel>().synth = synth;
+            var chooser = panel.AddComponent<SynthLayoutChooser>();
+            chooser.layout = SynthLayout.Auto;
+            chooser.fullDocument = Load<VisualTreeAsset>(WavetablePanelUxml);
+            chooser.fullSettings = Load<PanelSettings>(ScreenPanelSettings);
+            chooser.compactDocument = Load<VisualTreeAsset>(WavetableCompactUxml);
+            chooser.compactSettings = EnsureCompactPanelSettings();
+            AddSceneMenu(panel);
+            Save(scene, "WavetablePlay");
+        }
+
+        /// <summary>The wavetable instrument on an audio source with the factory set and its 32 patches; with the computer keyboard and MIDI when <paramref name="inputs"/>.</summary>
+        static WavetableSynthGenerator Wavetable(string name, string patch, bool inputs)
+        {
+            WavetableSet tables = Sonosthesia.Sound.Editor.FactoryWavetables.CreateAsset();
+            var go = new GameObject(name);
+            go.AddComponent<AudioSource>().playOnAwake = false;
+            var synth = go.AddComponent<WavetableSynthGenerator>();
+            synth.tables = tables;
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/Wavetable/" + patch + ".json").text);
+            if (inputs)
+            {
+                go.AddComponent<KeyboardSynthInput>().synth = synth;
+                go.AddComponent<MidiSynthInput>().synth = synth;
+            }
+            var presets = go.AddComponent<SynthPresets>();
+            presets.factoryPatches.Clear();
+            foreach (string p in WavetablePatchNames.Split(','))
+                presets.factoryPatches.Add(Load<TextAsset>("Assets/Patches/Wavetable/" + p + ".json"));
+            return synth;
         }
 
         [MenuItem("Sonosthesia/Sound/Scenes/SynthWorldSpace")]
@@ -234,7 +319,10 @@ namespace Sonosthesia.Sound.Builds
             resonator.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + ResonatorTouchPatch + ".json").text);
             GameObject panel = Panel("Touch Surface", ScreenPanelSettings, TouchSurfaceUxml, synth, showKeyboard: false, Vector3.zero, Quaternion.identity, Vector3.one, null);
             panel.GetComponent<SubtractiveSynthPanel>().title = "Touch surface";
+            // Phase 5, M15 (plan §5.12): the wavetable instrument too, with no keyboard or MIDI input of its own (the synth has them).
+            WavetableSynthGenerator wavetable = Wavetable("Wavetable Synth", WavetableTouchPatch, inputs: false);
             panel.GetComponent<SubtractiveSynthPanel>().resonator = resonator;
+            panel.GetComponent<SubtractiveSynthPanel>().wavetable = wavetable;
             var chooser = panel.AddComponent<SynthLayoutChooser>();
             chooser.layout = SynthLayout.Auto;
             chooser.fullDocument = Load<VisualTreeAsset>(TouchSurfaceUxml);
@@ -328,8 +416,9 @@ namespace Sonosthesia.Sound.Builds
 
             GameObject band = Panel("Synth Band", ScreenPanelSettings, BandUxml, synth, showKeyboard: false, Vector3.zero, Quaternion.identity, Vector3.one, null);
             band.GetComponent<SubtractiveSynthPanel>().title = "Voice swarm";
-            // The band is a desktop band: on a phone its buttons are too small to tap, so Back opens the list.
-            AddSceneMenu(band).backOpens = true;
+            // Phase 5, M16: a phone band of its own, so Back no longer needs to open the list (phase 4's stopgap).
+            AddBandChooser(band, BandUxml, VoiceSwarmBandCompactUxml);
+            AddSceneMenu(band);
             Save(scene, "VoiceSwarm");
         }
 
@@ -446,7 +535,8 @@ namespace Sonosthesia.Sound.Builds
             var panel = bandObject.AddComponent<ResonatorPanel>();
             panel.resonator = resonator;
             panel.title = "Scrape table";
-            AddSceneMenu(bandObject).backOpens = true;
+            AddBandChooser(bandObject, ScrapeTableBandUxml, ScrapeTableBandCompactUxml);
+            AddSceneMenu(bandObject);
 
             var scrape = resonator.gameObject.AddComponent<ScrapeTable>();
             scrape.resonator = resonator;
@@ -505,9 +595,15 @@ namespace Sonosthesia.Sound.Builds
             material.SetColor("_BaseColor", colour);
             if (emission)
             {
-                material.EnableKeyword("_EMISSION");
+                // URP checks a material each time it is loaded and keeps _EMISSION on only when its
+                // GI flags hold RealtimeDirectEmission (BaseShaderGUI.SetMaterialKeywords). With the
+                // flags at None the keyword went at the next load, and the glow the scenes write
+                // through property blocks never showed (found in phase 5, M17; the Control Channels
+                // builders met the same, ControlChannelsDemoUtility.Lit).
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission
+                                                   | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
                 material.SetColor("_EmissionColor", Color.black);
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                material.EnableKeyword("_EMISSION");
             }
             EditorUtility.SetDirty(material);
             AssetDatabase.SaveAssetIfDirty(material);

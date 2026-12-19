@@ -5,6 +5,7 @@
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Editor",
         "Sonosthesia.Sound.Tests",
         "Sonosthesia.Sound.UI",
         "Sonosthesia.Sound.UI.Synth",

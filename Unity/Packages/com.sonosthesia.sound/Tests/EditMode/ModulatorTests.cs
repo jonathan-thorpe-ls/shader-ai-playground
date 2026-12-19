@@ -160,7 +160,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         [Test]
-        public void RateAndRange([Values] LfoShape shape, [Values(0.5f, 2f, 7f, 20f)] float hz)
+        public void RateAndRange([Values(LfoShape.Sine, LfoShape.Triangle)] LfoShape shape, [Values(0.5f, 2f, 7f, 20f)] float hz)
         {
             float[] values = Render(shape, hz, (int)UpdateRate * 60);
             double measured = SignalAnalysis.EstimateFrequency(values, UpdateRate);

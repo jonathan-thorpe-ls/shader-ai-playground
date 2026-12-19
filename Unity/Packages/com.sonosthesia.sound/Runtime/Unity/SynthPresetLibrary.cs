@@ -17,13 +17,16 @@ namespace Sonosthesia.Sound.Unity
         public readonly string factoryJson;
         /// <summary>The file of a user patch; null for a factory patch.</summary>
         public readonly string path;
+        /// <summary>The patch's category tag (phase 5, M11); "" when it has none.</summary>
+        public readonly string category;
 
-        public PresetEntry(string name, bool isFactory, string factoryJson, string path)
+        public PresetEntry(string name, bool isFactory, string factoryJson, string path, string category = "")
         {
             this.name = name;
             this.isFactory = isFactory;
             this.factoryJson = factoryJson;
             this.path = path;
+            this.category = category ?? "";
         }
     }
 
@@ -39,8 +42,15 @@ namespace Sonosthesia.Sound.Unity
         public const string Extension = ".json";
         public const int MaxNameLength = 64;
 
-        readonly List<(string name, string json)> _factory = new List<(string, string)>();
+        readonly List<(string name, string json, string category)> _factory = new List<(string, string, string)>();
         readonly List<PresetEntry> _entries = new List<PresetEntry>();
+        readonly List<string> _categories = new List<string>();
+
+        /// <summary>
+        /// The categories of the listed patches (phase 5, M11), in <see cref="SynthPatch.Categories"/>
+        /// order; empty when no patch has one, and then a preset bar shows no chooser.
+        /// </summary>
+        public IReadOnlyList<string> Categories => _categories;
 
         public string UserFolder { get; }
         public IReadOnlyList<PresetEntry> Entries => _entries;
@@ -61,7 +71,7 @@ namespace Sonosthesia.Sound.Unity
                     if (string.IsNullOrEmpty(json)) continue;
                     SynthPatch patch = SynthPatch.FromJson(json);
                     if (patch == null || string.IsNullOrEmpty(patch.name) || IndexOfFactory(patch.name) >= 0 || !Fits(patch)) continue;
-                    _factory.Add((patch.name, json));
+                    _factory.Add((patch.name, json, patch.Category));
                 }
             Refresh();
         }
@@ -77,20 +87,55 @@ namespace Sonosthesia.Sound.Unity
 
         public bool IsFactoryName(string name) => IndexOfFactory(name) >= 0;
 
-        /// <summary>Lists the factory patches, then the user folder's patch files by name.</summary>
+        /// <summary>Lists the factory patches, then the user folder's patch files by name (each read once for its category).</summary>
         public void Refresh()
         {
             _entries.Clear();
-            foreach (var (name, json) in _factory) _entries.Add(new PresetEntry(name, true, json, null));
-            if (!Directory.Exists(UserFolder)) return;
-            var user = new List<string>(Directory.GetFiles(UserFolder, "*" + Extension));
-            user.Sort(StringComparer.OrdinalIgnoreCase);
-            foreach (string path in user)
+            foreach (var (name, json, category) in _factory) _entries.Add(new PresetEntry(name, true, json, null, category));
+            if (Directory.Exists(UserFolder))
             {
-                string name = Path.GetFileNameWithoutExtension(path);
-                if (IsFactoryName(name)) continue;
-                _entries.Add(new PresetEntry(name, false, null, path));
+                var user = new List<string>(Directory.GetFiles(UserFolder, "*" + Extension));
+                user.Sort(StringComparer.OrdinalIgnoreCase);
+                foreach (string path in user)
+                {
+                    string name = Path.GetFileNameWithoutExtension(path);
+                    if (IsFactoryName(name)) continue;
+                    _entries.Add(new PresetEntry(name, false, null, path, ReadCategory(path)));
+                }
             }
+            _categories.Clear();
+            foreach (string c in SynthPatch.Categories)
+                foreach (PresetEntry e in _entries)
+                    if (e.category == c)
+                    {
+                        _categories.Add(c);
+                        break;
+                    }
+        }
+
+        static string ReadCategory(string path)
+        {
+            try { return SynthPatch.FromJson(File.ReadAllText(path, Encoding.UTF8))?.Category ?? ""; }
+            catch (IOException) { return ""; }
+            catch (UnauthorizedAccessException) { return ""; }
+            catch (ArgumentException) { return ""; }
+        }
+
+        /// <summary>
+        /// The entry after (<paramref name="step"/> 1) or before (-1) an index among those of
+        /// <paramref name="category"/> (null or empty: every entry), wrapping; -1 when there is none.
+        /// </summary>
+        public int Step(int index, int step, string category)
+        {
+            if (string.IsNullOrEmpty(category)) return Step(index, step);
+            int n = _entries.Count;
+            int i = index;
+            for (int k = 0; k < n; k++)
+            {
+                i = Step(i, step);
+                if (i >= 0 && _entries[i].category == category) return i;
+            }
+            return -1;
         }
 
         /// <summary>Index of the entry with this name (case ignored); -1 when there is none.</summary>

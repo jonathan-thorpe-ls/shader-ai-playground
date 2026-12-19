@@ -21,3 +21,17 @@
     padding: 0 16px;
     margin: 0 16px 0 0;
 }
+
+/* Phase 5, M16: on a phone (ScrapeTableBandCompact.uxml, in EnvironmentBand.uss's frame). */
+.env-band.env-band--compact .scrape-band__contacts {
+    width: 48px;
+    min-width: 0;
+}
+
+.sound-ui.env-band.env-band--compact .synth-band__button.scrape-band__action {
+    width: auto;
+    min-width: 34px;
+    padding: 0 8px;
+    margin: 0 4px 0 0;
+    font-size: 13px;
+}

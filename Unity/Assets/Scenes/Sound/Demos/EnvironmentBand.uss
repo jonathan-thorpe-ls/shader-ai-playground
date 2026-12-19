@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 5 plan §5.13, M16).
+ * The band of the environments, and the frame the bands of VoiceSwarm and ScrapeTable share on a
+ * phone: SynthBand.uss's row along the top, over a stage that covers the screen and takes the
+ * pointers. On a phone (env-band--compact, under CompactPanelSettings) one unit is 1/96 inch, so
+ * 34 units are 9 mm: the band's height and its smallest target, as on the touch surface. The root
+ * carries both classes, so the phone's overrides use the compound selector .env-band.env-band--compact.
+ */
+
+.env-band__stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.env-band__moods {
+    width: 300px;
+}
+
+.env-band__caption {
+    font-size: 16px;
+    margin: 0 8px 0 0;
+    color: var(--sound-text-dim);
+}
+
+.env-band__energy {
+    width: 240px;
+    height: 40px;
+    margin: 0 24px 0 0;
+    flex-shrink: 0;
+    justify-content: center;
+}
+
+.env-band__lamps {
+    width: 120px;
+}
+
+/* ---- On a phone ---- */
+
+.env-band.env-band--compact > .synth-band__bar {
+    height: 34px;
+    padding: 0 4px;
+}
+
+.env-band.env-band--compact .synth-band__title {
+    font-size: 13px;
+    min-width: 0;
+    margin-right: 8px;
+}
+
+/* With a Scenes button in the band there is no room for the title (the list names the scenes). */
+.env-band.env-band--compact .scene-menu__host > .synth-band__title {
+    display: none;
+}
+
+.env-band.env-band--compact .synth-band__presets {
+    width: 170px;
+    margin: 0 8px 0 0;
+}
+
+.sound-ui.env-band.env-band--compact .synth-band__button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    font-size: 14px;
+    /* The theme's padding leaves 8 units for a 34-unit button's glyph, less than "<" takes. */
+    padding-left: 0;
+    padding-right: 0;
+}
+
+/* The Scenes button keeps its word: as wide as its text, 9 mm high as the others. */
+.sound-ui.env-band.env-band--compact .synth-band__button.scene-menu__open {
+    width: auto;
+    padding: 0 8px;
+}
+
+.env-band.env-band--compact .synth-band__name {
+    font-size: 13px;
+    margin: 0 4px;
+}
+
+.env-band.env-band--compact .env-band__caption {
+    display: none;
+}
+
+.env-band.env-band--compact .env-band__energy {
+    width: 140px;
+    height: 34px;
+    margin: 0 8px 0 0;
+}
+
+/* The lamps' own min-width (120) would hold them wider than this and squeeze the name. */
+.env-band.env-band--compact .synth-band__voices {
+    width: 64px;
+    min-width: 0;
+    height: 12px;
+    margin-right: 6px;
+    flex-shrink: 0;
+}
+
+.env-band.env-band--compact .synth-band__meter {
+    width: 14px;
+    height: 30px;
+    flex-shrink: 0;
+}

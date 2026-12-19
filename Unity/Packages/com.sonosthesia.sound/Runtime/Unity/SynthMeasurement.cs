@@ -151,6 +151,14 @@ namespace Sonosthesia.Sound.Unity
         public const string LatencyArgument = "-soundLatency";
         /// <summary>Optional: the label (M6, M9).</summary>
         public const string LabelArgument = "-soundLabel";
+        /// <summary>
+        /// Optional (phase 5, M20): the scene to measure in. A scene other than
+        /// <see cref="MeasuredScene"/> is measured by the demos' scene measurement, which loads it
+        /// and measures every generator together; this measurement then does not run.
+        /// </summary>
+        public const string SceneArgument = "-soundScene";
+        /// <summary>The scene this measurement is made in: the first scene of the players.</summary>
+        public const string MeasuredScene = "SynthPlay";
         public const float MinSeconds = 30f;
 
         public SubtractiveSynthGenerator synth;
@@ -659,6 +667,8 @@ namespace Sonosthesia.Sound.Unity
             string[] args = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(args, CommandLineArgument);
             if (at < 0) return;
+            string scene = ArgumentAfter(args, SceneArgument);
+            if (!string.IsNullOrEmpty(scene) && scene != MeasuredScene) return;
             float requested = 300f;
             if (at + 1 < args.Length && float.TryParse(args[at + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) requested = s;
             var target = FindAnyObjectByType<SubtractiveSynthGenerator>();

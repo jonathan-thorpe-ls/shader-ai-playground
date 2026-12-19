@@ -3,17 +3,18 @@
 The architecture of the sound synthesis engine in the repository's Unity
 project, `Unity/` (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 4 (finished 2026-12-16).
+phase 5 (finished 2026-12-18).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md). No phase is in progress. Phase 5
-(a wavetable instrument and environments) is planned and not started:
-its [plan](Phase5-WavetableInstrumentAndEnvironments.md) was written on
-2026-12-17, and nothing of it is described below except the owner's
-decisions in [§13.8](#138-taken-by-the-owner-on-2026-12-17-for-phase-5). What
+planned, the [Backlog](Backlog.md). No phase is in progress. What
+phase 5 (a wavetable instrument and environments, 2026-12-18) built is
+marked "phase 5" with its milestone; its
+[plan and log](Done/Phase5-WavetableInstrumentAndEnvironments.md) has
+its summary at the top of §9, and the owner's decisions for it are in
+[§13.8](#138-taken-by-the-owner-on-2026-12-17-for-phase-5). What
 phase 4 built is marked "phase 4" with its milestone.
-The plans and logs of phases 1 to 4 are in [Done](Done/).
+The plans and logs of phases 1 to 5 are in [Done](Done/).
 
 Sections 4 to 9 began as research written on 2026-12-11, before any code
 existed. They are kept because the decisions rest on them, and each now
@@ -92,8 +93,19 @@ Principles, each with the place that enforces or explains it:
 
 ## 2. What is built
 
-One instrument, a subtractive synthesizer of eight voices, with three
-ways to play it and a panel to shape it. Code paths are under `Unity/`,
+Three instruments on one engine and one host base. A subtractive
+synthesizer of eight voices (phases 1 to 3), with four ways to play it
+and a panel to shape it; a scraped modal resonator with no notes
+(phase 4, [§2.13](#213-the-scraped-resonator)); and a wavetable
+instrument of eight voices in the manner of a modern wavetable
+synthesizer (phase 5, [§2.14](#214-the-wavetable-instrument-phase-5)),
+whose panel is generated from its parameter metadata. Every input plays
+either note instrument. Around them: per-voice control and the state
+published back to the scene (phase 4), and an environment kit of
+positioned emitters, moods and an energy control on which three
+environments are played by physics (phase 5,
+[§2.15](#215-the-environment-kit-phase-5) and
+[§2.16](#216-the-environments-phase-5)). Code paths are under `Unity/`,
 the repository's Unity project ([§4.8](#48-the-unity-project)).
 
 ### 2.1 Packages and assemblies
@@ -104,6 +116,7 @@ flowchart TB
         DSP[Sonosthesia.Sound.Dsp]
         ENG[Sonosthesia.Sound.Engine]
         UNI[Sonosthesia.Sound.Unity]
+        EDT[Sonosthesia.Sound.Editor]
     end
     subgraph midi[com.sonosthesia.sound.midi]
         MID[Sonosthesia.Sound.Midi]
@@ -121,6 +134,8 @@ flowchart TB
     ENG --> DSP
     UNI --> ENG
     UNI --> AUD
+    EDT --> UNI
+    EDT --> ENG
     MID --> UNI
     MID --> RT
     UIS --> UI
@@ -134,15 +149,16 @@ flowchart TB
 
 | Assembly | Folder | Holds |
 | --- | --- | --- |
-| `Sonosthesia.Sound.Dsp` | `Packages/com.sonosthesia.sound/Runtime/Dsp` | Unmanaged primitives: `Phasor`, `SineOscillator`, `PolyBlepOscillator`, `StateVariableFilter`, `LadderFilter`, `OnePoleLowPass`, `WhiteNoise`, `AdsrEnvelope`, `Lfo`, `LinearSmoother`; for the effects `DelayLine`, `StereoChorus`, `StereoDelay`, `FdnReverb`; `PeakLimiter` (phase 3, M10); the four-lane forms `PolyBlepOscillator4`, `LadderFilter4`, `StateVariableFilter4` (phase 3, M14); `BandEnergyMeter` (phase 4, M7: eight band-pass SVFs, 62.5 Hz to 8 kHz an octave apart, Q 1.41 scaled to unity gain at the centre, a mean square per band between two `Take` calls; a band centred above 0.45 of the sample rate is not computed); `ModalBank` and `ScrapeExciter` (phase 4, M11: the resonator's modes and a contact's excitation, [§8.7](#87-exotic-processors-to-be-planned)); since M12 the bank's weights can ramp across a control block. References nothing |
-| `Sonosthesia.Sound.Engine` | `.../Runtime/Engine` | `SynthEvent`, `EventQueue`, the parameter table (`SubtractiveParam`, `ParamSpec`, `ParamInfo`, the modulation enums `ModSource`, `ModDestination`, `NoteExpression`), `ModulationText` (managed labels and amount text for a UI), `SubtractiveVoice`, `SubtractiveSynth`, `OfflineRenderer`; the Burst entry points of the primitives that are measured alone (`BandEnergyMeterBurst`, and `ResonatorPrimitivesBurst` since phase 4, M11); the scraped resonator (phase 4, M12, [§2.13](#213-the-scraped-resonator): `ScrapedResonator`, `ScrapedResonatorBurst`, `ResonatorParam`, `ContactParam`, `ResonatorParameters`, `ResonatorEvents`, `ContactState`) |
-| `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host. Since phase 4 (M13) an instrument's generator derives from `SynthGeneratorBase` (the audio source, the direct path's link and clock, the schedule and stream frames, captures, the report and the monitor's reads) and keeps its control and real-time structs on the shared halves of `SynthHostCore.cs` (`SynthControlCore`, `SynthRealtimeCore`: allocation, arrival and stamps, the ring drain, the safety stage, the monitor's common part); the two generators are `SubtractiveSynthGenerator` and `ResonatorGenerator` (with `ResonatorState`, [§2.13](#213-the-scraped-resonator)); `SynthReport`, `SynthMonitor`, `SynthState` (phase 4, M5), `SynthCapture`; `SynthPatch`; `SynthPresetLibrary` and the `SynthPresets` component; `KeyboardSynthInput`, `SequenceSynthInput`; the direct path: `SynthDirectLink` (clock, rings, voice-id counter), `SynthThreadInput`, `SynthArrival` (phase 3, M7); for measuring, `FrameRecorder` and `SynthMeasurement` (phase 3) |
+| `Sonosthesia.Sound.Dsp` | `Packages/com.sonosthesia.sound/Runtime/Dsp` | Unmanaged primitives: `Phasor`, `SineOscillator`, `PolyBlepOscillator`, `StateVariableFilter`, `LadderFilter`, `OnePoleLowPass`, `WhiteNoise`, `AdsrEnvelope`, `Lfo`, `LinearSmoother`; for the effects `DelayLine`, `StereoChorus`, `StereoDelay`, `FdnReverb`; `PeakLimiter` (phase 3, M10); the four-lane forms `PolyBlepOscillator4`, `LadderFilter4`, `StateVariableFilter4` (phase 3, M14); `BandEnergyMeter` (phase 4, M7: eight band-pass SVFs, 62.5 Hz to 8 kHz an octave apart, Q 1.41 scaled to unity gain at the centre, a mean square per band between two `Take` calls; a band centred above 0.45 of the sample rate is not computed); `ModalBank` and `ScrapeExciter` (phase 4, M11: the resonator's modes and a contact's excitation, [§8.7](#87-exotic-processors-to-be-planned)); since M12 the bank's weights can ramp across a control block. Since phase 5: `WavetableDescriptor` (M2: where a table's levels are in native memory), `WavetableOscillator` and `WarpMode` (M3), `WavetableKernel` (M3: the 12-tap sinc that reads a table's low levels; [§2.14](#214-the-wavetable-instrument-phase-5)). References nothing |
+| `Sonosthesia.Sound.Engine` | `.../Runtime/Engine` | `SynthEvent`, `EventQueue`, the parameter table (`SubtractiveParam`, `ParamSpec`, `ParamInfo`, the modulation enums `ModSource`, `ModDestination`, `NoteExpression`), `ModulationText` (managed labels and amount text for a UI), `SubtractiveVoice`, `SubtractiveSynth`, `OfflineRenderer`; the Burst entry points of the primitives that are measured alone (`BandEnergyMeterBurst`, and `ResonatorPrimitivesBurst` since phase 4, M11); the scraped resonator (phase 4, M12, [§2.13](#213-the-scraped-resonator): `ScrapedResonator`, `ScrapedResonatorBurst`, `ResonatorParam`, `ContactParam`, `ResonatorParameters`, `ResonatorEvents`, `ContactState`); since phase 5 the wavetables' builder (M2: `WavetableBuilder`, `WavetableData`, `WavetableGenerators` and `WavetableRecipe`, managed, beside `ModulationText`) and `WavetablePrimitivesBurst` (M3) |
+| `Sonosthesia.Sound.Unity` | `.../Runtime/Unity` | The host. Since phase 4 (M13) an instrument's generator derives from `SynthGeneratorBase` (the audio source, the direct path's link and clock, the schedule and stream frames, captures, the report and the monitor's reads) and keeps its control and real-time structs on the shared halves of `SynthHostCore.cs` (`SynthControlCore`, `SynthRealtimeCore`: allocation, arrival and stamps, the ring drain, the safety stage, the monitor's common part); since phase 5 (M10) the note instruments derive from `NoteSynthGeneratorBase` (notes, expressions, per-voice parameters, held notes across a reset, the performance controls); the three generators are `SubtractiveSynthGenerator`, `WavetableSynthGenerator` (with `WavetableBank`, phase 5, M10, [§2.14](#214-the-wavetable-instrument-phase-5)) and `ResonatorGenerator` (with `ResonatorState`, [§2.13](#213-the-scraped-resonator)); `SynthReport`, `SynthMonitor`, `SynthState` (phase 4, M5), `SynthCapture`; `SynthPatch`; `SynthPresetLibrary` and the `SynthPresets` component; `KeyboardSynthInput`, `SequenceSynthInput`; the direct path: `SynthDirectLink` (clock, rings, voice-id counter), `SynthThreadInput`, `SynthArrival` (phase 3, M7); for measuring, `FrameRecorder` and `SynthMeasurement` (phase 3); since phase 5 (M2) the tables' assets and their store: `WavetableAsset`, `WavetableSet`, `WavetableStore` |
+| `Sonosthesia.Sound.Editor` | `Packages/com.sonosthesia.sound/Editor` | Phase 5 (M2): `WavetableImporter`, the scripted importer of `.wavetable` recipes, and `WavReader` (16, 24 and 32-bit PCM and 32-bit float WAV, mono or the first channel). Editor only |
 | `Sonosthesia.Sound.Midi` | `Packages/com.sonosthesia.sound.midi/Runtime` | `MidiParser`, `MidiSynthMapper`, `MidiSynthInput`; `IMidiPortSource` and `RtMidiPortSource`, the port list and the ports (a fake stands in for RtMidi in tests). In its own package so that the core depends on nothing outside Unity |
-| `Sonosthesia.Sound.UI` | `Packages/com.sonosthesia.sound.ui/Runtime/Controls` | UI Toolkit controls, each an element and a model: `Knob`, `PianoKeyboard`, `Wheel`, `EnvelopeGraph`, `Meter`, `TouchPad` (phase 4, M9, [§2.7](#27-the-panel)); `Scope`, `VoiceLamps`; the theme. References nothing |
+| `Sonosthesia.Sound.UI` | `Packages/com.sonosthesia.sound.ui/Runtime/Controls` | UI Toolkit controls, each an element and a model: `Knob`, `PianoKeyboard`, `Wheel`, `EnvelopeGraph`, `Meter`, `TouchPad` (phase 4, M9, [§2.7](#27-the-panel)), `WavetableView`, `BreakpointEditor`, `StepEditor` (phase 5, M12); `Scope`, `VoiceLamps`; the theme. References nothing |
 | `Sonosthesia.Sound.UI.Synth` | `.../Runtime/Synth` | `ParamControlBinder` (phase 4, M13: binds knobs, choices, toggles, drop-downs and sliders to parameters by index, for both panels), `SubtractiveSynthBinding`, `SubtractiveSynthPanel`, the resonator's `ResonatorBinding`, `ResonatorPanel` and `ResonatorPanel.uxml` (M13), `SynthKeyboardInput`, `SynthPresetBar`, the panel's UXML and USS; the phone layout: `SynthCompactLayout`, `SynthLayoutChooser`, the compact UXML and USS; `SynthBand.uxml` and `.uss`, the band of the phase 4 demo scenes (M8: the scene's name from the panel's `title`, the preset walker, the voice lamps, the meter; pointers pass through below it); the touch surface (M10): `SynthTouchSurface`, `SynthTouchMapping`, `SynthTouchSurface.uxml`, its compact form and `.uss` ([§2.8](#28-inputs)); on the resonator (M14): `ResonatorTouchSurface`, `ResonatorTouchMapping` and `TouchInstrumentSwitch`, the documents gaining the switch, the resonator's band group and its parameter overlay; the scene menu (M16): `SceneMenu`, `SceneMenuEntry` and `SceneMenu.uss`, the Scenes button and the list of scenes ([§2.12](#212-the-android-build)) |
 | `Sonosthesia.Sound.UI.Editor` | `.../Editor` | `SubtractiveSynthGeneratorEditor`: the same panel as an Inspector |
 | `Sonosthesia.Sound.Probe` | `Assets/Probe` | Phase 1 measurement code: `ProbeGenerator` and the comparison kernels. Not part of the engine |
-| `Sonosthesia.Sound.Demos` | `Assets/Scenes/Sound/Demos` | The scripts only the demo scenes use (phase 4, D14): `VoiceSwarmTrajectory` (M4), `SwarmMapping` and `VoiceSwarm` (M8), `ScrapeTable`, `ScrapeMarble` and `ScrapeTableMapping` (M15), with the scrape table's band (`ScrapeTableBand.uxml`, `.uss`). References the core, Unity.Mathematics and, since M15, `Sonosthesia.Sound.UI.Synth` (the scrape table binds its band's `stage` and buttons, a `ResonatorPanel`'s document); the swarm's band is a `SubtractiveSynthPanel` the builder adds. Not part of any package; its tests are `Sonosthesia.Sound.Demos.Tests` (`Demos/Tests`), whose `SceneTests` play the phase 4 scenes, since the package's `SceneTests` cannot reference an assembly of `Assets/` |
+| `Sonosthesia.Sound.Demos` | `Assets/Scenes/Sound/Demos` | The scripts only the demo scenes use (phase 4, D14): `VoiceSwarmTrajectory` (M4), `SwarmMapping` and `VoiceSwarm` (M8), `ScrapeTable`, `ScrapeMarble` and `ScrapeTableMapping` (M15), with the scrape table's band (`ScrapeTableBand.uxml`, `.uss`). Since phase 5 (M16) the environment kit ([§2.15](#215-the-environment-kit-phase-5)): `SoundEmitter`, `ListenerRig`, `EnvironmentMood`, `EnvironmentDirector`, `EnvironmentBand` (with `IEnvironmentTouch`), `ResonatorStrikeBound`, the band's documents and the phone bands of `VoiceSwarm` and `ScrapeTable`; the environments ([§2.16](#216-the-environments-phase-5)): `Drift`, `DriftLantern`, `ChimeRod`, `DriftMapping` and `StepStrikes` (M17: strikes timed from their physics step, shared by the three), `Orbits`, `OrbitBody`, `OrbitImpact` and `OrbitsMapping` (M18), `Storm`, `StormElectrode`, `StormArc`, `StormPlate`, `StormBall` and `StormMapping` (M19); and `SceneSoundMeasurement` (M20: a scene's generators measured together in the player, [§2.12](#212-the-android-build)). References the core, Unity.Mathematics and, since phase 4's M15, `Sonosthesia.Sound.UI.Synth` (the scrape table binds its band's `stage` and buttons, a `ResonatorPanel`'s document); since M16 also `Sonosthesia.Sound.UI` (the band's slider, lamps and meter) and the Input System (the rig's keys); the swarm's band is a `SubtractiveSynthPanel` the builder adds. Not part of any package; its tests are `Sonosthesia.Sound.Demos.Tests` (`Demos/Tests`), whose `SceneTests` play the phase 4 scenes, since the package's `SceneTests` cannot reference an assembly of `Assets/` |
 
 Tests are Editor-only assemblies: `Sonosthesia.Sound.Tests` (primitives
 and engine), `.PlayTests` (live audio; they enter Play Mode themselves),
@@ -208,6 +224,25 @@ classDiagram
         +ReadScope(), ReadPeaks()
         +ReadVoiceEvents(), RequestBands(), ReadBands()
         event StoredParameterChanged
+    }
+    class NoteSynthGeneratorBase {
+        <<abstract, phase 5 M10>>
+        +NoteOn(At), NoteOff(At), AllNotesOff
+        +SetNoteExpression(At)
+        +SetVoiceParameter(At), StreamVoiceParameter (destination index)
+        +SetPerformance(control, value), GetPerformance
+        +VoiceDestination(ModDestination) int
+        +ReadVoices(), HeldNoteCount, RestartedNotes
+        held notes across a reset, SynthStreams
+        event NoteStarted, NoteEnded, AllNotesEnded, PerformanceChanged
+    }
+    class WavetableSynthGenerator {
+        <<MonoBehaviour, phase 5 M10>>
+        WavetableSet tables
+        SynthPatch initialPatch
+        +SetParameter(At), StreamParameter
+        +SetVoiceParameter(id, WavetableDestination, value)
+        current bank, retired banks
     }
     class ResonatorGenerator {
         <<MonoBehaviour>>
@@ -285,7 +320,7 @@ classDiagram
         3 on/off gates, 20 ms
     }
     class EventQueue {
-        256 slots, sorted by time
+        1024 slots, sorted by time
         +Push(event) bool
         +TryPopDue(frame)
     }
@@ -316,9 +351,27 @@ classDiagram
     }
     class OfflineRenderer {
         +Render(events, frames) float[]
+        +RenderWavetable(events, frames, bank)
+    }
+    class WavetableSynth {
+        <<unmanaged, native memory, phase 5>>
+        371 WavetableParam
+        bank: 16 WavetableDescriptor
+        +SetBank(descriptors)
+        +Enqueue(SynthEvent)
+        +Render(left, right, frames)
+    }
+    class WavetableVoice {
+        one note
+        1 to 4 WavetablePart: 3 WavetableOscillator,
+        NoiseColour, 2 filters (SVF, ladder, drive, comb), pan gains
+        BreakpointEnvelope (envelope 4), glide
     }
 
-    SynthGeneratorBase <|-- SubtractiveSynthGenerator
+    SynthGeneratorBase <|-- NoteSynthGeneratorBase
+    NoteSynthGeneratorBase <|-- SubtractiveSynthGenerator
+    NoteSynthGeneratorBase <|-- WavetableSynthGenerator
+    WavetableSynthGenerator ..> WavetableSynth : hosts, as the synth
     SynthGeneratorBase <|-- ResonatorGenerator
     SubtractiveSynthControl *-- SynthControlCore
     SubtractiveSynthRealtime *-- SynthRealtimeCore
@@ -331,19 +384,24 @@ classDiagram
     SubtractiveSynthRealtime --> SubtractiveSynth : renders through a pointer
     SubtractiveSynthRealtime --> SynthMonitor : writes
     SubtractiveSynthGenerator --> SynthMonitor : reads
-    SynthState --> SubtractiveSynthGenerator : reads once a frame
+    SynthState --> NoteSynthGeneratorBase : reads once a frame
     SubtractiveSynth *-- VoiceEventSink : 512 VoiceEvent
-    SubtractiveSynthGenerator *-- SynthStreams
+    NoteSynthGeneratorBase *-- SynthStreams
     SubtractiveSynth *-- "9 (SlotCount)" SubtractiveVoice
     SubtractiveSynth *-- EventQueue
     SubtractiveSynth *-- "72" LinearSmoother
     SubtractiveSynth *-- Lfo
     SubtractiveSynth *-- Effects
     OfflineRenderer ..> SubtractiveSynth : drives the same code
+    WavetableSynth *-- "9 (SlotCount)" WavetableVoice
+    WavetableSynth *-- EventQueue
+    WavetableSynth *-- VoiceEventSink
+    OfflineRenderer ..> WavetableSynth : drives the same code
 ```
 
 - `SubtractiveSynthGenerator` is the only type a scene or a script
-  talks to for the synth (`ResonatorGenerator` for the resonator). It
+  talks to for the synth (`WavetableSynthGenerator` for the wavetable
+  instrument, `ResonatorGenerator` for the resonator). It
   requires an `AudioSource`, assigns itself as the source's
   generator and starts it.
 - **The shared host (phase 4, M13).** Everything that is not about
@@ -372,6 +430,43 @@ classDiagram
   a windowed run ([Backlog](Backlog.md) §7). `SynthMonitor` has a part every instrument writes
   (scope, peaks, events, bands, the block's end) and one section per
   instrument (the synth's slots; the resonator's contacts and modes).
+- **The note base (phase 5, M10).** Before the wavetable instrument's
+  host was written, everything about notes that is not about one
+  instrument's parameters moved from `SubtractiveSynthGenerator` into
+  `NoteSynthGeneratorBase`, between it and `SynthGeneratorBase`: notes
+  and their identifiers, expressions, per-voice parameters and their
+  streams by destination index (`SynthStreams` takes the destination
+  and parameter counts), the held notes and their resend after a reset,
+  `ReadVoices` and the note events. An instrument says how many
+  destinations and parameters it has, maps the subtractive synth's
+  `ModDestination` to its own (`VoiceDestination`, 0 when it has none),
+  and maps four **performance controls** (`PerformanceControl`: bend,
+  mod wheel, gain, brightness) to its parameters (`MapPerformance`):
+  the inputs speak only that vocabulary. The subtractive generator
+  keeps its typed API as overloads. After the extraction, with no test
+  changed, every sound test passed but two that have failed before
+  without it ([Backlog](Backlog.md) §7: a cost test on a locked
+  machine, and the thread ring's churn test).
+- **The wavetable instrument's host (phase 5, M10).**
+  `WavetableSynthGenerator`, `WavetableSynthControl` and
+  `WavetableSynthRealtime` follow the subtractive synth's on the shared
+  cores; the monitor's slot section is the same shape. Its tables are a
+  `WavetableSet`: `Osc1Table` to `Osc3Table` are indices into it, and
+  slot i of an instance's **bank** (`WavetableBank`, sixteen
+  descriptors in native memory, reference counted) holds table i. A
+  table is acquired from `WavetableStore` and written into the bank on
+  the main thread when it is first chosen, before the event that
+  chooses it is sent; the engine reads the bank through a pointer, and
+  a slot is never rewritten while the bank lives, so nothing it reads
+  changes under it. A new instance (an audio reset) gets a new bank;
+  the old one is retired, and its tables are released once its
+  instance has let go (the bank's count falls to the generator's own).
+  A bank still held when the component goes is handed to the store,
+  which releases it the same way (`WavetableStore.ReleaseWhenFree`,
+  settled on every use of the store, every frame of a wavetable
+  generator and every Editor update). The limiter is always on; for
+  the safety stage's test its gain can be poisoned
+  (`PoisonNextInstance`).
 - Unity calls `CreateInstance`; the generator fills a control struct
   with the seed and the 72 initial values of `initialPatch` and
   allocates the processor.
@@ -520,6 +615,24 @@ and the pipe:
   component holds one for its life, each instance one, a thread producer
   one. Each instance has a generation; an event stamped for an instance
   that has ended is dropped and counted, never applied to the next one.
+
+**The send point** (phase 5, M1). There is no point of the player loop
+after which a frame's events wait for the next frame: each event is
+stamped when it is sent (on the direct path, the shared clock's frame
+for that moment plus the latency; on the pipe, the estimate plus the
+latency) and is written at once, to the ring or to the pipe. A probe
+sent a note every tenth frame from `FixedUpdate`, `Update`, a
+coroutine, `LateUpdate` and a UI callback (`Canvas.willRenderCanvases`),
+one generator for each, twenty seconds, in the windowed Editor with
+the machine unlocked. Every point gave the same margin before the
+event's frame: on the direct path a median of 486 to 493 frames
+(smallest 128 to 150), on the pipe 1056 (smallest 544), with no late
+event. The rule of phase 4 still holds, for a reason other than a send
+point: a **stream** shares the time worked out at its frame's first
+use (`StreamFrame`, above), so a stream sent later than that, as
+phase 4's coroutine sent a contact's end, has less margin, and after a
+stall it can be late. Send streams early in the frame, from `Update`;
+events sent alone may be sent from anywhere.
 
 ### 2.4 From the audio thread back
 
@@ -731,7 +844,8 @@ off, for tests. Eight ladder notes at unison 4 render twice as fast
 (15.0 to 29.5 times real time), eight SVF notes at unison 4 1.4 times;
 [§10.3](#103-the-synthesizer).
 
-Not built: mono and legato modes; packing the parts of several notes
+Not built in the subtractive synth: mono and legato modes (the
+wavetable instrument has them since phase 5, [§2.14](#214-the-wavetable-instrument-phase-5)); packing the parts of several notes
 into one group of lanes (which would help notes of one voice).
 
 ### 2.7 The panel
@@ -962,6 +1076,201 @@ every pointer is a touch.
   element through a panel with touch pointer events, as the keyboard's
   tests do.
 
+**Three controls for the wavetable instrument** (phase 5, M12), in
+`Sonosthesia.Sound.UI` like the others: each an element and a model,
+knowing no engine. The generated panel of M13 binds them to the
+instrument's parameters.
+
+- **`WavetableView`** (`WavetableViewModel`). A table is a run of
+  frames of one cycle each, set from outside as floats
+  (`SetFrames(samples, frameCount, frameLength)`, copied; drawing
+  scales them to their peak), and a position from 0 to 1. A position
+  reads the two frames either side of position × (frames - 1),
+  crossfaded, as the engine's oscillator does. The frames are drawn as
+  a stack going back diagonally (the first at the front, bottom left;
+  at most 16, the first and last among them, faded by depth), the
+  cycle at the position in front of them at its depth, and a marker on
+  a rail along the stack's corners. A drag moves the position by the
+  pointer's movement along the diagonal, relative to where it was (a
+  press never makes it jump; 120 px or the diagonal's length, whichever
+  is longer, for the whole range), and raises `changed`.
+- **`BreakpointEditor`** (`BreakpointEditorModel`). An envelope of 2 to
+  8 points, as the engine's breakpoint envelope
+  ([§2.14](#214-the-wavetable-instrument-phase-5)): point 0 the level
+  at the start, each later point a time from the one before, a level
+  and the curve of the segment that ends at it (drawn with the
+  engine's shape, (e^(6cu) - 1) / (e^(6c) - 1)); a sustain point and a
+  loop, each optional. Indices are 0-based; the engine's parameters
+  are 1-based with 0 for none, and the binding maps them. Time runs
+  left to right, linearly, over the envelope's length and 15 % more,
+  and the span is kept for the whole of a drag, so nothing rescales
+  under the pointer. Gestures: a point drags in time and level (point
+  0 in level only; the later points keep their own times, so they move
+  with it); a segment's middle handle drags up and down to bend it,
+  the curve chosen so the segment passes through the pointer half way
+  through its time; a double tap (a click count of 2) on a point
+  removes it and elsewhere adds one, so no other point moves in time;
+  a tap on the bottom lane sets the sustain at the nearest point or
+  clears it; a drag along the top lane sets the loop on release (a tap
+  clears it). The loop is kept at or before the sustain, as the engine
+  plays it only so: a loop past the sustain moves the sustain to the
+  loop's end, and a sustain before the loop's end clears the loop. The
+  lanes are 8 px from the curve's area, so a point at level 0 or 1 is
+  not pressed through a lane. `liveLevel`, from outside, draws a line
+  where a held note's envelope is. Each change is raised once, with its
+  field, its point and its value; UXML sets the points as text
+  (`point-values="time level curve; ..."`) and the loop as `loop="2 3"`.
+- **`StepEditor`** (`StepEditorModel`). Up to sixteen bars from -1 to 1
+  from a zero line. A press sets the bar under it; a drag paints
+  across bars, each bar passed taking the height of the pointer's path
+  at that bar's middle, so a fast stroke leaves no bar out.
+  `playingStep`, from outside, marks the step playing.
+- The tests (`WavetableControlTests`, category P5M12, 21) drive the
+  models for every gesture and each element through a panel with mouse
+  pointer events. They lay the panel out first (the window's
+  `RepaintImmediately`, by reflection): otherwise layout runs during
+  the first event and the element moves between that event and the
+  next. Colours: `--wavetable-*`, `--envelope-*` (shared with
+  `EnvelopeGraph`, plus `--envelope-marker-color`) and `--steps-*`, in
+  `WavetableControls.uss`.
+
+**The generated panel** (phase 5, M13). The wavetable instrument has
+371 parameters, too many to write a UXML element for
+each. Its panel is made in code from the parameter table and a short
+**layout list** that names, per page and section, the parameters in
+the order they are shown. Everything is in `Sonosthesia.Sound.UI`
+(`Runtime/Synth`).
+
+```mermaid
+classDiagram
+    class ParamLayout {
+        pages : ParamPage[]
+        loose : ParamSection[]
+        labels : short labels by parameter
+        dropdowns : parameters always drop-downs
+    }
+    class ParamSection {
+        name, title
+        parameters : int[]
+        rows : int[][] (a table), headings, firstRow
+        custom : builder function
+        claims : parameters a custom part binds
+    }
+    class ParamPanelBuilder {
+        +Control(p, inRow) VisualElement
+        +Build(layout) ParamPanel
+    }
+    class ParamPanel {
+        Root : TabView
+        Placed, Other, Loose
+    }
+    class WavetablePanelLayout {
+        +Create() ParamLayout
+        +Populate(root) ParamPanel
+    }
+    class WavetableBinding {
+        +Poll()
+        beforeChange, afterChange hooks
+    }
+    class WavetableSynthPanel {
+        <<MonoBehaviour, beside a PanelRenderer>>
+    }
+    class WavetableSynthGeneratorEditor {
+        <<Editor>>
+    }
+
+    WavetablePanelLayout --> ParamLayout : the instrument's list
+    ParamLayout *-- ParamSection
+    ParamPanelBuilder --> ParamLayout : reads
+    ParamPanelBuilder --> ParamPanel : builds
+    WavetableSynthPanel --> WavetablePanelLayout : Populate on UI reload
+    WavetableSynthGeneratorEditor --> WavetablePanelLayout : the same pages
+    WavetableSynthPanel --> WavetableBinding
+    WavetableSynthGeneratorEditor --> WavetableBinding : with undo and dirty hooks
+    WavetableBinding *-- ParamControlBinder : knobs, choices, toggles, drop-downs, sliders
+    WavetableBinding --> WavetableView : OscN position, the table's frames
+    WavetableBinding --> BreakpointEditor : 28 parameters each
+    WavetableBinding --> StepEditor : 16 steps each
+    WavetableBinding --> WavetableSynthGenerator : SetParameter, ParameterChanged, monitor
+    WavetableSynthPanel --> SynthCompactLayout : the phone form
+```
+
+- **The control follows the parameter.** `ParamPanelBuilder.Control`
+  makes a `Knob` for a continuous parameter (a `Slider` with its value
+  text when in a table row), a `ToggleButtonGroup` for a choice of at
+  most four (more, or listed in `dropdowns`, or in a row: a
+  `DropdownField`), and a `Toggle` for on and off. Each is named by the
+  parameter's id with the class `sound-param`, so `ParamControlBinder`
+  binds it as it binds the hand-written panels: generating the panel
+  changed nothing in the binding.
+- **A section** is a list of parameters laid out in a wrapping row, or
+  a table (`rows`: one row per route, with headings and the first row's
+  number), or a custom part made by a function, which declares the
+  parameters it binds itself (`claims`). Sections are placed on pages
+  of a `TabView`, each page a horizontal scroll view; `loose` sections
+  are built apart (the macro strip).
+- **Nothing is lost.** The builder counts what it placed; every stored
+  parameter that the list does not place lands in a section **Other**
+  on the last page. A new parameter therefore shows up at once, and the
+  tests require **Other** to be empty for the instrument's list. The
+  same builder, given the resonator's twelve parameters and a list of
+  three lines, makes its panel (a test, not used by the resonator).
+- **The instrument's list** (`WavetablePanelLayout.Create`): seven
+  pages. *Oscillators*: three oscillator columns (each a custom part:
+  the table drop-down, a `WavetableView` bound to the position, then
+  warp, amount, pitch, level, balance, restart), the modulation
+  oscillator, noise and feedback. *Filters*: two filters, their
+  routing, two inserts. *Envelopes*: one custom part, a selector (1
+  Amp, 2, 3, 4) over four `BreakpointEditor`s, one shown, and a
+  readout. *Modulators*: four, each kind, trigger, rate, sync and
+  division, then an LFO group (shape) or a sequence group (steps,
+  glide, a `StepEditor`), shown by the kind. *Routes*: two tables of
+  eight rows (source, scale, destination, amount). *Effects*: chorus,
+  delay, reverb, EQ, output. *Voice*: amplitude, unison, voicing. The
+  macros are the loose strip under the pages. Short labels ("Pitch"
+  for `Osc2Pitch` inside Oscillator 2) are in the list.
+- **`WavetableBinding`** binds the generic controls through
+  `ParamControlBinder`, and what is the instrument's alone: a table
+  drop-down lists the set's table names (not the parameter's sixteen
+  slots), and a table change draws that table's frames in its view
+  (read once per table at 128 samples a frame and kept); a
+  `BreakpointEditor` named `EnvelopeN` is bound to its 28 parameters
+  (count, sustain, loop and seven points of time, level and curve),
+  mapping the editor's 0-based indices to the engine's 1-based ones,
+  and a patch load or a change from elsewhere moves it without
+  notifying; a `StepEditor` to its sixteen steps and its step count;
+  the modulator's kind shows its LFO or sequence group, also when the
+  change is its own echo; a macro knob's label is the patch's macro
+  name or "Macro N", refreshed when the patch changes; the envelope
+  readout follows the selector. `Poll` feeds the scope, the meter and
+  the nine voice lamps.
+- **Three contexts, as the synth's panel.** `WavetableSynthPanel`
+  (beside a `PanelRenderer`) populates `WavetableSynthPanel.uxml` (the
+  subtractive header, the pages' host, the macro strip's host, the
+  keyboard) and adds the preset bar, with the category chooser and
+  Audition of M11. `SynthLayoutChooser` picks
+  `WavetableSynthCompact.uxml` on a phone: the subtractive band, the
+  macro strip, the keyboard, and the overlay holding the same pages as
+  tabs plus a Status tab. `SynthCompactLayout` now takes any note
+  generator (`SynthGeneratorBase`); its buffer measurement stays the
+  subtractive synth's and its button is hidden for another. The
+  Inspector (`WavetableSynthGeneratorEditor`) builds the same pages and
+  binds them with undo and dirty marking.
+- **Styles.** `ParamPanel.uss` holds the generic page, section and
+  table styles and their phone sizes (34 units, rows 38); the
+  instrument's widths and heights are in `WavetableSynthPanel.uss`, by
+  section name, so the 1920 × 1080 pages need no scroll bar.
+- **What it does not show.** The envelope's live level and the
+  sequence's playing step: the controls can draw them, but no voice
+  publishes them yet ([Backlog](Backlog.md)).
+- **The layout check.** `PanelLayoutChecks` (Play Mode tests) walks a
+  laid-out panel: every visible control lies inside the panel, or
+  within its scroll view's width; no two controls of one scroll view
+  overlap; on a phone every target is 34 units or more (a knob by its
+  dial, a drop-down and a toggle by their input). `SceneTests` runs it
+  on every page, and an explicit test at five screen sizes. Labels are
+  not checked: the captures are still looked at.
+
 ### 2.8 Inputs
 
 All inputs run on the main thread and call the generator's public
@@ -981,7 +1290,34 @@ older than the last two frames is taken as now (phase 3, M7).
 | `SequenceSynthInput` | A built-in looped sequence of 4 seconds | Scheduled 0.1 s ahead in absolute frames |
 | `SynthTouchSurface` (phase 4, M10) | A `TouchPad` ([§2.7](#27-the-panel)) | Every touch is a voice, shaped by per-voice offsets ([§2.6](#26-voices)); below |
 | `ResonatorTouchSurface` (phase 4, M14) | A `TouchPad` | Plays the resonator ([§2.13](#213-the-scraped-resonator)): a touch is a contact, a tap a strike; below |
+| `WavetableTouchSurface` (phase 5, M15) | A `TouchPad` | Plays the wavetable instrument ([§2.14](#214-the-wavetable-instrument-phase-5)): every touch is a voice, its height the table position, its pressure note Y; draws the table's cycle at each touch; below |
 | `ScrapeTable` (phase 4, M15; `Sonosthesia.Sound.Demos`, a script of its scene) | Pointers on a bar in a 3D scene (rays from the camera onto its collider) and the collisions of physics marbles with the bar | Plays the resonator: a pointer or a rolling marble is a contact, a landing a strike timed from its physics step; below |
+
+**Either note instrument** (phase 5, M10). `SynthKeyboardInput`,
+`KeyboardSynthInput`, `MidiSynthInput`, `SequenceSynthInput`,
+`SynthTouchSurface` and `SynthState` take a `NoteSynthGeneratorBase`,
+so each plays the subtractive synth or the wavetable instrument; a
+serialized reference to a subtractive generator still resolves. Notes,
+expressions and per-voice offsets go through the base. The wheels,
+MIDI's CC 1, 7 and 74 and the pitch bend are **performance controls**
+(`SetPerformance`), which each instrument maps to its own parameters:
+
+| Control | Subtractive synth | Wavetable instrument |
+| --- | --- | --- |
+| Bend (an amount, −1 to 1) | `PitchBendSemitones` = amount × the input's range (2 semitones) | `PitchBend` = amount; the patch's `BendRange` gives the semitones |
+| Mod wheel | `ModWheel` | `ModWheel` |
+| Gain (dB) | `MasterGainDb` | `MasterGainDb` |
+| Brightness (Hz) | `CutoffHz` | `Filter1Cutoff` |
+
+MIDI's bend reaches the wavetable instrument as semitones ÷ range,
+mapped on the MIDI thread as before. The touch surface's destinations
+are named in the subtractive synth's vocabulary and mapped by the
+instrument (`VoiceDestination`; one it lacks is skipped). The
+sequence's parameter steps are the subtractive synth's parameters and
+are sent to it only; its notes play either instrument.
+`KeyboardSynthInput` ignores a key press while a text input of any
+panel (`TextField`, an integer, float, long or double field, or an
+element inside one) has the focus.
 
 **The pad as an input** (phase 4, M10). `SynthTouchSurface`, in
 `Sonosthesia.Sound.UI.Synth`, binds a pad to a generator;
@@ -1084,6 +1420,68 @@ the same way.
   once and the synth's binding none. `SceneTests.TouchSurfaceWorks` does
   the same through touch pointer events in the scene.
 
+**The pad on the wavetable instrument** (phase 5, M15).
+`WavetableTouchSurface`, in `Sonosthesia.Sound.UI.Synth`, binds a pad
+to a `WavetableSynthGenerator` as `SynthTouchSurface` binds one to the
+subtractive synth, on the wavetable instrument's own destinations.
+
+- **A touch is a voice**, started with `NoteOnAt` at the stream frame
+  with its offsets sent at once and ended with `NoteOffAt`, as on the
+  synth. Every frame it streams four per-voice offsets: `Pitch`,
+  `Position`, `Level` and `Pan` (the instrument's
+  `WavetableDestination`s, so nothing is mapped through the subtractive
+  vocabulary).
+- **The mapping** (`WavetableTouchMapping`, the panel's
+  `wavetableMapping` field) is the synth's with the height changed:
+  note, slide, speed and pan as `SynthTouchMapping`; height is a
+  position offset of ±`positionRange` (0.5), 0 on the middle line, so
+  the middle of the pad plays the patch's own position and the whole
+  table is within reach from there. `Position` moves the three
+  oscillators together, adding to each one's position as the patch's
+  own routes do; the engine clamps each sum to 0..1.
+- **Pressure to note Y.** With `pressureToNoteY` on, a touch's pressure
+  is sent as note Y (`SetNoteExpressionAt`) every frame, but only once
+  its device has reported a pressure below 1. The Input System gives a
+  mouse, and a touch screen that measures none, a pressure of 1; sending
+  that would hold every touch at full note Y. So a patch that routes
+  note Y hears it from a device that measures pressure and is left at 0
+  (the voice's default) otherwise. `TouchPad` was not changed for this.
+- **What it draws.** The marks as on the synth (size from the output
+  peak, colour from the envelope stage). A `TouchCycleLayer`, a child
+  of the pad drawn over the marks and taking no pointer, draws at each
+  touch one cycle of oscillator 1's table (64 points, three mark radii
+  each side, 1.2 high, at 0.8 opacity in the mark's colour) at the
+  table position the voice publishes (`VoiceState.position`, after
+  modulation), so a finger sees the wave it is on and sees it move when
+  the patch's modulators move it. The table is the one the patch's
+  `Osc1Table` names, read through `WavetableBinding.DrawnSamples` (the
+  same reduction `WavetableView` draws) and cached per table. The grid
+  shows a line per semitone, the Cs stronger, and the middle line.
+- **The band.** `TouchInstrumentSwitch` gained **Wavetable** (appended
+  to `TouchInstrument`). Its group holds a preset bar of the 32
+  patches, on the desktop the first four macros as small knobs, nine
+  voice lamps and a meter; on the phone no macros (and the switch's
+  label is "Wave", which leaves the resonator's patch name its room).
+  The macro knobs are bound by a `WavetableBinding` on the group that
+  only looks at controls of class `wavetable-param` (a constructor
+  argument added for this), for the reason the resonator's binding
+  looks only at `resonator-param`: the synth's binding searches the
+  whole root, and two bindings must not share a control. Choosing the
+  instrument makes the surface; choosing another disposes it, which
+  takes the cycle layer off the pad and ends its notes. Without a
+  `wavetable` on the panel, the choice and the group are hidden, and a
+  saved choice of Wavetable starts on the synth.
+- **Checked** by `WavetableTouchSurfaceTests` (`PlayTests`): the
+  mapping, and live, three touches on a patch with a route from note Y
+  to oscillator 1's position, read back from `VoiceState.position`
+  (0.8, 0.2 and, with pressure 0.4 on the third, 0.58), a move to the
+  top giving 1.0, the cycles drawn, a lift ending only its voice and the
+  layer removed on dispose; and by `SceneTests.TouchSurfaceWorks` and
+  the explicit `TouchSurfaceLayoutAtEverySize` in the scene
+  ([Demos](Demos.md) §9). The scene starts on Sync Lead: a legato or
+  mono patch plays every touch on one voice, which is right for the
+  patch and wrong for a first look at a pad of voices.
+
 **Objects in a scene on the resonator** (phase 4, M15). `ScrapeTable`,
 the script of the `ScrapeTable` scene ([Demos](Demos.md) §10), shows
 how a scene's own objects play the resonator. It lives in the demos
@@ -1126,18 +1524,22 @@ public methods, not a component to reuse.
   1.5) and a rolling marble slows to rest in a few seconds.
 - **Ends are sent from `Update`.** Contacts end from many places: a
   pointer lifted by UI Toolkit or a script, a marble removed by a
-  button or by a drop beyond twelve, a coroutine. The generator sends a
-  frame's events to the audio thread at a point of the frame after
-  `Update`, and an event sent after that point goes with the next
-  frame's. Measured at M15: a pointer lifted by a test coroutine after
-  `Update` sent its contact's end at that frame's stream frame, which
-  arrived with the next frame's events, 19 616 frames (409 ms) late
-  after a stall of the locked machine, and live no longer equalled
-  offline; three of nine runs. So the table queues every end and sends
-  the queue from its own `Update`, at its stream frame (and at once in
-  `OnDisable`, which no `Update` follows). The same holds for any
-  caller of the generator: send from `Update` (or earlier in the
-  frame), not from a coroutine resumed after it or from `LateUpdate`.
+  button or by a drop beyond twelve, a coroutine. A contact's end
+  carries its frame's stream frame, worked out at the frame's first
+  stream ([§2.3](#23-from-a-key-press-to-sound)). Measured at M15: a
+  pointer lifted by a test coroutine after `Update` sent its contact's
+  end at that frame's stream frame, which arrived 19 616 frames
+  (409 ms) late after a stall of the locked machine, and live no longer
+  equalled offline; three of nine runs. Phase 4 read this as a send
+  point after `Update`, past which events waited for the next frame;
+  phase 5's M1 found no such point (events sent alone have the same
+  margin from anywhere in the frame, §2.3), so the cause is the stream
+  frame's shared time, older by the stall when the coroutine ran. So
+  the table queues every end and sends the queue from its own `Update`,
+  at its stream frame (and at once in `OnDisable`, which no `Update`
+  follows). The same holds for any caller that streams: send streams
+  from `Update` (or earlier in the frame), not from a coroutine resumed
+  after it or from `LateUpdate`.
 - **What it draws** from `ResonatorState`: the standing wave on a line
   above the bar (as the touch surface does, 97 points), eight bars from
   the band energies, a flash on the marble whose strike's `Struck` event
@@ -1145,7 +1547,7 @@ public methods, not a component to reuse.
   pointer's hit point sized by its contact's excitation.
 - **Checked** by `ScrapeTableOfflineTests` (the mappings, and the offsets
   of steps against the frame's start) and three `SceneTests` of
-  `Sonosthesia.Sound.Demos.Tests` ([Demos](Demos.md) §12): a contact
+  `Sonosthesia.Sound.Demos.Tests` ([Demos](Demos.md) §14): a contact
   following a dragged touch, landings struck and flashed, the four
   contacts and the pointer's priority; the strike timing of §9.4; and
   ten seconds live equal to offline.
@@ -1240,6 +1642,180 @@ or Cancel), revert, init. A panel whose synth has no `SynthPresets`
 hides the buttons and keeps the name. The Inspector hides the bar.
 Typing a name also plays notes through `KeyboardSynthInput`, which
 reads the keyboard whatever has focus (known, not fixed).
+
+**Texts and tags** (phase 5, M11). A patch carries two more optional
+fields, absent from every earlier file, so every earlier file loads as
+before and the format version does not change
+(`EarlierPatchFilesLoadAsBefore` loads each one in `Assets/Patches`):
+
+- `texts`, a list of (id, text). The wavetable instrument keeps there
+  the names of its three tables (`Osc1Table` to `Osc3Table`) and of its
+  macros (`Macro1Name` to `Macro8Name`). A table's name is resolved
+  against the generator's `WavetableSet` and overrides the stored
+  index (`ResolveWavetable`), so a patch still names the right table
+  after the set is reordered. An unknown name gives the first table and
+  a warning that names the patch, the table and the set
+  (`AnUnknownTableNameGivesTheFirstTableAndAWarning`). `CapturePatch`
+  writes the table names and macro names. Setting a text to null or
+  empty removes it.
+- `tags`, a list of strings: one category (`Bass`, `Lead`, `Pad`,
+  `Pluck`, `Motion`, `Drone`, `Percussion`, `Effect`, in that order in
+  `SynthPatch.Categories`) and one energy band (`Calm`, `Flowing`,
+  `Charged`). The six subtractive patches of M14 carry a category and
+  no energy band (the energy band is the wavetable harness's); the
+  earlier subtractive patches and every resonator patch carry none.
+
+The wavetable instrument's factory patches are in
+`Assets/Patches/Wavetable`, its user patches in
+`persistentDataPath/WavetablePatches`. **The library filters by
+category**: `SynthPresetLibrary.Categories` lists the categories
+present, in that order (factory patches by their tags, user files by
+reading theirs), and `Step(index, step, category)` walks only the
+patches of one category, wrapping; `SynthPresets.CategoryFilter` holds
+the bar's choice. **Audition**: `SynthPresets.Audition()` plays the
+current patch's category phrase once
+(`StandardPhrases.ForCategory`: P4 for Bass, P2 for Pad, P3 for Pluck
+and Percussion, P1 for the others and for a patch with no tag) through
+a hidden `SequenceSynthInput` in its new once mode (`loop` off), on
+either note instrument; the resonator has no audition. The preset
+bar's code has a category chooser (`#presetCategory`, hidden where the
+library has no categories) and an **Audition** button
+(`#presetAudition`); the wavetable panel of M13 shows them on its full
+form (a row under the preset actions), and the earlier panels' UXML
+and the phone forms do not have them.
+
+**The descriptor harness.** The descriptors of
+[§10.16](#1016-instances-and-positioned-generators-phase-5-m1) (`SoundDescriptors`) and the standard
+phrases P1 to P5 (`StandardPhrases`) moved from the tests into the
+engine assembly (`Runtime/Engine/Analysis`), so the Editor can use
+them; they are for tests and the Editor, never the audio thread
+(they allocate). Each phrase starts its first note 0.1 s in, at
+velocity 0.8. **P1** holds note 48 for 4 s; **P2** holds the chord 48,
+52, 55, 59 for 2 s; **P3** is a line of eight notes over two octaves,
+one every 0.5 s, each held 0.25 s; **P4** holds note 24 for 2 s;
+**P5** is P1 with one macro swept from 0 to 1 over the held 4 s.
+
+`FactoryPatchTests.WavetablePatchesMeetTheirWindows` renders every wavetable factory patch offline (`PatchRenderer`: the
+engine made directly, limiter on, seed 1, 256-frame blocks at 48 kHz)
+and checks it against these windows, fixed at M11 on the first eight
+patches ([§10.22](#1022-the-first-eight-wavetable-patches-phase-5-m11)):
+
+| Check | Fixed at M11 |
+| --- | --- |
+| Tags | One category and one energy; every table name known |
+| Playable | Note X and note Y routed; at least four macros named, each routed, each moving at least one descriptor of the category's phrase, at 1 against 0, by at least 0.1 octave of centroid, 0.05 octave of motion, 1 dB of RMS, 2 dB of width, 0.01 of roughness or 0.05 of low share |
+| Level | On the category's phrase RMS -30 to -20 dBFS and peak at most -6 dBFS; on P5 (each macro swept) peak at most -3 dBFS with the limiter never engaged; DC under 0.01; no non-finite sample |
+| Energy | **Calm**: roughness under 0.01 and centroid at most 1500 Hz; **Charged**: roughness over 0.04 or centroid at least 3000 Hz; **Flowing** between. Measured on P1, except for Percussion, measured on its own phrase |
+| Bass | P4: low share at least 0.5, attack at most 30 ms, mono or legato |
+| Lead | P1: attack at most 30 ms, centroid at least 1000 Hz, note X routed to a pitch |
+| Pad | P2: attack at least 150 ms, release at least 500 ms, width above -12 dB |
+| Pluck | P3's line with the notes short and with each held to the next: every note 12 dB under its peak 480 ms after its start |
+| Motion | P1: motion at least 0.4 octave, from a step modulator or a looping envelope |
+| Drone | One note held 20 s: in the last 5 s the centroid's standard deviation at least 0.02 octave, and at most 5 crossings of its mean (slower than 0.5 Hz) |
+| Percussion | P3's line with the notes 1 s apart: every note 40 dB under its peak 600 ms after its start |
+| Effect | Free: health and level only |
+| Distinct | On (log2 of centroid/1000 Hz, log10 of attack ms + 1, log10 of release ms + 1, motion/0.25, width/12, roughness/0.02) of P1, no two patches nearer than 0.5 |
+
+The test logs every patch's descriptors, window and macro deltas
+(`P5M11 factory patches:` in the Console), so a patch that fails says
+by how much. Since M14, with 32 patches or more, it also fails when an
+energy band holds fewer than eight (`MinPerEnergyBand`).
+
+**The factory sets** (phase 5, M14). The wavetable instrument has 32
+factory patches, four in each category, in `WavetablePatchNames`'s
+order in the preset bar (the eight of M11, then the 24 of M14 by
+category). Each was written from values and descriptors, never by ear,
+and tuned until the harness passed ([§10.23](#1023-the-factory-sets-phase-5-m14)
+has the figures and what the tuning showed). Energy: 10 Calm, 12
+Flowing, 10 Charged. Macros are listed 1 to 4.
+
+| Category | Patch | Energy | Macros |
+| --- | --- | --- | --- |
+| Bass | Deep Growl | Calm | Cutoff, Growl, Drive, Resonance |
+| Bass | Sub Pulse | Calm | Tone, Resonance, Sub, Drive |
+| Bass | Fold Bass | Flowing | Fold, Bite, Resonance, Sub |
+| Bass | Ring Bass | Charged | Ring, Growl, Cutoff, Crush |
+| Lead | Glass Lead | Flowing | Brightness, Sync, Detune, Partials |
+| Lead | Reed Lead | Flowing | Reed, Breath, Vibrato, Hollow |
+| Lead | Sync Lead | Flowing | Sync, Pulse, Detune, Delay |
+| Lead | Hollow Lead | Calm | Hollow, Drawbars, Bend, Space |
+| Pad | Vowel Pad | Calm | Vowel, Air, Brightness, Sweep |
+| Pad | Glass Choir | Calm | Glass, Vowel, Shimmer, Warmth |
+| Pad | Drift Strings | Flowing | Brightness, Ensemble, Swell, Motion |
+| Pad | Noise Pad | Charged | Air, Comb, Highs, Flutter |
+| Pluck | Bell Pluck | Calm | Hardness, Index, Body, Ring |
+| Pluck | Soft Pluck | Calm | Tone, Body, Decay, Echo |
+| Pluck | Drawbar Pluck | Calm | Drawbars, Snap, Odd, Width |
+| Pluck | Bit Pluck | Charged | Bits, Crush, Ring, Cutoff |
+| Motion | Step Sweep | Flowing | Depth, Rate, Resonance, Width |
+| Motion | Vowel Steps | Calm | Depth, Vowel, Glide, Sub |
+| Motion | Loop Bells | Calm | Loop, Strike, Shine, Space |
+| Motion | Gate Storm | Charged | Gate, Rate, Grit, Noise |
+| Drone | Slow Drift | Flowing | Drift, Depth, Colour, Air |
+| Drone | Deep Hum | Flowing | Drift, Warmth, Octave, Space |
+| Drone | Hollow Wind | Flowing | Wind, Howl, Hollow, Depth |
+| Drone | Ring Drone | Charged | Ring, Body, Comb, Drift |
+| Percussion | Metal Hit | Charged | Ring, Tone, Noise, Metal |
+| Percussion | Wood Knock | Flowing | Pitch Drop, Hollow, Tone, Click |
+| Percussion | Deep Tom | Flowing | Tune, Skin, Drop, Snare |
+| Percussion | Noise Snap | Charged | Snap, Body, Tone, Crush |
+| Effect | Comb Wash | Charged | Tune, Feedback, Colour, Echo |
+| Effect | Crush Rain | Charged | Rain, Crush, Echo, Pitch |
+| Effect | Feedback Choir | Flowing | Feedback, Vowel, Comb, Space |
+| Effect | Metal Swarm | Charged | Swarm, Metal, Spread, Chaos |
+
+The subtractive synth gained six patches and the resonator six (both in
+`Assets/Patches`, listed by the scene builders after the earlier ones):
+
+| Instrument | Patch | Category (subtractive) and makeup |
+| --- | --- | --- |
+| Subtractive | Sub Bass | Bass: a sine and a triangle an octave up (0.25) through the ladder at 300 Hz, 30 ms glide |
+| Subtractive | Soft Keys | Pluck: a triangle and a sine an octave up (0.3) through the low-pass at 1800 Hz, key tracking 0.5, no sustain (decay 1.2 s), chorus |
+| Subtractive | Wide Pad | Pad: two saws 9 cents apart, three unison voices 15 cents apart spread wide, attack 0.8 s, chorus and reverb |
+| Subtractive | Sweep Lead | Lead: two saws a fifth apart; the filter envelope also raises oscillator 2's pitch (amount 0.5, a sync-like sweep); the wheel scales a vibrato route of LFO 1 (5.5 Hz) to pitch, 0.02 (owner check 3f) |
+| Subtractive | Resonant Sweep | Motion: a saw and a pulse an octave down through the ladder at 400 Hz, resonance 0.75, LFO 1 at 0.3 Hz sweeping 2 octaves, delay |
+| Subtractive | Noise Wash | Effect: noise (0.8) and a little saw through the band-pass at 1200 Hz, LFO 1 at 0.15 Hz over 1.5 octaves, attack 1 s, release 2 s, reverb over 5 s |
+| Resonator | Small Glass | Tune 76, shape 1.3 (bar towards plate), 16 modes, decay 1.5 s, hardness 0.9 |
+| Resonator | Long Tube | Tune 43, shape 0.3 (near the string), 28 modes, decay 8 s, damping 0.2 |
+| Resonator | Dry Block | Tune 67, bar, 8 modes, decay 0.25 s, damping 0.9, roughness 0.7 |
+| Resonator | Low Gong | Tune 36, plate, 32 modes, decay 12 s, damping 0.15, reverb over 6 s |
+| Resonator | Bright Chime | Tune 79, bar, 12 modes, decay 1.2 s, damping 0.4, brightness 0.2, roughness 0.8, hardness 1 |
+| Resonator | Dull Stone | Tune 55, shape 1.6 (plate-like), 10 modes, decay 0.4 s, damping 0.95, brightness -0.8, hardness 0.2 |
+
+`FactoryPatchTests.OtherInstrumentsPatchesMeetHealthAndLevel`
+(category `P5M14`) renders every subtractive patch on its category's
+phrase (P3 with no tag) and every resonator patch on R1 to R3. Every
+patch must have no non-finite sample; a new patch also needs DC under
+0.01, a peak at most -6 dBFS with the limiter idle and, for the
+subtractive ones, RMS -30 to -20 dBFS. **A resonator's level is its R2
+scrape peak, -18 to -6 dBFS** (`MinScrapePeakDb`): its RMS on R2 says
+little, as a high body that rings long scrapes quietly whatever its
+gain (Bright Chime measured -62 dB at master 0 before it was retuned).
+**The nine earlier patches** (`EarlierPatches`: Init, Ladder Bass, Slow
+Pad, Pulse Lead, Noise Pluck, Touch Lead and the three bodies of phase
+4) are checked for health only and their figures logged: on P3 two of
+them are outside the windows (Noise Pluck RMS -38.2 dB; Pulse Lead DC
+-0.027), and a first draft of the test, on P2, had Pulse Lead reach the
+limiter (DC -0.11) and Ladder Bass at DC 0.012. Changing an earlier
+patch's sound is the owner's call ([Backlog.md](Backlog.md) item 32). The test logs
+`P5M14 other instruments:` and asserts at least six new patches of
+each instrument.
+
+**The bounce.** *Sonosthesia > Sound > Bounce Factory Patches*
+(`PatchBounce`, Editor) renders every factory patch of the three
+instruments offline as `PatchRenderer` does and writes 32-bit float
+stereo WAV files (`WavWriter`) to
+`Unity/Builds/Audition/<instrument>/<patch>-<phrase>.wav`, with one
+`descriptors.txt` per instrument, one line a render: subtractive
+patches on P1 to P4, wavetable patches on P1 to P4 and P5 for each
+named macro, resonator patches on R1 (a strike at 0.3, strength 0.8),
+R2 (a contact scraping from 0.2 to 0.8 over 2 s at a speed rising from
+0.1 to 1, pressure 0.6) and R3 (five strikes along the body, 0.5 s
+apart; `StandardPhrases.ResonatorPhrases`). The Editor assembly allows
+unsafe code for the wavetable bank. `FactoryWavetables` lists the
+sixteen factory recipes in the plan's order and makes their
+`WavetableSet` in memory, or as an asset through *Sonosthesia > Sound >
+Create Factory Wavetable Set*.
 
 ### 2.10 Stereo and effects
 
@@ -1441,7 +2017,7 @@ What was measured is in [§10.6](#106-modulation-phase-2-stage-d).
 
 ### 2.12 The Android build
 
-The four play scenes build as one Android development APK (ARM64,
+The play scenes build as one Android development APK (ARM64,
 IL2CPP, minimum API 26) from **Sonosthesia > Sound > Build the Demo
 Scenes for Android (development)**, written by
 `Assets/Editor/SynthPlayAndroidBuild.cs` to
@@ -1449,7 +2025,8 @@ Scenes for Android (development)**, written by
 phase 4 (M16) the APK holds `SynthPlay` (the first scene, where it
 starts), `TouchSurface`, `VoiceSwarm` and `ScrapeTable`, the list
 `SoundSceneBuilders.PlayScenePaths()` gives: 51.4 MB, about ten and a
-half minutes with both switches, on 2026-12-16. Before, it held
+half minutes with both switches, on 2026-12-16; since phase 5 (M20) all
+eight play scenes, 86.1 MB and 760 s on 2026-12-18. Before, it held
 `SynthPlay` alone (45.5 MB and 785 s for the build on 2026-12-16 after
 the merge of [§4.8](#48-the-unity-project); 47 MB before it). The menu
 item switches the active target to Android and back.
@@ -1469,17 +2046,19 @@ outlined. Choosing a row loads that scene with
 it; choosing the current scene only closes the list. Leaving a scene
 ends its sound: the generator goes with the scene, and the next scene's
 generator starts its own (checked by `SceneMenuSwitches`, which goes
-round the four scenes). Escape, which is the Back key on Android,
-closes the list; in `VoiceSwarm` and `ScrapeTable` (`backOpens`) it
-also opens it, because their bands have desktop sizes and their
-Scenes button is small on a phone. A phone layout for those two bands is
-in the [Backlog](Backlog.md). On the phone, the touch surface's band
-hides its title when the Scenes button is present, to keep the room for
-the instrument switch and the name.
+round the play scenes: four in phase 4, eight since phase 5, M20). Escape, which is the Back key on Android,
+closes the list. `SceneMenu.backOpens` makes it open the list too; phase
+4 set it in `VoiceSwarm` and `ScrapeTable`, whose bands then had only
+desktop sizes and a Scenes button of about 2.5 mm on a phone. Since
+phase 5 (M16) those bands have a phone form
+([§2.15](#215-the-environment-kit-phase-5)) and no scene sets it. On
+the phone, the touch surface's band hides its title when the Scenes
+button is present, to keep the room for the instrument switch and the
+name; the environments' band and the two phase 4 bands do the same.
 
 **Build Settings** are written by **Sonosthesia > Sound > Scenes >
-Set Build Settings** (`SoundSceneBuilders.SetBuildSettings`): the four
-play scenes, enabled, then `SampleScene`, disabled. Loading a scene by
+Set Build Settings** (`SoundSceneBuilders.SetBuildSettings`): the play
+scenes (eight since phase 5, M20), enabled, then `SampleScene`, disabled. Loading a scene by
 name needs it in the list, in Play Mode as in a build; the build
 scripts pass their own list and do not read it.
 The player settings it relies on are stored in the project: landscape
@@ -1508,14 +2087,31 @@ measurement of [§10.8](#108-measurements-outside-the-headless-editor-phase-3-m6
 which writes its result to the log (`adb logcat`, a line starting
 `M6`) and to a JSON file under the app's persistent data path.
 
-**A Windows player** of the same four scenes is built by **Sonosthesia >
+**A Windows player** of the same scenes is built by **Sonosthesia >
 Sound > Build the Demo Scenes for Windows (development)**
 (`Assets/Editor/SynthPlayWindowsBuild.cs`,
-`Unity/Builds/Windows/SynthPlay.exe`, 179.5 MB on 2026-12-16, under two
-minutes in `Unity/`). It starts in `SynthPlay`. Run with
-`-soundMeasure 300` it measures in `SynthPlay` for five minutes and
-quits. The build, like the Android one, leaves Unity's reserialised
-settings to discard.
+`Unity/Builds/Windows/SynthPlay.exe`: 179.5 MB with four scenes on
+2026-12-16, 235.2 MB with eight on 2026-12-18, 470 s from a cold start).
+It starts in `SynthPlay`. Run with `-soundMeasure 300` it measures in
+`SynthPlay` for five minutes and quits. The build, like the Android
+one, leaves Unity's reserialised settings to discard.
+
+**A scene measured in the player** (phase 5, M20; plan §5.15). With
+`-soundScene <name>` beside `-soundMeasure`, `SynthMeasurement` stands
+aside and `SceneSoundMeasurement` (in the demos' assembly, as it knows
+the environments' scripts) loads that scene, disables its scripts
+(those implementing `IEnvironmentTouch`), restarts every generator with
+a block history, enables the scripts again and, after a few seconds,
+measures. Unity renders every generator on one thread, one after
+another ([§10.16](#1016-instances-and-positioned-generators-phase-5-m1)), so the scene's
+cost is the sum, per block of the audio thread, of each generator's
+time: the blocks are matched by their `dspTime`, and only blocks in
+which every generator rendered count. Its median against the block's
+period is the share of one core, its p99 the worst case; D14 asks at
+most 20 % and under half the period. `-soundEnergy` sets an
+environment's energy. Measured at M20 ([Demos](Demos.md) §3): the
+three environments at energy 1 take 16.1 to 18.8 % at the median and
+26.8 to 33.1 % at p99, with no late event.
 
 ### 2.13 The scraped resonator
 
@@ -1628,12 +2224,761 @@ energies, and raises `ContactStarted`, `ContactReleased`,
 `ContactTaken` (a fifth contact took its place), `ContactEnded` and
 `Struck` with their engine frames, as `SynthState` does for notes.
 
-### 2.14 Not built
+### 2.14 The wavetable instrument (phase 5)
 
-So that nobody looks for them: audio-rate modulation (sources computed
-per sample; phase 3 ramps the destinations between control blocks, it
-does not evaluate sources faster), an `IAudioEffect` host, a root output
-host, wavetables, and any bridge to Control Signals. They are in the
+Phase 5 ([plan and log](Done/Phase5-WavetableInstrumentAndEnvironments.md),
+finished 2026-12-18) built a third instrument, a wavetable synthesizer,
+whole: this subsection describes it, milestone by milestone.
+
+**Tables (M2).** A table is 2 to 64 frames, each one cycle of 2048
+samples, stored as 11 levels: level k holds the harmonics up to
+1024 >> k, so level 0 holds 1024 and level 10 the fundamental alone.
+`WavetableBuilder` (Engine, managed) builds every level at import: it
+removes DC, takes each frame's spectrum by FFT and writes each level by
+the inverse FFT of the spectrum cut at the level's limit. A table of 32
+frames takes 2 883 584 bytes (2.75 MiB), every level at full length.
+
+```mermaid
+flowchart LR
+    R["Recipe (.wavetable, JSON)<br/>generator and values, or a WAV file"]
+    I["WavetableImporter (Editor)"]
+    A["WavetableAsset<br/>every level in one array"]
+    S["WavetableStore (main thread)<br/>a native copy per asset, counted"]
+    D["WavetableDescriptor<br/>pointer and frame count"]
+    O["WavetableOscillator"]
+    R --> I --> A --> S --> D --> O
+```
+
+A recipe is a small JSON file: either a generator of
+`WavetableGenerators` with its values, frame count and seed, or a WAV
+file beside it cut into frames of a given length (any power of two:
+longer frames lose what lies above harmonic 1024, shorter ones have
+nothing there). The sixteen factory recipes are in
+`Unity/Assets/Wavetables`; the tables themselves are in `Library`, not
+in git. Importing a recipe twice gives the same bytes. At run time
+`WavetableStore` keeps one native copy per asset, reference counted,
+and frees it when the last holder releases it (and every copy before
+an assembly reload in the Editor). The instrument's bank of
+descriptors, written before any event names them, is M6 to M10's.
+
+**The oscillator (M3).** `WavetableOscillator` (Dsp) keeps a phase in
+double precision (in single precision it drifted by 0.026 cent at note
+24) and per control block a frequency, a position along the frames, a
+warp amount and extra levels, each ramped per sample; phase and
+position offsets per sample are added on top. Per sample it warps the
+phase, reads the two frames either side of the position at one level,
+crossfades them, and in the upper half of each octave crossfades to
+the next level, so that a sweep has no step.
+
+- **Which level.** The level coordinate is log2 of the note's top
+  harmonic over the limit; the level read is its ceiling. The limit is
+  the sample rate less 20 kHz (28 kHz at 48 kHz), not half the sample
+  rate: a harmonic between 24 and 28 kHz folds to between 20 and 24 kHz,
+  above what is heard, and the tables keep an octave more of their top
+  at each pitch. Level 0 is never read (below).
+- **The read along the cycle.** Levels 1 to 3 hold harmonics up to a
+  quarter, an eighth and a sixteenth of the frame's rate. A four-point
+  Hermite read leaves images of those that fold into the band: on
+  `Spectral Noise` at note 24, -31 dB at 2.3 kHz. They are read through
+  `WavetableKernel`, a 12-tap Kaiser-windowed sinc (beta 8.6, cutoff
+  half the frame's rate, about -87 dB from three quarters of it),
+  tabulated at 256 fractions and interpolated between them; the levels
+  above with Hermite. Level 0 fills the frame's band to its top, so no
+  short read of it is clean; at the pitches that would call for it
+  (below about 27 Hz) level 1 is read.
+- **Warps** remap the phase before the read, each with one amount:
+  `Bend` (-1 to 1) reads as p + b (1 - cos 2πp) / 2π, faster in the
+  first half and slower in the second (or the reverse), b up to 0.9;
+  `Sync` (0 to 1) reads the cycle 1 to 8 times in the period under a
+  raised-cosine window that closes at the reset; `Mirror` (0 to 1) reads
+  forwards to a point of reflection, which moves from the end to the
+  middle, and back to the start; `Squeeze` (0 to 1) reads the cycle in a
+  part of the period that shrinks to a tenth, and holds its start for
+  the rest, never in fewer than 8 samples (high notes squeeze less);
+  `Spectrum` (0 to 1) reads up to six levels higher. Each map's slope
+  has no jump, the cycle's join included: Mirror and Squeeze move from
+  the straight map to a smooth one (half-cosine speeds) as the amount
+  goes from 0 to 0.1, so amount 0 is the plain read, sample for sample.
+  A warp speeds the read up, which raises the harmonics: the level
+  follows the steepest slope of the warped phase through the cycle,
+  with one level of margin under Bend, Mirror and Squeeze, because a
+  warp spreads a harmonic past its instantaneous frequency as frequency
+  modulation does. Taken at each sample instead, the slope gave worse
+  results: for `Mirror` and `Squeeze`, whose slope swings from 0 to its
+  peak within a few samples, the switching of levels spread the top
+  harmonics; for `Bend` the read aliased 10 to 18 dB above its target
+  at note 84 on nine of the sixteen tables. The cost is a level with
+  fewer harmonics in the slow part of the cycle.
+
+**Modulators (M4).** `BreakpointEnvelope` (Dsp) has up to eight points,
+each a time, a level and a curve (an exponential segment,
+(e^(6cu) - 1) / (e^(6c) - 1), straight at 0), with an optional sustain
+point and an optional loop between two points; it runs at the control
+rate. A note starts from the first point's level, or from the present
+value when the envelope is still sounding. A release heads for the
+point after the sustain, or after the loop's end. A change of the
+point being approached re-aims the segment from the present value,
+with no jump. `StepModulator` (Dsp) plays up to sixteen steps at a
+free rate or one of sixteen tempo divisions (`SyncDivision`: four bars
+to a thirty-second, dotted and triplet), gliding into each step over a
+share of it; its position is computed from a count of updates, so it
+does not drift. The `Lfo` gained five shapes, appended (ramp up, ramp
+down, square, sample-and-hold and smooth random, seeded with
+xorshift32); its sine and triangle are unchanged, sample for sample,
+and so are the golden renders.
+
+**Filters and shapers (M5)**, each in `Dsp`:
+
+- `CombFilter` is a feedback comb tuned by frequency, read from a
+  2048-sample `DelayLine` (down to 23.4 Hz at 48 kHz), with feedback up
+  to 0.98 of either sign and a trapezoidal one-pole low-pass in its
+  loop. The delay is the period less the one-pole's phase delay at the
+  tuned frequency, so the first peak stays in tune whatever the
+  damping. The higher peaks are not corrected: with damping at 1.5 kHz
+  the fourth is 18 cents sharp. Delay, feedback and damping ramp per
+  sample across a block.
+- `DriveFilter` is the trapezoidal state variable filter with tanh on
+  its driven input (drive 1 to 16, scaled back by its square root) and
+  on its band-pass state after each step. The resonance therefore
+  compresses, and the filter stays bounded at any Q. The saturator sits
+  after the linear step: the loop is not solved with it inside. At
+  small levels it is the linear filter.
+- `Shaper` has three modes. `Drive` (tanh) and `Fold`
+  (sin(π/2 · x)) use first-order antiderivative anti-aliasing, with
+  half a sample of delay, and fall back to the shaper at the midpoint
+  when two inputs are closer than 1e-4. `Crush` holds samples and
+  rounds to a bit depth, aliasing on purpose.
+- `Biquad` provides the cookbook's low shelf, peak and high shelf for
+  the EQ. Its coefficients are computed in double and run in float.
+- `NoiseColour` tilts `WhiteNoise` from a one-pole low-pass at 500 Hz
+  (−1) to the rest above a one-pole at 4 kHz (+1). Each end is scaled
+  to the white noise's power, and each mix by its power computed from
+  the ends' correlation with the white noise, so a sweep keeps its
+  level within 0.05 dB.
+
+The comb, the drive filter and the EQ add 1e-18 to their input or
+their loop, as `StereoDelay` does, so a decaying tail never reaches
+denormal range.
+
+**The voice (M6).** `WavetableSynth` (Engine, native memory, `Create`
+and `Destroy`) has the shape of `SubtractiveSynth`: `Enqueue` and
+`Render` are real-time safe, the same `EventQueue` and voice-event
+sink, control blocks of 32 frames cut at event times, nine slots for
+eight notes, the oldest note stolen with a 5 ms fade while the new one
+starts in the spare slot. The slot and steal logic was **written
+again, not shared**: sharing it would have meant changing
+`SubtractiveSynth`, whose output must stay bit-identical (plan rule 3),
+for no gain in what either instrument does.
+
+```mermaid
+flowchart LR
+    subgraph part["Each unison part (1 to 4), per sample"]
+        O1["Osc 1"] & O2["Osc 2"] & O3["Osc 3"] & N["Noise (colour)"] --> BAL["Balance per source"]
+        BAL -- "1 - balance" --> F1["Filter 1"]
+        BAL -- "balance" --> F2["Filter 2"]
+        F1 -- "x FilterSerial" --> F2
+        F1 & F2 --> MIX["g1 y1 + g2 y2"]
+        MIX --> PAN["Pan gains (part spread)"]
+    end
+    subgraph note["Per note, every 32 frames"]
+        E4["Envelope 4"] --> AMP["Amplitude: envelope 4 x level<br/>x velocity sensitivity"]
+        G["Glide"] --> PITCH["Pitch, bend, detune"]
+    end
+    AMP --> MIX
+    PITCH --> O1 & O2 & O3
+    PAN --> SUM["Sum of notes"] --> MG["Master gain"] --> LIM["Limiter (host on)"]
+```
+
+- **Parameters.** `WavetableParam` (`WavetableParameters.cs`) holds all
+  371 parameters of the plan's §5.8, every group declared at M6 so that
+  indices are fixed once: the three oscillators, the modulation
+  oscillator, noise and feedback, two filters, two inserts, amplitude,
+  four envelopes of eight points, four modulators of sixteen steps,
+  eight macros, sixteen routes, voicing, the effects and the EQ. The
+  parameters of later milestones (modulation oscillator, feedback and
+  inserts, built at M7; envelopes 1 to 3, modulators, macros and
+  routes, built at M8; effects and EQ at M9) exist from M6; the
+  effects' and the EQ's still do nothing. Choices,
+  toggles, counts, times, points and steps are not smoothed; the
+  continuous values ramp over 10 ms. Only the smoothed parameters are
+  advanced in a block. Envelope 4 drives the amplitude; its points are
+  read when a note starts, and again when one of them changes.
+- **Sources.** Each oscillator reads a table of the bank (16 slots of
+  `WavetableDescriptor`, written by the host before any event names
+  them), at a position, with a warp and its amount, at a pitch in
+  semitones from the note, with a level and a balance between the two
+  filters. With `PhaseRestart` on, part k of n starts at phase k/n;
+  off, at a phase drawn from the synth's seed. The noise is
+  `NoiseColour`, measured once in `Create` and copied into each part,
+  then reseeded.
+- **Filters.** Each is one of `Off`, 12 and 24 dB low-pass (the state
+  variable filter and the ladder), band-pass, high-pass, notch (the
+  SVF's low plus high), comb and drive, with a cutoff, a resonance from
+  0 to 1, a key tracking and a level. The resonance maps to Q =
+  0.707 · 2^(5.14 r) (0.707 to 25) for the SVF types and the drive
+  filter, to r times the ladder's largest feedback, and to the comb's
+  feedback (0 to 0.98 after its own clamp); the drive filter's drive is
+  2^(4r), so it saturates more as it resonates. The comb is tuned to
+  the cutoff and damped at 12 kHz. Key tracking multiplies the cutoff
+  by 2^(k (note − 60) / 12), within 20 Hz to 20 kHz. Coefficients are
+  computed once per control block and per part, interpolated across the
+  block when the cutoff or resonance moves, and held when neither did;
+  a type change clears that type's state at the block boundary. The
+  SVF and the ladder add 1e-18 to their input, as the comb and the
+  drive filter do.
+- **Serial and mix.** With serial s and mix m, filter 2 takes its
+  balance share plus s · y1, and the output is g1 y1 + g2 y2 with
+  g1 = (1 − s) · min(1, 2 − 2m) and g2 = (1 − s) · min(1, 2m) + s. At
+  s = 0 the mix keeps both filters at full level in the middle and
+  takes each alone at its ends; at s = 1 only filter 2 is heard, after
+  filter 1. In the plan this was "a crossfade"; a linear crossfade
+  halves each filter in the middle, which is where the factory patches
+  sit.
+- **Modes.** Poly; mono, where every new note takes the one voice and
+  restarts its envelopes; legato, where a note played while another is
+  held glides the pitch and keeps the envelopes. Both keep the held
+  notes on a stack of eight; releasing the top note returns to the
+  note below it, which restarts the envelopes in mono and not in
+  legato. A retarget reports `Ended` for the old note and `Started` for
+  the new one at the same frame. `GlideSeconds` moves the pitch on a
+  straight line in all three modes, from the pitch sounding.
+- **Unison.** The voice count is read when a note starts. Part k of n
+  is detuned by `UnisonDetuneCents` times the subtractive synth's
+  factor 2k/(n−1) − 1, panned by `UnisonSpread` times the same factor
+  with the same balance law, and moved along the table by
+  `UnisonPositionSpread` times it; the parts sum at 1/√n.
+- **The loop.** Per control block the note runs its envelope and
+  glide and computes each oscillator's block and each filter's
+  coefficients for every part. Per sample, part by part, it reads the
+  three oscillators and the noise, runs the two filters and the mix,
+  and multiplies by the amplitude, every control value ramped across
+  the block. The inner loop works on a copy of the part kept on the
+  stack and writes it back after the block: Burst cannot prove that the
+  output does not alias the voice's state, and with the copy the loop
+  keeps its values in registers. Each slot owns 2 × 4 combs of 4096
+  floats, about 1.2 MB for the synth (`MemoryBytes`).
+- **Since M8 and M9.** `VoiceParameter` events and note expressions act
+  (M8, below); the effects and the EQ run after the notes (M9, below).
+
+**Audio-rate modulation, feedback and inserts (M7).** All three are
+inside the per-sample loop of each unison part, so the feedback path is
+one sample long and every modulation acts at the sample rate.
+
+- **The modulation oscillator** is a sine per part, at the part's pitch
+  plus `ModOscPitch` (±48 semitones) or at `ModOscFixedHz` (0.1 Hz to
+  8 kHz). It is kept as a unit vector rotated each sample (four
+  multiplications; brought back to length 1 once a block, since the
+  rotation's rounding lets it drift), starts at phase 0 with each note,
+  and runs only in blocks where one of its four amounts is above 0.
+- **Its four amounts**, each with a target, 0 to 1, ramped across the
+  block as every other value: ring modulation multiplies the target
+  oscillator by 1 − a + a·m, so at 1 the carrier is gone and each
+  sideband is half of it; phase modulation adds a·m cycles to the
+  target's phase (index 2πa radians; a = 1/2π is index 1); position
+  modulation adds 0.5·a·m to the target's position (at 1, the whole
+  table around its middle); filter FM multiplies the target filter's
+  cutoff by 2^(4·a·m) (±4 octaves at 1).
+- **The aliasing they add is held at the source where it can be.**
+  Phase modulation raises the target's level by log2(1 + 2πa·f_m / f):
+  a harmonic h moves by up to h·2πa·f_m, a factor the table read cannot
+  see. Ring modulation shifts every harmonic up by f_m, so it raises the
+  target's level by log2(L / (L − f_m)), L the oscillator's harmonic
+  limit (28 kHz at 48 kHz). Filter FM and feedback add none of their
+  own beyond the filters' and the tanh's; the figures are in §10.18.
+- **Filter FM** computes the target filter's coefficients for every
+  sample from the block's ramped cutoff and resonance, with a [5/4]
+  Padé approximant of the tangent (relative error 6.7e-6 up to 20 kHz
+  at 48 kHz, 3.1e-5 at 44.1 kHz) in place of `math.tan`. The comb is
+  modulated through its delay (divided by the same factor); its loop
+  filter's phase delay is not recomputed, so a modulated comb is in
+  tune at the centre only.
+- **Feedback** takes the filters' mix of the previous sample (after an
+  insert placed after the filters), passes it through the inserts
+  placed in the feedback, multiplies it by `FeedbackAmount` and through
+  a tanh, and adds it to the two filters' inputs by `FeedbackBalance`,
+  as one more source. The tanh bounds what the loop adds to 1 a
+  sample; the filters can still raise it (below).
+- **Two inserts**, each a type (`Drive`, `Fold`, `Crush`: the M5
+  `Shaper`), a place (before the filters, on both filter inputs, each
+  with its own state; after filter 1, before it feeds filter 2; after
+  the filters; in the feedback), an amount and a mix. Drive and Fold
+  take a drive of 2^(5·amount), 1 to 32; Crush keeps one sample in
+  2^(5·amount) and 16 − 14·amount bits. An insert fades in over its
+  first tenth of amount, as the warps do (M3), so amount 0 is no
+  insert, sample for sample, and a move from 0 has no jump. Two inserts
+  at one place run in order, 1 then 2. A change of type clears the
+  insert's state. Drive and Fold delay their output half a sample
+  (their anti-aliasing); a partial mix with the undelayed input dips
+  by up to 2 dB at 20 kHz.
+- **Nothing that is off costs or changes anything.** An amount at 0 at
+  both ends of a block skips its code: the plain voice's output did not
+  change by one bit (the golden hash of M6 held before the sequence was
+  extended).
+- **The bound** (plan §5.6): eight notes from 24 to 96 at full velocity,
+  unison 4, both filters of each type at full resonance, feedback 1,
+  both inserts at full drive, every modulation amount at 1, three warps
+  at full amount and the noise, on each of the sixteen tables. Every
+  sample is finite; with the limiter the peak stays at −1 dBFS; without
+  it the peak reached 31.6 dBFS on two combs in series (§10.18): the
+  tanh bounds what the feedback adds, not the filters' own gain (a comb
+  at feedback 0.98 rises by up to 34 dB at its peaks).
+
+**Modulation (M8).** The note owns four envelopes, four modulators
+restarted with it, its glide, two expressions and its offsets; the
+synth owns four free-running modulators, the mod wheel and eight
+macros. Once a control block (32 frames) each note sums sixteen routes,
+adds its offsets, and every destination ramps across the block to the
+result, as every value of the voice does (plan rule 5).
+
+```mermaid
+flowchart LR
+    subgraph synth["WavetableSynth, every 32 frames"]
+        FM["Free modulators 1 to 4<br/>(trigger Free)"] & W["Mod wheel"] & MA["Macros 1 to 8"] --> GS["Shared sources"]
+    end
+    subgraph note["WavetableVoice, every 32 frames"]
+        OFF["Offsets: advance their ramps"]
+        S["Velocity, Key, Random,<br/>Envelopes 1 to 4, own modulators,<br/>Note X and Y"]
+        R["16 routes: amount x source x scale,<br/>summed per destination"]
+        U["x unit of the destination<br/>+ the note's offset"]
+        M["_mod: 38 destinations, real units"]
+        A["Added to the parameters where they act,<br/>clamped to their ranges"]
+        OFF --> U
+        S --> R --> U --> M --> A
+    end
+    GS --> R
+    M -- "Modulator rates,<br/>at the next update" --> S
+```
+
+- **Sources** (`WavetableSource`, 23 with None): velocity; key,
+  (pitch − 60)/60 after glide; a random value in −1..1 fixed for the
+  note, hashed from the slot's start-phase stream and the note's
+  identifier without drawing from it, so a patch with no route draws
+  the same start phases as before M8; envelopes 1 to 4 (4 is the
+  amplitude's); modulators 1 to 4; the note's X and Y (−1..1, a 20 ms
+  glide, as the subtractive synth's); the mod wheel; macros 1 to 8.
+  Envelopes 1 to 3 are gated with the note, released with it, and
+  reread when a point changes, as envelope 4 is.
+- **Modulators** (`WavetableModulator`): an LFO (the seven shapes of
+  `Lfo`) or a step sequence of up to sixteen steps with glide, at a
+  rate in hertz or, when synced, a division of `Tempo`. Trigger Note:
+  the voice runs its own copy, restarted (phase 0, seeded from the
+  slot) when the note starts and when a mono note restarts the
+  envelopes. Trigger Free: the synth runs one copy, every update
+  whether a note sounds or not, and every note reads its value. A step
+  sequence's rate is set only when it changes, since setting it rebases
+  the position (M4).
+- **Routes**: `RouteNSource`, `RouteNScale`, `RouteNDestination`,
+  `RouteNAmount` (−1 to 1, smoothed), sixteen of them, parameters like
+  any other. A route adds amount × source × scale (a scale of None is
+  1) to its destination; routes to one destination add. A route whose
+  source, destination or amount is none or 0 is skipped.
+- **Destinations and their units** (`WavetableModulation.Unit`), and
+  the limits a per-voice offset is clamped to when it is sent
+  (`OffsetLimits`), both in the destination's real unit:
+
+  | Destinations | A whole amount is | Offset limits | Where it acts |
+  | --- | --- | --- | --- |
+  | `Pitch` (all oscillators and the modulation oscillator) | 24 semitones | ±96 | Added to the note's pitch after bend |
+  | `Osc1Pitch` to `Osc3Pitch`, `ModOscPitch` | 24 semitones | ±48 | Added to that oscillator's pitch |
+  | `Position` (all), `Osc1Position` to `Osc3Position` | The whole table | ±1 | Added to the position, clamped to 0..1 by the oscillator |
+  | `Osc1Warp` to `Osc3Warp` | The whole amount | ±2 | Added to the warp amount, clamped by the oscillator |
+  | `Osc1Level` to `Osc3Level`, `NoiseLevel` | The parameter's range | ±1 | Clamped to 0..1 |
+  | `NoiseColour` | 1 | ±2 | Clamped to −1..1 |
+  | `RingAmount`, `PhaseAmount`, `PositionAmount`, `FilterFmAmount`, `FeedbackAmount`, `Insert1Amount`, `Insert2Amount` | The parameter's range | ±1 | Clamped to 0..1; a routed amount turns its code on |
+  | `Cutoff` (both filters), `Filter1Cutoff`, `Filter2Cutoff` | 8 octaves | ±10 | Octaves after key tracking, clamped to 20 Hz to 20 kHz |
+  | `Filter1Resonance`, `Filter2Resonance`, `FilterSerial`, `FilterMix` | The parameter's range | ±1 | Clamped to 0..1 |
+  | `Level` | 1 | ±1 | Amplitude × max(0, 1 + m) |
+  | `Pan` | 1 | ±2 | Clamped to −1..1 |
+  | `UnisonDetune` | 50 cents | ±50 | Clamped to 0..100 cents |
+  | `Modulator1Rate` to `Modulator4Rate` | 4 octaves | ±8 | Rate × 2^m, at the next update |
+
+- **No modulation, no change.** A destination with no route and no
+  offset adds 0 where it acts, and a cutoff is multiplied by 2^m only
+  when m is not 0, so the voice's output did not change by one bit
+  (the golden hash of M7 held with the M8 code in, before the sequence
+  was extended).
+- **Per-voice offsets** follow phase 4's rules ([§2.11](#211-modulation-and-note-expressions)):
+  `VoiceParameter` events name a destination by its index and carry a
+  value in its real unit and a ramp in frames, rounded up to whole
+  control blocks; an offset is zero when a note starts, in force from
+  the first update when sent with the note at ramp 0, kept through the
+  release, kept for a note waiting for a stolen slot (with its
+  expressions), and counted when no note matches. Another note taking
+  the slot (a mono retarget) starts with none.
+- **A modulator's rate** is modulated in octaves. A note-triggered
+  modulator takes the sum of its note's routes; a free one only the
+  routes whose source and scale are shared (the mod wheel, the macros,
+  the free modulators), since one copy serves every note. Either takes
+  it at the next update, a delay of one control block.
+- **The published position.** `VoiceState` gained one field, appended:
+  `position`, oscillator 1's table position after the control-rate
+  modulation (its parameter, `Position` and `Osc1Position`), clamped to
+  0..1; position modulation at audio rate and the unison spread are
+  not in it. The subtractive synth and the resonator publish 0.
+  `cutoffHz` is filter 1's after modulation, `soundingPitch` the pitch
+  with bend and `Pitch` modulation, `level` the amplitude with `Level`
+  modulation.
+- **A silent oscillator keeps time.** An oscillator whose level is 0 at
+  both ends of a block is not read (M6); since M8 its phase still
+  advances (`WavetableOscillator.Skip`, the block's increments summed at
+  once). Before, a level modulated to 0 and back returned with the
+  oscillator shifted against the others; on signal Z9 that showed as a
+  stream 3.7 dB above its floor at a lag of 16 frames.
+
+**Effects and the EQ (M9).** After the notes, before the master gain
+and the limiter, the instrument runs the subtractive synth's chorus,
+delay and reverb with the same parameters and the same gates, then a
+three-band EQ:
+
+- **The chain is written again**, not shared: the subtractive synth's
+  effects live in its own struct, and moving them out would touch an
+  instrument whose golden is fixed. The wavetable synth holds its own
+  `StereoChorus`, `StereoDelay` and `FdnReverb` over one block of effect
+  memory, and the same `EffectGate` logic: an effect switched on fades
+  in over 20 ms (`SubtractiveSynth.EffectFadeSeconds`) from a cleared
+  state, and one switched off fades out and then stops running. With
+  every gate closed the output equals the instrument without the chain,
+  sample for sample (M8's golden holds with the effects off).
+- **The EQ** (`WavetableEq`) is a low shelf at 200 Hz, a peak at
+  `EqMidHz` with Q 0.7, and a high shelf at 4 kHz, each ±18 dB, as RBJ
+  biquads per channel in that order. It is gated like the effects, so
+  switching it on or off does not click; its coefficients are recomputed
+  once per control block, and only for the bands whose settings moved.
+  At 0 dB on every band it is transparent (difference 0). The corners
+  and the Q were chosen at M9; the plan named only the three bands.
+- `EffectActive(effect)` (0 chorus, 1 delay, 2 reverb, 3 EQ) says
+  whether an effect still runs, for tests.
+
+**A table chosen while notes sound (M10).** When an oscillator's table
+changes, the oscillator reads both the old and the new table for one
+control block (32 frames) and crossfades linearly from the old read to
+the new, with the same phase, position and level; from the next block
+it reads the new table alone (`WavetableOscillator.Crossfading` says
+whether a block fades). The first block after a reset takes its table
+at once, and choosing the same table again starts no fade. The step
+between two samples across a change is then bounded by the steady
+signals' own steps plus their largest difference divided by 32; an
+abrupt change could jump by the whole difference. The golden render,
+which chooses no table while a note sounds, did not change. The bank
+holds every table ever chosen by its instance, so the old table's
+memory stays valid for the fade. The host that plays the instrument
+is in [§2.2](#22-main-types).
+
+The figures are in [§10.14](#1014-the-wavetable-oscillator-phase-5-m3)
+(the aliasing table by table, the choice of read, the cost),
+[§10.15](#1015-modulators-filters-and-shapers-phase-5-m4-and-m5),
+[§10.17](#1017-the-wavetable-voice-phase-5-m6),
+[§10.18](#1018-audio-rate-modulation-feedback-and-inserts-phase-5-m7),
+[§10.19](#1019-the-wavetable-instruments-modulation-phase-5-m8),
+[§10.20](#1020-the-wavetable-instruments-effects-and-cost-phase-5-m9) and
+[§10.21](#1021-the-wavetable-instruments-host-phase-5-m10).
+
+### 2.15 The environment kit (phase 5)
+
+Phase 5's environments (its plan's §5.14) are scenes of sources placed
+in space and played by physics. Since M16 they share a kit of scene
+scripts in `Assets/Scenes/Sound/Demos` (`Sonosthesia.Sound.Demos`), not
+in a package: nothing in it is an engine part, and it may use the
+Input System and the UI package as the demo scenes do.
+
+```mermaid
+flowchart LR
+    PH["Bodies, joints, forces<br/>(FixedUpdate)"] --> DR["Scene drivers (Update):<br/>per-voice streams, timed strikes"]
+    DIR["EnvironmentDirector:<br/>mood, energy"] -- "values" --> PH
+    DIR -- "patches, macros" --> EM
+    DR --> EM["SoundEmitter x N:<br/>a generator on a positioned AudioSource"]
+    EM --> SP["Unity: distance, panning"] --> L["AudioListener on the ListenerRig"]
+    EM -- "peaks" --> VIS["Visuals, EnvironmentBand"]
+    BAND["EnvironmentBand:<br/>moods, energy, pointers"] --> DIR
+    BAND --> L
+```
+
+- **`SoundEmitter`**: a generator (any `SynthGeneratorBase`) on its
+  `AudioSource`, with a **role** (the name a mood gives patches by). It
+  sets the source as spike 2 measured it
+  ([§10.16](#1016-instances-and-positioned-generators-phase-5-m1)):
+  spatial blend 1, logarithmic roll-off from `minDistance` (1 m) to
+  `maxDistance` (200 m), Doppler 0 (a generator's output is not
+  resampled, so Doppler would do nothing), spread 0. Each frame it reads
+  the generator's peaks into a held `Peak` (released over 0.12 s), the
+  frame's left and right peaks and the samples clamped, for the visuals
+  and the band. `TryParameter`, `StreamParameter` and
+  `GetParameterTarget` reach the parameters of whichever instrument it
+  holds by their identifiers, so the director need not know which. It
+  runs before the scene scripts (execution order −50). The fallback of
+  the plan's §5.1 (a source's own gain and balance) was not needed and
+  is not built.
+- **`ListenerRig`**: the camera and the `AudioListener` on a slow
+  ellipse round the scene's centre (radii 7 and 5 m, 2 m high, one turn
+  in 150 s), looking at it. `Look` turns the view (yaw and pitch
+  offsets; pitch held within ±50°) and `Move` moves it on the ground
+  relative to the view (W, A, S, D or the arrows through the Input
+  System, 2.5 m/s; within 15 m of the path). After ten seconds with no
+  look or move, both offsets decay with a 1.5 s time constant, so the
+  rig eases back onto its path, which kept turning meanwhile.
+- **`EnvironmentDirector`**: the scene's **moods** (`EnvironmentMood`:
+  a name; a patch per role; named values, each a range over energy;
+  macros, each a role, a macro and a range over energy; a scale, as a
+  root and degrees; a palette) and its **energy**. `SetMood` applies
+  each role's patch with `ApplyPatch` (sounding notes carry on; a patch
+  is parsed once and cached) and binds the mood's macros; `Value` and
+  `Colour` ease from the mood left to the new one over two seconds
+  (smoothstep). Energy is the band's slider, 0 to 1; left alone it
+  breathes ±0.06 round its setting over 40 s, and the energy applied
+  (`EffectiveEnergy`) is clamped to 0..1. Every frame the director
+  streams each bound macro at its range's value for that energy. Only
+  macros are bound, since a macro's range is what the patch was checked
+  over: a mood that names another parameter (a master gain, say) is
+  reported in `Problems`, logged once, and left out. This is how rule 6
+  of the plan holds, energy cannot raise a scene past its patches at
+  full macros.
+- **`EnvironmentBand`** (`EnvironmentBand.uxml` on a desktop,
+  `EnvironmentBandCompact.uxml` on a phone, chosen by
+  `SynthLayoutChooser`): the Scenes button, the scene's name, the mood
+  walker, the energy slider, a lamp per emitter (lit by its peak) and a
+  meter of the loudest emitter's peaks, with the count of samples
+  clamped. Under the band a stage covers the screen and takes pointers:
+  a pointer goes first to the scene's handler (`IEnvironmentTouch`,
+  given a ray from the camera), which takes it or not; the first pointer
+  it does not take turns the view (0.15° per panel unit) and a second
+  moves the rig (2 cm per unit). On a phone (`env-band--compact`, one
+  unit 1/96 inch) the band is 34 units high, every target 34 units
+  (9 mm), the title hidden beside the Scenes button and the caption
+  dropped. `VoiceSwarm` and `ScrapeTable` use the same phone frame for
+  their own bands (`VoiceSwarmBandCompact.uxml`,
+  `ScrapeTableBandCompact.uxml`), so `SceneMenu.backOpens`, the stopgap
+  of phase 4 for their 2.5 mm Scenes button, is no longer set in any
+  scene ([§2.12](#212-the-android-build)).
+- **`ResonatorStrikeBound`**: a resonator struck at a mode's own period
+  builds up past full scale, more the longer it rings
+  ([§10.24](#1024-the-resonators-periodic-bound-phase-5-m16)). A scene
+  that repeats strikes multiplies their strength by
+  `Scale(decay, master)` = min(1, 1.2 s / decay), lowered further when
+  the master gain is above the −12 dB it was measured at. It is applied
+  in the scene's mapping, not in the engine.
+- **Timing**, as in `ScrapeTable` ([§9.4](#94-rate-mismatch), physics
+  contacts):
+  physics events are stamped from their physics step and sent from
+  `Update`; streams are sent once a frame from `Update`.
+
+**Tests.** `EnvironmentChecks` holds what every environment's scene test
+checks: every emitter reports audio blocks and keeps reporting; nothing
+late, dropped or non-finite; one emitter of each instrument restarted
+with capture and recording on (the scene's scripts paused meanwhile)
+sounds live as the offline render of the events it was sent, on both
+channels. `EnvironmentKitTests` checks the kit itself in an empty
+scene, and `ResonatorPeriodicBoundTests` the bound
+([Demos](Demos.md) §14).
+
+### 2.16 The environments (phase 5)
+
+Scenes made with the kit ([Demos](Demos.md) §12). Their builders are
+in `Assets/Editor/SoundSceneBuilders.Environments.cs`, a part of the
+sound scenes' builder class; their scripts are in
+`Assets/Scenes/Sound/Demos`.
+
+**`Drift`** (M17). Five lanterns (`DriftLantern`) and a chime of six
+rods (`ChimeRod`) round a clapper, run by `Drift`:
+
+- **The water is a function, not a mesh.** `Drift.Swell(x, z, t, a)`,
+  three slow sines, gives the water's height anywhere; `FixedUpdate`
+  pushes each lantern towards it (weight held up, a damped spring to
+  the swell 0.1 m above it, a current turning round the pool, drag, the
+  pool's edge), so the lanterns ride it without Unity's buoyancy or a
+  moving mesh. The plane drawn under them is flat.
+- **The lanterns' mapping** is a value type, `DriftMapping`, whose
+  functions turn a lantern's height, speed, nearest neighbour and the
+  water's height under it into the four offsets it streams each frame
+  on its voice (`Position`, `Cutoff`, `PhaseAmount`, `Level`). The
+  ranges are its fields, for the owner to tune ([Demos](Demos.md)
+  §12.1 lists them). Each lantern holds one note, replaced every 20 to
+  40 s at a degree of the mood's scale between two the mood names.
+- **The chime is joints and contacts.** Each rod is a capsule on a
+  `ConfigurableJoint` hung from the frame (swing limited to 35°, no
+  twist), the clapper a sphere on a joint below the frame; the wind is
+  a force with gusts from smooth noise on the clapper and, 8 % of it,
+  on each rod. A new contact (`OnCollisionEnter`, or the first
+  `OnCollisionStay` with an impulse when the entering step reported
+  none) becomes a strike at the contact's place along the rod, with a
+  strength from the impulse (none under 0.004 N·s, full at 0.08 N·s),
+  times the periodic bound's factor (§2.15).
+- **`StepStrikes`** holds the strikes found during the physics steps
+  of a frame, each stamped with its step's time, and sends them from
+  `Update` at `FrameAfter(step time − previous frame's time)`, as
+  `ScrapeTable` does ([§9.4](#94-rate-mismatch)). It keeps the last 256
+  sent, with the frame each was sent for, for the tests and for
+  `ChimeRod`, which records the frame of each `Struck` event the
+  resonator publishes and flashes then.
+- **Back from the sound.** A lantern's glow is its voice's peak (from
+  `ReadVoices`), coloured between the mood's first two colours by the
+  voice's published table position; a rod's glow is the sum of its
+  modes' levels (`ReadModes`) and its flash.
+- **Night with bloom.** The camera renders URP post-processing with a
+  bloom profile written by the builder; the sky is none and the
+  reflections are off (the default sky lit the water grey).
+
+**`Orbits`** (M18). Eight bodies (`OrbitBody`, rigid bodies frozen to a
+horizontal plane, no Unity gravity) round two attractors that go slowly
+round the centre, two impact resonators (`OrbitImpact`), run by
+`Orbits`:
+
+- **Orbits held, not free.** Every physics step each body gets: the
+  softened pull of its home attractor (the bodies take the two in
+  turn), and 0.3 of the other's; a spring towards its own ring round its
+  home, at the mood's radius times 0.6 to 1.4 across the four bodies of
+  a home; a governor that draws its velocity, at 1.2 per second, to a
+  circular motion round its home at the speed that attractor's pull
+  gives there, times the mood's factor, in one direction for all, plus
+  the home's own velocity; a stiff core (100 × the attraction per metre,
+  inside 0.5 m) that pushes it out of any attractor; and the bound
+  (7 m). Energy raises the attraction and narrows the rings, so the
+  bodies circle tighter and faster and pass close. Free motion under the
+  attractors' pull was tried first and did not hold (M18, three
+  models): with a pull towards the mood's speed and radius round the
+  centre, the bodies fell onto the attractors and stayed (distances
+  0.14 to 0.44 m, 49 collisions in 30 s at energy 0.5); with rings round
+  the nearer attractor and the full pull of both, bodies whose ring
+  reached the other attractor came to rest in clumps at its core, and a
+  body nearly at rest flipped its direction of travel each step, the
+  governor's two pulls cancelling. Homes, a weaker other pull and one
+  direction fixed all three; a dragged attractor now takes its bodies
+  with it, as the touch means.
+- **The mapping** is a value type, `OrbitsMapping`, as in `Drift`: the
+  distance to the home attractor to `Pitch` (log scale, ±7 semitones
+  between 0.4 and 5 m), the speed to `Position` and `Cutoff`, the
+  acceleration to `Level` (down to half at rest; never above the
+  patch's own, rule 6) and `Osc1Warp`, the nearest body to
+  `PhaseAmount`, and that body's pitch, as last sent, to `ModOscPitch`.
+  A mood value, `steps`, blends the pitch between the free glissando and
+  the nearest note of the scale.
+- **Impacts** are `Drift`'s `StepStrikes`: a collision between two
+  bodies (the lower index reports it) gives a strike on the next of the
+  two resonators, whose emitter moves to the contact in `Update`,
+  before the strikes are sent.
+- **One tempo per mood.** A mood with a tempo (Clockwork, 96 BPM) sets
+  every body's `Tempo`, syncs its step modulator and sets the division
+  to sixteenths, over what the patch holds, so the bodies' steps tick
+  together.
+
+**`Storm`** (M19). Six electrodes (`StormElectrode`), a pool of four arcs
+(`StormArc`, each a wavetable emitter and a line), the hum, three
+hanging plates and the floor (`StormPlate`, resonator emitters) and
+twelve balls (`StormBall`, rigid bodies), run by `Storm`:
+
+- **Charge is a number per electrode**, not a field. Each gathers the
+  mood's rate times a slow wander (±60 % from Perlin noise, its own
+  phase), or 1.5 a second while held; it keeps charging while it arcs,
+  so the four emitters can all be busy. The rate crosses the mood's
+  range as the energy squared (`rateCurve`): with a linear rate the
+  director's breath (±0.06 round the setting) alone gave an arc every 3
+  to 4 s at energy 0, not the "rare small spark" asked; squared, about
+  one in 18 s. When nothing waits, the pair of opposite polarity whose
+  charges sum highest past the mood's threshold discharges (for two
+  opposite charges their sum is the difference of potential the plan
+  names), with a current of that sum (1 at `fullCurrent`).
+- **Discharges are requests.** `Discharge(a, b, current)` queues one
+  (refused if the pair already arcs or waits, or eight wait); each
+  `Update` serves the queue to free arcs, oldest first. An arc starts
+  its note with `NoteOnAt` at the frame's `StreamFrame` and ends it with
+  `NoteOffAt` the same way, from `Update`, so start and release are the
+  frames the instrument publishes (the test reads `SynthState`'s
+  `VoiceStarted` and `VoiceReleased`). The note's degree is
+  `(a + 2b) mod 7 − 2` of the mood's scale, so each pair has its own
+  (with `a + b`, five of the nine pairs fell on one note).
+- **The mapping** is a value type, `StormMapping`: length to `Pitch`
+  (linear, +7 semitones at 2 m to −7 at 6 m), jitter (the mean distance
+  the path's points moved since the last frame) to `Position` and
+  `Osc1Warp`, current (decaying as e^(−3t/duration)) to `Level`
+  (−0.6 to 0, never above the patch), `Insert1Amount` and
+  `FeedbackAmount`; a mood value `steps` blends the pitch to the scale,
+  and a tempo (Coil) syncs the arcs' step modulators as in `Orbits`.
+- **The throw is not an explosion force.** `AddExplosionForce` at the
+  arc's ends, tips 1.4 to 2 m above the floor, pushed the balls under
+  them down into the floor: in a 40 s probe at energy 1 no ball rose
+  above its resting 0.1 m. Each ball is now given an impulse away from
+  the point under each end, with an equal upward part, falling off
+  linearly to 4.5 m. The floor is dished (a pull toward the centre of
+  0.12 of the ball's weight at the rim), so the balls gather between
+  the electrodes rather than at the rim, where no throw reached them;
+  and the hanging plates stand in front of electrodes 0, 2 and 4, on
+  the lines along which the opposite electrodes throw (between the
+  electrodes, they were struck 0 to 4 times in 40 s at energy 1; in
+  front of them, 10 to 20).
+- **Strikes** are `Drift`'s `StepStrikes`: the first step of a touch
+  with an impulse of at least 0.15 N·s (resting balls gave 0.06 to
+  0.1), at most one per ball in 0.1 s (a landing's small bounces do not
+  strike); a ball on the floor past 0.06 s holds a scrape contact on
+  the floor's resonator (at most its four), streamed with its speed,
+  load and distance from the centre, as in `ScrapeTable`.
+- **Back from the sound.** An arc's width and brightness follow its
+  voice's peak, an electrode's glow its charge and one of the hum's
+  band energies (`SynthState` with bands on), a plate's flash its
+  `Struck` events; the floor shows a tenth of its flash, as it is
+  struck many times a second and fills the view.
+
+**Events sent outside a frame's streams use a fresh frame** (found at
+M18). `StreamFrame` is worked out at its first use in a frame and kept,
+so a frame's streams share one time. A note-off sent later in the same
+frame, from a coroutine or `OnDisable` (a test changing the mood, the
+kit's capture disabling the scene), was stamped with that frame and
+arrived late by the time it reached the engine: one late event per
+body each time, with the machine unlocked as well as locked (which path
+the bodies were on was not checked; the direct path's lead is 8 ms).
+`Orbits` (on a mood change
+and when disabled, and its direct strike) and `Drift` (when disabled)
+now use `NoteOff` and `Strike`, which schedule at the frame of the
+moment they are called.
+
+**Emission written through property blocks needs the GI flag** (found
+at M17). URP checks a material when it is loaded and keeps `_EMISSION`
+on only when its global illumination flags hold
+`RealtimeDirectEmission`. The sound builders set the flags to `None`,
+so the keyword was dropped at the next load and the glow the scenes
+write through property blocks never showed: in `Drift`, and, since
+phase 4, in `VoiceSwarm` and `ScrapeTable` too. `EnsureMaterial` now
+sets the realtime flags, as the Control Channels builders do; the
+three scenes were rebuilt.
+
+**A patch is more events than the queue held** (found at M16). A mood
+change applies a patch to every emitter while its notes sound.
+`ApplyPatch` sets every persisted parameter at one frame, the latency
+ahead: 371 events for the wavetable instrument (80 for the subtractive
+synth, 12 for the resonator). Each instance's `EventQueue` held 256
+events until they were due, so the last 115 parameters of a wavetable
+patch were dropped and counted; the patch was applied in part. The
+mood test found it (114 dropped, the capture differing from its offline
+render from the mood change on). It happened as well wherever a
+wavetable patch was chosen while the instrument played (the preset
+walker of `WavetablePlay` and `TouchSurface`), unseen because those
+scenes' tests apply patches before playing. The queue now holds 1024
+events (`EventQueue.Capacity`), the size of the direct link's ring;
+the goldens are unchanged, as no offline render reached 256 queued
+events.
+
+**The moods measured (M21).** Thirty seconds of each environment's mix
+per mood, at energy 0 and 1, described as the factory patches are
+([§10.23](#1023-the-factory-sets-phase-5-m14)) and held to a band:
+`Orbits` holds Tidal and Clockwork Flowing and Ember Charged at energy
+1; `Storm` is Charged in every mood at energy 1 (centroid 4.1 to
+5.7 kHz), though Static plays Flowing patches; `Drift` is outside the
+Calm band in every mood (Dusk and Glass centroid 2.4 to 3.3 kHz, Deep
+roughness 0.04 to 0.08). A scene's band is not its patches': Drift's
+lanterns play an octave or two above the chord their pads were
+measured on, its Deep lanterns are five bass notes re-struck with a
+6 ms attack, and the beating of lanterns that drift together is
+roughness by design. The remedies are in the [Backlog](Backlog.md)
+(item 35).
+
+### 2.17 Not built
+
+So that nobody looks for them: audio-rate modulation in the subtractive
+synth and the resonator (sources computed per sample; phase 3 ramps the
+destinations between control blocks, it does not evaluate sources
+faster; the wavetable instrument has its own, a sine oscillator per
+part with four amounts, built at phase 5's M7,
+[§2.14](#214-the-wavetable-instrument-phase-5)), an `IAudioEffect` host, a root output
+host, hanging plates that swing when struck (`Storm`'s are fixed), and
+any bridge to Control Signals. They are in the
 [Backlog](Backlog.md).
 
 ## 3. Findings
@@ -2468,6 +3813,10 @@ each control block for pitch, pulse width and cutoff (phase 3, M16);
 ramp events that override a parameter's smoothing time for one move
 (phase 4, M2); per-voice offsets on the ten modulation destinations, in
 real units, ramped (phase 4, M3; [§2.11](#211-modulation-and-note-expressions)).
+The wavetable instrument (phase 5, M8) has its own: sixteen routes with
+scales over 23 sources (four envelopes, four modulators free or per
+note, eight macros) and 38 destinations, each with a unit and a
+per-voice offset ([§2.14](#214-the-wavetable-instrument-phase-5)).
 **Not built:** absolute per-voice values for every parameter (the owner
 chose offsets, [§13.6](#136-taken-by-the-owner-on-2026-12-15-for-phase-4)), and audio-rate modulation proper (sources
 evaluated per sample, and the oscillator phase as a destination).
@@ -2563,8 +3912,12 @@ account of each (started, released, ended, stolen), plus strikes
   side confirms the swap.
 
 **Built:** unmanaged state in native memory, allocated in `Configure`
-and freed in `Dispose`. **Not built:** wavetables, importers, run-time
-swapping.
+and freed in `Dispose`. Since phase 5 (M2), wavetables: a scripted
+importer builds every level of a `.wavetable` recipe at import into a
+`WavetableAsset`, and `WavetableStore` keeps one native copy per asset,
+reference counted, on the main thread ([§2.14](#214-the-wavetable-instrument-phase-5)).
+**Not built:** run-time swapping (phase 5 gives each instance a bank of
+descriptors written before any event names them, M6 to M10).
 
 ### 7.7 Hosts
 
@@ -2586,6 +3939,29 @@ swapping.
 **Built:** the generator host and both forms of the offline host.
 **Not built:** the root output host and the effect host. Phase 2 puts
 its effects inside the synth, not in an effect host.
+
+**A positioned generator** (phase 5, M1, spike 2;
+[§10.16](#1016-instances-and-positioned-generators-phase-5-m1)). Unity
+spatialises a generator like any `AudioSource`, and what the listener
+hears can be read with `AudioListener.GetOutputData`. With spatial
+blend 1, logarithmic roll-off and minimum distance 1:
+- the level follows −20 log10 d within 0.1 dB from 1 to 16 m;
+- the balance follows azimuth: one side silent at ±90°, equal and 3 dB
+  down in front, and the same behind (no front and back);
+- a stereo generator is summed to mono: panned hard left, it is heard
+  6 dB down in both ears. `spread` 180 sends a hard-left signal to the
+  left only, 3 dB down. An emitter's own pan therefore means nothing
+  under spatial blend 1;
+- the Doppler setting does not bend a generator's pitch, even at 1
+  with the source moving at 40 m/s, so a Doppler effect would have to
+  be the engine's;
+- after a jump from left to right, the balance turns within 4 frames
+  at 60 fps, as read through 4096-sample windows (85 ms) that smear it.
+
+The phase 5 plan's spatial settings (its D17: Unity's 3D panning,
+spatial blend 1, logarithmic roll-off, Doppler 0) are kept. The
+fallback that would apply the gain and the pan in the engine is not
+needed.
 
 ### 7.8 MIDI input
 
@@ -2650,8 +4026,12 @@ low-pass; the trapezoidal state variable filter; a four-pole nonlinear
 ladder (a P2 entry, brought forward); the ADSR; an LFO; a linear
 smoother. Phase 2 added a fractional delay line, a stereo chorus, a
 feedback delay and the reverb (a feedback delay network), and a second
-LFO per note ([§2.10](#210-stereo-and-effects)). Everything else in the
-tables below is not built.
+LFO per note ([§2.10](#210-stereo-and-effects)). Phase 5 added, so far,
+the wavetable and its warps (M2, M3), the breakpoint envelope, the step
+modulator and five LFO shapes (M4), and the comb, the drive filter, the
+shapers, the EQ sections and the noise tilt (M5)
+([§2.14](#214-the-wavetable-instrument-phase-5)); the rows marked
+**Built** say which. Everything else in the tables below is not built.
 
 ### 8.1 Generators
 
@@ -2661,9 +4041,9 @@ tables below is not built.
 | Saw, pulse, triangle (virtual analogue) | P1 | PolyBLEP and PolyBLAMP (Välimäki and Huovilainen 2007); for saw and pulse the four-sample integrated B-spline PolyBLEP (Välimäki, Pekonen and Nam, JASA 2012). Built. 2x oversampling with a polyphase half-band IIR (de Soras, HIIR) was the next option and was not needed |
 | Hard sync, pulse-width modulation | P2 | minBLEP (Brandt, "Hard sync without aliasing") |
 | White noise | P1 | Xorshift or PCG per voice |
-| Pink, brown, velvet, sample-and-hold, crackle | P2 | Filtered white (Kellet); Voss-McCartney; sparse impulses |
-| Wavetable with morph position | P2 | Mip-mapped frames, cubic interpolation across frames and samples |
-| Wavetable warps (bend, sync, formant, mirror, phase distortion) | P2 | Phase remapping before lookup |
+| Pink, brown, velvet, sample-and-hold, crackle | P2 | Filtered white (Kellet); Voss-McCartney; sparse impulses. A tilt only is built (phase 5, M5): `NoiseColour`, white through one-poles from dark to bright |
+| Wavetable with morph position | P2 | Mip-mapped frames, cubic interpolation across frames and samples. **Built** (phase 5, M2 and M3): one level per octave built at import by FFT truncation; harmonics allowed up to the sample rate less 20 kHz; levels 1 to 3 read through a 12-tap Kaiser-windowed sinc, the others with four-point Hermite; level 0 never read; frames and levels crossfaded linearly ([§2.14](#214-the-wavetable-instrument-phase-5)) |
+| Wavetable warps (bend, sync, formant, mirror, phase distortion) | P2 | Phase remapping before lookup. **Built** (phase 5, M3): Bend, Sync, Mirror, Squeeze, Spectrum, each map smooth in slope, the level following the warped phase's slope ([§2.14](#214-the-wavetable-instrument-phase-5)); no formant warp |
 | Supersaw and unison stacks | P2 | Detuned stack with high-pass (Szabo, "How to Emulate the Super Saw"). Unison of up to four voices built (§2.6); no high-pass, no supersaw detune curve |
 | FM and phase modulation operators, feedback operator | P2 | Chowning; six-operator algorithms as in the DX7 |
 | Sample and loop playback | P2 | Hermite or windowed-sinc interpolation |
@@ -2682,10 +4062,11 @@ tables below is not built.
 | --- | --- | --- |
 | One-pole low-pass and high-pass, DC blocker | P1 | Topology-preserving one-pole (Zavalishin) |
 | State variable filter: LP, HP, BP, notch, peak, all-pass | P1 | Trapezoidal SVF (Simper, Cytomic; Zavalishin) |
-| Biquad set: shelves, peaking, notch | P2 | RBJ audio EQ cookbook |
+| Biquad set: shelves, peaking, notch | P2 | RBJ audio EQ cookbook. **Built** (phase 5, M5): `Biquad`, low shelf, peak and high shelf (slope 1), transposed direct form II, coefficients computed in double and run in float ([§2.14](#214-the-wavetable-instrument-phase-5)); no notch |
 | Transistor ladder, 12 and 24 dB | P2 | Huovilainen nonlinear model; zero-delay form (Zavalishin) |
 | Diode ladder, Sallen-Key (MS-20 style), OTA | P3 | Zavalishin; Pirkle application notes |
-| Comb, feed-forward and feedback, tuned | P2 | Fractional delay with damping |
+| State variable filter with drive | P2 | Zavalishin, "The Art of VA Filter Design", nonlinear SVF. **Built** (phase 5, M5): `DriveFilter`, tanh on the driven input and on the band-pass state after each linear step (not solved inside the loop) |
+| Comb, feed-forward and feedback, tuned | P2 | Fractional delay with damping (Smith, "Physical Audio Signal Processing"). **Built** (phase 5, M5): `CombFilter`, feedback only, a Hermite read of 2048 samples, a trapezoidal one-pole in the loop whose phase delay is taken off the delay so the first peak stays in tune |
 | All-pass, Schroeder and nested | P2 | Building block for phasers and reverbs |
 | Formant filter bank | P3 | Parallel band-pass with vowel tables |
 | Crossover | P2 | Linkwitz-Riley, for multiband processing |
@@ -2698,10 +4079,10 @@ tables below is not built.
 | --- | --- | --- |
 | ADSR with curved segments | P1 | Exponential segments, retrigger and legato modes |
 | LFO | P1 | Shapes, tempo sync, phase, fade-in, per-voice or global |
-| Multi-stage breakpoint envelope | P2 | Loop and sustain points, per-point curve; ABSYNTH-style envelopes need this |
-| Step sequencer and pattern modulator | P2 | As MASSIVE's Stepper and Performer |
+| Multi-stage breakpoint envelope | P2 | Loop and sustain points, per-point curve; ABSYNTH-style envelopes need this. **Built** (phase 5, M4): `BreakpointEnvelope`, eight points, exponential curves, re-aimed with no jump when the point approached changes |
+| Step sequencer and pattern modulator | P2 | As MASSIVE's Stepper and Performer. **Built** (phase 5, M4): `StepModulator`, sixteen steps with glide, free or at sixteen tempo divisions |
 | Envelope follower | P2 | Peak and RMS, attack and release |
-| Random: sample-and-hold, smooth noise | P2 | |
+| Random: sample-and-hold, smooth noise | P2 | **Built** (phase 5, M4) as `Lfo` shapes, with ramps and square, seeded xorshift32 |
 | Slew limiter, lag, quantiser | P1 | |
 | Macro controls | P2 | One source fanned out to several destinations. Built: four macros as slot sources ([§2.11](#211-modulation-and-note-expressions)) |
 | Key, velocity, per-voice expression sources | P1 | Built: `Velocity`, `Key`, `NoteX`, `NoteY` |
@@ -2721,9 +4102,9 @@ tables below is not built.
 
 | Primitive | Tier | Method and reference |
 | --- | --- | --- |
-| Soft and hard clip, tanh, asymmetric shapers | P2 | Antiderivative anti-aliasing (Parker, Zavalishin and Le Bivic) |
-| Wavefolder | P2 | Folding functions with anti-aliasing |
-| Bit and sample-rate reduction | P2 | |
+| Soft and hard clip, tanh, asymmetric shapers | P2 | Antiderivative anti-aliasing (Parker, Zavalishin and Le Bivic). **Built** (phase 5, M5): `Shaper` `Drive`, tanh with first-order antiderivative anti-aliasing; no hard clip, no asymmetric shaper |
+| Wavefolder | P2 | Folding functions with anti-aliasing. **Built** (phase 5, M5): `Shaper` `Fold`, a sine folder with first-order antiderivative anti-aliasing |
+| Bit and sample-rate reduction | P2 | **Built** (phase 5, M5): `Shaper` `Crush` |
 | Chebyshev and table shapers | P3 | |
 | Tube and diode stage models | P3 | Wave digital or Newton-solved stages |
 | Ring modulation, frequency shifter | P2 | Hilbert pair for the shifter |
@@ -2842,7 +4223,11 @@ modulation destinations in real units (M3): "per-voice parameters" in
 the table above are these offsets; and the generator's streams and time
 offsets (M4, [§2.3](#23-from-a-key-press-to-sound)): a script moves six
 voices' pitch, cutoff, level and pan every frame, each voice
-independent. The MIDI input does not read MPE.
+independent. Phase 5 (M8) gives the wavetable instrument an offset
+on every one of its 38 destinations, under the same rules
+([§2.14](#214-the-wavetable-instrument-phase-5)): oscillator pitches,
+positions, warps and levels, cutoffs, resonances, the audio-rate
+amounts, feedback, inserts, pan, detune and the modulators' rates. The MIDI input does not read MPE.
 
 ### 9.3 Control Signals bridge
 
@@ -2912,6 +4297,35 @@ crowd the steps of a long frame together. The price is a delay: a
 strike sounds up to one frame plus the latency after its step, where
 an offset from the frame's end would have been up to half the lead
 early and then clamped.
+
+**Physics as a source in the environments** (phase 5, M17 to M19,
+[§2.16](#216-the-environments-phase-5)). The three environments use
+physics three ways, and what each showed:
+
+- **Contacts timed from their steps** work as in `ScrapeTable`, shared
+  as `StepStrikes`: in every check (`Drift`'s chime and its stamped
+  pair, `Orbits`' forced collision, `Storm`'s debris) each strike was
+  struck at the frame sent, with its offset inside its frame, the
+  machine locked or not; with the machine locked, frames of up to
+  330 ms were seen and the offsets stayed inside them.
+- **Free motion is a poor instrument.** `Orbits`' bodies under the
+  attractors' pull alone fell onto them or parked in their cores; the
+  bodies are held to rings by a spring and a speed governor, and the
+  physics only bends their paths and finds their collisions. `Storm`'s
+  balls, thrown by an impulse, needed a dished floor and plates on the
+  lines of the throw before the hanging plates were struck at all.
+  What the physics gives is the events and the irregularity; where they
+  happen has to be designed.
+- **Contacts are many.** A ball bouncing strikes at every landing: the
+  `Storm` floor took about twelve strikes a second at energy 1 until a
+  ball was limited to one strike in 0.1 s and its bounciness lowered,
+  and it still takes most of them. A resonator struck that often is a
+  texture, not a series of hits; the floor's flash had to be dimmed for
+  the same reason.
+- **A threshold on impulse separates touch from rest**, and needs
+  measuring per scene: 0.004 N·s for `Drift`'s light rods, 0.02 for
+  `Orbits`' bodies, 0.15 for `Storm`'s steel balls, whose resting
+  contacts report 0.06 to 0.1.
 
 ## 10. Measurements
 
@@ -3336,6 +4750,9 @@ sent from a component's `Update`, 10 s per level:
 Sixty-four events a frame, twice the largest scene's need, pass with
 nothing refused, dropped or late, so no remedy was built. At 256 the
 engine's queue of 256 events drops (the ring of 1024 refuses nothing).
+The queue holds 1024 since phase 5, M16: a wavetable patch is 371
+parameters set at one frame, and a patch applied while the instrument
+played lost its last 115 ([§2.16](#216-the-environments-phase-5)).
 An earlier sweep with the machine locked ran at 39 frames a second and
 gave the same pattern (0 late, 4 520 dropped at 256).
 
@@ -3563,6 +4980,775 @@ stated.
   (`Is.Not.AllocatingGCMemory`); with 32 modes, 52.5 µs per 256-frame
   block, 102 times real time.
 
+### 10.14 The wavetable oscillator (phase 5, M3)
+
+Measured on 2026-12-18 in the owner's windowed Editor (Unity 6000.7.0f1,
+Burst, 48 kHz, control blocks of 32 frames), by `WavetableOscillatorTests`
+(category `P5M3`, and the explicit `P5M3Table`). Aliasing is the
+oversampled measure of the phase 5 plan §5.1: the same note rendered at
+48 and 192 kHz, the second brought down through a 511-tap Kaiser
+low-pass; a component of the 48 kHz render that the reference lacks by
+20 dB is aliasing. It is given relative to the strongest component,
+below 10 kHz and up to 20 kHz, with the bins of the note's harmonics
+left out (aliases of a periodic sound never land there; what differs
+there is timbre).
+
+- **Pitch.** Within 0.00006 cent at notes 24, 60 and 108.
+- **A sine** (`Basics` at position 0, through the whole chain): the
+  residual after fitting a sine is −126.6 dB at note 24, −141.2 dB at
+  note 60 and −141.0 dB at note 96 with the Hermite read; −128.9 dB at
+  note 60 with a linear one.
+- **No warp, every table** (positions 0, 0.5 and 1 and a sweep of the
+  position, notes 24 to 108 by octaves; targets −80 dB below 10 kHz,
+  −60 dB up to 20 kHz). Every table meets them. The worst of each:
+
+  | Table | Worst, below 10 kHz and up to 20 kHz | Where |
+  | --- | --- | --- |
+  | Spectral Noise | −87.9 dB | position 1, note 24 |
+  | Glass | −96.2 | position 1, note 60 |
+  | Bell | −102.1 | position 1, note 36 |
+  | Drawbars | −104.9 (−104.4 up to 20 kHz) | sweep, notes 36 and 24 |
+  | Polynomials | −106.0 | position 1, note 36 |
+  | Pulse Width | −107.6 | position 1, note 60 |
+  | Fold | −108.0 | position 1, note 36 |
+  | Comb Spectrum, Sync Sweep | −110.5, −110.6 | |
+  | Vowels, Odd Even | −112.8, −112.7 | |
+  | Growl, Hollow, Basics | −115.1, −119.1, −119.4 | |
+  | Harmonic Sweep | −127.8 | |
+
+  `Bit Steps` is reported only (its steps are meant to be hard); it
+  measures as `Basics` (−119.4 dB).
+- **The read along the cycle.** Six choices, on `Basics`,
+  `Spectral Noise`, `Vowels` and `Glass` at notes 24 to 96 (worst below
+  10 kHz; cost per sample at notes 36 and 72):
+
+  | Read | Worst | Cost |
+  | --- | --- | --- |
+  | Sinc below level 4, Hermite above (kept) | −87.9 dB | 22.8 and 16.2 ns |
+  | Sinc below level 3 | −69.3 (`Spectral Noise`, note 48) | 24.4 and 18.9 |
+  | Sinc below level 5 | −87.9 | 22.8 and 15.3 |
+  | Hermite everywhere | −31.2 (`Spectral Noise`, note 24) | 17.8 and 17.1 |
+  | Sinc below level 4, linear above | −72.2 (`Glass`, note 60) | 21.0 and 14.1 |
+  | Linear everywhere | −27.0 | 19.8 and 20.6 |
+
+  Level 4 is where the Hermite read stops leaving images above the
+  target; the sinc costs little because it reads at most three levels.
+- **The warp maps.** Each map's slope against a numerical derivative:
+  error at most 0.11 (Sync at 0.5, whose slope is a step at the window);
+  the largest step of the slope between samples 0.0094 (Mirror at 0.1,
+  where the smooth map has just begun), under 0.0032 elsewhere.
+- **Warps, every table** (Bend, Sync, Mirror, Squeeze and Spectrum at
+  amounts 0.5 and 1, position 0.37, notes 24, 48, 72 and 84 held to
+  −60 dB below 10 kHz; 96 and 108 reported). Every table meets the
+  target. The worst of each warp at notes up to 84, below 10 kHz (up to
+  20 kHz in brackets):
+
+  | Warp | Worst | Where |
+  | --- | --- | --- |
+  | Squeeze | −64.0 dB (−41.5) | `Basics`, amount 1, note 84 |
+  | Sync | −65.1 (−45.1) | `Drawbars`, amount 0.5, note 84 |
+  | Mirror | −67.7 (−61.5) | `Vowels`, amount 0.5, note 84 |
+  | Bend | −110.0 (−108.4) | `Spectral Noise`, note 24 |
+  | Spectrum | −120.0 (−100.3) | `Spectral Noise` and `Glass`, note 24 |
+
+  Bend first took its level from the slope at each sample and missed
+  the target at notes 72 and 84 on nine tables (worst −42.4 dB below
+  10 kHz, −30.6 dB up to 20 kHz, `Spectral Noise` at amount 1, note
+  84); from the cycle's steepest slope it is clean. Above note 84
+  (reported): at note 96 the worst is −49.9 dB (`Basics`, Sync 1); at
+  note 108 Sync 1 aliases at full level (−19.4 dB below 10 kHz, 0 dB up
+  to 20 kHz), since eight cycles of a 4186 Hz note put the fundamental
+  at 33 kHz, beyond any level; Mirror 0.5 gives −41.9 dB.
+- **Cost** (Vowels, note 60, the position between two frames, warp
+  amount 0.6, best of seven runs of 65 536 samples; three runs the same
+  day, which differ by up to half): no warp 15.5 to 22.9 ns a sample;
+  Bend 46.2 (63.8 to 75.0 with the level from the local slope); Sync
+  37.2 to 50.5; Mirror 50.8 to 77.6; Squeeze 41.2 to 63.7; Spectrum
+  16.6 to 24.8; a linear read 11.8 to 17.6; at note 36, which reads a
+  sinc level, 20.8 to 29.7 with no warp and 48.7 to 88.7 with Mirror.
+  The test holds the plain read under 100 ns.
+
+### 10.15 Modulators, filters and shapers (phase 5, M4 and M5)
+
+Measured on 2026-12-18 in the owner's windowed Editor, by
+`BreakpointAndStepTests` (category `P5M4`) and `FilterAndShaperTests`
+(category `P5M5`), at 48 kHz.
+
+- **Comb.** At 440 Hz and feedback 0.9, the first peak sits within
+  0.001 cent with damping at 20 kHz, 0.039 cent at 5 kHz and 0.53 cent
+  at 1.5 kHz (target: a cent). The higher peaks drift with damping, since
+  only the first is compensated: the fourth is 0.014, 0.64 and 18.5
+  cents sharp. Sixty seconds of white noise at feedback ±0.98, at
+  440 Hz and at 23.4 Hz: finite throughout, peak 8.96 to 9.92, RMS 1.90
+  to 1.95 over the last ten seconds (the input's 0.577). A sweep from 200
+  to 600 Hz over half a second of a 110 Hz sine: no sample-to-sample
+  step larger than 0.0156 (the sine's own steps reach 0.0144).
+- **Drive filter.** At an input of 1e-3 it is the linear state variable
+  filter within −107 dB of the peak; the low-pass gain at its cutoff is
+  Q within 0.001 dB at Q 0.71, 2 and 8. At every corner (low-pass,
+  band-pass, high-pass; cutoff 1 Hz, 20 Hz, 1 kHz, 23.5 kHz; Q 0.025,
+  0.71, 50, 1000; drive 1 and 16; full-scale noise, a square at 50 Hz, a
+  sine at the cutoff) it stays finite, its largest output 1.48.
+- **Shapers.** Against the plain shaper at 192 kHz, a full-scale sine at
+  1031 Hz (not 1 kHz: 48 kHz is a multiple of 1 kHz, so every alias of a
+  1 kHz sine lands on a harmonic):
+
+  | Shaper, drive | Plain, below 10 kHz / up to 20 kHz | Anti-aliased | Gained |
+  | --- | --- | --- | --- |
+  | Drive 2 | no aliasing | −126.2 / −125.9 dB | |
+  | Drive 8 | −71.0 / −57.0 dB | −83.6 / −63.6 | 12.6 / 6.6 dB |
+  | Drive 16 | −45.7 / −38.5 | −58.2 / −45.0 | 12.5 / 6.5 |
+  | Drive 32 | −35.8 / −31.7 | −48.2 / −38.2 | 12.4 / 6.5 |
+  | Fold 2 and 8 | no aliasing (harmonics to about 14 kHz at drive 8) | −130.9, −135.1 | |
+  | Fold 16 | −75.4 / −19.5 | −84.8 / −22.6 | 9.4 / 3.0 |
+  | Fold 32 | 0.0 / 0.0 | −11.7 / −4.2 | 11.7 / 4.2 |
+
+  First-order antiderivative anti-aliasing gains about 12 dB below
+  10 kHz and 6 dB up to 20 kHz, short of the plan's starting target of
+  20 dB: its smoothing is a short average, which hardly attenuates the
+  aliases that fold to near the top of the band. Both shapers follow
+  their curve at the half-sample midpoint within 6.1e-4 at drive 3.
+- **EQ sections.** At 1 and 10 kHz, gains of −12 and +6 dB: the peak
+  has its gain at its frequency within 0.001 dB and none at DC; each
+  shelf its gain on its side, half of it at its frequency, none on the
+  other, within 0.003 dB. At 30 Hz the float coefficients move the gain
+  at DC by up to 0.06 dB (poles within 0.004 of 1).
+- **Noise colour.** Centroid 1067 Hz at −1, 5808 at −0.5, 12 060 white,
+  13 626 at 0.5, 14 188 at 1; RMS within 0.05 dB of the white noise
+  at all five.
+- **Tails.** A tenth of a second of noise, then 19.9 s of silence
+  through the comb, the drive filter and a 12 dB peak at 100 Hz: no
+  subnormal sample, and the last second costs less than the first.
+- **Cost through Burst** (ns a sample, best of seven runs of 65 536
+  samples, two runs the same day): comb 10.0 to 17.6; drive filter 17.3
+  to 26.1; `Drive` 24.4 to 28.6 (10.7 plain); `Fold` 13.5 to 14.6;
+  `Crush` 3.0 to 3.1; an EQ section 6.1 to 6.5; the noise colour 6.0 to
+  6.6.
+
+### 10.16 Instances and positioned generators (phase 5, M1)
+
+Measured on 2026-12-18 in the owner's windowed Editor (Unity
+6000.7.0f1, 48 kHz, DSP buffer 256 frames, so 5333 µs a block, 60 fps,
+an empty scene), by `Phase5Spikes` (explicit, category `P5M1Spike`;
+live, each entering Play Mode itself). The machine was unlocked at the
+start and the end of the run reported here. A first run, started while
+the machine was locked, gave medians within 15 % of these except the
+first configuration's (a single synth's median block was 78 µs, not
+35 µs). Each configuration ran for 20 s, not the plan's sixty, and the
+Windows player was not run (M20 measures the environments there).
+
+**The measures** of phase 5 (its plan §5.1, test helpers in
+`Sonosthesia.Sound.Tests`, since M11 in the engine assembly: `SoundDescriptors`, `StandardPhrases`,
+`OversampledAliasing`), checked on known signals by `MeasureToolTests`
+(category `P5M1`, 13 passed):
+
+- **Descriptors.** A 440 Hz sine at −6 dB: peak −6.0 dB, RMS −9.0 dB,
+  centroid 440 Hz, motion 0.000, roughness 0.0000, width −120 dB. A
+  decaying sine: attack 105.0 ms, release 306 ms. Independent
+  white noise in each channel: centroid 10 029 Hz, width 0.0 dB, low
+  share 0.012. Roughness is 0.0000 for a 4 Hz tremolo and 0.137 for a
+  60 Hz one. Roughness is measured on a 10 ms Hann-weighted RMS
+  envelope with its mean removed and windowed before the FFT. Without
+  the mean removed and the window, a steady sine read 0.0025, which was
+  leakage from DC.
+- **The decimator** of the aliasing measure passes 15 and 20 kHz at
+  0.00 dB and stops 60 kHz at −165 dB, each tone measured alone in time.
+- **Against phase 3's measure**, on the subtractive saw at notes 60, 84
+  and 96: −93.0, −83.9 and −81.8 dB below 10 kHz, the same as the
+  harmonic measure (target within 3 dB).
+
+**Spike 1: many instances.** N generators, each on its own
+`AudioSource`: the synth holding two ladder notes (resonance 0.5, a
+second oscillator, master gain −30 dB), or the resonator struck once a
+second. Audio time per block is the sum over the instances of their
+blocks at one DSP time.
+
+| Instances | Audio per block, median | p99 | One read per instance per frame | Memory |
+| --- | --- | --- | --- | --- |
+| synth × 1 | 35 µs | 68 µs | 13 µs | +0.9 MB |
+| synth × 4 | 138 | 294 | 19 | +8.5 MB |
+| synth × 8 | 276 | 489 | 29 | +17 MB |
+| synth × 16 | 542 | 878 | 44 | +34 MB |
+| synth × 24 | 812 (15 % of the block) | 1485 (28 %) | 60 | +50 MB |
+| resonator × 1 | 20 | 49 | 13 | 0 |
+| resonator × 4 | 79 | 135 | 19 | +4.4 MB |
+| resonator × 8 | 152 | 250 | 26 | +8.8 MB |
+| resonator × 16 | 283 | 555 | 42 | +17 MB |
+| resonator × 24 | 407 (8 %) | 686 (13 %) | 55 | +26 MB |
+
+- **One thread.** In no block did two instances overlap in time: Unity
+  renders a scene's generators one after another on one thread, and
+  their cost adds up, about 34 µs a synth (two ladder notes) and 17 µs
+  a resonator.
+- **No late event**, and the frame time stays at 16.67 ms (p99 under
+  16.9 ms) at every count.
+- **Memory** per instance is about 2.1 MB for the synth and 1.1 MB for
+  the resonator. Both include the test's capture of 16 384 blocks,
+  which an emitter would not keep.
+- **The budget** in the phase 5 plan (its D14) is at most 20 % of one
+  core and a p99 block under half the block's period. Twenty-four
+  instances of the earlier instruments meet it in the Editor. The
+  environments' counts (at most a dozen emitters a scene) are well
+  inside it. The wavetable voice's own cost, from M9, decides how many
+  of its notes an emitter may hold.
+
+**Spike 2: a positioned generator.** A synth holding a 440 Hz sine on
+an `AudioSource` with spatial blend 1, logarithmic roll-off, minimum
+distance 1, moved around an `AudioListener`, read through
+`AudioListener.GetOutputData` (4096 samples):
+
+- **Distance**, in front: 0.0, −6.0, −12.0, −18.1 and −24.1 dB at 1, 2,
+  4, 8 and 16 m, exactly −20 log10 d.
+- **Azimuth** at 2 m (left / right): −90° −15.0 / silent, −45° −15.3 /
+  −26.8, 0° −18.0 / −18.0, 45° −26.8 / −15.3, 90° silent / −15.0, 180°
+  as in front.
+- **A stereo generator**, in front at 2 m: centred −18.0 / −18.0;
+  panned hard left −24.0 / −24.0 (summed to mono); hard left with
+  spread 180 −21.0 / silent.
+- **Doppler** 0 and 1, the source crossing in front at 40 m/s: 440.0 Hz
+  heard either way.
+- **A jump** from 2 m left to 2 m right: the right side is louder after
+  4 frames; the balance per frame (right less left) is −9, −5, 0, 3, 6,
+  then fully right.
+
+**The send point.** See [§2.3](#23-from-a-key-press-to-sound): from
+`FixedUpdate`, `Update`, a coroutine, `LateUpdate` and a UI callback
+the margins are the same (direct path: median 486 to 493 frames,
+smallest 128 to 150; pipe: median 1056, smallest 544), with no late
+event.
+
+### 10.17 The wavetable voice (phase 5, M6)
+
+Checked by `WavetableSynthTests` (category P5M6, 27 tests) and the
+golden render, in a windowed Editor on 2026-12-18 with the machine
+unlocked, 48 kHz, offline:
+
+- A note of `Basics` at position 0, through filters set off, equals the
+  oscillator alone times envelope 4, rendered by hand from the
+  primitives: largest difference 1.79e-7. With a position spread over
+  unison parts: 1.19e-7.
+- `FilterSerial` at 0, 0.5 and 1, at `FilterMix` 0.5 and 0.25, against
+  renders by hand through the same primitives: the difference grows
+  from about 1e-6 near frame 200 to 2.2e-4 at a peak of 1.75, the
+  rounding of Burst's code against the managed code's in two resonant
+  filters in series. The tests allow 1e-3 of the peak.
+- A filter type change clears the state: a ringing SVF at 0.82 before
+  the change, 7.9e-19 after. Every change between the eight types at
+  resonance 1 stays finite, largest sample 5.32 (the comb and the
+  drive filter at full resonance).
+- Glide reaches 66.00 halfway from 60 to 72 in poly, mono and legato.
+- Unison against one part, at the same settings: +0.13 dB at 2 parts,
+  +0.25 dB at 3, −0.31 dB at 4.
+- The same output at host blocks of 37, 64, 256 and 1024 frames; the
+  same seed gives the same noise, another seed other noise; no
+  allocation in `Render`.
+- The golden render (`GoldenRenderTests.WavetableMatchesItsGolden`, the
+  sequence of `WavetableSynthTests.Sequence` over two oscillators, a
+  sync warp, noise, unison 2, the comb and a bend, two seconds) gives
+  the same hash at host blocks of 256 and 37. It is recorded at M6 and
+  again as M7 to M9 add to the voice; the three earlier instruments'
+  hashes did not move. **It was frozen at M9** (plan D13): a change that
+  needs a new hash is the owner's decision.
+
+**The Plain cost** (eight notes held, three oscillators of `Basics`
+with no warp, two 12 dB low-pass filters in parallel, unison 1, no
+effect; ns per note and per sample, offline, the Burst render calls
+timed alone, Editor):
+
+| Configuration | ns per note-sample | Times real time |
+| --- | --- | --- |
+| Plain | 105.0 to 126.2 | 20.6 to 24.8 |
+| Filters off | 107.6 | |
+| One oscillator, filters off | 52.4 | |
+| No oscillator, filters on | 24.1 | |
+| No oscillator, filters off | 22.6 | |
+| Every note at 72 (higher levels of the table) | 89.1 | |
+
+The budget was 25 times real time; Plain missed it by a little, after
+one session of optimisation (control values in locals per segment, the
+part copied to the stack, coefficients held when unchanged). Runs
+differ by about 20 %. Each oscillator costs about 27 ns in the voice
+against 15 to 21 ns alone (§10.14), probably cache pressure from three
+tables; about 23 ns with no oscillator and no filter is the voice's
+own loop, envelope and pan. By the plan's stop rule the profile is
+recorded and the work goes on: lanes over unison parts and other
+optimisation are in the [Backlog](Backlog.md). The test
+(`PlainCostAgainstRealTime`) reports the figure against 25 and fails
+only under 15.
+
+### 10.18 Audio-rate modulation, feedback and inserts (phase 5, M7)
+
+`WavetableAudioRateTests` (category P5M7, 46 tests; explicit:
+`P5Bound`, `P5Cost`), windowed Editor, 2026-12-18, 48 kHz, offline:
+
+- **Ring modulation** of a 440 Hz sine by 300 Hz: at amount 1 the
+  carrier is 0.00000 of the plain one and each sideband 0.50000; at 0.5,
+  0.50000 and 0.25000 (the hand values, within 1e-5).
+- **Phase modulation** at index 1 by 100 Hz: the nine components from
+  40 to 840 Hz equal |J_n(1)| within 1.05e-7.
+- Each modulation at amount 0, feedback at 0, and each insert of each
+  type at each place at amount 0 equals the voice without it, sample for
+  sample (with the modulation oscillator and feedback running).
+- **Filter FM's coefficients** at a cutoff scaled to 1750 Hz equal the
+  primitives' exactly, and at 17.5 kHz differ by under 7.9e-6 (peak
+  about 1.3): the Padé tangent.
+- **The bound**: 128 ten-second runs (sixteen tables × eight filter
+  types, limiter on), every sample finite, the largest peak 0.8913
+  (−1.00 dBFS); eight runs without the limiter, finite, the largest
+  peak 37.9 (31.6 dBFS: two combs in series at full resonance). The
+  one-second version in the regular run peaked at 539 (54.6 dBFS) on
+  the same filters.
+- The golden render, extended to every M7 feature, gives the same hash
+  at host blocks of 37, 64, 256 and 1024; before the extension the M6
+  hash held with the M7 code in.
+
+**Aliasing** (the oversampled measure of §5.1 of the plan, one note
+held, mid signal, the strongest component absent from the reference,
+relative to the strongest component):
+
+| Configuration | Note 48 | Note 72 | Note 84 |
+| --- | --- | --- | --- |
+| Typical (warps on two oscillators, phase modulation of the third, ladder into band-pass, a drive insert of 2.8 after the filters) | −77.2 dB | −84.3 dB | −67.5 dB |
+| The same, filters off | −53.6 dB (12.1 kHz) | −32.3 dB (7.6 kHz) | −51.6 dB (19.2 kHz) |
+| Filters off, no insert | −98.5 dB | −77.1 dB | −60.8 dB |
+| Filters off, no insert, no warp, no phase modulation | −117.9 dB | −125.4 dB | −143.1 dB |
+| Phase modulation alone (oscillator 3, an octave down, index 0.94) | none | −92.7 dB (above 10 kHz) | −67.3 dB (above 10 kHz) |
+| The insert alone on oscillator 3 | −75.5 dB | −64.0 dB | −57.7 dB |
+
+What aliases is the drive insert on a bright signal, then the warps as
+M3 measured them; phase modulation, with its target's level raised
+(§2.14), adds nothing below 10 kHz. Up to 20 kHz the figures are "up
+to 20 kHz"; below 10 kHz they are lower or equal.
+
+**Costs** (eight notes held, ns per note-sample, the Burst render calls
+alone, best of three 5 s runs, Editor, machine unlocked):
+
+| Configuration | ns per note-sample | Times real time |
+| --- | --- | --- |
+| Plain | 121.7 | 21.4 |
+| Plain, the modulation oscillator running (ring at 0.01) | 118.3 | 22.0 |
+| Plain, filter FM on filter 1 (SVF) | 155.6 | 16.7 |
+| Plain, filter FM on filter 1, the ladder | 200.9 | 13.0 |
+| Plain, feedback 0.5 | 137.8 | 18.9 |
+| Plain, a drive insert after the filters | 176.5 | 14.8 |
+| Plain, a drive insert before the filters (two states) | 177.9 | 14.6 |
+| Typical, without its effects (M9 adds chorus and reverb) | 270.4 | 9.6 |
+
+The modulation oscillator costs nothing measurable; filter FM about
+34 ns on the SVF; feedback about 16 ns; a drive insert about 55 ns,
+whether it runs once or twice a sample. Typical misses its budget of
+15 times real time before its effects are added. M9 measures the three
+budgets in one session with a profile and applies the stop rules; the
+figures here are the starting point ([Backlog](Backlog.md) item 30).
+
+### 10.19 The wavetable instrument's modulation (phase 5, M8)
+
+`WavetableModulationTests` (category P5M8, 62 tests; explicit
+`SixteenRoutesCost`, P5Cost), windowed Editor, 2026-12-18, 48 kHz,
+offline, machine locked (functional figures; the cost below is
+indicative):
+
+- **Units.** Each of the 38 destinations, routed at amount 0.5 from a
+  macro at 1, carries half its unit, and every other destination 0.
+  Through the state: a pitch route of +6 semitones sounds at 66 for a
+  note at 60 (the note's own `pitch` stays 60); `Cutoff` and
+  `Filter1Cutoff` at one octave each take 1 kHz to 4000.0 Hz; `Pan`
+  0.5; positions 0.2 + 0.25 + 0.25 publish 0.700; `Level` −0.5 halves
+  the amplitude (0.3200 against 0.6400).
+- **Routes sound as the parameters moved**, sample for sample (largest
+  difference 0): a pitch route of half a unit is the note an octave up;
+  filter 1 an octave up, the level halved, a position, a warp amount
+  and an oscillator level each equal the parameter set to the sum.
+- **Adding, scaling, clamping.** A route and an offset on one
+  destination add (6 + 3 semitones); sixteen routes to one destination
+  add; a scale by macro 2 at 0.5, 0 and 1 gives 6, 0 and 12 semitones
+  (none: 12). Offsets clamp to their limits when sent (pitch 500 to 96,
+  cutoff −50 to −10 octaves, level −9 to −1, detune 90 to 50); the sums
+  clamp where they act (cutoff 20 Hz and 20 kHz, position 0 and 1, pan
+  ±1, level not below 0).
+- **Offsets follow the note**: sent in the release, in force; a ramp
+  of four blocks reached; the next note in the slot starts at 0; a note
+  with no voice counted once; a note waiting for a stolen slot keeps its
+  offset and its expression, in force once it starts.
+- **Sources**: velocity 0.5 gives half the route; key (72 − 60)/60 and
+  (30 − 60)/60; six notes' random values −0.983, −0.071, −0.970, 0.811,
+  0.179, −0.920, the same in a second render; envelopes 1 and 3 at their
+  sustain of 0.8, then released; X glides to its value in 20 ms; the
+  mod wheel and a macro reach every note, and a wheel move moves them
+  all.
+- **Modulators**: a free 1 Hz LFO gives two notes started 0.25 s apart
+  the same value (−8.468 semitones both); note-triggered, −8.468 and
+  8.503. A rate route of 0.25 (one octave) takes 1 Hz to 2 Hz, free or
+  per note (8 and 15 sign changes in 4 s); a quarter-note step sequence
+  changes 8 times in 4 s at 120 and 16 at 240, after a tempo change
+  mid-note.
+- **Extremes**: every destination at its limit by route and offset on
+  two notes (unison 2, ladder and comb), limiter on: finite, peak
+  0.891 (−1.0 dBFS) at +1; at −1, the levels left out, 0.033.
+- The golden render, extended to modulators, routes, offsets and an
+  expression, gives the same hash at host blocks of 37, 64, 256 and
+  1024 (P5M6); before the extension M7's hash held with the M8 code in.
+  `Sonosthesia.Sound.Tests` whole: 759 passed.
+
+**Streams Z7 to Z10** through the note's own offsets (the zipper
+measure of [§10.11](#1011-control-at-60-hz-phase-4)), residual against the floor of
+linear ramps, and the energy the stream adds to the floor's, both
+relative to the reference:
+
+| Signal | Every 800 frames | Jitter, Editor | Jitter, player |
+| --- | --- | --- | --- |
+| Z7 position 0.1 to 0.9 at 1 Hz (Basics, sine to square, note 48) | on the floor, −66.1 dB | 3.2 dB above (adds −65.7 dB) | 2.2 above (−67.8) |
+| Z8 `Filter1Cutoff` ±2 octaves at 2 Hz (ladder, 1 kHz, resonance 0.5, saw at note 48) | on the floor, −43.2 dB | 1.2 above (−48.2) | 0.7 above (−50.5) |
+| Z9 `Osc1Level` −1 to 0 at 2 Hz (a 1 kHz sine) | on the floor, −52.8 dB; sidebands −64.2 | 1.2 above (−57.8); −63.6 | 1.0 above (−58.9); −63.9 |
+| Z10 `Osc1Warp` ±0.8 at 1 Hz (Bend, a sine at note 48) | on the floor, −65.7 dB | 2.0 above (−67.9) | 1.5 above (−69.7) |
+
+Z9 equals phase 4's Z1 (the same trajectory on the subtractive voice's
+`Level` offset) to 0.1 dB: the two voices' offsets behave alike. Every
+800 frames all four sit on their floors. With jitter, a stream's ramp
+is cut short when the next send comes early, which adds −64 to −70 dB
+of the reference whatever the signal (phase 4's Z2 adds −63 dB): over
+a floor of −66 dB that is up to 3.2 dB, over Z8's −43 dB a little over
+1 dB. The plan's target ("1.5 dB jittered") was corrected at M8 to
+1.5 dB or at most −60 dB added. Before a silent oscillator kept time
+(§2.14), Z9's player run sat 3.7 dB above its floor at a lag of 16
+frames.
+
+**Cost** (`SixteenRoutesCost`, eight notes of Plain, the Burst render
+calls alone, best of three 5 s runs; the machine was **locked**, so
+indicative): Plain 114.6 ns per note-sample (22.7 times real time);
+with four modulators (two free, two per note) and sixteen routes, two
+of them scaled, 123.3 (21.1 times). The routes add 8.6 ns per
+note-sample, 8 %. M9's session ran the same test again, still locked:
+116.2 and 141.7 ns, the routes adding 25.6; locked runs differ that
+much ([§10.20](#1020-the-wavetable-instruments-effects-and-cost-phase-5-m9)).
+
+### 10.20 The wavetable instrument's effects and cost (phase 5, M9)
+
+`WavetableEffectTests` (category P5M9, 17 tests; explicit
+`ThreeBudgets` and `WorstProfile`, P5Cost), windowed Editor,
+2026-12-18, 48 kHz, offline, machine **locked** throughout (a `LogonUI`
+process before and after every run; the costs are therefore
+indicative, as M8's):
+
+- **Off equals bypass.** Each effect set up and switched off, and the EQ
+  with its bands set and off, equal the instrument with none, sample for
+  sample.
+- **Fades.** Each effect switched on at frame 9600 leaves everything
+  before it untouched and fades in: the largest change from the bypass
+  in the first 2 ms against after 20 ms is 1.54e-2 / 0.476 (chorus),
+  1.16e-2 / 0.192 (delay), 1.16e-2 / 0.208 (reverb), 3.61e-2 / 0.407
+  (EQ). Switched off at frame 30000, each has stopped running 1024
+  frames later.
+- **Host blocks.** With every effect and the EQ on, hosts of 37, 64 and
+  1024 frames equal 256, sample for sample.
+- **The EQ against its analytic response** (low +6 dB, mid 800 Hz
+  −9 dB, high +4 dB; a sine at each frequency, least-squares amplitude
+  against the RBJ formulas in double):
+
+  | Hz | 30 | 100 | 200 | 500 | 800 | 2500 | 4000 | 8000 | 16000 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Measured, dB | 5.967 | 5.290 | 1.731 | −5.856 | −8.969 | −1.456 | 1.201 | 3.639 | 3.978 |
+  | Analytic, dB | 5.966 | 5.289 | 1.731 | −5.856 | −8.969 | −1.456 | 1.201 | 3.639 | 3.978 |
+
+  At 0 dB on every band the EQ is transparent (difference 0).
+- **Worst is bounded**: peak 0.8913 (−1.0 dBFS) with the limiter.
+- **The golden**, extended to every effect and the EQ at moderate
+  settings, gives the same hash at host blocks of 256 and 37; M8's hash
+  holds with them off (`WavetableWithoutEffectsMatchesM8`). It is frozen
+  from here (plan D13). `GoldenRenderTests` 8 passed;
+  `Sonosthesia.Sound.Tests` whole 776 passed, the subtractive synth's
+  two speed budgets included (eight ladder voices with every effect:
+  35.5 times real time against 20).
+
+**The three budgets** (`ThreeBudgets`; eight notes held, ns per
+note-sample, the Burst render calls alone, best of three 5 s runs,
+Editor, locked; two runs of the session, the second after a warm-up
+render was added; the first configuration of the first run came out
+about 20 % slow):
+
+| Configuration | Budget | Run 1 | Run 2 |
+| --- | --- | --- | --- |
+| Plain (three oscillators of `Basics`, no warp, two 12 dB low-pass filters in parallel, unison 1, no effect) | 25 | 141.2 ns, 18.4× | 116.5 ns, 22.4× (missed) |
+| Typical (M7's: warps on two oscillators, phase modulation of the third, ladder into band-pass, a drive insert; with chorus and reverb) | 15 | 289.8 ns, 9.0× | 274.7 ns, 9.5× (missed) |
+| Typical without its effects | | 286.0 ns, 9.1× | 276.6 ns, 9.4× |
+| Worst (unison 4, three warps, ring, phase, position modulation and filter FM, two drive filters, feedback 0.4, both inserts, four LFOs and sixteen routes, every effect and the EQ) | 3 | 1561.1 ns, 1.7× | 1561.4 ns, 1.7× (missed) |
+| Worst without its effects and EQ | | 1560.2 ns, 1.7× | 1529.9 ns, 1.7× |
+| Plain with every effect and the EQ | | 132.6 ns, 19.6× | 133.6 ns, 19.5× |
+
+The effects and the EQ together cost about 17 ns per note-sample at
+eight notes, about 140 ns per stereo sample whatever the voices do:
+they are not the cause of any miss. All three budgets are missed.
+`PlainProfile` in the same session: Plain 131.2 ns with the timing of
+the whole call, 118.6 for the render calls alone; filters off 106.3;
+one oscillator 51.8; no oscillator 28.0; every note at 72 93.7, the same
+shape as at M6 (§10.17).
+
+**Where Worst's cost goes** (`WorstProfile`, one feature taken away at
+a time, ns per note-sample):
+
+| Worst | Unison 1 | No inserts | No warps | 12 dB filters for the drive filters | Insert 1 after the filters | No ring, phase, position modulation | No feedback | No routes | No filter FM |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1537.7 | 399.1 | 1113.5 | 1239.1 | 1382.8 | 1497.6 | 1506.9 | 1485.8 | 1517.2 | 1573.0 |
+
+Unison is the factor: four parts cost 3.85 times one, so a single
+part of Worst costs about 385 ns, three times Plain. Of that, the two
+inserts (one of them running twice a sample, before the filters) take
+about 28 %, the warps about 19 % and the drive filters 10 %; the
+modulations, feedback and routes a few percent each, within the noise
+of a locked machine. By the plan's stop rules (its §5.6) the profile is
+recorded and the work goes on: lanes over the unison parts, and the
+cheaper shaper of the inserts, are the [Backlog](Backlog.md)'s item 30.
+Oversampling the nonlinear stages would cost more, not less, and is
+not proposed for cost.
+
+### 10.21 The wavetable instrument's host (phase 5, M10)
+
+2026-12-18, windowed Editor, 48 kHz, DSP buffer 256 frames. The live
+tests were run twice: first with the machine locked (a `LogonUI`
+process), then again between 13:51 and 13:53 with it unlocked (no
+`LogonUI` before or after). The figures below are from the unlocked
+run unless marked. Category P5M10.
+
+| Check | Result |
+| --- | --- |
+| Live against offline: notes, an X expression, a per-voice position stream, a macro stream, a cutoff move, a table chosen while notes sound, 5.8 s | Pipe: 279 040 frames, 882 events (450 voice streams, 330 ramps), 0 late, both channels bit-identical to the offline render. Direct: the same, 279 296 frames. While locked, the pipe had 10 and then 14 late events, and its output differed from the first late one; the direct path was identical |
+| The audio thread under the Profiler, four notes with streams, 10 s | No managed allocation on the thread that runs `Process` (578 of 578 frames profiled); block cost over 1893 blocks of 256 frames: median 162.9 µs, 99th percentile 371.4 µs, largest 920.7 µs, against 5333 µs a block (3.1 % of the block at the median). Locked: median 151 to 154 µs, largest 332 to 440 µs |
+| The safety stage (a limiter gain of minus infinity from the first block) | One reset, before the note; none after it; no non-finite sample in the output; RMS of the last 0.5 s −32.4 dBFS (0.0241) |
+| Held notes across `AudioSettings.Reset` | Both notes restarted on the new instance and shown by `SynthState`; one bank held; references to the first table 1 before the reset, 1 after, 0 once the component was destroyed |
+| The inputs | `SequenceSynthInput` started 9 notes in 1.2 s; `MidiSynthInput` (a fake port) started its note, and full bend, wheel and CC 7 reached `PitchBend` 1.0, `ModWheel` 1.0 and `MasterGainDb` −12 dB; no note held after the note-off |
+
+**A table chosen while a note sounds** (offline, Edit Mode): a note at
+57 on Basics at position 0.5, oscillators 2 and 3 off, filters off;
+Vowels chosen at frame 9600, then Bell at 19 200; compared with the
+note rendered on each table alone.
+
+| Change | Largest step across it | Steady steps (old, new) | Largest difference between the tables | Bound (steady + difference ÷ 32) |
+| --- | --- | --- | --- | --- |
+| Basics to Vowels | 0.2134 | 0.2310, 0.1533 | 0.4012 | 0.2435 |
+| Vowels to Bell | 0.1484 | 0.1532, 0.1185 | 0.5909 | 0.1717 |
+
+A block before a change the output equals the old table's render, and
+three blocks after it the new table's, to within 1e-6 (the frames the
+test compares). An abrupt
+change could have stepped by up to the difference itself (0.40 and
+0.59).
+
+**After the extraction of the note base** (before anything else was
+added, no test changed; started locked, ended unlocked): UI 83, MIDI
+21, Probe 15 and Demos 17 passed; core 775 passed and 1 failed
+(`SmoothModulationTests.RampCost(Cutoff)`, which passed alone);
+PlayTests 90 passed and 1 failed
+(`DirectPathTests.ThreadProducerSurvivesInstanceChurn`, ring full 5
+times, which also failed alone, unlocked; both are timing tests that
+have failed before without any runtime change, [Backlog](Backlog.md)
+§7). **At the end of M10** (locked at the start, unlocked at the end):
+core 778, UI 83, MIDI 21 and Demos 17 passed; PlayTests 99 passed and 1
+failed (`DirectPathTests.ClockIsMonotonic`, 26 late events, which
+passed when run again unlocked); the churn test passed. Every earlier
+scene's `SceneTests` passed.
+
+### 10.22 The first eight wavetable patches (phase 5, M11)
+
+2026-12-18, windowed Editor, offline renders (`PatchRenderer`: 48 kHz,
+256-frame blocks, limiter on, seed 1), by
+`FactoryPatchTests.WavetablePatchesMeetTheirWindows` (category
+`P5M11`). The eight patches were written to exercise the harness and
+to fix its thresholds ([§2.9](#29-parameters-and-patches)); the
+figures are after the second revision, when all eight passed.
+
+| Patch | Category, energy | Own phrase: peak, RMS | P1: centroid, motion, roughness, attack, release, width |
+| --- | --- | --- | --- |
+| Deep Growl | Bass, Calm | -18.5, -22.1 dB | 161 Hz, 0.021 oct, 0.0005, 6 ms, 126 ms, mono |
+| Glass Lead | Lead, Flowing | -14.3, -25.0 dB | 1978 Hz, 0.116 oct, 0.0011, 21 ms, 1388 ms, -9.5 dB |
+| Vowel Pad | Pad, Calm | -9.7, -25.6 dB | 1332 Hz, 0.146 oct, 0.0070, 392 ms, 1624 ms, -3.4 dB |
+| Bell Pluck | Pluck, Calm | -11.9, -24.7 dB | 554 Hz, 0.002 oct, 0.0035, 6 ms, 254 ms, mono |
+| Step Sweep | Motion, Flowing | -16.2, -24.9 dB | 530 Hz, 1.242 oct, 0.0176, 9 ms, 204 ms, mono |
+| Slow Drift | Drone, Flowing | -15.4, -24.8 dB | 672 Hz, 0.067 oct, 0.0295, 823 ms, 3963 ms, -12.3 dB |
+| Metal Hit | Percussion, Charged (on P3: 2680 Hz, roughness 0.1234) | -7.8, -27.0 dB | 1489 Hz, 0.017 oct, 0.0000, 5 ms, 0 ms, mono |
+| Comb Wash | Effect, Charged | -12.3, -24.5 dB | 8150 Hz, 0.028 oct, 0.0066, 170 ms, 2404 ms, -22.3 dB |
+
+Windows: Deep Growl low share 1.00, attack 9 ms, mono; Pluck: the
+least drop 480 ms after a note 27.7 dB (held) and 40.7 dB (short);
+Step Sweep motion 1.242 octave from its step modulator; Slow Drift's
+last 5 s of 20: centroid standard deviation 0.086 octave, 2 crossings
+of its mean; Metal Hit: every hit more than 200 dB down at 600 ms (its
+release is 0). Every P5 sweep peaked between -19.1 and -7.8 dBFS with
+the limiter idle. Nearest pair on the distance vector: Glass Lead and
+Vowel Pad, 1.50 apart (threshold 0.5).
+
+**What the first run showed.** On the first drafts 8 of 8 failed:
+
+- **Energy tags.** Five patches were tagged by ear in the spec and
+  measured in another band. The thresholds were kept (roughness 0.01
+  and 0.04, centroid 1500 and 3000 Hz) and the tags set to what was
+  measured, which gives three Calm, three Flowing and two Charged.
+- **Percussion's energy on P1 is meaningless.** A hit with no release
+  is over long before P1's note ends, so P1 measured Metal Hit as
+  silence (roughness 0.0000) though its hit is rough (0.1234 on P3).
+  Percussion is now classified on its own phrase.
+- **Macros against P5 missed what a macro does to a short sound.** The
+  first harness compared P5 (the macro swept under one held note) with
+  P1. On Metal Hit and Bell Pluck the note had decayed before the macro
+  moved, so four macros measured nothing. The harness now renders the
+  category's phrase with the macro at 0 and at 1 from the start, and
+  keeps P5 for the peak check.
+- **Macros that moved nothing audible.** Routes with too small an
+  amount (Glass Lead's vibrato at 0.012, Slow Drift's depth), routes to
+  a parameter that the held sound does not use (Deep Growl's oscillator
+  1 shape under a 220 Hz low-pass; Bell Pluck's ring amount and Vowel
+  Pad's unison detune at one voice) and a macro that scaled an
+  envelope route (Bell Pluck's hardness) were moved: Deep Growl's drive
+  after the filter, its growl on oscillator 2's table, its fourth macro
+  on resonance; Bell Pluck's hardness also on the cutoff directly
+  (centroid +0.37 octave); Vowel Pad's third macro on the cutoff and its
+  fourth scaling the vowel LFO.
+- **Levels.** Comb Wash (-33.5 dB), Vowel Pad (-32.9 dB) and Metal Hit
+  (-30.0 dB) were raised by their master gain to about -25 dB.
+
+Least margins: Comb Wash's Tune macro passes on low share alone (0.06
+against 0.05) and Vowel Pad's Sweep on roughness (0.011 against 0.01).
+The bounce of the six subtractive, eight wavetable and three resonator
+factory patches wrote 97 files (24, 64 and 9) in one run.
+
+### 10.23 The factory sets (phase 5, M14)
+
+2026-12-18, windowed Editor, offline renders as in §10.22, by
+`FactoryPatchTests.WavetablePatchesMeetTheirWindows` (all 32 wavetable
+patches pass) and `OtherInstrumentsPatchesMeetHealthAndLevel` (the
+subtractive and resonator patches; category `P5M14`). The eight patches
+of §10.22 measure as there. The 24 new wavetable patches, after the
+third run of the harness. The energy is measured on P1's centroid and
+roughness, except Percussion, on its own phrase. The window column is
+the category's measurement: low share, attack and voice mode (1 mono,
+2 legato) for Bass; for Drone, the centroid's standard deviation and
+crossings in the last 5 s of 20; for Percussion and Pluck, the least
+drop of a note at 600 ms or 480 ms.
+
+| Patch | Category, energy | Own phrase: peak, RMS | Energy: centroid, roughness | Own phrase: motion (oct), attack, release | Window |
+| --- | --- | --- | --- | --- | --- |
+| Sub Pulse | Bass, Calm | -19.7, -23.2 dB | 179 Hz, 0.0005 | 0.024, 8 ms, 498 ms | low share 1.00, attack 8 ms, mono |
+| Fold Bass | Bass, Flowing | -15.6, -23.1 dB | 531 Hz, 0.0140 | 0.180, 14 ms, 153 ms | low share 0.98, attack 14 ms, legato |
+| Ring Bass | Bass, Charged | -20.5, -28.3 dB | 273 Hz, 0.0936 | 0.223, 7 ms, 106 ms | low share 0.89, attack 7 ms, mono |
+| Hollow Lead | Lead, Calm | -18.3, -27.4 dB | 1299 Hz, 0.0031 | 0.052, 10 ms, 571 ms | attack 10 ms, centroid 1299 Hz |
+| Reed Lead | Lead, Flowing | -20.5, -26.3 dB | 1426 Hz, 0.0123 | 0.003, 18 ms, 472 ms | attack 18 ms, centroid 1426 Hz |
+| Sync Lead | Lead, Flowing | -13.6, -25.9 dB | 2805 Hz, 0.0197 | 0.068, 9 ms, 155 ms | attack 9 ms, centroid 2805 Hz |
+| Glass Choir | Pad, Calm | -9.7, -25.0 dB | 1303 Hz, 0.0023 | 0.119, 591 ms, 3984 ms | attack 591 ms, release 3984 ms, width -3.0 dB |
+| Drift Strings | Pad, Flowing | -11.0, -25.9 dB | 1546 Hz, 0.0032 | 0.143, 494 ms, 1191 ms | attack 494 ms, release 1191 ms, width -3.0 dB |
+| Noise Pad | Pad, Charged | -12.8, -29.0 dB | 8786 Hz, 0.0110 | 0.018, 443 ms, 1800 ms | attack 443 ms, release 1800 ms, width -3.1 dB |
+| Soft Pluck | Pluck, Calm | -13.9, -25.8 dB | 212 Hz, 0.0000 | 0.607, 6 ms, 155 ms | attack 6 ms, drop at 480 ms over 200 dB |
+| Drawbar Pluck | Pluck, Calm | -7.1, -27.8 dB | 981 Hz, 0.0000 | 0.499, 6 ms, 107 ms | attack 6 ms, drop at 480 ms over 200 dB |
+| Bit Pluck | Pluck, Charged | -8.9, -25.6 dB | 4147 Hz, 0.0000 | 0.146, 4 ms, 58 ms | attack 4 ms, drop at 480 ms over 200 dB |
+| Vowel Steps | Motion, Calm | -12.3, -21.5 dB | 723 Hz, 0.0059 | 0.419, 186 ms, 405 ms | motion 0.419 oct |
+| Loop Bells | Motion, Calm | -14.1, -20.9 dB | 1078 Hz, 0.0009 | 0.462, 10 ms, 692 ms | motion 0.462 oct |
+| Gate Storm | Motion, Charged | -17.2, -25.2 dB | 3219 Hz, 0.0116 | 0.756, 7 ms, 204 ms | motion 0.756 oct |
+| Deep Hum | Drone, Flowing | -19.3, -26.8 dB | 404 Hz, 0.0356 | 0.116, 1083 ms, 3560 ms | sd 0.359 oct, 1 crossing |
+| Hollow Wind | Drone, Flowing | -13.7, -26.5 dB | 1034 Hz, 0.0345 | 0.410, 962 ms, 3294 ms | sd 0.093 oct, 1 crossing |
+| Ring Drone | Drone, Charged | -14.8, -27.9 dB | 1309 Hz, 0.1990 | 0.212, 839 ms, 2501 ms | sd 0.377 oct, 3 crossings |
+| Wood Knock | Percussion, Flowing | -12.3, -25.2 dB | 425 Hz, 0.0385 | 0.383, 5 ms, 11 ms | drop at 600 ms over 200 dB |
+| Deep Tom | Percussion, Flowing | -10.6, -23.6 dB | 815 Hz, 0.0337 | 0.361, 5 ms, 106 ms | drop at 600 ms over 200 dB |
+| Noise Snap | Percussion, Charged | -6.3, -28.2 dB | 10849 Hz, 0.0452 | 0.032, 5 ms, 58 ms | drop at 600 ms over 200 dB |
+| Crush Rain | Effect, Charged | -8.6, -22.1 dB | 6128 Hz, 0.0097 | 0.102, 663 ms, 1538 ms | free |
+| Feedback Choir | Effect, Flowing | -11.6, -24.9 dB | 1473 Hz, 0.0100 | 0.108, 220 ms, 2424 ms | free |
+| Metal Swarm | Effect, Charged | -11.4, -25.5 dB | 7781 Hz, 0.0043 | 0.023, 141 ms, 1002 ms | free |
+
+Every P5 sweep
+stayed at or under -3 dBFS with the limiter idle.
+
+**Nearest the edges.** Level: Noise Snap's peak -6.3 dBFS (limit -6),
+Loop Bells' RMS -20.9 dB and Vowel Steps' -21.5 dB (limit -20), Noise
+Pad's -29.0 dB (limit -30). Energy: Feedback Choir's roughness 0.0100
+sits on the Calm line (0.01) and its centroid 1473 Hz just under 1500;
+Drift Strings is Flowing by its centroid, 1546 Hz against 1500; Sync
+Lead's centroid 2805 Hz is under Charged's 3000 and Gate Storm's 3219 Hz
+just over; Wood Knock's roughness 0.0385 is under Charged's 0.04.
+Windows: Vowel Steps' motion 0.419 octave (at least 0.4); Ring Drone's 3
+crossings (at most 5). Macros, by the largest ratio of a descriptor's
+change to its threshold: Metal Swarm's Chaos 1.00 (RMS exactly 1 dB),
+Ring Bass's Growl 1.04 (motion), Drawbar Pluck's Odd and Vowel Pad's
+Sweep 1.10 (roughness), Soft Pluck's Decay 1.14 (motion), Comb Wash's
+Tune, Glass Choir's Vowel and Noise Snap's Body 1.20.
+
+**Nearest pairs** on the distance vector (threshold 0.5): Feedback
+Choir and Vowel Pad 0.52; Glass Choir and Vowel Pad 0.60; Drift Strings
+and Vowel Pad 0.62; Deep Growl and Sub Pulse 0.62; Drift Strings and
+Glass Choir 0.64; Metal Swarm and Noise Pad 0.68. The pads crowd
+together, as their windows leave the descriptors of the vector little
+room.
+
+**What the tuning showed.** The first run of the 24 drafts failed 37
+checks (11 levels, 7 energies, 3 windows, 13 macros, 3 distances); the
+second 4; the third none.
+
+- **Levels by spec were 5 to 13 dB off.** Eleven patches measured
+  outside -30..-20 dB RMS (Crush Rain -35.6, Fold Bass -18.1): a
+  patch's level depends on its filter, its envelopes and its phrase too
+  much to set from the master gain alone. Each was set from its
+  measured RMS towards -25 dB.
+- **Energy by spec missed in eight patches** over the first two runs,
+  as in M11: the energy is a measurement, not a description. Where the
+  patch was right otherwise the tag was set to what was measured (Sync
+  Lead, Reed Lead, Hollow Lead, Drawbar Pluck, Loop Bells, Wood Knock,
+  Deep Hum); Feedback Choir was brightened (cutoff 5000 Hz) instead. Deep
+  Hum's second oscillator a fifth up beat into the roughness band
+  (0.053, Charged); an octave measured 0.0356.
+- **Macros that changed nothing** (13 of 96): a route to a destination
+  the patch did not let through (Ring Drone's Beat on the modulator
+  oscillator's pitch while its pitch is fixed; Crush Rain's Rain, a
+  sample-and-hold on oscillator 1's pitch, exactly 0 change in every
+  descriptor; Metal Swarm's Swarm on the unison detune), or too small an
+  amount. Each now moves a cutoff, a resonance or an oscillator's level,
+  and the names changed where the meaning did (Deep Hum's Octave, Ring
+  Drone's Body, Vowel Steps' Vowel, Sub Pulse's Resonance).
+- **Distance.** Sub Pulse first measured 0.09 from Deep Growl; a longer
+  release (0.5 s) and a brighter filter took it to 0.62. Drift Strings
+  and Glass Choir (0.47) and Glass Choir and Vowel Pad (0.48) moved
+  apart when their macros and Glass Choir's release (4 s) changed.
+- **Windows.** Reed Lead was dark (centroid 783 Hz, Lead needs 1000);
+  Loop Bells' loop moved its cutoff too little (0.226 octave, Motion
+  needs 0.4); Hollow Wind's noise made its centroid flutter (23
+  crossings, Drone allows 5). Each was changed at the parameter the
+  window measures.
+
+The resonator patches are measured on R2 for their level (§2.9). Their
+R2 scrape peaks: Small Glass -16.0, Long Tube -9.6, Dry Block -10.3,
+Low Gong -10.5, Bright Chime -15.8, Dull Stone -10.4 dBFS. The earlier
+bodies, for comparison: Steel String -17.7, Wooden Bar -15.5, Bronze
+Plate -22.3 (under the new window's -18). The new subtractive patches,
+on their category's phrase: Sub Bass P4 -24.6 dB RMS, Soft Keys P3
+-28.6, Wide Pad P2 -24.5, Sweep Lead P1 -22.1, Resonant Sweep P1 -25.0,
+Noise Wash P1 -29.2.
+
+### 10.24 The resonator's periodic bound (phase 5, M16)
+
+2026-12-18, offline, `ResonatorPeriodicBoundTests` (Edit Mode, about
+20 s on all cores). Rule 8 of phase 4 bounds a resonator struck every
+10 ms at random places; a scene that strikes in step with a mode can
+do worse, since each strike adds to the mode in phase. Measured: the
+resonator at the extremes of rule 8 (string, bar and plate; brightness
+−1 and 1; decay 0.1 to 20 s; master −12 dB; reverb 0.2; no limiter),
+struck at full strength at the antinode of one of its first eight modes
+every period of that mode (or, in a second table, every multiple of the
+period of at least 20 ms), for ten seconds. The worst case was always
+the bar, brightness −1, mode 1 (110 Hz), whose modes are the
+lowest:
+
+| Decay (s) | 0.1 | 0.3 | 0.5 | 1 | 1.2 | 1.5 | 2 | 3 | 5 | 10 | 14 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Peak, every period | 0.092 | 0.233 | 0.373 | 0.728 | 0.870 | 1.084 | 1.440 | 2.153 | 3.580 | 7.130 | 9.911 | 13.823 |
+| Peak, every period ≥ 20 ms | 0.054 | 0.096 | 0.141 | 0.257 | 0.305 | | 0.495 | 0.733 | 1.209 | 2.390 | 3.316 | 4.619 |
+
+The peak grows about in proportion to the decay time, as a mode's
+build-up under periodic forcing does. Full scale is passed from 1.5 s
+in step with the mode, and from about 4 s with strikes 20 ms apart or
+more. **The factor**: `ResonatorStrikeBound.Scale` = min(1, 1.2 s /
+decay), applied to a strike's strength in the scene, keeps every case
+of the first table under 0.9 (the test asserts it: the worst scaled peak
+is 0.870 at 1.2 s). The engine is unchanged, so a patch played by hand
+still relies on the limiter (on in every host) for this case
+([§11](#11-known-limitations)). A looser factor for scenes that cannot
+strike faster than 20 ms (about 3.7 s / decay) is left to the owner
+([Backlog](Backlog.md) §2).
+
 ## 11. Known limitations
 
 What the code does today, after phase 4. Work that would lift these is
@@ -3602,6 +5788,16 @@ in the [Backlog](Backlog.md).
   `Update` arrived about 5 ms before its block (median). One from the
   test runner's enumerator, later in the frame, arrived about 21 ms
   before it, with 768 frames less margin (phase 3, M6, §10.8).
+- **The wavetable instrument's inserts alias on a bright signal**
+  (phase 5, M7). A drive insert of 2.8 on the unfiltered mix of three
+  oscillators leaves aliases at −32 dB (note 72) and −52 to −54 dB
+  (notes 48 and 84) by the oversampled measure; the same voice with its
+  filters before the insert, as the Typical configuration has it, stays
+  at −67 to −84 dB. First-order anti-aliasing gains about 12 dB (M5);
+  oversampling the shapers is in the [Backlog](Backlog.md). The warps
+  give what M3 measured (−60 to −77 dB at notes 72 and 84 here); phase
+  modulation, with the target's level raised, adds nothing below
+  10 kHz ([§10.18](#1018-audio-rate-modulation-feedback-and-inserts-phase-5-m7)).
 - **The top octave is a little duller.** The four-sample PolyBLEP that
   removed the aliasing (phase 3, M13) also lowers the harmonics near
   15 kHz by 5.7 dB and near 20 kHz by 10.6 dB (twice the two-sample
@@ -3683,8 +5879,12 @@ in the [Backlog](Backlog.md).
   scenes, and live equals offline, but no one has listened to it. The bar and the plate are driven with the string's
   mode shapes sin(π k x), which is not where their modes are silent.
   The bound of rule 8 holds for strikes every 10 ms at random positions;
-  strikes repeated at a mode's own period would build up further, and
-  only the limiter (on in a host) catches that. Signal Z6 sits at its
+  strikes repeated at a mode's own period build up further, to 13.8
+  (+22.8 dBFS) at 20 s of decay
+  ([§10.24](#1024-the-resonators-periodic-bound-phase-5-m16)). The
+  environments scale such strikes by min(1, 1.2 s / decay) in their
+  mapping; anything else that strikes in step with a mode relies on the
+  limiter (on in a host). Signal Z6 sits at its
   floor, −38.9 dB, above the −40 dB the other streams reach
   ([§10.13](#1013-the-scraped-resonator-phase-4-m12)).
 
@@ -3768,7 +5968,8 @@ Choices the implementing agents made, with the reason and what was
 rejected. Sources: the [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md)
 §10, the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11,
 the [phase 3 log](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) §9,
-and the [phase 4 log](Done/Phase4-FineGrainedControl.md) §9.
+the [phase 4 log](Done/Phase4-FineGrainedControl.md) §9,
+and the [phase 5 log](Done/Phase5-WavetableInstrumentAndEnvironments.md) §9.
 
 | Decision | Reason | Rejected |
 | --- | --- | --- |
@@ -3838,13 +6039,28 @@ and the [phase 4 log](Done/Phase4-FineGrainedControl.md) §9.
 | The memory of streams is a class of its own, `SynthStreams`, on the main thread: per note the latest offsets and each stream's last send, giving each send the ramp of the time since the last (phase 4, M4) | The offline tests use the generator's own ramp rule without a generator; after a reset the held notes' offsets are sent again at the note-on's frame | Keeping streams in the held-note table; a fixed ramp per send |
 | The resonator's mode weights ramp per sample within the block a contact moves (phase 4, M12) | Stepped per block they differed from the ramped ones by −31.6 dB on Z6; one multiply-add per active input per sample, only while moving | The instrument interpolating its inputs; per-block weights |
 | The resonator's drives were halved (a contact's 2 to 1, a strike's 0.5 to 0.25) before it was heard (phase 4, M12, rule 8) | The worst peak of the bound's cases was 1.59 (+4.0 dBFS) without the limiter; halved, 0.80; the engine is linear, so every peak halves | Relying on the limiter alone |
-| Inputs send their events from `Update`; a scene object that would send later queues them and sends from its next `Update` (phase 4, M15) | The generator sends a frame's events at a point after `Update`; an event sent later goes with the next frame's batch and arrived about 400 ms late after a stall | Sending from coroutines or `LateUpdate`; moving the generator's send later (not tried; Backlog §7) |
+| Inputs send their events from `Update`; a scene object that would send later queues them and sends from its next `Update` (phase 4, M15) | An event sent later (phase 4 read: after the generator's send point) arrived about 400 ms late after a stall. Phase 5, M1 found no send point: events sent alone keep their margin from anywhere in the frame; the late one carried its frame's stream frame, worked out earlier (§2.3) | Sending from coroutines or `LateUpdate`; moving the generator's send later (no send point to move, phase 5, M1) |
 | A scene's physics strikes are timed from their physics step: in the next `Update`, at `FrameAfter(fixedTime − previous frame's time)` (phase 4, M15) | In a collision callback `Time.time` equals `Time.fixedTime`, so the step's place in the frame comes from the previous frame's time; two landings 12 ms apart in one frame stay 576 samples apart | Sending at the frame's time (landings in one frame would sound together) |
 | The scene menu is a component that adds its button to a named slot of whatever document the scene shows, and the builders write the same list in every scene (phase 4, M16) | Every band and header of the play scenes already had a `bandButtons` slot; one component serves the panel, the phone band and the demo bands, and loading a scene needs only its name in the Build Settings | A menu scene of its own (one more scene to load); a button written into each document |
 | The second instrument's host shares an abstract `SynthGeneratorBase` and two core structs, `SynthControlCore` and `SynthRealtimeCore`, which each instrument's control and real-time structs hold (phase 4, M13) | Unity's `IControl<T>` and `IRealtime` are implemented by structs and generic over them, so the structs cannot share a base; holding a core struct keeps the shared code in one place, inlined by Burst, and leaves each instrument's struct as the engine's calls. Extracted first, with every test unchanged | One generic real-time struct over an engine interface (an interface call per block through a pointer Burst cannot see); copying the host for the resonator |
 | A patch names its instrument in an optional field; empty for the synth; a generator refuses another instrument's patch with a warning; the resonator's user patches in their own folder (M13) | Every earlier file loads unchanged; one library and one bar serve both; a patch applied to the wrong instrument would set nothing and silently rename the current patch | A file extension or a folder per instrument only (a file moved by hand would load into the wrong one); a format version bump |
 | The binding's by-name part extracted as `ParamControlBinder`, keyed by parameter index, reached through delegates (M13) | Both panels bind knobs, choices and sliders the same way; the synth's envelopes and slot text stay in its binding, on the binder's `TextShown`; every UI test passed unchanged | A generic binder over the parameter enum (C# enums do not convert to `int` in generic code without boxing or `Unsafe`); a copy for the resonator |
 | The safety stage is tested by a hook that makes the body's state NaN when an instance starts (`PoisonNextInstance`, M13) | A NaN through a parameter is clamped into range by `ParamSpec.Clamp`, so it cannot reach the output that way; the hook exercises the real stage on the real audio thread | Feeding NaN through an event (clamped); testing the stage offline only |
+| The note instruments share `NoteSynthGeneratorBase`, extracted from the subtractive generator first and checked with every test unchanged; inputs take the base and speak four performance controls each instrument maps (phase 5, M10) | Every input plays the new instrument with no copy of its logic; the subtractive synth's typed API and serialized references are unchanged; the inputs need no knowledge of either parameter table | An interface the inputs call per instrument (the held-note table and the streams would be copied); inputs that know both parameter tables |
+| The wavetable instrument's table slot is the table's index in the generator's `WavetableSet`; a table is written into the instance's bank when first chosen and never rewritten while the bank lives; a new instance gets a new bank (phase 5, M10) | The engine reads the bank with no lock and no fence beyond the event that names the slot, which is sent after the write; a bank has sixteen slots and a set at most sixteen tables, so no slot needs reuse | Assigning slots in the order tables are chosen (a slot table to keep and send); rewriting a slot in place (the audio thread may be reading it) |
+| The wavetable instrument's bend is its own `PitchBend`, an amount scaled by the patch's `BendRange`; an input's bend arrives as an amount (phase 5, M10) | The range belongs to the patch, as a hardware synth's does; MIDI's bend in semitones becomes semitones ÷ the input's range | Mapping the input's semitones to the wavetable instrument's range (a patch with a range of 12 would then follow the input's 2) |
+| A bank still held when its generator goes is handed to the store, which releases it once the instance lets go, settled on every use of the store, every frame of a wavetable generator and every Editor update (phase 5, M10) | Unity disposes an instance after its component's `OnDestroy`, so the generator cannot always wait for it; the first form kept such tables until the domain reload, and the reset test counted the leak | Waiting in `OnDestroy` (it would block the main thread on the audio thread); freeing the tables in the control's `Dispose` (the store is main-thread state) |
+| The safety stage's test poisons the wavetable instrument's limiter gain with minus infinity (phase 5, M10) | A NaN gain is never applied (every comparison with it is false), so the output stayed finite and the stage never ran; minus infinity multiplies every frame until `Reset` restores the gain | Poisoning a parameter (clamped) or a voice (only while it sounds) |
+| A patch's energy band is the one the harness measures on its phrase; the name is kept (phase 5, M11, M14) | Rule 7 of the phase: patches are written from values and descriptors. Five of the first eight drafts were tagged by ear in another band | Tags by ear; moving the thresholds to fit the tags |
+| A macro is measured on its category's phrase at 1 against 0 (phase 5, M11) | On a short sound the note had decayed before the plan's sweep phrase moved the macro, so four macros measured nothing | The sweep phrase P5 against P1 (it keeps the peak check) |
+| The breakpoint editor sets the sustain and the loop in lanes beside the curve, and keeps the engine's rule that a loop ends at or before the sustain (phase 5, M12) | Markers dragged in the curve fought with the points for the pointer; a stored patch that breaks the rule is still shown as stored | Markers in the curve; an editor that allows what the engine refuses |
+| The phone layout serves any note generator (phase 5, M13) | Both note instruments get one phone layout; its tests run for both | A copy for the wavetable instrument |
+| The engine's event queue holds 1024 events, not 256 (phase 5, M16) | A wavetable patch sets 371 parameters at one frame: applied while notes played (a mood change, the preset walker), it lost its last 115. Every golden held | Spreading a patch over several frames (it would be heard changing); a queue per instrument |
+| A resonator's strike is scaled by min(1, 1.2 s / decay) in the scenes (`ResonatorStrikeBound`, phase 5, M16) | A strike repeated at a mode's period builds up in proportion to the decay: 13.8 at 20 s ([§10.24](#1024-the-resonators-periodic-bound-phase-5-m16)); the factor holds at any striking rate. Its price is that a long body struck rarely is faint (`Storm`'s plates) | The looser 3.7 s / decay with a minimum spacing enforced by each scene; the limiter alone. The choice is the owner's ([Backlog](Backlog.md) §2) |
+| Emitters are spatialised by Unity's 3D panning and play their voices centred (phase 5, M1, M16) | Spike 2 measured −20 log10 d within 0.1 dB and the balance by azimuth; under spatial blend 1 a generator's own pan and width are lost anyway | The plan's fallback of a gain and balance computed by the emitter (not needed) |
+| `Orbits` holds its bodies to rings round a home attractor (a spring, a speed governor and a core) (phase 5, M18) | Free orbits under the attractors' pull collapsed onto them or came to rest in their cores: the physics step loses energy at close passes | Free orbits (Backlog §6, by the plan's stop rule) |
+| `Storm`'s charge rate follows energy squared, and its throw is its own impulse away from the point under an arc (phase 5, M19) | The director's breath alone (±0.06) gave an arc every 3 to 4 s at energy 0; Unity's explosion force at the raised tips pushed balls on the floor down | A linear rate; `AddExplosionForce` |
+| A scene is measured in the player by a component of the demos' assembly that restarts its generators with a block history and sums their times per audio block (`SceneSoundMeasurement`, phase 5, M20) | It must stop the scene's own scripts round the restart, which the package cannot know; Unity renders all generators on one thread, so their times add | A measure in `SynthMeasurement` (the package); measuring each generator alone |
 
 ### 13.5 Taken by the owner on 2026-12-14, for phase 3
 
@@ -3897,7 +6113,7 @@ project ([§4.8](#48-the-unity-project)).
 ### 13.8 Taken by the owner on 2026-12-17, for phase 5
 
 Recorded in full in the
-[phase 5 plan](Phase5-WavetableInstrumentAndEnvironments.md), §2.1. Its
+[phase 5 plan](Done/Phase5-WavetableInstrumentAndEnvironments.md), §2.1. Its
 §2.2 lists the planner's defaults (D1 to D24), which the owner has not
 confirmed. Phase 5 is planned and not started; nothing of it is built.
 In short:

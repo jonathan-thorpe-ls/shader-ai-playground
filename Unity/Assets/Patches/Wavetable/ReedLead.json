@@ -1,0 +1,193 @@
+{
+    "name": "Reed Lead",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "VoiceMode",
+            "value": 2
+        },
+        {
+            "id": "GlideSeconds",
+            "value": 0.08
+        },
+        {
+            "id": "Osc1Position",
+            "value": 0.6
+        },
+        {
+            "id": "Osc2Level",
+            "value": 0.35
+        },
+        {
+            "id": "Osc2Position",
+            "value": 0.4
+        },
+        {
+            "id": "Filter1Type",
+            "value": 1
+        },
+        {
+            "id": "Filter1Cutoff",
+            "value": 6000
+        },
+        {
+            "id": "Filter1KeyTrack",
+            "value": 0.5
+        },
+        {
+            "id": "Env4Point2Time",
+            "value": 0.02
+        },
+        {
+            "id": "Env4Point3Time",
+            "value": 0.3
+        },
+        {
+            "id": "Env4Point3Level",
+            "value": 0.85
+        },
+        {
+            "id": "Env4Point4Time",
+            "value": 0.2
+        },
+        {
+            "id": "Modulator1Rate",
+            "value": 5
+        },
+        {
+            "id": "Route1Source",
+            "value": 12
+        },
+        {
+            "id": "Route1Destination",
+            "value": 1
+        },
+        {
+            "id": "Route1Amount",
+            "value": 0.0833
+        },
+        {
+            "id": "Route2Source",
+            "value": 13
+        },
+        {
+            "id": "Route2Destination",
+            "value": 7
+        },
+        {
+            "id": "Route2Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route3Source",
+            "value": 15
+        },
+        {
+            "id": "Route3Destination",
+            "value": 7
+        },
+        {
+            "id": "Route3Amount",
+            "value": 0.5
+        },
+        {
+            "id": "Route4Source",
+            "value": 16
+        },
+        {
+            "id": "Route4Destination",
+            "value": 16
+        },
+        {
+            "id": "Route4Amount",
+            "value": 0.3
+        },
+        {
+            "id": "Route5Source",
+            "value": 8
+        },
+        {
+            "id": "Route5Scale",
+            "value": 17
+        },
+        {
+            "id": "Route5Destination",
+            "value": 1
+        },
+        {
+            "id": "Route5Amount",
+            "value": 0.03
+        },
+        {
+            "id": "Route6Source",
+            "value": 18
+        },
+        {
+            "id": "Route6Destination",
+            "value": 14
+        },
+        {
+            "id": "Route6Amount",
+            "value": 0.6
+        },
+        {
+            "id": "Route7Source",
+            "value": 14
+        },
+        {
+            "id": "Route7Destination",
+            "value": 1
+        },
+        {
+            "id": "Route7Amount",
+            "value": 0.01
+        },
+        {
+            "id": "NoiseColour",
+            "value": 0.3
+        },
+        {
+            "id": "ReverbOn",
+            "value": 1
+        },
+        {
+            "id": "ReverbMix",
+            "value": 0.15
+        },
+        {
+            "id": "MasterGainDb",
+            "value": -18.6
+        }
+    ],
+    "instrument": "Wavetable",
+    "texts": [
+        {
+            "id": "Osc1Table",
+            "text": "Odd Even"
+        },
+        {
+            "id": "Osc2Table",
+            "text": "Hollow"
+        },
+        {
+            "id": "Macro1Name",
+            "text": "Reed"
+        },
+        {
+            "id": "Macro2Name",
+            "text": "Breath"
+        },
+        {
+            "id": "Macro3Name",
+            "text": "Vibrato"
+        },
+        {
+            "id": "Macro4Name",
+            "text": "Hollow"
+        }
+    ],
+    "tags": [
+        "Lead",
+        "Flowing"
+    ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "Polynomials",
+  "generator": "Polynomials",
+  "frames": 32,
+  "seed": 1,
+  "values": [{"name":"order","value":16}]
+}

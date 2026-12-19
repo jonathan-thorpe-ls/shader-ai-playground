@@ -21,6 +21,17 @@ namespace Sonosthesia.Sound.Engine
         Body,
         /// <summary>The scraped resonator's excitation (phase 4, M12).</summary>
         Excitation,
+        // The wavetable synthesizer's groups (phase 5 plan §5.8, M6).
+        ModOscillator,
+        NoiseAndFeedback,
+        Filters,
+        Inserts,
+        Amplitude,
+        Envelopes,
+        Modulators,
+        Macros,
+        Routes,
+        Voicing,
     }
 
     public enum ParamUnit
