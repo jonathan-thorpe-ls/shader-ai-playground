@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Sonosthesia.Link
 {
@@ -103,6 +104,37 @@ namespace Sonosthesia.Link
         public string Mode = string.Empty;
         public bool Bound;
         public int Sounding;
+        /// <summary>Its errors, one a line; empty when it plays.</summary>
+        public string Errors = string.Empty;
+        /// <summary>The keys it sounds, each once, in order.</summary>
+        public int[] Keys = System.Array.Empty<int>();
+        /// <summary>
+        /// The hub's own delay of a contact to its bytes, over its last notes (at most 512): from
+        /// each note-on's time, as the contact's writer stamped it, to its bytes given to the
+        /// port's writer, in microseconds. Zero count before any note.
+        /// </summary>
+        public long DelayCount, DelayMedian, DelayP99, DelayWorst;
+
+        /// <summary>Whether it sounds a key now.</summary>
+        public bool Sounds(int key) => System.Array.BinarySearch(Keys, key) >= 0;
+
+        private static readonly string[] s_names = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+
+        /// <summary>A key's name, middle C (60) being C4.</summary>
+        public static string KeyName(int key) => $"{s_names[((key % 12) + 12) % 12]}{key / 12 - 1}";
+
+        /// <summary>The keys of <c>notes/&lt;name&gt;/keys</c>: decimal numbers separated by spaces; anything else is skipped.</summary>
+        public static int[] ParseKeys(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return System.Array.Empty<int>();
+            string[] parts = text.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
+            List<int> keys = new(parts.Length);
+            foreach (string part in parts)
+                if (int.TryParse(part, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int k) && k >= 0 && k < 128)
+                    keys.Add(k);
+            keys.Sort();
+            return keys.Distinct().ToArray();
+        }
     }
 
     /// <summary>
@@ -265,7 +297,13 @@ namespace Sonosthesia.Link
                         Port = Text(o, "port"),
                         Mode = Text(o, "mode"),
                         Bound = Bool(o, "bound"),
-                        Sounding = (int)(o.Child("sounding")?.Value.AsLong ?? 0)
+                        Sounding = (int)(o.Child("sounding")?.Value.AsLong ?? 0),
+                        Errors = Text(o, "errors"),
+                        Keys = LinkNoteOutputInfo.ParseKeys(Text(o, "keys")),
+                        DelayCount = o.Child("delay")?.Child("count")?.Value.AsLong ?? 0,
+                        DelayMedian = o.Child("delay")?.Child("median")?.Value.AsLong ?? 0,
+                        DelayP99 = o.Child("delay")?.Child("p99")?.Value.AsLong ?? 0,
+                        DelayWorst = o.Child("delay")?.Child("worst")?.Value.AsLong ?? 0
                     });
 
             _ports = ports;

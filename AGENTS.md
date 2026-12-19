@@ -13,9 +13,9 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only; Phase 1 built on 2026-12-18, Phase 2 on 2026-12-19) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19) |
 | `Blender/` | The Blender add-on and build script for imported models |
-| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for what runs with Live (the mock in `Mock`, the Max for Live device in `Session`, the Remote Script in `Script`, the bench in `Bench`, the spikes of Phase 2 in `Spikes`), and `Link/Specs` for the specification of its protocol and of a Live session, with their fixtures. Phase 1 built and finished on 2026-12-18, Phase 2 on 2026-12-19 |
+| `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for what runs with Live (the mock in `Mock`, the Max for Live device in `Session`, the Remote Script in `Script`, the bench in `Bench`, the spikes of Phase 2 in `Spikes`), and `Link/Specs` for the specification of its protocol, of its channels and of a Live session, with their fixtures. Phase 1 built and finished on 2026-12-18, phases 2 and 3 on 2026-12-19 |
 | `Docs/` | Documentation, one folder per section |
 
 Until 2026-12-15 there were two Unity projects, `ReactiveGeometry/`
@@ -179,7 +179,12 @@ notes for Virtual Instrument in §9.8 and §9.13). It found that PhysX
 bounces nothing slower than the project's bounce threshold (2 m/s,
 Unity's default) whatever the materials; whether to lower it for the
 project is the owner's decision. No phase is in progress. Phase 4
-(notes) and Phase 5 have no plan yet. The study it came from is
+(notes) and Phase 5 have no plan yet. The plan of Phase 7
+(`Docs/ControlChannels/Phase7-PitchedContacts.md`: one pitch
+component in the interaction package, the pitched contact schemas in
+the core, the sources writing `pitch`) was written on 2026-12-19 for
+Virtual Instrument's Phase 2 and is not started; it makes one change
+in Link's bridge package, which the owner is asked about first. The study it came from is
 `Docs/ControlChannels/Done/Preliminary.md`; its central proposal,
 strands as lanes, is the one that was set aside.
 
@@ -210,8 +215,7 @@ time, state and commands, seven scenes, and the delays measured. No
 package of another section changed. Phase 2 (Ableton Live) was built
 and finished on 2026-12-18 and 19 at the owner's request; its plan and
 log are in `Docs/Link/Done/Phase2-AbletonLive.md` (summary at the top
-of §9, hand-over note in §9.22), and its defaults are unconfirmed. No
-phase is in progress. It began as an investigation: several forms of
+of §9, hand-over note in §9.22), and its defaults are unconfirmed. It began as an investigation: several forms of
 source in Live were built small and measured, and on 2026-12-19 the
 owner chose the source from
 the comparison in `Docs/Link/Design.md` §19: one Max for Live device
@@ -237,39 +241,36 @@ measured at 512 samples (`MIDI_AFTER_BUFFER` in `live.rs`), 0.43 ms
 short at 64 (`Docs/Link/Design.md` §23.2). The mock follows
 `LiveSession.md`, and `link-mock --capture <file>` writes a session file from
 Live. Unity's explicit tests against Live take the hub's address from
-`LINK_LIVE_HUB`. The plan of Phase 3
-(`Docs/Link/Phase3-ChannelsAndRouting.md`: control channels shared
-between clients and the hub as a fourth kind of feed, each readable,
-writable or both, sent only as the hub demands; a description each
-peer gives of itself; routes and mappings in the hub, between clients
-or back to the same one, kept in hub sessions that are saved and
-loaded; touches, collisions and pointers that carry the pitch of
-their target, played as MIDI or MPE notes on a port the user chooses;
-the hub's window in tabs; the hub and its peers shown in a scene, made
-to serve in XR) was written on 2026-12-19 at the owner's request. It
-was first numbered 6; the owner numbered it 3, so sound analysis, a
-session in space and wider protocols, proposed as phases 3 to 5 until
-then, are now 4 to 6, with no plan, and the documents in
-`Docs/Link/Done` keep the earlier numbers. The owner answered its
-questions the same day (its §2.1), accepting among its defaults a
-bridge package of Link's, `com.sonosthesia.link.channels`, that
-depends on the Link client and on the channels core. The owner asked
-for it to be implemented on 2026-12-19: **it is in progress**, M0 to
-M9 built (protocol 0.2, channel feeds and routes in the hub,
-`link-channels` and `link-probe` in `Link/Hub`, the client's channel
-feeds and the bridge package, the hub and its peers shown in a scene
-by the assembly `Sonosthesia.Link.UI`, the hub's window in tabs on
-Preact, tested with `npm test` and seen through `npm run capture` in
-`Link/Hub/app`, and the scenes `Unity/Assets/Scenes/Link/Phase3/1 Hub
-Directory`, `2 Shared Channels`, `3 Loopback Mapping` and `4 Two
-Clients`, each with its hub session beside it;
-`Docs/Link/Design.md` §24, the log in the plan's §9). **It is stopped
-at its checkpoint 1** for the owner to try routes and mappings in the
-window (the hand-over in the plan's §9.9); do not go on to M10 until
-the owner has answered. Its M10 also waits for the owner to decide who writes the
-pitch of the pitched contact schemas it asks for, the sources of
-Control Channels in a phase of that section or an operation in Link's
-bridge (its §2.4). Rust is built
+`LINK_LIVE_HUB`. Phase 3
+(`Docs/Link/Done/Phase3-ChannelsAndRouting.md`, summary and hand-over
+at the top of its §9) was written on 2026-12-19 at the owner's request
+and built and finished the same day: control channels shared between
+clients and the hub as a fourth kind of feed (protocol 0.2,
+`Link/Specs/Channels.md`), each readable, writable or both, sent only
+as the hub demands; a description each peer gives of itself; routes
+and mappings in the hub, between clients or back to the same one, kept
+in hub sessions that are saved and loaded; touches, collisions and
+pointers that carry the pitch of their target, played as MIDI or MPE
+notes on a port the user chooses; the hub's window in tabs on Preact
+(tested with `npm test` and seen through `npm run capture` in
+`Link/Hub/app`); `link-channels` and `link-probe` in `Link/Hub`; the
+hub and its peers shown in a scene by the assembly
+`Sonosthesia.Link.UI`; a bridge package of Link's,
+`com.sonosthesia.link.channels`, on the Link client and the channels
+core, whose assembly `Sonosthesia.Link.Channels.Interaction` also
+refers to the interaction package and writes the pitch
+(`LinkPitchOperation`, since the owner did not say who writes it); and
+seven scenes in `Unity/Assets/Scenes/Link/Phase3`, each with its hub
+session beside it (`Docs/Link/Design.md` §24). It was first numbered
+6; the owner numbered it 3, so sound analysis, a session in space and
+wider protocols, proposed as phases 3 to 5 until then, are now 4 to 6,
+with no plan, and the documents in `Docs/Link/Done` keep the earlier
+numbers. The owner passed its checkpoint 1 (routes and mappings in the
+window, "functional, we'll refine it later") and asked for the phase
+to be completed without waiting at its checkpoint 2: whether its notes
+sound right, and the loop through Live that failed at its close, are
+the owner's checks in `Docs/Link/Backlog.md` §1. Its defaults (D32 to
+D38) are unconfirmed. No Link phase is in progress. Rust is built
 with `cargo` from `Link/`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
 `~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development
@@ -343,8 +344,21 @@ phase is in `Docs/VirtualInstrument/Backlog.md` §1. No Virtual
 Instrument phase is in progress. Each of
 the three names
 checkpoints where the agent stops for the owner to listen
-or look. Its Phase 2 (hands and controllers on a PC VR headset run
-from a Windows machine) has no plan.
+or look. The plan of its Phase 2
+(`Docs/VirtualInstrument/Phase2-PitchedLayouts.md`: tools in the
+Editor that make and arrange many objects playing one instrument,
+each with a pitch written as a note number, a note name, a frequency,
+a ratio or a degree of a scale; tunings and scales as data;
+arrangements as a keyboard, a harp, a grid, a dome or by hand; built
+so that a layout can later be edited in VR) was written on 2026-12-19
+at the owner's request and is not started: it waits for Control
+Channels Phase 7 and for the owner's word. The owner decided that day
+that the pitch component and the pitched schemas are Control
+Channels', that pitch theory is in an assembly with no dependencies
+inside `com.sonosthesia.instrument`, and that the layout's assembly
+does not refer to the sound engine. Hands and controllers on a PC VR
+headset run from a Windows machine, first chosen as Phase 2, is
+postponed and has no number or plan.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and

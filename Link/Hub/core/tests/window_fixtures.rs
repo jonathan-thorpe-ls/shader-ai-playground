@@ -152,3 +152,48 @@ fn record_the_windows_summaries() {
     write("channels-2.json", &hub);
     hub.stop();
 }
+
+/// The Notes tab's summaries (plan M11): a scene that shares pitched strikes, the hub channel
+/// `notes`, an MPE output on a port that is there with two notes sounding, and a plain output
+/// whose port is missing. Writes `notes-1.json` and `notes-2.json`.
+#[test]
+#[ignore]
+fn record_the_notes_summaries() {
+    use link_channels::{HubChannelJson, NoteOutputJson, Schema};
+    let config = HubConfig { name: "Studio Hub".into(), hub_id: 0x5EED, port: 0, discovery: false, local_only: true, open_inputs: vec![], open_outputs: vec![], session_dir: None, ..Default::default() };
+    let backend = ScriptedBackend::new();
+    backend.add_output("IAC Driver Bus 1");
+    let hub = Hub::start(config, Arc::new(backend.clone())).unwrap();
+    hub.set_hub_session_name("Strikes To Notes");
+    let bars = connect(&hub, "Strikes To Notes", "Strikes Scene", peer_kind::ENGINE, &[("engine", "Unity"), ("mode", "play mode"), ("scene", "6 Strikes To Notes")]);
+    let schema = Schema::known("pitchedCollision").unwrap();
+    let strikes = declare(&bars, "Strikes To Notes", "strikes", schema.to_description(access::READABLE, 16));
+    let _touch = declare(&bars, "Strikes To Notes", "keys", Schema::known("pitchedTouch").unwrap().to_description(access::READABLE, 16));
+    hub.set_hub_channel(HubChannelJson::new("notes", "note")).unwrap();
+    hub.set_note_output(NoteOutputJson::new("bars", "notes", "IAC Driver Bus 1")).unwrap();
+    let mut plain = NoteOutputJson::new("a synth", "notes", "Prophet");
+    plain.mode = "plain".into();
+    plain.midi_channel = 2;
+    hub.set_note_output(plain).unwrap();
+    hub.make_note_route("strikes to notes", "Strikes To Notes", "strikes", "notes").unwrap();
+    bars.wait_for(T, |f| match &f.body {
+        Body::Demand(d) if f.feed == strikes && d.wanted => Some(()),
+        _ => None,
+    })
+    .unwrap();
+    let i = |n: &str| schema.index(n).unwrap() as u8;
+    send(&bars, strikes, vec![
+        rec(record_kind::BEGIN, 1, &[(i("pitch"), &[60.0]), (i("momentum"), &[1.2]), (i("incidence"), &[0.9]), (i("force"), &[6.0])]),
+        rec(record_kind::BEGIN, 2, &[(i("pitch"), &[67.0]), (i("momentum"), &[0.4]), (i("incidence"), &[1.0]), (i("force"), &[2.0])]),
+    ]);
+    assert!(wait_until(|| hub.summary().channels.note_outputs.iter().any(|o| o.notes.len() == 2)));
+    std::thread::sleep(Duration::from_millis(200));
+    write("notes-1.json", &hub);
+    send(&bars, strikes, vec![
+        rec(record_kind::SET, 1, &[(i("force"), &[12.0]), (i("twist"), &[30.0])]),
+        rec(record_kind::SET, 2, &[(i("force"), &[1.0])]),
+    ]);
+    std::thread::sleep(Duration::from_millis(150));
+    write("notes-2.json", &hub);
+    hub.stop();
+}

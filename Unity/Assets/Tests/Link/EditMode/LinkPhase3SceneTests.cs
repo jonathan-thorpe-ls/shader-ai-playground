@@ -121,6 +121,7 @@ namespace Sonosthesia.Link.SceneTests
                 foreach (ControlChannelHub h in _hubs) h.StepManual(_time);
                 foreach (LinkHubPanel panel in All<LinkHubPanel>()) panel.Refresh();
                 foreach (LinkPeerObjects objects in All<LinkPeerObjects>()) objects.Refresh();
+                foreach (LinkSoundingKeys sounding in All<LinkSoundingKeys>()) sounding.Refresh();
             }
         }
 
@@ -458,6 +459,117 @@ namespace Sonosthesia.Link.SceneTests
             Assert.That(status.Text, Does.Contain("the hub wrote 3 streams"));
         }
 
+        // ------------------------------------------------------------------ 5 Touch To MPE and 6 Strikes To Notes
+
+        /// <summary>The pitches of the streams in flight in a pitched channel.</summary>
+        private static float[] PitchesOf(ControlChannel pitched)
+        {
+            ChannelFieldHandle h = pitched.Schema.GetHandle(LinkPitchedSchemas.Pitch);
+            return pitched.ActiveStrands.ToArray().Select(s => pitched.View(s).GetFloat(h)).ToArray();
+        }
+
+        private LinkSoundingKeys Sounding(string name) => All<LinkSoundingKeys>().Single(s => s.name == name);
+
+        [Test]
+        public void TouchToMpe_FingersAndPadsSendThePitchesOfWhatTheyTouch()
+        {
+            Open(Builder.TouchToMpe);
+            UseScriptedHub();
+            Step(4);
+            Assert.That(One<LinkChannelShares>().Problem, Is.Null);
+            ScriptedHub.Feed keys = _hub.FindChannel(Builder.TouchClient, Builder.KeysChannel);
+            ScriptedHub.Feed pads = _hub.FindChannel(Builder.TouchClient, Builder.PadsChannel);
+            Assert.That(keys != null && pads != null, Is.True, "keys and pads shared");
+            Assert.That(keys.Channel.Schema, Is.EqualTo(LinkPitchedSchemas.PitchedTouchName));
+            Assert.That(pads.Channel.Schema, Is.EqualTo(LinkPitchedSchemas.PitchedPointerName));
+            Assert.That(All<TouchSource>().Length, Is.EqualTo(Builder.KeyPitches.Length));
+            Assert.That(All<PointerChannelSource>().Length, Is.EqualTo(Builder.PadPitches.Length));
+            Assert.That(All<PointerChannelSource>().All(s => s.GetComponent<Collider>() != null), Is.True, "each pad keeps its collider");
+            _hub.DemandAll(keys, 30);
+            _hub.DemandAll(pads, 30);
+            Assert.That(_channels.TryGetChannel(Builder.KeysChannel, out ControlChannel keyChannel), Is.True);
+            Assert.That(_channels.TryGetChannel(Builder.PadsChannel, out ControlChannel padChannel), Is.True);
+            HashSet<float> keyPitches = new(), padPitches = new();
+            for (int i = 0; i < 600; i++)
+            {
+                Step();
+                foreach (float p in PitchesOf(keyChannel)) keyPitches.Add(p);
+                foreach (float p in PitchesOf(padChannel)) padPitches.Add(p);
+            }
+            int[] pressed = Builder.Fingers.Select(f => Builder.KeyPitches[f.key]).ToArray();
+            Assert.That(keyPitches, Is.EquivalentTo(pressed.Select(k => (float)k)), "each finger plays the pitch of the key it presses, and no other");
+            Assert.That(padPitches, Is.EquivalentTo(new[] { (float)Builder.PadPitches[1], Builder.PadPitches[3] }), "the scripted strokes play the pads they press");
+            Assert.That(All<LinkPitchOperation>().Sum(o => o.Defaulted), Is.Zero, "every target has its pitch");
+            Assert.That(_hub.Streams.Any(s => s.Feed == keys.Id) && _hub.Streams.Any(s => s.Feed == pads.Id), Is.True, "both sent when wanted");
+        }
+
+        [Test]
+        public void TouchToMpe_KeysAndPadsLightAsTheHubSoundsThem()
+        {
+            Open(Builder.TouchToMpe);
+            UseScriptedHub();
+            Step(4);
+            LinkSoundingKeys keysLit = Sounding("Sounding"), padsLit = Sounding("Sounding Pads");
+            Assert.That(keysLit.Text, Does.Contain($"no note output '{Builder.TouchOutput}'"), "before the session is loaded");
+            ScriptedHub.ListedNoteOutput output = _hub.AddNoteOutput(Builder.TouchOutput, Builder.NotesPort);
+            output.Keys.AddRange(new[] { 67, 60, 51 });
+            Step(4);
+            Assert.That((keysLit.LitCount, padsLit.LitCount), Is.EqualTo((2, 1)));
+            Assert.That(keysLit.IsLit(0) && keysLit.IsLit(4) && !keysLit.IsLit(2), Is.True, "C4 and G4");
+            Assert.That(padsLit.IsLit(1), Is.True, "D#3");
+            Assert.That(keysLit.Text, Does.Contain($"'{Builder.TouchOutput}' plays MPE on {Builder.NotesPort}, 3 sounding: D#3 C4 G4"));
+            Capture(One<Camera>(), "Phase3 5 Touch To MPE");
+            output.Keys.Clear();
+            output.Bound = false;
+            output.Errors = "missing-port: 'Link Notes': no output port of that name";
+            Step(4);
+            Assert.That((keysLit.LitCount, padsLit.LitCount), Is.EqualTo((0, 0)));
+            Assert.That(keysLit.Text, Does.Contain("missing-port"));
+            VisualElement root = PanelRoot(One<LinkHubPanel>());
+            One<LinkHubPanel>().Refresh();
+            Assert.That(root.Q("notes").childCount, Is.EqualTo(1), "the panel lists the output");
+        }
+
+        [Test]
+        public void StrikesToNotes_AStrikeCarriesThePitchOfItsBar()
+        {
+            Open(Builder.StrikesToNotes);
+            UseScriptedHub();
+            Step(4);
+            ScriptedHub.Feed strikes = _hub.FindChannel(Builder.StrikesClient, Builder.BarsChannel);
+            Assert.That(strikes, Is.Not.Null);
+            Assert.That(strikes.Channel.Schema, Is.EqualTo(LinkPitchedSchemas.PitchedCollisionName));
+            _hub.DemandAll(strikes, 30);
+            CollisionChannelSource[] bars = All<CollisionChannelSource>().OrderBy(b => b.transform.position.x).ToArray();
+            Assert.That(bars.Length, Is.EqualTo(Builder.BarPitches.Length));
+            Assert.That(bars.All(b => b.GetComponent<Collider>() != null), Is.True, "each bar keeps its collider");
+            Assert.That(_channels.TryGetChannel(Builder.BarsContacts, out ControlChannel contacts), Is.True);
+            Assert.That(_channels.TryGetChannel(Builder.BarsChannel, out ControlChannel pitched), Is.True);
+
+            // Edit Mode runs no physics: a strike on the bar of E5 written by hand, as its source writes it.
+            ChannelWriter writer = contacts.CreateWriter(this);
+            StreamId id = writer.Begin();
+            Assert.That(contacts.Schema.TryGetHandle(ChannelSchemas.CollisionFields.Source, out ChannelFieldHandle source), Is.True);
+            Assert.That(contacts.Schema.TryGetHandle(ChannelSchemas.CollisionFields.Momentum, out ChannelFieldHandle momentum), Is.True);
+            writer.SetId(id, source, InteractionEndpoint.IdOf(bars[2]));
+            writer.Set(id, momentum, 1.2f);
+            Step(3);
+            Assert.That(PitchesOf(pitched), Is.EqualTo(new[] { (float)Builder.BarPitches[2] }), "E5");
+            Assert.That(_hub.Streams.Any(s => s.Feed == strikes.Id), Is.True, "sent when wanted");
+
+            ScriptedHub.ListedNoteOutput output = _hub.AddNoteOutput(Builder.StrikesOutput, Builder.NotesPort, "plain");
+            output.Keys.Add(Builder.BarPitches[2]);
+            Step(4);
+            LinkSoundingKeys lit = Sounding("Sounding");
+            Assert.That(lit.LitCount, Is.EqualTo(1));
+            Assert.That(lit.IsLit(2), Is.True);
+            Assert.That(lit.Text, Does.Contain($"'{Builder.StrikesOutput}' plays MIDI on {Builder.NotesPort}, 1 sounding: E5"));
+            Capture(One<Camera>(), "Phase3 6 Strikes To Notes");
+            writer.End(id);
+            Step(3);
+            Assert.That(pitched.LiveCount, Is.Zero);
+        }
+
         // ------------------------------------------------------------------ 4 Two Clients
 
         private ControlChannelHub SideHub(string client) => _hubs.Single(h => h.name == client);
@@ -508,6 +620,37 @@ namespace Sonosthesia.Link.SceneTests
             Assert.That(rg.LiveCount, Is.Zero, "and nothing more reached it");
             LinkHubDirectory directory = One<LinkHubDirectory>();
             Assert.That(directory.Peers.Select(p => p.Name), Is.EquivalentTo(new[] { Builder.LeftClient }));
+        }
+
+        // ------------------------------------------------------------------ 7 Channel Latency
+
+        [Test]
+        public void ChannelLatency_TheRowsShowTheRouteBackAndTheHubsDelay()
+        {
+            Open(Builder.ChannelLatency);
+            UseScriptedHub();
+            Step(4);
+            LinkChannelLatencyView view = One<LinkChannelLatencyView>();
+            view.Refresh();
+            Assert.That(view.ValueText(1), Does.Contain("load the session"), "nothing back before the route");
+            Assert.That(view.ValueText(3), Does.Contain($"no note output '{Builder.LatencyOutput}'"));
+
+            ScriptedHub.Feed pad = _hub.FindChannel(Builder.LatencyClient, Builder.PadChannel);
+            ScriptedHub.Feed echo = _hub.FindChannel(Builder.LatencyClient, Builder.EchoChannel);
+            _hub.AddRoute(pad, echo, name: Builder.BackRoute);
+            ScriptedHub.ListedNoteOutput notes = _hub.AddNoteOutput(Builder.LatencyOutput, Builder.NotesPort, "plain");
+            (notes.DelayCount, notes.DelayMedian, notes.DelayP99, notes.DelayWorst) = (12, 180, 400, 520);
+            RunFor(1.5);
+            view.Refresh();
+            Assert.That(_channels.TryGetChannel(Builder.EchoChannel, out ControlChannel echoChannel), Is.True);
+            Assert.That(echoChannel.LiveCount, Is.EqualTo(2), "the two scripted fingers down came back");
+            LinkDelaySummary arrival = view.Shown(1), applied = view.Shown(2), hub = view.Shown(3);
+            Assert.That((arrival.Count, applied.Count), Is.EqualTo((2, 2)), "a sample each stream that came back");
+            Assert.That(arrival.Worst, Is.InRange(0, 100_000));
+            Assert.That(applied.Median, Is.GreaterThanOrEqualTo(arrival.Median), "applied after it arrived");
+            Assert.That((hub.Count, hub.Median, hub.P99, hub.Worst), Is.EqualTo((12, 180L, 400L, 520L)), "the hub's own figure, from hub/state");
+            Assert.That(view.ValueText(3), Does.StartWith("0.180 ms median, 0.400 p99, 0.520 worst (12)"));
+            Capture(One<Camera>(), "Phase3 7 Channel Latency");
         }
     }
 }

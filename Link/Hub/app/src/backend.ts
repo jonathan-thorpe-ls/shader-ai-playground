@@ -69,6 +69,8 @@ export function standInBackend(summaries: HubSummary[], interval = 100, recorded
           return SETTINGS as T;
         case "save_hub_session":
           return (String(args.path ?? "") || "Window.hubsession.json") as T;
+        case "note_ports":
+          return { ports: ["IAC Driver Bus 1", "Link Hub", "Prophet Rev2"], canMake: true } as T;
         default:
           return undefined as T;
       }

@@ -37,7 +37,7 @@ async function page(step, query, scheme = "light") {
   p.on("console", (m) => {
     if (m.type() === "error") check(step, false, `console error ${m.text()}`);
   });
-  await p.goto(`${base}/?harness=channels-1,channels-2&${query}`);
+  await p.goto(query.includes("harness=") ? `${base}/?${query}` : `${base}/?harness=channels-1,channels-2&${query}`);
   await p.waitForSelector("#app > *");
   await p.waitForTimeout(400);
   return p;
@@ -228,6 +228,68 @@ const steps = {
     sent = await commands(p);
     check(step, sent.some((c) => c.command === "remove_route" && c.args.name === "pad to lights"), "then removes");
     check(step, sent.at(-1)?.command === "watch_channel" && sent.at(-1).args.id === null, "and closing the editor stops the watch it started");
+    await p.close();
+  },
+
+  async "notes tab"(step) {
+    for (const scheme of ["light", "dark"]) {
+      const p = await page(step, "harness=notes-1,notes-2&tab=notes", scheme);
+      check(step, (await p.locator("section.note-output").count()) === 2, `two outputs shown (${scheme})`);
+      check(step, (await p.locator('[data-output="bars"] .key.sounding').count()) === 2, "the two notes sound on the bars' strip");
+      check(step, (await p.locator('[data-output="a synth"]').innerText()).includes("missing-port"), "the missing port is said");
+      check(step, (await p.locator("tr[data-hub-channel=notes]").innerText()).includes("made"), "the hub channel is made");
+      await shot(p, `notes tab ${scheme}`);
+      await p.close();
+    }
+  },
+
+  async "notes act"(step) {
+    const p = await page(step, "harness=notes-1,notes-2&tab=notes");
+    await p.waitForTimeout(300);
+    let sent = await commands(p);
+    check(step, sent.some((c) => c.command === "note_ports"), "the tab asks for the ports");
+    const bars = p.locator('[data-output="bars"]');
+    await bars.locator("button.switch").dispatchEvent("pointerdown");
+    await bars.locator("button.panic").dispatchEvent("pointerdown");
+    await bars.locator("button.test-note").dispatchEvent("pointerdown");
+    sent = await commands(p);
+    check(step, sent.some((c) => c.command === "set_note_output" && c.args.output.name === "bars" && c.args.output.on === false), "the switch sends the output off");
+    check(step, sent.some((c) => c.command === "note_panic" && c.args.name === "bars"), "Panic");
+    check(step, sent.some((c) => c.command === "note_test" && c.args.name === "bars"), "Test note");
+    check(step, await p.locator('[data-output="a synth"] button.test-note').isDisabled(), "no test note without a port");
+    check(step, await bars.locator("button.apply").isDisabled(), "the switch leaves nothing to apply");
+    const synth = p.locator('[data-output="a synth"]');
+    check(step, await synth.locator("button.apply").isDisabled(), "Apply waits for a change");
+    await synth.locator("input.output-port").fill("Link Hub");
+    await synth.locator("input.output-midi-channel").fill("5");
+    await synth.locator("input.output-midi-channel").dispatchEvent("change");
+    await p.waitForTimeout(400);
+    check(step, (await synth.locator("input.output-port").inputValue()) === "Link Hub", "the draft survives the summaries");
+    await shot(p, "notes edited");
+    await synth.locator("button.apply").click();
+    sent = await commands(p);
+    const applied = sent.find((c) => c.command === "set_note_output" && c.args.output.name === "a synth");
+    check(step, !!applied && applied.args.output.port === "Link Hub" && applied.args.output.midiChannel === 5, "Apply sends the whole output");
+    await synth.locator("select.output-mode").selectOption("mpe");
+    check(step, (await synth.locator("input.output-members").count()) === 1, "MPE shows its members");
+    await p.locator("input.new-output-name").fill("pads");
+    await p.locator("input.new-output-port").fill("Sonosthesia Notes");
+    await p.locator(".new-output button[type=submit]").click();
+    await p.locator("input.hub-channel-name").fill("touches");
+    await p.locator("select.hub-channel-schema").selectOption("pitchedTouch");
+    await p.locator(".new-hub-channel button[type=submit]").click();
+    await p.locator("select.note-route-from").selectOption("Strikes To Notes/keys");
+    await p.locator(".note-route button[type=submit]").click();
+    await p.waitForTimeout(200);
+    sent = await commands(p);
+    const made = sent.find((c) => c.command === "set_note_output" && c.args.output.name === "pads");
+    check(step, !!made && made.args.output.port === "Sonosthesia Notes" && made.args.output.channel === "notes" && made.args.output.mode === "mpe", "a new output");
+    check(step, sent.some((c) => c.command === "set_hub_channel" && c.args.hubChannel.channel === "touches" && c.args.hubChannel.schema === "pitchedTouch"), "a new hub channel");
+    check(step, sent.some((c) => c.command === "make_note_route" && c.args.fromOwner === "Strikes To Notes" && c.args.fromChannel === "keys" && c.args.toChannel === "notes" && c.args.name === "keys to notes"), "a route to notes");
+    await p.locator('[data-output="bars"]').getByRole("button", { name: "Remove", exact: true }).click();
+    await p.locator('[data-output="bars"]').getByRole("button", { name: "Remove it?" }).click();
+    sent = await commands(p);
+    check(step, sent.some((c) => c.command === "remove_note_output" && c.args.name === "bars"), "Remove asks, then removes");
     await p.close();
   },
 };

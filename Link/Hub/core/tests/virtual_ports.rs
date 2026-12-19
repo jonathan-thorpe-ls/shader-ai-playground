@@ -93,11 +93,12 @@ fn the_hubs_virtual_ports_are_seen_by_other_programs_both_ways() {
     drop(p);
     hub.stop();
     // CoreMIDI tells other programs of the removal a little later, more so while Live watches
-    // the ports and other tests run: wait up to 2 s.
+    // the ports and other tests run: wait up to 5 s (2 s failed twice in full runs of the
+    // workspace at Link Phase 3 M12 and M13, never alone).
     let m = midir::MidiInput::new("link test").unwrap();
-    let gone = (0..40).any(|_| {
+    let gone = (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(50));
         !m.ports().iter().any(|q| m.port_name(q).ok().as_deref() == Some(name.as_str()))
     });
-    assert!(gone, "the virtual output outlived the hub by 2 s");
+    assert!(gone, "the virtual output outlived the hub by 5 s");
 }

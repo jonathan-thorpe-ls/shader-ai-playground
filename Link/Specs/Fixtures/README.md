@@ -66,4 +66,5 @@ numbers that both formats hold exactly.
 | `channels` (0.2) | `demand`; `streams-begin`, `streams-sets` (two streams), `streams-end` (with a final field), `streams-all` (a begin, a set and an end with no field, in one frame) |
 | `mapping` (0.2) | Not frames: mappings with the records that go in and those that must come out ([Channels.md](../Channels.md) §9) |
 | `hubsession` (0.2) | Not frames: hub session files, the peers present, and what must be bound and what must show an error ([Channels.md](../Channels.md) §9) |
+| `notes` (0.2) | Not frames: a note output, the records of a `note` channel that go in, and the MIDI messages that must come out ([Channels.md](../Channels.md) §8.3, §9). Read by the hub's encoder and by the MIDI section's, through the Unity client's tests |
 | `session` | Not frames: the session fixtures of [LiveSession](../LiveSession.md) §8, `<name>.session.json` and `<name>.tree.json` for `empty`, `small` and `group`. Read by `Link/Live/Mock/tests/session_fixtures.rs` |

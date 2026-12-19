@@ -6,39 +6,41 @@ them from one client to another, the hub turning touches, collisions
 and pointers into MIDI and MPE notes on a port of its machine, and a
 scene that shows the hub and everything connected to it.
 
-**Status: in progress since 2026-12-19, stopped at checkpoint 1.** The
-owner asked for it to be implemented the same day (O1). M0 to M9 are
-built; the work waits at checkpoint 1 for the owner (§7, the hand-over
-in §9.9). O2 is still open; M10 needs it. The log is §9.
+**Status: finished on 2026-12-19.** The owner asked for it to be
+implemented the same day (O1), passed checkpoint 1, and asked for the
+phase to be completed (§9.11): M10 to M15 were built without stopping
+at checkpoint 2, whose checks are in the [Backlog](../Backlog.md) §1.
+O2 was not answered, so the bridge's operation writes the pitch. The
+log is §9, its summary at the top.
 
 **The number.** The plan was first written as Phase 6. The owner
 numbered it 3. Sound analysis, a session in space and wider protocols,
-which the [Overview](Overview.md) proposed as phases 3 to 5 until
+which the [Overview](../Overview.md) proposed as phases 3 to 5 until
 then, are now 4 to 6 and still have no plan. The documents in
-[Done](Done/) keep the earlier numbers.
+[Done]() keep the earlier numbers.
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Overview.md](Overview.md) and [Design.md](Design.md) §1 to §9 and
+- [Overview.md](../Overview.md) and [Design.md](../Design.md) §1 to §9 and
   §13: the hub, feeds, the wire format, clocks, state feeds, the Unity
   client.
-- [The protocol](../../Link/Specs/Protocol.md), version 0.1, which
+- [The protocol](../../../Link/Specs/Protocol.md), version 0.1, which
   this phase extends.
-- [Control Channels Design](../ControlChannels/Design.md) §4 to §9:
+- [Control Channels Design](../../ControlChannels/Design.md) §4 to §9:
   schemas and fields, the life cycle, the frame step, writers and
   listeners, the *Map* operation. Its §10.2 has endpoints, and its
   §10.4 the fields of `pointer`, `collision` and `touch` with their
   units.
-- [MIDI Design](../MIDI/Design.md) §5 and §6: notes, the encoder, the
+- [MIDI Design](../../MIDI/Design.md) §5 and §6: notes, the encoder, the
   `note` schema.
-- [Virtual Instrument Design](../VirtualInstrument/Design.md) §5 and
+- [Virtual Instrument Design](../../VirtualInstrument/Design.md) §5 and
   §6: the `gesture` schema, its mapping, and the pitch of the object
   hit. This phase resembles them and does not depend on them.
-- [Sound Design](../Sound/Design.md), where it describes its panels:
+- [Sound Design](../../Sound/Design.md), where it describes its panels:
   the same UI Toolkit controls on the screen and in world space.
-- The root [AGENTS.md](../../AGENTS.md) and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md).
+- The root [AGENTS.md](../../../AGENTS.md) and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md).
 
 Words: "channel" on this page is always a channel of Control Channels,
 written "control channel" where a MIDI channel is near. "Hub" is the
@@ -189,7 +191,7 @@ taken are in §2.2 and §2.3.
 | Where routes live | In the hub's settings folder, and "save and load to files as a session; when loaded do best effort and show missing clients or incompatible channels as errors" | D19, §5.4 |
 | The bridge package | Link's: `com.sonosthesia.link.channels` | D13 |
 
-Earlier decisions that bind this phase ([Design](Design.md) §15.1):
+Earlier decisions that bind this phase ([Design](../Design.md) §15.1):
 workstations and clients meet only through the hub; performance and
 low delay first; the protocol is specified in `Link/Specs`; the hub is
 a Rust core with a Tauri window; MIDI inside Unity is the MIDI
@@ -276,7 +278,7 @@ Kept here so that what was not chosen is not proposed again as new.
 Virtual Instrument's Phase 1 is building a pitch component of its own
 (`GesturePitch`, found from a stream's `source`). Whichever way O2
 goes, one component should serve both sections in the end;
-[Backlog](Backlog.md) §8 has the note.
+[Backlog](../Backlog.md) §8 has the note.
 
 ## 3. Rules
 
@@ -288,7 +290,7 @@ goes, one component should serve both sections in the end;
    is edited only to list the new package's tests.
 2. **No package of another section is changed.** The bridge uses the
    public interface of the channels core and of the interaction
-   package. What is missing is written in [Backlog](Backlog.md) §8; if
+   package. What is missing is written in [Backlog](../Backlog.md) §8; if
    the phase cannot go on without it, stop and tell the owner. If the
    owner answers O2 with a phase of Control Channels, that phase has
    its own plan and its own rules.
@@ -357,13 +359,13 @@ On 2026-12-19:
 | MIDI | `MidiNoteEncoder` (plain and MPE) and the `note` schema are built, in C#. Scene `4 Pad To Synth` of Phase 1 maps a pad to notes **inside Unity** and sends MIDI through the hub; this phase moves that mapping into the hub |
 | Sound | Its panels are UI Toolkit documents shown on the screen and in world space from the same controls (`com.sonosthesia.sound.ui`). This phase uses the same means and none of that package |
 | Virtual Instrument | Phase 1 in progress: its `gesture` channel, its mapping asset and `GesturePitch` are being built in `com.sonosthesia.instrument`. Nothing here depends on it |
-| Open checks of the owner | The window has not been judged by a person ([Backlog](Backlog.md) §1, P1 M8), and the delays across a network are not measured (P1 M14). Both weigh on this phase: it adds three tabs to that window, and its second client may be on another machine |
+| Open checks of the owner | The window has not been judged by a person ([Backlog](../Backlog.md) §1, P1 M8), and the delays across a network are not measured (P1 M14). Both weigh on this phase: it adds three tabs to that window, and its second client may be on another machine |
 
 ## 5. Design fixed for this phase
 
 This chapter is the design the phase builds. All of it is **Not
 built**. When a milestone builds a part, that part moves to
-[Design](Design.md) with what was measured, and what the wire carries
+[Design](../Design.md) with what was measured, and what the wire carries
 moves to the specification (rule 4). Byte layouts here are a draft:
 M2 fixes them.
 
@@ -386,7 +388,7 @@ M2 fixes them.
 
 ### 5.2 The protocol, version 0.2
 
-Added to [the protocol](../../Link/Specs/Protocol.md):
+Added to [the protocol](../../../Link/Specs/Protocol.md):
 
 - **Hello** gains a last field, the peer's kind: 0 other, 1 game
   engine, 2 workstation, 3 tool. A hello without it is of kind 0.
@@ -838,7 +840,7 @@ scenes.
 
 | # | Question | If the answer is no |
 | --- | --- | --- |
-| S1 | Can a package outside Control Channels send and write a channel through the public interface alone: every begin and end with its time, the values of a step, the schema's fields, a writer with offsets, with no allocation? And can an operation outside it follow a contact channel and write a pitched one, with the pitch from the target's endpoint? | Write what is missing in [Backlog](Backlog.md) §8 and tell the owner before stage C |
+| S1 | Can a package outside Control Channels send and write a channel through the public interface alone: every begin and end with its time, the values of a step, the schema's fields, a writer with offsets, with no allocation? And can an operation outside it follow a contact channel and write a pitched one, with the pitch from the target's endpoint? | Write what is missing in [Backlog](../Backlog.md) §8 and tell the owner before stage C |
 | S2 | What does a step cost for 10 and for 100 streams of `touch` at the cap of 100 a second, with every field demanded and with six: comparing against what was sent, the bytes, the client's time, the hub's? | Say what it costs; lower the default rate if the numbers call for it |
 | S3 | Does a route worked out on a reading thread, and the timer of a rate limit, move the hub delay of a MIDI message, as spike S4 of Phase 1 asked of summaries? What does one record cost through a mapping of six fields? | Give routes a lock and a thread of their own |
 | S4 | On macOS, can the hub make a further virtual port by name while it runs, and does Live list it without a restart? | A note output uses existing ports and the one pair `Link Hub` |
@@ -851,26 +853,26 @@ Outlined. Each is detailed at M0.
 
 | # | Stage | Milestone |
 | --- | --- | --- |
-| M0 | A | Read the documents and the code this phase calls. Take the baseline: the Rust tests, the window's, the Unity tests of Link, the delays of [Design](Design.md) §7.1 on this machine. See what the owner said of O2 and O3, correct this plan and detail the milestones |
-| M1 | A | The six spikes of §5.10, each with its result written in [Design](Design.md) |
+| M0 | A | Read the documents and the code this phase calls. Take the baseline: the Rust tests, the window's, the Unity tests of Link, the delays of [Design](../Design.md) §7.1 on this machine. See what the owner said of O2 and O3, correct this plan and detail the milestones |
+| M1 | A | The six spikes of §5.10, each with its result written in [Design](../Design.md) |
 | M2 | B | The specification: `Protocol.md` at version 0.2 and `Link/Specs/Channels.md`, with their fixtures written by hand |
 | M3 | C | `link-protocol` on the fixtures. In the hub: a peer's kind and description; channel feeds, declare, demand with its fields and rate, streams in and out; `hub/state`, read-only; the summary. `link-probe`, and the test pattern's touch |
 | M4 | C | The Unity client: the frames, the description, `LinkChannelFeed`, `ScriptedHub`. The bridge package with `LinkChannelShares`, its tests and its allocation tests. Hand-over note |
-| M5 | C | `LinkHubDirectory`, the panel and the objects. Scenes `1 Hub Directory` and `2 Shared Channels`, their tests, [Demos](Demos.md) |
+| M5 | C | `LinkHubDirectory`, the panel and the objects. Scenes `1 Hub Directory` and `2 Shared Channels`, their tests, [Demos](../Demos.md) |
 | M6 | D | The window in tabs, on Preact, the *Hub* tab as it was with descriptions. The *Channels* tab. The capture harness |
 | M7 | E | `link-channels`: the kinds of mapping on their fixtures. Routes in the core: binding and its errors, admission, limits, rates, loops refused. The hub session: kept, saved, loaded as far as it can be |
 | M8 | E | The *Routes* tab and its editor; the session's controls and its list of errors |
-| M9 | E | Scenes `3 Loopback Mapping` and `4 Two Clients` with their sessions, their tests, [Demos](Demos.md). **Checkpoint 1: stop** |
+| M9 | E | Scenes `3 Loopback Mapping` and `4 Two Clients` with their sessions, their tests, [Demos](../Demos.md). **Checkpoint 1: stop** |
 | M10 | F | Hub channels, the encoder on its fixtures, the note output, virtual ports by name. The pitched schemas in `Channels.md`, and their pitch as O2 was answered, or by the bridge's operation. The default mappings |
 | M11 | F | The *Notes* tab |
-| M12 | F | Scenes `5 Touch To MPE` and `6 Strikes To Notes` with their sessions, their tests, [Demos](Demos.md); played into an instrument of Live through the hub's port. **Checkpoint 2: stop** |
-| M13 | G | The measurements, with scene `7 Channel Latency` and `link-probe`: a route's delay, a loop's, a contact to its bytes, the spread of note-ons within a frame, the hub delay of MIDI while routes run, the bytes a second with and without a narrowed demand, the rate before the first drop, allocation. In [Design](Design.md) |
+| M12 | F | Scenes `5 Touch To MPE` and `6 Strikes To Notes` with their sessions, their tests, [Demos](../Demos.md); played into an instrument of Live through the hub's port. **Checkpoint 2: stop** |
+| M13 | G | The measurements, with scene `7 Channel Latency` and `link-probe`: a route's delay, a loop's, a contact to its bytes, the spread of note-ons within a frame, the hub delay of MIDI while routes run, the bytes a second with and without a narrowed demand, the rate before the first drop, allocation. In [Design](../Design.md) |
 | M14 | G | The eleven scenes of Phases 1 and 2 against a hub of version 0.2, with the mock and with Live. The mock and the Live bridge say their kind and describe themselves |
-| M15 | G | The close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents brought up to date, the two `AGENTS.md` files given the package, the folders and the test counts, and what this phase found for Control Channels, MIDI and Virtual Instrument written in [Backlog](Backlog.md) §8 |
+| M15 | G | The close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents brought up to date, the two `AGENTS.md` files given the package, the folders and the test counts, and what this phase found for Control Channels, MIDI and Virtual Instrument written in [Backlog](../Backlog.md) §8 |
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 
 | From | Check |
 | --- | --- |
@@ -893,11 +895,80 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 - At a checkpoint, write in §9 what the owner is asked to open and
   try, with the commands that start the hub, the hub session to
   load and the scene's path, and what the measurements already say.
-- Each spike's result is written in [Design](Design.md), whether it
+- Each spike's result is written in [Design](../Design.md), whether it
   helped or not.
 - When this plan is wrong, correct it, and say so in the log.
 
 ## 9. Implementation log
+
+### 9.0 Summary
+
+Built on 2026-12-19 (M0 to M15). M0 to M9 were committed at the
+owner's request (`4dc1898`), with checkpoint 1 passed; the rest is not
+committed.
+
+- **Done when** (§1):
+  1. Met at M3 and M4: `LinkChannelShares` shares a channel by name,
+     readable, writable or both, and the hub lists it under its owner.
+  2. Met at M3 and M4: kinds and descriptions; a scene adds to its own.
+  3. Met at M3 and M4: demand, fields, changes only, at most 100 a
+     second (Protocol §16).
+  4. Met at M2, with M10's note fixtures: protocol 0.2 and
+     `Channels.md`, their fixtures passed by Rust and C#.
+  5. Met at M6: the *Channels* tab.
+  6. Met at M5: `hub/state`, the panel and the objects
+     (`Sonosthesia.Link.UI`), read only.
+  7. Met at M7 and M8: routes and their mappings in the *Routes* tab,
+     edited while streams pass. The owner found the editor functional
+     and will refine it later (Backlog).
+  8. Met at M7 and M8: hub sessions kept, saved and loaded, each thing
+     that cannot bind shown with its reason.
+  9. Met at M10 to M12, **not heard**: notes, plain or MPE, on a port
+     the hub opens or makes, chosen in the *Notes* tab, each with the
+     pitch of its target. The bytes were checked on a scripted port
+     and a virtual one; no instrument has played them (checkpoint 2,
+     Backlog §1).
+  10. Met: the client and the bridge allocate nothing on a stream's
+      path (M4); routes do not move the hub delay of MIDI (S3, M7 and
+      M13); the note encoder allocates nothing (M13).
+  11. Met at M13: a loop 0.19 ms in the hub, a contact to its bytes
+      0.10 ms, a stroke back to a scene 0.33 ms at arrival and one
+      frame later applied (Design §24.10).
+  12. Met: seven scenes built and tested. The eleven earlier scenes
+      pass against the 0.2 hub with the scripted hub and the mock.
+      Against Live, scene 1 passed; scene 4's commands passed and its
+      loop did not, for a setting of Live's (§9.16, Backlog §1).
+  13. Half met: the owner tried the window at checkpoint 1 (routes and
+      mappings: functional; the discovery fix of §9.10 came from it).
+      Checkpoint 2 was not held, at the owner's request.
+- **Code**: protocol 0.2 (`Link/Specs/Protocol.md` §16, `Channels.md`)
+  and its fixtures; `link-channels` (schemas, the stream table,
+  mappings, routes, sessions, the note encoder and the default
+  mappings); channels, routes, hub channels and note outputs in
+  `link-hub-core`; `link-probe`; the window in tabs on Preact (*Hub*,
+  *Channels*, *Routes*, *Notes*); in Unity, channel feeds in
+  `com.sonosthesia.link`, `Sonosthesia.Link.UI`, and the bridge package
+  `com.sonosthesia.link.channels` with its assembly
+  `Sonosthesia.Link.Channels.Interaction` (the pitched schemas,
+  `LinkPitch`, `LinkPitchOperation`); seven scenes in
+  `Unity/Assets/Scenes/Link/Phase3`, each with its hub session.
+- **Tests at the close**: `cargo test --workspace` 131 passed and 9
+  ignored in the last run; two earlier full runs each failed one
+  timing test, never the same, that passed alone (§9.15, Backlog); the window's `npm test` 49 passed and its
+  capture's checks passed at M11; `Sonosthesia.Link.Tests.EditMode`
+  133 passed and 1 skipped, `Sonosthesia.Link.Channels.Tests.EditMode`
+  26 passed, `Sonosthesia.Link.SceneTests` 48 passed, in the running
+  Editor.
+- **Defaults taken and not confirmed**: D32 to D38 as written (O3); the
+  bridge's operation writes the pitch (O2 unanswered); the default
+  mappings of contacts to notes (`defaults.rs`); scene 6's least
+  length of 80 ms.
+
+**Hand-over note.** The state of the machine at the close: no hub,
+mock or Live left running by this phase's agent; the Editor that was
+shared (not started by the agent) open on an empty scene. Live's
+buffer was not changed (64 samples). Next (Backlog §3): the checks of
+checkpoint 2, then Phase 4, sound analysis, which has no plan.
 
 ### 9.1 M0: the baseline (2026-12-19)
 
@@ -1352,7 +1423,7 @@ answered S3.
 **Hand-over: checkpoint 1.** The work stops here for the owner
 (rule 18). What to open and try:
 
-1. Start the hub's application ([Demos](Demos.md) §2: in
+1. Start the hub's application ([Demos](../Demos.md) §2: in
    `Link/Hub/app`, `npm install` once, then `npx tauri build
    --no-bundle`, then `Link/target/release/link-hub-app --local-only`).
    In the bar above the tabs,
@@ -1410,3 +1481,239 @@ open from earlier milestones: M5's and M6's checks (Backlog §1).
     was left as it was.
 - **Not part of M0 to M9.** It is a fix of Phase 1's browser. The
   checkpoint is unchanged.
+
+### 9.11 Checkpoint 1 passed (2026-12-19)
+
+- **The owner's answer.** "The mapping interface is functional, we'll
+  refine it later, commit and complete phase."
+- **What was done with it.**
+  - M0 to M9 were committed on `dev` (`4dc1898`).
+  - The refinements of the mapping interface go to
+    [Backlog](../Backlog.md) §3, for later.
+  - O2 was not answered. As §2.4 says, M10 builds the bridge's
+    operation.
+  - "Complete" is read as building M10 to M15. Checkpoint 2 (§7, M12)
+    is not waited for: its checks go to [Backlog](../Backlog.md) §1 for
+    the owner to make on the built phase.
+
+### 9.12 M10: notes (2026-12-19)
+
+- **Specification.** `Channels.md` gains the pitched schemas (§2),
+  hub channels, note outputs, the encoder and the default mappings
+  (§8), and the note fixtures (§9). Three fixtures were written by hand
+  in `Specs/Fixtures/notes`.
+- **Hub.**
+  - In `link-channels`: `notes.rs` (the session's hub channels and
+    note outputs, typed, keeping members they do not know; the
+    encoder) and `defaults.rs`. The pitched schemas are known by name.
+  - In `link-hub-core`: hub channels made from the session,
+    frames into them read in the same call, note outputs on the ports'
+    writers, ports made by name. The window's commands are on `Hub`:
+    `set_hub_channel`, `set_note_output`, `note_panic`, `note_test`,
+    `make_note_route`, `note_ports`.
+  - Tests: `link-channels` `tests/notes.rs`, 7; `link-hub-core`
+    `tests/notes.rs`, 7. `cargo test --workspace`: 126 passed,
+    5 ignored.
+- **Unity.**
+  - `com.sonosthesia.link.channels` gains the assembly
+    `Sonosthesia.Link.Channels.Interaction`: `LinkPitchedSchemas`,
+    `LinkPitch` and `LinkPitchOperation`. The package now also lists
+    the interaction package.
+  - Tests: `LinkPitchOperationTests` (5) and a dependency test; the
+    bridge's assembly has 26 passed.
+  - `LinkNoteFixtureTests` in the client's tests: 3 passed, 1 skipped
+    (least length).
+- **Differs from the plan.**
+  - O2 was not answered, so the bridge's operation was built (§2.4).
+  - Spike S4 was not run as a spike. A port made by name is tested
+    through the scripted backend. Whether Live lists a port made while
+    the hub runs is checked at M12.
+  - A route between hub channels that closes a cycle is not refused
+    when made. It is cut at a depth of eight and counted; this is in
+    the Backlog.
+  - The test note plays on a member channel chosen as for any note,
+    not always the first.
+
+### 9.13 M11: the Notes tab (2026-12-19)
+
+- `Link/Hub/app/src/notes.ts`, described in [Design](../Design.md) §24.7.
+  It is fed by `hubChannels` and `noteOutputs` in the summary. The
+  Tauri application gains the commands of the core: `set_hub_channel`,
+  `remove_hub_channel`, `set_note_output`, `remove_note_output`,
+  `note_panic`, `note_test`, `make_note_route` and `note_ports`.
+- Two summaries recorded from the real hub
+  (`record_the_notes_summaries`, ignored, in `window_fixtures.rs`):
+  `tests/fixtures/notes-1.json` and `notes-2.json`.
+- `tests/notes.test.ts`, 9 tests. `npm test`: 48 passed.
+  `npm run capture`: two new steps, `notes tab` (light and dark) and
+  `notes act` (17 checks), and all checks of the earlier steps
+  passed.
+- **The captures, looked at (rule 13).** The first strip was drawn
+  with flexible keys: its white keys were uneven, and in the dark
+  scheme its labels were lost. It is now laid out as a keyboard, with
+  the same colours in both schemes. The counts lacked a space. The
+  switch wrote into the draft, so a card that had not been edited
+  offered *Apply*. Each was corrected and captured again; a check now
+  holds the last.
+- **Not yet seen in the real window.** The owner looks at the Tauri
+  window at checkpoint 2 (Backlog §1).
+
+### 9.14 M12: scenes of notes (2026-12-19)
+
+- **The hub.** `hub/state` now tells the note outputs under `notes/`.
+  Channels.md §4 named this at M10, but the hub did not yet write it.
+  It adds the errors and the keys sounding (Channels.md §4,
+  [Design](../Design.md) §24.9). Test: `link-hub-core` `tests/notes.rs`,
+  `hub_state_tells_each_output_and_the_keys_it_sounds`.
+- **The client.** `LinkNoteOutputInfo` gains `Errors`, `Keys`,
+  `Sounds` and `KeyName`, and the panel shows the keys and the
+  errors. `ScriptedHub.AddNoteOutput` lists outputs for the tests.
+- **The scenes.** `5 Touch To MPE` and `6 Strikes To Notes`, by
+  `LinkPhase3Builder`, with `LinkSoundingKeys` in `Demos/`. The
+  builder's assembly and the scene tests now refer to
+  `Sonosthesia.Link.Channels.Interaction`. Their sessions are checked
+  by `scene_sessions.rs` (the default mappings) and played by the hub
+  in `tests/notes.rs`
+  (`the_note_scenes_sessions_play_the_targets_they_strike`).
+- **Tests.**
+  - Rust: `cargo test --workspace`, 129 passed, 6 ignored. Once, the
+    real-port test `the_hubs_virtual_ports_are_seen_by_other_programs_both_ways`
+    failed its 2 s wait for CoreMIDI to remove a port while the other
+    tests ran; it passed alone, and in the next full run.
+  - Unity, in the running Editor: `Sonosthesia.Link.Tests.EditMode`
+    133 passed and 1 skipped (the least-length fixture);
+    `Sonosthesia.Link.Channels.Tests.EditMode` 26 passed;
+    `Sonosthesia.Link.SceneTests` 46 passed, six of which enter Play
+    Mode.
+  - The window: `npm test` 48 passed.
+- **Found and fixed.**
+  - `Shape()` takes a primitive's collider away. The first build of
+    scene 6 threw for its bars, and scene 5's pads had no collider.
+    Pads, bars and the floor are now made with their colliders, and a
+    test checks them.
+  - Scenes 2 and 4 failed their stroke tests after a rebuild with the
+    Game view at another shape. The strokes are now laid out at 16:9
+    ([Design](../Design.md) §24.9).
+  - The first captures had texts far too large for scenes this small,
+    key names grey on white keys, and C5 out of the frame in Play
+    Mode's 4:3 view. Each was corrected and captured again (rule 13).
+- **Differs from the plan.**
+  - The scenes were not played into Live or a synth, and S4 (whether
+    Live lists a port made while the hub runs) was not run. The owner
+    asked for the phase to be completed without stopping at
+    checkpoint 2, whose checks are in [Backlog](../Backlog.md) §1.
+  - A port made by name was checked through the scripted backend, and
+    a hub virtual port through CoreMIDI by `virtual_ports.rs`.
+
+### 9.15 M13: the measurements (2026-12-19)
+
+- **Measured.** A loop through a route, a contact to its bytes, the
+  spread of eight note-ons of one frame, and the rate before the first
+  drop, in `link-hub-core`'s `tests/m13.rs` (ignored, run in release).
+  S3 (the hub delay of MIDI while routes run) and S2 (the bytes with
+  and without a narrowed demand) were run again and have not moved.
+  The note encoder's allocation is now tested
+  (`channels/tests/allocation.rs`,
+  `the_note_encoder_allocates_nothing_once_warm`). The figures are in
+  [Design](../Design.md) §24.10: the hub's part of a contact to its note
+  is about 0.1 ms, eight note-ons of a frame fall within 0.2 ms, and
+  nothing dropped up to 409,600 records a second.
+- **Built for it.**
+  - The scripted MIDI backend stamps each message a port's writer
+    takes (`ScriptedBackend::sent_times`).
+  - A note output keeps the delay of each note-on, from the time its
+    writer stamped to its bytes given to the port's writer (its last
+    512). The delay is in the window's summary, in `hub/state` as
+    `notes/<name>/delay/count`, `median`, `p99` and `worst`
+    (Channels.md §4), on each output card of the Notes tab, and in
+    `LinkNoteOutputInfo`.
+  - The client keeps a channel stream's age when its frame arrives
+    (`LinkChannelFeed.ArrivalAges`), and the bridge keeps its age
+    when the share begins it (`LinkChannelShare.ApplicationAges`).
+  - Scene `7 Channel Latency`, with `LinkChannelLatencyView` in
+    `Demos/`, its session, its scene test, and the explicit
+    `M13_TheChannelLatencySceneThroughTheReleaseHub`.
+- **Tests.**
+  - Rust: `cargo test --workspace --no-fail-fast`, 129 passed and 9
+    ignored in each of two runs, with one failure in each, never the
+    same: first `the_hubs_virtual_ports_are_seen_by_other_programs_both_ways`
+    again, on its 2 s wait for CoreMIDI to tell of a removed port; then
+    Phase 1's `the_test_pattern_sends_clock_that_the_follower_turns_into_time`,
+    a tempo of 116.5 read instead of 120 ± 1. Each passed alone, three
+    times. The wait of the first is now 5 s. The second is left as it
+    was and noted in [Backlog](../Backlog.md).
+  - Unity, in the running Editor: `Sonosthesia.Link.Tests.EditMode`
+    133 passed and 1 skipped; `Sonosthesia.Link.Channels.Tests.EditMode`
+    26 passed; `Sonosthesia.Link.SceneTests` 48 passed. The explicit
+    M13 test passed twice.
+  - The window: `npm test` 49 passed.
+- **Found and fixed.**
+  - Scene 7's first build had no hub panel, and the scene test that
+    checks every scene failed. The panel was added, with the camera
+    moved left of it as in scene 2.
+  - Rule 13: the first captures showed ages too large on the echo pad,
+    over its title, the bars' floor behind the rows, and the first
+    digit of each value under the scale's first line. Each was fixed
+    and captured again.
+- **Differs from the plan.** `link-probe` was not used for the
+  figures: the measurements need the times of both ends in one
+  process, which the tests have and the probe does not. It stays the
+  tool for watching demands and records by hand (§24.4).
+
+### 9.16 M14: the earlier scenes against a hub of version 0.2 (2026-12-19)
+
+- **With the scripted hub.** The tests of the eleven scenes of Phases
+  1 and 2 pass in `Sonosthesia.Link.SceneTests` (48 passed with
+  Phase 3's). The scripted hub speaks 0.2.
+- **With the release hub and the mock.** `M5_TheTestPatternLightsTheMonitor`,
+  `M13_TheSessionSceneDrivesTheMock` and
+  `M14_ClipNotesLightTheChordTheMockStarts` passed.
+- **With Live** (11.3.22, opened by the agent; the 8 × 8 test set
+  built by `link-bench testset`, the device loaded on the master track
+  through LinkSpike, track 8 the loop, buffer 64 samples as found; the
+  release hub with `--inputs "Link Hub" --outputs "Link Hub"
+  --no-session`):
+  - `link-bench device -n 20`: the tree of 2,824 nodes in 145 ms; a
+    change in Live to a client 1.10 ms median; a command to its change
+    told 2.33 ms.
+  - `M16_TheSessionSceneDrivesLive` passed.
+  - `M15_TheDelaysThroughLive` passed its commands (30 of 30 told,
+    17.8 ms median, as at Phase 2's 17.5 ms) and failed its loop: no
+    note of 120 came back. A listener on the system's port `Link Hub`
+    got all 240 messages the hub sent. Track 8 passed notes from the
+    IAC bus (its meter rose to 0.79, and 0.008 at velocity 1), and
+    none from `LinkSpike Input (Link Hub)`, armed or not. Live's
+    preferences file holds the same switches for that port as for the
+    IAC bus, as far as it can be read. The check is in
+    [Backlog](../Backlog.md) §1 for the owner.
+  - Live was quit as Design §18.1 says (the save dialog answered "No"
+    through LinkSpike), and the hub stopped. The buffer was not
+    changed.
+- **The mock and the Live bridge describe themselves.** Done at M3
+  (§9.3): the mock as a tool with `product`, `product.version` and
+  `os`, the Live bridge as a workstation with Live's version and the
+  device and script it has.
+
+### 9.17 M15: the close (2026-12-19)
+
+- **A gap closed.** `Channels.md` §6 said a route between hub channels
+  that would close a cycle of them is refused; the hub did not refuse
+  it (Design §24.3 said so). Now `set_route` refuses it with the cycle
+  named (`cycle: … c → a → b → c`), and a session file that holds one
+  leaves that route unbound with the error `cycle` while the routes
+  before it work. A route that is off closes nothing. Tested by
+  `a_route_that_closes_a_cycle_of_hub_channels_is_refused`
+  (`link-hub-core`, `tests/notes.rs`).
+- **The documents.** This plan moved to `Done/`, with every reference
+  to its path in the repository (the specifications, the probe, the
+  tests, both `AGENTS.md`, the plans of Control Channels Phase 7 and
+  Virtual Instrument Phase 2). Overview, Design (§24, the cycle above),
+  Demos (seven scenes, the earlier ones checked against 0.2) and the
+  Backlog: checkpoint 2's checks, the loop through Live and the
+  question of who writes the pitch in §1; the mapping editor refined,
+  notes heard, the flaky timings and the hub's own delay of a note in
+  §4 and §5; what Control Channels Phase 7 should take over from
+  Link's bridge in §8.
+- **The last runs.** `cargo test --workspace` 131 passed, 9 ignored,
+  none failed; `npm test` 49 passed. The Unity counts are those of
+  §9.0, unchanged since M14: nothing in Unity changed at M15.

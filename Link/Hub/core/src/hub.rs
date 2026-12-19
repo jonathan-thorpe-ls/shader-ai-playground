@@ -262,6 +262,9 @@ pub(crate) struct Shared {
     /// Channel feeds, routes and the hub session, under a lock of their own (rule 6): never
     /// taken with the registry's held.
     pub(crate) channels: Mutex<ChannelHub>,
+    /// The writers of ports that note outputs opened themselves (Channels.md §8.2), by port:
+    /// never taken with the channels' lock held.
+    note_ports: Mutex<BTreeMap<String, Sender<[u32; 2]>>>,
     address: SocketAddr,
 }
 
@@ -338,6 +341,7 @@ impl Hub {
             test_pattern_on: AtomicBool::new(false),
             live: Mutex::new(None),
             channels: Mutex::new(ChannelHub::new()),
+            note_ports: Mutex::new(BTreeMap::new()),
             address,
         });
         {
@@ -535,6 +539,69 @@ impl Hub {
         Ok(path)
     }
 
+    /// Makes a hub channel of the session, or changes the one of its name (Channels.md §8.1).
+    pub fn set_hub_channel(&self, json: link_channels::HubChannelJson) -> Result<(), String> {
+        self.shared.channels.lock().unwrap().set_hub_channel(json)?;
+        sync_notes(&self.shared);
+        Ok(())
+    }
+
+    pub fn remove_hub_channel(&self, channel: &str) -> bool {
+        let removed = self.shared.channels.lock().unwrap().remove_hub_channel(channel);
+        sync_notes(&self.shared);
+        removed
+    }
+
+    /// Makes a note output, or changes the one of its name (Channels.md §8.2).
+    pub fn set_note_output(&self, json: link_channels::NoteOutputJson) -> Result<(), String> {
+        let now = self.shared.now();
+        self.shared.channels.lock().unwrap().set_note_output(json, now)?;
+        sync_notes(&self.shared);
+        Ok(())
+    }
+
+    pub fn remove_note_output(&self, name: &str) -> bool {
+        let now = self.shared.now();
+        let removed = self.shared.channels.lock().unwrap().remove_note_output(name, now);
+        sync_notes(&self.shared);
+        removed
+    }
+
+    /// Ends every note of an output, or of every output.
+    pub fn note_panic(&self, name: Option<&str>) {
+        let now = self.shared.now();
+        self.shared.channels.lock().unwrap().note_panic(name, now);
+    }
+
+    /// Plays a test note on an output.
+    pub fn note_test(&self, name: &str) -> Result<(), String> {
+        let now = self.shared.now();
+        self.shared.channels.lock().unwrap().note_test(name, now)
+    }
+
+    /// A route from a contact channel into a hub channel of the `note` schema, with the
+    /// default mapping of its schema (Channels.md §8.4), made and returned.
+    pub fn make_note_route(&self, name: &str, from_owner: &str, from_channel: &str, to_channel: &str) -> Result<link_channels::RouteJson, String> {
+        use link_channels::route::EndJson;
+        let route = {
+            let ch = self.shared.channels.lock().unwrap();
+            let from = ch.feeds.values().find(|f| f.owner_name == from_owner && f.channel == from_channel).map(|f| f.schema.clone()).ok_or_else(|| format!("'{from_owner}' shares no channel '{from_channel}'"))?;
+            let to = ch.hub_feeds.get(to_channel).and_then(|id| ch.feeds.get(id)).map(|f| f.schema.clone()).ok_or_else(|| format!("no hub channel '{to_channel}'"))?;
+            let mapping = link_channels::defaults::note_mapping(&from).ok_or_else(|| format!("'{}' is no contact schema", from.name))?;
+            let mut r = link_channels::RouteJson::new(name, EndJson { owner: from_owner.into(), channel: from_channel.into(), schema: from.to_json() }, EndJson { owner: "hub".into(), channel: to_channel.into(), schema: to.to_json() });
+            r.mapping = mapping;
+            r
+        };
+        self.set_route(route.clone())?;
+        Ok(route)
+    }
+
+    /// The output ports a note output can choose: those of the machine, and whether names that
+    /// are not among them can be made.
+    pub fn note_ports(&self) -> (Vec<String>, bool) {
+        (self.shared.backend.outputs(), crate::ports::VIRTUAL_PORTS)
+    }
+
     pub fn set_hub_session_name(&self, name: &str) {
         self.shared.channels.lock().unwrap().set_session_name(name);
     }
@@ -551,6 +618,9 @@ impl Hub {
         if let Some(d) = self.discovery.take() {
             d.unregister();
         }
+        // The notes of the note outputs end (rule 8).
+        let now = self.shared.now();
+        self.shared.channels.lock().unwrap().note_panic(None, now);
         {
             let mut reg = self.shared.reg.lock().unwrap();
             let bye = frame_out(&Frame::connection(Body::Goodbye(Reason { reason: goodbye_reason::HUB_STOPPING, text: "the hub is stopping".into() })));
@@ -999,13 +1069,29 @@ fn open_output(shared: &Arc<Shared>, port: &str) -> Result<(), String> {
     if shared.reg.lock().unwrap().outputs.contains_key(port) {
         return Ok(());
     }
-    let mut conn: Box<dyn OpenOutput> = match shared.backend.open_output(port) {
+    let conn: Box<dyn OpenOutput> = match shared.backend.open_output(port) {
         Ok(c) => c,
         Err(e) => {
             shared.reg.lock().unwrap().port_errors.insert(port.into(), e.clone());
             return Err(e);
         }
     };
+    let tx = spawn_port_writer(conn, port)?;
+    let mut reg = shared.reg.lock().unwrap();
+    reg.port_errors.remove(port);
+    let name = feed_name("out", port);
+    let id = add_feed(&mut reg, &name, FeedKind::Events, 0, true, false);
+    if let Some(f) = reg.feeds.get_mut(&id) {
+        f.output = Some(tx);
+        f.port = Some(port.into());
+    }
+    reg.outputs.insert(port.into(), OpenOut { feed: id });
+    Ok(())
+}
+
+/// A thread that writes UMP words to an open port, and ends the notes it saw begin when the
+/// last sender is gone or when it is told to.
+fn spawn_port_writer(mut conn: Box<dyn OpenOutput>, port: &str) -> Result<Sender<[u32; 2]>, String> {
     let (tx, rx): (Sender<[u32; 2]>, Receiver<[u32; 2]>) = bounded(4096);
     thread::Builder::new()
         .name(format!("link-out {port}"))
@@ -1044,16 +1130,7 @@ fn open_output(shared: &Arc<Shared>, port: &str) -> Result<(), String> {
             }
         })
         .map_err(|e| e.to_string())?;
-    let mut reg = shared.reg.lock().unwrap();
-    reg.port_errors.remove(port);
-    let name = feed_name("out", port);
-    let id = add_feed(&mut reg, &name, FeedKind::Events, 0, true, false);
-    if let Some(f) = reg.feeds.get_mut(&id) {
-        f.output = Some(tx);
-        f.port = Some(port.into());
-    }
-    reg.outputs.insert(port.into(), OpenOut { feed: id });
-    Ok(())
+    Ok(tx)
 }
 
 fn close_output_locked(reg: &mut Registry, port: &str) {
@@ -1805,6 +1882,10 @@ fn on_withdraw(shared: &Shared, peer_id: u32, id: u16) {
 
 /// Adds a channel feed of the hub's own (owner 0, readable).
 fn add_hub_channel(shared: &Shared, channel: &str, schema: &link_channels::Schema, access: u8) -> u16 {
+    add_hub_channel_with(shared, channel, schema, access, 0)
+}
+
+fn add_hub_channel_with(shared: &Shared, channel: &str, schema: &link_channels::Schema, access: u8, streams: u16) -> u16 {
     let name = format!("channel/hub/{channel}");
     let (on, rate) = shared.channels.lock().unwrap().setting("hub", channel);
     let id = {
@@ -1812,8 +1893,85 @@ fn add_hub_channel(shared: &Shared, channel: &str, schema: &link_channels::Schem
         add_feed_with(&mut reg, &name, FeedKind::Channel, 0, false, false, on)
     };
     let now = shared.now();
-    shared.channels.lock().unwrap().add(id, 0, "hub", channel, schema.to_description(access, 0), None, on, rate, now);
+    shared.channels.lock().unwrap().add(id, 0, "hub", channel, schema.to_description(access, streams), None, on, rate, now);
     id
+}
+
+/// Makes the hub channels of the session exist, and gives note outputs their ports
+/// (Channels.md §8). Takes the channels' lock, the registry's and the note ports' one at a
+/// time, never two together.
+pub(crate) fn sync_notes(shared: &Arc<Shared>) {
+    sync_notes_with(shared, false);
+}
+
+/// The same, closing the ports that no output holds when `close_unused`: only the hub's
+/// periodic check does, so that an output removed and made again keeps its port.
+fn sync_notes_with(shared: &Arc<Shared>, close_unused: bool) {
+    use link_protocol::channel::access;
+    // Hub channels: those the session holds, of the schema it says.
+    let (wanted, have) = {
+        let ch = shared.channels.lock().unwrap();
+        (ch.wanted_hub_channels(), ch.hub_feeds.clone())
+    };
+    for (name, id) in &have {
+        let keep = wanted.iter().any(|(n, s, streams)| {
+            n == name
+                && match s {
+                    Ok(s) => shared.channels.lock().unwrap().feeds.get(id).map(|f| f.schema == *s && f.description.streams == *streams).unwrap_or(false),
+                    Err(_) => false,
+                }
+        });
+        if !keep {
+            remove_hub_channel(shared, *id);
+            shared.channels.lock().unwrap().hub_feeds.remove(name);
+        }
+    }
+    for (name, schema, streams) in wanted {
+        let Ok(schema) = schema else { continue };
+        if shared.channels.lock().unwrap().hub_feeds.contains_key(&name) {
+            continue;
+        }
+        let id = add_hub_channel_with(shared, &name, &schema, access::READABLE | access::WRITABLE, streams);
+        shared.channels.lock().unwrap().hub_feeds.insert(name, id);
+    }
+    // Ports: the hub's own writer when it has the port open, or one of the outputs' own.
+    let wanted_ports = shared.channels.lock().unwrap().wanted_ports();
+    for (output, port) in wanted_ports {
+        let result = note_port(shared, &port);
+        let now = shared.now();
+        shared.channels.lock().unwrap().attach_port(&output, &port, result, now);
+    }
+    // Ports no output holds any more close.
+    if close_unused {
+        let used = shared.channels.lock().unwrap().used_ports();
+        shared.note_ports.lock().unwrap().retain(|p, _| used.contains(p));
+    }
+    let now = shared.now();
+    shared.channels.lock().unwrap().refresh_outputs(now);
+}
+
+/// A writer for a note output's port: the registry's when the hub has that port open, else
+/// one of the note outputs' own, opened on a port of the machine or made as a virtual port.
+fn note_port(shared: &Arc<Shared>, port: &str) -> Result<Sender<[u32; 2]>, String> {
+    {
+        let reg = shared.reg.lock().unwrap();
+        if let Some(o) = reg.outputs.get(port) {
+            if let Some(tx) = reg.feeds.get(&o.feed).and_then(|f| f.output.clone()) {
+                return Ok(tx);
+            }
+        }
+    }
+    if let Some(tx) = shared.note_ports.lock().unwrap().get(port) {
+        return Ok(tx.clone());
+    }
+    let conn = if shared.backend.outputs().iter().any(|p| p == port) {
+        shared.backend.open_output(port)?
+    } else {
+        shared.backend.open_virtual_output(port).map_err(|e| format!("no output port of that name, and none can be made: {e}"))?
+    };
+    let tx = spawn_port_writer(conn, port)?;
+    shared.note_ports.lock().unwrap().insert(port.into(), tx.clone());
+    Ok(tx)
 }
 
 fn remove_hub_channel(shared: &Shared, id: u16) {
@@ -1823,7 +1981,7 @@ fn remove_hub_channel(shared: &Shared, id: u16) {
 }
 
 /// Replaces the hub session; the registry's switches follow the session's.
-fn load_session(shared: &Shared, s: link_channels::SessionJson, file: Option<PathBuf>) {
+fn load_session(shared: &Arc<Shared>, s: link_channels::SessionJson, file: Option<PathBuf>) {
     let now = shared.now();
     let switches = {
         let mut ch = shared.channels.lock().unwrap();
@@ -1836,12 +1994,13 @@ fn load_session(shared: &Shared, s: link_channels::SessionJson, file: Option<Pat
             switch_feed_flags(shared, id, Some(on), None);
         }
     }
+    sync_notes(shared);
 }
 
 const PRESENT_SESSION: &str = "hub-session.json";
 
 /// At start: the session file given, or the present session of the settings folder.
-fn load_first_session(shared: &Shared, config: &HubConfig) {
+fn load_first_session(shared: &Arc<Shared>, config: &HubConfig) {
     let (path, file) = match (&config.hub_session, &config.session_dir) {
         (Some(p), _) => (Some(p.clone()), Some(p.clone())),
         (None, Some(dir)) => (Some(dir.join(PRESENT_SESSION)), None),
@@ -1881,7 +2040,7 @@ fn hub_state_loop(shared: Arc<Shared>) {
         let with_counts = tick % 3 == 0;
         let mut leaves = hub_state_leaves(&shared);
         // Counts: the last told, until it is time to tell them again.
-        let fresh: Vec<String> = leaves.keys().filter(|k| k.ends_with("/streams")).cloned().collect();
+        let fresh: Vec<String> = leaves.keys().filter(|k| k.ends_with("/streams") || k.ends_with("/sounding") || k.contains("/delay/")).cloned().collect();
         for k in fresh {
             if with_counts {
                 counts.insert(k.clone(), leaves[&k].clone());
@@ -1898,6 +2057,10 @@ fn hub_state_loop(shared: Arc<Shared>) {
             publish_state(&mut reg, id, revision, records, revision == 1);
         }
         keep_present_session(&shared);
+        if tick % 10 == 5 {
+            // A port that appeared, or one that closed (Channels.md §8.2).
+            sync_notes_with(&shared, true);
+        }
         tick += 1;
         thread::sleep(Duration::from_millis(100));
     }
@@ -1984,6 +2147,24 @@ fn hub_state_leaves(shared: &Shared) -> BTreeMap<String, Value> {
         l.insert(format!("{base}/to"), Value::Text(format!("{}/{}", r.route.to.owner, r.route.to.channel)));
         l.insert(format!("{base}/errors"), Value::Text(r.errors.iter().map(|e| format!("{}: {}", e.code, e.text)).collect::<Vec<_>>().join("\n")));
         l.insert(format!("{base}/streams"), Value::Int(r.streams as i64));
+    }
+    for o in &summary.note_outputs {
+        let base = format!("notes/{}", segment(&o.output.name));
+        l.insert(format!("{base}/port"), text(&o.output.port));
+        l.insert(format!("{base}/mode"), text(if o.output.is_mpe() { "mpe" } else { "plain" }));
+        l.insert(format!("{base}/bound"), Value::Bool(o.output.on && o.bound && o.port_open && o.errors.is_empty()));
+        l.insert(format!("{base}/errors"), Value::Text(o.errors.iter().map(|e| format!("{}: {}", e.code, e.text)).collect::<Vec<_>>().join("\n")));
+        l.insert(format!("{base}/sounding"), Value::Int(o.notes.len() as i64));
+        // The keys sounding, each once, in order: they change at a note's begin and end only.
+        let mut keys: Vec<u8> = o.notes.iter().map(|n| n.key).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        l.insert(format!("{base}/keys"), Value::Text(keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(" ")));
+        // A contact to its bytes, in microseconds: the median, 99th percentile and worst of the last notes.
+        l.insert(format!("{base}/delay/count"), Value::Int(o.delay.count as i64));
+        l.insert(format!("{base}/delay/median"), Value::Int(o.delay.median));
+        l.insert(format!("{base}/delay/p99"), Value::Int(o.delay.p99));
+        l.insert(format!("{base}/delay/worst"), Value::Int(o.delay.worst));
     }
     if let Some(s) = &summary.session {
         l.insert("hub/session".into(), text(&s.name));

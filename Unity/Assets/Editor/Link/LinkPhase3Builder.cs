@@ -6,6 +6,7 @@ using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Link.Channels;
 using Sonosthesia.Link.UI;
+using Sonosthesia.Midi.Channels;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
@@ -33,8 +34,11 @@ namespace Sonosthesia.Link.Demos.Editor
         public const string SharedChannels = "2 Shared Channels";
         public const string LoopbackMapping = "3 Loopback Mapping";
         public const string TwoClients = "4 Two Clients";
+        public const string TouchToMpe = "5 Touch To MPE";
+        public const string StrikesToNotes = "6 Strikes To Notes";
+        public const string ChannelLatency = "7 Channel Latency";
 
-        public static readonly string[] SceneNames = { HubDirectory, SharedChannels, LoopbackMapping, TwoClients };
+        public static readonly string[] SceneNames = { HubDirectory, SharedChannels, LoopbackMapping, TwoClients, TouchToMpe, StrikesToNotes, ChannelLatency };
 
         public static string ScenePath(string name) => $"{SceneRoot}/{Phase}/{name}.unity";
 
@@ -69,6 +73,9 @@ namespace Sonosthesia.Link.Demos.Editor
             CreateSharedChannels();
             CreateLoopbackMapping();
             CreateTwoClients();
+            CreateTouchToMpe();
+            CreateStrikesToNotes();
+            CreateChannelLatency();
         }
 
         // ---------------------------------------------------------------- shared parts
@@ -265,7 +272,7 @@ namespace Sonosthesia.Link.Demos.Editor
         };
 
         private static GameObject Dot(string folder, string name, Material material, Color colour, string field, bool local, Vector3 offset, bool age,
-            Vector3? mask = null)
+            Vector3? mask = null, float ageSize = 0.025f)
         {
             GameObject dot = new(name);
             GameObject ball = Shape(PrimitiveType.Sphere, "Ball", material, dot.transform);
@@ -273,7 +280,7 @@ namespace Sonosthesia.Link.Demos.Editor
             TextMesh label = null;
             if (age)
             {
-                label = Label("", new Vector3(0f, 0.12f, 0f), 0.025f, TextAnchor.LowerCenter, dot.transform);
+                label = Label("", new Vector3(0f, 0.12f, 0f), ageSize, TextAnchor.LowerCenter, dot.transform);
                 label.fontSize = 48;
                 label.transform.localRotation = Quaternion.Euler(45f, 0f, 0f);
             }
@@ -654,6 +661,22 @@ namespace Sonosthesia.Link.Demos.Editor
             });
         }
 
+        /// <summary>The aspect the scripted strokes are laid out for: the scene tests' and a full HD screen's.</summary>
+        public const float StrokeAspect = 16f / 9f;
+
+        /// <summary>
+        /// A point of the world in the camera's viewport at <see cref="StrokeAspect"/>, whatever the
+        /// size of the Game view the builder runs with: a stroke written for another aspect misses
+        /// its pad.
+        /// </summary>
+        public static Vector2 Viewport(Camera camera, Vector3 world)
+        {
+            camera.aspect = StrokeAspect;
+            Vector3 v = camera.WorldToViewportPoint(world);
+            camera.ResetAspect();
+            return new Vector2(v.x, v.y);
+        }
+
         /// <summary>The scripted strokes, from points of the pad to the camera's viewport.</summary>
         public static ScriptedStroke[] Strokes(Camera camera) => Strokes(camera, PadCentre, PadSize, 1f, 0);
 
@@ -671,12 +694,611 @@ namespace Sonosthesia.Link.Demos.Editor
                 for (int p = 0; p < s.points.Length; p++)
                 {
                     Vector3 world = centre + new Vector3(mirror * s.points[p].x * size.x, size.y * 0.5f, s.points[p].y * size.z);
-                    Vector3 v = camera.WorldToViewportPoint(world);
-                    viewport[p] = new Vector2(v.x, v.y);
+                    viewport[p] = Viewport(camera, world);
                 }
                 strokes[i] = new ScriptedStroke(s.id + idShift, s.start, s.duration, viewport) { pressure = s.pressure };
             }
             return strokes;
+        }
+
+
+        // ---------------------------------------------------------------- notes (5 and 6)
+
+        public const string TouchClient = "Touch To MPE";
+        public const string StrikesClient = "Strikes To Notes";
+        /// <summary>The hub channel of the note schema the routes of scenes 5 and 6 write, and the note outputs play.</summary>
+        public const string NotesHubChannel = "notes";
+        /// <summary>The port the note outputs play on: a virtual port the hub makes by that name where it can (Channels.md §8.2).</summary>
+        public const string NotesPort = "Link Notes";
+        public const string TouchOutput = "touch mpe";
+        public const string StrikesOutput = "bars";
+
+        public const string KeysTouch = "touch", KeysChannel = "keys", PadsPointer = "pad", PadsChannel = "pads";
+        public const string KeysRoute = "keys to notes", PadsRoute = "pads to notes";
+        public const string BarsContacts = "contacts", BarsChannel = "strikes", BarsRoute = "strikes to notes";
+
+        /// <summary>
+        /// The default mappings of Channels.md §8.4 for the pitched schemas, as <c>link-channels</c>
+        /// writes them (<c>defaults.rs</c>); <c>scene_sessions.rs</c> fails when they differ.
+        /// </summary>
+        private const string Velocity = "{ \"to\": \"velocity\", \"kind\": \"modulation\",\n" +
+                                        "          \"base\": { \"from\": \"{0}\", \"in\": [0, {1}], \"out\": [{2}, 1], \"curve\": { \"type\": \"power\", \"exponent\": 0.5 } },\n" +
+                                        "          \"modulators\": [ { \"from\": \"incidence\", \"in\": [0, 1], \"out\": [0.5, 1], \"amount\": 1, \"op\": \"multiply\" } ] }";
+
+        private static string VelocityOf(string from, string most, string low) =>
+            Velocity.Replace("{0}", from).Replace("{1}", most).Replace("{2}", low);
+
+        private static string Bend(string position, string start, string low, string high) =>
+            "{ \"to\": \"bend\", \"kind\": \"modulation\", \"clamp\": false,\n" +
+            $"          \"base\": {{ \"from\": \"{position}\", \"in\": [{low}, {high}], \"out\": [-12, 12] }},\n" +
+            $"          \"modulators\": [ {{ \"from\": \"{start}\", \"in\": [{low}, {high}], \"out\": [12, -12], \"amount\": 1, \"op\": \"add\" }} ] }}";
+
+        public static string PitchedTouchMapping =>
+            "[\n" +
+            "        { \"to\": \"pitch\", \"kind\": \"copy\", \"from\": \"pitch\" },\n" +
+            "        " + VelocityOf("approachSpeed", "2", "0.2") + ",\n" +
+            "        { \"to\": \"pressure\", \"kind\": \"remap\", \"from\": \"depth\", \"in\": [0, 0.05], \"out\": [0, 1] },\n" +
+            "        { \"to\": \"slide\", \"kind\": \"remap\", \"from\": \"position.z\", \"in\": [-0.5, 0.5], \"out\": [0, 1] },\n" +
+            "        " + Bend("position.x", "startPosition.x", "-0.5", "0.5") + ",\n" +
+            "        { \"to\": \"releaseVelocity\", \"kind\": \"remap\", \"from\": \"partSpeed\", \"in\": [0, 2], \"out\": [0, 1] } ]";
+
+        public static string PitchedPointerMapping =>
+            "[\n" +
+            "        { \"to\": \"pitch\", \"kind\": \"copy\", \"from\": \"pitch\" },\n" +
+            "        { \"to\": \"velocity\", \"kind\": \"constant\", \"value\": 0.8 },\n" +
+            "        { \"to\": \"slide\", \"kind\": \"remap\", \"from\": \"position.y\", \"in\": [0, 1], \"out\": [0, 1] },\n" +
+            "        " + Bend("position.x", "startPosition.x", "0", "1") + ",\n" +
+            "        { \"to\": \"releaseVelocity\", \"kind\": \"constant\", \"value\": 0.5 } ]";
+
+        public static string PitchedCollisionMapping =>
+            "[\n" +
+            "        { \"to\": \"pitch\", \"kind\": \"copy\", \"from\": \"pitch\" },\n" +
+            "        " + VelocityOf("momentum", "1.5", "0.15") + ",\n" +
+            "        { \"to\": \"pressure\", \"kind\": \"remap\", \"from\": \"force\", \"in\": [0, 20], \"out\": [0, 1] },\n" +
+            "        { \"to\": \"slide\", \"kind\": \"remap\", \"from\": \"slideSpeed\", \"in\": [0, 1], \"out\": [0, 1] },\n" +
+            "        { \"to\": \"bend\", \"kind\": \"remap\", \"from\": \"twist\", \"in\": [-90, 90], \"out\": [-2, 2] },\n" +
+            "        { \"to\": \"releaseVelocity\", \"kind\": \"remap\", \"from\": \"partSpeed\", \"in\": [0, 2], \"out\": [0, 1] } ]";
+
+        private static string NotesHubChannels => "[ { \"channel\": " + Quote(NotesHubChannel) + ", \"schema\": \"note\", \"streams\": 64 } ]";
+
+        private static string NoteOutput(string name, string mode, int midiChannel, float leastLength) =>
+            "[ { \"name\": " + Quote(name) + ", \"channel\": " + Quote(NotesHubChannel) + ", \"port\": " + Quote(NotesPort) + ", \"on\": true,\n" +
+            "      \"mode\": " + Quote(mode) + ", \"zone\": \"lower\", \"members\": 15, \"midiChannel\": " + midiChannel.ToString(CultureInfo.InvariantCulture) +
+            ", \"polyPressure\": true, \"slideController\": 74,\n" +
+            "      \"velocity\": 0.8, \"releaseVelocity\": 0.5, \"leastLength\": " + leastLength.ToString("0.###", CultureInfo.InvariantCulture) + " } ]";
+
+        /// <summary>The note output a scene's caption and its lit targets follow, written beside it.</summary>
+        public static string NoteOutputOf(string scene) => scene == StrikesToNotes ? StrikesOutput : TouchOutput;
+
+        private static LinkSoundingKeys SoundingKeys(LinkHubDirectory directory, string output, int[] keys, Renderer[] targets, Material[] idle, Material lit,
+            Vector3 at, float tilt)
+        {
+            TextMesh text = Label("", at, 0.007f, TextAnchor.UpperLeft);
+            text.name = "Sounding";
+            text.transform.rotation = Quaternion.Euler(tilt, 0f, 0f);
+            LinkSoundingKeys sounding = text.gameObject.AddComponent<LinkSoundingKeys>();
+            sounding.Configure(directory, output, keys, targets, idle, lit, text);
+            return sounding;
+        }
+
+        // ---------------------------------------------------------------- 5 Touch To MPE
+
+        /// <summary>The keys: touch volumes, C major from middle C.</summary>
+        public static readonly int[] KeyPitches = { 60, 62, 64, 65, 67, 69, 71, 72 };
+        /// <summary>A key's volume, in metres: not scaled, so that positions are metres from its centre.</summary>
+        public static readonly Vector3 KeySize = new(0.14f, 0.12f, 0.5f);
+        public const float KeySpacing = 0.16f;
+        public const float KeysZ = 0.45f;
+        public const float FingerRadius = 0.03f;
+
+        /// <summary>The pads: a row read by the pointer, C minor pentatonic from C3.</summary>
+        public static readonly int[] PadPitches = { 48, 51, 53, 55, 58 };
+        public static readonly Vector3 PadOfRowSize = new(0.24f, 0.03f, 0.3f);
+        public const float PadSpacing = 0.28f;
+        public const float PadsZ = -0.45f;
+        public const float PadsLoop = 7f;
+
+        public static Vector3 KeyCentre(int i) => new((i - (KeyPitches.Length - 1) * 0.5f) * KeySpacing, KeySize.y * 0.5f, KeysZ);
+        public static Vector3 PadOfRowCentre(int i) => new((i - (PadPitches.Length - 1) * 0.5f) * PadSpacing, 0f, PadsZ);
+
+        /// <summary>The scripted fingers: the key each presses, and how fast it goes down and up, sideways and along.</summary>
+        public static readonly (int key, Vector3 cycles, Vector3 phase)[] Fingers =
+        {
+            (0, new Vector3(0.23f, 0.7f, 0.17f), new Vector3(0f, 0f, 0f)),
+            (2, new Vector3(0.31f, 0.53f, 0.13f), new Vector3(0.25f, 0.4f, 0.5f)),
+            (4, new Vector3(0.19f, 0.41f, 0.21f), new Vector3(0.6f, 0.15f, 0.2f)),
+        };
+
+        /// <summary>Where a finger moves: over its key, from above the volume to two thirds into it; a little sideways (a bend) and along (a slide).</summary>
+        public static (Vector3 centre, Vector3 size) FingerPath(int key) =>
+            (KeyCentre(key) + new Vector3(0f, 0.06f, 0f), new Vector3(0.06f, 0.18f, 0.3f));
+
+        public static ChannelDeclaration[] TouchDeclarations() => new[]
+        {
+            new ChannelDeclaration(KeysTouch, ChannelSchemas.TouchName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+            new ChannelDeclaration(KeysChannel, LinkPitchedSchemas.PitchedTouchName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+            new ChannelDeclaration(PadsPointer, ChannelSchemas.PointerName, tail: 0.2f),
+            new ChannelDeclaration(PadsChannel, LinkPitchedSchemas.PitchedPointerName, tail: 0.2f),
+        };
+
+        public static LinkChannelShares.Row[] TouchRows() => new[]
+        {
+            new LinkChannelShares.Row(KeysChannel, LinkShareAccess.Readable),
+            new LinkChannelShares.Row(PadsChannel, LinkShareAccess.Readable),
+        };
+
+        [MenuItem(Menu + TouchToMpe)]
+        public static void CreateTouchToMpe()
+        {
+            LinkPitchedSchemas.EnsureRegistered();
+            MidiNoteSchema.EnsureRegistered();
+            Scene scene = NewScene();
+            string folder = Folder(Phase);
+            // To the left of the panel's column at the right of the screen.
+            Camera camera = Stage(new Vector3(0.5f, 1.75f, -1.25f), new Vector3(55f, 0f, 0f), 55f);
+            Material keyIdle = Lit(folder, "Key", new Color(0.78f, 0.78f, 0.74f), smoothness: 0.5f);
+            Material keyLit = Lit(folder, "Key Sounding", new Color(0.35f, 0.95f, 0.5f), emissive: true, smoothness: 0.5f);
+            Material padIdle = Lit(folder, "Pad", new Color(0.2f, 0.21f, 0.25f), smoothness: 0.2f);
+            Material padLit = Lit(folder, "Pad Sounding", new Color(0.45f, 0.8f, 1f), emissive: true, smoothness: 0.3f);
+            Material fingerMaterial = Lit(folder, "Actor", new Color(0.85f, 0.6f, 0.3f), smoothness: 0.6f);
+
+            GameObject root = new("Channels");
+            root.AddComponent<ControlChannelHub>().Configure(ChannelClockMode.Game, true, TouchDeclarations());
+            root.AddComponent<LinkPitchOperation>().Configure(KeysTouch, KeysChannel);
+            root.AddComponent<LinkPitchOperation>().Configure(PadsPointer, PadsChannel, PadPitches[0]);
+
+            // The keyboard: a touch volume a key, each with its pitch, its body a slab at its floor.
+            GameObject keyboard = new("Keyboard");
+            Renderer[] keyBodies = new Renderer[KeyPitches.Length];
+            for (int i = 0; i < KeyPitches.Length; i++)
+            {
+                GameObject key = new($"Key {LinkNoteOutputInfo.KeyName(KeyPitches[i])}");
+                key.transform.SetParent(keyboard.transform, false);
+                key.transform.position = KeyCentre(i);
+                BoxCollider zone = key.AddComponent<BoxCollider>();
+                zone.size = KeySize;
+                zone.isTrigger = true;
+                key.AddComponent<TouchSource>().Configure(KeysTouch, zone);
+                key.AddComponent<LinkPitch>().Configure(KeyPitches[i]);
+                GameObject body = Shape(PrimitiveType.Cube, "Body", keyIdle, key.transform);
+                Object.DestroyImmediate(body.GetComponent<Collider>());
+                body.transform.localPosition = new Vector3(0f, -KeySize.y * 0.5f, 0f);
+                body.transform.localScale = new Vector3(KeySize.x - 0.01f, 0.02f, KeySize.z);
+                keyBodies[i] = body.GetComponent<Renderer>();
+                TextMesh name = Label(LinkNoteOutputInfo.KeyName(KeyPitches[i]), KeyCentre(i) + new Vector3(0f, -KeySize.y * 0.5f + 0.012f, -KeySize.z * 0.5f + 0.03f), 0.012f,
+                    TextAnchor.LowerCenter, key.transform);
+                name.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                name.color = new Color(0.15f, 0.16f, 0.2f); // dark on a light key
+            }
+            Label("keys: a touch volume each, with its pitch; shared as keys (pitchedTouch)",
+                KeyCentre(0) + new Vector3(-KeySize.x * 0.5f, -KeySize.y * 0.5f, KeySize.z * 0.5f + 0.04f), 0.008f, TextAnchor.LowerLeft)
+                .transform.rotation = Quaternion.Euler(55f, 0f, 0f);
+
+            GameObject fingers = new("Fingers");
+            for (int i = 0; i < Fingers.Length; i++)
+            {
+                var f = Fingers[i];
+                (Vector3 centre, Vector3 size) = FingerPath(f.key);
+                GameObject finger = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                finger.name = $"Finger {i + 1}";
+                finger.transform.SetParent(fingers.transform, false);
+                finger.transform.localScale = Vector3.one * FingerRadius * 2f;
+                finger.GetComponent<Renderer>().sharedMaterial = fingerMaterial;
+                finger.AddComponent<TouchActor>();
+                LinkActorMover mover = finger.AddComponent<LinkActorMover>();
+                mover.Configure(centre, size, f.cycles, f.phase);
+                mover.Place(0.0);
+            }
+
+            // The pads: one pointer source a pad, every one fed by the mouse, or by the script when the mouse is idle.
+            GameObject pointers = new("Pointers");
+            InputSystemPointerProvider live = pointers.AddComponent<InputSystemPointerProvider>();
+            ScriptedPointerProvider script = pointers.AddComponent<ScriptedPointerProvider>();
+            script.Configure(PadStrokesOnRow(camera), PadsLoop, true, camera, live, 2f);
+            GameObject pads = new("Pads");
+            Renderer[] padBodies = new Renderer[PadPitches.Length];
+            for (int i = 0; i < PadPitches.Length; i++)
+            {
+                GameObject pad = Solid($"Pad {LinkNoteOutputInfo.KeyName(PadPitches[i])}", padIdle, pads.transform);
+                pad.transform.position = PadOfRowCentre(i);
+                pad.transform.localScale = PadOfRowSize;
+                pad.AddComponent<InteractionEndpoint>();
+                pad.AddComponent<LinkPitch>().Configure(PadPitches[i]);
+                pad.AddComponent<PointerChannelSource>().ConfigureCollider(PadsPointer, pad.GetComponent<Collider>(), camera, script, PointerLeaveMode.End);
+                padBodies[i] = pad.GetComponent<Renderer>();
+                Label(LinkNoteOutputInfo.KeyName(PadPitches[i]), PadOfRowCentre(i) + new Vector3(0f, PadOfRowSize.y * 0.5f + 0.002f, -PadOfRowSize.z * 0.5f + 0.03f), 0.012f,
+                    TextAnchor.LowerCenter, pads.transform).transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            Label("pads: press with the mouse and slide sideways to bend; shared as pads (pitchedPointer)",
+                PadOfRowCentre(0) + new Vector3(-PadOfRowSize.x * 0.5f, 0f, -PadOfRowSize.z * 0.5f - 0.03f), 0.006f, TextAnchor.UpperLeft)
+                .transform.rotation = Quaternion.Euler(55f, 0f, 0f);
+
+            LinkConnection connection = Connection();
+            connection.ClientName = TouchClient;
+            GameObject sharesObject = new("Channel Shares");
+            sharesObject.transform.SetParent(connection.transform, false);
+            LinkChannelShares shares = sharesObject.AddComponent<LinkChannelShares>();
+            shares.Configure(connection, TouchRows());
+            LinkHubDirectory directory = Directory(connection);
+            Panel(directory, false);
+
+            // A key lights green and a pad blue while the hub sounds its note, whichever played it.
+            LinkSoundingKeys keysLit = SoundingKeys(directory, TouchOutput, (int[])KeyPitches.Clone(), keyBodies, Fill(keyBodies.Length, keyIdle), keyLit,
+                PadOfRowCentre(0) + new Vector3(-PadOfRowSize.x * 0.5f, 0f, -PadOfRowSize.z * 0.5f - 0.09f), 55f);
+            LinkSoundingKeys padsLit = SoundingKeys(directory, TouchOutput, (int[])PadPitches.Clone(), padBodies, Fill(padBodies.Length, padIdle), padLit,
+                Vector3.zero, 42f);
+            // One caption is enough: the pads' text is not shown.
+            padsLit.GetComponent<MeshRenderer>().enabled = false;
+            padsLit.name = "Sounding Pads";
+            keysLit.name = "Sounding";
+
+            string session = Path.GetFileName(SessionPath(TouchToMpe));
+            P1.Status(camera, $"5 Touch To MPE: a keyboard of touch volumes, each with its pitch (C major from C4), played by three scripted fingers, " +
+                              $"and a row of pads (C minor pentatonic from C3) played by the mouse, or by a script when the mouse is idle. A Link Pitch " +
+                              $"Operation writes each contact's target pitch; keys and pads are shared readable. The scene has no MIDI: load {session}, " +
+                              $"beside it, in the hub, whose routes map them by the default mappings to its channel notes, which '{TouchOutput}' plays " +
+                              $"as MPE on the port '{NotesPort}' (made by the hub). Choose that port as the MIDI input of an MPE synth or a track of Live. " +
+                              "A key or pad lights while the hub says its note sounds.", connection);
+            Save(scene, ScenePath(TouchToMpe));
+            WriteSession(SessionPath(TouchToMpe), "Touch To MPE", new[]
+            {
+                (KeysRoute, TouchClient, KeysChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedTouchName, MidiNoteSchema.Name, PitchedTouchMapping),
+                (PadsRoute, TouchClient, PadsChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedPointerName, MidiNoteSchema.Name, PitchedPointerMapping),
+            }, NotesHubChannels, NoteOutput(TouchOutput, "mpe", 1, 0f));
+        }
+
+        /// <summary>A cube that keeps its collider (<c>Shape</c> takes it away).</summary>
+        private static GameObject Solid(string name, Material material, Transform parent)
+        {
+            GameObject o = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            o.name = name;
+            if (parent != null) o.transform.SetParent(parent, false);
+            o.GetComponent<Renderer>().sharedMaterial = material;
+            return o;
+        }
+
+        private static Material[] Fill(int count, Material material)
+        {
+            Material[] all = new Material[count];
+            for (int i = 0; i < count; i++) all[i] = material;
+            return all;
+        }
+
+        /// <summary>Two scripted strokes on the pads: one that slides across a pad and back (a bend), one that holds still.</summary>
+        public static ScriptedStroke[] PadStrokesOnRow(Camera camera)
+        {
+            Vector2 V(int pad, float x, float z)
+            {
+                return Viewport(camera, PadOfRowCentre(pad) + new Vector3(x * PadOfRowSize.x, PadOfRowSize.y * 0.5f, z * PadOfRowSize.z));
+            }
+            return new[]
+            {
+                new ScriptedStroke(5101, 0.5f, 2.4f, V(1, -0.3f, 0f), V(1, 0.3f, 0.1f), V(1, -0.1f, -0.1f)) { pressure = 0.9f },
+                new ScriptedStroke(5102, 3.6f, 1.6f, V(3, 0f, 0f), V(3, 0.02f, 0.05f)) { pressure = 0.6f },
+            };
+        }
+
+        // ---------------------------------------------------------------- 6 Strikes To Notes
+
+        /// <summary>The bars: C major from C5, shorter as they go up.</summary>
+        public static readonly int[] BarPitches = { 72, 74, 76, 77, 79, 81, 83, 84 };
+        public const float BarSpacing = 0.13f, BarWidth = 0.09f, BarHeight = 0.04f, BarTilt = 12f;
+        public const float StrikerRadius = 0.035f, StrikerMass = 0.3f, StrikerBounce = 0.5f, StrikePeriod = 3f;
+        public const int StrikerCount = 4;
+        /// <summary>The longest a contact stays a stream (s).</summary>
+        public const float BarStrikeLength = 0.6f;
+
+        public static Vector3 BarCentre(int i) => new((i - (BarPitches.Length - 1) * 0.5f) * BarSpacing, 0f, 0f);
+        public static float BarLength(int i) => Mathf.Lerp(0.5f, 0.3f, i / (float)(BarPitches.Length - 1));
+
+        /// <summary>Where the strikers fall from, in turn: above a bar, from a height that sets the momentum.</summary>
+        public static readonly (int bar, float height)[] StrikeDrops =
+        {
+            (0, 0.5f), (2, 0.9f), (4, 0.7f), (7, 1.2f), (5, 0.4f), (3, 1.0f), (1, 0.6f), (6, 0.8f),
+        };
+
+        public static Vector3[] StrikePlaces()
+        {
+            Vector3[] places = new Vector3[StrikeDrops.Length];
+            for (int i = 0; i < places.Length; i++)
+                places[i] = BarCentre(StrikeDrops[i].bar) + new Vector3(0f, StrikeDrops[i].height, 0.02f);
+            return places;
+        }
+
+        public static ChannelDeclaration[] StrikesDeclarations() => new[]
+        {
+            new ChannelDeclaration(BarsContacts, ChannelSchemas.CollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+            new ChannelDeclaration(BarsChannel, LinkPitchedSchemas.PitchedCollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+        };
+
+        public static LinkChannelShares.Row[] StrikesRows() => new[] { new LinkChannelShares.Row(BarsChannel, LinkShareAccess.Readable) };
+
+        [MenuItem(Menu + StrikesToNotes)]
+        public static void CreateStrikesToNotes()
+        {
+            LinkPitchedSchemas.EnsureRegistered();
+            MidiNoteSchema.EnsureRegistered();
+            Scene scene = NewScene();
+            string folder = Folder(Phase);
+            Camera camera = Stage(new Vector3(0.3f, 1.15f, -1.45f), new Vector3(32f, 0f, 0f), 55f);
+            Material barIdle = Lit(folder, "Bar", new Color(0.62f, 0.42f, 0.26f), smoothness: 0.55f);
+            Material barLit = Lit(folder, "Bar Sounding", new Color(1f, 0.8f, 0.35f), emissive: true, smoothness: 0.55f);
+            Material floorMaterial = Lit(folder, "Floor", new Color(0.14f, 0.15f, 0.18f), smoothness: 0.2f);
+            Material strikerMaterial = Lit(folder, "Ball", new Color(0.8f, 0.8f, 0.85f), smoothness: 0.7f);
+            PhysicsMaterial bounce = Bouncy(folder, "Striker Bounce", StrikerBounce);
+
+            GameObject root = new("Channels");
+            root.AddComponent<ControlChannelHub>().Configure(ChannelClockMode.Game, true, StrikesDeclarations());
+            root.AddComponent<LinkPitchOperation>().Configure(BarsContacts, BarsChannel, BarPitches[0]);
+
+            GameObject bars = new("Bars");
+            Renderer[] bodies = new Renderer[BarPitches.Length];
+            for (int i = 0; i < BarPitches.Length; i++)
+            {
+                GameObject bar = Solid($"Bar {LinkNoteOutputInfo.KeyName(BarPitches[i])}", barIdle, bars.transform);
+                bar.transform.SetPositionAndRotation(BarCentre(i), Quaternion.Euler(-BarTilt, 0f, 0f)); // tilted down towards the camera: a ball bounces off
+                bar.transform.localScale = new Vector3(BarWidth, BarHeight, BarLength(i));
+                bar.GetComponent<Collider>().sharedMaterial = bounce;
+                bar.AddComponent<InteractionEndpoint>();
+                bar.AddComponent<LinkPitch>().Configure(BarPitches[i]);
+                bar.AddComponent<CollisionChannelSource>().Configure(BarsContacts, 0.02f, BarStrikeLength);
+                bodies[i] = bar.GetComponent<Renderer>();
+                Label(LinkNoteOutputInfo.KeyName(BarPitches[i]), BarCentre(i) + new Vector3(0f, -0.02f, -BarLength(i) * 0.5f - 0.03f), 0.012f, TextAnchor.UpperCenter)
+                    .transform.rotation = Quaternion.Euler(30f, 0f, 0f);
+            }
+            GameObject floor = Solid("Floor", floorMaterial, null);
+            floor.transform.position = new Vector3(0f, -0.45f, -0.1f);
+            floor.transform.localScale = new Vector3(2.4f, 0.05f, 1.6f);
+
+            GameObject strikersRoot = new("Strikers");
+            Rigidbody[] strikers = new Rigidbody[StrikerCount];
+            Vector3[] places = StrikePlaces();
+            for (int i = 0; i < StrikerCount; i++)
+            {
+                GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ball.name = $"Striker {i + 1}";
+                ball.transform.SetParent(strikersRoot.transform, false);
+                ball.transform.position = places[i] + new Vector3(0f, 8f, 0f); // above the camera until its first turn
+                ball.transform.localScale = Vector3.one * (2f * StrikerRadius);
+                ball.GetComponent<Renderer>().sharedMaterial = strikerMaterial;
+                ball.GetComponent<Collider>().sharedMaterial = bounce;
+                Rigidbody body = ball.AddComponent<Rigidbody>();
+                body.mass = StrikerMass;
+                body.isKinematic = true;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                strikers[i] = body;
+            }
+            strikersRoot.AddComponent<LinkBallDrop>().Configure(strikers, places, StrikePeriod);
+
+            LinkConnection connection = Connection();
+            connection.ClientName = StrikesClient;
+            GameObject sharesObject = new("Channel Shares");
+            sharesObject.transform.SetParent(connection.transform, false);
+            sharesObject.AddComponent<LinkChannelShares>().Configure(connection, StrikesRows());
+            LinkHubDirectory directory = Directory(connection);
+            Panel(directory, false);
+
+            SoundingKeys(directory, StrikesOutput, (int[])BarPitches.Clone(), bodies, Fill(bodies.Length, barIdle), barLit,
+                BarCentre(0) + new Vector3(-BarWidth * 0.5f, -0.06f, -0.36f), 30f);
+
+            string session = Path.GetFileName(SessionPath(StrikesToNotes));
+            P1.Status(camera, $"6 Strikes To Notes: balls fall on a row of bars, each bar with its pitch (C major from C5). Each contact is a stream " +
+                              $"of a collision channel; a Link Pitch Operation gives it the pitch of the bar it struck, and strikes (pitchedCollision) " +
+                              $"is shared readable. Load {session}, beside this scene, in the hub: its route maps each strike to a note by the default " +
+                              $"mapping, the momentum as the velocity, and '{StrikesOutput}' plays it as plain MIDI on the port '{NotesPort}'. " +
+                              "A bar lights while the hub says its note sounds.", connection);
+            Save(scene, ScenePath(StrikesToNotes));
+            WriteSession(SessionPath(StrikesToNotes), "Strikes To Notes", new[]
+            {
+                (BarsRoute, StrikesClient, BarsChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedCollisionName, MidiNoteSchema.Name, PitchedCollisionMapping),
+            }, NotesHubChannels, NoteOutput(StrikesOutput, "plain", 1, 0.08f));
+        }
+
+        // ---------------------------------------------------------------- 7 Channel Latency
+
+        public const string LatencyClient = "Channel Latency";
+        public const string EchoChannel = "echo";
+        public const string LatencyOutput = "latency notes";
+        public static readonly Vector3 LatencyPadCentre = new(-1.55f, 0f, 0.75f);
+        public static readonly Vector3 LatencyPadSize = new(1.4f, 0.05f, 0.9f);
+        /// <summary>Where the strokes that come back are drawn: beside the pad.</summary>
+        public static readonly Vector3 LatencyEchoOffset = new(1.6f, 0f, 0f);
+        /// <summary>Three bars, struck in turn: the contacts whose notes the hub measures.</summary>
+        public static readonly int[] LatencyBarPitches = { 72, 76, 79 };
+        public static readonly Vector3 LatencyBarsCentre = new(1.55f, 0f, 0.75f);
+        public const float LatencyStrikePeriod = 1.5f;
+        public static Vector3 LatencyBarCentre(int i) => LatencyBarsCentre + new Vector3((i - 1) * 0.2f, 0f, 0f);
+        public static readonly Vector3 DelaysAt = new(-1.0f, 0.02f, -0.15f);
+        public const float DelaysWidth = 2.6f, DelaysSpacing = 0.3f;
+
+        public static readonly (int bar, float height)[] LatencyDrops = { (0, 0.6f), (1, 0.9f), (2, 0.7f), (1, 0.5f) };
+
+        public static Vector3[] LatencyDropPlaces()
+        {
+            Vector3[] places = new Vector3[LatencyDrops.Length];
+            for (int i = 0; i < places.Length; i++)
+                places[i] = LatencyBarCentre(LatencyDrops[i].bar) + new Vector3(0f, LatencyDrops[i].height, 0.02f);
+            return places;
+        }
+
+        public static ChannelDeclaration[] LatencyDeclarations() => new[]
+        {
+            new ChannelDeclaration(PadChannel, ChannelSchemas.PointerName, tail: 0.2f),
+            new ChannelDeclaration(EchoChannel, ChannelSchemas.PointerName, tail: 0.2f),
+            new ChannelDeclaration(BarsContacts, ChannelSchemas.CollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+            new ChannelDeclaration(BarsChannel, LinkPitchedSchemas.PitchedCollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+        };
+
+        public static LinkChannelShares.Row[] LatencyRows() => new[]
+        {
+            new LinkChannelShares.Row(PadChannel, LinkShareAccess.Readable),
+            new LinkChannelShares.Row(EchoChannel, LinkShareAccess.Writable),
+            new LinkChannelShares.Row(BarsChannel, LinkShareAccess.Readable),
+        };
+
+        /// <summary>The rows of <see cref="LinkChannelLatencyView"/>, flat in front of the pads, on a scale from 10 µs to 100 ms.</summary>
+        private static LinkChannelLatencyView ChannelDelays(string folder, LinkConnection connection, LinkChannelShares shares, LinkHubDirectory directory)
+        {
+            Material track = Lit(folder, "Guide", new Color(0.3f, 0.32f, 0.36f));
+            Material median = Lit(folder, "Median", new Color(0.3f, 0.75f, 1f));
+            Material mark = Lit(folder, "Mark", new Color(1f, 0.6f, 0.25f));
+            Material worst = Lit(folder, "Worst", new Color(1f, 0.25f, 0.25f));
+            GameObject view = new("Delays");
+            // Facing the camera, its rows going down towards it.
+            view.transform.SetPositionAndRotation(DelaysAt, Quaternion.Euler(48f, 0f, 0f));
+            int rows = LinkChannelLatencyView.Rows;
+            Transform[] medians = new Transform[rows], p99s = new Transform[rows], worsts = new Transform[rows];
+            TextMesh[] values = new TextMesh[rows];
+            for (int i = 0; i < rows; i++)
+            {
+                Transform row = new GameObject(LinkChannelLatencyView.RowNames[i]).transform;
+                row.SetParent(view.transform, false);
+                row.localPosition = new Vector3(0f, -(i + 0.5f) * DelaysSpacing, 0f);
+                TextMesh name = Label(LinkChannelLatencyView.RowNames[i], Vector3.zero, 0.011f, TextAnchor.MiddleRight, row);
+                name.transform.localPosition = new Vector3(-0.08f, 0f, 0f);
+                name.transform.localRotation = Quaternion.identity;
+                GameObject guide = Shape(PrimitiveType.Cube, "Scale", track, row);
+                guide.transform.localPosition = new Vector3(DelaysWidth * 0.5f, 0f, 0.01f);
+                guide.transform.localScale = new Vector3(DelaysWidth, 0.012f, 0.012f);
+                medians[i] = Shape(PrimitiveType.Cube, "Median", median, row).transform;
+                medians[i].localScale = new Vector3(0.01f, 0.07f, 0.02f);
+                p99s[i] = Shape(PrimitiveType.Cube, "P99", mark, row).transform;
+                p99s[i].localScale = new Vector3(0.012f, 0.1f, 0.025f);
+                worsts[i] = Shape(PrimitiveType.Cube, "Worst", worst, row).transform;
+                worsts[i].localScale = new Vector3(0.012f, 0.12f, 0.025f);
+                values[i] = Label("", Vector3.zero, 0.009f, TextAnchor.UpperLeft, row);
+                values[i].transform.localPosition = new Vector3(0.02f, -0.07f, 0f);
+                values[i].transform.localRotation = Quaternion.identity;
+                values[i].name = "Value";
+            }
+            string[] ticks = { "10 µs", "100 µs", "1 ms", "10 ms", "100 ms" };
+            for (int t = 0; t < ticks.Length; t++)
+            {
+                float x = t / 4f * DelaysWidth;
+                TextMesh tickLabel = Label(ticks[t], Vector3.zero, 0.009f, TextAnchor.LowerCenter, view.transform);
+                tickLabel.transform.localPosition = new Vector3(x, 0.02f, 0f);
+                tickLabel.transform.localRotation = Quaternion.identity;
+                GameObject tick = Shape(PrimitiveType.Cube, "Tick " + ticks[t], track, view.transform);
+                tick.transform.localPosition = new Vector3(x, -rows * DelaysSpacing * 0.5f, 0.015f);
+                tick.transform.localScale = new Vector3(0.004f, rows * DelaysSpacing, 0.004f);
+            }
+            LinkChannelLatencyView latency = view.AddComponent<LinkChannelLatencyView>();
+            latency.Configure(connection, shares, EchoChannel, directory, LatencyOutput, medians, p99s, worsts, values, DelaysWidth);
+            return latency;
+        }
+
+        [MenuItem(Menu + ChannelLatency)]
+        public static void CreateChannelLatency()
+        {
+            LinkPitchedSchemas.EnsureRegistered();
+            MidiNoteSchema.EnsureRegistered();
+            Scene scene = NewScene();
+            string folder = Folder(Phase);
+            // To the right of the scene, so that the panel's column at the right of the screen hides none of it.
+            Camera camera = Stage(new Vector3(0.75f, 2.6f, -2.45f), new Vector3(48f, 0f, 0f), 55f);
+            Material padMaterial = Lit(folder, "Pad", new Color(0.2f, 0.21f, 0.25f), smoothness: 0.2f);
+            Material echoMaterial = Lit(folder, "Echo Pad", new Color(0.13f, 0.14f, 0.17f), smoothness: 0.2f);
+            Material dotMaterial = Lit(folder, "Dot", new Color(0.1f, 0.1f, 0.12f), emissive: true, smoothness: 0.7f);
+            Material barIdle = Lit(folder, "Bar", new Color(0.62f, 0.42f, 0.26f), smoothness: 0.55f);
+            Material barLit = Lit(folder, "Bar Sounding", new Color(1f, 0.8f, 0.35f), emissive: true, smoothness: 0.55f);
+            Material floorMaterial = Lit(folder, "Floor", new Color(0.14f, 0.15f, 0.18f), smoothness: 0.2f);
+            Material strikerMaterial = Lit(folder, "Ball", new Color(0.8f, 0.8f, 0.85f), smoothness: 0.7f);
+            PhysicsMaterial bounce = Bouncy(folder, "Striker Bounce", StrikerBounce);
+
+            GameObject root = new("Channels");
+            root.AddComponent<ControlChannelHub>().Configure(ChannelClockMode.Game, true, LatencyDeclarations());
+            root.AddComponent<LinkPitchOperation>().Configure(BarsContacts, BarsChannel, LatencyBarPitches[0]);
+
+            // The pad, played by three scripted fingers until someone presses it, and where its strokes come back.
+            GameObject pad = Solid("Pad", padMaterial, null);
+            pad.transform.position = LatencyPadCentre;
+            pad.transform.localScale = LatencyPadSize;
+            Label("pad: shared readable", LatencyPadCentre + new Vector3(-LatencyPadSize.x * 0.5f, 0.03f, LatencyPadSize.z * 0.5f + 0.16f), 0.012f, TextAnchor.LowerLeft)
+                .transform.rotation = Quaternion.Euler(48f, 0f, 0f);
+            GameObject echo = Shape(PrimitiveType.Cube, "Echo Pad", echoMaterial);
+            echo.transform.position = LatencyPadCentre + LatencyEchoOffset;
+            echo.transform.localScale = LatencyPadSize;
+            Label("echo: shared writable, the route back", LatencyPadCentre + LatencyEchoOffset + new Vector3(-LatencyPadSize.x * 0.5f, 0.03f, LatencyPadSize.z * 0.5f + 0.16f),
+                0.012f, TextAnchor.LowerLeft).transform.rotation = Quaternion.Euler(48f, 0f, 0f);
+
+            GameObject source = new("Pointer Source");
+            InputSystemPointerProvider live = source.AddComponent<InputSystemPointerProvider>();
+            ScriptedPointerProvider script = source.AddComponent<ScriptedPointerProvider>();
+            script.Configure(Strokes(camera, LatencyPadCentre, LatencyPadSize, 1f, 4000), PadLoop, true, camera, live, 2f);
+            source.AddComponent<PointerChannelSource>().ConfigureCollider(PadChannel, pad.GetComponent<Collider>(), camera, script, PointerLeaveMode.End);
+
+            GameObject padDot = Dot(folder, "Latency Pad Dot", dotMaterial, new Color(0.85f, 0.9f, 1f), ChannelSchemas.PointerFields.World, false, new Vector3(0f, 0.06f, 0f), false);
+            new GameObject("Pad Dots").AddComponent<StreamPool>().Configure(PadChannel, padDot, null, 4);
+            GameObject echoDot = Dot(folder, "Latency Echo Dot", dotMaterial, new Color(0.45f, 0.85f, 1f), ChannelSchemas.PointerFields.World, false,
+                LatencyEchoOffset + new Vector3(0f, 0.06f, 0f), true, ageSize: 0.012f);
+            new GameObject("Echo Dots").AddComponent<StreamPool>().Configure(EchoChannel, echoDot, null, 4);
+
+            // Three bars, struck in turn, whose notes the hub plays and measures.
+            GameObject bars = new("Bars");
+            Renderer[] bodies = new Renderer[LatencyBarPitches.Length];
+            for (int i = 0; i < LatencyBarPitches.Length; i++)
+            {
+                GameObject bar = Solid($"Bar {LinkNoteOutputInfo.KeyName(LatencyBarPitches[i])}", barIdle, bars.transform);
+                bar.transform.SetPositionAndRotation(LatencyBarCentre(i), Quaternion.Euler(-BarTilt, 0f, 0f));
+                bar.transform.localScale = new Vector3(BarWidth * 1.4f, BarHeight, 0.5f);
+                bar.GetComponent<Collider>().sharedMaterial = bounce;
+                bar.AddComponent<InteractionEndpoint>();
+                bar.AddComponent<LinkPitch>().Configure(LatencyBarPitches[i]);
+                bar.AddComponent<CollisionChannelSource>().Configure(BarsContacts, 0.02f, BarStrikeLength);
+                bodies[i] = bar.GetComponent<Renderer>();
+            }
+            Label("strikes: shared readable, to notes", LatencyBarsCentre + new Vector3(-0.35f, 0.03f, 0.35f), 0.012f, TextAnchor.LowerLeft)
+                .transform.rotation = Quaternion.Euler(48f, 0f, 0f);
+            GameObject floor = Solid("Floor", floorMaterial, null);
+            floor.transform.position = new Vector3(1.55f, -0.3f, 0.95f);
+            floor.transform.localScale = new Vector3(0.9f, 0.05f, 0.7f);
+
+            GameObject strikersRoot = new("Strikers");
+            Vector3[] places = LatencyDropPlaces();
+            Rigidbody[] strikers = new Rigidbody[2];
+            for (int i = 0; i < strikers.Length; i++)
+            {
+                GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ball.name = $"Striker {i + 1}";
+                ball.transform.SetParent(strikersRoot.transform, false);
+                ball.transform.position = places[i] + new Vector3(0f, 8f, 0f);
+                ball.transform.localScale = Vector3.one * (2f * StrikerRadius);
+                ball.GetComponent<Renderer>().sharedMaterial = strikerMaterial;
+                ball.GetComponent<Collider>().sharedMaterial = bounce;
+                Rigidbody body = ball.AddComponent<Rigidbody>();
+                body.mass = StrikerMass;
+                body.isKinematic = true;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                strikers[i] = body;
+            }
+            strikersRoot.AddComponent<LinkBallDrop>().Configure(strikers, places, LatencyStrikePeriod);
+
+            LinkConnection connection = Connection();
+            connection.ClientName = LatencyClient;
+            GameObject sharesObject = new("Channel Shares");
+            sharesObject.transform.SetParent(connection.transform, false);
+            LinkChannelShares shares = sharesObject.AddComponent<LinkChannelShares>();
+            shares.Configure(connection, LatencyRows());
+            LinkHubDirectory directory = Directory(connection);
+            Panel(directory, false);
+            SoundingKeys(directory, LatencyOutput, (int[])LatencyBarPitches.Clone(), bodies, Fill(bodies.Length, barIdle), barLit,
+                LatencyBarsCentre + new Vector3(-0.35f, 0.02f, -0.35f), 48f);
+            ChannelDelays(folder, connection, shares, directory);
+
+            string session = Path.GetFileName(SessionPath(ChannelLatency));
+            P1.Status(camera, $"7 Channel Latency: the delays of channels through the hub. Load {session}, beside this scene, in the hub: its route " +
+                              $"'{BackRoute}' copies the pad to echo, and '{BarsRoute}' plays the bars' strikes as notes on '{NotesPort}'. The rows " +
+                              "show the round trip to the hub, a stroke's age when it comes back (when its frame arrives, and when it is begun in " +
+                              "the channel), and the hub's own delay of a contact to its bytes. Bar: median; marks: 99th percentile and worst; " +
+                              "scale from 10 µs to 100 ms.", connection);
+            Save(scene, ScenePath(ChannelLatency));
+            WriteSession(SessionPath(ChannelLatency), "Channel Latency", new[]
+            {
+                (BackRoute, LatencyClient, PadChannel, LatencyClient, EchoChannel, ChannelSchemas.PointerName, ChannelSchemas.PointerName, (string)null),
+                (BarsRoute, LatencyClient, BarsChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedCollisionName, MidiNoteSchema.Name, PitchedCollisionMapping),
+            }, NotesHubChannels, NoteOutput(LatencyOutput, "plain", 1, 0.08f));
         }
 
         // ---------------------------------------------------------------- hub sessions
@@ -695,11 +1317,12 @@ namespace Sonosthesia.Link.Demos.Editor
         /// its <c>assignments</c> array, or null for none) and each end's schema from the registry.
         /// </summary>
         public static void WriteSession(string path, string name,
-            IEnumerable<(string route, string fromOwner, string fromChannel, string toOwner, string toChannel, string fromSchema, string toSchema, string assignments)> routes)
+            IEnumerable<(string route, string fromOwner, string fromChannel, string toOwner, string toChannel, string fromSchema, string toSchema, string assignments)> routes,
+            string hubChannels = "[]", string noteOutputs = "[]")
         {
             StringBuilder b = new();
             b.Append("{ \"format\": \"sonosthesia-link-hub-session\", \"version\": 1,\n  \"name\": ").Append(Quote(name)).Append(",\n");
-            b.Append("  \"channels\": [], \"hubChannels\": [], \"noteOutputs\": [],\n  \"routes\": [");
+            b.Append("  \"channels\": [],\n  \"hubChannels\": ").Append(hubChannels).Append(",\n  \"noteOutputs\": ").Append(noteOutputs).Append(",\n  \"routes\": [");
             bool first = true;
             foreach (var r in routes)
             {

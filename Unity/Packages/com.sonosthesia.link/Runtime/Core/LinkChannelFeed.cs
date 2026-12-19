@@ -219,8 +219,14 @@ namespace Sonosthesia.Link
         internal bool HasInSequence;
         internal uint NextIn;
 
-        /// <summary>Receiving thread: the records of a streams body.</summary>
-        internal void Receive(ReadOnlySpan<byte> body)
+        /// <summary>
+        /// The age of each stream's begin when its frame arrived, on the hub clock, in
+        /// microseconds: from the time the writer gave it to the moment this client read it.
+        /// </summary>
+        public LinkDelaySamples ArrivalAges { get; } = new(1024);
+
+        /// <summary>Receiving thread: the records of a streams body read at <paramref name="hubNow"/>.</summary>
+        internal void Receive(ReadOnlySpan<byte> body, long hubNow)
         {
             if (!LinkStreamsReader.Validate(body)) return;
             LinkStreamsReader r = new(body);
@@ -259,6 +265,7 @@ namespace Sonosthesia.Link
                     }
                     b.FieldCount += n;
                     b.Records[b.RecordCount++] = new LinkChannelRecord(r.Kind, r.Stream, r.BaseTime + r.Offset, r.Reason, start, n);
+                    if (r.Kind == LinkStreamKind.Begin) ArrivalAges.Add(hubNow - (r.BaseTime + r.Offset));
                     RecordsReceived++;
                 }
             }

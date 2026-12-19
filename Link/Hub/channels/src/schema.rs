@@ -88,6 +88,18 @@ impl Schema {
 
     /// The schemas the hub knows by name (Channels.md §2).
     pub fn known(name: &str) -> Option<Schema> {
+        // A pitched schema: the plain one with `pitch`, fixed, last (Channels.md §2).
+        if let Some(base) = name.strip_prefix("pitched") {
+            let mut chars = base.chars();
+            let plain: String = chars.next().map(|c| c.to_ascii_lowercase().to_string() + chars.as_str()).unwrap_or_default();
+            if !matches!(plain.as_str(), "pointer" | "collision" | "touch") {
+                return None;
+            }
+            let s = Schema::known(&plain)?;
+            let mut fields: Vec<FieldDescription> = s.fields.iter().map(|f| FieldDescription::new(&f.name, f.ty, f.mode)).collect();
+            fields.push(FieldDescription::new("pitch", ty::FLOAT, mode::FIXED));
+            return Some(Schema::from_fields(name, fields));
+        }
         use mode::{CHANGING as C, FINAL as N, FIXED as F};
         use ty::{FLOAT as FL, ID, QUATERNION as Q, VECTOR2 as V2, VECTOR3 as V3};
         Some(match name {

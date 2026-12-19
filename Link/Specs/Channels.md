@@ -6,7 +6,7 @@ describes itself with, the tree of the hub's own state feed, and the
 hub's mappings, routes and session files. The frames are in
 [Protocol.md](Protocol.md) §6, §8 and §16. Written at M2 of the plan of
 Phase 3 of the section
-([Docs/Link/Phase3-ChannelsAndRouting.md](../../Docs/Link/Phase3-ChannelsAndRouting.md)),
+([Docs/Link/Done/Phase3-ChannelsAndRouting.md](../../Docs/Link/Done/Phase3-ChannelsAndRouting.md)),
 on 2026-12-19. Reasons are not here: they are in
 [Docs/Link/Design.md](../../Docs/Link/Design.md).
 
@@ -120,6 +120,18 @@ The fields are in the order of the left column, then the right.
 | `channel` | id | fixed | A MIDI channel, 0 for none chosen |
 | `releaseVelocity` | float | final | 0 to 1 |
 
+**`pitchedPointer`**, **`pitchedCollision`**, **`pitchedTouch`**: the
+schemas `pointer`, `collision` and `touch` with one more field, last:
+
+| Field | Type | Mode | Holds |
+| --- | --- | --- | --- |
+| `pitch` | float | fixed | The note number of the **target**: the pad, the touch volume, or the body that carries the collision source, which the stream's `source` names. It may have a fraction |
+
+A keyboard is then a row of targets, each with its pitch, and a
+contact anywhere on one plays the note of what it met. The Unity
+client writes the field from a component on the target, with a
+default for a target that has none ([Link Design](../../Docs/Link/Design.md) §24.9).
+
 A field's **component** is written after a dot: `x`, `y`, `z`, `w` for
 vectors and quaternions, `r`, `g`, `b`, `a` for a colour.
 
@@ -175,12 +187,16 @@ channel is one segment (each `/` replaced by `-`).
 | `routes/<name>/from`, `routes/<name>/to` | Text: `owner/channel` |
 | `routes/<name>/errors` | Text: the route's errors, one a line, empty when bound |
 | `routes/<name>/streams` | Integer: its streams in flight |
-| `notes/<name>/port`, `notes/<name>/mode` | Text (since M10) |
-| `notes/<name>/bound`, `notes/<name>/sounding` | Boolean, integer (since M10) |
+| `notes/<name>/port`, `notes/<name>/mode` | Text: a note output's port, and `mpe` or `plain` |
+| `notes/<name>/bound` | Boolean: on, its hub channel and its port found, its port open |
+| `notes/<name>/errors` | Text: its errors, one a line |
+| `notes/<name>/sounding` | Integer: the notes it sounds |
+| `notes/<name>/keys` | Text: the keys it sounds, each once, in decimal, in order, separated by spaces |
+| `notes/<name>/delay/count`, `…/median`, `…/p99`, `…/worst` | Integers: the hub's own delay of a contact to its bytes over its last 512 notes, in microseconds, from each note-on's time (the time its writer gave the record, on the hub clock) to its bytes given to the port's writer. It counts the writer's clock offset with the rest |
 
 - The hub declares a node before setting it, and removes a peer's
   subtree when the peer leaves.
-- Values that change with every stream (`streams`, `sounding`) are
+- Values that change with every stream (`streams`, `sounding`, `delay`) are
   told at most four times a second; the others within a tenth of a
   second of their change.
 
@@ -354,9 +370,119 @@ carries its errors, each saying what and why:
 
 ## 8. Hub channels and note outputs
 
-Specified at M10, with the note output and the pitched schemas. Until
-then a session's `hubChannels` and `noteOutputs` are kept as they are
-read.
+### 8.1 Hub channels
+
+```json
+"hubChannels": [ { "channel": "notes", "schema": "note", "streams": 64 } ]
+```
+
+- **`channel`**: its name, unique among the session's hub channels.
+  Routes and outputs name it with the owner `hub`.
+- **`schema`**: the name of a schema of §2, or a schema written out as
+  `{ "name", "fields": [ { "name", "type", "mode" } ] }`. A name the hub
+  does not know makes the hub channel an error of the outputs and routes
+  that name it (`missing-hub-channel`, with the reason).
+- **`streams`**: the most streams it holds, 64 by default.
+- A hub channel is readable and writable: routes write into it and read
+  from it. Nothing it holds is sent to a peer unless a route says so.
+  It shows in `hub/state` and in the window under the owner `hub`.
+
+### 8.2 Note outputs
+
+```json
+"noteOutputs": [ { "name": "keys", "channel": "notes", "port": "Link Notes", "on": true,
+  "mode": "mpe", "zone": "lower", "members": 15, "bendRange": 48,
+  "midiChannel": 1, "polyPressure": true, "slideController": 74,
+  "velocity": 0.8, "releaseVelocity": 0.5, "leastLength": 0 } ]
+```
+
+A note output plays the streams of a hub channel as notes on a MIDI
+port of the hub's machine, one note a stream.
+
+| Member | Default | Holds |
+| --- | --- | --- |
+| `name` | | Unique among the session's outputs |
+| `channel` | | The hub channel it plays. Its schema needs a float field `pitch`; it reads `velocity`, `bend`, `pressure`, `slide`, `channel` and `releaseVelocity` when it has them, by name (the `note` schema of §2 has them all) |
+| `port` | | An output port of the hub's machine, by name. A name that is no port of the machine makes a virtual port of that name where the system has them (macOS, Linux); elsewhere the output shows `missing-port` until a port of that name appears |
+| `on` | `true` | Off, it plays nothing, and what it played ends |
+| `mode` | `mpe` | `mpe` or `plain` |
+| `zone` | `lower` | MPE: `lower` (master channel 1, members from 2 up) or `upper` (master channel 16, members from 15 down) |
+| `members` | 15 | MPE: the member channels, 1 to 15 |
+| `bendRange` | 48 in MPE, 2 in plain | Semitones at full bend |
+| `midiChannel` | 1 | Plain: the channel, 1 to 16 |
+| `polyPressure` | `true` | Plain: pressure as polyphonic key pressure, or as channel pressure |
+| `slideController` | 74 | The controller that carries `slide` |
+| `velocity` | 0.8 | The velocity of a begin that carries no `velocity` |
+| `releaseVelocity` | 0.5 | The release velocity of an end that carries no `releaseVelocity` |
+| `leastLength` | 0 | Seconds. An end that comes sooner after its begin waits until then |
+
+**Errors**, shown on the output as a route shows its own (§7):
+`missing-hub-channel` (no hub channel of that name, or one whose schema
+is unknown), `incompatible` (its schema has no float `pitch`),
+`missing-port` (the port does not exist and cannot be made, or could
+not be opened, with the system's reason).
+
+### 8.3 The encoder
+
+The encoder is that of the MIDI section's bridge
+([MIDI Design](../../Docs/MIDI/Design.md) §5.3), and the fixtures of
+§9 hold both to the same bytes. MIDI channels below are numbered from 1
+as a person reads them; on the wire they are 0 to 15.
+
+- **Configuration**, before the first note after the output starts or
+  its settings change: in MPE, on the master channel, RPN 6 (the MPE
+  configuration) with the number of members, then, when `bendRange` is
+  not 48, RPN 0 (the bend range) on each member channel; in plain
+  MIDI, RPN 0 on the channel when `bendRange` is not 2. An RPN is sent
+  as controllers 101 and 100 (its number), 6 (the value), 38 for RPN 0
+  (the cents), then 101 and 100 at 127.
+- **The key** is the pitch at the begin rounded to the nearest whole
+  number (a half away from zero), clamped to 0..127. What is left, and
+  the stream's `bend`, make the note's bend: `(pitch − key + bend) /
+  bendRange`, clamped to −1..1, sent as a 14-bit value, `8192 + round(u
+  × 8191)` above the centre and `8192 + round(u × 8192)` below.
+- **The velocity** is `round(velocity × 127)` clamped to 1..127; the
+  release velocity, pressure and slide are `round(v × 127)` clamped to
+  0..127. A half rounds away from zero.
+- **The channel.** In MPE each note takes the member channel with the
+  fewest notes sounding; among those, the one whose last note ended
+  longest ago, a channel never used first, and among those the lowest.
+  More notes than members share a channel, and each such note is
+  counted. In plain MIDI every note is on `midiChannel`, or on the
+  stream's `channel` when that is 1 to 16.
+- **A begin** sends, in MPE, the bend, the slide and the channel
+  pressure of its channel, then the note-on. In plain MIDI it sends
+  the bend and the slide, the note-on, then the key's pressure when it
+  is not 0 (polyphonic), or the channel pressure (when `polyPressure`
+  is false, before the note-on).
+- **A set** sends what changed of the bend, the slide and the
+  pressure, in that order. A value is sent only when its 7-bit or
+  14-bit form differs from the one last sent on that channel (on that
+  key, for polyphonic pressure).
+- **An end** sends the note-off with the release velocity: at once, or
+  `leastLength` after the begin when that is later.
+- **Rule 8.** Whatever ends an output's notes other than their streams
+  (the output switched off, changed or removed, its port closed, the
+  session loaded, the hub closing) sends the note-off of each note
+  sounding, oldest first, with release velocity 0. *Panic* does the
+  same; *test note* plays key 60 at velocity 0.8 for half a second, on
+  a channel chosen as for any note.
+
+### 8.4 Default mappings
+
+The window starts a route from a contact channel into a hub channel of
+the `note` schema with the assignments below, as a start to edit. A
+pitched schema copies `pitch`; a plain one maps a position onto two
+octaves from C3 (48) on the major scale of C. Units are those of §2.
+
+| `note` field | From `touch` | From `collision` | From `pointer` |
+| --- | --- | --- | --- |
+| `pitch` | Pitched: a copy. Plain: `startPosition.x` −0.5..0.5 to 48..72, on the scale | Pitched: a copy. Plain: `point.x` −1.5..1.5 to 48..72, on the scale | Pitched: a copy. Plain: `startPosition.x` 0..1 to 48..72, on the scale |
+| `velocity` | `approachSpeed` 0..2 to 0.2..1, a power of 0.5, multiplied by `incidence` 0..1 to 0.5..1 | `momentum` 0..1.5 to 0.15..1, a power of 0.5, multiplied by `incidence` 0..1 to 0.5..1 | 0.8 |
+| `pressure` | `depth` 0..0.05 to 0..1 | `force` 0..20 to 0..1 | `pressure` (a copy by name) |
+| `slide` | `position.z` −0.5..0.5 to 0..1 | `slideSpeed` 0..1 to 0..1 | `position.y` 0..1 to 0..1 |
+| `bend` | `position.x` −0.5..0.5 to −12..12, plus `startPosition.x` −0.5..0.5 to 12..−12, not clamped | `twist` −90..90 to −2..2 | `position.x` 0..1 to −12..12, plus `startPosition.x` 0..1 to 12..−12, not clamped |
+| `releaseVelocity` | `partSpeed` 0..2 to 0..1 | `partSpeed` 0..2 to 0..1 | 0.5 |
 
 ## 9. Fixtures
 
@@ -387,3 +513,16 @@ route, whether it is bound and its errors by code.
   "peers": [ { "name": "Left", "channels": [ { "channel": "pad", "access": "r", "schema": { } } ] } ],
   "expect": { "routes": { "pad to lights": { "bound": false, "errors": ["missing-client"] } } } }
 ```
+
+**Note fixtures** (`Fixtures/notes/<name>.json`): a note output, the
+records of a hub channel of the `note` schema that go in, and every MIDI
+message that must come out, in order, with its time.
+
+```json
+{ "output": { "mode": "mpe" },
+  "in": [ { "record": "begin", "stream": 1, "time": 0, "fields": { "pitch": [60.5], "velocity": [0.6] } } ],
+  "out": [ { "time": 0, "bytes": "B0 65 00" } ] }
+```
+
+Times are microseconds; an end held back by `leastLength` comes out at
+its later time. `bytes` are one message in hexadecimal.

@@ -541,12 +541,12 @@ namespace Sonosthesia.Link.Channels.Tests
         }
 
         [Test]
-        public void ThePackageListsTheLinkClientAndTheChannelsCore()
+        public void ThePackageListsTheLinkClientTheChannelsCoreAndTheInteractionPackage()
         {
             string json = File.ReadAllText(Path.Combine(Folder, "package.json"));
             Match body = Regex.Match(json, "\"dependencies\"\\s*:\\s*\\{(?<body>[^}]*)\\}");
             string[] listed = Regex.Matches(body.Groups["body"].Value, "\"(?<name>[^\"]+)\"\\s*:").Cast<Match>().Select(m => m.Groups["name"].Value).ToArray();
-            Assert.That(listed, Is.EquivalentTo(new[] { "com.sonosthesia.link", "com.sonosthesia.channels" }));
+            Assert.That(listed, Is.EquivalentTo(new[] { "com.sonosthesia.link", "com.sonosthesia.channels", "com.sonosthesia.channels.interaction" }));
         }
 
         [Test]
@@ -556,6 +556,15 @@ namespace Sonosthesia.Link.Channels.Tests
             Assert.That(d.references, Is.EquivalentTo(new[] { "Sonosthesia.Link", "Sonosthesia.Link.Unity", "Sonosthesia.Midi", "Sonosthesia.Channels.Runtime" }));
             string[] referenced = typeof(LinkChannelShare).Assembly.GetReferencedAssemblies().Select(a => a.Name).Where(n => n.StartsWith("Sonosthesia", StringComparison.Ordinal)).ToArray();
             Assert.That(referenced, Is.SubsetOf(new[] { "Sonosthesia.Link", "Sonosthesia.Link.Unity", "Sonosthesia.Midi", "Sonosthesia.Channels.Runtime" }));
+        }
+    
+        [Test]
+        public void ThePitchAssemblyRefersToTheChannelsCoreAndTheInteractionPackageOnly()
+        {
+            AssemblyDefinition d = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(Path.Combine(Folder, "Runtime", "Interaction", "Sonosthesia.Link.Channels.Interaction.asmdef")));
+            Assert.That(d.references, Is.EquivalentTo(new[] { "Sonosthesia.Channels.Runtime", "Sonosthesia.Channels.Interaction.Runtime" }));
+            string[] referenced = typeof(LinkPitchOperation).Assembly.GetReferencedAssemblies().Select(a => a.Name).Where(n => n.StartsWith("Sonosthesia", StringComparison.Ordinal)).ToArray();
+            Assert.That(referenced, Is.SubsetOf(new[] { "Sonosthesia.Channels.Runtime", "Sonosthesia.Channels.Interaction.Runtime" }));
         }
     }
 }

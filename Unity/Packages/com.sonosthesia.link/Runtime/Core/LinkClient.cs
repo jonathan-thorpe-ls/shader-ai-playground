@@ -844,7 +844,7 @@ namespace Sonosthesia.Link
                     }
                     c.HasInSequence = true;
                     c.NextIn = h.Sequence + 1;
-                    c.Receive(body);
+                    c.Receive(body, HubClock.Now);
                     return;
                 }
                 case LinkKind.Demand:

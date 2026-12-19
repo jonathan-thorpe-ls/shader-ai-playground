@@ -1,6 +1,6 @@
 [package]
 name = "link-probe"
-description = "A peer of the Link hub for demos and measurements (Docs/Link/Phase3-ChannelsAndRouting.md §5.8): it shares channels from a script and prints what it is sent."
+description = "A peer of the Link hub for demos and measurements (Docs/Link/Done/Phase3-ChannelsAndRouting.md §5.8): it shares channels from a script and prints what it is sent."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

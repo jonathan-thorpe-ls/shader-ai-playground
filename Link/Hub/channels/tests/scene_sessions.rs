@@ -1,7 +1,9 @@
 //! The hub sessions written beside the Unity scenes of Phase 3 (plan M9), read as the hub reads
 //! them: every route of each binds with no error when its clients share what it names, and its
 //! mapping has no error; with one client of `4 Two Clients` gone, its routes say which; and the
-//! mapping of `3 Loopback Mapping` gives what its scene shows, worked out by hand.
+//! mapping of `3 Loopback Mapping` gives what its scene shows, worked out by hand; the routes of
+//! `5 Touch To MPE` and `6 Strikes To Notes` carry the default mappings of Channels.md §8.4 into
+//! a hub channel that a note output plays.
 //!
 //! The files are written by `LinkPhase3Builder` in the Unity project; build them again there
 //! after changing the builder.
@@ -50,7 +52,7 @@ fn shared(s: &SessionJson, without: Option<&str>) -> Vec<SharedChannel> {
     v
 }
 
-const SESSIONS: [&str; 3] = ["2 Shared Channels", "3 Loopback Mapping", "4 Two Clients"];
+const SESSIONS: [&str; 6] = ["2 Shared Channels", "3 Loopback Mapping", "4 Two Clients", "5 Touch To MPE", "6 Strikes To Notes", "7 Channel Latency"];
 
 #[test]
 fn every_scene_session_binds_with_its_clients_there() {
@@ -157,4 +159,44 @@ fn the_loopback_without_its_glows_names_the_missing_channel() {
     assert!(!b.bound());
     assert_eq!(b.codes(), vec!["missing-channel"]);
     assert_eq!(b.errors[0].text, "'Loopback Mapping' shares no channel 'glow'");
+}
+
+/// Two JSON values alike, numbers within a millionth: `defaults.rs` writes its numbers as f32
+/// made f64, the builder as written.
+fn alike(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    use serde_json::Value as J;
+    match (a, b) {
+        (J::Number(x), J::Number(y)) => (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-6,
+        (J::Array(x), J::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| alike(p, q)),
+        (J::Object(x), J::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| alike(v, w))),
+        _ => a == b,
+    }
+}
+
+#[test]
+fn the_note_scenes_carry_the_default_mappings_into_a_played_hub_channel() {
+    for (name, routes, output, mode) in [
+        ("5 Touch To MPE", vec!["keys to notes", "pads to notes"], "touch mpe", "mpe"),
+        ("6 Strikes To Notes", vec!["strikes to notes"], "bars", "plain"),
+        ("7 Channel Latency", vec!["pad back", "strikes to notes"], "latency notes", "plain"),
+    ] {
+        let s = session(name);
+        assert_eq!(s.hub_channels.len(), 1, "{name}");
+        let notes = &s.hub_channels[0];
+        assert_eq!((notes.channel.as_str(), notes.schema().unwrap().name.as_str()), ("notes", "note"), "{name}");
+        assert_eq!(s.note_outputs.len(), 1, "{name}");
+        let o = &s.note_outputs[0];
+        assert_eq!((o.name.as_str(), o.channel.as_str(), o.port.as_str(), o.mode.as_str()), (output, "notes", "Link Notes", mode), "{name}");
+        assert_eq!(s.routes.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), routes, "{name}");
+        // Scene 7's route back to its own pad is not a route to notes.
+        for r in s.routes.iter().filter(|r| r.to.owner == "hub" || !name.starts_with('7')) {
+            assert_eq!((r.to.owner.as_str(), r.to.channel.as_str()), ("hub", "notes"), "{name} / {}", r.name);
+            let from = Schema::from_json(&r.from.schema).unwrap();
+            assert!(from.name.starts_with("pitched"), "{name} / {}: {}", r.name, from.name);
+            let want = defaults::note_mapping(&from).unwrap();
+            let have = serde_json::to_value(&r.mapping.assignments).unwrap();
+            let want = serde_json::to_value(&want.assignments).unwrap();
+            assert!(alike(&have, &want), "{name} / {}: the builder's mapping is not the default\n{have}\n{want}", r.name);
+        }
+    }
 }

@@ -1,6 +1,8 @@
 { "format": "sonosthesia-link-hub-session", "version": 1,
   "name": "Two Clients",
-  "channels": [], "hubChannels": [], "noteOutputs": [],
+  "channels": [],
+  "hubChannels": [],
+  "noteOutputs": [],
   "routes": [
     { "name": "left to right", "on": true,
       "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pointer", "fields": [ { "name": "source", "type": "id", "mode": "fixed" }, { "name": "pointer", "type": "id", "mode": "fixed" }, { "name": "startPosition", "type": "vector2", "mode": "fixed" }, { "name": "startWorld", "type": "vector3", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "world", "type": "vector3", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" } ] } },

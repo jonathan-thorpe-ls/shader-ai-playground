@@ -7,12 +7,13 @@
 //! frame of streams waits for nothing a MIDI message holds, and the reverse.
 
 use crate::hub::{send_out, Out};
+use crate::stats::{SampleRing, Summary};
 use crate::ws;
-use crossbeam_channel::Sender;
+use crossbeam_channel::{Sender, TrySendError};
 use link_channels::session::{ChannelSettingJson, SessionJson};
-use link_channels::{bind, Binding, FieldSet, OutFrame, RouteCounters, RouteError, RouteJson, RouteRun, Schema, SharedChannel, StreamTable};
+use link_channels::{bind, Binding, FieldSet, HubChannelJson, MidiOut, NoteCounters, NoteEncoder, NoteFields, NoteOutputJson, NoteValues, OutFrame, RouteCounters, RouteError, RouteJson, RouteRun, Schema, SharedChannel, SoundingNote, StreamTable};
 use link_protocol::channel::{end_reason, field_mode, field_type, record_kind, ChannelDescription, Demand, StreamsReader, MAX_RATE};
-use link_protocol::{Body, Frame};
+use link_protocol::{ump, Body, Frame, HEADER_SIZE};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -102,6 +103,148 @@ struct RouteState {
     retired: RouteCounters,
 }
 
+/// Where a note output's messages go: the writer of an output port, as UMP words (rule 6: a
+/// send never waits).
+pub(crate) struct NoteSink {
+    pub port: String,
+    pub tx: Sender<[u32; 2]>,
+}
+
+struct OutputState {
+    json: NoteOutputJson,
+    enc: NoteEncoder,
+    /// The hub channel it plays, and where that channel's schema holds what it reads.
+    feed: Option<(u16, NoteFields)>,
+    sink: Option<NoteSink>,
+    errors: Vec<RouteError>,
+    /// Why its port is not open, until it is.
+    port_problem: Option<String>,
+    midi: Vec<MidiOut>,
+    /// From each note-on's time (the contact's, as its writer stamped it) to the moment the
+    /// hub gives its bytes to the port's writer, in microseconds.
+    delay: SampleRing,
+}
+
+impl OutputState {
+    fn new(json: NoteOutputJson) -> OutputState {
+        let enc = NoteEncoder::new(&json, 128);
+        OutputState { json, enc, feed: None, sink: None, errors: Vec::new(), port_problem: None, midi: Vec::with_capacity(256), delay: SampleRing::new(512) }
+    }
+
+    /// Takes the delay of each note-on about to be sent: what a contact's note waited for.
+    fn measure(&mut self, now: i64) {
+        if self.sink.is_none() {
+            return;
+        }
+        for m in &self.midi {
+            if m.len == 3 && m.bytes[0] & 0xF0 == 0x90 && m.bytes[2] > 0 {
+                self.delay.add(now - m.time);
+            }
+        }
+    }
+
+    /// Gives what the encoder wrote to the port's writer.
+    fn send(&mut self) {
+        for m in self.midi.drain(..) {
+            let Some(s) = &self.sink else { continue };
+            let b = m.bytes;
+            let w = ump::channel_voice(b[0], b[1], if m.len > 2 { b[2] } else { 0 });
+            match s.tx.try_send([w, 0]) {
+                Ok(()) => {}
+                Err(TrySendError::Full(_)) => self.enc.counters.dropped += 1,
+                Err(TrySendError::Disconnected(_)) => {
+                    self.enc.counters.dropped += 1;
+                    self.port_problem = Some(format!("the port '{}' closed", s.port));
+                    self.sink = None;
+                }
+            }
+        }
+    }
+}
+
+/// Whether a route is on and reads and writes hub channels: the routes that can make a cycle.
+fn is_hub_to_hub(r: &RouteJson) -> bool {
+    r.on && r.from.owner == "hub" && r.to.owner == "hub"
+}
+
+/// The cycle a route from `from` to `to` would close with `edges` (routes between hub
+/// channels), as `a → b → a`; None when it closes none.
+fn cycle_through(edges: &[(&str, &str)], from: &str, to: &str) -> Option<String> {
+    // A path from `to` back to `from` closes the cycle; a route from a channel to itself is one.
+    let mut path: Vec<&str> = vec![to];
+    let mut seen: Vec<&str> = vec![to];
+    fn walk<'a>(edges: &[(&'a str, &'a str)], at: &'a str, goal: &str, path: &mut Vec<&'a str>, seen: &mut Vec<&'a str>) -> bool {
+        if at == goal {
+            return true;
+        }
+        for &(a, b) in edges {
+            if a == at && !seen.contains(&b) {
+                seen.push(b);
+                path.push(b);
+                if walk(edges, b, goal, path, seen) {
+                    return true;
+                }
+                path.pop();
+            }
+        }
+        false
+    }
+    if !walk(edges, to, from, &mut path, &mut seen) {
+        return None;
+    }
+    let mut text = String::from(from);
+    for c in path {
+        text.push_str(" → ");
+        text.push_str(c);
+    }
+    Some(text)
+}
+
+/// For each route in order, the cycle it closes with the routes between hub channels before
+/// it, if any: a session file may hold one that a command would have refused.
+fn cycles(routes: &[RouteState]) -> Vec<Option<String>> {
+    let mut edges: Vec<(&str, &str)> = Vec::new();
+    routes
+        .iter()
+        .map(|r| {
+            if !is_hub_to_hub(&r.json) {
+                return None;
+            }
+            let found = cycle_through(&edges, &r.json.from.channel, &r.json.to.channel);
+            if found.is_none() {
+                edges.push((r.json.from.channel.as_str(), r.json.to.channel.as_str()));
+            }
+            found.map(|p| format!("the route closes a cycle of hub channels: {p}"))
+        })
+        .collect()
+}
+
+/// What the window shows of a note output.
+#[derive(Clone, Debug, Serialize)]
+pub struct NoteOutputSummary {
+    pub output: NoteOutputJson,
+    pub bound: bool,
+    #[serde(rename = "portOpen")]
+    pub port_open: bool,
+    pub errors: Vec<RouteError>,
+    pub notes: Vec<SoundingNote>,
+    pub counters: NoteCounters,
+    /// From a note-on's time to its bytes given to the port's writer: the last 512.
+    pub delay: Summary,
+    /// The routes that write the hub channel it plays.
+    pub routes: Vec<String>,
+}
+
+/// What the window shows of a hub channel of the session.
+#[derive(Clone, Debug, Serialize)]
+pub struct HubChannelSummary {
+    #[serde(rename = "hubChannel")]
+    pub hub_channel: HubChannelJson,
+    /// Its feed while it exists.
+    pub feed: Option<u16>,
+    pub problem: Option<String>,
+}
+
 /// What the window and `hub/state` show of a channel feed.
 #[derive(Clone, Debug, Serialize)]
 pub struct ChannelSummary {
@@ -175,6 +318,10 @@ pub struct ChannelsSummary {
     pub routes: Vec<RouteSummary>,
     pub watched: Option<WatchSummary>,
     pub session: Option<SessionSummary>,
+    #[serde(rename = "hubChannels")]
+    pub hub_channels: Vec<HubChannelSummary>,
+    #[serde(rename = "noteOutputs")]
+    pub note_outputs: Vec<NoteOutputSummary>,
 }
 
 pub(crate) struct ChannelHub {
@@ -190,6 +337,33 @@ pub(crate) struct ChannelHub {
     next_stream: u32,
     /// Reused for each record's fields.
     changed: FieldSet,
+    outputs: Vec<OutputState>,
+    /// The feeds made for the session's hub channels, by channel name (the hub makes them).
+    pub hub_feeds: BTreeMap<String, u16>,
+    /// Frames that routes wrote into hub channels, read before the call that wrote them
+    /// returns; and their buffers, kept for reuse (rule 10).
+    pending: Vec<(u16, Vec<u8>)>,
+    spare: Vec<Vec<u8>>,
+    /// Frames into hub channels dropped because they went round more than the depth allows.
+    pub too_deep: u64,
+}
+
+/// Hands a route's frame to its destination: the owner's queue, or, for a hub channel, the
+/// frames read before the call returns.
+fn deliver(feeds: &mut BTreeMap<u16, ChannelFeed>, pending: &mut Vec<(u16, Vec<u8>)>, spare: &mut Vec<Vec<u8>>, to: u16, out: &mut OutFrame, now: i64) {
+    match feeds.get_mut(&to) {
+        Some(d) if d.on && d.owner == 0 => {
+            if let Some(b) = out.bytes() {
+                let mut v = spare.pop().unwrap_or_default();
+                v.clear();
+                v.extend_from_slice(&b[HEADER_SIZE..]);
+                pending.push((to, v));
+            }
+            out.clear();
+        }
+        Some(d) if d.on => d.send(out, now),
+        _ => out.clear(),
+    }
 }
 
 fn access_text(d: &ChannelDescription) -> &'static str {
@@ -203,7 +377,21 @@ fn access_text(d: &ChannelDescription) -> &'static str {
 
 impl ChannelHub {
     pub fn new() -> ChannelHub {
-        ChannelHub { feeds: BTreeMap::new(), routes: Vec::new(), session: SessionJson::default(), session_file: None, dirty: false, watched: None, next_stream: 1, changed: FieldSet::default() }
+        ChannelHub {
+            feeds: BTreeMap::new(),
+            routes: Vec::new(),
+            session: SessionJson::default(),
+            session_file: None,
+            dirty: false,
+            watched: None,
+            next_stream: 1,
+            changed: FieldSet::default(),
+            outputs: Vec::new(),
+            hub_feeds: BTreeMap::new(),
+            pending: Vec::new(),
+            spare: Vec::new(),
+            too_deep: 0,
+        }
     }
 
     // ------------------------------------------------------------------ feeds
@@ -273,14 +461,11 @@ impl ChannelHub {
             f.table.clear();
             f.next_in = None;
         }
-        let ChannelHub { feeds, routes, .. } = self;
+        let ChannelHub { feeds, routes, pending, spare, .. } = self;
         for r in routes.iter_mut() {
             for run in r.runs.iter_mut().filter(|x| x.from == id) {
                 run.run.end_all(now, end_reason::SOURCE_LOST, &mut run.out);
-                match feeds.get_mut(&run.to) {
-                    Some(d) => d.send(&mut run.out, now),
-                    None => run.out.clear(),
-                }
+                deliver(feeds, pending, spare, run.to, &mut run.out, now);
             }
         }
     }
@@ -303,9 +488,14 @@ impl ChannelHub {
                     run.out.clear();
                 }
             }
+            // And the notes it played (rule 8).
+            for o in self.outputs.iter_mut().filter(|o| o.feed.map(|(x, _)| x) == Some(id)) {
+                o.enc.end_all(now, &mut o.midi);
+            }
         }
         self.keep_setting(&owner, &channel, Some(on), None);
         self.update_demands();
+        self.drain(now);
     }
 
     /// Sets the most frames of sets a second asked of a channel's owner.
@@ -382,8 +572,56 @@ impl ChannelHub {
 
     /// A streams frame from a peer, or from the hub itself for a channel of its own (peer 0).
     /// Its records go into the feed's table and through every route that reads it; each
-    /// route's frame is queued for its destination's owner before this returns.
+    /// route's frame is queued for its destination's owner before this returns, and what
+    /// routes wrote into hub channels is read too, with the note outputs that play them.
     pub fn on_streams(&mut self, peer: u32, id: u16, sequence: u32, body: &[u8], now: i64) {
+        self.ingest(peer, id, sequence, body, now);
+        self.drain(now);
+    }
+
+    /// Reads the frames routes wrote into hub channels, and those that reading them writes,
+    /// to a depth of eight: deeper is a cycle the routes should not have made, and is counted.
+    fn drain(&mut self, now: i64) {
+        let mut depth = 0;
+        while !self.pending.is_empty() {
+            let mut work = std::mem::take(&mut self.pending);
+            if depth >= 8 {
+                self.too_deep += work.len() as u64;
+            } else {
+                for (id, body) in work.iter() {
+                    let seq = match self.feeds.get_mut(id) {
+                        Some(f) => {
+                            let s = f.out_seq;
+                            f.out_seq = f.out_seq.wrapping_add(1);
+                            s
+                        }
+                        None => continue,
+                    };
+                    self.ingest(0, *id, seq, body, now);
+                }
+            }
+            for (_, b) in work.drain(..) {
+                self.spare.push(b);
+            }
+            if self.pending.is_empty() {
+                // Keep the allocation of the list for the next time.
+                self.pending = work;
+            }
+            depth += 1;
+        }
+        self.send_notes(now);
+    }
+
+    fn send_notes(&mut self, now: i64) {
+        for o in self.outputs.iter_mut() {
+            if !o.midi.is_empty() {
+                o.measure(now);
+                o.send();
+            }
+        }
+    }
+
+    fn ingest(&mut self, peer: u32, id: u16, sequence: u32, body: &[u8], now: i64) {
         let gap = {
             let Some(f) = self.feeds.get_mut(&id) else { return };
             if f.owner != peer || !f.readable() {
@@ -399,13 +637,14 @@ impl ChannelHub {
             self.lose_streams(id, now);
             self.feeds.get_mut(&id).unwrap().next_in = Some(sequence.wrapping_add(1));
         }
-        let ChannelHub { feeds, routes, next_stream, changed, .. } = self;
+        let ChannelHub { feeds, routes, next_stream, changed, outputs, pending, spare, .. } = self;
         let Some(f) = feeds.get_mut(&id) else { return };
         if !f.on || (peer != 0 && !f.demand.wanted) {
             f.counters.not_wanted += 1;
             return;
         }
         let Ok((base, reader)) = StreamsReader::new(body) else { return };
+        let plays = f.owner == 0 && outputs.iter().any(|o| o.feed.map(|(x, _)| x) == Some(id) && o.json.on && o.sink.is_some());
         for rec in reader {
             let time = base + rec.offset as i64;
             let slot = match rec.kind {
@@ -416,6 +655,11 @@ impl ChannelHub {
                         for r in routes.iter_mut() {
                             for run in r.runs.iter_mut().filter(|x| x.from == id) {
                                 run.run.on_end(rec.stream, time, row, end_reason::RESET, &mut run.out);
+                            }
+                        }
+                        if plays {
+                            for o in outputs.iter_mut().filter(|o| o.feed.map(|(x, _)| x) == Some(id) && o.json.on) {
+                                o.enc.end(rec.stream, Some(0.0), time, &mut o.midi);
                             }
                         }
                         f.table.end(rec.stream);
@@ -454,6 +698,29 @@ impl ChannelHub {
                     }
                 }
             }
+            if plays {
+                for o in outputs.iter_mut() {
+                    let Some((feed, nf)) = o.feed else { continue };
+                    // An output with no port plays nothing: what it would play is not begun.
+                    if feed != id || !o.json.on || o.sink.is_none() {
+                        continue;
+                    }
+                    match rec.kind {
+                        record_kind::BEGIN => {
+                            let v = NoteValues::read(&nf, row, nf.velocity.map(|(i, _)| changed.contains(i)).unwrap_or(false));
+                            o.enc.begin(rec.stream, &v, time, &mut o.midi);
+                        }
+                        record_kind::SET => {
+                            let v = NoteValues::read(&nf, row, false);
+                            o.enc.change(rec.stream, &v, time, &mut o.midi);
+                        }
+                        _ => {
+                            let release = nf.release.filter(|(i, _)| changed.contains(*i)).map(|(_, off)| row[off]);
+                            o.enc.end(rec.stream, release, time, &mut o.midi);
+                        }
+                    }
+                }
+            }
             match rec.kind {
                 record_kind::SET => f.counters.sets += 1,
                 record_kind::END => {
@@ -465,10 +732,7 @@ impl ChannelHub {
         }
         for r in routes.iter_mut() {
             for run in r.runs.iter_mut().filter(|x| x.from == id && !x.out.is_empty()) {
-                match feeds.get_mut(&run.to) {
-                    Some(d) if d.on => d.send(&mut run.out, now),
-                    _ => run.out.clear(),
-                }
+                deliver(feeds, pending, spare, run.to, &mut run.out, now);
             }
         }
     }
@@ -476,24 +740,189 @@ impl ChannelHub {
     /// Sends the sets that routes held back for their rate, when their interval has passed.
     /// True when some still wait.
     pub fn flush_due(&mut self, now: i64) -> bool {
-        let ChannelHub { feeds, routes, .. } = self;
         let mut waiting = false;
-        for r in routes.iter_mut() {
-            for run in r.runs.iter_mut() {
-                if !run.run.has_held() {
-                    continue;
-                }
-                run.run.flush_due(now, &mut run.out);
-                if !run.out.is_empty() {
-                    match feeds.get_mut(&run.to) {
-                        Some(d) if d.on => d.send(&mut run.out, now),
-                        _ => run.out.clear(),
+        {
+            let ChannelHub { feeds, routes, pending, spare, outputs, .. } = self;
+            for r in routes.iter_mut() {
+                for run in r.runs.iter_mut() {
+                    if !run.run.has_held() {
+                        continue;
                     }
+                    run.run.flush_due(now, &mut run.out);
+                    if !run.out.is_empty() {
+                        deliver(feeds, pending, spare, run.to, &mut run.out, now);
+                    }
+                    waiting |= run.run.has_held();
                 }
-                waiting |= run.run.has_held();
+            }
+            // Note-offs held back by a least length.
+            for o in outputs.iter_mut() {
+                if o.enc.has_held() {
+                    o.enc.flush_due(now, &mut o.midi);
+                    waiting |= o.enc.has_held();
+                }
             }
         }
+        self.drain(now);
         waiting
+    }
+
+    // ------------------------------------------------------------------ note outputs
+
+    /// Binds each note output to its hub channel, and tells what it lacks (Channels.md §8.2).
+    fn bind_outputs(&mut self, now: i64) {
+        let ChannelHub { feeds, outputs, hub_feeds, session, .. } = self;
+        for o in outputs.iter_mut() {
+            o.errors.clear();
+            let declared = session.hub_channels.iter().find(|h| h.channel == o.json.channel);
+            let found = match (declared, hub_feeds.get(&o.json.channel).and_then(|id| feeds.get(id))) {
+                (None, _) => Err(RouteError { code: "missing-hub-channel", text: format!("the session has no hub channel '{}'", o.json.channel) }),
+                (Some(h), None) => Err(RouteError {
+                    code: "missing-hub-channel",
+                    text: match h.schema() {
+                        Err(e) => format!("hub channel '{}': {e}", o.json.channel),
+                        Ok(_) => format!("hub channel '{}' is not made yet", o.json.channel),
+                    },
+                }),
+                (Some(_), Some(f)) => NoteFields::of(&f.schema).map(|nf| (f.id, nf)).map_err(|e| RouteError { code: "incompatible", text: e }),
+            };
+            let bound = match found {
+                Ok(b) => Some(b),
+                Err(e) => {
+                    o.errors.push(e);
+                    None
+                }
+            };
+            if o.feed.map(|(id, _)| id) != bound.map(|(id, _)| id) {
+                o.enc.end_all(now, &mut o.midi);
+            }
+            o.feed = bound;
+            if o.json.port.trim().is_empty() {
+                o.errors.push(RouteError { code: "missing-port", text: "no port is chosen".into() });
+            } else if o.sink.is_none() {
+                let why = o.port_problem.clone().unwrap_or_else(|| "not open yet".into());
+                o.errors.push(RouteError { code: "missing-port", text: format!("'{}': {why}", o.json.port) });
+            }
+            o.send();
+        }
+    }
+
+    /// Makes a note output, or changes the one of its name: a change ends what it sounds.
+    pub fn set_note_output(&mut self, json: NoteOutputJson, now: i64) -> Result<(), String> {
+        if json.name.trim().is_empty() {
+            return Err("a note output needs a name".into());
+        }
+        match self.outputs.iter().position(|o| o.json.name == json.name) {
+            Some(i) => {
+                let o = &mut self.outputs[i];
+                if o.json != json {
+                    o.enc.configure(&json, now, &mut o.midi);
+                    o.send();
+                    if o.json.port != json.port {
+                        o.sink = None;
+                        o.port_problem = None;
+                    }
+                    o.json = json;
+                }
+            }
+            None => self.outputs.push(OutputState::new(json)),
+        }
+        self.dirty = true;
+        self.bind_outputs(now);
+        Ok(())
+    }
+
+    pub fn remove_note_output(&mut self, name: &str, now: i64) -> bool {
+        let Some(i) = self.outputs.iter().position(|o| o.json.name == name) else { return false };
+        let mut o = self.outputs.remove(i);
+        o.enc.end_all(now, &mut o.midi);
+        o.send();
+        self.dirty = true;
+        true
+    }
+
+    /// Ends every note of an output (rule 8), or of all of them.
+    pub fn note_panic(&mut self, name: Option<&str>, now: i64) {
+        for o in self.outputs.iter_mut().filter(|o| name.map(|n| n == o.json.name).unwrap_or(true)) {
+            o.enc.end_all(now, &mut o.midi);
+            o.send();
+        }
+    }
+
+    /// Plays key 60 at velocity 0.8 for half a second.
+    pub fn note_test(&mut self, name: &str, now: i64) -> Result<(), String> {
+        let o = self.outputs.iter_mut().find(|o| o.json.name == name).ok_or_else(|| format!("no note output named '{name}'"))?;
+        if o.sink.is_none() {
+            return Err(format!("the port of '{name}' is not open"));
+        }
+        const TEST: u32 = u32::MAX;
+        o.enc.begin(TEST, &NoteValues { pitch: 60.0, velocity: Some(0.8), ..Default::default() }, now, &mut o.midi);
+        o.enc.end_after(TEST, now + 500_000, 0.5);
+        o.send();
+        Ok(())
+    }
+
+    /// Makes a hub channel of the session, or changes the one of its name. The hub makes its
+    /// feed (`sync_notes`).
+    pub fn set_hub_channel(&mut self, json: HubChannelJson) -> Result<(), String> {
+        if json.channel.trim().is_empty() {
+            return Err("a hub channel needs a name".into());
+        }
+        json.schema()?;
+        match self.session.hub_channels.iter_mut().find(|h| h.channel == json.channel) {
+            Some(h) => *h = json,
+            None => self.session.hub_channels.push(json),
+        }
+        self.dirty = true;
+        Ok(())
+    }
+
+    pub fn remove_hub_channel(&mut self, channel: &str) -> bool {
+        let n = self.session.hub_channels.len();
+        self.session.hub_channels.retain(|h| h.channel != channel);
+        self.dirty = true;
+        n != self.session.hub_channels.len()
+    }
+
+    /// The hub channels the session holds, with their schemas or why they have none.
+    pub fn wanted_hub_channels(&self) -> Vec<(String, Result<Schema, String>, u16)> {
+        self.session.hub_channels.iter().map(|h| (h.channel.clone(), h.schema(), h.streams)).collect()
+    }
+
+    /// The ports outputs want and do not have: (output, port).
+    pub fn wanted_ports(&self) -> Vec<(String, String)> {
+        self.outputs
+            .iter()
+            .filter(|o| o.json.on && !o.json.port.trim().is_empty() && o.sink.as_ref().map(|s| s.port != o.json.port).unwrap_or(true))
+            .map(|o| (o.json.name.clone(), o.json.port.clone()))
+            .collect()
+    }
+
+    /// The ports outputs hold open.
+    pub fn used_ports(&self) -> Vec<String> {
+        self.outputs.iter().filter_map(|o| o.sink.as_ref().map(|s| s.port.clone())).collect()
+    }
+
+    /// Binds the outputs again: their errors follow their ports.
+    pub fn refresh_outputs(&mut self, now: i64) {
+        self.bind_outputs(now);
+    }
+
+    /// Gives an output the writer of its port, or why it has none.
+    pub fn attach_port(&mut self, output: &str, port: &str, result: Result<Sender<[u32; 2]>, String>, now: i64) {
+        if let Some(o) = self.outputs.iter_mut().find(|o| o.json.name == output && o.json.port == port) {
+            match result {
+                Ok(tx) => {
+                    o.sink = Some(NoteSink { port: port.into(), tx });
+                    o.port_problem = None;
+                }
+                Err(e) => {
+                    o.sink = None;
+                    o.port_problem = Some(e);
+                }
+            }
+        }
+        self.bind_outputs(now);
     }
 
     // ------------------------------------------------------------------ routes
@@ -509,9 +938,15 @@ impl ChannelHub {
     /// streams, new pairs begin.
     fn rebind(&mut self, now: i64) {
         let shared = self.shared();
-        let ChannelHub { feeds, routes, dirty, .. } = self;
-        for r in routes.iter_mut() {
-            let b = bind(&r.json, &shared);
+        let cycles = cycles(&self.routes);
+        let ChannelHub { feeds, routes, dirty, pending, spare, .. } = self;
+        for (r, cycle) in routes.iter_mut().zip(cycles) {
+            let mut b = bind(&r.json, &shared);
+            if let Some(text) = cycle {
+                // It closes a cycle of hub channels with the routes before it: unbound.
+                b.pairs.clear();
+                b.errors.push(RouteError { code: "cycle", text });
+            }
             let mut kept = Vec::with_capacity(b.pairs.len());
             for mut run in r.runs.drain(..) {
                 let same_schemas = feeds.get(&run.from).map(|f| f.schema == run.run.from).unwrap_or(false) && feeds.get(&run.to).map(|f| f.schema == run.run.to).unwrap_or(false);
@@ -520,10 +955,7 @@ impl ChannelHub {
                 } else {
                     let reason = if feeds.contains_key(&run.from) { end_reason::RESET } else { end_reason::SOURCE_LOST };
                     run.run.end_all(now, reason, &mut run.out);
-                    match feeds.get_mut(&run.to) {
-                        Some(d) if d.on => d.send(&mut run.out, now),
-                        _ => run.out.clear(),
-                    }
+                    deliver(feeds, pending, spare, run.to, &mut run.out, now);
                     r.retired.add(&run.run.counters);
                 }
             }
@@ -554,16 +986,15 @@ impl ChannelHub {
             r.binding = b;
         }
         self.update_demands();
+        self.bind_outputs(now);
+        self.drain(now);
     }
 
     fn end_route(&mut self, i: usize, reason: u8, now: i64) {
-        let ChannelHub { feeds, routes, .. } = self;
+        let ChannelHub { feeds, routes, pending, spare, .. } = self;
         for run in routes[i].runs.iter_mut() {
             run.run.end_all(now, reason, &mut run.out);
-            match feeds.get_mut(&run.to) {
-                Some(d) if d.on => d.send(&mut run.out, now),
-                _ => run.out.clear(),
-            }
+            deliver(feeds, pending, spare, run.to, &mut run.out, now);
         }
         let RouteState { runs, retired, .. } = &mut routes[i];
         for run in runs.drain(..) {
@@ -572,10 +1003,17 @@ impl ChannelHub {
     }
 
     /// Makes a route, or changes the one of its name. A change of its ends ends its streams
-    /// with reset; a change of its mapping applies to the next sets (plan §5.4).
+    /// with reset; a change of its mapping applies to the next sets (plan §5.4). A route
+    /// between hub channels that would close a cycle of them is refused (Channels.md §6).
     pub fn set_route(&mut self, json: RouteJson, now: i64) -> Result<(), String> {
         if json.name.trim().is_empty() {
             return Err("a route needs a name".into());
+        }
+        if is_hub_to_hub(&json) {
+            let others: Vec<(&str, &str)> = self.routes.iter().filter(|r| r.json.name != json.name && is_hub_to_hub(&r.json)).map(|r| (r.json.from.channel.as_str(), r.json.to.channel.as_str())).collect();
+            if let Some(path) = cycle_through(&others, &json.from.channel, &json.to.channel) {
+                return Err(format!("cycle: the route would close a cycle of hub channels: {path}"));
+            }
         }
         match self.routes.iter().position(|r| r.json.name == json.name) {
             Some(i) => {
@@ -603,6 +1041,7 @@ impl ChannelHub {
         self.routes.remove(i);
         self.dirty = true;
         self.update_demands();
+        self.drain(now);
         true
     }
 
@@ -622,6 +1061,7 @@ impl ChannelHub {
     pub fn session(&self) -> SessionJson {
         let mut s = self.session.clone();
         s.routes = self.routes.iter().map(|r| r.json.clone()).collect();
+        s.note_outputs = self.outputs.iter().map(|o| o.json.clone()).collect();
         s
     }
 
@@ -642,6 +1082,21 @@ impl ChannelHub {
                 fresh
             })
             .map(|json| RouteState { json, binding: Binding::default(), runs: Vec::new(), retired: RouteCounters::default() })
+            .collect();
+        // What the outputs of the old session sounded ends (rule 8).
+        for o in self.outputs.iter_mut() {
+            o.enc.end_all(now, &mut o.midi);
+            o.send();
+        }
+        let mut seen: Vec<String> = Vec::new();
+        self.outputs = std::mem::take(&mut s.note_outputs)
+            .into_iter()
+            .filter(|o| {
+                let fresh = !seen.contains(&o.name);
+                seen.push(o.name.clone());
+                fresh
+            })
+            .map(OutputState::new)
             .collect();
         if s.name.is_empty() {
             s.name = "Untitled".into();
@@ -719,12 +1174,37 @@ impl ChannelHub {
             streams.sort_by_key(|s| s.stream);
             WatchSummary { feed: f.id, streams }
         });
-        let errors = self.routes.iter().map(|r| r.binding.errors.len()).sum();
+        let errors = self.routes.iter().map(|r| r.binding.errors.len()).sum::<usize>() + self.outputs.iter().map(|o| o.errors.len()).sum::<usize>();
+        let hub_channels = self
+            .session
+            .hub_channels
+            .iter()
+            .map(|h| HubChannelSummary { hub_channel: h.clone(), feed: self.hub_feeds.get(&h.channel).copied().filter(|id| self.feeds.contains_key(id)), problem: h.schema().err() })
+            .collect();
+        let note_outputs = self
+            .outputs
+            .iter()
+            .map(|o| {
+                let feed = o.feed.map(|(id, _)| id);
+                NoteOutputSummary {
+                    output: o.json.clone(),
+                    bound: feed.is_some(),
+                    port_open: o.sink.is_some(),
+                    errors: o.errors.clone(),
+                    notes: o.enc.notes(),
+                    counters: o.enc.counters,
+                    delay: o.delay.summary(),
+                    routes: self.routes.iter().filter(|r| r.runs.iter().any(|x| Some(x.to) == feed)).map(|r| r.json.name.clone()).collect(),
+                }
+            })
+            .collect();
         ChannelsSummary {
             channels,
             routes,
             watched,
             session: Some(SessionSummary { name: self.session.name.clone(), file: self.session_file.as_ref().map(|p| p.display().to_string()), errors }),
+            hub_channels,
+            note_outputs,
         }
     }
 }

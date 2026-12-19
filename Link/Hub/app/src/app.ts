@@ -7,15 +7,16 @@ import type { Backend } from "./backend";
 import { ChannelsTab } from "./channels";
 import { readerOf } from "./curve";
 import { html } from "./html";
+import { NotesTab } from "./notes";
 import { Peers } from "./peers";
 import { RoutesTab } from "./routes";
 import { SessionBar } from "./session";
 import type { Assignment, HubSettings, HubSummary } from "./types";
 import { action, commands, feeds, header, monitor, ports } from "./view";
 
-export const TABS = ["hub", "channels", "routes"] as const;
+export const TABS = ["hub", "channels", "routes", "notes"] as const;
 export type Tab = (typeof TABS)[number];
-const TAB_NAMES: Record<Tab, string> = { hub: "Hub", channels: "Channels", routes: "Routes" };
+const TAB_NAMES: Record<Tab, string> = { hub: "Hub", channels: "Channels", routes: "Routes", notes: "Notes" };
 
 /** HTML made by `view.ts`, whose controls carry `data-action`, set as such. */
 function Raw(props: { html: string; class?: string }) {
@@ -141,6 +142,7 @@ export function App(props: { backend: Backend | null; initialTab?: Tab; view?: s
       ${tab === "hub" ? html`<${HubTab} s=${s} backend=${props.backend} onProblem=${setProblem} />` : ""}
       ${tab === "channels" ? html`<${ChannelsTab} s=${s} backend=${props.backend} onProblem=${setProblem} />` : ""}
       ${tab === "routes" ? html`<${RoutesTab} s=${s} backend=${props.backend} onProblem=${setProblem} initialSelected=${props.route ?? null} />` : ""}
+      ${tab === "notes" ? html`<${NotesTab} s=${s} backend=${props.backend} onProblem=${setProblem} />` : ""}
     </main>
   </div>`;
 }

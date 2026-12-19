@@ -14,15 +14,15 @@ and are tested, and the delays are measured (§7.1).
 investigations of sources in Live (§18), the comparison and the
 owner's choice (§19), the device and the hub's Live bridge (§20), the
 Remote Script beside it (§21), a clip's notes (§22) and the delays
-through Live (§23). What comes after is not built: a chapter or
-paragraph that describes something not built says so with
-**Not built**. The design of the next phase (control channels as a
-fourth kind of feed, sent as the hub demands; routes, mappings and
-hub sessions in the hub; a note output; a peer's description; a state
-feed of the hub's own) is in the plan of
-[Phase 3](Phase3-ChannelsAndRouting.md) §5. **Phase 3 is in progress**
-since 2026-12-19: what it has built is in §24, and the rest of its
-design stays in the plan until it is built. **Phase
+through Live (§23). **Phase 3 built** (2026-12-19; its plan and log
+are [Done/Phase3-ChannelsAndRouting.md](Done/Phase3-ChannelsAndRouting.md)):
+control channels as a fourth kind of feed, sent as the hub demands;
+a peer's kind and description; routes, mappings and hub sessions in
+the hub; hub channels and note outputs that play contacts as notes;
+the hub's own state feed, shown in a scene; the window in tabs; and
+what all of it costs (§24). What comes after is not built: a chapter
+or paragraph that describes something not built says so with
+**Not built**. No phase is in progress. **Phase
 numbers:** the owner gave that phase the number 3 on 2026-12-19.
 Sound analysis, a session in space and wider protocols, proposed as
 phases 3 to 5 until then, are 4 to 6 on this page; the documents in
@@ -2511,9 +2511,11 @@ unchanged.
 
 ## 24. Control channels through the hub (Phase 3)
 
-Built so far by [Phase 3](Phase3-ChannelsAndRouting.md) (M2 to M9,
-2026-12-19; the phase stops at its checkpoint 1 after M9). The window's *Notes* tab, hub channels and note outputs
-are **Not built**; their design is the plan's §5.
+Built by [Phase 3](Done/Phase3-ChannelsAndRouting.md) (M2 to M14,
+2026-12-19). The channels and routes in the hub (§24.1 to §24.4), the
+client and the bridge (§24.5), the hub seen from a scene (§24.6), the
+window (§24.7), routes in scenes (§24.8), notes from contacts (§24.9)
+and the measurements (§24.10).
 
 ```mermaid
 flowchart LR
@@ -2908,8 +2910,8 @@ Above the tabs, on every one, a bar holds the hub session: its name
 (sent when the field is left), its file or "not saved yet", *New*,
 *Open…* and *Save as…* (a path typed in a field that opens below the
 bar), *Save*, and the count of the session's errors, which opens their
-list with the route each belongs to. The tabs built are *Hub*,
-*Channels* and *Routes*; *Notes* comes at M12.
+list with the route each belongs to. The tabs are *Hub*, *Channels*,
+*Routes* and *Notes*.
 
 - **Hub** is the page the window showed before, made from the same
   functions of a summary (`view.ts`), with the peers' table now a
@@ -2944,6 +2946,25 @@ list with the route each belongs to. The tabs built are *Hub*,
   assigned by its name. Every change is one `set_route` of the whole
   route. A route's own delay is not shown: the core does not measure
   it per route (Backlog §5).
+- **Notes** (M11, `notes.ts`) lists the session's hub channels (made,
+  or why not, and their streams in flight) with a form to make one of
+  a schema the hub knows by name. Each note output is a card: what it
+  plays and on which port, its state (playing, off, or the codes of
+  its errors), *On*/*Off*, *Panic*, *Test note* (only when its port is
+  open) and *Remove* (asked twice). A keyboard strip shows the notes
+  sounding: the key lit, its member channel written on it, the
+  pressure filling it from below, and a red mark where the bend takes
+  the note, a semitone being the distance between two keys' centres.
+  Below are its counts and the routes that feed it. Its settings
+  (channel, port, mode; zone and members for MPE, or the MIDI channel
+  and polyphonic pressure; bend range, slide controller, velocities,
+  least length) are a draft sent whole by *Apply*. The switch acts on
+  the output as the hub has it and leaves the draft alone. The port is
+  typed, with the machine's ports proposed (`note_ports`); a name that
+  is not among them makes a port where the system can. A last form
+  starts a route from a peer's contact channel into a hub channel of
+  the note schema with the default mapping (`make_note_route`), to be
+  edited in *Routes*.
 
 ```mermaid
 classDiagram
@@ -3108,3 +3129,213 @@ the same frame (16 to 18 ms in the Play Mode captures).
 now says `'Loopback Mapping' shares no channel 'glow'`, checked by a
 test on the scene's session.
 
+
+### 24.9 Notes from contacts (M10)
+
+```mermaid
+flowchart LR
+    subgraph S["A scene"]
+        C[("strikes<br/>collision")] --> PO["Link Pitch Operation"]
+        LP["Link Pitch<br/>on each target"] -.-> PO
+        PO --> PC[("pitched<br/>pitchedCollision, readable")]
+    end
+    subgraph H["The hub"]
+        R["route: the default mapping<br/>of Channels.md §8.4"] --> N[("hub channel 'notes'<br/>schema note")]
+        N --> O["note output<br/>NoteEncoder"]
+        O --> W["the port's writer thread"]
+    end
+    PC -- "streams" --> R
+    W --> P["a MIDI port:<br/>one of the machine, or made by name"]
+```
+
+**Who writes the pitch (O2).** The owner did not answer O2, so, as
+the plan said, Link's bridge writes it, and Control Channels is not
+changed. `LinkPitchOperation` (assembly
+`Sonosthesia.Link.Channels.Interaction` of
+`com.sonosthesia.link.channels`, which refers to the channels core
+and the interaction package only) is a `FollowOperation` of the
+channels core. It follows a `pointer`, `collision` or `touch` channel
+and writes a channel of its pitched schema: every field is copied, and
+`pitch` is set at the begin. The pitch comes from the `LinkPitch` on
+the endpoint that the stream's `source` names, or on an object above
+it, or else from the operation's default; each default is counted.
+`LinkPitchedSchemas` registers `pitchedPointer`, `pitchedCollision`
+and `pitchedTouch` as the glow schema of §24.8 is registered. This
+answers S1's second question: an operation outside Control Channels
+can follow a contact channel and write a pitched one through the
+public interface alone. Virtual Instrument's `GesturePitch` does the
+same work for its own section. One component should serve both in the
+end; that is in [Backlog](Backlog.md) §8.
+
+**Hub channels.** A session lists them (Channels.md §8.1). The hub
+makes a feed of owner 0, readable and writable, for each, and removes
+the feeds the session no longer lists. This is `sync_notes`, which
+takes the channels' lock and the registry's one at a time, never both
+at once. Routes bind to a hub channel as to any other, with the owner
+`hub`. A route's frame into a hub channel does not go to a queue: it
+is kept in a list of the channel hub and read before the call that
+wrote it returns. Routes that read that hub channel, and note outputs
+that play it, see it at once, in the same call. Frames that go round
+more than eight times are counted and dropped (`too_deep`). A route
+between hub channels that would close a cycle of them is refused when
+it is made, with the cycle named (`c → a → b → c`); one that a session
+file holds is left unbound with the error `cycle`, and the routes
+before it work. The list
+and its buffers are reused, so a stream through a hub channel
+allocates nothing once it runs.
+
+**Note outputs.** A note output (Channels.md §8.2) holds a
+`NoteEncoder` (`link-channels`, `notes.rs`), which follows the rules
+of the MIDI section's `MidiNoteEncoder`, and a sender of UMP words to
+a port's writer thread. The port's writer is:
+1. the hub's own writer for that port, when the hub has the port open
+   (its own virtual port `Link Hub` included);
+2. otherwise, a writer of the note outputs' own, on a port of the
+   machine;
+3. otherwise, on macOS and Linux, a virtual port of that name.
+
+So a send never waits for a lock, as rule 6 asks. An output with no
+port plays nothing: what it would have begun is not begun, so no
+note-off is ever owed. Ports that no output holds close at the hub's
+periodic check, about once a second, and not when an output is
+removed. This is so that an output removed and made again keeps its
+port: closing and reopening at once raced the old writer for the port
+in a test. Rule 8 is met in each of these cases, with every note-off
+counted in the tests (`link-hub-core`, `tests/notes.rs`):
+- a peer leaves;
+- the output is switched off, changed or removed;
+- a session is loaded;
+- *panic* is pressed;
+- the hub stops.
+
+**The encoder held to the MIDI section's.** Three note fixtures in
+`Link/Specs/Fixtures/notes` were written by hand from Channels.md
+§8.3. Their values avoid an exact half wherever the rounding of Rust
+(away from zero) and of C# (to even) would differ. The hub's encoder
+gives their bytes. `MidiNoteEncoder` gives the bytes of the two that
+use only its options (`LinkNoteFixtureTests` in the client's tests).
+The third uses a least length and a stream's own channel, which the
+MIDI encoder lacks, and is told as ignored.
+
+**The default mappings** (Channels.md §8.4) are written as JSON
+assignments in `link-channels` (`defaults.rs`). Their tests check
+that each compiles against its six schemas with no error, and that a
+pitched strike of momentum 1.5 at incidence 1 gives its target's pitch
+at full velocity. *Make a note route* in the window and the hub's
+`make_note_route` use them. The bend from where a stroke began is a
+modulation that adds the start, mapped the other way, to the
+position, unclamped.
+
+**What sounds, told to the scenes (M12).** `hub/state` tells each
+note output under `notes/<name>` (Channels.md §4): its port, its mode,
+whether it plays (on, its hub channel and port found, the port open),
+its errors, the count of notes sounding, and the keys they sound, as
+decimal numbers in order. The count changes with every stream, so it
+is told four times a second at most, as the streams of a channel are.
+The keys change only at a begin or an end, so they are told within a
+tenth of a second. A scene needs no MIDI to show what the hub plays.
+The client reads these values into `LinkNoteOutputInfo` (`Keys`,
+`Errors`, `Sounds(key)`), the panel lists each output with its keys,
+and the scenes' `LinkSoundingKeys` lights the targets whose key
+sounds. The scripted hub lists note outputs a test sets
+(`AddNoteOutput`), so that the scene tests see a scene light without
+a real hub.
+
+**The scenes of notes.** `5 Touch To MPE` and `6 Strikes To Notes`
+declare the plain contact channels and their pitched forms, with a
+`LinkPitchOperation` between them, and share only the pitched ones.
+Each target carries an endpoint and a `LinkPitch`: the touch
+volumes have one by their source, and the pads and bars are given
+one. Their sessions are written by the builder with the default
+mappings as JSON text. `link-channels`' `scene_sessions` test fails
+when that text and `defaults.rs` differ (numbers compared within a
+millionth). Both sessions play on `Link Notes`, a port the hub makes
+by name: scene 5 in MPE, scene 6 in plain MIDI with a least length of
+80 ms, as a strike may part within a step. In Play Mode, 17 strikes
+in 10 s fell on all eight bars, each with its bar's pitch.
+
+**A stroke laid out for one aspect.** The scripted strokes of scenes
+2, 4 and 5 are viewport points, worked out from the scene's camera
+when the builder runs. The camera then had the aspect of the Game
+view, and the scene tests render at 16:9, so the strokes of a scene
+built with the Game view at another shape missed their pads: two
+tests of M9 failed after a rebuild at M12. The builder now works the
+points out at 16:9 (`LinkPhase3Builder.Viewport`), and the tests
+pass whatever the Game view. In a Game view of another shape, a
+stroke still falls elsewhere than written. That is the nature of a
+viewport stroke, and Demos says so.
+
+### 24.10 What channels cost and how long they take (M13)
+
+Measured on the Mac (Apple M3 Pro, macOS 15). The hub's figures come
+from `link-hub-core`'s `tests/m13.rs`, run in release
+(`cargo test --release -p link-hub-core --test m13 -- --ignored --nocapture --test-threads 1`):
+a hub in the process, its peers on TCP on the same machine, and its
+note output on the scripted port, which stamps each message when the
+port's writer takes it. The scene's figures come from scene
+`7 Channel Latency` in Play Mode at 60 frames a second against the
+release hub, from the explicit `M13_TheChannelLatencySceneThroughTheReleaseHub`.
+
+| What | Median | 99th percentile | Worst | Over |
+| --- | --- | --- | --- | --- |
+| A begin from a peer, through a route, back to the same peer: from its send to its read (hub, two sockets) | 192 µs | 309 µs | 399 µs | 400 |
+| A pitched strike from its send to its note-on at the port | 101–103 µs | 166–178 µs | 207–222 µs | 400 |
+| Eight strikes in one frame: the first note-on after the send | 130–135 µs | 215–252 µs | 288–380 µs | 200 |
+| The same: from the first note-on to the eighth | 184–197 µs | 415–479 µs | 431–491 µs | 200 |
+| Scene 7: the round trip to the hub | 0.17 ms | 0.19 ms | 0.19 ms | 4 |
+| Scene 7: a stroke back through `pad back`, at arrival | 0.33 ms | 0.39–1.87 ms | 0.39–1.87 ms | 7–11 |
+| Scene 7: the same, begun in `echo` | 16.6 ms | 17.0–61.9 ms | 17.0–61.9 ms | 7–11 |
+| Scene 7: the hub's own figure for a strike to its bytes | 7.6–8.9 ms | 16.7 ms | 16.7 ms | 32–33 |
+
+Ranges are two runs. What the figures say:
+
+- **The hub's part is a tenth of a millisecond.** A contact through a
+  route, the encoder and the port's writer costs about 0.1 ms; a loop
+  back to a peer costs twice that, with two sockets. It is small
+  against a frame of the scene.
+- **A scene's frame is the delay.** A stroke that comes back arrives
+  0.33 ms after it was given, and waits for the scene's next frame to
+  be begun in the channel: 16.6 ms at 60 frames a second. A worst of
+  62 ms in one run was a frame of the Editor that came late. Phase 1
+  measured the same for MIDI (§7.1).
+- **The hub's own figure counts the contact's wait too.** Each
+  note-on's time is the one its writer stamped, the time of the
+  contact in the scene. A collision is stamped at the physics step and
+  sent at the end of the frame, so the scene's figure of 7.6 to 8.9 ms
+  (median) is half a frame of waiting and the rest the hub's tenth of
+  a millisecond. In the tests in the process, where the record is
+  stamped when it is sent, the hub's figure was 283 µs against the
+  101 µs measured at the port: the difference is the writer's estimate
+  of the hub clock. The figure is published as
+  `notes/<name>/delay/…` (Channels.md §4); the window shows its median
+  and worst on each output, and scene 7 draws it.
+- **Eight notes of one frame are 0.2 ms apart from first to last.**
+  The encoder writes them in the order of the frame, and the port's
+  writer sends them one by one. Within one MIDI cable at 31.25 kbaud
+  the same eight would take 7.7 ms; on a virtual port they do not.
+- **No drop up to 409,600 sets a second.** A writer sent sets to 64
+  streams through a route to a peer that read all the time, each
+  rate for a second, a frame each millisecond, doubling from 6,400 to
+  409,600 records a second. The reader got every record, the hub
+  dropped no frame for it, and the route refused, stole and held
+  nothing. Each step took 1.21 s to send its second of frames on the
+  test's loop. So the limit of a route is not the hub's at the rates
+  a scene makes (100 frames a second of 100 streams is 10,000 records
+  a second); a slow reader is, which the hub counts as frames dropped
+  for it (rule 7).
+- **The hub delay of a MIDI message while routes run** (S3, run again
+  at M13 with the note outputs in the hub) has not moved: 12 µs median,
+  18 to 21 µs at the 99th percentile, whatever the routes (§24.3).
+- **The bytes with and without a narrowed demand** (S2, run again):
+  the same as in §24.5, 1,316 against 516 bytes a frame for ten
+  touches, 13,016 against 5,016 for a hundred.
+- **Allocation.** The note encoder allocates nothing once warm, in
+  MPE and in plain MIDI, 16 notes over three rounds with a least
+  length (`channels/tests/allocation.rs`); the route's engine and the
+  bridge's step allocate nothing as before (§24.3, §24.5). The age
+  rings the client keeps (`LinkChannelFeed.ArrivalAges`,
+  `LinkChannelShare.ApplicationAges`) are made once.
+
+Not measured: delays from a player build and across a network
+(Backlog, "The delays from a player build, and across a network"),
+and a contact to its sound through a synth (checkpoint 2, Backlog §1).

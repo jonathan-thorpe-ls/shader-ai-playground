@@ -25,23 +25,22 @@ commands and gives the music's time ([Design](Design.md) §21). Either
 works alone. Scenes now show a set open in Live, follow its time and
 the notes of its clips, and launch its clips; at 64 samples a change in
 Live reaches a scene's client in about a millisecond ([Design](Design.md)
-§23). **Phase 3 is in progress** (below). The section was started on
-2026-12-17 from the owner's brief ([Done/Ideas.md](Done/Ideas.md)), and
-the owner answered the planner's questions (§7).
-**[Phase 3](Phase3-ChannelsAndRouting.md) is in progress** since
-2026-12-19, at the owner's request: control channels shared between
-the hub and its clients, mapped and routed in the hub, and contacts
-played as notes on a MIDI port. The protocol's version 0.2, the
-hub's channel feeds, its routes and hub sessions, and a probe that
-stands in for a client are built ([Design](Design.md) §24), with the
-Unity client's channel feeds and the bridge package, the hub and its
-peers shown in a scene, and the hub's window in tabs with its
-*Channels* and *Routes* tabs, and two scenes of routes: a scene's
-collisions mapped into another channel of its own, and two clients of
-one scene routed to each other. The phase stops there, at its first
-checkpoint, for the owner to try routes and mappings in the window
-before the notes are built on them; hub channels and the notes are not
-yet built.
+§23). The section was started on 2026-12-17 from the owner's brief
+([Done/Ideas.md](Done/Ideas.md)), and the owner answered the planner's
+questions (§7).
+**[Phase 3](Done/Phase3-ChannelsAndRouting.md) finished** on
+2026-12-19, built at the owner's request: **control channels** shared
+between the hub and its clients, each readable, writable or both and
+sent only as the hub asks; **routes** in the hub that map one channel
+into another, between clients or back to the same one, kept in hub
+sessions; **notes from contacts**: touches, collisions and pointers
+that carry the pitch of what they touch, played by the hub as MIDI or
+MPE on a port of its machine; the hub and its peers **shown in a
+scene**; and the hub's window in tabs ([Design](Design.md) §24). The
+hub's part of a contact to its note is a tenth of a millisecond; a
+scene's frame is the delay ([Design](Design.md) §24.10). The notes
+have not yet been heard through an instrument: that is the owner's
+check ([Backlog](Backlog.md) §1). No phase is in progress.
 
 Sonosthesia 1.x explored some of these ideas. This section is not a
 port of it: the owner said that 1.x is a source of ideas and not a
@@ -58,8 +57,7 @@ always call by its full name.
 | [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.2, with its fixtures. It is in `Link/Specs`, beside the code, with [Channels.md](../../Link/Specs/Channels.md) for what channels carry and what the hub does with them |
 | [Demos](Demos.md) | The demo scenes built so far, and how to start the hub they connect to |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
-| [Phase 3 plan](Phase3-ChannelsAndRouting.md) | The plan of the phase in progress, its log (§9) and what is still open |
-| [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 and 2. A log, not a description of the current state |
+| [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 to 3. A log, not a description of the current state |
 
 Neighbouring sections:
 [MIDI](../MIDI/Overview.md) owns MIDI inside Unity: messages, MPE,
@@ -181,7 +179,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | [1: Hub, mock and Unity client](Done/Phase1-HubAndUnityClient.md) | The protocol specified; the hub with MIDI ports, discovery and its monitor; a mock of Live that takes commands; the Unity client with MIDI feeds, musical time, state and commands; demo scenes and latency on record | No workstation. The core package of the [MIDI](../MIDI/Overview.md) section for its Unity client | **Finished** on 2026-12-18 |
 | [2: Ableton Live](Done/Phase2-AbletonLive.md) | An investigation. The hub and the Unity client on the Mac. How an agent writes for Live and works with it. Several ways of publishing a session and taking commands, built small and measured against each other: Max for Live with scripts, with a compiled external, a MIDI Remote Script, existing tools. Then the chosen one built: the session's state, musical time with lookahead, musical data, commands carried out in Live. The mock is corrected against Live | Live and Max for Live (Live 11.3.22 is on the Mac, with Unity 6000.7.0f1); the Rust toolchain installed there | **Finished** on 2026-12-19. The source is a device with a Remote Script beside it |
-| [3: Channels and routing](Phase3-ChannelsAndRouting.md) | Control channels shared between clients and the hub, each readable, writable or both, and sent only as the hub demands; what each peer says of itself; the hub's window in tabs, with every peer's channels; routes that map streams between channels of different schemas, between clients or back to the same one, kept in hub sessions that are saved and loaded; touches, collisions and pointers mapped to notes, with the pitch of their target, and played as MIDI or MPE on a port the user chooses; the hub and its peers shown in a scene, made to serve in XR | Phase 1. A bridge package between the Link client and [Control Channels](../ControlChannels/Overview.md). Contact schemas that carry a pitch, whose writer is for the owner to decide | **In progress** since 2026-12-19: M0 to M9 built (the hub's channels, routes and sessions in the hub, tested and measured, the bridge package, the hub seen from a scene, the hub's window in tabs with its *Channels* and *Routes* tabs, scenes of a loopback route and of two clients); stopped at checkpoint 1 for the owner |
+| [3: Channels and routing](Done/Phase3-ChannelsAndRouting.md) | Control channels shared between clients and the hub, each readable, writable or both, and sent only as the hub demands; what each peer says of itself; the hub's window in tabs, with every peer's channels; routes that map streams between channels of different schemas, between clients or back to the same one, kept in hub sessions that are saved and loaded; touches, collisions and pointers mapped to notes, with the pitch of their target, and played as MIDI or MPE on a port the user chooses; the hub and its peers shown in a scene, made to serve in XR | Phase 1. A bridge package between the Link client and [Control Channels](../ControlChannels/Overview.md). Contact schemas that carry a pitch, whose writer is for the owner to decide | **Finished** on 2026-12-19. The owner passed checkpoint 1 and asked for the phase to be completed without stopping at checkpoint 2; the notes are not yet heard through an instrument. The bridge's operation writes the pitch (the owner did not choose a writer) |
 | 4: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
 | 5: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
 | 6: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |

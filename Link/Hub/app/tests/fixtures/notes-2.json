@@ -1,0 +1,970 @@
+{
+  "name": "Studio Hub",
+  "id": "0000000000005eed",
+  "address": "127.0.0.1:55390",
+  "port": 55390,
+  "local_only": true,
+  "discovery": false,
+  "now": 383095,
+  "backend": "scripted",
+  "test_pattern": false,
+  "ports": [
+    {
+      "name": "IAC Driver Bus 1",
+      "input": false,
+      "open": false,
+      "feed": null,
+      "error": null,
+      "clock": false
+    }
+  ],
+  "feeds": [
+    {
+      "id": 1,
+      "name": "hub/state",
+      "kind": "state",
+      "publisher": 0,
+      "on": true,
+      "takes_commands": false,
+      "commands_on": true,
+      "writable": false,
+      "subscribers": [],
+      "frames": 0,
+      "messages": 125,
+      "dropped": 0,
+      "commands": 0,
+      "nodes": 72,
+      "revision": 2,
+      "tempo": null
+    },
+    {
+      "id": 2,
+      "name": "channel/Strikes To Notes/strikes",
+      "kind": "channel",
+      "publisher": 1,
+      "on": true,
+      "takes_commands": false,
+      "commands_on": true,
+      "writable": false,
+      "subscribers": [],
+      "frames": 0,
+      "messages": 0,
+      "dropped": 0,
+      "commands": 0,
+      "nodes": 0,
+      "revision": 0,
+      "tempo": null
+    },
+    {
+      "id": 3,
+      "name": "channel/Strikes To Notes/keys",
+      "kind": "channel",
+      "publisher": 1,
+      "on": true,
+      "takes_commands": false,
+      "commands_on": true,
+      "writable": false,
+      "subscribers": [],
+      "frames": 0,
+      "messages": 0,
+      "dropped": 0,
+      "commands": 0,
+      "nodes": 0,
+      "revision": 0,
+      "tempo": null
+    },
+    {
+      "id": 4,
+      "name": "channel/hub/notes",
+      "kind": "channel",
+      "publisher": 0,
+      "on": true,
+      "takes_commands": false,
+      "commands_on": true,
+      "writable": false,
+      "subscribers": [],
+      "frames": 0,
+      "messages": 0,
+      "dropped": 0,
+      "commands": 0,
+      "nodes": 0,
+      "revision": 0,
+      "tempo": null
+    }
+  ],
+  "peers": [
+    {
+      "id": 1,
+      "name": "Strikes To Notes",
+      "application": "Strikes Scene",
+      "role": 1,
+      "address": "127.0.0.1:55392",
+      "kind": "engine",
+      "about": [
+        [
+          "engine",
+          "Unity"
+        ],
+        [
+          "mode",
+          "play mode"
+        ],
+        [
+          "scene",
+          "6 Strikes To Notes"
+        ]
+      ],
+      "connected_for": 0.379551,
+      "frames_in": 1,
+      "frames_out": 8,
+      "dropped": 0,
+      "queued": 0,
+      "subscriptions": [],
+      "hub_delay": {
+        "count": 0,
+        "median": 0,
+        "p99": 0,
+        "worst": 0
+      },
+      "round_trip": null,
+      "arrival": null,
+      "application_age": null,
+      "offset": null,
+      "gaps": null,
+      "statistics_age": null
+    }
+  ],
+  "monitor": [],
+  "commands": [],
+  "live": null,
+  "channels": {
+    "channels": [
+      {
+        "id": 2,
+        "owner": 1,
+        "ownerName": "Strikes To Notes",
+        "channel": "strikes",
+        "access": "r",
+        "schema": "pitchedCollision",
+        "fields": [
+          {
+            "name": "source",
+            "type": "id",
+            "mode": "fixed"
+          },
+          {
+            "name": "actor",
+            "type": "id",
+            "mode": "fixed"
+          },
+          {
+            "name": "point",
+            "type": "vector3",
+            "mode": "fixed"
+          },
+          {
+            "name": "normal",
+            "type": "vector3",
+            "mode": "fixed"
+          },
+          {
+            "name": "impulse",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "speed",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "relativeVelocity",
+            "type": "vector3",
+            "mode": "changing"
+          },
+          {
+            "name": "force",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "incidence",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "approachSpeed",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "grazeSpeed",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "tangent",
+            "type": "vector3",
+            "mode": "fixed"
+          },
+          {
+            "name": "mass",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "momentum",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "sourceSharpness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "sourceHardness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "actorSharpness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "actorHardness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "contacts",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "slideSpeed",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "slide",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "twistRate",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "twist",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "partSpeed",
+            "type": "float",
+            "mode": "final"
+          },
+          {
+            "name": "pitch",
+            "type": "float",
+            "mode": "fixed"
+          }
+        ],
+        "mostStreams": 16,
+        "on": true,
+        "rate": 100,
+        "wanted": true,
+        "demanded": [
+          "force",
+          "incidence",
+          "momentum",
+          "slideSpeed",
+          "twist",
+          "partSpeed",
+          "pitch"
+        ],
+        "streams": 2,
+        "counters": {
+          "framesIn": 2,
+          "begun": 2,
+          "ended": 0,
+          "sets": 2,
+          "unknown": 0,
+          "gaps": 0,
+          "notWanted": 0,
+          "framesOut": 0,
+          "dropped": 0
+        },
+        "readBy": [
+          "strikes to notes"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": 3,
+        "owner": 1,
+        "ownerName": "Strikes To Notes",
+        "channel": "keys",
+        "access": "r",
+        "schema": "pitchedTouch",
+        "fields": [
+          {
+            "name": "source",
+            "type": "id",
+            "mode": "fixed"
+          },
+          {
+            "name": "actor",
+            "type": "id",
+            "mode": "fixed"
+          },
+          {
+            "name": "startPosition",
+            "type": "vector3",
+            "mode": "fixed"
+          },
+          {
+            "name": "position",
+            "type": "vector3",
+            "mode": "changing"
+          },
+          {
+            "name": "velocity",
+            "type": "vector3",
+            "mode": "changing"
+          },
+          {
+            "name": "speed",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "distance",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "twist",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "pinch",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "curl",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "grip",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "incidence",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "approachSpeed",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "grazeSpeed",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "mass",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "momentum",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "sourceSharpness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "sourceHardness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "actorSharpness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "actorHardness",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "depth",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "normal",
+            "type": "vector3",
+            "mode": "changing"
+          },
+          {
+            "name": "slideSpeed",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "slide",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "rotation",
+            "type": "quaternion",
+            "mode": "changing"
+          },
+          {
+            "name": "twistRate",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "partSpeed",
+            "type": "float",
+            "mode": "final"
+          },
+          {
+            "name": "pitch",
+            "type": "float",
+            "mode": "fixed"
+          }
+        ],
+        "mostStreams": 16,
+        "on": true,
+        "rate": 100,
+        "wanted": false,
+        "demanded": [],
+        "streams": 0,
+        "counters": {
+          "framesIn": 0,
+          "begun": 0,
+          "ended": 0,
+          "sets": 0,
+          "unknown": 0,
+          "gaps": 0,
+          "notWanted": 0,
+          "framesOut": 0,
+          "dropped": 0
+        },
+        "readBy": [],
+        "writtenBy": []
+      },
+      {
+        "id": 4,
+        "owner": 0,
+        "ownerName": "hub",
+        "channel": "notes",
+        "access": "rw",
+        "schema": "note",
+        "fields": [
+          {
+            "name": "pitch",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "velocity",
+            "type": "float",
+            "mode": "fixed"
+          },
+          {
+            "name": "bend",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "pressure",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "slide",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "channel",
+            "type": "id",
+            "mode": "fixed"
+          },
+          {
+            "name": "releaseVelocity",
+            "type": "float",
+            "mode": "final"
+          }
+        ],
+        "mostStreams": 64,
+        "on": true,
+        "rate": 100,
+        "wanted": true,
+        "demanded": [
+          "pitch",
+          "velocity",
+          "bend",
+          "pressure",
+          "slide",
+          "channel",
+          "releaseVelocity"
+        ],
+        "streams": 2,
+        "counters": {
+          "framesIn": 2,
+          "begun": 2,
+          "ended": 0,
+          "sets": 2,
+          "unknown": 0,
+          "gaps": 0,
+          "notWanted": 0,
+          "framesOut": 0,
+          "dropped": 0
+        },
+        "readBy": [],
+        "writtenBy": [
+          "strikes to notes"
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "route": {
+          "name": "strikes to notes",
+          "on": true,
+          "from": {
+            "owner": "Strikes To Notes",
+            "channel": "strikes",
+            "schema": {
+              "name": "pitchedCollision",
+              "fields": [
+                {
+                  "name": "source",
+                  "type": "id",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "actor",
+                  "type": "id",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "point",
+                  "type": "vector3",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "normal",
+                  "type": "vector3",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "impulse",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "speed",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "relativeVelocity",
+                  "type": "vector3",
+                  "mode": "changing"
+                },
+                {
+                  "name": "force",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "incidence",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "approachSpeed",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "grazeSpeed",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "tangent",
+                  "type": "vector3",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "mass",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "momentum",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "sourceSharpness",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "sourceHardness",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "actorSharpness",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "actorHardness",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "contacts",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "slideSpeed",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "slide",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "twistRate",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "twist",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "partSpeed",
+                  "type": "float",
+                  "mode": "final"
+                },
+                {
+                  "name": "pitch",
+                  "type": "float",
+                  "mode": "fixed"
+                }
+              ]
+            }
+          },
+          "to": {
+            "owner": "hub",
+            "channel": "notes",
+            "schema": {
+              "name": "note",
+              "fields": [
+                {
+                  "name": "pitch",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "velocity",
+                  "type": "float",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "bend",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "pressure",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "slide",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "channel",
+                  "type": "id",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "releaseVelocity",
+                  "type": "float",
+                  "mode": "final"
+                }
+              ]
+            }
+          },
+          "mapping": {
+            "assignments": [
+              {
+                "from": "pitch",
+                "kind": "copy",
+                "to": "pitch"
+              },
+              {
+                "base": {
+                  "curve": {
+                    "exponent": 0.5,
+                    "type": "power"
+                  },
+                  "from": "momentum",
+                  "in": [
+                    0.0,
+                    1.5
+                  ],
+                  "out": [
+                    0.15000000596046448,
+                    1
+                  ]
+                },
+                "kind": "modulation",
+                "modulators": [
+                  {
+                    "amount": 1,
+                    "from": "incidence",
+                    "in": [
+                      0,
+                      1
+                    ],
+                    "op": "multiply",
+                    "out": [
+                      0.5,
+                      1
+                    ]
+                  }
+                ],
+                "to": "velocity"
+              },
+              {
+                "from": "force",
+                "in": [
+                  0.0,
+                  20.0
+                ],
+                "kind": "remap",
+                "out": [
+                  0.0,
+                  1.0
+                ],
+                "to": "pressure"
+              },
+              {
+                "from": "slideSpeed",
+                "in": [
+                  0.0,
+                  1.0
+                ],
+                "kind": "remap",
+                "out": [
+                  0.0,
+                  1.0
+                ],
+                "to": "slide"
+              },
+              {
+                "from": "twist",
+                "in": [
+                  -90.0,
+                  90.0
+                ],
+                "kind": "remap",
+                "out": [
+                  -2.0,
+                  2.0
+                ],
+                "to": "bend"
+              },
+              {
+                "from": "partSpeed",
+                "in": [
+                  0.0,
+                  2.0
+                ],
+                "kind": "remap",
+                "out": [
+                  0.0,
+                  1.0
+                ],
+                "to": "releaseVelocity"
+              }
+            ]
+          },
+          "streams": 64,
+          "whenFull": "refuse",
+          "rate": 0
+        },
+        "bound": true,
+        "errors": [],
+        "pairs": [
+          [
+            2,
+            4
+          ]
+        ],
+        "streams": 2,
+        "counters": {
+          "begun": 2,
+          "ended": 0,
+          "refused": 0,
+          "stolen": 0,
+          "notAdmitted": 0,
+          "held": 0,
+          "sets": 2
+        }
+      }
+    ],
+    "watched": null,
+    "session": {
+      "name": "Strikes To Notes",
+      "file": null,
+      "errors": 1
+    },
+    "hubChannels": [
+      {
+        "hubChannel": {
+          "channel": "notes",
+          "schema": "note",
+          "streams": 64
+        },
+        "feed": 4,
+        "problem": null
+      }
+    ],
+    "noteOutputs": [
+      {
+        "output": {
+          "name": "bars",
+          "channel": "notes",
+          "port": "IAC Driver Bus 1",
+          "on": true,
+          "mode": "mpe",
+          "zone": "lower",
+          "members": 15,
+          "midiChannel": 1,
+          "polyPressure": true,
+          "slideController": 74,
+          "velocity": 0.8,
+          "releaseVelocity": 0.5,
+          "leastLength": 0.0
+        },
+        "bound": true,
+        "portOpen": true,
+        "errors": [],
+        "notes": [
+          {
+            "stream": 1,
+            "channel": 2,
+            "key": 60,
+            "bend": 0.66666675,
+            "pressure": 0.6,
+            "slide": 0.0,
+            "ending": false
+          },
+          {
+            "stream": 2,
+            "channel": 3,
+            "key": 67,
+            "bend": 0.0,
+            "pressure": 0.05,
+            "slide": 0.0,
+            "ending": false
+          }
+        ],
+        "counters": {
+          "notes": 2,
+          "shared": 0,
+          "refused": 0,
+          "messages": 16,
+          "dropped": 0
+        },
+        "delay": {
+          "count": 2,
+          "median": 142,
+          "p99": 142,
+          "worst": 142
+        },
+        "routes": [
+          "strikes to notes"
+        ]
+      },
+      {
+        "output": {
+          "name": "a synth",
+          "channel": "notes",
+          "port": "Prophet",
+          "on": true,
+          "mode": "plain",
+          "zone": "lower",
+          "members": 15,
+          "midiChannel": 2,
+          "polyPressure": true,
+          "slideController": 74,
+          "velocity": 0.8,
+          "releaseVelocity": 0.5,
+          "leastLength": 0.0
+        },
+        "bound": true,
+        "portOpen": false,
+        "errors": [
+          {
+            "code": "missing-port",
+            "text": "'Prophet': no output port of that name, and none can be made: this system has no virtual ports"
+          }
+        ],
+        "notes": [],
+        "counters": {
+          "notes": 0,
+          "shared": 0,
+          "refused": 0,
+          "messages": 0,
+          "dropped": 0
+        },
+        "delay": {
+          "count": 0,
+          "median": 0,
+          "p99": 0,
+          "worst": 0
+        },
+        "routes": [
+          "strikes to notes"
+        ]
+      }
+    ]
+  }
+}

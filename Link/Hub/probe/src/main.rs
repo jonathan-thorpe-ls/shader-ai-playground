@@ -1,4 +1,4 @@
-//! `link-probe`: a peer of the hub for demos and measurements (Docs/Link/Phase3-ChannelsAndRouting.md
+//! `link-probe`: a peer of the hub for demos and measurements (Docs/Link/Done/Phase3-ChannelsAndRouting.md
 //! §5.8). It describes itself as a tool, shares channels that a script plays (strokes on a
 //! `touch` or `pointer` channel, strikes on a `collision` channel), takes channels the hub
 //! writes and prints what arrives with its delay, and prints each demand it is given.

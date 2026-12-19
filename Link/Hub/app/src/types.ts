@@ -200,6 +200,64 @@ export interface ChannelsSummary {
   routes: RouteSummary[];
   watched: { feed: number; streams: WatchedStream[] } | null;
   session: { name: string; file: string | null; errors: number } | null;
+  /** The session's hub channels (Channels.md §8.1). */
+  hubChannels?: HubChannelSummary[];
+  /** The session's note outputs (Channels.md §8.2). */
+  noteOutputs?: NoteOutputSummary[];
+}
+
+/** A hub channel of the session: a schema's name, or a schema written out. */
+export interface HubChannelJson {
+  channel: string;
+  schema: string | { name: string; fields: FieldSummary[] };
+  streams: number;
+}
+
+export interface HubChannelSummary {
+  hubChannel: HubChannelJson;
+  feed: number | null;
+  problem: string | null;
+}
+
+/** A note output (Channels.md §8.2), as the session file holds it. */
+export interface NoteOutputJson {
+  name: string;
+  channel: string;
+  port: string;
+  on: boolean;
+  mode: "mpe" | "plain" | string;
+  zone: "lower" | "upper" | string;
+  members: number;
+  bendRange?: number;
+  midiChannel: number;
+  polyPressure: boolean;
+  slideController: number;
+  velocity: number;
+  releaseVelocity: number;
+  leastLength: number;
+}
+
+export interface SoundingNote {
+  stream: number;
+  /** 1 to 16. */
+  channel: number;
+  key: number;
+  bend: number;
+  pressure: number;
+  slide: number;
+  ending: boolean;
+}
+
+export interface NoteOutputSummary {
+  output: NoteOutputJson;
+  bound: boolean;
+  portOpen: boolean;
+  errors: RouteError[];
+  notes: SoundingNote[];
+  counters: { notes: number; shared: number; refused: number; messages: number; dropped: number };
+  /** From a note-on's time (the contact's) to its bytes given to the port, the last 512, in µs. */
+  delay?: { count: number; median: number; p99: number; worst: number };
+  routes: string[];
 }
 
 /** The hub's settings file (link-hub-core, settings.rs), read at start. */

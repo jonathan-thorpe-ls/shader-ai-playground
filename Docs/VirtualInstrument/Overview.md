@@ -13,7 +13,11 @@ gesture channel, the mapping and its Inspector, the response, the
 consumer that plays the wavetable instrument, the takes that measure
 them, four patches made for gestures and four scenes. The owner passed
 its two listening checkpoints; its defaults are unconfirmed. No phase
-is in progress. It is built on two phases of other sections finished
+is in progress. The plan of the next,
+[Phase 2: Pitched Layouts](Phase2-PitchedLayouts.md), was written the
+same day and is not started: tools in the Editor that make and arrange
+many objects playing one instrument, each with a pitch of its own.
+Phase 1 is built on two phases of other sections finished
 the same day:
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
 (a note with envelopes of its own) and
@@ -26,6 +30,7 @@ the same day:
 | [Design](Design.md) | The architecture, the vocabulary of a gesture, what was measured, the reasons for the decisions |
 | [Demos](Demos.md) | The four demo scenes of Phase 1 |
 | [Backlog](Backlog.md) | The next phase, candidate work after it, and what the owner has still to check and confirm |
+| [Phase 2: Pitched Layouts](Phase2-PitchedLayouts.md) | The plan of the next phase, with its design. Written, not started |
 | [Done](Done/) | The owner's brief and the plan and log of Phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -150,7 +155,8 @@ flowchart LR
 | Phase | Builds | State |
 | --- | --- | --- |
 | [1: Contacts to notes](Done/Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **Finished** on 2026-12-19, its defaults unconfirmed. The owner passed both checkpoints, and after playing with the scenes judged the phase "a good first step, not quite ready for VR hand": before a hand, the touch channel must describe the hand's pose: spread, tension, grasp ([Backlog](Backlog.md) §4) |
-| 2: Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine |
+| [2: Pitched layouts](Phase2-PitchedLayouts.md) | Tools in the Editor that make and arrange many objects playing one instrument, each with a pitch: a pitch written as a note number, a note name, a frequency, a ratio or a degree of a scale; tunings and scales of several traditions as data; arrangements as a keyboard, a harp, a grid, a ring, a spiral, a dome or by hand; an Inspector, Scene view tools and a window; built so that a layout can later be edited in VR | **Planned, not started.** Written on 2026-12-19 at the owner's request. It waits for [Control Channels Phase 7](../ControlChannels/Phase7-PitchedContacts.md) (the pitch component and the pitched schemas, written and not started) and for the owner's word |
+| Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan and no number. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine, and postponed it the same day for Pitched Layouts |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 
 ## 5. Vision and direction
@@ -172,14 +178,19 @@ flowchart LR
   strike and a contact map onto it directly.
 - **Mappings that can be judged.** By machine where a relation can be
   measured, and by the owner's ear at checkpoints, where it cannot.
+- **Instruments that are built, not coded.** Many objects that share
+  an instrument, each with its pitch, made and arranged with tools:
+  in the Editor first, and later by hand in VR. A pitch in any
+  tradition's terms, not only the twelve notes of a keyboard.
 
 ## 6. Scope
 
 In scope: the gesture vocabulary; the mapping from contacts to
 gestures; the response of a patch to gestures; the consumers that play
 the sound engine's instruments from a gesture channel; sources of
-gestures other than touch (voice, face) when their time comes; the
-demo scenes.
+gestures other than touch (voice, face) when their time comes;
+layouts of pitched objects, the tunings and scales that give them
+their pitches, and the tools that author them; the demo scenes.
 
 Out of scope: synthesis and patches' own parameters (Sound); the
 channel itself, its sources and the measurement of a contact (Control
@@ -210,3 +221,18 @@ Decided on 2026-12-19 ([Design](Design.md) §11 has the reasons):
   part for Control Signals.
 - Each plan names checkpoints where the agent stops and the owner
   listens.
+
+Decided on 2026-12-19 for Phase 2
+([its plan](Phase2-PitchedLayouts.md) §2.1):
+
+- Pitched Layouts is Phase 2. Hands in VR is postponed.
+- The objects of a layout write the pitched contact schemas of
+  Control Channels. What a contact means for the music is decided
+  downstream.
+- The pitch component and the pitched schemas are Control Channels',
+  built in a phase of that section first.
+- Pitch theory is in an assembly with no dependencies, inside this
+  package. The layout is in an assembly that does not refer to the
+  sound engine.
+- Layouts are authored in the Editor for now, and built so that they
+  can be edited in VR.

@@ -9,7 +9,9 @@
         "Sonosthesia.Midi",
         "Sonosthesia.Channels.Runtime",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Sonosthesia.Link.Channels.Interaction",
+        "Sonosthesia.Channels.Interaction.Runtime"
     ],
     "includePlatforms": [
         "Editor"

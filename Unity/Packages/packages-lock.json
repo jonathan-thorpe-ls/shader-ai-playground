@@ -83,7 +83,8 @@
       "source": "embedded",
       "dependencies": {
         "com.sonosthesia.link": "2.0.0",
-        "com.sonosthesia.channels": "2.0.0"
+        "com.sonosthesia.channels": "2.0.0",
+        "com.sonosthesia.channels.interaction": "2.0.0"
       }
     },
     "com.sonosthesia.midi": {

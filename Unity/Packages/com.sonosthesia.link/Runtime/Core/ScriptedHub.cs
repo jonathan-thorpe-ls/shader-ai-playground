@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Sonosthesia.Midi;
 
 namespace Sonosthesia.Link
@@ -46,6 +47,17 @@ namespace Sonosthesia.Link
             public byte Kind;
             public readonly List<KeyValuePair<string, string>> About = new();
             public readonly List<(string name, byte access, string schema)> Channels = new();
+        }
+
+        /// <summary>A note output listed in <c>hub/state</c> (Channels.md §4, §8.2), for scenes and tests: the scripted hub plays nothing, the test says what sounds.</summary>
+        public sealed class ListedNoteOutput
+        {
+            public string Name = string.Empty, Port = string.Empty, Mode = "mpe", Errors = string.Empty;
+            public bool Bound = true;
+            /// <summary>The hub's own delay of a contact to its bytes, in microseconds: the notes measured, their median, 99th percentile and worst.</summary>
+            public long DelayCount, DelayMedian, DelayP99, DelayWorst;
+            /// <summary>The keys sounding; written in order, each once, as the hub does.</summary>
+            public readonly List<int> Keys = new();
         }
 
         /// <summary>A route as a function (plan §5.8): each record of <see cref="From"/> mapped, or dropped when it gives null, into <see cref="To"/>.</summary>
@@ -179,6 +191,18 @@ namespace Sonosthesia.Link
 
         public void RemoveListedPeer(ListedPeer p) => _listed.Remove(p);
 
+        private readonly List<ListedNoteOutput> _noteOutputs = new();
+
+        /// <summary>Lists a note output in <c>hub/state</c>; set its keys to say what it sounds.</summary>
+        public ListedNoteOutput AddNoteOutput(string name, string port, string mode = "mpe")
+        {
+            ListedNoteOutput o = new() { Name = name, Port = port, Mode = mode };
+            _noteOutputs.Add(o);
+            return o;
+        }
+
+        public void RemoveNoteOutput(ListedNoteOutput o) => _noteOutputs.Remove(o);
+
         private readonly Dictionary<string, (uint id, LinkValue value)> _stateNodes = new();
         private uint _nextNode = 1;
 
@@ -250,6 +274,22 @@ namespace Sonosthesia.Link
                 leaves[rb + "/to"] = LinkValue.Of($"{r.To.Owner}/{r.To.Name.Substring(r.To.Name.LastIndexOf('/') + 1)}");
                 leaves[rb + "/errors"] = LinkValue.Of(bound ? "" : "missing-channel: an end is not shared");
                 leaves[rb + "/streams"] = LinkValue.Of((long)r.Numbers.Count);
+            }
+            foreach (ListedNoteOutput o in _noteOutputs)
+            {
+                string nb = $"notes/{Segment(o.Name)}";
+                List<int> keys = new(o.Keys);
+                keys.Sort();
+                leaves[nb + "/port"] = LinkValue.Of(o.Port);
+                leaves[nb + "/mode"] = LinkValue.Of(o.Mode);
+                leaves[nb + "/bound"] = LinkValue.Of(o.Bound);
+                leaves[nb + "/errors"] = LinkValue.Of(o.Errors);
+                leaves[nb + "/sounding"] = LinkValue.Of((long)keys.Count);
+                leaves[nb + "/keys"] = LinkValue.Of(string.Join(" ", keys.Distinct()));
+                leaves[nb + "/delay/count"] = LinkValue.Of(o.DelayCount);
+                leaves[nb + "/delay/median"] = LinkValue.Of(o.DelayMedian);
+                leaves[nb + "/delay/p99"] = LinkValue.Of(o.DelayP99);
+                leaves[nb + "/delay/worst"] = LinkValue.Of(o.DelayWorst);
             }
             List<LinkRecord> records = DiffTree(leaves);
             if (records.Count > 0) PublishChanges(HubState, HubState.Revision + 1, records.ToArray());

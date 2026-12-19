@@ -131,6 +131,18 @@ namespace Sonosthesia.Link.Channels
         /// <summary>Streams the hub writes into the channel now.</summary>
         public int StreamsIn => _in.Count;
 
+        /// <summary>
+        /// The age of each stream the hub wrote when it reached this client, on the hub clock, in
+        /// microseconds: from the time its writer gave it to the moment its frame was read.
+        /// </summary>
+        public LinkDelaySamples ArrivalAges => _feed.ArrivalAges;
+
+        /// <summary>
+        /// The age of each stream the hub wrote when <see cref="Tick"/> began it in the channel, in
+        /// microseconds: the arrival's age and the wait for the frame that applies it.
+        /// </summary>
+        public LinkDelaySamples ApplicationAges { get; } = new(1024);
+
         /// <summary>The description of a channel as it travels: its schema's fields, types and modes, its access and capacity.</summary>
         public static LinkChannelDescription DescriptionOf(ControlChannel channel, LinkShareAccess access)
         {
@@ -199,6 +211,7 @@ namespace Sonosthesia.Link.Channels
                         _in[r.Stream] = id;
                         if (IsReadable) _ours.Add(id.Value);
                         BegunIn++;
+                        ApplicationAges.Add(now - r.Time);
                         SetFields(id, r);
                         break;
                     }

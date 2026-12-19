@@ -197,6 +197,144 @@ namespace Sonosthesia.Link.SceneTests
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         }
 
+        /// <summary>The keys a pitched channel sounds now, as a hub playing it would: the pitches of its streams, rounded.</summary>
+        private static void Mirror(ControlChannel pitched, System.Collections.Generic.List<int> keys)
+        {
+            ChannelFieldHandle h = pitched.Schema.GetHandle(LinkPitchedSchemas.Pitch);
+            foreach (int s in pitched.ActiveStrands.ToArray())
+            {
+                int k = Mathf.RoundToInt(pitched.View(s).GetFloat(h));
+                if (!keys.Contains(k)) keys.Add(k);
+            }
+        }
+
+        /// <summary>
+        /// Scene 6 with physics: the balls strike the bars, and each strike the hub receives
+        /// carries the pitch of the bar it struck. The scripted hub plays no MIDI; the test lists a
+        /// note output that sounds what is in flight, so that the bars light as the real hub's would.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator StrikesToNotes_EachStrikeCarriesThePitchOfTheBarItStruck()
+        {
+            OpenQuiet(Builder.StrikesToNotes);
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            ScriptedHub hub = Scripted("Strikes To Notes");
+            ScriptedHub.ListedNoteOutput output = hub.AddNoteOutput(Builder.StrikesOutput, Builder.NotesPort, "plain");
+            LinkConnection connection = Object.FindAnyObjectByType<LinkConnection>();
+            yield return Frames(20);
+            Assert.That(connection.Client.IsConnected, Is.True, connection.Client.LastProblem);
+            ScriptedHub.Feed strikes = hub.FindChannel(Builder.StrikesClient, Builder.BarsChannel);
+            Assert.That(strikes, Is.Not.Null);
+            hub.DemandAll(strikes, 30);
+            ControlChannelHub channels = Object.FindAnyObjectByType<ControlChannelHub>();
+            Assert.That(channels.TryGetChannel(Builder.BarsChannel, out ControlChannel pitched), Is.True);
+            LinkSoundingKeys lit = Object.FindAnyObjectByType<LinkSoundingKeys>();
+            int mostLit = 0;
+            bool captured = false;
+            float start = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - start < 10f)
+            {
+                output.Keys.Clear();
+                Mirror(pitched, output.Keys);
+                mostLit = Mathf.Max(mostLit, lit.LitCount);
+                if (!captured && lit.LitCount >= 1 && Time.realtimeSinceStartup - start > 4f)
+                {
+                    yield return Capture("Phase3 6 Strikes To Notes (play)");
+                    captured = true;
+                }
+                yield return null;
+            }
+            if (!captured) yield return Capture("Phase3 6 Strikes To Notes (play)");
+
+            // What the hub received: each begin's pitch and momentum.
+            ChannelSchema schema = LinkPitchedSchemas.PitchedCollision;
+            int pitchIndex = -1, momentumIndex = -1;
+            for (int i = 0; i < schema.FieldCount; i++)
+            {
+                if (schema.Fields[i].Name == LinkPitchedSchemas.Pitch) pitchIndex = i;
+                if (schema.Fields[i].Name == ChannelSchemas.CollisionFields.Momentum) momentumIndex = i;
+            }
+            var pitches = new System.Collections.Generic.List<float>();
+            var momenta = new System.Collections.Generic.List<float>();
+            foreach (ScriptedHub.ReceivedStreams r in hub.Streams)
+            {
+                if (r.Feed != strikes.Id) continue;
+                foreach (LinkStreamRecord rec in r.Streams.Records)
+                {
+                    if (rec.Kind != LinkStreamKind.Begin) continue;
+                    foreach (LinkStreamField f in rec.Fields)
+                    {
+                        if (f.Index == pitchIndex) pitches.Add(f.Values[0]);
+                        if (f.Index == momentumIndex) momenta.Add(f.Values[0]);
+                    }
+                }
+            }
+            LinkBallDrop drop = Object.FindAnyObjectByType<LinkBallDrop>();
+            long defaulted = Object.FindObjectsByType<LinkPitchOperation>().Sum(o => o.Defaulted);
+            CultureInfo c = CultureInfo.InvariantCulture;
+            string report = string.Format(c,
+                "Scene 6 in Play Mode, 10 s: {0} balls dropped, {1} strikes sent, on {2} bars ({3}); momentum {4:0.00} to {5:0.00} kg·m/s (median {6:0.00}); " +
+                "{7} without a pitch; at most {8} bars lit. The session maps momentum 0 to 1.5 onto the velocity.",
+                drop.Dropped, pitches.Count, pitches.Distinct().Count(), string.Join(" ", pitches.Distinct().OrderBy(p => p).Select(p => LinkNoteOutputInfo.KeyName(Mathf.RoundToInt(p)))),
+                momenta.DefaultIfEmpty().Min(), momenta.DefaultIfEmpty().Max(), Median(momenta), defaulted, mostLit);
+            File.WriteAllText(Path.Combine(Folder, "StrikesToNotes.txt"), report);
+            TestContext.WriteLine(report);
+            Assert.That(drop.Dropped, Is.GreaterThanOrEqualTo(10), "a ball every 0.75 s");
+            Assert.That(pitches.Count, Is.GreaterThanOrEqualTo(8), "the balls struck the bars");
+            Assert.That(pitches.All(p => Builder.BarPitches.Contains(Mathf.RoundToInt(p)) && Mathf.Approximately(p, Mathf.Round(p))), Is.True,
+                "every strike carries the pitch of a bar: " + string.Join(" ", pitches));
+            Assert.That(pitches.Distinct().Count(), Is.GreaterThanOrEqualTo(4), "the drops go round the bars");
+            Assert.That(defaulted, Is.Zero, "no strike without its bar's pitch");
+            Assert.That(mostLit, Is.GreaterThanOrEqualTo(1), "bars lit");
+            yield return new ExitPlayMode();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        }
+
+        /// <summary>Scene 5 in Play Mode: the fingers and the scripted strokes play, and the keys light from what the hub lists, with the panel drawn.</summary>
+        [UnityTest]
+        public IEnumerator TouchToMpe_TheKeysLightWithThePanelDrawn()
+        {
+            OpenQuiet(Builder.TouchToMpe);
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            ScriptedHub hub = Scripted("Touch To MPE");
+            ScriptedHub.ListedNoteOutput output = hub.AddNoteOutput(Builder.TouchOutput, Builder.NotesPort);
+            LinkConnection connection = Object.FindAnyObjectByType<LinkConnection>();
+            yield return Frames(20);
+            Assert.That(connection.Client.IsConnected, Is.True, connection.Client.LastProblem);
+            hub.DemandAll(hub.FindChannel(Builder.TouchClient, Builder.KeysChannel), 30);
+            hub.DemandAll(hub.FindChannel(Builder.TouchClient, Builder.PadsChannel), 30);
+            ControlChannelHub channels = Object.FindAnyObjectByType<ControlChannelHub>();
+            Assert.That(channels.TryGetChannel(Builder.KeysChannel, out ControlChannel keys), Is.True);
+            Assert.That(channels.TryGetChannel(Builder.PadsChannel, out ControlChannel pads), Is.True);
+            LinkSoundingKeys[] lit = Object.FindObjectsByType<LinkSoundingKeys>();
+            int most = 0;
+            bool captured = false;
+            float start = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - start < 8f)
+            {
+                output.Keys.Clear();
+                Mirror(keys, output.Keys);
+                Mirror(pads, output.Keys);
+                int now = lit.Sum(l => l.LitCount);
+                most = Mathf.Max(most, now);
+                if (!captured && now >= 2)
+                {
+                    yield return Frames(3);
+                    yield return Capture("Phase3 5 Touch To MPE (play)");
+                    captured = true;
+                }
+                yield return null;
+            }
+            if (!captured) yield return Capture("Phase3 5 Touch To MPE (play)");
+            Assert.That(most, Is.GreaterThanOrEqualTo(2), "keys or pads lit");
+            LinkHubPanel panel = Object.FindAnyObjectByType<LinkHubPanel>();
+            Assert.That(panel.Root.Q("notes").childCount, Is.EqualTo(1), "the panel lists the note output");
+            yield return new ExitPlayMode();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        }
+
         private static float Median(System.Collections.Generic.List<float> v)
         {
             if (v.Count == 0) return 0f;
@@ -297,6 +435,50 @@ namespace Sonosthesia.Link.SceneTests
             Assert.That(count, Is.GreaterThanOrEqualTo(6), "strokes came back through the hub: " + summary);
             LinkProbe.Report("a stroke's age when it came back on guest through the route 'pad back' of the release hub, " +
                              $"the scene at 60 frames a second: {LinkProbe.Describe(ages, count)}");
+        }
+
+        /// <summary>
+        /// M13: scene 7 against the release hub with its session for 20 seconds: the round trip, a
+        /// stroke's age when it comes back through the route 'pad back' (at arrival, and when the
+        /// share begins it), and the hub's own delay of a strike to its note's bytes on the port
+        /// 'Link Notes', which the hub makes. Needs <c>cargo build --release -p link-hub</c>.
+        /// </summary>
+        [UnityTest]
+        [Explicit]
+        [Category(LinkProbe.Category)]
+        public IEnumerator M13_TheChannelLatencySceneThroughTheReleaseHub()
+        {
+            string session = Path.GetFullPath(Builder.SessionPath(Builder.ChannelLatency));
+            OpenQuiet(Builder.ChannelLatency);
+            int port = LinkHubSpikes.FreePort();
+            using LinkHubSpikes.HubProcess hub = new(port, $"--no-session --hub-session \"{session}\"", name: "M13");
+            LinkConnection connection = Object.FindAnyObjectByType<LinkConnection>();
+            connection.Address = $"127.0.0.1:{port}";
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            connection = Object.FindAnyObjectByType<LinkConnection>();
+            float start = Time.realtimeSinceStartup;
+            while (!connection.Client.IsConnected && Time.realtimeSinceStartup - start < 5f) yield return null;
+            Assert.That(connection.Client.IsConnected, Is.True, connection.Client.LastProblem);
+            start = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - start < 20f) yield return null;
+            LinkChannelLatencyView view = Object.FindAnyObjectByType<LinkChannelLatencyView>();
+            view.Refresh();
+            LinkDelaySummary[] rows = new LinkDelaySummary[LinkChannelLatencyView.Rows];
+            for (int i = 0; i < rows.Length; i++) rows[i] = view.Shown(i);
+            yield return Capture("Phase3 7 Channel Latency (release hub)");
+            string summary = hub.Summary();
+            yield return new ExitPlayMode();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Assert.That(rows[1].Count, Is.GreaterThanOrEqualTo(4), "strokes came back: " + summary);
+            Assert.That(rows[2].Count, Is.EqualTo(rows[1].Count), "each applied");
+            Assert.That(rows[3].Count, Is.GreaterThanOrEqualTo(6), "strikes played: " + summary);
+            CultureInfo c = CultureInfo.InvariantCulture;
+            string Row(int i) => string.Format(c, "median {0:0.000} ms, p99 {1:0.000}, worst {2:0.000} ({3})",
+                rows[i].Median / 1000.0, rows[i].P99 / 1000.0, rows[i].Worst / 1000.0, rows[i].Count);
+            LinkProbe.Report("M13, scene 7 through the release hub at 60 frames a second, 20 s: " +
+                             $"round trip {Row(0)}; a stroke back through 'pad back', at arrival {Row(1)}, applied {Row(2)}; " +
+                             $"the hub's own delay of a strike to its bytes {Row(3)}");
         }
 
         /// <summary>S5: allocation in frames where nothing changes, and the cost of a rebuild.</summary>

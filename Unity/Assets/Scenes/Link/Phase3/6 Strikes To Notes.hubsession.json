@@ -1,0 +1,20 @@
+{ "format": "sonosthesia-link-hub-session", "version": 1,
+  "name": "Strikes To Notes",
+  "channels": [],
+  "hubChannels": [ { "channel": "notes", "schema": "note", "streams": 64 } ],
+  "noteOutputs": [ { "name": "bars", "channel": "notes", "port": "Link Notes", "on": true,
+      "mode": "plain", "zone": "lower", "members": 15, "midiChannel": 1, "polyPressure": true, "slideController": 74,
+      "velocity": 0.8, "releaseVelocity": 0.5, "leastLength": 0.08 } ],
+  "routes": [
+    { "name": "strikes to notes", "on": true,
+      "from": { "owner": "Strikes To Notes", "channel": "strikes", "schema": { "name": "pitchedCollision", "fields": [ { "name": "source", "type": "id", "mode": "fixed" }, { "name": "actor", "type": "id", "mode": "fixed" }, { "name": "point", "type": "vector3", "mode": "fixed" }, { "name": "normal", "type": "vector3", "mode": "fixed" }, { "name": "impulse", "type": "float", "mode": "fixed" }, { "name": "speed", "type": "float", "mode": "fixed" }, { "name": "relativeVelocity", "type": "vector3", "mode": "changing" }, { "name": "force", "type": "float", "mode": "changing" }, { "name": "incidence", "type": "float", "mode": "fixed" }, { "name": "approachSpeed", "type": "float", "mode": "fixed" }, { "name": "grazeSpeed", "type": "float", "mode": "fixed" }, { "name": "tangent", "type": "vector3", "mode": "fixed" }, { "name": "mass", "type": "float", "mode": "fixed" }, { "name": "momentum", "type": "float", "mode": "fixed" }, { "name": "sourceSharpness", "type": "float", "mode": "fixed" }, { "name": "sourceHardness", "type": "float", "mode": "fixed" }, { "name": "actorSharpness", "type": "float", "mode": "fixed" }, { "name": "actorHardness", "type": "float", "mode": "fixed" }, { "name": "contacts", "type": "float", "mode": "changing" }, { "name": "slideSpeed", "type": "float", "mode": "changing" }, { "name": "slide", "type": "float", "mode": "changing" }, { "name": "twistRate", "type": "float", "mode": "changing" }, { "name": "twist", "type": "float", "mode": "changing" }, { "name": "partSpeed", "type": "float", "mode": "final" }, { "name": "pitch", "type": "float", "mode": "fixed" } ] } },
+      "to": { "owner": "hub", "channel": "notes", "schema": { "name": "note", "fields": [ { "name": "pitch", "type": "float", "mode": "changing" }, { "name": "velocity", "type": "float", "mode": "fixed" }, { "name": "bend", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" }, { "name": "slide", "type": "float", "mode": "changing" }, { "name": "channel", "type": "id", "mode": "fixed" }, { "name": "releaseVelocity", "type": "float", "mode": "final" } ] } },
+      "mapping": { "assignments": [
+        { "to": "pitch", "kind": "copy", "from": "pitch" },
+        { "to": "velocity", "kind": "modulation",
+          "base": { "from": "momentum", "in": [0, 1.5], "out": [0.15, 1], "curve": { "type": "power", "exponent": 0.5 } },
+          "modulators": [ { "from": "incidence", "in": [0, 1], "out": [0.5, 1], "amount": 1, "op": "multiply" } ] },
+        { "to": "pressure", "kind": "remap", "from": "force", "in": [0, 20], "out": [0, 1] },
+        { "to": "slide", "kind": "remap", "from": "slideSpeed", "in": [0, 1], "out": [0, 1] },
+        { "to": "bend", "kind": "remap", "from": "twist", "in": [-90, 90], "out": [-2, 2] },
+        { "to": "releaseVelocity", "kind": "remap", "from": "partSpeed", "in": [0, 2], "out": [0, 1] } ] } } ] }

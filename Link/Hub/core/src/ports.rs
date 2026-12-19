@@ -23,6 +23,11 @@ pub trait PortBackend: Send + Sync {
     fn outputs(&self) -> Vec<String>;
     fn open_input(&self, name: &str, callback: InputCallback) -> Result<Box<dyn OpenInput>, String>;
     fn open_output(&self, name: &str) -> Result<Box<dyn OpenOutput>, String>;
+    /// Makes an output port of this name that other programs see as a source (Channels.md
+    /// §8.2): a note output's own, where the system has virtual ports.
+    fn open_virtual_output(&self, _name: &str) -> Result<Box<dyn OpenOutput>, String> {
+        Err("this system has no virtual ports".into())
+    }
 }
 
 // ---------------------------------------------------------------------------- midir
@@ -120,6 +125,11 @@ impl PortBackend for MidirBackend {
         let c = m.connect(&port, "Sonosthesia Link").map_err(|e| e.to_string())?;
         Ok(Box::new(MidirOutput(c)))
     }
+
+    fn open_virtual_output(&self, name: &str) -> Result<Box<dyn OpenOutput>, String> {
+        let m = midir::MidiOutput::new("Sonosthesia Link").map_err(|e| e.to_string())?;
+        open_virtual_output(m, name)
+    }
 }
 
 #[cfg(unix)]
@@ -153,6 +163,9 @@ struct ScriptedState {
     inputs: BTreeMap<String, Option<Arc<Mutex<InputCallback>>>>,
     outputs: BTreeMap<String, bool>,
     sent: BTreeMap<String, Vec<Vec<u8>>>,
+    /// When each message of `sent` reached its port, for the measurements of M13.
+    sent_at: BTreeMap<String, Vec<std::time::Instant>>,
+    virtual_ports: bool,
 }
 
 /// Ports that exist only in the process. A test adds and removes them, plays bytes into an
@@ -182,7 +195,10 @@ struct ScriptedOutput {
 }
 impl OpenOutput for ScriptedOutput {
     fn send(&mut self, bytes: &[u8]) -> Result<(), String> {
-        self.state.lock().unwrap().sent.entry(self.name.clone()).or_default().push(bytes.to_vec());
+        let now = std::time::Instant::now();
+        let mut s = self.state.lock().unwrap();
+        s.sent.entry(self.name.clone()).or_default().push(bytes.to_vec());
+        s.sent_at.entry(self.name.clone()).or_default().push(now);
         Ok(())
     }
 }
@@ -232,9 +248,21 @@ impl ScriptedBackend {
         matches!(s.inputs.get(name), Some(Some(_))) || s.outputs.get(name).copied().unwrap_or(false)
     }
 
+    /// Lets note outputs make ports by name, as macOS does.
+    pub fn allow_virtual_ports(&self) {
+        self.state.lock().unwrap().virtual_ports = true;
+    }
+
     /// What was sent to an output, one entry per message.
     pub fn sent(&self, name: &str) -> Vec<Vec<u8>> {
         self.state.lock().unwrap().sent.get(name).cloned().unwrap_or_default()
+    }
+
+    /// What was sent to an output, each message with the time it reached the port.
+    pub fn sent_times(&self, name: &str) -> Vec<(std::time::Instant, Vec<u8>)> {
+        let s = self.state.lock().unwrap();
+        let at = s.sent_at.get(name).cloned().unwrap_or_default();
+        s.sent.get(name).cloned().unwrap_or_default().into_iter().zip(at).map(|(b, t)| (t, b)).collect()
     }
 }
 
@@ -261,6 +289,17 @@ impl PortBackend for ScriptedBackend {
                 Ok(Box::new(ScriptedInput { state: self.state.clone(), name: name.into() }))
             }
         }
+    }
+
+    fn open_virtual_output(&self, name: &str) -> Result<Box<dyn OpenOutput>, String> {
+        {
+            let mut s = self.state.lock().unwrap();
+            if !s.virtual_ports {
+                return Err("this system has no virtual ports".into());
+            }
+            s.outputs.entry(name.into()).or_insert(false);
+        }
+        self.open_output(name)
     }
 
     fn open_output(&self, name: &str) -> Result<Box<dyn OpenOutput>, String> {

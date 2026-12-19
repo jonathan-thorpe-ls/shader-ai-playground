@@ -1,0 +1,20 @@
+{
+  "about": "Plain MIDI on channel 3, least length 20 ms: an end that comes sooner waits; a stream's channel field (5) chooses the channel; an end with no release velocity takes the output's. Written by hand from Channels.md §8.3.",
+  "output": { "name": "keys", "channel": "notes", "port": "fixture", "mode": "plain", "midiChannel": 3, "leastLength": 0.02 },
+  "in": [
+    { "record": "begin", "stream": 1, "time": 0, "fields": { "pitch": [72], "velocity": [0.6] } },
+    { "record": "end", "stream": 1, "time": 5000, "fields": { "releaseVelocity": [0.3] } },
+    { "record": "begin", "stream": 2, "time": 30000, "fields": { "pitch": [74], "velocity": [0.6], "channel": [5] } },
+    { "record": "end", "stream": 2, "time": 60000, "fields": { } }
+  ],
+  "out": [
+    { "time": 0, "bytes": "E2 00 40" },
+    { "time": 0, "bytes": "B2 4A 00" },
+    { "time": 0, "bytes": "92 48 4C" },
+    { "time": 20000, "bytes": "82 48 26" },
+    { "time": 30000, "bytes": "E4 00 40" },
+    { "time": 30000, "bytes": "B4 4A 00" },
+    { "time": 30000, "bytes": "94 4A 4C" },
+    { "time": 60000, "bytes": "84 4A 40" }
+  ]
+}

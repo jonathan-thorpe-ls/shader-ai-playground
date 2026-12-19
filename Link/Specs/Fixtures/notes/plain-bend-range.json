@@ -1,0 +1,24 @@
+{
+  "about": "Plain MIDI on channel 1 with a bend range of 12: RPN 0 before the first note; the fraction of pitch as bend; polyphonic pressure after the note-on, sent when it changes. Written by hand from Channels.md §8.3.",
+  "output": { "name": "keys", "channel": "notes", "port": "fixture", "mode": "plain", "midiChannel": 1, "bendRange": 12, "polyPressure": true },
+  "in": [
+    { "record": "begin", "stream": 1, "time": 0, "fields": { "pitch": [60.25], "velocity": [0.6] } },
+    { "record": "set", "stream": 1, "time": 1000, "fields": { "pressure": [0.4] } },
+    { "record": "set", "stream": 1, "time": 2000, "fields": { "slide": [0.25] } },
+    { "record": "end", "stream": 1, "time": 3000, "fields": { "releaseVelocity": [0.3] } }
+  ],
+  "out": [
+    { "time": 0, "bytes": "B0 65 00" },
+    { "time": 0, "bytes": "B0 64 00" },
+    { "time": 0, "bytes": "B0 06 0C" },
+    { "time": 0, "bytes": "B0 26 00" },
+    { "time": 0, "bytes": "B0 65 7F" },
+    { "time": 0, "bytes": "B0 64 7F" },
+    { "time": 0, "bytes": "E0 2B 41" },
+    { "time": 0, "bytes": "B0 4A 00" },
+    { "time": 0, "bytes": "90 3C 4C" },
+    { "time": 1000, "bytes": "A0 3C 33" },
+    { "time": 2000, "bytes": "B0 4A 20" },
+    { "time": 3000, "bytes": "80 3C 26" }
+  ]
+}

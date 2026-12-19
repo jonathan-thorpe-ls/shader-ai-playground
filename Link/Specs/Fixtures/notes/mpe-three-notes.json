@@ -1,0 +1,37 @@
+{
+  "about": "MPE, lower zone of 15. The configuration before the first note; each note on the member channel with the fewest notes, then the one whose last note ended longest ago, a channel never used first. A fraction of pitch goes to the bend. Written by hand from Channels.md §8.3.",
+  "output": { "name": "keys", "channel": "notes", "port": "fixture", "mode": "mpe", "velocity": 0.6, "releaseVelocity": 0.25 },
+  "in": [
+    { "record": "begin", "stream": 1, "time": 0, "fields": { "pitch": [60.5], "velocity": [0.6], "bend": [0], "pressure": [0], "slide": [0] } },
+    { "record": "begin", "stream": 2, "time": 1000, "fields": { "pitch": [64], "velocity": [1] } },
+    { "record": "set", "stream": 1, "time": 2000, "fields": { "bend": [1], "pressure": [0.4] } },
+    { "record": "end", "stream": 1, "time": 3000, "fields": { "releaseVelocity": [0.3] } },
+    { "record": "end", "stream": 2, "time": 4000, "fields": { } },
+    { "record": "begin", "stream": 3, "time": 5000, "fields": { "pitch": [67] } },
+    { "record": "end", "stream": 3, "time": 6000, "fields": { "releaseVelocity": [0.3] } }
+  ],
+  "out": [
+    { "time": 0, "bytes": "B0 65 00" },
+    { "time": 0, "bytes": "B0 64 06" },
+    { "time": 0, "bytes": "B0 06 0F" },
+    { "time": 0, "bytes": "B0 65 7F" },
+    { "time": 0, "bytes": "B0 64 7F" },
+    { "time": 0, "bytes": "E1 2B 3F" },
+    { "time": 0, "bytes": "B1 4A 00" },
+    { "time": 0, "bytes": "D1 00" },
+    { "time": 0, "bytes": "91 3D 4C" },
+    { "time": 1000, "bytes": "E2 00 40" },
+    { "time": 1000, "bytes": "B2 4A 00" },
+    { "time": 1000, "bytes": "D2 00" },
+    { "time": 1000, "bytes": "92 40 7F" },
+    { "time": 2000, "bytes": "E1 55 40" },
+    { "time": 2000, "bytes": "D1 33" },
+    { "time": 3000, "bytes": "81 3D 26" },
+    { "time": 4000, "bytes": "82 40 20" },
+    { "time": 5000, "bytes": "E3 00 40" },
+    { "time": 5000, "bytes": "B3 4A 00" },
+    { "time": 5000, "bytes": "D3 00" },
+    { "time": 5000, "bytes": "93 43 4C" },
+    { "time": 6000, "bytes": "83 43 26" }
+  ]
+}

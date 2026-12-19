@@ -256,7 +256,9 @@ namespace Sonosthesia.Link.UI
             Dot(head, n.Bound ? "link-route--bound" : "link-route--unbound");
             Add(head, n.Name, "link-row__name");
             Add(head, n.Mode, "link-row__tag");
-            Add(row, $"on {Or(n.Port, "no port")}, {n.Sounding} sounding", "link-row__text");
+            string keys = n.Keys.Length == 0 ? string.Empty : ": " + string.Join(" ", System.Array.ConvertAll(n.Keys, LinkNoteOutputInfo.KeyName));
+            Add(row, $"on {Or(n.Port, "no port")}, {n.Sounding} sounding{keys}", "link-row__text");
+            if (!string.IsNullOrEmpty(n.Errors)) Add(row, n.Errors, "link-row__error");
             return row;
         }
     }

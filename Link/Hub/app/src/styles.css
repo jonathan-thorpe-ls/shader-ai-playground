@@ -373,3 +373,104 @@ button.danger {
   gap: 6px;
   align-items: center;
 }
+
+/* The Notes tab (M11). */
+.note-output {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+
+.note-output.has-problem {
+  border-color: color-mix(in srgb, var(--problem) 60%, transparent);
+}
+
+.note-output .row,
+.new-output,
+.new-hub-channel,
+.note-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.output-form {
+  margin-top: 6px;
+}
+
+.output-form .num-input input {
+  width: 64px;
+}
+
+.keystrip {
+  position: relative;
+  height: 54px;
+  margin: 6px 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* Keys look like keys in either scheme. */
+.keystrip .key {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid #71717a;
+  border-radius: 0 0 3px 3px;
+  background: #fafafa;
+  color: #3f3f46;
+}
+
+.keystrip .key.black {
+  height: 60%;
+  background: #27272a;
+  color: #fafafa;
+  z-index: 1;
+}
+
+.keystrip .key.sounding {
+  background: #bbf7d0;
+}
+
+.keystrip .key.black.sounding {
+  background: #15803d;
+}
+
+.keystrip .key.ending {
+  background: #fde68a;
+}
+
+.keystrip .pressure {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #22c55e;
+}
+
+.keystrip .bend {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: #dc2626;
+  z-index: 2;
+}
+
+.keystrip .ch,
+.keystrip .c {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 8px;
+}
+
+.counts {
+  margin: 2px 0;
+}

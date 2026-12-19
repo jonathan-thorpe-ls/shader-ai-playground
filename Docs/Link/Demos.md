@@ -6,10 +6,11 @@ it shows and what it needs.
 The seven scenes of [Phase 1](Done/Phase1-HubAndUnityClient.md),
 finished on 2026-12-18, and the four of
 [Phase 2](Done/Phase2-AbletonLive.md), finished on 2026-12-19, which
-show a set open in Live and run on the mock too, and the first two of
-[Phase 3](Phase3-ChannelsAndRouting.md), in progress: the hub seen
-from a scene, and control channels shared with it. Each says below how
-it was last checked. None is obsolete.
+show a set open in Live and run on the mock too, and the seven of
+[Phase 3](Done/Phase3-ChannelsAndRouting.md), finished on 2026-12-19:
+the hub seen from a scene, control channels shared with it, routes
+between them, contacts played as notes, and their delays. Each says
+below how it was last checked. None is obsolete.
 
 ## 1. Where the scenes are and how they are made
 
@@ -17,7 +18,7 @@ it was last checked. None is obsolete.
 | --- | --- |
 | Scenes | `Unity/Assets/Scenes/Link/Phase1`, `Phase2` and `Phase3`, each with its `Materials/` and `Prefabs/`; `Phase3` also holds the panel settings of its panels (`Link Panel World.asset`, `Link Panel Screen.asset`) and the hub sessions of its scenes (`<scene>.hubsession.json`) |
 | Builders | `Unity/Assets/Editor/Link/LinkPhase1Builder.cs`, `LinkPhase2Builder.cs` and `LinkPhase3Builder.cs`, menus *Sonosthesia > Link > Phase 1 > Create All*, *Phase 2 > Create All* and *Phase 3 > Create All* (one entry per scene too). Change the builder, not the scene. The folder constant is `LinkDemoUtility.SceneRoot`. Without an Editor open, a batch Editor runs a builder: `Unity -batchmode -quit -projectPath Unity -executeMethod Sonosthesia.Link.Demos.Editor.LinkPhase2Builder.CreateAll` |
-| Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4); for Phase 3, `LinkStreamDot` (a stream's dot, with its age when it came back), `LinkActorMover` (a touch actor on a Lissajous figure) and `LinkShareStatus` (what the hub asks of each shared channel). The panel and the objects of the hub are in the package (`Sonosthesia.Link.UI`). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
+| Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4); for Phase 3, `LinkStreamDot` (a stream's dot, with its age when it came back), `LinkActorMover` (a touch actor on a Lissajous figure), `LinkShareStatus` (what the hub asks of each shared channel), `LinkGlowSchema` and `LinkGlowDot` (scene 3's own schema and its dots), `LinkBallDrop` (balls dropped in turn, scenes 3, 6 and 7), `LinkSoundingKeys` (targets lit while the hub sounds their key, scenes 5 to 7) and `LinkChannelLatencyView` (scene 7's rows). The panel and the objects of the hub are in the package (`Sonosthesia.Link.UI`). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
 | Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2, `LinkPhase3SceneTests` and `LinkPhase3PlayTests` for Phase 3; the latter enter Play Mode themselves, where UI Toolkit draws the panels, and leave the scene unsaved and an empty scene open). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
 
 ## 2. Starting the hub
@@ -111,6 +112,14 @@ Every scene has a caption on its camera: what it shows, then, twice a
 second, the hub, the feeds (`*` marks those subscribed), the clock
 offset and the delays of [Design](Design.md) §7 that the client
 measured over its last second.
+
+**Checked again against a hub of version 0.2** (Phase 3 M14,
+2026-12-19), for every scene of this section and of §4: their tests
+pass against the scripted hub, which speaks 0.2, and the explicit
+`M5_TheTestPatternLightsTheMonitor`, `M13_TheSessionSceneDrivesTheMock`
+and (Phase 2) `M14_ClipNotesLightTheChordTheMockStarts` pass against
+the release hub and mock of Phase 3. Each scene's own line below gives
+how it was checked before.
 
 ### 1 Connection
 
@@ -336,6 +345,18 @@ tree: `link-mock --session Link/Specs/Fixtures/session/group.session.json`,
 for example. The hub is the headless one or the application; for
 Live, on the Mac, with `--inputs "Link Hub"` (and `--outputs "Link
 Hub"` for scene 4).
+
+**Against Live with a hub of version 0.2** (Phase 3 M14, 2026-12-19,
+Live 11.3.22, the 8 × 8 test set, the device on the master track, a
+buffer of 64 samples): `M16_TheSessionSceneDrivesLive` passed (scene
+1: a click launched a clip in 12.6 ms, and another stopped its track
+at the next bar). `M15_TheDelaysThroughLive` (scene 4) passed its
+commands, 30 of 30 told, a command to its effect 17.8 ms median, and
+failed its loop: none of 120 notes came back. The hub sent them on
+`Link Hub`, as a listener on that port saw, but Live passed nothing
+from that port to the track, while notes from the IAC bus went through
+the same track. The cause is in Live's settings for that port, which
+only the owner can open ([Backlog](Backlog.md) §1).
 
 ### 1 Live Session
 
@@ -622,3 +643,124 @@ routes bound on the panel and the strokes back with an age of 16 to
 18 ms. The session was loaded by the real hub with `link-probe` as
 `Left` only: both routes said `no peer named 'Right' is connected`.
 Not yet opened by a person.
+
+### 5 Touch To MPE
+
+`Unity/Assets/Scenes/Link/Phase3/5 Touch To MPE.unity`, with its hub
+session `5 Touch To MPE.hubsession.json`
+
+A keyboard of eight touch volumes, C major from C4, each with a *Link
+Pitch*, played by three scripted fingers that go down into C4, E4 and
+G4 and back, a little sideways (a bend) and along (a slide). In front
+of it, a row of five pads, C minor pentatonic from C3, each with its
+pitch and its own pointer source, played by the mouse, or by two
+scripted strokes when the mouse is idle (one slides across D♯3 and
+back, one holds G3). Two *Link Pitch Operations* write `keys`
+(`pitchedTouch`) and `pads` (`pitchedPointer`) from the plain
+channels, each stream with the pitch of the target it touches; both
+are shared readable. The scene has no MIDI component. The session
+beside it holds the hub channel `notes`, the note output `touch mpe`
+(MPE, lower zone, 15 members, on the port `Link Notes`) and two
+routes, `keys to notes` and `pads to notes`, with the default
+mappings of `Link/Specs/Channels.md` §8.4. A key or a pad lights while
+the hub says, in `hub/state`, that it sounds its note, and the line
+under the pads says what the output plays; the panel lists the output
+with its keys.
+
+To hear it, choose `Link Notes` as the MIDI input of an MPE synth, or
+of a track of Live with an MPE instrument (*MIDI From*: `Link Notes`,
+and MPE turned on for that input in Live's preferences). On macOS the
+hub makes that port when the session is loaded; on Windows, make a
+port of that name with a loopback driver first.
+
+Needs: a hub with the session loaded:
+`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/5 Touch To MPE.hubsession.json"`.
+The scripted strokes are laid out for a 16:9 view; in a Game view of
+another shape they may fall on a neighbouring pad.
+
+Last checked 2026-12-19 (M12): built by the builder; its scene tests
+pass against the scripted hub (in 10 s the keys carry only 60, 64 and
+67, the pads only 51 and 55, no stream without its pitch; with an
+output listed as sounding 51, 60 and 67, D♯3, C4 and G4 light and
+nothing else; with a missing port, nothing lights and the line says
+why), and in Play Mode, where the capture shows the keys and pads lit
+as they play and the output on the panel. The session was loaded by
+the hub in `link-hub-core`'s test with a scripted port: both routes
+bound and the port open. Not yet heard, nor opened by a person
+(checkpoint 2, [Backlog](Backlog.md) §1).
+
+### 6 Strikes To Notes
+
+`Unity/Assets/Scenes/Link/Phase3/6 Strikes To Notes.unity`, with its
+hub session `6 Strikes To Notes.hubsession.json`
+
+Four balls fall in turn on a row of eight bars, C major from C5,
+tilted towards the camera so that a ball bounces off and falls to the
+floor below; each bar carries an endpoint, a *Link Pitch* and a
+collision source. The heights the balls fall from go round a fixed
+list, so that their momentum differs. A *Link Pitch Operation* writes
+`strikes` (`pitchedCollision`), each strike with the pitch of the bar
+it struck, shared readable. The session beside it holds the hub
+channel `notes`, the note output `bars` (plain MIDI on channel 1, a
+least length of 80 ms, on the port `Link Notes`) and the route
+`strikes to notes` with the default mapping: the momentum, through a
+square root and times the incidence, is the velocity. A bar lights
+while the hub says it sounds its note.
+
+Needs: a hub with the session loaded:
+`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/6 Strikes To Notes.hubsession.json"`,
+and an instrument on the port `Link Notes`.
+
+Last checked 2026-12-19 (M12): built by the builder; its scene test
+passes against the scripted hub (a strike written on the bar of E5
+carries 76; the hub's output listed as sounding 76 lights that bar),
+and in Play Mode with physics, where in 10 s 14 balls fell and 17
+strikes were sent, on all eight bars, each with its bar's pitch and
+none without, the momentum from 0.32 to 1.32 kg·m/s (median 0.98).
+The session, opened by the hub in `link-hub-core`'s test, played a
+strike of pitch 76 as `90 4C 7F` on the port it made. Not yet heard,
+nor opened by a person (checkpoint 2, [Backlog](Backlog.md) §1).
+
+### 7 Channel Latency
+
+`Unity/Assets/Scenes/Link/Phase3/7 Channel Latency.unity`, with its
+hub session `7 Channel Latency.hubsession.json`
+
+The delays of channels through the hub, drawn as Phase 1's
+`7 Latency` draws those of MIDI: one row each, a bar to the median, a
+mark at the 99th percentile and one at the worst, on a scale of
+logarithms from 10 µs to 100 ms, with the numbers. On the left, a
+pointer pad shared readable as `pad`, played by three scripted
+fingers until someone presses it. Beside it, `echo`, shared writable,
+where the session's route `pad back` writes each stroke back, with its
+age when it came. On the right, three bars (C5, E5, G5) that two balls
+strike in turn every 1.5 s, shared readable as `strikes`
+(`pitchedCollision`); the session's route `strikes to notes` plays
+them through the hub channel `notes` and the note output
+`latency notes` (plain MIDI, 80 ms least length) on `Link Notes`. A
+bar lights while the hub sounds its note. The rows:
+
+- **Round trip**: the client's to the hub, over its last second.
+- **Route back, at arrival**: a stroke's age when the frame that
+  brings it back is read, from the time the pad gave it, on the hub
+  clock (the share's last 1024).
+- **Route back, applied**: its age when the share begins it in
+  `echo`, which adds the wait for the scene's next frame.
+- **Contact to bytes (hub)**: the hub's own figure, from
+  `hub/state`: from each note-on's time, the time the contact was
+  stamped in the scene, to its bytes given to the port's writer (the
+  output's last 512).
+
+Needs: a hub with the session loaded:
+`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/7 Channel Latency.hubsession.json"`.
+An instrument on `Link Notes` is not needed for the figures.
+
+Last checked 2026-12-19 (M13): built by the builder; its scene test
+passes against the scripted hub (two strokes back, an age at arrival
+and when applied for each, the hub's figure read from `hub/state`),
+and the explicit `M13_TheChannelLatencySceneThroughTheReleaseHub`
+played it 20 s in Play Mode against the release hub with its session
+(figures in [Design](Design.md) §24.10); the panel listed both routes
+bound and the note output. Captures looked at, at 16:9 and in Play
+Mode's 4:3 view, where the panel covers the right of the bars and the
+pad on the left is cut at its edge. Not opened by a person.

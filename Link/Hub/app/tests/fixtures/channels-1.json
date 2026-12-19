@@ -1,11 +1,11 @@
 {
   "name": "Studio Hub",
   "id": "0000000000005eed",
-  "address": "127.0.0.1:51894",
-  "port": 51894,
+  "address": "127.0.0.1:55391",
+  "port": 55391,
   "local_only": true,
   "discovery": false,
-  "now": 353779,
+  "now": 354031,
   "backend": "scripted",
   "test_pattern": true,
   "ports": [],
@@ -21,11 +21,11 @@
       "writable": false,
       "subscribers": [],
       "frames": 0,
-      "messages": 162,
+      "messages": 161,
       "dropped": 0,
       "commands": 0,
       "nodes": 90,
-      "revision": 3,
+      "revision": 2,
       "tempo": null
     },
     {
@@ -143,7 +143,7 @@
       "name": "Left",
       "application": "Pad Scene",
       "role": 1,
-      "address": "127.0.0.1:51895",
+      "address": "127.0.0.1:55393",
       "kind": "engine",
       "about": [
         [
@@ -171,7 +171,7 @@
           "2 Shared Channels"
         ]
       ],
-      "connected_for": 0.350777,
+      "connected_for": 0.350408,
       "frames_in": 1,
       "frames_out": 13,
       "dropped": 0,
@@ -195,7 +195,7 @@
       "name": "Right",
       "application": "link-probe 0.2",
       "role": 1,
-      "address": "127.0.0.1:51896",
+      "address": "127.0.0.1:55394",
       "kind": "tool",
       "about": [
         [
@@ -207,7 +207,7 @@
           "0.2"
         ]
       ],
-      "connected_for": 0.349955,
+      "connected_for": 0.349691,
       "frames_in": 1,
       "frames_out": 7,
       "dropped": 0,
@@ -215,9 +215,9 @@
       "subscriptions": [],
       "hub_delay": {
         "count": 1,
-        "median": 127,
-        "p99": 127,
-        "worst": 127
+        "median": 113,
+        "p99": 113,
+        "worst": 113
       },
       "round_trip": null,
       "arrival": null,
@@ -231,7 +231,7 @@
       "name": "Live",
       "application": "Ableton Live 11.3",
       "role": 1,
-      "address": "127.0.0.1:51897",
+      "address": "127.0.0.1:55395",
       "kind": "workstation",
       "about": [
         [
@@ -247,7 +247,7 @@
           "macOS"
         ]
       ],
-      "connected_for": 0.349198,
+      "connected_for": 0.348748,
       "frames_in": 1,
       "frames_out": 7,
       "dropped": 0,
@@ -269,25 +269,25 @@
   ],
   "monitor": [
     {
-      "time": 261185,
+      "time": 257290,
       "feed": 3,
       "outgoing": false,
       "text": "note on  ch1 60 68"
     },
     {
-      "time": 261185,
+      "time": 257290,
       "feed": 3,
       "outgoing": false,
       "text": "note off ch1 57 0"
     },
     {
-      "time": 2056,
+      "time": 2997,
       "feed": 3,
       "outgoing": false,
       "text": "note on  ch1 57 60"
     },
     {
-      "time": 2056,
+      "time": 2997,
       "feed": 3,
       "outgoing": false,
       "text": "bend ch1 0"
@@ -916,7 +916,7 @@
       "streams": [
         {
           "stream": 1,
-          "age": 0.311046,
+          "age": 0.308645,
           "values": [
             [
               "source",
@@ -953,7 +953,7 @@
         },
         {
           "stream": 2,
-          "age": 0.311046,
+          "age": 0.308645,
           "values": [
             [
               "source",
@@ -994,6 +994,8 @@
       "name": "Window",
       "file": null,
       "errors": 1
-    }
+    },
+    "hubChannels": [],
+    "noteOutputs": []
   }
 }

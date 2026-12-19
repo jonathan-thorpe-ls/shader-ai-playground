@@ -238,3 +238,42 @@ fn s3_the_cost_of_a_record_through_six_fields() {
         );
     }
 }
+
+/// Rule 10 for note outputs (M13): once its buffer of messages and its table of notes are at
+/// size, the encoder allocates nothing for a note's begin, its changes and its end, in MPE and
+/// in plain MIDI, a least length included.
+#[test]
+fn the_note_encoder_allocates_nothing_once_warm() {
+    for mode in ["mpe", "plain"] {
+        let mut s = NoteOutputJson::new("o", "notes", "port");
+        s.mode = mode.into();
+        s.least_length = 0.02;
+        let mut enc = NoteEncoder::new(&s, 64);
+        let mut out: Vec<MidiOut> = Vec::with_capacity(4096);
+        enc.configure(&s, 0, &mut out);
+        let mut play = |enc: &mut NoteEncoder, out: &mut Vec<MidiOut>, round: i64| {
+            out.clear();
+            let base = round * 1_000_000;
+            for n in 0..16u32 {
+                let v = NoteValues { pitch: 48.3 + n as f32, velocity: Some(0.7), bend: 0.0, pressure: 0.2, slide: 0.1, channel: 0.0 };
+                enc.begin(n + 1, &v, base, out);
+            }
+            for step in 1..20i64 {
+                for n in 0..16u32 {
+                    let v = NoteValues { pitch: 48.3 + n as f32, velocity: None, bend: step as f32 * 0.05, pressure: 0.2 + step as f32 * 0.01, slide: 0.5, channel: 0.0 };
+                    enc.change(n + 1, &v, base + step * 1_000, out);
+                }
+                out.clear();
+            }
+            for n in 0..16u32 {
+                enc.end(n + 1, Some(0.4), base + 25_000, out);
+            }
+            enc.flush_due(base + 100_000, out);
+            out.clear();
+        };
+        play(&mut enc, &mut out, 1);
+        play(&mut enc, &mut out, 2);
+        let (_, count) = counted(|| play(&mut enc, &mut out, 3));
+        assert_eq!(count, 0, "{mode}: {count} allocations in a warm round of 16 notes");
+    }
+}

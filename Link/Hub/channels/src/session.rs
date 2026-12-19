@@ -2,6 +2,7 @@
 //! peers share now, with the errors of what cannot be bound.
 
 use crate::mapping::CompiledMapping;
+use crate::notes::{HubChannelJson, NoteOutputJson};
 use crate::route::RouteJson;
 use crate::schema::Schema;
 use serde::{Deserialize, Serialize};
@@ -37,11 +38,11 @@ pub struct SessionJson {
     #[serde(default)]
     pub channels: Vec<ChannelSettingJson>,
     #[serde(default, rename = "hubChannels")]
-    pub hub_channels: Vec<J>,
+    pub hub_channels: Vec<HubChannelJson>,
     #[serde(default)]
     pub routes: Vec<RouteJson>,
     #[serde(default, rename = "noteOutputs")]
-    pub note_outputs: Vec<J>,
+    pub note_outputs: Vec<NoteOutputJson>,
     #[serde(flatten)]
     pub extra: Map<String, J>,
 }

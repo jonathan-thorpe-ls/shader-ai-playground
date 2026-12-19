@@ -622,7 +622,7 @@ kinds. Version 0.2 added fixtures and changed none of 0.1's.
    rather than at once (§9).
 6. ~~Version 0.2~~: specified in §6, §8 and §16 at M2 of the plan of
    Phase 3 of the section,
-   [Docs/Link/Phase3-ChannelsAndRouting.md](../../Docs/Link/Phase3-ChannelsAndRouting.md),
+   [Docs/Link/Done/Phase3-ChannelsAndRouting.md](../../Docs/Link/Done/Phase3-ChannelsAndRouting.md),
    on 2026-12-19. The owner decided the same day that the hub goes on
    playing a message sent to an output when it arrives (point 5):
    playing it at its time is not planned.

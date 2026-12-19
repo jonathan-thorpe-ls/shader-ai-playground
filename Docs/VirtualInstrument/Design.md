@@ -602,7 +602,7 @@ the second checkpoint.
 | Question | Decision | Reason, or what it replaced |
 | --- | --- | --- |
 | The name | Virtual Instrument, with packages `com.sonosthesia.instrument*` | The brief's folder was `Docs/VirtualIntrument`. The longer `com.sonosthesia.virtualinstrument` was offered, to avoid any confusion with the sound engine's "instruments", and not taken |
-| What moves the primitives in Phase 1 | Physics and scripts, in the Editor only | Every contact can be repeated, so every mapping can be measured. Hands and controllers are Phase 2 |
+| What moves the primitives in Phase 1 | Physics and scripts, in the Editor only | Every contact can be repeated, so every mapping can be measured. Hands and controllers are a later phase |
 | Pitch in Phase 1 | From the object that is hit | It keeps every contact measurement free for dynamics |
 | The kinds of contact | Strike and hold, using both the collision and the overlap (touch) interfaces | The brief asks for aftertouch as well as attack |
 | How notes get their own envelopes | The sound engine is changed, in a Sound phase written as a prerequisite | Streaming a level from outside cannot shape an attack shorter than a frame or two, which is where a nail and a palm differ; a voice of the section's own would not play the wavetable patches |

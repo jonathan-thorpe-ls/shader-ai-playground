@@ -119,6 +119,56 @@ fn set_hub_session_name(state: State<Arc<HubState>>, name: String) -> Result<(),
 }
 
 #[tauri::command]
+fn set_hub_channel(state: State<Arc<HubState>>, hub_channel: link_hub_core::link_channels::HubChannelJson) -> Result<(), String> {
+    state.with(|h| h.set_hub_channel(hub_channel))?
+}
+
+#[tauri::command]
+fn remove_hub_channel(state: State<Arc<HubState>>, channel: String) -> Result<bool, String> {
+    state.with(|h| h.remove_hub_channel(&channel))
+}
+
+#[tauri::command]
+fn set_note_output(state: State<Arc<HubState>>, output: link_hub_core::link_channels::NoteOutputJson) -> Result<(), String> {
+    state.with(|h| h.set_note_output(output))?
+}
+
+#[tauri::command]
+fn remove_note_output(state: State<Arc<HubState>>, name: String) -> Result<bool, String> {
+    state.with(|h| h.remove_note_output(&name))
+}
+
+#[tauri::command]
+fn note_panic(state: State<Arc<HubState>>, name: Option<String>) -> Result<(), String> {
+    state.with(|h| h.note_panic(name.as_deref()))
+}
+
+#[tauri::command]
+fn note_test(state: State<Arc<HubState>>, name: String) -> Result<(), String> {
+    state.with(|h| h.note_test(&name))?
+}
+
+#[tauri::command]
+fn make_note_route(state: State<Arc<HubState>>, name: String, from_owner: String, from_channel: String, to_channel: String) -> Result<link_hub_core::link_channels::RouteJson, String> {
+    state.with(|h| h.make_note_route(&name, &from_owner, &from_channel, &to_channel))?
+}
+
+#[derive(serde::Serialize)]
+struct NotePorts {
+    ports: Vec<String>,
+    #[serde(rename = "canMake")]
+    can_make: bool,
+}
+
+#[tauri::command]
+fn note_ports(state: State<Arc<HubState>>) -> Result<NotePorts, String> {
+    state.with(|h| {
+        let (ports, can_make) = h.note_ports();
+        NotePorts { ports, can_make }
+    })
+}
+
+#[tauri::command]
 fn settings() -> HubSettings {
     HubSettings::load_or_create()
 }
@@ -182,7 +232,15 @@ fn main() {
             new_hub_session,
             open_hub_session,
             save_hub_session,
-            set_hub_session_name
+            set_hub_session_name,
+            set_hub_channel,
+            remove_hub_channel,
+            set_note_output,
+            remove_note_output,
+            note_panic,
+            note_test,
+            make_note_route,
+            note_ports
         ])
         .setup(move |app| {
             if let Some(p) = &problem {
