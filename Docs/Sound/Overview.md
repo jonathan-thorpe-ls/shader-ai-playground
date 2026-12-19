@@ -27,6 +27,7 @@ electrifying, played by physics from positioned sources.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
+| [Phase 6 plan](Phase6-PerNoteShapeAndDirectControl.md) | The next phase, written on 2026-12-19 and not started: a note with envelopes of its own |
 | [Done](Done/) | The plans and logs of phases 1 to 5. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -121,7 +122,7 @@ filters in series or parallel (with comb and drive types), two inserts,
 four looping breakpoint envelopes, four step or LFO modulators, eight
 macros, sixteen routes, effects and an EQ, and 32 factory patches in
 eight categories, each checked by sound descriptors and bounced to a
-file. A semi-modular instrument is next.
+file. A semi-modular instrument follows, after phase 6 (§5).
 
 ### 2.5 A licence position
 
@@ -250,6 +251,7 @@ top of the [Backlog](Backlog.md).
 | [3: latency, robustness and a phone layout](Done/Phase3-LatencyRobustnessAndPhoneLayout.md) | 2026-12-14 to 16 | An Editor that keeps time unfocused; scene builders and scene tests; the cause of the long stalls (Windows' display-off state); a phone layout; a direct path to the audio thread (8 ms) and MIDI on its own thread with hot-plug; measurements in a player; a limiter; a spare voice slot; notes kept across a reset; aliasing under -80 dB; unison in SIMD lanes; the delay network near MSVC; a scale source per slot and smooth pitch, pulse width and cutoff | Finished. The Editor latency runs are owed (they need the machine unlocked); nothing has been played, heard or run on a phone |
 | [4: fine-grained control](Done/Phase4-FineGrainedControl.md) | 2026-12-16 | Per-voice offsets and continuous streams in the engine's API, the synth's state published to the scene (voice state, measured levels, timed voice events, band energies), a scraped modal resonator with no note model, scenes driven by a script, a touch surface and scene objects, and a scene menu in the Android build | Finished. All three of its criteria met by machine; nobody has listened to it or played it, and the APK of four scenes has not been run |
 | [5: a wavetable instrument and environments](Done/Phase5-WavetableInstrumentAndEnvironments.md) | 2026-12-18 | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters, feedback, inserts, looping breakpoint envelopes, step modulators, eight macros), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, and three environments, from soothing to electrifying, played by physics from positioned sources | Finished. By machine: sweeps free of aliasing up to note 84, the architecture whole, 32 patches in their windows, three environments within their cost and live equal to offline; the voice's cost budgets missed, and `Drift` outside the Calm band. Nobody has listened to it or played it, the APK of eight scenes has not been run, and the plan's defaults are not confirmed |
+| [6: per-note shape and direct control](Phase6-PerNoteShapeAndDirectControl.md) | Not started | A note that carries the shape of its own envelopes (stage factors on every envelope of the wavetable instrument and the subtractive synth), absolute per-voice values, streams without their interval of delay, one scene | **Written on 2026-12-19, not started.** It waits for the owner's word. A prerequisite of [Virtual Instrument](../VirtualInstrument/Overview.md) Phase 1 |
 
 What exists today is three instruments. The first is a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
@@ -311,12 +313,21 @@ In order:
    over the unison parts are the first remedy), and what its summary
    asks the next phase to reconsider is in the
    [Backlog](Backlog.md) §3.
-5. **A semi-modular instrument**, in the manner of ABSYNTH: the next
-   phase (owner, 2026-12-17), not planned yet. It reuses phase 5's
+5. **A note with a shape of its own**: phase 6, planned on 2026-12-19
+   and not started. Envelopes belong to the patch today, so two notes
+   of one patch rise and fall the same way. The phase gives each note
+   factors on the stages of every envelope, and finishes two open
+   questions of phase 4 (absolute per-voice values, streams without
+   their delay). The owner asked for it as the prerequisite of
+   [Virtual Instrument](../VirtualInstrument/Overview.md), a new
+   section that plays the engine from touches and collisions.
+6. **A semi-modular instrument**, in the manner of ABSYNTH: the phase
+   the owner named on 2026-12-17 as the one after phase 5, not planned
+   yet; phase 6 is written to come before it. It reuses phase 5's
    envelopes, combs, shapers and generated panel.
-6. **Instruments described as data**: a compiled DSP graph in the manner
+7. **Instruments described as data**: a compiled DSP graph in the manner
    of the Control Signals executor, authored in Graph Toolkit, without
-   losing the speed of hand-written code. Whether item 5 needs it, or
+   losing the speed of hand-written code. Whether item 6 needs it, or
    fixed slots with selectable modules are enough, is a question for
    that phase's plan.
 

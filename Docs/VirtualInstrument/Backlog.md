@@ -1,0 +1,98 @@
+# Virtual Instrument - Backlog
+
+The candidates for Virtual Instrument's work, highest priority first.
+When an item is taken up it moves into a phase plan and leaves this
+file; when a phase finishes, what it left open is added here.
+
+Written on 2026-12-19, when the section was started. Nothing is built
+and no phase is in progress; Phase 1 has a plan that has not started.
+Sources: "Brief" is the owner's brief ([Done/Ideas.md](Done/Ideas.md));
+"Answers" are the owner's answers of 2026-12-19
+([Design](Design.md) §11.1); "Design" is [Design.md](Design.md); "P1"
+is the [Phase 1 plan](Phase1-ContactsToNotes.md).
+
+## Contents
+
+1. [Checks only the owner can make](#1-checks-only-the-owner-can-make)
+2. [Decisions to confirm](#2-decisions-to-confirm)
+3. [The phases planned](#3-the-phases-planned)
+4. [P1: next](#4-p1-next)
+5. [P2: soon](#5-p2-soon)
+6. [P3: later](#6-p3-later)
+7. [P4: ideas](#7-p4-ideas)
+8. [For other sections](#8-for-other-sections)
+
+## 1. Checks only the owner can make
+
+| From | Check |
+| --- | --- |
+| P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2), and say that the phase may start |
+| [Sound Phase 6](../Sound/Phase6-PerNoteShapeAndDirectControl.md) §7 | Confirm or change its fifteen defaults, and say that it may start. This section's Phase 1 waits for it |
+| [Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md) §7 | Confirm or change its twelve defaults, and say that it may start. This section's Phase 1 waits for it |
+
+The checkpoints of Phase 1 (the strike bench, hold and twist) are
+added here by the milestones that reach them.
+
+## 2. Decisions to confirm
+
+The documents were written with these. None is confirmed.
+
+| What | Where | Note |
+| --- | --- | --- |
+| The eighteen defaults of Phase 1 | [P1](Phase1-ContactsToNotes.md) §2.2 | Among them: the order of the three phases (D1); one contact stream is one note, and an object is of one kind (D7); the response belongs to this package and not to the patch (D9); the four patches (D12); takes in this package (D13) |
+| The cut into phases after the first | [Overview](Overview.md) §4 | The owner chose hands and controllers in VR as Phase 2. What follows, and its order, are the planner's |
+| Which headset | [Overview](Overview.md) §4 | The owner said PC VR from a Windows machine. The model is not named, and the development machine is a Mac: how Phase 2 is built and checked across the two machines is for its plan |
+| The brief is kept as written | [Done/Ideas.md](Done/Ideas.md) | It was `Docs/VirtualIntrument/Ideas.md`; the folder was renamed with the owner's word and the brief moved to `Done/` as the Link section's was |
+
+## 3. The phases planned
+
+| # | Item | State |
+| --- | --- | --- |
+| 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | [Plan](Phase1-ContactsToNotes.md) written on 2026-12-19, **not started**. It waits for Sound Phase 6, Control Channels Phase 6 and the owner's word |
+| 2 | **Phase 2: Hands and controllers in VR.** No plan. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | To plan when Phase 1 is finished. A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
+
+## 4. P1: next
+
+| Item | Note | From |
+| --- | --- | --- |
+| **The subtractive synth played from a gesture channel** | Sound Phase 6 gives it stage factors too. The consumer of Phase 1 is written for the wavetable instrument; a second instrument shows whether the gesture vocabulary is tied to one | Answers |
+| **The scraped resonator played from contacts** | It has no notes: a strike and a contact map onto it directly, and the sound section's `ScrapeTable` already does so without channels. Whether it reads the gesture channel or the contact channel is the first question | Answers |
+
+## 5. P2: soon
+
+| Item | Note | From |
+| --- | --- | --- |
+| Sharpness from the primitive's geometry, with an authored trim | A small sphere is sharp and a large one blunt; a box has a corner, an edge and a face; a capsule an end and a side. Scaling a primitive would then change its sound. The owner chose authored values for Phase 1. It belongs in the collision and touch sources | Answers |
+| One note across both kinds of contact | A strike through the physics collision that becomes a hold through an overlap volume, on one object, as one note. Phase 1 gives an object one kind (P1 D7) | Design §12 |
+| More gestures on the same vocabulary: bowing and rubbing, a continuous surface whose position is the pitch, two bodies on one note | Each needs a scene of its own and may need a field (a grain, a weight apart from energy, a bend). The owner chose ten fields; a thirteen-field list was offered with these three | Answers |
+| A MIDI or MPE note mapped into the gesture channel | So that a keyboard plays the same responses. A mapping from the `note` schema of `com.sonosthesia.midi.channels`; a dependency on that package, for the owner to decide | Design §11.1 |
+| Morphing between two drawn envelopes | A patch with a soft and a hard version of each envelope and a morph position per note. Offered as the envelope model and not taken; it belongs to Sound | Answers |
+
+## 6. P3: later
+
+| Item | Note | From |
+| --- | --- | --- |
+| Voice from a microphone as a source of gestures | Level, pitch and brightness of the voice as energy, pressure and brightness. No design yet. It needs audio input and analysis at a low delay | Brief |
+| Facial expressions as a source of gestures | No design yet. It needs a headset or a camera that gives them | Brief |
+| Control Signals: visuals that follow a note, through the bridge of Control Channels | The gesture channel can already feed `com.sonosthesia.channels.signals` with no change. The owner kept Control Signals out of Phase 1 | Answers |
+| Control Signals: signals that shape the instrument | A slow swell that every note follows, a mapping whose ranges move with the music. It needs the bridge between Sound and Control Signals that the owner deferred, or operation parameters read from a channel (Control Channels backlog) | Brief; Answers |
+| Sharpness measured from the contact patch | From the depth and the contact points that physics reports, for any collider. Noisy and hard to test | Answers |
+| Haptics from the gesture channel | A controller that answers the strike it made. Haptics belong to XR Interaction | Design §1 |
+
+## 7. P4: ideas
+
+Recorded so that they are not proposed again as new. None has a plan.
+
+- **A mapping drawn as a graph.** Control Channels plans a graph in
+  which a wire is a channel (its Phase 5). A gesture map would be a
+  node of it.
+- **A response edited beside the patch**, in the sound section's
+  generated panel, with the gesture fields as sources.
+- **A standalone headset.** The sound section has not measured Burst
+  or the output delay on one.
+
+## 8. For other sections
+
+Nothing yet. Phase 1 writes here what it finds that the sound engine
+or the channels packages lack (its rule 2), and copies each item to
+that section's backlog at its close.

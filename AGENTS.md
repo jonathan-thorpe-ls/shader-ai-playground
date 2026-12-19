@@ -50,7 +50,8 @@ the sound scenes `Assets/Scenes/<name>.unity` as
 - **Scenes by section.** Each section's demo scenes are under
   `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
   (`ControlChannels`, `ControlSignals`, `Link`, `MIDI`, `ModelImporter`,
-  `ReactiveGeometry`, `Sound`), in
+  `ReactiveGeometry`, `Sound`, and `VirtualInstrument` once it has
+  scenes), in
   subfolders as the section needs (for example one per phase). The
   owner set this on 2026-12-15. Builders and tests name a section's
   folder in one constant; a new scene or builder follows the same rule.
@@ -257,6 +258,35 @@ channels or sound package was changed for it. The package names and
 the plan's defaults are unconfirmed (`Docs/MIDI/Backlog.md` §2). No
 phase is in progress; Phase 2 (MIDI 2.0) has no plan. Link's Unity
 client can now be built on the core package.
+
+`Docs/VirtualInstrument` was started in this structure on 2026-12-19,
+at the owner's request, from the owner's brief
+(`Docs/VirtualInstrument/Done/Ideas.md`; the folder was first spelled
+`VirtualIntrument`) and the owner's answers of that day: fine,
+expressive control of the sound engine from touches and collisions,
+aimed at VR with hands and controllers. **Nothing of it is built.**
+Its package is to be `com.sonosthesia.instrument` (the owner confirmed
+the name), in assemblies of its own that depend on the channels core
+and on the sound engine; neither depends on it. The owner decided that
+what it needs of the other two sections is built in them first, so
+three plans were written that day and none is started:
+`Docs/Sound/Phase6-PerNoteShapeAndDirectControl.md` (a note that
+carries stage factors for every envelope, on the wavetable instrument
+and the subtractive synth; absolute per-voice values; streams without
+their interval of delay), `Docs/ControlChannels/Phase6-ContactDetail.md`
+(incidence, speeds, mass, momentum, authored sharpness and hardness,
+depth, slide, twist and the parting speed in the `collision` and
+`touch` schemas; numbered 6 so that that section's phases 4 and 5 keep
+their numbers) and `Docs/VirtualInstrument/Phase1-ContactsToNotes.md`
+(a `gesture` channel of ten fields between a contact and a note, a
+mapping asset, a response per patch, the consumer that plays the
+wavetable instrument, four scenes of primitives moved by physics and
+scripts in the Editor, with no headset and no part for Control
+Signals). The first two are prerequisites of the third. Each waits for
+the owner to confirm its defaults and to say that it may start, and
+each names checkpoints where the agent stops for the owner to listen
+or look. Its Phase 2 (hands and controllers on a PC VR headset run
+from a Windows machine) has no plan.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and

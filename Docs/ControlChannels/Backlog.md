@@ -16,6 +16,13 @@ and [Done/Phase3-InteractionAndR3.md](Done/Phase3-InteractionAndR3.md)). Sources
 design" is the design and the three plans as committed at `05cffa0`,
 which git keeps.
 
+On 2026-12-19 the owner had a further phase planned, **Phase 6
+(contact detail)**, for the new
+[Virtual Instrument](../VirtualInstrument/Overview.md) section: its
+plan, [Phase6-ContactDetail.md](Phase6-ContactDetail.md), is written
+and not started (§3). "Answers" are the owner's answers of that day,
+recorded in that plan's §2.1.
+
 ## Contents
 
 1. [Checks only the owner can make](#1-checks-only-the-owner-can-make)
@@ -72,12 +79,12 @@ The documents were written with these defaults. None is confirmed.
 | The cut into five phases, and notes before the graph | [Design](Design.md) §20.7 | The owner said the core comes first, the graph later, and that parity may come after Phase 3. The rest is the planner's |
 | The six packages | [Design](Design.md) §3 | The owner decided a core, a bridge, an R3 adapter and extension packages; the cut into six is the planner's |
 | The first three plans were replaced, not moved to `Done/` | This folder | They were never started, so they are no log of work. Git keeps them at `05cffa0`, and [Design](Design.md) §20.2 records what they showed. The plans have new file names; phase numbers 1 to 3 are kept |
-| What a synthesizer voice consumer depends on | [Design](Design.md) §11.4, §20.12 | The owner said of the first design that Sound would depend on Signals by then. With the separation the consumer needs channels and the sound engine only |
 
 ## 3. The phases planned
 
 | # | Item | State |
 | --- | --- | --- |
+| 6 | **Phase 6: Contact detail.** The `collision` and `touch` schemas and their sources say much more about a contact: its incidence, the speeds along and across the normal, the pair's mass and momentum, both bodies' sharpness and hardness (authored in a contact profile beside the endpoint), the depth of a touch, slide and twist while it lasts, and the speed at which the bodies part. It also takes up "a contact at rest on a collision source" (P1 M9), which was in §5. Fields are added; none changes. Two scenes | [Plan](Phase6-ContactDetail.md) written on 2026-12-19, **not started**: it waits for the owner to confirm its twelve defaults (its §2.2) and to say that it may start. Numbered 6 so that phases 4 and 5 below keep their numbers; it does not wait for them. A prerequisite of [Virtual Instrument Phase 1](../VirtualInstrument/Phase1-ContactsToNotes.md) |
 | 4 | **Phase 4: Notes. The next phase.** No plan yet: Phase 3 finished on 2026-12-17 ([Done/Phase3-InteractionAndR3.md](Done/Phase3-InteractionAndR3.md)), so it can be written now. A package `com.sonosthesia.channels.midi` over `jp.keijiro.rtmidi` with scripted ports for tests; the `note` schema (pitch in MIDI note numbers with fractions, the 0 to 1 values, bend in semitones); MIDI and MPE note sources (the same key twice is two streams; a note-off ends the oldest); MIDI and MPE outputs as listeners (every note that starts, stops; the MPE output gives each stream a member channel and holds 15); the *Arpeggio* operation (a schedule of derived streams per held stream, at times that do not depend on the frame rate, parents kept); the 1.x instrument mappings as chains of *Map*; `Aftertoucher` and the spawn packages; and an account of every runtime type of the 1.x channel and interaction packages and of those built on them, `sculpt` and `visualflow` included, as ported, replaced or left out with the reason. No test opens a real MIDI port | To plan. The notes half of the first design's third plan (`Phase3-ChannelWiresAndNotes.md` §5.5 to §5.11 at `05cffa0`) is a text to start from; its graph nodes are not. What Phase 3 learned that the plan needs: (1) **look at every scene's capture**, since four Phase 3 scenes passed every test while wrong ([Design](Design.md) §20.18), and read what a host or engine of another section actually runs before building on it; (2) **measure allocation in frames that allocate**, not in bytes over a long window: the Editor allocates on its own threads; (3) **restart the Editor after installing a package** before allocation tests; (4) `jp.keijiro.rtmidi` is already in the manifest for the sound section (`com.sonosthesia.sound.midi`); depending on it from a channels package is fine, but changing its entry is the sound section's business; (5) a source that is a function of the time (`TouchMover`, `TapPattern`) makes scene tests exact at any frame rate, and a scripted MIDI port should be one |
 | 5 | **Phase 5: A graph for channels.** No plan yet. An editor graph of this section's own, in which a wire is a channel and a node an operation, a source or a consumer; drawing it declares what a hub and its operation components hold by hand, and the same operation code runs it. It starts with spikes on what Graph Toolkit allows | To plan, against the operations and consumers that exist by then. Direction in [Design](Design.md) §14 |
 
@@ -87,7 +94,6 @@ The documents were written with these defaults. None is confirmed.
 | --- | --- | --- |
 | **Report a schema that does not fit what a component needs** (a field missing, or of another type), on the component and on the hub, as [Design](Design.md) §8 describes | Phase 2's operations and the bridge report a field that does not fit, on themselves (and the operations on the hub). Phase 1's sources and handlers still leave out a field their channel lacks, without a word | P1 M4 |
 | **A burst larger than the maximum in one frame is dropped before the policy sees it** | The pending list is bounded by the maximum ([Design](Design.md) §5.5). Scene 4 spreads its bursts over frames to avoid it; a long frame in Play Mode, or an operation that fans one stream out, can still drop. Options: let refused begins be decided at issue time, or let the pending list hold more than the maximum | P1 M3, M9 |
-| **The synthesizer's voices as a consumer.** A strand is a voice: a begin with its offset is a note start at a sample frame, a fixed field its pitch, changing fields its per-voice offsets, the end its release | A package that depends on channels and on the sound engine. That dependency between areas is the owner's decision (§2). It needs the per-voice offsets of Sound Phase 4 | Study §5 (S1), §12.2; Design §11.4 |
 | **Notes from an XAS file as a channel.** A source that is a function of the time: the table follows the playhead, so it scrubs where a live channel does not | Needs a rule that gives a note the same strand whether it is reached by playing or by a seek (study spike K5), and a clock to follow. `com.sonosthesia.xas` (the readers) has no dependency on signals, so the package can depend on it and on channels alone | Study §5 (S3), §12.1 |
 | **What Phase 4's account of 1.x leaves unported** | Filled by that phase | §3 item 4 |
 
@@ -97,7 +103,6 @@ The documents were written with these defaults. None is confirmed.
 | --- | --- | --- |
 | Setting a row of fields at once | With five fields set per stream, the step with every strand in use costs about 1.5 µs per stream in Debug code ([Design](Design.md) §20.14); each `Set` looks up the stream and the field. Phase 2's operations write every field of every stream each frame and cost about the same, 1 to 2.5 µs a stream ([Design](Design.md) §20.15): a faster write would speed them up too. Time the writes apart from the step first | P1 M10, P2 M11 |
 | The cost of a pool's turnover | Every stream replaced in one frame: 2.4 ms at 256 streams with two handlers per object (Debug). Activation of the objects is the likely part and was not timed apart; a pool set not to deactivate would show it. With a target per object (*Stream Signals*), the first begin of an object costs 12.6 to 14.5 KB and later begins 1.4 to 2.3 KB ([Design](Design.md) §20.15) | P1 M10, P2 M11 |
-| A contact at rest on a collision source | A body at rest or rolling touches its floor again now and then, with an impulse of about m·g·Δt; with a low minimum impulse, each touch is a new stream. Scene 3 uses 1 N·s. A minimum per mass, or a short time before a parted pair may begin again, may be better | P1 M9 |
 | A broad phase for touch sources | A touch step tests every actor against every pad from the transforms: about 6 µs per actor and pad in Debug code, 0.76 ms for 32 actors and four pads ([Design](Design.md) §20.19). Fine at a hand's scale; a room of pads and many actors would want physics triggers or a grid of the pads | P3 M10 |
 | What allocates on the Editor's other threads | On 2026-12-17 the Editor allocated about 3.5 KB/s with the main thread asleep, before and after a restart (*GC Allocated In Frame* counts every thread). Phase 3's scene tests count the frames that allocate rather than the bytes, so the scenes still show they allocate nothing; a long window measured in bytes no longer reads 0. Find the source with the Profiler (the CLI's Pipeline server, the XR packages and NuGetForUnity are the candidates) and tell the other sections, whose allocation tests read the same counter ([Design](Design.md) §20.18) | P3 M9 |
 | Numbers in a player build | The numbers of Phase 1 are of Debug code in the Editor. Measure the step and the pool in a Release player | P1 M10 |
@@ -198,4 +203,16 @@ public API of Control Signals (P2 M6) is added here.
   package; that overview is not edited by it. The owner may want a
   line there.
 - **Sound.** A voice consumer no longer needs the sound engine to
-  depend on Control Signals (§2, §4).
+  depend on Control Signals.
+- **Virtual Instrument: the synthesizer's voices as a consumer.** This
+  was the first item of §4 (study §5 (S1), §12.2;
+  [Design](Design.md) §11.4): a strand is a voice, a begin with its
+  offset a note start at a sample frame, the changing fields per-voice
+  values, the end its release. On 2026-12-19 the owner gave it to a
+  new section, [Virtual Instrument](../VirtualInstrument/Overview.md),
+  whose package `com.sonosthesia.instrument` depends on the channels
+  core and on the sound engine; that settles the decision that §2
+  listed ("what a synthesizer voice consumer depends on"). Its
+  [Phase 1 plan](../VirtualInstrument/Phase1-ContactsToNotes.md) is
+  written and not started. No channels package depends on it or on
+  the sound engine.

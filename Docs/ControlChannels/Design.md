@@ -1193,12 +1193,15 @@ declared with a maximum of 15 strands.
 
 ### 11.4 The sound engine
 
-Not planned in the phases that have plans. A strand maps to a voice
-handle, a changing field to a per-voice offset, and a begin's offset
-to a sample frame. Since the core no longer depends on Control
+**Not built**, and not planned in this section. A strand maps to a
+voice handle, a changing field to a per-voice offset, and a begin's
+offset to a sample frame. Since the core no longer depends on Control
 Signals, this consumer needs a package that depends on channels and on
-the sound engine and on nothing else; that dependency between areas is
-the owner's to decide ([Backlog](Backlog.md)).
+the sound engine and on nothing else. On 2026-12-19 the owner decided
+that dependency between areas: the consumer belongs to the
+[Virtual Instrument](../VirtualInstrument/Overview.md) section, in
+`com.sonosthesia.instrument`, whose first phase is planned and not
+started (§20.12).
 
 ## 12. The bridge to Control Signals
 
@@ -1971,8 +1974,14 @@ on 2026-12-16, which git keeps.
 - The owner also said that day, of the first design, "Sound will have
   a dependency on Signals by the time we get there". With the
   separation that is no longer what a voice consumer needs: it needs
-  channels and the sound engine (§11.4). The owner has not been asked
-  again.
+  channels and the sound engine (§11.4).
+- **Decision** (owner, 2026-12-19). The voice consumer is built by a
+  section of its own, [Virtual Instrument](../VirtualInstrument/Overview.md),
+  in a package that depends on the channels core and on the sound
+  engine. No channels package depends on either. What that section
+  needs of a contact (its incidence, momentum, sharpness and more) is
+  added to the `collision` and `touch` schemas and their sources here,
+  in [Phase 6](Phase6-ContactDetail.md), planned and not started.
 
 ### 20.13 What the 1.x review showed
 

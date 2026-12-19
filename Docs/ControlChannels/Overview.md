@@ -8,7 +8,9 @@ the 2.0 form of the channel and interaction packages of Sonosthesia
 
 **Phases 1 to 3 are built** (1 and 2 on 2026-12-16, 3 on
 2026-12-17); no phase is in progress, and **Phase 4 (notes) is next**,
-with no plan yet. The section was started on
+with no plan yet. **Phase 6 (contact detail) has a plan**, written on
+2026-12-19 and not started: a prerequisite of the new
+[Virtual Instrument](../VirtualInstrument/Overview.md) section (§4). The section was started on
 2026-12-16 with a design and three phase plans. The same day the owner
 changed its direction: channels and [Control Signals](../ControlSignals/Overview.md)
 are separate libraries that meet only in an optional bridge package,
@@ -42,6 +44,7 @@ packages that Phase 4's account of 1.x will review).
 | [Design](Design.md) | The architecture, the reasons for the decisions, how the 1.x features map, the measured costs |
 | [Demos](Demos.md) | The nineteen demo scenes of phases 1 to 3; how to write and read a channel, set up an operation and read a channel in a signal graph |
 | [Backlog](Backlog.md) | The phases planned, candidate work after them, and what the owner has still to confirm |
+| [Phase 6 plan](Phase6-ContactDetail.md) | A phase written on 2026-12-19 and not started: a collision and a touch described in detail |
 | [Done](Done/) | The study the section came from, and the plans and logs of phases 1 to 3. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -51,7 +54,8 @@ change it, and a bridge package lets a channel feed a signal graph.
 [XR Interaction](../XRInteraction/Overview.md) owns gestures and
 constraints; hands and controllers reach channels as touch actors.
 [Sound](../Sound/Overview.md) owns synthesis; its voices are a
-consumer for later.
+consumer, which [Virtual Instrument](../VirtualInstrument/Overview.md)
+plans to build in a package of its own.
 [Reactive Geometry](../ReactiveGeometry/Overview.md) is driven through
 the bridge and its own slots, with no code in common.
 
@@ -159,6 +163,7 @@ flowchart LR
 | [3: Interaction, XR and R3](Done/Phase3-InteractionAndR3.md) | Endpoints, gates, groups, touch volumes; hands and controllers; the R3 adapter | The interaction and touch packages | Done on 2026-12-17 (owner checks open) |
 | 4: Notes | MIDI and MPE in and out, the arpeggio, the instrument mappings, an account of every 1.x type | The MIDI, instrument, arpeggiator and spawn packages | Next; no plan yet |
 | 5: A graph for channels | An editor graph of the section's own, in which a wire is a channel and a node an operation | The configuration assets, as something drawn | No plan yet |
+| [6: Contact detail](Phase6-ContactDetail.md) | Incidence, speeds along and across the normal, mass and momentum, authored sharpness and hardness, depth, slide, twist and the parting speed, in the `collision` and `touch` schemas and their sources; a contact at rest | Nothing of 1.x: asked for by Virtual Instrument | Plan written on 2026-12-19, not started. It does not wait for phases 4 and 5 |
 
 The order of phases 4 and 5, and the cut of all five, are the
 planner's and not confirmed ([Backlog](Backlog.md) §2).

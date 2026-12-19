@@ -213,7 +213,10 @@ note's drag can be tried in the Editor.
 
 ## 3. P1: in progress and next
 
-No phase is in progress. Phase 5 (a wavetable instrument and
+No phase is in progress. **Phase 6 (per-note shape and direct
+control) has a plan, written on 2026-12-19 and not started**
+([Phase6-PerNoteShapeAndDirectControl.md](Phase6-PerNoteShapeAndDirectControl.md),
+item 36). Phase 5 (a wavetable instrument and
 environments) finished on 2026-12-18; its plan and log are in
 [Done](Done/Phase5-WavetableInstrumentAndEnvironments.md), with its
 summary at the top of §9, and what it left open is in §1 to §7
@@ -223,7 +226,8 @@ summary at the top of §9, and what it left open is in §1 to §7
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| 33 | **The next phase: a semi-modular instrument**, in the manner of ABSYNTH (owner, 2026-12-17: the phase after phase 5). No plan yet | Its blocks are in [§6](#6-p4-ideas). What phase 5's summary asks its plan to reconsider: what it can take from the wavetable instrument as it is (the breakpoint envelopes, step modulators, combs, shapers, drive filters, inserts, routes with a scaling source and per-voice offsets, the generated panel, the descriptors and the bounce); whether its semi-modular patch needs a DSP graph (the graph-defined instrument of §5) or fixed slots with selectable modules; oversampling and lanes for the wavetable voice (item 30, §5); a reverb shared by an environment's emitters (each emitter has its own effects today; a root output host or an effect bus, §5); the bridges to Control Channels and Control Signals, left out of phase 5 by the owner (§2) | Owner, 2026-12-17; P5, M21 |
+| 36 | **Phase 6: per-note shape and direct control.** [Plan](Phase6-PerNoteShapeAndDirectControl.md) written on 2026-12-19, **not started**: it waits for the owner to confirm its fifteen defaults (its §2.2) and to say that it may start | A note that carries stage factors for each of its envelopes (attack, decay and release time, the bends of the attack and release curves, a peak level), on the wavetable instrument and the subtractive synth; absolute per-voice values; streams without their interval of delay; one scene and one play checkpoint. It takes up "More per-voice destinations" and "Streams without their interval of delay" from [§5](#5-p3-later). It is a prerequisite of [Virtual Instrument Phase 1](../VirtualInstrument/Phase1-ContactsToNotes.md), a new section that plays the wavetable instrument from touches and collisions, in a package of its own that depends on the sound engine; the engine depends on nothing new | Owner, 2026-12-19 |
+| 33 | **A semi-modular instrument**, in the manner of ABSYNTH (owner, 2026-12-17: the phase after phase 5; since 2026-12-19 Phase 6 is written to come before it, by its plan's default D1, not confirmed). No plan yet | Its blocks are in [§6](#6-p4-ideas). What phase 5's summary asks its plan to reconsider: what it can take from the wavetable instrument as it is (the breakpoint envelopes, step modulators, combs, shapers, drive filters, inserts, routes with a scaling source and per-voice offsets, the generated panel, the descriptors and the bounce); whether its semi-modular patch needs a DSP graph (the graph-defined instrument of §5) or fixed slots with selectable modules; oversampling and lanes for the wavetable voice (item 30, §5); a reverb shared by an environment's emitters (each emitter has its own effects today; a root output host or an effect bus, §5); the bridges to Control Channels and Control Signals, left out of phase 5 by the owner (§2) | Owner, 2026-12-17; P5, M21 |
 | 34 | **`SixVoicesStreamedLiveEqualOffline` short of frames at the close of phase 5.** It asks for more than 200 rendered frames in its run and got 190 (machine locked) and 188 (unlocked at the start of the run, locked again by its end); phase 4 saw 184 to 200 with the machine locked, and it passed unlocked at phase 4's close | Run `Sonosthesia.Sound.Demos.Tests` whole with no `LogonUI` before and after. If it still fails unlocked, find what lowered the frame rate (the scene was rebuilt at M20 with the phone band of M16) or lower the count with the reason. The rest of phase 5's live tests passed unlocked at the close (`PlayTests` 112 of 113, the churn test of §7 the one failure) | P5, M21 |
 | 35 | **`Drift` is outside the Calm band by machine.** `SceneTests.DriftMoodsAreCalm` (explicit) failed twice at the close of phase 5: Dusk and Glass too bright (centroid 2.4 to 3.3 kHz against at most 1.5), Deep too rough (0.04 to 0.08 against under 0.01), Dusk and Glass a little rough too (0.012 to 0.017) ([Demos](Demos.md) §12.1) | From the measurements, in order, each measured with the test (about four minutes): put the lanterns in the register their patches were measured in (the pad chord C3 to B3: Dusk's degrees 0 to 4 from D3, Glass's 0 to 4 from E3, instead of A3 to A4 and E4 to E5); for Deep, a patch with a slow attack (only Vowel Pad and Glass Choir among the Calm patches) or Deep Growl's notes held longer and spread by fifths and octaves; then the beating of lanterns that drift together (detune within 1.5 m) and the cutoff by speed, which raise roughness at energy 1: halve their ranges, or the owner accepts Flowing at energy 1. The scene's values are in `SoundSceneBuilders.DriftMoods`. Check 5e may decide first whether it soothes | P5, M17, M21 |
 | 22 | **Phase 3's Editor measurements.** M9 chose the direct path and 384 frames from a player run only: the machine was locked for the rest of the phase, and a locked Editor stalls (M6) | With the machine unlocked (no `LogonUI`): `SynthMeasurement` in M6's configurations 1 to 3 (headless Editor; windowed in an empty scene; windowed with `SynthPlay`) on the new defaults; `Sonosthesia.Sound.PlayTests` three times, windowed, unfocused (it includes live equals offline and `SceneTests`). If an Editor configuration has late events at 384 frames, raise `directLatencyFrames` or the floor and record why. The commands are in the M6 and M9 entries of the phase 3 log. Done so far: configuration 2 (windowed, unfocused, empty scene, display kept on) during phase 4's M1, five minutes, 0 late; `PlayTests` once whole in a headless Editor, unlocked, at the close of phase 4 (81 passed, every live test included). Phase 5's M0 made the first of the three windowed, unfocused `PlayTests` runs (unlocked: 78 passed; two timing failures passed alone, and `HeldNotesContinueAcrossAnAudioReset` needs focus, §7). Still owed: configurations 1 and 3 (configuration 1 cannot run while the owner's Editor holds the project), and two more windowed `PlayTests` runs | P3, M9; P4, M1, M17; P5, M0 |
@@ -347,18 +351,24 @@ M17). Each is a question before it is a task; the owner's listening
 (checks 4a to 4f) may answer some.
 - **More per-voice destinations.** Answered for the wavetable
   instrument: since phase 5 (M8) its offsets reach every one of its 38
-  destinations (Design §2.14). What follows is still open for the
-  subtractive synth. Offsets reach the ten modulation
-  destinations. Per-voice envelope times, unison spread or effect sends
-  would need more destinations, or an absolute per-voice value for a
-  few parameters (the owner chose offsets over absolute values for
-  phase 4, its §2.1). Item 23 is the smaller part: smoothing the
-  destinations that still step per block.
-- **Streams without their interval of delay.** A stream is heard one
-  send interval late (16.7 ms at 60 Hz) on top of the margin, because
-  each point ramps over the time since the last (phase 4, D2).
-  Extrapolation, or a curve with a frame of look-ahead (item 26), are
-  the two ways; whether the delay is felt is check 4b.
+  destinations (Design §2.14). Per-voice envelope times, for both note
+  instruments, and absolute per-voice values are **taken into the
+  [Phase 6 plan](Phase6-PerNoteShapeAndDirectControl.md)** (owner,
+  2026-12-19). What is still open, for the subtractive synth: its
+  offsets reach the ten modulation destinations, and unison spread or
+  effect sends would need more. Item 23 is the smaller part: smoothing
+  the destinations that still step per block.
+- **Streams without their interval of delay.** **Taken into the
+  [Phase 6 plan](Phase6-PerNoteShapeAndDirectControl.md)** as a
+  predicted stream mode (owner, 2026-12-19). The other way, a curve
+  with a frame of look-ahead (item 26), stays here; whether the delay
+  is felt is check 4b.
+- **Morphing between two drawn envelopes** (owner's answers of
+  2026-12-19, for [Virtual Instrument](../VirtualInstrument/Overview.md)).
+  A patch holds two versions of each envelope, say soft and hard, and a
+  note carries a morph position between them. Offered as the model of
+  per-note envelopes and not taken: the owner chose stage factors
+  (Phase 6). The patch format and the envelope editor would both grow.
 - **Friction feedback on the modal bank.** The exciter is noise shaped
   by speed and pressure; the body does not act back on it. Stick and
   slip would make a slow, pressed contact sing rather than hiss. A

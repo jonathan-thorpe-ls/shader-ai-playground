@@ -1,0 +1,208 @@
+# Virtual Instrument
+
+Virtual Instrument brings fine, expressive control to the sound
+synthesis engine from touches and collisions: how one thing meets
+another decides how a note begins, lives and ends. It is aimed at VR,
+with hands and controllers, and starts without a headset.
+
+**Nothing is built.** The section was started on 2026-12-19 from the
+owner's brief ([Done/Ideas.md](Done/Ideas.md)) and the owner's answers
+of that day. Its first phase has a plan,
+[Phase1-ContactsToNotes.md](Phase1-ContactsToNotes.md), written and
+not started. That phase waits for two others, also written and not
+started: [Sound Phase 6](../Sound/Phase6-PerNoteShapeAndDirectControl.md)
+(a note with envelopes of its own) and
+[Control Channels Phase 6](../ControlChannels/Phase6-ContactDetail.md)
+(a contact described in detail).
+
+| Document | Read it for |
+| --- | --- |
+| Overview (this page) | What the section is for, its ideas, and where it is going |
+| [Design](Design.md) | The architecture proposed, the vocabulary of a gesture, the reasons for the decisions. All of it is **Not built** |
+| [Demos](Demos.md) | The demo scenes. None exists yet |
+| [Backlog](Backlog.md) | The phase planned, candidate work after it, and what the owner has still to confirm |
+| [Phase 1 plan](Phase1-ContactsToNotes.md) | What the first phase builds, and how |
+| [Done](Done/) | The owner's brief. A log, not a description of the current state |
+
+Neighbouring sections:
+[Sound](../Sound/Overview.md) owns synthesis: the instruments, their
+voices and patches. [Control Channels](../ControlChannels/Overview.md)
+owns streams with an identity and the sources that measure touches and
+collisions. This section sits on both and owns what lies between: what
+a contact means for a note. [MIDI](../MIDI/Overview.md) is one more
+source of notes, later. [Control Signals](../ControlSignals/Overview.md)
+has no part in the first phase.
+[XR Interaction](../XRInteraction/Overview.md) owns gestures and
+constraints; hands and controllers reach this section as touch actors
+of Control Channels.
+
+## 1. Purpose
+
+An instrument that answers to how it is touched.
+
+A keyboard tells a synthesizer two things about the start of a note:
+which key, and how fast. Many synthesizers let that speed change the
+envelopes, and offer aftertouch while the key is held. A hand in VR,
+or one object meeting another, says far more: whether it came straight
+down or grazed, whether it was a nail or a palm, how heavy it was, how
+it moved and turned while it stayed, and how it left. The section's
+aim is that all of this is heard.
+
+The sound engine can already be shaped beyond MIDI: every voice has an
+identity, values are floats, events land on their sample, and a script
+can move each voice every frame. Control Channels already carries a
+touch or a collision as a stream with an identity. What is missing is
+between them, and at both ends: a contact described in enough detail,
+a note that can have envelopes of its own, and a place where the first
+is turned into the second.
+
+## 2. What the section explores
+
+### 2.1 Two channels: what happened, and what it means
+
+The path from a contact to a sound has a step in the middle.
+
+- The **contact** channel says what was measured, in the units of
+  physics: an angle, speeds, a mass, a momentum, how sharp and hard
+  the bodies are, a depth, a slide, a turn. It is a `collision` or a
+  `touch` channel of Control Channels.
+- The **gesture** channel says what that means for a note, in terms a
+  musician would use, each from 0 to 1 or −1 to 1: how much energy
+  went in, how hard and how bright the onset was, how much pressure,
+  motion and twist there is while the note is held, how much it is
+  damped, how it was let go.
+
+One mapping turns contacts into gestures, and it is the same for every
+patch. Each patch has a response that turns gestures into its own
+parameters. So a new patch needs no new mapping, a new way of touching
+needs no new patch, and what a strike "means" can be changed in one
+place.
+
+### 2.2 The four qualities of a contact
+
+The owner's brief names them:
+
+- **Incidence**: grazing or perpendicular.
+- **Sharpness**: a nail or a palm. Authored on each object.
+- **Momentum**: mass and velocity.
+- **Aftertouch**: relative movement and twist while the contact lasts.
+
+To these the design adds how the bodies part, which shapes the
+release.
+
+### 2.3 A note with a shape of its own
+
+The gesture shapes the dynamic character of a note: above all the
+length and the curve of its attack and its release, on every envelope
+of the patch (the amplitude, and those that move the filter and the
+wavetable), and continuous modulation while it is held. This is why
+the sound engine is changed first: today an envelope belongs to the
+patch, and two notes of one patch rise and fall the same way.
+
+### 2.4 Both ways of touching
+
+Unity offers two: physics collisions between bodies that bounce and
+rest, and overlap between a volume and something moved through it by
+a script or a hand. Each can strike and each can hold. The section
+uses both from the first phase, since a thrown ball is the first kind
+and a fingertip the second.
+
+### 2.5 Repeatable before wearable
+
+The first scenes are scaled primitives meeting each other, moved by
+physics and by scripts. A contact that can be repeated exactly can be
+measured: the same strike, only sharper, must give a shorter attack,
+and a test can say so. The headset comes once the mappings are worth
+wearing one for.
+
+### 2.6 Beyond touch
+
+Voice through a microphone and facial expressions are sources of
+gestures too: the same gesture channel, fed by something else. They
+are a direction and have no design yet.
+
+## 3. How the parts fit
+
+```mermaid
+flowchart LR
+    subgraph CC["Control Channels (Phase 6)"]
+        COL[Collision source] --> K[contact channels:<br/>collision, touch]
+        TCH[Touch source] --> K
+        PRO[Contact profile:<br/>sharpness, hardness, mass] -.-> COL & TCH
+    end
+    subgraph VI["Virtual Instrument (Phase 1)"]
+        K --> MAP[Gesture map<br/>with a mapping asset]
+        PIT[Pitch of the object hit] -.-> MAP
+        MAP --> G[gesture channel]
+        G --> GV[Gesture voices<br/>with a response per patch]
+    end
+    subgraph SND["Sound (Phase 6)"]
+        GV -- "note with its shape,<br/>per-voice streams,<br/>release with its shape" --> SYN[Wavetable instrument]
+    end
+```
+
+## 4. Where it stands
+
+| Phase | Builds | State |
+| --- | --- | --- |
+| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | Written on 2026-12-19, not started. Waits for Sound Phase 6 and Control Channels Phase 6, and for the owner's word |
+| 2: Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine |
+| Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
+
+## 5. Vision and direction
+
+- **An instrument in the hand.** In VR, a note that is as different
+  under a fingertip and under a palm as a real bar is, with nothing
+  between the hand and the sound that has to be thought about.
+- **More degrees of freedom than MIDI has.** A gesture has ten values
+  where a MIDI note has two at its start and one or three while held.
+  The section does not start from MIDI's vocabulary; a MIDI or MPE
+  note may later be mapped into the gesture channel like any other
+  source.
+- **One vocabulary for many sources.** Touch first; then voice and
+  face, which are also gestures with an energy, a brightness and a
+  pressure.
+- **Every instrument of the sound engine.** The wavetable instrument
+  first. The subtractive synth gets envelopes per note in Sound
+  Phase 6 and can follow; the scraped resonator has no notes, and a
+  strike and a contact map onto it directly.
+- **Mappings that can be judged.** By machine where a relation can be
+  measured, and by the owner's ear at checkpoints, where it cannot.
+
+## 6. Scope
+
+In scope: the gesture vocabulary; the mapping from contacts to
+gestures; the response of a patch to gestures; the consumers that play
+the sound engine's instruments from a gesture channel; sources of
+gestures other than touch (voice, face) when their time comes; the
+demo scenes.
+
+Out of scope: synthesis and patches' own parameters (Sound); the
+channel itself, its sources and the measurement of a contact (Control
+Channels); gesture recognition, grab constraints and haptics (XR
+Interaction); visuals that react to the sound (Control Signals and
+Reactive Geometry, through their own bridges).
+
+## 7. Rules the owner has set
+
+Decided on 2026-12-19 ([Design](Design.md) §11 has the reasons):
+
+- The section is named Virtual Instrument; its packages are
+  `com.sonosthesia.instrument` and `com.sonosthesia.instrument.*`.
+- It lives in assemblies of its own, which depend on the sound and
+  the channels packages. Neither of those depends on it.
+- What the sound engine lacks is built in the sound engine, in a phase
+  of Sound; what the channels lack is built in the channels packages,
+  in a phase of Control Channels. Both come before this section's
+  first phase.
+- A contact is a `collision` or a `touch` stream; a note is a stream
+  of a gesture channel, in gesture terms.
+- Sharpness and hardness are authored on each object.
+- The mapping from a contact to a gesture is an operation of this
+  section with a mapping asset.
+- The first phase plays the wavetable instrument only, in the Editor,
+  from primitives moved by physics and scripts, using both collisions
+  and overlap, with pitch from the object that is hit, and with no
+  part for Control Signals.
+- Each plan names checkpoints where the agent stops and the owner
+  listens.
