@@ -21,6 +21,11 @@ pub struct HubSettings {
     pub signature: (u8, u8),
     pub pass_clock: bool,
     pub test_pattern: bool,
+    /// The name of the hub's virtual MIDI ports, off Windows (Design §3.4); none or empty
+    /// for no virtual ports.
+    pub virtual_port: Option<String>,
+    /// The UDP port of the Live bridge (Link/Specs/LiveSession.md §7); none for no bridge.
+    pub live_port: Option<u16>,
 }
 
 impl Default for HubSettings {
@@ -38,6 +43,8 @@ impl Default for HubSettings {
             signature: c.signature,
             pass_clock: false,
             test_pattern: false,
+            virtual_port: crate::ports::VIRTUAL_PORTS.then(|| "Link Hub".to_string()),
+            live_port: Some(crate::live::LIVE_PORT),
         }
     }
 }
@@ -75,6 +82,11 @@ impl HubSettings {
         }
     }
 
+    /// The port backend these settings ask for.
+    pub fn backend(&self) -> crate::ports::MidirBackend {
+        crate::ports::MidirBackend::new(self.virtual_port.clone())
+    }
+
     pub fn config(&self) -> HubConfig {
         HubConfig {
             name: self.name.clone(),
@@ -91,6 +103,7 @@ impl HubSettings {
             port_scan: Duration::from_secs(1),
             test_pattern: self.test_pattern,
             load: 0,
+            live_port: self.live_port,
         }
     }
 }

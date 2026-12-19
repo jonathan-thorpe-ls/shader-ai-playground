@@ -150,3 +150,28 @@ fn a_client_sees_the_mock_and_its_commands_take_effect() {
     // The mock gone, its feeds go.
     wait_feed(&c, "live/state", feed_flags::REMOVED);
 }
+
+#[test]
+fn a_capture_through_the_hub_gives_the_set_the_mock_plays() {
+    let config = HubConfig { name: "Capture Test Hub".into(), hub_id: 0x1235, port: 0, discovery: false, local_only: true, port_scan: Duration::from_millis(50), ..Default::default() };
+    let hub = Hub::start(config, Arc::new(ScriptedBackend::new())).unwrap();
+    let address = format!("127.0.0.1:{}", hub.address().port());
+    let text = include_str!("../../../Specs/Fixtures/session/small.session.json");
+    let stop = Arc::new(AtomicBool::new(false));
+    let mock_thread = {
+        let (stop, address) = (stop.clone(), address.clone());
+        std::thread::spawn(move || {
+            let mut mock = Mock::new(Session::parse(text).unwrap(), Script::default());
+            run(&mut mock, &RunOptions { address, name: "Mock".into(), start: false, verbose: false }, &stop);
+        })
+    };
+    let captured = link_mock::capture(&address, T).unwrap();
+    stop.store(true, Ordering::SeqCst);
+    mock_thread.join().unwrap();
+    // Both through the session's own form, so that 0 and 0.0 are the same number.
+    let mut expected = serde_json::to_value(Session::parse(text).unwrap()).unwrap();
+    expected["source"]["form"] = "mock".into();
+    let captured = serde_json::to_value(&captured).unwrap();
+    // The small set is stopped at beat 0; its values pass through the protocol unchanged.
+    assert_eq!(captured, expected, "the capture of the small set");
+}

@@ -13,9 +13,16 @@ and sends MIDI, follows musical time, mirrors a session and sends it
 commands; and seven demo scenes. Nothing in it needs Ableton Live or
 Max for Live, which were not available then.
 **[Phase 2](Phase2-AbletonLive.md) (Live itself) has a plan**, written
-on 2026-12-18, when the work moved to a Mac with Live 11 on it. It is
-not started: it waits for the owner's word (§7), and no phase is in
-progress. The section was started on
+on 2026-12-18, when the work moved to a Mac with Live 11 on it, and
+in progress since that day. Its investigations are done. On 2026-12-19
+the owner chose the source from the comparison ([Design](Design.md)
+§19): **one Max for Live device**, which reaches the hub through a
+Live bridge inside it. A large set's whole tree proved too costly for
+a device ([Design](Design.md) §20.4). The owner then added **a Remote
+Script beside it**: the script mirrors the session, at a small part
+of the cost, and the device carries out commands and gives the
+music's time ([Design](Design.md) §21). Either works alone. Building
+the rest is what is left of the phase. The section was started on
 2026-12-17 from the owner's brief ([Done/Ideas.md](Done/Ideas.md)), and
 the owner answered the planner's questions (§7).
 
@@ -34,7 +41,7 @@ always call by its full name.
 | [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.1, with its fixtures. It is in `Link/Specs`, beside the code |
 | [Demos](Demos.md) | The demo scenes built so far, and how to start the hub they connect to |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
-| [Phase 2: Ableton Live](Phase2-AbletonLive.md) | The plan of the next phase, not started: the Mac, how an agent works with Live, the Max for Live device, and what was checked on the machine about Live and Max |
+| [Phase 2: Ableton Live](Phase2-AbletonLive.md) | The plan of the phase in progress: the Mac, how an agent works with Live, the candidate sources and how they are compared, and what was checked on the machine about Live and Max |
 | [Done](Done/) | The owner's brief, and the plan and log of Phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -156,7 +163,7 @@ flowchart LR
 | Phase | Builds | Needs | State |
 | --- | --- | --- | --- |
 | [1: Hub, mock and Unity client](Done/Phase1-HubAndUnityClient.md) | The protocol specified; the hub with MIDI ports, discovery and its monitor; a mock of Live that takes commands; the Unity client with MIDI feeds, musical time, state and commands; demo scenes and latency on record | No workstation. The core package of the [MIDI](../MIDI/Overview.md) section for its Unity client | **Finished** on 2026-12-18 |
-| [2: Ableton Live](Phase2-AbletonLive.md) | The hub and the Unity client on the Mac. A Max for Live device: the session's state, musical time with lookahead, musical data, commands carried out in Live. The mock is corrected against Live. It starts with spikes on how an agent writes a device and works with Live | Live and Max for Live (Live 11.3.22 is on the Mac); the Rust toolchain and Unity 6000.7.0f1 installed there | Plan written on 2026-12-18. **Not started** |
+| [2: Ableton Live](Phase2-AbletonLive.md) | An investigation. The hub and the Unity client on the Mac. How an agent writes for Live and works with it. Several ways of publishing a session and taking commands, built small and measured against each other: Max for Live with scripts, with a compiled external, a MIDI Remote Script, existing tools. Then the chosen one built: the session's state, musical time with lookahead, musical data, commands carried out in Live. The mock is corrected against Live | Live and Max for Live (Live 11.3.22 is on the Mac, with Unity 6000.7.0f1); the Rust toolchain installed there | Plan written on 2026-12-18. **In progress** since 2026-12-18: M0 to M10 done; the source is a device and a Remote Script; M11 next |
 | 3: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
 | 4: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
 | 5: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |
@@ -233,6 +240,10 @@ Decided on 2026-12-17 ([Design](Design.md) §15 has the reasons):
 
 Said on 2026-12-18, with the request for the plan of Phase 2: the
 development machine is now a Mac, Ableton Live is available on it, the
-Rust toolchain needs to be installed there, the owner installs Unity
-6000.7 on it, and the phase must first check how an agent can write
-Max for Live patches and interact with Live.
+Rust toolchain needs to be installed there, and the phase must first
+check how an agent can write Max for Live patches and interact with
+Live. And after reading the plan: the phase is an investigation, in
+which trying and comparing different approaches is encouraged and
+spikes and performance tests inform the choice; an agent may open and
+close Live; AbletonOSC and ableton-mcp may be installed; compiled Max
+externals are worth investigating; Unity 6000.7 is installed.

@@ -64,7 +64,13 @@ fn hello_gives_welcome_and_feed_list_and_a_wrong_version_is_refused() {
 fn the_first_frame_must_be_hello() {
     let ports = ScriptedBackend::new();
     let hub = start(&ports, |_| {});
-    let mut s = TcpStream::connect(hub.address()).unwrap();
+    // Its receive buffer is made small before it connects, so that the
+    // kernel cannot hold everything the hub sends: macOS lets a loopback
+    // connection's buffers grow to 4 MB a side.
+    let raw = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+    raw.set_recv_buffer_size(4096).unwrap();
+    raw.connect(&hub.address().into()).unwrap();
+    let mut s: TcpStream = raw.into();
     link_hub_core::ws::connect(&mut s, "127.0.0.1", WEBSOCKET_PATH, SUBPROTOCOL).unwrap();
     let ping = Frame::connection(Body::Ping { peer_time: 1 }).to_bytes();
     s.write_all(&link_hub_core::ws::client_frame(2, &ping, [1, 2, 3, 4])).unwrap();
@@ -176,7 +182,13 @@ fn a_slow_peer_loses_frames_and_they_are_counted() {
     ports.add_input("Keys");
     let hub = start(&ports, |c| c.queue_capacity = 256);
     // A peer that subscribes and then never reads.
-    let mut s = TcpStream::connect(hub.address()).unwrap();
+    // Its receive buffer is made small before it connects, so that the
+    // kernel cannot hold everything the hub sends: macOS lets a loopback
+    // connection's buffers grow to 4 MB a side.
+    let raw = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+    raw.set_recv_buffer_size(4096).unwrap();
+    raw.connect(&hub.address().into()).unwrap();
+    let mut s: TcpStream = raw.into();
     link_hub_core::ws::connect(&mut s, "127.0.0.1", WEBSOCKET_PATH, SUBPROTOCOL).unwrap();
     for f in [Frame::connection(Body::Hello(hello(role::CLIENT, "slow", "tests"))), Frame::connection(Body::Subscribe(Subscribe { pattern: "midi/in/*".into(), paths: vec![] }))] {
         s.write_all(&link_hub_core::ws::client_frame(2, &f.to_bytes(), [9, 9, 9, 9])).unwrap();
@@ -186,39 +198,52 @@ fn a_slow_peer_loses_frames_and_they_are_counted() {
     good.send_connection(Body::Subscribe(Subscribe { pattern: "midi/in/*".into(), paths: vec![] })).unwrap();
     let feed = wait_feed(&good, "midi/in/Keys", feed_flags::SUBSCRIBED).id;
     std::thread::sleep(Duration::from_millis(50));
-    let n = 20_000;
-    let reader = std::thread::spawn(move || {
-        let mut got = 0;
-        let mut gaps = 0;
-        let mut last: Option<u32> = None;
-        while got < n {
-            match good.recv(T) {
-                Some(Frame { body: Body::Events(_), feed: f, sequence, .. }) if f == feed => {
-                    if let Some(l) = last {
-                        if sequence != l.wrapping_add(1) {
-                            gaps += 1;
+    // How many frames fill the kernel's buffers still depends on the system's
+    // send buffer, so play until the hub reports a drop for the slow peer,
+    // then tell the reader how many to expect.
+    let target = Arc::new(std::sync::atomic::AtomicUsize::new(usize::MAX));
+    let reader = {
+        let target = target.clone();
+        std::thread::spawn(move || {
+            let mut got = 0;
+            let mut gaps = 0;
+            let mut last: Option<u32> = None;
+            while got < target.load(std::sync::atomic::Ordering::SeqCst) {
+                match good.recv(T) {
+                    Some(Frame { body: Body::Events(_), feed: f, sequence, .. }) if f == feed => {
+                        if let Some(l) = last {
+                            if sequence != l.wrapping_add(1) {
+                                gaps += 1;
+                            }
                         }
+                        last = Some(sequence);
+                        got += 1;
                     }
-                    last = Some(sequence);
-                    got += 1;
+                    Some(_) => {}
+                    None => break,
                 }
-                Some(_) => {}
-                None => break,
+            }
+            (got, gaps)
+        })
+    };
+    let slow_dropped = |hub: &Hub| hub.summary().peers.iter().find(|p| p.name == "slow").map_or(0, |p| p.dropped);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut n = 0usize;
+    while slow_dropped(&hub) == 0 && Instant::now() < deadline {
+        for _ in 0..1000 {
+            ports.play("Keys", &[0x90, (n % 128) as u8, 1]);
+            n += 1;
+            if n % 10 == 0 {
+                std::thread::sleep(Duration::from_millis(1));
             }
         }
-        (got, gaps)
-    });
-    for i in 0..n {
-        ports.play("Keys", &[0x90, (i % 128) as u8, 1]);
-        if i % 10 == 0 {
-            std::thread::sleep(Duration::from_millis(1));
-        }
     }
+    target.store(n, std::sync::atomic::Ordering::SeqCst);
     let (got, gaps) = reader.join().unwrap();
     assert_eq!((got, gaps), (n, 0), "the reading peer lost frames");
     let sum = hub.summary();
     let slow = sum.peers.iter().find(|p| p.name == "slow").unwrap();
-    assert!(slow.dropped > 0, "nothing was dropped for the slow peer");
+    assert!(slow.dropped > 0, "nothing was dropped for the slow peer after {n} frames");
     assert!(sum.feeds.iter().find(|f| f.id == feed).unwrap().dropped > 0);
 }
 
@@ -387,10 +412,16 @@ fn midi_clock_on_a_port_becomes_a_time_feed() {
     c.send_connection(Body::Subscribe(Subscribe { pattern: "time/**".into(), paths: vec![] })).unwrap();
     wait_feed(&c, "time/midi-clock/Clock", feed_flags::SUBSCRIBED);
     ports.play("Clock", &[0xFA]);
+    // Ticks paced against absolute deadlines: a relative sleep overshoots by
+    // about 3 ms on macOS, which reads as 87 bpm instead of 100.
     let period = Duration::from_micros(60_000_000 / (100 * 24));
-    for _ in 0..(24 * 2 + 1) {
+    let start = Instant::now();
+    for k in 0..(24 * 2 + 1) {
+        let at = start + period * k;
+        while Instant::now() < at {
+            std::thread::sleep((at - Instant::now()).min(Duration::from_millis(1)));
+        }
         ports.play("Clock", &[0xF8]);
-        std::thread::sleep(period);
     }
     let mut last = None;
     while let Some(f) = c.recv(Duration::from_millis(100)) {

@@ -22,6 +22,9 @@ namespace Sonosthesia.Link.Tests
     {
         private const int Pings = 2000;
 
+        /// <summary>The suffix of an executable built by cargo on this system.</summary>
+        public static string Executable => Application.platform == RuntimePlatform.WindowsEditor ? ".exe" : "";
+
         public sealed class HubProcess : IDisposable
         {
             public readonly Process Process;
@@ -37,8 +40,8 @@ namespace Sonosthesia.Link.Tests
             {
                 Port = port;
                 string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Link", "target"));
-                string exe = Path.Combine(root, "release", "link-hub.exe");
-                if (!File.Exists(exe)) exe = Path.Combine(root, "debug", "link-hub.exe");
+                string exe = Path.Combine(root, "release", "link-hub" + Executable);
+                if (!File.Exists(exe)) exe = Path.Combine(root, "debug", "link-hub" + Executable);
                 if (!File.Exists(exe)) Assert.Ignore($"No hub built in {root}: run cargo build --release -p link-hub in Link/.");
                 string where = network ? "" : "--local-only --no-discovery ";
                 ProcessStartInfo info = new(exe, $"--port {port} {where}--inputs - --outputs - --name \"{name}\" --for 120 --json {extra}")

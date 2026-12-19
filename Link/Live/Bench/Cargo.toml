@@ -1,0 +1,20 @@
+[package]
+name = "link-bench"
+description = "The bench of Link Phase 2 (Docs/Link/Phase2-AbletonLive.md §5.4): gives each candidate source in Live the same job and takes the same measures."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+link-protocol.workspace = true
+link-hub-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+midir.workspace = true
+
+# The clock of the pairs that candidate B stamps (mach_absolute_time), read here: macOS only.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+

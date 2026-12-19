@@ -544,6 +544,9 @@ the hub. The feed's id is in the header.
 
 ## 14. Fixtures
 
+The tree that a source of Ableton Live publishes, and its own session
+fixtures, are specified in [LiveSession.md](LiveSession.md).
+
 Fixtures are in [`Fixtures/`](Fixtures/), one folder per group of
 kinds.
 

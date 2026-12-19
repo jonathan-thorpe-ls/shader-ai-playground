@@ -129,7 +129,7 @@ namespace Sonosthesia.Link.Tests
             public MockProcess(int hubPort, string extra = "")
             {
                 string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "..", "Link", "target"));
-                string exe = System.IO.Path.Combine(root, "release", "link-mock.exe");
+                string exe = System.IO.Path.Combine(root, "release", "link-mock" + LinkHubSpikes.Executable);
                 if (!System.IO.File.Exists(exe)) Assert.Ignore($"No mock built in {root}: run cargo build --release -p link-mock in Link/.");
                 System.Diagnostics.ProcessStartInfo info = new(exe, $"--hub 127.0.0.1:{hubPort} --for 120 {extra}")
                 {

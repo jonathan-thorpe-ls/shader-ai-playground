@@ -201,14 +201,34 @@ time, state and commands, seven scenes, and the delays measured. No
 package of another section changed. No phase is in progress. Phase 2
 (Ableton Live, through a Max for Live device) has a plan at the section
 root, `Docs/Link/Phase2-AbletonLive.md`, written on 2026-12-18 at the
-owner's request and not started: it waits for the owner's word, and its
-defaults are unconfirmed. Phases 3 to 5 have no plan. Rust is built
+owner's request, and in progress since the same day at the owner's
+word; its defaults are unconfirmed. Its investigations (M2 to M4) were
+done on 2026-12-18 and 19, and on 2026-12-19 the owner chose the source from
+the comparison in `Docs/Link/Design.md` §19: one Max for Live device
+(`Link/Live/Session`, built from M7: `link.js` and `make_device.py`,
+tests with `node --test tests/link.test.js` there), reaching the hub
+through a Live bridge in `link-hub-core` (`live.rs`). The tree it
+publishes is specified in `Link/Specs/LiveSession.md`. Saving `link.js`
+reloads it in Live and leaks its LiveAPI objects there: load a fresh
+device before measuring (`Docs/Link/Design.md` §20.4). A device alone
+cannot observe a large set, so on 2026-12-19 the owner had a Remote
+Script built beside it (`Link/Live/Script/SonosthesiaLink`, tests with
+`python3 -m unittest discover -s tests` there): the script tells the
+tree, the device keeps commands and time (`Docs/Link/Design.md` §21).
+On this Mac it is linked into the User Library's `Remote Scripts` and
+chosen in control-surface slot 5; the OSC message `/link/reload` to
+its port 47403 reloads its session from disk. The spikes and the bench of the
+investigation are in `Link/Live/Spikes` and `Link/Live/Bench`. The owner made it an investigation: several
+forms of source in Live are built small and measured before one is
+chosen. Phases 3 to 5 have no plan. Rust is built
 with `cargo` from `Link/`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
 `~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development
 machine is a Mac (Apple silicon, macOS 15) with Ableton Live 11 Suite
-on it; Rust and Unity 6000.7.0f1 are not installed there yet (the
-plan's M0 installs the first, the owner the second), and the
+on it, which an agent may open and close. Unity 6000.7.0f1, CMake and
+uv are installed there, and Rust since the plan's M0 (rustup, with
+`~/.cargo/env` sourced by `~/.zshenv`); the Unity CLI there is
+`~/.unity/bin/unity`, and the
 instructions of `Unity/AGENTS.md` for running the Editor are still
 those of Windows.
 

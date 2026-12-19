@@ -3,3 +3,4 @@ target/
 node_modules/
 dist/
 Hub/app/src-tauri/gen/
+__pycache__/

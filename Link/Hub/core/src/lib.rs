@@ -4,6 +4,8 @@
 pub mod clock_follower;
 pub mod discovery;
 pub mod hub;
+pub mod live;
+pub mod osc;
 pub mod peer;
 pub mod ports;
 pub mod settings;

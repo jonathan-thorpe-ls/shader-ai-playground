@@ -10,7 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use link_hub_core::settings::HubSettings;
-use link_hub_core::{Hub, HubSummary, MidirBackend};
+use link_hub_core::{Hub, HubSummary};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -107,7 +107,7 @@ fn options(mut settings: HubSettings) -> HubSettings {
 
 fn main() {
     let this_run = options(HubSettings::load_or_create());
-    let hub = Hub::start(this_run.config(), Arc::new(MidirBackend));
+    let hub = Hub::start(this_run.config(), Arc::new(this_run.backend()));
     let problem = hub.as_ref().err().map(|e| format!("the hub could not start: {e}"));
     let state = Arc::new(HubState { hub: Mutex::new(hub.ok()), rate: AtomicU32::new(10), running: AtomicBool::new(true) });
 

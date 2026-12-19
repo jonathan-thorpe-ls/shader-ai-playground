@@ -57,3 +57,4 @@ numbers that both formats hold exactly.
 | `time` | `two-segments` (a tempo change announced eight seconds ahead, with a change of signature) |
 | `state` | `snapshot` (every value type and every record), `changes`, `snapshot-request` |
 | `commands` | `command-set`, `command-call`, `command-result` |
+| `session` | Not frames: the session fixtures of [LiveSession](../LiveSession.md) §8, `<name>.session.json` and `<name>.tree.json` for `empty`, `small` and `group`. Read by `Link/Live/Mock/tests/session_fixtures.rs` |

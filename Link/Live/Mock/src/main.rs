@@ -1,5 +1,8 @@
 //! `link-mock`: the mock of Live, from a command line (Docs/Link/Design.md §10). With no files it
 //! plays the demo session and script in `sessions/`. Type `q` and Enter to stop it.
+//!
+//! With `--capture <file>` it plays nothing: it takes the set that the hub's `live/state` and
+//! `live/time` tell (from Live or another mock) and writes it as a session file it can read.
 
 use clap::Parser;
 use link_mock::{run, Mock, RunOptions, Script, Session};
@@ -35,6 +38,9 @@ struct Args {
     /// Print what is published and the commands.
     #[arg(long, short)]
     verbose: bool,
+    /// Write the set the hub tells to this file, then stop: the mock plays nothing.
+    #[arg(long, value_name = "FILE")]
+    capture: Option<String>,
 }
 
 fn read(path: &str) -> Result<String, String> {
@@ -60,6 +66,24 @@ fn load(args: &Args) -> Result<(Session, Script), String> {
 
 fn main() {
     let args = Args::parse();
+    if let Some(path) = &args.capture {
+        match link_mock::capture(&args.hub, Duration::from_secs(5)) {
+            Ok(session) => {
+                let text = serde_json::to_string_pretty(&session).expect("a session is JSON");
+                if let Err(e) = std::fs::write(path, text + "\n") {
+                    eprintln!("link-mock: {path}: {e}");
+                    std::process::exit(2);
+                }
+                let clips: usize = session.tracks.iter().map(|t| t.clips.iter().flatten().count()).sum();
+                println!("link-mock: captured {} ({} tracks, {} scenes, {clips} clips, {} returns) to {path}", session.song.name, session.tracks.len(), session.scenes.len(), session.returns.len());
+                return;
+            }
+            Err(e) => {
+                eprintln!("link-mock: capture: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
     let (session, script) = match load(&args) {
         Ok(v) => v,
         Err(e) => {
@@ -67,7 +91,7 @@ fn main() {
             std::process::exit(2);
         }
     };
-    println!("link-mock: {} ({} tracks, {} script events) to the hub at {}", session.name, session.tracks.len(), script.events.len(), args.hub);
+    println!("link-mock: {} ({} tracks, {} script events) to the hub at {}", session.song.name, session.tracks.len(), script.events.len(), args.hub);
     let stop = Arc::new(AtomicBool::new(false));
     {
         let stop = stop.clone();

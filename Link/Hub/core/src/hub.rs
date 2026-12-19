@@ -63,6 +63,9 @@ pub struct HubConfig {
     pub test_pattern: bool,
     /// Messages a second of the load port; 0 for none.
     pub load: u32,
+    /// The UDP port of the Live bridge (LiveSession.md §7), on this machine's own address; 0
+    /// for any free one, none for no bridge.
+    pub live_port: Option<u16>,
 }
 
 impl Default for HubConfig {
@@ -82,6 +85,7 @@ impl Default for HubConfig {
             port_scan: Duration::from_secs(1),
             test_pattern: false,
             load: 0,
+            live_port: None,
         }
     }
 }
@@ -91,8 +95,8 @@ impl Default for HubConfig {
 /// A frame queued for a peer: its bytes, WebSocket header included, and the hub time stamp of
 /// the event it carries (0 when there is none), from which the writer measures the hub delay.
 #[derive(Clone)]
-struct Out {
-    bytes: Arc<[u8]>,
+pub(crate) struct Out {
+    pub(crate) bytes: Arc<[u8]>,
     stamp: i64,
 }
 
@@ -232,13 +236,15 @@ pub(crate) struct Shared {
     name: String,
     reg: Mutex<Registry>,
     backend: Arc<dyn PortBackend>,
-    running: AtomicBool,
+    pub(crate) running: AtomicBool,
     next_peer: AtomicU32,
     test_pattern_on: AtomicBool,
+    /// What the Live bridge shows in the summary, when it runs.
+    pub(crate) live: Mutex<Option<crate::live::LiveSummary>>,
 }
 
 impl Shared {
-    fn now(&self) -> i64 {
+    pub(crate) fn now(&self) -> i64 {
         self.start.elapsed().as_micros() as i64
     }
 }
@@ -266,6 +272,9 @@ pub struct Hub {
     threads: Vec<JoinHandle<()>>,
     discovery: Option<Discovery>,
     pub discovery_error: Option<String>,
+    live_address: Option<SocketAddr>,
+    /// Why the Live bridge did not start, when it was asked for.
+    pub live_error: Option<String>,
 }
 
 impl Hub {
@@ -303,6 +312,7 @@ impl Hub {
             running: AtomicBool::new(true),
             next_peer: AtomicU32::new(1),
             test_pattern_on: AtomicBool::new(false),
+            live: Mutex::new(None),
         });
         let mut threads = Vec::new();
         {
@@ -320,6 +330,16 @@ impl Hub {
         if config.load > 0 {
             start_load(&shared, config.load);
         }
+        let (live_address, live_error) = match config.live_port {
+            None => (None, None),
+            Some(port) => match crate::live::start(shared.clone(), port) {
+                Ok((a, handles)) => {
+                    threads.extend(handles);
+                    (Some(a), None)
+                }
+                Err(e) => (None, Some(format!("the Live bridge could not listen on port {port}: {e}"))),
+            },
+        };
         let (discovery, discovery_error) = if config.discovery {
             match Discovery::register(&config.name, config.hub_id, address.port(), config.local_only) {
                 Ok(d) => (Some(d), None),
@@ -328,11 +348,16 @@ impl Hub {
         } else {
             (None, None)
         };
-        Ok(Hub { shared, address, threads, discovery, discovery_error })
+        Ok(Hub { shared, address, threads, discovery, discovery_error, live_address, live_error })
     }
 
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// The address the Live bridge listens on, when it runs.
+    pub fn live_address(&self) -> Option<SocketAddr> {
+        self.live_address
     }
 
     /// The WebSocket URL of this machine's own address.
@@ -1191,25 +1216,27 @@ fn session(shared: Arc<Shared>, mut stream: TcpStream, address: SocketAddr) -> i
     }
     let result = read_loop(&shared, &mut stream, &mut reader, peer_id, &tx);
     // The peer left.
-    {
-        let mut reg = shared.reg.lock().unwrap();
-        reg.peers.remove(&peer_id);
-        let ids: Vec<u16> = reg.feeds.keys().copied().collect();
-        for id in ids {
-            let f = reg.feeds.get_mut(&id).unwrap();
-            f.subs.retain(|s| s.peer != peer_id);
-            if f.publisher == peer_id {
-                remove_feed(&mut reg, id);
-            }
-        }
-        reg.pending.retain(|_, p| p.client != peer_id);
-        reg.waiting_sets.retain(|k, _| k.0 != peer_id);
-        reg.in_flight_sets.retain(|k, _| k.0 != peer_id);
-    }
+    peer_left(&mut shared.reg.lock().unwrap(), peer_id);
     drop(tx);
     let _ = stream.shutdown(Shutdown::Both);
     let _ = writer.join();
     result
+}
+
+/// Forgets a peer: its subscriptions, its feeds (removed, every peer told), its commands.
+fn peer_left(reg: &mut Registry, peer_id: u32) {
+    reg.peers.remove(&peer_id);
+    let ids: Vec<u16> = reg.feeds.keys().copied().collect();
+    for id in ids {
+        let f = reg.feeds.get_mut(&id).unwrap();
+        f.subs.retain(|s| s.peer != peer_id);
+        if f.publisher == peer_id {
+            remove_feed(reg, id);
+        }
+    }
+    reg.pending.retain(|_, p| p.client != peer_id);
+    reg.waiting_sets.retain(|k, _| k.0 != peer_id);
+    reg.in_flight_sets.retain(|k, _| k.0 != peer_id);
 }
 
 fn read_loop(shared: &Arc<Shared>, stream: &mut TcpStream, reader: &mut ws::MessageReader, peer_id: u32, tx: &Sender<Out>) -> io::Result<()> {
@@ -1251,67 +1278,156 @@ fn read_loop(shared: &Arc<Shared>, stream: &mut TcpStream, reader: &mut ws::Mess
             }
         };
         let mut reg = shared.reg.lock().unwrap();
-        if let Some(p) = reg.peers.get_mut(&peer_id) {
-            p.frames_in += 1;
+        if !on_frame(shared, &mut reg, peer_id, frame) {
+            return Ok(());
         }
-        match frame.body {
-            Body::Goodbye(_) => return Ok(()),
-            Body::ClientStatistics(s) => {
-                let now = shared.now();
-                if let Some(p) = reg.peers.get_mut(&peer_id) {
-                    p.statistics = Some(s);
-                    p.statistics_at = now;
-                }
+    }
+}
+
+/// A frame from a peer, decoded, with the registry locked. False when the peer says goodbye.
+fn on_frame(shared: &Shared, reg: &mut Registry, peer_id: u32, frame: Frame) -> bool {
+    if let Some(p) = reg.peers.get_mut(&peer_id) {
+        p.frames_in += 1;
+    }
+    match frame.body {
+        Body::Goodbye(_) => return false,
+        Body::ClientStatistics(s) => {
+            let now = shared.now();
+            if let Some(p) = reg.peers.get_mut(&peer_id) {
+                p.statistics = Some(s);
+                p.statistics_at = now;
             }
-            Body::Declare(d) => on_declare(&mut reg, peer_id, d),
-            Body::Subscribe(s) => {
-                if let Some(p) = reg.peers.get_mut(&peer_id) {
-                    p.subscriptions.retain(|x| x.pattern != s.pattern);
-                    p.subscriptions.push(s);
-                }
-                let ids: Vec<u16> = reg.feeds.keys().copied().collect();
-                for id in ids {
-                    bind_peer(&mut reg, peer_id, id);
-                }
+        }
+        Body::Declare(d) => on_declare(reg, peer_id, d),
+        Body::Subscribe(s) => {
+            if let Some(p) = reg.peers.get_mut(&peer_id) {
+                p.subscriptions.retain(|x| x.pattern != s.pattern);
+                p.subscriptions.push(s);
             }
-            Body::Unsubscribe { pattern } => {
-                if let Some(p) = reg.peers.get_mut(&peer_id) {
-                    p.subscriptions.retain(|x| x.pattern != pattern);
-                }
-                let ids: Vec<u16> = reg.feeds.keys().copied().collect();
-                for id in ids {
-                    bind_peer(&mut reg, peer_id, id);
-                }
+            let ids: Vec<u16> = reg.feeds.keys().copied().collect();
+            for id in ids {
+                bind_peer(reg, peer_id, id);
             }
-            Body::Time(segments) => {
-                if reg.feeds.get(&frame.feed).map(|f| f.publisher == peer_id && f.kind == FeedKind::Time).unwrap_or(false) {
-                    publish_time(&mut reg, frame.feed, &segments);
-                }
+        }
+        Body::Unsubscribe { pattern } => {
+            if let Some(p) = reg.peers.get_mut(&peer_id) {
+                p.subscriptions.retain(|x| x.pattern != pattern);
             }
-            Body::Snapshot { revision, records } => on_source_state(&mut reg, peer_id, frame.feed, revision, records, true),
-            Body::Changes { revision, records } => on_source_state(&mut reg, peer_id, frame.feed, revision, records, false),
-            Body::SnapshotRequest => {
-                if let Some(f) = reg.feeds.get_mut(&frame.feed) {
-                    if let Some(i) = f.subs.iter().position(|s| s.peer == peer_id) {
-                        if f.on {
-                            send_snapshot(f, i);
-                        }
+            let ids: Vec<u16> = reg.feeds.keys().copied().collect();
+            for id in ids {
+                bind_peer(reg, peer_id, id);
+            }
+        }
+        Body::Time(segments) => {
+            if reg.feeds.get(&frame.feed).map(|f| f.publisher == peer_id && f.kind == FeedKind::Time).unwrap_or(false) {
+                publish_time(reg, frame.feed, &segments);
+            }
+        }
+        Body::Snapshot { revision, records } => on_source_state(reg, peer_id, frame.feed, revision, records, true),
+        Body::Changes { revision, records } => on_source_state(reg, peer_id, frame.feed, revision, records, false),
+        Body::SnapshotRequest => {
+            if let Some(f) = reg.feeds.get_mut(&frame.feed) {
+                if let Some(i) = f.subs.iter().position(|s| s.peer == peer_id) {
+                    if f.on {
+                        send_snapshot(f, i);
                     }
                 }
             }
-            Body::Command(c) => {
-                let now = shared.now();
-                on_command(&mut reg, peer_id, frame.feed, c, now);
+        }
+        Body::Command(c) => {
+            let now = shared.now();
+            on_command(reg, peer_id, frame.feed, c, now);
+        }
+        Body::CommandResult(r) => {
+            let now = shared.now();
+            on_command_result(reg, peer_id, frame.feed, r, now);
+        }
+        // Hello again, welcome, pong and the hub's own kinds are not a peer's to send;
+        // unknown kinds are skipped (Protocol §5).
+        _ => {}
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------- local peers
+
+/// A peer inside the hub (the Live bridge): no connection, the same registry. Frames for it
+/// arrive on the receiver, as the WebSocket frames a peer's writer would send.
+pub(crate) fn add_local_peer(shared: &Shared, role: u8, name: &str, application: &str) -> (u32, Receiver<Out>) {
+    let peer_id = shared.next_peer.fetch_add(1, Ordering::SeqCst);
+    let capacity = shared.config.lock().unwrap().queue_capacity;
+    let (tx, rx) = bounded::<Out>(capacity);
+    let mut reg = shared.reg.lock().unwrap();
+    let now = shared.now();
+    reg.peers.insert(
+        peer_id,
+        PeerEntry {
+            id: peer_id,
+            stream: None,
+            name: name.into(),
+            application: application.into(),
+            role,
+            address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            tx,
+            dropped: Arc::new(AtomicU64::new(0)),
+            sent: Arc::new(AtomicU64::new(0)),
+            hub_delay: Arc::new(Mutex::new(SampleRing::new(16))),
+            subscriptions: Vec::new(),
+            statistics: None,
+            statistics_at: 0,
+            frames_in: 0,
+            connected_at: now,
+        },
+    );
+    (peer_id, rx)
+}
+
+/// A frame from a local peer, as if it had come over its connection.
+pub(crate) fn local_frame(shared: &Shared, peer_id: u32, frame: Frame) {
+    let mut reg = shared.reg.lock().unwrap();
+    if reg.peers.contains_key(&peer_id) {
+        on_frame(shared, &mut reg, peer_id, frame);
+    }
+}
+
+/// A local peer leaves: its feeds are removed and every peer is told.
+pub(crate) fn remove_local_peer(shared: &Shared, peer_id: u32) {
+    peer_left(&mut shared.reg.lock().unwrap(), peer_id);
+}
+
+/// The id of the feed of this name, if the peer publishes it.
+pub(crate) fn own_feed(shared: &Shared, peer_id: u32, name: &str) -> Option<u16> {
+    let reg = shared.reg.lock().unwrap();
+    reg.feeds.values().find(|f| f.name == name && f.publisher == peer_id).map(|f| f.id)
+}
+
+/// The name of the peer that publishes a feed of this name.
+pub(crate) fn publisher_of(shared: &Shared, name: &str) -> Option<String> {
+    let reg = shared.reg.lock().unwrap();
+    let f = reg.feeds.values().find(|f| f.name == name)?;
+    Some(reg.peers.get(&f.publisher).map(|p| p.name.clone()).unwrap_or_else(|| "the hub".into()))
+}
+
+/// What the subscribers of a feed ask of it, all joined (LiveSession.md §7.4): none when it
+/// has no subscriber, an empty list when one of them takes the whole tree.
+pub(crate) fn interest(shared: &Shared, feed: u16) -> Option<Vec<String>> {
+    let reg = shared.reg.lock().unwrap();
+    let f = reg.feeds.get(&feed)?;
+    if f.subs.is_empty() {
+        return None;
+    }
+    let mut paths: Vec<String> = Vec::new();
+    for s in &f.subs {
+        if s.part.paths.is_empty() {
+            return Some(Vec::new());
+        }
+        for p in &s.part.paths {
+            if !paths.contains(p) {
+                paths.push(p.clone());
             }
-            Body::CommandResult(r) => {
-                let now = shared.now();
-                on_command_result(&mut reg, peer_id, frame.feed, r, now);
-            }
-            // Hello again, welcome, pong and the hub's own kinds are not a peer's to send;
-            // unknown kinds are skipped (Protocol §5).
-            _ => {}
         }
     }
+    Some(paths)
 }
 
 /// Events from a peer: on a writable feed they go to its port; on a feed the peer publishes,
@@ -1600,6 +1716,8 @@ pub struct HubSummary {
     pub peers: Vec<PeerSummary>,
     pub monitor: Vec<MonitorLine>,
     pub commands: Vec<CommandLine>,
+    /// The Live bridge, when it runs.
+    pub live: Option<crate::live::LiveSummary>,
 }
 
 /// A message as text for the monitor.
@@ -1713,5 +1831,6 @@ fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary 
         peers,
         monitor,
         commands: reg.command_log.iter().rev().cloned().collect(),
+        live: shared.live.lock().unwrap().clone(),
     }
 }

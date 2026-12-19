@@ -18,7 +18,8 @@ pub struct RunOptions {
     pub address: String,
     /// The name the hub shows for the mock.
     pub name: String,
-    /// Start the transport when first connected.
+    /// Start the transport from the start when first connected; otherwise a set that the file
+    /// says is playing plays on from its position.
     pub start: bool,
     /// Print what is published and the commands.
     pub verbose: bool,
@@ -92,6 +93,10 @@ fn session(mock: &mut Mock, options: &RunOptions, stop: &AtomicBool, started: &m
     if options.start && !*started {
         *started = true;
         outputs.extend(mock.start(now));
+    } else if !*started && mock.session().song.playing && !mock.playing() {
+        // A set that was playing when it was captured plays on from where it was.
+        *started = true;
+        outputs.extend(mock.resume(now));
     } else {
         outputs.push(Output::Time(mock.time_frame(now, false)));
     }

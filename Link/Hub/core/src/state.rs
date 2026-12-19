@@ -244,12 +244,16 @@ impl StateStore {
     /// applied to this tree. A removed node is known by the part only.
     pub fn changes_for(&self, records: &[Record], part: &mut Part) -> Vec<Record> {
         let mut out = Vec::new();
+        // The nodes this step removes by name: each is told at its own Remove, so forgetting
+        // what an earlier Remove left out of the tree must not take them (64 tracks removed in
+        // one step were told as one, Link M9).
+        let removing: HashSet<u32> = records.iter().filter_map(|r| if let Record::Remove { id } = r { Some(*id) } else { None }).collect();
         for r in records {
             match r {
                 Record::Declare { id, .. } => {
                     if part.sent.contains(id) {
                         // Declared again: it was removed first.
-                        self.forget(*id, part);
+                        self.forget(*id, part, &removing);
                     }
                     if self.nodes.contains_key(id) && self.matched(*id, &part.paths) {
                         self.declare_missing_ancestors(*id, part, &mut out);
@@ -269,7 +273,7 @@ impl StateStore {
                 Record::Remove { id } => {
                     if part.sent.contains(id) {
                         out.push(r.clone());
-                        self.forget(*id, part);
+                        self.forget(*id, part, &removing);
                     }
                 }
             }
@@ -278,7 +282,7 @@ impl StateStore {
     }
 
     /// Forgets a node and every node the part holds under it (the tree may no longer have them).
-    fn forget(&self, id: u32, part: &mut Part) {
+    fn forget(&self, id: u32, part: &mut Part, removing: &HashSet<u32>) {
         part.sent.remove(&id);
         // Anything sent whose ancestor chain in this tree passes through `id`, or that is no
         // longer in the tree at all, goes too.
@@ -286,6 +290,7 @@ impl StateStore {
             .sent
             .iter()
             .copied()
+            .filter(|n| !removing.contains(n))
             .filter(|n| {
                 let mut at = *n;
                 loop {
@@ -366,5 +371,22 @@ mod tests {
         assert_eq!(out, step2);
         assert!(!part.sent.contains(&12));
         assert!(part.sent.contains(&3));
+    }
+
+    // Link M9: a track inserted at the start removes every track and declares them again, in
+    // one step. Each removal is told, so the client has the tracks once.
+    #[test]
+    fn siblings_removed_in_one_step_are_each_told() {
+        let mut s = sample();
+        let mut part = Part::new(vec![]);
+        s.snapshot_for(&mut part);
+        let step = vec![Record::Remove { id: 3 }, Record::Remove { id: 6 }, decl(20, 2, "0"), decl(21, 2, "1"), decl(22, 2, "2")];
+        s.apply_changes(2, &step);
+        let out = s.changes_for(&step, &mut part);
+        assert_eq!(out, step);
+        let mut client = sample();
+        client.apply_changes(2, &out);
+        assert_eq!(client.children_of(2), &[20, 21, 22]);
+        assert!(!part.sent.contains(&4) && !part.sent.contains(&7), "the removed tracks' children are forgotten");
     }
 }

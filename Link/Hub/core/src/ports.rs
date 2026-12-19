@@ -28,8 +28,33 @@ pub trait PortBackend: Send + Sync {
 // ---------------------------------------------------------------------------- midir
 
 /// Ports through `midir`: the Windows multimedia interface on Windows, CoreMIDI on macOS,
-/// ALSA on Linux. The hub never asks for virtual ports, which Windows lacks (Design §3.4).
-pub struct MidirBackend;
+/// ALSA on Linux.
+///
+/// Off Windows the hub can also make **virtual ports** of its own (Design §3.4): one input,
+/// which other programs see as a destination and send to, and one output, which they see as a
+/// source. Both carry `virtual_name`. They are listed among the ports and opened like any
+/// other, so the hub's rules for opening ports apply to them, and closing them removes them
+/// from the system. The hub's own virtual ports, seen from the other side, are left out of
+/// the lists, or the hub would send to itself. Windows has no virtual ports, and there the
+/// name is ignored.
+#[derive(Clone, Debug, Default)]
+pub struct MidirBackend {
+    pub virtual_name: Option<String>,
+}
+
+impl MidirBackend {
+    /// The ports of the system and, off Windows, virtual ports with this name.
+    pub fn new(virtual_name: Option<String>) -> Self {
+        MidirBackend { virtual_name: virtual_name.filter(|n| !n.is_empty() && VIRTUAL_PORTS) }
+    }
+
+    fn is_own(&self, name: &str) -> bool {
+        self.virtual_name.as_deref() == Some(name)
+    }
+}
+
+/// Whether this system has virtual ports.
+pub const VIRTUAL_PORTS: bool = cfg!(unix);
 
 struct MidirInput(#[allow(dead_code)] midir::MidiInputConnection<()>);
 impl OpenInput for MidirInput {}
@@ -43,33 +68,44 @@ impl OpenOutput for MidirOutput {
 
 impl PortBackend for MidirBackend {
     fn name(&self) -> String {
-        if cfg!(windows) {
-            "midir (Windows multimedia)".into()
+        let base = if cfg!(windows) {
+            "midir (Windows multimedia)"
         } else if cfg!(target_os = "macos") {
-            "midir (CoreMIDI)".into()
+            "midir (CoreMIDI)"
         } else {
-            "midir".into()
+            "midir"
+        };
+        match &self.virtual_name {
+            Some(n) => format!("{base}, virtual ports {n:?}"),
+            None => base.into(),
         }
     }
 
     fn inputs(&self) -> Vec<String> {
-        match midir::MidiInput::new("Sonosthesia Link") {
-            Ok(m) => m.ports().iter().filter_map(|p| m.port_name(p).ok()).collect(),
+        let mut v: Vec<String> = match midir::MidiInput::new("Sonosthesia Link") {
+            Ok(m) => m.ports().iter().filter_map(|p| m.port_name(p).ok()).filter(|n| !self.is_own(n)).collect(),
             Err(_) => Vec::new(),
-        }
+        };
+        v.extend(self.virtual_name.clone());
+        v
     }
 
     fn outputs(&self) -> Vec<String> {
-        match midir::MidiOutput::new("Sonosthesia Link") {
-            Ok(m) => m.ports().iter().filter_map(|p| m.port_name(p).ok()).collect(),
+        let mut v: Vec<String> = match midir::MidiOutput::new("Sonosthesia Link") {
+            Ok(m) => m.ports().iter().filter_map(|p| m.port_name(p).ok()).filter(|n| !self.is_own(n)).collect(),
             Err(_) => Vec::new(),
-        }
+        };
+        v.extend(self.virtual_name.clone());
+        v
     }
 
     fn open_input(&self, name: &str, mut callback: InputCallback) -> Result<Box<dyn OpenInput>, String> {
         let mut m = midir::MidiInput::new("Sonosthesia Link").map_err(|e| e.to_string())?;
         // Every message, system exclusive and clock included: the hub decides what to pass.
         m.ignore(midir::Ignore::None);
+        if self.is_own(name) {
+            return open_virtual_input(m, name, callback);
+        }
         let port = m.ports().into_iter().find(|p| m.port_name(p).ok().as_deref() == Some(name)).ok_or("no such input port")?;
         let c = m.connect(&port, "Sonosthesia Link", move |_stamp, bytes, _| callback(bytes), ()).map_err(|e| e.to_string())?;
         Ok(Box::new(MidirInput(c)))
@@ -77,10 +113,37 @@ impl PortBackend for MidirBackend {
 
     fn open_output(&self, name: &str) -> Result<Box<dyn OpenOutput>, String> {
         let m = midir::MidiOutput::new("Sonosthesia Link").map_err(|e| e.to_string())?;
+        if self.is_own(name) {
+            return open_virtual_output(m, name);
+        }
         let port = m.ports().into_iter().find(|p| m.port_name(p).ok().as_deref() == Some(name)).ok_or("no such output port")?;
         let c = m.connect(&port, "Sonosthesia Link").map_err(|e| e.to_string())?;
         Ok(Box::new(MidirOutput(c)))
     }
+}
+
+#[cfg(unix)]
+fn open_virtual_input(m: midir::MidiInput, name: &str, mut callback: InputCallback) -> Result<Box<dyn OpenInput>, String> {
+    use midir::os::unix::VirtualInput;
+    let c = m.create_virtual(name, move |_stamp, bytes, _| callback(bytes), ()).map_err(|e| e.to_string())?;
+    Ok(Box::new(MidirInput(c)))
+}
+
+#[cfg(unix)]
+fn open_virtual_output(m: midir::MidiOutput, name: &str) -> Result<Box<dyn OpenOutput>, String> {
+    use midir::os::unix::VirtualOutput;
+    let c = m.create_virtual(name).map_err(|e| e.to_string())?;
+    Ok(Box::new(MidirOutput(c)))
+}
+
+#[cfg(not(unix))]
+fn open_virtual_input(_: midir::MidiInput, _: &str, _: InputCallback) -> Result<Box<dyn OpenInput>, String> {
+    Err("this system has no virtual ports".into())
+}
+
+#[cfg(not(unix))]
+fn open_virtual_output(_: midir::MidiOutput, _: &str) -> Result<Box<dyn OpenOutput>, String> {
+    Err("this system has no virtual ports".into())
 }
 
 // ---------------------------------------------------------------------------- scripted

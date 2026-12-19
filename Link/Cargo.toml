@@ -1,5 +1,6 @@
 # The Link workspace (Docs/Link/Design.md §3.2): the protocol crate, the hub core, the
-# headless hub and the hub application in Link/Hub; the mock of Live in Link/Live/Mock.
+# headless hub and the hub application in Link/Hub; the mock of Live in Link/Live/Mock, and the
+# bench of Phase 2's candidate sources in Link/Live/Bench.
 [workspace]
 resolver = "2"
 members = [
@@ -8,6 +9,7 @@ members = [
     "Hub/headless",
     "Hub/app/src-tauri",
     "Live/Mock",
+    "Live/Bench",
 ]
 
 [workspace.package]

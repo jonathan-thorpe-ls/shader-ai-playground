@@ -46,6 +46,19 @@ struct Args {
     /// measure the limits.
     #[arg(long)]
     load: Option<u32>,
+    /// The name of the hub's virtual MIDI ports, off Windows.
+    #[arg(long)]
+    virtual_port: Option<String>,
+    /// Make no virtual MIDI ports.
+    #[arg(long)]
+    no_virtual_port: bool,
+    /// The UDP port of the Live bridge, which the Max for Live device reaches (47401 unless
+    /// the settings say otherwise).
+    #[arg(long)]
+    live_port: Option<u16>,
+    /// Run no Live bridge.
+    #[arg(long)]
+    no_live: bool,
     /// List the MIDI ports of this machine and stop.
     #[arg(long)]
     list_ports: bool,
@@ -88,6 +101,32 @@ fn print_summary(s: &HubSummary, json: bool) {
             f.tempo.map(|t| format!(" tempo {t:.2}")).unwrap_or_default()
         );
     }
+    if let Some(l) = &s.live {
+        println!(
+            "   live {} device {} ({}) script {} ({}) Live {}, tree from {} gen {} nodes {}{} snapshots {} changes {} commands {} pairs {} late {} segments {} errors {}{}",
+            l.address,
+            l.device.as_deref().unwrap_or("none"),
+            l.device_version,
+            l.script.as_deref().unwrap_or("none"),
+            l.script_version,
+            l.live_version,
+            if l.teller.is_empty() { "nobody" } else { &l.teller },
+            l.generation,
+            l.nodes,
+            l.building.map(|(g, n)| format!(" (building gen {g}: {n} slices)")).unwrap_or_default(),
+            l.snapshots,
+            l.changes,
+            l.commands,
+            l.time_pairs,
+            l.late_pairs,
+            l.segments,
+            l.errors,
+            l.refused.as_ref().map(|r| format!(", refused: {r}")).unwrap_or_default()
+        );
+        for e in &l.recent_errors {
+            println!("   live error: {e}");
+        }
+    }
     for p in &s.peers {
         let rt = p.round_trip.map(|r| format!(" rt {}/{}/{} µs", r.median, r.p99, r.worst)).unwrap_or_default();
         println!(
@@ -99,8 +138,15 @@ fn print_summary(s: &HubSummary, json: bool) {
 
 fn main() {
     let args = Args::parse();
+    let mut settings = HubSettings::load_or_create();
+    if args.virtual_port.is_some() {
+        settings.virtual_port = args.virtual_port.clone();
+    }
+    if args.no_virtual_port {
+        settings.virtual_port = None;
+    }
     if args.list_ports {
-        let b = MidirBackend;
+        let b = MidirBackend::new(None);
         println!("backend: {}", b.name());
         for p in b.inputs() {
             println!("input:  {p}");
@@ -110,13 +156,18 @@ fn main() {
         }
         return;
     }
-    let settings = HubSettings::load_or_create();
     let mut config = settings.config();
     if let Some(p) = args.port {
         config.port = p;
     }
     if let Some(n) = args.name.clone() {
         config.name = n;
+    }
+    if args.live_port.is_some() {
+        config.live_port = args.live_port;
+    }
+    if args.no_live {
+        config.live_port = None;
     }
     config.local_only |= args.local_only;
     config.discovery &= !args.no_discovery;
@@ -132,7 +183,7 @@ fn main() {
     }
     config.test_pattern |= args.test_pattern;
     config.load = args.load.unwrap_or(0);
-    let hub = match Hub::start(config.clone(), Arc::new(MidirBackend)) {
+    let hub = match Hub::start(config.clone(), Arc::new(settings.backend())) {
         Ok(h) => h,
         Err(e) => {
             eprintln!("link-hub: cannot start: {e}");
@@ -152,6 +203,11 @@ fn main() {
             _ => String::new(),
         }
     );
+    match (hub.live_address(), &hub.live_error) {
+        (Some(a), _) => println!("   Live bridge on udp {a}"),
+        (None, Some(e)) => println!("   no Live bridge: {e}"),
+        _ => {}
+    }
     let s = hub.summary();
     for p in &s.ports {
         println!("   port {} {}: {}{}", if p.input { "in " } else { "out" }, p.name, if p.open { "open" } else { "closed" }, p.error.as_ref().map(|e| format!(" ({e})")).unwrap_or_default());

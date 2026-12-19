@@ -1,0 +1,44 @@
+{
+  "song": {
+    "name": "Small", "position": 0.0, "tempo": 120.0, "numerator": 4, "denominator": 4, "playing": false,
+    "quantisation": 4, "loop": false, "loop_start": 0.0, "loop_length": 16.0,
+    "root": 9, "scale": "Minor", "intervals": [0, 2, 3, 5, 7, 8, 10],
+    "locators": [ { "name": "Verse", "beat": 16.0 } ]
+  },
+  "tracks": [
+    {
+      "id": 11, "name": "Bass", "colour": [255, 148, 166], "type": "midi", "group": -1,
+      "mute": false, "solo": false, "arm": false, "volume": 0.85, "pan": 0.0, "sends": [0.0],
+      "playing_slot": -1, "fired_slot": -1,
+      "clips": [
+        { "name": "Line", "colour": [255, 148, 166], "length": 4.0, "looping": true, "loop_start": 0.0, "loop_end": 4.0 },
+        null
+      ],
+      "devices": [
+        {
+          "name": "Operator", "class": "Operator", "on": true,
+          "parameters": [
+            { "name": "Device On", "value": 1.0, "min": 0.0, "max": 1.0, "display": "On", "quantized": true },
+            { "name": "Volume", "value": 0.5, "min": 0.0, "max": 1.0, "display": "-12 dB", "quantized": false }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12, "name": "Drums", "colour": [255, 165, 41], "type": "audio", "group": -1,
+      "mute": true, "solo": false, "arm": false, "volume": 0.5, "pan": -0.5, "sends": [0.25],
+      "playing_slot": -1, "fired_slot": -1,
+      "clips": [null, null],
+      "devices": []
+    }
+  ],
+  "scenes": [
+    { "id": 21, "name": "Intro", "colour": [128, 128, 128], "triggered": false, "tempo": null, "numerator": null, "denominator": null },
+    { "id": 22, "name": "Waltz", "colour": [16, 164, 238], "triggered": false, "tempo": 100.0, "numerator": 3, "denominator": 4 }
+  ],
+  "returns": [
+    { "id": 31, "name": "A-Reverb", "colour": [16, 164, 238], "mute": false, "solo": false, "volume": 0.85, "pan": 0.0, "sends": [0.0], "devices": [] }
+  ],
+  "master": { "volume": 0.85, "pan": 0.0, "devices": [] },
+  "source": { "form": "device", "version": "0.1.0", "live": "11.3.22", "part": "all", "buffer": 64, "output_offset": 2.94, "errors": 0 }
+}

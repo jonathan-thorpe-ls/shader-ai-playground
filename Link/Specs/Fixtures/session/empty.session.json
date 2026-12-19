@@ -1,0 +1,14 @@
+{
+  "song": {
+    "name": "Untitled", "position": 0.0, "tempo": 120.0, "numerator": 4, "denominator": 4, "playing": false,
+    "quantisation": 4, "loop": false, "loop_start": 0.0, "loop_length": 16.0,
+    "root": 0, "scale": "Major", "intervals": [0, 2, 4, 5, 7, 9, 11], "locators": []
+  },
+  "tracks": [],
+  "scenes": [
+    { "id": 21, "name": "", "colour": [128, 128, 128], "triggered": false, "tempo": null, "numerator": null, "denominator": null }
+  ],
+  "returns": [],
+  "master": { "volume": 0.85, "pan": 0.0, "devices": [] },
+  "source": { "form": "device", "version": "0.1.0", "live": "11.3.22", "part": "all", "buffer": 512, "output_offset": 12.25, "errors": 0 }
+}

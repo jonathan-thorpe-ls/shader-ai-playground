@@ -17,3 +17,10 @@ serde.workspace = true
 serde_json.workspace = true
 dirs.workspace = true
 getrandom.workspace = true
+
+[dev-dependencies]
+# Only to give a test's slow peer a small receive buffer (tests/hub.rs). Already in the
+# lock file through mdns-sd.
+socket2 = "0.6"
+# To play into the hub's virtual ports and read them, from outside the hub (tests/virtual_ports.rs).
+midir.workspace = true
