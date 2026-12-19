@@ -4,8 +4,8 @@ The candidates for Virtual Instrument's work, highest priority first.
 When an item is taken up it moves into a phase plan and leaves this
 file; when a phase finishes, what it left open is added here.
 
-Written on 2026-12-19, when the section was started. Nothing is built
-and no phase is in progress; Phase 1 has a plan that has not started.
+Written on 2026-12-19, when the section was started. Phase 1 is in
+progress since that day: its plan is the first item of §3.
 Sources: "Brief" is the owner's brief ([Done/Ideas.md](Done/Ideas.md));
 "Answers" are the owner's answers of 2026-12-19
 ([Design](Design.md) §11.1); "Design" is [Design.md](Design.md); "P1"
@@ -26,11 +26,12 @@ is the [Phase 1 plan](Phase1-ContactsToNotes.md).
 
 | From | Check |
 | --- | --- |
-| P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2), and say that the phase may start |
-| [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md) §7 | Confirm or change its twelve defaults, and say that it may start. This section's Phase 1 waits for it |
+| P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2). The phase started on 2026-12-19 at the owner's request with them as written; D3 and D5 were corrected while building (P1 §9.1, §9.4) |
+| P1 M1 | The ramped or the predicted form for the streamed fields (spike S4: 18 ms of lag against 2 ms and an overshoot of a third on a jump). Ramped is the default; to hear at the second checkpoint ([Design](Design.md) §9) |
 
-The checkpoints of Phase 1 (the strike bench, hold and twist) are
-added here by the milestones that reach them.
+The checkpoints of Phase 1 are added here by the milestones that
+reach them. Checkpoint 1a (the strike bench) was passed on 2026-12-19:
+the owner found it fine and accepted the delay of spike S1 (P1 §9.8).
 
 ## 2. Decisions to confirm
 
@@ -39,6 +40,7 @@ The documents were written with these. None is confirmed.
 | What | Where | Note |
 | --- | --- | --- |
 | The eighteen defaults of Phase 1 | [P1](Phase1-ContactsToNotes.md) §2.2 | Among them: the order of the three phases (D1); one contact stream is one note, and an object is of one kind (D7); the response belongs to this package and not to the patch (D9); the four patches (D12); takes in this package (D13) |
+| What Phase 1 decided while building | [Design](Design.md) §11.3 | The runtime on the interaction package; the geometric mean; `surface.x` and `surface.y`; a ramped stream by default; the cut of a stolen note |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner chose hands and controllers in VR as Phase 2. What follows, and its order, are the planner's |
 | Which headset | [Overview](Overview.md) §4 | The owner said PC VR from a Windows machine. The model is not named, and the development machine is a Mac: how Phase 2 is built and checked across the two machines is for its plan |
 | The brief is kept as written | [Done/Ideas.md](Done/Ideas.md) | It was `Docs/VirtualIntrument/Ideas.md`; the folder was renamed with the owner's word and the brief moved to `Done/` as the Link section's was |
@@ -47,7 +49,7 @@ The documents were written with these. None is confirmed.
 
 | # | Item | State |
 | --- | --- | --- |
-| 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | [Plan](Phase1-ContactsToNotes.md) written on 2026-12-19, **not started**. It waits for Control Channels Phase 6 and the owner's word; Sound Phase 6 was finished on 2026-12-19 |
+| 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | [Plan](Phase1-ContactsToNotes.md) written on 2026-12-19, **in progress** since that day. M0 to M7 built (the package, takes and the harness, the four patches, the first scene); Checkpoint 1a passed the same day; M8 (`2 Hold And Twist`) next |
 | 2 | **Phase 2: Hands and controllers in VR.** No plan. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | To plan when Phase 1 is finished. A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
 
 ## 4. P1: next

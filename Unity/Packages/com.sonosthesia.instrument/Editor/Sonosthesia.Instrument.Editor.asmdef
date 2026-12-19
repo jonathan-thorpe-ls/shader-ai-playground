@@ -1,0 +1,20 @@
+{
+    "name": "Sonosthesia.Instrument.Editor",
+    "rootNamespace": "Sonosthesia.Instrument.Editor",
+    "references": [
+        "Sonosthesia.Instrument",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Sound.Engine"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -273,10 +273,10 @@ at the owner's request, from the owner's brief
 (`Docs/VirtualInstrument/Done/Ideas.md`; the folder was first spelled
 `VirtualIntrument`) and the owner's answers of that day: fine,
 expressive control of the sound engine from touches and collisions,
-aimed at VR with hands and controllers. **Nothing of it is built.**
-Its package is to be `com.sonosthesia.instrument` (the owner confirmed
-the name), in assemblies of its own that depend on the channels core
-and on the sound engine; neither depends on it. The owner decided that
+aimed at VR with hands and controllers. Its package is
+`com.sonosthesia.instrument` (the owner confirmed the name), in
+assemblies of its own that depend on the channels core, the
+interaction package and the sound engine; none of them depends on it. The owner decided that
 what it needs of the other two sections is built in them first, so
 three plans were written that day:
 `Docs/Sound/Phase6-PerNoteShapeAndDirectControl.md` (a note that
@@ -297,8 +297,14 @@ wavetable instrument, four scenes of primitives moved by physics and
 scripts in the Editor, with no headset and no part for Control
 Signals). The first two are prerequisites of the third. The Control
 Channels plan was built and finished on 2026-12-19 at the owner's
-word; the Virtual Instrument plan waits for the owner to confirm its
-defaults and to say that it may start. Each of
+word. The Virtual Instrument plan is **in progress** since
+2026-12-19, at the owner's request, its defaults taken as written and
+unconfirmed: M0 to M7 are built (the package, the gesture schema and
+map, the response, the consumer, takes and the measuring harness, four
+patches, the scene `1 Strike Bench`; tests in
+`Sonosthesia.Instrument.Tests.EditMode` and
+`Sonosthesia.VirtualInstrument.SceneTests`); the owner passed its
+Checkpoint 1a the same day (its §9.8), and M8 is next. Each of
 the three names
 checkpoints where the agent stops for the owner to listen
 or look. Its Phase 2 (hands and controllers on a PC VR headset run

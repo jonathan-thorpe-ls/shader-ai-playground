@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.Instrument",
+    "rootNamespace": "Sonosthesia.Instrument",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

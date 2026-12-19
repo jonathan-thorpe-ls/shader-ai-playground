@@ -1,0 +1,25 @@
+{
+    "name": "Sonosthesia.VirtualInstrument.Demos.Editor",
+    "rootNamespace": "Sonosthesia.VirtualInstrument.Demos.Editor",
+    "references": [
+        "Sonosthesia.Instrument",
+        "Sonosthesia.VirtualInstrument.Demos",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

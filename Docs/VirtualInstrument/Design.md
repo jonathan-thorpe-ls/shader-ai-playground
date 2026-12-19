@@ -1,18 +1,22 @@
 # Virtual Instrument - Design
 
-The architecture proposed for the section. **All of it is Not built.**
-It is what [Phase 1](Phase1-ContactsToNotes.md) builds, on top of what
-[Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md) built
-(finished on 2026-12-19; its hand-over note for this section is its
-§9.4) and what
+The architecture of the section. [Phase 1](Phase1-ContactsToNotes.md)
+is building it, since 2026-12-19, on what
+[Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
+(its hand-over note for this section is its §9.4) and
 [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
-is to build (not started). Each milestone that builds a part brings its chapter up
-to date and removes its mark.
+(§9.8 and §9.13) built, both finished on 2026-12-19. **Built** as of
+Phase 1's M7: the package, the gesture schema, the mapping and the
+gesture map, the response and the voice consumer, takes and the
+measuring harness, the four patches and their responses, and the
+first scene (§2 to §10). **Not built**: scenes 2 to 4 and the
+Inspector of a mapping; each is marked where it is described.
 
 Written on 2026-12-19 from the owner's brief
 ([Done/Ideas.md](Done/Ideas.md)), the owner's answers of that day
 (§11.1) and a reading of the sound and channels packages as they stood
-(§11.2).
+(§11.2); brought up to date with what Phase 1 built and measured
+(§11.3).
 
 ## Contents
 
@@ -54,11 +58,13 @@ note ([Overview](Overview.md) §1). Its principles:
 
 ## 2. Packages and dependencies
 
-**Not built.**
-
-One package in Phase 1, `com.sonosthesia.instrument`, with a runtime
-assembly, an Editor assembly and tests. It depends on the channels
-core and on the sound engine. Nothing depends on it.
+One package, `com.sonosthesia.instrument` (2.0.0), with a runtime
+assembly (`Sonosthesia.Instrument`), an Editor assembly
+(`Sonosthesia.Instrument.Editor`, empty until the Inspector of a
+mapping is built) and Edit Mode tests
+(`Sonosthesia.Instrument.Tests.EditMode`). The runtime depends on the
+channels core, on the interaction package and on the sound engine.
+Nothing depends on it.
 
 ```mermaid
 flowchart TB
@@ -67,31 +73,40 @@ flowchart TB
     CI[com.sonosthesia.channels.interaction]
     S[com.sonosthesia.sound]
     I --> C
+    I --> CI
     I --> S
     CI --> C
     SC[Scenes of the section] --> I
     SC --> CI
 ```
 
-The interaction package holds the collision and touch sources and the
-contact profile. The instrument package reads their channels by name
-and needs only their schemas, which are in the core. The scenes use
-both.
+The interaction package holds the collision and touch sources, the
+contact profile and the registry of endpoints. The gesture map needs
+the registry to find the object a stream's `source` names (§6), which
+is why the runtime refers to it; the planned design had the runtime on
+the core alone, and Phase 1 corrected that at M0 (§11.3). The schemas
+it reads are in the core.
+
+`InstrumentDependencyTests` fails if the runtime refers to any
+Sonosthesia assembly but the channels core, the interaction runtime
+and the three sound assemblies (`Dsp`, `Engine`, `Unity`), if another
+package refers to this one, or if the Editor and test assemblies refer
+outside the instrument, channels and sound assemblies.
 
 | Folder | Holds |
 | --- | --- |
-| `Unity/Packages/com.sonosthesia.instrument` | The package |
-| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their mappings, responses, patches, materials and prefabs |
-| `Unity/Assets/Editor/VirtualInstrument` | The scene builders |
-| `Unity/Assets/Tests/VirtualInstrument` | The scene tests |
+| `Unity/Packages/com.sonosthesia.instrument/Runtime` | The schema, the mapping and the gesture map, the response, the consumer and its targets |
+| `.../Runtime/Takes` | Takes, their recorder, their player and their builder (§10) |
+| `.../Runtime/Measure` | The offline render and its measures, and the harness (§10) |
+| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings and materials; `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the flash, the overlay, the scene's bounce threshold) |
+| `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builder (`VirtualInstrumentPhase1Builder`), which holds the names and numbers the tests read |
+| `Unity/Assets/Tests/VirtualInstrument` | `Sonosthesia.VirtualInstrument.SceneTests`: the patches' tests and the scenes' |
 
 This is a dependency between areas. The owner decided it on
 2026-12-19 (§11.1); Control Channels had recorded it as a decision to
 take ("What a synthesizer voice consumer depends on").
 
 ## 3. From a contact to a sound
-
-**Not built.**
 
 ```mermaid
 sequenceDiagram
@@ -120,12 +135,23 @@ sequenceDiagram
 ```
 
 A contact stream is one gesture stream is one note. The gesture stream
-remembers the contact it came from, as every derived stream of Control
-Channels does.
+is a child of the contact stream, as every derived stream of Control
+Channels is. All of it happens in the hub's one step, late in the
+frame: the gesture map is an operation the hub runs after the contact
+channel, and the consumer a listener on the gesture channel.
+
+| Part | Type |
+| --- | --- |
+| The gesture schema | `GestureSchema`, `GestureField` |
+| The pitch of an object | `GesturePitch` (a component) |
+| The mapping | `GestureMapping` (an asset), `GestureFieldMapping`, `GestureTerm`; `GestureMappings` makes the two defaults |
+| The gesture map | `GestureMap`, a follower operation; `SurfaceFrame` places a point on an object |
+| The response | `GestureResponse` (an asset), `GestureResponseRow` |
+| The consumer | `GestureVoices`, playing through an `IGestureVoiceTarget`: `SynthVoiceTarget` for a live instrument, `RecordingVoiceTarget` for tests and the harness |
+| Takes | `ChannelTake`, `ChannelTakeRecorder`, `TakePlayer`, `TakeBuilder` |
+| Measuring | `GestureRender`, `GestureHarness` |
 
 ## 4. The contact channels
-
-**Not built** (Control Channels Phase 6).
 
 The section reads two kinds of channel and writes neither:
 
@@ -145,87 +171,120 @@ it comes from:
 | Sharpness and hardness | The four profile fields | The four profile fields |
 | How hard it is held | `force` | `depth` |
 | Movement along the surface | `slideSpeed`, `slide`, `grazeSpeed` | `slideSpeed`, `slide`, `grazeSpeed` |
-| Turn | `twist`, `twistRate` | `twist`, `twistRate`, `rotation` |
-| Where | `point` | `position` |
+| Turn | `twist`, `twistRate` | `twist`, `twistRate` |
+| Where | `point`, in the world | `position`, in the volume's unscaled frame |
 | How it leaves | `partSpeed` | `partSpeed` |
 
-The fields, their units and their ranges are specified in
-[Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
-§5.2 and §5.3, and will be in that section's design when built.
-Sharpness and hardness are authored on each object, in a contact
-profile of the interaction package; a source writes both bodies'
-values into the stream, so the mapping reads everything from one
-stream.
+The fields, their units and their ranges are in Control Channels
+[Design](../ControlChannels/Design.md); the hand-over notes of that
+phase (§9.8 and §9.13 of its log) say what a mapping should know of
+them. Sharpness and hardness are authored on each object, in a
+`ContactProfile` of the interaction package; a source writes both
+bodies' values into the stream (0.5 where an object has none), so the
+mapping reads everything from one stream. PhysX bounces nothing slower
+than the project's bounce threshold (2 m/s); a scene that wants soft
+strikes to bounce lowers it while it plays.
 
 ## 5. The gesture schema
 
-**Not built.**
+A schema named `gesture`, registered by this section's package when
+the runtime starts (and again on first use in the Editor; a hub built
+before it was registered is rebuilt, as for the MIDI `note` schema).
+Ten fields, chosen by the owner on 2026-12-19; eleven floats, as
+`position` has two.
 
-A schema named `gesture`, registered by this section's package. Ten
-fields, chosen by the owner on 2026-12-19.
-
-| Field | Mode | Range | Meaning |
-| --- | --- | --- | --- |
-| `pitch` | Fixed | A note number, fractions allowed | From the object that is hit |
-| `energy` | Fixed | 0..1 | How much went in |
-| `hardness` | Fixed | 0..1 | How abrupt the onset: sharp and perpendicular is hard |
-| `brightness` | Fixed | 0..1 | How much edge the onset has |
-| `pressure` | Changing | 0..1 | How hard the bodies are held together |
-| `motion` | Changing | 0..1 | How fast one slides along the other |
-| `twist` | Changing | −1..1 | Their relative turn about the normal |
-| `damping` | Changing | 0..1 | How much the striker mutes the note: a blunt, heavy body that stays |
-| `position` | Changing | Two values, −1..1 | Where on the object, from its centre |
-| `lift` | Final | 0..1 | How fast the bodies part |
+| Field | Mode | Range | Neutral | Meaning |
+| --- | --- | --- | --- | --- |
+| `pitch` | Fixed | 0..127, a note number, fractions allowed | 60 | From the object that is hit |
+| `energy` | Fixed | 0..1 | 0.5 | How much went in |
+| `hardness` | Fixed | 0..1 | 0.5 | How abrupt the onset: sharp and perpendicular is hard |
+| `brightness` | Fixed | 0..1 | 0.5 | How much edge the onset has |
+| `pressure` | Changing | 0..1 | 0 | How hard the bodies are held together |
+| `motion` | Changing | 0..1 | 0 | How fast one slides along the other |
+| `twist` | Changing | −1..1 | 0 | Their relative turn about the normal |
+| `damping` | Changing | 0..1 | 0 | How much the striker mutes the note: a blunt, soft body that stays |
+| `position` | Changing | Two values, −1..1 | 0, 0 | Where on the object, from its centre |
+| `lift` | Final | 0..1 | 0 | How fast the bodies part |
 
 The fixed fields are known when the note begins and never change: they
 shape the attack. The changing fields are the aftertouch. The final
-field is set as the stream ends: it shapes the release.
-
-Every field has a neutral value (0.5 for the fixed ones, 0 for the
-rest) at which a patch sounds as it does from a keyboard at a medium
-velocity.
+field is set as the stream ends: it shapes the release. At its
+neutral value a field changes nothing in a patch (§7), so a patch
+sounds as it does from a keyboard.
 
 ## 6. The mapping
 
-**Not built.**
+**Gesture Map** (`GestureMap`) is an operation of this section, a
+follower of Control Channels written outside that package through its
+public interface (spike S2, §11.3): it follows a contact channel and
+writes a gesture channel, one stream for each. It is needed because the
+*Map* operation of Control Channels takes one input for each output,
+and a gesture field is a combination: energy is momentum weighed by
+incidence.
 
-**Gesture Map** is an operation of this section: it follows a contact
-channel and writes a gesture channel, one stream for each. It is
-needed because the *Map* operation of Control Channels takes one input
-for each output, and a gesture field is a combination: energy is
-momentum weighed by incidence.
+A **gesture mapping** (`GestureMapping`) is an asset. It names the
+schema it is written for, and for each gesture field holds up to four
+terms and how they combine:
 
-A **gesture mapping** is an asset. For each gesture field it holds a
-few terms and how they combine:
+- a **term** is one input field (a component of a vector by
+  `name.x`), the range of it that matters (`from` to `to`, linear or
+  logarithmic, `from` above `to` allowed), an optional inversion and
+  an optional curve from 0..1 to 0..1;
+- two **derived inputs**, `surface.x` and `surface.y`, give where the
+  contact is on the object hit, from −1 to 1 across its two longest
+  axes (`SurfaceFrame`: from a box, sphere, capsule or mesh collider,
+  or the object's bounds);
+- the terms of a field are **combined** by product, by sum, by the
+  largest or by their geometric mean, and the result is put on the
+  field's output range (its own range unless set) and clamped.
 
-- a **term** is one input field (or one component of a vector), the
-  range of it that matters, and a curve from that range to 0..1;
-- the terms of a field are **combined** by product, by sum or by the
-  largest, and the result is clamped to the field's range.
+The geometric mean was added in Phase 1: with four terms that sit
+near the middle, a product falls far below any of them, so that
+neutral inputs would not give a neutral field (§11.3).
 
-The asset is edited in the Inspector while a scene plays, swapped per
-scene, and tested by feeding it contacts whose answer is known.
+The fixed fields are evaluated at the begin; the changing fields at
+the begin and at every step while the contact is live; the changing
+and final fields at the end. A field with no entry, or none of whose
+terms resolves, stays at its neutral value.
 
-The default mappings, as tendencies. The numbers are set at the first
-checkpoint.
+**Validation.** When the operation binds, the mapping is checked
+against the input channel's schema. Every problem is reported on the
+operation, and nothing is thrown: a mapping written for another schema
+(`is written for 'collision' and reads 'touch'`), a term that names no
+field of the schema, a vector named without a component, an entry for
+`pitch` (pitch is not mapped, below), a field given twice, a field none
+of whose terms resolves. A term that does not resolve is left out; the
+other terms of its field still act.
 
-| Gesture field | From a collision | From a touch |
+**Edited while it plays.** The asset carries a version that its
+`OnValidate` raises; the operation compiles the mapping again when the
+version changes, from the next stream on. The asset holds, for the
+Inspector, the present value of each field and of each term of the
+latest stream that began. **Not built**: the Inspector that shows
+them.
+
+The two default mappings (`GestureMappings.DefaultCollision` and
+`DefaultTouch`), as the first checkpoint found them and kept them:
+
+| Gesture field | Combine | Terms (collision; touch where it differs) |
 | --- | --- | --- |
-| `pitch` | The pitch of the object hit (below) | The same |
-| `energy` | `momentum`, on a logarithmic curve | The same |
-| `hardness` | Both bodies' hardness, the actor's sharpness and `incidence`, multiplied | The same |
-| `brightness` | The actor's sharpness, raised by `grazeSpeed` | The same |
-| `pressure` | `force` | `depth` |
-| `motion` | `slideSpeed` | `slideSpeed` |
-| `twist` | `twist`, a quarter turn to full scale | The same |
-| `damping` | The actor's bluntness and softness, times `pressure` | The same |
-| `position` | `point`, across the object's two longest axes | `position` |
-| `lift` | `partSpeed` | `partSpeed` |
+| `pitch` | | The pitch of the object hit (below) |
+| `energy` | Largest | `momentum` from 0.01 to 2 kg m/s, logarithmic |
+| `hardness` | Mean | `sourceHardness`, `actorHardness`, `actorSharpness`, `incidence`, each 0..1 |
+| `brightness` | Sum | `actorSharpness` on a line from 0.1 to 0.9; `grazeSpeed` 0..2 m/s on a line from 0 to 0.4 |
+| `pressure` | Largest | `force` 0..10 N; touch: `depth` 0..0.03 m |
+| `motion` | Largest | `slideSpeed` 0..1 m/s |
+| `twist` | Largest | `twist` −90..90° |
+| `damping` | Mean | `actorSharpness` inverted, `actorHardness` inverted, `force` 0..10 N (touch: `depth`) |
+| `position` | Largest | `surface.x` and `surface.y`, −1..1 |
+| `lift` | Largest | `partSpeed` 0..2 m/s |
 
-**Pitch.** In Phase 1 a note's pitch is that of the object that is
-hit: a component on the object carries a note number, and the gesture
-map finds it from the stream's `source` when the stream begins.
-Position on an object does not change the pitch.
+**Pitch.** A note's pitch is that of the object that is hit: a
+`GesturePitch` component carries a note number. When a stream begins,
+the gesture map looks its `source` up in the interaction package's
+registry of endpoints, and takes the nearest enabled `GesturePitch` on
+that object or above it; with none, the operation's default pitch
+(60). Position on an object does not change the pitch.
 
 Two gesture maps, one on a `collision` channel and one on a `touch`
 channel, may write the same gesture channel, so that a scene's
@@ -233,24 +292,34 @@ consumer does not know which way a note was touched.
 
 ## 7. The response of a patch
 
-**Not built.**
+A **gesture response** (`GestureResponse`) is an asset that names a
+patch of the wavetable instrument (its JSON file), the range of the
+note-on's velocity that `energy` covers (0.15 to 1 by default), and
+says what each gesture field does to the patch. A row has a gesture
+field, a destination of the instrument, the offset at the field's
+minimum (`low`) and at its maximum (`high`), and an optional curve.
+The offset is 0 at the field's neutral value and moves to `low` below
+it and to `high` above it; so a response does nothing to a note whose
+gesture is neutral. Offsets are in the destination's own units: an
+octave of time for a stage factor (a release offset of 2 is four
+times longer), a level for a peak, the instrument's units for the
+rest; the engine clamps them to its limits.
 
-A **gesture response** is an asset that names a patch of the sound
-engine and says what each gesture field does to it. A row has a
-gesture field, a destination of the instrument, a range and a curve.
 The destinations are those of the wavetable instrument, with the
 stage factors that
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md) added:
 for each of the four envelopes, the attack, decay and release time,
 the bend of the attack and release curves, and the peak level.
+`velocity` is not a row: it comes from `energy` through the velocity
+range, so that a patch's own routes from velocity still act.
 
 When a row acts depends on its field's mode: a fixed field's rows are
 applied with the note-on, a changing field's rows are streamed while
 the note lasts, and the final field's rows are applied just before the
-note-off.
+note-off. Rows of different fields on one destination add up.
 
-The default response, as tendencies. Each patch has its own numbers,
-set at the checkpoints.
+The tendencies every response follows. Each patch has its own rows
+(below).
 
 | Gesture field | Shapes |
 | --- | --- |
@@ -264,96 +333,206 @@ set at the checkpoints.
 | `position` | The pan, and one timbre destination |
 | `lift` | The release time and the release curve |
 
+**The four patches of Phase 1** are adapted copies of factory
+patches, stored with the scenes (`Phase1/Patches`); no factory patch is
+changed. Their responses are defined in code
+(`VirtualInstrumentPhase1Patches`), so that the scene builder writes
+them as assets and the tests measure the same rows.
+
+| Patch | From | Changed | The note | Its rows, by field |
+| --- | --- | --- | --- | --- |
+| Struck bar | `WoodKnock` | Attack 6 ms, ring 0.9 s, cutoff 1.6 kHz | No sustain: rings out, the decay is the ring | hardness: attack (+2.5 to −2 octaves) and the click envelope's attack; energy: decay (±1) and the click's peak; brightness: cutoff (±1.5 octaves) and wavetable position; damping: decay (to −3) and level; position: pan and wavetable position; lift: decay (+0.5) |
+| Plucked string | `SoftPluck` | Attack 6 ms, ring 1.4 s | No sustain | hardness: attack and the filter envelope's attack; brightness: cutoff (−1.5 to +2) and the filter envelope's peak; energy: decay; position: wavetable position and pan; damping: decay (to −3) and cutoff; twist: pitch (±0.5 semitone); lift: decay (+1) |
+| Bowed glass | `GlassChoir` | Attack 0.25 s, release 1.5 s, level 0.4, less reverb | Held | pressure: level (+0.6); motion: level, wavetable position, noise; twist: pitch (±1 semitone); hardness: attack (+1 to −2); energy: peak; brightness: cutoff; position: pan; damping: release and level; lift: release (+1.5) |
+| Breath | `HollowWind` | Attack 0.15 s, release 0.8 s, noise 0.25, level 0.4 | Held | energy: cutoff; pressure: level (+0.6), cutoff and noise; brightness: cutoff and noise colour; motion: wavetable position and noise; hardness: attack; twist: wavetable position; position: pan; damping: level; lift: release (+1.5) |
+
+The held patches sit at 0.4 of their level, so that a note that is
+not pressed is quiet and pressure brings the rest; a response cannot
+lower a level at a neutral gesture, as its offsets are 0 there.
+`lift` lengthens the ring or the release in all four, which is one
+answer to the question of the second checkpoint (§12).
+
 The response belongs to this section, not to the patch: the sound
 engine does not know what a gesture is, and its patch format does not
-change.
+change. `GestureResponse.Check` reports a patch that is missing or is
+not a wavetable patch, a row for `pitch`, and a row with no
+destination.
 
 ## 8. The voice consumer
 
-**Not built.**
-
-**Gesture Voices** is a listener on a gesture channel that plays one
-note instrument of the sound engine. In Phase 1 that is the wavetable
-instrument.
+**Gesture Voices** (`GestureVoices`) is a listener on a gesture
+channel that plays one note instrument of the sound engine. In Phase 1
+that is the wavetable instrument. It plays through a target
+(`IGestureVoiceTarget`): by default `SynthVoiceTarget`, on the
+instrument it names; tests and the harness give it a
+`RecordingVoiceTarget`, which writes the events the instrument would
+have received.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Sounding: stream begins<br/>note on at its sample frame, with its shape
-    Sounding --> Sounding: each frame<br/>changing fields streamed as per-voice values
-    Sounding --> Releasing: stream ends (Released, TimedOut, Gated)<br/>release factors from lift, then note off
-    Sounding --> Cut: stream ends (Stolen, Killed, SourceLost, Reset)<br/>note off, shortest release
-    Sounding --> Forgotten: the synth stole the voice
+    [*] --> NotPlayed: no audio instance, or the synth refused
+    Sounding --> Sounding: each step<br/>changing fields streamed as per-voice values
+    Sounding --> Releasing: stream ends (Released, TimedOut, Gated)<br/>rows of every field, then note off
+    Sounding --> Cut: stream ends (Stolen, Killed, SourceLost, Reset)<br/>shortest release, note off
+    Sounding --> Forgotten: the synth stole or ended the voice
     Releasing --> [*]: the strand's tail is over
     Cut --> [*]
     Forgotten --> [*]
+    NotPlayed --> [*]
 ```
 
-- **A strand is a voice.** The consumer keeps, for each live stream,
-  the identifier of the voice the note-on returned.
-- **The begin.** The stream's time within the frame becomes a sample
-  frame. The note-on's velocity is `energy`, so that a patch's own
-  routes from velocity still act. The rows of the fixed fields are
-  sent with the note, and are in force from its first sample.
-- **While it lasts.** The rows of the changing fields are sent every
-  frame as per-voice values.
-- **The end.** `lift` is read, its rows are sent, and the note-off
-  follows in the same frame. A stream that was stolen, killed or lost
-  is cut with the shortest release.
-- **Limits agree.** The wavetable instrument plays eight notes. The
-  gesture channel is declared with at most eight streams and steals
-  the oldest, so the channel and the synth give up the same note. If
-  the synth steals a voice all the same, the consumer learns it from
-  the synth's published voice events and forgets the stream's voice.
-- **The tail.** A strand stays addressable after its end for the
-  channel's tail, which is set to the longest release the response can
-  give, so that whatever else follows the stream (a light, later) can
-  fade with the sound.
+- **A strand is a voice.** The consumer keeps, for each strand, the
+  identifier of the voice the note-on returned, and its state
+  (`StateOf`, `VoiceOf`).
+- **The begin.** The rows of the fixed fields, and the first values of
+  the changing fields' rows, are sent with the note as its shape, and
+  are in force from its first sample (spike S3, §10). Nothing is
+  streamed in the step of the begin.
+- **While it lasts.** From the next step, the rows of the changing
+  fields are streamed every step as per-voice values (each destination
+  the sum of its fixed and changing rows), ramped by default or
+  predicted (§9).
+- **The end.** A released, timed-out or gated stream sends the rows of
+  every field, `lift`'s among them, then the note-off, at the end's
+  time. A stream that was stolen, killed, lost or reset is cut: the
+  amplitude envelope's release is set 6 octaves shorter, then the
+  note-off.
+- **Limits agree.** The wavetable instrument plays eight notes. A
+  scene declares the gesture channel with at most eight streams that
+  steal the oldest, so the channel and the synth give up the same note.
+  If the synth steals or ends a voice all the same, the consumer reads
+  it from the synth's published voice events and forgets the stream's
+  voice (`VoicesForgotten`).
+- **The tail.** At the end, the consumer extends the strand's tail to
+  the patch's amplitude release, lengthened by the release offset it
+  sent, plus 0.1 s, so that whatever else follows the stream can fade
+  with the sound.
+- **Changes while it plays.** `SetResponse` changes the response from
+  the next note (and applies its patch to the instrument if asked); a
+  response edited in the Inspector is compiled again from its next
+  note.
+
+The map and the consumer allocate nothing in steady state: both
+measured 0 bytes over 100 frames with streams beginning, changing and
+ending.
 
 ## 9. Time
 
-**Not built.**
+A contact happens in a physics step, and its stream carries the step's
+time. The hub applies what the sources wrote once per frame, late in
+the frame, and the consumer plays the gesture then. It sends a begin
+or an end at `FrameAfter(its time − the previous step's time)`: the
+generator's schedule frame for this rendered frame, moved by the
+event's place within the frame. So a strike is heard a frame and the
+engine's lead after its physics step, and strikes keep their order and
+their spacing in samples, as the sound section's physics scenes do
+without channels.
 
-A contact happens in a physics step. Control Channels keeps the time
-of a begin and an end within the frame, and the sound engine places an
-event on a sample frame, so a strike can be heard at the sample of its
-physics step, as the sound section's environments already do without
-channels.
+**Spike S1** measured it live, in Play Mode on the Mac (Unity
+6000.7.0f1, 48 kHz, the direct path, 60 frames a second, a physics step
+of 20 ms): a striker launched onto a bar every 0.5 s of physics time,
+through the collision source, the gesture map and the consumer to the
+wavetable instrument, 18 strikes in 9 s.
 
-Two things stand between the two and are measured before anything is
-built on them (Phase 1, spike S1):
+| Measure | Value |
+| --- | --- |
+| Notes for strikes | 18 for 18, in order, each in the frame of its collision callback |
+| Spacing of the notes against the spacing of the strikes in physics time | Within 61 samples (1.3 ms) across strikes 2 to 18 |
+| From the collision callback to the note (engine frames) | 10 to 25 ms, 16 ms on average; 60 ms for the first, as the engine started |
+| Of which the strike's place in its frame | 1 to 15 ms |
+| Of which the lead (the schedule frame against the engine's frame) | 3 to 13 ms |
 
-- the channel hub applies what the sources wrote once per frame, late
-  in the frame, and the sound generator sends its events at a point of
-  the frame after which an event waits for the next frame;
-- a stream of per-voice values is heard one interval late unless it is
-  sent in the predicted form that Sound Phase 6 added (no delay, at
-  the cost of an overshoot on a sudden change: Sound
-  [Design](../Sound/Design.md) §10.25).
+So the note is heard at the sample of its physics step plus a delay
+that is the same for every strike to 1.3 ms. The delay from the
+physics callback varies with where the strike fell in its frame,
+because the place is kept on purpose. Nothing was changed for it;
+whether the delay is acceptable is for the owner to hear
+([Backlog](Backlog.md) §1). The audio device's own output latency is
+not in these numbers.
 
-What is to be known: the delay from a physics step to the note's first
-sample, its spread, and whether two strikes in one physics step keep
-their order.
+**Spike S4** measured the streamed fields offline: pressure driving
+the level of a plain patch (no modulation, sustain at full) along a
+2 Hz sine, on frames of uneven length (0.7 to 1.3 of 1/60 s) with one
+hitch of 50 ms, then a jump from 0.2 to 0.9. In percent of the sine's
+swing, and of the jump for the overshoot:
+
+| Form | Lag | Error after the lag | Roughness | Error at the hitch | Overshoot on the jump |
+| --- | --- | --- | --- | --- | --- |
+| Ramped | 18 ms | 1.0 % | 0.42 % | 19.5 % | 0 % |
+| Predicted | 2 ms | 1.3 % | 0.34 % | 18.3 % | 32 % |
+
+Both forms are smooth at the frame rate. The predicted one takes the
+frame of delay away and overshoots a sudden change by a third, as
+Sound [Design](../Sound/Design.md) §10.25 says. The consumer streams
+ramped by default (a strike's `force` jumps), and a scene may choose
+the predicted form; which one a held gesture wants is a question for
+the second checkpoint.
 
 ## 10. Testing and measuring
 
-**Not built.**
-
-- **Takes.** A contact channel can be recorded to a file and played
-  again as a source: a take. Takes make a mapping testable (the same
-  contacts through two mappings) and are what the scene that compares
-  mappings plays.
+- **Takes** (`ChannelTake`). A take holds a channel's streams as they
+  were: the schema's name and fields, then each stream's begin, end,
+  reason and its row of values at each step, times in seconds from
+  the take's start, as JSON. `ChannelTakeRecorder` records a channel
+  as a listener; `TakePlayer` is a source that writes a take into a
+  channel on the hub's clock, once or in a loop with a gap, the fixed
+  fields at the begin and the final ones at the end; `TakeBuilder`
+  writes a take in code by field name, for tests that need the same
+  contacts with one quantity changed. A take played back and recorded
+  again gives the same streams, times and values. A player whose
+  channel's schema does not have the take's fields at the same places
+  says so and plays nothing.
 - **Mappings** are tested by contacts whose answer is known: a
   perpendicular strike is harder than a grazing one of the same
-  momentum; twice the momentum is more energy.
-- **The whole path** is tested offline: a take, through the mapping
-  and the consumer, into an offline render of the instrument, whose
-  notes are measured with the sound section's descriptors. The
-  relations asserted are monotonic: more `hardness`, a shorter rise;
-  more `energy`, a higher level; more `brightness`, a higher centroid;
-  a slower `lift`, a different fall. No test asserts that a note
-  sounds good.
+  momentum; more momentum is more energy; the pitch and the place of
+  the object hit; every problem of validation.
+- **The consumer** is tested against the recording stand-in: every
+  begin a note-on at its frame with its shape, streams from the next
+  step, every end a note-off with its release at its time, the
+  reasons, the steal, a voice the synth lost, the tail.
+- **The whole path** is tested offline. `GestureHarness` plays a take
+  through a mapping and a response, on a hidden hub stepped at 60 Hz,
+  into the recording stand-in; `GestureRender` renders the events with
+  the response's patch and the factory tables, with the limiter, and
+  measures each note: its rise (10 to 90 % of its peak), its level, its
+  spectral centroid over its first 200 ms, its fall (from the note-off
+  to 30 dB down) and its ring. The same take gives the same samples
+  every time. The relations to assert for each patch are monotonic:
+  more `hardness`, a shorter rise; more `energy`, a higher level; more
+  `brightness`, a higher centroid; a different `lift`, a different
+  fall. No test asserts that a note sounds good. A take of the
+  `gesture` schema goes straight to the consumer, with no map, so a
+  response can be measured one field at a time.
+- **The four patches** (`PatchResponseTests`, 16 cases): for each
+  patch, one note at 0, 0.5 and 1 of a field, the others neutral. All
+  relations hold. More hardness: onsets of 17, 3 and 0.3 ms on the
+  struck bar, 12, 3 and 0.3 ms on the string, 287, 164 and 35 ms on the
+  glass, 263, 102 and 25 ms on the breath. More energy: −30.6, −18.9
+  and −14.3 dB on the bar, and a ring of 310, 690 and 1438 ms. More
+  brightness: centroids of 314, 478 and 881 Hz on the bar, 1561, 1880
+  and 3167 Hz on the glass. More lift: falls of 690, 825 and 986 ms on
+  the bar, 1460, 2333 and 3970 ms on the glass.
+- **The onset.** The rise from 10 % to 90 % of the peak is read on the
+  sound section's 10 ms envelope, so it cannot be shorter than about
+  5 ms, and a level that goes on rising after the attack (the breath's
+  slow filter modulation) moves its end. The hardness relation is
+  therefore asserted on the onset, from the note-on to half of the
+  peak, which neither changes.
+- **Spike S3** (offline, `ReedLead`): a note's shape is heard from its
+  first sample and a release factor sent with the note-off shapes the
+  release. A soft onset (hardness 0, attack offset +2) rose in 64 ms, a
+  hard one (−2) in 7 ms, a neutral one in 17 ms (onsets of 40, 2 and
+  10 ms); a lift of 1 (release offset +2) fell in 772 ms against
+  192 ms, four times as long.
+- **Reports.** Measuring tests write their numbers to
+  `Unity/Temp/VirtualInstrument/<name>.txt`.
 - **Scenes** are built by code and opened by tests, with sources that
-  are a function of the time, as in the other sections.
+  are a function of the time, as in the other sections
+  ([Demos](Demos.md)). The first, `1 Strike Bench`, is played live by
+  its test for one pass: every strike a gesture and a note, and the
+  relations of the mapping seen in what physics gave. Scenes 2 to 4
+  are **Not built**.
 - **Checkpoints.** The plan names the moments where the agent stops
   and the owner listens.
 
@@ -410,15 +589,31 @@ decision was put to the owner:
   base classes are public. Whether everything a follower needs is
   public is spike S2 of Phase 1.
 
+### 11.3 Taken while building Phase 1
+
+Taken by the agent, logged in the plan's §9, and not confirmed by the
+owner ([Backlog](Backlog.md) §1).
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| What the runtime refers to | The channels core, the interaction package and the sound engine (plan D3, corrected at M0) | The pitch of the object hit is found through the interaction package's registry of endpoints, which D3 had left out |
+| Whether a follower can be written outside Control Channels (spike S2) | Yes: `GestureMap` derives from `FollowOperation` and registers the `gesture` schema through the public interface alone; nothing was missing | |
+| How four terms combine to a neutral field | A fourth way, the geometric mean, beside the product, the sum and the largest (plan D5 named three) | Four terms at 0.5 multiply to 0.06; their geometric mean is 0.5 |
+| Where on the object | Two derived inputs, `surface.x` and `surface.y`, from the object's collider | `point` is in the world and means nothing to a mapping until it is put on the object |
+| Pitch in a mapping | Refused, with a problem | The pitch is the object's (§6), so a row for it would be ignored |
+| When a begin is heard (spike S1) | At `FrameAfter(its time − the previous step's time)`, unchanged | Measured: the same delay after the physics step for every strike, to 1.3 ms |
+| The form of a stream (spike S4) | Ramped by default; predicted chosen per consumer | Both smooth; the predicted form overshoots a jump by a third, and a strike's force jumps |
+| A note cut by a steal or a kill | The amplitude release 6 octaves shorter, then the note-off | The shortest release the instrument has, without a click |
+
 ## 12. Risks and open questions
 
 | Risk or question | Where it is answered |
 | --- | --- |
-| The hub's step and the generator's send point may put a frame between a strike and its sound | Phase 1, spike S1 (§9) |
+| The hub's step and the generator's send point may put a frame between a strike and its sound | Phase 1, spike S1: answered. The note is sent in the frame of its physics callback, at a delay after the physics step that is the same for every strike to 1.3 ms (§9). The owner heard it at the first checkpoint and accepted it |
 | The three stages may not be what is heard as attack, decay and release on every patch | Sound Phase 6, spike S1: answered. Every measurable release follows its factor; 10 of the 13 attacks over 20 ms do (Sound [Design](../Sound/Design.md) §10.25) |
 | Physics may not say how two bodies part | Control Channels Phase 6, spike S1 |
 | A body at rest may begin many notes | Control Channels Phase 6, M4 |
-| Which way `lift` should act: a striker that leaves fast lets a bar ring, yet a key let go fast stops a note | The second checkpoint of Phase 1; it may differ per patch |
+| Which way `lift` should act: a striker that leaves fast lets a bar ring, yet a key let go fast stops a note | The second checkpoint of Phase 1; it may differ per patch. The four responses of M6 lengthen the ring or the release with lift |
 | One object touched through both interfaces would make two notes | Phase 1 gives each object one kind. One note across both is in the [Backlog](Backlog.md) |
 | Ten fields may be too many to tune by ear | The checkpoints of Phase 1. A field no patch uses is reported |
-| Sound and Control Channels were built and measured on Windows; the machine is now a Mac | M0 of each of the three phases |
+| Sound and Control Channels were built and measured on Windows; the machine is now a Mac | M0 of each of the three phases: both finished on the Mac. This section's measurements are the Mac's |

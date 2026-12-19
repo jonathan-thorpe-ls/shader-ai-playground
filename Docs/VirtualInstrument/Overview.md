@@ -5,23 +5,27 @@ synthesis engine from touches and collisions: how one thing meets
 another decides how a note begins, lives and ends. It is aimed at VR,
 with hands and controllers, and starts without a headset.
 
-**Nothing is built.** The section was started on 2026-12-19 from the
-owner's brief ([Done/Ideas.md](Done/Ideas.md)) and the owner's answers
-of that day. Its first phase has a plan,
-[Phase1-ContactsToNotes.md](Phase1-ContactsToNotes.md), written and
-not started. That phase waits for two others.
+The section was started on 2026-12-19 from the owner's brief
+([Done/Ideas.md](Done/Ideas.md)) and the owner's answers of that day.
+Its first phase, [Phase1-ContactsToNotes.md](Phase1-ContactsToNotes.md),
+**is in progress** since 2026-12-19: the package, the gesture channel,
+the mapping, the response, the consumer that plays the wavetable
+instrument, the takes that measure them, four patches made for
+gestures and the first scene (a strike bench) are built. It waits for
+the owner to listen to the first scene. It is built on two phases of
+other sections finished the same day:
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
-(a note with envelopes of its own) was built and finished on
-2026-12-19. [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
-(a contact described in detail) is written and not started.
+(a note with envelopes of its own) and
+[Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
+(a contact described in detail).
 
 | Document | Read it for |
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
-| [Design](Design.md) | The architecture proposed, the vocabulary of a gesture, the reasons for the decisions. All of it is **Not built** |
-| [Demos](Demos.md) | The demo scenes. None exists yet |
+| [Design](Design.md) | The architecture, the vocabulary of a gesture, what was measured, the reasons for the decisions. What is not built yet is marked |
+| [Demos](Demos.md) | The demo scenes: the first of Phase 1 exists |
 | [Backlog](Backlog.md) | The phase planned, candidate work after it, and what the owner has still to confirm |
-| [Phase 1 plan](Phase1-ContactsToNotes.md) | What the first phase builds, and how |
+| [Phase 1 plan](Phase1-ContactsToNotes.md) | What the first phase builds, and how; its log (in progress) |
 | [Done](Done/) | The owner's brief. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -145,7 +149,7 @@ flowchart LR
 
 | Phase | Builds | State |
 | --- | --- | --- |
-| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | Written on 2026-12-19, not started. Sound Phase 6 is finished; it waits for Control Channels Phase 6 and for the owner's word |
+| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **In progress** since 2026-12-19, its defaults unconfirmed. M0 to M7 built: the package, the mapping, the response, the consumer, takes and the harness, four patches, the scene `1 Strike Bench`. The owner listened at its first checkpoint and found it fine; the second scene is next |
 | 2: Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 

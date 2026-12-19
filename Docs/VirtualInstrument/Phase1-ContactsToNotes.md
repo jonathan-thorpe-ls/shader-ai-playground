@@ -5,8 +5,9 @@ turns a detailed contact into a gesture, and a gesture into a note of
 the wavetable instrument with a shape of its own; four demo scenes of
 primitives that strike and hold each other.
 
-**Status: written on 2026-12-19, not started.** It waits for three
-things:
+**Status: in progress since 2026-12-19**, at the owner's request,
+with the defaults of §2.2 taken as written (D3 corrected at M0) and
+not confirmed. It waited for three things:
 
 1. [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md),
    finished: a note with stage factors on its envelopes. **Done**: it
@@ -120,9 +121,9 @@ The whole list, with what each replaced, is in
 | --- | --- | --- | --- |
 | D1 | The order of the three phases | Sound Phase 6, then Control Channels Phase 6, then this one | Above |
 | D2 | Assemblies and folders | `Sonosthesia.Instrument`, `.Editor` and `.Tests.EditMode` in the package; scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase1`, builders in `Assets/Editor/VirtualInstrument`, scene tests in `Assets/Tests/VirtualInstrument` | [Design](Design.md) §2 |
-| D3 | What the runtime assembly refers to | The channels core and the sound engine. Not the interaction package: the scenes use it | [Design](Design.md) §2 |
+| D3 | What the runtime assembly refers to | The channels core, the interaction package (for its endpoint registry: pitch from the object hit, D8) and the sound engine. **Corrected at M0** (§9.1): written first without the interaction package, which D8 needs | [Design](Design.md) §2 |
 | D4 | The ranges and neutral values of the gesture fields | 0..1 with 0.5 neutral for the fixed fields, 0 neutral for the others, `twist` and `position` −1..1 | [Design](Design.md) §5 |
-| D5 | A mapping asset | For each gesture field, up to four terms (an input field or component, a range, a curve), combined by product, sum or the largest | [Design](Design.md) §6 |
+| D5 | A mapping asset | For each gesture field, up to four terms (an input field or component, a range, a curve), combined by product, sum, the largest or the geometric mean. **Corrected at M3** (§9.4): the geometric mean added, so that neutral terms give a neutral field | [Design](Design.md) §6 |
 | D6 | The default mappings | Two assets, one for `collision` and one for `touch`, with the tendencies of [Design](Design.md) §6 | [Design](Design.md) §6 |
 | D7 | One contact stream is one note | An object is either a collision target or a touch volume. A strike and a hold that pass from one interface to the other as one note is in the backlog | [Design](Design.md) §12 |
 | D8 | Pitch | A component on the object carries a note number; the gesture map finds it from the stream's `source` at the begin | [Design](Design.md) §6 |
@@ -295,4 +296,286 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 
 ## 9. Implementation log
 
-Nothing yet.
+### 9.1 M0: the starting point (2026-12-19)
+
+Started at the owner's request ("Implement" the plan), on 2026-12-19,
+without an answer to §2.2: the defaults D1 to D18 are taken as written,
+with the correction below, and stay unconfirmed. The owner's windowed
+Editor (Unity 6000.7.0f1, the Mac) was open on the project and is
+shared; no second Editor was started. Fixed step 0.02 s, the project's
+bounce threshold 2 m/s.
+
+**The prerequisites.** Sound Phase 6 and Control Channels Phase 6 are
+both finished (their plans are in their sections' `Done/`). Their
+hand-over notes (Sound §9.4, Control Channels §9.8 and §9.13) were read
+with the code this phase calls: `ChannelSchemas.Register`,
+`FollowOperation` and `IChannelListener` in the channels core;
+`InteractionEndpoints.TryGet` and `ContactProfile` in the interaction
+package; `NoteSynthGeneratorBase.NoteOnAt(…, shape)`,
+`NoteOffAt(…, release)`, `StreamVoiceParameter`, `FrameAfter`,
+`ReadVoiceEvents`, `SynthStreams` and `OfflineRenderer.RenderWavetable`
+in the sound engine. `CollisionChannelSource` runs only in Play Mode;
+`TouchSource.Tick` lets a test step a touch in Edit Mode.
+
+**Correction: D3.** D8 has the gesture map find the pitch from the
+stream's `source`, which is an endpoint identifier; only the interaction
+package turns one back into an object (`InteractionEndpoints.TryGet`).
+D3 kept that package out of the runtime assembly. The two cannot both
+hold, so the runtime assembly refers to the interaction package too
+(still not to its pointer or XR parts). The dependency test checks the
+corrected list.
+
+**What §5.2 and §5.3 left to M0**, fixed here:
+
+- *Pitch.* A `GesturePitch` component carries a note number. At a begin
+  the gesture map reads the stream's `source`, finds the endpoint, and
+  takes the nearest `GesturePitch` on its object or above; with none,
+  the map's own default pitch.
+- *Validation.* A mapping's terms name an input field, or one component
+  (`point.x`), or a derived input (`surface.x`, `surface.y`: where on
+  the object hit, −1..1 along its two longest axes). Each is resolved
+  against the input channel's schema when the map configures; one that
+  does not resolve is reported in the map's problems with the field and
+  the term, and left out; the field is worked out from its other terms,
+  or is neutral.
+- *The Inspector.* The mapping asset's Inspector shows each gesture
+  field's terms and, while a scene plays, the field's present value and
+  each term's, from the latest stream any map wrote with it.
+- *Destinations.* A response row names any destination of the
+  wavetable instrument except none, in its real unit (semitones,
+  octaves, the stage factors' octaves and bends). Rows on one
+  destination add. The velocity is not a row: the response says the
+  velocity range `energy` is mapped to (D10).
+- *A stolen voice.* The consumer reads the synth's published voice
+  events each step; a voice that the synth stole, or that ended, while
+  its stream lives is forgotten, and nothing more is sent to it.
+- *The tail.* At an end the consumer lengthens the gesture strand's tail
+  to the note's release as the patch and the release offsets give it,
+  so the strand lasts as long as its sound.
+- *Time* (before S1 measures it). A begin is sent at
+  `FrameAfter(begin time − the previous step's time)`, as the sound
+  section's `StepStrikes` sends strikes: one frame late, the spacing of
+  physics steps kept in samples.
+
+### 9.2 M1: the spikes (2026-12-19)
+
+M1 was worked beside M2 to M5, as each spike needs the parts it
+measures; its results are in [Design](Design.md) §9 to §11.3, and the
+numbers in `Unity/Temp/VirtualInstrument/S1.txt`, `S3.txt` and
+`S4.txt` at the time of writing.
+
+- **S1** (live, `LiveDelaySpike`, explicit, category
+  `InstrumentSpike`; it enters Play Mode itself, with the shared
+  Editor's scene saved first): 18 strikes, 18 notes, each sent in the
+  frame of its collision callback; note spacing equal to the strikes'
+  spacing in physics time within 61 samples (1.3 ms); from the
+  callback to the note 10 to 25 ms (16 ms on average), of which 1 to
+  15 ms is the strike's place within its frame and 3 to 13 ms the
+  lead; the first strike 60 ms, as the engine started. The answer to
+  the question of §5.1 is yes: the sample of the physics step plus the
+  engine's margin, the same for every strike to 1.3 ms. Nothing was
+  changed. Whether the delay is acceptable is the owner's check of M1
+  ([Backlog](Backlog.md) §1).
+- **S2**: yes. `GestureMap` derives from `FollowOperation` and the
+  `gesture` schema is registered with `ChannelSchemas.Register`, the
+  listener is an `IChannelListener`, all through the public interface.
+  Nothing was added to the channels packages and nothing was missing.
+- **S3** (offline, `GestureVoicesTests.S3_…`, `ReedLead`): yes. Attack
+  offsets +2, −2 and 0 sent with the note rose in 64, 7 and 17 ms from
+  the first sample (onsets of 40, 2 and 10 ms; first written as 64, 2
+  and 14 ms, before M6 corrected where the rise is read from); a release offset of +2 sent with the note-off fell
+  in 772 ms against 192 ms.
+- **S4** (offline, `StreamSmoothnessTests`): both forms are smooth
+  (roughness 0.42 % and 0.34 % of the swing); the ramped form lags
+  18 ms, the predicted 2 ms but overshoots a jump by 32 %. The
+  consumer streams ramped by default and a scene may choose; the
+  second checkpoint is where a held gesture is heard both ways.
+
+### 9.3 M2: the package, the schema, the mapping and the map (2026-12-19)
+
+Built as [Design](Design.md) §2, §5 and §6. `Unity/Packages/manifest.json`
+lists the package in `testables` (the only edit there). The package
+compiles in the shared Editor with no warning of its own; its Editor
+assembly has no script yet, so Unity notes that it is not compiled.
+The gesture schema registers itself at `SubsystemRegistration` and on
+first use, and rebuilds a hub that missed it, as the MIDI section's
+`note` schema does.
+
+A deviation: `position` is one field of two floats (`Vector2`), as the
+plan says, so the schema has ten fields and eleven floats; the code
+names its two halves `PositionX` and `PositionY` in `GestureField`.
+
+### 9.4 M3: pitch and the default mappings (2026-12-19)
+
+`GesturePitch`, `SurfaceFrame` and the two default mappings, as
+[Design](Design.md) §6, with the numbers there.
+
+**Correction: D5.** The defaults combine four terms into `hardness`
+and three into `damping`. As a product, four terms at their middle
+give 0.06, so a neutral strike would be very soft. The mapping got a
+fourth combination, the geometric mean, which gives 0.5 for four terms
+at 0.5 and is still 0 when any term is 0. D5 is corrected above.
+A test that set only momentum and incidence found that a strike with
+no profile values is not hard at all; a source writes 0.5 where an
+object has no profile, so scenes are not affected.
+
+### 9.5 M4: the response and the consumer (2026-12-19)
+
+Built as [Design](Design.md) §7 and §8, with the stand-in for the
+synth (`RecordingVoiceTarget`: the events the instrument would get, at
+`round(time × rate)` plus a lead, streams with the sound section's
+`SynthStreams`) and the offline render (`GestureRender`). The tests
+of M2 to M4 pass: 33 in `Sonosthesia.Instrument.Tests.EditMode`,
+allocation 0 bytes for the map and for the consumer.
+
+Two of the first failures were the tests' own: a writer stamps a
+begin with the hub's present time, which the fixture moves only when
+it steps, so the fixture now sets the next frame's time after each
+step, as a frame in Unity does.
+
+#### Hand-over note at M4
+
+- **What exists.** The package `com.sonosthesia.instrument`: the
+  `gesture` schema, `GestureMapping` and `GestureMap`, `GesturePitch`,
+  `GestureResponse` and `GestureVoices` with its two targets, the
+  default mappings. [Design](Design.md) §2 to §9 describe them.
+- **How to use it.** A hub declares a contact channel (`collision` or
+  `touch`) and a `gesture` channel (at most eight streams, stealing
+  the oldest). A `GestureMap` follows the first and writes the second
+  with a mapping (`GestureMappings.DefaultCollision()` or a saved
+  asset). A `GestureVoices` on the gesture channel names a
+  `WavetableSynthGenerator` and a `GestureResponse`; the response's
+  patch is the instrument's, set as its initial patch in a scene or
+  with `SetResponse(…, applyPatch: true)`. A `GesturePitch` on each
+  object that is hit gives its note.
+- **What differs from the plan.** D3 (the interaction package) and D5
+  (the geometric mean), corrected above; `surface.x` and `surface.y`
+  as derived inputs; a mapping refuses an entry for `pitch`.
+- **What is not built.** The mapping's Inspector (the values it shows
+  are already kept on the asset); the four patches; the scenes.
+
+### 9.6 M5: takes and the harness (2026-12-19)
+
+Built as [Design](Design.md) §10: `ChannelTake` (JSON),
+`ChannelTakeRecorder` (a listener), `TakePlayer` (a source, a function
+of the hub's time, looping with a gap), `TakeBuilder` (a take in code,
+by field name) and `GestureHarness` (a take through a mapping and a
+response into the stand-in, stepped at 60 Hz on a hidden hub, then
+rendered and measured). A take played and recorded again gives the
+same streams, times (within 1 µs) and values. Through the harness,
+three strikes of momentum 0.03, 0.2 and 1.5 on `ReedLead` gave levels
+of −31.7, −26.7 and −23.3 dB, the same samples on two runs, and notes
+0.8 s apart to the sample, as the take.
+
+The player compares times with a tolerance of 1 µs: a take's times and
+the hub's elapsed time are both differences of doubles.
+
+37 tests pass in `Sonosthesia.Instrument.Tests.EditMode`, plus the
+explicit S1 (38 with S4, which was written after).
+
+### 9.7 M6: the four patches and their responses (2026-12-19)
+
+The patches are adapted copies of `WoodKnock`, `SoftPluck`,
+`GlassChoir` and `HollowWind`, written to
+`Unity/Assets/Scenes/VirtualInstrument/Phase1/Patches` (D12; the
+factory patches are unchanged). Their responses are code in the
+section's editor assembly (`VirtualInstrumentPhase1Patches`, in
+`Unity/Assets/Editor/VirtualInstrument`), so the builder of M7 saves
+them as assets and the tests use the same rows. [Design](Design.md)
+§7 has the table.
+
+The tests (`PatchResponseTests` in
+`Unity/Assets/Tests/VirtualInstrument/EditMode`,
+`Sonosthesia.VirtualInstrument.SceneTests`) play one note at a time
+straight into the gesture channel: the harness now takes a take of the
+`gesture` schema and plays it with no map. 16 cases, all pass; the
+numbers are in [Design](Design.md) §10 and
+`Unity/Temp/VirtualInstrument/M6-Patches.txt`.
+
+What the first run showed, and what changed:
+
+- The two percussive patches, with the factory attacks of 2 and 3 ms,
+  gave a rise of 0 ms for a neutral and a hard strike. The envelope's
+  window looks forward 10 ms, and the rise was searched from the
+  note-on, by which time the window already held the onset. The search
+  now starts a window earlier. The patches' attack was set to 6 ms, so
+  that a hard strike (1.5 ms) and a soft one (34 ms) both differ from
+  a neutral one; it is also a more likely mallet.
+- The breath's rise did not shorten from 0.5 to 1 of hardness: its
+  slow filter modulation keeps the level rising after the attack, so
+  the 90 % point is the modulation's. A second measure, the onset (the
+  note-on to half the peak), was added, and the hardness relation is
+  asserted on it for every patch.
+- The bowed glass with a lift of 1 had not fallen 30 dB when the
+  render stopped; held patches are now rendered 7 s past the note.
+
+Seen in the numbers and left for the checkpoints: the breath's
+brightness lowers its level (its band-pass moves away from where the
+noise is strongest), and its energy moves the cutoff so much that the
+onset changes with it.
+
+### 9.8 M7: `1 Strike Bench`, and Checkpoint 1a (2026-12-19)
+
+Built as [Demos](Demos.md) §2: the builder
+(`VirtualInstrumentPhase1Builder`, menu *Sonosthesia > Virtual
+Instrument > Phase 1 > Create All*), which also writes the four
+responses and the two default mappings as assets; the scene's scripts
+in `Unity/Assets/Scenes/VirtualInstrument/Demos` (`StrikeBench`,
+`GestureFlash`, `GestureOverlay`, `SceneBounceThreshold`, the last a
+copy of the Control Channels scene's own, which this section does not
+use); the tests (`StrikeBenchTests`: three, all passed, one of them
+the scene played live for one pass). 19 tests pass in
+`Sonosthesia.VirtualInstrument.SceneTests`, 38 in
+`Sonosthesia.Instrument.Tests.EditMode`.
+
+How it was arrived at:
+
+- The striker moves with no gravity, straight at the bar's top from
+  10 cm away along its path, so the strikes are the same every time;
+  the bounce threshold is lowered to 0.2 m/s while the scene plays, so
+  that a grazing strike (0.4 m/s along the normal) bounces and does
+  not rest on the bar.
+- The first run lost its first strike: it came before the audio
+  engine had started, so it was not played, and before the test's
+  listener was attached. The bench now waits a second before its first
+  strike.
+- The first capture had the title cut, an empty half of the overlay's
+  panel, the parked ball floating in view and the bar half under the
+  overlay. The panel now fits its content, the ball is parked under
+  the floor, and the camera puts the bar right of the overlay. The
+  second capture was looked at and is as [Demos](Demos.md) §2
+  describes.
+- The screen is captured with `ScreenCapture.CaptureScreenshot`, which
+  holds the overlay; `CaptureScreenshotAsTexture` after
+  `WaitForEndOfFrame` fails in a test driven from Edit Mode.
+
+What the scene's gestures show (the table is in [Demos](Demos.md) §2):
+every relation the mapping was written for holds in what physics gave.
+Two things the owner may want changed: a grazing strike has half the
+energy of a perpendicular one, as the mapping reads the momentum along
+the normal; and a palm's hardness is 0, as the geometric mean is 0
+when any term is, so a palm is as soft as the response allows.
+
+**Checkpoint 1a: the work stops here** (§8). The owner is asked to
+open `Unity/Assets/Scenes/VirtualInstrument/Phase1/1 Strike Bench.unity`,
+press Play, and listen, on the struck bar (strikes 1 to 21) and the
+plucked string (22 to 42):
+
+- is a nail different from a palm (strikes 8 to 14 of each pass);
+- is a grazing strike different from a perpendicular one (1 to 7);
+- does a heavier striker sound heavier, and not only louder (15 to
+  21);
+- is the delay from a strike to its sound acceptable (spike S1, the
+  check of M1);
+
+and to say what to change in the mapping and the responses. The
+measurements already say: hardness, brightness and energy move with
+the sweeps as above; on the patches alone, a hard strike's onset is
+0.3 ms against 17 ms for a soft one on the bar, energy spans 16 dB
+and doubles the ring, brightness moves the centroid from 314 to
+881 Hz (M6). M8 starts when the owner has answered.
+
+**The owner's answer**, 2026-12-19: the checks were done and are
+fine. Nothing changes in the mapping or the responses, and the delay
+of S1 is accepted, which also answers the check of M1. M8 starts.
+

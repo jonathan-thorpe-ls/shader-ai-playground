@@ -1,0 +1,20 @@
+{
+    "name": "Sonosthesia.VirtualInstrument.Demos",
+    "rootNamespace": "Sonosthesia.VirtualInstrument.Demos",
+    "references": [
+        "Sonosthesia.Instrument",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

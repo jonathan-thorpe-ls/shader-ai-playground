@@ -1,0 +1,34 @@
+{
+    "name": "Sonosthesia.VirtualInstrument.SceneTests",
+    "rootNamespace": "Sonosthesia.VirtualInstrument.SceneTests",
+    "references": [
+        "Sonosthesia.Instrument",
+        "Sonosthesia.Instrument.Tests.EditMode",
+        "Sonosthesia.VirtualInstrument.Demos",
+        "Sonosthesia.VirtualInstrument.Demos.Editor",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.Tests.EditMode",
+        "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Unity.Mathematics",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
