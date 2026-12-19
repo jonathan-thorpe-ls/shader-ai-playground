@@ -1,0 +1,154 @@
+//! Records the summaries the window's tests and its capture harness play (plan §5.7, D27):
+//! a hub with three peers, channels of each access, a route bound and one whose client is
+//! missing, a watched channel with streams in flight, and the hub's own test-pattern channel.
+//! Two summaries a few frames apart, so that a test can feed one after the other.
+//!
+//! Ignored; run it when the summary changes:
+//! `cargo test -p link-hub-core --test window_fixtures -- --ignored`
+//! It writes `Link/Hub/app/tests/fixtures/channels-1.json` and `channels-2.json`.
+
+use link_channels::{EndJson, RouteJson};
+use link_hub_core::peer::{hello, Peer};
+use link_hub_core::{Hub, HubConfig, ScriptedBackend};
+use link_protocol::channel::*;
+use link_protocol::*;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+const T: Duration = Duration::from_secs(2);
+
+fn connect(hub: &Hub, name: &str, application: &str, kind: u8, about: &[(&str, &str)]) -> Peer {
+    let mut h = hello(role::CLIENT, name, application);
+    h.peer_kind = Some(kind);
+    let p = Peer::connect(&format!("127.0.0.1:{}", hub.address().port()), h, T).unwrap();
+    p.send_connection(Body::Describe(about.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect())).unwrap();
+    p
+}
+
+fn touch_like() -> ChannelDescription {
+    use field_mode::*;
+    use field_type::*;
+    ChannelDescription {
+        access: access::READABLE,
+        streams: 32,
+        schema: "pad".into(),
+        fields: vec![
+            FieldDescription::new("source", ID, FIXED),
+            FieldDescription::new("position", VECTOR2, CHANGING),
+            FieldDescription::new("pressure", FLOAT, CHANGING),
+            FieldDescription::new("speed", FLOAT, CHANGING),
+            FieldDescription::new("partSpeed", FLOAT, FINAL),
+        ],
+    }
+}
+
+fn lights(access: u8) -> ChannelDescription {
+    use field_mode::*;
+    use field_type::*;
+    ChannelDescription {
+        access,
+        streams: 16,
+        schema: "lights".into(),
+        fields: vec![FieldDescription::new("key", ID, FIXED), FieldDescription::new("level", FLOAT, CHANGING), FieldDescription::new("tint", COLOUR, CHANGING), FieldDescription::new("fade", FLOAT, FINAL)],
+    }
+}
+
+fn declare(p: &Peer, owner: &str, channel: &str, d: ChannelDescription) -> u16 {
+    let name = format!("channel/{owner}/{channel}");
+    p.send_connection(Body::Declare(Declare { kind: FeedKind::Channel as u8, flags: 0, name: name.clone(), channel: Some(d) })).unwrap();
+    p.wait_for(T, |f| match &f.body {
+        Body::FeedList(l) => l.entries.iter().find(|e| e.name == name && e.flags & feed_flags::YOURS != 0 && e.flags & feed_flags::REMOVED == 0).map(|e| e.id),
+        _ => None,
+    })
+    .unwrap_or_else(|| panic!("{name} not declared"))
+}
+
+fn rec(kind: u8, stream: u32, fields: &[(u8, &[f32])]) -> StreamRecord {
+    StreamRecord { kind, stream, offset: 0, reason: 0, fields: fields.iter().map(|(i, v)| FieldValue { index: *i, values: v.to_vec() }).collect() }
+}
+
+fn send(p: &Peer, feed: u16, records: Vec<StreamRecord>) {
+    p.send_on(feed, Body::Streams(Streams { base_time: p.hub_now(), records })).unwrap();
+}
+
+fn wait_until(mut f: impl FnMut() -> bool) -> bool {
+    let until = Instant::now() + T;
+    while Instant::now() < until {
+        if f() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    false
+}
+
+fn route(name: &str, from: (&str, &str), to: (&str, &str), mapping: serde_json::Value) -> RouteJson {
+    let mut r = RouteJson::new(name, EndJson { owner: from.0.into(), channel: from.1.into(), ..Default::default() }, EndJson { owner: to.0.into(), channel: to.1.into(), ..Default::default() });
+    r.mapping = serde_json::from_value(mapping).unwrap();
+    r
+}
+
+fn write(name: &str, hub: &Hub) {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app/tests/fixtures");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = serde_json::to_string_pretty(&hub.summary()).unwrap();
+    std::fs::write(dir.join(name), text + "\n").unwrap();
+}
+
+#[test]
+#[ignore]
+fn record_the_windows_summaries() {
+    let config = HubConfig {
+        name: "Studio Hub".into(),
+        hub_id: 0x5EED,
+        port: 0,
+        discovery: false,
+        local_only: true,
+        open_inputs: vec![],
+        open_outputs: vec![],
+        test_pattern: true,
+        session_dir: None,
+        ..Default::default()
+    };
+    let hub = Hub::start(config, Arc::new(ScriptedBackend::new())).unwrap();
+    hub.set_hub_session_name("Window");
+
+    let left = connect(&hub, "Left", "Pad Scene", peer_kind::ENGINE, &[
+        ("engine", "Unity"), ("engine.version", "6000.7.0f1"), ("mode", "play mode"), ("platform", "OSXEditor"), ("product", "Pad Scene"), ("scene", "2 Shared Channels"),
+    ]);
+    let right = connect(&hub, "Right", "link-probe 0.2", peer_kind::TOOL, &[("product", "link-probe"), ("product.version", "0.2")]);
+    let live = connect(&hub, "Live", "Ableton Live 11.3", peer_kind::WORKSTATION, &[("product", "Ableton Live"), ("product.version", "11.3.43"), ("platform", "macOS")]);
+    left.synchronise(3);
+    let pad = declare(&left, "Left", "pad", touch_like());
+    let back = declare(&left, "Left", "echo", lights(access::READABLE | access::WRITABLE));
+    let _lights = declare(&right, "Right", "lights", lights(access::WRITABLE));
+    let _macros = declare(&live, "Live", "macros", lights(access::READABLE));
+
+    hub.set_route(route("pad to lights", ("Left", "pad"), ("Right", "lights"), serde_json::json!({ "assignments": [
+        { "to": "level", "kind": "curve", "from": "pressure", "in": [0, 1], "out": [0, 10], "curve": { "type": "power", "exponent": 2 } },
+        { "to": "key", "kind": "copy", "from": "source" },
+        { "to": "tint", "kind": "constant", "value": [1, 0.5, 0.2, 1] },
+        { "to": "fade", "kind": "copy", "from": "partSpeed" } ] })))
+    .unwrap();
+    hub.set_route(route("pad to the studio", ("Left", "pad"), ("Studio", "lights"), serde_json::json!({ "assignments": [] }))).unwrap();
+    hub.watch_channel(Some(pad));
+
+    // Two strokes in flight on the watched pad, and one echo.
+    send(&left, pad, vec![
+        rec(record_kind::BEGIN, 1, &[(0, &[1.0]), (1, &[0.25, 0.5]), (2, &[0.8]), (3, &[0.1])]),
+        rec(record_kind::BEGIN, 2, &[(0, &[2.0]), (1, &[0.7, 0.2]), (2, &[0.3]), (3, &[0.4])]),
+    ]);
+    send(&left, back, vec![rec(record_kind::BEGIN, 5, &[(0, &[9.0]), (1, &[0.5])])]);
+    assert!(wait_until(|| hub.summary().channels.watched.map(|w| w.streams.len() == 2).unwrap_or(false)));
+    std::thread::sleep(Duration::from_millis(300));
+    write("channels-1.json", &hub);
+
+    send(&left, pad, vec![
+        rec(record_kind::SET, 1, &[(1, &[0.3, 0.55]), (2, &[0.6]), (3, &[0.2])]),
+        rec(record_kind::SET, 2, &[(1, &[0.65, 0.25]), (2, &[0.5]), (3, &[0.3])]),
+    ]);
+    std::thread::sleep(Duration::from_millis(150));
+    write("channels-2.json", &hub);
+    hub.stop();
+}

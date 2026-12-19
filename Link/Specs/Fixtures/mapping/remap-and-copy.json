@@ -1,0 +1,25 @@
+{ "about": "A remap, a constant and the default copy of a field of the same name; a set whose value does not change what was sent sends nothing; the source's own field 'source' has no place in the destination.",
+  "from": { "name": "pad", "fields": [
+    { "name": "source", "type": "id", "mode": "fixed" },
+    { "name": "position", "type": "vector2", "mode": "changing" },
+    { "name": "speed", "type": "float", "mode": "changing" } ] },
+  "to": { "name": "lights", "fields": [
+    { "name": "key", "type": "id", "mode": "fixed" },
+    { "name": "level", "type": "float", "mode": "changing" },
+    { "name": "position", "type": "vector2", "mode": "changing" } ] },
+  "mapping": { "assignments": [
+    { "to": "level", "kind": "remap", "from": "speed", "in": [0, 2], "out": [0, 1] },
+    { "to": "key", "kind": "constant", "value": 60 } ] },
+  "route": { "streams": 64, "whenFull": "refuse" },
+  "in": [
+    { "record": "begin", "stream": 7, "time": 0, "fields": { "source": [3], "position": [0.25, 0.5], "speed": [1] } },
+    { "record": "set", "stream": 7, "time": 10000, "fields": { "speed": [2] } },
+    { "record": "set", "stream": 7, "time": 20000, "fields": { "speed": [4] } },
+    { "record": "set", "stream": 7, "time": 30000, "fields": { "position": [0.75, 0.5] } },
+    { "record": "end", "stream": 7, "time": 40000, "reason": 1, "fields": {} } ],
+  "out": [
+    { "record": "begin", "stream": 1, "time": 0, "fields": { "key": [60], "level": [0.5], "position": [0.25, 0.5] } },
+    { "record": "set", "stream": 1, "time": 10000, "fields": { "level": [1] } },
+    { "record": "set", "stream": 1, "time": 30000, "fields": { "position": [0.75, 0.5] } },
+    { "record": "end", "stream": 1, "time": 40000, "reason": 1, "fields": {} } ],
+  "errors": [] }

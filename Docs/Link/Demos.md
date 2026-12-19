@@ -6,17 +6,19 @@ it shows and what it needs.
 The seven scenes of [Phase 1](Done/Phase1-HubAndUnityClient.md),
 finished on 2026-12-18, and the four of
 [Phase 2](Done/Phase2-AbletonLive.md), finished on 2026-12-19, which
-show a set open in Live and run on the mock too. Each says below how it
-was last checked. None is obsolete.
+show a set open in Live and run on the mock too, and the first two of
+[Phase 3](Phase3-ChannelsAndRouting.md), in progress: the hub seen
+from a scene, and control channels shared with it. Each says below how
+it was last checked. None is obsolete.
 
 ## 1. Where the scenes are and how they are made
 
 | What | Where |
 | --- | --- |
-| Scenes | `Unity/Assets/Scenes/Link/Phase1` and `Phase2`, each with its `Materials/` and `Prefabs/` |
-| Builders | `Unity/Assets/Editor/Link/LinkPhase1Builder.cs` and `LinkPhase2Builder.cs`, menus *Sonosthesia > Link > Phase 1 > Create All* and *Phase 2 > Create All* (one entry per scene too). Change the builder, not the scene. The folder constant is `LinkDemoUtility.SceneRoot`. Without an Editor open, a batch Editor runs a builder: `Unity -batchmode -quit -projectPath Unity -executeMethod Sonosthesia.Link.Demos.Editor.LinkPhase2Builder.CreateAll` |
-| Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
-| Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
+| Scenes | `Unity/Assets/Scenes/Link/Phase1`, `Phase2` and `Phase3`, each with its `Materials/` and `Prefabs/`; `Phase3` also holds the panel settings of its panels (`Link Panel World.asset`, `Link Panel Screen.asset`) and the hub sessions of its scenes (`<scene>.hubsession.json`) |
+| Builders | `Unity/Assets/Editor/Link/LinkPhase1Builder.cs`, `LinkPhase2Builder.cs` and `LinkPhase3Builder.cs`, menus *Sonosthesia > Link > Phase 1 > Create All*, *Phase 2 > Create All* and *Phase 3 > Create All* (one entry per scene too). Change the builder, not the scene. The folder constant is `LinkDemoUtility.SceneRoot`. Without an Editor open, a batch Editor runs a builder: `Unity -batchmode -quit -projectPath Unity -executeMethod Sonosthesia.Link.Demos.Editor.LinkPhase2Builder.CreateAll` |
+| Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4); for Phase 3, `LinkStreamDot` (a stream's dot, with its age when it came back), `LinkActorMover` (a touch actor on a Lissajous figure) and `LinkShareStatus` (what the hub asks of each shared channel). The panel and the objects of the hub are in the package (`Sonosthesia.Link.UI`). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
+| Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2, `LinkPhase3SceneTests` and `LinkPhase3PlayTests` for Phase 3; the latter enter Play Mode themselves, where UI Toolkit draws the panels, and leave the scene unsaved and an empty scene open). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
 
 ## 2. Starting the hub
 
@@ -75,10 +77,28 @@ were playing or triggered, since the tree holds no others (Design §22). [Design
 tree and what each command does. `q` and Enter stop it; it connects
 again by itself when the hub comes back.
 
-The application's window shows the peers with their delays, the feeds
-with their switches, the ports, a monitor of the last messages, and the
-commands; its settings (name, port, this machine only, announced or
-not) apply at the next start. [Design](Design.md) §3.2 describes it.
+The application's window is in tabs, under a bar that holds the hub
+session (its name, *New*, *Open…*, *Save*, *Save as…*, its errors).
+*Hub* shows the peers with their kind, description and delays, the
+feeds with their switches, the ports, a monitor of the last messages,
+and the commands; its settings (name, port, this machine only,
+announced or not) apply at the next start. *Channels* shows every
+channel shared, by owner, with its demand, streams and counters; it
+switches one, sets its rate, and watches one to see its streams as
+bars. *Routes* shows the routes and edits one: its admission and
+limits, and an assignment for each destination field, with the
+present values of its source. [Design](Design.md) §3.2 and §24.7
+describe it.
+
+Without a hub, the window can be seen in a browser on summaries the
+real hub recorded: in `Link/Hub/app`, `npm run dev`, then open
+`http://127.0.0.1:1420/?harness=channels-1,channels-2&tab=channels`
+(`tab=hub`, `tab=routes&route=pad%20to%20lights`, or `view=editor`
+for one assignment editor alone; `&watch=none` plays them with no
+channel watched). `npm run capture` does the same in a headless
+browser, checks the commands each control sends and writes captures
+to `captures/`; last run on 2026-12-19 at M8 of Phase 3, 47 checks
+passed, its captures looked at.
 
 A scene's `Link` object holds its `LinkConnection`: by default it
 connects to the first hub found by discovery. With `--local-only` there
@@ -437,3 +457,168 @@ median, every note back; a command to its effect 17.5 and 17.3 ms,
 which is the frame and not Live ([Design](Design.md) §23). Not yet
 opened in Play Mode by a person.
 
+## 5. The scenes of Phase 3
+
+Under `Unity/Assets/Scenes/Link/Phase3`, made by `LinkPhase3Builder`.
+Each connects to the first hub found and says on its caption which
+hub session to load, a file beside it; the hub loads one with
+`link-hub --hub-session <file>`, or the application with *Open…* in
+the bar above its tabs. Captures of the scene tests are in
+`Unity/Temp/LinkScenes`.
+
+### 1 Hub Directory
+
+`Unity/Assets/Scenes/Link/Phase3/1 Hub Directory.unity`
+
+The hub and everything connected to it, read from `hub/state`
+([Design](Design.md) §24.6). Left, the panel in the world, 1 m by
+1.1 m as a headset would see it at arm's length: the hub, its address,
+protocol, session and number of peers, the delays this client
+measures, then a row for each peer (its kind, what it runs on, each
+channel with its access, schema, whether the hub wants it and at what
+rate, and its streams), the routes with their ends, state and errors,
+and the note outputs once there are some. Right, an object for each
+peer in an arc around the hub's: blue an engine, orange a workstation,
+green a tool, this scene on a blue disc, a cube for each channel
+(green readable, blue writable, violet both; lit while wanted or
+carrying streams) and a curve for each bound route. The scene shares
+no channel of its own: start the mock, Live or `link-probe` beside it
+to see a workstation or a tool appear. No hub session needed.
+
+Needs: a hub (any).
+
+Last checked 2026-12-19 (M5): built by the builder; its scene tests
+pass against the scripted hub with a workstation and a tool listed (the
+three peers on the panel and as objects, this scene marked, nothing
+made again while nothing changes, a peer that leaves removed), and in
+Play Mode (`LinkPhase3PlayTests`), where the capture shows the world
+panel drawn and readable from a metre at a headset's field of view,
+and the objects with a channel routed back to itself as a ring (S5,
+[Design](Design.md) §24.6). At M9 its tests passed again, Play Mode
+included, with the scene as M5 built it. Not yet opened by a person
+with the real hub, Live and a second client (Backlog §1).
+
+### 2 Shared Channels
+
+`Unity/Assets/Scenes/Link/Phase3/2 Shared Channels.unity`, with its
+hub session `2 Shared Channels.hubsession.json`
+
+A pointer pad (left) and a touch volume (front) shared with the hub
+as readable, and `guest` (right), a pointer channel shared as writable
+and drawn where the hub writes it, through `LinkChannelShares`. Three
+scripted fingers play the pad when no one presses it; two balls cross
+the volume. The text under the pads shows, for each channel, what the
+hub asks: nothing is sent until a route reads a channel. The session
+beside the scene has one route, `pad back`, from the scene's `pad` to
+its own `guest` with an empty mapping (each field copied by name):
+loaded, each stroke comes back on the right pad beside itself, with
+its age when it arrived. The hub's panel is on the screen, as a
+column at the right. The client says hello as `Shared Channels`, the
+owner the session names.
+
+Needs: a hub with the session loaded:
+`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/2 Shared Channels.hubsession.json"`.
+
+Last checked 2026-12-19 (M5): built by the builder; its scene tests
+pass against the scripted hub (nothing sent without a route; with the
+route, both scripted strokes come back within 15 cm of the strokes
+they copy and end with them; the touch volume sent when wanted), and
+in Play Mode, where the strokes came back with an age of 17 to 18 ms
+(a frame, through the scripted hub). The session file was loaded by
+the real hub (`link-hub --hub-session`, debug build) with `link-probe`
+in the scene's place (`--name "Shared Channels" --share pointer:pad
+--take pointer:guest`): the route bound, the hub asked the probe for
+the eight fields of `pad` at 100 a second, and the strokes came back
+on `guest`. At M9 its tests passed again, Play Mode included, with
+the scene as M5 built it (the builder's strokes and session writer were
+made general for scenes 3 and 4, with the same output for this one).
+The explicit `M9_TheDelayOfARouteThroughTheReleaseHub` plays it in
+Play Mode against the release hub with its session loaded: the route
+bound, and the strokes came back with a median age of 16.5 ms, a
+frame ([Design](Design.md) §24.8). Not yet opened by a person with the
+real hub.
+
+### 3 Loopback Mapping
+
+`Unity/Assets/Scenes/Link/Phase3/3 Loopback Mapping.unity`, with its
+hub session `3 Loopback Mapping.hubsession.json`
+
+Five balls fall on a floor in turn, one every 0.8 s, from heights of
+0.35 to 2 m that go round a fixed list (`LinkBallDrop`). Each contact
+with the floor is a stream of `strike`, a `collision` channel shared
+as readable, drawn as a small white dot where it struck. The scene
+also shares `glow` as writable: a channel of a schema of its own,
+`glow` (`where`, `tint`, `level`, `size`; `LinkGlowSchema`, registered
+by the scene's scripts through the channels core's public call), drawn
+as a disc on the floor by `LinkGlowDot`. Nothing in the scene turns a
+strike into a glow: the hub does. The session beside the scene has one
+route, `strike to glow`, from the scene's `strike` to its own `glow`,
+whose mapping has a copy, two remaps, a curve and a modulation:
+
+| Field of `glow` | Kind | From |
+| --- | --- | --- |
+| `where` | copy | `point` |
+| `size` | modulation | `approachSpeed` 0 to 6 m/s gives 0.08 to 0.8 m, multiplied by `age` 0 to 1.5 s giving 1 to 0.25: a disc shrinks while its ball rests |
+| `level` | curve, power 0.5 | `impulse` 0 to 2 N·s gives 0.15 to 1 |
+| `tint.r`, `tint.b` | remap | `approachSpeed`: warm when fast, cool when slow |
+| `tint.g`, `tint.a` | constant | 0.55 and 1 |
+
+Edit the route in the window's *Routes* tab while the balls fall, and
+the discs change at the next strike. The balls' speeds and impulses
+fall inside the mapping's ranges (1.1 to 5.9 m/s and 0.14 to 1.95 N·s
+over 9 s in the Play Mode test). The hub's panel is on the screen, at
+the right. The client says hello as `Loopback Mapping`.
+
+Needs: a hub with the session loaded:
+`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/3 Loopback Mapping.hubsession.json"`,
+or the application with *Open…*.
+
+Last checked 2026-12-19 (M9): built by the builder; its scene test
+passes against the scripted hub, with strikes written by hand (Edit
+Mode runs no physics) and the route given as a function that maps a
+begin as the session does: nothing sent before the route, a disc for
+each live strike (the one live before the route too), where it struck
+and as wide and bright as worked out by hand, its end coming back. In
+Play Mode the balls fall and their strikes glow (35 strikes from 12
+balls in 9 s, up to 5 discs at once; the capture shows the floor, the
+discs and the panel with the route bound). The session itself is run
+by the hub's engine in `link-channels`' `scene_sessions` tests (the
+size shrinking with the age included), and was loaded by the real hub
+with `link-probe` in the scene's place sharing only `strike`: the
+route said `'Loopback Mapping' shares no channel 'glow'`. Not yet
+opened by a person with the real hub (Backlog §1, checkpoint 1).
+
+### 4 Two Clients
+
+`Unity/Assets/Scenes/Link/Phase3/4 Two Clients.unity`, with its hub
+session `4 Two Clients.hubsession.json`
+
+Two connections in one scene, `Left` and `Right`, each under its own
+root with its own channel hub (neither is the scene's default), a pad
+shared as readable and `guest` shared as writable. Three scripted
+fingers play each pad, mirrored on the right. The session beside the
+scene routes the left pad to the right's `guest` (`left to right`) and
+the right pad to the left's (`right to left`), each with an empty
+mapping: the strokes of one side are drawn on the echo pad in front of
+the other, with their age when they arrived. Under the scene, each
+side's demand. The hub's panel follows `Left`. Disable one side's
+connection and the routes that name it show a missing client, in the
+panel and the window. A build of the scene joins the hub as two more
+peers, but with the same names: the hub refuses their channels, since
+two peers of one name cannot both share a channel of one name, and
+says why (Protocol §8). To have a build join as a third client, give
+its connections other client names before building, and add routes to
+them in the window.
+
+Needs: a hub with the session loaded:
+`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/4 Two Clients.hubsession.json"`.
+
+Last checked 2026-12-19 (M9): built by the builder; its scene test
+passes against the scripted hub (both connected, each side's strokes
+on the other's echo pad within 15 cm of where they were drawn; with
+`Right` disabled, the strokes it sent end and the panel lists `Left`
+alone), and in Play Mode, where the capture shows both peers and both
+routes bound on the panel and the strokes back with an age of 16 to
+18 ms. The session was loaded by the real hub with `link-probe` as
+`Left` only: both routes said `no peer named 'Right' is connected`.
+Not yet opened by a person.

@@ -1,0 +1,5 @@
+{ "kind": "declare", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "kind": 4, "flags": 0, "name": "channel/Left/lights",
+    "channel": { "access": 3, "streams": 16, "schema": "lights",
+      "fields": [ { "name": "key", "type": 5, "mode": 0 }, { "name": "level", "type": 0, "mode": 1 },
+                  { "name": "tint", "type": 4, "mode": 1 }, { "name": "fade", "type": 0, "mode": 2 } ] } } }

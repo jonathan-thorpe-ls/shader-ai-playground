@@ -1,0 +1,52 @@
+{ "about": "A session loaded against a client whose channel changed since it was saved: 'pressure' is gone and 'speed' became a vector2. A route that reads neither still binds with no error; one that reads a field gone or retyped binds with that error, its other assignments working; an assignment that cannot be read, a curve type not known and points out of order are errors of their routes, which still bind; a route that is off shows no error.",
+  "session": { "format": "sonosthesia-link-hub-session", "version": 1, "name": "Changed",
+    "channels": [], "hubChannels": [], "noteOutputs": [],
+    "routes": [
+      { "name": "still fits", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" } ] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "remap", "from": "size", "in": [0, 1], "out": [0, 1] } ] } },
+      { "name": "gone", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" } ] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "copy", "from": "pressure" } ] } },
+      { "name": "retyped", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [
+          { "name": "speed", "type": "float", "mode": "changing" } ] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [
+          { "name": "level", "type": "float", "mode": "changing" } ] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "copy", "from": "speed" } ] } },
+      { "name": "unreadable", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "remap", "from": "size", "in": [0], "out": [0, 1] } ] } },
+      { "name": "unknown curve", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "curve", "from": "size", "in": [0, 1], "out": [0, 1], "curve": { "type": "wobble" } } ] } },
+      { "name": "points backwards", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "curve", "from": "size", "in": [0, 1], "out": [0, 1], "curve": { "type": "points", "points": [[0.5, 0], [0.2, 1]] } } ] } },
+      { "name": "resting", "on": false,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "copy", "from": "pressure" } ] } } ] },
+  "peers": [
+    { "name": "Left", "channels": [
+      { "channel": "pad", "access": "r", "schema": { "name": "pad", "fields": [
+        { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "speed", "type": "vector2", "mode": "changing" }, { "name": "size", "type": "float", "mode": "changing" } ] } },
+      { "channel": "guest", "access": "w", "schema": { "name": "guest", "fields": [
+        { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } } ] } ],
+  "expect": { "routes": {
+    "still fits": { "bound": true, "errors": [] },
+    "gone": { "bound": true, "errors": ["incompatible"] },
+    "retyped": { "bound": true, "errors": ["incompatible"] },
+    "unreadable": { "bound": true, "errors": ["invalid"] },
+    "unknown curve": { "bound": true, "errors": ["unknown-kind"] },
+    "points backwards": { "bound": true, "errors": ["invalid"] },
+    "resting": { "bound": false, "errors": [] } } } }

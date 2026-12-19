@@ -4,3 +4,4 @@ node_modules/
 dist/
 Hub/app/src-tauri/gen/
 __pycache__/
+Hub/app/captures/

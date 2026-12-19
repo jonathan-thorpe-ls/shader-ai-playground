@@ -42,6 +42,10 @@ export interface PeerSummary {
   application: string;
   role: number;
   address: string;
+  /** Its kind: other, engine, workstation, tool (Protocol 0.2). */
+  kind?: string;
+  /** Its description, in the order it gave (Protocol §2.4). */
+  about?: [string, string][];
   connected_for: number;
   frames_in: number;
   frames_out: number;
@@ -89,6 +93,113 @@ export interface HubSummary {
   peers: PeerSummary[];
   monitor: MonitorLine[];
   commands: CommandLine[];
+  /** Channel feeds, routes, the watched channel and the hub session (Phase 3). */
+  channels?: ChannelsSummary;
+}
+
+// ---------------------------------------------------------------- channels (Channels.md)
+
+export interface FieldSummary {
+  name: string;
+  type: string;
+  mode: string;
+}
+
+export interface ChannelCounters {
+  framesIn: number;
+  begun: number;
+  ended: number;
+  sets: number;
+  unknown: number;
+  gaps: number;
+  notWanted: number;
+  framesOut: number;
+  dropped: number;
+}
+
+export interface ChannelSummary {
+  id: number;
+  owner: number;
+  ownerName: string;
+  channel: string;
+  /** r, w or rw. */
+  access: string;
+  schema: string;
+  fields: FieldSummary[];
+  mostStreams: number;
+  on: boolean;
+  rate: number;
+  wanted: boolean;
+  demanded: string[];
+  streams: number;
+  counters: ChannelCounters;
+  readBy: string[];
+  writtenBy: string[];
+}
+
+export interface EndJson {
+  owner: string;
+  channel: string;
+  schema: { name: string; fields: FieldSummary[] };
+}
+
+export interface Curve {
+  type: string;
+  exponent?: number;
+  count?: number;
+  points?: [number, number][];
+}
+
+export interface Assignment {
+  to: string;
+  kind: string;
+  from?: string;
+  in?: [number, number];
+  out?: [number, number];
+  clamp?: boolean;
+  curve?: Curve;
+  value?: number | number[];
+  when?: string;
+  [other: string]: unknown;
+}
+
+export interface RouteJson {
+  name: string;
+  on: boolean;
+  from: EndJson;
+  to: EndJson;
+  mapping: { assignments: Assignment[] };
+  admit?: { field: string; min?: number; max?: number };
+  streams: number;
+  whenFull: string;
+  rate: number;
+}
+
+export interface RouteError {
+  code: string;
+  text: string;
+}
+
+export interface RouteSummary {
+  route: RouteJson;
+  bound: boolean;
+  errors: RouteError[];
+  pairs: [number, number][];
+  streams: number;
+  counters: { begun: number; ended: number; refused: number; stolen: number; notAdmitted: number; held: number; sets: number };
+}
+
+export interface WatchedStream {
+  stream: number;
+  age: number;
+  values: [string, number[]][];
+}
+
+export interface ChannelsSummary {
+  channels: ChannelSummary[];
+  routes: RouteSummary[];
+  watched: { feed: number; streams: WatchedStream[] } | null;
+  session: { name: string; file: string | null; errors: number } | null;
 }
 
 /** The hub's settings file (link-hub-core, settings.rs), read at start. */

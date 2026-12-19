@@ -1,0 +1,4 @@
+{ "kind": "feed-list", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "mode": 0, "entries": [
+    { "id": 3, "kind": 4, "flags": 17, "publisher": 2, "name": "channel/Left/lights" },
+    { "id": 4, "kind": 3, "flags": 9, "publisher": 0, "name": "hub/state" } ] } }

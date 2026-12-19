@@ -1,6 +1,7 @@
 //! Every fixture of `Link/Specs/Fixtures`, twice (Protocol §14, plan §5.2): decode the bytes
 //! and compare with the description; encode the description and compare with the bytes.
 
+use link_protocol::channel::*;
 use link_protocol::*;
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
@@ -24,7 +25,7 @@ fn all_fixtures() -> Vec<PathBuf> {
         }
     }
     out.sort();
-    assert!(out.len() >= 22, "found {} fixtures", out.len());
+    assert!(out.len() >= 32, "found {} fixtures", out.len());
     out
 }
 
@@ -45,6 +46,10 @@ fn kind_name(k: u8) -> &'static str {
         kind::WELCOME => "welcome",
         kind::REFUSE => "refuse",
         kind::GOODBYE => "goodbye",
+        kind::DESCRIBE => "describe",
+        kind::WITHDRAW => "withdraw",
+        kind::STREAMS => "streams",
+        kind::DEMAND => "demand",
         kind::PING => "ping",
         kind::PONG => "pong",
         kind::CLIENT_STATISTICS => "client-statistics",
@@ -137,6 +142,15 @@ fn records_from(j: &J) -> Vec<Record> {
         .collect()
 }
 
+/// A float as JSON: a whole number is written as an integer, as the fixtures write it.
+fn num(v: f32) -> J {
+    if v.fract() == 0.0 && v.abs() < 1e9 {
+        json!(v as i64)
+    } else {
+        json!(v as f64)
+    }
+}
+
 fn s(j: &J) -> String {
     j.as_str().unwrap().to_string()
 }
@@ -150,14 +164,39 @@ fn i(j: &J) -> i64 {
 /// A frame as the fixtures' description.
 pub fn frame_to_json(f: &Frame) -> J {
     let body = match &f.body {
-        Body::Hello(h) => json!({ "major": h.major, "minor": h.minor, "role": h.role, "name": h.name, "application": h.application }),
+        Body::Hello(h) => {
+            let mut j = json!({ "major": h.major, "minor": h.minor, "role": h.role, "name": h.name, "application": h.application });
+            if let Some(k) = h.peer_kind {
+                j["peerKind"] = json!(k);
+            }
+            j
+        }
+        Body::Describe(pairs) => json!({ "pairs": pairs.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>() }),
+        Body::Withdraw => json!({}),
+        Body::Demand(d) => json!({ "wanted": d.wanted as u8, "rate": d.rate, "mask": d.mask }),
+        Body::Streams(st) => json!({ "baseTime": st.base_time, "records": st.records.iter().map(|r| {
+            let name = ["", "begin", "set", "end"][r.kind as usize];
+            let mut j = json!({ "record": name, "stream": r.stream, "offset": r.offset });
+            if r.kind == record_kind::END {
+                j["reason"] = json!(r.reason);
+            }
+            j["fields"] = J::Array(r.fields.iter().map(|f| json!({ "index": f.index, "values": f.values.iter().map(|v| num(*v)).collect::<Vec<_>>() })).collect());
+            j
+        }).collect::<Vec<_>>() }),
         Body::Welcome(w) => json!({ "major": w.major, "minor": w.minor, "hubId": format!("{:016x}", w.hub_id), "peerId": w.peer_id, "hubTime": w.hub_time, "hubName": w.hub_name }),
         Body::Refuse(r) | Body::Goodbye(r) => json!({ "reason": r.reason, "text": r.text }),
         Body::Ping { peer_time } => json!({ "peerTime": peer_time }),
         Body::Pong { peer_time, hub_time } => json!({ "peerTime": peer_time, "hubTime": hub_time }),
         Body::ClientStatistics(c) => json!({ "offset": c.offset, "gaps": c.gaps, "roundTrip": measure_json(&c.round_trip), "arrival": measure_json(&c.arrival), "application": measure_json(&c.application) }),
         Body::FeedList(l) => json!({ "mode": l.mode, "entries": l.entries.iter().map(|e| json!({ "id": e.id, "kind": e.kind, "flags": e.flags, "publisher": e.publisher, "name": e.name })).collect::<Vec<_>>() }),
-        Body::Declare(d) => json!({ "kind": d.kind, "flags": d.flags, "name": d.name }),
+        Body::Declare(d) => {
+            let mut j = json!({ "kind": d.kind, "flags": d.flags, "name": d.name });
+            if let Some(c) = &d.channel {
+                j["channel"] = json!({ "access": c.access, "streams": c.streams, "schema": c.schema,
+                    "fields": c.fields.iter().map(|f| json!({ "name": f.name, "type": f.ty, "mode": f.mode })).collect::<Vec<_>>() });
+            }
+            j
+        }
         Body::Subscribe(sub) => json!({ "pattern": sub.pattern, "paths": sub.paths }),
         Body::Unsubscribe { pattern } => json!({ "pattern": pattern }),
         Body::FeedSwitched { flags } => json!({ "flags": flags }),
@@ -179,7 +218,36 @@ pub fn frame_to_json(f: &Frame) -> J {
 pub fn frame_from_json(j: &J) -> Frame {
     let b = &j["body"];
     let body = match j["kind"].as_str().unwrap() {
-        "hello" => Body::Hello(Hello { major: u(&b["major"]) as u16, minor: u(&b["minor"]) as u16, role: u(&b["role"]) as u8, name: s(&b["name"]), application: s(&b["application"]) }),
+        "hello" => Body::Hello(Hello {
+            major: u(&b["major"]) as u16,
+            minor: u(&b["minor"]) as u16,
+            role: u(&b["role"]) as u8,
+            name: s(&b["name"]),
+            application: s(&b["application"]),
+            peer_kind: b.get("peerKind").map(|k| u(k) as u8),
+        }),
+        "describe" => Body::Describe(b["pairs"].as_array().unwrap().iter().map(|p| (s(&p[0]), s(&p[1]))).collect()),
+        "withdraw" => Body::Withdraw,
+        "demand" => Body::Demand(Demand { wanted: u(&b["wanted"]) != 0, rate: u(&b["rate"]) as u8, mask: b["mask"].as_array().unwrap().iter().map(|m| u(m) as u8).collect() }),
+        "streams" => Body::Streams(Streams {
+            base_time: i(&b["baseTime"]),
+            records: b["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| StreamRecord {
+                    kind: match r["record"].as_str().unwrap() {
+                        "begin" => record_kind::BEGIN,
+                        "set" => record_kind::SET,
+                        _ => record_kind::END,
+                    },
+                    stream: u(&r["stream"]) as u32,
+                    offset: u(&r["offset"]) as u32,
+                    reason: r.get("reason").map(|x| u(x) as u8).unwrap_or(0),
+                    fields: r["fields"].as_array().unwrap().iter().map(|f| FieldValue { index: u(&f["index"]) as u8, values: f["values"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect() }).collect(),
+                })
+                .collect(),
+        }),
         "welcome" => Body::Welcome(Welcome {
             major: u(&b["major"]) as u16,
             minor: u(&b["minor"]) as u16,
@@ -208,7 +276,17 @@ pub fn frame_from_json(j: &J) -> Frame {
                 .map(|e| FeedEntry { id: u(&e["id"]) as u16, kind: u(&e["kind"]) as u8, flags: u(&e["flags"]) as u8, publisher: u(&e["publisher"]) as u32, name: s(&e["name"]) })
                 .collect(),
         }),
-        "declare" => Body::Declare(Declare { kind: u(&b["kind"]) as u8, flags: u(&b["flags"]) as u8, name: s(&b["name"]) }),
+        "declare" => Body::Declare(Declare {
+            kind: u(&b["kind"]) as u8,
+            flags: u(&b["flags"]) as u8,
+            name: s(&b["name"]),
+            channel: b.get("channel").map(|c| ChannelDescription {
+                access: u(&c["access"]) as u8,
+                streams: u(&c["streams"]) as u16,
+                schema: s(&c["schema"]),
+                fields: c["fields"].as_array().unwrap().iter().map(|f| FieldDescription { name: s(&f["name"]), ty: u(&f["type"]) as u8, mode: u(&f["mode"]) as u8 }).collect(),
+            }),
+        }),
         "subscribe" => Body::Subscribe(Subscribe { pattern: s(&b["pattern"]), paths: b["paths"].as_array().unwrap().iter().map(s).collect() }),
         "unsubscribe" => Body::Unsubscribe { pattern: s(&b["pattern"]) },
         "feed-switched" => Body::FeedSwitched { flags: u(&b["flags"]) as u8 },
@@ -292,7 +370,42 @@ fn unknown_kinds_are_skipped_and_extra_bytes_ignored() {
 
 #[test]
 fn hello_without_the_name_is_refused() {
-    let mut bytes = Frame::connection(Body::Hello(Hello { major: 0, minor: 1, role: 1, name: "a".into(), application: "b".into() })).to_bytes();
+    let mut bytes = Frame::connection(Body::Hello(Hello { major: 0, minor: 1, role: 1, name: "a".into(), application: "b".into(), peer_kind: None })).to_bytes();
     bytes[8] = b'X';
     assert_eq!(Frame::decode(&bytes), Err(DecodeError::BadMagic));
+}
+
+#[test]
+fn streams_are_read_and_written_in_place() {
+    let mut w = StreamsWriter::new();
+    w.begin_frame(3, 0, 1_000_000);
+    w.record(record_kind::BEGIN, 1, 1_000_000, 0);
+    w.field(0, &[60.0]);
+    w.field(1, &[0.5]);
+    w.field(2, &[1.0, 0.5, 0.0, 1.0]);
+    let (bytes, desc) = load(&fixtures_folder().join("channels/streams-begin"));
+    assert_eq!(w.bytes(), &bytes[..]);
+    let _ = desc;
+    let (base, reader) = StreamsReader::new(&bytes[HEADER_SIZE..]).unwrap();
+    assert_eq!(base, 1_000_000);
+    let records: Vec<_> = reader.collect();
+    assert_eq!(records.len(), 1);
+    let fields: Vec<_> = records[0].fields().collect();
+    assert_eq!(fields.len(), 3);
+    assert_eq!((fields[2].index, fields[2].len(), fields[2].get(1)), (2, 4, 0.5));
+    // A truncated frame gives an error and no record.
+    assert!(StreamsReader::new(&bytes[HEADER_SIZE..bytes.len() - 1]).is_err());
+}
+
+#[test]
+fn a_reader_of_0_1_skips_what_0_2_adds() {
+    // A hello of 0.2 read by a reader that stops after the application: the kind is extra bytes,
+    // ignored (Protocol §5); a hello of 0.1 reads as kind other.
+    let (bytes, _) = load(&fixtures_folder().join("connection/hello"));
+    match Frame::decode(&bytes).unwrap().body {
+        Body::Hello(h) => assert_eq!(h.peer_kind, None),
+        b => panic!("{b:?}"),
+    }
+    assert_eq!(FeedKind::from_u8(4), Some(FeedKind::Channel));
+    assert_eq!(FeedKind::from_u8(5), None);
 }

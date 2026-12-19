@@ -1,5 +1,6 @@
 //! Frames: the header and the body of each kind (Protocol §3 to §12).
 
+use crate::channel::{self, ChannelDescription, Demand, Streams};
 use crate::wire::*;
 use crate::{HEADER_SIZE, MAGIC};
 
@@ -9,6 +10,7 @@ pub mod kind {
     pub const WELCOME: u8 = 0x02;
     pub const REFUSE: u8 = 0x03;
     pub const GOODBYE: u8 = 0x04;
+    pub const DESCRIBE: u8 = 0x05;
     pub const PING: u8 = 0x10;
     pub const PONG: u8 = 0x11;
     pub const CLIENT_STATISTICS: u8 = 0x12;
@@ -17,6 +19,7 @@ pub mod kind {
     pub const SUBSCRIBE: u8 = 0x22;
     pub const UNSUBSCRIBE: u8 = 0x23;
     pub const FEED_SWITCHED: u8 = 0x24;
+    pub const WITHDRAW: u8 = 0x25;
     pub const EVENTS: u8 = 0x30;
     pub const TIME: u8 = 0x40;
     pub const SNAPSHOT: u8 = 0x50;
@@ -24,6 +27,8 @@ pub mod kind {
     pub const SNAPSHOT_REQUEST: u8 = 0x52;
     pub const COMMAND: u8 = 0x60;
     pub const COMMAND_RESULT: u8 = 0x61;
+    pub const STREAMS: u8 = 0x70;
+    pub const DEMAND: u8 = 0x71;
 }
 
 /// Roles of a peer in hello (Protocol §6).
@@ -38,6 +43,8 @@ pub enum FeedKind {
     Events = 1,
     Time = 2,
     State = 3,
+    /// Since 0.2 (Protocol §16).
+    Channel = 4,
 }
 
 impl FeedKind {
@@ -46,6 +53,7 @@ impl FeedKind {
             1 => Some(FeedKind::Events),
             2 => Some(FeedKind::Time),
             3 => Some(FeedKind::State),
+            4 => Some(FeedKind::Channel),
             _ => None,
         }
     }
@@ -60,6 +68,23 @@ pub mod feed_flags {
     pub const YOURS: u8 = 0x10;
     pub const WRITABLE: u8 = 0x20;
     pub const TAKES_COMMANDS: u8 = 0x40;
+}
+
+/// A peer's kind in hello (Protocol §6, since 0.2).
+pub mod peer_kind {
+    pub const OTHER: u8 = 0;
+    pub const ENGINE: u8 = 1;
+    pub const WORKSTATION: u8 = 2;
+    pub const TOOL: u8 = 3;
+
+    pub fn name(k: u8) -> &'static str {
+        match k {
+            ENGINE => "engine",
+            WORKSTATION => "workstation",
+            TOOL => "tool",
+            _ => "other",
+        }
+    }
 }
 
 /// Refuse reasons (Protocol §6).
@@ -167,6 +192,8 @@ pub struct Hello {
     pub role: u8,
     pub name: String,
     pub application: String,
+    /// The peer's kind (since 0.2); None when the hello ends before it, which reads as other.
+    pub peer_kind: Option<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -224,6 +251,15 @@ pub struct Declare {
     pub kind: u8,
     pub flags: u8,
     pub name: String,
+    /// For a channel feed (since 0.2): its description.
+    pub channel: Option<ChannelDescription>,
+}
+
+impl Declare {
+    /// A declare of a feed of kind 1 to 3.
+    pub fn feed(kind: u8, flags: u8, name: &str) -> Declare {
+        Declare { kind, flags, name: name.into(), channel: None }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -327,6 +363,8 @@ pub enum Body {
     Welcome(Welcome),
     Refuse(Reason),
     Goodbye(Reason),
+    /// Since 0.2: what a peer says of itself, as pairs.
+    Describe(Vec<(String, String)>),
     Ping { peer_time: i64 },
     Pong { peer_time: i64, hub_time: i64 },
     ClientStatistics(ClientStatistics),
@@ -335,6 +373,8 @@ pub enum Body {
     Subscribe(Subscribe),
     Unsubscribe { pattern: String },
     FeedSwitched { flags: u8 },
+    /// Since 0.2.
+    Withdraw,
     Events(Events),
     Time(Vec<Segment>),
     Snapshot { revision: u64, records: Vec<Record> },
@@ -342,6 +382,10 @@ pub enum Body {
     SnapshotRequest,
     Command(Command),
     CommandResult(CommandResult),
+    /// Since 0.2.
+    Streams(Streams),
+    /// Since 0.2.
+    Demand(Demand),
     /// A kind this implementation does not know: skipped (Protocol §5).
     Unknown(Vec<u8>),
 }
@@ -353,6 +397,7 @@ impl Body {
             Body::Welcome(_) => kind::WELCOME,
             Body::Refuse(_) => kind::REFUSE,
             Body::Goodbye(_) => kind::GOODBYE,
+            Body::Describe(_) => kind::DESCRIBE,
             Body::Ping { .. } => kind::PING,
             Body::Pong { .. } => kind::PONG,
             Body::ClientStatistics(_) => kind::CLIENT_STATISTICS,
@@ -361,6 +406,7 @@ impl Body {
             Body::Subscribe(_) => kind::SUBSCRIBE,
             Body::Unsubscribe { .. } => kind::UNSUBSCRIBE,
             Body::FeedSwitched { .. } => kind::FEED_SWITCHED,
+            Body::Withdraw => kind::WITHDRAW,
             Body::Events(_) => kind::EVENTS,
             Body::Time(_) => kind::TIME,
             Body::Snapshot { .. } => kind::SNAPSHOT,
@@ -368,6 +414,8 @@ impl Body {
             Body::SnapshotRequest => kind::SNAPSHOT_REQUEST,
             Body::Command(_) => kind::COMMAND,
             Body::CommandResult(_) => kind::COMMAND_RESULT,
+            Body::Streams(_) => kind::STREAMS,
+            Body::Demand(_) => kind::DEMAND,
             Body::Unknown(_) => unknown_kind,
         }
     }
@@ -589,6 +637,9 @@ fn encode_body(body: &Body, out: &mut Vec<u8>) {
             out.push(h.role);
             put_str8(out, &h.name);
             put_str8(out, &h.application);
+            if let Some(k) = h.peer_kind {
+                out.push(k);
+            }
         }
         Body::Welcome(w) => {
             put_u16(out, w.major);
@@ -601,6 +652,14 @@ fn encode_body(body: &Body, out: &mut Vec<u8>) {
         Body::Refuse(r) | Body::Goodbye(r) => {
             put_u16(out, r.reason);
             put_str16(out, &r.text);
+        }
+        Body::Describe(pairs) => {
+            let n = pairs.len().min(255);
+            out.push(n as u8);
+            for (k, v) in &pairs[..n] {
+                put_str8(out, k);
+                put_str16(out, v);
+            }
         }
         Body::Ping { peer_time } => put_i64(out, *peer_time),
         Body::Pong { peer_time, hub_time } => {
@@ -629,6 +688,9 @@ fn encode_body(body: &Body, out: &mut Vec<u8>) {
             out.push(d.kind);
             out.push(d.flags);
             put_str8(out, &d.name);
+            if let Some(c) = &d.channel {
+                c.encode(out);
+            }
         }
         Body::Subscribe(s) => {
             put_str8(out, &s.pattern);
@@ -640,6 +702,15 @@ fn encode_body(body: &Body, out: &mut Vec<u8>) {
         }
         Body::Unsubscribe { pattern } => put_str8(out, pattern),
         Body::FeedSwitched { flags } => out.push(*flags),
+        Body::Withdraw => {}
+        Body::Streams(st) => channel::encode_streams(st, out),
+        Body::Demand(d) => {
+            out.push(d.wanted as u8);
+            out.push(d.rate);
+            let n = d.mask.len().min(255);
+            out.push(n as u8);
+            out.extend_from_slice(&d.mask[..n]);
+        }
         Body::Events(e) => {
             put_i64(out, e.base_time);
             for r in &e.records {
@@ -703,7 +774,9 @@ fn decode_body(k: u8, bytes: &[u8]) -> Result<Body, DecodeError> {
             if r.take(4)? != MAGIC {
                 return Err(DecodeError::BadMagic);
             }
-            Body::Hello(Hello { major: r.u16()?, minor: r.u16()?, role: r.u8()?, name: r.str8()?, application: r.str8()? })
+            let (major, minor, role, name, application) = (r.u16()?, r.u16()?, r.u8()?, r.str8()?, r.str8()?);
+            let peer_kind = if r.remaining() > 0 { Some(r.u8()?) } else { None };
+            Body::Hello(Hello { major, minor, role, name, application, peer_kind })
         }
         kind::WELCOME => Body::Welcome(Welcome {
             major: r.u16()?,
@@ -715,6 +788,14 @@ fn decode_body(k: u8, bytes: &[u8]) -> Result<Body, DecodeError> {
         }),
         kind::REFUSE => Body::Refuse(Reason { reason: r.u16()?, text: r.str16()? }),
         kind::GOODBYE => Body::Goodbye(Reason { reason: r.u16()?, text: r.str16()? }),
+        kind::DESCRIBE => {
+            let n = r.u8()?;
+            let mut pairs = Vec::with_capacity(n as usize);
+            for _ in 0..n {
+                pairs.push((r.str8()?, r.str16()?));
+            }
+            Body::Describe(pairs)
+        }
         kind::PING => Body::Ping { peer_time: r.i64()? },
         kind::PONG => Body::Pong { peer_time: r.i64()?, hub_time: r.i64()? },
         kind::CLIENT_STATISTICS => Body::ClientStatistics(ClientStatistics {
@@ -733,7 +814,11 @@ fn decode_body(k: u8, bytes: &[u8]) -> Result<Body, DecodeError> {
             }
             Body::FeedList(FeedList { mode, entries })
         }
-        kind::DECLARE => Body::Declare(Declare { kind: r.u8()?, flags: r.u8()?, name: r.str8()? }),
+        kind::DECLARE => {
+            let (k, flags, name) = (r.u8()?, r.u8()?, r.str8()?);
+            let channel = if k == FeedKind::Channel as u8 { Some(ChannelDescription::decode(&mut r)?) } else { None };
+            Body::Declare(Declare { kind: k, flags, name, channel })
+        }
         kind::SUBSCRIBE => {
             let pattern = r.str8()?;
             let n = r.u8()?;
@@ -745,6 +830,12 @@ fn decode_body(k: u8, bytes: &[u8]) -> Result<Body, DecodeError> {
         }
         kind::UNSUBSCRIBE => Body::Unsubscribe { pattern: r.str8()? },
         kind::FEED_SWITCHED => Body::FeedSwitched { flags: r.u8()? },
+        kind::WITHDRAW => Body::Withdraw,
+        kind::STREAMS => Body::Streams(channel::decode_streams(bytes)?),
+        kind::DEMAND => {
+            let (wanted, rate, n) = (r.u8()? != 0, r.u8()?, r.u8()?);
+            Body::Demand(Demand { wanted, rate, mask: r.take(n as usize)?.to_vec() })
+        }
         kind::EVENTS => {
             let base_time = r.i64()?;
             let rest = r.take(r.remaining())?;

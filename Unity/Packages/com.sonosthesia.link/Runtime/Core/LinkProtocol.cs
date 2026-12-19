@@ -1,14 +1,14 @@
 namespace Sonosthesia.Link
 {
     /// <summary>
-    /// The constants of the Link protocol, version 0.1 (<c>Link/Specs/Protocol.md</c>). The
+    /// The constants of the Link protocol, version 0.2 (<c>Link/Specs/Protocol.md</c>). The
     /// specification is the contract; this file and the Rust protocol crate are its two
     /// implementations, held together by the fixtures of <c>Link/Specs/Fixtures</c>.
     /// </summary>
     public static class LinkProtocol
     {
         public const ushort Major = 0;
-        public const ushort Minor = 1;
+        public const ushort Minor = 2;
         public const string WebSocketPath = "/link";
         public const string Subprotocol = "sonosthesia-link";
         public const int DefaultPort = 47400;
@@ -26,6 +26,7 @@ namespace Sonosthesia.Link
         public const byte Welcome = 0x02;
         public const byte Refuse = 0x03;
         public const byte Goodbye = 0x04;
+        public const byte Describe = 0x05;
         public const byte Ping = 0x10;
         public const byte Pong = 0x11;
         public const byte ClientStatistics = 0x12;
@@ -34,6 +35,7 @@ namespace Sonosthesia.Link
         public const byte Subscribe = 0x22;
         public const byte Unsubscribe = 0x23;
         public const byte FeedSwitched = 0x24;
+        public const byte Withdraw = 0x25;
         public const byte Events = 0x30;
         public const byte Time = 0x40;
         public const byte Snapshot = 0x50;
@@ -41,6 +43,8 @@ namespace Sonosthesia.Link
         public const byte SnapshotRequest = 0x52;
         public const byte Command = 0x60;
         public const byte CommandResult = 0x61;
+        public const byte Streams = 0x70;
+        public const byte Demand = 0x71;
 
         /// <summary>The kind's name as the fixtures write it: <c>client-statistics</c>.</summary>
         public static string Name(byte kind) => kind switch
@@ -49,6 +53,7 @@ namespace Sonosthesia.Link
             Welcome => "welcome",
             Refuse => "refuse",
             Goodbye => "goodbye",
+            Describe => "describe",
             Ping => "ping",
             Pong => "pong",
             ClientStatistics => "client-statistics",
@@ -57,6 +62,7 @@ namespace Sonosthesia.Link
             Subscribe => "subscribe",
             Unsubscribe => "unsubscribe",
             FeedSwitched => "feed-switched",
+            Withdraw => "withdraw",
             Events => "events",
             Time => "time",
             Snapshot => "snapshot",
@@ -64,12 +70,14 @@ namespace Sonosthesia.Link
             SnapshotRequest => "snapshot-request",
             Command => "command",
             CommandResult => "command-result",
+            Streams => "streams",
+            Demand => "demand",
             _ => "unknown"
         };
 
         public static byte FromName(string name)
         {
-            for (int k = 1; k < 0x70; k++)
+            for (int k = 1; k < 0x80; k++)
                 if (Name((byte)k) == name)
                     return (byte)k;
             return 0;
@@ -89,7 +97,8 @@ namespace Sonosthesia.Link
         Unknown = 0,
         Events = 1,
         Time = 2,
-        State = 3
+        State = 3,
+        Channel = 4
     }
 
     /// <summary>Feed flags (Protocol §8).</summary>

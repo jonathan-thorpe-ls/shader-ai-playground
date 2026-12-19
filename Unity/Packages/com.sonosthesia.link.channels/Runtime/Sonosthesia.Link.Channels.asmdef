@@ -1,0 +1,19 @@
+{
+    "name": "Sonosthesia.Link.Channels",
+    "rootNamespace": "Sonosthesia.Link.Channels",
+    "references": [
+        "Sonosthesia.Link",
+        "Sonosthesia.Link.Unity",
+        "Sonosthesia.Midi",
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

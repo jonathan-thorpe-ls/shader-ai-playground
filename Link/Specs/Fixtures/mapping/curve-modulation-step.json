@@ -1,0 +1,31 @@
+{ "about": "A modulation that multiplies (0.5 x 0.5), a power curve, a remap stepped to a major scale (66 lies between 65 and 67: the lower wins), a final field from age at the end, and a limit of one stream that refuses the second.",
+  "from": { "name": "hit", "fields": [
+    { "name": "impulse", "type": "float", "mode": "fixed" },
+    { "name": "incidence", "type": "float", "mode": "fixed" },
+    { "name": "force", "type": "float", "mode": "changing" } ] },
+  "to": { "name": "glow", "fields": [
+    { "name": "size", "type": "float", "mode": "fixed" },
+    { "name": "level", "type": "float", "mode": "changing" },
+    { "name": "pitch", "type": "float", "mode": "fixed" },
+    { "name": "fade", "type": "float", "mode": "final" } ] },
+  "mapping": { "assignments": [
+    { "to": "size", "kind": "modulation",
+      "base": { "from": "impulse", "in": [0, 20], "out": [0, 1] },
+      "modulators": [ { "from": "incidence", "in": [0, 1], "out": [0, 1], "amount": 1, "op": "multiply" } ] },
+    { "to": "level", "kind": "curve", "from": "force", "in": [0, 4], "out": [0, 1], "curve": { "type": "power", "exponent": 2 } },
+    { "to": "pitch", "kind": "remap", "from": "impulse", "in": [0, 20], "out": [60, 72],
+      "step": { "scale": { "root": 60, "degrees": [0, 2, 4, 5, 7, 9, 11] } } },
+    { "to": "fade", "kind": "remap", "from": "age", "in": [0, 1], "out": [1, 0] } ] },
+  "route": { "streams": 1, "whenFull": "refuse" },
+  "in": [
+    { "record": "begin", "stream": 1, "time": 0, "fields": { "impulse": [10], "incidence": [0.5], "force": [2] } },
+    { "record": "begin", "stream": 2, "time": 1000, "fields": { "impulse": [4], "incidence": [1], "force": [1] } },
+    { "record": "set", "stream": 2, "time": 2000, "fields": { "force": [3] } },
+    { "record": "set", "stream": 1, "time": 250000, "fields": { "force": [4] } },
+    { "record": "end", "stream": 1, "time": 500000, "reason": 1, "fields": {} } ],
+  "out": [
+    { "record": "begin", "stream": 1, "time": 0, "fields": { "size": [0.25], "level": [0.25], "pitch": [65] } },
+    { "record": "set", "stream": 1, "time": 250000, "fields": { "level": [1] } },
+    { "record": "end", "stream": 1, "time": 500000, "reason": 1, "fields": { "fade": [0.5] } } ],
+  "counts": { "refused": 1 },
+  "errors": [] }

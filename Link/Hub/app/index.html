@@ -6,55 +6,7 @@
     <title>Link Hub</title>
   </head>
   <body>
-    <header id="header"></header>
-    <p id="problem" class="problem"></p>
-    <main>
-      <section>
-        <h2>Peers</h2>
-        <div id="peers"></div>
-      </section>
-      <section>
-        <h2>Feeds</h2>
-        <div id="feeds"></div>
-      </section>
-      <section>
-        <h2>MIDI ports</h2>
-        <div id="ports"></div>
-      </section>
-      <section>
-        <h2>Monitor</h2>
-        <p class="controls">
-          <label><input id="monitor-pause" type="checkbox" /> Pause</label>
-          <input id="monitor-filter" type="search" placeholder="Feed or message" />
-        </p>
-        <div id="monitor"></div>
-      </section>
-      <section>
-        <h2>Commands</h2>
-        <div id="commands"></div>
-      </section>
-      <section>
-        <h2>Settings</h2>
-        <form id="settings-form">
-          <label>Name <input id="settings-name" type="text" size="32" /></label>
-          <label>Port <input id="settings-port" type="number" min="1" max="65535" /></label>
-          <label><input id="settings-local" type="checkbox" /> This machine only</label>
-          <label><input id="settings-discovery" type="checkbox" /> Announce by DNS-SD</label>
-          <button type="submit">Save for the next start</button>
-          <span id="settings-saved" class="dim"></span>
-        </form>
-        <p class="controls">
-          <label>Window refreshed
-            <select id="rate">
-              <option value="2">2</option>
-              <option value="5">5</option>
-              <option value="10" selected>10</option>
-              <option value="30">30</option>
-            </select>
-            times a second</label>
-        </p>
-      </section>
-    </main>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

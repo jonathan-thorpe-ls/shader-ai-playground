@@ -27,6 +27,42 @@ namespace Sonosthesia.Link
             public byte[] LastTime;
             public ulong Revision;
             public List<LinkRecord> Snapshot;
+            /// <summary>For a channel feed: what its owner declared, and the hub's last demand.</summary>
+            public LinkChannelDescription Channel;
+            public LinkDemand Demand;
+            /// <summary>The name of the peer that declared it, empty for the hub's own.</summary>
+            public string Owner = string.Empty;
+            internal uint NextIn;
+            internal bool HasIn;
+            /// <summary>For a channel feed: the streams its owner has begun and not ended.</summary>
+            public readonly HashSet<uint> LiveStreams = new();
+        }
+
+        /// <summary>A peer that is only listed in <c>hub/state</c>, for scenes and tests: a workstation or a tool that is not there.</summary>
+        public sealed class ListedPeer
+        {
+            public uint Id;
+            public string Name = string.Empty, Application = string.Empty, Address = "listed";
+            public byte Kind;
+            public readonly List<KeyValuePair<string, string>> About = new();
+            public readonly List<(string name, byte access, string schema)> Channels = new();
+        }
+
+        /// <summary>A route as a function (plan §5.8): each record of <see cref="From"/> mapped, or dropped when it gives null, into <see cref="To"/>.</summary>
+        public sealed class Route
+        {
+            public string Name = string.Empty;
+            public bool On = true;
+            public Feed From, To;
+            public Func<LinkStreamRecord, LinkStreamRecord> Map;
+            internal readonly Dictionary<uint, uint> Numbers = new();
+        }
+
+        public struct ReceivedStreams
+        {
+            public ushort Feed;
+            public uint Sequence;
+            public LinkStreams Streams;
         }
 
         private sealed class Peer
@@ -37,6 +73,10 @@ namespace Sonosthesia.Link
             public string CloseReason = "closed";
             public uint Id;
             public string Name = string.Empty;
+            public byte Kind;
+            public string Application = string.Empty;
+            public long Since;
+            public List<KeyValuePair<string, string>> About = new();
             public readonly Queue<byte[]> Inbox = new();
             public readonly Queue<byte[]> Outbox = new();
             public readonly List<LinkSubscribe> Subscriptions = new();
@@ -62,6 +102,9 @@ namespace Sonosthesia.Link
         private readonly SortedDictionary<ushort, Feed> _feeds = new();
         private readonly LinkWriter _writer = new();
         private ushort _nextFeed = 1;
+        private uint _nextStream = 1;
+        private readonly List<Route> _routes = new();
+        private readonly List<ListedPeer> _listed = new();
         private uint _nextPeer = 1;
 
         public ScriptedHub(IMidiClock clock = null, string name = "Scripted Hub", ulong id = 0x5C819_7ED_0001UL)
@@ -84,6 +127,7 @@ namespace Sonosthesia.Link
 
         public readonly List<ReceivedEvent> ReceivedEvents = new();
         public readonly List<ReceivedCommand> Commands = new();
+        public readonly List<ReceivedStreams> Streams = new();
         public LinkClientStatistics LastStatistics { get; private set; }
         public int SnapshotRequests { get; private set; }
         public int Hellos { get; private set; }
@@ -92,6 +136,292 @@ namespace Sonosthesia.Link
 
         /// <summary>The names the client gave in their hellos, of peers still connected.</summary>
         public List<string> PeerNames() => _peers.FindAll(p => p.Greeted && !p.Closed).ConvertAll(p => p.Name);
+
+        /// <summary>A connected peer's kind from its hello, or -1 when there is none of that name.</summary>
+        public int KindOf(string peerName)
+        {
+            Peer p = _peers.Find(x => x.Greeted && !x.Closed && x.Name == peerName);
+            return p == null ? -1 : p.Kind;
+        }
+
+        /// <summary>A connected peer's last description, or null.</summary>
+        public List<KeyValuePair<string, string>> DescriptionOf(string peerName) => _peers.Find(x => x.Greeted && !x.Closed && x.Name == peerName)?.About;
+
+        /// <summary>The ids of the connected peers, by name.</summary>
+        public uint PeerIdOf(string peerName) => _peers.Find(x => x.Greeted && !x.Closed && x.Name == peerName)?.Id ?? 0;
+
+        // ------------------------------------------------------------------ hub/state
+
+        /// <summary>The hub's own state feed (Channels.md §4), published at each pump while set; null until <see cref="PublishesHubState"/>.</summary>
+        public Feed HubState { get; private set; }
+
+        /// <summary>The name of the hub session <c>hub/state</c> shows.</summary>
+        public string SessionName = "Untitled";
+
+        public bool PublishesHubState
+        {
+            get => HubState != null;
+            set
+            {
+                if (!value || HubState != null) return;
+                HubState = AddFeed("hub/state", LinkFeedKind.State);
+                HubState.Snapshot = new List<LinkRecord>();
+            }
+        }
+
+        /// <summary>Lists a peer in <c>hub/state</c> that is not connected; returns it to add channels and pairs.</summary>
+        public ListedPeer AddListedPeer(string name, byte kind, string application = "")
+        {
+            ListedPeer p = new() { Id = 1000 + (uint)_listed.Count, Name = name, Kind = kind, Application = application };
+            _listed.Add(p);
+            return p;
+        }
+
+        public void RemoveListedPeer(ListedPeer p) => _listed.Remove(p);
+
+        private readonly Dictionary<string, (uint id, LinkValue value)> _stateNodes = new();
+        private uint _nextNode = 1;
+
+        private static string KindText(byte kind) => kind switch { 1 => "engine", 2 => "workstation", 3 => "tool", _ => "other" };
+        private static string AccessText(byte access) => (access & 3) switch { 1 => "r", 2 => "w", _ => "rw" };
+        private static string Segment(string s) => string.IsNullOrEmpty(s) ? "-" : s.Replace('/', '-');
+
+        /// <summary>Publishes what changed in the hub's tree since the last time, as the hub's <c>TreeWriter</c> does.</summary>
+        public void PublishHubState()
+        {
+            if (HubState == null) return;
+            SortedDictionary<string, LinkValue> leaves = new(StringComparer.Ordinal)
+            {
+                ["hub/name"] = LinkValue.Of(Name),
+                ["hub/id"] = LinkValue.Of(Id.ToString("x16")),
+                ["hub/version"] = LinkValue.Of($"{LinkProtocol.Major}.{LinkProtocol.Minor}"),
+                ["hub/address"] = LinkValue.Of("scripted"),
+                ["hub/session"] = LinkValue.Of(SessionName)
+            };
+            foreach (Peer p in Live())
+            {
+                string b = $"peers/{p.Id}";
+                leaves[b + "/name"] = LinkValue.Of(p.Name);
+                leaves[b + "/application"] = LinkValue.Of(p.Application);
+                leaves[b + "/kind"] = LinkValue.Of(KindText(p.Kind));
+                leaves[b + "/address"] = LinkValue.Of("scripted");
+                leaves[b + "/since"] = LinkValue.Of(p.Since);
+                foreach (KeyValuePair<string, string> a in p.About) leaves[$"{b}/about/{Segment(a.Key)}"] = LinkValue.Of(a.Value);
+            }
+            foreach (ListedPeer p in _listed)
+            {
+                string b = $"peers/{p.Id}";
+                leaves[b + "/name"] = LinkValue.Of(p.Name);
+                leaves[b + "/application"] = LinkValue.Of(p.Application);
+                leaves[b + "/kind"] = LinkValue.Of(KindText(p.Kind));
+                leaves[b + "/address"] = LinkValue.Of(p.Address);
+                leaves[b + "/since"] = LinkValue.Of(0L);
+                foreach (KeyValuePair<string, string> a in p.About) leaves[$"{b}/about/{Segment(a.Key)}"] = LinkValue.Of(a.Value);
+                foreach ((string name, byte access, string schema) c in p.Channels)
+                {
+                    string cb = $"{b}/channels/{Segment(c.name)}";
+                    leaves[cb + "/access"] = LinkValue.Of(AccessText(c.access));
+                    leaves[cb + "/schema"] = LinkValue.Of(c.schema);
+                    leaves[cb + "/on"] = LinkValue.Of(true);
+                    leaves[cb + "/wanted"] = LinkValue.Of(false);
+                    leaves[cb + "/rate"] = LinkValue.Of(100L);
+                    leaves[cb + "/streams"] = LinkValue.Of(0L);
+                }
+            }
+            foreach (Feed f in _feeds.Values)
+            {
+                if (f.Channel == null) continue;
+                string channel = f.Name.Substring(f.Name.LastIndexOf('/') + 1);
+                string cb = $"peers/{f.Publisher}/channels/{Segment(channel)}";
+                leaves[cb + "/access"] = LinkValue.Of(AccessText(f.Channel.Access));
+                leaves[cb + "/schema"] = LinkValue.Of(f.Channel.Schema);
+                leaves[cb + "/on"] = LinkValue.Of(f.On);
+                leaves[cb + "/wanted"] = LinkValue.Of(f.Demand != null && f.Demand.Wanted);
+                leaves[cb + "/rate"] = LinkValue.Of((long)(f.Demand?.Rate ?? 100));
+                leaves[cb + "/streams"] = LinkValue.Of((long)f.LiveStreams.Count);
+            }
+            foreach (Route r in _routes)
+            {
+                string rb = $"routes/{Segment(r.Name)}";
+                bool bound = _feeds.ContainsValue(r.From) && _feeds.ContainsValue(r.To);
+                leaves[rb + "/on"] = LinkValue.Of(r.On);
+                leaves[rb + "/bound"] = LinkValue.Of(bound);
+                leaves[rb + "/from"] = LinkValue.Of($"{r.From.Owner}/{r.From.Name.Substring(r.From.Name.LastIndexOf('/') + 1)}");
+                leaves[rb + "/to"] = LinkValue.Of($"{r.To.Owner}/{r.To.Name.Substring(r.To.Name.LastIndexOf('/') + 1)}");
+                leaves[rb + "/errors"] = LinkValue.Of(bound ? "" : "missing-channel: an end is not shared");
+                leaves[rb + "/streams"] = LinkValue.Of((long)r.Numbers.Count);
+            }
+            List<LinkRecord> records = DiffTree(leaves);
+            if (records.Count > 0) PublishChanges(HubState, HubState.Revision + 1, records.ToArray());
+        }
+
+        private List<LinkRecord> DiffTree(SortedDictionary<string, LinkValue> leaves)
+        {
+            Dictionary<string, LinkValue> want = new(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, LinkValue> l in leaves)
+            {
+                for (int i = l.Key.IndexOf('/'); i >= 0; i = l.Key.IndexOf('/', i + 1))
+                    want.TryAdd(l.Key.Substring(0, i), LinkValue.Nothing);
+                want[l.Key] = l.Value;
+            }
+            List<LinkRecord> records = new();
+            List<string> gone = new();
+            foreach (string path in _stateNodes.Keys)
+                if (!want.ContainsKey(path))
+                    gone.Add(path);
+            foreach (string path in gone)
+            {
+                int i = path.LastIndexOf('/');
+                if (i < 0 || !gone.Contains(path.Substring(0, i))) records.Add(LinkRecord.Remove(_stateNodes[path].id));
+            }
+            foreach (string path in gone) _stateNodes.Remove(path);
+            List<string> ordered = new(want.Keys);
+            ordered.Sort((a, b) =>
+            {
+                string[] x = a.Split('/'), y = b.Split('/');
+                for (int k = 0; k < Math.Min(x.Length, y.Length); k++)
+                {
+                    int c = string.CompareOrdinal(x[k], y[k]);
+                    if (c != 0) return c;
+                }
+                return x.Length.CompareTo(y.Length);
+            });
+            foreach (string path in ordered)
+            {
+                LinkValue value = want[path];
+                if (_stateNodes.TryGetValue(path, out (uint id, LinkValue value) node))
+                {
+                    if (!node.value.Equals(value))
+                    {
+                        _stateNodes[path] = (node.id, value);
+                        records.Add(LinkRecord.Set(node.id, value));
+                    }
+                    continue;
+                }
+                int i = path.LastIndexOf('/');
+                uint parent = i < 0 ? 0 : _stateNodes[path.Substring(0, i)].id;
+                uint id = _nextNode++;
+                records.Add(LinkRecord.Declare(id, parent, i < 0 ? path : path.Substring(i + 1)));
+                if (!value.IsNothing) records.Add(LinkRecord.Set(id, value));
+                _stateNodes[path] = (id, value);
+            }
+            return records;
+        }
+
+        // ------------------------------------------------------------------ channels
+
+        /// <summary>The channel feed <c>channel/&lt;owner&gt;/&lt;channel&gt;</c>, or null.</summary>
+        public Feed FindChannel(string owner, string channel) => FindFeed($"channel/{owner.Replace('/', '-')}/{channel}");
+
+        /// <summary>Sends a channel's owner a demand: wanted or not, the rate, the fields by index (Protocol §16.2).</summary>
+        public void Demand(Feed f, bool wanted, byte rate = 100, params int[] fields)
+        {
+            if (f.Channel == null) return;
+            int n = f.Channel.Fields.Count;
+            byte[] mask = new byte[(n + 7) / 8];
+            foreach (int i in fields)
+                if (i >= 0 && i < n)
+                    mask[i / 8] |= (byte)(1 << (i % 8));
+            f.Demand = new LinkDemand { Wanted = wanted, Rate = rate, Mask = wanted ? mask : Array.Empty<byte>() };
+            Peer owner = _peers.Find(x => x.Id == f.Publisher && x.Greeted && !x.Closed);
+            if (owner != null) Send(owner, new LinkFrame(LinkKind.Demand, f.Demand, f.Id));
+        }
+
+        /// <summary>A demand of every field of a channel.</summary>
+        public void DemandAll(Feed f, byte rate = 100)
+        {
+            if (f.Channel == null) return;
+            int[] all = new int[f.Channel.Fields.Count];
+            for (int i = 0; i < all.Length; i++) all[i] = i;
+            Demand(f, true, rate, all);
+        }
+
+        /// <summary>
+        /// Routes the streams of one channel feed into another, through a function on each
+        /// record (null keeps it as it is). The hub numbers the destination's streams. The source
+        /// is demanded every field, unless the test demands otherwise afterwards.
+        /// </summary>
+        public Route AddRoute(Feed from, Feed to, Func<LinkStreamRecord, LinkStreamRecord> map = null, string name = null)
+        {
+            Route r = new() { From = from, To = to, Map = map, Name = name ?? $"route {_routes.Count + 1}" };
+            _routes.Add(r);
+            DemandAll(from);
+            return r;
+        }
+
+        public void RemoveRoute(Route r)
+        {
+            if (!_routes.Remove(r)) return;
+            // Its streams end with reset.
+            LinkStreams s = new() { BaseTime = Clock.Now };
+            foreach (uint n in r.Numbers.Values) s.Records.Add(new LinkStreamRecord { Kind = LinkStreamKind.End, Stream = n, Reason = LinkEndReason.Reset });
+            r.Numbers.Clear();
+            if (s.Records.Count > 0) SendStreams(r.To, s);
+        }
+
+        /// <summary>Sends streams to a writable channel's owner, with the feed's next number.</summary>
+        public void SendStreams(Feed to, LinkStreams streams)
+        {
+            Peer owner = _peers.Find(x => x.Id == to.Publisher && x.Greeted && !x.Closed);
+            if (owner == null || !to.On) return;
+            Send(owner, new LinkFrame(LinkKind.Streams, streams, to.Id, to.Sequence++));
+        }
+
+        private void OnStreams(Peer p, LinkHeader h, LinkStreams st)
+        {
+            if (!_feeds.TryGetValue(h.Feed, out Feed f) || f.Publisher != p.Id || f.Channel == null) return;
+            bool gap = f.HasIn && h.Sequence != f.NextIn;
+            f.HasIn = true;
+            f.NextIn = h.Sequence + 1;
+            Streams.Add(new ReceivedStreams { Feed = h.Feed, Sequence = h.Sequence, Streams = st });
+            if (gap) f.LiveStreams.Clear();
+            foreach (LinkStreamRecord rec in st.Records)
+            {
+                if (rec.Kind == LinkStreamKind.Begin) f.LiveStreams.Add(rec.Stream);
+                else if (rec.Kind == LinkStreamKind.End) f.LiveStreams.Remove(rec.Stream);
+            }
+            foreach (Route r in _routes)
+            {
+                if (r.From != f) continue;
+                LinkStreams o = new() { BaseTime = st.BaseTime };
+                if (gap)
+                {
+                    foreach (uint n in r.Numbers.Values) o.Records.Add(new LinkStreamRecord { Kind = LinkStreamKind.End, Stream = n, Reason = LinkEndReason.SourceLost });
+                    r.Numbers.Clear();
+                }
+                foreach (LinkStreamRecord rec in st.Records)
+                {
+                    LinkStreamRecord m = r.Map == null ? rec : r.Map(rec);
+                    if (m == null) continue;
+                    if (rec.Kind == LinkStreamKind.Begin) r.Numbers[rec.Stream] = _nextStream++;
+                    if (!r.Numbers.TryGetValue(rec.Stream, out uint number)) continue;
+                    if (rec.Kind == LinkStreamKind.End) r.Numbers.Remove(rec.Stream);
+                    o.Records.Add(new LinkStreamRecord { Kind = m.Kind, Stream = number, Offset = rec.Offset, Reason = m.Reason, Fields = m.Fields });
+                }
+                if (o.Records.Count > 0) SendStreams(r.To, o);
+            }
+        }
+
+        /// <summary>A peer's channel feeds go with it; the routes that read them end their streams, source lost.</summary>
+        private void RemoveChannelsOf(Peer p)
+        {
+            List<Feed> gone = new();
+            foreach (Feed f in _feeds.Values)
+                if (f.Channel != null && f.Publisher == p.Id)
+                    gone.Add(f);
+            foreach (Feed f in gone)
+            {
+                foreach (Route r in _routes)
+                {
+                    if (r.From != f || r.Numbers.Count == 0) continue;
+                    LinkStreams s = new() { BaseTime = Clock.Now };
+                    foreach (uint n in r.Numbers.Values) s.Records.Add(new LinkStreamRecord { Kind = LinkStreamKind.End, Stream = n, Reason = LinkEndReason.SourceLost });
+                    r.Numbers.Clear();
+                    SendStreams(r.To, s);
+                }
+                RemoveFeed(f);
+            }
+        }
 
         public ILinkTransport Create(LinkHubAddress address)
         {
@@ -150,7 +480,8 @@ namespace Sonosthesia.Link
             foreach (Peer p in Live())
             {
                 // A hub's output tells every peer, since any may send on it (Protocol §8).
-                if (!f.Writable && !p.Bound.Contains(f.Id)) continue;
+                // A channel's owner is told too (Protocol §16.1).
+                if (!f.Writable && !p.Bound.Contains(f.Id) && !(f.Channel != null && f.Publisher == p.Id)) continue;
                 Send(p, new LinkFrame(LinkKind.FeedSwitched, new LinkFeedSwitched { Flags = flags }, f.Id));
                 if (on && !was && f.Kind == LinkFeedKind.State) SendSnapshot(p, f);
             }
@@ -291,6 +622,7 @@ namespace Sonosthesia.Link
         /// <summary>Delivers everything, both ways, until nothing is left to do.</summary>
         public void Pump()
         {
+            if (HubState != null) PublishHubState();
             for (int round = 0; round < 64; round++)
             {
                 bool worked = false;
@@ -302,6 +634,7 @@ namespace Sonosthesia.Link
                         if (!p.CloseDelivered)
                         {
                             p.CloseDelivered = true;
+                            if (p.Greeted) RemoveChannelsOf(p);
                             p.Transport.MarkClosed();
                             p.Handler.OnClosed(p.CloseReason);
                             worked = true;
@@ -364,6 +697,9 @@ namespace Sonosthesia.Link
                 p.Greeted = true;
                 p.Id = _nextPeer++;
                 p.Name = hello.Name;
+                p.Kind = (byte)Math.Max(0, hello.PeerKind);
+                p.Application = hello.Application ?? string.Empty;
+                p.Since = Clock.Now;
                 Send(p, new LinkFrame(LinkKind.Welcome, new LinkWelcome { Major = LinkProtocol.Major, Minor = LinkProtocol.Minor, HubId = Id, PeerId = p.Id, HubTime = Clock.Now, HubName = Name }));
                 LinkFeedList list = new() { Mode = 0 };
                 foreach (Feed f in _feeds.Values) list.Entries.Add(EntryFor(p, f, 0));
@@ -408,6 +744,46 @@ namespace Sonosthesia.Link
                 case LinkSnapshotRequest _:
                     SnapshotRequests++;
                     if (_feeds.TryGetValue(h.Feed, out Feed sf) && p.Bound.Contains(sf.Id) && sf.On) SendSnapshot(p, sf);
+                    break;
+                case LinkDeclare d when d.Kind == LinkFeedKind.Channel:
+                {
+                    string[] parts = d.Name.Split('/');
+                    string owner = string.IsNullOrEmpty(p.Name) ? "-" : p.Name.Replace('/', '-');
+                    bool valid = parts.Length == 3 && parts[0] == "channel" && parts[1] == owner && owner != "hub" && parts[2].Length > 0 && d.Channel != null && d.Channel.IsValid;
+                    if (!valid)
+                    {
+                        LinkFeedList refused = new() { Mode = 1 };
+                        refused.Entries.Add(new LinkFeedEntry { Id = 0, Kind = LinkFeedKind.Channel, Flags = LinkFeedFlags.Removed, Name = d.Name });
+                        Send(p, new LinkFrame(LinkKind.FeedList, refused));
+                        break;
+                    }
+                    Feed existing = FindFeed(d.Name);
+                    if (existing == null)
+                    {
+                        existing = new Feed { Id = _nextFeed++, Name = d.Name, Kind = LinkFeedKind.Channel, Publisher = p.Id, Channel = d.Channel, Owner = p.Name };
+                        _feeds[existing.Id] = existing;
+                        foreach (Peer o in Live())
+                            if (o != p)
+                                SendEntry(o, existing, 0);
+                        SendEntry(p, existing, 0);
+                        Demand(existing, false);
+                        // A route given before the channel was there reads it now.
+                        foreach (Route r in _routes)
+                            if (r.From == existing)
+                                DemandAll(existing);
+                        break;
+                    }
+                    SendEntry(p, existing, 0);
+                    break;
+                }
+                case LinkDescribe dd:
+                    p.About = new List<KeyValuePair<string, string>>(dd.Pairs);
+                    break;
+                case LinkWithdraw _:
+                    if (_feeds.TryGetValue(h.Feed, out Feed wf) && wf.Publisher == p.Id) RemoveFeed(wf);
+                    break;
+                case LinkStreams st:
+                    OnStreams(p, h, st);
                     break;
                 case LinkDeclare d:
                 {
@@ -480,7 +856,8 @@ namespace Sonosthesia.Link
         /// <summary>Makes a peer's subscriptions hold for a feed; announces a feed that is new.</summary>
         private void Bind(Peer p, Feed f, bool isNew)
         {
-            bool wanted = f.Publisher != p.Id && p.Subscriptions.Exists(s => LinkPatterns.Matches(s.Pattern, f.Name));
+            // A subscribe binds no channel feed (Protocol §16).
+            bool wanted = f.Publisher != p.Id && f.Kind != LinkFeedKind.Channel && p.Subscriptions.Exists(s => LinkPatterns.Matches(s.Pattern, f.Name));
             bool bound = p.Bound.Contains(f.Id);
             if (wanted && !bound)
             {

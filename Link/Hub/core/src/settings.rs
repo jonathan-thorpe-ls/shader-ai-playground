@@ -104,6 +104,9 @@ impl HubSettings {
             test_pattern: self.test_pattern,
             load: 0,
             live_port: self.live_port,
+            // The present hub session is kept beside this file (Channels.md §7).
+            session_dir: Self::path().and_then(|p| p.parent().map(|d| d.to_path_buf())),
+            hub_session: None,
         }
     }
 }

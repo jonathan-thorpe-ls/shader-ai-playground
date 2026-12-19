@@ -1,0 +1,10 @@
+# header: kind 0x70 streams, flags 0, feed 3, sequence 0
+70 00 0300 00000000
+40 42 0F 00 00 00 00 00      # base time 1,000,000 µs
+01                           # begin
+01 00 00 00                  # stream 1
+00 00 00 00                  # offset 0
+03                           # three fields
+00 01  00 00 70 42           # field 0 "key", one float: 60
+01 01  00 00 00 3F           # field 1 "level", one float: 0.5
+02 04  00 00 80 3F  00 00 00 3F  00 00 00 00  00 00 80 3F   # field 2 "tint": 1, 0.5, 0, 1

@@ -69,6 +69,56 @@ fn set_rate(state: State<Arc<HubState>>, hz: u32) {
 }
 
 #[tauri::command]
+fn set_channel_rate(state: State<Arc<HubState>>, id: u16, rate: u8) -> Result<(), String> {
+    state.with(|h| h.set_channel_rate(id, rate))
+}
+
+#[tauri::command]
+fn watch_channel(state: State<Arc<HubState>>, id: Option<u16>) -> Result<(), String> {
+    state.with(|h| h.watch_channel(id))
+}
+
+#[tauri::command]
+fn set_route(state: State<Arc<HubState>>, route: link_hub_core::link_channels::RouteJson) -> Result<(), String> {
+    state.with(|h| h.set_route(route))?
+}
+
+#[tauri::command]
+fn remove_route(state: State<Arc<HubState>>, name: String) -> Result<bool, String> {
+    state.with(|h| h.remove_route(&name))
+}
+
+#[tauri::command]
+fn rename_route(state: State<Arc<HubState>>, from: String, to: String) -> Result<(), String> {
+    state.with(|h| h.rename_route(&from, &to))?
+}
+
+#[tauri::command]
+fn hub_session(state: State<Arc<HubState>>) -> Result<link_hub_core::link_channels::SessionJson, String> {
+    state.with(|h| h.hub_session())
+}
+
+#[tauri::command]
+fn new_hub_session(state: State<Arc<HubState>>) -> Result<(), String> {
+    state.with(|h| h.new_hub_session())
+}
+
+#[tauri::command]
+fn open_hub_session(state: State<Arc<HubState>>, path: String) -> Result<(), String> {
+    state.with(|h| h.open_hub_session(std::path::Path::new(&path)))?
+}
+
+#[tauri::command]
+fn save_hub_session(state: State<Arc<HubState>>, path: Option<String>) -> Result<String, String> {
+    state.with(|h| h.save_hub_session(path.as_deref().map(std::path::Path::new)).map(|p| p.display().to_string()))?
+}
+
+#[tauri::command]
+fn set_hub_session_name(state: State<Arc<HubState>>, name: String) -> Result<(), String> {
+    state.with(|h| h.set_hub_session_name(&name))
+}
+
+#[tauri::command]
 fn settings() -> HubSettings {
     HubSettings::load_or_create()
 }
@@ -113,7 +163,27 @@ fn main() {
 
     let app = tauri::Builder::default()
         .manage(state.clone())
-        .invoke_handler(tauri::generate_handler![summary, switch_feed, switch_commands, set_port, set_test_pattern, set_clock_port, set_rate, settings, save_settings])
+        .invoke_handler(tauri::generate_handler![
+            summary,
+            switch_feed,
+            switch_commands,
+            set_port,
+            set_test_pattern,
+            set_clock_port,
+            set_rate,
+            settings,
+            save_settings,
+            set_channel_rate,
+            watch_channel,
+            set_route,
+            remove_route,
+            rename_route,
+            hub_session,
+            new_hub_session,
+            open_hub_session,
+            save_hub_session,
+            set_hub_session_name
+        ])
         .setup(move |app| {
             if let Some(p) = &problem {
                 eprintln!("link-hub-app: {p}");

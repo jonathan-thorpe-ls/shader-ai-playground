@@ -370,7 +370,7 @@ fn one_source_at_a_time_and_a_silent_device_is_gone() {
     let p = client(&hub, &[]);
     // A source holds the names first (the mock): the device is refused, and told by whom.
     let mock = Peer::connect(&format!("127.0.0.1:{}", hub.address().port()), hello(role::SOURCE, "Mock Live", "tests"), T).unwrap();
-    mock.send_connection(Body::Declare(Declare { kind: FeedKind::State as u8, flags: feed_flags::TAKES_COMMANDS, name: STATE_FEED.into() })).unwrap();
+    mock.send_connection(Body::Declare(Declare::feed(FeedKind::State as u8, feed_flags::TAKES_COMMANDS, STATE_FEED))).unwrap();
     wait_feed(&p, STATE_FEED, 0);
     let a = Device::new(&hub);
     a.hello();

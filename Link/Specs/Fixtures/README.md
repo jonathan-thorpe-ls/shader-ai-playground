@@ -23,14 +23,16 @@ fields of `body`, by kind:
 
 | Kind | Body fields |
 | --- | --- |
-| `hello` | `major`, `minor`, `role` (the bits as a number), `name`, `application` |
+| `hello` | `major`, `minor`, `role` (the bits as a number), `name`, `application`, and since 0.2 `peerKind`, absent when the hello ends before it |
+| `describe` (0.2) | `pairs`: each `[key, value]` |
 | `welcome` | `major`, `minor`, `hubId` (16 hexadecimal digits, as text, because a JSON number cannot hold every `u64`), `peerId`, `hubTime`, `hubName` |
 | `refuse`, `goodbye` | `reason`, `text` |
 | `ping` | `peerTime` |
 | `pong` | `peerTime`, `hubTime` |
 | `client-statistics` | `offset`, `gaps`, and `roundTrip`, `arrival`, `application`, each `{ "count", "median", "p99", "worst" }` |
 | `feed-list` | `mode`, `entries`: each `{ "id", "kind", "flags", "publisher", "name" }` |
-| `declare` | `kind`, `flags`, `name` |
+| `declare` | `kind`, `flags`, `name`, and for a channel feed (0.2) `channel`: `{ "access", "streams", "schema", "fields" }`, each field `{ "name", "type", "mode" }` as their numbers |
+| `withdraw` (0.2) | nothing |
 | `subscribe` | `pattern`, `paths` (an array of text) |
 | `unsubscribe` | `pattern` |
 | `feed-switched` | `flags` |
@@ -40,6 +42,8 @@ fields of `body`, by kind:
 | `snapshot-request` | nothing |
 | `command` | `number`, `node`, `op` (`set` or `call`), then `value` (set), or `action` and `arguments` (call) |
 | `command-result` | `number`, `status`, `reason`, `text` |
+| `demand` (0.2) | `wanted`, `rate`, `mask` (the bytes as numbers) |
+| `streams` (0.2) | `baseTime`, `records`: each `{ "record" (`begin`, `set`, `end`), "stream", "offset", "reason" (an end only), "fields" }`, each field `{ "index", "values" }` |
 
 A value is `{ "type": ..., "value": ... }` with `type` one of
 `nothing` (no `value`), `bool`, `int`, `float`, `text`, `colour` (four
@@ -57,4 +61,9 @@ numbers that both formats hold exactly.
 | `time` | `two-segments` (a tempo change announced eight seconds ahead, with a change of signature) |
 | `state` | `snapshot` (every value type and every record), `changes`, `snapshot-request` |
 | `commands` | `command-set`, `command-call`, `command-result` |
+| `connection` (0.2) | `hello-kind` (a hello of 0.2 with its kind), `describe` |
+| `feeds` (0.2) | `declare-channel` (a channel readable and writable, with a field of each mode), `feed-list-channel` (a channel feed and `hub/state`), `withdraw` |
+| `channels` (0.2) | `demand`; `streams-begin`, `streams-sets` (two streams), `streams-end` (with a final field), `streams-all` (a begin, a set and an end with no field, in one frame) |
+| `mapping` (0.2) | Not frames: mappings with the records that go in and those that must come out ([Channels.md](../Channels.md) §9) |
+| `hubsession` (0.2) | Not frames: hub session files, the peers present, and what must be bound and what must show an error ([Channels.md](../Channels.md) §9) |
 | `session` | Not frames: the session fixtures of [LiveSession](../LiveSession.md) §8, `<name>.session.json` and `<name>.tree.json` for `empty`, `small` and `group`. Read by `Link/Live/Mock/tests/session_fixtures.rs` |

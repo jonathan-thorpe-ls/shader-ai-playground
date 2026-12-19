@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 link-protocol.workspace = true
+link-channels.workspace = true
 crossbeam-channel.workspace = true
 midir.workspace = true
 mdns-sd.workspace = true
@@ -19,6 +20,7 @@ dirs.workspace = true
 getrandom.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 # Only to give a test's slow peer a small receive buffer (tests/hub.rs). Already in the
 # lock file through mdns-sd.
 socket2 = "0.6"

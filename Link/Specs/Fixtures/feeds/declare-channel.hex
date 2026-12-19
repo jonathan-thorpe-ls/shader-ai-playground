@@ -1,0 +1,13 @@
+# header: kind 0x21 declare, flags 0, feed 0, sequence 0
+21 00 0000 00000000
+04                                   # kind: channel
+00                                   # flags
+13 63 68 61 6E 6E 65 6C 2F 4C 65 66 74 2F 6C 69 67 68 74 73   # "channel/Left/lights"
+03                                   # access: readable and writable
+10 00                                # at most 16 streams
+06 6C 69 67 68 74 73                 # schema "lights"
+04                                   # four fields
+03 6B 65 79     05 00                # "key": identifier, fixed
+05 6C 65 76 65 6C  00 01             # "level": float, changing
+04 74 69 6E 74  04 01                # "tint": colour, changing
+04 66 61 64 65  00 02                # "fade": float, final

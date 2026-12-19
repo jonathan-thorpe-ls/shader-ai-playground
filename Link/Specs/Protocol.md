@@ -8,8 +8,9 @@ fixtures (§14).
 
 | | |
 | --- | --- |
-| Protocol version | **0.1** (major 0, minor 1) |
-| State | Complete for Phase 1 of the section: every frame that the hub, the mock and the Unity client send is specified here, with its fixtures. Written on 2026-12-17 from the outline of the same day |
+| Protocol version | **0.2** (major 0, minor 2) |
+| State | Version 0.1 was complete for Phase 1 of the section, written on 2026-12-17. Version 0.2 (Phase 3, M2, 2026-12-19) adds a peer's kind and description (§6), a fourth kind of feed that carries a control channel (§8, §16), the withdrawal of a feed (§8), and the hub's own state feed (§16.6). Everything 0.2 adds can be skipped by a receiver of 0.1 (§5), so the fixtures of 0.1 are unchanged |
+| Companion | [Channels.md](Channels.md): what is a contract but not a frame. The schemas that travel, the words of a description, the tree of `hub/state`, mappings, routes and the hub session file |
 | Reasons | Not here. [Docs/Link/Design.md](../../Docs/Link/Design.md) explains why the protocol is as it is |
 | Words | Hub, peer, source, client, port and feed are defined in [Design](../../Docs/Link/Design.md) §1 |
 
@@ -33,6 +34,7 @@ The owner decided on 2026-12-17 that the protocol is specified here, in
 13. [Discovery](#13-discovery)
 14. [Fixtures](#14-fixtures)
 15. [Open points](#15-open-points)
+16. [Channels](#16-channels)
 
 ## 1. Conventions
 
@@ -97,6 +99,7 @@ the first is 0, each next one is one more, and the count wraps after
 | `0x02` | Welcome | 0 | Hub | §6 |
 | `0x03` | Refuse | 0 | Hub | §6 |
 | `0x04` | Goodbye | 0 | Either | §6 |
+| `0x05` | Describe | 0 | Peer | §6 (0.2) |
 | `0x10` | Ping | 0 | Peer | §7 |
 | `0x11` | Pong | 0 | Hub | §7 |
 | `0x12` | Client statistics | 0 | Peer | §7 |
@@ -105,6 +108,7 @@ the first is 0, each next one is one more, and the count wraps after
 | `0x22` | Subscribe | 0 | Peer | §8 |
 | `0x23` | Unsubscribe | 0 | Peer | §8 |
 | `0x24` | Feed switched | The feed | Hub | §8 |
+| `0x25` | Withdraw | The feed | Peer | §8 (0.2) |
 | `0x30` | Events | The feed | Either | §9 |
 | `0x40` | Time | The feed | Source, then hub | §10 |
 | `0x50` | Snapshot | The feed | Source, then hub | §11 |
@@ -112,6 +116,8 @@ the first is 0, each next one is one more, and the count wraps after
 | `0x52` | Snapshot request | The feed | Client | §11 |
 | `0x60` | Command | The feed | Client, then hub | §12 |
 | `0x61` | Command result | The feed | Source, then hub | §12 |
+| `0x70` | Streams | The feed | Either | §16 (0.2) |
+| `0x71` | Demand | The feed | Hub | §16 (0.2) |
 
 Numbers are grouped by sixteen so that a group can grow. Every other
 number is free.
@@ -160,6 +166,7 @@ connection.
 | `u8` | Role, bits: `0x01` client (subscribes), `0x02` source (declares feeds). A peer may be both |
 | `str8` | The peer's name, for a person: `Editor`, `Mock` |
 | `str8` | The name of its application: `Unity 6000.7.0f1`, `link-mock 0.1.0` |
+| `u8` | Since 0.2: the peer's kind. 0 other, 1 game engine, 2 workstation, 3 tool. A hello that ends before it is of kind 0 |
 
 **Welcome** (`0x02`)
 
@@ -190,6 +197,25 @@ After a refuse the hub closes the connection.
 
 Either side may send it before closing. A receiver closes without
 answering.
+
+**Describe** (`0x05`, since 0.2), from a peer, after its welcome, and
+again whole whenever one of its values changes
+
+| Type | Field |
+| --- | --- |
+| `u8` | Number of pairs, at most 64 |
+| per pair: `str8` | A key |
+| `str16` | Its value |
+
+- What a peer says of itself beyond its name and kind: its engine,
+  version, platform, whether it is an editor or a build. The keys a
+  hub and a client understand are listed in
+  [Channels.md](Channels.md) §3; a key not listed there is carried and
+  shown as it is.
+- Each describe replaces the one before. The hub keeps the latest,
+  shows it, and publishes it in `hub/state` (§16.6).
+- A pair with an empty key is ignored. When a key appears twice, the
+  last pair holds.
 
 ## 7. Clock
 
@@ -251,6 +277,7 @@ Each measure covers the samples since the last report:
 | Events | 1 | Events frames (§9) |
 | Time | 2 | Time frames (§10) |
 | State | 3 | Snapshot and changes frames, and commands (§11, §12) |
+| Channel | 4 | Streams frames and demands (§16). Since 0.2 |
 
 **Feed flags**, one `u8`, used by the feed list and by feed switched:
 
@@ -288,11 +315,22 @@ after the list that says it is subscribed.
 | `u8` | Kind |
 | `u8` | Flags: only `0x40` (takes commands) is read |
 | `str8` | Name |
+| for a channel feed: the channel's description | §16.1 |
 
 The hub answers with a feed list of changes whose entry for that name
 has the flag Yours. If another peer already publishes the name, the
-entry comes without Yours: the declaration was refused. A feed declared
-by a peer is removed when the peer leaves.
+entry comes without Yours: the declaration was refused. A declaration
+the hub refuses for another reason (a name it does not accept, a kind
+it does not know, a channel whose description cannot be read) is
+answered with an entry of that name whose id is 0 and whose flags are
+Removed. A feed declared by a peer is removed when the peer leaves, or
+when it withdraws the feed.
+
+**Withdraw** (`0x25`, since 0.2), from a peer, with the feed's id in the
+header and no body: the peer no longer publishes the feed. The hub
+removes it, as when its publisher leaves, and tells every peer with a
+feed list of changes. A peer that withdraws a feed it does not publish
+is ignored.
 
 **Subscribe** (`0x22`), from a peer
 
@@ -302,7 +340,9 @@ by a peer is removed when the peer leaves.
 | `u8` | Number of path patterns, for state feeds (§11); 0 for everything |
 | per path pattern: `str8` | A path pattern |
 
-- A subscription must hold when no feed matches yet. The hub binds it
+- A subscription must hold when no feed matches yet.
+- A subscription binds no channel feed (§16): a client reads another
+  peer's channel only through the hub's routes. The hub binds it
   when a matching feed appears, and says so in a feed list.
 - Subscribing again with the same name or pattern replaces the path
   patterns.
@@ -534,7 +574,7 @@ the hub. The feed's id is in the header.
 
 | Key | Value |
 | --- | --- |
-| `v` | The protocol version, `major.minor`: `0.1` |
+| `v` | The protocol version, `major.minor`: `0.2` |
 | `id` | The hub's id as 16 lowercase hexadecimal digits |
 | `path` | The WebSocket request path: `/link` |
 
@@ -548,7 +588,7 @@ The tree that a source of Ableton Live publishes, and its own session
 fixtures, are specified in [LiveSession.md](LiveSession.md).
 
 Fixtures are in [`Fixtures/`](Fixtures/), one folder per group of
-kinds.
+kinds. Version 0.2 added fixtures and changed none of 0.1's.
 
 - A fixture is two files of the same name: `<name>.hex` holds one
   frame as bytes, and `<name>.json` the content the bytes decode to.
@@ -580,18 +620,161 @@ kinds.
    client does (§7); the mock does so.
 5. Whether the hub should schedule MIDI sent to an output at its time
    rather than at once (§9).
-6. **Planned for version 0.2, not specified here yet:** a fourth
-   kind of feed that carries the streams of a control channel, each
-   declared readable, writable or both with its schema; a demand by
-   which the hub tells a publisher whether to send, which fields and
-   how often (100 times a second at most); a kind in hello (game
-   engine, workstation, tool) and a frame in which a peer describes
-   itself (engine, version, platform, editor or build); a read-only
-   state feed the hub publishes about itself and its peers. The draft
-   is in the plan of Phase 3 of the section,
-   [Docs/Link/Phase3-ChannelsAndRouting.md](../../Docs/Link/Phase3-ChannelsAndRouting.md)
-   §5.2, written on 2026-12-19 with the owner's answers. Nothing of it
-   is implemented, and this document changes, with its fixtures, at
-   that plan's milestone M2. The owner decided the same day that the
-   hub goes on playing a message sent to an output when it arrives
-   (point 5): playing it at its time is not planned.
+6. ~~Version 0.2~~: specified in §6, §8 and §16 at M2 of the plan of
+   Phase 3 of the section,
+   [Docs/Link/Phase3-ChannelsAndRouting.md](../../Docs/Link/Phase3-ChannelsAndRouting.md),
+   on 2026-12-19. The owner decided the same day that the hub goes on
+   playing a message sent to an output when it arrives (point 5):
+   playing it at its time is not planned.
+7. Whether a streams record should carry its floats without the count
+   that precedes each field (§16.3). The count costs one byte a field
+   and lets a receiver that does not hold the schema read and skip a
+   record; measure before removing it.
+
+## 16. Channels
+
+Since version 0.2. A **channel feed** (kind 4) carries the streams of
+one control channel, in the sense of the Control Channels section: a
+stream begins, its fields change while it lives, and it ends, and each
+field has a type and a mode. A channel is shared by the peer that owns
+it, its **owner**, or by the hub itself. What the hub does with the
+streams it reads (its routes and mappings) and the schemas that
+travel are in [Channels.md](Channels.md); this chapter specifies the
+frames.
+
+- The name of a channel feed is `channel/<owner>/<name>`: `<owner>` is
+  the owner's peer name as one segment (each `/` in it replaced by
+  `-`), or `hub` for a channel of the hub's own; `<name>` is one
+  segment. A peer declares only names whose owner segment is its own
+  name; the hub refuses any other (§8).
+- Two peers of the same name cannot both share a channel of one name:
+  the second declaration is refused (§8), and the hub shows why.
+- A channel feed's flags are those of §8. The access of the channel
+  (readable, writable, both) is in its declaration, not in its flags.
+- A subscribe binds no channel feed (§8). Only the hub reads a
+  readable channel and writes a writable one.
+
+### 16.1 A channel's description
+
+What a declare of kind 4 carries after the name:
+
+| Type | Field |
+| --- | --- |
+| `u8` | Access, bits: `0x01` readable (the owner sends streams), `0x02` writable (the owner takes streams the hub sends). At least one |
+| `u16` | The most streams the owner holds at once for streams the hub writes; 0 when it does not say |
+| `str8` | The schema's name: `touch`, `note`, `lights` |
+| `u8` | Number of fields, at most 255 |
+| per field: `str8` | The field's name |
+| `u8` | Type: 0 float, 1 vector2, 2 vector3, 3 quaternion, 4 colour, 5 identifier. Its width in floats is 1, 2, 3, 4, 4, 1 |
+| `u8` | Mode: 0 fixed (set at the begin), 1 changing, 2 final (set at the end) |
+
+- Fields are numbered in the order of the description, from 0: the
+  **index** that demands and records use.
+- A description the hub cannot read (an unknown type or mode, no
+  access bit, two fields of one name) is refused (§8).
+- A channel whose description changes is withdrawn and declared
+  again: a description is never changed in place.
+
+### 16.2 Demand
+
+**Demand** (`0x71`), from the hub to the owner of a readable channel,
+with the feed's id in the header and sequence 0. Demands are not
+counted.
+
+| Type | Field |
+| --- | --- |
+| `u8` | 0 not wanted, 1 wanted |
+| `u8` | The most frames with sets a second, 1 to 100 |
+| `u8` | Number of bytes of the mask that follows |
+| bytes | One bit a field, by its index (bit 0 of the first byte is field 0): the fields to send. A field past the mask's end is not asked for |
+
+- A channel feed is **not wanted** until the hub says otherwise. Its
+  owner sends nothing on it. The hub sends a demand when the feed is
+  declared and whenever what it asks changes.
+- A rate outside 1 to 100 is read as 100.
+- A demand applies to every frame its owner writes after it.
+
+### 16.3 Streams
+
+**Streams** (`0x70`), in either direction, with the feed's id in the
+header. Its sequence numbers are counted by the sender (§3).
+
+| Type | Field |
+| --- | --- |
+| `i64` | Base time, on the hub clock |
+| then, per record: `u8` | 1 begin, 2 set, 3 end |
+| `u32` | The stream's number, chosen by the sender, from 1. A sender does not use a number again on a feed while its connection lasts |
+| `u32` | Offset from the base time, in microseconds |
+| for an end: `u8` | The reason: 1 released, 2 killed, 3 gated, 4 timed out, 5 stolen, 6 source lost, 7 reset (those of Control Channels) |
+| `u8` | Number of fields that follow |
+| per field: `u8` | The field's index |
+| `u8` | The number of floats that follow, the field's width (1 to 4) |
+| that many `f32` | The field's value |
+
+- Records of a frame are in the order of their times.
+- A record names every field it carries. A receiver keeps, for each
+  stream, the last value of each field, and reads a field a record
+  does not carry as that value (the type's default before any: zero,
+  and an identity quaternion).
+- A receiver reads past a field whose index it does not know, or
+  whose count does not match its width, and ignores it.
+- A set or an end for a stream number the receiver does not hold is
+  ignored. A begin for a number it holds ends the stream it held
+  (reason reset) before the new one begins.
+
+**From an owner to the hub** (a readable channel):
+
+- **Nothing until wanted.** While the feed is not wanted, the owner
+  sends nothing on it, and holds nothing back for later.
+- **What.** Of the fields the demand names: at a begin, the fixed and
+  the changing ones; in a set, those whose value changed since the
+  owner last sent them for that stream; at an end, the final ones.
+- **How often.** A begin and an end go in the frame of the step they
+  happened in. Sets of a feed go at most as often as the demand's
+  rate, and never more than 100 times a second. Between two sendings
+  the owner keeps the latest value of each field; when the interval
+  has passed it sends those that changed. A stream's waiting sets go
+  before its end. The last value of a field is never dropped.
+- **When the demand changes.** A feed newly wanted with streams in
+  flight: the owner begins each of them, at the time it sends the
+  frame, with the fields demanded. A field newly asked for: the owner
+  sends its value for each stream in flight with the next sets, fixed
+  fields included.
+- **Both.** An owner of a channel that is readable and writable does
+  not send the hub the streams the hub wrote into it, only those its
+  own sources and operations wrote.
+
+**From the hub to an owner** (a writable channel): the records are
+those the hub's routes wrote, with the fields their mappings write. The
+owner maps the hub's stream numbers to streams of its own.
+
+**Interruptions.** A gap in the sequence numbers of a channel feed,
+the feed switched off, or the end of the connection ends every stream
+of that feed at the receiver, with the reason *source lost*. The hub
+does the same for a readable channel whose owner leaves or withdraws
+it, and an owner for the streams the hub wrote into its channel.
+
+A switched off channel feed is not wanted, whatever its last demand
+said. The hub sends a demand again when it is switched on.
+
+### 16.4 Lengths
+
+A frame holds as many records as its sender likes. A sender that
+writes one frame a step for a feed and finds its frame past 60,000
+bytes may send it as two frames, in order.
+
+### 16.5 Two clients and one name
+
+A client that connects again under the same name gets its channel
+feeds anew (new ids). The hub's routes name a channel by its owner's
+name and its own (Channels.md §6), so they bind again by themselves.
+
+### 16.6 The hub's own state
+
+The hub publishes a state feed of its own, **`hub/state`** (publisher
+0): the hub, its ports, its peers with their kinds and descriptions,
+their channels, the routes and the note outputs. Its tree is in
+[Channels.md](Channels.md) §4. It takes no command: the hub refuses
+one with reason 8 and the text *hub/state is read-only*. A client
+subscribes to it as to any state feed (§11), and knows its own peer id
+from its welcome.

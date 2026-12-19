@@ -77,6 +77,15 @@
         "com.sonosthesia.midi": "2.0.0"
       }
     },
+    "com.sonosthesia.link.channels": {
+      "version": "file:com.sonosthesia.link.channels",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.link": "2.0.0",
+        "com.sonosthesia.channels": "2.0.0"
+      }
+    },
     "com.sonosthesia.midi": {
       "version": "file:com.sonosthesia.midi",
       "depth": 0,

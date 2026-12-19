@@ -1,12 +1,14 @@
-# The Link workspace (Docs/Link/Design.md §3.2): the protocol crate, the hub core, the
+# The Link workspace (Docs/Link/Design.md §3.2): the protocol crate, the channel engine, the hub core, the
 # headless hub and the hub application in Link/Hub; the mock of Live in Link/Live/Mock, and the
 # bench of Phase 2's candidate sources in Link/Live/Bench.
 [workspace]
 resolver = "2"
 members = [
     "Hub/protocol",
+    "Hub/channels",
     "Hub/core",
     "Hub/headless",
+    "Hub/probe",
     "Hub/app/src-tauri",
     "Live/Mock",
     "Live/Bench",
@@ -20,6 +22,7 @@ publish = false
 
 [workspace.dependencies]
 link-protocol = { path = "Hub/protocol" }
+link-channels = { path = "Hub/channels" }
 link-hub-core = { path = "Hub/core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

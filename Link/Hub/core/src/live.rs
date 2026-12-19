@@ -892,7 +892,7 @@ impl Bridge {
         if guard.is_none() {
             let name = if live_version.is_empty() { "Ableton Live".to_string() } else { format!("Ableton Live {live_version}") };
             let (peer, rx) = hub::add_local_peer(&self.shared, role::SOURCE, &name, "link-live");
-            let declare = |kind: FeedKind, flags: u8, name: &str| hub::local_frame(&self.shared, peer, Frame::connection(Body::Declare(Declare { kind: kind as u8, flags, name: name.into() })));
+            let declare = |kind: FeedKind, flags: u8, name: &str| hub::local_frame(&self.shared, peer, Frame::connection(Body::Declare(Declare::feed(kind as u8, flags, name))));
             declare(FeedKind::State, feed_flags::TAKES_COMMANDS, STATE_FEED);
             declare(FeedKind::Time, 0, TIME_FEED);
             let (state, time) = (hub::own_feed(&self.shared, peer, STATE_FEED), hub::own_feed(&self.shared, peer, TIME_FEED));
@@ -947,6 +947,7 @@ impl Bridge {
         }
         let device = s.device.as_ref().map(|e| e.address);
         let device_tells = s.teller() == Some(Form::Device);
+        let (peer_id, teller) = (s.peer, s.teller());
         drop(guard);
         self.send(reply, "/link/welcome", &[Arg::Int(MESSAGES as i32), Arg::Text(self.shared_name())]);
         // The device is told whether it walks the tree (§7.4): when it says hello, and when the
@@ -968,8 +969,23 @@ impl Bridge {
                     sum.script_version = end_version;
                 }
             }
-            sum.live_version = live_version;
+            sum.live_version = live_version.clone();
             sum.refused = None;
+            // The bridge describes the Live it speaks for (Protocol §6, Channels.md §3).
+            let mut about = vec![("product".to_string(), "Ableton Live".to_string())];
+            if !live_version.is_empty() {
+                about.push(("product.version".into(), live_version.clone()));
+            }
+            if let Some(t) = teller {
+                about.push(("tree".into(), t.name().to_string()));
+            }
+            if sum.device.is_some() {
+                about.push(("device".into(), format!("Max for Live device {}", sum.device_version)));
+            }
+            if sum.script.is_some() {
+                about.push(("script".into(), format!("Remote Script {}", sum.script_version)));
+            }
+            hub::describe_local_peer(&self.shared, peer_id, link_protocol::peer_kind::WORKSTATION, about);
             if tells {
                 sum.teller = form.name().to_string();
                 sum.generation = 0;

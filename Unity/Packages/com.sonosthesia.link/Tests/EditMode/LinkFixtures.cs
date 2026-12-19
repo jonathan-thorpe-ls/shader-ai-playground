@@ -59,14 +59,18 @@ namespace Sonosthesia.Link.Tests
             Dictionary<string, object> b = (Dictionary<string, object>)j["body"];
             object body = kind switch
             {
-                LinkKind.Hello => new LinkHello { Major = U16(b, "major"), Minor = U16(b, "minor"), Role = U8(b, "role"), Name = S(b, "name"), Application = S(b, "application") },
+                LinkKind.Hello => new LinkHello { Major = U16(b, "major"), Minor = U16(b, "minor"), Role = U8(b, "role"), Name = S(b, "name"), Application = S(b, "application"), PeerKind = b.ContainsKey("peerKind") ? (int)L(b, "peerKind") : -1 },
+                LinkKind.Describe => Describe(b),
+                LinkKind.Withdraw => new LinkWithdraw(),
+                LinkKind.Demand => new LinkDemand { Wanted = L(b, "wanted") != 0, Rate = U8(b, "rate"), Mask = ((List<object>)b["mask"]).ConvertAll(x => (byte)Convert.ToInt64(x)).ToArray() },
+                LinkKind.Streams => Streams(b),
                 LinkKind.Welcome => new LinkWelcome { Major = U16(b, "major"), Minor = U16(b, "minor"), HubId = ulong.Parse(S(b, "hubId"), NumberStyles.HexNumber), PeerId = U32(b, "peerId"), HubTime = L(b, "hubTime"), HubName = S(b, "hubName") },
                 LinkKind.Refuse or LinkKind.Goodbye => new LinkReason { Reason = U16(b, "reason"), Text = S(b, "text") },
                 LinkKind.Ping => new LinkPing { PeerTime = L(b, "peerTime") },
                 LinkKind.Pong => new LinkPong { PeerTime = L(b, "peerTime"), HubTime = L(b, "hubTime") },
                 LinkKind.ClientStatistics => new LinkClientStatistics { Offset = L(b, "offset"), Gaps = U32(b, "gaps"), RoundTrip = Measure(b, "roundTrip"), Arrival = Measure(b, "arrival"), Application = Measure(b, "application") },
                 LinkKind.FeedList => FeedList(b),
-                LinkKind.Declare => new LinkDeclare { Kind = (LinkFeedKind)U8(b, "kind"), Flags = U8(b, "flags"), Name = S(b, "name") },
+                LinkKind.Declare => new LinkDeclare { Kind = (LinkFeedKind)U8(b, "kind"), Flags = U8(b, "flags"), Name = S(b, "name"), Channel = b.ContainsKey("channel") ? Channel((Dictionary<string, object>)b["channel"]) : null },
                 LinkKind.Subscribe => Subscribe(b),
                 LinkKind.Unsubscribe => new LinkUnsubscribe { Pattern = S(b, "pattern") },
                 LinkKind.FeedSwitched => new LinkFeedSwitched { Flags = U8(b, "flags") },
@@ -87,6 +91,44 @@ namespace Sonosthesia.Link.Tests
             foreach (Dictionary<string, object> e in List(b, "entries"))
                 l.Entries.Add(new LinkFeedEntry { Id = U16(e, "id"), Kind = (LinkFeedKind)U8(e, "kind"), Flags = U8(e, "flags"), Publisher = U32(e, "publisher"), Name = S(e, "name") });
             return l;
+        }
+
+        private static LinkDescribe Describe(Dictionary<string, object> b)
+        {
+            LinkDescribe d = new();
+            foreach (object o in (List<object>)b["pairs"])
+            {
+                List<object> pair = (List<object>)o;
+                d.Pairs.Add(new KeyValuePair<string, string>((string)pair[0], (string)pair[1]));
+            }
+            return d;
+        }
+
+        public static LinkChannelDescription Channel(Dictionary<string, object> c)
+        {
+            LinkChannelDescription d = new() { Access = U8(c, "access"), Streams = U16(c, "streams"), Schema = S(c, "schema") };
+            foreach (Dictionary<string, object> f in List(c, "fields"))
+                d.Fields.Add(new LinkChannelField(S(f, "name"), (LinkFieldType)U8(f, "type"), (LinkFieldMode)U8(f, "mode")));
+            return d;
+        }
+
+        private static LinkStreams Streams(Dictionary<string, object> b)
+        {
+            LinkStreams st = new() { BaseTime = L(b, "baseTime") };
+            foreach (Dictionary<string, object> r in List(b, "records"))
+            {
+                LinkStreamRecord rec = new()
+                {
+                    Kind = S(r, "record") switch { "begin" => LinkStreamKind.Begin, "set" => LinkStreamKind.Set, _ => LinkStreamKind.End },
+                    Stream = U32(r, "stream"),
+                    Offset = U32(r, "offset"),
+                    Reason = r.ContainsKey("reason") ? U8(r, "reason") : (byte)0
+                };
+                foreach (Dictionary<string, object> f in List(r, "fields"))
+                    rec.Fields.Add(new LinkStreamField { Index = U8(f, "index"), Values = ((List<object>)f["values"]).ConvertAll(x => (float)Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray() });
+                st.Records.Add(rec);
+            }
+            return st;
         }
 
         private static LinkSubscribe Subscribe(Dictionary<string, object> b)
@@ -215,6 +257,9 @@ namespace Sonosthesia.Link.Tests
                     return;
                 case bool b:
                     sb.Append(b);
+                    return;
+                case KeyValuePair<string, string> kv:
+                    sb.Append(kv.Key).Append('=').Append(kv.Value);
                     return;
                 case IList list:
                     sb.Append('[');

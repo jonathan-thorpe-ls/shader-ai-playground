@@ -152,6 +152,28 @@ namespace Sonosthesia.Link
 
         private static long Now() => Sonosthesia.Midi.MidiTime.Now();
 
+        private static readonly byte[] Loopback = IPAddress.Loopback.GetAddressBytes();
+        private static readonly byte[] AnyInterface = IPAddress.Any.GetAddressBytes();
+        private readonly IPEndPoint _here = new(IPAddress.Loopback, 5353);
+
+        /// <summary>Sends the query, on the interface given for a multicast one; a failure is kept
+        /// as the last problem and does not stop the other ways.</summary>
+        private bool Send(Socket s, byte[] query, IPEndPoint to, byte[] multicastInterface)
+        {
+            try
+            {
+                if (multicastInterface != null)
+                    s.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, multicastInterface);
+                s.SendTo(query, to);
+                return true;
+            }
+            catch (Exception e)
+            {
+                LastProblem = $"{to}: {e.Message}";
+                return false;
+            }
+        }
+
         private void Run()
         {
             byte[] query = Query(_service);
@@ -165,18 +187,17 @@ namespace Sonosthesia.Link
                 long now = Now();
                 if (now >= next)
                 {
-                    try
-                    {
-                        s.SendTo(query, _group);
-                        // Also to this machine: some systems do not loop multicast back to
-                        // another socket of the same host.
-                        s.SendTo(query, new IPEndPoint(IPAddress.Loopback, 5353));
-                        Queries++;
-                    }
-                    catch (Exception e)
-                    {
-                        LastProblem = e.Message;
-                    }
+                    // Three ways, each tried whatever became of the others (Design §11): to the
+                    // group on the loopback interface, which reaches every responder of this
+                    // machine, even one that macOS keeps off the network (a hub started from a
+                    // terminal without the Local Network permission); to the group on the
+                    // network; and to this machine's port 5353, which on macOS only one of the
+                    // sockets sharing it receives, often the system's own responder.
+                    bool any = false;
+                    any |= Send(s, query, _group, Loopback);
+                    any |= Send(s, query, _group, AnyInterface);
+                    any |= Send(s, query, _here, null);
+                    if (any) Queries++;
                     sent++;
                     next = now + (long)((sent < 4 ? 0.5 : QueryInterval) * 1e6);
                 }

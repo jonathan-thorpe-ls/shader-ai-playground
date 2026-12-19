@@ -77,7 +77,7 @@ namespace Sonosthesia.Link.Tests
         [Test]
         public void NoCompiledLinkAssemblyReferencesAnotherSection()
         {
-            foreach (System.Reflection.Assembly a in new[] { typeof(LinkClient).Assembly, typeof(LinkConnection).Assembly })
+            foreach (System.Reflection.Assembly a in new[] { typeof(LinkClient).Assembly, typeof(LinkConnection).Assembly, typeof(Sonosthesia.Link.UI.LinkHubPanel).Assembly })
             {
                 string[] forbidden = a.GetReferencedAssemblies().Select(r => r.Name).Where(r => !IsAllowed(r)).ToArray();
                 Assert.That(forbidden, Is.Empty, $"{a.GetName().Name} references {string.Join(", ", forbidden)}.");

@@ -1,0 +1,18 @@
+# header: kind 0x70 streams, flags 0, feed 3, sequence 3
+70 00 0300 03000000
+80 84 1E 00 00 00 00 00      # base time 2,000,000 µs
+01                           # begin
+03 00 00 00                  # stream 3
+00 00 00 00                  # offset 0
+01                           # one field
+01 01  00 00 00 3F           # field 1 "level": 0.5
+02                           # set
+03 00 00 00                  # stream 3
+10 27 00 00                  # offset 10,000 µs
+01                           # one field
+01 01  00 00 80 3F           # field 1 "level": 1
+03                           # end
+03 00 00 00                  # stream 3
+20 4E 00 00                  # offset 20,000 µs
+06                           # reason: source lost
+00                           # no field

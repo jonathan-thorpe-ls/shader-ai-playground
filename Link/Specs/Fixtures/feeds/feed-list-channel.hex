@@ -1,0 +1,8 @@
+# header: kind 0x20 feed list, flags 0, feed 0, sequence 0
+20 00 0000 00000000
+00                                   # complete
+02 00                                # two entries
+03 00 04 11 02 00 00 00              # id 3, kind channel, flags on | yours, publisher 2
+13 63 68 61 6E 6E 65 6C 2F 4C 65 66 74 2F 6C 69 67 68 74 73   # "channel/Left/lights"
+04 00 03 09 00 00 00 00              # id 4, kind state, flags on | subscribed, publisher the hub
+09 68 75 62 2F 73 74 61 74 65        # "hub/state"

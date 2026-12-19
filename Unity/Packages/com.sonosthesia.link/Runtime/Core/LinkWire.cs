@@ -53,6 +53,9 @@ namespace Sonosthesia.Link
 
         public void Bytes(ReadOnlySpan<byte> bytes) => bytes.CopyTo(Take(bytes.Length));
 
+        /// <summary>Writes a byte where one was already written.</summary>
+        public void Patch(int position, byte value) => _buffer[position] = value;
+
         /// <summary>A <c>str8</c>: cut at 255 bytes, on a character boundary.</summary>
         public void Str8(string s) => Str(s, 255, false);
 

@@ -59,6 +59,12 @@ struct Args {
     /// Run no Live bridge.
     #[arg(long)]
     no_live: bool,
+    /// Load this hub session file (Link/Specs/Channels.md §7) in place of the present one.
+    #[arg(long)]
+    hub_session: Option<std::path::PathBuf>,
+    /// Neither read nor keep the present hub session of the settings folder.
+    #[arg(long)]
+    no_session: bool,
     /// List the MIDI ports of this machine and stop.
     #[arg(long)]
     list_ports: bool,
@@ -186,6 +192,10 @@ fn main() {
         }
     }
     config.test_pattern |= args.test_pattern;
+    if args.no_session {
+        config.session_dir = None;
+    }
+    config.hub_session = args.hub_session.clone();
     config.load = args.load.unwrap_or(0);
     let hub = match Hub::start(config.clone(), Arc::new(settings.backend())) {
         Ok(h) => h,

@@ -1,0 +1,100 @@
+// What the window talks to: the hub's core through Tauri, or, for the capture harness and the
+// tests (plan §5.7, D27), a stand-in that plays summaries recorded from the real hub and
+// records the commands it is sent. The window never speaks the Link protocol.
+
+import type { HubSettings, HubSummary } from "./types";
+
+export interface Backend {
+  /** Sends a command to the core; resolves with its answer. */
+  invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+  /** Calls back with each summary the core sends, at its rate. */
+  onSummary(callback: (s: HubSummary) => void): Promise<void>;
+}
+
+export async function tauriBackend(): Promise<Backend> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const { listen } = await import("@tauri-apps/api/event");
+  return {
+    invoke: (command, args) => invoke(command, args),
+    onSummary: async (callback) => {
+      await listen<HubSummary>("summary", (e) => callback(e.payload));
+    },
+  };
+}
+
+/** A command the stand-in was sent, in order. */
+export interface RecordedCommand {
+  command: string;
+  args: Record<string, unknown>;
+}
+
+const SETTINGS: HubSettings = {
+  id: "0000000000005eed",
+  name: "Studio Hub",
+  port: 47400,
+  local_only: true,
+  discovery: false,
+  open_inputs: [],
+  open_outputs: [],
+  clock_port: null,
+  signature: [4, 4],
+  pass_clock: false,
+  test_pattern: true,
+};
+
+/**
+ * Plays the summaries in turn, one every `interval` ms, looping, and records every command.
+ * A command answers what the hub would where the window reads the answer (the summary, the
+ * settings, the session's file); the others answer nothing.
+ */
+export function standInBackend(summaries: HubSummary[], interval = 100, recorded: RecordedCommand[] = []): Backend & { recorded: RecordedCommand[]; next(): HubSummary } {
+  let at = 0;
+  const callbacks: ((s: HubSummary) => void)[] = [];
+  const next = () => {
+    const s = summaries[at % summaries.length];
+    at++;
+    callbacks.forEach((c) => c(s));
+    return s;
+  };
+  if (interval > 0 && typeof setInterval !== "undefined") setInterval(next, interval);
+  return {
+    recorded,
+    next,
+    invoke: async <T>(command: string, args: Record<string, unknown> = {}): Promise<T> => {
+      recorded.push({ command, args });
+      switch (command) {
+        case "summary":
+          return summaries[Math.max(0, at - 1) % summaries.length] as T;
+        case "settings":
+          return SETTINGS as T;
+        case "save_hub_session":
+          return (String(args.path ?? "") || "Window.hubsession.json") as T;
+        default:
+          return undefined as T;
+      }
+    },
+    onSummary: async (callback) => {
+      callbacks.push(callback);
+    },
+  };
+}
+
+/**
+ * The stand-in named by the page's address (`?harness=channels-1,channels-2`), fetched from the
+ * recorded fixtures; null in the window. `&watch=none` plays them with no channel watched.
+ */
+export async function harnessFromAddress(search: string): Promise<(Backend & { recorded: RecordedCommand[] }) | null> {
+  const names = new URLSearchParams(search).get("harness");
+  if (!names) return null;
+  const summaries: HubSummary[] = [];
+  for (const name of names.split(",")) {
+    const response = await fetch(`/tests/fixtures/${encodeURIComponent(name)}.json`);
+    const s = (await response.json()) as HubSummary;
+    if (new URLSearchParams(search).get("watch") === "none" && s.channels) s.channels.watched = null;
+    summaries.push(s);
+  }
+  const interval = Number(new URLSearchParams(search).get("interval") ?? "100");
+  const backend = standInBackend(summaries, interval);
+  (globalThis as unknown as { __linkCommands: RecordedCommand[] }).__linkCommands = backend.recorded;
+  return backend;
+}

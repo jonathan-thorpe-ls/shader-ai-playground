@@ -10,6 +10,7 @@
 //! One lock, the registry's, guards the feeds and peers; nothing holds it across input or
 //! output, and the user interface only reads summaries made under it.
 
+use crate::channels::{ChannelHub, ChannelsSummary};
 use crate::clock_follower::MidiClockFollower;
 use crate::discovery::Discovery;
 use crate::ports::{OpenInput, OpenOutput, PortBackend};
@@ -23,7 +24,9 @@ use link_protocol::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{self, Write};
+use link_protocol::channel::{record_kind, StreamsWriter};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -66,6 +69,11 @@ pub struct HubConfig {
     /// The UDP port of the Live bridge (LiveSession.md §7), on this machine's own address; 0
     /// for any free one, none for no bridge.
     pub live_port: Option<u16>,
+    /// The folder of the present hub session (`hub-session.json`), kept at each change and
+    /// read at start (Channels.md §7); none in tests.
+    pub session_dir: Option<PathBuf>,
+    /// A hub session file to load at start, in place of the present one.
+    pub hub_session: Option<PathBuf>,
 }
 
 impl Default for HubConfig {
@@ -86,6 +94,8 @@ impl Default for HubConfig {
             test_pattern: false,
             load: 0,
             live_port: None,
+            session_dir: None,
+            hub_session: None,
         }
     }
 }
@@ -97,7 +107,7 @@ impl Default for HubConfig {
 #[derive(Clone)]
 pub(crate) struct Out {
     pub(crate) bytes: Arc<[u8]>,
-    stamp: i64,
+    pub(crate) stamp: i64,
 }
 
 struct Sub {
@@ -166,6 +176,10 @@ struct PeerEntry {
     name: String,
     application: String,
     role: u8,
+    /// Its kind from hello (Protocol §6), 0 when it did not say.
+    kind: u8,
+    /// Its description (Protocol §6), in the order it gave.
+    about: Vec<(String, String)>,
     address: SocketAddr,
     tx: Sender<Out>,
     dropped: Arc<AtomicU64>,
@@ -225,6 +239,10 @@ struct Registry {
     test_pattern: Option<u16>,
     known_inputs: Vec<String>,
     known_outputs: Vec<String>,
+    /// The feed `hub/state`.
+    hub_state: u16,
+    /// The test pattern's touch channel, while the pattern plays.
+    test_touch: Option<u16>,
 }
 
 const MONITOR_SIZE: usize = 256;
@@ -241,6 +259,10 @@ pub(crate) struct Shared {
     test_pattern_on: AtomicBool,
     /// What the Live bridge shows in the summary, when it runs.
     pub(crate) live: Mutex<Option<crate::live::LiveSummary>>,
+    /// Channel feeds, routes and the hub session, under a lock of their own (rule 6): never
+    /// taken with the registry's held.
+    pub(crate) channels: Mutex<ChannelHub>,
+    address: SocketAddr,
 }
 
 impl Shared {
@@ -249,7 +271,7 @@ impl Shared {
     }
 }
 
-fn send_out(tx: &Sender<Out>, dropped: &AtomicU64, out: Out) -> bool {
+pub(crate) fn send_out(tx: &Sender<Out>, dropped: &AtomicU64, out: Out) -> bool {
     match tx.try_send(out) {
         Ok(()) => true,
         Err(TrySendError::Full(_)) => {
@@ -260,7 +282,7 @@ fn send_out(tx: &Sender<Out>, dropped: &AtomicU64, out: Out) -> bool {
     }
 }
 
-fn frame_out(frame: &Frame) -> Out {
+pub(crate) fn frame_out(frame: &Frame) -> Out {
     Out { bytes: ws::server_frame(&frame.to_bytes()), stamp: 0 }
 }
 
@@ -307,14 +329,31 @@ impl Hub {
                 test_pattern: None,
                 known_inputs: Vec::new(),
                 known_outputs: Vec::new(),
+                hub_state: 0,
+                test_touch: None,
             }),
             backend,
             running: AtomicBool::new(true),
             next_peer: AtomicU32::new(1),
             test_pattern_on: AtomicBool::new(false),
             live: Mutex::new(None),
+            channels: Mutex::new(ChannelHub::new()),
+            address,
         });
+        {
+            let mut reg = shared.reg.lock().unwrap();
+            reg.hub_state = add_feed(&mut reg, HUB_STATE, FeedKind::State, 0, false, false);
+        }
+        load_first_session(&shared, &config);
         let mut threads = Vec::new();
+        {
+            let s = shared.clone();
+            threads.push(thread::Builder::new().name("link-hub-state".into()).spawn(move || hub_state_loop(s))?);
+        }
+        {
+            let s = shared.clone();
+            threads.push(thread::Builder::new().name("link-routes".into()).spawn(move || routes_loop(s))?);
+        }
         {
             let s = shared.clone();
             threads.push(thread::Builder::new().name("link-accept".into()).spawn(move || accept_loop(s, listener))?);
@@ -431,6 +470,75 @@ impl Hub {
         scan_ports(&self.shared);
     }
 
+    /// Sets the most frames of sets a second the hub asks of a channel's owner (Protocol §16.2).
+    pub fn set_channel_rate(&self, id: u16, rate: u8) {
+        self.shared.channels.lock().unwrap().set_rate(id, rate);
+    }
+
+    /// Watches a channel feed: every field demanded, its streams in the summary.
+    pub fn watch_channel(&self, id: Option<u16>) {
+        self.shared.channels.lock().unwrap().watch(id);
+    }
+
+    /// Makes a route, or changes the one of its name (Channels.md §6).
+    pub fn set_route(&self, route: link_channels::RouteJson) -> Result<(), String> {
+        let now = self.shared.now();
+        self.shared.channels.lock().unwrap().set_route(route, now)
+    }
+
+    pub fn remove_route(&self, name: &str) -> bool {
+        let now = self.shared.now();
+        self.shared.channels.lock().unwrap().remove_route(name, now)
+    }
+
+    pub fn rename_route(&self, from: &str, to: &str) -> Result<(), String> {
+        self.shared.channels.lock().unwrap().rename_route(from, to)
+    }
+
+    /// The present hub session, as a file would hold it.
+    pub fn hub_session(&self) -> link_channels::SessionJson {
+        self.shared.channels.lock().unwrap().session()
+    }
+
+    /// Replaces the hub session with an empty one.
+    pub fn new_hub_session(&self) {
+        load_session(&self.shared, link_channels::SessionJson::default(), None);
+    }
+
+    /// Loads a hub session from a file in place of the present one: it binds as far as it
+    /// can, and each route that cannot shows its errors (Channels.md §7).
+    pub fn open_hub_session(&self, path: &std::path::Path) -> Result<(), String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let s = link_channels::SessionJson::parse(&text)?;
+        load_session(&self.shared, s, Some(path.to_path_buf()));
+        Ok(())
+    }
+
+    /// Saves the present hub session to a file, or to the one it came from.
+    pub fn save_hub_session(&self, path: Option<&std::path::Path>) -> Result<PathBuf, String> {
+        let (text, path) = {
+            let mut ch = self.shared.channels.lock().unwrap();
+            let path = match path {
+                Some(p) => p.to_path_buf(),
+                None => ch.session_file.clone().ok_or("the session has no file yet")?,
+            };
+            let mut s = ch.session();
+            if s.name.is_empty() || s.name == "Untitled" {
+                let stem = path.file_name().and_then(|n| n.to_str()).unwrap_or("Untitled");
+                s.name = stem.trim_end_matches(".json").trim_end_matches(".hubsession").to_string();
+                ch.set_session_name(&s.name);
+            }
+            ch.session_file = Some(path.clone());
+            (s.to_text(), path)
+        };
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(path)
+    }
+
+    pub fn set_hub_session_name(&self, name: &str) {
+        self.shared.channels.lock().unwrap().set_session_name(name);
+    }
+
     /// Stops the hub: says goodbye to every peer and closes everything.
     pub fn stop(mut self) {
         self.stop_inner();
@@ -482,6 +590,10 @@ impl Drop for Hub {
 // ---------------------------------------------------------------------------- feeds
 
 fn add_feed(reg: &mut Registry, name: &str, kind: FeedKind, publisher: u32, writable: bool, takes_commands: bool) -> u16 {
+    add_feed_with(reg, name, kind, publisher, writable, takes_commands, true)
+}
+
+fn add_feed_with(reg: &mut Registry, name: &str, kind: FeedKind, publisher: u32, writable: bool, takes_commands: bool, on: bool) -> u16 {
     let id = reg.next_feed;
     reg.next_feed = reg.next_feed.wrapping_add(1).max(1);
     let feed = Feed {
@@ -489,7 +601,7 @@ fn add_feed(reg: &mut Registry, name: &str, kind: FeedKind, publisher: u32, writ
         name: name.into(),
         kind,
         publisher,
-        on: true,
+        on,
         commands_on: true,
         takes_commands,
         writable,
@@ -582,7 +694,8 @@ fn paths_for(peer: &PeerEntry, name: &str) -> Option<Vec<String>> {
 fn bind_peer(reg: &mut Registry, peer_id: u32, feed_id: u16) {
     let Some(peer) = reg.peers.get(&peer_id) else { return };
     let Some(feed) = reg.feeds.get(&feed_id) else { return };
-    let wanted = if feed.publisher == peer_id { None } else { paths_for(peer, &feed.name) };
+    // A subscribe binds no channel feed (Protocol §16).
+    let wanted = if feed.publisher == peer_id || feed.kind == FeedKind::Channel { None } else { paths_for(peer, &feed.name) };
     let (tx, dropped) = (peer.tx.clone(), peer.dropped.clone());
     let feed = reg.feeds.get_mut(&feed_id).unwrap();
     let existing = feed.subs.iter().position(|s| s.peer == peer_id);
@@ -614,7 +727,7 @@ fn bind_peer(reg: &mut Registry, peer_id: u32, feed_id: u16) {
                         }
                     }
                     FeedKind::State => send_snapshot(feed, i),
-                    FeedKind::Events => {}
+                    FeedKind::Events | FeedKind::Channel => {}
                 }
             }
         }
@@ -632,6 +745,22 @@ fn send_snapshot(feed: &mut Feed, i: usize) {
 }
 
 fn switch(shared: &Shared, id: u16, on: Option<bool>, commands: Option<bool>) -> bool {
+    let is_channel = shared.reg.lock().unwrap().feeds.get(&id).map(|f| f.kind == FeedKind::Channel);
+    match is_channel {
+        None => false,
+        Some(false) => switch_feed_flags(shared, id, on, commands),
+        Some(true) => {
+            switch_feed_flags(shared, id, on, None);
+            if let Some(on) = on {
+                let now = shared.now();
+                shared.channels.lock().unwrap().set_on(id, on, now);
+            }
+            true
+        }
+    }
+}
+
+fn switch_feed_flags(shared: &Shared, id: u16, on: Option<bool>, commands: Option<bool>) -> bool {
     let mut reg = shared.reg.lock().unwrap();
     let Some(feed) = reg.feeds.get_mut(&id) else { return false };
     let was_on = feed.on;
@@ -982,12 +1111,25 @@ fn set_test_pattern(shared: &Arc<Shared>, on: bool) {
         return;
     }
     if !on {
-        let mut reg = shared.reg.lock().unwrap();
-        if let Some(id) = reg.test_pattern.take() {
-            remove_feed(&mut reg, id);
+        let touch = {
+            let mut reg = shared.reg.lock().unwrap();
+            if let Some(id) = reg.test_pattern.take() {
+                remove_feed(&mut reg, id);
+            }
+            update_follower(shared, &mut reg);
+            reg.test_touch.take()
+        };
+        if let Some(id) = touch {
+            remove_hub_channel(shared, id);
         }
-        update_follower(shared, &mut reg);
         return;
+    }
+    let touch_schema = link_channels::Schema::known("touch").unwrap();
+    let touch = add_hub_channel(shared, TEST_PATTERN_CHANNEL, &touch_schema, link_protocol::channel::access::READABLE);
+    shared.reg.lock().unwrap().test_touch = Some(touch);
+    {
+        let s = shared.clone();
+        thread::Builder::new().name("link-test-touch".into()).spawn(move || test_touch_loop(s, touch, touch_schema)).expect("test touch thread");
     }
     let id = {
         let mut reg = shared.reg.lock().unwrap();
@@ -1072,6 +1214,66 @@ fn test_pattern_loop(shared: Arc<Shared>, feed: u16) {
     follow_clock(&mut reg, TEST_PATTERN_PORT, &[(0xFC, 0, 0)], t);
     if let Some(k) = previous {
         publish_events(&mut reg, feed, t, &[EventRecord::new(0, &[ump::note_off(0, k, 0)])], t);
+    }
+}
+
+/// The test pattern's channel of the hub's own: `channel/hub/testPattern`, of schema `touch`.
+pub const TEST_PATTERN_CHANNEL: &str = "testPattern";
+
+/// Strokes on the test pattern's touch channel: one every two seconds, a second and a half
+/// long, its position moving left to right and its depth rising and falling, 40 sets a second.
+fn test_touch_loop(shared: Arc<Shared>, feed: u16, schema: link_channels::Schema) {
+    let index = |n: &str| schema.index(n).unwrap() as u8;
+    let (source, actor, start, position, velocity, speed, depth, part) = (index("source"), index("actor"), index("startPosition"), index("position"), index("velocity"), index("speed"), index("depth"), index("partSpeed"));
+    let mut w = StreamsWriter::new();
+    let mut seq: u32 = 0;
+    let mut stream: u32 = 0;
+    let step = Duration::from_millis(25);
+    let begin = Instant::now();
+    let mut tick: u64 = 0;
+    let mut live = false;
+    while shared.running.load(Ordering::SeqCst) && shared.reg.lock().unwrap().test_touch == Some(feed) {
+        let due = begin + step * tick as u32;
+        let now_i = Instant::now();
+        if due > now_i {
+            thread::sleep(due - now_i);
+        }
+        let t = shared.now();
+        let phase = (tick % 80) as f32 / 60.0; // 0..1 over the stroke, past 1 between strokes
+        w.begin_frame(feed, seq, t);
+        let x = -0.5 + phase.min(1.0);
+        let d = 0.02 * (std::f32::consts::PI * phase.min(1.0)).sin();
+        if tick % 80 == 0 {
+            stream += 1;
+            live = true;
+            w.record(record_kind::BEGIN, stream, t, 0);
+            w.field(source, &[1.0]);
+            w.field(actor, &[2.0]);
+            w.field(start, &[x, 0.0, 0.0]);
+            w.field(position, &[x, 0.0, 0.0]);
+            w.field(velocity, &[0.6, 0.0, 0.0]);
+            w.field(speed, &[0.6]);
+            w.field(depth, &[d]);
+        } else if live && phase < 1.0 {
+            w.record(record_kind::SET, stream, t, 0);
+            w.field(position, &[x, 0.0, 0.0]);
+            w.field(depth, &[d]);
+        } else if live {
+            live = false;
+            w.record(record_kind::END, stream, t, link_protocol::channel::end_reason::RELEASED);
+            w.field(part, &[0.3]);
+        }
+        if !w.is_empty() {
+            shared.channels.lock().unwrap().on_streams(0, feed, seq, &w.bytes()[HEADER_SIZE..], t);
+            seq = seq.wrapping_add(1);
+        }
+        tick += 1;
+    }
+    if live {
+        let t = shared.now();
+        w.begin_frame(feed, seq, t);
+        w.record(record_kind::END, stream, t, link_protocol::channel::end_reason::SOURCE_LOST);
+        shared.channels.lock().unwrap().on_streams(0, feed, seq, &w.bytes()[HEADER_SIZE..], t);
     }
 }
 
@@ -1201,6 +1403,8 @@ fn session(shared: Arc<Shared>, mut stream: TcpStream, address: SocketAddr) -> i
                 name: hello.name.clone(),
                 application: hello.application.clone(),
                 role: hello.role,
+                kind: hello.peer_kind.unwrap_or(peer_kind::OTHER),
+                about: Vec::new(),
                 address,
                 tx: tx.clone(),
                 dropped,
@@ -1217,6 +1421,8 @@ fn session(shared: Arc<Shared>, mut stream: TcpStream, address: SocketAddr) -> i
     let result = read_loop(&shared, &mut stream, &mut reader, peer_id, &tx);
     // The peer left.
     peer_left(&mut shared.reg.lock().unwrap(), peer_id);
+    let now = shared.now();
+    shared.channels.lock().unwrap().peer_left(peer_id, now);
     drop(tx);
     let _ = stream.shutdown(Shutdown::Both);
     let _ = writer.join();
@@ -1269,6 +1475,12 @@ fn read_loop(shared: &Arc<Shared>, stream: &mut TcpStream, reader: &mut ws::Mess
             on_peer_events(shared, peer_id, header.feed, bytes);
             continue;
         }
+        if header.kind == kind::STREAMS {
+            // Only the channels' lock: a route is never on a MIDI message's path (rule 6).
+            let now = shared.now();
+            shared.channels.lock().unwrap().on_streams(peer_id, header.feed, header.sequence, &bytes[HEADER_SIZE..], now);
+            continue;
+        }
         let frame = match Frame::decode(bytes) {
             Ok(f) => f,
             Err(e) => {
@@ -1277,6 +1489,17 @@ fn read_loop(shared: &Arc<Shared>, stream: &mut TcpStream, reader: &mut ws::Mess
                 return Ok(());
             }
         };
+        match frame.body {
+            Body::Declare(d) if d.kind == FeedKind::Channel as u8 => {
+                on_channel_declare(shared, peer_id, d);
+                continue;
+            }
+            Body::Withdraw => {
+                on_withdraw(shared, peer_id, frame.feed);
+                continue;
+            }
+            _ => {}
+        }
         let mut reg = shared.reg.lock().unwrap();
         if !on_frame(shared, &mut reg, peer_id, frame) {
             return Ok(());
@@ -1299,6 +1522,19 @@ fn on_frame(shared: &Shared, reg: &mut Registry, peer_id: u32, frame: Frame) -> 
             }
         }
         Body::Declare(d) => on_declare(reg, peer_id, d),
+        Body::Describe(pairs) => {
+            if let Some(p) = reg.peers.get_mut(&peer_id) {
+                p.about.clear();
+                for (k, v) in pairs.into_iter().take(64) {
+                    if k.is_empty() {
+                        continue;
+                    }
+                    // The last of two pairs of one key wins.
+                    p.about.retain(|(x, _)| *x != k);
+                    p.about.push((k, v));
+                }
+            }
+        }
         Body::Subscribe(s) => {
             if let Some(p) = reg.peers.get_mut(&peer_id) {
                 p.subscriptions.retain(|x| x.pattern != s.pattern);
@@ -1367,6 +1603,8 @@ pub(crate) fn add_local_peer(shared: &Shared, role: u8, name: &str, application:
             name: name.into(),
             application: application.into(),
             role,
+            kind: peer_kind::OTHER,
+            about: Vec::new(),
             address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
             tx,
             dropped: Arc::new(AtomicU64::new(0)),
@@ -1393,6 +1631,17 @@ pub(crate) fn local_frame(shared: &Shared, peer_id: u32, frame: Frame) {
 /// A local peer leaves: its feeds are removed and every peer is told.
 pub(crate) fn remove_local_peer(shared: &Shared, peer_id: u32) {
     peer_left(&mut shared.reg.lock().unwrap(), peer_id);
+    let now = shared.now();
+    shared.channels.lock().unwrap().peer_left(peer_id, now);
+}
+
+/// A local peer's kind and description (Protocol §6).
+pub(crate) fn describe_local_peer(shared: &Shared, peer_id: u32, kind: u8, about: Vec<(String, String)>) {
+    let mut reg = shared.reg.lock().unwrap();
+    if let Some(p) = reg.peers.get_mut(&peer_id) {
+        p.kind = kind;
+        p.about = about;
+    }
 }
 
 /// The id of the feed of this name, if the peer publishes it.
@@ -1475,7 +1724,9 @@ fn on_peer_events(shared: &Shared, peer_id: u32, feed_id: u16, bytes: &[u8]) {
 }
 
 fn on_declare(reg: &mut Registry, peer_id: u32, d: Declare) {
-    let Some(kind) = FeedKind::from_u8(d.kind) else { return };
+    let Some(kind) = FeedKind::from_u8(d.kind) else {
+        return refuse_declare(reg, peer_id, d.kind, &d.name);
+    };
     let valid = !d.name.is_empty() && !d.name.split('/').any(|s| s.is_empty() || s == "*" || s == "**");
     if let Some(existing) = reg.feeds.values().find(|f| f.name == d.name).map(|f| f.id) {
         // Taken, or declared again by its own publisher: either way the entry says whose it is.
@@ -1483,9 +1734,296 @@ fn on_declare(reg: &mut Registry, peer_id: u32, d: Declare) {
         return;
     }
     if !valid {
-        return;
+        return refuse_declare(reg, peer_id, d.kind, &d.name);
     }
     add_feed(reg, &d.name, kind, peer_id, false, kind == FeedKind::State && d.flags & feed_flags::TAKES_COMMANDS != 0);
+}
+
+/// Answers a declaration the hub refuses for a reason other than a name taken: an entry of
+/// that name with id 0 and the flag Removed (Protocol §8).
+fn refuse_declare(reg: &Registry, peer_id: u32, kind: u8, name: &str) {
+    if let Some(p) = reg.peers.get(&peer_id) {
+        let e = FeedEntry { id: 0, kind, flags: feed_flags::REMOVED, publisher: 0, name: name.into() };
+        send_out(&p.tx, &p.dropped, frame_out(&Frame::connection(Body::FeedList(FeedList { mode: 1, entries: vec![e] }))));
+    }
+}
+
+// ---------------------------------------------------------------------------- channels
+
+/// The name of the hub's own state feed (Protocol §16.6).
+pub const HUB_STATE: &str = "hub/state";
+
+/// The owner's segment of a channel feed's name: the peer's name, each `/` replaced by `-`.
+pub fn owner_segment(name: &str) -> String {
+    crate::hub_state::segment(name)
+}
+
+/// A peer declares a channel feed (Protocol §16): its name must be `channel/<its name>/<one
+/// segment>`, its description readable. Called without the registry's lock.
+fn on_channel_declare(shared: &Shared, peer_id: u32, d: Declare) {
+    let parts: Vec<&str> = d.name.split('/').collect();
+    let description = d.channel.clone().filter(|c| c.is_valid());
+    let (owner_name, tx) = {
+        let reg = shared.reg.lock().unwrap();
+        let Some(p) = reg.peers.get(&peer_id) else { return };
+        let owner = owner_segment(&p.name);
+        let valid = parts.len() == 3 && parts[0] == "channel" && parts[1] == owner && owner != "hub" && !parts[2].is_empty() && parts[2] != "*" && parts[2] != "**";
+        if !valid || description.is_none() {
+            return refuse_declare(&reg, peer_id, d.kind, &d.name);
+        }
+        if let Some(existing) = reg.feeds.values().find(|f| f.name == d.name).map(|f| f.id) {
+            // Taken by another peer of the same name, or declared again: the entry says whose.
+            return announce_to(&reg, existing, peer_id);
+        }
+        (owner, (p.tx.clone(), p.dropped.clone()))
+    };
+    let channel = parts[2].to_string();
+    let (on, rate) = shared.channels.lock().unwrap().setting(&owner_name, &channel);
+    let id = {
+        let mut reg = shared.reg.lock().unwrap();
+        if reg.feeds.values().any(|f| f.name == d.name) {
+            return;
+        }
+        add_feed_with(&mut reg, &d.name, FeedKind::Channel, peer_id, false, false, on)
+    };
+    let now = shared.now();
+    shared.channels.lock().unwrap().add(id, peer_id, &owner_name, &channel, description.unwrap(), Some(tx), on, rate, now);
+}
+
+/// A peer withdraws a feed it publishes (Protocol §8).
+fn on_withdraw(shared: &Shared, peer_id: u32, id: u16) {
+    {
+        let mut reg = shared.reg.lock().unwrap();
+        if reg.feeds.get(&id).map(|f| f.publisher != peer_id || peer_id == 0).unwrap_or(true) {
+            return;
+        }
+        remove_feed(&mut reg, id);
+    }
+    let now = shared.now();
+    shared.channels.lock().unwrap().remove(id, now);
+}
+
+/// Adds a channel feed of the hub's own (owner 0, readable).
+fn add_hub_channel(shared: &Shared, channel: &str, schema: &link_channels::Schema, access: u8) -> u16 {
+    let name = format!("channel/hub/{channel}");
+    let (on, rate) = shared.channels.lock().unwrap().setting("hub", channel);
+    let id = {
+        let mut reg = shared.reg.lock().unwrap();
+        add_feed_with(&mut reg, &name, FeedKind::Channel, 0, false, false, on)
+    };
+    let now = shared.now();
+    shared.channels.lock().unwrap().add(id, 0, "hub", channel, schema.to_description(access, 0), None, on, rate, now);
+    id
+}
+
+fn remove_hub_channel(shared: &Shared, id: u16) {
+    remove_feed(&mut shared.reg.lock().unwrap(), id);
+    let now = shared.now();
+    shared.channels.lock().unwrap().remove(id, now);
+}
+
+/// Replaces the hub session; the registry's switches follow the session's.
+fn load_session(shared: &Shared, s: link_channels::SessionJson, file: Option<PathBuf>) {
+    let now = shared.now();
+    let switches = {
+        let mut ch = shared.channels.lock().unwrap();
+        ch.load(s, file, now);
+        ch.switches()
+    };
+    for (id, on) in switches {
+        let differs = shared.reg.lock().unwrap().feeds.get(&id).map(|f| f.on != on).unwrap_or(false);
+        if differs {
+            switch_feed_flags(shared, id, Some(on), None);
+        }
+    }
+}
+
+const PRESENT_SESSION: &str = "hub-session.json";
+
+/// At start: the session file given, or the present session of the settings folder.
+fn load_first_session(shared: &Shared, config: &HubConfig) {
+    let (path, file) = match (&config.hub_session, &config.session_dir) {
+        (Some(p), _) => (Some(p.clone()), Some(p.clone())),
+        (None, Some(dir)) => (Some(dir.join(PRESENT_SESSION)), None),
+        _ => (None, None),
+    };
+    let Some(path) = path else { return };
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    match link_channels::SessionJson::parse(&text) {
+        Ok(mut s) => {
+            // `file` is the hub's own note in its present session, not a member of the
+            // format: taken out, so that a session saved later does not carry it.
+            let noted = s.extra.remove("file").and_then(|f| f.as_str().map(PathBuf::from));
+            let file = file.or(noted);
+            load_session(shared, s, file)
+        }
+        Err(e) => eprintln!("link-hub: the hub session {} could not be read: {e}", path.display()),
+    }
+}
+
+/// Sends what routes held back for their rate when its interval has passed.
+fn routes_loop(shared: Arc<Shared>) {
+    while shared.running.load(Ordering::SeqCst) {
+        let now = shared.now();
+        let waiting = shared.channels.lock().unwrap().flush_due(now);
+        thread::sleep(Duration::from_millis(if waiting { 1 } else { 4 }));
+    }
+}
+
+/// Writes `hub/state` ten times a second, its counts four times a second at most, and keeps
+/// the present hub session in its file when it changed.
+fn hub_state_loop(shared: Arc<Shared>) {
+    let mut writer = crate::hub_state::TreeWriter::new();
+    let mut tick: u64 = 0;
+    let mut counts: BTreeMap<String, Value> = BTreeMap::new();
+    let mut revision: u64 = 0;
+    while shared.running.load(Ordering::SeqCst) {
+        let with_counts = tick % 3 == 0;
+        let mut leaves = hub_state_leaves(&shared);
+        // Counts: the last told, until it is time to tell them again.
+        let fresh: Vec<String> = leaves.keys().filter(|k| k.ends_with("/streams")).cloned().collect();
+        for k in fresh {
+            if with_counts {
+                counts.insert(k.clone(), leaves[&k].clone());
+            } else if let Some(v) = counts.get(&k) {
+                leaves.insert(k, v.clone());
+            }
+        }
+        counts.retain(|k, _| leaves.contains_key(k));
+        let records = writer.diff(&leaves);
+        if !records.is_empty() {
+            revision += 1;
+            let mut reg = shared.reg.lock().unwrap();
+            let id = reg.hub_state;
+            publish_state(&mut reg, id, revision, records, revision == 1);
+        }
+        keep_present_session(&shared);
+        tick += 1;
+        thread::sleep(Duration::from_millis(100));
+    }
+    keep_present_session(&shared);
+}
+
+fn keep_present_session(shared: &Shared) {
+    let Some(dir) = shared.config.lock().unwrap().session_dir.clone() else { return };
+    let text = {
+        let mut ch = shared.channels.lock().unwrap();
+        if !ch.dirty {
+            return;
+        }
+        ch.dirty = false;
+        let mut s = ch.session();
+        if let Some(f) = &ch.session_file {
+            s.extra.insert("file".into(), serde_json::Value::String(f.display().to_string()));
+        }
+        s.to_text()
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(dir.join(PRESENT_SESSION), text);
+}
+
+fn kind_text(k: u8) -> &'static str {
+    match k {
+        peer_kind::ENGINE => "engine",
+        peer_kind::WORKSTATION => "workstation",
+        peer_kind::TOOL => "tool",
+        _ => "other",
+    }
+}
+
+/// The tree of `hub/state` now (Channels.md §4), as paths and values. Takes each lock in turn,
+/// never both.
+fn hub_state_leaves(shared: &Shared) -> BTreeMap<String, Value> {
+    use crate::hub_state::segment;
+    let mut l = BTreeMap::new();
+    let text = |s: &str| Value::Text(s.to_string());
+    l.insert("hub/name".into(), text(&shared.name));
+    l.insert("hub/id".into(), Value::Text(format!("{:016x}", shared.hub_id)));
+    l.insert("hub/version".into(), Value::Text(format!("{MAJOR}.{MINOR}")));
+    l.insert("hub/address".into(), Value::Text(shared.address.to_string()));
+    {
+        let reg = shared.reg.lock().unwrap();
+        for p in &reg.known_inputs {
+            l.insert(format!("ports/in/{}/open", segment(p)), Value::Bool(reg.inputs.contains_key(p)));
+        }
+        for p in &reg.known_outputs {
+            l.insert(format!("ports/out/{}/open", segment(p)), Value::Bool(reg.outputs.contains_key(p)));
+        }
+        for p in reg.peers.values() {
+            let base = format!("peers/{}", p.id);
+            l.insert(format!("{base}/name"), text(&p.name));
+            l.insert(format!("{base}/application"), text(&p.application));
+            l.insert(format!("{base}/kind"), text(kind_text(p.kind)));
+            let address = if p.stream.is_none() && p.address.port() == 0 { "inside the hub".to_string() } else { p.address.to_string() };
+            l.insert(format!("{base}/address"), Value::Text(address));
+            l.insert(format!("{base}/since"), Value::Int(p.connected_at));
+            for (k, v) in &p.about {
+                l.insert(format!("{base}/about/{}", segment(k)), text(v));
+            }
+        }
+    }
+    let ch = shared.channels.lock().unwrap();
+    let summary = ch.summary(shared.now());
+    drop(ch);
+    for c in &summary.channels {
+        let base = if c.owner == 0 { format!("channels/{}", segment(&c.channel)) } else { format!("peers/{}/channels/{}", c.owner, segment(&c.channel)) };
+        l.insert(format!("{base}/access"), text(&c.access));
+        l.insert(format!("{base}/schema"), text(&c.schema));
+        if c.owner != 0 {
+            l.insert(format!("{base}/on"), Value::Bool(c.on));
+            l.insert(format!("{base}/wanted"), Value::Bool(c.wanted));
+            l.insert(format!("{base}/rate"), Value::Int(c.rate as i64));
+        }
+        l.insert(format!("{base}/streams"), Value::Int(c.streams as i64));
+    }
+    for r in &summary.routes {
+        let base = format!("routes/{}", segment(&r.route.name));
+        l.insert(format!("{base}/on"), Value::Bool(r.route.on));
+        l.insert(format!("{base}/bound"), Value::Bool(r.bound));
+        l.insert(format!("{base}/from"), Value::Text(format!("{}/{}", r.route.from.owner, r.route.from.channel)));
+        l.insert(format!("{base}/to"), Value::Text(format!("{}/{}", r.route.to.owner, r.route.to.channel)));
+        l.insert(format!("{base}/errors"), Value::Text(r.errors.iter().map(|e| format!("{}: {}", e.code, e.text)).collect::<Vec<_>>().join("\n")));
+        l.insert(format!("{base}/streams"), Value::Int(r.streams as i64));
+    }
+    if let Some(s) = &summary.session {
+        l.insert("hub/session".into(), text(&s.name));
+    }
+    l
+}
+
+/// Publishes records of a state feed of the hub's own to its subscribers.
+fn publish_state(reg: &mut Registry, feed_id: u16, revision: u64, records: Vec<Record>, snapshot: bool) {
+    let Some(feed) = reg.feeds.get_mut(&feed_id) else { return };
+    let publisher = feed.publisher;
+    let _ = publisher;
+    let store = feed.state.as_mut().unwrap();
+    if snapshot {
+        store.apply_snapshot(revision, &records);
+    } else {
+        store.apply_changes(revision, &records);
+    }
+    feed.messages += records.len() as u64;
+    if !feed.on {
+        return;
+    }
+    for i in 0..feed.subs.len() {
+        if snapshot {
+            send_snapshot(feed, i);
+            continue;
+        }
+        let store = feed.state.as_ref().unwrap();
+        let sub = &mut feed.subs[i];
+        let part_records = store.changes_for(&records, &mut sub.part);
+        if part_records.is_empty() {
+            continue;
+        }
+        let frame = Frame::on_feed(feed_id, sub.seq, Body::Changes { revision, records: part_records });
+        sub.seq = sub.seq.wrapping_add(1);
+        if !send_out(&sub.tx, &sub.dropped, frame_out(&frame)) {
+            feed.dropped += 1;
+        }
+        feed.frames += 1;
+    }
 }
 
 fn on_source_state(reg: &mut Registry, peer_id: u32, feed_id: u16, revision: u64, records: Vec<Record>, snapshot: bool) {
@@ -1563,7 +2101,9 @@ fn on_command(reg: &mut Registry, client: u32, feed_id: u16, c: Command, now: i6
     let node_path = feed.state.as_ref().and_then(|s| s.path(c.node)).unwrap_or_else(|| format!("#{}", c.node));
     let publisher = feed.publisher;
     let refuse = |reason: u8, text: &str| (reason, text.to_string());
-    let refusal = if feed.kind != FeedKind::State || !feed.takes_commands {
+    let refusal = if feed.publisher == 0 && feed.name == HUB_STATE {
+        Some(refuse(command_reason::OTHER, "hub/state is read-only"))
+    } else if feed.kind != FeedKind::State || !feed.takes_commands {
         Some(refuse(command_reason::OTHER, "the feed takes no commands"))
     } else if !feed.on || !feed.commands_on {
         Some(refuse(command_reason::COMMANDS_OFF, "commands are off"))
@@ -1676,6 +2216,10 @@ pub struct PeerSummary {
     pub application: String,
     pub role: u8,
     pub address: String,
+    /// Its kind: other, engine, workstation, tool.
+    pub kind: String,
+    /// Its description, in the order it gave.
+    pub about: Vec<(String, String)>,
     pub connected_for: f64,
     pub frames_in: u64,
     pub frames_out: u64,
@@ -1718,6 +2262,8 @@ pub struct HubSummary {
     pub commands: Vec<CommandLine>,
     /// The Live bridge, when it runs.
     pub live: Option<crate::live::LiveSummary>,
+    /// Channel feeds, routes, the watched channel and the hub session.
+    pub channels: ChannelsSummary,
 }
 
 /// A message as text for the monitor.
@@ -1747,6 +2293,7 @@ pub fn describe(words: [u32; 2]) -> String {
 
 fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary {
     let config = shared.config.lock().unwrap().clone();
+    let channels = shared.channels.lock().unwrap().summary(shared.now());
     let reg = shared.reg.lock().unwrap();
     let now = shared.now();
     let mut ports = Vec::new();
@@ -1799,6 +2346,8 @@ fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary 
                 application: p.application.clone(),
                 role: p.role,
                 address: p.address.to_string(),
+                kind: kind_text(p.kind).into(),
+                about: p.about.clone(),
                 connected_for: (now - p.connected_at) as f64 / 1e6,
                 frames_in: p.frames_in,
                 frames_out: p.sent.load(Ordering::Relaxed),
@@ -1832,5 +2381,6 @@ fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary 
         monitor,
         commands: reg.command_log.iter().rev().cloned().collect(),
         live: shared.live.lock().unwrap().clone(),
+        channels,
     }
 }

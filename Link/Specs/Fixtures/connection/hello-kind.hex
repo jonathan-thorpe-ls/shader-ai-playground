@@ -1,0 +1,9 @@
+# header: kind 0x01 hello, flags 0, feed 0, sequence 0
+01 00 0000 00000000
+53 4E 4C 4B            # "SNLK"
+00 00                  # major 0
+02 00                  # minor 2
+03                     # role: client and source
+04 4C 65 66 74         # name "Left"
+05 55 6E 69 74 79      # application "Unity"
+01                     # kind: game engine (since 0.2)

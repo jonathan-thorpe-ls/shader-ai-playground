@@ -1,0 +1,160 @@
+//! The hub sessions written beside the Unity scenes of Phase 3 (plan M9), read as the hub reads
+//! them: every route of each binds with no error when its clients share what it names, and its
+//! mapping has no error; with one client of `4 Two Clients` gone, its routes say which; and the
+//! mapping of `3 Loopback Mapping` gives what its scene shows, worked out by hand.
+//!
+//! The files are written by `LinkPhase3Builder` in the Unity project; build them again there
+//! after changing the builder.
+
+use link_channels::*;
+use link_protocol::channel::{record_kind, StreamsReader};
+use link_protocol::HEADER_SIZE;
+use std::path::{Path, PathBuf};
+
+fn scenes() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Unity/Assets/Scenes/Link/Phase3")
+}
+
+fn session(name: &str) -> SessionJson {
+    let path = scenes().join(format!("{name}.hubsession.json"));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}: build it with Sonosthesia/Link/Phase 3/Create All", path.display()));
+    SessionJson::parse(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// The channels the clients of a session share when every one of them is there: each route's
+/// source readable and destination writable, with the schemas the session saved.
+fn shared(s: &SessionJson, without: Option<&str>) -> Vec<SharedChannel> {
+    let mut v: Vec<SharedChannel> = Vec::new();
+    let mut feed = 1u16;
+    for r in &s.routes {
+        for (end, readable) in [(&r.from, true), (&r.to, false)] {
+            if Some(end.owner.as_str()) == without {
+                continue;
+            }
+            if let Some(c) = v.iter_mut().find(|c| c.owner == end.owner && c.channel == end.channel) {
+                c.readable |= readable;
+                c.writable |= !readable;
+                continue;
+            }
+            v.push(SharedChannel {
+                owner: end.owner.clone(),
+                channel: end.channel.clone(),
+                readable,
+                writable: !readable,
+                schema: Schema::from_json(&end.schema).unwrap_or_else(|| panic!("{}: the schema of {}/{}", r.name, end.owner, end.channel)),
+                feed,
+            });
+            feed += 1;
+        }
+    }
+    v
+}
+
+const SESSIONS: [&str; 3] = ["2 Shared Channels", "3 Loopback Mapping", "4 Two Clients"];
+
+#[test]
+fn every_scene_session_binds_with_its_clients_there() {
+    for name in SESSIONS {
+        let s = session(name);
+        assert!(!s.routes.is_empty(), "{name}: no route");
+        let channels = shared(&s, None);
+        for r in &s.routes {
+            let b = bind(r, &channels);
+            assert!(b.bound() && b.errors.is_empty(), "{name} / {}: {:?}", r.name, b.errors);
+            let run = RouteRun::new(r, Schema::from_json(&r.from.schema).unwrap(), Schema::from_json(&r.to.schema).unwrap());
+            assert!(run.mapping.errors.is_empty(), "{name} / {}: {:?}", r.name, run.mapping.errors);
+        }
+        let again = SessionJson::parse(&s.to_text()).unwrap();
+        assert_eq!(again, s, "{name}: written back as read");
+    }
+}
+
+#[test]
+fn two_clients_with_one_gone_shows_the_other_missing() {
+    let s = session("4 Two Clients");
+    let channels = shared(&s, Some("Right"));
+    assert_eq!(s.routes.len(), 2);
+    for r in &s.routes {
+        let b = bind(r, &channels);
+        assert!(!b.bound(), "{}", r.name);
+        assert_eq!(b.codes(), vec!["missing-client"], "{}: {:?}", r.name, b.errors);
+    }
+}
+
+fn decode(frame: &[u8], to: &Schema) -> Vec<(u8, Vec<(String, Vec<f32>)>)> {
+    let (_, reader) = StreamsReader::new(&frame[HEADER_SIZE..]).unwrap();
+    reader.map(|r| (r.kind, r.fields().map(|f| (to.fields[f.index as usize].name.clone(), (0..f.len()).map(|i| f.get(i)).collect())).collect())).collect()
+}
+
+fn value<'a>(fields: &'a [(String, Vec<f32>)], name: &str) -> Option<&'a [f32]> {
+    fields.iter().find(|f| f.0 == name).map(|f| f.1.as_slice())
+}
+
+fn near(a: &[f32], b: &[f32]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-4)
+}
+
+/// A strike at 3 m/s with an impulse of 0.5, then two sets as the ball rests: at its begin, where
+/// is its point, size = 0.08 + 3/6 × 0.72 = 0.44, level = 0.15 + √0.25 × 0.85 = 0.575, tint =
+/// (0.625, 0.55, 0.625, 1); 0.75 s on, the age gives m = 1 − 0.5 × 0.75 = 0.625 and size 0.275;
+/// 3 s on, m = 0.25 and size 0.11. Nothing else is sent at a set: the rest read fixed fields.
+#[test]
+fn the_loopback_mapping_gives_what_its_scene_shows() {
+    let s = session("3 Loopback Mapping");
+    let r = s.route("strike to glow").expect("the route");
+    let from = Schema::from_json(&r.from.schema).unwrap();
+    let to = Schema::from_json(&r.to.schema).unwrap();
+    assert_eq!((from.name.as_str(), to.name.as_str()), ("collision", "glow"));
+    let mut run = RouteRun::new(r, from.clone(), to.clone());
+    let mut defaults = vec![0.0; from.width];
+    from.write_defaults(&mut defaults);
+    let mut table = StreamTable::new(defaults, 4);
+    let mut next = 1u32;
+    let mut out = OutFrame::new();
+    let put = |table: &mut StreamTable, slot: usize, name: &str, v: &[f32]| {
+        let f = from.field(name).unwrap();
+        table.slot_mut(slot).values[f.offset..f.offset + v.len()].copy_from_slice(v);
+    };
+
+    let slot = table.begin(7, 0);
+    put(&mut table, slot, "point", &[0.5, 0.0, -0.25]);
+    put(&mut table, slot, "approachSpeed", &[3.0]);
+    put(&mut table, slot, "impulse", &[0.5]);
+    put(&mut table, slot, "contacts", &[1.0]);
+    let row = table.slot(slot).values.clone();
+    run.on_begin(7, 0, &row, &mut next, &mut out);
+    let begin = decode(out.bytes().expect("a begin"), &to);
+    assert_eq!(begin.len(), 1);
+    assert_eq!(begin[0].0, record_kind::BEGIN);
+    let f = &begin[0].1;
+    assert!(near(value(f, "where").unwrap(), &[0.5, 0.0, -0.25]), "{f:?}");
+    assert!(near(value(f, "size").unwrap(), &[0.44]), "{f:?}");
+    assert!(near(value(f, "level").unwrap(), &[0.575]), "{f:?}");
+    assert!(near(value(f, "tint").unwrap(), &[0.625, 0.55, 0.625, 1.0]), "{f:?}");
+
+    let mut contacts = FieldSet::default();
+    contacts.insert(from.index("contacts").unwrap());
+    for (time, size) in [(750_000i64, 0.275f32), (3_000_000, 0.11)] {
+        put(&mut table, slot, "contacts", &[2.0]);
+        let row = table.slot(slot).values.clone();
+        out.clear();
+        run.on_set(7, time, &row, &contacts, &mut out);
+        let set = decode(out.bytes().expect("a set"), &to);
+        assert_eq!(set.len(), 1);
+        assert_eq!(set[0].1.len(), 1, "only the size: {:?}", set[0].1);
+        assert!(near(value(&set[0].1, "size").unwrap(), &[size]), "at {time}: {:?}", set[0].1);
+    }
+}
+
+/// Scene 3 with a client that shares its strikes and not its glows (link-probe in its place):
+/// the route says which channel is missing, and whose.
+#[test]
+fn the_loopback_without_its_glows_names_the_missing_channel() {
+    let s = session("3 Loopback Mapping");
+    let r = s.route("strike to glow").unwrap();
+    let channels: Vec<SharedChannel> = shared(&s, None).into_iter().filter(|c| c.channel == "strike").collect();
+    let b = bind(r, &channels);
+    assert!(!b.bound());
+    assert_eq!(b.codes(), vec!["missing-channel"]);
+    assert_eq!(b.errors[0].text, "'Loopback Mapping' shares no channel 'glow'");
+}

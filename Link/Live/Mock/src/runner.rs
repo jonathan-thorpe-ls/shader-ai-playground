@@ -51,7 +51,7 @@ pub fn run(mock: &mut Mock, options: &RunOptions, stop: &AtomicBool) {
 }
 
 fn declare(peer: &Peer, kind: FeedKind, flags: u8, name: &str) -> io::Result<u16> {
-    peer.send_connection(Body::Declare(Declare { kind: kind as u8, flags, name: name.into() }))?;
+    peer.send_connection(Body::Declare(Declare::feed(kind as u8, flags, name)))?;
     peer.wait_for(Duration::from_secs(2), |f| match &f.body {
         Body::FeedList(l) => l.entries.iter().find(|e| e.name == name && e.flags & feed_flags::YOURS != 0).map(|e| e.id),
         _ => None,
@@ -82,6 +82,12 @@ fn publish(peer: &Peer, state: u16, time: u16, outputs: Vec<Output>, verbose: bo
 
 fn session(mock: &mut Mock, options: &RunOptions, stop: &AtomicBool, started: &mut bool) -> io::Result<()> {
     let peer = Peer::connect(&options.address, hello(role::SOURCE, &options.name, "link-mock"), Duration::from_secs(2))?;
+    // A tool that stands in for Live, and says so (Protocol §6, Channels.md §3).
+    peer.send_connection(Body::Describe(vec![
+        ("product".into(), "link-mock".into()),
+        ("product.version".into(), env!("CARGO_PKG_VERSION").into()),
+        ("os".into(), std::env::consts::OS.into()),
+    ]))?;
     peer.synchronise(8);
     let state = declare(&peer, FeedKind::State, feed_flags::TAKES_COMMANDS, STATE_FEED)?;
     let time = declare(&peer, FeedKind::Time, 0, TIME_FEED)?;

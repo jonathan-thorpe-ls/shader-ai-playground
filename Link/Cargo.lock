@@ -1825,6 +1825,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "link-channels"
+version = "0.1.0"
+dependencies = [
+ "link-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "link-hub"
 version = "0.1.0"
 dependencies = [
@@ -1853,6 +1862,7 @@ dependencies = [
  "crossbeam-channel",
  "dirs",
  "getrandom 0.4.4",
+ "link-channels",
  "link-protocol",
  "mdns-sd",
  "midir",
@@ -1871,6 +1881,16 @@ dependencies = [
  "link-protocol",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "link-probe"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "link-channels",
+ "link-hub-core",
+ "link-protocol",
 ]
 
 [[package]]

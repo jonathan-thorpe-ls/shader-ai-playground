@@ -253,11 +253,23 @@ then, are now 4 to 6, with no plan, and the documents in
 `Docs/Link/Done` keep the earlier numbers. The owner answered its
 questions the same day (its §2.1), accepting among its defaults a
 bridge package of Link's, `com.sonosthesia.link.channels`, that
-depends on the Link client and on the channels core. **Nothing of it
-is built**: it waits for the owner to say that it may start, and to
-decide who writes the pitch of the pitched contact schemas it asks
-for, the sources of Control Channels in a phase of that section or an
-operation in Link's bridge (its §2.4). Rust is built
+depends on the Link client and on the channels core. The owner asked
+for it to be implemented on 2026-12-19: **it is in progress**, M0 to
+M9 built (protocol 0.2, channel feeds and routes in the hub,
+`link-channels` and `link-probe` in `Link/Hub`, the client's channel
+feeds and the bridge package, the hub and its peers shown in a scene
+by the assembly `Sonosthesia.Link.UI`, the hub's window in tabs on
+Preact, tested with `npm test` and seen through `npm run capture` in
+`Link/Hub/app`, and the scenes `Unity/Assets/Scenes/Link/Phase3/1 Hub
+Directory`, `2 Shared Channels`, `3 Loopback Mapping` and `4 Two
+Clients`, each with its hub session beside it;
+`Docs/Link/Design.md` §24, the log in the plan's §9). **It is stopped
+at its checkpoint 1** for the owner to try routes and mappings in the
+window (the hand-over in the plan's §9.9); do not go on to M10 until
+the owner has answered. Its M10 also waits for the owner to decide who writes the
+pitch of the pitched contact schemas it asks for, the sources of
+Control Channels in a phase of that section or an operation in Link's
+bridge (its §2.4). Rust is built
 with `cargo` from `Link/`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
 `~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development

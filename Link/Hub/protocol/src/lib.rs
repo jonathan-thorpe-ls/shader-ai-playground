@@ -1,9 +1,10 @@
-//! The Link protocol, as `Link/Specs/Protocol.md` specifies it (version 0.1).
+//! The Link protocol, as `Link/Specs/Protocol.md` specifies it (version 0.2).
 //!
 //! This crate encodes and decodes frames and does nothing else: no input, no output, no
 //! thread. The hub and the mock share it, and its tests read the fixtures of
 //! `Link/Specs/Fixtures`.
 
+pub mod channel;
 pub mod frame;
 pub mod pattern;
 pub mod time;
@@ -15,7 +16,7 @@ pub use frame::*;
 /// The protocol's major version (Protocol §5).
 pub const MAJOR: u16 = 0;
 /// The protocol's minor version (Protocol §5).
-pub const MINOR: u16 = 1;
+pub const MINOR: u16 = 2;
 /// The protocol's name at the head of hello (Protocol §6).
 pub const MAGIC: [u8; 4] = *b"SNLK";
 /// The WebSocket request path (Protocol §2).

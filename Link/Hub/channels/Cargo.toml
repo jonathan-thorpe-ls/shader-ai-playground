@@ -1,0 +1,12 @@
+[package]
+name = "link-channels"
+description = "The hub's engine of control channels (Link/Specs/Channels.md): schemas, the streams in flight of a feed, mappings, routes and hub sessions. No input or output, so it is tested on the fixtures alone."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+link-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -208,5 +208,5 @@ fn next_mask(state: &mut u32) -> [u8; 4] {
 
 /// A hello for a peer of this crate.
 pub fn hello(role: u8, name: &str, application: &str) -> Hello {
-    Hello { major: MAJOR, minor: MINOR, role, name: name.into(), application: application.into() }
+    Hello { major: MAJOR, minor: MINOR, role, name: name.into(), application: application.into(), peer_kind: Some(peer_kind::TOOL) }
 }

@@ -44,11 +44,29 @@ namespace Sonosthesia.Link.Demos
             if (text != null) text.text = caption;
         }
 
+        private float _aspect;
+
         private void Update()
         {
+            if (text != null) Follow();
             if (text == null || Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + interval;
             Refresh();
+        }
+
+        /// <summary>
+        /// Keeps the text at the camera's top left whatever the view's shape: the builder places
+        /// it for 16:9, and a Game view of another shape cut its left.
+        /// </summary>
+        private void Follow()
+        {
+            Transform t = text.transform;
+            Camera camera = t.parent != null ? t.parent.GetComponent<Camera>() : null;
+            if (camera == null || Mathf.Approximately(camera.aspect, _aspect)) return;
+            _aspect = camera.aspect;
+            float distance = t.localPosition.z;
+            float halfHeight = distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            t.localPosition = new Vector3(-halfHeight * _aspect * 0.96f, halfHeight * 0.95f, distance);
         }
 
         /// <summary>Writes the text now (tests call it).</summary>

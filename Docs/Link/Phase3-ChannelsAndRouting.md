@@ -6,11 +6,10 @@ them from one client to another, the hub turning touches, collisions
 and pointers into MIDI and MPE notes on a port of its machine, and a
 scene that shows the hub and everything connected to it.
 
-**Status: written on 2026-12-19, not started.** Documents only, at the
-owner's request. The owner answered its questions the same day
-(§2.1); the plan below is written with those answers. It waits for the
-owner to say that it may start, and for one decision that the answers
-opened (§2.4).
+**Status: in progress since 2026-12-19, stopped at checkpoint 1.** The
+owner asked for it to be implemented the same day (O1). M0 to M9 are
+built; the work waits at checkpoint 1 for the owner (§7, the hand-over
+in §9.9). O2 is still open; M10 needs it. The log is §9.
 
 **The number.** The plan was first written as Phase 6. The owner
 numbered it 3. Sound analysis, a session in space and wider protocols,
@@ -900,4 +899,514 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 
 ## 9. Implementation log
 
-Nothing yet: the phase has not started.
+### 9.1 M0: the baseline (2026-12-19)
+
+- **O1** answered: the owner asked for the plan to be implemented.
+  **O2** is open; nothing before M10 needs it. **O3**: D32 to D38 are
+  taken as written.
+- **Baseline**, before any change, on the Mac, with the Editor open
+  (shared, rule 14): `cargo test --workspace` 83 passed and 1 ignored
+  (`s4_summaries`); on the first run
+  `time_pairs_become_segments_on_the_hub_clock` (`live_bridge.rs`)
+  failed with 2 late pairs while the workspace was still compiling,
+  and passed on the rerun: a timing flake of Phase 2, not of this
+  phase. The window's Vitest 10 passed. Unity, through the running
+  Editor: `Sonosthesia.Link.Tests.EditMode` 93 passed,
+  `Sonosthesia.Link.SceneTests` 24 passed. The delays of Design §7.1
+  were not measured again here: M13 measures them with and without
+  routes on the same build.
+- **The spikes are moved to where their code exists** (plan corrected,
+  §8): S1 is answered by reading the public interface of the channels
+  core and checked by the bridge's tests at M4; S2 is measured on the
+  bridge at M4; S3 on the hub's routes at M7; S4 at M10, where note
+  outputs need it; S5 at M5; S6 at M6. Writing spike code that the
+  milestones would write again cost more than it bought.
+- **Order of the Rust work**: the pure engine of §5.4 (`link-channels`:
+  schemas, the stream table, mappings, routes, session binding) was
+  written with M3 rather than at M7, so that the hub core is built once
+  around it. M7 still integrates and measures routes.
+
+### 9.2 M2: the specification (2026-12-19)
+
+- `Link/Specs/Protocol.md` is at **0.2**: hello's kind, describe
+  (`0x05`), withdraw (`0x25`, **added**: a scene that stops sharing a
+  channel needs to take its feed away, and 0.1 had no frame for it),
+  the channel feed (kind 4) with its description in declare, demand
+  (`0x71`) and streams (`0x70`), in a new chapter §16 (chapters 1 to 15
+  keep their numbers, which code cites). A declaration refused for a
+  reason other than a taken name is answered with an entry of id 0 and
+  the flag Removed.
+- **Changed from the draft of §5.2**: each field of a streams record
+  carries the number of its floats after its index (one byte), so a
+  record is read and skipped without the schema (Protocol §15 point 7
+  keeps the question). A demand's sequence number is 0 and not
+  counted, as feed switched.
+- `Link/Specs/Channels.md`: the schemas that travel, the keys of a
+  description, the tree of `hub/state`, mappings, routes, hub sessions
+  and their errors (one code added: `invalid`, an assignment that
+  cannot be read). The note output and the pitched schemas (§8 there)
+  are written at M10.
+- Fixtures written by hand: `hello-kind`, `describe`,
+  `declare-channel`, `feed-list-channel`, `withdraw`, `demand` and
+  four `streams-*` (32 frames in all, 0.1's unchanged); three mapping
+  fixtures and one hub session fixture.
+- **A reader of 0.1** given a feed list with a channel feed: the Rust
+  reader takes kind 4 as a number it does not match; the C# client of
+  0.1 keeps the entry and binds no sink to it, since a sink binds a
+  feed of its own kind only. Checked by test at M3 and M4.
+
+### 9.3 M3: the protocol and the hub (2026-12-19)
+
+- `link-protocol` reads and writes the 32 fixtures; streams records
+  have a reader and a writer that work in place (`StreamsReader`,
+  `StreamsWriter`).
+- `link-channels` (`Link/Hub/channels`) passes its fixtures: the three
+  mappings, the partial session, curves, and a rate that holds sets
+  and always gives the last value (4 tests).
+- The hub (`link-hub-core`, new modules `channels.rs` and
+  `hub_state.rs`): a peer's kind and description; channel feeds
+  declared, refused, withdrawn; demand; streams in; routes, their
+  binding and errors, admission, limits, rates; loss ending streams;
+  hub sessions kept, saved, loaded; `hub/state`; the summary; the
+  test pattern's touch channel. Design §24 says how, and why channels
+  have a lock of their own. `tests/channels.rs`, 10 tests, with two
+  Rust peers. Routes and sessions are there for M7, which tests and
+  measures them further.
+- **Two tests of Phase 1 changed**, as the hub now publishes
+  `hub/state` from its start: `a_peer_declares_an_events_feed...`
+  ignores it when it counts the feeds, and
+  `the_test_pattern_sends_clock...` waits for its two feeds in either
+  order (it relied on its subscriptions arriving after the pattern
+  started).
+- `link-hub` takes `--hub-session <file>` and `--no-session`; the
+  window's Rust side has the commands of channels, routes and
+  sessions (its pages come at M6 and M8).
+- `link-probe` (`Link/Hub/probe`). A loop from its `touch` channel
+  back to its own `lights` channel through a session given to the
+  headless hub worked first time.
+- The mock and the Live bridge describe themselves (M14 asked for it;
+  it was a few lines here).
+- `cargo test --workspace`: 100 passed and 1 ignored. In one full run
+  `virtual_ports` failed (the virtual output outlived the hub by 2 s),
+  and passed twice alone: CoreMIDI's timing under load, as its own
+  comment says.
+- Not done here and left to its milestone: `hub/state`'s `notes/`
+  (M10), the window's pages (M6, M8).
+
+### 9.4 M4: the Unity client and the bridge (2026-12-19)
+
+- **The client** (`com.sonosthesia.link`, still on the MIDI core
+  alone): the frames of 0.2 (`LinkChannelFrames.cs`; hello's kind,
+  describe, withdraw, demand, streams), read and written on the 32
+  fixtures both ways; `LinkChannelFeed` (Design §24.5);
+  `LinkClient.ShareChannel` and `SetDescription`; the channels declared
+  again after each welcome; a gap, a switch off or a lost connection
+  ending what the hub wrote. `ScriptedHub` takes channel feeds,
+  descriptions and withdrawals, sends demands and streams, refuses as
+  the hub does, tells a channel's owner when it is switched, and has
+  routes as functions (`AddRoute`). `LinkConnection` describes the
+  scene (D34) and gained `ClientName` and `LocalClock` for tests and
+  the scenes of M9. 9 new tests (`LinkChannelTests`), allocation
+  included.
+- **A name changed**: the stream record's kinds are `LinkStreamKind`,
+  as `LinkRecordKind` was taken by the state feed's records.
+- **The bridge**, `com.sonosthesia.link.channels` (assembly
+  `Sonosthesia.Link.Channels`, listed in the manifest's testables):
+  `LinkChannelShares` and `LinkChannelShare`, as plan §5.3 says.
+  `Sonosthesia.Link.Channels.Tests.EditMode`, 20 tests: the
+  description, out with times and fields, nothing before a demand and
+  the streams in flight when it comes, only the demanded fields, the
+  rate at 60, 90 and 144 steps a second with the last value arriving,
+  the held value sent before an end, in with fields and ends, a gap
+  and a loss, refusals, both ways with no echo, problems, disabling,
+  reconnecting, allocation, and the dependencies of rule 3. The
+  allocation test sends through a tap transport (`TapTransport.cs` in
+  the client's tests), since the scripted hub's loopback copies each
+  frame.
+- **The rate's rule** was chosen by simulation before it was written
+  (Design §24.5): never more than the rate in any second, all of it
+  used, no burst after a pause.
+- **S1**: nothing was missing in the channels core's public interface
+  (Design §24.5); its second question waits for M10. **S2** measured
+  on both sides (Design §24.5): 284 µs a step for 100 `touch` streams
+  with every field in a debug build of Unity's scripts, 51 µs for the
+  hub through a route; no allocation; the default cap of 100 stays.
+  The hub's half is the ignored test `s2_streams` in
+  `link-hub-core`'s library, as `ChannelHub` is not public.
+- **An allocation that was not one.** S2 first counted 128 bytes
+  over 500 frames, in proportion to the window's real time and zero in
+  short windows with the same work: the Editor's own threads, which
+  the recorder counts too (Unity/AGENTS.md). It now measures in short
+  windows and takes the smallest, as the other allocation tests do.
+- **Tests**: `Sonosthesia.Link.Tests.EditMode` 122 passed (93 before),
+  `Sonosthesia.Link.Channels.Tests.EditMode` 20 passed, plus 4
+  explicit (S2), `Sonosthesia.Link.SceneTests` 24 passed,
+  `Sonosthesia.Channels.Tests.EditMode` 170 passed and
+  `Sonosthesia.Midi.Tests.EditMode` 74 passed (their dependency tests
+  among them). `cargo test --workspace` 100 passed, 2 ignored.
+- **Hand-over to M5.** A scene shares a channel with one
+  `LinkChannelShares` beside (or below) its `LinkConnection` and its
+  `ControlChannelHub`. In Edit Mode it runs only when the connection
+  connects there; tests call `LinkConnection.Tick`, then
+  `LinkChannelShares.Tick`, then step the channel hub, then pump the
+  scripted hub (`ShareRig` in the bridge's tests does this). The client
+  has no reader of `hub/state` yet: M5's `LinkHubDirectory` subscribes
+  to it as a state feed like any other, with `LinkStateMirror`'s
+  machinery. Nothing of another section was changed.
+
+### 9.5 M5: the hub seen from a scene (2026-12-19)
+
+- **The model**: `LinkHubView` in the client's core reads `hub/state`
+  and makes its lists again once a frame of the feed changed
+  something; `LinkHubDirectory` holds one on its connection's client
+  (Design §24.6). `ScriptedHub` publishes `hub/state` as the hub does
+  (`PublishesHubState`, the session's name, peers listed without a
+  connection for tests and scenes). 5 tests (`LinkHubViewTests`).
+- **The panel and the objects**, in a new assembly of the package,
+  `Sonosthesia.Link.UI` (on the core and the Unity assembly only):
+  `LinkHubPanel` with one uxml, a style sheet and a theme, on the
+  screen as a column or in the world at one pixel a millimetre;
+  `LinkPeerObjects` and `LinkPeerMarker`. 3 tests
+  (`LinkHubUITests`): the rows, nothing made again and nothing
+  allocated while nothing changes, the objects following peers and
+  routes. `LinkDependencyTests` checks the new assembly too.
+- **The scenes**, by `LinkPhase3Builder`: `1 Hub Directory` (the
+  world panel and the objects) and `2 Shared Channels` (a pointer pad
+  and a touch volume shared readable, `guest` writable and drawn, the
+  demand shown under the pads, the panel on the screen, and the hub
+  session `2 Shared Channels.hubsession.json` beside it with the route
+  `pad back`). Demos §5. New scripts in `Sonosthesia.Link.Demos`:
+  `LinkStreamDot`, `LinkActorMover`, `LinkShareStatus`.
+  `LinkPhase3SceneTests` (7, Edit Mode) and `LinkPhase3PlayTests` (2,
+  which enter Play Mode).
+- **The session file in the real hub**: loaded with `link-hub
+  --hub-session`, with `link-probe` standing in for the scene under
+  its name, the route bound, the probe was asked for the eight fields
+  of `pad` at 100 a second and received the strokes on `guest`.
+- **S5** (Design §24.6): yes. The panel's document is given by the
+  renderer in UI Toolkit's own update, which does not run in Edit Mode
+  with the Editor behind; the first captures, made in Edit Mode, showed
+  no panel, so the captures are made in Play Mode. Seen there: the
+  world panel readable from a metre at 90 degrees; no allocation in
+  200 refreshes with nothing changed; a rebuild of the rows 0.48 ms
+  and 38.9 KB with four peers, up to four times a second while streams
+  flow, which went to the Backlog (§5) as counts to update in place.
+- **What the captures changed** (rule 13): markers had been turned
+  outwards on the arc, their labels skewed and the hub's marker hid a
+  peer; the labels were too small; a route back to its own channel was
+  a stick. Markers now face the way their parent does, the hub's sits
+  below the arc, labels are larger, routes are curves and a loop a
+  ring. In scene 2 the screen column hid the echo pad and the demand
+  text ran off the screen: the camera moved right and the text was
+  shortened (more than eight fields are counted, not named). The
+  caption of every Link scene was cut on the left in a Game view not
+  16:9: `LinkSceneStatus` now places it from the camera's aspect.
+- **A change to the connection**: `LinkConnection` describes the scene
+  it is in, not the active one, so that a scene opened beside others
+  is named right (Design §24.5).
+- **A side effect undone.** The builder's first run replaced a
+  Virtual Instrument scene open in the Editor, and its save wrote five
+  of that section's materials that URP had marked changed in memory
+  (only their legacy `_Color`, synced from `_BaseColor`). They were
+  restored from Git; run the builder with an empty scene open.
+- **Found for another section** (Backlog §8): with a Virtual
+  Instrument scene open, a recompile made `GestureMap.OnEnable` throw
+  in `FollowOperation.EnsureSlots`. Not investigated.
+- **Tests**: `Sonosthesia.Link.Tests.EditMode` 130 passed,
+  `Sonosthesia.Link.Channels.Tests.EditMode` 20 passed,
+  `Sonosthesia.Link.SceneTests` 33 passed (Phase 1's and 2's 24
+  among them, after the caption's change).
+- **Hand-over to M6.** The hub's window is the next part: its tabs and
+  the Channels tab read the same state the panel reads (`hub/state`,
+  Channels.md §4), through the window's own commands. The scenes of
+  M5 are what the window's captures can be checked against: start
+  the hub, load `2 Shared Channels.hubsession.json`, open the scene in
+  Play Mode, or put `link-probe` in its place as above. Nothing of
+  another section was changed.
+
+### 9.6 M6: the window in tabs (2026-12-19)
+
+- **Built**: the hub's window on Preact 11.3 with `htm` 3.1 (D26), in
+  `Link/Hub/app/src`: `app.ts` (the window, the *Hub* tab, a probe of
+  one assignment editor for the harness), `session.ts` (the bar above
+  the tabs), `peers.ts` (the peers with their kind and description),
+  `channels.ts` (the *Channels* tab), `assignment.ts` and `curve.ts`
+  (the assignment editor of M8, built now for S6), `backend.ts` (Tauri
+  or a stand-in), `html.ts`. `view.ts` is unchanged and still makes
+  the *Hub* tab's other sections. Design §24.7, Demos §2.
+- **Ahead of M8**: the session's controls and its list of errors,
+  which M8 named, are in the bar above the tabs now, since §5.7 puts
+  that bar on every tab.
+- **Recorded summaries**: `Link/Hub/core/tests/window_fixtures.rs`
+  (ignored; `cargo test -p link-hub-core --test window_fixtures --
+  --ignored`) runs a hub with three Rust peers of three kinds, five
+  channels and two routes, watches `pad`, and writes
+  `tests/fixtures/channels-1.json` and `channels-2.json` for the
+  window's tests and harness.
+- **The harness (D27)**: `npm run capture` (`tests/capture.mjs`)
+  serves the page with Vite, opens it in Playwright's headless
+  Chromium with `?harness=channels-1,channels-2`, drives the controls
+  and checks the commands recorded in `window.__linkCommands`: 26
+  checks passed. Component tests: `tests/app.test.ts`, 14, with the
+  10 of `view.test.ts`, 24 passed. `npm run build` passes;
+  `cargo build -p link-hub-app` passes.
+- **S6** (Design §24.7): yes, the editor holds, and so do an opened
+  description and a path being typed. The harness shows the page
+  Tauri loads, in Chromium rather than WebKit.
+- **What the captures changed** (rule 13): the *Channels* tab was one
+  table an owner, whose columns did not line up from one to the next:
+  it is one table with a header row an owner. A curve's handles at
+  its ends were cut by the edge of the drawing: it has a margin. In
+  the dark scheme the count of errors, red on a grey button, could
+  hardly be read: it has a border and no fill.
+- **Not seen**: the real window. `link-hub-app` was started on the Mac
+  against Vite and ran with no error, and was stopped; this machine
+  does not let an agent capture another application's window, so the
+  window itself is the owner's check (Backlog §1).
+- **Found for M7 and M8**: a route made by command (`set_route`)
+  keeps the empty schemas it was sent with in its two ends
+  (`{"name": "", "fields": []}`), even once bound; the summary shows
+  them so. §5.4 wants a route to be edited against the schemas it was
+  saved with when its client is absent, so binding must fill them.
+- **Hand-over to M7.** The mapping engine and routes are in the core
+  since M3; M7 tests them as §5.8 lists, fills a route's end schemas
+  when it binds, and answers S3. The window's *Routes* tab (M8) uses
+  `AssignmentEditor` and sends `set_route`, `remove_route` and
+  `rename_route`, which the core already takes. A modulation is shown
+  as text in the editor so far. Nothing of another section was
+  changed.
+
+### 9.7 M7: routes tested and measured (2026-12-19)
+
+The engine and the routes in the core were written with M3 (§9.1);
+M7 tested them as §5.8 lists, fixed what the tests found and
+answered S3.
+
+- **Fixtures** (written by hand from Channels.md, then run):
+  `mapping/components-ops-when.json` (components read and written, a
+  constant array, the ops add, max and min, clamped and not,
+  smoothstep, steps and points, a size step, `when: begin`, a vector
+  sent whole when one component changes, a set that changes nothing)
+  and `hubsession/changed.json` (a client whose channel lost a field
+  and retyped another since the session was saved; an assignment that
+  cannot be read, a curve type not known, points out of order; a
+  route that is off). The engine gave both as written. Breaking one
+  expected value in each made its test fail.
+- **No allocation per record once bound**:
+  `Link/Hub/channels/tests/allocation.rs`, with a counting allocator
+  (checked to count), over 20 cycles of 32 streams through six
+  fields, with no rate and with one.
+- **In the hub** (`Link/Hub/core/tests/routes.rs`, 6): the demand as
+  the union of two routes, widened by a watch, narrowed when one goes
+  and untold with the last, a rate that changes the rate only; a
+  destination that leaves; a source sending sets a thousand times a
+  second through a route at 10 a second, its last value arriving
+  (rule 9) and the sets held back counted; a route renamed while
+  streams pass; the schemas a route keeps; the present session read
+  again at the next start. A cycle of hub channels waits for hub
+  channels (M10).
+- **Found and fixed**:
+  - A route lost the counts of a run it dropped (a destination that
+    left): its counters went back to zero, against rule 7. A route
+    now keeps the counts of its retired runs.
+  - A route made by command kept empty schemas at both ends (§9.6):
+    each end now takes the schema of the channel it finds, by itself;
+    a schema it was saved with is never replaced, since a changed
+    channel's errors are told against it.
+  - The present session's note of its file (`file`) stayed in the
+    session after a restart and would have been written into any file
+    saved later: taken out when read.
+- **S3** (Design §24.3): no. With 1,600 and 10,000 records a second
+  through a route of six fields, with and without a rate, the hub
+  delay of a note stays at a median of 11 to 14 µs and a 99th
+  percentile of 17 to 20 µs; the worst of 3000 rises to between 24
+  and 328 µs, from run to run. Routes stay on their source's reading
+  thread under their own lock. A record through the mapping costs
+  0.26 to 0.62 µs in the engine.
+- **The window's summaries** were recorded again
+  (`window_fixtures.rs`), now with the routes' schemas; its 24 tests
+  and 26 checks of the harness pass on them.
+- **Tests**: `cargo test --workspace --no-fail-fast` 107 passed, 5
+  ignored (the measurements, the window's recorder). Once in a full
+  run, `virtual_ports` found the hub's virtual output still listed
+  2 s after the hub stopped; alone it passed three times. It is the
+  CoreMIDI delay that test already allows for, and does not touch
+  routes.
+- **Hand-over to M8.** The *Routes* tab: rows from
+  `channels.routes` of the summary, which now carry both schemas when
+  their channels were ever seen; the editor `AssignmentEditor`
+  (§9.6) for each destination field, sending `set_route`; make, copy,
+  rename (`rename_route`), switch (`set_route` with `on`) and remove
+  (`remove_route`). A modulation is edited as text so far. Nothing of
+  another section was changed.
+
+### 9.8 M8: the Routes tab (2026-12-19)
+
+- **Built** (`Link/Hub/app/src/routes.ts`, Design §24.7): the routes
+  as rows with a switch each; a route made from two ends typed as
+  `owner/channel`, named after its channels unless named; the editor
+  of the route selected: rename, copy, remove (asked twice),
+  admission, the most streams, *when full*, the rate, the source's
+  fields with their present values, and each destination field with
+  its assignments, the default copy or nothing. The editor watches
+  the route's source while it is open. A route whose destination
+  schema has never been seen takes assignments to fields named by
+  hand.
+- **The assignment editor** gained the modulation's form (a base and
+  up to three modulators), steps (a size, or a scale from a root),
+  `when`, components as sources, removal, and the value it gives for
+  every kind (`evaluate` in `curve.ts`). A kind the window does not
+  know is kept as it is.
+- **The session's controls and errors** were built at M6 (§9.6).
+- **Not built**: a route's own delay, which the core does not measure
+  per route (Backlog §5).
+- **Tests**: `tests/routes.test.ts` (14): the tab from the recorded
+  summaries, the editor, an absent client, what writes each field,
+  and the window's `evaluate` against the begin of each mapping
+  fixture of Channels.md (loaded with `import.meta.glob`, so that the
+  build needs no Node types). With the others, 38 passed. The
+  harness: 47 checks passed, among them every control of the tab and
+  the commands each sends, and the edits holding over ten summaries
+  that do not have them.
+- **What the captures changed** (rule 13): labels ran into their
+  inputs in the ranged forms; a constant's values were cut to 60
+  pixels; a route to an absent client offered no way to assign,
+  then put a field assigned by hand under "fields the destination
+  does not have". Each was fixed and captured again.
+- **Hand-over to M9.** The scenes `3 Loopback Mapping` and `4 Two
+  Clients`, each with its hub session beside it; the window can now
+  make and edit their routes, and save the session (`Save as…`).
+  Nothing of another section was changed.
+
+### 9.9 M9: routes in scenes, and checkpoint 1 (2026-12-19)
+
+- **Built** (Design §24.8, Demos §5): the scenes `3 Loopback Mapping`
+  and `4 Two Clients` in `Unity/Assets/Scenes/Link/Phase3`, by
+  `LinkPhase3Builder` (*Create All* writes the four), each with its
+  hub session beside it, written by the builder with the schemas of
+  both ends. Scene 3: five balls fall on a floor in turn
+  (`LinkBallDrop`); each contact is a stream of `strike` (`collision`,
+  readable); the scene also shares `glow` (writable), of a schema of
+  its own registered through the channels core's public call
+  (`LinkGlowSchema`), drawn as discs (`LinkGlowDot`); its session's
+  route `strike to glow` has a copy, remaps, a power curve and a
+  modulation by `age`. Scene 4: `Left` and `Right`, each a root with
+  its channel hub (neither the scene's default), pad and guest, each
+  pad routed to the other's guest. The builder's strokes and session
+  writer were made general for them.
+- **Differs from the plan.** The plan's scene 3 maps to "a colour, a
+  level, a size": `glow` has those and `where`, since a disc needs a
+  place and `collision`'s point has no field of the same name to copy
+  by default. "A build of the scene can join as a third" (scene 4)
+  holds only if its connections are given other names: the hub
+  refuses a second peer's channel of a name already shared under the
+  same owner name (Protocol §8). Demos says so.
+- **What the captures changed** (rule 13): scene 3's labels were far
+  too large and ran together, and its camera cut the floor beside the
+  panel; scene 4's two demand texts ran into each other and into the
+  guest labels, it shared a `touch` channel it has no volume for (it
+  now declares only pad and guest), and the panel hid the right echo
+  pad's edge. The first Play Mode run gave speeds to 13.7 m/s: a ball
+  waiting above the scene fell before its turn; the balls now wait
+  kinematic. Each was fixed and captured again.
+- **Found and fixed.** Loaded in the real hub with `link-probe`
+  sharing only `strike`, the route said `'Loopback Mapping' shares a
+  channel 'glow'`: the text of `missing-channel` for a named owner had
+  lost its negation at M7. It says `shares no channel` now, under a
+  test. With routed streams live when Play Mode ends, the scene's
+  channel hub ends them after the pools' instances are destroyed, and
+  the pool calls their handlers anyway (Control Channels' `StreamPool`,
+  Backlog §8); `LinkStreamDot` and `LinkGlowDot` return when
+  destroyed.
+- **The panel's letters.** Four Play Mode captures of eight in this
+  Editor (open since the morning) showed the panel of every Phase 3
+  scene with most letters missing, though the same Editor had drawn
+  them whole an hour before; clearing the in-memory dynamic font
+  assets UI Toolkit makes at run time and a domain reload gave them
+  back each time. Not Link's code; Backlog §6 keeps it to watch. The
+  captures kept are whole.
+- **Tests.** Rust: `link-channels`' `scene_sessions` (4) read the
+  three scene sessions from disk, bind every route with its clients
+  there, run the loopback's mapping against values worked out by hand
+  (the size shrinking with `age` at two sets), and check scene 4 with
+  `Right` gone (`missing-client`) and scene 3 without its glows
+  (`missing-channel`, the corrected text). `cargo test --workspace`:
+  112 passed, 5 ignored; in one full run `live_bridge`'s
+  `each_session_fixture_comes_out_as_its_tree` failed once (the
+  device's interest before the client's, under the run's load) and
+  passed three times alone. Unity, in the running Editor:
+  `Sonosthesia.Link.SceneTests` 39 passed (6 new: the two new scenes
+  whole and connected, each scene's routes against the scripted hub,
+  scene 3 with its physics in Play Mode, scene 4 in Play Mode),
+  `Sonosthesia.Link.Tests.EditMode` 130, `Sonosthesia.Link.Channels.Tests.EditMode`
+  20. Explicit: `M9_TheDelayOfARouteThroughTheReleaseHub` passed.
+- **Measured.** Scene 3 over 9 s in Play Mode: 12 balls, 35 strikes,
+  up to 5 discs; speeds 1.1 to 5.9 m/s and impulses 0.14 to 1.95 N·s,
+  inside the mapping's 0 to 6 and 0 to 2. A route's delay scene to
+  scene through the release hub (scene 2, its session loaded): median
+  16.5 ms over 14 strokes, a frame at 60 a second; the worst, 113 ms,
+  one stroke, fits one live before the demand came. The hub's own part
+  is S3's microseconds (§9.7).
+- Nothing of another section was changed.
+
+**Hand-over: checkpoint 1.** The work stops here for the owner
+(rule 18). What to open and try:
+
+1. Start the hub's application ([Demos](Demos.md) §2: in
+   `Link/Hub/app`, `npm install` once, then `npx tauri build
+   --no-bundle`, then `Link/target/release/link-hub-app --local-only`).
+   In the bar above the tabs,
+   *Open…* `Unity/Assets/Scenes/Link/Phase3/3 Loopback Mapping.hubsession.json`.
+   The headless hub does the same with
+   `link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/3 Loopback Mapping.hubsession.json"`.
+2. In Unity, open `Unity/Assets/Scenes/Link/Phase3/3 Loopback Mapping.unity`
+   and enter Play Mode. Balls fall; a white dot marks each strike and a
+   disc its glow. The route `strike to glow` is bound in the window's
+   *Routes* tab and in the scene's panel.
+3. In *Routes*, select `strike to glow`: change the remap of `tint.r`,
+   the curve of `level` (its type, its exponent, its points), the
+   modulation of `size` (its base, the `age` modulator, the op), and
+   watch the next discs. Make a route of your own between the scene's
+   channels (the form *A new route* under the list, from
+   `Loopback Mapping/strike` to `Loopback Mapping/glow`, then *Make*).
+4. *Save as…* a file of your own; stop Play Mode (the client leaves);
+   *Open…* it again: the routes say `missing-client` until the scene
+   plays again. For two clients, open `4 Two Clients` with its
+   session and disable `Link Right` (under `Right`): its routes say
+   `no peer named 'Right' is connected`.
+5. The delay: the scene's `2 Shared Channels` with its session shows
+   each stroke's age when it came back (16 to 17 ms here, one frame).
+
+Asked (§7): are a remap, a curve and a modulation enough and clear;
+are the errors the right ones; is the delay acceptable; what to
+change before the notes (M10 to M12) are built on routes. O2, who
+writes the pitch of a pitched schema, is needed at M10. Also still
+open from earlier milestones: M5's and M6's checks (Backlog §1).
+
+
+### 9.10 During checkpoint 1: scenes that did not find the hub (2026-12-19)
+
+- **Reported.** The owner started `link-hub-app` from VS Code's
+  terminal, and the scenes did not connect to it. One did connect
+  once. The window also showed a hub-session error.
+- **The session error.** It was not related. The stored session was
+  scene 3's, whose route waits for the client `Loopback Mapping`.
+  *New* above the tabs replaces it with an empty session.
+- **The cause.**
+  - The hub ran with VS Code's Local Network permission, which was off.
+    Its mDNS was therefore on `lo0` alone.
+  - Unity's browser queried on the network, and by unicast to
+    `127.0.0.1:5353`, which mDNSResponder mostly received.
+- **The fix.** The browser now also sends its query to the group on
+  the loopback interface, and sends each way in its own `try`
+  (`LinkDiscovery.cs`; Design §11).
+- **Checks.**
+  - The browser found the owner's hub in about 20 ms, three times out
+    of three.
+  - The method of `M7_TheBrowserFindsTheRealHub`, called in the Editor,
+    passed every check up to its report, which needs the test runner.
+  - That run was blocked, because the open scene `1 Hub Directory` had
+    unsaved changes from a Play Mode run of the diagnosis. The scene
+    was left as it was.
+- **Not part of M0 to M9.** It is a fix of Phase 1's browser. The
+  checkpoint is unchanged.

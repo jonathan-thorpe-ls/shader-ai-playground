@@ -264,7 +264,7 @@ fn tree() -> Vec<Record> {
 /// A source that declares `live/state` with commands and publishes the tree; returns its feed.
 fn source(hub: &Hub) -> (Peer, u16) {
     let src = connect(hub, role::SOURCE, "source");
-    src.send_connection(Body::Declare(Declare { kind: FeedKind::State as u8, flags: feed_flags::TAKES_COMMANDS, name: "live/state".into() })).unwrap();
+    src.send_connection(Body::Declare(Declare::feed(FeedKind::State as u8, feed_flags::TAKES_COMMANDS, "live/state"))).unwrap();
     let feed = wait_feed(&src, "live/state", feed_flags::YOURS).id;
     src.send_on(feed, Body::Snapshot { revision: 1, records: tree() }).unwrap();
     (src, feed)
@@ -386,7 +386,7 @@ fn a_time_feed_gives_a_late_subscriber_its_last_frame() {
     let ports = ScriptedBackend::new();
     let hub = start(&ports, |_| {});
     let src = connect(&hub, role::SOURCE, "source");
-    src.send_connection(Body::Declare(Declare { kind: FeedKind::Time as u8, flags: 0, name: "live/time".into() })).unwrap();
+    src.send_connection(Body::Declare(Declare::feed(FeedKind::Time as u8, 0, "live/time"))).unwrap();
     let feed = wait_feed(&src, "live/time", feed_flags::YOURS).id;
     let segs = vec![
         Segment { time: 1_000_000, beat: 0.0, tempo: 120.0, bar_origin: 0.0, numerator: 4, denominator: 4, flags: segment_flags::PLAYING | segment_flags::JUMP },
@@ -457,8 +457,21 @@ fn the_test_pattern_sends_clock_that_the_follower_turns_into_time() {
     c.send_connection(Body::Subscribe(Subscribe { pattern: "time/**".into(), paths: vec![] })).unwrap();
     c.send_connection(Body::Subscribe(Subscribe { pattern: "midi/in/*".into(), paths: vec![] })).unwrap();
     hub.set_test_pattern(true);
-    let time = wait_feed(&c, "time/midi-clock/Link Test Pattern", feed_flags::SUBSCRIBED).id;
-    let notes = wait_feed(&c, "midi/in/Link Test Pattern", feed_flags::SUBSCRIBED).id;
+    // The two feeds' entries, in whichever order they come.
+    let (mut time, mut notes) = (None, None);
+    let until = Instant::now() + T;
+    while (time.is_none() || notes.is_none()) && Instant::now() < until {
+        if let Some(Frame { body: Body::FeedList(l), .. }) = c.recv(Duration::from_millis(100)) {
+            for e in l.entries.iter().filter(|e| e.flags & feed_flags::SUBSCRIBED != 0) {
+                match e.name.as_str() {
+                    "time/midi-clock/Link Test Pattern" => time = Some(e.id),
+                    "midi/in/Link Test Pattern" => notes = Some(e.id),
+                    _ => {}
+                }
+            }
+        }
+    }
+    let (time, notes) = (time.expect("no time feed"), notes.expect("no notes feed"));
     // Three seconds: six beats, twelve notes. Each note on falls on an eighth note of the time
     // that the follower publishes, and the clock itself is not in the events feed.
     let mut segments = Vec::new();
@@ -528,7 +541,7 @@ fn a_declared_feed_is_refused_when_the_name_is_taken() {
     let hub = start(&ports, |_| {});
     let (_a, _) = source(&hub);
     let b = connect(&hub, role::SOURCE, "b");
-    b.send_connection(Body::Declare(Declare { kind: 3, flags: 0, name: "live/state".into() })).unwrap();
+    b.send_connection(Body::Declare(Declare::feed(3, 0, "live/state"))).unwrap();
     let e = b.wait_for(T, |f| match &f.body {
         Body::FeedList(l) if l.mode == 1 => l.entries.iter().find(|e| e.name == "live/state").cloned(),
         _ => None,
@@ -541,7 +554,7 @@ fn a_peer_declares_an_events_feed_and_its_subscribers_get_what_it_sends() {
     let ports = ScriptedBackend::new();
     let hub = start(&ports, |_| {});
     let src = connect(&hub, role::SOURCE, "source");
-    src.send_connection(Body::Declare(Declare { kind: FeedKind::Events as u8, flags: 0, name: "app/notes".into() })).unwrap();
+    src.send_connection(Body::Declare(Declare::feed(FeedKind::Events as u8, 0, "app/notes"))).unwrap();
     let feed = wait_feed(&src, "app/notes", feed_flags::YOURS).id;
     let c = connect(&hub, role::CLIENT, "client");
     c.send_connection(Body::Subscribe(Subscribe { pattern: "app/*".into(), paths: vec![] })).unwrap();
@@ -549,8 +562,8 @@ fn a_peer_declares_an_events_feed_and_its_subscribers_get_what_it_sends() {
     assert_eq!(entry.publisher, src.welcome.peer_id);
     assert_eq!(entry.flags & feed_flags::YOURS, 0);
     // A name with an empty segment or a wildcard is not a feed.
-    src.send_connection(Body::Declare(Declare { kind: FeedKind::Events as u8, flags: 0, name: "app//x".into() })).unwrap();
-    src.send_connection(Body::Declare(Declare { kind: FeedKind::Events as u8, flags: 0, name: "app/*".into() })).unwrap();
+    src.send_connection(Body::Declare(Declare::feed(FeedKind::Events as u8, 0, "app//x"))).unwrap();
+    src.send_connection(Body::Declare(Declare::feed(FeedKind::Events as u8, 0, "app/*"))).unwrap();
     let records = vec![EventRecord::new(0, &[ump::note_on(3, 70, 80)]), EventRecord::new(250, &[ump::note_off(3, 70, 0)])];
     src.send_on(feed, Body::Events(Events { base_time: 5_000, records: records.clone() })).unwrap();
     let (s0, e) = wait_events(&c, feed);
@@ -561,7 +574,7 @@ fn a_peer_declares_an_events_feed_and_its_subscribers_get_what_it_sends() {
     // Another peer cannot publish on it.
     c.send_on(feed, Body::Events(Events { base_time: 7_000, records: records[..1].to_vec() })).unwrap();
     assert!(c.wait_for(Duration::from_millis(150), |f| matches!(f.body, Body::Events(_)).then_some(())).is_none());
-    assert!(hub.summary().feeds.iter().all(|f| f.name == "app/notes"), "only the valid name became a feed");
+    assert!(hub.summary().feeds.iter().filter(|f| f.name != "hub/state").all(|f| f.name == "app/notes"), "only the valid name became a feed");
     // The publisher leaves: the feed goes.
     src.close();
     wait_feed(&c, "app/notes", feed_flags::REMOVED);

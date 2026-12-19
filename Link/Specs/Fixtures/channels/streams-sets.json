@@ -1,0 +1,4 @@
+{ "kind": "streams", "flags": 0, "feed": 3, "sequence": 1,
+  "body": { "baseTime": 1010000, "records": [
+    { "record": "set", "stream": 1, "offset": 0, "fields": [ { "index": 1, "values": [0.75] } ] },
+    { "record": "set", "stream": 2, "offset": 2500, "fields": [ { "index": 2, "values": [0, 0, 1, 1] } ] } ] } }

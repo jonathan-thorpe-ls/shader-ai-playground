@@ -75,6 +75,7 @@
     "com.sonosthesia.channels.xr",
     "com.sonosthesia.instrument",
     "com.sonosthesia.link",
+    "com.sonosthesia.link.channels",
     "com.sonosthesia.midi",
     "com.sonosthesia.midi.channels",
     "com.sonosthesia.midi.rtmidi",

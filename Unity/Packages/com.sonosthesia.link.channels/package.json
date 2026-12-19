@@ -1,0 +1,11 @@
+{
+  "name": "com.sonosthesia.link.channels",
+  "displayName": "Sonosthesia Link Channels",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "The bridge between the Link client and Control Channels: shares control channels of a scene with the Link hub, readable (the scene's streams go to the hub, the fields and rate it demands), writable (the hub's routes write streams into the channel) or both. Depends on com.sonosthesia.link and com.sonosthesia.channels, and changes neither.",
+  "dependencies": {
+    "com.sonosthesia.link": "2.0.0",
+    "com.sonosthesia.channels": "2.0.0"
+  }
+}

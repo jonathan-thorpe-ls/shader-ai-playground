@@ -86,3 +86,290 @@ form {
   gap: 12px;
   align-items: center;
 }
+
+/* Phase 3: the session bar, the tabs, the Channels tab and the assignment editor. */
+
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.session .ask {
+  flex-basis: 100%;
+}
+
+.error-list {
+  flex-basis: 100%;
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+nav.tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+button.tab {
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: 4px 16px;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+button.tab.selected {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: inherit;
+  font-weight: 600;
+}
+
+button.link {
+  border: none;
+  background: transparent;
+  color: var(--on);
+  padding: 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.chip {
+  display: inline-block;
+  border-radius: 8px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+
+.chip.access-r { background: color-mix(in srgb, #3b82f6 25%, transparent); }
+.chip.access-w { background: color-mix(in srgb, #f59e0b 25%, transparent); }
+.chip.access-rw { background: color-mix(in srgb, #8b5cf6 25%, transparent); }
+
+table.compact td,
+table.compact th {
+  padding: 1px 8px 1px 0;
+  font-size: 12px;
+}
+
+table.about {
+  width: auto;
+  margin-top: 2px;
+}
+
+details.fields summary {
+  cursor: pointer;
+}
+
+tr.asked td:first-child {
+  font-weight: 600;
+}
+
+tr.watched {
+  background: color-mix(in srgb, var(--on) 10%, transparent);
+}
+
+.on-text {
+  color: var(--on);
+}
+
+.controls-cell {
+  white-space: nowrap;
+}
+
+.controls-cell > * {
+  margin-right: 4px;
+}
+
+table.channels tr.group th {
+  padding-top: 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 90px;
+}
+
+.bar {
+  position: relative;
+  height: 12px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: 2px;
+}
+
+.bar .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--on);
+  opacity: 0.6;
+  border-radius: 2px;
+}
+
+.bar .fill.negative {
+  background: var(--problem);
+}
+
+.bar span {
+  position: relative;
+  font-size: 10px;
+  padding-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.assignment {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.assignment .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.num-input input {
+  width: 60px;
+}
+
+.live {
+  color: var(--on);
+  font-variant-numeric: tabular-nums;
+}
+
+svg.curve .frame {
+  fill: color-mix(in srgb, currentColor 4%, transparent);
+  stroke: var(--line);
+}
+
+svg.curve .line {
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 2;
+}
+
+svg.curve .handle {
+  fill: var(--on);
+  stroke: white;
+  cursor: grab;
+}
+
+button.errors {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+button.errors.problem {
+  border-color: var(--problem);
+  color: var(--problem);
+  font-weight: 600;
+}
+
+/* The Routes tab. */
+
+table.routes tbody tr {
+  cursor: pointer;
+}
+
+table.routes tr.selected {
+  background: color-mix(in srgb, var(--on) 10%, transparent);
+}
+
+.new-route {
+  margin: 10px 0;
+  gap: 8px;
+}
+
+.route-editor {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-top: 12px;
+}
+
+.route-editor .row,
+.assignment .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.route-editor .limits {
+  margin: 8px 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.schemas {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 3fr;
+  gap: 16px;
+}
+
+.schemas h3 {
+  font-size: 13px;
+  margin: 8px 0 4px;
+}
+
+.dest-field {
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+}
+
+.modulation .modulator {
+  padding-left: 16px;
+}
+
+.route-errors {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+button.danger {
+  border: 1px solid var(--problem);
+  color: var(--problem);
+  background: transparent;
+}
+
+.ranged {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.num-input input.value {
+  width: 150px;
+}
+
+.free-to input {
+  width: 140px;
+}
+
+.step {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}

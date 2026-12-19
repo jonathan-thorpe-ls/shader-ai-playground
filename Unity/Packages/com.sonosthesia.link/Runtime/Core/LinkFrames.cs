@@ -59,6 +59,8 @@ namespace Sonosthesia.Link
         public ushort Major = LinkProtocol.Major, Minor = LinkProtocol.Minor;
         public byte Role;
         public string Name = "", Application = "";
+        /// <summary>The peer's kind (since 0.2), <see cref="LinkPeerKind"/>; -1 for a hello of 0.1 that does not say.</summary>
+        public int PeerKind = -1;
     }
 
     public sealed class LinkWelcome
@@ -121,6 +123,8 @@ namespace Sonosthesia.Link
         public LinkFeedKind Kind;
         public byte Flags;
         public string Name = "";
+        /// <summary>For a channel feed (since 0.2): its description.</summary>
+        public LinkChannelDescription Channel;
     }
 
     public sealed class LinkSubscribe
@@ -233,6 +237,7 @@ namespace Sonosthesia.Link
                     w.U8(h.Role);
                     w.Str8(h.Name);
                     w.Str8(h.Application);
+                    if (h.PeerKind >= 0) w.U8((byte)h.PeerKind);
                     break;
                 case LinkWelcome h:
                     w.U16(h.Major);
@@ -276,6 +281,43 @@ namespace Sonosthesia.Link
                     w.U8((byte)d.Kind);
                     w.U8(d.Flags);
                     w.Str8(d.Name);
+                    if (d.Kind == LinkFeedKind.Channel) d.Channel?.Write(w);
+                    break;
+                case LinkDescribe dd:
+                {
+                    int pairs = Math.Min(64, dd.Pairs.Count);
+                    w.U8((byte)pairs);
+                    for (int i = 0; i < pairs; i++)
+                    {
+                        w.Str8(dd.Pairs[i].Key);
+                        w.Str16(dd.Pairs[i].Value);
+                    }
+                    break;
+                }
+                case LinkWithdraw _:
+                    break;
+                case LinkDemand dm:
+                    w.U8((byte)(dm.Wanted ? 1 : 0));
+                    w.U8(dm.Rate);
+                    w.U8((byte)dm.Mask.Length);
+                    w.Bytes(dm.Mask);
+                    break;
+                case LinkStreams st:
+                    w.I64(st.BaseTime);
+                    foreach (LinkStreamRecord rec in st.Records)
+                    {
+                        w.U8(rec.Kind);
+                        w.U32(rec.Stream);
+                        w.U32(rec.Offset);
+                        if (rec.Kind == LinkStreamKind.End) w.U8(rec.Reason);
+                        w.U8((byte)rec.Fields.Count);
+                        foreach (LinkStreamField sf in rec.Fields)
+                        {
+                            w.U8(sf.Index);
+                            w.U8((byte)sf.Values.Length);
+                            foreach (float v in sf.Values) w.F32(v);
+                        }
+                    }
                     break;
                 case LinkSubscribe s:
                     w.Str8(s.Pattern);
@@ -358,8 +400,12 @@ namespace Sonosthesia.Link
             {
                 case LinkKind.Hello:
                     if (r.U32() != LinkProtocol.Magic) return false;
-                    body = new LinkHello { Major = r.U16(), Minor = r.U16(), Role = r.U8(), Name = r.Str8(), Application = r.Str8() };
+                {
+                    LinkHello hello = new() { Major = r.U16(), Minor = r.U16(), Role = r.U8(), Name = r.Str8(), Application = r.Str8() };
+                    if (r.Ok && r.Remaining > 0) hello.PeerKind = r.U8();
+                    body = hello;
                     break;
+                }
                 case LinkKind.Welcome:
                     body = new LinkWelcome { Major = r.U16(), Minor = r.U16(), HubId = r.U64(), PeerId = r.U32(), HubTime = r.I64(), HubName = r.Str8() };
                     break;
@@ -386,8 +432,55 @@ namespace Sonosthesia.Link
                     break;
                 }
                 case LinkKind.Declare:
-                    body = new LinkDeclare { Kind = (LinkFeedKind)r.U8(), Flags = r.U8(), Name = r.Str8() };
+                {
+                    LinkDeclare d = new() { Kind = (LinkFeedKind)r.U8(), Flags = r.U8(), Name = r.Str8() };
+                    if (d.Kind == LinkFeedKind.Channel && r.Ok) d.Channel = LinkChannelDescription.Read(ref r);
+                    body = d;
                     break;
+                }
+                case LinkKind.Describe:
+                {
+                    LinkDescribe d = new();
+                    int n = r.U8();
+                    for (int i = 0; i < n && r.Ok; i++)
+                    {
+                        string key = r.Str8();
+                        d.Pairs.Add(new KeyValuePair<string, string>(key, r.Str16()));
+                    }
+                    body = d;
+                    break;
+                }
+                case LinkKind.Withdraw:
+                    body = new LinkWithdraw();
+                    break;
+                case LinkKind.Demand:
+                {
+                    LinkDemand d = new() { Wanted = r.U8() != 0, Rate = r.U8() };
+                    d.Mask = r.Take(r.U8()).ToArray();
+                    body = d;
+                    break;
+                }
+                case LinkKind.Streams:
+                {
+                    ReadOnlySpan<byte> all = bytes.Slice(LinkProtocol.HeaderSize);
+                    if (!LinkStreamsReader.Validate(all)) return false;
+                    LinkStreamsReader sr = new(all);
+                    LinkStreams st = new() { BaseTime = sr.BaseTime };
+                    while (sr.NextRecord())
+                    {
+                        LinkStreamRecord rec = new() { Kind = sr.Kind, Stream = sr.Stream, Offset = sr.Offset, Reason = sr.Reason };
+                        while (sr.NextField(out byte index, out ReadOnlySpan<byte> floats))
+                        {
+                            float[] values = new float[floats.Length / 4];
+                            for (int i = 0; i < values.Length; i++) values[i] = LinkStreamsReader.Float(floats, i);
+                            rec.Fields.Add(new LinkStreamField { Index = index, Values = values });
+                        }
+                        st.Records.Add(rec);
+                    }
+                    r.Rest();
+                    body = st;
+                    break;
+                }
                 case LinkKind.Subscribe:
                 {
                     LinkSubscribe s = new() { Pattern = r.Str8() };

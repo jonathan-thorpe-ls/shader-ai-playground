@@ -1,0 +1,9 @@
+# header: kind 0x70 streams, flags 0, feed 3, sequence 2
+70 00 0300 02000000
+60 90 0F 00 00 00 00 00      # base time 1,020,000 µs
+03                           # end
+01 00 00 00                  # stream 1
+00 00 00 00                  # offset 0
+01                           # reason: released
+01                           # one field
+03 01  00 00 80 3E           # field 3 "fade": 0.25

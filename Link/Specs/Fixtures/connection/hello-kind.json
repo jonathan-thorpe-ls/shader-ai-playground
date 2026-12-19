@@ -1,0 +1,2 @@
+{ "kind": "hello", "flags": 0, "feed": 0, "sequence": 0,
+  "body": { "major": 0, "minor": 2, "role": 3, "name": "Left", "application": "Unity", "peerKind": 1 } }

@@ -1,0 +1,133 @@
+/* The hub panel (Link Phase 3, plan §5.5): sizes chosen for a panel at arm's length, one pixel a millimetre in world space. */
+.link-panel {
+    flex-grow: 1;
+    padding: 28px 32px;
+    background-color: rgba(14, 16, 22, 0.92);
+    border-radius: 18px;
+    border-width: 2px;
+    border-color: rgb(52, 58, 72);
+    color: rgb(222, 226, 234);
+    font-size: 24px;
+}
+/* On the screen: a column at the right, its text smaller. */
+.link-panel--screen {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 34%;
+    flex-grow: 0;
+    padding: 16px 20px;
+    font-size: 16px;
+}
+.link-panel--screen .link-panel__title { font-size: 26px; }
+.link-panel--screen .link-row__name { font-size: 19px; }
+.link-panel--screen .link-panel__detail,
+.link-panel--screen .link-panel__section,
+.link-panel--screen .link-row__text,
+.link-panel--screen .link-panel__empty { font-size: 15px; }
+.link-panel--screen .link-row__tag,
+.link-panel--screen .link-channel,
+.link-panel--screen .link-row__error { font-size: 14px; }
+.link-panel__head {
+    padding-bottom: 14px;
+    margin-bottom: 8px;
+    border-bottom-width: 2px;
+    border-color: rgb(52, 58, 72);
+}
+.link-panel__title {
+    font-size: 38px;
+    -unity-font-style: bold;
+    color: rgb(240, 243, 250);
+}
+.link-panel__detail {
+    font-size: 22px;
+    color: rgb(160, 168, 184);
+    white-space: normal;
+}
+.link-panel__section {
+    margin-top: 16px;
+    margin-bottom: 6px;
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: rgb(130, 140, 160);
+    letter-spacing: 2px;
+}
+.link-panel__list {
+    flex-direction: column;
+}
+.link-row {
+    flex-direction: column;
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    background-color: rgba(30, 34, 44, 0.9);
+}
+.link-row--self {
+    background-color: rgba(34, 46, 70, 0.95);
+    border-width: 2px;
+    border-color: rgb(90, 140, 230);
+}
+.link-row__line {
+    flex-direction: row;
+    align-items: center;
+}
+.link-row__dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    margin-right: 12px;
+    background-color: rgb(140, 140, 150);
+}
+.link-row__name {
+    font-size: 28px;
+    -unity-font-style: bold;
+    margin-right: 14px;
+}
+.link-row__tag {
+    font-size: 20px;
+    padding: 2px 10px;
+    margin-right: 8px;
+    border-radius: 8px;
+    background-color: rgba(70, 78, 96, 0.9);
+    color: rgb(210, 216, 228);
+}
+.link-row__text {
+    font-size: 22px;
+    color: rgb(176, 184, 200);
+    white-space: normal;
+}
+.link-row__channels {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+.link-channel {
+    font-size: 20px;
+    padding: 2px 10px;
+    margin: 2px 8px 2px 0;
+    border-radius: 8px;
+    background-color: rgba(48, 54, 68, 0.95);
+}
+.link-channel--wanted {
+    background-color: rgba(40, 96, 70, 0.95);
+}
+.link-channel--off {
+    color: rgb(120, 126, 138);
+}
+.link-row__error {
+    font-size: 20px;
+    color: rgb(240, 120, 110);
+    white-space: normal;
+}
+.link-kind--engine { background-color: rgb(90, 150, 240); }
+.link-kind--workstation { background-color: rgb(245, 160, 70); }
+.link-kind--tool { background-color: rgb(120, 210, 140); }
+.link-kind--other { background-color: rgb(150, 150, 160); }
+.link-route--bound { background-color: rgb(120, 210, 140); }
+.link-route--unbound { background-color: rgb(240, 120, 110); }
+.link-route--off { background-color: rgb(110, 114, 124); }
+.link-panel__empty {
+    font-size: 22px;
+    color: rgb(120, 126, 138);
+    -unity-font-style: italic;
+}

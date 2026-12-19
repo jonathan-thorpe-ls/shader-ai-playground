@@ -1,0 +1,6 @@
+# header: kind 0x71 demand, flags 0, feed 3, sequence 0
+71 00 0300 00000000
+01                 # wanted
+32                 # at most 50 frames of sets a second
+01                 # one byte of mask
+06                 # fields 1 ("level") and 2 ("tint")

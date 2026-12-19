@@ -1,0 +1,25 @@
+{ "about": "Admission by a field's range at the begin, a limit of one stream that steals the oldest, an explicit copy, and an assignment of a kind the reader does not know: an error, while the other assignment works.",
+  "from": { "name": "strokes", "fields": [
+    { "name": "speed", "type": "float", "mode": "changing" },
+    { "name": "x", "type": "float", "mode": "changing" } ] },
+  "to": { "name": "out", "fields": [
+    { "name": "a", "type": "float", "mode": "changing" },
+    { "name": "b", "type": "float", "mode": "changing" } ] },
+  "mapping": { "assignments": [
+    { "to": "a", "kind": "copy", "from": "x" },
+    { "to": "b", "kind": "formula", "text": "x * 2" } ] },
+  "route": { "admit": { "field": "speed", "min": 0.5 }, "streams": 1, "whenFull": "stealOldest" },
+  "in": [
+    { "record": "begin", "stream": 1, "time": 0, "fields": { "speed": [0.25], "x": [1] } },
+    { "record": "begin", "stream": 2, "time": 1000, "fields": { "speed": [1], "x": [2] } },
+    { "record": "set", "stream": 1, "time": 1500, "fields": { "x": [5] } },
+    { "record": "begin", "stream": 3, "time": 2000, "fields": { "speed": [1], "x": [3] } },
+    { "record": "set", "stream": 2, "time": 3000, "fields": { "x": [9] } },
+    { "record": "end", "stream": 3, "time": 4000, "reason": 6, "fields": {} } ],
+  "out": [
+    { "record": "begin", "stream": 1, "time": 1000, "fields": { "a": [2] } },
+    { "record": "end", "stream": 1, "time": 2000, "reason": 5, "fields": {} },
+    { "record": "begin", "stream": 2, "time": 2000, "fields": { "a": [3] } },
+    { "record": "end", "stream": 2, "time": 4000, "reason": 6, "fields": {} } ],
+  "counts": { "notAdmitted": 1, "stolen": 1 },
+  "errors": [ { "to": "b", "code": "unknown-kind" } ] }

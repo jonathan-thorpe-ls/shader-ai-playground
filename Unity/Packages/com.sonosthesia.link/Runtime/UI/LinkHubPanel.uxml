@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="panel" class="link-panel">
+        <ui:VisualElement class="link-panel__head">
+            <ui:Label name="hub-name" class="link-panel__title" text="Looking for a hub" />
+            <ui:Label name="hub-detail" class="link-panel__detail" text="" />
+            <ui:Label name="delays" class="link-panel__detail" text="" />
+        </ui:VisualElement>
+        <ui:Label name="peers-title" class="link-panel__section" text="Peers" />
+        <ui:VisualElement name="peers" class="link-panel__list" />
+        <ui:Label name="routes-title" class="link-panel__section" text="Routes" />
+        <ui:VisualElement name="routes" class="link-panel__list" />
+        <ui:Label name="notes-title" class="link-panel__section" text="Note outputs" />
+        <ui:VisualElement name="notes" class="link-panel__list" />
+    </ui:VisualElement>
+</ui:UXML>

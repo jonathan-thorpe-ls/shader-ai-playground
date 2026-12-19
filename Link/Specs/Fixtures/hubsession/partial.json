@@ -1,0 +1,51 @@
+{ "about": "A session loaded with one of its two clients present: what binds, and what shows which error.",
+  "session": { "format": "sonosthesia-link-hub-session", "version": 1, "name": "Partial",
+    "channels": [ { "owner": "Left", "channel": "pad", "on": true, "rate": 50 } ],
+    "hubChannels": [], "noteOutputs": [],
+    "routes": [
+      { "name": "pad to lights", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [
+          { "name": "source", "type": "id", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" } ] } },
+        "to": { "owner": "Right", "channel": "guest", "schema": { "name": "guest", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "remap", "from": "speed", "in": [0, 2], "out": [0, 1] } ] } },
+      { "name": "loop", "on": true,
+        "from": { "owner": "*", "channel": "pad", "schema": { "name": "pad", "fields": [
+          { "name": "source", "type": "id", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" } ] } },
+        "to": { "owner": "*", "channel": "guest", "schema": { "name": "guest", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } },
+        "mapping": { "assignments": [] } },
+      { "name": "backwards", "on": true,
+        "from": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } },
+        "to": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [
+          { "name": "source", "type": "id", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" } ] } },
+        "mapping": { "assignments": [] } },
+      { "name": "pressure", "on": true,
+        "from": { "owner": "Left", "channel": "pad", "schema": { "name": "pad", "fields": [
+          { "name": "source", "type": "id", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" },
+          { "name": "speed", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" } ] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [
+          { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } },
+        "mapping": { "assignments": [ { "to": "level", "kind": "copy", "from": "pressure" } ] } },
+      { "name": "nowhere", "on": true,
+        "from": { "owner": "Left", "channel": "strings", "schema": { "name": "pad", "fields": [] } },
+        "to": { "owner": "Left", "channel": "guest", "schema": { "name": "guest", "fields": [] } },
+        "mapping": { "assignments": [] } },
+      { "name": "resting", "on": false,
+        "from": { "owner": "Nobody", "channel": "pad", "schema": { "name": "pad", "fields": [] } },
+        "to": { "owner": "Nobody", "channel": "guest", "schema": { "name": "guest", "fields": [] } },
+        "mapping": { "assignments": [] } } ] },
+  "peers": [
+    { "name": "Left", "channels": [
+      { "channel": "pad", "access": "r", "schema": { "name": "pad", "fields": [
+        { "name": "source", "type": "id", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" } ] } },
+      { "channel": "guest", "access": "w", "schema": { "name": "guest", "fields": [
+        { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" } ] } } ] } ],
+  "expect": { "routes": {
+    "pad to lights": { "bound": false, "errors": ["missing-client"] },
+    "loop": { "bound": true, "errors": [] },
+    "backwards": { "bound": false, "errors": ["wrong-access"] },
+    "pressure": { "bound": true, "errors": ["incompatible"] },
+    "nowhere": { "bound": false, "errors": ["missing-channel"] },
+    "resting": { "bound": false, "errors": [] } } } }

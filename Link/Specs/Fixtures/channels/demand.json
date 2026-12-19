@@ -1,0 +1,2 @@
+{ "kind": "demand", "flags": 0, "feed": 3, "sequence": 0,
+  "body": { "wanted": 1, "rate": 50, "mask": [6] } }
