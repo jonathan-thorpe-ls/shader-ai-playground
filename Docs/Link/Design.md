@@ -2656,8 +2656,16 @@ written by hand from `Channels.md` before the engine was run on it.
 - **The hub session.** The present one is kept in
   `hub-session.json` beside `hub.json`, written by the state thread
   when it changed (never under the lock), and read at start; the
-  headless hub takes `--hub-session <file>`, and `--no-session` to
-  neither read nor keep it. The present session notes the file it was
+  headless hub and the application take `--hub-session` with a path
+  or a session's name, and the headless hub `--no-session` to neither
+  read nor keep it. Sessions as files are kept in a folder of their
+  own, `Link/Sessions` in the repository (`HubSettings::sessions_dir`:
+  `LINK_SESSIONS` if set, else that folder when the hub runs where it
+  was built, else `Sessions` beside `hub.json`). A name given to
+  `--hub-session` is found there, and the window's *Open…* and *Save
+  as…* show the system's file dialog there (the Tauri dialog plugin,
+  called from the hub's side, so the page asks for no path); *Save
+  as…* ends the name `.hubsession.json`. The present session notes the file it was
   last opened from or saved to (`file`), which the hub takes out when
   it reads it at start, so that a session saved later does not carry
   it. Loading ends the streams of the routes it replaces; a route
@@ -3052,7 +3060,9 @@ Two scenes of M9 put routes to work between Unity clients
 ([Demos](Demos.md) §5): `3 Loopback Mapping`, where a route maps a
 scene's channel into another channel of the same scene, and `4 Two
 Clients`, where two connections of one scene are routed to each
-other. Each has a hub session beside it, written by the builder.
+other. Each has a hub session of its name in `Link/Sessions`, written
+by the builder (beside the scene until the sessions folder was made,
+after the phase).
 
 ```mermaid
 flowchart LR

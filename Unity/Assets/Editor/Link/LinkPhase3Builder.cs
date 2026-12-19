@@ -21,7 +21,8 @@ namespace Sonosthesia.Link.Demos.Editor
     /// Builds the scenes of Link Phase 3 (plan §5.9) in <c>Assets/Scenes/Link/Phase3</c>: the hub
     /// and its peers seen from a scene, and control channels shared with the hub. Each scene
     /// connects to the first hub found unless its <see cref="LinkConnection"/> is set otherwise,
-    /// and names on its caption the hub session to load, a file beside it. Change the builder,
+    /// and names on its caption the hub session to load, a file of <c>Link/Sessions</c> at the root
+    /// of the repository, where the hub's window opens its dialogs. Change the builder,
     /// not the scenes; the tests give each a scripted hub.
     /// </summary>
     [NoAutoStaticsCleanup]
@@ -42,8 +43,18 @@ namespace Sonosthesia.Link.Demos.Editor
 
         public static string ScenePath(string name) => $"{SceneRoot}/{Phase}/{name}.unity";
 
-        /// <summary>The hub session of a scene, beside it (Channels.md §7).</summary>
-        public static string SessionPath(string name) => $"{SceneRoot}/{Phase}/{name}.hubsession.json";
+        /// <summary>
+        /// The repository's folder of hub sessions, <c>Link/Sessions</c>, where the hub's window
+        /// opens and saves them and where <c>--hub-session</c> finds a session by its name.
+        /// </summary>
+        public static string SessionsFolder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Link", "Sessions"));
+
+        /// <summary>The hub session of a scene, of the scene's name (Channels.md §7).</summary>
+        public static string SessionPath(string name) => Path.Combine(SessionsFolder, $"{name}.hubsession.json");
+
+        /// <summary>How a caption says to load a scene's session.</summary>
+        private static string LoadSession(string name) =>
+            $"Load the hub session '{name}' (Link/Sessions) in the hub: Open… in its window, or Link/hub.sh --session \"{name}\"";
 
         public const string Document = "Packages/com.sonosthesia.link/Runtime/UI/LinkHubPanel.uxml";
         public const string Theme = "Packages/com.sonosthesia.link/Runtime/UI/LinkTheme.tss";
@@ -376,10 +387,9 @@ namespace Sonosthesia.Link.Demos.Editor
             LinkHubDirectory directory = Directory(connection);
             Panel(directory, false);
 
-            string session = Path.GetFileName(SessionPath(SharedChannels));
             P1.Status(camera, $"2 Shared Channels: a pointer pad (left) and a touch volume (front) shared with the hub as readable, and guest " +
-                              $"(right) shared as writable, drawn where the hub writes it. Load {session}, beside this scene, in the hub " +
-                              $"(link-hub --hub-session \"{session}\", or the window): its route '{BackRoute}' copies the pad to guest, and each " +
+                              $"(right) shared as writable, drawn where the hub writes it. {LoadSession(SharedChannels)}. " +
+                              $"Its route '{BackRoute}' copies the pad to guest, and each " +
                               "stroke comes back beside itself with its age when it arrived. The text under the pads shows the demand: " +
                               "nothing is sent until a route reads a channel. Three scripted fingers play when no one presses the pad.",
                 connection);
@@ -533,9 +543,8 @@ namespace Sonosthesia.Link.Demos.Editor
             LinkHubDirectory directory = Directory(connection);
             Panel(directory, false);
 
-            string session = Path.GetFileName(SessionPath(LoopbackMapping));
             P1.Status(camera, $"3 Loopback Mapping: balls fall on the floor; each contact is a stream of the channel strike (collision), shared readable. " +
-                              $"Load {session}, beside this scene, in the hub (link-hub --hub-session \"{session}\", or the window): its route " +
+                              $"{LoadSession(LoopbackMapping)}. Its route " +
                               $"'{LoopRoute}' maps each strike into glow, a channel of another schema of this scene, drawn as a disc: where the ball " +
                               "struck; as wide as its speed, shrinking with its age (a modulation); as bright as a curve of its impulse; warm when fast, " +
                               "cool when slow (remaps). Edit the route in the window's Routes tab while the balls fall and the discs change.",
@@ -647,9 +656,8 @@ namespace Sonosthesia.Link.Demos.Editor
             LinkHubDirectory directory = Directory(left);
             Panel(directory, false);
 
-            string session = Path.GetFileName(SessionPath(TwoClients));
             P1.Status(camera, $"4 Two Clients: two connections in one scene, {LeftClient} and {RightClient}, each with its own channel hub, a pad shared " +
-                              $"readable and guest shared writable. Load {session}, beside this scene, in the hub: '{LeftToRight}' routes the left pad " +
+                              $"readable and guest shared writable. {LoadSession(TwoClients)}. '{LeftToRight}' routes the left pad " +
                               $"(orange) to the right's guest, drawn on the right's echo pad, and '{RightToLeft}' the right pad (blue) to the left's. " +
                               "Disable one side's connection and its routes show a missing client in the panel and the window. The panel follows Left.",
                 left);
@@ -932,11 +940,10 @@ namespace Sonosthesia.Link.Demos.Editor
             padsLit.name = "Sounding Pads";
             keysLit.name = "Sounding";
 
-            string session = Path.GetFileName(SessionPath(TouchToMpe));
             P1.Status(camera, $"5 Touch To MPE: a keyboard of touch volumes, each with its pitch (C major from C4), played by three scripted fingers, " +
                               $"and a row of pads (C minor pentatonic from C3) played by the mouse, or by a script when the mouse is idle. A Link Pitch " +
-                              $"Operation writes each contact's target pitch; keys and pads are shared readable. The scene has no MIDI: load {session}, " +
-                              $"beside it, in the hub, whose routes map them by the default mappings to its channel notes, which '{TouchOutput}' plays " +
+                              $"Operation writes each contact's target pitch; keys and pads are shared readable. The scene has no MIDI. " +
+                              $"{LoadSession(TouchToMpe)}: its routes map them by the default mappings to its channel notes, which '{TouchOutput}' plays " +
                               $"as MPE on the port '{NotesPort}' (made by the hub). Choose that port as the MIDI input of an MPE synth or a track of Live. " +
                               "A key or pad lights while the hub says its note sounds.", connection);
             Save(scene, ScenePath(TouchToMpe));
@@ -1082,10 +1089,9 @@ namespace Sonosthesia.Link.Demos.Editor
             SoundingKeys(directory, StrikesOutput, (int[])BarPitches.Clone(), bodies, Fill(bodies.Length, barIdle), barLit,
                 BarCentre(0) + new Vector3(-BarWidth * 0.5f, -0.06f, -0.36f), 30f);
 
-            string session = Path.GetFileName(SessionPath(StrikesToNotes));
             P1.Status(camera, $"6 Strikes To Notes: balls fall on a row of bars, each bar with its pitch (C major from C5). Each contact is a stream " +
                               $"of a collision channel; a Link Pitch Operation gives it the pitch of the bar it struck, and strikes (pitchedCollision) " +
-                              $"is shared readable. Load {session}, beside this scene, in the hub: its route maps each strike to a note by the default " +
+                              $"is shared readable. {LoadSession(StrikesToNotes)}. Its route maps each strike to a note by the default " +
                               $"mapping, the momentum as the velocity, and '{StrikesOutput}' plays it as plain MIDI on the port '{NotesPort}'. " +
                               "A bar lights while the hub says its note sounds.", connection);
             Save(scene, ScenePath(StrikesToNotes));
@@ -1287,8 +1293,7 @@ namespace Sonosthesia.Link.Demos.Editor
                 LatencyBarsCentre + new Vector3(-0.35f, 0.02f, -0.35f), 48f);
             ChannelDelays(folder, connection, shares, directory);
 
-            string session = Path.GetFileName(SessionPath(ChannelLatency));
-            P1.Status(camera, $"7 Channel Latency: the delays of channels through the hub. Load {session}, beside this scene, in the hub: its route " +
+            P1.Status(camera, $"7 Channel Latency: the delays of channels through the hub. {LoadSession(ChannelLatency)}. Its route " +
                               $"'{BackRoute}' copies the pad to echo, and '{BarsRoute}' plays the bars' strikes as notes on '{NotesPort}'. The rows " +
                               "show the round trip to the hub, a stroke's age when it comes back (when its frame arrives, and when it is begun in " +
                               "the channel), and the hub's own delay of a contact to its bytes. Bar: median; marks: 99th percentile and worst; " +
@@ -1336,8 +1341,8 @@ namespace Sonosthesia.Link.Demos.Editor
                 b.Append("      \"mapping\": { \"assignments\": ").Append(string.IsNullOrEmpty(r.assignments) ? "[]" : r.assignments).Append(" } }");
             }
             b.Append(" ] }\n");
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, b.ToString());
-            AssetDatabase.ImportAsset(path);
         }
 
         private static string SchemaJson(string schemaName)

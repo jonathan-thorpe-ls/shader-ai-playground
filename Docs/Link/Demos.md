@@ -16,7 +16,8 @@ below how it was last checked. None is obsolete.
 
 | What | Where |
 | --- | --- |
-| Scenes | `Unity/Assets/Scenes/Link/Phase1`, `Phase2` and `Phase3`, each with its `Materials/` and `Prefabs/`; `Phase3` also holds the panel settings of its panels (`Link Panel World.asset`, `Link Panel Screen.asset`) and the hub sessions of its scenes (`<scene>.hubsession.json`) |
+| Scenes | `Unity/Assets/Scenes/Link/Phase1`, `Phase2` and `Phase3`, each with its `Materials/` and `Prefabs/`; `Phase3` also holds the panel settings of its panels (`Link Panel World.asset`, `Link Panel Screen.asset`) |
+| Hub sessions | `Link/Sessions` at the root of the repository: one per Phase 3 scene, `<scene>.hubsession.json`, written there by `LinkPhase3Builder`. The hub's window opens and saves sessions there, and `--hub-session` takes a session's name and finds it there |
 | Builders | `Unity/Assets/Editor/Link/LinkPhase1Builder.cs`, `LinkPhase2Builder.cs` and `LinkPhase3Builder.cs`, menus *Sonosthesia > Link > Phase 1 > Create All*, *Phase 2 > Create All* and *Phase 3 > Create All* (one entry per scene too). Change the builder, not the scene. The folder constant is `LinkDemoUtility.SceneRoot`. Without an Editor open, a batch Editor runs a builder: `Unity -batchmode -quit -projectPath Unity -executeMethod Sonosthesia.Link.Demos.Editor.LinkPhase2Builder.CreateAll` |
 | Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4); for Phase 3, `LinkStreamDot` (a stream's dot, with its age when it came back), `LinkActorMover` (a touch actor on a Lissajous figure), `LinkShareStatus` (what the hub asks of each shared channel), `LinkGlowSchema` and `LinkGlowDot` (scene 3's own schema and its dots), `LinkBallDrop` (balls dropped in turn, scenes 3, 6 and 7), `LinkSoundingKeys` (targets lit while the hub sounds their key, scenes 5 to 7) and `LinkChannelLatencyView` (scene 7's rows). The panel and the objects of the hub are in the package (`Sonosthesia.Link.UI`). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
 | Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2, `LinkPhase3SceneTests` and `LinkPhase3PlayTests` for Phase 3; the latter enter Play Mode themselves, where UI Toolkit draws the panels, and leave the scene unsaved and an empty scene open). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
@@ -24,7 +25,28 @@ below how it was last checked. None is obsolete.
 ## 2. Starting the hub
 
 The scenes connect to a hub: the application, with its window, or the
-headless hub. Both are built in `Link/`:
+headless hub. **`Link/hub.sh`** builds what is out of date, in
+release, and starts one (it is not named `Link/hub`: on the Mac that
+is the folder `Link/Hub`):
+
+```bash
+Link/hub.sh                                        # the window (npm install the first time)
+Link/hub.sh --session "6 Strikes To Notes"         # ... with a session of Link/Sessions loaded
+Link/hub.sh headless                               # no window; q and Enter stop it
+Link/hub.sh headless --live --session "4 Two Clients"   # with the ports Live uses, "Link Hub" both ways
+Link/hub.sh mock                                   # the mock of Live, beside a hub
+Link/hub.sh build                                  # build the three, start nothing
+Link/hub.sh --help
+```
+
+Other options go to the program as they are (`--local-only`,
+`--test-pattern`, `--port`). A first build takes about half a minute;
+after that, a start with nothing changed builds nothing. Hub sessions
+are kept in `Link/Sessions`: the window's *Open…* and *Save as…* show
+the system's dialog in that folder (`LINK_SESSIONS` names another),
+and `--hub-session` takes a path or a session's name in it.
+
+By hand, both are built in `Link/`:
 
 ```bash
 # The application (window): in Link/Hub/app, once `npm install`, then
@@ -482,9 +504,13 @@ opened in Play Mode by a person.
 
 Under `Unity/Assets/Scenes/Link/Phase3`, made by `LinkPhase3Builder`.
 Each connects to the first hub found and says on its caption which
-hub session to load, a file beside it; the hub loads one with
-`link-hub --hub-session <file>`, or the application with *Open…* in
-the bar above its tabs. Captures of the scene tests are in
+hub session to load, a file of `Link/Sessions` of the scene's name.
+The window loads one with *Open…* in the bar above its tabs, whose
+dialog starts in that folder; on the command line,
+`Link/hub.sh --session "<scene>"` (§2). The sessions moved there
+from beside the scenes on 2026-12-19, after the phase; the scenes
+were built again (their captions name the folder) and their 48 scene
+tests passed. Captures of the scene tests are in
 `Unity/Temp/LinkScenes`.
 
 ### 1 Hub Directory
@@ -522,15 +548,14 @@ with the real hub, Live and a second client (Backlog §1).
 ### 2 Shared Channels
 
 `Unity/Assets/Scenes/Link/Phase3/2 Shared Channels.unity`, with its
-hub session `2 Shared Channels.hubsession.json`
+hub session `Link/Sessions/2 Shared Channels.hubsession.json`
 
 A pointer pad (left) and a touch volume (front) shared with the hub
 as readable, and `guest` (right), a pointer channel shared as writable
 and drawn where the hub writes it, through `LinkChannelShares`. Three
 scripted fingers play the pad when no one presses it; two balls cross
 the volume. The text under the pads shows, for each channel, what the
-hub asks: nothing is sent until a route reads a channel. The session
-beside the scene has one route, `pad back`, from the scene's `pad` to
+hub asks: nothing is sent until a route reads a channel. The session has one route, `pad back`, from the scene's `pad` to
 its own `guest` with an empty mapping (each field copied by name):
 loaded, each stroke comes back on the right pad beside itself, with
 its age when it arrived. The hub's panel is on the screen, as a
@@ -538,7 +563,7 @@ column at the right. The client says hello as `Shared Channels`, the
 owner the session names.
 
 Needs: a hub with the session loaded:
-`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/2 Shared Channels.hubsession.json"`.
+`Link/hub.sh --session "2 Shared Channels"`.
 
 Last checked 2026-12-19 (M5): built by the builder; its scene tests
 pass against the scripted hub (nothing sent without a route; with the
@@ -562,7 +587,7 @@ real hub.
 ### 3 Loopback Mapping
 
 `Unity/Assets/Scenes/Link/Phase3/3 Loopback Mapping.unity`, with its
-hub session `3 Loopback Mapping.hubsession.json`
+hub session `Link/Sessions/3 Loopback Mapping.hubsession.json`
 
 Five balls fall on a floor in turn, one every 0.8 s, from heights of
 0.35 to 2 m that go round a fixed list (`LinkBallDrop`). Each contact
@@ -572,7 +597,7 @@ also shares `glow` as writable: a channel of a schema of its own,
 `glow` (`where`, `tint`, `level`, `size`; `LinkGlowSchema`, registered
 by the scene's scripts through the channels core's public call), drawn
 as a disc on the floor by `LinkGlowDot`. Nothing in the scene turns a
-strike into a glow: the hub does. The session beside the scene has one
+strike into a glow: the hub does. The session has one
 route, `strike to glow`, from the scene's `strike` to its own `glow`,
 whose mapping has a copy, two remaps, a curve and a modulation:
 
@@ -591,7 +616,7 @@ over 9 s in the Play Mode test). The hub's panel is on the screen, at
 the right. The client says hello as `Loopback Mapping`.
 
 Needs: a hub with the session loaded:
-`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/3 Loopback Mapping.hubsession.json"`,
+`Link/hub.sh --session "3 Loopback Mapping"`,
 or the application with *Open…*.
 
 Last checked 2026-12-19 (M9): built by the builder; its scene test
@@ -612,13 +637,12 @@ opened by a person with the real hub (Backlog §1, checkpoint 1).
 ### 4 Two Clients
 
 `Unity/Assets/Scenes/Link/Phase3/4 Two Clients.unity`, with its hub
-session `4 Two Clients.hubsession.json`
+session `Link/Sessions/4 Two Clients.hubsession.json`
 
 Two connections in one scene, `Left` and `Right`, each under its own
 root with its own channel hub (neither is the scene's default), a pad
 shared as readable and `guest` shared as writable. Three scripted
-fingers play each pad, mirrored on the right. The session beside the
-scene routes the left pad to the right's `guest` (`left to right`) and
+fingers play each pad, mirrored on the right. The session routes the left pad to the right's `guest` (`left to right`) and
 the right pad to the left's (`right to left`), each with an empty
 mapping: the strokes of one side are drawn on the echo pad in front of
 the other, with their age when they arrived. Under the scene, each
@@ -632,7 +656,7 @@ its connections other client names before building, and add routes to
 them in the window.
 
 Needs: a hub with the session loaded:
-`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/4 Two Clients.hubsession.json"`.
+`Link/hub.sh --session "4 Two Clients"`.
 
 Last checked 2026-12-19 (M9): built by the builder; its scene test
 passes against the scripted hub (both connected, each side's strokes
@@ -647,7 +671,7 @@ Not yet opened by a person.
 ### 5 Touch To MPE
 
 `Unity/Assets/Scenes/Link/Phase3/5 Touch To MPE.unity`, with its hub
-session `5 Touch To MPE.hubsession.json`
+session `Link/Sessions/5 Touch To MPE.hubsession.json`
 
 A keyboard of eight touch volumes, C major from C4, each with a *Link
 Pitch*, played by three scripted fingers that go down into C4, E4 and
@@ -658,8 +682,7 @@ scripted strokes when the mouse is idle (one slides across D♯3 and
 back, one holds G3). Two *Link Pitch Operations* write `keys`
 (`pitchedTouch`) and `pads` (`pitchedPointer`) from the plain
 channels, each stream with the pitch of the target it touches; both
-are shared readable. The scene has no MIDI component. The session
-beside it holds the hub channel `notes`, the note output `touch mpe`
+are shared readable. The scene has no MIDI component. The session holds the hub channel `notes`, the note output `touch mpe`
 (MPE, lower zone, 15 members, on the port `Link Notes`) and two
 routes, `keys to notes` and `pads to notes`, with the default
 mappings of `Link/Specs/Channels.md` §8.4. A key or a pad lights while
@@ -674,7 +697,7 @@ hub makes that port when the session is loaded; on Windows, make a
 port of that name with a loopback driver first.
 
 Needs: a hub with the session loaded:
-`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/5 Touch To MPE.hubsession.json"`.
+`Link/hub.sh --session "5 Touch To MPE"`.
 The scripted strokes are laid out for a 16:9 view; in a Game view of
 another shape they may fall on a neighbouring pad.
 
@@ -692,7 +715,7 @@ bound and the port open. Not yet heard, nor opened by a person
 ### 6 Strikes To Notes
 
 `Unity/Assets/Scenes/Link/Phase3/6 Strikes To Notes.unity`, with its
-hub session `6 Strikes To Notes.hubsession.json`
+hub session `Link/Sessions/6 Strikes To Notes.hubsession.json`
 
 Four balls fall in turn on a row of eight bars, C major from C5,
 tilted towards the camera so that a ball bounces off and falls to the
@@ -700,7 +723,7 @@ floor below; each bar carries an endpoint, a *Link Pitch* and a
 collision source. The heights the balls fall from go round a fixed
 list, so that their momentum differs. A *Link Pitch Operation* writes
 `strikes` (`pitchedCollision`), each strike with the pitch of the bar
-it struck, shared readable. The session beside it holds the hub
+it struck, shared readable. The session holds the hub
 channel `notes`, the note output `bars` (plain MIDI on channel 1, a
 least length of 80 ms, on the port `Link Notes`) and the route
 `strikes to notes` with the default mapping: the momentum, through a
@@ -708,7 +731,7 @@ square root and times the incidence, is the velocity. A bar lights
 while the hub says it sounds its note.
 
 Needs: a hub with the session loaded:
-`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/6 Strikes To Notes.hubsession.json"`,
+`Link/hub.sh --session "6 Strikes To Notes"`,
 and an instrument on the port `Link Notes`.
 
 Last checked 2026-12-19 (M12): built by the builder; its scene test
@@ -724,7 +747,7 @@ nor opened by a person (checkpoint 2, [Backlog](Backlog.md) §1).
 ### 7 Channel Latency
 
 `Unity/Assets/Scenes/Link/Phase3/7 Channel Latency.unity`, with its
-hub session `7 Channel Latency.hubsession.json`
+hub session `Link/Sessions/7 Channel Latency.hubsession.json`
 
 The delays of channels through the hub, drawn as Phase 1's
 `7 Latency` draws those of MIDI: one row each, a bar to the median, a
@@ -752,7 +775,7 @@ bar lights while the hub sounds its note. The rows:
   output's last 512).
 
 Needs: a hub with the session loaded:
-`link-hub --hub-session "Unity/Assets/Scenes/Link/Phase3/7 Channel Latency.hubsession.json"`.
+`Link/hub.sh --session "7 Channel Latency"`.
 An instrument on `Link Notes` is not needed for the figures.
 
 Last checked 2026-12-19 (M13): built by the builder; its scene test

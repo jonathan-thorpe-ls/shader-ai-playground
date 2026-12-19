@@ -60,6 +60,36 @@ impl HubSettings {
         dirs::config_dir().map(|d| d.join("Sonosthesia").join("Link").join("hub.json"))
     }
 
+    /// The folder where hub sessions are kept and where the window's dialogs open
+    /// (Docs/Link/Demos.md §2): `LINK_SESSIONS` if set, else the repository's `Link/Sessions`
+    /// when the hub runs from the repository it was built in, else `Sessions` beside this
+    /// file.
+    pub fn sessions_dir() -> Option<PathBuf> {
+        if let Some(d) = std::env::var_os("LINK_SESSIONS").filter(|d| !d.is_empty()) {
+            return Some(PathBuf::from(d));
+        }
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Sessions");
+        if repo.is_dir() {
+            return Some(repo.canonicalize().unwrap_or(repo));
+        }
+        Self::path().and_then(|p| p.parent().map(|d| d.join("Sessions")))
+    }
+
+    /// A hub session named on a command line: a path to a file as it is, or, when no such
+    /// file exists, a name in [`Self::sessions_dir`], with `.hubsession.json` added if missing
+    /// (`--hub-session "6 Strikes To Notes"`).
+    pub fn resolve_session(arg: &str) -> PathBuf {
+        let given = PathBuf::from(arg);
+        if given.is_file() {
+            return given;
+        }
+        let file = if arg.ends_with(".json") { arg.to_string() } else { format!("{arg}.hubsession.json") };
+        match Self::sessions_dir() {
+            Some(d) if d.join(&file).is_file() => d.join(file),
+            _ => given,
+        }
+    }
+
     /// Reads the file, or makes it with a new id.
     pub fn load_or_create() -> HubSettings {
         let mut s = Self::path()

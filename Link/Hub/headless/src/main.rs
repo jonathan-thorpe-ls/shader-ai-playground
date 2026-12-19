@@ -59,9 +59,10 @@ struct Args {
     /// Run no Live bridge.
     #[arg(long)]
     no_live: bool,
-    /// Load this hub session file (Link/Specs/Channels.md §7) in place of the present one.
+    /// Load this hub session (Link/Specs/Channels.md §7) in place of the present one: a path,
+    /// or the name of a session in `Link/Sessions` (`"6 Strikes To Notes"`).
     #[arg(long)]
-    hub_session: Option<std::path::PathBuf>,
+    hub_session: Option<String>,
     /// Neither read nor keep the present hub session of the settings folder.
     #[arg(long)]
     no_session: bool,
@@ -195,7 +196,13 @@ fn main() {
     if args.no_session {
         config.session_dir = None;
     }
-    config.hub_session = args.hub_session.clone();
+    config.hub_session = args.hub_session.as_deref().map(HubSettings::resolve_session);
+    if let Some(p) = &config.hub_session {
+        if !p.is_file() {
+            eprintln!("link-hub: no hub session at {} (sessions are in {})", p.display(), HubSettings::sessions_dir().map(|d| d.display().to_string()).unwrap_or_default());
+            std::process::exit(1);
+        }
+    }
     config.load = args.load.unwrap_or(0);
     let hub = match Hub::start(config.clone(), Arc::new(settings.backend())) {
         Ok(h) => h,

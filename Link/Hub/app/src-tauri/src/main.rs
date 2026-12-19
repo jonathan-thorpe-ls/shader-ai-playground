@@ -4,7 +4,9 @@
 //! the message path waits for it (plan rule 9): the summary is taken on a thread of its own.
 //!
 //! Options, for runs by hand: `--local-only`, `--port <n>`, `--name <name>`, `--test-pattern`,
-//! `--clock-port <port>` (`"Link Test Pattern"` follows the test pattern's clock).
+//! `--clock-port <port>` (`"Link Test Pattern"` follows the test pattern's clock),
+//! `--hub-session <path or name>` (a name is looked for in the sessions folder,
+//! `HubSettings::sessions_dir`, where the window's Open and Save as dialogs start too).
 //! They apply to this run and are not saved; the window's settings are saved for the next.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -113,6 +115,49 @@ fn save_hub_session(state: State<Arc<HubState>>, path: Option<String>) -> Result
     state.with(|h| h.save_hub_session(path.as_deref().map(std::path::Path::new)).map(|p| p.display().to_string()))?
 }
 
+/// The sessions folder, made if it is missing, for a dialog to start in.
+fn sessions_folder() -> Option<std::path::PathBuf> {
+    let d = HubSettings::sessions_dir()?;
+    std::fs::create_dir_all(&d).ok()?;
+    Some(d)
+}
+
+/// Asks for a hub session file with the system's dialog, in the sessions folder, and loads it.
+/// None when the dialog is cancelled. Async, so that the dialog does not wait on the main thread.
+#[tauri::command]
+async fn open_hub_session_dialog(app: tauri::AppHandle, state: State<'_, Arc<HubState>>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut d = app.dialog().file().set_title("Open a hub session").add_filter("Hub session", &["json"]);
+    if let Some(dir) = sessions_folder() {
+        d = d.set_directory(dir);
+    }
+    let Some(picked) = d.blocking_pick_file() else { return Ok(None) };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    state.with(|h| h.open_hub_session(&path))??;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Asks where to save the hub session with the system's dialog, in the sessions folder, named
+/// after the session; the name ends `.hubsession.json` whatever was typed. None when cancelled.
+#[tauri::command]
+async fn save_hub_session_dialog(app: tauri::AppHandle, state: State<'_, Arc<HubState>>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let name = state.with(|h| h.hub_session().name)?;
+    let name = if name.trim().is_empty() { "Untitled".to_string() } else { name };
+    let mut d = app.dialog().file().set_title("Save the hub session").add_filter("Hub session", &["json"]).set_file_name(format!("{name}.hubsession.json"));
+    if let Some(dir) = sessions_folder() {
+        d = d.set_directory(dir);
+    }
+    let Some(picked) = d.blocking_save_file() else { return Ok(None) };
+    let mut path = picked.into_path().map_err(|e| e.to_string())?;
+    let file = path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+    if !file.ends_with(".hubsession.json") {
+        path.set_file_name(format!("{}.hubsession.json", file.trim_end_matches(".json")));
+    }
+    let saved = state.with(|h| h.save_hub_session(Some(&path)))??;
+    Ok(Some(saved.display().to_string()))
+}
+
 #[tauri::command]
 fn set_hub_session_name(state: State<Arc<HubState>>, name: String) -> Result<(), String> {
     state.with(|h| h.set_hub_session_name(&name))
@@ -205,13 +250,29 @@ fn options(mut settings: HubSettings) -> HubSettings {
     settings
 }
 
+/// `--hub-session <path or name>`: the session to load in place of the present one.
+fn session_option() -> Option<std::path::PathBuf> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let i = args.iter().position(|a| a == "--hub-session")?;
+    args.get(i + 1).map(|a| HubSettings::resolve_session(a))
+}
+
 fn main() {
     let this_run = options(HubSettings::load_or_create());
-    let hub = Hub::start(this_run.config(), Arc::new(this_run.backend()));
+    let mut config = this_run.config();
+    config.hub_session = session_option();
+    if let Some(p) = &config.hub_session {
+        if !p.is_file() {
+            eprintln!("link-hub-app: no hub session at {}", p.display());
+            config.hub_session = None;
+        }
+    }
+    let hub = Hub::start(config, Arc::new(this_run.backend()));
     let problem = hub.as_ref().err().map(|e| format!("the hub could not start: {e}"));
     let state = Arc::new(HubState { hub: Mutex::new(hub.ok()), rate: AtomicU32::new(10), running: AtomicBool::new(true) });
 
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(state.clone())
         .invoke_handler(tauri::generate_handler![
             summary,
@@ -232,6 +293,8 @@ fn main() {
             new_hub_session,
             open_hub_session,
             save_hub_session,
+            open_hub_session_dialog,
+            save_hub_session_dialog,
             set_hub_session_name,
             set_hub_channel,
             remove_hub_channel,

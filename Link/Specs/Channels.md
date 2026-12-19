@@ -347,6 +347,9 @@ A hub session is one JSON file, `<name>.hubsession.json`:
 - The hub keeps its present session beside its settings
   (`hub-session.json` in the folder of `hub.json`), written at each
   change and read at the next start.
+- Sessions saved as files are kept in a folder of sessions
+  (`Link/Sessions` in the repository), where the hub's window opens
+  and saves them and where a session given by name is looked for.
 
 **Loading does what it can.** Nothing a file holds is dropped because
 it cannot be bound now. Each route and each output is bound, or

@@ -281,7 +281,10 @@ not this section's to change:
   `FollowOperation.EnsureSlots`
   (`com.sonosthesia.channels/Runtime/Operations/FollowOperation.cs`,
   line 305, through `ChannelOperation.Bind`), twice that day, before
-  Link's builder replaced the open scene.
+  Link's builder replaced the open scene. The same exception came again on
+  2026-12-19 at a recompile with Link's `6 Strikes To Notes` open:
+  its `LinkPitchOperation`, a `FollowOperation`, enabled after the
+  domain reload. So it is the operation's, not Virtual Instrument's.
 
 Found while building Phase 3, M9 (2026-12-19). Not this section's to
 change:

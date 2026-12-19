@@ -1,11 +1,11 @@
-//! The hub sessions written beside the Unity scenes of Phase 3 (plan M9), read as the hub reads
+//! The hub sessions of the Unity scenes of Phase 3 (plan M9), in `Link/Sessions`, read as the hub reads
 //! them: every route of each binds with no error when its clients share what it names, and its
 //! mapping has no error; with one client of `4 Two Clients` gone, its routes say which; and the
 //! mapping of `3 Loopback Mapping` gives what its scene shows, worked out by hand; the routes of
 //! `5 Touch To MPE` and `6 Strikes To Notes` carry the default mappings of Channels.md §8.4 into
 //! a hub channel that a note output plays.
 //!
-//! The files are written by `LinkPhase3Builder` in the Unity project; build them again there
+//! The files are written there by `LinkPhase3Builder` in the Unity project; build them again
 //! after changing the builder.
 
 use link_channels::*;
@@ -14,7 +14,7 @@ use link_protocol::HEADER_SIZE;
 use std::path::{Path, PathBuf};
 
 fn scenes() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Unity/Assets/Scenes/Link/Phase3")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Sessions")
 }
 
 fn session(name: &str) -> SessionJson {

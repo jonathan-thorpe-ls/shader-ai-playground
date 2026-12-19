@@ -91,18 +91,16 @@ const steps = {
     check(step, (await p.locator("button.errors").innerText()) === "1 error", "one error is counted");
     await p.locator("button.errors").click();
     check(step, (await p.locator(".error-list").innerText()).includes("missing-client"), "its list names the error");
-    await p.getByRole("button", { name: "Save as…" }).click();
-    await p.locator(".session .ask input").fill("/tmp/Window.hubsession.json");
-    await p.waitForTimeout(500);
-    check(step, (await p.locator(".session .ask input").inputValue()) === "/tmp/Window.hubsession.json", "the path being written holds across summaries");
     await shot(p, "3 session bar");
-    await p.locator(".session .ask button[type=submit]").click();
+    await p.getByRole("button", { name: "Save as…" }).click();
+    await p.getByRole("button", { name: "Open…" }).click();
     await p.locator(".session-name").fill("Evening");
     await p.locator(".session-name").press("Enter");
     await p.waitForTimeout(300);
     check(step, (await p.locator(".session-name").inputValue()) === "Window", "the name shown is the hub's again once sent (the stand-in keeps its own)");
     const sent = await commands(p);
-    check(step, sent.some((c) => c.command === "save_hub_session" && c.args.path === "/tmp/Window.hubsession.json"), "Save as sends save_hub_session with the path");
+    check(step, sent.some((c) => c.command === "save_hub_session_dialog"), "Save as asks the hub for its save dialog");
+    check(step, sent.some((c) => c.command === "open_hub_session_dialog"), "Open asks the hub for its open dialog");
     check(step, sent.some((c) => c.command === "set_hub_session_name" && c.args.name === "Evening"), "the name sends set_hub_session_name");
     await p.close();
   },

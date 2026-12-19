@@ -262,7 +262,20 @@ fn hub_state_tells_each_output_and_the_keys_it_sounds() {
 }
 
 fn scene_session(name: &str) -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../Unity/Assets/Scenes/Link/Phase3/{name}.hubsession.json"))
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../Sessions/{name}.hubsession.json"))
+}
+
+/// `--hub-session` takes a session's name: it is found in `Link/Sessions`, with or without its
+/// ending, and a path is taken as it is.
+#[test]
+fn a_session_is_found_by_its_name_in_the_sessions_folder() {
+    use link_hub_core::settings::HubSettings;
+    let file = scene_session("6 Strikes To Notes").canonicalize().unwrap();
+    assert_eq!(HubSettings::sessions_dir().unwrap().canonicalize().unwrap(), file.parent().unwrap());
+    assert_eq!(HubSettings::resolve_session("6 Strikes To Notes").canonicalize().unwrap(), file);
+    assert_eq!(HubSettings::resolve_session("6 Strikes To Notes.hubsession.json").canonicalize().unwrap(), file);
+    assert_eq!(HubSettings::resolve_session(file.to_str().unwrap()), file);
+    assert_eq!(HubSettings::resolve_session("no such session"), std::path::PathBuf::from("no such session"));
 }
 
 /// The session beside `6 Strikes To Notes`, opened as the window opens it, with a client that
