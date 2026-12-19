@@ -149,7 +149,7 @@ flowchart LR
 
 | Phase | Builds | State |
 | --- | --- | --- |
-| [1: Contacts to notes](Done/Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **Finished** on 2026-12-19, its defaults unconfirmed. The owner passed both checkpoints; the judgement of the phase as a whole, and the mouse in scenes 2 and 3, are the owner's still ([Backlog](Backlog.md) §1) |
+| [1: Contacts to notes](Done/Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **Finished** on 2026-12-19, its defaults unconfirmed. The owner passed both checkpoints, and after playing with the scenes judged the phase "a good first step, not quite ready for VR hand": before a hand, the touch channel must describe the hand's pose: spread, tension, grasp ([Backlog](Backlog.md) §4) |
 | 2: Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 

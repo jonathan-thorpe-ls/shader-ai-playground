@@ -28,9 +28,6 @@ is the [Phase 1 plan and log](Done/Phase1-ContactsToNotes.md).
 | From | Check |
 | --- | --- |
 | P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2). The phase started on 2026-12-19 at the owner's request with them as written; D3 and D5 were corrected while building (P1 §9.1, §9.4) |
-| P1 M9 | Play `3 Bars And Strikers` with the mouse: is it an instrument. The mouse of scenes 2 and 3 was not tried by anyone: no test drives it ([Demos](Demos.md) §3, §4) |
-| P1 M9 | Listen to `4 Mapping Comparison`: does *Heavy is dark* make the mass heard as more than level, and is the comparison one after the other useful ([Demos](Demos.md) §5) |
-| P1 M11 | Judge the phase: is the gesture vocabulary right, and is it ready for a hand |
 | P1 M10 | Read the measurements of delay and cost ([Design](Design.md) §9, §10): the delay after the physics step was the same for every strike to 1 to 2.6 ms; the path costs about 2 µs a stream a frame |
 
 The checkpoints of Phase 1 are added here by the milestones that
@@ -38,6 +35,11 @@ reach them. Checkpoint 1a (the strike bench) was passed on 2026-12-19:
 the owner found it fine and accepted the delay of spike S1 (P1 §9.8).
 Checkpoint 1b (hold and twist) was passed the same day, the owner
 asking for the phase to be completed with nothing changed (P1 §9.9).
+After the close, the owner played with the phase's scenes and judged
+it (the checks of M9 and M11): "good first step, not quite ready for
+VR hand". What it lacks, the owner said the same day: a description
+of the hand's pose (spread, tension, grasp) in the touch channel's
+fields (§4).
 
 ## 2. Decisions to confirm
 
@@ -48,6 +50,7 @@ The documents were written with these. None is confirmed.
 | The eighteen defaults of Phase 1 | [P1](Done/Phase1-ContactsToNotes.md) §2.2 | Among them: the order of the three phases (D1); one contact stream is one note, and an object is of one kind (D7); the response belongs to this package and not to the patch (D9); the four patches (D12); takes in this package (D13) |
 | Three choices of Checkpoint 1b, kept as built | [P1](Done/Phase1-ContactsToNotes.md) §9.9 | A faster lift lengthens the release on all four patches; damping reads the depth when touching, so a deeper press also damps; the streamed values are ramped (spike S4), and P in `2 Hold And Twist` switches them to predicted. The owner passed the checkpoint without choosing |
 | What Phase 1 decided while building | [Design](Design.md) §11.3 | The runtime on the interaction package; the geometric mean; `surface.x` and `surface.y`; a ramped stream by default; the cut of a stolen note; the held patches' level; scene 4's lanes heard one after the other, and its second mapping |
+| Where the XR setup lives (§4) | [Overview](Overview.md); `Docs/XRInteraction/Overview.md` | `Docs/XRInteraction` owns hands, controllers, gestures and constraints, but it predates Control Channels, plans XR as a source of Control Signals, and has not been converted to the documents' structure (converting it is the owner's word, root `AGENTS.md`). The Toolkit setup, hand modes and tools could be that section's, once converted and re-aimed, or a part of this section's Phase 2 |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner chose hands and controllers in VR as Phase 2. What follows, and its order, are the planner's |
 | Which headset | [Overview](Overview.md) §4 | The owner said PC VR from a Windows machine. The model is not named, and the development machine is a Mac: how Phase 2 is built and checked across the two machines is for its plan |
 | The brief is kept as written | [Done/Ideas.md](Done/Ideas.md) | It was `Docs/VirtualIntrument/Ideas.md`; the folder was renamed with the owner's word and the brief moved to `Done/` as the Link section's was |
@@ -57,12 +60,14 @@ The documents were written with these. None is confirmed.
 | # | Item | State |
 | --- | --- | --- |
 | 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | **Finished** on 2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md), its summary at the top of §9). Its defaults are unconfirmed (§2), and the owner's checks of M9 to M11 are in §1 |
-| 2 | **Phase 2: Hands and controllers in VR.** No plan. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | To plan; Phase 1 is finished. A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
+| 2 | **Phase 2: Hands and controllers in VR.** No plan. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | The owner judged Phase 1 not quite ready for a hand: the hand's pose in the touch channel comes first (§4). A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
 
 ## 4. P1: next
 
 | Item | Note | From |
 | --- | --- | --- |
+| **The XR setup: XR Interaction Toolkit, hand modes, tools. To be defined** | The owner, 2026-12-19: the XR setup is to be built on Unity's XR Interaction Toolkit, with hand modes and tools, and "this all needs defining, the specs are unclear". Nothing of it is specified. The project has XR Hands 1.10.0, XR Management 6.0.0 and OpenXR 1.19.0 (installed by Control Channels Phase 3, XR never started by itself), and not the Interaction Toolkit. Hands and controllers reach the channels today as touch actors (`com.sonosthesia.channels.xr`), with no Toolkit. To define first: what a hand mode is (a hand that strikes, that holds, that plays a surface?) and how one is chosen; what a tool is (a mallet, a bow, a held striker with a contact profile of its own?); what the Toolkit does and what the touch actors do; and which section owns it (§2) | Owner, 2026-12-19 |
+| **The hand's pose in the touch channel: spread, tension, grasp** | The `touch` schema has three hand fields today, set by `HandTouchActors` in `com.sonosthesia.channels.xr`: `pinch` and `grip` for the hand, `curl` for the joint (a controller gives its trigger and grip, `curl` 0). Wanted: **spread** (how far the fingers are apart), **tension** (how tense the hand is, which no tracker reports as such: to be found from the joints) and **grasp** (whether it is `grip` as it stands or a measure of its own is to be settled). Each new field needs a definition from the joints of XR Hands, a value for a controller and for a scripted hand (tests need no headset), and its place in the schema. The gesture map reads any field of its input schema as a term, so the mappings need no code: the default touch mapping and the responses decide which gesture fields the pose shapes (a tense hand harder, a spread hand brighter, for example), or the gesture vocabulary gains a field. The schema and the hand actors are Control Channels' (§8); this section's part is the mappings, the responses and a scene that plays them | Owner, 2026-12-19 |
 | **The subtractive synth played from a gesture channel** | Sound Phase 6 gave it stage factors too. The consumer of Phase 1 is written for the wavetable instrument; a second instrument shows whether the gesture vocabulary is tied to one | Answers |
 | **The scraped resonator played from contacts** | It has no notes: a strike and a contact map onto it directly, and the sound section's `ScrapeTable` already does so without channels. Whether it reads the gesture channel or the contact channel is the first question | Answers |
 
@@ -108,7 +113,8 @@ What Phase 1 found that the sound engine or the channels packages
 lack (its rule 2). Each item was copied to that section's backlog
 when the phase closed: the one item below is in Control Channels'
 [Backlog](../ControlChannels/Backlog.md) §4. Nothing was found for
-Sound.
+Sound. After the close, the owner's item on the hand's pose (§4) was
+added to Control Channels' backlog too.
 
 | Section | Item | From |
 | --- | --- | --- |
