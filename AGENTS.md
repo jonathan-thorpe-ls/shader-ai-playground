@@ -50,8 +50,7 @@ the sound scenes `Assets/Scenes/<name>.unity` as
 - **Scenes by section.** Each section's demo scenes are under
   `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
   (`ControlChannels`, `ControlSignals`, `Link`, `MIDI`, `ModelImporter`,
-  `ReactiveGeometry`, `Sound`, and `VirtualInstrument` once it has
-  scenes), in
+  `ReactiveGeometry`, `Sound`, `VirtualInstrument`), in
   subfolders as the section needs (for example one per phase). The
   owner set this on 2026-12-15. Builders and tests name a section's
   folder in one constant; a new scene or builder follows the same rule.
@@ -310,22 +309,26 @@ Instrument in §9.4, are now `Docs/Sound/Done/Phase6-PerNoteShapeAndDirectContro
 (incidence, speeds, mass, momentum, authored sharpness and hardness,
 depth, slide, twist and the parting speed in the `collision` and
 `touch` schemas; numbered 6 so that that section's phases 4 and 5 keep
-their numbers) and `Docs/VirtualInstrument/Phase1-ContactsToNotes.md`
+their numbers) and `Docs/VirtualInstrument/Phase1-ContactsToNotes.md`,
+now `Docs/VirtualInstrument/Done/Phase1-ContactsToNotes.md`
 (a `gesture` channel of ten fields between a contact and a note, a
 mapping asset, a response per patch, the consumer that plays the
 wavetable instrument, four scenes of primitives moved by physics and
 scripts in the Editor, with no headset and no part for Control
 Signals). The first two are prerequisites of the third. The Control
 Channels plan was built and finished on 2026-12-19 at the owner's
-word. The Virtual Instrument plan is **in progress** since
-2026-12-19, at the owner's request, its defaults taken as written and
-unconfirmed: M0 to M8 are built (the package, the gesture schema and
-map, the response, the consumer, takes and the measuring harness, four
-patches, the scenes `1 Strike Bench` and `2 Hold And Twist`; tests in
+word. The Virtual Instrument plan was built and finished the same
+day, at the owner's request, its defaults taken as written and
+unconfirmed (summary and hand-over at the top of its §9): the
+package, the gesture schema and map, the mapping's Inspector, the
+response, the consumer, takes and the measuring harness, four
+patches, the four scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase1`,
+and the delay, cost and allocation measured; tests in
 `Sonosthesia.Instrument.Tests.EditMode` and
-`Sonosthesia.VirtualInstrument.SceneTests`); the owner passed its
-checkpoints 1a and 1b the same day (its §9.8, §9.9), and M9 to M11
-are next. Each of
+`Sonosthesia.VirtualInstrument.SceneTests`. The owner passed its
+checkpoints 1a and 1b (its §9.8, §9.9); the owner's judgement of the
+phase is in `Docs/VirtualInstrument/Backlog.md` §1. No Virtual
+Instrument phase is in progress. Each of
 the three names
 checkpoints where the agent stops for the owner to listen
 or look. Its Phase 2 (hands and controllers on a PC VR headset run

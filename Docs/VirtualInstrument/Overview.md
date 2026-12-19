@@ -7,13 +7,14 @@ with hands and controllers, and starts without a headset.
 
 The section was started on 2026-12-19 from the owner's brief
 ([Done/Ideas.md](Done/Ideas.md)) and the owner's answers of that day.
-Its first phase, [Phase1-ContactsToNotes.md](Phase1-ContactsToNotes.md),
-**is in progress** since 2026-12-19: the package, the gesture channel,
-the mapping, the response, the consumer that plays the wavetable
-instrument, the takes that measure them, four patches made for
-gestures and the first scene (a strike bench) are built. It waits for
-the owner to listen to the first scene. It is built on two phases of
-other sections finished the same day:
+Its first phase, Contacts to Notes, was built and finished the same
+day ([plan and log](Done/Phase1-ContactsToNotes.md)): the package, the
+gesture channel, the mapping and its Inspector, the response, the
+consumer that plays the wavetable instrument, the takes that measure
+them, four patches made for gestures and four scenes. The owner passed
+its two listening checkpoints; its defaults are unconfirmed. No phase
+is in progress. It is built on two phases of other sections finished
+the same day:
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
 (a note with envelopes of its own) and
 [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
@@ -22,11 +23,10 @@ other sections finished the same day:
 | Document | Read it for |
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
-| [Design](Design.md) | The architecture, the vocabulary of a gesture, what was measured, the reasons for the decisions. What is not built yet is marked |
-| [Demos](Demos.md) | The demo scenes: the first of Phase 1 exists |
-| [Backlog](Backlog.md) | The phase planned, candidate work after it, and what the owner has still to confirm |
-| [Phase 1 plan](Phase1-ContactsToNotes.md) | What the first phase builds, and how; its log (in progress) |
-| [Done](Done/) | The owner's brief. A log, not a description of the current state |
+| [Design](Design.md) | The architecture, the vocabulary of a gesture, what was measured, the reasons for the decisions |
+| [Demos](Demos.md) | The four demo scenes of Phase 1 |
+| [Backlog](Backlog.md) | The next phase, candidate work after it, and what the owner has still to check and confirm |
+| [Done](Done/) | The owner's brief and the plan and log of Phase 1. A log, not a description of the current state |
 
 Neighbouring sections:
 [Sound](../Sound/Overview.md) owns synthesis: the instruments, their
@@ -149,7 +149,7 @@ flowchart LR
 
 | Phase | Builds | State |
 | --- | --- | --- |
-| [1: Contacts to notes](Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **In progress** since 2026-12-19, its defaults unconfirmed. M0 to M8 built: the package, the mapping, the response, the consumer, takes and the harness, four patches, the scenes `1 Strike Bench` and `2 Hold And Twist`. The owner passed both checkpoints; the last two scenes, the measurements and the close are next |
+| [1: Contacts to notes](Done/Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **Finished** on 2026-12-19, its defaults unconfirmed. The owner passed both checkpoints; the judgement of the phase as a whole, and the mouse in scenes 2 and 3, are the owner's still ([Backlog](Backlog.md) §1) |
 | 2: Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 

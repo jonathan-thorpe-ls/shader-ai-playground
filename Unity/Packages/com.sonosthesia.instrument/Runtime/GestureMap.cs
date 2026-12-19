@@ -197,7 +197,7 @@ namespace Sonosthesia.Instrument
                     {
                         GestureTerm term = entry.terms[t];
                         if (term == null) continue;
-                        if (!TryResolve(source, term.input, out InputKind kind, out int offset, out string error))
+                        if (!TryResolve(source, _pointKind != PointKind.None, term.input, out InputKind kind, out int offset, out string error))
                         {
                             problems.Add($"{label}, term {t + 1}: {error}");
                             continue;
@@ -227,7 +227,19 @@ namespace Sonosthesia.Instrument
             EnsureSlotArrays(SlotCapacity);
         }
 
-        private bool TryResolve(ChannelSchema schema, string text, out InputKind kind, out int offset, out string error)
+        /// <summary>
+        /// Whether a term's input names something of a contact schema: a field, one component of
+        /// a vector field (<c>point.x</c>), or <c>surface.x</c> and <c>surface.y</c> where the
+        /// schema has a point. The same check the map makes when it configures; for the Inspector.
+        /// </summary>
+        public static bool CheckInput(ChannelSchema schema, string text, out string error)
+        {
+            bool hasPoint = schema.TryGetHandle(ChannelSchemas.CollisionFields.Point, ChannelFieldType.Vector3, out _)
+                            || schema.TryGetHandle(ChannelSchemas.TouchFields.Position, ChannelFieldType.Vector3, out _);
+            return TryResolve(schema, hasPoint, text, out _, out _, out error);
+        }
+
+        private static bool TryResolve(ChannelSchema schema, bool hasPoint, string text, out InputKind kind, out int offset, out string error)
         {
             kind = InputKind.Field;
             offset = 0;
@@ -236,7 +248,7 @@ namespace Sonosthesia.Instrument
             if (name == "surface.x" || name == "surface.y")
             {
                 kind = name == "surface.x" ? InputKind.SurfaceX : InputKind.SurfaceY;
-                if (_pointKind == PointKind.None)
+                if (!hasPoint)
                 {
                     error = $"'{name}' needs a 'point' or 'position' vector field, which '{schema.Name}' does not have.";
                     return false;

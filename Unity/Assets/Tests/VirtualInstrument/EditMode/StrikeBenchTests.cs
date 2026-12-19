@@ -27,6 +27,8 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
     public sealed class StrikeBenchTests
     {
         public const string ResultFolder = "Temp/VirtualInstrument";
+        /// <summary>The take this test records: the collision channel through the second and third sweeps. Copied to <see cref="B.StrikeTakePath"/> it is scene 4's take.</summary>
+        public static string RecordedTake => $"{ResultFolder}/StrikeBench.take.json";
         private static string ScenePath => B.ScenePath(B.StrikeBenchScene);
 
         private static T One<T>(Scene scene) where T : Component =>
@@ -147,6 +149,9 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Assert.That(hub.TryGetChannel(B.Gestures, out ControlChannel gestures), Is.True);
             Gatherer gatherer = new() { Bench = bench };
             gestures.AddListener(gatherer);
+            Assert.That(hub.TryGetChannel(B.Contacts, out ControlChannel contacts), Is.True);
+            ChannelTakeRecorder recorder = new();
+            ChannelTake take = null;
 
             float seconds = bench.LeadIn + StrikeBench.StrikesPerResponse * bench.Period + 0.5f;
             float start = Time.realtimeSinceStartup;
@@ -155,6 +160,12 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             string capture = $"{ResultFolder}/{B.StrikeBenchScene}.png";
             while (Time.realtimeSinceStartup - start < seconds)
             {
+                // The take starts a quarter of a second before the first strike of the second sweep.
+                if (!recorder.IsRecording && recorder.Take == null && bench.Strikes == StrikeBench.StepsPerSweep + 1)
+                    recorder.Start(contacts, contacts.FrameTime - 0.25);
+                // It stops as the bench turns to the next response, before that strike lands.
+                if (recorder.IsRecording && bench.Strikes > StrikeBench.StrikesPerResponse)
+                    take = recorder.Stop();
                 if (!captured && bench.Strikes >= 18)
                 {
                     if (File.Exists(capture)) File.Delete(capture);
@@ -166,6 +177,14 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 yield return null;
             }
             gestures.RemoveListener(gatherer);
+            if (recorder.IsRecording) take = recorder.Stop();
+            if (take != null)
+            {
+                // A stream still open is the next response's first strike: not of this take.
+                take.streams.RemoveAll(st => !st.Ended);
+                take.notes = "1 Strike Bench, the struck bar: the second and third sweeps (a palm to a nail, then the mass), recorded by StrikeBenchTests.";
+                File.WriteAllText(RecordedTake, take.ToJson(true));
+            }
             int strikes = Mathf.Min(bench.Strikes, StrikeBench.StrikesPerResponse);
             var run = gatherer.Gestures.Where(g => g.plan.Response == 0).ToList();
             long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed;
@@ -195,6 +214,8 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Assert.That(problems, Is.Empty, string.Join("; ", problems));
             Assert.That(captured, Is.True, "the capture");
             Assert.That(strikes, Is.EqualTo(StrikeBench.StrikesPerResponse));
+            Assert.That(take, Is.Not.Null, "the take");
+            Assert.That(take.streams.Count, Is.GreaterThanOrEqualTo(2 * StrikeBench.StepsPerSweep), "a stream a strike of the two sweeps");
             Assert.That(run.Select(g => g.plan.Index).Distinct().Count(), Is.EqualTo(strikes), "every strike made a gesture");
             Assert.That(run.Count, Is.LessThanOrEqualTo(strikes + 2), "one gesture a strike, a rebound at most now and then");
             Assert.That(notPlayed, Is.Zero);

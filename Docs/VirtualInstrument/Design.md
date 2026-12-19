@@ -1,16 +1,16 @@
 # Virtual Instrument - Design
 
-The architecture of the section. [Phase 1](Phase1-ContactsToNotes.md)
-is building it, since 2026-12-19, on what
+The architecture of the section. [Phase 1](Done/Phase1-ContactsToNotes.md)
+built it on 2026-12-19, on what
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
 (its hand-over note for this section is its §9.4) and
 [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md)
-(§9.8 and §9.13) built, both finished on 2026-12-19. **Built** as of
-Phase 1's M8: the package, the gesture schema, the mapping and the
-gesture map, the response and the voice consumer, takes and the
-measuring harness, the four patches and their responses, and the
-first two scenes (§2 to §10). **Not built**: scenes 3 and 4 and the
-Inspector of a mapping; each is marked where it is described.
+(§9.8 and §9.13) built, both finished on 2026-12-19. **Built**, all
+of it, when Phase 1 finished on 2026-12-19: the package, the gesture
+schema, the mapping, its Inspector and the gesture map, the response
+and the voice consumer, takes and the measuring harness, the four
+patches and their responses, the four scenes, and the measurements
+of delay, cost and allocation (§2 to §10).
 
 Written on 2026-12-19 from the owner's brief
 ([Done/Ideas.md](Done/Ideas.md)), the owner's answers of that day
@@ -60,8 +60,7 @@ note ([Overview](Overview.md) §1). Its principles:
 
 One package, `com.sonosthesia.instrument` (2.0.0), with a runtime
 assembly (`Sonosthesia.Instrument`), an Editor assembly
-(`Sonosthesia.Instrument.Editor`, empty until the Inspector of a
-mapping is built) and Edit Mode tests
+(`Sonosthesia.Instrument.Editor`: the Inspector of a mapping, §6) and Edit Mode tests
 (`Sonosthesia.Instrument.Tests.EditMode`). The runtime depends on the
 channels core, on the interaction package and on the sound engine.
 Nothing depends on it.
@@ -98,7 +97,7 @@ outside the instrument, channels and sound assemblies.
 | `Unity/Packages/com.sonosthesia.instrument/Runtime` | The schema, the mapping and the gesture map, the response, the consumer and its targets |
 | `.../Runtime/Takes` | Takes, their recorder, their player and their builder (§10) |
 | `.../Runtime/Measure` | The offline render and its measures, and the harness (§10) |
-| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings and materials; `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the flash, the overlay and `IDemoStatus`, through which a bench gives the overlay its lines, the scene's bounce threshold). It refers to the Input System, for the hold bench's mouse |
+| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold). It refers to the Input System, for the mouse of scenes 2 and 3 |
 | `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builder (`VirtualInstrumentPhase1Builder`), which holds the names and numbers the tests read |
 | `Unity/Assets/Tests/VirtualInstrument` | `Sonosthesia.VirtualInstrument.SceneTests`: the patches' tests and the scenes' |
 
@@ -260,8 +259,12 @@ other terms of its field still act.
 `OnValidate` raises; the operation compiles the mapping again when the
 version changes, from the next stream on. The asset holds, for the
 Inspector, the present value of each field and of each term of the
-latest stream that began. **Not built**: the Inspector that shows
-them.
+latest stream that began. The Inspector (`GestureMappingEditor`)
+draws the asset's fields as Unity does, then lists the problems of the
+mapping against the schema of the input channel it names (the same
+checks as the operation's, through `GestureMap.CheckInput`, without a
+hub), then, while a scene plays, each field's present value and each
+term's as bars, repainted every frame.
 
 The two default mappings (`GestureMappings.DefaultCollision` and
 `DefaultTouch`), as the first checkpoint found them and kept them:
@@ -451,7 +454,19 @@ wavetable instrument, 18 strikes in 9 s.
 | Of which the lead (the schedule frame against the engine's frame) | 3 to 13 ms |
 
 So the note is heard at the sample of its physics step plus a delay
-that is the same for every strike to 1.3 ms. The delay from the
+that is the same for every strike to 1.3 ms.
+
+Phase 1's M10 ran S1 again, after the four scenes were built and
+nothing on its path had changed, twice. The first run's first note
+came as the engine started, with a lead of 40 ms against 4 to 13 for
+the others, and every later note's spacing, then measured from the
+first, was off by the same 400 samples; the spike now measures the
+spacing from the second strike. The second run: 19 strikes, 19 notes;
+from the callback to the note 8 to 26 ms, 17 ms on average (standard
+deviation 5 ms); the spacing within −12 to 114 samples (2.6 ms) of
+the strikes'. The first run's notes 2 to 18 spread over 52 samples.
+So the delay after the physics step is the same for every strike to
+between 1 and 2.6 ms, from run to run. The delay from the
 physics callback varies with where the strike fell in its frame,
 because the place is kept on purpose. Nothing was changed for it;
 the owner heard the delay at the first checkpoint and accepted it. The audio device's own output latency is
@@ -541,9 +556,44 @@ the second checkpoint.
   `2 Hold And Twist`, is played live by its test for one pass on each
   held patch, and the test reads what the synth did with each changing
   field: the level against pressure, the pitch against twist, from the
-  synth's published voice state. Scenes 3 and 4 are **Not built**.
+  synth's published voice state. The third, `3 Bars And Strikers`, is
+  played live for 21 drops: each drop's striker is found by the
+  `actor` of the contacts that begin, and its first contact must be
+  with the bar it was dropped on and be heard at that bar's pitch; the
+  nail must be harder and brighter than the palm, the heavy striker
+  stronger than the light one. The fourth, `4 Mapping Comparison`,
+  plays a take recorded from scene 1 (`Phase1/Takes/StrikeBench.json`:
+  the sharpness and the mass sweeps, 14 strikes) through each of its
+  three lanes, offline through the harness and live in turn; the
+  tests assert what each lane changes (§11.3).
 - **Checkpoints.** The plan names the moments where the agent stops
   and the owner listens.
+- **Cost** (`GestureCostTests`, explicit, category
+  `InstrumentPerformance`; report `Cost.txt`). The hub stepped on a
+  manual clock with live collision contacts whose fields change every
+  frame, three ways: the two channels alone, with the gesture map
+  (the default collision mapping), and with the map and the consumer,
+  against a target that only counts, so the synth's own work is not
+  in it. Best of five runs of 600 frames, in the Editor on the Mac
+  (Apple silicon), Edit Mode:
+
+  | Live streams | Channels alone (µs a frame) | The map | The consumer | The map per stream | The consumer per stream |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | 0.7 | 1.8 | 0.3 | 1.8 | 0.27 |
+  | 8 | 3.2 | 13.8 | 2.2 | 1.7 | 0.27 |
+  | 32 | 12.5 | 54.5 | 8.0 | 1.7 | 0.25 |
+  | 64 | 24.7 | 108.4 | 15.3 | 1.7 | 0.24 |
+
+  Both grow with the streams and with nothing else: about 2 µs a
+  stream a frame for the path, the map nine tenths of it (ten fields
+  of up to four terms each, every frame). 64 contacts at once cost
+  about 0.15 ms of a frame. There is no budget (plan D18).
+- **Allocation.** The map with six live streams and the consumer with
+  six live gestures allocate 0 bytes over 200 frames
+  (`TheMapAllocatesNothingInSteadyState`,
+  `TheConsumerAllocatesNothingInSteadyState`, measured with
+  `ChannelsProbe`). What the synth target does with the events is the
+  sound engine's, and not measured here.
 
 ## 11. Decisions and their reasons
 
@@ -613,6 +663,8 @@ owner ([Backlog](Backlog.md) §1).
 | When a begin is heard (spike S1) | At `FrameAfter(its time − the previous step's time)`, unchanged | Measured: the same delay after the physics step for every strike, to 1.3 ms |
 | The form of a stream (spike S4) | Ramped by default; predicted chosen per consumer | Both smooth; the predicted form overshoots a jump by a third, and a strike's force jumps |
 | A note cut by a steal or a kill | The amplitude release 6 octaves shorter, then the note-off | The shortest release the instrument has, without a click |
+| How scene 4 compares mappings (M9) | One take, one synth: the take loops with a gap of 2 s, and each pass goes through the next lane's mapping and response, set in the gap; the readings of every lane are shown side by side in a table | Two or three synths heard at once would hide each other; one after the other, the ear compares and the table keeps the numbers |
+| Which mapping scene 4 sets against the default (M9) | *Heavy is dark*: the default collision mapping with `brightness` the mean of the striker's sharpness and the inverse of its mass (on a log scale, 0.01 to 1 kg) | It makes one field of the gesture differ while the take stays the same, which is what the scene is for. The third lane is the default mapping into the plucked string: one gesture, another patch |
 | How pressure brings a held note's level (M8) | The held patches at 0.34 of their level, and pressure on `Level` and on the amplitude peak, +1 each | A level offset is a factor on the patch's level (§7). Built first as `Level` +0.6 on 0.4, pressure raised the glass by 1.4 times, where the response meant 2.5 |
 
 ## 12. Risks and open questions
@@ -623,7 +675,7 @@ owner ([Backlog](Backlog.md) §1).
 | The three stages may not be what is heard as attack, decay and release on every patch | Sound Phase 6, spike S1: answered. Every measurable release follows its factor; 10 of the 13 attacks over 20 ms do (Sound [Design](../Sound/Design.md) §10.25) |
 | Physics may not say how two bodies part | Control Channels Phase 6, spike S1 |
 | A body at rest may begin many notes | Control Channels Phase 6, M4 |
-| Which way `lift` should act: a striker that leaves fast lets a bar ring, yet a key let go fast stops a note | The second checkpoint of Phase 1; it may differ per patch. The four responses of M6 lengthen the ring or the release with lift |
+| Which way `lift` should act: a striker that leaves fast lets a bar ring, yet a key let go fast stops a note | The second checkpoint of Phase 1 kept the responses as built: a faster lift lengthens the ring or the release. The owner has not chosen ([Backlog](Backlog.md) §2); it may differ per patch |
 | One object touched through both interfaces would make two notes | Phase 1 gives each object one kind. One note across both is in the [Backlog](Backlog.md) |
 | Ten fields may be too many to tune by ear | The checkpoints of Phase 1. A field no patch uses is reported |
 | Sound and Control Channels were built and measured on Windows; the machine is now a Mac | M0 of each of the three phases: both finished on the Mac. This section's measurements are the Mac's |

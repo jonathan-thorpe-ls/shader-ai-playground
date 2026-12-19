@@ -5,15 +5,16 @@ turns a detailed contact into a gesture, and a gesture into a note of
 the wavetable instrument with a shape of its own; four demo scenes of
 primitives that strike and hold each other.
 
-**Status: in progress since 2026-12-19**, at the owner's request,
-with the defaults of §2.2 taken as written (D3 corrected at M0) and
-not confirmed. It waited for three things:
+**Status: finished on 2026-12-19**, at the owner's request ("Commit
+and complete phase"), with the defaults of §2.2 taken as written (D3
+corrected at M0, D5 at M3) and not confirmed. The summary is at the
+top of §9. It waited for three things:
 
-1. [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md),
+1. [Sound Phase 6](../../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md),
    finished: a note with stage factors on its envelopes. **Done**: it
    was built and finished on 2026-12-19, its hand-over note for this
    phase in its §9.4.
-2. [Control Channels Phase 6](../ControlChannels/Done/Phase6-ContactDetail.md),
+2. [Control Channels Phase 6](../../ControlChannels/Done/Phase6-ContactDetail.md),
    finished: the contact fields and the contact profile.
 3. The owner, to confirm or change the defaults of §2.2 and to say
    that it may start.
@@ -25,16 +26,16 @@ the planner's order (D1).
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Overview.md](Overview.md) and [Design.md](Design.md). The design is
+- [Overview.md](../Overview.md) and [Design.md](../Design.md). The design is
   what this phase builds; all of it is **Not built**.
 - The hand-over notes of the two prerequisite phases (§9 of each
   plan, at M7 for Sound and at M5 for Control Channels), which give
   the calls and the fields as built.
-- The root [AGENTS.md](../../AGENTS.md) and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md).
-- [Control Channels Design](../ControlChannels/Design.md) §7 to §11:
+- The root [AGENTS.md](../../../AGENTS.md) and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md).
+- [Control Channels Design](../../ControlChannels/Design.md) §7 to §11:
   how a schema is registered, how an operation follows a channel, how
-  a listener reads one. [Sound Design](../Sound/Design.md) §2.3, §2.11
+  a listener reads one. [Sound Design](../../Sound/Design.md) §2.3, §2.11
   and §2.14: the host's calls, per-voice offsets, the wavetable
   instrument.
 
@@ -99,7 +100,7 @@ object; MIDI notes into the gesture channel.
 ### 2.1 Taken by the owner on 2026-12-19
 
 The whole list, with what each replaced, is in
-[Design](Design.md) §11.1. Those that bind this phase:
+[Design](../Design.md) §11.1. Those that bind this phase:
 
 | Question | Decision |
 | --- | --- |
@@ -107,7 +108,7 @@ The whole list, with what each replaced, is in
 | The input | Scaled primitives moved by physics and by scripts, in the Editor. No headset |
 | Contacts | Strike and hold, through both the collision and the overlap (touch) interfaces |
 | Pitch | From the object that is hit |
-| The note channel | Gesture terms, the ten fields of [Design](Design.md) §5 |
+| The note channel | Gesture terms, the ten fields of [Design](../Design.md) §5 |
 | The mapping | An operation of this package with a mapping asset |
 | The instrument | The wavetable instrument only |
 | Control Signals | No part in this phase |
@@ -120,19 +121,19 @@ The whole list, with what each replaced, is in
 | # | Question | Default | Where |
 | --- | --- | --- | --- |
 | D1 | The order of the three phases | Sound Phase 6, then Control Channels Phase 6, then this one | Above |
-| D2 | Assemblies and folders | `Sonosthesia.Instrument`, `.Editor` and `.Tests.EditMode` in the package; scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase1`, builders in `Assets/Editor/VirtualInstrument`, scene tests in `Assets/Tests/VirtualInstrument` | [Design](Design.md) §2 |
-| D3 | What the runtime assembly refers to | The channels core, the interaction package (for its endpoint registry: pitch from the object hit, D8) and the sound engine. **Corrected at M0** (§9.1): written first without the interaction package, which D8 needs | [Design](Design.md) §2 |
-| D4 | The ranges and neutral values of the gesture fields | 0..1 with 0.5 neutral for the fixed fields, 0 neutral for the others, `twist` and `position` −1..1 | [Design](Design.md) §5 |
-| D5 | A mapping asset | For each gesture field, up to four terms (an input field or component, a range, a curve), combined by product, sum, the largest or the geometric mean. **Corrected at M3** (§9.4): the geometric mean added, so that neutral terms give a neutral field | [Design](Design.md) §6 |
-| D6 | The default mappings | Two assets, one for `collision` and one for `touch`, with the tendencies of [Design](Design.md) §6 | [Design](Design.md) §6 |
-| D7 | One contact stream is one note | An object is either a collision target or a touch volume. A strike and a hold that pass from one interface to the other as one note is in the backlog | [Design](Design.md) §12 |
-| D8 | Pitch | A component on the object carries a note number; the gesture map finds it from the stream's `source` at the begin | [Design](Design.md) §6 |
-| D9 | A response asset | It names a patch and holds rows (gesture field, destination, range, curve). It belongs to this package; the patch format does not change | [Design](Design.md) §7 |
-| D10 | The note-on's velocity | `energy`, so that a patch's routes from velocity still act | [Design](Design.md) §8 |
-| D11 | Limits | The gesture channel has at most eight streams and steals the oldest, as the wavetable instrument's eight notes do | [Design](Design.md) §8 |
+| D2 | Assemblies and folders | `Sonosthesia.Instrument`, `.Editor` and `.Tests.EditMode` in the package; scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase1`, builders in `Assets/Editor/VirtualInstrument`, scene tests in `Assets/Tests/VirtualInstrument` | [Design](../Design.md) §2 |
+| D3 | What the runtime assembly refers to | The channels core, the interaction package (for its endpoint registry: pitch from the object hit, D8) and the sound engine. **Corrected at M0** (§9.1): written first without the interaction package, which D8 needs | [Design](../Design.md) §2 |
+| D4 | The ranges and neutral values of the gesture fields | 0..1 with 0.5 neutral for the fixed fields, 0 neutral for the others, `twist` and `position` −1..1 | [Design](../Design.md) §5 |
+| D5 | A mapping asset | For each gesture field, up to four terms (an input field or component, a range, a curve), combined by product, sum, the largest or the geometric mean. **Corrected at M3** (§9.4): the geometric mean added, so that neutral terms give a neutral field | [Design](../Design.md) §6 |
+| D6 | The default mappings | Two assets, one for `collision` and one for `touch`, with the tendencies of [Design](../Design.md) §6 | [Design](../Design.md) §6 |
+| D7 | One contact stream is one note | An object is either a collision target or a touch volume. A strike and a hold that pass from one interface to the other as one note is in the backlog | [Design](../Design.md) §12 |
+| D8 | Pitch | A component on the object carries a note number; the gesture map finds it from the stream's `source` at the begin | [Design](../Design.md) §6 |
+| D9 | A response asset | It names a patch and holds rows (gesture field, destination, range, curve). It belongs to this package; the patch format does not change | [Design](../Design.md) §7 |
+| D10 | The note-on's velocity | `energy`, so that a patch's routes from velocity still act | [Design](../Design.md) §8 |
+| D11 | Limits | The gesture channel has at most eight streams and steals the oldest, as the wavetable instrument's eight notes do | [Design](../Design.md) §8 |
 | D12 | The patches | Four, made for gestures, stored with the scenes: a struck bar, a plucked string, a bowed glass and a breath. No factory patch of the sound section is changed | §5.4 |
-| D13 | Takes | A recorder and a source that replays, in this package, for its tests and the fourth scene. Whether they belong in Control Channels is a question for that section | [Design](Design.md) §10 |
-| D14 | What tests assert about sound | Monotonic relations between a gesture field and a descriptor of the rendered note. Nothing about quality | [Design](Design.md) §10 |
+| D13 | Takes | A recorder and a source that replays, in this package, for its tests and the fourth scene. Whether they belong in Control Channels is a question for that section | [Design](../Design.md) §10 |
+| D14 | What tests assert about sound | Monotonic relations between a gesture field and a descriptor of the rendered note. Nothing about quality | [Design](../Design.md) §10 |
 | D15 | What the scenes show | Plain primitives; a flash for each stream; an overlay with the values of both channels and the envelope of each note | §5.5 |
 | D16 | The mouse in `3 Bars And Strikers` | A body is picked up and thrown through a spring to the pointer, with the Input System | §5.5 |
 | D17 | Checkpoints | Two: at M7 (the strike bench) and at M8 (hold and twist). The agent stops at each | §7 |
@@ -148,12 +149,12 @@ The whole list, with what each replaced, is in
    only to list the package's tests.
 2. **No package of another section is changed.** The package uses the
    public interfaces of the channels core and of the sound engine.
-   What they lack is written in [Backlog](Backlog.md) §8. If the phase
+   What they lack is written in [Backlog](../Backlog.md) §8. If the phase
    cannot go on without it, stop and tell the owner: the missing part
    belongs in a phase of that section.
-3. **The dependencies of [Design](Design.md) §2 hold and are tested.**
+3. **The dependencies of [Design](../Design.md) §2 hold and are tested.**
 4. **The gesture channel carries no synthesizer term**, and the
-   contact channels no musical one ([Design](Design.md) §1).
+   contact channels no musical one ([Design](../Design.md) §1).
 5. **Tests need no person and no device.** Contacts come from
    `Physics.Simulate` on a manual clock, from sources that are a
    function of the time, or from takes. Sound is rendered offline.
@@ -177,13 +178,13 @@ On 2026-12-19:
 | What | State |
 | --- | --- |
 | Machine | A Mac (Apple silicon, macOS 15). Unity 6000.7.0f1, one project in `Unity/`; the CLI is `~/.unity/bin/unity` |
-| Sound | Phase 6 finished on 2026-12-19: a note of the wavetable instrument or the subtractive synth carries stage factors for its envelopes, sent with the note, changed while it sounds and with the note-off; absolute per-voice values; predicted streams. Its hand-over note is its §9.4. Open there: a released note's streams are forgotten after the patch's release time, not the note's (Sound [Backlog](../Sound/Backlog.md) item 37) |
+| Sound | Phase 6 finished on 2026-12-19: a note of the wavetable instrument or the subtractive synth carries stage factors for its envelopes, sent with the note, changed while it sounds and with the note-off; absolute per-voice values; predicted streams. Its hand-over note is its §9.4. Open there: a released note's streams are forgotten after the patch's release time, not the note's (Sound [Backlog](../../Sound/Backlog.md) item 37) |
 | Control Channels | Phase 6 written and not started. Until it is finished a contact stream has none of the fields the mapping needs |
 | Packages, scenes and tests of this section | None |
 
 ## 5. Design fixed for this phase
 
-[Design](Design.md) is the description. This chapter adds only what
+[Design](../Design.md) is the description. This chapter adds only what
 the phase fixes beyond it. It is a stub and M0 fills it from the two
 hand-over notes.
 
@@ -192,13 +193,13 @@ hand-over notes.
 | # | Question | If the answer is no |
 | --- | --- | --- |
 | S1 | When a collision begins in a physics step, at which sample frame is its note heard, through the hub's step and the generator's send point? Is it the sample of the physics step plus the engine's margin, in every frame? | Measure the delay and its spread. Then choose, with the owner if it costs a change elsewhere: the consumer listens earlier in the frame, or the delay is stated and kept |
-| S2 | Can a package outside Control Channels register a schema, write a follower operation and a listener, through the public interface alone? | Write what is missing in [Backlog](Backlog.md) §8 and tell the owner before stage B |
+| S2 | Can a package outside Control Channels register a schema, write a follower operation and a listener, through the public interface alone? | Write what is missing in [Backlog](../Backlog.md) §8 and tell the owner before stage B |
 | S3 | Does a note sent with its shape from a stream's begin have that shape from its first sample, and does a release factor sent in the frame of the note-off shape that release? | Tell the owner: it is what Sound Phase 6 was to give |
 | S4 | Does a stream of per-voice values from the changing fields stay smooth at the frame rate, in the ramped and the predicted form? | Use the form that measures better and record both |
 
 ### 5.2 The package
 
-As [Design](Design.md) §2, §5 and §6. To be detailed at M0: how the
+As [Design](../Design.md) §2, §5 and §6. To be detailed at M0: how the
 gesture map finds the pitch of the object hit from a stream's `source`;
 how a mapping asset is validated against the schema of its input
 channel and what it reports when a field is missing; how the Inspector
@@ -206,7 +207,7 @@ shows a field's terms and its present value.
 
 ### 5.3 The response and the consumer
 
-As [Design](Design.md) §7 and §8, after spikes S1 and S3. To be
+As [Design](../Design.md) §7 and §8, after spikes S1 and S3. To be
 detailed at M0: the destinations a row may name; how the consumer
 learns that the synth stole a voice; the channel's tail against the
 longest release.
@@ -257,21 +258,21 @@ Outlined. Each is detailed at M0.
 | # | Stage | Milestone |
 | --- | --- | --- |
 | M0 | A | Check that Sound Phase 6 and Control Channels Phase 6 are finished, and read their hand-over notes; if either is not, stop. Read the channels and sound code this phase calls. Correct this plan and detail the milestones |
-| M1 | A | The four spikes of §5.1, each with its result written in [Design](Design.md) |
+| M1 | A | The four spikes of §5.1, each with its result written in [Design](../Design.md) |
 | M2 | B | The package; the `gesture` schema; the mapping asset and the gesture map, with their tests |
 | M3 | B | Pitch from the object hit; the two default mappings |
 | M4 | C | The response asset and the voice consumer, with their tests against a stand-in and against an offline render |
 | M5 | D | Takes: the recorder and the replaying source. The measuring harness |
 | M6 | D | The four patches and their responses; the monotonic tests |
-| M7 | E | `1 Strike Bench`, its test, [Demos](Demos.md). **Checkpoint 1a: stop** |
-| M8 | E | `2 Hold And Twist`, its test, [Demos](Demos.md). **Checkpoint 1b: stop** |
-| M9 | F | `3 Bars And Strikers` and `4 Mapping Comparison`, their tests, [Demos](Demos.md) |
-| M10 | F | The measurements: the delay from a physics step to the first sample, the cost per stream and per frame, allocation; in [Design](Design.md) |
+| M7 | E | `1 Strike Bench`, its test, [Demos](../Demos.md). **Checkpoint 1a: stop** |
+| M8 | E | `2 Hold And Twist`, its test, [Demos](../Demos.md). **Checkpoint 1b: stop** |
+| M9 | F | `3 Bars And Strikers` and `4 Mapping Comparison`, their tests, [Demos](../Demos.md) |
+| M10 | F | The measurements: the delay from a physics step to the first sample, the cost per stream and per frame, allocation; in [Design](../Design.md) |
 | M11 | F | The close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents brought up to date, `Unity/AGENTS.md` given the package, the folders and the test counts, and what this phase found for Sound and Control Channels written in their backlogs' sections for other sections |
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 
 | From | Check |
 | --- | --- |
@@ -295,6 +296,64 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 - When this plan is wrong, correct it, and say so in the log.
 
 ## 9. Implementation log
+
+### 9.0 Summary and hand-over at the close (2026-12-19)
+
+Every milestone, M0 to M11, was built on 2026-12-19, on the Mac in the
+shared windowed Editor. The owner passed both checkpoints (§9.8,
+§9.9) and asked for the phase to be completed. Against the nine
+points of "Done when" (§1):
+
+1. A collision or a touch plays a note whose attack, sustain and
+   release follow the contact: **yes**, through the ten fields of the
+   `gesture` channel (scenes 1 to 3, the tests of M4 and M6).
+2. Two channels, a contact channel and a gesture channel of ten
+   fields: **yes** (M2).
+3. The mapping is an asset edited in the Inspector while a scene
+   plays: **yes**; the Inspector, built at M9, lists the mapping's
+   problems against its input schema and shows the present values.
+4. A response per patch, the same mapping into four patches: **yes**
+   (M6).
+5. The measurable relations hold offline: **yes**, on all four patches
+   (M6, `PatchResponseTests`), and on scene 4's take through each lane
+   (M9).
+6. The delay from a strike to its sound: **measured and stated**: the
+   sample of the physics step plus the engine's margin, the same for
+   every strike to 1 to 2.6 ms (M1, M10; [Design](../Design.md) §9). The
+   owner accepted it at Checkpoint 1a.
+7. Nothing allocates in steady state: **yes**, 0 bytes for the map and
+   for the consumer (M10).
+8. Four scenes built by their builder pass their tests: **yes**, 28
+   tests in `Sonosthesia.VirtualInstrument.SceneTests`, four of them
+   live in Play Mode, and 38 in `Sonosthesia.Instrument.Tests.EditMode`.
+9. The owner listened at the two checkpoints: **yes**; nothing was
+   asked to change, and the three choices left open are in
+   [Backlog](../Backlog.md) §2.
+
+**What exists, and how to use it.** [Design](../Design.md) describes it
+all; [Demos](../Demos.md) the four scenes (menu *Sonosthesia > Virtual
+Instrument > Phase 1 > Create All*). To hear a new mapping or
+response against the others, add a lane to scene 4 in the builder
+(`ComparisonLanes`). To measure one, `GestureHarness.Run` plays a take
+through it offline and returns each note's onset, rise, level,
+centroid and fall. A take is recorded from any channel by
+`ChannelTakeRecorder`, as scene 1's live test does.
+
+**What differs from the plan, and why.** The runtime refers to the
+interaction package (D3, M0) and a field may take the geometric mean
+of its terms (D5, M3); the held patches' level was rebuilt at M8;
+scene 4 plays its lanes one after the other on one synth rather than
+side by side (M9, [Design](../Design.md) §11.3); the Play Mode tests of
+§5.6 are the scenes' live tests, which enter Play Mode from Edit Mode
+themselves, as the sound section's do, rather than a Play Mode
+assembly.
+
+**For the next phase** (hands and controllers, no plan): the
+fingertip and the palm need contact profiles of their own (Control
+Channels' backlog); the mouse of scenes 2 and 3 was never tried by a
+person; the owner's judgement of the vocabulary is still owed
+([Backlog](../Backlog.md) §1); `FollowOperation`'s fault after a
+recompile is Control Channels' to fix (its [Backlog](../../ControlChannels/Backlog.md) §4).
 
 ### 9.1 M0: the starting point (2026-12-19)
 
@@ -360,7 +419,7 @@ corrected list.
 ### 9.2 M1: the spikes (2026-12-19)
 
 M1 was worked beside M2 to M5, as each spike needs the parts it
-measures; its results are in [Design](Design.md) §9 to §11.3, and the
+measures; its results are in [Design](../Design.md) §9 to §11.3, and the
 numbers in `Unity/Temp/VirtualInstrument/S1.txt`, `S3.txt` and
 `S4.txt` at the time of writing.
 
@@ -375,7 +434,7 @@ numbers in `Unity/Temp/VirtualInstrument/S1.txt`, `S3.txt` and
   the question of §5.1 is yes: the sample of the physics step plus the
   engine's margin, the same for every strike to 1.3 ms. Nothing was
   changed. Whether the delay is acceptable is the owner's check of M1
-  ([Backlog](Backlog.md) §1).
+  ([Backlog](../Backlog.md) §1).
 - **S2**: yes. `GestureMap` derives from `FollowOperation` and the
   `gesture` schema is registered with `ChannelSchemas.Register`, the
   listener is an `IChannelListener`, all through the public interface.
@@ -393,7 +452,7 @@ numbers in `Unity/Temp/VirtualInstrument/S1.txt`, `S3.txt` and
 
 ### 9.3 M2: the package, the schema, the mapping and the map (2026-12-19)
 
-Built as [Design](Design.md) §2, §5 and §6. `Unity/Packages/manifest.json`
+Built as [Design](../Design.md) §2, §5 and §6. `Unity/Packages/manifest.json`
 lists the package in `testables` (the only edit there). The package
 compiles in the shared Editor with no warning of its own; its Editor
 assembly has no script yet, so Unity notes that it is not compiled.
@@ -408,7 +467,7 @@ names its two halves `PositionX` and `PositionY` in `GestureField`.
 ### 9.4 M3: pitch and the default mappings (2026-12-19)
 
 `GesturePitch`, `SurfaceFrame` and the two default mappings, as
-[Design](Design.md) §6, with the numbers there.
+[Design](../Design.md) §6, with the numbers there.
 
 **Correction: D5.** The defaults combine four terms into `hardness`
 and three into `damping`. As a product, four terms at their middle
@@ -421,7 +480,7 @@ object has no profile, so scenes are not affected.
 
 ### 9.5 M4: the response and the consumer (2026-12-19)
 
-Built as [Design](Design.md) §7 and §8, with the stand-in for the
+Built as [Design](../Design.md) §7 and §8, with the stand-in for the
 synth (`RecordingVoiceTarget`: the events the instrument would get, at
 `round(time × rate)` plus a lead, streams with the sound section's
 `SynthStreams`) and the offline render (`GestureRender`). The tests
@@ -438,7 +497,7 @@ step, as a frame in Unity does.
 - **What exists.** The package `com.sonosthesia.instrument`: the
   `gesture` schema, `GestureMapping` and `GestureMap`, `GesturePitch`,
   `GestureResponse` and `GestureVoices` with its two targets, the
-  default mappings. [Design](Design.md) §2 to §9 describe them.
+  default mappings. [Design](../Design.md) §2 to §9 describe them.
 - **How to use it.** A hub declares a contact channel (`collision` or
   `touch`) and a `gesture` channel (at most eight streams, stealing
   the oldest). A `GestureMap` follows the first and writes the second
@@ -456,7 +515,7 @@ step, as a frame in Unity does.
 
 ### 9.6 M5: takes and the harness (2026-12-19)
 
-Built as [Design](Design.md) §10: `ChannelTake` (JSON),
+Built as [Design](../Design.md) §10: `ChannelTake` (JSON),
 `ChannelTakeRecorder` (a listener), `TakePlayer` (a source, a function
 of the hub's time, looping with a gap), `TakeBuilder` (a take in code,
 by field name) and `GestureHarness` (a take through a mapping and a
@@ -481,7 +540,7 @@ The patches are adapted copies of `WoodKnock`, `SoftPluck`,
 factory patches are unchanged). Their responses are code in the
 section's editor assembly (`VirtualInstrumentPhase1Patches`, in
 `Unity/Assets/Editor/VirtualInstrument`), so the builder of M7 saves
-them as assets and the tests use the same rows. [Design](Design.md)
+them as assets and the tests use the same rows. [Design](../Design.md)
 §7 has the table.
 
 The tests (`PatchResponseTests` in
@@ -489,7 +548,7 @@ The tests (`PatchResponseTests` in
 `Sonosthesia.VirtualInstrument.SceneTests`) play one note at a time
 straight into the gesture channel: the harness now takes a take of the
 `gesture` schema and plays it with no map. 16 cases, all pass; the
-numbers are in [Design](Design.md) §10 and
+numbers are in [Design](../Design.md) §10 and
 `Unity/Temp/VirtualInstrument/M6-Patches.txt`.
 
 What the first run showed, and what changed:
@@ -516,7 +575,7 @@ onset changes with it.
 
 ### 9.8 M7: `1 Strike Bench`, and Checkpoint 1a (2026-12-19)
 
-Built as [Demos](Demos.md) §2: the builder
+Built as [Demos](../Demos.md) §2: the builder
 (`VirtualInstrumentPhase1Builder`, menu *Sonosthesia > Virtual
 Instrument > Phase 1 > Create All*), which also writes the four
 responses and the two default mappings as assets; the scene's scripts
@@ -543,13 +602,13 @@ How it was arrived at:
   panel, the parked ball floating in view and the bar half under the
   overlay. The panel now fits its content, the ball is parked under
   the floor, and the camera puts the bar right of the overlay. The
-  second capture was looked at and is as [Demos](Demos.md) §2
+  second capture was looked at and is as [Demos](../Demos.md) §2
   describes.
 - The screen is captured with `ScreenCapture.CaptureScreenshot`, which
   holds the overlay; `CaptureScreenshotAsTexture` after
   `WaitForEndOfFrame` fails in a test driven from Edit Mode.
 
-What the scene's gestures show (the table is in [Demos](Demos.md) §2):
+What the scene's gestures show (the table is in [Demos](../Demos.md) §2):
 every relation the mapping was written for holds in what physics gave.
 Two things the owner may want changed: a grazing strike has half the
 energy of a perpendicular one, as the mapping reads the momentum along
@@ -582,7 +641,7 @@ of S1 is accepted, which also answers the check of M1. M8 starts.
 
 ### 9.9 M8: `2 Hold And Twist`, and Checkpoint 1b (2026-12-19)
 
-Built as [Demos](Demos.md) §3: the builder's *2 Hold And Twist* (also
+Built as [Demos](../Demos.md) §3: the builder's *2 Hold And Twist* (also
 in *Create All*); the scene's script `HoldBench`, and `IDemoStatus`,
 through which the strike bench and the hold bench give the overlay
 their lines (scene 1 was built again for it); the tests
@@ -610,10 +669,10 @@ How it was arrived at:
   0.64 and not 1. M6 did not see it because it measures the fields of
   D14, and pressure is not among them. Corrected: both held patches at
   0.34 of their level, and pressure on `Level` and on the amplitude
-  peak, +1 each, which triples the level at full pressure ([Design](Design.md)
+  peak, +1 each, which triples the level at full pressure ([Design](../Design.md)
   §7, §11.3). Now 2.2 times on the glass and 1.8 on the breath, where
   depth also raises damping (below). The M6 tests passed again, with
-  the numbers [Design](Design.md) §10 gives.
+  the numbers [Design](../Design.md) §10 gives.
 - **A fault in Control Channels.** After a recompile with the scene
   open, `FollowOperation.EnsureSlots` threw `IndexOutOfRangeException`
   when the gesture map was enabled again. `FollowOperation` keeps its
@@ -621,15 +680,15 @@ How it was arrived at:
   private fields of a supported type then) but not its slots, whose
   type is not serializable, so the count overruns the array on the
   next bind. Any follower open in a scene across a recompile does it.
-  It is that section's code: written in [Backlog](Backlog.md) §8, not
+  It is that section's code: written in [Backlog](../Backlog.md) §8, not
   changed. Opening the scene again clears it.
 - The first capture had the pad running off the right of the screen
   and the floor's edge across the left. The camera was moved back and
   the floor made larger; the second capture was looked at and is as
-  [Demos](Demos.md) §3 describes.
+  [Demos](../Demos.md) §3 describes.
 - The mouse was not tried: no test drives it.
 
-What the scene's gestures show (the table is in [Demos](Demos.md) §3):
+What the scene's gestures show (the table is in [Demos](../Demos.md) §3):
 each changing field moves alone where the script moves it, and the
 synth follows it: pressure the level, twist the glass's pitch by a
 semitone each way and the breath's table position, slide the pan and
@@ -661,4 +720,84 @@ the two responses stay as built, and so do the three choices the
 questions named (a faster lift lengthens the release; damping reads
 the depth when touching; the streamed values are ramped). The owner
 did not choose among them, so they are listed as decisions to confirm
-([Backlog](Backlog.md) §2). M9 starts.
+([Backlog](../Backlog.md) §2). M9 starts.
+
+### 9.10 M9: `3 Bars And Strikers`, `4 Mapping Comparison` and the mapping Inspector (2026-12-19)
+
+Built as [Demos](../Demos.md) §4 and §5: the builder's two scenes (also
+in *Create All*) and the mapping *Heavy is dark*; the scenes' scripts
+`StrikerDropper` and `MappingComparison`; the take
+`Phase1/Takes/StrikeBench.json`; the mapping Inspector
+(`GestureMappingEditor`, in the package's Editor assembly, with
+`GestureMap.CheckInput`, which checks a term's input against a schema
+without a hub); `TakePlayer.Pass` and `PassTime`, which scene 4 reads
+to change lanes in the gap. Tests: `BarsAndComparisonTests`, six, all
+passed; `Sonosthesia.VirtualInstrument.SceneTests` 28 passed,
+`Sonosthesia.Instrument.Tests.EditMode` 38 passed. Both captures were
+looked at.
+
+How it was arrived at:
+
+- **Scene 4's take** is recorded by scene 1's live test, which now
+  records the contact channel through its sharpness and mass sweeps
+  and writes the take to `Unity/Temp/VirtualInstrument`. The first
+  recording held the next sweep's first strike, unended; the test now
+  leaves out unended streams, and the fixture was trimmed to its 14
+  ended strikes and copied by hand to `Phase1/Takes`.
+- **Scene 4 hears its lanes in turn.** The plan said "side by side".
+  Three synths at once would hide each other; one synth that changes
+  its mapping and response in the gap between passes lets the ear
+  compare, and the table keeps each lane's numbers beside the others
+  ([Design](../Design.md) §11.3). A lane's readings are cleared when its
+  next pass begins.
+- **Scene 3's test first read the wrong drop.** It took the first
+  gesture after each drop as that drop's, and failed: a drop falls
+  30 cm in about 0.25 s, so the first gesture after a drop was the
+  previous striker landing. The test now records the contacts, finds
+  each drop's striker by its endpoint in the contact's `actor`, and
+  pairs each contact with the gesture begun in the same step (the map
+  begins them in order). Then 19 of 21 drops were found, every one on
+  its bar, at its pitch, 0.20 to 0.24 s after the drop. The scene was
+  right; the test was not.
+- **Scene 4's live test** first ran a fourth pass, which cleared lane
+  1's readings; it now stops in the gap after the third. Its offline
+  test asked lane 3 (the plucked string) to differ from lane 1 by more
+  than 20 Hz of centroid on most strikes; it did on 7 of 14, as the
+  two responses move the centroid alike in the middle. It now asks
+  what the string's response is made for: a wider span of centroid
+  from a palm to a nail (369 to 950 Hz against 395 to 834).
+- The mouse of scene 3 was not tried: no test drives it.
+
+The owner's check of M9 (play scene 3 with the mouse) is in
+[Backlog](../Backlog.md) §1.
+
+### 9.11 M10: the measurements (2026-12-19)
+
+In [Design](../Design.md) §9 and §10.
+
+- **The delay** (spike S1, run again twice): unchanged. The first run
+  showed a spacing error of 400 samples on every note; the first note
+  had come as the engine started, with a longer lead, and the spacing
+  was measured from it. The spike now measures from the second
+  strike. Second run: 19 strikes, 19 notes, from the callback to the
+  note 8 to 26 ms (17 on average), spacing within −12 to 114 samples
+  (2.6 ms); the first run's notes 2 to 18 within 52 samples.
+- **The cost** (`GestureCostTests`, new, explicit, category
+  `InstrumentPerformance`): the map about 1.7 µs a stream a frame, the
+  consumer about 0.25, the channels alone about 0.4, from 1 to 64
+  streams; 64 contacts cost about 0.15 ms a frame.
+- **Allocation**: 0 bytes for the map and for the consumer in steady
+  state, the tests of M2 and M4, which pass.
+
+### 9.12 M11: the close (2026-12-19)
+
+This plan moved to `Done/`, its links corrected. [Design](../Design.md),
+[Demos](../Demos.md), [Backlog](../Backlog.md) and [Overview](../Overview.md)
+brought up to date: nothing is marked **Not built**; the four scenes
+are described with their last checks; the owner's checks of M9 to M11
+and what the phase left open are in the backlog. The one finding for
+another section, `FollowOperation`'s fault after a recompile, was
+copied to Control Channels' [Backlog](../../ControlChannels/Backlog.md)
+§4; nothing was found for Sound. Both `AGENTS.md` files were given the
+section's state, its folders and its test counts. The summary is
+§9.0.

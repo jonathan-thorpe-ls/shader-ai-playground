@@ -97,6 +97,7 @@ The documents were written with these defaults. None is confirmed.
 
 | Item | Note | From |
 | --- | --- | --- |
+| **`FollowOperation` throws after a domain reload** (found by Virtual Instrument on 2026-12-19) | With a scene open that holds a follower (the core's operations, Virtual Instrument's gesture map), a recompile and the next bind throw `IndexOutOfRangeException` in `EnsureSlots`: Unity keeps `_freeSlots` and `_freeCount` across the reload, as private fields of supported types, but not `_slots`, whose `Slot` type is not serializable, so the count overruns the array. Resetting the free list in `OnBind`, or marking the fields `[NonSerialized]`, would fix it. Opening the scene again clears it | [Virtual Instrument Phase 1](../VirtualInstrument/Done/Phase1-ContactsToNotes.md) §9.9 |
 | **Report a schema that does not fit what a component needs** (a field missing, or of another type), on the component and on the hub, as [Design](Design.md) §8 describes | Phase 2's operations and the bridge report a field that does not fit, on themselves (and the operations on the hub). Phase 1's sources and handlers still leave out a field their channel lacks, without a word | P1 M4 |
 | **A burst larger than the maximum in one frame is dropped before the policy sees it** | The pending list is bounded by the maximum ([Design](Design.md) §5.5). Scene 4 spreads its bursts over frames to avoid it; a long frame in Play Mode, or an operation that fans one stream out, can still drop. Options: let refused begins be decided at issue time, or let the pending list hold more than the maximum | P1 M3, M9 |
 | **Notes from an XAS file as a channel.** A source that is a function of the time: the table follows the playhead, so it scrubs where a live channel does not | Needs a rule that gives a note the same strand whether it is reached by playing or by a seek (study spike K5), and a clock to follow. `com.sonosthesia.xas` (the readers) has no dependency on signals, so the package can depend on it and on channels alone | Study §5 (S3), §12.1 |
@@ -229,6 +230,6 @@ public API of Control Signals (P2 M6) is added here.
   whose package `com.sonosthesia.instrument` depends on the channels
   core and on the sound engine; that settles the decision that §2
   listed ("what a synthesizer voice consumer depends on"). Its
-  [Phase 1 plan](../VirtualInstrument/Phase1-ContactsToNotes.md) is
-  written and not started. No channels package depends on it or on
-  the sound engine.
+  [Phase 1](../VirtualInstrument/Done/Phase1-ContactsToNotes.md) was
+  built and finished on 2026-12-19. No channels package depends on it
+  or on the sound engine.

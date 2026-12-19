@@ -56,6 +56,12 @@ namespace Sonosthesia.Instrument
         /// <summary>The length of one pass, gap included.</summary>
         public double Period => Take != null ? Take.duration + gap : 0;
 
+        /// <summary>The pass being played, from 0; −1 before the first tick.</summary>
+        public int Pass => _pass;
+
+        /// <summary>Seconds into the present pass (in the gap once past the take's duration); NaN before the first tick.</summary>
+        public double PassTime { get; private set; } = double.NaN;
+
         /// <summary>For builders and tests.</summary>
         public void Configure(string channel, TextAsset takeFile, bool looping = true, float silence = 1f, bool onlyInPlayMode = true)
         {
@@ -91,6 +97,7 @@ namespace Sonosthesia.Instrument
             EndOpen(StreamEndReason.Killed);
             _start = double.NaN;
             _pass = -1;
+            PassTime = double.NaN;
         }
 
         private void Release()
@@ -169,6 +176,7 @@ namespace Sonosthesia.Instrument
                 PreparePass();
             }
             double t = elapsed - (loop ? pass * period : 0) + Epsilon;
+            PassTime = t - Epsilon;
             List<ChannelTake.Stream> streams = Take.streams;
             for (int i = 0; i < streams.Count; i++)
             {

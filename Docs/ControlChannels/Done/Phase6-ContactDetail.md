@@ -11,7 +11,7 @@ owner's word ("implement" the plan) with the defaults of §2.2 taken as
 written (not confirmed), built to the checkpoint of M7, then measured
 and closed at the owner's word ("measure and close"). Summary at the
 top of §9. It is a **prerequisite of
-[Virtual Instrument Phase 1](../../VirtualInstrument/Phase1-ContactsToNotes.md)**,
+[Virtual Instrument Phase 1](../../VirtualInstrument/Done/Phase1-ContactsToNotes.md)**,
 which maps these fields to the character of a note. It is numbered 6
 so that Phase 4 (notes) and Phase 5 (a graph), which the section's
 documents already name, keep their numbers; neither has a plan, and
@@ -440,7 +440,7 @@ Phase 3; the places of the earlier fields kept.
 ### 9.8 Hand-over note for Virtual Instrument Phase 1 (M5)
 
 Written for the agent building
-[Virtual Instrument Phase 1](../../VirtualInstrument/Phase1-ContactsToNotes.md).
+[Virtual Instrument Phase 1](../../VirtualInstrument/Done/Phase1-ContactsToNotes.md).
 What exists, as built on 2026-12-19; read the fields by name
 (`ChannelSchemas.CollisionFields`, `ChannelSchemas.TouchFields`).
 

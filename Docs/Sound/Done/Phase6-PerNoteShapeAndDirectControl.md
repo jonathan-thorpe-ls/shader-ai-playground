@@ -7,7 +7,7 @@ streams that are heard without their interval of delay.
 **Status: finished on 2026-12-19**, the day it was written, at the
 owner's request. Its defaults (§2.2, as corrected in §9.1) were
 confirmed at the play checkpoint of M8. Summary at the top of §9. It is a **prerequisite of
-[Virtual Instrument Phase 1](../../VirtualInstrument/Phase1-ContactsToNotes.md)**,
+[Virtual Instrument Phase 1](../../VirtualInstrument/Done/Phase1-ContactsToNotes.md)**,
 which plays the wavetable instrument from touches and collisions and
 needs every note to have its own attack and release.
 
@@ -380,7 +380,7 @@ golden renders pass.
 ### 9.4 M7: the host, and the hand-over note for Virtual Instrument (2026-12-19)
 
 **For the agent building
-[Virtual Instrument Phase 1](../../VirtualInstrument/Phase1-ContactsToNotes.md).**
+[Virtual Instrument Phase 1](../../VirtualInstrument/Done/Phase1-ContactsToNotes.md).**
 Everything below is on `NoteSynthGeneratorBase`, so on
 `WavetableSynthGenerator` and `SubtractiveSynthGenerator`, in
 `com.sonosthesia.sound` (assembly `Sonosthesia.Sound.Unity`, namespace

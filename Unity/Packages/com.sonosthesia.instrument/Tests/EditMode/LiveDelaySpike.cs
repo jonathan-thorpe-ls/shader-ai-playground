@@ -163,7 +163,7 @@ namespace Sonosthesia.Instrument.Tests
                 StringBuilder report = new();
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,
                     "S1: {0} strikes, {1} notes, {2} Hz, fixed step {3} ms, path {4}", hits.Count, notes.Count, sr, Time.fixedDeltaTime * 1000, synth.DirectActive ? "direct" : "queue"));
-                report.AppendLine("strike  physics time  callback→note ms  lead ms  offset ms  unity frames  spacing error (samples)");
+                report.AppendLine("strike  physics time  callback→note ms  lead ms  offset ms  unity frames  spacing error from strike 2 (samples)");
                 var delays = new List<double>();
                 var spacing = new List<long>();
                 int n = Math.Min(hits.Count, notes.Count);
@@ -173,9 +173,10 @@ namespace Sonosthesia.Instrument.Tests
                     var note = notes[i];
                     double delay = (note.frame - h.engine) * 1000.0 / sr;
                     double lead = (note.stream - note.engine) * 1000.0 / sr;
-                    long space = i == 0 ? 0 : (note.frame - notes[0].frame) - (long)Math.Round((note.time - notes[0].time) * sr);
+                    // From the second note: the first is placed as the engine starts, with a longer lead.
+                    long space = i < 2 ? 0 : (note.frame - notes[1].frame) - (long)Math.Round((note.time - notes[1].time) * sr);
                     delays.Add(delay);
-                    if (i > 0) spacing.Add(space);
+                    if (i > 1) spacing.Add(space);
                     report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,6}  {1,12:0.000}  {2,16:0.0}  {3,7:0.0}  {4,9:0.0}  {5,12}  {6,10}",
                         i + 1, h.fixedTime, delay, lead, note.offset * 1000, note.unityFrame - h.frame, space));
                 }

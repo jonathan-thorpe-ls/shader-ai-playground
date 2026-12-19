@@ -1,8 +1,7 @@
 # Virtual Instrument - Demos
 
-The section's demo scenes. Phase 1 is in progress: its first two
-scenes exist; the other two are still to be built
-([plan](Phase1-ContactsToNotes.md) §5.5).
+The section's demo scenes: the four of Phase 1, finished on
+2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md)).
 
 The scenes are under `Unity/Assets/Scenes/VirtualInstrument`, one
 subfolder per phase, made by a builder in
@@ -16,7 +15,9 @@ Their scripts are in `Unity/Assets/Scenes/VirtualInstrument/Demos`
 1. [Building the scenes](#1-building-the-scenes)
 2. [1 Strike Bench](#2-1-strike-bench)
 3. [2 Hold And Twist](#3-2-hold-and-twist)
-4. [Scenes of other sections](#4-scenes-of-other-sections)
+4. [3 Bars And Strikers](#4-3-bars-and-strikers)
+5. [4 Mapping Comparison](#5-4-mapping-comparison)
+6. [Scenes of other sections](#6-scenes-of-other-sections)
 
 ## 1. Building the scenes
 
@@ -27,10 +28,10 @@ Their scripts are in `Unity/Assets/Scenes/VirtualInstrument/Demos`
 | --- | --- |
 | `Patches` | The four patches (JSON), adapted copies of factory patches. Written by hand, not by the builder |
 | `Responses` | The four responses, from `VirtualInstrumentPhase1Patches` |
-| `Mappings` | `DefaultCollision` and `DefaultTouch`, from `GestureMappings` |
+| `Mappings` | `DefaultCollision` and `DefaultTouch`, from `GestureMappings`; `HeavyIsDark`, scene 4's second mapping, from the builder |
 | `Materials` | The scenes' materials |
-| `1 Strike Bench.unity` | Scene 1 |
-| `2 Hold And Twist.unity` | Scene 2 |
+| `Takes` | `StrikeBench.json`, the take scene 4 plays: written by the live test of scene 1 (to `Unity/Temp/VirtualInstrument/StrikeBench.take.json`) and copied here by hand, so the builder does not write it |
+| `1 Strike Bench.unity` to `4 Mapping Comparison.unity` | The four scenes |
 
 *Write Responses And Mappings* writes the assets alone; a response or
 a mapping asset keeps its GUID when written again, so an edit made in
@@ -194,7 +195,148 @@ whole pad right of it, the turned puck pressed into the pad). The
 mouse was not tried: no test drives it. Passed by the owner the same
 day, at the second checkpoint.
 
-## 4. Scenes of other sections
+## 4. 3 Bars And Strikers
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase1/3 Bars And Strikers.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 1 > 3 Bars And
+Strikers* (or *Create All*). Open it and press Play: it plays by
+itself until the mouse takes over.
+
+**What it shows.** Everything together: five bars on two rails, each
+a collision source with its own pitch (60, 62, 64, 67 and 69, the
+longest lowest; sharpness 0.5, hardness 0.8), and four strikers under
+gravity, each a body with its own contact profile:
+
+| Striker | Size | Sharpness, hardness | Mass |
+| --- | --- | --- | --- |
+| Nail | 3 cm | 1, 1 | 0.03 kg |
+| Palm | 9 cm | 0, 0.1 | 0.4 kg |
+| Heavy | 7 cm | 0.5, 0.8 | 1 kg |
+| Light | 4.5 cm | 0.5, 0.5 | 0.02 kg |
+
+Every 0.6 s, after a second's lead-in, the dropper lets the next
+striker fall 30 cm onto a bar, along a melody of twelve drops over
+the five bars, at the centre of the bar or 6 cm either side. The
+first strike of a drop is the same each time it comes round; what
+follows (rebounds, a roll onto the next bar, a striker resting on a
+bar when another lands) is physics, and each contact is a note. The
+scene lowers the bounce threshold to 0.2 m/s while it plays.
+
+The path is scene 1's, with the default collision mapping: each bar's
+collision source writes the `collision` channel; the gesture map
+gives each gesture the pitch of the bar hit; the gesture voices play
+it on the **struck bar**. The bar flashes at each gesture. The
+overlay shows the patch, the drop, the latest contact's fields, the
+latest gesture's ten fields and the level of each voice.
+
+**With the mouse** (the Input System): press on a striker to pick it
+up; it follows the pointer 15 cm above the bars, through a spring,
+with no gravity, and the dropper passes over it; let go to throw it.
+1 and 2 choose the struck bar or the plucked string; R puts every
+striker back on the dropper.
+
+**What to listen for** ([Backlog](Backlog.md) §1): is it an
+instrument.
+
+**What the first strikes are**, as the test read them (21 drops,
+2026-12-19; `Unity/Temp/VirtualInstrument/3 Bars And Strikers.txt`).
+Every striker's first contact came 0.20 to 0.24 s after its drop, on
+the bar it was dropped on, at that bar's pitch:
+
+| Striker | Energy | Hardness | Brightness |
+| --- | --- | --- | --- |
+| Nail | 0.35 | 0.95 | 0.90 |
+| Palm | 0.82 | 0.00 | 0.10 |
+| Heavy | 1.00 | 0.75 | 0.50 |
+| Light | 0.28 | 0.67 | 0.50 |
+
+The 21 drops made 96 contacts, so 96 gestures and 96 notes, none
+unplayed: rebounds and rolls are notes too.
+
+**Tests** (`BarsAndComparisonTests`, `Sonosthesia.VirtualInstrument.SceneTests`):
+the scene as the builder makes it (the bars' pitches, endpoints and
+profiles, the strikers' masses and profiles, the mapping and the
+response); the dropper's schedule (the strikers in turn, every bar,
+each striker on more than one bar); and the scene played live in Play
+Mode (the test enters it) for 21 drops, about 15 s. The test finds
+each drop's first contact by the striker's endpoint in the contact's
+`actor` field, and pairs each contact with the gesture that began in
+the same step: every contact a gesture and a note, none unplayed; at
+least 9 drops in 10 first hit the bar they fell on and are heard at
+its pitch; the nail harder and brighter than the palm; the heavy
+striker stronger than the light. A capture and the readings go to
+`Unity/Temp/VirtualInstrument`.
+
+**Last checked** 2026-12-19, on the Mac in the shared windowed Editor:
+the three tests passed; the capture was looked at (the overlay, the
+five bars right of it, the four strikers on and above them). The mouse
+was not tried: no test drives it.
+
+## 5. 4 Mapping Comparison
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase1/4 Mapping Comparison.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 1 > 4 Mapping
+Comparison* (or *Create All*). Open it and press Play: it plays by
+itself.
+
+**What it shows.** The same contacts heard three ways. A take of 14
+strikes recorded from scene 1 (`Takes/StrikeBench.json`: the sweep
+from a palm to a nail, then the mass from 0.02 to 1 kg, 0.7 s apart)
+is played into the `collision` channel again and again, with a gap of
+2 s, and each pass goes through the next lane, a mapping and a
+response, set in the gap:
+
+1. **Default, struck bar**: the default collision mapping, the struck
+   bar's response.
+2. **Heavy is dark, struck bar**: the default mapping with brightness
+   the mean of the striker's sharpness and the inverse of its mass, so
+   a heavier striker is darker; the same response.
+3. **Default, plucked string**: the default mapping, the plucked
+   string's response.
+
+There is one synth; the lanes are heard one after the other. The bar
+is only a picture (no collider) and flashes at each gesture. A table
+at the top right keeps, for each lane, each strike's energy, hardness
+and brightness and its voice's loudest moment in dB, the strikes in
+rows and the lanes side by side, the present lane in orange. The
+overlay shows the pass, the lane, the latest contact's and gesture's
+fields and the voices.
+
+**What to listen for**: with the same contacts, what does each change
+do: the mass heard as darkness (lane 2) against as level alone (lane
+1); the same gestures on another patch (lane 3).
+
+**What the lanes give**, offline through the harness (2026-12-19;
+`Unity/Temp/VirtualInstrument/4 Mapping Comparison.offline.txt`):
+
+| | Lane 1 | Lane 2 | Lane 3 |
+| --- | --- | --- | --- |
+| Palm to nail: brightness | 0.10 to 0.90 | 0.00 to 0.71 | 0.10 to 0.90 |
+| Palm to nail: centroid | 395 to 834 Hz | 377 to 662 Hz | 369 to 950 Hz |
+| 0.02 to 1 kg: brightness | 0.50 | 0.65 to 0.00 | 0.50 |
+| 0.02 to 1 kg: centroid | 578 to 562 Hz | 657 to 380 Hz | 564 to 581 Hz |
+| 0.02 to 1 kg: level | −23.2 to −13.9 dB | −23.0 to −17.9 dB | −24.0 to −16.0 dB |
+
+The energies are the same in every lane, and lane 3's gestures are
+lane 1's.
+
+**Tests** (`BarsAndComparisonTests`): the scene as the builder makes it
+(the take, the lanes' mappings and responses, the second mapping free
+of problems in its Inspector); the take through each lane offline,
+through the harness: every strike a gesture and a note; lane 1's
+brightness untouched by the mass; lane 2's falling with the mass, at
+the same energy, and its centroid with it; lane 3's gestures lane 1's,
+its centroid spanning more from a palm to a nail; and the scene played
+live in Play Mode for a pass through each lane, about 40 s: every
+strike of every lane a gesture and heard, none unplayed, lane 2's
+heaviest strike darker than its lightest. A capture and the readings
+go to `Unity/Temp/VirtualInstrument`.
+
+**Last checked** 2026-12-19, on the Mac in the shared windowed Editor:
+the three tests passed; the capture was looked at (the overlay, the
+bar, the table with two lanes full and the third filling).
+
+## 6. Scenes of other sections
 
 Two scenes of other sections show the two ends of what this section
 joins:

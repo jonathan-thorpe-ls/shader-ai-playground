@@ -42,10 +42,34 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             "depth", "slideSpeed", "twist", "partSpeed", "incidence", "momentum", "approachSpeed", "actorSharpness", "actorHardness",
         };
 
+        public const string BarsAndStrikersScene = "3 Bars And Strikers";
+        /// <summary>The bars of scene 3, low to high: a pentatonic row.</summary>
+        public static readonly float[] BarPitches = { 60f, 62f, 64f, 67f, 69f };
+        public const float BarSpacing = 0.14f;
+        /// <summary>The strikers of scene 3: name, diameter (m), sharpness, hardness, mass (kg).</summary>
+        public static readonly (string name, float size, float sharpness, float hardness, float mass)[] Strikers =
+        {
+            ("Nail", 0.03f, 1f, 1f, 0.03f),
+            ("Palm", 0.09f, 0f, 0.1f, 0.4f),
+            ("Heavy", 0.07f, 0.5f, 0.8f, 1f),
+            ("Light", 0.045f, 0.5f, 0.5f, 0.02f),
+        };
+        private static readonly Color[] StrikerColors =
+        {
+            new(0.8f, 0.82f, 0.88f), new(0.9f, 0.68f, 0.55f), new(0.25f, 0.25f, 0.3f), new(0.95f, 0.95f, 0.7f),
+        };
+
+        public const string MappingComparisonScene = "4 Mapping Comparison";
+        /// <summary>Seconds of silence between two passes of the take, when scene 4 changes lane.</summary>
+        public const float ComparisonGap = 2f;
+
         public const string MappingFolder = Phase1Root + "/Mappings";
         public const string MaterialFolder = Phase1Root + "/Materials";
         public const string CollisionMappingPath = MappingFolder + "/DefaultCollision.asset";
         public const string TouchMappingPath = MappingFolder + "/DefaultTouch.asset";
+        public const string HeavyIsDarkMappingPath = MappingFolder + "/HeavyIsDark.asset";
+        /// <summary>Scene 4's take: recorded by the scene 1 test (<c>StrikeBenchTests.RecordedTake</c>) and copied here.</summary>
+        public const string StrikeTakePath = Phase1Root + "/Takes/StrikeBench.json";
 
         public static string ScenePath(string scene) => $"{Phase1Root}/{scene}.unity";
 
@@ -55,6 +79,8 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             WriteAssets();
             CreateStrikeBench();
             CreateHoldAndTwist();
+            CreateBarsAndStrikers();
+            CreateMappingComparison();
         }
 
         [MenuItem("Sonosthesia/Virtual Instrument/Phase 1/Write Responses And Mappings", priority = 20)]
@@ -69,7 +95,32 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             GestureMapping touch = GestureMappings.DefaultTouch();
             touch.name = "DefaultTouch";
             Save(touch, TouchMappingPath);
+            GestureMapping dark = HeavyIsDark();
+            dark.name = "HeavyIsDark";
+            Save(dark, HeavyIsDarkMappingPath);
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Scene 4's second mapping: the default collision mapping, with brightness from the
+        /// striker's sharpness and its lightness, so that a heavier striker is darker as well as
+        /// louder (the question of Checkpoint 1a: does a heavier striker sound heavier).
+        /// </summary>
+        public static GestureMapping HeavyIsDark()
+        {
+            GestureMapping basis = GestureMappings.DefaultCollision();
+            var fields = new System.Collections.Generic.List<GestureFieldMapping>();
+            foreach (GestureFieldMapping entry in basis.Fields)
+                fields.Add(entry.field != GestureField.Brightness ? entry : new GestureFieldMapping(GestureField.Brightness, GestureCombine.Mean,
+                    new GestureTerm(ChannelSchemas.CollisionFields.ActorSharpness, 0f, 1f),
+                    new GestureTerm(ChannelSchemas.CollisionFields.Mass, 0.01f, 1f, TermScale.Logarithmic, inverted: true)));
+            Object.DestroyImmediate(basis);
+            GestureMapping mapping = ScriptableObject.CreateInstance<GestureMapping>();
+            mapping.Configure(ChannelSchemas.CollisionName,
+                "Scene 4's second mapping: the default for collisions, with brightness from the striker's sharpness and its " +
+                "lightness (mass from 0.01 to 1 kg, logarithmic, inverted), so that a heavier striker is darker as well as louder.",
+                fields.ToArray());
+            return mapping;
         }
 
         public static GestureResponse Response(Phase1Patch patch) =>
@@ -234,6 +285,159 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
                 Touches, Gestures, state, bench, TouchFieldsShown);
 
             EditorSceneManager.SaveScene(scene, ScenePath(HoldAndTwistScene));
+            AssetDatabase.SaveAssets();
+        }
+        [MenuItem("Sonosthesia/Virtual Instrument/Phase 1/3 Bars And Strikers", priority = 42)]
+        public static void CreateBarsAndStrikers()
+        {
+            EnsureFolder(Phase1Root);
+            if (Response(Phase1Patch.StruckBar) == null) WriteAssets();
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Assets are loaded after the new scene: making it unloads assets nothing refers to.
+            GestureResponse bar = Response(Phase1Patch.StruckBar);
+            GestureResponse strung = Response(Phase1Patch.PluckedString);
+            GestureMapping mapping = AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath);
+            Material wood = Lit(MaterialFolder, "Bar", new Color(0.55f, 0.36f, 0.2f));
+            Material floor = Lit(MaterialFolder, "Floor", new Color(0.18f, 0.18f, 0.2f));
+            Material rail = Lit(MaterialFolder, "Rail", new Color(0.12f, 0.12f, 0.14f));
+            PhysicsMaterial bouncy = Bouncy(MaterialFolder, "Striker Bounce", 0.6f);
+
+            GameObject root = new(BarsAndStrikersScene);
+            Camera view = Camera(root.transform, new Vector3(-0.22f, 0.72f, -0.95f), new Vector3(-0.2f, 0f, 0.02f));
+            Sun(root.transform);
+            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams));
+            root.AddComponent<SceneBounceThreshold>().Configure(BounceThreshold);
+
+            GameObject ground = Shape(PrimitiveType.Cube, "Floor", floor, root.transform, collider: true);
+            ground.transform.localPosition = new Vector3(0f, -0.13f, 0f);
+            ground.transform.localScale = new Vector3(4f, 0.02f, 3f);
+            foreach (float z in new[] { -0.1f, 0.1f })
+            {
+                GameObject r = Shape(PrimitiveType.Cube, "Rail", rail, root.transform);
+                r.transform.localPosition = new Vector3(0f, -0.035f, z);
+                r.transform.localScale = new Vector3(0.75f, 0.02f, 0.02f);
+            }
+
+            Collider[] bars = new Collider[BarPitches.Length];
+            for (int i = 0; i < BarPitches.Length; i++)
+            {
+                GameObject b = Shape(PrimitiveType.Cube, $"Bar {i + 1} ({BarPitches[i]:0})", wood, root.transform, collider: true);
+                b.transform.localPosition = new Vector3((i - (BarPitches.Length - 1) * 0.5f) * BarSpacing, -0.0075f, 0f);
+                b.transform.localScale = new Vector3(0.08f, 0.035f, 0.42f - 0.035f * i);
+                b.AddComponent<InteractionEndpoint>();
+                b.AddComponent<ContactProfile>().Configure(BarSharpness, BarHardness);
+                b.AddComponent<GesturePitch>().Configure(BarPitches[i]);
+                b.AddComponent<CollisionChannelSource>().Configure(Contacts, hold: 0.05f);
+                b.AddComponent<GestureFlash>().Configure(Gestures, b.GetComponent<Renderer>(), wood.GetColor("_BaseColor"), new Color(1f, 0.8f, 0.4f));
+                bars[i] = b.GetComponent<BoxCollider>();
+            }
+
+            Rigidbody[] bodies = new Rigidbody[Strikers.Length];
+            string[] names = new string[Strikers.Length];
+            for (int i = 0; i < Strikers.Length; i++)
+            {
+                var s = Strikers[i];
+                GameObject striker = Shape(PrimitiveType.Sphere, s.name, Lit(MaterialFolder, $"Striker {s.name}", StrikerColors[i], 0.6f), root.transform, collider: true);
+                striker.transform.localScale = Vector3.one * s.size;
+                striker.transform.localPosition = new Vector3(-0.3f + 0.2f * i, -0.12f + 0.5f * s.size, -0.3f);
+                striker.GetComponent<SphereCollider>().sharedMaterial = bouncy;
+                Rigidbody body = striker.AddComponent<Rigidbody>();
+                body.mass = s.mass;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                striker.AddComponent<InteractionEndpoint>();
+                striker.AddComponent<ContactProfile>().Configure(s.sharpness, s.hardness, s.mass);
+                bodies[i] = body;
+                names[i] = s.name;
+            }
+
+            GameObject mapObject = new("Gesture Map");
+            mapObject.transform.SetParent(hub.transform, false);
+            mapObject.AddComponent<GestureMap>().Configure(Contacts, Gestures, mapping, BarPitch);
+
+            var (synth, state) = Synth(root.transform, bar);
+            GameObject voicesObject = new("Gesture Voices");
+            voicesObject.transform.SetParent(root.transform, false);
+            GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
+            voices.Configure(Gestures, synth, bar);
+
+            GameObject dropperObject = new("Striker Dropper");
+            dropperObject.transform.SetParent(root.transform, false);
+            StrikerDropper dropper = dropperObject.AddComponent<StrikerDropper>();
+            dropper.Configure(bodies, names, bars, voices, new[] { bar, strung }, view);
+
+            GameObject overlayObject = new("Overlay");
+            overlayObject.transform.SetParent(root.transform, false);
+            overlayObject.AddComponent<GestureOverlay>().Configure(
+                "3 Bars And Strikers: a nail, a palm, a heavy and a light striker fall in turn onto five pitched bars; pick one up with the mouse and throw it",
+                Contacts, Gestures, state, dropper);
+
+            EditorSceneManager.SaveScene(scene, ScenePath(BarsAndStrikersScene));
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Scene 4's lanes: the default mapping on the bar, the heavy-is-dark mapping on the bar, the default mapping on the string.</summary>
+        public static ComparisonLane[] ComparisonLanes() => new[]
+        {
+            new ComparisonLane("Default, struck bar", AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath), Response(Phase1Patch.StruckBar)),
+            new ComparisonLane("Heavy is dark, struck bar", AssetDatabase.LoadAssetAtPath<GestureMapping>(HeavyIsDarkMappingPath), Response(Phase1Patch.StruckBar)),
+            new ComparisonLane("Default, plucked string", AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath), Response(Phase1Patch.PluckedString)),
+        };
+
+        [MenuItem("Sonosthesia/Virtual Instrument/Phase 1/4 Mapping Comparison", priority = 43)]
+        public static void CreateMappingComparison()
+        {
+            EnsureFolder(Phase1Root);
+            if (Response(Phase1Patch.StruckBar) == null || AssetDatabase.LoadAssetAtPath<GestureMapping>(HeavyIsDarkMappingPath) == null) WriteAssets();
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Assets are loaded after the new scene: making it unloads assets nothing refers to.
+            TextAsset take = AssetDatabase.LoadAssetAtPath<TextAsset>(StrikeTakePath);
+            if (take == null) Debug.LogWarning($"{StrikeTakePath} is missing: scene 4 plays nothing until it is there (run StrikeBenchTests and copy its take).");
+            ComparisonLane[] lanes = ComparisonLanes();
+            Material wood = Lit(MaterialFolder, "Bar", new Color(0.55f, 0.36f, 0.2f));
+            Material floor = Lit(MaterialFolder, "Floor", new Color(0.18f, 0.18f, 0.2f));
+
+            GameObject root = new(MappingComparisonScene);
+            Camera(root.transform, new Vector3(0f, 0.38f, -1.15f), new Vector3(0f, 0f, 0f));
+            Sun(root.transform);
+            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams));
+
+            GameObject ground = Shape(PrimitiveType.Cube, "Floor", floor, root.transform);
+            ground.transform.localPosition = new Vector3(0f, -0.13f, 0f);
+            ground.transform.localScale = new Vector3(4f, 0.02f, 3f);
+            // The bar the take was recorded on, as a picture only: it flashes at each gesture.
+            GameObject barObject = Shape(PrimitiveType.Cube, "Bar", wood, root.transform);
+            barObject.transform.localScale = new Vector3(0.6f, 0.05f, 0.1f);
+            barObject.AddComponent<GestureFlash>().Configure(Gestures, barObject.GetComponent<Renderer>(), wood.GetColor("_BaseColor"), new Color(1f, 0.8f, 0.4f));
+
+            GameObject takeObject = new("Take Player");
+            takeObject.transform.SetParent(hub.transform, false);
+            TakePlayer player = takeObject.AddComponent<TakePlayer>();
+            player.Configure(Contacts, take, looping: true, silence: ComparisonGap);
+
+            GameObject mapObject = new("Gesture Map");
+            mapObject.transform.SetParent(hub.transform, false);
+            GestureMap map = mapObject.AddComponent<GestureMap>();
+            map.Configure(Contacts, Gestures, lanes[0].mapping, BarPitch);
+
+            var (synth, state) = Synth(root.transform, lanes[0].response);
+            GameObject voicesObject = new("Gesture Voices");
+            voicesObject.transform.SetParent(root.transform, false);
+            GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
+            voices.Configure(Gestures, synth, lanes[0].response);
+
+            GameObject comparisonObject = new("Mapping Comparison");
+            comparisonObject.transform.SetParent(root.transform, false);
+            MappingComparison comparison = comparisonObject.AddComponent<MappingComparison>();
+            comparison.Configure(player, map, voices, state, Gestures, lanes);
+
+            GameObject overlayObject = new("Overlay");
+            overlayObject.transform.SetParent(root.transform, false);
+            overlayObject.AddComponent<GestureOverlay>().Configure(
+                "4 Mapping Comparison: one take of the strike bench (a palm to a nail, then the mass), each pass through the next mapping and response",
+                Contacts, Gestures, state, comparison);
+
+            EditorSceneManager.SaveScene(scene, ScenePath(MappingComparisonScene));
             AssetDatabase.SaveAssets();
         }
     }
