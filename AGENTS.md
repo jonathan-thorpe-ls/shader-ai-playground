@@ -238,7 +238,27 @@ measured at 512 samples (`MIDI_AFTER_BUFFER` in `live.rs`), 0.43 ms
 short at 64 (`Docs/Link/Design.md` §23.2). The mock follows
 `LiveSession.md`, and `link-mock --capture <file>` writes a session file from
 Live. Unity's explicit tests against Live take the hub's address from
-`LINK_LIVE_HUB`. Phases 3 to 5 have no plan. Rust is built
+`LINK_LIVE_HUB`. The plan of Phase 3
+(`Docs/Link/Phase3-ChannelsAndRouting.md`: control channels shared
+between clients and the hub as a fourth kind of feed, each readable,
+writable or both, sent only as the hub demands; a description each
+peer gives of itself; routes and mappings in the hub, between clients
+or back to the same one, kept in hub sessions that are saved and
+loaded; touches, collisions and pointers that carry the pitch of
+their target, played as MIDI or MPE notes on a port the user chooses;
+the hub's window in tabs; the hub and its peers shown in a scene, made
+to serve in XR) was written on 2026-12-19 at the owner's request. It
+was first numbered 6; the owner numbered it 3, so sound analysis, a
+session in space and wider protocols, proposed as phases 3 to 5 until
+then, are now 4 to 6, with no plan, and the documents in
+`Docs/Link/Done` keep the earlier numbers. The owner answered its
+questions the same day (its §2.1), accepting among its defaults a
+bridge package of Link's, `com.sonosthesia.link.channels`, that
+depends on the Link client and on the channels core. **Nothing of it
+is built**: it waits for the owner to say that it may start, and to
+decide who writes the pitch of the pitched contact schemas it asks
+for, the sources of Control Channels in a phase of that section or an
+operation in Link's bridge (its §2.4). Rust is built
 with `cargo` from `Link/`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
 `~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development

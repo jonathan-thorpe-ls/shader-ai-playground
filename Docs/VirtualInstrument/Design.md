@@ -447,8 +447,7 @@ So the note is heard at the sample of its physics step plus a delay
 that is the same for every strike to 1.3 ms. The delay from the
 physics callback varies with where the strike fell in its frame,
 because the place is kept on purpose. Nothing was changed for it;
-whether the delay is acceptable is for the owner to hear
-([Backlog](Backlog.md) §1). The audio device's own output latency is
+the owner heard the delay at the first checkpoint and accepted it. The audio device's own output latency is
 not in these numbers.
 
 **Spike S4** measured the streamed fields offline: pressure driving

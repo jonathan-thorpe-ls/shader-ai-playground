@@ -28,6 +28,11 @@ Live reaches a scene's client in about a millisecond ([Design](Design.md)
 §23). No phase is in progress. The section was started on
 2026-12-17 from the owner's brief ([Done/Ideas.md](Done/Ideas.md)), and
 the owner answered the planner's questions (§7).
+**The plan of [Phase 3](Phase3-ChannelsAndRouting.md) is written and
+not started** (2026-12-19, at the owner's request): control channels
+shared between the hub and its clients, mapped and routed in the hub,
+and contacts played as notes on a MIDI port. The owner answered its
+questions the same day; it waits for the owner's word to start.
 
 Sonosthesia 1.x explored some of these ideas. This section is not a
 port of it: the owner said that 1.x is a source of ideas and not a
@@ -44,6 +49,7 @@ always call by its full name.
 | [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.1, with its fixtures. It is in `Link/Specs`, beside the code |
 | [Demos](Demos.md) | The demo scenes built so far, and how to start the hub they connect to |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
+| [Phase 3 plan](Phase3-ChannelsAndRouting.md) | The plan of the next phase, with the owner's answers and what is still open. Not started |
 | [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 and 2. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -166,13 +172,16 @@ flowchart LR
 | --- | --- | --- | --- |
 | [1: Hub, mock and Unity client](Done/Phase1-HubAndUnityClient.md) | The protocol specified; the hub with MIDI ports, discovery and its monitor; a mock of Live that takes commands; the Unity client with MIDI feeds, musical time, state and commands; demo scenes and latency on record | No workstation. The core package of the [MIDI](../MIDI/Overview.md) section for its Unity client | **Finished** on 2026-12-18 |
 | [2: Ableton Live](Done/Phase2-AbletonLive.md) | An investigation. The hub and the Unity client on the Mac. How an agent writes for Live and works with it. Several ways of publishing a session and taking commands, built small and measured against each other: Max for Live with scripts, with a compiled external, a MIDI Remote Script, existing tools. Then the chosen one built: the session's state, musical time with lookahead, musical data, commands carried out in Live. The mock is corrected against Live | Live and Max for Live (Live 11.3.22 is on the Mac, with Unity 6000.7.0f1); the Rust toolchain installed there | **Finished** on 2026-12-19. The source is a device with a Remote Script beside it |
-| 3: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
-| 4: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
-| 5: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |
+| [3: Channels and routing](Phase3-ChannelsAndRouting.md) | Control channels shared between clients and the hub, each readable, writable or both, and sent only as the hub demands; what each peer says of itself; the hub's window in tabs, with every peer's channels; routes that map streams between channels of different schemas, between clients or back to the same one, kept in hub sessions that are saved and loaded; touches, collisions and pointers mapped to notes, with the pitch of their target, and played as MIDI or MPE on a port the user chooses; the hub and its peers shown in a scene, made to serve in XR | Phase 1. A bridge package between the Link client and [Control Channels](../ControlChannels/Overview.md). Contact schemas that carry a pitch, whose writer is for the owner to decide | **Plan written** on 2026-12-19, the owner's answers in it. Not started |
+| 4: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
+| 5: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
+| 6: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |
 | Later | Clients for Unreal and Godot, aligned on the Unity packages | | No plan |
 
 The cut into phases after the first is the planner's and not confirmed
-([Backlog](Backlog.md) §2).
+([Backlog](Backlog.md) §2). Phase 3 was asked for by the owner, who
+gave it that number on 2026-12-19. Phases 4 to 6 were proposed as 3 to
+5 until then, and the documents in [Done](Done/) still call them so.
 
 ## 5. Vision and direction
 

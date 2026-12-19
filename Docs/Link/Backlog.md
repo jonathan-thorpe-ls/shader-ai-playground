@@ -8,12 +8,20 @@ here.
 Written on 2026-12-17, the day the section started. Updated on
 2026-12-18, when [Phase 1](Done/Phase1-HubAndUnityClient.md) finished,
 and on 2026-12-19, when [Phase 2](Done/Phase2-AbletonLive.md)
-finished. **No phase is in progress**, and none has a plan.
+finished. **No phase is in progress.** The plan of
+[Phase 3](Phase3-ChannelsAndRouting.md) (control channels shared with
+the hub, routes and mappings, notes from contacts) was written the
+same day at the owner's request and is **not started**: it is the
+first item of §3. The owner answered its questions that day; it waits
+for the owner's word to start and for one decision (§1). The owner
+numbered it 3, so the phases this file called 3 to 5 until then are
+now 4 to 6; [Done](Done/) keeps the earlier numbers.
 Sources: "Brief" is [Done/Ideas.md](Done/Ideas.md); "Design" is
 [Design.md](Design.md); "Protocol" is
 [the specification](../../Link/Specs/Protocol.md); "P1" is the plan
 and log of [Phase 1](Done/Phase1-HubAndUnityClient.md); "P2" is the
-plan and log of [Phase 2](Done/Phase2-AbletonLive.md).
+plan and log of [Phase 2](Done/Phase2-AbletonLive.md); "P3" is the
+plan of [Phase 3](Phase3-ChannelsAndRouting.md).
 
 ## Contents
 
@@ -36,12 +44,15 @@ through `winget`.
 
 The work moved to a Mac on 2026-12-18. The checks of Phase 1 below
 were written for the Windows machine; where the Mac changes one, the
-plan of Phase 2 says so (its §7). The checks of Phase 2 are the first
-rows, the most useful first; its milestones added them at its close.
+plan of Phase 2 says so (its §7). The first two rows are what the plan of
+Phase 3 waits for. The checks of Phase 2 follow, the most useful
+first; its milestones added them at its close.
 
 | From | Check |
 | --- | --- |
-| P2, M16 | **Judge the phase**: is the source (the device with the Remote Script) the right one for Phases 3 and 4, and is their cut still right ([P2](Done/Phase2-AbletonLive.md) §9.0) |
+| P3, before M0 | **Say that Phase 3 may start.** Its questions were answered on 2026-12-19 ([P3](Phase3-ChannelsAndRouting.md) §2.1). Its later checks are in its §7 and come here as its milestones reach them |
+| P3, before M10 | **Say who writes the pitch of a pitched contact channel** ([P3](Phase3-ChannelsAndRouting.md) §2.4, O2): the sources of Control Channels, which needs a short phase of that section planned and built first, or an operation in Link's bridge package, which leaves Control Channels untouched. Without an answer the phase builds the second at its M10 |
+| P2, M16 | **Judge the phase**: is the source (the device with the Remote Script) the right one for Phases 4 and 5 (sound analysis and a session in space, numbered 3 and 4 when this was asked), and is their cut still right ([P2](Done/Phase2-AbletonLive.md) §9.0) |
 | P2, M15 | Put the device and the Remote Script in a large set of your own, as a user would: does it connect, does Live keep its audio and its interface, and is what the scenes show readable |
 | P2, M10 | Launch clips and move parameters of a real set from scene `1 Live Session` while it plays: is the delay acceptable; does Live stay as it should (undo, the set's saved state) |
 | P2, M12 | Watch `2 Live Time` against Live's own metronome, at your buffer: does the beat fall where it is heard |
@@ -73,11 +84,12 @@ decisions the owner did take on 2026-12-17 are in
 
 | What | Where | Note |
 | --- | --- | --- |
+| The defaults of Phase 3 that its answers called for, D32 to D38: the names of the pitched schemas (`pitchedTouch`, `pitchedCollision`, `pitchedPointer`), where their pitch is written, the keys of a peer's description, the rates, what a demand holds, the word "hub session" and its file, where the scene's elements live. D1 to D31 were accepted "as recommended" on 2026-12-19, with the owner's changes | [P3](Phase3-ChannelsAndRouting.md) §2.2, §2.4 | The planner's, written on 2026-12-19 after the owner's answers. Among what the owner accepted: a new package `com.sonosthesia.link.channels`, **a dependency between areas** (Link and Control Channels); a second new document of the specification, `Link/Specs/Channels.md`; Preact in the hub's window, left to the planner |
 | The defaults of Phase 2, D1 to D25 (D24, the device's way to the hub through a Live bridge in the hub, and D25, the device on the master track, were added at M5). The phase was started and finished at the owner's word, which the planner took as acceptance, as for Phase 1 | [P2](Done/Phase2-AbletonLive.md) §2.2 | The planner's, written on 2026-12-18. The owner fixed only what its §2.1 lists |
 | A second document of the specification, `Link/Specs/LiveSession.md`, for the tree a Live source publishes | [P2](Done/Phase2-AbletonLive.md) D13 | The owner said the protocol goes in `Link/Specs`. The tree is a contract between the device, the mock and the scenes, so the planner put it there too. Written at M6, version 0.4 since M13 (a clip's notes) |
 | Two defaults of Phase 1 changed while building | [P1](Done/Phase1-HubAndUnityClient.md) §9.3, §9.5; [Design](Design.md) §15.3 | The owner accepted D1 to D21 on 2026-12-17. Two took their fallbacks: D3, the hub on plain threads with a WebSocket layer of its own rather than tokio; D14, the Unity client's own WebSocket client over a socket, because Mono's cannot turn Nagle off and allocates on each message |
 | How `Link/Specs` is laid out | [Protocol](../../Link/Specs/Protocol.md) | The owner said the protocol goes in `Link/Specs`. One file `Protocol.md` and a `Fixtures` folder are the planner's |
-| The cut into phases after the first | [Overview](Overview.md) §4 | The owner fixed what Phase 1 holds. Phases 2 to 5 and their order are the planner's |
+| The cut into phases after the first | [Overview](Overview.md) §4 | The owner fixed what Phase 1 holds. Phases 2 and 4 to 6 and their order are the planner's; the owner asked for Phase 3 and numbered it |
 | "Hub" has two meanings in the repository | [Design](Design.md) §1 | The application here, and the component of Control Channels that declares channels. The documents say "channel hub" for the second where both appear |
 | The mock's choices where Live was not measured | [Design](Design.md) §10 | Since Phase 2 M11 the mock follows LiveSession and what was measured in Live. Its own: a scene over an empty slot stops the track; a scene's tempo replaces the file's map until a start or the loop; a parameter's display after a change is `0.00`; a captured set that was playing plays on from where it was |
 
@@ -86,23 +98,25 @@ decisions the owner did take on 2026-12-17 are in
 Phase 1 (the hub, the mock and the Unity client) was built and
 finished on 2026-12-18; its plan and log are in
 [Done](Done/Phase1-HubAndUnityClient.md). Its measurements did not call
-for a UDP lane on one machine (Phase 5); across a network they are not
+for a UDP lane on one machine (Phase 6); across a network they are not
 taken yet (§5). Phase 2 (Ableton Live) was built and finished on
 2026-12-19; its plan and log are in [Done](Done/Phase2-AbletonLive.md),
 its summary at the top of its §9. Its source is a Max for Live device
-with a Remote Script beside it. Phase 3 is next and has no plan.
+with a Remote Script beside it. Phase 3 has a plan and is next;
+phases 4 to 6 have none.
 
 | # | Item | State |
 | --- | --- | --- |
-| 3 | **Phase 3: Sound analysis.** No plan. Analysis of any track in real time inside Live (energy by band, peaks, measures in time and in spectrum) published as feeds; a bridge to Control Signals so that the values drive graphs and slots | After Phase 2. The feed kind for a stream of values at a fixed rate is not designed |
-| 4 | **Phase 4: A session in space.** No plan. An immersive view of the session built on the state mirror, with elements that send commands as a Push would | After Phase 2. It meets XR Interaction and Control Channels |
-| 5 | **Phase 5: Wider protocols.** No plan. MIDI 2.0 messages through the hub, with the MIDI section reading them; OSC ports in the hub; a UDP lane beside WebSocket if the measurements of Phase 1 call for one | After Phase 1; each part can be taken alone |
+| 3 | **[Phase 3: Channels and routing](Phase3-ChannelsAndRouting.md).** Control channels shared between clients and the hub as a fourth kind of feed, each readable, writable or both, sent only as the hub demands and at most 100 times a second (protocol 0.2); a description each peer gives of itself; the hub's window in tabs, with the channels of each peer; routes in the hub that map streams between channels of different schemas (remap, curve, modulation), from one client to another or back to the same one; hub sessions saved to files and loaded as far as they can be, with errors for what is missing; `touch`, `collision` and `pointer` channels that carry the pitch of their target, mapped to notes and played as MIDI or MPE on a port the user chooses; a read-only state feed of the hub's own, from which a scene shows the hub and its peers in a UI Toolkit panel and as objects; a bridge package to Control Channels; seven scenes | **Plan written on 2026-12-19, with the owner's answers. Not started**: it waits for the owner (§1). It needs Phase 1 only |
+| 4 | **Phase 4: Sound analysis.** No plan. Analysis of any track in real time inside Live (energy by band, peaks, measures in time and in spectrum) published as feeds; a bridge to Control Signals so that the values drive graphs and slots | After Phase 2. The feed kind for a stream of values at a fixed rate is not designed |
+| 5 | **Phase 5: A session in space.** No plan. An immersive view of the session built on the state mirror, with elements that send commands as a Push would | After Phase 2. It meets XR Interaction and Control Channels |
+| 6 | **Phase 6: Wider protocols.** No plan. MIDI 2.0 messages through the hub, with the MIDI section reading them; OSC ports in the hub; a UDP lane beside WebSocket if the measurements of Phase 1 call for one | After Phase 1; each part can be taken alone |
 
 ## 4. P1: next, after the phases
 
 | Item | Note | From |
 | --- | --- | --- |
-| **A bridge to Control Signals**: musical time as a clock for graphs, a state value as a signal | Phase 3 needs it for analysis; musical time could come sooner | Brief |
+| **A bridge to Control Signals**: musical time as a clock for graphs, a state value as a signal | Phase 4 needs it for analysis; musical time could come sooner | Brief |
 | **Hub MIDI to the synthesizer** on the audio thread's own path, not once per frame | The client offers events on its receive thread for this ([Design](Design.md) §7). The consumer is the MIDI section's candidate, and the dependency is for the owner to decide. It gives the section a delay that can be heard | Brief; offered for Phase 1 and not chosen |
 
 ## 5. P2: soon
@@ -132,7 +146,7 @@ with a Remote Script beside it. Phase 3 is next and has no plan.
 | --- | --- | --- |
 | The hub speaks RTP-MIDI or Network MIDI 2.0 as a kind of port | An instrument or a workstation on another machine reaches the hub with no software of ours | Design §15.2 |
 | State changes decoded without allocating | The client decodes state frames through objects: about 300 B for each value changed (Design §7.1, M14). Not on a message's path, so rule 9 allows it; a session whose values change many times a second (a mixer's meters published as state) would make garbage. Decode changes into the mirror's nodes directly | P1 M14 |
-| A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 3 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
+| A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 4 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
 | The hub's MIDI clock test under load | `the_test_pattern_sends_clock_that_the_follower_turns_into_time` read a tempo of 117.9 once while Live played a large set beside it, and failed again at M13 while the headless hub spun a core (since fixed); it passed alone each time. Make its tolerance follow the load, or mark the run | P2 §9.17 |
 | `adstatus` in the device | It answers nothing inside Live, so the device publishes no buffer of its own; the bridge reads it from the time pairs instead (Design §20.7). Remove it, or find what Max for Live needs | P2 §9.17 |
 | Live 12 and Max 9 | Phase 2 is built on Live 11.3.22 with Max 8.5.6. Max 9 brings a newer JavaScript engine for the Live API **[memory]**, and Live 12 more of the Live Object Model; the source is checked there and may be made simpler | P2 D22 |
@@ -186,3 +200,39 @@ section's to change.
 - **Control Channels and Sound**: what this section first noted for
   them is now in the [MIDI Backlog](../MIDI/Backlog.md) §8, since it
   concerns notes and local ports.
+
+Found while planning Phase 3 on 2026-12-19
+([P3](Phase3-ChannelsAndRouting.md)). Nothing was written in the other
+sections' documents, except one number: the MIDI backlog named Link's
+phase of wider protocols as 5, and it is now 6.
+
+- **Control Channels.** "Channels over a network" is an idea of its
+  [backlog](../ControlChannels/Backlog.md) with no design; Phase 3
+  designs it here, in a bridge package of Link's that uses the
+  channels core as it is (D13). Its spike S1 asks whether the public
+  interface is enough to send and to write a channel from outside. The
+  values an operation writes in a stream's tail do not travel (D8).
+  **The owner asked for expanded schemas of `touch`, `collision` and
+  `pointer` that carry the pitch of the target object** (D24, D32).
+  The source that begins a stream is the natural writer of that
+  field, since only it can set a fixed field: a pitch component
+  beside an endpoint, read as `ContactProfile` is, and the three
+  sources writing `pitch` when their channel's schema has it. That is
+  a phase of Control Channels, not planned; the alternative is
+  an operation in Link's bridge (P3 §2.4, O2). A mapping in the hub
+  does what *Map* does in a scene, with a kind that combines several
+  sources (D17): which of the two a scene should use is a question for
+  both sections once the hub's is built.
+- **MIDI.** The hub's note output is a second implementation of
+  `MidiNoteEncoder`, in Rust (D21). Fixtures of note streams and the
+  bytes they give would hold the two together if a test of the MIDI
+  section read them too. The `note` schema then travels, so its
+  fields, which the MIDI and Control Channels sections have not
+  agreed ([MIDI Design](../MIDI/Design.md) §6.1), become part of a
+  specification.
+- **Virtual Instrument.** Its gesture mapping and the hub's
+  modulation have the same form on purpose. Its Phase 1 builds a pitch
+  component of its own, `GesturePitch`, found from a stream's
+  `source`; the pitched schemas need the same thing, and one component
+  should serve both in the end. A default mapping from `gesture` to
+  `note` is planned if the schema is built in time (D25).

@@ -580,3 +580,18 @@ kinds.
    client does (§7); the mock does so.
 5. Whether the hub should schedule MIDI sent to an output at its time
    rather than at once (§9).
+6. **Planned for version 0.2, not specified here yet:** a fourth
+   kind of feed that carries the streams of a control channel, each
+   declared readable, writable or both with its schema; a demand by
+   which the hub tells a publisher whether to send, which fields and
+   how often (100 times a second at most); a kind in hello (game
+   engine, workstation, tool) and a frame in which a peer describes
+   itself (engine, version, platform, editor or build); a read-only
+   state feed the hub publishes about itself and its peers. The draft
+   is in the plan of Phase 3 of the section,
+   [Docs/Link/Phase3-ChannelsAndRouting.md](../../Docs/Link/Phase3-ChannelsAndRouting.md)
+   §5.2, written on 2026-12-19 with the owner's answers. Nothing of it
+   is implemented, and this document changes, with its fixtures, at
+   that plan's milestone M2. The owner decided the same day that the
+   hub goes on playing a message sent to an output when it arrives
+   (point 5): playing it at its time is not planned.
