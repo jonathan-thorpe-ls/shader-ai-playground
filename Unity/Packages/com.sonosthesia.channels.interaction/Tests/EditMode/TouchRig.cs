@@ -20,13 +20,18 @@ namespace Sonosthesia.Channels.Interaction.Tests
 
         public static readonly Vector3 Outside = new(50f, 50f, 50f);
 
-        public TouchRig(params string[] channels)
+        public TouchRig(params string[] channels) : this(ChannelSchemas.TouchName, channels) { }
+
+        /// <summary>A rig whose channels are of the <c>pitchedTouch</c> schema (Phase 7).</summary>
+        public static TouchRig Pitched(params string[] channels) => new(ChannelSchemas.PitchedTouchName, channels);
+
+        private TouchRig(string schema, string[] channels)
         {
             GameObject root = Made(new GameObject("hub"));
             Hub = root.AddComponent<ControlChannelHub>();
             ChannelDeclaration[] rows = new ChannelDeclaration[channels.Length];
             for (int i = 0; i < channels.Length; i++)
-                rows[i] = new ChannelDeclaration(channels[i], ChannelSchemas.TouchName);
+                rows[i] = new ChannelDeclaration(channels[i], schema);
             Hub.Configure(ChannelClockMode.Manual, false, rows);
             foreach (string channel in channels)
                 Assert.That(Hub.TryGetChannel(channel, out _), Is.True, string.Join("; ", Hub.Problems));

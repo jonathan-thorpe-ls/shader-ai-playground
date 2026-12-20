@@ -7,8 +7,9 @@ namespace Sonosthesia.Channels
     /// <summary>
     /// The registry of schemas by name (Design §4.1), with the standard schemas of Phase 1
     /// registered from the start: <c>empty</c> (no field; a hub row adds what it needs),
-    /// <c>pointer</c> and <c>collision</c>, and since Phase 3 <c>touch</c>. Schemas are immutable, so the registry keeps them
-    /// across Play sessions on purpose.
+    /// <c>pointer</c> and <c>collision</c>, since Phase 3 <c>touch</c>, and since Phase 7 the pitched contact
+    /// schemas <c>pitchedPointer</c>, <c>pitchedCollision</c> and <c>pitchedTouch</c>. Schemas are immutable, so
+    /// the registry keeps them across Play sessions on purpose.
     /// </summary>
     [NoAutoStaticsCleanup]
     public static class ChannelSchemas
@@ -17,6 +18,16 @@ namespace Sonosthesia.Channels
         public const string PointerName = "pointer";
         public const string CollisionName = "collision";
         public const string TouchName = "touch";
+        public const string PitchedPointerName = "pitchedPointer";
+        public const string PitchedCollisionName = "pitchedCollision";
+        public const string PitchedTouchName = "pitchedTouch";
+
+        /// <summary>The field the pitched contact schemas add, last, to the fields of their plain schema (Phase 7).</summary>
+        public static class PitchedFields
+        {
+            /// <summary>The note number of the stream's target, fractions allowed (60 is middle C): fixed, a float.</summary>
+            public const string Pitch = "pitch";
+        }
 
         /// <summary>Field names of the <c>pointer</c> schema.</summary>
         public static class PointerFields
@@ -186,12 +197,53 @@ namespace Sonosthesia.Channels
             ChannelFieldDefinition.Changing(TouchFields.TwistRate),
             ChannelFieldDefinition.Final(TouchFields.PartSpeed));
 
+        /// <summary>
+        /// <c>pointer</c> with a fixed float <c>pitch</c> last (Phase 7, <c>Link/Specs/Channels.md</c> §2): the
+        /// note number of the pad. Built from <see cref="Pointer"/>, so a field added to it is here too.
+        /// </summary>
+        public static readonly ChannelSchema PitchedPointer = Pitched(PitchedPointerName, Pointer);
+
+        /// <summary><c>collision</c> with a fixed float <c>pitch</c> last: the note number of the body that carries the source.</summary>
+        public static readonly ChannelSchema PitchedCollision = Pitched(PitchedCollisionName, Collision);
+
+        /// <summary><c>touch</c> with a fixed float <c>pitch</c> last: the note number of the touch volume.</summary>
+        public static readonly ChannelSchema PitchedTouch = Pitched(PitchedTouchName, Touch);
+
         private static readonly Dictionary<string, ChannelSchema> Registered = new(StringComparer.Ordinal)
         {
             { EmptyName, Empty },
             { PointerName, Pointer },
             { CollisionName, Collision },
             { TouchName, Touch },
+            { PitchedPointerName, PitchedPointer },
+            { PitchedCollisionName, PitchedCollision },
+            { PitchedTouchName, PitchedTouch },
+        };
+
+        /// <summary>
+        /// A schema with every field of <paramref name="plain"/>, in its order, and a fixed float
+        /// <c>pitch</c> last (Phase 7, D5). Throws when the plain schema already has a <c>pitch</c>.
+        /// </summary>
+        public static ChannelSchema Pitched(string name, ChannelSchema plain)
+        {
+            if (plain == null) throw new ArgumentNullException(nameof(plain));
+            ChannelFieldDefinition[] fields = new ChannelFieldDefinition[plain.FieldCount + 1];
+            for (int i = 0; i < plain.FieldCount; i++)
+            {
+                ChannelField field = plain[i];
+                fields[i] = new ChannelFieldDefinition(field.Name, field.Type, field.Mode);
+            }
+            fields[plain.FieldCount] = ChannelFieldDefinition.Fixed(PitchedFields.Pitch);
+            return ChannelSchema.Create(name, fields);
+        }
+
+        /// <summary>The pitched schema of a plain contact schema's name (<c>pointer</c>, <c>collision</c>, <c>touch</c>), or null.</summary>
+        public static ChannelSchema PitchedOf(string plainName) => plainName switch
+        {
+            PointerName => PitchedPointer,
+            CollisionName => PitchedCollision,
+            TouchName => PitchedTouch,
+            _ => null,
         };
 
         /// <summary>

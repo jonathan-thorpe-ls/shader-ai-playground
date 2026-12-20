@@ -6,7 +6,8 @@ Control Signals, and why it is built this way.
 
 **Status: rewritten on 2026-12-16, the day the section started;
 phases 1 and 2 built the same day, Phase 3 on 2026-12-17, Phase 6
-(contact detail) on 2026-12-19.** The first
+(contact detail) on 2026-12-19, Phase 7 (pitched contacts) on
+2026-12-20.** The first
 design of that day made each strand a lane of the Control Signals
 graph. The owner replaced it the same day: channels and signals are
 separate, and meet only in a bridge package (§20.2). Every section
@@ -19,7 +20,9 @@ what Phase 3 built (endpoints, gates, groups and touch in §10.2 to
 §10.4, hands and controllers in §10.4, the R3 adapter of §13; §20.16
 to §20.19) describe the code as it is, as does what Phase 6 built
 (the fields of §4.1 and §10.4 marked *since Phase 6*, the contact
-profile, the hold of a collision, §20.20 to §20.22). A section marked **Not built (Phase N)** is built by that phase; a
+profile, the hold of a collision, §20.20 to §20.22) and what Phase 7
+built (the pitched schemas of §4.1, *Pitched contacts* in §10.4,
+§20.23). A section marked **Not built (Phase N)** is built by that phase; a
 milestone that builds part of it removes the mark from that part and
 corrects the text against the code. Type and member names in those
 sections are proposals until then.
@@ -29,7 +32,8 @@ Related documents: [Overview](Overview.md), [Demos](Demos.md),
 [Phase 1](Done/Phase1-ChannelCore.md),
 [Phase 2](Done/Phase2-OperationsAndSignalsBridge.md) and
 [Phase 3](Done/Phase3-InteractionAndR3.md) and
-[Phase 6](Done/Phase6-ContactDetail.md), and the study this design came
+[Phase 6](Done/Phase6-ContactDetail.md) and
+[Phase 7](Done/Phase7-PitchedContacts.md), and the study this design came
 from, [Done/Preliminary.md](Done/Preliminary.md) (a log: its review of
 the 1.x code is the source of several rules here; its central idea,
 strands as lanes, is the one the owner set aside).
@@ -190,7 +194,7 @@ flowchart TB
 | Package | Assemblies | Contents | Phase |
 | --- | --- | --- | --- |
 | `com.sonosthesia.channels` | `Sonosthesia.Channels.Runtime` (`Runtime/Core`: the table, with no Unity component; `Runtime/Unity`: hub, binding, pool, sequencer; `Runtime/Operations`: the operations of §9), `.Editor` (the hub's and the operations' Inspectors), `.Tests.EditMode`, `.Tests.Runtime` (handlers that the tests put on pooled objects: a component must live in a runtime assembly to be added) | Schema, table, writer, life cycle, hub, listeners, stream handlers and the stream pool, the sequencer source, the hub's Inspector (Phase 1); operations (Phase 2) | 1, 2 |
-| `com.sonosthesia.channels.interaction` | `Sonosthesia.Channels.Interaction.Runtime` (the pointer source, the scripted provider, the collision source), `.Pointer` (the Input System provider; its own assembly, the only one that names the Input System, compiled only when that package is present), `.Tests.EditMode` (with the Input System's test fixture; since Phase 3 also the endpoint, touch, gate and group tests, through `TouchRig`), `.Tests.PlayMode` (physics), `.Tests.Runtime` (Phase 3: `CountingGate`, a gate for tests, which must be in a runtime assembly to be added), `.Editor` (Phase 3: the layer mask's drawer). Phase 3 added `Runtime/Endpoints` (endpoints, layers, gates, groups, kill zones) and `Runtime/Touch` (the touch source and actor, the overlap test) | Pointer and collision sources (Phase 1); endpoints, layers, gates, groups, kill zones, touch volumes (Phase 3) | 1, 3 |
+| `com.sonosthesia.channels.interaction` | `Sonosthesia.Channels.Interaction.Runtime` (the pointer source, the scripted provider, the collision source), `.Pointer` (the Input System provider; its own assembly, the only one that names the Input System, compiled only when that package is present), `.Tests.EditMode` (with the Input System's test fixture; since Phase 3 also the endpoint, touch, gate and group tests, through `TouchRig`), `.Tests.PlayMode` (physics), `.Tests.Runtime` (Phase 3: `CountingGate`, a gate for tests, which must be in a runtime assembly to be added), `.Editor` (Phase 3: the layer mask's drawer). Phase 3 added `Runtime/Endpoints` (endpoints, layers, gates, groups, kill zones; since Phase 6 `ContactProfile`, since Phase 7 `ContactPitch`) and `Runtime/Touch` (the touch source and actor, the overlap test) | Pointer and collision sources (Phase 1); endpoints, layers, gates, groups, kill zones, touch volumes (Phase 3); the profile of a contact (Phase 6); the pitch of a target (Phase 7) | 1, 3, 6, 7 |
 | `com.sonosthesia.channels.signals` | `Sonosthesia.Channels.Signals.Runtime` (*Channel Signals*, *Stream Signals*, `ChannelRequestNames`), `.Editor` (*Channel Summary*, *Channel Strands*, *Stream*), `.Tests.EditMode`, `.Tests.Spikes` (the four spikes of Phase 2, kept as a record, §12.5) | The bridge: *Channel Signals*, *Stream Signals*, and their nodes for the Control Signals graph | 2 |
 | `com.sonosthesia.channels.r3` | `Sonosthesia.Channels.R3` (namespace `Sonosthesia.Channels.Reactive`: `ChannelObservables`, `ChannelStream`), `.Tests.EditMode`, `.Tests.Spikes` (the M1 spike, kept as a record). All three compile only when `com.cysharp.r3` is present | A channel as `Observable<ChannelStream>` and a writer fed by observables (§13) | 3 |
 | `com.sonosthesia.channels.xr` | `Sonosthesia.Channels.XR` (the provider interfaces and hand state, the scripted providers, `XRControllerPoseProvider` over Unity's XR input devices, `HandTouchActors`, `ControllerTouchActor`, `HandShapeGate`), `.Hands` (`XRHandsPoseProvider`; its own assembly, the only one that names XR Hands, compiled only when `com.unity.xr.hands` is present), `.Tests.EditMode` (scripted providers only), `.Tests.PlayMode` (XR is not running after entering Play Mode) | Hands and controllers as touch actors, with `pinch`, `curl` and `grip`; a hand-shape gate (§10.4) | 3 |
@@ -346,6 +350,7 @@ A schema is made once, in code, and registered by name
 | `pointer` | `source`, `pointer` (Id), `startPosition` (Vector2), `startWorld` (Vector3) | `position` (Vector2), `world` (Vector3), `speed`, `pressure` | | 1 |
 | `collision` | `source`, `actor` (Id), `point` (Vector3), `normal` (Vector3), `impulse`, `speed`; since Phase 6 `incidence`, `approachSpeed`, `grazeSpeed`, `tangent` (Vector3), `mass`, `momentum`, `sourceSharpness`, `sourceHardness`, `actorSharpness`, `actorHardness` | `relativeVelocity` (Vector3), `force`; since Phase 6 `contacts`, `slideSpeed`, `slide`, `twistRate`, `twist` | since Phase 6 `partSpeed` | 1, 6. 14 floats before Phase 6, 32 since. The fields of Phase 6 and their units: §10.4 |
 | `touch` | `source`, `actor` (Id), `startPosition` (Vector3); since Phase 6 `incidence`, `approachSpeed`, `grazeSpeed`, `mass`, `momentum`, `sourceSharpness`, `sourceHardness`, `actorSharpness`, `actorHardness` | `position`, `velocity` (Vector3), `speed`, `distance`, `twist`, `pinch`, `curl`, `grip`; since Phase 6 `depth`, `normal` (Vector3), `slideSpeed`, `slide`, `rotation` (Quaternion), `twistRate` | since Phase 6 `partSpeed` | 3, 6. 17 floats before Phase 6, 38 since. In the touch volume's frame: its position and rotation without its scale, so metres, metres per second and degrees (§10.4). `pinch`, `curl` and `grip` are 0 for an actor that is not a hand (D4) |
+| `pitchedPointer`, `pitchedCollision`, `pitchedTouch` | the plain schema's, then `pitch` | the plain schema's | the plain schema's | 7. `pointer`, `collision` and `touch`, every field in its order and at its place in the row, then a fixed float `pitch`, last: the note number of the stream's **target** (the pad, the body that carries the collision source, the touch volume), fractions allowed. Built from the plain schema (`ChannelSchemas.Pitched`), so a field added to a plain schema later is in its pitched schema too. As `Link/Specs/Channels.md` §2 specifies them. The sources write `pitch` (§10.4, *Pitched contacts*) |
 | `note` | `pitch`, `velocity`, `midiChannel` | `pressure`, `slide`, `bend` | `releaseVelocity` | 4 |
 
 Phase 6 added its fields after those that were there, so every
@@ -1149,6 +1154,45 @@ measured (§20.20).
   owner decided it is authored); profiles for the joints of a hand
   (D10: the phase that puts a headset on).
 
+**Pitched contacts (Phase 7).** A target can carry a pitch, and the
+three sources write it into the streams that meet it, so that a row
+of targets is a keyboard and a contact anywhere on one plays the note
+of what it met.
+
+- **The pitch** (`ContactPitch`, interaction, `Runtime/Endpoints`,
+  beside `ContactProfile`): one float, a note number from 0 to 127
+  with fractions allowed (60 is middle C), with `Configure(float)` for
+  builders and tests. It holds no note name, scale or tuning: whoever
+  lays out an instrument (Virtual Instrument Phase 2) works those out
+  and writes the number.
+- **Which pitch a stream takes (D3).** The nearest enabled
+  `ContactPitch` on the source's object or above it, read at each
+  begin, so that a pitch changed while a scene runs is in the next
+  contact; a disabled one is passed over. For the pointer source that
+  is the object the *Pointer Channel Source* is on, which is also what
+  its `source` names: put it on the pad. A target with none takes the
+  source's **`defaultPitch`** (a setting of each of the three sources,
+  60 unless set; D4), and the source counts those streams
+  (`Defaulted`, since it was enabled). The counter is a property: no
+  Inspector of these sources shows it yet ([Backlog](Backlog.md) §5).
+- **When it is written.** Each source takes a handle to a float
+  `pitch` when it binds, with its other handles, and writes it at the
+  begin only where the handle is valid: on a channel of a pitched
+  schema, or of any schema with a float `pitch` (a hub row may add one,
+  §8). On `pointer`, `collision` and `touch` nothing is written or
+  counted, and the row is what it was. The collision source writes it
+  before its fields of Phase 6, so a pitched schema with only some of
+  those still gets it.
+- **A consumer of a plain channel (D6)** gets the same pitch from a
+  stream's `source` with `ContactPitch.TryFind(endpointId, out pitch)`:
+  the endpoint the registry finds, then the nearest pitch on its
+  object or above it. That starts at the endpoint's object, where the
+  source starts at its own: they differ only for a pitch put on an
+  object below the endpoint, which a source sees and `TryFind` does
+  not.
+- **Cost.** One walk up the hierarchy and one write per begin; nothing
+  per step and nothing allocated (§17).
+
 Hands and controllers (Phase 3, M7 and M8), as built, in
 `com.sonosthesia.channels.xr`. A hand is not a source: it is a set of
 touch actors, and the touch source does the rest.
@@ -1815,6 +1859,16 @@ every channels package.
   at known angles and speeds, pressed, slid, turned and lifted. Each
   field is checked against its known value, and a channel declared
   with the earlier fields only against the writes it had before.
+- **Pitched contacts** (Phase 7): each source on a channel of its
+  pitched schema, with a pitch on the target, above it, none (the
+  default, counted), disabled, and changed between two contacts (the
+  stream keeps the pitch it began with, the next one takes the new);
+  on a plain channel, nothing written or counted. The pointer and
+  touch sources in Edit Mode (`PitchedContactTests`), the collision
+  source in Play Mode with `Physics.Simulate` (`PitchedCollisionTests`),
+  each also over 120 steps on a pitched channel with no allocation.
+  The schemas against their plain ones in the core
+  (`ChannelSchemaTests`).
 - **Measurements** are explicit tests of the category
   `ChannelsPerformance` (§20.14); the zero-allocation checks are not
   explicit and run with the others.
@@ -2059,6 +2113,9 @@ on 2026-12-16, which git keeps.
 - **Decision** (owner, 2026-12-19). A sixth phase, contact detail, for
   Virtual Instrument, numbered 6 so that 4 and 5 keep their numbers;
   built the same day.
+- **Decision** (owner, 2026-12-19). A seventh, pitched contacts, for
+  Virtual Instrument's Phase 2 and Link's question of who writes a
+  pitch; built on 2026-12-20 at the owner's request (§20.23).
 
 ### 20.8 The word "strand"
 
@@ -2540,3 +2597,37 @@ seven more writes. The whole step is 37 % dearer at 64 contacts.
 **Allocation:** none per step, begins and partings included
 (`TheSourceAllocatesNothingPerStep`: at most 3 frames of 120 with
 bytes, the Editor's; the touch source's own test as in Phase 3).
+
+### 20.23 Pitched contacts in the core (Phase 7)
+
+Three packages needed the pitch of the object a contact met, and each
+had found it its own way: Virtual Instrument's `GesturePitch`, Link's
+`LinkPitch`, both looked up from a stream's `source` through the
+registry of endpoints, and Link's `LinkPitchOperation`, which copied a
+whole contact channel into a pitched one to add one field. The owner
+decided on 2026-12-19 that the component and the pitched schemas are
+this section's, and that the sources write `pitch`
+([Phase 7](Done/Phase7-PitchedContacts.md) §2.1). The reasons:
+
+- **A fixed field is set when a stream begins, and the source begins
+  it.** The source already knows its target; anyone after it has to
+  find the target again from an identifier, or copy the stream.
+- **One component, not three.** `GesturePitch` and `LinkPitch` held
+  the same number for the same purpose. Each section that kept its own
+  would make an instrument author put two components on every key.
+- **Schemas of the core, not a hub row.** A hub row can add
+  `pitch:fixed` to `touch` (§8), but the schema it makes is named
+  `touch+pitch`, and it is not the one `Link/Specs/Channels.md` names
+  and the hub knows. The three names were already in Link's
+  specification; the core now registers them, built from the plain
+  schemas (D5), so they cannot drift apart.
+- **The change to Link.** The core refuses a second schema of a name
+  already registered, and Link's bridge registered these three. In the
+  same change that added them to the core, `LinkPitchedSchemas` was
+  made to hand back the core's schemas and register nothing (the
+  plan's rule 2, the only change outside this section's packages);
+  `LinkPitch` and `LinkPitchOperation` work as before and are Link's
+  to retire ([Link Backlog](../Link/Backlog.md)). `GesturePitch` is
+  Virtual Instrument's to retire in its Phase 2.
+- **What it costs.** Nothing measurable: one walk up a short hierarchy
+  and one write at a begin, nothing per step. Not measured further.

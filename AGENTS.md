@@ -178,13 +178,21 @@ its defaults taken as written and unconfirmed; its plan and log are in
 notes for Virtual Instrument in §9.8 and §9.13). It found that PhysX
 bounces nothing slower than the project's bounce threshold (2 m/s,
 Unity's default) whatever the materials; whether to lower it for the
-project is the owner's decision. No phase is in progress. Phase 4
-(notes) and Phase 5 have no plan yet. The plan of Phase 7
-(`Docs/ControlChannels/Phase7-PitchedContacts.md`: one pitch
-component in the interaction package, the pitched contact schemas in
-the core, the sources writing `pitch`) was written on 2026-12-19 for
-Virtual Instrument's Phase 2 and is not started; it makes one change
-in Link's bridge package, which the owner is asked about first. The study it came from is
+project is the owner's decision. Phase 7 (pitched contacts:
+`ContactPitch` in the interaction package, the schemas
+`pitchedPointer`, `pitchedCollision` and `pitchedTouch` in the core,
+the pointer, collision and touch sources writing `pitch` at each
+begin, one scene in `Unity/Assets/Scenes/ControlChannels/Phase7`),
+written on 2026-12-19 for Virtual Instrument's Phase 2, was built and
+finished on 2026-12-20 at the owner's request, its defaults taken as
+written and unconfirmed; its plan and log are in
+`Done/Phase7-PitchedContacts.md` (summary at the top of §9, the
+hand-over note for Virtual Instrument in §9.4). Its one change outside
+this section was in Link's bridge: `LinkPitchedSchemas` hands back the
+core's schemas and registers nothing; `LinkPitch` and
+`LinkPitchOperation` are Link's to retire (`Docs/Link/Backlog.md` §4).
+No phase is in progress. Phase 4 (notes) and Phase 5 have no plan
+yet. The study it came from is
 `Docs/ControlChannels/Done/Preliminary.md`; its central proposal,
 strands as lanes, is the one that was set aside.
 

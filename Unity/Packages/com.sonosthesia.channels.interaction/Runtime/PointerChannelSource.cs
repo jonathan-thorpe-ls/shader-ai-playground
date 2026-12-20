@@ -28,6 +28,9 @@ namespace Sonosthesia.Channels.Interaction
     /// ends when its pointer is released, when it leaves the pad (if <see cref="LeaveMode"/> says
     /// so), or when the source is disabled (<see cref="StreamEndReason.SourceLost"/>, 1.x defect 8).
     /// A pointer whose stream was refused or stolen waits for its release before it begins again.
+    /// On a channel whose schema has a float <c>pitch</c> (<c>pitchedPointer</c>, Phase 7), each
+    /// stream begins with the pitch of the pad: the nearest enabled <see cref="ContactPitch"/> on
+    /// this source's object or above it, read at the begin, or <see cref="DefaultPitch"/>.
     /// Reads its provider in <c>Update</c> in Play Mode; a test calls <see cref="Tick"/>.
     /// </summary>
     [ExecuteAlways]
@@ -71,10 +74,13 @@ namespace Sonosthesia.Channels.Interaction
         [Tooltip("The provider of pointers (Input System or scripted). If none, the first on this object.")]
         [SerializeField] private MonoBehaviour provider;
 
+        [Tooltip("On a pitched channel: the pitch written for a pad with no Contact Pitch on it or above it (60 is middle C).")]
+        [Range(ContactPitch.MinimumPitch, ContactPitch.MaximumPitch)] [SerializeField] private float defaultPitch = ContactPitch.DefaultPitch;
+
         private readonly ChannelBinding _binding = new();
         private ChannelWriter _writer;
         private ChannelSchema _schema;
-        private ChannelFieldHandle _source, _pointer, _startPosition, _startWorld, _position, _world, _speed, _pressure;
+        private ChannelFieldHandle _source, _pointer, _startPosition, _startWorld, _position, _world, _speed, _pressure, _pitch;
         private readonly PointerSample[] _samples = new PointerSample[MaximumPointers];
         private readonly Track[] _tracks = new Track[MaximumPointers];
         private int _trackCount;
@@ -88,6 +94,16 @@ namespace Sonosthesia.Channels.Interaction
         public int TrackedCount => _trackCount;
         /// <summary>Why the source writes nothing; null when it works.</summary>
         public string Problem => _binding.Problem ?? _problem;
+
+        /// <summary>On a pitched channel, the pitch of a stream whose pad has no <see cref="ContactPitch"/>; clamped to 0 to 127.</summary>
+        public float DefaultPitch
+        {
+            get => defaultPitch;
+            set => defaultPitch = ContactPitch.Clamp(value);
+        }
+
+        /// <summary>Streams begun on a pitched channel with <see cref="DefaultPitch"/>, since the source was enabled.</summary>
+        public int Defaulted { get; private set; }
 
         public IPointerProvider Provider
         {
@@ -196,6 +212,7 @@ namespace Sonosthesia.Channels.Interaction
                     _writer.SetId(track.Id, _pointer, sample.Id);
                     _writer.Set(track.Id, _startPosition, position);
                     _writer.Set(track.Id, _startWorld, world);
+                    WritePitch(track.Id);
                     Write(track.Id, position, world, 0f, sample.Pressure);
                     continue;
                 }
@@ -255,6 +272,18 @@ namespace Sonosthesia.Channels.Interaction
             _writer.Set(id, _world, world);
             _writer.Set(id, _speed, speed);
             _writer.Set(id, _pressure, pressure);
+        }
+
+        /// <summary>The pitch of the pad, at the begin, when the channel has the field (Phase 7, D3, D4).</summary>
+        private void WritePitch(StreamId id)
+        {
+            if (!_pitch.IsValid) return;
+            if (!ContactPitch.TryRead(this, out float pitch))
+            {
+                pitch = defaultPitch;
+                Defaulted++;
+            }
+            _writer.Set(id, _pitch, pitch);
         }
 
         private int IndexOf(int pointer)
@@ -392,6 +421,7 @@ namespace Sonosthesia.Channels.Interaction
             _world = Handle(ChannelSchemas.PointerFields.World, ChannelFieldType.Vector3);
             _speed = Handle(ChannelSchemas.PointerFields.Speed, ChannelFieldType.Float);
             _pressure = Handle(ChannelSchemas.PointerFields.Pressure, ChannelFieldType.Float);
+            _pitch = Handle(ChannelSchemas.PitchedFields.Pitch, ChannelFieldType.Float);
         }
 
         private ChannelFieldHandle Handle(string field, ChannelFieldType type) =>
@@ -402,6 +432,8 @@ namespace Sonosthesia.Channels.Interaction
             _writer.EndAll(reason);
             _trackCount = 0;
         }
+
+        private void OnEnable() => Defaulted = 0;
 
         private void OnDisable()
         {

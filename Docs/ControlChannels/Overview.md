@@ -10,10 +10,11 @@ the 2.0 form of the channel and interaction packages of Sonosthesia
 2026-12-17), and **Phase 6 (contact detail) on 2026-12-19**: a
 collision and a touch described in detail, a prerequisite of the new
 [Virtual Instrument](../VirtualInstrument/Overview.md) section (§4).
-No phase is in progress, and **Phase 4 (notes)** has no plan yet.
-**[Phase 7 (pitched contacts)](Phase7-PitchedContacts.md)** was
-planned on 2026-12-19 and is not started: a small phase that Virtual
-Instrument's Phase 2 needs (§4). The section was started on
+**Phase 7 (pitched contacts)** was built on 2026-12-20: a pitch on a
+target, which the pointer, collision and touch sources write into the
+streams that meet it, the small phase Virtual Instrument's Phase 2
+needs (§4). No phase is in progress, and **Phase 4 (notes)** has no
+plan yet. The section was started on
 2026-12-16 with a design and three phase plans. The same day the owner
 changed its direction: channels and [Control Signals](../ControlSignals/Overview.md)
 are separate libraries that meet only in an optional bridge package,
@@ -45,9 +46,9 @@ packages that Phase 4's account of 1.x will review).
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
 | [Design](Design.md) | The architecture, the reasons for the decisions, how the 1.x features map, the measured costs |
-| [Demos](Demos.md) | The twenty-one demo scenes of phases 1 to 3 and 6; how to write and read a channel, set up an operation and read a channel in a signal graph |
+| [Demos](Demos.md) | The twenty-two demo scenes of phases 1 to 3, 6 and 7; how to write and read a channel, set up an operation and read a channel in a signal graph |
 | [Backlog](Backlog.md) | The phases planned, candidate work after them, and what the owner has still to confirm |
-| [Done](Done/) | The study the section came from, and the plans and logs of phases 1 to 3 and 6. A log, not a description of the current state |
+| [Done](Done/) | The study the section came from, and the plans and logs of phases 1 to 3, 6 and 7. A log, not a description of the current state |
 
 Neighbouring sections:
 [Control Signals](../ControlSignals/Overview.md) owns static signals,
@@ -166,7 +167,7 @@ flowchart LR
 | 4: Notes | MIDI and MPE in and out, the arpeggio, the instrument mappings, an account of every 1.x type | The MIDI, instrument, arpeggiator and spawn packages | Next; no plan yet |
 | 5: A graph for channels | An editor graph of the section's own, in which a wire is a channel and a node an operation | The configuration assets, as something drawn | No plan yet |
 | [6: Contact detail](Done/Phase6-ContactDetail.md) | Incidence, speeds along and across the normal, mass and momentum, authored sharpness and hardness, depth, slide, twist and the parting speed, in the `collision` and `touch` schemas and their sources; a contact at rest | Nothing of 1.x: asked for by Virtual Instrument | Done on 2026-12-19 (owner checks open; defaults unconfirmed). It did not wait for phases 4 and 5 |
-| [7: Pitched contacts](Phase7-PitchedContacts.md) | One component that gives an object a pitch; the schemas `pitchedPointer`, `pitchedCollision` and `pitchedTouch` in the core; the three sources writing `pitch` at the begin of a stream | Nothing of 1.x: asked for by Virtual Instrument, and the answer to a question Link's Phase 3 left open | Planned on 2026-12-19, not started. It does not wait for phases 4 and 5 |
+| [7: Pitched contacts](Done/Phase7-PitchedContacts.md) | One component that gives an object a pitch; the schemas `pitchedPointer`, `pitchedCollision` and `pitchedTouch` in the core; the three sources writing `pitch` at the begin of a stream; one scene | Nothing of 1.x: asked for by Virtual Instrument, and the answer to a question Link's Phase 3 left open | Done on 2026-12-20 (owner check open; defaults unconfirmed). It did not wait for phases 4 and 5 |
 
 The order of phases 4 and 5, and the cut of all five, are the
 planner's and not confirmed ([Backlog](Backlog.md) §2).

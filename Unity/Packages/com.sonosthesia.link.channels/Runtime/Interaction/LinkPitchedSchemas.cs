@@ -1,84 +1,39 @@
-using System.Collections.Generic;
 using Sonosthesia.Channels;
 using Unity.Scripting.LifecycleManagement;
-using UnityEngine;
 
 namespace Sonosthesia.Link.Channels
 {
     /// <summary>
-    /// The pitched contact schemas of Link (<c>Link/Specs/Channels.md</c> §2): <c>pointer</c>,
+    /// The pitched contact schemas (<c>Link/Specs/Channels.md</c> §2): <c>pointer</c>,
     /// <c>collision</c> and <c>touch</c> with a fixed <c>pitch</c> last, the note number of the
-    /// stream's target. Registered through the channels core's public call, once, as the MIDI
-    /// bridge registers <c>note</c>; a hub enabled before is told to build again.
+    /// stream's target. Since Control Channels Phase 7 they are schemas of the channels core,
+    /// registered there from the start (<see cref="ChannelSchemas.PitchedPointer"/> and the
+    /// others); this class gives the core's schemas under the names Link has used, and registers
+    /// nothing. The core's pointer, collision and touch sources write <c>pitch</c> themselves on a
+    /// channel of one of these schemas.
     /// </summary>
     [NoAutoStaticsCleanup]
     public static class LinkPitchedSchemas
     {
-        public const string PitchedPointerName = "pitchedPointer";
-        public const string PitchedCollisionName = "pitchedCollision";
-        public const string PitchedTouchName = "pitchedTouch";
-        public const string Pitch = "pitch";
+        public const string PitchedPointerName = ChannelSchemas.PitchedPointerName;
+        public const string PitchedCollisionName = ChannelSchemas.PitchedCollisionName;
+        public const string PitchedTouchName = ChannelSchemas.PitchedTouchName;
+        public const string Pitch = ChannelSchemas.PitchedFields.Pitch;
 
-        public static readonly ChannelSchema PitchedPointer = Pitched(PitchedPointerName, ChannelSchemas.Pointer);
-        public static readonly ChannelSchema PitchedCollision = Pitched(PitchedCollisionName, ChannelSchemas.Collision);
-        public static readonly ChannelSchema PitchedTouch = Pitched(PitchedTouchName, ChannelSchemas.Touch);
+        public static readonly ChannelSchema PitchedPointer = ChannelSchemas.PitchedPointer;
+        public static readonly ChannelSchema PitchedCollision = ChannelSchemas.PitchedCollision;
+        public static readonly ChannelSchema PitchedTouch = ChannelSchemas.PitchedTouch;
 
-        /// <summary>The problem met at registration, or null.</summary>
-        public static string Problem { get; private set; }
-
-        private static bool s_registered;
+        /// <summary>Always null: the core registers the schemas, and nothing here can fail.</summary>
+        public static string Problem => null;
 
         /// <summary>A schema with the fields of another, in order, and a fixed float <c>pitch</c> last.</summary>
-        public static ChannelSchema Pitched(string name, ChannelSchema plain)
-        {
-            List<ChannelFieldDefinition> fields = new();
-            foreach (ChannelField f in plain.Fields)
-                fields.Add(new ChannelFieldDefinition(f.Name, f.Type, f.Mode));
-            fields.Add(ChannelFieldDefinition.Fixed(Pitch));
-            return ChannelSchema.Create(name, fields.ToArray());
-        }
+        public static ChannelSchema Pitched(string name, ChannelSchema plain) => ChannelSchemas.Pitched(name, plain);
 
         /// <summary>The pitched schema of a plain contact schema's name, or null.</summary>
-        public static ChannelSchema PitchedOf(string plainName) => plainName switch
-        {
-            ChannelSchemas.PointerName => PitchedPointer,
-            ChannelSchemas.CollisionName => PitchedCollision,
-            ChannelSchemas.TouchName => PitchedTouch,
-            _ => null,
-        };
+        public static ChannelSchema PitchedOf(string plainName) => ChannelSchemas.PitchedOf(plainName);
 
-        public static bool EnsureRegistered()
-        {
-            if (s_registered) return Problem == null;
-            s_registered = true;
-            Problem = null;
-            foreach (ChannelSchema s in new[] { PitchedPointer, PitchedCollision, PitchedTouch })
-            {
-                if (!ChannelSchemas.Register(s, out string error))
-                {
-                    Problem = error;
-                    Debug.LogError($"{s.Name} schema: {error}");
-                }
-            }
-            if (Problem != null) return false;
-            foreach (ControlChannelHub hub in Object.FindObjectsByType<ControlChannelHub>(FindObjectsInactive.Exclude))
-            {
-                foreach (ChannelDeclaration row in hub.Declarations)
-                {
-                    string schema = row?.schema?.Trim();
-                    if (schema != PitchedPointerName && schema != PitchedCollisionName && schema != PitchedTouchName) continue;
-                    if (hub.TryGetChannel(row.name?.Trim(), out _)) continue;
-                    hub.MarkChanged();
-                    break;
-                }
-            }
-            return true;
-        }
-
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-#endif
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void RegisterAtStart() => EnsureRegistered();
+        /// <summary>True: the core holds the three schemas from the start. Kept for Link's callers.</summary>
+        public static bool EnsureRegistered() => true;
     }
 }

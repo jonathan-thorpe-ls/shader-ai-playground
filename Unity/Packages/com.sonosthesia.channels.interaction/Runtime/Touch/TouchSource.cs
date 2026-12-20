@@ -33,6 +33,11 @@ namespace Sonosthesia.Channels.Interaction
     /// (<see cref="StreamEndReason.SourceLost"/>). After any end but a release, the actor begins
     /// no new stream here until it leaves.
     /// </para>
+    /// <para>
+    /// On a channel whose schema has a float <c>pitch</c> (<c>pitchedTouch</c>, Phase 7), each
+    /// stream begins with the pitch of the volume: the nearest enabled <see cref="ContactPitch"/>
+    /// on this object or above it, read at the begin, or <see cref="DefaultPitch"/>.
+    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(InteractionEndpoint))]
@@ -71,12 +76,16 @@ namespace Sonosthesia.Channels.Interaction
         [Tooltip("Seconds after which a touch that lasts ends its stream (TimedOut); 0 for no limit.")]
         [Min(0)] [SerializeField] private float maximumLength;
 
+        [Tooltip("On a pitched channel: the pitch written for a volume with no Contact Pitch on it or above it (60 is middle C).")]
+        [Range(ContactPitch.MinimumPitch, ContactPitch.MaximumPitch)] [SerializeField] private float defaultPitch = ContactPitch.DefaultPitch;
+
         private readonly ChannelBinding _binding = new();
         private ChannelWriter _writer;
         private ChannelFieldHandle _source, _actor, _startPosition, _position, _velocity, _speed, _distance, _twist, _pinch, _curl, _grip;
         private ChannelFieldHandle _incidence, _approachSpeed, _grazeSpeed, _mass, _momentum;
         private ChannelFieldHandle _sourceSharpness, _sourceHardness, _actorSharpness, _actorHardness;
         private ChannelFieldHandle _depth, _normal, _slideSpeed, _slide, _rotation, _twistRate, _partSpeed;
+        private ChannelFieldHandle _pitch;
         /// <summary>The channel's schema has at least one field of Phase 6.</summary>
         private bool _detail;
         private Contact[] _contacts = new Contact[8];
@@ -104,6 +113,15 @@ namespace Sonosthesia.Channels.Interaction
         public int Killed { get; private set; }
         /// <summary>Streams ended at the maximum length since the source was enabled.</summary>
         public int TimedOut { get; private set; }
+        /// <summary>Streams begun on a pitched channel with <see cref="DefaultPitch"/>, since the source was enabled.</summary>
+        public int Defaulted { get; private set; }
+
+        /// <summary>On a pitched channel, the pitch of a stream whose volume has no <see cref="ContactPitch"/>; clamped to 0 to 127.</summary>
+        public float DefaultPitch
+        {
+            get => defaultPitch;
+            set => defaultPitch = ContactPitch.Clamp(value);
+        }
 
         /// <summary>For builders and tests.</summary>
         public void Configure(string channel, Collider zone = null, TouchDistanceMode mode = TouchDistanceMode.FromCentre, float maximum = 0f)
@@ -116,7 +134,7 @@ namespace Sonosthesia.Channels.Interaction
             _binding.Clear();
         }
 
-        public void ResetCounters() => StreamsBegun = Refused = Gated = Killed = TimedOut = 0;
+        public void ResetCounters() => StreamsBegun = Refused = Gated = Killed = TimedOut = Defaulted = 0;
 
         /// <summary>The stream of an actor inside, or none.</summary>
         public StreamId StreamOf(TouchActor actor)
@@ -248,6 +266,16 @@ namespace Sonosthesia.Channels.Interaction
                 _writer.SetId(id, _source, self.Id);
                 _writer.SetId(id, _actor, other.Id);
                 _writer.Set(id, _startPosition, local);
+                if (_pitch.IsValid)
+                {
+                    // Phase 7 (D3, D4): the pitch of the volume, read at each begin.
+                    if (!ContactPitch.TryRead(this, out float pitch))
+                    {
+                        pitch = defaultPitch;
+                        Defaulted++;
+                    }
+                    _writer.Set(id, _pitch, pitch);
+                }
                 if (_detail)
                     WriteEntry(id, actor, velocity, normal);
                 Write(id, actor, local, velocity, 0f);
@@ -443,6 +471,7 @@ namespace Sonosthesia.Channels.Interaction
             _rotation = Handle(schema, ChannelSchemas.TouchFields.Rotation, ChannelFieldType.Quaternion);
             _twistRate = Handle(schema, ChannelSchemas.TouchFields.TwistRate, ChannelFieldType.Float);
             _partSpeed = Handle(schema, ChannelSchemas.TouchFields.PartSpeed, ChannelFieldType.Float);
+            _pitch = Handle(schema, ChannelSchemas.PitchedFields.Pitch, ChannelFieldType.Float);
             _detail = _incidence.IsValid || _approachSpeed.IsValid || _grazeSpeed.IsValid || _mass.IsValid || _momentum.IsValid ||
                       _sourceSharpness.IsValid || _sourceHardness.IsValid || _actorSharpness.IsValid || _actorHardness.IsValid ||
                       _depth.IsValid || _normal.IsValid || _slideSpeed.IsValid || _slide.IsValid || _rotation.IsValid ||

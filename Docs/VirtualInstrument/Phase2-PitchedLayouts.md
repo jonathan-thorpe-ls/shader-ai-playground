@@ -10,7 +10,7 @@ arranged as a keyboard, a harp, a drum kit, a dome and more.
 **Status: written on 2026-12-19, not started.** It waits for two
 things:
 
-1. [Control Channels Phase 7](../ControlChannels/Phase7-PitchedContacts.md),
+1. [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md),
    finished: one pitch component in the interaction package, the three
    pitched contact schemas in the core, and the sources writing
    `pitch`. That plan is written and not started.

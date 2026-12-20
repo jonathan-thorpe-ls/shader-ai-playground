@@ -3,9 +3,12 @@
 The demo scenes of Control Channels: where each one is, how to build
 and run it, what it shows, what it needs and how it was last checked.
 
-**Status on 2026-12-19: the five scenes of Phase 1 (§5), the seven of
-Phase 2 (§6), the seven of Phase 3 (§7) and the two of Phase 6 (§8,
-finished on 2026-12-19) exist and pass their tests.** §3 says how to set up an operation, and §4 how to read a
+**Status on 2026-12-20: the five scenes of Phase 1 (§5), the seven of
+Phase 2 (§6), the seven of Phase 3 (§7), the two of Phase 6 (§8,
+finished on 2026-12-19) and the one of Phase 7 (§9, finished on
+2026-12-20) exist and pass their tests**, but for Phase 3's `5 Deform`,
+whose Play Mode test fails on the Mac on procgeo's Metal shader
+warnings, as before Phase 6 ([Backlog](Backlog.md) §8). §3 says how to set up an operation, and §4 how to read a
 channel in a signal graph through the bridge. The Phase 1 scenes,
 Phase 2's scenes 1 to 4 and Phase 3's scenes 1 to 3, 6 and 7 use the
 channels packages alone, and a test checks it; Phase 2's scenes 5 to 7
@@ -21,14 +24,15 @@ and Phase 3's scenes 4 and 5 need the bridge to Control Signals.
 6. [The scenes of Phase 2](#6-the-scenes-of-phase-2)
 7. [The scenes of Phase 3](#7-the-scenes-of-phase-3)
 8. [The scenes of Phase 6](#8-the-scenes-of-phase-6)
-9. [The tests](#9-the-tests)
+9. [The scene of Phase 7](#9-the-scene-of-phase-7)
+10. [The tests](#10-the-tests)
 
 ## 1. Where the scenes are
 
 | What | Where |
 | --- | --- |
 | Scenes | `Unity/Assets/Scenes/ControlChannels/PhaseN`, generated, with the materials and prefabs their builder writes (`Materials/`, `Prefabs/`) |
-| Builders | `Unity/Assets/Editor/ControlChannels` (`Sonosthesia.ControlChannels.Editor`: `ControlChannelsDemoUtility`, whose `SceneRoot` names the folder, `ControlChannelsPhase1Builder`, `ControlChannelsPhase2Builder`, `ControlChannelsPhase3Builder` and `ControlChannelsPhase6Builder`), and `Unity/Assets/Editor/ControlChannelsBridge` (`ControlChannelsBridgeBuilder` and `ControlChannelsPhase3BridgeBuilder`, the scenes that use the bridge; no assembly definition, see §6), under the menu **Sonosthesia > Control Channels > Phase N** |
+| Builders | `Unity/Assets/Editor/ControlChannels` (`Sonosthesia.ControlChannels.Editor`: `ControlChannelsDemoUtility`, whose `SceneRoot` names the folder, `ControlChannelsPhase1Builder`, `ControlChannelsPhase2Builder`, `ControlChannelsPhase3Builder`, `ControlChannelsPhase6Builder` and `ControlChannelsPhase7Builder`), and `Unity/Assets/Editor/ControlChannelsBridge` (`ControlChannelsBridgeBuilder` and `ControlChannelsPhase3BridgeBuilder`, the scenes that use the bridge; no assembly definition, see §6), under the menu **Sonosthesia > Control Channels > Phase N** |
 | Scripts that only a scene uses | `Unity/Assets/Scenes/ControlChannels/Demos` (`Sonosthesia.ControlChannels.Demos`), and `Demos/R3` (`Sonosthesia.ControlChannels.Demos.R3`, compiled only with R3: the rule of Phase 3's scene 7) |
 | Scene tests | `Unity/Assets/Tests/ControlChannels/EditMode` (`Sonosthesia.ControlChannels.SceneTests`) and `PlayMode` (`Sonosthesia.ControlChannels.PlayModeTests`) |
 
@@ -43,7 +47,8 @@ Each phase plan describes the scenes it adds:
 with channels alone, three through the bridge to Control Signals) and
 [Phase 3](Done/Phase3-InteractionAndR3.md) §5.6 (seven: five with channels
 alone, two through the bridge) and
-[Phase 6](Done/Phase6-ContactDetail.md) §5.5 (two, with channels alone).
+[Phase 6](Done/Phase6-ContactDetail.md) §5.5 (two, with channels alone) and
+[Phase 7](Done/Phase7-PitchedContacts.md) §5.6 (one, with channels alone).
 The milestone that builds a scene adds it here, and says for each
 whether it needs the bridge.
 
@@ -956,11 +961,92 @@ these the right things to know about a contact? And should the
 project's bounce threshold come down, rather than a scene lowering it
 while it plays?
 
-## 9. The tests
+## 9. The scene of Phase 7
+
+`1 Pitched Targets` is in `Unity/Assets/Scenes/ControlChannels/Phase7`,
+written by `ControlChannelsPhase7Builder`
+(`Unity/Assets/Editor/ControlChannels`), which holds its name and the
+numbers the tests read: **Sonosthesia > Control Channels > Phase 7 >
+Create All**. **It uses the channels packages alone** (the core and
+the interaction package) with scripts of `Demos`. It shows what Phase
+7 added ([Design](Design.md) §10.4, *Pitched contacts*): a *Contact Pitch* on a target, and
+the sources writing it in `pitch` on channels of the pitched schemas.
+
+**Last checked: 2026-12-20**, Unity 6000.7.0f1, windowed Editor on the
+Mac, the working tree of Phase 7 at its close (on `49ac252`,
+uncommitted). It passes its Edit Mode and Play Mode tests, plays ten
+seconds with no warning and no problem, and its capture was looked at
+(described below). Whether each contact shows the pitch of what it met
+is the owner's check (§9.1). Not tested for it, unlike the earlier
+scenes: that it holds no component of another Sonosthesia package (it
+does not), and the allocation of its scripts (`PitchFlash` and
+`PitchLabel` write their text when the pitch changes, which allocates
+a string).
+
+- **Shows.** Three rows of five targets, each with a *Contact Pitch*
+  and, in front of it, the pitch as a number in the colour of its pitch
+  class (`PitchLabel`, which follows the component: a pitch edited in
+  the Inspector while the scene plays shows at once). The rows are the
+  same pentatonic scale an octave apart, so a column is one colour:
+  - **pads** (back, pitches 60, 62, 64, 67, 69): flat boxes, each with
+    an endpoint and a *Pointer Channel Source* on channel `pads`
+    (`pitchedPointer`), tapped by a scripted pointer
+    (`TargetTapper`: every 0.5 s for 0.3 s, in the order 1, 3, 5, 2, 4,
+    at the point of the screen where the camera sees the pad's
+    centre);
+  - **keys** (middle, 48, 50, 52, 55, 57): boxes of 30 by 20 by 30 cm,
+    each a *Touch Source* on channel `keys` (`pitchedTouch`), which a
+    sphere of 8 cm with a *Touch Actor* dips into in turn
+    (`TargetHopper`: one key every 0.6 s, up the row and back);
+  - **bars** (front, 72, 74, 76, 79, 81): bars leaning 20° towards the
+    camera, each with an endpoint and a *Collision Channel Source* on
+    channel `bars` (`pitchedCollision`), struck by a ball of 10 cm
+    dropped 60 cm above it every 2.5 s, a column 0.5 s after the one
+    on its left (`BallDropper`); the ball rolls off the front and
+    falls away.
+
+  Each channel has a tail of 0.6 s and a pool of *Flash*es
+  (`PitchFlash`): over the endpoint the stream's `source` names, a lamp
+  and a number, the `pitch` read from the stream (never from the
+  target), in the colour of its pitch class, fading over the tail.
+  The overlay gives the three channels' counters.
+- **Needs.** The channels core and the interaction package. Physics,
+  for the bars: they are struck in Play Mode only.
+- **Checked by.** Edit Mode (`ControlChannelsPhase7SceneTests`):
+  `PitchedTargets_HasItsParts` (the three channels and their schemas,
+  five sources of each kind, the pitches as built, a ball per bar, a
+  label per target showing its pitch, the pools and their prefab), and
+  `PitchedTargets_EachTapAndTouchCarriesThePitchOfWhatItMet` (9.6 s at
+  60 frames per second on a manual clock, the pads and keys only: a
+  stream per tap and per dip, every target met, each stream's `pitch`
+  the *Contact Pitch* of the endpoint its `source` names, every flash
+  showing the pitch of the target it is over, no default taken; the
+  first pad's pitch changed halfway, after which its taps carry the new
+  one). Play Mode (`ControlChannelsPhase7PlayModeTests`), ten seconds:
+  no warning, no problem, no default taken; on each of the three
+  channels at least five streams, all five targets met, and every
+  stream's `pitch` its target's. On the Mac: 21 taps, 17 dips and 19
+  strikes, the pitches 60 to 69, 48 to 57 and 72 to 81
+  (`playmode.txt`).
+
+  The capture (3.15 s): flashes over pads 60 and 64 (red and green,
+  fading), over keys 55 and 57 (the actor inside key 55, its flash the
+  brightest), over bar 81 (a ball on it) and a ball falling onto bar
+  72; each flash's number is the one in front of its target, in the
+  same colour.
+
+### 9.1 What the owner checks
+
+Listed in [Backlog](Backlog.md) §1: open `1 Pitched Targets` in Play
+Mode. Does each contact show the pitch of what it met? Change a
+target's pitch in the Inspector while it plays: does the next contact
+show the new one? And may Virtual Instrument Phase 2 start on it?
+
+## 10. The tests
 
 | Assembly | Mode | What |
 | --- | --- | --- |
-| `Sonosthesia.ControlChannels.SceneTests` | Edit Mode | One test per scene as above, for the four phases (Phase 6's in `ControlChannelsPhase6SceneTests`). For every scene, no problem on the hub, operations, pools, sequencers, sources or targets. For the Phase 1 scenes, Phase 2's scenes 1 to 4 and Phase 3's scenes 1 to 3, 6 and 7, no component of another Sonosthesia package (scene and pooled prefabs). The bridge scenes' graphs pass `ControlGraphLayout.Check`. The scripts of every scene but the collisions allocate 0 bytes over 1000 frames, except Phase 2's scene 6 and Phase 3's scenes 5 and 7 (their begins only); Phase 3's scenes are measured frame by frame, a few frames allowed for the Editor's own threads (§7). The two examples of §2. Explicit, category `ChannelsPerformance`: Phase 2's scene 6 at 8, 64 and 256 objects; one frame of Phase 3's scenes 1 and 6 (`ControlChannelsPhase3Measurements`) |
-| `Sonosthesia.ControlChannels.PlayModeTests` | Play Mode (`--mode playmode --async-tests true`) | Each scene of the three phases ten seconds with no warning or error (Phase 2 scene 7's warning excepted), numbers and a capture in `Unity/Temp/ControlChannelsScenes`; Phase 1's scene 3: its bursts and collisions, and 0 bytes over 1000 physics steps; Phase 2's scene 6: no target evaluates on a free object; Phase 3's scene 4: the wheel turns; Phase 6's scene 1: each strike's incidence, approach and mass (`ControlChannelsPhase6PlayModeTests`, which also holds the explicit M4 measurement on Phase 1's scene 3) |
+| `Sonosthesia.ControlChannels.SceneTests` | Edit Mode | One test per scene as above, for the five phases (Phase 6's in `ControlChannelsPhase6SceneTests`, Phase 7's in `ControlChannelsPhase7SceneTests`). For every scene, no problem on the hub, operations, pools, sequencers, sources or targets. For the Phase 1 scenes, Phase 2's scenes 1 to 4 and Phase 3's scenes 1 to 3, 6 and 7, no component of another Sonosthesia package (scene and pooled prefabs). The bridge scenes' graphs pass `ControlGraphLayout.Check`. The scripts of every scene but the collisions allocate 0 bytes over 1000 frames, except Phase 2's scene 6 and Phase 3's scenes 5 and 7 (their begins only); Phase 3's scenes are measured frame by frame, a few frames allowed for the Editor's own threads (§7). The two examples of §2. Explicit, category `ChannelsPerformance`: Phase 2's scene 6 at 8, 64 and 256 objects; one frame of Phase 3's scenes 1 and 6 (`ControlChannelsPhase3Measurements`) |
+| `Sonosthesia.ControlChannels.PlayModeTests` | Play Mode (`--mode playmode --async-tests true`) | Each scene of the three phases ten seconds with no warning or error (Phase 2 scene 7's warning excepted), numbers and a capture in `Unity/Temp/ControlChannelsScenes`; Phase 1's scene 3: its bursts and collisions, and 0 bytes over 1000 physics steps; Phase 2's scene 6: no target evaluates on a free object; Phase 3's scene 4: the wheel turns; Phase 6's scene 1: each strike's incidence, approach and mass (`ControlChannelsPhase6PlayModeTests`, which also holds the explicit M4 measurement on Phase 1's scene 3); Phase 7's scene: every stream's pitch (`ControlChannelsPhase7PlayModeTests`) |
 
 The counts of the last run are in [`Unity/AGENTS.md`](../../Unity/AGENTS.md).

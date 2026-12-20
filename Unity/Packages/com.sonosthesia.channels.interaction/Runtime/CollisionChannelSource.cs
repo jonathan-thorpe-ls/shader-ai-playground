@@ -29,7 +29,10 @@ namespace Sonosthesia.Channels.Interaction
     /// Either limit passed ends the stream, stamped at the time the bodies parted. Commands are issued in the physics step, so they carry its fixed time (Design §6).
     /// <c>source</c> names this component and <c>actor</c> the other collider, as the identifiers
     /// of their <see cref="InteractionEndpoint"/>s (on them or above them), or 0 where there is
-    /// none (Phase 3 §5.2).
+    /// none (Phase 3 §5.2). On a channel whose schema has a float <c>pitch</c>
+    /// (<c>pitchedCollision</c>, Phase 7), each stream begins with the pitch of this body: the
+    /// nearest enabled <see cref="ContactPitch"/> on this object or above it, read at the begin,
+    /// or <see cref="DefaultPitch"/>.
     /// </para>
     /// </summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -88,6 +91,9 @@ namespace Sonosthesia.Channels.Interaction
                  "ends a contact (the sum of the colliders' contact offsets); further, the stream ends at once.")]
         [Min(0)] [SerializeField] private float holdDistance = DefaultHoldDistance;
 
+        [Tooltip("On a pitched channel: the pitch written for a body with no Contact Pitch on it or above it (60 is middle C).")]
+        [Range(ContactPitch.MinimumPitch, ContactPitch.MaximumPitch)] [SerializeField] private float defaultPitch = ContactPitch.DefaultPitch;
+
         private static readonly ContactPoint[] s_points = new ContactPoint[32];
 
         private readonly ChannelBinding _binding = new();
@@ -96,6 +102,7 @@ namespace Sonosthesia.Channels.Interaction
         private ChannelFieldHandle _incidence, _approachSpeed, _grazeSpeed, _tangent, _mass, _momentum;
         private ChannelFieldHandle _sourceSharpness, _sourceHardness, _actorSharpness, _actorHardness;
         private ChannelFieldHandle _contactsField, _slideSpeed, _slide, _twistRate, _twist, _partSpeed;
+        private ChannelFieldHandle _pitch;
         /// <summary>The channel's schema has at least one field of Phase 6: worth reading the contact points for.</summary>
         private bool _detail;
         private Contact[] _contacts = new Contact[8];
@@ -114,6 +121,16 @@ namespace Sonosthesia.Channels.Interaction
         public int StreamsBegun { get; private set; }
         /// <summary>Contacts that parted and touched again within the hold, since the source was enabled.</summary>
         public int Rejoined { get; private set; }
+
+        /// <summary>On a pitched channel, the pitch of a stream whose body has no <see cref="ContactPitch"/>; clamped to 0 to 127.</summary>
+        public float DefaultPitch
+        {
+            get => defaultPitch;
+            set => defaultPitch = ContactPitch.Clamp(value);
+        }
+
+        /// <summary>Streams begun on a pitched channel with <see cref="DefaultPitch"/>, since the source was enabled.</summary>
+        public int Defaulted { get; private set; }
 
         /// <summary>For builders and tests.</summary>
         public void Configure(string channel, float minimum = 0f, float maximum = 2f,
@@ -265,6 +282,16 @@ namespace Sonosthesia.Channels.Interaction
             _writer.Set(id, _speed, speed);
             _writer.Set(id, _relativeVelocity, relative);
             _writer.Set(id, _force, Force(impulse));
+            if (_pitch.IsValid)
+            {
+                // Phase 7 (D3, D4): the pitch of this body, read at each begin.
+                if (!ContactPitch.TryRead(this, out float pitch))
+                {
+                    pitch = defaultPitch;
+                    Defaulted++;
+                }
+                _writer.Set(id, _pitch, pitch);
+            }
             if (!_detail)
                 return; // a schema with the fields of Phase 1 only
             _writer.Set(id, _incidence, speed > Tiny ? approach / speed : 0f);
@@ -470,6 +497,7 @@ namespace Sonosthesia.Channels.Interaction
             _twistRate = Handle(schema, ChannelSchemas.CollisionFields.TwistRate, ChannelFieldType.Float);
             _twist = Handle(schema, ChannelSchemas.CollisionFields.Twist, ChannelFieldType.Float);
             _partSpeed = Handle(schema, ChannelSchemas.CollisionFields.PartSpeed, ChannelFieldType.Float);
+            _pitch = Handle(schema, ChannelSchemas.PitchedFields.Pitch, ChannelFieldType.Float);
             _detail = _incidence.IsValid || _approachSpeed.IsValid || _grazeSpeed.IsValid || _tangent.IsValid ||
                       _mass.IsValid || _momentum.IsValid || _sourceSharpness.IsValid || _sourceHardness.IsValid ||
                       _actorSharpness.IsValid || _actorHardness.IsValid || _contactsField.IsValid || _slideSpeed.IsValid ||
@@ -494,6 +522,7 @@ namespace Sonosthesia.Channels.Interaction
         {
             StreamsBegun = 0;
             Rejoined = 0;
+            Defaulted = 0;
             Bind();
         }
 

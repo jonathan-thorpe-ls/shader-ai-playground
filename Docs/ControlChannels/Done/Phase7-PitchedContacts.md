@@ -4,8 +4,11 @@ A proposal for a small phase of Control Channels: one component that
 gives an object a pitch, three contact schemas that carry it, and the
 three sources writing it when a stream begins.
 
-**Status: written on 2026-12-19, not started.** It is a **prerequisite
-of [Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md)**,
+**Status: written on 2026-12-19; built and finished on 2026-12-20 at
+the owner's request, its defaults taken as written and unconfirmed.
+The log, a summary and the hand-over note for Virtual Instrument are
+in §9.** It is a **prerequisite
+of [Virtual Instrument Phase 2](../../VirtualInstrument/Phase2-PitchedLayouts.md)**,
 whose tools make many objects that each have a pitch. It is numbered 7
 so that Phase 4 (notes) and Phase 5 (a graph) keep their numbers;
 neither has a plan, and this phase does not wait for them. It waits
@@ -13,7 +16,7 @@ for the owner, to confirm or change the defaults of §2.2 and to say
 that it may start.
 
 It is also the answer to a question that Link's Phase 3 left open
-([its plan](../Link/Done/Phase3-ChannelsAndRouting.md) §2.4, O2: who writes
+([its plan](../../Link/Done/Phase3-ChannelsAndRouting.md) §2.4, O2: who writes
 the pitch of a pitched channel). That plan preferred the sources of
 this section; with no answer it built an operation in its bridge
 package.
@@ -21,15 +24,15 @@ package.
 This document is written for the agent who will do the
 implementation. Read these first:
 
-- [Overview.md](Overview.md), and in [Design.md](Design.md): §4 (the
+- [Overview.md](../Overview.md), and in [Design.md](../Design.md): §4 (the
   data model and the schemas), §10 (sources and the interaction
   layer), §16 (invariants) and §17 (testing).
-- [Done/Phase6-ContactDetail.md](Done/Phase6-ContactDetail.md) §9.8:
+- [Done/Phase6-ContactDetail.md](Phase6-ContactDetail.md) §9.8:
   how that phase added fields to the same sources.
 - `Link/Specs/Channels.md` §2: the pitched schemas as specified. This
   phase must match it.
-- The root [AGENTS.md](../../AGENTS.md) and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md).
+- The root [AGENTS.md](../../../AGENTS.md) and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md).
 
 ## Contents
 
@@ -205,12 +208,12 @@ packages alone.
 | M0 | A | Read the three sources, `ChannelSchemas` and Link's `Runtime/Interaction` as they stand. Run the section's test assemblies and Link's bridge tests, and record what passes. Ask the owner about rule 2. Correct this plan |
 | M1 | B | `ContactPitch`. The three schemas in the core, and the change to `LinkPitchedSchemas` in the same step |
 | M2 | B | The three sources write `pitch`, with their tests. **Hand-over note for Virtual Instrument Phase 2** |
-| M3 | C | The builder, the scene, its tests, [Demos](Demos.md). The twenty-one earlier scenes: their tests run and their captures looked at |
+| M3 | C | The builder, the scene, its tests, [Demos](../Demos.md). The twenty-one earlier scenes: their tests run and their captures looked at |
 | M4 | C | The close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents brought up to date, `Unity/AGENTS.md` given what changed, and the item of §5.4 written for Link |
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 
 | From | Check |
 | --- | --- |
@@ -229,4 +232,206 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 
 ## 9. Implementation log
 
-Nothing yet.
+### 9.0 Summary
+
+Built on 2026-12-20, from M0 to M4, in the running windowed Editor on
+the Mac (Unity 6000.7.0f1, through the Unity CLI), on `dev` at
+`49ac252`, uncommitted. The owner asked for the plan to be
+implemented; the eight defaults of §2.2 were taken as written and are
+unconfirmed. No checkpoint (D8).
+
+- **`ContactPitch`** in `com.sonosthesia.channels.interaction`
+  (`Runtime/Endpoints/ContactPitch.cs`), beside `ContactProfile`.
+- **The three pitched schemas in the core** (`ChannelSchemas`:
+  `PitchedPointer`, `PitchedCollision`, `PitchedTouch`, their names,
+  `PitchedFields.Pitch`, `Pitched(name, plain)`, `PitchedOf(plainName)`),
+  registered from the start, field for field as
+  `Link/Specs/Channels.md` §2.
+- **The three sources write `pitch`** at the begin on a channel whose
+  schema has a float `pitch`, with a `defaultPitch` each and a
+  `Defaulted` counter. On a plain channel nothing changes.
+- **Link's `LinkPitchedSchemas`** hands back the core's schemas and
+  registers nothing (rule 2; §9.1 says how the owner's word was taken).
+- **One scene**, `1 Pitched Targets` in
+  `Unity/Assets/Scenes/ControlChannels/Phase7`, by
+  `ControlChannelsPhase7Builder`, with four demo scripts.
+- **Tests:** `Sonosthesia.Channels.Tests.EditMode` 174 passed (170 at
+  M0); `Sonosthesia.Channels.Interaction.Tests.EditMode` 69 (61);
+  `Sonosthesia.Channels.Interaction.Tests.PlayMode` 89 (85);
+  `Sonosthesia.ControlChannels.SceneTests` 79 (77);
+  `Sonosthesia.ControlChannels.PlayModeTests` 25: 24 passed and
+  Phase 3's `5 Deform` failed on procgeo's Metal shader warnings, as at
+  M0 (24: 23 and the same). Unchanged and passed:
+  `Sonosthesia.Link.Channels.Tests.EditMode` 26 (not changed, as §5.5
+  asks), `Sonosthesia.Link.SceneTests` 48,
+  `Sonosthesia.Instrument.Tests.EditMode` 38,
+  `Sonosthesia.Channels.Signals.Tests.EditMode` 53,
+  `Sonosthesia.Channels.R3.Tests.EditMode` 9,
+  `Sonosthesia.Channels.XR.Tests.EditMode` 8.
+  `ChannelsDependencyTests` passes; no signals package and no sound
+  package was changed.
+- **What the owner checks** is in [Backlog](../Backlog.md) §1 (P7 M0,
+  P7 M4).
+
+### 9.1 M0: the baseline, and rule 2
+
+Read the three sources, `ChannelSchemas`, and Link's
+`Runtime/Interaction` (`LinkPitch`, `LinkPitchOperation`,
+`LinkPitchedSchemas`) and their uses: Link's Phase 3 builder and scene
+tests name `LinkPitchedSchemas`' names, schemas and `EnsureRegistered`,
+so its public surface was kept.
+
+The baseline, in the running Editor: `Sonosthesia.Channels.Tests.EditMode`
+170 passed, `Sonosthesia.Channels.Interaction.Tests.EditMode` 61,
+`.PlayMode` 85, `Sonosthesia.Link.Channels.Tests.EditMode` 26,
+`Sonosthesia.ControlChannels.SceneTests` 77,
+`Sonosthesia.ControlChannels.PlayModeTests` 24: 23 passed, Phase 3's
+`5 Deform` failed on the Metal shader warnings already known
+([Backlog](../Backlog.md) §8).
+
+**Rule 2.** The plan asked for the owner's word before changing
+`LinkPitchedSchemas`, because Link's Phase 3 was then in progress with
+its notes work uncommitted. By 2026-12-20 that phase was finished and
+committed (the tree was clean at `49ac252`), the owner's request was
+to implement this plan, which names the change, and M1 cannot be built
+without it (the core would refuse a second schema of each name, or
+Link would refuse its own). The change was made on that request and
+is listed for the owner to confirm ([Backlog](../Backlog.md) §1,
+P7 M0).
+
+### 9.2 M1: `ContactPitch` and the schemas
+
+- `ContactPitch`: `Pitch`, `Configure(float)`, `Clamp`, `Of(component)`,
+  `TryRead(component, out pitch)`, `TryFind(endpointId, out pitch)`;
+  the constants `DefaultPitch` (60), `MinimumPitch` (0),
+  `MaximumPitch` (127). `[ExecuteAlways]` and `[DisallowMultipleComponent]`
+  as `ContactProfile`.
+- `ChannelSchemas.Pitched` builds a pitched schema from a plain one,
+  field for field with its type and mode, then `pitch` fixed float; it
+  throws for a plain schema that already has a `pitch`.
+  `PitchedOf(plainName)` gives the pitched schema of `pointer`,
+  `collision` or `touch`, else null. Each pitched schema's fields keep
+  their offsets in the row (tested).
+- `LinkPitchedSchemas`: the names are the core's constants, the
+  schemas the core's instances, `Pitched` and `PitchedOf` call the
+  core's, `EnsureRegistered()` answers true, `Problem` is null; the
+  registration at Editor load and at `SubsystemRegistration` and the
+  hub nudge are gone. Its tests (`LinkPitchOperationTests`, which also
+  checks the specification's text) pass unchanged.
+
+### 9.3 M2: the sources
+
+Each source takes `_pitch = Handle(schema, "pitch", Float)` when it
+binds, and at a begin, when the handle is valid, writes
+`ContactPitch.TryRead(this, ...)` or its `defaultPitch`, counting the
+latter in `Defaulted` (reset when the source is enabled; the touch
+source's `ResetCounters` resets it too). `DefaultPitch` is a property
+that clamps. The collision source writes it before its early return
+for a schema without the fields of Phase 6.
+
+Tests: `PitchedContactTests` (Edit Mode: the pointer and touch
+sources: pitch on the target, above it, none, a disabled one, changed
+between two contacts, a plain channel; 120 steps on a pitched channel
+with 0 bytes, `ChannelsProbe.SteadyAllocation`) and
+`PitchedCollisionTests` (Play Mode, `Physics.Simulate`: the same for
+the collision source, and 120 steps counted in frames that allocate,
+at most 3 allowed, as `CollisionDetailTests` does). Two things the
+tests met, both in the tests: a source finds its hub above it or as
+the scene's default, so the rigs put their targets under the hub; and
+`TouchRig.Frame` allocates 40 bytes a frame of its own (a `foreach`
+over the hub's declarations), so the touch allocation test steps the
+sources and the hub itself. `TouchRig` gained `TouchRig.Pitched(...)`
+for channels of `pitchedTouch`.
+
+### 9.4 M2: hand-over note for Virtual Instrument Phase 2
+
+For the agent building
+[Virtual Instrument Phase 2](../../VirtualInstrument/Phase2-PitchedLayouts.md):
+
+- **The component** is `Sonosthesia.Channels.Interaction.ContactPitch`
+  (assembly `Sonosthesia.Channels.Interaction.Runtime`, menu
+  *Sonosthesia/Channels/Contact Pitch*). A layout writes a target's
+  pitch with `Configure(float notePitch)` (clamped to 0 to 127) or
+  through its serialized field `pitch`; `Pitch` reads it. A note name,
+  a frequency or a degree of a scale is the layout's to turn into this
+  number.
+- **Finding it.** `ContactPitch.Of(component)` (the nearest enabled
+  one on the object or above), `TryRead(component, out pitch)`, and,
+  for a consumer that has only a stream's `source`,
+  `ContactPitch.TryFind(endpointId, out pitch)`: what
+  `GesturePitch.TryFind` did, with the same search. `TryFind` starts at
+  the endpoint's object; a source starts at its own. Put the pitch on
+  the object of the endpoint or above it, and both agree.
+- **The schemas** are `ChannelSchemas.PitchedPointer`,
+  `PitchedCollision` and `PitchedTouch` (names `pitchedPointer`,
+  `pitchedCollision`, `pitchedTouch`; the field name
+  `ChannelSchemas.PitchedFields.Pitch`, `"pitch"`), registered from the
+  start: a hub row names them like any other.
+  `ChannelSchemas.PitchedOf(plainName)` maps a plain name to its
+  pitched schema.
+- **The sources** write `pitch` on a channel of those schemas (or any
+  with a float `pitch`), at the begin, from the source's own object
+  up; a target with none takes the source's `DefaultPitch` (60 unless
+  set; a property, and a serialized field `defaultPitch`), counted in
+  `Defaulted`. For the pointer source, the pitch must be on the object
+  that holds the *Pointer Channel Source* or above it, which is also
+  what its `source` names: put the source on the pad.
+- **What differs from this plan:** nothing in the interface. The
+  counter is a property with no Inspector (§9.7). The allocation tests
+  of the pointer and touch sources measure bytes over the window, as
+  the touch source's earlier test does; the collision source's counts
+  frames, in Play Mode, since its callbacks need physics.
+- **`GesturePitch`** is untouched and still works; removing it is that
+  phase's (§5.4).
+
+### 9.5 M3: the scene
+
+`1 Pitched Targets` ([Demos](../Demos.md) §9): three rows of five
+targets, pads tapped by a scripted pointer (`TargetTapper`, an
+`IPointerProvider` that presses the point where the camera sees a
+pad's centre, worked out at each frame), keys dipped into by an actor
+(`TargetHopper`), bars struck by dropped balls (`BallDropper`, one per
+bar); each target with a `ContactPitch` and a `PitchLabel` in front of
+it; a pool of `PitchFlash`es per channel that shows the pitch read
+from the stream over the target its `source` names. The rows are one
+pentatonic scale in three octaves, so a column is one hue.
+
+The first capture showed the keys hiding the pads' labels and the
+bars filling the foreground: the rows were spread (±0.95 m), the
+camera raised (2.75 m, 45° down) and narrowed (34°), and the labels
+enlarged; the third capture was right ([Demos](../Demos.md) §9).
+
+Tests: `ControlChannelsPhase7SceneTests` (Edit Mode: the parts; 9.6 s
+of the pads and keys on a manual clock, every stream's pitch its
+target's, the flashes, a pitch changed halfway) and
+`ControlChannelsPhase7PlayModeTests` (ten seconds: 21 taps, 17 dips,
+19 strikes on the Mac, every pitch its target's, every target met, no
+warning, no default taken).
+
+**The earlier scenes.** Their Edit Mode tests (77) and Play Mode tests
+(24) ran after the change with the results of M0, and the 22 captures
+were looked at on one sheet: each shows what its scene's section of
+[Demos](../Demos.md) describes. Link's scene tests (48), which open the
+scenes that use `LinkPitchedSchemas` and `LinkPitchOperation`, passed.
+
+### 9.6 M4: the close
+
+This plan moved to `Done/`; [Design](../Design.md) (§3, §4.1, §10.4
+*Pitched contacts*, §17, §20.7, §20.23), [Demos](../Demos.md) (§9, the
+tests in §10), [Overview](../Overview.md) and [Backlog](../Backlog.md)
+brought up to date; `Unity/AGENTS.md` and the root `AGENTS.md` given
+what changed; the item of §5.4 written in
+[Link's Backlog](../../Link/Backlog.md) §4, and the links to this plan
+in Link's and Virtual Instrument's documents pointed at `Done/`.
+
+### 9.7 Corrections to this plan
+
+- §5.3 said the sources count their defaults "for its Inspector". None
+  of the three has an Inspector of its own; the counter is a property
+  (`Defaulted`), and an Inspector is in [Backlog](../Backlog.md) §5.
+- §5.5 put the three sources' allocation test in Edit Mode. The
+  collision source's callbacks need physics in Play Mode, so its test
+  is in Play Mode with the others of that source.
+- §5.5 listed Link's bridge tests as the Link check. Link's scene
+  tests were run too, since its scenes 5 to 7 use the pitched schemas.
+

@@ -131,5 +131,41 @@ namespace Sonosthesia.Channels.Tests
         {
             Assert.That(ChannelSchema.IsValidChannelName(name), Is.EqualTo(valid));
         }
+
+        /// <summary>Phase 7 (D5, plan §5.2): each pitched schema is its plain schema, field for field, then a fixed float <c>pitch</c>.</summary>
+        [TestCase(ChannelSchemas.PitchedPointerName, ChannelSchemas.PointerName)]
+        [TestCase(ChannelSchemas.PitchedCollisionName, ChannelSchemas.CollisionName)]
+        [TestCase(ChannelSchemas.PitchedTouchName, ChannelSchemas.TouchName)]
+        public void APitchedSchemaIsItsPlainSchemaWithAFixedPitchLast(string pitchedName, string plainName)
+        {
+            Assert.That(ChannelSchemas.TryGet(pitchedName, out ChannelSchema pitched), Is.True, "registered from the start");
+            Assert.That(ChannelSchemas.TryGet(plainName, out ChannelSchema plain), Is.True);
+            Assert.That(ChannelSchemas.PitchedOf(plainName), Is.SameAs(pitched));
+            Assert.That(pitched.FieldCount, Is.EqualTo(plain.FieldCount + 1));
+            for (int i = 0; i < plain.FieldCount; i++)
+            {
+                Assert.That(pitched[i].ToString(), Is.EqualTo(plain[i].ToString()), $"{pitchedName}: field {i}");
+                Assert.That(pitched[i].Offset, Is.EqualTo(plain[i].Offset), $"{pitchedName}: field {i} keeps its place in the row");
+            }
+            ChannelField pitch = pitched[plain.FieldCount];
+            Assert.That(pitch.Name, Is.EqualTo(ChannelSchemas.PitchedFields.Pitch));
+            Assert.That(pitch.Type, Is.EqualTo(ChannelFieldType.Float));
+            Assert.That(pitch.Mode, Is.EqualTo(ChannelFieldMode.Fixed));
+            Assert.That(pitched.Width, Is.EqualTo(plain.Width + 1));
+            Assert.That(plain.HasField(ChannelSchemas.PitchedFields.Pitch), Is.False, "the plain schema is unchanged");
+            Assert.That(ChannelSchemas.Register(ChannelSchemas.Pitched(pitchedName, plain), out string error), Is.False,
+                "a second schema of the name is refused");
+            Assert.That(error, Does.Contain(pitchedName));
+        }
+
+        [Test]
+        public void OnlyTheContactSchemasHaveAPitchedSchema()
+        {
+            Assert.That(ChannelSchemas.PitchedOf(ChannelSchemas.EmptyName), Is.Null);
+            Assert.That(ChannelSchemas.PitchedOf("note"), Is.Null);
+            Assert.That(ChannelSchemas.PitchedOf(null), Is.Null);
+            Assert.Throws<ArgumentException>(() => ChannelSchemas.Pitched("twice", ChannelSchemas.PitchedTouch),
+                "a schema that has a pitch already");
+        }
     }
 }
