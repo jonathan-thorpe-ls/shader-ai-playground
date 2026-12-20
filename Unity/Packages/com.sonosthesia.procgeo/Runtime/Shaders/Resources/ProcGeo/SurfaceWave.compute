@@ -1,0 +1,248 @@
+// The surface wave (Reactive Geometry Phase 8, plan §5.2): a state per vertex that travels over
+// the neighbour graph. Layer x deforms (its value becomes a force on the solver), y, z, w glow
+// (red, green, blue). One operator, the cotangent Laplacian of the rest surface, so a speed is
+// in object units per second at every resolution. Nothing here measures a straight line.
+#pragma kernel WaveWeights
+#pragma kernel WaveReset
+#pragma kernel WaveStep
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/ProcGeoCommon.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SurfaceWave.hlsl"
+
+StructuredBuffer<float3> _RestPositions;
+StructuredBuffer<float3> _RestNormals;
+StructuredBuffer<float> _DeformationWeights;
+StructuredBuffer<uint> _NeighbourOffsets;
+StructuredBuffer<uint> _Neighbours;
+StructuredBuffer<uint> _NeighbourEdge;
+StructuredBuffer<uint> _EdgeTypes;
+StructuredBuffer<float> _RestLengths;
+StructuredBuffer<uint> _Indices;
+StructuredBuffer<uint> _VertexFaceOffsets;
+StructuredBuffer<uint> _VertexFaces;
+
+// Per neighbour slot: the cotangent weight over the vertex's area, w_ij / A_i.
+RWStructuredBuffer<float> _SlotWeights;
+StructuredBuffer<float> _SlotWeightsRead;
+// Per vertex: x the sum of its slot weights S_i, y its area A_i, z the mean length of its edges.
+RWStructuredBuffer<float4> _VertexWave;
+StructuredBuffer<float4> _VertexWaveRead;
+
+// The state, alternating like the solver's: the value u and its rate v.
+StructuredBuffer<float4> _WaveRead;
+StructuredBuffer<float4> _RateRead;
+RWStructuredBuffer<float4> _WaveWrite;
+RWStructuredBuffer<float4> _RateWrite;
+RWStructuredBuffer<float4> _WaveA;
+RWStructuredBuffer<float4> _WaveB;
+RWStructuredBuffer<float4> _RateA;
+RWStructuredBuffer<float4> _RateB;
+RWStructuredBuffer<float3> _WaveForce;
+StructuredBuffer<PG_StrikeRecord> _Strikes;
+
+// 0 invalid values, 1 vertex-steps whose speed was lowered for stability, 2 the largest S_i
+// (float bits), 3 weights clamped to zero, 4 degenerate faces, 5 steps.
+RWStructuredBuffer<uint> _WaveStatus;
+
+uint _VertexCount;
+float _DeltaTime;
+float _FixedDeltaTime;
+uint _Step;
+uint _SubStep;
+uint _LastSubStep;
+// x: the deformation layer, y: the glow layer.
+float2 _Speed;
+float2 _Damping;
+float2 _Return;
+float2 _Smoothing;
+float _ForceGain;
+uint _UseDeformationWeights;
+// Records [0, _ContactStrikeCount) come from contact, [_CodeStrikeStart, + _CodeStrikeCount) from code.
+uint _ContactStrikeCount;
+uint _CodeStrikeStart;
+uint _CodeStrikeCount;
+
+void AddToSlot(uint begin, uint end, uint neighbour, float value)
+{
+    for (uint slot = begin; slot < end; slot++)
+    {
+        if (_Neighbours[slot] == neighbour)
+            _SlotWeights[slot] += value;
+    }
+}
+
+// Once, at generation: cotangent weights and vertex areas from the rest shape. Each thread
+// writes only its own vertex's slots, summing its faces in their sorted order: deterministic.
+[numthreads(64, 1, 1)]
+void WaveWeights(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex >= _VertexCount)
+        return;
+    uint begin = _NeighbourOffsets[vertex];
+    uint end = _NeighbourOffsets[vertex + 1];
+    for (uint clear = begin; clear < end; clear++)
+        _SlotWeights[clear] = 0.0;
+
+    float3 origin = _RestPositions[vertex];
+    float area = 0.0;
+    for (uint faceSlot = _VertexFaceOffsets[vertex]; faceSlot < _VertexFaceOffsets[vertex + 1]; faceSlot++)
+    {
+        uint primitive = _VertexFaces[faceSlot];
+        uint a = _Indices[primitive * 3];
+        uint b = _Indices[primitive * 3 + 1];
+        uint c = _Indices[primitive * 3 + 2];
+        // The face's other two corners, in its winding after this vertex.
+        uint p = a == vertex ? b : (b == vertex ? c : a);
+        uint q = a == vertex ? c : (b == vertex ? a : b);
+        float3 pp = _RestPositions[p];
+        float3 pq = _RestPositions[q];
+        float twiceArea = length(cross(pp - origin, pq - origin));
+        if (twiceArea <= 1e-12)
+        {
+            InterlockedAdd(_WaveStatus[4], 1);
+            continue;
+        }
+        area += twiceArea * (1.0 / 6.0);
+        // The angle at p is opposite the edge to q, the angle at q opposite the edge to p.
+        float cotangentP = dot(origin - pp, pq - pp) / twiceArea;
+        float cotangentQ = dot(origin - pq, pp - pq) / twiceArea;
+        AddToSlot(begin, end, q, 0.5 * cotangentP);
+        AddToSlot(begin, end, p, 0.5 * cotangentQ);
+    }
+
+    float inverseArea = 1.0 / max(area, 1e-12);
+    float sum = 0.0;
+    float edgeLength = 0.0;
+    for (uint slot = begin; slot < end; slot++)
+    {
+        uint edge = _NeighbourEdge[slot];
+        float weight = _SlotWeights[slot];
+        // Where the angles opposite an edge add to more than 180 degrees the weight would be
+        // negative; it is clamped to zero (D6), and other edge types carry no wave.
+        if (weight < 0.0 || !isfinite(weight))
+        {
+            InterlockedAdd(_WaveStatus[3], 1);
+            weight = 0.0;
+        }
+        if (_EdgeTypes[edge] != 0)
+            weight = 0.0;
+        weight *= inverseArea;
+        _SlotWeights[slot] = weight;
+        sum += weight;
+        edgeLength += _RestLengths[edge];
+    }
+    _VertexWave[vertex] = float4(sum, area, edgeLength / max((float)(end - begin), 1.0), 0.0);
+    InterlockedMax(_WaveStatus[2], asuint(sum));
+}
+
+[numthreads(64, 1, 1)]
+void WaveReset(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex < _VertexCount)
+    {
+        _WaveA[vertex] = 0.0;
+        _WaveB[vertex] = 0.0;
+        _RateA[vertex] = 0.0;
+        _RateB[vertex] = 0.0;
+        _WaveForce[vertex] = 0.0;
+    }
+    if (vertex < 2 || vertex == 5)
+        _WaveStatus[vertex] = 0;
+}
+
+void Inject(
+    PG_StrikeRecord record,
+    uint vertex,
+    float area,
+    float shortest,
+    inout float deformation,
+    inout float3 glow)
+{
+    float weight =
+        (record.vertices.x == vertex ? record.weights.x : 0.0) +
+        (record.vertices.y == vertex ? record.weights.y : 0.0) +
+        (record.vertices.z == vertex ? record.weights.z : 0.0);
+    if (weight > 0.0 && record.contactTime > 0.0)
+    {
+        float elapsed = (float)((int)_Step - (int)record.startStep) * _FixedDeltaTime +
+            (float)_SubStep * _DeltaTime;
+        // Never sharper than the mesh can carry: at least the time to cross two edges here.
+        float duration = max(record.contactTime, shortest);
+        float share = PG_StrikeShare(elapsed, _DeltaTime, duration) * weight / area;
+        deformation += record.impulse * share;
+        glow += record.glow * share;
+    }
+}
+
+// One sub-step of both layers. A strike adds to the rate of the deformation layer and to the
+// value of the glow layer; records are gathered in a fixed order, so two strikes on one vertex
+// add the same way every time.
+[numthreads(64, 1, 1)]
+void WaveStep(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex >= _VertexCount)
+        return;
+
+    float4 value = _WaveRead[vertex];
+    float4 rate = _RateRead[vertex];
+    float4 local = _VertexWaveRead[vertex];
+    float sum = local.x;
+    float area = max(local.y, 1e-12);
+
+    float4 laplacianValue = 0.0;
+    float4 laplacianRate = 0.0;
+    for (uint slot = _NeighbourOffsets[vertex]; slot < _NeighbourOffsets[vertex + 1]; slot++)
+    {
+        float weight = _SlotWeightsRead[slot];
+        uint neighbour = _Neighbours[slot];
+        laplacianValue += weight * (_WaveRead[neighbour] - value);
+        laplacianRate += weight * (_RateRead[neighbour] - rate);
+    }
+
+    // Stable where c dt sqrt(2 S) <= 1: a vertex where the asked speed would not be runs slower.
+    float limit = sum > 0.0 ? 1.0 / (_DeltaTime * sqrt(2.0 * sum)) : 1e30;
+    float2 speed = min(_Speed, limit);
+    if (_LastSubStep != 0 && (_Speed.x > limit || _Speed.y > limit))
+        InterlockedAdd(_WaveStatus[1], 1);
+    // Smoothing is a diffusion of the rate: kept where it is stable too.
+    float2 smoothing = min(_Smoothing, sum > 0.0 ? 0.3 / (_DeltaTime * sum) : 0.0);
+
+    float4 speedSquared = float4(speed.x * speed.x, (speed.y * speed.y).xxx);
+    float4 damping = float4(_Damping.x, _Damping.yyy);
+    float4 restoring = float4(_Return.x, _Return.yyy);
+    float4 viscosity = float4(smoothing.x, smoothing.yyy);
+    float4 acceleration = speedSquared * laplacianValue - damping * rate - restoring * value +
+        viscosity * laplacianRate;
+    rate += _DeltaTime * acceleration;
+
+    float deformation = 0.0;
+    float3 glow = 0.0;
+    float shortestDeformation = 2.0 * local.z / max(speed.x, 1e-6);
+    for (uint record = 0; record < _ContactStrikeCount; record++)
+        Inject(_Strikes[record], vertex, area, shortestDeformation, deformation, glow);
+    for (uint code = 0; code < _CodeStrikeCount; code++)
+        Inject(_Strikes[_CodeStrikeStart + code], vertex, area, shortestDeformation, deformation, glow);
+    rate.x += deformation;
+
+    float4 next = value + _DeltaTime * rate;
+    next.yzw += glow;
+    if (!all(isfinite(next)) || !all(isfinite(rate)))
+    {
+        next = 0.0;
+        rate = 0.0;
+        InterlockedAdd(_WaveStatus[0], 1);
+    }
+    _WaveWrite[vertex] = next;
+    _RateWrite[vertex] = rate;
+
+    if (_LastSubStep != 0)
+    {
+        float weight = _UseDeformationWeights != 0 ? _DeformationWeights[vertex] : 1.0;
+        _WaveForce[vertex] = _ForceGain * next.x * weight * _RestNormals[vertex];
+        if (vertex == 0)
+            InterlockedAdd(_WaveStatus[5], 1);
+    }
+}

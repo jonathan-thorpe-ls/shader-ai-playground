@@ -1,7 +1,7 @@
 # Reactive Geometry - Design
 
 The architecture of `com.sonosthesia.procgeo` in the repository's Unity
-project (`Unity/`) as it is now: after Phases 1 to 6, the rework that
+project (`Unity/`) as it is now: after Phases 1 to 8, the rework that
 followed Phase 6, and the additions made for the model importer
 (channels, regions, clips). It describes the data, the frame, how the
 parts are extended, and why they are built this way (§16).
@@ -128,7 +128,7 @@ flowchart TB
 
 | Assembly | Owns | Must not |
 | --- | --- | --- |
-| `Sonosthesia.ProcGeo.Runtime` | The resource, attributes, topology, simulation, fields, paths with pose and clips, regions, channels, the CPU upload, the generator contract, the parameter interface (`Runtime/Parameters`, §10), every core compute shader | Name a concrete generator |
+| `Sonosthesia.ProcGeo.Runtime` | The resource, attributes, topology, simulation and its stages, the surface wave (`Runtime/Waves`) and contact (`Runtime/Contact`), fields, paths with pose and clips, regions, channels, the CPU upload, the generator contract, the parameter interface (`Runtime/Parameters`, §10), every core compute shader | Name a concrete generator |
 | `Sonosthesia.ProcGeo.Generators` | The icosphere, parametric and branch-tree generators, their settings classes, `Icosphere.compute` | Be referenced by anything but tests, scenes and its own editor assembly |
 | `Sonosthesia.ProcGeo.Runtime.URP` | The host (`ProceduralMeshRenderer`), the authoring components, the debug overlays, three URP shaders | Reference `Generators`: it knows a generator only as `GeometryGeneratorSettings` |
 | `Sonosthesia.ProcGeo.Editor` | Inspectors | |
@@ -399,7 +399,11 @@ counts. Region-bound and simulated geometry gets no shapes. See
      pipeline with the registered path and vertex deformers (§7);
    - **region**: clear, record each region deformer, apply;
    - **simulation**: accumulate fields, ask the scheduler how many fixed
-     steps are due, record that many steps (§6).
+     steps are due, record that many steps (§6). Each step runs the
+     solver, then the **simulation stages** in their order (since
+     Phase 8: contact, §6.4, then the surface wave, §6.3); the stages see
+     the positions the step wrote, and a force stage's force acts in the
+     next step.
 4. `MarkUpdated` with the expanded bounds.
 5. Run the channel pipeline, if any, after the motion "so effects read
    the pose that is drawn" (§8).
@@ -411,7 +415,12 @@ a reset of the base pose resets the clock.
 Components find their host by walking up the hierarchy
 (`HostBoundComponent`) and register on enable. The host keeps the lists
 of fields, path deformers, vertex deformers, region deformers, channel
-effects and pose drivers.
+effects, pose drivers and, since Phase 8, stage sources
+(`ISimulationStageSource`, through `ISimulationStageHost`): components
+that add stages to the simulation. A source attaches its stages when it
+registers, if the simulation exists, or when the host next generates
+with one; it detaches them when the host releases its geometry, so a
+stage never outlives the simulation it runs in.
 
 ## 6. Simulation and fields
 
@@ -492,6 +501,237 @@ of steps in that frame ([Backlog](Backlog.md)).
 `NoiseDeformationSource` and `ImpulseWaveSource` are the scene
 components. They reference a host directly and register fields; their
 transforms are the field origins.
+
+### 6.3 Simulation stages and the surface wave
+
+Since Phase 8 the solver's fixed step can carry **stages**: work that
+must happen at the solver's rate and see its positions, without
+reading anything back. `ISimulationStage` (`Runtime/Simulation`) is
+called by `NeighbourSimulation` in a fixed order (`Order`, then the
+order of addition): `BeginFrame` once per frame that steps,
+`RecordStep` after each integrate, `RecordPublish` after the mesh is
+published, `RecordReset` with the simulation's reset. A stage that is
+also an `ISimulationForceStage` hands the solver a force buffer:
+`NeighbourIntegrate` adds it to the external force, so the solver stays
+the authority on position (§16.4). With no force (none given, or a
+force gain of zero) the solver runs bit for bit as without the stage.
+
+```mermaid
+sequenceDiagram
+    participant Host as ProceduralMeshRenderer
+    participant Sim as NeighbourSimulation
+    participant Wave as SurfaceWaveStage
+    Host->>Sim: RecordFixedSteps(n)
+    Sim->>Wave: BeginFrame (settings from SurfaceWave)
+    loop n fixed steps
+        Sim->>Sim: NeighbourIntegrate (+ the wave's force)
+        Sim->>Wave: RecordStep: K x WaveStep
+    end
+    Sim->>Sim: PublishDynamicMesh
+    Sim->>Wave: RecordPublish
+    Host->>Host: channels (SurfaceWaveChannelEffect reads the wave)
+```
+
+**The surface wave** (`SurfaceWaveStage`, `Runtime/Waves`;
+`SurfaceWave.compute`) is a state per vertex that travels over the
+surface's neighbour graph. Two `float4` pairs, value `u` and rate `v`,
+alternate like the solver's; x is the **deformation layer**, y, z and w
+the **glow layer** as red, green and blue. Each layer has its own
+speed `c`, damping `γ`, return `κ` and smoothing `ν`:
+
+```text
+(L u)_i = Σ_j (w_ij / A_i) (u_j − u_i)
+a_i     = c² (L u)_i − γ v_i − κ u_i + ν (L v)_i
+v_i    += dt_s · a_i ;  u_i += dt_s · v_i      dt_s = fixed step / K
+```
+
+- **The operator is the Laplacian of the rest surface.** `WaveWeights`
+  runs once at generation: `w_ij` is half the sum of the cotangents
+  opposite edge `ij`, clamped at zero where a triangle is obtuse, and
+  `A_i` a third of the area of the faces at `i`, summed over the faces
+  in their sorted order so the result is deterministic. So `c` is a
+  speed in object units per second at every resolution, and a diagonal
+  of a quad carries no weight. On a flat grid the operator gives 4 for
+  `x² + z²`.
+- **Stability.** The explicit scheme needs `c · dt_s · √(2 S_i) ≤ 1`,
+  with `S_i = Σ_j w_ij / A_i`. The kernel lowers `c` at a vertex that
+  would break it and counts it; the stage reads the largest `S_i` once,
+  at generation, for the stable speed the Inspector shows. Smoothing,
+  damping and return are capped where they would be unstable. More
+  sub-steps (up to 4) carry a faster wave on a finer mesh.
+- **Strikes.** A strike record (48 bytes) names a triangle's three
+  vertices and their weights, an impulse, a glow colour, a contact time
+  and the step it starts at. The kernel gathers, per vertex, the
+  records that name it: the impulse enters the deformation layer's rate
+  and the glow its value, by barycentric weight over the area, spread
+  over the contact time by a raised cosine whose sum is 1. Both are
+  totals over the surface: divided by the vertex's area, they are the
+  same on a fine mesh and a coarse one. Contact therefore gives a
+  strike's glow as a brightness times the area of the sphere's
+  footprint (§6.4). The contact
+  time is never under the time the wave takes to cross two edges at
+  that vertex, so a strike is never sharper than the mesh carries. A
+  record needs no advancing: the elapsed time is computed from its
+  start step. 256 records are contact's (one per sphere); 8 more,
+  round robin, are for strikes from code (`SurfaceWave.Strike`, and its
+  event parameter).
+- **The force.** In the last sub-step the kernel writes
+  `forceGain · u.x · deformation weight · rest normal`; the solver adds
+  it in the next step. A strike thus pushes the membrane, and the
+  membrane's own stiffness and damping shape how it dips and settles.
+- **Status.** Invalid values, lowered speeds and steps are counted on
+  the GPU and read on request (`ReadStatus`), never per frame.
+- **Fading.** A layer with `κ = γ² / 4` is critically damped: after a
+  strike it returns at `γ / 2` per second, with no slow tail. The glow
+  layer's default is so (speed 0.6, damping 5, return 6.25: about
+  0.4 s). It was return 2 until Phase 8 M9: overdamped, with a mode
+  that decays at 0.44 per second, and in the swarm scene the glow of
+  one strike after another built up over the whole sphere. An
+  overdamped layer fades at about `κ / γ`; an underdamped one rings.
+
+What spike S2 measured, on Metal ([Phase 8 plan](Done/Phase8-Contact.md) §9.3): the front travels
+within 7.3 % of the speed asked on the coarsest icosphere and within
+3 % on finer meshes, the same along a diagonal of a grid as along an
+axis (2 %), stays bounded for 10,000 steps at the stability limit, and
+keeps the shape of a strike within 4 % (peak) and 16 % (width) across
+three resolutions. A step costs about 0.01 ms at one sub-step.
+
+**The components.** `SurfaceWave` (on the host or below it) owns the
+stage while the simulation exists, holds both layers' settings, the
+force gain and the sub-steps, and strikes its strike vertex on its
+event. `SurfaceWaveChannelEffect` carries the glow layer to a channel
+three wide, or the deformation's magnitude to one wide (§8). One wave
+per host.
+
+### 6.4 Contact
+
+Since Phase 8 small spheres touch a simulated surface, with **no Unity
+physics and nothing read back** (owner, 2026-12-16). `ContactStage`
+(`Runtime/Contact`, `Contact.compute`) is a simulation stage of order
+0, so it runs after the solver and before the wave in every fixed step.
+It holds a fixed number of slots (64 by default, 256 at most, D12) in
+the host's object space (D9), each a free sphere of a `ContactSphereSet`
+or a driven sphere of a `ContactProbe`.
+
+```mermaid
+sequenceDiagram
+    participant Sim as NeighbourSimulation
+    participant C as ContactStage
+    participant W as SurfaceWaveStage
+    Sim->>C: BeginFrame: sets, surface settings, probe positions (ContactSurface)
+    loop each fixed step
+        Sim->>Sim: NeighbourIntegrate
+        Sim->>C: Advance (move), then twice: Broad (closest triangle), Resolve (push out, bounce, strike)
+        C-->>W: strike records
+        Sim->>W: WaveStep: injects the strikes
+    end
+    Sim->>C: RecordPublish: the sphere mesh
+```
+
+**Five dispatches a step, one a frame**: Advance, then Broad and
+Resolve twice (below).
+
+- **Advance**, one thread per slot. A free sphere is drawn towards the
+  closest point of the surface found at the last step (or towards its
+  set's transform when the surface is out of its range, or always if
+  the set says so), with gravity, drag and a seeded turbulence. Its
+  speed relative to the surface is capped at half its radius per step,
+  so it cannot cross the surface in a step, and the cap is counted. A
+  driven sphere is placed along the line from where its transform was
+  at the last frame that stepped to where it is now, by the step's share
+  of the frame, ending the frame exactly on the transform; its velocity
+  is that line over the frame's time.
+- **Broad**, one thread per triangle of the live surface, as the solver
+  has just left it. For each sphere: the distance to the triangle's
+  centroid less the triangle's reach is a lower bound; if it is beyond
+  the sphere's range, or cannot beat what the sphere already holds,
+  skip; otherwise the exact closest point (`ContactGeometry.hlsl`), and
+  `InterlockedMin` of the packed (distance level, triangle) into the
+  sphere's entry. The level is `round(√(d / range) · 32767)` in 15 bits,
+  finer near the surface; the triangle takes 17 (131,072 triangles at
+  most). The read used to skip is not locked: the entry only decreases,
+  so a stale read costs an atomic, never a result, and a minimum does
+  not depend on the order of the threads, so the result is
+  deterministic (D1).
+- **Resolve**, one thread per slot: it resets its own entry (no clear
+  is dispatched), recomputes the closest point and its barycentric
+  weights in full precision on the triangle chosen, and takes the
+  surface's velocity there from the three vertices. The normal runs
+  from the closest point to the centre on the side the sphere came
+  from, so edges and corners are round; a sphere that has crossed an
+  open surface is pushed back along the face normal to that side, which
+  is kept from the last step it was clear. A free sphere in the surface
+  is moved out along the normal, and if it approaches, the normal part
+  of its speed relative to the surface is reflected by its bounciness
+  times the surface's restitution (at least the set's launch speed) and
+  the tangential part damped by the friction. Probes are not pushed out
+  and do not bounce.
+- **Twice.** A push out of one triangle can put a sphere into the next
+  one where the surface is concave, in a dent. A second search and
+  resolve (`ContactStage.ResolvePasses`) resolves it against that one.
+  A sphere cannot strike twice in a step, since it is in contact after
+  the first pass; the counters of spheres in contact count on the last
+  pass. Added at Phase 8 M9, when a trial of a softer solver limit let
+  the dents grow deeper: with one pass a sphere of radius 0.05 ended a
+  step 2.4e-3 inside the surface, with two 2.8e-4 (a third did no
+  better; [Backlog](Backlog.md) §5).
+
+**The life cycle.** A sphere that was clear and now overlaps the
+surface **strikes** if it approaches faster than the surface's rest
+speed; slower, it **rests** and does not strike. It is clear again only
+when its gap passes a tenth of its radius. So a sphere lying on the
+surface does not strike every step, a bounce strikes once, a probe held
+in the surface strikes once, and the small hops at the end of a run of
+bounces, which never clear, strike no more.
+
+**The strike** writes the sphere's strike record in the wave (§6.3):
+the triangle's three vertices and weights, and the step it starts at.
+
+| Result | Formula |
+| --- | --- |
+| Impulse | `mass × approach speed × strike gain × deformation weight at the point`, negative (inward) from the side the rest normal points to |
+| Contact time (width of the pulse) | `contact scale × radius × (0.5 + 1.5 × softness) / wave speed`, never under two edge lengths at the wave's speed (§6.3) |
+| Glow | `sphere colour × surface tint × min(sphere glow × glow gain × impulse, glow limit) × π (radius × (0.5 + 1.5 × softness))²`: a brightness over the footprint, the disc whose radius the contact time is drawn from, given to the wave as a total (§6.3). Without the footprint (until M9) a glow of 1 was about 200 at a vertex of the frequency 16 icosphere and lit the whole sphere |
+| Bounce | `bounciness × restitution` of the approach speed; tangential speed × `(1 − friction)` |
+| Whether a touch strikes | approach speed above the rest speed |
+
+The sign comes from the rest normal interpolated at the point, not the
+triangle's winding, so a surface wound either way is struck inward.
+
+**What exact covers (D2).** The closest point is on the triangles as
+the solver has them at that step: a sphere bounces on a bulge where the
+bulge is. One contact per sphere per step, the closest; the choice
+between two triangles at nearly the same distance is quantised, and the
+point is then exact on the one chosen. Spheres do not touch each other
+(D13).
+
+**Determinism and frame rate.** Every step's work depends only on the
+state and the step: the same seed and steps give the same spheres and
+wave bit for bit, and the same steps recorded one, two or four to a
+frame give the same state (D20). A probe's strike falls at the same
+step whatever the steps per frame.
+
+**Status** (`ReadStatus`, on request, D15): strikes, spheres in contact
+and resting at the last step, speed limits applied, invalid values (a
+sphere that is not finite returns to its start), steps.
+
+**The components.** `ContactSurface`, on the host or below it, holds
+the surface's settings and the capacity, owns the stage while the
+simulation exists, gathers the sets below the host and the probes that
+name it, gives each its slots (sets first, then probes; what does not
+fit is left out and reported), and before each frame that steps gives
+the stage the sets' motion and the probes' positions. It needs a
+`SurfaceWave` on the host; stage sources attach in order (the wave 0,
+contact 10), and when one is added or removed those after it attach
+again. `ContactSphereSet` draws its spheres' properties from ranges by
+its seed (`ContactRandom`, the same on every machine), on a shell
+around its transform. `ContactProbe` is one driven sphere that follows
+its transform. Problems (no wave, no simulation, a scale that is not
+uniform, too many triangles, spheres beyond the capacity) are reported
+once and leave contact off. A wave on the host that is enabled but has
+not attached yet is not a problem: while a scene opens, the surface can
+be enabled before the wave beside it, which attaches next, and contact
+attaches again after it.
 
 ## 7. Paths
 
@@ -672,7 +912,7 @@ generation; dynamic channels are rewritten every frame by
 `ChannelPipeline` (`Runtime/Channels`), which clears them and runs each
 `IChannelEffect` in registration order after the motion stage, except
 that an effect which reads the channels (`IChannelReadingEffect`) runs
-after every effect that writes them. Seven effects exist: a band of an
+after every effect that writes them. Eight effects exist: a band of an
 attribute (`AttributeBandChannelEffect`), the displacement from rest
 (`DisplacementChannelEffect`), a value sampled along a path
 (`PathSampleChannelEffect`), the activity of a region
@@ -680,8 +920,13 @@ attribute (`AttributeBandChannelEffect`), the displacement from rest
 crests whose phase is an attribute (`AttributeWaveChannelEffect`, which
 can follow a `VertexAttributeWaveDeformer`), a thresholded noise
 (`AttributeNoiseChannelEffect`, the same field as
-`VertexAttributeNoiseDeformer`), and an afterglow of another channel
-(`TrailChannelEffect`). The trail is the only channel effect with state:
+`VertexAttributeNoiseDeformer`), an afterglow of another channel
+(`TrailChannelEffect`), and since Reactive Geometry Phase 8 the surface
+wave (`SurfaceWaveChannelEffect`: the glow layer of the host's
+`SurfaceWave` into a channel three wide, or the magnitude of its
+deformation layer into one wide, §6.3). The channel's width must match
+the mode; a mismatch, or a host with no wave, is shown in the effect's
+Inspector, and with no wave it writes nothing. The trail is the only channel effect with state:
 a buffer per host that decays by the channel clock's advance, so a
 skipped update still ages it, and that empties on a new geometry. The
 noise of both the deformer and the effect is `PG_DriftingNoise3` in
@@ -742,11 +987,16 @@ classDiagram
   full name, `procgeo.<component>.<parameter>`, and a kind: float,
   Vector3 or event. A component lists its parameters in a fixed order;
   the index is how values reach it.
-- **Every deformer, channel effect, the clip player and the region
-  motion deformer** (`HostBoundComponent`, fifteen tables) is a
-  parameter target. A set value overrides the serialized field without
-  changing it, and clears when the component is disabled or on
-  `ClearOverrides`; `TryGetOverride` reads the value held, for tests and
+- **Every deformer, channel effect, the clip player, the region
+  motion deformer and, since Phase 8, the surface wave**
+  (`HostBoundComponent`, 25 components) is a parameter target. The
+  surface wave's `strike` is the first event of a `HostBoundComponent`:
+  `RaiseEvent` checks the kind and calls the component's `OnEvent`. A set value overrides the serialized field without
+  changing it, and clears when the component is disabled, on
+  `ClearOverrides`, or on a domain reload (the overrides are not
+  serialized: Unity's hot reload kept them, and gave back an array that
+  was null as an empty one, which the component then read past its end;
+  Phase 8 M9); `TryGetOverride` reads the value held, for tests and
   Inspectors. A value that is not finite is ignored; an index out
   of range or of another kind throws, since whoever drives the component
   checks the kinds once, when it binds. The table of names is in the
@@ -786,7 +1036,7 @@ does exactly that, on the demo track ([Demos](Demos.md) §9).
 | Skin, path-set and region binding data | Validation |
 | Per-frame parameter marshalling and command recording | Graph distance and scalar operators |
 | Step accumulation, pose layer selection | All fields |
-| Debug overlay meshes and picking (readback once) | Simulation integrate and publish |
+| Debug overlay meshes and picking (readback once) | Simulation integrate and publish, and its stages (contact, the surface wave, the sphere mesh) |
 | The readback after generation | The whole path, pose, region and channel stages |
 
 **Compute shaders** (`Runtime/Shaders/Resources/ProcGeo/`, loaded with
@@ -794,15 +1044,32 @@ does exactly that, on the demo track ([Demos](Demos.md) §9).
 `GraphDistance`, `NeighbourSimulation`, `NoiseFields`, `Normals`,
 `PathClear`, `PathPipeline`, `PathPose`, `RegionPipeline`, `Shapes`
 (since model importer phase 2 M13, the kernel `AccumulateShape`),
-`SurfacePipeline`, `TopologyBuild`, `Validate`; `Channels/ChannelEffects` (since M9b with the kernels `WriteAttributeWave`, `WriteAttributeNoise` and `WriteTrail`); and under
+`SurfacePipeline`, `SurfaceWave` (since Phase 8: `WaveWeights`,
+`WaveReset`, `WaveStep`), `Contact` (since Phase 8: `ContactReset`,
+`ContactAdvance`, `ContactBroad`, `ContactResolve`,
+`ContactSphereMesh`), `TopologyBuild`, `Validate`; `Channels/ChannelEffects` (since M9b with the kernels `WriteAttributeWave`, `WriteAttributeNoise` and `WriteTrail`, since Phase 8 `WriteSurfaceWave`); and under
 `Deformers/`: `PathAttractor`, `PathBend`, `PathNoise`, `PathOffset`,
 `PathTurbulence`, `PathTwist`, `PathWave`, `RegionMotion`,
 `VertexAttribute` (three kernels), `VertexNormalOffset`. `Icosphere.compute` is in the generators assembly.
 
 **Shared HLSL** (`Runtime/Shaders/Includes/`): `ProcGeoCommon`,
 `VertexLayout`, `PathSet`, `RegionSet`, `Channels`, `SpatialFalloff`,
-`Noise`, `VertexDeformer`. Vertex strides, noise and falloff are defined
-once here.
+`Noise`, `VertexDeformer`, and since Phase 8 `ContactGeometry` (the
+closest point on a triangle, the bound used to skip a triangle, the
+packing of a distance and a triangle into one `uint` for an atomic
+minimum) and `SurfaceWave` (the strike record and its envelope).
+Vertex strides, noise and falloff are defined once here.
+
+**Metal.** Since Phase 8 (built on a Mac) every kernel function that
+returns a value has one return: Metal's compiler warns of a possibly
+uninitialised variable after an early return where D3D does not, and
+the scene tests fail on a shader warning. Older functions were
+rewritten so: five at Phase 8 M0 ([Phase 8 plan](Done/Phase8-Contact.md) §9.1), and at M9 the path pipeline's
+`BasePosition` and `BaseDirection`, `PG_FalloffShape`,
+`PG_SpatialFalloff`, the attribute weight's three shape functions,
+the bend's and twist's `SmoothMask` and the event fields'
+`evaluateImpulse` and `evaluateWave`. Every procgeo compute shader now
+compiles on Metal with no message.
 
 **A limit to know:** a compute kernel may bind at most 8 writable
 buffers (UAVs). The resolve kernel is at that limit, which is why
@@ -822,6 +1089,16 @@ kernel can fail to compile on D3D.
   simulation, and either skinned or recomputed after path deformation.
 - **Bounds** are rest bounds expanded by the stage's maximum
   displacement.
+- **Spheres** (Phase 8, D8) are drawn the same way: one mesh holds a
+  geodesic sphere of frequency 3 (92 vertices) per slot, one submesh per
+  sphere set or probe so each has its material, and a kernel writes its
+  vertex buffer (position, normal, and a colour whose alpha is the
+  seconds since the sphere last struck, for a flash) on each frame that
+  steps. A slot not in use collapses to a point. The mesh is drawn by a
+  hidden `MeshRenderer` that `ContactSurface` puts under the host; its
+  bounds are the surface's grown by the sets' reach and the probes.
+  The mesh's vertex buffer is taken again whenever its submeshes change,
+  because changing a mesh from the CPU may give it a new buffer.
 - **Motion vectors** are not written. `PreviousPositions` is allocated
   and refreshed only on reset.
 
@@ -976,6 +1253,71 @@ the surface stage), plus one per deformer, plus one for the surface
 stage when a vertex deformer runs: 8 with the Phase 5 set, 13 with
 every deformer. 0 bytes allocated in steady state.
 
+### 13.5 The surface wave and contact
+
+Measured in Phase 8 M10 (2026-12-20; **Apple M3 Pro, Metal**, Unity
+6000.7.0f1, the windowed Editor, Debug code; not comparable with the
+D3D12 figures above), on the icosphere, the nominal preset, one fixed
+step a frame (60 fps). Each figure is what the part **adds** to a
+frame, measured against the frame without it in the same test: the
+median of three run medians, with the budget in brackets
+(`ContactPerformanceTests`, category `ProcGeoPerformance`).
+
+The wave, against the solver alone:
+
+| Frequency | Vertices | K = 1 | K = 4 |
+| --- | --- | --- | --- |
+| 16 | 2,562 | 0.008 ms (0.016) | 0.026 ms (0.052) |
+| 32 | 10,242 | 0.010 ms (0.020) | 0.035 ms (0.070) |
+
+Contact, against the solver and the wave (K = 1): a swarm drawn to the
+sphere, stirred and thrown off at each strike, so that spheres touch
+all the time (450 to 11,000 strikes in a test):
+
+| Frequency | Triangles | 16 spheres | 64 spheres | 256 spheres |
+| --- | --- | --- | --- | --- |
+| 16 | 5,120 | 0.049 ms (0.097) | 0.110 ms (0.22) | 0.412 ms (0.83) |
+| 32 | 20,480 | 0.067 ms (0.14) | 0.150 ms (0.30) | 0.681 ms (1.4) |
+
+**The reference frame** ([Phase 8 plan](Done/Phase8-Contact.md) §5.8): frequency 16, 64 spheres, the
+wave, the glow channel and the sphere mesh written, on the host as Play
+Mode runs it, against the host's simulation alone: **0.108 ms
+(0.22)**. Drawing the spheres is not in it (no camera renders in the
+test). It is under the 0.5 ms at which D18 would have had it reported
+to the owner before setting a budget.
+
+What the figures say:
+
+- **The wave costs little.** A sub-step is one dispatch over the
+  vertices; four cost about three times one, and quadrupling the
+  vertices adds about a third: submission, not GPU work, is most of it.
+- **Contact grows with the spheres.** Each sphere's thread walks every
+  triangle the broad phase gives it, so the cost grows with the spheres
+  and, less, with the triangles; 16 spheres cost about half of 64,
+  since the five dispatches cost something whatever runs in them.
+  Contact runs search and resolve twice a step since Phase 8 M9
+  (§6.4), so about half of these figures is the second pass.
+- **256 spheres on 20,480 triangles** is the one case near a
+  millisecond, and the case to watch if scenes grow. The broad phase is
+  where to look first (Backlog).
+- **Noise.** For the smallest case two of the three baseline runs read
+  0.015 ms, and every one of seven runs after them 0.045 to 0.055 ms;
+  its budget is from the median of the ten (0.0485 ms), not of the
+  three. The other cases moved by less than 10 % between runs.
+
+Structural, in the regression run:
+
+- **GPU memory** of the solver, the wave and contact with every slot
+  used: 316 KiB at frequency 16 with 64 spheres (640 KiB), 1,219 KiB
+  at frequency 32 with 256 (2,500 KiB); every buffer released
+  (`ContactMeetsStructuralBudget`).
+- **Dispatches:** K per step for the wave, five per step for contact
+  (Advance, then Broad and Resolve twice), one per frame that steps
+  for the sphere mesh, one per frame for the glow channel effect
+  (`SurfaceWaveComponentTests`, `ContactStageTests`).
+- **0 bytes** in steady state with contact, a probe, the wave and the
+  channel (`ContactComponentTests`, `SurfaceWaveComponentTests`).
+
 ## 14. Extension guide
 
 Outlines. Read an existing example of each before starting.
@@ -1100,7 +1442,7 @@ ignored without the track. A builder
 sets every value the saved scene set and leaves the rest at the code's
 defaults, so a field added to a component later appears in the scene at
 its default, and a field renamed or removed leaves no trace. How to run
-all of it is in [Demos](Demos.md) §12.
+all of it is in [Demos](Demos.md) §13.
 
 ```mermaid
 flowchart LR
@@ -1316,6 +1658,26 @@ source in [Done](Done/) ("P1 §6" is section 6 of the Phase 1 document;
 - **Consequence.** The Phase 1 to 3 scenes have UI Toolkit panels and
   the later ones do not ([Demos](Demos.md)).
 
+### 16.13 A wave on the graph, not distance in a straight line
+
+- **Decision.** A touch spreads as a wave over the surface's neighbour
+  graph, with the cotangent Laplacian of the rest shape, inside the
+  solver's fixed steps (Phase 8, owner 2026-12-16 and D5, D6). Its
+  deformation reaches the mesh as a force on the solver (D3), not as an
+  offset.
+- **Reason.** The event fields of Phase 4 measure distance from a point
+  in a straight line, so a pulse on one side of a fold reaches the other
+  side through the gap; a wave on the graph goes round
+  (`SurfaceWaveTests.OnAFoldTheWaveGoesRoundAndNeverJumpsTheGap`).
+  Uniform weights would make the wave faster along the diagonals of a
+  grid; cotangent weights make the speed a property of the surface,
+  the same at every resolution. As a force, the wave leaves the solver
+  the authority on position (§16.4), and stiffness and damping shape
+  what is seen.
+- **Consequence.** The wave costs one dispatch per sub-step and about
+  100 bytes per vertex; a fast wave on a fine mesh needs sub-steps or
+  runs slower where it would be unstable, and the Inspector says so.
+
 ## 17. Known limitations
 
 What the code does today. Work that would lift these is in the
@@ -1326,8 +1688,16 @@ What the code does today. Work that would lift these is in the
   mesh, and fields do not act on trees.
 - **Triangles only.** `TopologyBuilder` and `GeometryResource` reject
   line and point topology. There is no procedural draw path.
-- **Structural springs only.** No shear, bending, collision or volume
-  constraint; no self-collision anywhere.
+- **Structural springs only.** No shear, bending or volume constraint;
+  no self-collision anywhere.
+- **Contact is a strike on a simulated surface** (Phase 8). Spheres
+  touch only geometry the solver moves (not tubes or trees), one surface
+  each, at most 256 per surface, against at most 131,072 triangles; one
+  contact per sphere per step; no sphere against sphere; a touch that
+  lasts does not press (Backlog items 15 to 18). Every triangle is
+  tested against every sphere: there is no spatial grid. Nothing about a
+  touch reaches the CPU, so no script or sound can know that one
+  happened.
 - **Graph distance relaxes the whole graph** for a bounded number of
   iterations instead of following a frontier.
 - **Picking and debug snapshots are CPU work** on data read back once.

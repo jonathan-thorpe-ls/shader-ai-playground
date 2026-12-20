@@ -69,6 +69,8 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
                 Perform(demo.Action);
                 for (int frame = 0; frame < FramesAfter; frame++)
                     yield return null;
+                if (demo.Action == DemoAction.ContactStrikes)
+                    yield return new WaitForSecondsRealtime(ReactiveGeometryDemoCatalogue.ContactSeconds);
                 if (demo.Action == DemoAction.PlayDemoTrack)
                 {
                     var director = Object.FindAnyObjectByType<UnityEngine.Playables.PlayableDirector>();
@@ -81,6 +83,7 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
 
                 var report = new List<string>();
                 var readings = new List<(string Name, float Displacement, int NotFinite)>();
+                var contacts = new List<(string Name, ContactStatus Contact, SurfaceWaveStatus Wave, float LargestWave)>();
                 foreach (DemoHost expected in demo.Hosts)
                 {
                     GameObject host = GameObject.Find(expected.ObjectName);
@@ -89,9 +92,10 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
                     Assert.That(renderer.IsGenerated, Is.True, $"{expected.ObjectName}: generated");
                     float displacement = LargestDisplacement(renderer, out int notFinite);
                     readings.Add((expected.ObjectName, displacement, notFinite));
+                    string contact = demo.Action == DemoAction.ContactStrikes ? "; " + ContactReading(renderer, contacts) : "";
                     report.Add(string.Format(CultureInfo.InvariantCulture, "{0}\t{1}\t{2:G6}\t{3}\t{4}\t{5}",
                         demo.Path, expected.ObjectName, displacement, demo.Moves ? "moves" : "still",
-                        Status(renderer), _actionResult));
+                        Status(renderer), _actionResult + contact));
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(ResultFile)!);
                 File.AppendAllLines(ResultFile, report);
@@ -103,6 +107,13 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
                         Assert.That(displacement, Is.GreaterThanOrEqualTo(MovedAtLeast), $"{name}: moved");
                     else
                         Assert.That(displacement, Is.LessThanOrEqualTo(StillAtMost), $"{name}: still");
+                }
+                foreach ((string name, ContactStatus contact, SurfaceWaveStatus wave, float largestWave) in contacts)
+                {
+                    Assert.That(contact.Strikes, Is.GreaterThan(0u), $"{name}: strikes");
+                    Assert.That(contact.Invalid, Is.Zero, $"{name}: spheres with values that are not finite");
+                    Assert.That(wave.InvalidValueCount, Is.Zero, $"{name}: wave values that are not finite");
+                    Assert.That(largestWave, Is.GreaterThan(0f), $"{name}: the wave holds something");
                 }
                 Assert.That(_logged, Is.Empty, "messages logged while the scene played");
             }
@@ -165,6 +176,32 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
                     }
                     break;
             }
+        }
+
+        /// <summary>
+        /// The host's contact and wave counters, read back once at the end of a Phase 8 scene (the
+        /// scene itself never reads back), and the largest value the wave holds.
+        /// </summary>
+        private static string ContactReading(ProceduralMeshRenderer renderer,
+            List<(string, ContactStatus, SurfaceWaveStatus, float)> into)
+        {
+            var surface = renderer.GetComponent<ContactSurface>();
+            Assert.That(surface, Is.Not.Null, $"{renderer.name}: a contact surface");
+            Assert.That(surface.Stage, Is.Not.Null, $"{renderer.name}: contact running ({surface.Problem})");
+            Assert.That(surface.Stage.Wave, Is.Not.Null, $"{renderer.name}: the wave the contact strikes");
+            ContactStatus contact = surface.Stage.ReadStatus();
+            SurfaceWaveStatus wave = surface.Stage.Wave.ReadStatus();
+            GraphicsBuffer buffer = surface.Stage.Wave.Values;
+            var values = new float[buffer.count * buffer.stride / sizeof(float)];
+            buffer.GetData(values);
+            float largest = 0f;
+            foreach (float value in values)
+                largest = Mathf.Max(largest, Mathf.Abs(value));
+            into.Add((renderer.name, contact, wave, largest));
+            return string.Format(CultureInfo.InvariantCulture,
+                "strikes {0}, in contact {1}, resting {2}, limited {3}, invalid {4}, contact steps {5}, largest wave {6:G4}, wave invalid {7}",
+                contact.Strikes, contact.InContact, contact.Resting, contact.SpeedLimited, contact.Invalid,
+                contact.Steps, largest, wave.InvalidValueCount);
         }
 
         /// <summary>The largest distance between a live position and its rest position.</summary>

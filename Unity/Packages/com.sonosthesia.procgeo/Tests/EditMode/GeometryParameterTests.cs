@@ -52,9 +52,16 @@ namespace Sonosthesia.ProcGeo.Tests
                     Assert.That(parameter.Name, Does.StartWith("procgeo."), parameter.Name);
                     Assert.That(names.Add(parameter.Name), Is.True, $"Duplicate parameter name {parameter.Name}.");
                     Assert.That(component.IndexOf(parameter.Name), Is.EqualTo(index));
-                    Assert.Throws<ArgumentOutOfRangeException>(() => component.RaiseEvent(index, 0f, 1f));
+                    if (parameter.Kind != GeometryParameterKind.Event)
+                        Assert.Throws<ArgumentOutOfRangeException>(() => component.RaiseEvent(index, 0f, 1f));
 
-                    if (parameter.Kind == GeometryParameterKind.Float)
+                    if (parameter.Kind == GeometryParameterKind.Event)
+                    {
+                        // The surface wave's strike (Phase 8): with no wave running it does nothing.
+                        Assert.DoesNotThrow(() => component.RaiseEvent(index, 0f, 1f));
+                        Assert.Throws<ArgumentOutOfRangeException>(() => component.SetFloat(index, 0.25f));
+                    }
+                    else if (parameter.Kind == GeometryParameterKind.Float)
                     {
                         component.SetFloat(index, 0.25f);
                         Assert.Throws<ArgumentOutOfRangeException>(() => component.SetVector3(index, Vector3.one));
@@ -72,8 +79,10 @@ namespace Sonosthesia.ProcGeo.Tests
             }
             // Ten deformers, three channel effects, the clip player, the region motion deformer,
             // the attribute weight source, and the three attribute-weighted vertex deformers
-            // (model importer phase 2, M9a), and the wave, noise and trail channel effects (M9b), and the shape key deformer (M13).
-            Assert.That(components, Is.EqualTo(23));
+            // (model importer phase 2, M9a), and the wave, noise and trail channel effects (M9b), and the shape key deformer (M13),
+            // and the surface wave and its channel effect (Reactive Geometry Phase 8, M4), the contact
+            // surface and the sphere set (M5).
+            Assert.That(components, Is.EqualTo(27));
         }
 
         [Test]

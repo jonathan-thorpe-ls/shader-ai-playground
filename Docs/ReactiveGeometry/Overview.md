@@ -13,7 +13,6 @@ it. Its demo scenes are under `Unity/Assets/Scenes/ReactiveGeometry`.
 | [Design](Design.md) | The architecture, the data, a frame, the reasons for the decisions, how to extend it |
 | [Demos](Demos.md) | The demo scenes: how to run them and what each one shows |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Phase 8: Contact](Phase8-Contact.md) | The plan of the next phase: planned on 2026-12-16, not started |
 | [Done](Done/) | The plans and logs of finished phases. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -77,6 +76,15 @@ After the motion, **channel effects** can write per-vertex values that a
 material reads: a band of light travelling from root to tip, a tint that
 grows with displacement.
 
+**Touch** (since Phase 8) works on simulated geometry. Small spheres,
+simulated on the GPU or moved by a script, touch the surface exactly.
+Each touch starts a wave over the surface's neighbour graph. Its
+deformation pushes the simulation, and its glow reaches the material
+through a channel. A wave goes round a fold rather than jumping the
+gap, and what it looks like comes from the sphere (size, mass,
+softness, colour) and the surface (how fast, how long, how bright)
+together.
+
 ### 2.3 Structure as data
 
 Attributes are what make one deformer work on many shapes. A wave that
@@ -125,6 +133,10 @@ flowchart LR
     LIVE --> CH[Channel effects]
     LIVE --> URP[URP materials]
     CH --> URP
+    SPH[Spheres and probes] -- strikes --> WAVE[Surface wave]
+    LIVE --> SPH
+    WAVE -- force --> SIM
+    WAVE -- glow --> CH
 
     CS[Control Signals] -. slots .-> SIM
     CS -. slots .-> PATH
@@ -166,45 +178,53 @@ where its influence is centred. [Design](Design.md) has the detail.
 | Rework | A review after Phase 6 and ten steps of changes: one path pipeline for tubes and trees, one host component, self-contained deformers, CPU generators, a new branch mesher, deformers as control slots | 2026-12-08 | [Rework](Done/Rework-AfterPhase6.md) |
 | For the model importer | Generators split into their own assembly; channels, regions and clips added to the core | 2026-12-08 | [Model Importer, phase 1](../ModelImporter/Done/Phase1-Foundation.md) |
 | 7 | Reliability and music: the failing tests settled, the missing measurements, builders and tests for every scene, procgeo freed of its dependency on Control Signals through a bridge package, and a tree and a membrane driven by the demo track | 2026-12-16 | [Phase 7](Done/Phase7-ReliabilityAndMusic.md) |
-| 8 | **Planned, not started.** Contact: spheres simulated on the GPU that touch a membrane, each touch starting a pulse of deformation and a spread of glow that travel over the surface | | [Phase 8](Phase8-Contact.md) (the plan) |
+| 8 | Contact: spheres simulated on the GPU, with no Unity physics and no readback, that touch a membrane exactly; each touch starts a pulse of deformation that pushes the surface and a spread of glow that reaches the material, both travelling over the surface's neighbour graph; driven probes; four scenes | 2026-12-20 | [Phase 8](Done/Phase8-Contact.md) |
 
 Dates are from the commit history (Phases 1 to 5 between 2026-11-16 and
 2026-11-20). The phase documents describe the plans
 and what was found; the rework replaced much of what Phases 4 to 6
 built, so read them as history.
 
-**How solid it is.** 221 Edit Mode and 10 Play Mode tests of the
-package pass, with no known failure, and 6 of its bridge to Control
-Signals (end of Phase 7, 2026-12-16). Every part has been measured: trees, the
-simulation and fields, the parametric surfaces and tubes, and
-single-path deformation, with budgets for time (run on purpose, apart
+**How solid it is.** At the end of Phase 8 (2026-12-20, on a Mac with
+Metal), 318 of the package's 319 Edit Mode tests pass and its 10 Play
+Mode tests, with 6 of its bridge to Control Signals; the one failure
+is a tolerance of the simulation at rest that Metal misses by a hair,
+and one tree scene counts one vertex fewer there than on Windows. Every
+part has been measured: trees, the
+simulation and fields, the parametric surfaces and tubes,
+single-path deformation, and since Phase 8 the surface wave and
+contact, with budgets for time (run on purpose, apart
 from the regression run), dispatches, GPU memory and allocation
-([Design](Design.md) §13). Smoothness at crowded junctions of a tree
+([Design](Design.md) §13). Contact is checked against a reference
+written on the CPU, and a sphere never ends a step inside the surface
+in the tests; but contact against dents deeper than the solver now
+allows failed when tried, so the solver's limit stays as it is. Smoothness at crowded junctions of a tree
 is still below what two-child junctions reach. Every demo scene is opened and
 played by a test, which checks that it generates, binds its panel and
 moves as intended (one scene's impulses turned out never to act; fixed).
-Every scene is written by a builder. Nobody has yet looked at the
-built scenes by eye or listened to the one on the demo track; that
-check is the owner's. All of this is in the
+Every scene is written by a builder. Nobody but the agent that tuned
+them has looked at the built scenes, the four of contact included, or
+listened to the one on the demo track; that check is the owner's. All of this is in the
 [Backlog](Backlog.md).
 
 ## 6. Direction
 
-The [Backlog](Backlog.md) has the items.
-[Phase 7](Done/Phase7-ReliabilityAndMusic.md) (finished 2026-12-16)
-settled the failing tests, measured every part, gave every scene a
-builder and tests, and put the first scene driven by music in this
-section.
+The [Backlog](Backlog.md) has the items. No phase is in progress.
 
-**Next: contact.** [Phase 8](Phase8-Contact.md) is planned and not
-started. The owner set its subject on 2026-12-16: things that touch the
-geometry. Small spheres, simulated on the GPU with no use of Unity's
-physics, are drawn to a membrane and bounce off it. Each touch starts a
-pulse of deformation and a spread of glow that travel over the surface
-itself, along its neighbour graph, and what they look like comes from
-the properties of the sphere and of the surface together. After it: a
-press that lasts, the same on tubes and trees, and the spheres on the
-fingertips of XR hands.
+**Just done: contact.** [Phase 8](Done/Phase8-Contact.md) (finished
+2026-12-20) made things touch the geometry, the subject the owner set
+on 2026-12-16. Small spheres, simulated on the GPU with no use of
+Unity's physics, are drawn to a membrane and bounce off it, and probes
+moved by a script touch it too. Each touch starts a pulse of
+deformation and a spread of glow that travel over the surface itself,
+along its neighbour graph, and what they look like comes from the
+properties of the sphere and of the surface together. Nothing about a
+touch reaches the CPU, so no sound can follow one yet; whether it may
+is the owner's decision.
+
+**Next, if contact goes on:** a press that lasts, the same on tubes
+and trees, contacts that sound or channels can hear, and the spheres on
+the fingertips of XR hands ([Backlog](Backlog.md) items 15 to 18).
 
 The rest, in rough order:
 
@@ -232,14 +252,16 @@ The rest, in rough order:
 
 **In scope:** generating geometry; the resource and its lifecycle;
 topology and attributes; simulation, fields, paths, regions and
-channels; drawing through URP; validation, debugging and measurement;
+channels; spheres that touch the geometry, simulated on the GPU;
+drawing through URP; validation, debugging and measurement;
 slots through which the geometry is controlled.
 
 **Out of scope:** audio capture and analysis, Timeline and curve
 authoring, signal graphs and routing (Control Signals); gesture
 recognition and XR tracking (XR Interaction); authoring models (Blender
 and the Model Importer); per-frame deformation on the CPU; per-frame
-readback from the GPU.
+readback from the GPU (so far, a touch is not heard by any code on
+the CPU); Unity physics.
 
 ## 8. When a phase is done
 

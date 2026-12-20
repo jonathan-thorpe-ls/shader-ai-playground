@@ -82,9 +82,10 @@ uint _PathPoseActive;
 float ResolvedTwist(uint sample, bool pinned)
 {
     float twist = _PathTwists[sample];
-    if (pinned || isnan(twist) || isinf(twist))
-        return 0.0;
-    return twist * saturate(_PathResponses[sample]);
+    // One return: Metal's translator warns of an uninitialized result after an early one.
+    return pinned || isnan(twist) || isinf(twist)
+        ? 0.0
+        : twist * saturate(_PathResponses[sample]);
 }
 
 struct Attachment
@@ -102,32 +103,40 @@ struct Attachment
 
 // Hierarchy-transformed rest position: the child's authored shape carried by
 // the rotation of its parent's attachment frame.
+// One return each (Metal): see ResolvedTwist.
 float3 BasePosition(Attachment attachment, uint sample)
 {
-    if (!attachment.attached)
-        return _RestPathPositions[sample];
-    return attachment.position + PG_TransferFrame(
-        _RestPathPositions[sample] - attachment.restStart,
-        attachment.restTangent,
-        attachment.restNormal,
-        attachment.restBinormal,
-        attachment.liveTangent,
-        attachment.liveNormal,
-        attachment.liveBinormal);
+    float3 rest = _RestPathPositions[sample];
+    float3 result = rest;
+    if (attachment.attached)
+    {
+        result = attachment.position + PG_TransferFrame(
+            rest - attachment.restStart,
+            attachment.restTangent,
+            attachment.restNormal,
+            attachment.restBinormal,
+            attachment.liveTangent,
+            attachment.liveNormal,
+            attachment.liveBinormal);
+    }
+    return result;
 }
 
 float3 BaseDirection(Attachment attachment, float3 restDirection)
 {
-    if (!attachment.attached)
-        return restDirection;
-    return PG_TransferFrame(
-        restDirection,
-        attachment.restTangent,
-        attachment.restNormal,
-        attachment.restBinormal,
-        attachment.liveTangent,
-        attachment.liveNormal,
-        attachment.liveBinormal);
+    float3 result = restDirection;
+    if (attachment.attached)
+    {
+        result = PG_TransferFrame(
+            restDirection,
+            attachment.restTangent,
+            attachment.restNormal,
+            attachment.restBinormal,
+            attachment.liveTangent,
+            attachment.liveNormal,
+            attachment.liveBinormal);
+    }
+    return result;
 }
 
 // One thread per path in [_PathRangeStart, _PathRangeStart + _PathRangeCount).

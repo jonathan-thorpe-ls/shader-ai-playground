@@ -46,42 +46,40 @@ float3 eventDirection(
     float3 normal,
     float3 fromCenter)
 {
-    if (event.DirectionMode == 1)
-        return normal;
-    if (event.DirectionMode == 2 || event.DirectionMode == 3)
-        return float3(
-            event.DirectionX, event.DirectionY, event.DirectionZ);
+    // One return: Metal's translator warns of an uninitialized result after an early one.
     float lengthSquared = dot(fromCenter, fromCenter);
-    return lengthSquared > 1e-8
+    float3 direction = lengthSquared > 1e-8
         ? fromCenter * rsqrt(lengthSquared)
         : normal;
+    if (event.DirectionMode == 1)
+        direction = normal;
+    else if (event.DirectionMode == 2 || event.DirectionMode == 3)
+        direction = float3(
+            event.DirectionX, event.DirectionY, event.DirectionZ);
+    return direction;
 }
 
+// One return each (Metal): see eventDirection.
 float3 evaluateImpulse(DeformationEvent event, float3 rest, float3 normal)
 {
-    if (event.Radius <= 0.0)
-        return 0;
     float3 fromCenter = rest - eventCenter(event);
     float distanceFromCenter = length(fromCenter);
-    float t = saturate(distanceFromCenter / event.Radius);
+    float t = saturate(distanceFromCenter / max(event.Radius, 1e-5));
     float falloff = (1.0 - t) * (1.0 - t);
-    if (distanceFromCenter >= event.Radius)
-        return 0;
-    return eventDirection(event, rest, normal, fromCenter) *
-        (event.Amplitude * falloff);
+    bool inside = event.Radius > 0.0 && distanceFromCenter < event.Radius;
+    return inside
+        ? eventDirection(event, rest, normal, fromCenter) * (event.Amplitude * falloff)
+        : float3(0.0, 0.0, 0.0);
 }
 
 float3 evaluateWave(DeformationEvent event, float3 rest, float3 normal)
 {
     float elapsed = _SimulationTime - event.StartTime;
-    if (elapsed < 0.0 || elapsed > event.Duration)
-        return 0;
     float3 fromCenter = rest - eventCenter(event);
     float distanceFromCenter = length(fromCenter);
     float front = event.Speed * elapsed;
     float bandDistance = abs(distanceFromCenter - front);
-    if (bandDistance >= event.Width)
-        return 0;
+    bool active = elapsed >= 0.0 && elapsed <= event.Duration && bandDistance < event.Width;
     float compactBand = 1.0 - bandDistance / max(event.Width, 1e-5);
     compactBand *= compactBand;
     float shape = event.Frequency == 0.0
@@ -89,8 +87,9 @@ float3 evaluateWave(DeformationEvent event, float3 rest, float3 normal)
         : 0.5 + 0.5 * cos(
             (distanceFromCenter - front) * event.Frequency + event.Phase);
     float attenuation = exp(-event.Attenuation * elapsed);
-    return eventDirection(event, rest, normal, fromCenter) *
-        (event.Amplitude * attenuation * compactBand * shape);
+    return active
+        ? eventDirection(event, rest, normal, fromCenter) * (event.Amplitude * attenuation * compactBand * shape)
+        : float3(0.0, 0.0, 0.0);
 }
 
 [numthreads(64, 1, 1)]

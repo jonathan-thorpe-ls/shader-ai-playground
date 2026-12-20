@@ -820,6 +820,12 @@ costs nothing more per frame.
 | Path Sample Channel Effect | `procgeo.channelPathSample.gain` | Float |
 | Region Activity Channel Effect | `procgeo.channelRegion.gain` | Float |
 | Path Clip Player | `procgeo.clip.time`, `.weight`, `.speed` | Float. A value routed to `.time` replaces the player's clock (seconds into the clip), so a curve can scrub the clip; `.weight` 0 is the rest shape |
+| Surface Wave | `procgeo.surfaceWave.speed`, `.damping`, `.force`, `.glowSpeed`, `.glowFade` | Float. The deformation layer's speed (object units per second) and damping, the force gain on the solver, the glow layer's speed and damping (its fade). Act from the next fixed step |
+| | `procgeo.surfaceWave.strike` | Float **event**; strikes the component's strike vertex with the payload as impulse (negative pushes inward) and its strike colour, at the next fixed step |
+| Surface Wave Channel Effect | `procgeo.surfaceWaveChannel.gain` | Float |
+| Contact Surface | `procgeo.contactSurface.strikeGain`, `.glowGain`, `.restitution` | Float. How hard a touch strikes the surface wave, how brightly it glows, how much of its speed a sphere bounces with (times its bounciness). Act from the next fixed step |
+| | `procgeo.contactSurface.tint` | Vector3, a colour: multiplies each sphere's colour for the glow |
+| Contact Sphere Set | `procgeo.contactSpheres.attraction`, `.turbulence`, `.drag` | Float. The swarm's pull towards the surface (or its point), its noise, its drag |
 | Shape Key Deformer | `procgeo.shapeKey.weight`, `.position`, `.width`, `.speed` | Float. Plays one of the model's shape keys (by name) by weight × mask; the weight may go below 0 or above 1, within the component's **Weight Range** (−1 to 2 by default). `.position`, `.width` and `.speed` place its own mask (a band or front over an attribute; uniform by default). With a **Weight Source** set, the source's slots place it instead. Keys on the same host add up |
 | Text Value Control Slot | `text.value`, `text.value1`, `text.value2`, `text.value3` | Float: arguments `{0}` to `{3}` of *Format*, each shown by its *Mode* (below) |
 | | `text.color` | Color, the text colour |

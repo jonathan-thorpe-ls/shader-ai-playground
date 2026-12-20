@@ -7,11 +7,13 @@ float _Twist;
 float _TwistMaskStart;
 float _TwistMaskEnd;
 
+// One return: Metal's translator warns of an uninitialized result after an early one.
 float SmoothMask(float t, float start, float end)
 {
-    if (end <= start + 0.0001)
-        return 1.0;
-    return 1.0 - smoothstep(start, end, t);
+    float mask = 1.0;
+    if (end > start + 0.0001)
+        mask = 1.0 - smoothstep(start, end, t);
+    return mask;
 }
 
 [numthreads(64, 1, 1)]

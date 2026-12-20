@@ -7,6 +7,7 @@
 #pragma kernel WriteAttributeWave
 #pragma kernel WriteAttributeNoise
 #pragma kernel WriteTrail
+#pragma kernel WriteSurfaceWave
 
 #include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Channels.hlsl"
 #include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/VertexLayout.hlsl"
@@ -207,4 +208,23 @@ void WriteTrail(uint3 dispatchId : SV_DispatchThreadID)
     float4 kept = max(PG_FiniteOrZero4(_TrailState[vertex]) * _TrailRetain, PG_FiniteOrZero4(source) * _TrailGain);
     _TrailState[vertex] = kept;
     PG_WriteChannel(vertex, _ChannelValue * kept);
+}
+
+// ---- Surface wave (Reactive Geometry Phase 8): the glow layer of a SurfaceWaveStage, max(0, u.yzw)
+// as a colour, or the magnitude of its deformation layer, |u.x|, for a one-wide channel.
+
+StructuredBuffer<float4> _SurfaceWaveValues;
+uint _SurfaceWaveMode;
+
+[numthreads(64, 1, 1)]
+void WriteSurfaceWave(uint3 dispatchId : SV_DispatchThreadID)
+{
+    uint vertex = dispatchId.x;
+    if (vertex >= _ChannelVertexCount)
+        return;
+    float4 wave = _SurfaceWaveValues[vertex];
+    float4 value = _SurfaceWaveMode == 0
+        ? float4(max(wave.yzw, 0.0), 0.0)
+        : float4(abs(wave.x), 0.0, 0.0, 0.0);
+    PG_WriteChannel(vertex, _ChannelValue * value);
 }

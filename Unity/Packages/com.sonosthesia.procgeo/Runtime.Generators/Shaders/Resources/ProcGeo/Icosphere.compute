@@ -99,9 +99,8 @@ float3 ProjectRecursive(uint3 face, uint locatorI, uint locatorJ, uint locatorK)
         levelSize = halfSize;
     }
 
-    if (k != 0)
-        return a;
-    return i != 0 ? b : c;
+    // One return: Metal's translator warns of an uninitialized result after an early one.
+    return k != 0 ? a : (i != 0 ? b : c);
 }
 
 [numthreads(64, 1, 1)]

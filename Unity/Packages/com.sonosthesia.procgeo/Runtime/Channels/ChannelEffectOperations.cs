@@ -129,6 +129,45 @@ namespace Sonosthesia.ProcGeo
         }
     }
 
+    /// <summary>Which layer of the surface wave a <see cref="SurfaceWaveChannelOperation"/> writes.</summary>
+    public enum SurfaceWaveChannelMode
+    {
+        /// <summary>The glow layer, max(0, u.yzw), into a channel three wide (red, green, blue).</summary>
+        Glow = 0,
+        /// <summary>The magnitude of the deformation layer, |u.x|, into a channel one wide.</summary>
+        Deformation = 1
+    }
+
+    /// <summary>
+    /// The surface wave (Phase 8) carried to the material: one layer of a
+    /// <see cref="SurfaceWaveStage"/>'s value per vertex, times <see cref="ChannelEffectOperation.Value"/>.
+    /// Writes nothing while <see cref="Wave"/> is null.
+    /// </summary>
+    public sealed class SurfaceWaveChannelOperation : ChannelEffectOperation
+    {
+        private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteSurfaceWave");
+        private static readonly int ValuesId = Shader.PropertyToID("_SurfaceWaveValues");
+        private static readonly int ModeId = Shader.PropertyToID("_SurfaceWaveMode");
+
+        public SurfaceWaveStage Wave;
+        public SurfaceWaveChannelMode Mode = SurfaceWaveChannelMode.Glow;
+
+        protected override ComputeKernelReference Kernel => KernelReference;
+
+        /// <summary>The width a channel needs for <paramref name="mode"/>.</summary>
+        public static int RequiredWidth(SurfaceWaveChannelMode mode) => mode == SurfaceWaveChannelMode.Glow ? 3 : 1;
+
+        protected override bool Prepare(
+            CommandBuffer command, ComputeShader shader, int kernel, in ChannelEffectContext context)
+        {
+            if (Wave == null || Wave.VertexCount != context.Geometry.Layout.VertexCount)
+                return false;
+            command.SetComputeBufferParam(shader, kernel, ValuesId, Wave.Values);
+            command.SetComputeIntParam(shader, ModeId, (int)Mode);
+            return true;
+        }
+    }
+
     /// <summary>What a <see cref="PathSampleChannelOperation"/> measures at each path sample.</summary>
     public enum PathSampleSource
     {

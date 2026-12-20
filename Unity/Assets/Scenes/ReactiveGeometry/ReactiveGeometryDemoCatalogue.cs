@@ -18,7 +18,13 @@ namespace Sonosthesia.ProcGeo
         /// Nothing is triggered: the scene's view has started its director on the demo track, from the
         /// director's initial time, and the test lets it play for <see cref="ReactiveGeometryDemoCatalogue.TrackSeconds"/>.
         /// </summary>
-        PlayDemoTrack
+        PlayDemoTrack,
+        /// <summary>
+        /// Nothing is triggered: spheres touch the scene's membranes by themselves (Phase 8). After
+        /// its frames the test reads each host's contact and wave counters once: strikes happened,
+        /// the wave holds something, and nothing is invalid.
+        /// </summary>
+        ContactStrikes
     }
 
     /// <summary>One generating host of a scene and the geometry it must generate.</summary>
@@ -148,6 +154,9 @@ namespace Sonosthesia.ProcGeo
             ("applyButton", typeof(Button)), ("resetButton", typeof(Button)), ("inspectButton", typeof(Button))
         };
 
+        /// <summary>Seconds a Phase 8 scene plays in its Play Mode test, so that spheres reach their membranes.</summary>
+        public const float ContactSeconds = 3f;
+
         public static readonly DemoScene[] Scenes =
         {
             new("Phase1/01_IcosphereGeneration", true, DemoAction.None, false,
@@ -190,7 +199,20 @@ namespace Sonosthesia.ProcGeo
                 new DemoHost("Phase 6 Branch Graph", 6944, 13884)),
             new("Phase7/01_TreeAndMembraneOnTrack", false, DemoAction.PlayDemoTrack, true, true,
                 new DemoHost("Track Tree", 6944, 13884),
-                new DemoHost("Track Membrane", 1681, 3200))
+                new DemoHost("Track Membrane", 1681, 3200)),
+            new("Phase8/01_SphereSwarm", false, DemoAction.ContactStrikes, true,
+                new DemoHost("Contact Membrane", 2562, 5120)),
+            new("Phase8/02_TouchProperties", false, DemoAction.ContactStrikes, true,
+                new DemoHost("Crisp Membrane", 1089, 2048),
+                new DemoHost("Heavy Membrane", 1089, 2048),
+                new DemoHost("Lasting Membrane", 1089, 2048)),
+            new("Phase8/03_ContactAcrossSurfaces", false, DemoAction.ContactStrikes, true,
+                new DemoHost("Contact Torus", 1728, 3456),
+                new DemoHost("Contact Mobius", 1248, 2304),
+                new DemoHost("Contact Sine", 1681, 3200),
+                new DemoHost("Contact Cylinder", 1088, 2048)),
+            new("Phase8/04_DrivenProbe", false, DemoAction.ContactStrikes, true,
+                new DemoHost("Probe Membrane", 1681, 3200))
         };
     }
 }

@@ -1,0 +1,426 @@
+// Contact (Reactive Geometry Phase 8, plan §5.3 to §5.6): spheres simulated on the GPU, the
+// closest triangle of the live surface to each by an atomic minimum, the push out, the bounce,
+// the strike into the surface wave, and the sphere mesh. Nothing is read back.
+// Every function that returns a value has one return (Metal, Design §11).
+#pragma kernel ContactReset
+#pragma kernel ContactAdvance
+#pragma kernel ContactBroad
+#pragma kernel ContactResolve
+#pragma kernel ContactSphereMesh
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/ContactGeometry.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SurfaceWave.hlsl"
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/Noise.hlsl"
+
+// 64 bytes; ContactStage.SphereProperties is its C# twin.
+struct SphereProperties
+{
+    float3 start;
+    float radius;
+    float3 colour;
+    float mass;
+    float softness;
+    float bounciness;
+    float glow;
+    uint kind;      // 0 unused, 1 free, 2 driven
+    uint set;
+    float range;    // how far the sphere looks for the surface
+    uint seed;
+    float padding;
+};
+
+// 48 bytes; ContactStage.SphereSet.
+struct SphereSet
+{
+    float3 attractor;
+    float attraction;
+    float3 gravity;
+    float drag;
+    float turbulence;
+    float turbulenceFrequency;
+    uint attractToPoint;
+    float launch;
+};
+
+// 80 bytes; ContactStage.SphereState.
+struct SphereState
+{
+    float3 position;
+    uint flags;
+    float3 velocity;
+    float lastStrike;     // simulation time of the last strike
+    float3 closest;
+    float gap;
+    float3 normal;
+    uint primitive;
+    float3 surfaceVelocity;
+    float approach;       // approach speed at the last strike
+};
+
+static const uint FLAG_IN_CONTACT = 1u;
+static const uint FLAG_SIDE_KNOWN = 2u;
+static const uint FLAG_SIDE_NEGATIVE = 4u;
+static const uint FLAG_HAS_SURFACE = 8u;
+static const uint FLAG_RESTING = 16u;
+static const uint KIND_FREE = 1u;
+static const uint KIND_DRIVEN = 2u;
+
+// Status: 0 strikes, 1 in contact (this step), 2 invalid, 3 speed limited, 4 steps, 5 resting (this step).
+static const uint STATUS_STRIKES = 0u;
+static const uint STATUS_IN_CONTACT = 1u;
+static const uint STATUS_INVALID = 2u;
+static const uint STATUS_LIMITED = 3u;
+static const uint STATUS_STEPS = 4u;
+static const uint STATUS_RESTING = 5u;
+
+StructuredBuffer<SphereProperties> _Properties;
+StructuredBuffer<SphereSet> _Sets;
+// Driven spheres: xyz where it was at the last frame that stepped, and where it is now.
+StructuredBuffer<float4> _DriveFrom;
+StructuredBuffer<float4> _DriveTo;
+RWStructuredBuffer<SphereState> _States;
+RWStructuredBuffer<uint> _Minimum;
+RWStructuredBuffer<uint> _ContactStatus;
+RWStructuredBuffer<PG_StrikeRecord> _Strikes;
+StructuredBuffer<float3> _Positions;
+StructuredBuffer<float3> _Velocities;
+StructuredBuffer<uint> _Indices;
+StructuredBuffer<float> _DeformationWeights;
+StructuredBuffer<float3> _RestNormals;
+StructuredBuffer<float4> _SphereTemplate;
+RWByteAddressBuffer _SphereVertices;
+
+uint _SphereCount;
+uint _FirstSphere;
+uint _ResetCount;
+uint _ClearStatus;
+uint _TriangleCount;
+uint _UseDeformationWeights;
+uint _Step;
+uint _StepInFrame;
+uint _StepsInFrame;
+uint _TemplateVertices;
+float _DeltaTime;
+float _Time;
+// The surface's side of §5.5.
+float _StrikeGain;
+float _ContactScale;
+float _RestSpeed;
+float _Restitution;
+float _Friction;
+float3 _Tint;
+float _GlowGain;
+float _GlowLimit;
+float _WaveSpeed;
+uint _Strike;          // 0: contact strikes nothing (no wave)
+uint _LastPass;        // 1 on the last search and resolve pass of a step: counts spheres in contact
+
+bool Finite3(float3 v)
+{
+    return all(v == v) && all(abs(v) < 1e30);
+}
+
+SphereState StartState(SphereProperties properties)
+{
+    SphereState state;
+    state.position = properties.start;
+    state.flags = 0u;
+    state.velocity = float3(0.0, 0.0, 0.0);
+    state.lastStrike = -1e9;
+    state.closest = properties.start;
+    state.gap = 1e9;
+    state.normal = float3(0.0, 1.0, 0.0);
+    state.primitive = PG_CONTACT_NONE;
+    state.surfaceVelocity = float3(0.0, 0.0, 0.0);
+    state.approach = 0.0;
+    return state;
+}
+
+// Returns spheres [_FirstSphere, + _ResetCount) to their start.
+[numthreads(64, 1, 1)]
+void ContactReset(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x == 0u && _ClearStatus != 0u)
+    {
+        for (uint s = 0u; s < 6u; s++)
+            _ContactStatus[s] = 0u;
+    }
+    if (id.x >= _ResetCount)
+        return;
+    uint sphere = _FirstSphere + id.x;
+    _States[sphere] = StartState(_Properties[sphere]);
+    _Minimum[sphere] = PG_CONTACT_NONE;
+}
+
+float3 Turbulence(float3 p, float time, uint seed)
+{
+    int s = int(seed & 0xFFFFu);
+    return float3(
+        PG_DriftingNoise3(p, time, s),
+        PG_DriftingNoise3(p + float3(17.3, 5.1, 9.7), time, s + 1),
+        PG_DriftingNoise3(p + float3(3.7, 23.9, 13.1), time, s + 2));
+}
+
+// Moves every sphere one fixed step: free spheres by their forces, driven ones along their line.
+[numthreads(64, 1, 1)]
+void ContactAdvance(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x == 0u)
+    {
+        _ContactStatus[STATUS_IN_CONTACT] = 0u;
+        _ContactStatus[STATUS_RESTING] = 0u;
+        InterlockedAdd(_ContactStatus[STATUS_STEPS], 1u);
+    }
+    uint sphere = id.x;
+    if (sphere >= _SphereCount)
+        return;
+    SphereProperties properties = _Properties[sphere];
+    if (properties.kind == 0u)
+        return;
+    SphereState state = _States[sphere];
+    if (properties.kind == KIND_DRIVEN)
+    {
+        float3 from = _DriveFrom[sphere].xyz;
+        float3 to = _DriveTo[sphere].xyz;
+        float t = float(_StepInFrame + 1u) / float(max(_StepsInFrame, 1u));
+        // The last step of the frame ends exactly where the transform is.
+        state.position = _StepInFrame + 1u >= _StepsInFrame ? to : lerp(from, to, t);
+        state.velocity = (to - from) / max(_DeltaTime * float(max(_StepsInFrame, 1u)), 1e-6);
+    }
+    else
+    {
+        SphereSet set = _Sets[properties.set];
+        bool toSurface = set.attractToPoint == 0u && (state.flags & FLAG_HAS_SURFACE) != 0u;
+        float3 target = toSurface ? state.closest : set.attractor;
+        float3 toward = target - state.position;
+        float distance = length(toward);
+        float3 acceleration = set.gravity;
+        acceleration += distance > 1e-5 ? toward * (set.attraction / distance) : float3(0.0, 0.0, 0.0);
+        acceleration += set.turbulence *
+            Turbulence(state.position * set.turbulenceFrequency, _Time * 0.5, properties.seed);
+        float3 velocity = state.velocity + acceleration * _DeltaTime;
+        velocity *= 1.0 / (1.0 + max(set.drag, 0.0) * _DeltaTime);
+        // The speed limit: half a radius per step relative to the surface (rule 5).
+        float3 surface = (state.flags & FLAG_HAS_SURFACE) != 0u ? state.surfaceVelocity : float3(0.0, 0.0, 0.0);
+        float3 relative = velocity - surface;
+        float limit = 0.5 * properties.radius / max(_DeltaTime, 1e-6);
+        float speed = length(relative);
+        if (speed > limit)
+        {
+            velocity = surface + relative * (limit / speed);
+            InterlockedAdd(_ContactStatus[STATUS_LIMITED], 1u);
+        }
+        state.velocity = velocity;
+        state.position += velocity * _DeltaTime;
+    }
+    if (!Finite3(state.position) || !Finite3(state.velocity))
+    {
+        state = StartState(properties);
+        InterlockedAdd(_ContactStatus[STATUS_INVALID], 1u);
+    }
+    _States[sphere] = state;
+}
+
+// One thread per triangle of the live surface: the closest triangle to each sphere in range,
+// by an atomic minimum of (distance level, triangle). Deterministic: a minimum does not depend
+// on the order of the threads (rule 6).
+[numthreads(64, 1, 1)]
+void ContactBroad(uint3 id : SV_DispatchThreadID)
+{
+    uint primitive = id.x;
+    if (primitive >= _TriangleCount)
+        return;
+    float3 a = _Positions[_Indices[primitive * 3u]];
+    float3 b = _Positions[_Indices[primitive * 3u + 1u]];
+    float3 c = _Positions[_Indices[primitive * 3u + 2u]];
+    for (uint sphere = 0u; sphere < _SphereCount; sphere++)
+    {
+        SphereProperties properties = _Properties[sphere];
+        if (properties.kind == 0u)
+            continue;
+        float3 p = _States[sphere].position;
+        float range = properties.range;
+        float bound = max(PG_TriangleLowerBound(p, a, b, c), 0.0);
+        if (bound > range)
+            continue;
+        // Read without a lock: the entry only decreases, so a stale value costs an atomic, never a result.
+        if ((PG_ContactLevel(bound, range) << PG_CONTACT_TRIANGLE_BITS) > _Minimum[sphere])
+            continue;
+        float3 q = PG_Barycentric(PG_ClosestBarycentric(p, a, b, c), a, b, c);
+        float distance = length(p - q);
+        if (distance > range)
+            continue;
+        uint previous;
+        InterlockedMin(_Minimum[sphere], PG_PackContact(distance, range, primitive), previous);
+    }
+}
+
+float DeformationWeight(uint3 vertices, float3 weights)
+{
+    float result = 1.0;
+    if (_UseDeformationWeights != 0u)
+        result = dot(weights, float3(
+            _DeformationWeights[vertices.x], _DeformationWeights[vertices.y], _DeformationWeights[vertices.z]));
+    return result;
+}
+
+// A strike from the side the rest normal points to pushes inward (negative), from the other side
+// outward: the sign is the surface's, whatever the winding of its triangles.
+void WriteStrike(uint sphere, SphereProperties properties, uint3 vertices, float3 weights, float3 normal, float approach)
+{
+    float3 restNormal = weights.x * _RestNormals[vertices.x] + weights.y * _RestNormals[vertices.y] +
+        weights.z * _RestNormals[vertices.z];
+    float side = dot(normal, restNormal) >= 0.0 ? 1.0 : -1.0;
+    float weight = DeformationWeight(vertices, weights);
+    float magnitude = properties.mass * approach * _StrikeGain * weight;
+    PG_StrikeRecord record;
+    record.vertices = vertices;
+    record.startStep = _Step;
+    record.weights = weights;
+    record.impulse = -side * magnitude;
+    // The wave takes a strike's glow as a total over the surface (it divides by the vertex's
+    // area, as it does an impulse). The brightness asked for is a peak over the sphere's
+    // footprint, the radius the contact time is drawn from: the total is that brightness times
+    // the footprint's area, so a strike glows as brightly on a fine mesh as on a coarse one.
+    float footprint = properties.radius * (0.5 + 1.5 * saturate(properties.softness));
+    float brightness = min(properties.glow * _GlowGain * magnitude, _GlowLimit);
+    record.glow = properties.colour * _Tint * (brightness * 3.14159265 * footprint * footprint);
+    record.contactTime = _ContactScale * footprint / max(_WaveSpeed, 1e-4);
+    _Strikes[sphere] = record;
+}
+
+// One thread per sphere: the exact closest point on the triangle found, the side, the push out
+// and the bounce of a free sphere, the life cycle, the strike. Resets its own minimum entry.
+[numthreads(64, 1, 1)]
+void ContactResolve(uint3 id : SV_DispatchThreadID)
+{
+    uint sphere = id.x;
+    if (sphere >= _SphereCount)
+        return;
+    uint packed = _Minimum[sphere];
+    _Minimum[sphere] = PG_CONTACT_NONE;
+    SphereProperties properties = _Properties[sphere];
+    if (properties.kind == 0u)
+        return;
+    SphereState state = _States[sphere];
+    if (packed == PG_CONTACT_NONE)
+    {
+        state.flags &= ~(FLAG_HAS_SURFACE | FLAG_IN_CONTACT | FLAG_RESTING);
+        state.gap = 1e9;
+        state.primitive = PG_CONTACT_NONE;
+        state.surfaceVelocity = float3(0.0, 0.0, 0.0);
+        _States[sphere] = state;
+        return;
+    }
+
+    uint primitive = PG_ContactTriangle(packed);
+    uint3 vertices = uint3(_Indices[primitive * 3u], _Indices[primitive * 3u + 1u], _Indices[primitive * 3u + 2u]);
+    float3 a = _Positions[vertices.x];
+    float3 b = _Positions[vertices.y];
+    float3 c = _Positions[vertices.z];
+    float3 weights = PG_ClosestBarycentric(state.position, a, b, c);
+    float3 q = PG_Barycentric(weights, a, b, c);
+    float3 offset = state.position - q;
+    float distance = length(offset);
+    float3 faceNormal = cross(b - a, c - a);
+    float faceLength = length(faceNormal);
+    faceNormal = faceLength > 1e-12 ? faceNormal / faceLength : float3(0.0, 1.0, 0.0);
+    float facing = dot(offset, faceNormal) >= 0.0 ? 1.0 : -1.0;
+    if ((state.flags & FLAG_SIDE_KNOWN) == 0u)
+    {
+        state.flags |= FLAG_SIDE_KNOWN;
+        state.flags = facing < 0.0 ? (state.flags | FLAG_SIDE_NEGATIVE) : (state.flags & ~FLAG_SIDE_NEGATIVE);
+    }
+    float side = (state.flags & FLAG_SIDE_NEGATIVE) != 0u ? -1.0 : 1.0;
+    // On the side it came from, the normal runs from the closest point to the centre (round on
+    // edges and corners); a sphere that has crossed is pushed back along the face's normal.
+    bool crossed = facing != side;
+    float3 normal = (!crossed && distance > 1e-6) ? offset / distance : faceNormal * side;
+    float signedDistance = crossed ? -distance : distance;
+    float gap = signedDistance - properties.radius;
+    float3 surfaceVelocity = weights.x * _Velocities[vertices.x] + weights.y * _Velocities[vertices.y] +
+        weights.z * _Velocities[vertices.z];
+    float approach = max(0.0, -dot(state.velocity - surfaceVelocity, normal));
+
+    if (gap < 0.0 && properties.kind == KIND_FREE)
+    {
+        state.position += normal * (-gap);
+        float3 relative = state.velocity - surfaceVelocity;
+        float normalSpeed = dot(relative, normal);
+        if (normalSpeed < 0.0)
+        {
+            float3 tangent = relative - normal * normalSpeed;
+            float away = -normalSpeed * saturate(properties.bounciness * _Restitution);
+            away = max(away, _Sets[properties.set].launch);
+            state.velocity = surfaceVelocity + tangent * (1.0 - saturate(_Friction)) + normal * away;
+        }
+    }
+
+    // The life cycle (§5.4 step 4): clear, in contact (struck or resting), clear again past a
+    // tenth of the radius.
+    bool wasInContact = (state.flags & FLAG_IN_CONTACT) != 0u;
+    if (gap < 0.0)
+    {
+        if (!wasInContact)
+        {
+            state.flags |= FLAG_IN_CONTACT;
+            if (approach > _RestSpeed)
+            {
+                state.flags &= ~FLAG_RESTING;
+                state.lastStrike = _Time;
+                state.approach = approach;
+                if (_Strike != 0u)
+                    WriteStrike(sphere, properties, vertices, weights, normal, approach);
+                InterlockedAdd(_ContactStatus[STATUS_STRIKES], 1u);
+            }
+            else
+            {
+                state.flags |= FLAG_RESTING;
+            }
+        }
+    }
+    else if (gap > 0.1 * properties.radius)
+    {
+        state.flags &= ~(FLAG_IN_CONTACT | FLAG_RESTING);
+        state.flags = facing < 0.0 ? (state.flags | FLAG_SIDE_NEGATIVE) : (state.flags & ~FLAG_SIDE_NEGATIVE);
+    }
+    if (_LastPass != 0u && (state.flags & FLAG_IN_CONTACT) != 0u)
+        InterlockedAdd(_ContactStatus[STATUS_IN_CONTACT], 1u);
+    if (_LastPass != 0u && (state.flags & FLAG_RESTING) != 0u)
+        InterlockedAdd(_ContactStatus[STATUS_RESTING], 1u);
+
+    state.flags |= FLAG_HAS_SURFACE;
+    state.closest = q;
+    state.gap = max(gap, 0.0);
+    state.normal = normal;
+    state.primitive = primitive;
+    state.surfaceVelocity = surfaceVelocity;
+    if (!Finite3(state.position) || !Finite3(state.velocity))
+    {
+        state = StartState(properties);
+        InterlockedAdd(_ContactStatus[STATUS_INVALID], 1u);
+    }
+    _States[sphere] = state;
+}
+
+// One thread per vertex of the sphere mesh: a small geodesic sphere per slot, at the sphere's
+// position and radius, its colour, and in alpha the seconds since it last struck. A slot not
+// in use collapses to a point. Layout: position, normal (float3 each), colour (float4): 40 bytes.
+[numthreads(64, 1, 1)]
+void ContactSphereMesh(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex >= _SphereCount * _TemplateVertices)
+        return;
+    uint sphere = vertex / _TemplateVertices;
+    float3 direction = _SphereTemplate[vertex % _TemplateVertices].xyz;
+    SphereProperties properties = _Properties[sphere];
+    SphereState state = _States[sphere];
+    float radius = properties.kind == 0u ? 0.0 : properties.radius;
+    float3 position = state.position + direction * radius;
+    float since = clamp(_Time - state.lastStrike, 0.0, 1000.0);
+    uint address = vertex * 40u;
+    _SphereVertices.Store3(address, asuint(position));
+    _SphereVertices.Store3(address + 12u, asuint(direction));
+    _SphereVertices.Store4(address + 24u, asuint(float4(properties.colour, since)));
+}

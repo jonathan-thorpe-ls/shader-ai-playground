@@ -12,6 +12,10 @@ StructuredBuffer<uint> _NeighbourEdge;
 StructuredBuffer<float> _RestLengths;
 StructuredBuffer<uint> _EdgeTypes;
 RWStructuredBuffer<float3> _ExternalForces;
+// A force per vertex that a simulation stage writes (the surface wave, Phase 8 D3). Read only
+// when _StageForceEnabled is set; otherwise the step is exactly what it was before stages.
+StructuredBuffer<float3> _StageForces;
+uint _StageForceEnabled;
 StructuredBuffer<uint> _Indices;
 StructuredBuffer<uint> _VertexFaceOffsets;
 StructuredBuffer<uint> _VertexFaces;
@@ -74,22 +78,28 @@ bool IsFinite3(float3 value)
     return isfinite(value.x) && isfinite(value.y) && isfinite(value.z);
 }
 
+// One return: Metal's translator warns of an uninitialized result after an early one.
 float LimitInwardDisplacement(float displacement)
 {
-    if (_MaximumInwardDisplacement <= _Epsilon || displacement <= 0.0)
-        return displacement;
-    if (displacement >= _MaximumInwardDisplacement)
-        return _MaximumInwardDisplacement;
-
+    float result = displacement;
     float transitionStart = 0.5 * _MaximumInwardDisplacement;
-    if (displacement <= transitionStart)
-        return displacement;
-
-    float transition = (displacement - transitionStart) /
-        (_MaximumInwardDisplacement - transitionStart);
-    return transitionStart +
-        (_MaximumInwardDisplacement - transitionStart) *
-        (transition * transition * (3.0 - 2.0 * transition));
+    if (_MaximumInwardDisplacement <= _Epsilon || displacement <= 0.0)
+    {
+        result = displacement;
+    }
+    else if (displacement >= _MaximumInwardDisplacement)
+    {
+        result = _MaximumInwardDisplacement;
+    }
+    else if (displacement > transitionStart)
+    {
+        float transition = (displacement - transitionStart) /
+            (_MaximumInwardDisplacement - transitionStart);
+        result = transitionStart +
+            (_MaximumInwardDisplacement - transitionStart) *
+            (transition * transition * (3.0 - 2.0 * transition));
+    }
+    return result;
 }
 
 [numthreads(64, 1, 1)]
@@ -141,6 +151,8 @@ void NeighbourIntegrate(uint3 id : SV_DispatchThreadID)
 
     force += _RestoringStiffness * (restPosition - position);
     force += _ExternalForces[vertex];
+    if (_StageForceEnabled != 0)
+        force += _StageForces[vertex];
     force -= _Damping * velocity;
     float mass = max(abs(_Masses[vertex]), _Epsilon);
     float3 nextVelocity = velocity + (force / mass) * _DeltaTime;

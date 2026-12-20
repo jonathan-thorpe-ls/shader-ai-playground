@@ -9,10 +9,12 @@ that the scenes with a panel share (`TestScenePanelSettings.asset`,
 folder; the model importer builders use the same panel settings. For
 how the geometry works, see [Design](Design.md).
 
-**Status of this page:** 17 scenes, all current. The seventeenth,
+**Status of this page:** 21 scenes, all current. The seventeenth,
 `Phase7/01_TreeAndMembraneOnTrack` (Phase 7 M11, 2026-12-16), plays
-the Control Signals demo track and needs it imported (§9). Since 2026-12-16
-(Phase 7 M6) two tests check every scene (§12). In Edit Mode, each
+the Control Signals demo track and needs it imported (§9). The four of
+Phase 8 (contact, §10) were added on 2026-12-20 and run again at its
+close the same day. Since 2026-12-16
+(Phase 7 M6) two tests check every scene (§13). In Edit Mode, each
 scene opens with no missing script and nothing logged, every host
 generates with the vertex and triangle counts of its table, every
 deformer, field and source has a host, and each panel has the elements
@@ -26,7 +28,7 @@ saved by hand, on Unity 6000.7.0f1. The Play Mode test found that
 package and is fixed (§6). Since Phase 7 M7 and M8 (2026-12-16) all 16
 scenes are written by builders; both tests pass on the built scenes, and
 each built scene was compared with the hand-saved one it replaced
-(§12). Nobody has yet looked at the scenes or used their controls by
+(§13). Nobody has yet looked at the scenes or used their controls by
 hand ([Backlog](Backlog.md) §1), except captures of the Phase 7 scene
 taken while it was tuned (§9).
 
@@ -41,15 +43,17 @@ taken while it was tuned (§9).
 7. [Phase 5: path deformation](#7-phase-5-path-deformation)
 8. [Phase 6: trees](#8-phase-6-trees)
 9. [Phase 7: geometry on the demo track](#9-phase-7-geometry-on-the-demo-track)
-10. [Scenes in other sections](#10-scenes-in-other-sections)
-11. [What no scene shows](#11-what-no-scene-shows)
-12. [Tests](#12-tests)
-13. [Keeping this page current](#13-keeping-this-page-current)
+10. [Phase 8: contact](#10-phase-8-contact)
+11. [Scenes in other sections](#11-scenes-in-other-sections)
+12. [What no scene shows](#12-what-no-scene-shows)
+13. [Tests](#13-tests)
+14. [Keeping this page current](#14-keeping-this-page-current)
 
 ## 1. Before you open a scene
 
 - **Unity 6000.7, the `Unity/` project.** A GPU with compute
-  shaders is required; everything on record ran on D3D12. Every run on
+  shaders is required; everything on record ran on D3D12 until
+  2026-12-18, and on Metal (an Apple silicon Mac) since. Every run on
   record before 2026-12-15 was on Unity 6000.6.9f1, in the former
   `ReactiveGeometry` project.
 - **Geometry appears in Edit Mode; it moves only in Play Mode.** The
@@ -69,9 +73,11 @@ taken while it was tuned (§9).
   Geometry > Phase N > Create ...* rewrites one scene at its path, with
   its GUID kept; *Create All* (per phase, or at the top of the menu)
   rewrites all of them. The one at the top builds Phase 1 to 6; Phase 7
-  has its own (*Phase 7 > Create All*), because it needs the demo track. A builder replaces the open scene and asks first
+  has its own (*Phase 7 > Create All*), because it needs the demo track,
+  and so has Phase 8 (*Phase 8 > Create All*), because it writes Shader
+  Graphs from `Assembly-CSharp-Editor`. A builder replaces the open scene and asks first
   if it has unsaved changes. Change a builder, not a built scene. The
-  scene tests (§12) tell whether a scene still works.
+  scene tests (§13) tell whether a scene still works.
 - The `README.md` of folders `Phase1` to `Phase4` points here
   (Phase 5 to 7 have none).
 - **The Phase 7 scene needs the demo track**, which git ignores: import
@@ -88,7 +94,7 @@ instead). "Stale detail" marks a scene that works as far as is known
 but differs from what its name or its phase document says; the scene's
 section explains. "Last checked" gives the date and the check: "built"
 means the scene was written by its builder, "tests" that both scene
-tests of §12 passed; nobody has checked any scene by eye yet.
+tests of §13 passed; nobody has checked any scene by eye yet.
 
 | Scene | Shows | Interface | Status | Last checked |
 | --- | --- | --- | --- | --- |
@@ -109,12 +115,16 @@ tests of §12 passed; nobody has checked any scene by eye yet.
 | `Phase5/02_SpatialDeformerSources` | The same deformers as movable sources | Inspector | Current | 2026-12-16, built, tests |
 | `Phase6/01_BranchGraphs` | A tree with turbulence and an attractor | Inspector | Current | 2026-12-16, built, tests |
 | `Phase7/01_TreeAndMembraneOnTrack` | A tree and a membrane driven by music through Control Signals | None: it plays the demo track | Current | 2026-12-16, built, tests, captures while tuning |
+| `Phase8/01_SphereSwarm` | A swarm of spheres striking an icosphere: rings of glow and dents | Inspector | Current | 2026-12-20, built, tests, captures while tuning |
+| `Phase8/02_TouchProperties` | Three surfaces, three kinds of sphere: how a strike depends on both | Inspector | Current | 2026-12-20, built, tests, captures while tuning |
+| `Phase8/03_ContactAcrossSurfaces` | Contact and the wave on a torus, a Möbius strip, a sine surface and a cylinder | Inspector | Current | 2026-12-20, built, tests, captures while tuning |
+| `Phase8/04_DrivenProbe` | A probe moved by a script: one strike per touch | Inspector | Current | 2026-12-20, built, tests, captures while tuning |
 
 **Where to start:** `Phase4/04_ImpulseAndWaveSources` for the
 simulation, `Phase5/02_SpatialDeformerSources` for paths,
 `Phase6/01_BranchGraphs` for trees, `Phase7/01_TreeAndMembraneOnTrack`
-for geometry driven by music. The scenes of other sections that use
-this package are in §10.
+for geometry driven by music, `Phase8/02_TouchProperties` for contact. The scenes of other sections that use
+this package are in §11.
 
 ## 3. Phase 1: generation
 
@@ -332,7 +342,101 @@ cannot reference that assembly).
 The scene is not in the Control Signals showcase, whose catalogue is
 that section's; it is built so that it could be ([Backlog](Backlog.md)).
 
-## 10. Scenes in other sections
+## 10. Phase 8: contact
+
+Small spheres simulated on the GPU touch a membrane. Each touch
+(a *strike*) sends a pulse through the surface, a deformation that
+pushes the solver and a glow carried to the material, both as a wave
+over the mesh's neighbour graph ([Design](Design.md) §6.3, §6.4). There
+is no Unity physics in these scenes, no collider and no rigidbody, and
+nothing is read back while they play. Every membrane has the same
+components: a host with *Simulation* on and a dynamic channel *Glow*
+(Color, from 0, three wide), a `SurfaceWave`, a
+`SurfaceWaveChannelEffect` (mode *Glow*, blend *Replace*) on that
+channel, and a `ContactSurface`, with `ContactSphereSet`s below the host
+or `ContactProbe`s that name it. The wave runs at two sub-steps: at
+one, its speeds were above the stable speed of these meshes, and the
+component said so.
+
+Two Shader Graphs, written by the builder into `Phase8/Materials`, draw
+them. *Contact Glow* is the membranes' material: a dark base, and the
+vertex colour (the glow channel) times *Glow Intensity* as emission.
+*Contact Sphere* is the spheres' material: their colour (vertex colour)
+as base, and an emission flash that fades over a third of a second
+from each strike (alpha is the seconds since the sphere last struck).
+
+In each scene, select a membrane to see its *Contact Surface*'s status
+and counters (*Read the counters*), its *Surface Wave*'s stable speed,
+and a *Strike* button; select a set to change its spheres.
+
+### `01_SphereSwarm`
+
+*Contact Membrane*, an icosphere of frequency 16 (2562 vertices), and
+below it *Sphere Swarm*, 32 spheres drawn to the closest point of the
+surface, stirred by turbulence. Each strike throws a sphere off
+(*Launch* 1.2) and the attraction (2) brings it back about a second
+later. **Do.** Enter Play Mode: rings of glow in the spheres' colours
+spread from the strikes and fade within half a second, the surface
+dents where they land, and each sphere flashes white when it strikes.
+
+### `02_TouchProperties`
+
+Three flat membranes (32 × 32), each with the same three spheres
+dropped from 0.7 above it and bouncing in place under gravity with a
+launch speed: a small, light, hard sphere (blue-white), one between
+(pink), and a large, heavy, soft one (orange). Each sphere is also drawn
+to its own transform, so a bounce off a tilted membrane does not carry
+it away.
+
+| Membrane | Deformation (speed, damping) | Glow (speed, damping) | Force | Strike gain, restitution, glow gain, contact scale |
+| --- | --- | --- | --- | --- |
+| *Crisp Membrane* | 1.6, 0.6 | 1.0, 8 | 60 | 0.025, 0.9, 20, 3 |
+| *Heavy Membrane* | 0.7, 2.5 | 0.5, 5 | 90 | 0.03, 0.5, 15, 3 |
+| *Lasting Membrane* | 1.2, 1.2 | 0.45, 1.2 | 60 | 0.025, 0.8, 12, 6 |
+
+**Do.** Compare one sphere across the three surfaces (a row), and the
+three spheres on one surface (a column): the soft sphere's pulse is
+wider and longer, the heavy one's deeper; the crisp surface rings fast,
+the lasting one keeps its glow longest and spreads it furthest.
+
+### `03_ContactAcrossSurfaces`
+
+*Contact Torus* (72 × 24), *Contact Mobius* (96 × 12), *Contact Sine*
+(40 × 40) and *Contact Cylinder* (64 × 16), each with ten spheres. Their
+strike gain is half the default (0.025): these meshes are finer than
+the swarm's, and at the default the wave pushed them to the solver's
+displacement limit, with jagged edges. **Do.** Watch a pulse go round
+the torus's tube, across the Möbius strip's twist, and over the
+cylinder's open edges: it follows the surface and never jumps a gap.
+
+### `04_DrivenProbe`
+
+*Probe Membrane* (40 × 40) and *Probe*, a `ContactProbe` (radius 0.08)
+moved by `ContactProbePath`, a script of the demos assembly in
+`Phase8/`: it falls onto a point of the plane, rests there 0.6 s, rises,
+and moves to the next of four points. It falls with speed (the descent
+goes as the square of time), so each touch is one strike; it does not
+strike again while it rests. The membrane's deformation is critically
+damped, so it settles between touches, and its glow fades in about
+0.8 s. **Do.** Enter Play Mode and watch: one ring per touch. Turn
+`ContactProbePath` off and move *Probe* by hand in the Scene view while
+playing.
+
+**Last checked** (2026-12-20, at the close of Phase 8, M11): both
+scene tests passed again. At M9: built; both scene tests passed; each scene captured in Play Mode and tuned from the captures
+(the Play Mode test's readings for the four scenes: 14 to 54 strikes in
+its 3 s, nothing invalid). The flat membranes show the wave's fronts a
+little square and the icosphere's a little hexagonal near where they
+start: the Laplacian of a regular grid spreads a short wave unevenly.
+Nobody but the agent has looked at them yet ([Backlog](Backlog.md) §1).
+**Build:** *Sonosthesia > Reactive Geometry > Phase 8 > Create All*, or
+one scene at a time
+(`Unity/Assets/Editor/ReactiveGeometryPhase8/ReactiveGeometryPhase8Builder.cs`;
+in `Assembly-CSharp-Editor`, since it writes Shader Graphs with
+`ShaderGraphWriter`, which is there). *Create All* writes the two
+graphs and the five materials first.
+
+## 11. Scenes in other sections
 
 Later features of this package have their scenes elsewhere, with
 builders and tests. Paths are under `Unity/Assets/Scenes/`:
@@ -347,7 +451,7 @@ builders and tests. Paths are under `Unity/Assets/Scenes/`:
 | Regions moved as rigid pieces | `ModelImporter/05_ImportedShell.unity` | as above |
 | Many imported models at once | `ModelImporter/06_ImportedGrove.unity` | as above |
 
-## 11. What no scene shows
+## 12. What no scene shows
 
 Built and tested, with no scene in this section:
 
@@ -360,7 +464,7 @@ Built and tested, with no scene in this section:
 
 These are candidates in the [Backlog](Backlog.md).
 
-## 12. Tests
+## 13. Tests
 
 Two test assemblies open the scenes of §2 (since Phase 7 M6). Each has
 one case per scene, from one table,
@@ -373,8 +477,8 @@ Phase 7 scene: both tests report it as ignored without the track).
 
 | Assembly | Folder | What it checks |
 | --- | --- | --- |
-| `Sonosthesia.ReactiveGeometry.SceneTests` (Edit Mode) | `Unity/Assets/Tests/ReactiveGeometry/EditMode` | The scene opens additively with no missing script and nothing logged; its hosts are those of the table, generated, without error, with the table's counts; every `HostBoundComponent`, `NoiseDeformationSource` and `ImpulseWaveSource` has a host; a scene with a panel has one `UIDocument` with its panel settings and tree, its controller beside it, and every element the controller looks up, of the type it asks for. Also: two snapshots of one scene (below) are equal. `TreeAndMembraneOnTrackTests` (Phase 7 scene, ignored without the track): every route reaches a Geometry Control Slots with a target and no problem, whose target has the route's slot; stepping the director at 1/60 s for 30 s from its initial time strikes the membrane and moves every other routed value (each deformer's override, the membrane's stiffness and damping) |
-| `Sonosthesia.ReactiveGeometry.PlayModeTests` (Play Mode) | `Unity/Assets/Tests/ReactiveGeometry/PlayMode` | The scene plays 30 frames; its controller has bound its panel (`IsBound`); the action of the table runs; 30 more frames (for the Phase 7 scene the action checks that the view started the director, and the test then lets the track play 5 s and checks that it advanced); then one readback per host: every live position is finite, and the largest distance from the rest position is at least 0.001 where the scene moves and at most 0.00001 where it does not. Nothing above a plain message is logged. Each case appends its readings to `Unity/Temp/ReactiveGeometryScenes/playmode.txt` |
+| `Sonosthesia.ReactiveGeometry.SceneTests` (Edit Mode) | `Unity/Assets/Tests/ReactiveGeometry/EditMode` | The scene opens additively with no missing script and nothing logged; its hosts are those of the table, generated, without error, with the table's counts; every `HostBoundComponent`, `NoiseDeformationSource` and `ImpulseWaveSource` has a host; a scene with a panel has one `UIDocument` with its panel settings and tree, its controller beside it, and every element the controller looks up, of the type it asks for. In a contact scene (Phase 8): every `ContactSurface` runs with no problem, one per host; every `SurfaceWave` has no problem; every set and probe found its surface; there is no collider and no rigidbody. Also: two snapshots of one scene (below) are equal. `TreeAndMembraneOnTrackTests` (Phase 7 scene, ignored without the track): every route reaches a Geometry Control Slots with a target and no problem, whose target has the route's slot; stepping the director at 1/60 s for 30 s from its initial time strikes the membrane and moves every other routed value (each deformer's override, the membrane's stiffness and damping) |
+| `Sonosthesia.ReactiveGeometry.PlayModeTests` (Play Mode) | `Unity/Assets/Tests/ReactiveGeometry/PlayMode` | The scene plays 30 frames; its controller has bound its panel (`IsBound`); the action of the table runs; 30 more frames (for the Phase 7 scene the action checks that the view started the director, and the test then lets the track play 5 s and checks that it advanced; a contact scene of Phase 8 plays 3 s more, so that its spheres reach their membranes); then one readback per host: every live position is finite, and the largest distance from the rest position is at least 0.001 where the scene moves and at most 0.00001 where it does not. For a contact scene, also the counters of its contact and its wave, read once: strikes happened, no sphere and no wave value is invalid, and the wave holds something. Nothing above a plain message is logged. Each case appends its readings to `Unity/Temp/ReactiveGeometryScenes/playmode.txt` |
 
 Scenes that stay still in Play Mode: the three of Phase 1 (no
 simulation), `Phase3/01` (graph-distance mode turns both fields off; the
@@ -397,7 +501,14 @@ command line (17 tests) and the Play Mode run 12 s (16 tests). After
 M11, with the Phase 7 scene and the demo track: 19 Edit Mode tests
 passed and 17 Play Mode tests (19 s); in the Phase 7 case the tree
 moved by 0.71 and the membrane by 0.064 at the readback, after 5 s of
-the track from 49.8 s. A
+the track from 49.8 s. On 2026-12-20, at Phase 8 M9, on the Mac (Metal), demo track absent:
+23 Edit Mode tests, 20 passed, 2 ignored (the Phase 7 ones), and
+`Phase6/01_BranchGraphs` failed as it did before the phase (6943
+vertices against 6944, a Metal difference); 21 Play Mode tests, 20
+passed, 1 ignored. At the close of Phase 8 (M11, the same day) both runs gave
+the same. Before Phase 8 gave the procgeo shaders a single
+return each, `Phase4/02` and `Phase4/04` failed on Metal's shader
+warnings. A
 scene that is open in the Editor is reported as ignored by the Edit Mode
 test: open another scene first.
 
@@ -447,12 +558,12 @@ The package's own tests build their geometry in code:
 | `Sonosthesia.ProcGeo.Tests.EditMode` | Every generator, the simulation, the fields, the deformers, the path pipeline |
 | `Sonosthesia.ProcGeo.Tests.PlayMode` | That a host renders, simulates and deforms in Play Mode |
 
-## 13. Keeping this page current
+## 14. Keeping this page current
 
 When a change touches the host, a generator's settings, a field, a
 deformer or the simulation:
 
-1. Run the scene tests (§12). Then open every scene in §2 that uses
+1. Run the scene tests (§13). Then open every scene in §2 that uses
    what changed, enter Play Mode, and do what its section says. Check
    the Console.
 2. If a scene needs repair, change its builder

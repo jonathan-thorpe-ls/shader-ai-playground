@@ -35,26 +35,29 @@ float PG_WeightNormalised(uint element)
 }
 
 // The shape at a normalised value, before the amount.
+// One return each: Metal's translator warns of an uninitialized result after an early one.
 float PG_WeightShapeAt(float a)
 {
-    if (_WeightShape == PG_WEIGHT_UNIFORM)
-        return 1.0;
-    if (_WeightShape == PG_WEIGHT_RAMP)
-        return _WeightInvert != 0 ? 1.0 - a : a;
     float width = max(_WeightWidth, 1e-5);
-    if (_WeightShape == PG_WEIGHT_FRONT)
-        return 1.0 - smoothstep(_WeightPosition - width, _WeightPosition, a);
-    float distance = abs(a - _WeightPosition);
+    float separation = abs(a - _WeightPosition);
     if (_WeightLoop != 0)
-        distance = min(distance, 1.0 - distance);
-    return 1.0 - smoothstep(0.0, width, distance);
+        separation = min(separation, 1.0 - separation);
+    float shape = 1.0 - smoothstep(0.0, width, separation);
+    if (_WeightShape == PG_WEIGHT_UNIFORM)
+        shape = 1.0;
+    else if (_WeightShape == PG_WEIGHT_RAMP)
+        shape = _WeightInvert != 0 ? 1.0 - a : a;
+    else if (_WeightShape == PG_WEIGHT_FRONT)
+        shape = 1.0 - smoothstep(_WeightPosition - width, _WeightPosition, a);
+    return shape;
 }
 
 float PG_AttributeWeightShape(uint element)
 {
-    if (_WeightShape == PG_WEIGHT_UNIFORM)
-        return 1.0;
-    return PG_WeightShapeAt(PG_WeightNormalised(element));
+    float shape = 1.0;
+    if (_WeightShape != PG_WEIGHT_UNIFORM)
+        shape = PG_WeightShapeAt(PG_WeightNormalised(element));
+    return shape;
 }
 
 // The weight of an element, amount included.
@@ -67,10 +70,9 @@ float PG_AttributeWeight(uint element)
 // zone, 0 outside it. Zero for the shapes that have no edge.
 float PG_AttributeRim(uint element)
 {
-    if (_WeightShape != PG_WEIGHT_FRONT && _WeightShape != PG_WEIGHT_BAND)
-        return 0.0;
     float shape = PG_AttributeWeightShape(element);
-    return _WeightAmount * 4.0 * shape * (1.0 - shape);
+    bool edged = _WeightShape == PG_WEIGHT_FRONT || _WeightShape == PG_WEIGHT_BAND;
+    return edged ? _WeightAmount * 4.0 * shape * (1.0 - shape) : 0.0;
 }
 
 #endif

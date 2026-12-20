@@ -137,6 +137,26 @@ namespace Sonosthesia.ProcGeo.SceneTests
             if (demo.Action == DemoAction.TriggerImpulseAndWave)
                 Assert.That(Components<ImpulseWaveSource>(objects), Is.Not.Empty, "the sources the action triggers");
 
+            // 3b. Contact (Phase 8): every surface runs with no problem, every set and probe found
+            // its surface, and nothing in the scene uses Unity physics.
+            foreach (ContactSurface surface in Components<ContactSurface>(objects))
+            {
+                Assert.That(surface.Problem, Is.Null, $"{surface.name}: contact surface problem");
+                Assert.That(surface.Stage, Is.Not.Null, $"{surface.name}: contact running");
+            }
+            foreach (SurfaceWave wave in Components<SurfaceWave>(objects))
+                Assert.That(wave.Problem, Is.Null, $"{wave.name}: surface wave problem");
+            foreach (ContactSphereSet set in Components<ContactSphereSet>(objects))
+                Assert.That(set.Surface, Is.Not.Null, $"{set.name}: sphere set's surface");
+            foreach (ContactProbe probe in Components<ContactProbe>(objects))
+                Assert.That(probe.Surface, Is.Not.Null, $"{probe.name}: probe's surface");
+            if (demo.Action == DemoAction.ContactStrikes)
+            {
+                Assert.That(Components<ContactSurface>(objects), Has.Length.EqualTo(demo.Hosts.Count), "a contact surface per host");
+                Assert.That(Components<Collider>(objects), Is.Empty, "colliders in a contact scene");
+                Assert.That(Components<Rigidbody>(objects), Is.Empty, "rigidbodies in a contact scene");
+            }
+
             // 4. The panel, its tree and the elements its controller looks up.
             UIDocument[] documents = Components<UIDocument>(objects);
             if (!demo.Panel)

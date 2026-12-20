@@ -1,0 +1,105 @@
+// Spike S1 of Reactive Geometry Phase 8 (plan §6, M1): the Broad and Resolve kernels reduced
+// to the search for the closest triangle to each sphere, and the fall-back that walks every
+// triangle from one thread per sphere with no atomic. Test assembly only.
+#pragma kernel SpikeClear
+#pragma kernel SpikeBroad
+#pragma kernel SpikeResolve
+#pragma kernel SpikeWalk
+
+#include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/ContactGeometry.hlsl"
+
+StructuredBuffer<float3> _Positions;
+StructuredBuffer<uint> _Indices;
+// xyz: centre, w: range.
+StructuredBuffer<float4> _Spheres;
+RWStructuredBuffer<uint> _Minimum;
+// x: distance (or -1 for none), y: triangle (as float bits), zw: unused.
+RWStructuredBuffer<float4> _Results;
+uint _TriangleCount;
+uint _SphereCount;
+
+[numthreads(64, 1, 1)]
+void SpikeClear(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x < _SphereCount)
+        _Minimum[id.x] = PG_CONTACT_NONE;
+}
+
+[numthreads(64, 1, 1)]
+void SpikeBroad(uint3 id : SV_DispatchThreadID)
+{
+    uint primitive = id.x;
+    if (primitive >= _TriangleCount)
+        return;
+    float3 a = _Positions[_Indices[primitive * 3]];
+    float3 b = _Positions[_Indices[primitive * 3 + 1]];
+    float3 c = _Positions[_Indices[primitive * 3 + 2]];
+    for (uint sphere = 0; sphere < _SphereCount; sphere++)
+    {
+        float4 s = _Spheres[sphere];
+        float bound = max(PG_TriangleLowerBound(s.xyz, a, b, c), 0.0);
+        if (bound > s.w)
+            continue;
+        // Read without a lock: the entry only decreases, so a stale value costs an atomic, never a result.
+        if ((PG_ContactLevel(bound, s.w) << PG_CONTACT_TRIANGLE_BITS) > _Minimum[sphere])
+            continue;
+        float3 q = PG_Barycentric(PG_ClosestBarycentric(s.xyz, a, b, c), a, b, c);
+        float distance = length(s.xyz - q);
+        if (distance > s.w)
+            continue;
+        uint packed = PG_PackContact(distance, s.w, primitive);
+        uint previous;
+        InterlockedMin(_Minimum[sphere], packed, previous);
+    }
+}
+
+[numthreads(64, 1, 1)]
+void SpikeResolve(uint3 id : SV_DispatchThreadID)
+{
+    uint sphere = id.x;
+    if (sphere >= _SphereCount)
+        return;
+    uint packed = _Minimum[sphere];
+    _Minimum[sphere] = PG_CONTACT_NONE;
+    float4 result = float4(-1.0, 0.0, 0.0, 0.0);
+    if (packed != PG_CONTACT_NONE)
+    {
+        uint primitive = PG_ContactTriangle(packed);
+        float3 a = _Positions[_Indices[primitive * 3]];
+        float3 b = _Positions[_Indices[primitive * 3 + 1]];
+        float3 c = _Positions[_Indices[primitive * 3 + 2]];
+        float3 p = _Spheres[sphere].xyz;
+        float3 q = PG_Barycentric(PG_ClosestBarycentric(p, a, b, c), a, b, c);
+        result = float4(length(p - q), asfloat(primitive), 0.0, 0.0);
+    }
+    _Results[sphere] = result;
+}
+
+[numthreads(64, 1, 1)]
+void SpikeWalk(uint3 id : SV_DispatchThreadID)
+{
+    uint sphere = id.x;
+    if (sphere >= _SphereCount)
+        return;
+    float4 s = _Spheres[sphere];
+    float best = s.w;
+    uint bestPrimitive = PG_CONTACT_NONE;
+    for (uint primitive = 0; primitive < _TriangleCount; primitive++)
+    {
+        float3 a = _Positions[_Indices[primitive * 3]];
+        float3 b = _Positions[_Indices[primitive * 3 + 1]];
+        float3 c = _Positions[_Indices[primitive * 3 + 2]];
+        if (PG_TriangleLowerBound(s.xyz, a, b, c) > best)
+            continue;
+        float3 q = PG_Barycentric(PG_ClosestBarycentric(s.xyz, a, b, c), a, b, c);
+        float distance = length(s.xyz - q);
+        if (distance < best)
+        {
+            best = distance;
+            bestPrimitive = primitive;
+        }
+    }
+    _Results[sphere] = bestPrimitive == PG_CONTACT_NONE
+        ? float4(-1.0, 0.0, 0.0, 0.0)
+        : float4(best, asfloat(bestPrimitive), 0.0, 0.0);
+}

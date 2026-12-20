@@ -157,11 +157,13 @@ float sampleNoise(float3 position)
         amplitude *= _Gain;
     }
     float normalized = sum / max(normalizer, 1e-5);
+    // One return: Metal's translator warns of an uninitialized result after an early one.
+    float result = normalized;
     if (_OutputMode == 0)
-        return normalized * 2.0 - 1.0;
-    if (_OutputMode == 2)
-        return abs(normalized * 2.0 - 1.0);
-    return normalized;
+        result = normalized * 2.0 - 1.0;
+    else if (_OutputMode == 2)
+        result = abs(normalized * 2.0 - 1.0);
+    return result;
 }
 
 

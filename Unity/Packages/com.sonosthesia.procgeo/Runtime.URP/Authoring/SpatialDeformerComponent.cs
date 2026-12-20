@@ -25,8 +25,10 @@ namespace Sonosthesia.ProcGeo
         private MonoBehaviour target;
 
         private IPathDeformerHost _registeredHost;
-        private Vector3[] _overrides;
-        private bool[] _overridden;
+        // Not kept across a domain reload: Unity's hot reload serializes private fields, and gave
+        // a null array back as an empty one, which Controlled then indexed past its end (Phase 8).
+        [NonSerialized] private Vector3[] _overrides;
+        [NonSerialized] private bool[] _overridden;
 
         public IPathDeformerHost Target
         {
@@ -60,6 +62,9 @@ namespace Sonosthesia.ProcGeo
         protected static GeometryParameter Vector3Parameter(string component, string parameter) =>
             new($"procgeo.{component}.{parameter}", GeometryParameterKind.Vector3);
 
+        protected static GeometryParameter EventParameter(string component, string parameter) =>
+            new($"procgeo.{component}.{parameter}", GeometryParameterKind.Event);
+
         public void SetFloat(int index, float value)
         {
             CheckKind(index, GeometryParameterKind.Float);
@@ -74,9 +79,21 @@ namespace Sonosthesia.ProcGeo
             SetOverride(index, value);
         }
 
-        /// <summary>These components take no event: always throws.</summary>
-        public void RaiseEvent(int index, float timeOffset, float payload) =>
+        /// <summary>
+        /// One event for parameter <paramref name="index"/>. Checks the kind, then calls
+        /// <see cref="OnEvent"/>; a payload that is not finite is ignored.
+        /// </summary>
+        public void RaiseEvent(int index, float timeOffset, float payload)
+        {
             CheckKind(index, GeometryParameterKind.Event);
+            if (IsFinite(payload) && IsFinite(timeOffset))
+                OnEvent(index, timeOffset, payload);
+        }
+
+        /// <summary>An event of a component that lists one (the surface wave's strike, Phase 8).</summary>
+        protected virtual void OnEvent(int index, float timeOffset, float payload)
+        {
+        }
 
         /// <summary>Returns every controlled parameter to its serialized value.</summary>
         public void ClearOverrides()
@@ -92,17 +109,20 @@ namespace Sonosthesia.ProcGeo
         /// </summary>
         public bool TryGetOverride(int index, out Vector3 value)
         {
-            bool held = _overridden != null && (uint)index < (uint)_overridden.Length && _overridden[index];
+            bool held = Held(index);
             value = held ? _overrides[index] : default;
             return held;
         }
 
         /// <summary>The override for parameter <paramref name="index"/>, or the serialized value.</summary>
         protected float Controlled(int index, float authored) =>
-            _overridden != null && _overridden[index] ? _overrides[index].x : authored;
+            Held(index) ? _overrides[index].x : authored;
 
         protected Vector3 Controlled(int index, Vector3 authored) =>
-            _overridden != null && _overridden[index] ? _overrides[index] : authored;
+            Held(index) ? _overrides[index] : authored;
+
+        private bool Held(int index) =>
+            _overridden != null && (uint)index < (uint)_overridden.Length && _overridden[index];
 
         private void CheckKind(int index, GeometryParameterKind kind)
         {

@@ -58,6 +58,7 @@ namespace Sonosthesia.ProcGeo.Editor
                     AttributeBandChannelEffect band => band.WeightProblem(host.Resource),
                     AttributeWeightedChannelEffect weighted => weighted.Problem(host.Resource),
                     TrailChannelEffect trail => trail.SourceProblem(host.ChannelLayout),
+                    SurfaceWaveChannelEffect wave => wave.WaveProblem(host),
                     _ => null
                 };
                 if (weight != null)

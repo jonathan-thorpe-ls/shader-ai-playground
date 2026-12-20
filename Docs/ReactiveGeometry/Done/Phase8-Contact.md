@@ -13,14 +13,14 @@ together.
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Design.md](Design.md): §3 (the geometry resource), §5 (the host, a
+- [Design.md](../Design.md): §3 (the geometry resource), §5 (the host, a
   frame), §6 (simulation and fields), §8 (channels), §10 (controllable
   parameters), §11 (what runs where, the limit of 8 writable buffers),
   §12 (rendering), §13 (performance, the two kinds of budget), §15
   (testing), §16.1, §16.3 and §16.4 (the decisions this phase builds
   on).
-- [Demos.md](Demos.md) §1 and §12 (how scenes are built and tested).
-- [Backlog.md](Backlog.md): the items this phase takes, and §4
+- [Demos.md](../Demos.md) §1 and §12 (how scenes are built and tested).
+- [Backlog.md](../Backlog.md): the items this phase takes, and §4
   "Contact, after Phase 8" (what it deliberately leaves, so that
   nothing built here closes those doors).
 - `Unity/AGENTS.md`: build and test commands, the layout, the test
@@ -52,7 +52,7 @@ phase 8, and the disagreement goes in the implementation log.
 | C | **Spheres and contact**: spheres simulated and drawn on the GPU, exact contact with the live surface, the bounce, the strike that starts a wave, the rule that combines the properties of both sides, and probes that follow a transform | P3 "Collision with simple shapes" (the part where shapes collide with the surface); P4 "Interaction as geometry attributes" (touch and impact) | M5 to M8 |
 | D | Four demo scenes with a builder and scene tests; measurements and budgets; the close | | M9 to M11 |
 
-What it does not deliver is in the [Backlog](Backlog.md) §4, "Contact,
+What it does not deliver is in the [Backlog](../Backlog.md) §4, "Contact,
 after Phase 8": a press that lasts (item 15), contact on tubes and
 trees (item 16), contacts that other code can hear (item 17), spheres
 on XR fingertips (item 18).
@@ -176,6 +176,10 @@ record was taken on an RTX 3060 Laptop GPU, Direct3D 12, in the
 windowed Editor. The Unity CLI is at `~/AppData/Local/Unity/bin/unity`;
 run it from `Unity/`.
 
+**Corrected at M0 (2026-12-20):** this phase is built on a Mac (Apple
+M3 Pro, Metal), with the CLI at `~/.unity/bin/unity`. Its measurements
+are Metal's; criterion (a) of S1 reads "on Metal" (§9.1).
+
 ### 4.2 Test counts at the start
 
 From `Unity/AGENTS.md`, 2026-12-16, at the close of Phase 7:
@@ -290,8 +294,8 @@ sequenceDiagram
   inside the surface. The wave's force acts on the next solver step.
   That lag of one step is the price of an explicit coupling, and it is
   the same at every frame rate.
-- **Dispatches added per fixed step:** 3 for contact (Advance, Broad,
-  Resolve) and K for the wave (K from 1 to 4, default 1). **Per frame
+- **Dispatches added per fixed step:** 5 for contact (Advance, then
+  Broad and Resolve twice; 3 until M9, §9.9) and K for the wave (K from 1 to 4, default 1). **Per frame
   that steps:** 1 for the sphere mesh. **Per frame:** 1 for the glow
   channel effect. Resolve resets its own entry of the minimum buffer,
   so no clear is dispatched. These counts are asserted (§5.8).
@@ -483,7 +487,7 @@ that vertex, so a strike is never sharper than the mesh can carry.
 | Width of the pulse | contact time × wave speed, with contact time = `contact scale × radius × (0.5 + 1.5 × softness) / wave speed` | radius, softness | contact scale |
 | Speed, decay and ringing of the pulse | the deformation layer and the solver | | wave speed, damping, return, force gain; the solver's stiffness and damping |
 | Colour of the glow | `sphere colour × surface tint` (owner, §2.1) | colour | tint |
-| Brightness of the glow | `min(sphere glow × glow gain × impulse, glow limit)` | glow, and through the impulse its mass and speed | glow gain, glow limit |
+| Brightness of the glow | `min(sphere glow × glow gain × impulse, glow limit)`, a peak over the sphere's footprint: the record holds it times the footprint's area, `π (radius × (0.5 + 1.5 × softness))²`, since the wave takes a total (corrected at M9, §9.9) | glow, and through the impulse its mass and speed; radius and softness | glow gain, glow limit |
 | Spread and fade of the glow | the glow layer | | glow speed, glow fade |
 | Bounce | `bounciness × restitution` | bounciness | restitution |
 | Slide | tangential speed × `(1 − friction)` | | friction |
@@ -552,6 +556,7 @@ bridge makes slots of them with no change:
 | `procgeo.surfaceWave.speed`, `.damping`, `.force` | float |
 | `procgeo.surfaceWave.glowSpeed`, `.glowFade` | float |
 | `procgeo.surfaceWave.strike` | event; the payload is the impulse, at the component's strike vertex with its strike colour |
+| `procgeo.surfaceWaveChannel.gain` | float (added at M4: every channel effect has a gain) |
 | `procgeo.contactSurface.strikeGain`, `.glowGain`, `.restitution` | float |
 | `procgeo.contactSurface.tint` | Vector3 |
 | `procgeo.contactSpheres.attraction`, `.turbulence`, `.drag` | float |
@@ -747,4 +752,517 @@ one working session.
 
 ## 9. Implementation log
 
-Nothing is built yet.
+Started on 2026-12-20 at the owner's request ("Implement
+Docs/ReactiveGeometry/Phase8-Contact.md"). The defaults D1 to D21 are
+taken as written and **unconfirmed**, as earlier phases did; §7 lists
+what only the owner can check.
+
+**Summary (finished 2026-12-20).** Built as planned, M0 to M11, on a
+Mac (Apple M3 Pro, Metal), not the Windows machine §4.1 assumed. Both
+spikes passed, so D19 was never needed. What exists:
+
+- **The surface wave** (`SurfaceWaveStage`, `SurfaceWave.compute`): a
+  damped wave equation on the neighbour graph with cotangent weights,
+  inside the solver's fixed step, in two layers: deformation, which
+  pushes the solver as a force, and glow, which `SurfaceWaveChannelEffect`
+  writes to a channel. Components `SurfaceWave` and
+  `SurfaceWaveChannelEffect`, with Inspectors and controllable
+  parameters.
+- **Contact** (`ContactStage`, `Contact.compute`): spheres simulated on
+  the GPU (`ContactSphereSet`) and driven probes (`ContactProbe`) on a
+  `ContactSurface`; the exact closest triangle to each sphere, every
+  triangle against every sphere, resolved twice a step; one strike per
+  touch, entered into the wave at the triangle touched; the spheres
+  drawn as one mesh. No Unity physics and no readback.
+- **Four scenes** in `Assets/Scenes/ReactiveGeometry/Phase8`, by
+  `ReactiveGeometryPhase8Builder`, with their Shader Graphs and tests.
+- **Budgets** (M10): the reference frame adds 0.108 ms (Design §13.5).
+
+Changed from the plan, each said where it happened: contact is five
+dispatches a step, not three (§5.1, M9); the glow is a brightness over
+the footprint of the touch (§5.5, M9); the glow layer's default return
+is 6.25; one time budget is from ten runs, not three (§9.11); and
+fourteen older shader functions were rewritten with one return for
+Metal (M0, M9). The hand-over notes are §9.4, §9.8, §9.10 and §9.13.
+
+### 9.1 M0: baseline (2026-12-20)
+
+**The machine is not the one §4.1 assumed.** The development machine
+is now a Mac (Apple M3 Pro, macOS 15, **Metal**), with the running
+windowed Editor (Unity 6000.7.0f1) driven by the Unity CLI at
+`~/.unity/bin/unity`. Every figure of this log is Metal on that GPU;
+none is comparable with the D3D12 figures of Design §13. §4.1 is
+corrected below.
+
+Counts at commit `a6817f7`, before any change:
+
+| Assembly | Found | §4.2 said |
+| --- | --- | --- |
+| `Sonosthesia.ProcGeo.Tests.EditMode` | 245: 244 passed, 1 failed | 221 (model importer phase 2 added 24 since) |
+| `Sonosthesia.ProcGeo.Signals.Tests.EditMode` | 6 passed | 6 |
+| `Sonosthesia.ProcGeo.Tests.PlayMode` | 10 passed | 10 |
+| `Sonosthesia.ReactiveGeometry.SceneTests` | 19: 14 passed, 2 skipped (no demo track), 3 failed | 19 |
+| `Sonosthesia.ReactiveGeometry.PlayModeTests` | 17: 10 passed, 1 skipped, 6 failed | 17 |
+
+The failures, none caused by this phase:
+
+- `NeighbourSimulationTests.Simulation_RemainsAtRestWithoutImpulse`
+  drifts just over its 2e-5 tolerance on Metal.
+- Seven scene cases (two Edit Mode, five Play Mode, and Phase 1's
+  in both) fail on **shader warnings that Metal gives and D3D does
+  not**: "potentially uninitialized variable" from functions that
+  return early in five kernels (`Icosphere.compute`'s
+  `ProjectRecursive`, `PathPipeline.compute`'s `ResolvedTwist`,
+  `NeighbourSimulation.compute`'s `LimitInwardDisplacement`,
+  `NoiseFields.compute`'s `sampleNoise`, `EventFields.compute`'s
+  `eventDirection`). Each was rewritten with one return and the same
+  result. Every new kernel of this phase is written so too.
+- `Phase6/01` counts 6943 vertices in its branch graph against 6944
+  expected: a difference of the Mac, not of this phase.
+
+The statements of §4.3 hold, except that the fields of a frame are
+recorded only on a frame that steps (Design §6.2, Phase 7 M6), which
+changes nothing for this phase. Two facts §5 needs that §4.3 did not
+say: `HostBoundComponent.RaiseEvent` always threw (no component took an
+event before this phase: M4 makes it call a virtual `OnEvent`), and
+the index buffer is raw, bound to kernels as `StructuredBuffer<uint>`.
+
+### 9.2 M1: spike S1, the closest triangle (2026-12-20)
+
+`Tests/EditMode/Spikes/ContactSearchSpike.compute` and
+`ContactSearchSpikeTests.cs` (explicit, category `ProcGeoSpike`): the
+Broad and Resolve kernels reduced to the search, and the fall-back
+walk. `ContactGeometry.hlsl` (the closest point, Ericson's
+region test as one chain of branches; the lower bound per triangle; the
+packing) is already the runtime include.
+
+The packing: 15 bits of distance level through a square-root curve
+(`level = round(√(d / range) · 32767)`, finer near the surface, where
+the choice matters), 17 bits of triangle (D12's 131,072).
+
+| Criterion | Result |
+| --- | --- |
+| (a) `InterlockedMin` on `uint` | Compiles and runs on Metal |
+| (b) Accuracy | 100 configurations of 32 spheres, rest and deformed, icosphere 16: 2,800 spheres found, 400 out of range as expected. Largest difference from the CPU reference (double precision, brute force) 2.93e-5, 41 % of the quantum at that distance |
+| (c) Determinism | Two runs equal bit for bit |
+| (d) Cost | Below |
+
+The search (clear, broad, resolve) against the walk fall-back, in ms of
+GPU time, median of the runs:
+
+| Triangles | Spheres | Atomic search | Walk |
+| --- | --- | --- | --- |
+| 5,120 | 16 | 0.017 | 9.6 |
+| 5,120 | 64 | 0.032 | 17.1 |
+| 5,120 | 256 | 0.105 | 17.8 |
+| 20,480 | 16 | 0.022 | 39.9 |
+| 20,480 | 64 | 0.049 | 75.9 |
+| 20,480 | 256 | 0.192 | 79.7 |
+
+An empty submission costs 0.005 to 0.007 ms. **D1 holds**: the atomic
+minimum is accurate, deterministic and cheap; the walk is two to three
+orders of magnitude slower and is not needed.
+
+### 9.3 M2: spike S2, the wave on the graph (2026-12-20)
+
+**Deviation:** S2 ran against the runtime kernel
+(`Runtime/Shaders/Resources/ProcGeo/SurfaceWave.compute`, written in
+full for it), not a copy in the test assembly, so that M3 tests what was
+measured. The spike is `Tests/EditMode/Spikes/SurfaceWaveSpikeTests.cs`
+(explicit, `ProcGeoSpike`), stepping the stage alone at 60 Hz
+(`WaveTestRig`). Distances on the torus are Dijkstra distances over the
+graph's rest lengths; elsewhere geodesic.
+
+**The operator as built.** `WaveWeights` runs once at generation: per
+vertex, over its faces in their sorted order (so the sum is
+deterministic), it adds a third of each face's area, and half the
+cotangent of each angle to the slot of the edge opposite. A negative
+weight (an obtuse triangle) or one that is not finite becomes 0, and an
+edge that is not structural carries none. A slot stores `w_ij / A_i`;
+the vertex keeps `S_i = Σ w_ij / A_i`, its area and its mean edge
+length. `WaveStep` is symplectic Euler, `v += dt·a`, then
+`u += dt·v`, with the speed lowered per vertex to
+`1 / (dt · √(2 S_i))` where the asked one would be unstable, the
+smoothing capped at `0.3 / (dt · S_i)`, the damping at `0.6 / dt` and
+the return at `0.5 / dt²`.
+
+**The envelope.** A strike enters over its contact time by the raised
+cosine `E(x) = x − sin(2πx) / 2π`, whose increments sum to 1; the share
+of a sub-step is `E(t₁/T) − E(t₀/T)`, with the elapsed time
+`(step − start step) · fixed dt + sub-step · dt_s`. The contact time is
+never under two mean edge lengths over the speed at that vertex.
+
+| Criterion | Result |
+| --- | --- |
+| (a) Front speed, asked against measured | Icosphere 8: 0.927 (−7.3 %); 16: 0.953 (−4.7 %); 32: 0.972 (−2.8 %, 2 sub-steps). Plane 32: 0.473 of 0.5 (−5.4 %); 128: 0.491 (−1.7 %, 2 sub-steps). Torus: 0.514 of 0.5 (+2.7 %). All within 10 % |
+| (b) Diagonal against axis, on the plane | 1.020 at 32, 1.011 at 128 |
+| (c) 10,000 steps at the stability limit | Bounded and finite on icosphere 16, plane 32 and torus (stable speeds at 60 Hz: 1.146, 1.083, 1.296). The largest value is the same early and late (195, 512, 209). Asking twice the stable speed lowers it and stays bounded |
+| (d) Shape across icosphere 8, 16, 32 | With a contact time of 0.45 s: peak within 2 to 4 %, width within 14 to 16 % for every smoothing from 0.001 up; with no smoothing the width spreads 29 %. With 0.3 s the width spread 29 to 54 %: at icosphere 8 the shortest contact time the mesh carries is about 0.3 s, so a sharper strike is limited there by the mesh, as §5.5 intends |
+| (e) Cost of a step, icosphere 16 or 32 | 1 sub-step: 0.010 to 0.011 ms; 4 sub-steps: 0.027 to 0.036 ms |
+
+**Chosen:** smoothing 0.002 for both layers (the width criterion holds
+from 0.001; 0.002 leaves a margin); the raised-cosine envelope. Default
+settings: deformation speed 1.2, damping 1.2, return 0.5; glow speed
+0.6, damping (fade) 5, return 2; force gain 60; one sub-step.
+
+**Tolerances for the tests of §5.8:** speed within 10 %; the shape
+within 20 % for strikes the mesh carries (contact time at least
+0.45 s on the icosphere 8).
+
+### 9.4 Hand-over note after M2 (checkpoint, D21)
+
+- **Built:** the contact include and the search spike (S1), the wave
+  kernel and stage (S2), and the Metal warning fixes of M0.
+- **Measured:** S1 and S2 meet every criterion on Metal; no fall-back
+  was needed, so D19 does not stop the work. The figures are in §9.2
+  and §9.3.
+- **Open:** nothing is measured on D3D12 or on a headset (Backlog
+  item 11); the M0 failures that are differences of the Mac remain.
+- **For the owner (§7 check 2):** whether 0.1 to 0.2 ms for the search
+  at 256 spheres and about 0.01 ms per wave step are acceptable, and
+  whether a strike that the coarsest mesh widens (icosphere 8 below
+  about 0.3 s) is.
+
+### 9.5 M3: the wave and the solver (2026-12-20)
+
+- **The stage hook.** `ISimulationStage` (`Runtime/Simulation`):
+  `Order`, `BeginFrame`, `RecordStep`, `RecordPublish`, `RecordReset`;
+  `ISimulationForceStage` adds `StageForce`. `NeighbourSimulation`
+  keeps its stages sorted by order (contact 0, wave 10), calls
+  `BeginFrame` once per frame that steps, `RecordStep` after each
+  integrate, `RecordPublish` after the publish and `RecordReset` in its
+  reset. Its `Time` and `StepSequence` give a stage the step's index.
+  `DispatchCount` stays the solver's own.
+- **The force (D3).** `NeighbourIntegrate` adds `_StageForces[vertex]`
+  when `_StageForceEnabled`; the force of the first force stage whose
+  `StageForce` is not null. With none, the rest-normal buffer is bound
+  as a read-only placeholder (D3D refuses a buffer bound both ways).
+  A force gain of 0 makes `StageForce` null, and the solver then gives
+  the same bits as with no wave (tested).
+- **Strikes from code (D14)** are written at once into one of 8
+  reserved records, round robin, with the step they start at, rather
+  than advanced each step as §5.5 says of contact records: the kernel
+  computes the elapsed time from the start step, so neither kind of
+  record needs advancing. Records are 48 bytes.
+- **Tests** (`SurfaceWaveTests`, 27 passed): weights finite and not
+  negative on the icosphere and seven parametric surfaces; on a flat
+  grid the operator gives 4 for `x² + z²` and no weight on a diagonal;
+  the front speed of S2 as regression cases; on a thin fold (two sheets
+  0.06 apart, a test generator) a strike on one sheet reaches the
+  facing point only by going round; 10,000 steps at the highest settings
+  bounded on all eight surfaces; a struck membrane dips inward and
+  returns to rest; zero force gain is bit-identical; reset and disposal.
+  The fold needs 2 sub-steps at speed 0.5 (its fold is fine-meshed).
+- **Rule 9:** `SimulationPerformanceTests` with no stage, 18 passed;
+  a step of the icosphere 16 costs 0.011 ms, as before the hook.
+
+### 9.6 M4: the wave for authors (2026-12-20)
+
+- **`SurfaceWave`** (`Runtime.URP/Authoring`): owns the stage while the
+  host's simulation exists. The host keeps a list of stage sources
+  (`ISimulationStageHost`): a source attaches when it registers, if the
+  simulation exists, or when the host generates with one, and detaches
+  on release. The component gives the stage its settings at the start
+  of each frame that steps (`ISurfaceWaveSettingsSource`), so a
+  parameter set from outside acts at the next step. Its problems (no
+  host, no simulation, a second wave on the host, a mesh that is not
+  triangles, a speed above the stable one, with the remedy) are logged
+  once per change and shown in its Inspector, which also gives the
+  stable speed and a button that strikes.
+- **The strike event.** `HostBoundComponent.RaiseEvent` now checks the
+  kind and calls a virtual `OnEvent`; `SurfaceWave` strikes its strike
+  vertex with the payload as impulse and its strike colour times the
+  impulse's magnitude as glow, over its strike contact time, at the
+  next step. The event's time offset is not used: a step is the finest
+  time the wave has.
+- **`SurfaceWaveChannelEffect`**: the glow layer into a channel three
+  wide, or the deformation's magnitude into one wide (kernel
+  `WriteSurfaceWave`). The plan called it the fifth channel effect; it
+  is the eighth. It has a gain, `procgeo.surfaceWaveChannel.gain`, which §5.7
+  did not list: every component exposes at least one parameter
+  (`GeometryParameterTests`), and every other channel effect a gain;
+  §5.7 is corrected. A width that does not match the mode, or no wave, is
+  its problem in the channel effect Inspector.
+- **Tests** (`SurfaceWaveComponentTests`, 7 passed): the parameter
+  table; the wave following the host (generation, a new geometry,
+  disable, simulation off and on, destruction releasing every buffer);
+  a second wave; the speed problem; the channel equal to the glow
+  layer times the value at every vertex; the effect's problems; three
+  dispatches a step at three sub-steps and no allocation over sixteen
+  frames of strikes, parameter writes, steps and the channel.
+  `GeometryParameterTests` now expects 25 components and lets an event
+  parameter through.
+- **Runs after M4:** `Sonosthesia.ProcGeo.Tests.EditMode` 279, 278
+  passed, the one failure the Metal drift of M0;
+  `Sonosthesia.ProcGeo.Signals.Tests.EditMode` 6 passed.
+- **Docs:** Design §5.3 (the step with stages, stage sources), §6.3
+  (new: stages and the surface wave), §8 (the eighth effect), §10, §11
+  (kernels, includes, the Metal rule), §16.13 (a wave on the graph);
+  the Control Signals Manual §7 rows.
+
+### 9.7 M5 to M8: spheres, exact contact, the strike, probes (2026-12-20)
+
+Built together, since the four share one kernel file and one stage, and
+tested milestone by milestone.
+
+- **`ContactStage`** (`Runtime/Contact`) and `Contact.compute`: five
+  kernels, `ContactReset`, `ContactAdvance`, `ContactBroad`,
+  `ContactResolve`, `ContactSphereMesh`. Structures: properties 64
+  bytes, state 80, a set 48, as §5.3 lists, plus a search range per
+  sphere. Three dispatches a step, one a frame for the sphere mesh, as
+  §5.1 says; the reset is one dispatch and is not per frame.
+- **The strike's sign is the rest normal's**, interpolated at the
+  point, and not the triangle's winding (§5.5 said "−side"): found while
+  writing the tests, since the side of §5.4 is relative to the face
+  normal, and a surface wound the other way would have been struck
+  outward.
+- **A driven sphere ends each frame exactly on its transform** (the
+  last step takes the end of the line, not a `lerp` that rounds), so a
+  probe is where it is put.
+- **Stage sources attach in an order** (`ISimulationStageSource.AttachOrder`:
+  the wave 0, contact 10). Contact needs the wave's strike records; when
+  a source is added or removed while the simulation exists, the host
+  detaches the sources after it and attaches them again in order.
+- **The sphere mesh's vertex buffer is taken again** whenever its
+  submeshes change: changing a mesh's indices from the CPU gave it a new
+  vertex buffer, and the kernel wrote into the old one
+  (`TheSphereMeshFollowsTheSpheres` found it).
+- **Components:** `ContactSurface` (on the host or below; owns the
+  stage and the hidden sphere renderer; gathers the sets below the host
+  and the probes that name it; sets first, then probes, what does not
+  fit is reported), `ContactSphereSet` (seeded ranges with
+  `ContactRandom`, an xorshift, the same on every machine; the motion of
+  §5.3; a material), `ContactProbe` (a `MonoBehaviour`, not a host-bound
+  component: it may be anywhere and names its surface). Inspectors for
+  the three; the surface reads its counters on a button.
+- **Defaults** (D7's fields, unconfirmed): strike gain 0.05, contact
+  scale 3, rest speed 0.05, restitution 0.8, friction 0.1, glow gain 20,
+  glow limit 4, tint white; a set of 24 spheres, radius 0.04 to 0.07,
+  shell 1.6, range 0.6, attraction 3, drag 0.5, turbulence 1 at
+  frequency 1.5. M9 tunes them by eye.
+- **Tests:**
+  - `ContactStageTests` (26 passed): start and reset; two runs from one
+    seed equal bit for bit after 600 steps, spheres and wave; 240 steps
+    recorded 1, 2 or 4 to a frame equal bit for bit; no free sphere ends
+    a step inside the icosphere while the wave moves it; a sphere
+    dropped on a plane leaves at 0.8 of its approach (2.453 in, 1.962
+    out); a sphere at the speed limit does not pass through; the closest
+    point against the CPU reference on the icosphere and the seven
+    parametric surfaces, at rest and deformed (16 cases); the sphere
+    mesh; three dispatches a step and one a frame, no allocation; the
+    buffers released; the limits refused.
+  - `ContactStrikeTests` (6 passed): one strike per bounce, and a sphere
+    that lands without bouncing strikes once and stays in contact; a
+    probe strikes where it touches, once per touch, not again while held
+    or within a tenth of its radius; the formulas of §5.5 (twice the
+    mass, twice the impulse; colour times tint; the glow limit; softness
+    1 gives four times the contact time of softness 0; the record names
+    the point under the probe); a strike from contact dips the membrane;
+    on the fold a contact strike goes round; a probe strikes at the
+    same step whatever the steps per frame.
+  - `ContactComponentTests` (6 passed): the parameter tables; a surface
+    with a set runs, lays out again when the set changes, and after 240
+    steps has struck and lit the wave; the same seed gives the same
+    spheres; no wave, a stretched host and too many spheres are
+    reported; a probe follows its transform in the host's space
+    (moved and scaled) and strikes once per touch; no allocation over
+    sixteen frames of contact, the wave and the channel; everything
+    released.
+- **Runs after M8:** `Sonosthesia.ProcGeo.Tests.EditMode` 317, 316
+  passed, the one failure the Metal drift of M0 (`GeometryParameterTests`
+  now counts 27 components); `Sonosthesia.ProcGeo.Signals.Tests.EditMode`
+  6 passed.
+- **Docs:** Design §2, §5.3, §6.4 (new: contact), §11, §12 (the sphere
+  mesh), §17; the Control Signals Manual §7 rows.
+
+### 9.8 Hand-over note after M7 (checkpoint, D21)
+
+- **Built:** the surface wave and its components (M3, M4), spheres,
+  exact contact, the strike and probes (M5 to M8), with their tests.
+- **Measured:** correctness only so far (§9.7); the costs come at M10.
+- **Changed from the plan:** the strike's sign (rest normal), the
+  attach order of stage sources, the channel effect's gain, the code
+  strikes' start step (§9.5), and S2 run against the runtime kernel.
+- **Open:** whether a touch reads as a touch is for the scenes (M9) and
+  the owner (§7 check 3). The defaults of §9.7 are guesses until then.
+- **For the owner:** nothing blocks; D19 was not needed.
+
+### 9.9 M9: the scenes (2026-12-20)
+
+- **Built.** `ReactiveGeometryPhase8Builder`
+  (`Unity/Assets/Editor/ReactiveGeometryPhase8`, no assembly
+  definition, D17): two Shader Graphs written with `ShaderGraphWriter`
+  (*Contact Glow*: the glow channel as emission over a dark base;
+  *Contact Sphere*: vertex colour as base, an emission flash that fades
+  over a third of a second from each strike), five materials, and the
+  four scenes of §5.9 in `Assets/Scenes/ReactiveGeometry/Phase8`, with
+  `ContactProbePath` (the probe's loop of touches) in the demos
+  assembly. The four are rows of `ReactiveGeometryDemoCatalogue`, with a
+  new action, `ContactStrikes`. The Edit Mode scene test checks every
+  contact surface, wave, set and probe, and that no collider or
+  rigidbody is in a contact scene; the Play Mode test lets a contact
+  scene play 3 s more (`ContactSeconds`) and then reads its counters
+  once: strikes, no invalid sphere or wave value, a wave that holds
+  something. Each scene was captured in Play Mode and tuned from the
+  captures (`Unity/Temp/ReactiveGeometryScenes/p8_*.png`, not in git).
+- **Faults found and fixed:**
+  - *Parameter overrides after a domain reload.* Unity's hot reload
+    serialized `HostBoundComponent`'s private override arrays and gave
+    a null one back empty; `SurfaceWave.CurrentSettings` then read past
+    its end and the wave did not attach in the open scene. The arrays
+    are `[NonSerialized]` now, and the read checks the index.
+  - *A false "no Surface Wave" on opening a scene.* The contact surface
+    can be enabled before the wave beside it registers; it now waits
+    for an enabled wave on the host, which attaches next.
+  - *The Play Mode test's frames.* Its 60 frames ran 5 fixed steps, too
+    few for any sphere to arrive: a contact scene now plays 3 s more.
+  - *The glow's scale.* The wave takes a strike's glow as a total and
+    divides it by the vertex's area (as it does an impulse), so a glow
+    of 1 became about 200 at a vertex of the frequency 16 icosphere and
+    the swarm lit the whole sphere white. Contact now gives the glow as
+    a brightness times the area of the sphere's footprint (§5.5,
+    corrected); `TheStrikeFollowsTheFormulasOfTheProperties` checks it,
+    and that a soft sphere's glow is 16 times a hard one's.
+  - *The glow's default fade.* Glow return 2 with damping 5 (§9.3) is
+    overdamped, with a mode that decays at 0.44 per second: the glow
+    built up. The default is critically damped now, return 6.25 (about
+    0.4 s).
+  - *Metal's shader warnings* in the path pipeline, the falloff, the
+    attribute weight, the bend and twist masks and the event fields
+    (one return each now). Every procgeo compute shader compiles on
+    Metal with no message, and `Phase4/02` and `Phase4/04` pass their
+    scene tests again.
+- **Tuned from the captures:**
+  - Every membrane's wave runs at two sub-steps: at one, the default
+    speeds were above the stable speed of the scenes' meshes (the
+    component warned).
+  - The swarm pressed every sphere onto the surface (32 of 32 in
+    contact), hopping and striking without pause: its sets now have
+    attraction 2, launch 1.2, turbulence 2, drag 0.3.
+  - The bouncers of `02` left their membranes off tilted dents and fell
+    for good (at the speed limit, which applies with no surface: §5 of
+    the backlog): each is drawn to its transform as well (attraction 3).
+  - Strike gains of 0.05 to 0.08 with a force of 120 pushed the
+    membranes to the solver's limits, with square pits and jagged
+    edges: the scenes use 0.025 to 0.03.
+  - The probe eased into each touch and struck at an approach of 0.09;
+    it now falls (as the square of time) and strikes at about 3.7. Its
+    second touch did not strike, the membrane still 0.06 low from the
+    first: the probe membrane's deformation is critically damped
+    (damping 3, return 2.25) and its glow fades in about 0.8 s.
+- **A trial taken back: the solver's inward limit.** Every scene's
+  largest displacement sat at 0.125 to 0.14 against a limit of 0.25:
+  the limit's knee is a smoothstep from half the maximum, applied to the
+  position every step, with slope 0 where it starts. A limit applied to
+  the step instead let dents reach 0.25, and contact then failed
+  against them: a sphere ended a step 2.4e-3 inside an icosphere, and
+  another passed through a dent. Two passes of search and resolve per
+  step brought the first to 2.8e-4 (a third did not help); the second
+  needs contact to follow a fast surface. The limit is back as it was,
+  the two passes are kept (§5.1, corrected: five dispatches a step),
+  and both questions are in the backlog. A test that pushed a vertex
+  for 40 steps passed with the present limit, so the stall is of
+  moderate pushes only; it was not kept.
+- **Runs after M9** (the running Editor on the Mac):
+  `Sonosthesia.ProcGeo.Tests.EditMode` 317, 316 passed, the Metal drift
+  of M0 the one failure; `Sonosthesia.ProcGeo.Signals.Tests.EditMode` 6
+  passed; `Sonosthesia.ProcGeo.Tests.PlayMode` 10 passed;
+  `Sonosthesia.ReactiveGeometry.SceneTests` 23: 20 passed, 2 ignored
+  (no demo track), `Phase6/01` failing on its vertex count as at M0;
+  `Sonosthesia.ReactiveGeometry.PlayModeTests` 21: 20 passed, 1 ignored.
+  In the last, the contact scenes struck 14 to 54 times in their 3 s,
+  with nothing invalid.
+- **Docs:** Demos §10 (new) and §13, Design §6.3, §6.4, §10, §11, the
+  Backlog (§1, §5 Contact, §7).
+
+### 9.10 Hand-over note after M9 (checkpoint, D21)
+
+- **Built:** everything up to the scenes: the wave and its components,
+  contact, the strike, probes, four scenes with their builder and tests.
+- **Measured:** correctness and the scenes' counters (§9.9). The costs
+  are M10's; contact now runs two passes of search and resolve, which
+  M10 measures as built.
+- **Changed from the plan:** the glow is a brightness over the
+  footprint (§5.5), contact is five dispatches a step (§5.1), the glow's
+  default return is 6.25, a contact scene's Play Mode test plays 3 s
+  more, and the scenes' settings are those of Demos §10, not the
+  defaults.
+- **Open:** whether a touch reads as a touch is the owner's (§7 check
+  3); the solver's inward limit and contact against deep dents, the
+  speed limit far from the surface, and fronts that follow a grid are
+  in the backlog.
+- **For the owner:** nothing blocks; D19 was not needed.
+
+### 9.11 M10: budgets (2026-12-20)
+
+`ContactPerformanceTests` (`Tests/EditMode`, category
+`ProcGeoPerformance`, explicit, except the structural cases): the wave
+at K = 1 and 4 and contact at 16, 64 and 256 spheres, on the icosphere
+at frequencies 16 and 32; the reference frame on the host; GPU bytes.
+Three runs on the Mac (Metal, the windowed Editor), then budgets at
+twice the median, rounded up to two significant figures (D18); the
+tables are in Design §13.5. A fourth and a fifth run checked them: 13
+passed.
+
+- **The reference frame** added 0.102, 0.113 and 0.108 ms: under
+  0.5 ms, so its budget (0.22 ms) was set without asking (D18). It
+  measures the compute of a frame; drawing is not in it.
+- **Corrected rule, one case.** Contact with 16 spheres at frequency
+  16 read 0.045, 0.015 and 0.015 ms in the three runs, so twice the
+  median was 0.030 ms, and the fourth run failed it at 0.054. Six
+  runs of that case alone read 0.047 to 0.055. The two runs at
+  0.015 were the outliers, not the rule: the budget is twice the
+  median of the ten runs, 0.097 ms. The warm-up was widened to the
+  size of the first case (it was a frequency 4 sphere).
+- **Structural.** The first form of the structural test counted the
+  buffers after making the geometry, and the solver's, which belong to
+  its resource and are made at the first step, were still held when
+  it checked: it found 51 against 50. It now counts around the
+  geometry.
+- **Costs as built.** Contact runs two passes of search and resolve
+  (§9.9), about half of its cost. 256 spheres on 20,480 triangles adds
+  0.68 ms, the one case near a millisecond.
+- No change to the code under test.
+
+### 9.12 M11: close (2026-12-20)
+
+Full runs in the running windowed Editor on the Mac, through the
+Unity CLI, with an empty scene open:
+
+| Assembly | Result |
+| --- | --- |
+| `Sonosthesia.ProcGeo.Tests.EditMode` | 319: 318 passed; `Simulation_RemainsAtRestWithoutImpulse` failed, the Metal drift found at M0 |
+| `ProcGeoPerformance` (category, explicit included) | 53 passed: the 42 earlier ones (budgets set on D3D12, all met on Metal) and the 11 of M10 |
+| `Sonosthesia.ProcGeo.Signals.Tests.EditMode` | 6 passed |
+| `Sonosthesia.ProcGeo.Tests.PlayMode` | 10 passed |
+| `Sonosthesia.ReactiveGeometry.SceneTests` | 23: 20 passed, 2 ignored (no demo track), `Phase6/01_BranchGraphs` failed (6943 vertices against 6944, as at M0) |
+| `Sonosthesia.ReactiveGeometry.PlayModeTests` | 21: 20 passed, 1 ignored (no demo track) |
+
+Against M0 (§9.1): 245 to 319 procgeo tests, 74 added by this phase;
+the seven scene cases that failed on Metal's shader warnings pass; the
+two failures left are the Mac's, not this phase's.
+
+Documents brought to the state of the code: this plan moved to
+`Done/`; Design (§6.3, §6.4, §13.5, §16.13, §17), Demos (§10, §13),
+Backlog (the plan's row left P1; items 15 to 18 kept and corrected;
+what the phase left, with source "P8"), Overview (the phase table,
+how solid it is, the direction) and `Unity/AGENTS.md`.
+
+### 9.13 Hand-over note at the close
+
+- **Built and tested:** everything the plan names (summary above).
+- **For the owner** (§7): confirm or change D1 to D21; watch the four
+  scenes (check 3: whether a touch reads as a touch); say whether
+  0.108 ms for the reference frame suits the target hardware (check
+  4; nothing was measured on a headset). Whether a contact may ever be
+  read back for sound or channels is the owner's decision (Backlog §2,
+  item 17).
+- **Left open,** in the Backlog with source "P8": the press, contact on
+  tubes and trees, contacts other code can hear, fingertips (items 15
+  to 18); the solver's inward limit, contact against deep dents, the
+  speed limit far from the surface, fronts that follow a grid, a broad
+  phase (§5 Contact).
+- **Not changed:** no package outside procgeo, no signals package,
+  `ShaderGraphWriter.cs`, the model importer, sound or
+  `Docs/XRInteraction`.
+

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -13,6 +14,7 @@ namespace Sonosthesia.ProcGeo
         private readonly int _impulseKernel;
         private readonly int _integrateKernel;
         private readonly int _publishKernel;
+        private readonly List<ISimulationStage> _stages = new();
         private bool _disposed;
 
         public NeighbourSimulation(
@@ -35,6 +37,34 @@ namespace Sonosthesia.ProcGeo
 
         public int ReadIndex { get; private set; }
         public uint StepSequence { get; private set; }
+
+        /// <summary>Simulation time: the fixed steps recorded since the last reset, in seconds.</summary>
+        public float Time { get; private set; }
+
+        /// <summary>The stages that run inside each fixed step (Phase 8), in the order they run.</summary>
+        public IReadOnlyList<ISimulationStage> Stages => _stages;
+
+        /// <summary>
+        /// Adds a stage: it runs after every fixed step from now on, ordered by
+        /// <see cref="ISimulationStage.Order"/> and then by when it was added. The caller records
+        /// the stage's start itself (the simulation is not reset).
+        /// </summary>
+        public void AddStage(ISimulationStage stage)
+        {
+            ThrowIfDisposed();
+            if (stage == null) throw new ArgumentNullException(nameof(stage));
+            if (_stages.Contains(stage)) return;
+            int index = _stages.Count;
+            while (index > 0 && _stages[index - 1].Order > stage.Order)
+                index--;
+            _stages.Insert(index, stage);
+        }
+
+        public void RemoveStage(ISimulationStage stage)
+        {
+            if (stage != null)
+                _stages.Remove(stage);
+        }
 
         /// <summary>
         /// Compute dispatches recorded since construction: one per fixed step, one per publish,
@@ -104,9 +134,19 @@ namespace Sonosthesia.ProcGeo
                 BindPublish(command);
                 DispatchPublish(command);
             });
-            _scheduler.ExecuteOnce();
             ReadIndex = 0;
             StepSequence = 0;
+            Time = 0f;
+            if (_stages.Count != 0)
+            {
+                CommandBuffer command = _scheduler.BeginRecording();
+                SimulationStageContext context = new(_resource, ReadIndex, 0f, 0, 0f, 0, 0);
+                for (int i = 0; i < _stages.Count; i++)
+                    _stages[i].RecordReset(command, context);
+                for (int i = 0; i < _stages.Count; i++)
+                    _stages[i].RecordPublish(command, context);
+            }
+            _scheduler.ExecuteOnce();
         }
 
         public int Step(float fixedDeltaTime, SimulationParameters parameters)
@@ -120,7 +160,8 @@ namespace Sonosthesia.ProcGeo
                 throw new ArgumentOutOfRangeException(
                     nameof(fixedDeltaTime),
                     "The timestep must match the validated simulation parameters.");
-            RecordStep(validated);
+            BeginStageFrame(1, validated.fixedDeltaTime);
+            RecordStep(validated, 0, 1);
             _scheduler.ExecuteOnce();
             return ReadIndex;
         }
@@ -153,19 +194,49 @@ namespace Sonosthesia.ProcGeo
                 throw new ArgumentException(string.Join(" ", issues), nameof(parameters));
             }
             if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+            if (count > 0)
+                BeginStageFrame(count, validated.fixedDeltaTime);
             for (int index = 0; index < count; index++)
-                RecordStep(validated);
+                RecordStep(validated, index, count);
             if (publish)
             {
                 CommandBuffer command = _scheduler.BeginRecording();
                 BindPublish(command);
                 DispatchPublish(command);
+                if (count > 0 && _stages.Count != 0)
+                {
+                    SimulationStageContext context = new(
+                        _resource, ReadIndex, validated.fixedDeltaTime,
+                        StepSequence - 1, Time, count - 1, count);
+                    for (int i = 0; i < _stages.Count; i++)
+                        _stages[i].RecordPublish(command, context);
+                }
             }
             _scheduler.ExecuteOnce();
             return ReadIndex;
         }
 
-        private void RecordStep(SimulationParameters parameters)
+        private void BeginStageFrame(int steps, float fixedDeltaTime)
+        {
+            if (_stages.Count == 0) return;
+            CommandBuffer command = _scheduler.BeginRecording();
+            SimulationFrameContext context = new(_resource, steps, fixedDeltaTime, StepSequence, Time);
+            for (int i = 0; i < _stages.Count; i++)
+                _stages[i].BeginFrame(command, context);
+        }
+
+        // The force a stage adds to this step (the wave of the step before, D3), or none.
+        private GraphicsBuffer StageForce()
+        {
+            for (int i = 0; i < _stages.Count; i++)
+            {
+                if (_stages[i] is ISimulationForceStage forceStage && forceStage.StageForce is { } force)
+                    return force;
+            }
+            return null;
+        }
+
+        private void RecordStep(SimulationParameters parameters, int stepInFrame, int stepsInFrame)
         {
             int read = ReadIndex;
             int write = 1 - read;
@@ -208,13 +279,33 @@ namespace Sonosthesia.ProcGeo
                 command, _integrateKernel, "_RestNormals", AttributeIds.RestNormal);
             BindAttribute(command, _integrateKernel, "_Masses", AttributeIds.Mass);
             BindTopology(command, _integrateKernel);
+            // With no stage force the kernel reads a flag, not the buffer, and runs as it did
+            // before stages existed: the same bits (Phase 8, §5.8 "The force").
+            GraphicsBuffer stageForce = StageForce();
+            command.SetComputeIntParam(_shader, SimulationStageIds.StageForceEnabled, stageForce != null ? 1 : 0);
+            command.SetComputeBufferParam(
+                _shader, _integrateKernel, SimulationStageIds.StageForces,
+                // Unread without a stage force; a read-only buffer of the same shape, never one the
+                // kernel writes (D3D refuses a resource bound for reading and writing at once).
+                stageForce ?? _resource.Attributes.Require(AttributeIds.RestNormal).Buffer);
             command.BeginSample("ProcGeo.Simulation.Step");
             command.DispatchCompute(
                 _shader, _integrateKernel, ThreadGroups(_resource.Layout.VertexCount), 1, 1);
             DispatchCount++;
             command.EndSample("ProcGeo.Simulation.Step");
             ReadIndex = write;
+            uint step = StepSequence;
             StepSequence++;
+            Time += parameters.fixedDeltaTime;
+            if (_stages.Count != 0)
+            {
+                SimulationStageContext context = new(
+                    _resource, ReadIndex, parameters.fixedDeltaTime, step, Time, stepInFrame, stepsInFrame);
+                command.BeginSample("ProcGeo.Simulation.Stages");
+                for (int i = 0; i < _stages.Count; i++)
+                    _stages[i].RecordStep(command, context);
+                command.EndSample("ProcGeo.Simulation.Stages");
+            }
         }
 
         private void BindCommon(int kernel, CommandBuffer command)

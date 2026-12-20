@@ -20,7 +20,7 @@ namespace Sonosthesia.ProcGeo
     [DisallowMultipleComponent]
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class ProceduralMeshRenderer : MonoBehaviour,
-        IPathDeformerHost, IChannelEffectHost, IPathPoseHost, IRegionDeformerHost, IShapeHost
+        IPathDeformerHost, IChannelEffectHost, IPathPoseHost, IRegionDeformerHost, IShapeHost, ISimulationStageHost
     {
         [SerializeReference] private GeometryGeneratorSettings generator;
         [SerializeField] private bool autoGenerate;
@@ -72,6 +72,7 @@ namespace Sonosthesia.ProcGeo
         private readonly List<IPathPoseDriver> _poseDrivers = new();
         private readonly List<IRegionDeformer> _regionDeformers = new();
         private readonly List<IShapeDriver> _shapeDrivers = new();
+        private readonly List<ISimulationStageSource> _stageSources = new();
         private readonly List<string> _channelProblems = new();
         private ChannelPipeline _channels;
         private float _channelTime;
@@ -442,6 +443,9 @@ namespace Sonosthesia.ProcGeo
                     _simulationScheduler = new SimulationScheduler();
                     RebuildFields();
                     _resource.MarkUpdated(ExpandedBounds());
+                    // Stages (Phase 8) after the simulation: a wave, contact.
+                    for (int i = 0; i < _stageSources.Count; i++)
+                        AttachStages(_stageSources[i]);
                 }
 
                 if (_resource.Layout.Channels.HasDynamic)
@@ -730,6 +734,8 @@ namespace Sonosthesia.ProcGeo
             }
             _scheduler?.Dispose();
             _scheduler = null;
+            for (int i = _stageSources.Count - 1; i >= 0; i--)
+                DetachStages(_stageSources[i]);
             _simulation?.Dispose();
             _simulation = null;
             _simulationScheduler = null;
@@ -920,6 +926,8 @@ namespace Sonosthesia.ProcGeo
                     RegisterRegionDeformer(region);
                 if (component is IShapeDriver shape)
                     RegisterShapeDriver(shape);
+                if (component is ISimulationStageSource stages)
+                    RegisterStageSource(stages);
             }
         }
 
@@ -964,6 +972,60 @@ namespace Sonosthesia.ProcGeo
             _regionTime = 0f;
             _regionDeformation.Reset();
             _resource.MarkUpdated(ExpandedBounds());
+        }
+
+        /// <summary>
+        /// The components that add stages to the simulation (Phase 8: the surface wave, contact).
+        /// A source registered while the simulation exists attaches at once; otherwise when the
+        /// geometry is generated with a simulation.
+        /// </summary>
+        public IReadOnlyList<ISimulationStageSource> StageSources => _stageSources;
+
+        public void RegisterStageSource(ISimulationStageSource source)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (_stageSources.Contains(source)) return;
+            // Sorted by attach order, stable: a source that needs another's stages comes after it.
+            int index = _stageSources.Count;
+            while (index > 0 && _stageSources[index - 1].AttachOrder > source.AttachOrder)
+                index--;
+            _stageSources.Insert(index, source);
+            if (_simulation != null)
+                ReattachFrom(index);
+        }
+
+        public void UnregisterStageSource(ISimulationStageSource source)
+        {
+            int index = source == null ? -1 : _stageSources.IndexOf(source);
+            if (index < 0) return;
+            _stageSources.RemoveAt(index);
+            DetachStages(source);
+            if (_simulation != null && index < _stageSources.Count)
+                ReattachFrom(index);
+        }
+
+        /// <summary>
+        /// Detaches the sources from <paramref name="index"/> on, then attaches them again in order:
+        /// a later source may depend on the one that changed (contact on the wave).
+        /// </summary>
+        private void ReattachFrom(int index)
+        {
+            for (int i = _stageSources.Count - 1; i >= index; i--)
+                DetachStages(_stageSources[i]);
+            for (int i = index; i < _stageSources.Count; i++)
+                AttachStages(_stageSources[i]);
+        }
+
+        private void AttachStages(ISimulationStageSource source)
+        {
+            if (source is UnityEngine.Object unityObject && unityObject == null) return;
+            source.AttachStages(_resource, _simulation);
+        }
+
+        private static void DetachStages(ISimulationStageSource source)
+        {
+            if (source is UnityEngine.Object unityObject && unityObject == null) return;
+            source.DetachStages();
         }
 
         public void RegisterRegionDeformer(IRegionDeformer deformer)
