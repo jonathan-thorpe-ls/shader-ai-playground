@@ -29,6 +29,28 @@ namespace Sonosthesia.ProcGeo.Tests
             yield return new TestCaseData(32, 4, 0.070).SetName("Wave32K4Time");
         }
 
+        /// <summary>
+        /// Milliseconds the wave adds at the scenes' two sub-steps, without and with the remedies
+        /// of Phase 9 (R2 footprint rings, R4 bending), as the Phase 8 scenes now have them (4, 1).
+        /// Budgets set at Phase 9 M5 from the medians of 2026-12-20 (0.014, 0.053, 0.019, 0.069,
+        /// 0.091 and 0.268 ms).
+        /// </summary>
+        private static IEnumerable<TestCaseData> RemediedWaveCases()
+        {
+            yield return new TestCaseData(16, 0, 0f, 0.028).SetName("Wave16K2Time");
+            yield return new TestCaseData(16, 4, 1f, 0.11).SetName("Wave16K2Rings4Bending1Time");
+            yield return new TestCaseData(32, 0, 0f, 0.038).SetName("Wave32K2Time");
+            yield return new TestCaseData(32, 4, 1f, 0.14).SetName("Wave32K2Rings4Bending1Time");
+            yield return new TestCaseData(64, 0, 0f, 0.19).SetName("Wave64K2Time");
+            yield return new TestCaseData(64, 4, 1f, 0.54).SetName("Wave64K2Rings4Bending1Time");
+            // Each kept remedy alone (Phase 9 M13): the footprint of 4 rings, the bending of 1.
+            // Budgets from the medians of three runs on 2026-12-20 (0.049, 0.020, 0.065, 0.024 ms).
+            yield return new TestCaseData(16, 4, 0f, 0.098).SetName("Wave16K2Rings4Time");
+            yield return new TestCaseData(16, 0, 1f, 0.04).SetName("Wave16K2Bending1Time");
+            yield return new TestCaseData(32, 4, 0f, 0.13).SetName("Wave32K2Rings4Time");
+            yield return new TestCaseData(32, 0, 1f, 0.048).SetName("Wave32K2Bending1Time");
+        }
+
         /// <summary>Milliseconds contact adds to a frame of the simulation and the wave.</summary>
         private static IEnumerable<TestCaseData> ContactCases()
         {
@@ -77,7 +99,20 @@ namespace Sonosthesia.ProcGeo.Tests
 
         [Explicit("Wall-clock budget: run with the ProcGeoPerformance category."), Category(PerformanceProbe.Category)]
         [TestCaseSource(nameof(WaveCases))]
-        public void WaveMeetsTimeBudget(int frequency, int subSteps, double budget)
+        public void WaveMeetsTimeBudget(int frequency, int subSteps, double budget) =>
+            MeasureWave(frequency, WaveSettings(subSteps), $"{subSteps} sub-steps", budget);
+
+        [Explicit("Wall-clock budget: run with the ProcGeoPerformance category."), Category(PerformanceProbe.Category)]
+        [TestCaseSource(nameof(RemediedWaveCases))]
+        public void RemediedWaveMeetsTimeBudget(int frequency, int rings, float bending, double budget)
+        {
+            SurfaceWaveSettings settings = WaveSettings(2);
+            settings.footprintRings = rings;
+            settings.bending = bending;
+            MeasureWave(frequency, settings, $"2 sub-steps, {rings} footprint rings, bending {bending}", budget);
+        }
+
+        private static void MeasureWave(int frequency, SurfaceWaveSettings settings, string label, double budget)
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             using ContactTestGeometry geometry = ContactTestGeometry.Icosphere(frequency);
@@ -85,7 +120,7 @@ namespace Sonosthesia.ProcGeo.Tests
             PerformanceProbe.Timing with;
             SimulationParameters parameters = SimulationParameters.Nominal;
             using (NeighbourSimulation simulation = new(geometry.Resource))
-            using (SurfaceWaveStage wave = new(geometry.Resource, WaveSettings(subSteps)))
+            using (SurfaceWaveStage wave = new(geometry.Resource, settings))
             {
                 simulation.AddStage(wave);
                 with = PerformanceProbe.Updates(_ => simulation.RecordFixedSteps(1, parameters),
@@ -94,7 +129,7 @@ namespace Sonosthesia.ProcGeo.Tests
             }
             double added = with.Median - alone.Median;
             string report = PerformanceProbe.Report(
-                $"wave at frequency {frequency} ({geometry.Resource.Layout.VertexCount} vertices), {subSteps} sub-steps: " +
+                $"wave at frequency {frequency} ({geometry.Resource.Layout.VertexCount} vertices), {label}: " +
                 $"frame alone {alone}; with the wave {with}; added {added:F3} ms (budget {budget})");
             Assert.That(added, Is.LessThanOrEqualTo(budget), report);
         }
@@ -139,7 +174,42 @@ namespace Sonosthesia.ProcGeo.Tests
         /// </summary>
         [Explicit("Wall-clock budget: run with the ProcGeoPerformance category."), Category(PerformanceProbe.Category)]
         [TestCase(0.22, TestName = "ReferenceFrameTime")]
-        public void ReferenceFrameMeetsTimeBudget(double budget)
+        public void ReferenceFrameMeetsTimeBudget(double budget) => MeasureReferenceFrame(false, false, budget);
+
+        /// <summary>
+        /// The reference frame with a listener on the touches (Phase 9 M13): the request of a
+        /// snapshot each frame, its copy, and its decoding. In Edit Mode only
+        /// <c>AsyncGPUReadback.WaitAllRequests</c> delivers, so each frame first takes the snapshot
+        /// of the frame before: one frame in flight, a bound on the reading's cost. The report also
+        /// gives the same frame with the wait and no listener, and so what the listener adds.
+        /// Budgets from the medians of three runs on 2026-12-20: added 0.277 ms (the listener
+        /// 0.135), and with everything 0.313 ms (the listener 0.154).
+        /// </summary>
+        [Explicit("Wall-clock budget: run with the ProcGeoPerformance category."), Category(PerformanceProbe.Category)]
+        [TestCase(0.56, TestName = "ReferenceFrameWithTouchesReadTime")]
+        public void ReferenceFrameWithTouchesReadMeetsTimeBudget(double budget) => MeasureReferenceFrame(false, true, budget);
+
+        /// <summary>The reference frame with everything of Phase 9: the remedies (4 rings, bending 1) and a listener.</summary>
+        [Explicit("Wall-clock budget: run with the ProcGeoPerformance category."), Category(PerformanceProbe.Category)]
+        [TestCase(0.63, TestName = "ReferenceFrameWithEverythingTime")]
+        public void ReferenceFrameWithEverythingMeetsTimeBudget(double budget) => MeasureReferenceFrame(true, true, budget);
+
+        /// <summary>Counts the touches it is told of, without allocating.</summary>
+        private sealed class TouchCount : IContactTouchListener
+        {
+            public long Began;
+            public void TouchBegan(in ContactTouch touch) => Began++;
+            public void TouchChanged(in ContactTouch touch) { }
+            public void TouchEnded(in ContactTouch touch, ContactTouchEnd reason) { }
+        }
+
+        /// <summary>
+        /// The reference frame of plan §5.8 on the host: frequency 16, 64 spheres, the wave, the
+        /// glow channel and the sphere mesh written, against the host's simulation alone; drawing
+        /// is not in it (no camera renders). Above 0.5 ms it would have been reported to the owner
+        /// before its budget was set (Phase 8 D18); it measured 0.108 ms at Phase 8.
+        /// </summary>
+        private void MeasureReferenceFrame(bool remedies, bool reading, double budget)
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             PerformanceProbe.Timing alone;
@@ -148,7 +218,14 @@ namespace Sonosthesia.ProcGeo.Tests
             Object.DestroyImmediate(plain.gameObject);
 
             ProceduralMeshRenderer host = Host("Reference Frame");
-            host.gameObject.AddComponent<SurfaceWave>();
+            SurfaceWave wave = host.gameObject.AddComponent<SurfaceWave>();
+            if (remedies)
+            {
+                SurfaceWaveSettings settings = wave.Settings;
+                settings.footprintRings = 4;
+                settings.bending = 1f;
+                wave.Settings = settings;
+            }
             SurfaceWaveChannelEffect effect = host.gameObject.AddComponent<SurfaceWaveChannelEffect>();
             effect.Channel = "Glow";
             GameObject child = new("Spheres");
@@ -159,13 +236,37 @@ namespace Sonosthesia.ProcGeo.Tests
             ContactSurface surface = host.gameObject.AddComponent<ContactSurface>();
             host.RefreshDeformers();
             Assert.That(surface.Stage, Is.Not.Null, surface.Problem);
-            PerformanceProbe.Timing with = PerformanceProbe.Updates(_ => Frame(host), () => host.ReadSimulationStatus());
+            TouchCount touches = new();
+            PerformanceProbe.Timing waited = default, with;
+            string counters = "";
+            if (reading)
+            {
+                // With the listener, then the same frame with the wait and no listener: the
+                // difference is the request, its copy and its decoding, without the stall. The
+                // listener's pass comes first, while the swarm still strikes.
+                surface.AddTouchListener(touches);
+                with = PerformanceProbe.Updates(_ => { UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); Frame(host); }, () => host.ReadSimulationStatus());
+                UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests();
+                counters = $"; touches {surface.TouchCounters}";
+                surface.RemoveTouchListener(touches);
+                waited = PerformanceProbe.Updates(_ => { UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); Frame(host); }, () => host.ReadSimulationStatus());
+            }
+            else
+            {
+                with = PerformanceProbe.Updates(_ => Frame(host), () => host.ReadSimulationStatus());
+            }
             uint strikes = surface.Stage.ReadStatus().Strikes;
             double added = with.Median - alone.Median;
+            string label = (remedies ? "the remedies (4 rings, bending 1), " : "") + (reading ? "a wait each frame, " : "");
+            string listener = reading
+                ? $"; the same with no listener {waited}, so the listener adds {with.Median - waited.Median:F3} ms"
+                : "";
             string report = PerformanceProbe.Report(
-                $"reference frame at frequency 16: host alone {alone}; with the wave, 64 spheres, the glow channel " +
-                $"and the sphere mesh {with}; added {added:F3} ms (budget {budget}); {strikes} strikes");
+                $"reference frame at frequency 16: host alone {alone}; with the wave, {label}64 spheres, the glow channel " +
+                $"and the sphere mesh{(reading ? " and a listener on the touches" : "")} {with}; added {added:F3} ms (budget {budget})" +
+                $"{listener}; {strikes} strikes{counters}");
             Assert.That(strikes, Is.GreaterThan(0u), "the spheres touched the surface");
+            if (reading) Assert.That(touches.Began, Is.GreaterThan(0), "touches read");
             Assert.That(added, Is.LessThanOrEqualTo(budget), report);
         }
 

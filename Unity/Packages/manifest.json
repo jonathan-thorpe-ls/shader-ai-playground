@@ -81,6 +81,7 @@
     "com.sonosthesia.midi.rtmidi",
     "com.sonosthesia.modelimporter",
     "com.sonosthesia.procgeo",
+    "com.sonosthesia.procgeo.channels",
     "com.sonosthesia.procgeo.signals",
     "com.sonosthesia.signals",
     "com.sonosthesia.signals.timeline",

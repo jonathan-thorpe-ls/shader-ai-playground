@@ -29,6 +29,8 @@ namespace Sonosthesia.ProcGeo.Editor
             }) { text = "Read the counters (one readback)" };
             root.Add(read);
             root.Add(counters);
+            Label touches = new() { style = { whiteSpace = WhiteSpace.Normal, marginTop = 4 } };
+            root.Add(touches);
             root.Add(GeometryParameterFoldout.Create((ContactSurface)target,
                 "A value set for strike gain, glow gain or restitution replaces the field above, and tint the " +
                 "tint, from the next fixed step, until the component is disabled."));
@@ -41,6 +43,7 @@ namespace Sonosthesia.ProcGeo.Editor
                 if (target == null) return;
                 ContactSurface surface = (ContactSurface)target;
                 surface.RefreshProblem();
+                touches.text = string.Empty;
                 read.SetEnabled(surface.Stage != null);
                 if (surface.Problem != null)
                 {
@@ -58,7 +61,16 @@ namespace Sonosthesia.ProcGeo.Editor
                               $"({surface.Sets.Count} sets, {surface.Probes.Count} probes) against " +
                               $"{surface.Stage.TriangleCount} triangles.";
                 status.messageType = HelpBoxMessageType.Info;
+                touches.text = TouchText(surface);
             }
+        }
+
+        /// <summary>The reading of touches (Design §6.5): free, from the CPU's own counters.</summary>
+        internal static string TouchText(ContactSurface surface)
+        {
+            if (surface.TouchListenerCount == 0)
+                return "Touches: not read (no listener).";
+            return $"Touches: {surface.TouchListenerCount} listeners; {surface.TouchCounters}";
         }
     }
 

@@ -826,6 +826,12 @@ namespace Sonosthesia.ProcGeo
             }
         }
 
+        /// <summary>
+        /// The bounds of the generated mesh at rest, in object space (with a path's clips, of
+        /// every pose they reach), before the margin for motion that the drawn bounds add.
+        /// </summary>
+        public Bounds RestBounds => _restBounds;
+
         private Bounds ExpandedBounds()
         {
             Bounds bounds = _restBounds;

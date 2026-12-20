@@ -150,11 +150,31 @@ namespace Sonosthesia.ProcGeo.SceneTests
                 Assert.That(set.Surface, Is.Not.Null, $"{set.name}: sphere set's surface");
             foreach (ContactProbe probe in Components<ContactProbe>(objects))
                 Assert.That(probe.Surface, Is.Not.Null, $"{probe.name}: probe's surface");
-            if (demo.Action == DemoAction.ContactStrikes)
+            if (demo.Action is DemoAction.ContactStrikes or DemoAction.TouchNotes)
             {
                 Assert.That(Components<ContactSurface>(objects), Has.Length.EqualTo(demo.Hosts.Count), "a contact surface per host");
                 Assert.That(Components<Collider>(objects), Is.Empty, "colliders in a contact scene");
                 Assert.That(Components<Rigidbody>(objects), Is.Empty, "rigidbodies in a contact scene");
+            }
+            if (demo.Action == DemoAction.WaveStrikes)
+            {
+                // 3c. Strikes from code (Phase 9 01_ShadingBench): one striker, a wave and a
+                // vertex on it for each host, no contact and no physics.
+                ShadingBenchStriker[] strikers = Components<ShadingBenchStriker>(objects);
+                Assert.That(strikers, Has.Length.EqualTo(1), "one striker");
+                ShadingBenchStriker striker = strikers[0];
+                Assert.That(striker.Waves, Has.Length.EqualTo(demo.Hosts.Count), "a wave struck per host");
+                Assert.That(striker.Vertices, Has.Length.EqualTo(striker.Waves.Length), "a vertex per wave");
+                for (int i = 0; i < striker.Waves.Length; i++)
+                {
+                    SurfaceWave wave = striker.Waves[i];
+                    Assert.That(wave, Is.Not.Null, $"the striker's wave {i}");
+                    var host = wave.GetComponent<ProceduralMeshRenderer>();
+                    Assert.That(striker.Vertices[i], Is.InRange(0, host.VertexCount - 1), $"{host.name}: the vertex struck");
+                }
+                Assert.That(Components<ContactSurface>(objects), Is.Empty, "contact surfaces in a scene struck from code");
+                Assert.That(Components<Collider>(objects), Is.Empty, "colliders in a scene struck from code");
+                Assert.That(Components<Rigidbody>(objects), Is.Empty, "rigidbodies in a scene struck from code");
             }
 
             // 4. The panel, its tree and the elements its controller looks up.

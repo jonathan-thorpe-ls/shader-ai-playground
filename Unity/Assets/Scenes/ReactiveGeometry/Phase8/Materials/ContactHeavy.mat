@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-3737796582562228747
+--- !u!114 &-232835378068570702
 MonoBehaviour:
   m_ObjectHideFlags: 11
   m_CorrespondingSourceObject: {fileID: 0}
@@ -52,6 +52,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _GlowIntensity: 3
+    - _KneeLimit: 2.5
+    - _KneeStart: 1
     - _QueueControl: 0
     - _QueueOffset: 0
     - _ScreenSpaceReflections: 1

@@ -1,0 +1,11 @@
+{
+  "name": "com.sonosthesia.procgeo.channels",
+  "displayName": "Sonosthesia Procedural Geometry Channels",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "The bridge between procedural geometry and Control Channels: the 'surfaceTouch' schema, a source that writes a stream for each touch of a contact surface, and a pitch source that gives each touch a note of a scale. The only package that knows both com.sonosthesia.procgeo and com.sonosthesia.channels, neither of which depends on the other.",
+  "dependencies": {
+    "com.sonosthesia.procgeo": "2.0.0",
+    "com.sonosthesia.channels": "2.0.0"
+  }
+}

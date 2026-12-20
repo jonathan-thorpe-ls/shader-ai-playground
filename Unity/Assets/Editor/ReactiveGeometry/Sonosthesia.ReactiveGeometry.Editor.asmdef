@@ -6,7 +6,10 @@
         "Sonosthesia.ProcGeo.Generators",
         "Sonosthesia.ProcGeo.Runtime.URP",
         "Sonosthesia.ReactiveGeometry.Demos",
-        "Unity.RenderPipelines.Universal.Runtime"
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Sonosthesia.ReactiveGeometry.Demos.Touch",
+        "UnityEditor.TestRunner",
+        "UnityEngine.TestRunner"
     ],
     "includePlatforms": [
         "Editor"

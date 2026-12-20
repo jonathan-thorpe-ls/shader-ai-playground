@@ -2,6 +2,7 @@ using Sonosthesia.ReactiveGeometry.Editor;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using static Sonosthesia.ProcGeo.DemoTools.ReactiveGeometryDemoUtility;
@@ -22,8 +23,28 @@ namespace Sonosthesia.ProcGeo.DemoTools
         private const string Menu = MenuRoot + "Phase 8/";
         private const string MaterialFolder = SceneRoot + "/" + Folder + "/Materials";
         public const string GlowGraphPath = MaterialFolder + "/ContactGlow.shadergraph";
+        /// <summary>The same graph drawn on both faces, for open surfaces (Phase 9 R8).</summary>
+        public const string GlowBothFacesGraphPath = MaterialFolder + "/ContactGlowBothFaces.shadergraph";
         public const string SphereGraphPath = MaterialFolder + "/ContactSphere.shadergraph";
         public const string GlowChannel = "Glow";
+        public const string VolumePath = MaterialFolder + "/ContactVolume.asset";
+
+        /// <summary>
+        /// The glow's soft knee (Reactive Geometry Phase 9, R6): emission whose brightest channel
+        /// passes <see cref="KneeStart"/> is scaled down, all channels alike so the hue stays,
+        /// approaching <see cref="KneeLimit"/>. The graph's defaults (1000, 2000) leave the
+        /// emission as Phase 8 drew it.
+        /// </summary>
+        public const float KneeStart = 1f;
+        public const float KneeLimit = 2.5f;
+
+        /// <summary>
+        /// The remedies of Phase 9 for the jagged ripples (plan §5.2, §9.6), which every membrane
+        /// takes: a strike spread over four rings of the graph (R2) and bending (R4). Their
+        /// defaults in the wave are 0, Phase 8's output.
+        /// </summary>
+        public const int FootprintRings = 4;
+        public const float Bending = 1f;
 
         public const string SwarmScene = Folder + "/01_SphereSwarm";
         public const string PropertiesScene = Folder + "/02_TouchProperties";
@@ -57,18 +78,56 @@ namespace Sonosthesia.ProcGeo.DemoTools
         // ---- Materials
 
         /// <summary>The surface: a dark base, the glow channel (vertex colour) as emission.</summary>
-        public static Shader CreateGlowGraph()
+        public static Shader CreateGlowGraph() => CreateGlowGraph(false);
+
+        /// <summary>
+        /// The surface graph; with <paramref name="bothFaces"/>, drawn on both faces, for open
+        /// surfaces whose back is seen (Phase 9 R8).
+        /// </summary>
+        public static Shader CreateGlowGraph(bool bothFaces)
         {
             System.IO.Directory.CreateDirectory(MaterialFolder);
-            ShaderGraphWriter graph = new("Sonosthesia/Reactive Geometry/Contact Glow");
+            ShaderGraphWriter graph = new(bothFaces
+                ? "Sonosthesia/Reactive Geometry/Contact Glow (Both Faces)"
+                : "Sonosthesia/Reactive Geometry/Contact Glow");
+            if (bothFaces)
+                graph.RenderFace("Both");
             object baseColor = graph.Color("Base Color", "_BaseColor", new Color(0.05f, 0.07f, 0.12f), false, -600f, -200f);
             graph.Connect(baseColor, null, graph.SurfaceBlock("BaseColor"), null);
             object smoothness = graph.Float("Smoothness", "_Smoothness", 0.6f, -600f, -80f);
             graph.Connect(smoothness, null, graph.SurfaceBlock("Smoothness"), null);
-            ShaderGraphWriter.Port glow = new(graph.Node("VertexColorNode", -900f, 120f), "Out");
-            ShaderGraphWriter.Port intensity = graph.FloatPort("Glow Intensity", "_GlowIntensity", 3f, -900f, 300f);
-            graph.Connect(graph.Multiply(glow, intensity, -500f, 160f), graph.SurfaceBlock("Emission"), null);
-            return graph.Write(GlowGraphPath);
+            ShaderGraphWriter.Port glow = new(graph.Node("VertexColorNode", -2400f, 120f), "Out");
+            ShaderGraphWriter.Port intensity = graph.FloatPort("Glow Intensity", "_GlowIntensity", 3f, -2400f, 300f);
+            ShaderGraphWriter.Port emission = graph.Multiply(glow, intensity, -2150f, 160f);
+            graph.Connect(SoftKnee(graph, emission, -1950f, 160f), graph.SurfaceBlock("Emission"), null);
+            return graph.Write(bothFaces ? GlowBothFacesGraphPath : GlowGraphPath);
+        }
+
+        /// <summary>
+        /// A soft knee that keeps the hue (Phase 9 R6): with m the brightest channel, k the knee's
+        /// start and L its limit, m becomes min(m, k) + o / (1 + o / (L − k)) with o = max(m − k, 0),
+        /// and every channel is scaled by the same factor. Smooth at k; tends to L.
+        /// </summary>
+        private static ShaderGraphWriter.Port SoftKnee(ShaderGraphWriter graph, ShaderGraphWriter.Port emission, float x, float y)
+        {
+            ShaderGraphWriter.Port start = graph.FloatPort("Knee Start", "_KneeStart", 1000f, x, y + 360f);
+            ShaderGraphWriter.Port limit = graph.FloatPort("Knee Limit", "_KneeLimit", 2000f, x, y + 480f);
+            object split = graph.Node("SplitNode", x, y);
+            graph.Connect(emission, split, "In");
+            ShaderGraphWriter.Port brightest = graph.Op("MaximumNode", x + 400f, y, "Out",
+                ("A", graph.Op("MaximumNode", x + 200f, y, "Out", ("A", new ShaderGraphWriter.Port(split, "R")), ("B", new ShaderGraphWriter.Port(split, "G")))),
+                ("B", new ShaderGraphWriter.Port(split, "B")));
+            ShaderGraphWriter.Port over = graph.Op("MaximumNode", x + 600f, y + 120f, "Out",
+                ("A", graph.Subtract(brightest, start, x + 400f, y + 120f)), ("B", graph.Constant(0f, x + 400f, y + 240f)));
+            ShaderGraphWriter.Port range = graph.Subtract(limit, start, x + 200f, y + 420f);
+            ShaderGraphWriter.Port compressed = graph.Op("DivideNode", x + 1000f, y + 160f, "Out",
+                ("A", over),
+                ("B", graph.Add(graph.Constant(1f, x + 600f, y + 300f), graph.Op("DivideNode", x + 600f, y + 400f, "Out", ("A", over), ("B", range)), x + 800f, y + 300f)));
+            ShaderGraphWriter.Port kept = graph.Op("MinimumNode", x + 800f, y, "Out", ("A", brightest), ("B", start));
+            ShaderGraphWriter.Port scale = graph.Op("DivideNode", x + 1400f, y + 80f, "Out",
+                ("A", graph.Add(kept, compressed, x + 1200f, y + 80f)),
+                ("B", graph.Op("MaximumNode", x + 1200f, y + 220f, "Out", ("A", brightest), ("B", graph.Constant(1e-5f, x + 1000f, y + 320f)))));
+            return graph.Multiply(emission, scale, x + 1600f, y);
         }
 
         /// <summary>
@@ -98,13 +157,16 @@ namespace Sonosthesia.ProcGeo.DemoTools
         public static void CreateMaterials()
         {
             Shader glow = CreateGlowGraph();
+            Shader glowBothFaces = CreateGlowGraph(true);
             Shader sphere = CreateSphereGraph();
             SurfaceMaterial("Membrane", glow, new Color(0.05f, 0.07f, 0.12f), 3f);
+            SurfaceMaterial("MembraneBothFaces", glowBothFaces, new Color(0.05f, 0.07f, 0.12f), 3f);
             SurfaceMaterial("Crisp", glow, new Color(0.04f, 0.08f, 0.10f), 3f);
             SurfaceMaterial("Heavy", glow, new Color(0.09f, 0.06f, 0.05f), 3f);
             SurfaceMaterial("Lasting", glow, new Color(0.06f, 0.05f, 0.10f), 4f);
             Material spheres = new(sphere) { name = "ContactSphere" };
             WriteMaterial(spheres, $"{MaterialFolder}/ContactSphere.mat");
+            CreateVolumeProfile();
         }
 
         private static void SurfaceMaterial(string name, Shader shader, Color baseColor, float intensity)
@@ -112,7 +174,27 @@ namespace Sonosthesia.ProcGeo.DemoTools
             Material material = new(shader) { name = $"Contact{name}" };
             material.SetColor("_BaseColor", baseColor);
             material.SetFloat("_GlowIntensity", intensity);
+            material.SetFloat("_KneeStart", KneeStart);
+            material.SetFloat("_KneeLimit", KneeLimit);
             WriteMaterial(material, $"{MaterialFolder}/Contact{name}.mat");
+        }
+
+        /// <summary>
+        /// The scenes' post-processing (Phase 9 R6): a neutral tone mapper, so that light past 1
+        /// rolls off instead of clipping. On a volume of each scene, never the shared pipeline asset.
+        /// </summary>
+        public static void CreateVolumeProfile()
+        {
+            if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumePath) != null)
+                AssetDatabase.DeleteAsset(VolumePath);
+            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, VolumePath);
+            Tonemapping tonemapping = profile.Add<Tonemapping>(true);
+            tonemapping.mode.Override(TonemappingMode.Neutral);
+            tonemapping.name = nameof(Tonemapping);
+            AssetDatabase.AddObjectToAsset(tonemapping, profile);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
         }
 
         private static void WriteMaterial(Material material, string path)
@@ -122,8 +204,8 @@ namespace Sonosthesia.ProcGeo.DemoTools
             AssetDatabase.CreateAsset(material, path);
         }
 
-        private static Material SurfaceMaterial(string name) => Load<Material>($"{MaterialFolder}/Contact{name}.mat");
-        private static Material SphereMaterial => Load<Material>($"{MaterialFolder}/ContactSphere.mat");
+        internal static Material SurfaceMaterial(string name) => Load<Material>($"{MaterialFolder}/Contact{name}.mat");
+        internal static Material SphereMaterial => Load<Material>($"{MaterialFolder}/ContactSphere.mat");
 
         // ---- Scenes
 
@@ -195,7 +277,9 @@ namespace Sonosthesia.ProcGeo.DemoTools
                 ParametricGeneratorSettings settings = new() { type = type };
                 settings.settings.uSegments = u;
                 settings.settings.vSegments = v;
-                ProceduralMeshRenderer host = Membrane(name, position, settings, "Membrane");
+                // Open surfaces are drawn on both faces (Phase 9 R8): their backs are seen.
+                bool open = type != ParametricGeometryType.Torus;
+                ProceduralMeshRenderer host = Membrane(name, position, settings, open ? "MembraneBothFaces" : "Membrane");
                 // Half the default strike: these meshes are finer than the swarm's icosphere, and at
                 // the default the wave's force reached the solver's displacement limit.
                 host.GetComponent<ContactSurface>().Settings = Surface(0.025f, 0.8f, 20f, 3f);
@@ -237,12 +321,20 @@ namespace Sonosthesia.ProcGeo.DemoTools
 
         // ---- Parts
 
-        private static void Rig(Vector3 cameraPosition, Vector3 cameraEuler)
+        internal static void Rig(Vector3 cameraPosition, Vector3 cameraEuler)
         {
             Camera camera = SceneCamera(cameraPosition, Quaternion.Euler(cameraEuler), audioListener: false);
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Background;
-            camera.gameObject.AddComponent<UniversalAdditionalCameraData>();
+            // Phase 9 R6: anti-aliasing on the camera and a neutral tone mapper on a volume of
+            // the scene; the shared pipeline asset is not changed (plan D4).
+            UniversalAdditionalCameraData data = camera.gameObject.AddComponent<UniversalAdditionalCameraData>();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            data.antialiasingQuality = AntialiasingQuality.High;
+            Volume volume = Root("Post Processing").AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = Load<VolumeProfile>(VolumePath);
             DirectionalLight(null, Quaternion.Euler(50f, -30f, 0f), 0.9f);
         }
 
@@ -250,7 +342,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
         /// A simulated host with the glow channel, the surface wave, its channel effect and a contact
         /// surface, on an <b>inactive</b> object: add its sets, then activate it.
         /// </summary>
-        private static ProceduralMeshRenderer Membrane(string name, Vector3 position, GeometryGeneratorSettings generator, string material)
+        internal static ProceduralMeshRenderer Membrane(string name, Vector3 position, GeometryGeneratorSettings generator, string material)
         {
             GameObject gameObject = Child(null, name, position);
             gameObject.SetActive(false);
@@ -263,6 +355,8 @@ namespace Sonosthesia.ProcGeo.DemoTools
             SurfaceWave wave = gameObject.AddComponent<SurfaceWave>();
             SurfaceWaveSettings waveSettings = wave.Settings;
             waveSettings.subSteps = 2;
+            waveSettings.footprintRings = FootprintRings;
+            waveSettings.bending = Bending;
             wave.Settings = waveSettings;
             SurfaceWaveChannelEffect effect = gameObject.AddComponent<SurfaceWaveChannelEffect>();
             effect.Channel = GlowChannel;
@@ -271,7 +365,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
             return host;
         }
 
-        private static ContactSphereSet Set(ProceduralMeshRenderer host, string name, Vector3 localPosition, int count, uint seed)
+        internal static ContactSphereSet Set(ProceduralMeshRenderer host, string name, Vector3 localPosition, int count, uint seed)
         {
             ContactSphereSet set = Child(host.transform, name, localPosition).AddComponent<ContactSphereSet>();
             set.Count = count;
@@ -287,7 +381,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
         }
 
         /// <summary>One sphere that drops from its transform and bounces in place for ever (gravity and a launch speed).</summary>
-        private static void Bouncer(ProceduralMeshRenderer host, string name, Vector3 localPosition,
+        internal static void Bouncer(ProceduralMeshRenderer host, string name, Vector3 localPosition,
             float radius, float mass, float softness, Color colour)
         {
             ContactSphereSet set = Set(host, name, localPosition, 1, 1);
@@ -309,15 +403,17 @@ namespace Sonosthesia.ProcGeo.DemoTools
             set.Launch = 2.4f;
         }
 
-        private static SurfaceWaveSettings Wave(SurfaceWaveLayer deformation, SurfaceWaveLayer glow, float force) => new()
+        internal static SurfaceWaveSettings Wave(SurfaceWaveLayer deformation, SurfaceWaveLayer glow, float force) => new()
         {
             deformation = deformation,
             glow = glow,
             forceGain = force,
-            subSteps = 2
+            subSteps = 2,
+            footprintRings = FootprintRings,
+            bending = Bending
         };
 
-        private static ContactSurfaceSettings Surface(float strikeGain, float restitution, float glowGain, float contactScale)
+        internal static ContactSurfaceSettings Surface(float strikeGain, float restitution, float glowGain, float contactScale)
         {
             ContactSurfaceSettings surface = ContactSurfaceSettings.Default;
             surface.strikeGain = strikeGain;

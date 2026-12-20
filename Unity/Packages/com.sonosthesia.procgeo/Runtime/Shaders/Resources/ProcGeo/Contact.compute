@@ -1,6 +1,8 @@
 // Contact (Reactive Geometry Phase 8, plan §5.3 to §5.6): spheres simulated on the GPU, the
 // closest triangle of the live surface to each by an atomic minimum, the push out, the bounce,
-// the strike into the surface wave, and the sphere mesh. Nothing is read back.
+// the strike into the surface wave, and the sphere mesh. Since Phase 9 (plan §5.4) Resolve also
+// writes a touch record per slot, which ContactTouchReader reads back, asynchronously and only
+// while something listens; nothing else is read back.
 // Every function that returns a value has one return (Metal, Design §11).
 #pragma kernel ContactReset
 #pragma kernel ContactAdvance
@@ -57,6 +59,32 @@ struct SphereState
     float approach;       // approach speed at the last strike
 };
 
+// 80 bytes; ContactStage.TouchRecord. The strike's fields are frozen at the strike; state, depth,
+// slide speed and part speed follow the life cycle. triangleState: the triangle in the low 30
+// bits, the state (TOUCH_*) in the top 2.
+struct TouchRecord
+{
+    uint sequence;        // strikes of this slot since its reset; 0: never struck
+    uint strikeStep;
+    uint triangleState;
+    float approachSpeed;
+    float3 position;      // the strike's point on the live surface, host space
+    float grazeSpeed;
+    float3 normal;        // from the surface to the sphere, at the strike
+    float surfaceSpeed;   // the surface's own speed towards the sphere, at the strike
+    float3 restPosition;  // the same barycentric point on the rest shape
+    float impulse;
+    float contactTime;
+    float depth;          // now: how far the sphere is in the surface; 0 when clear
+    float slideSpeed;     // now: its tangential speed against the surface; 0 when clear
+    float partSpeed;      // the speed it left at, set at the step it became clear
+};
+
+static const uint TOUCH_CLEAR = 0u;
+static const uint TOUCH_IN_CONTACT = 1u;
+static const uint TOUCH_RESTING = 2u;
+static const uint TOUCH_TRIANGLE_MASK = 0x3FFFFFFFu;
+
 static const uint FLAG_IN_CONTACT = 1u;
 static const uint FLAG_SIDE_KNOWN = 2u;
 static const uint FLAG_SIDE_NEGATIVE = 4u;
@@ -82,6 +110,8 @@ RWStructuredBuffer<SphereState> _States;
 RWStructuredBuffer<uint> _Minimum;
 RWStructuredBuffer<uint> _ContactStatus;
 RWStructuredBuffer<PG_StrikeRecord> _Strikes;
+RWStructuredBuffer<TouchRecord> _Touches;
+StructuredBuffer<float3> _RestPositions;
 StructuredBuffer<float3> _Positions;
 StructuredBuffer<float3> _Velocities;
 StructuredBuffer<uint> _Indices;
@@ -136,6 +166,26 @@ SphereState StartState(SphereProperties properties)
     return state;
 }
 
+TouchRecord NoTouch()
+{
+    TouchRecord touch;
+    touch.sequence = 0u;
+    touch.strikeStep = 0u;
+    touch.triangleState = 0u;
+    touch.approachSpeed = 0.0;
+    touch.position = float3(0.0, 0.0, 0.0);
+    touch.grazeSpeed = 0.0;
+    touch.normal = float3(0.0, 0.0, 0.0);
+    touch.surfaceSpeed = 0.0;
+    touch.restPosition = float3(0.0, 0.0, 0.0);
+    touch.impulse = 0.0;
+    touch.contactTime = 0.0;
+    touch.depth = 0.0;
+    touch.slideSpeed = 0.0;
+    touch.partSpeed = 0.0;
+    return touch;
+}
+
 // Returns spheres [_FirstSphere, + _ResetCount) to their start.
 [numthreads(64, 1, 1)]
 void ContactReset(uint3 id : SV_DispatchThreadID)
@@ -150,6 +200,7 @@ void ContactReset(uint3 id : SV_DispatchThreadID)
     uint sphere = _FirstSphere + id.x;
     _States[sphere] = StartState(_Properties[sphere]);
     _Minimum[sphere] = PG_CONTACT_NONE;
+    _Touches[sphere] = NoTouch();
 }
 
 float3 Turbulence(float3 p, float time, uint seed)
@@ -265,8 +316,9 @@ float DeformationWeight(uint3 vertices, float3 weights)
 }
 
 // A strike from the side the rest normal points to pushes inward (negative), from the other side
-// outward: the sign is the surface's, whatever the winding of its triangles.
-void WriteStrike(uint sphere, SphereProperties properties, uint3 vertices, float3 weights, float3 normal, float approach)
+// outward: the sign is the surface's, whatever the winding of its triangles. Computed whether or
+// not there is a wave to write it to: the touch record keeps its impulse and contact time.
+PG_StrikeRecord MakeStrike(SphereProperties properties, uint3 vertices, float3 weights, float3 normal, float approach)
 {
     float3 restNormal = weights.x * _RestNormals[vertices.x] + weights.y * _RestNormals[vertices.y] +
         weights.z * _RestNormals[vertices.z];
@@ -286,7 +338,23 @@ void WriteStrike(uint sphere, SphereProperties properties, uint3 vertices, float
     float brightness = min(properties.glow * _GlowGain * magnitude, _GlowLimit);
     record.glow = properties.colour * _Tint * (brightness * 3.14159265 * footprint * footprint);
     record.contactTime = _ContactScale * footprint / max(_WaveSpeed, 1e-4);
-    _Strikes[sphere] = record;
+    return record;
+}
+
+float TangentialSpeed(float3 relative, float3 normal)
+{
+    return length(relative - normal * dot(relative, normal));
+}
+
+// The touch record's "now": state, depth and slide speed, from the sphere's state after the step.
+void WriteTouchNow(uint sphere, TouchRecord touch, SphereState state, float gap)
+{
+    bool inContact = (state.flags & FLAG_IN_CONTACT) != 0u;
+    uint touchState = inContact ? ((state.flags & FLAG_RESTING) != 0u ? TOUCH_RESTING : TOUCH_IN_CONTACT) : TOUCH_CLEAR;
+    touch.triangleState = (touch.triangleState & TOUCH_TRIANGLE_MASK) | (touchState << 30);
+    touch.depth = inContact ? max(-gap, 0.0) : 0.0;
+    touch.slideSpeed = inContact ? TangentialSpeed(state.velocity - state.surfaceVelocity, state.normal) : 0.0;
+    _Touches[sphere] = touch;
 }
 
 // One thread per sphere: the exact closest point on the triangle found, the side, the push out
@@ -303,13 +371,18 @@ void ContactResolve(uint3 id : SV_DispatchThreadID)
     if (properties.kind == 0u)
         return;
     SphereState state = _States[sphere];
+    TouchRecord touch = _Touches[sphere];
     if (packed == PG_CONTACT_NONE)
     {
+        // Out of range of every triangle: a touch in progress ends here.
+        if ((state.flags & FLAG_IN_CONTACT) != 0u)
+            touch.partSpeed = max(0.0, dot(state.velocity - state.surfaceVelocity, state.normal));
         state.flags &= ~(FLAG_HAS_SURFACE | FLAG_IN_CONTACT | FLAG_RESTING);
         state.gap = 1e9;
         state.primitive = PG_CONTACT_NONE;
         state.surfaceVelocity = float3(0.0, 0.0, 0.0);
         _States[sphere] = state;
+        WriteTouchNow(sphere, touch, state, 0.0);
         return;
     }
 
@@ -340,7 +413,8 @@ void ContactResolve(uint3 id : SV_DispatchThreadID)
     float gap = signedDistance - properties.radius;
     float3 surfaceVelocity = weights.x * _Velocities[vertices.x] + weights.y * _Velocities[vertices.y] +
         weights.z * _Velocities[vertices.z];
-    float approach = max(0.0, -dot(state.velocity - surfaceVelocity, normal));
+    float3 relativeBefore = state.velocity - surfaceVelocity;
+    float approach = max(0.0, -dot(relativeBefore, normal));
 
     if (gap < 0.0 && properties.kind == KIND_FREE)
     {
@@ -369,9 +443,23 @@ void ContactResolve(uint3 id : SV_DispatchThreadID)
                 state.flags &= ~FLAG_RESTING;
                 state.lastStrike = _Time;
                 state.approach = approach;
+                PG_StrikeRecord record = MakeStrike(properties, vertices, weights, normal, approach);
                 if (_Strike != 0u)
-                    WriteStrike(sphere, properties, vertices, weights, normal, approach);
+                    _Strikes[sphere] = record;
                 InterlockedAdd(_ContactStatus[STATUS_STRIKES], 1u);
+                touch.sequence += 1u;
+                touch.strikeStep = _Step;
+                touch.triangleState = primitive & TOUCH_TRIANGLE_MASK;
+                touch.approachSpeed = approach;
+                touch.position = q;
+                touch.grazeSpeed = TangentialSpeed(relativeBefore, normal);
+                touch.normal = normal;
+                touch.surfaceSpeed = dot(surfaceVelocity, normal);
+                touch.restPosition = weights.x * _RestPositions[vertices.x] + weights.y * _RestPositions[vertices.y] +
+                    weights.z * _RestPositions[vertices.z];
+                touch.impulse = record.impulse;
+                touch.contactTime = record.contactTime;
+                touch.partSpeed = 0.0;
             }
             else
             {
@@ -381,6 +469,8 @@ void ContactResolve(uint3 id : SV_DispatchThreadID)
     }
     else if (gap > 0.1 * properties.radius)
     {
+        if (wasInContact)
+            touch.partSpeed = max(0.0, dot(state.velocity - surfaceVelocity, normal));
         state.flags &= ~(FLAG_IN_CONTACT | FLAG_RESTING);
         state.flags = facing < 0.0 ? (state.flags | FLAG_SIDE_NEGATIVE) : (state.flags & ~FLAG_SIDE_NEGATIVE);
     }
@@ -401,6 +491,7 @@ void ContactResolve(uint3 id : SV_DispatchThreadID)
         InterlockedAdd(_ContactStatus[STATUS_INVALID], 1u);
     }
     _States[sphere] = state;
+    WriteTouchNow(sphere, touch, state, gap);
 }
 
 // One thread per vertex of the sphere mesh: a small geodesic sphere per slot, at the sphere's

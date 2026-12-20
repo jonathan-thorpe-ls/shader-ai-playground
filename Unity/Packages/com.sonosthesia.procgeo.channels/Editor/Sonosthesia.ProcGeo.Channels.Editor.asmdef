@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.ProcGeo.Channels.Editor",
+    "rootNamespace": "Sonosthesia.ProcGeo.Channels.Editor",
+    "references": [
+        "Sonosthesia.ProcGeo.Channels",
+        "Sonosthesia.ProcGeo.Runtime",
+        "Sonosthesia.ProcGeo.Runtime.URP",
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

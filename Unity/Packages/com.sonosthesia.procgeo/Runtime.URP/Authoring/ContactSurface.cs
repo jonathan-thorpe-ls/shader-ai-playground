@@ -11,6 +11,8 @@ namespace Sonosthesia.ProcGeo
     /// the host's simulation exists, gathers the <see cref="ContactSphereSet"/>s below the host and
     /// the <see cref="ContactProbe"/>s that name it, and draws their spheres. Needs a
     /// <see cref="SurfaceWave"/> on the host: a touch strikes the wave. No Unity physics.
+    /// Since Phase 9 it also hands touches to scripts (<see cref="AddTouchListener"/>): the touch
+    /// records are read back, asynchronously, only while a listener is registered (Design §6.5).
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -38,6 +40,9 @@ namespace Sonosthesia.ProcGeo
         private readonly List<ContactProbe> _probes = new();
         private readonly List<int> _probeSlots = new();
         private readonly List<Vector2Int> _groups = new();
+        private readonly List<Vector2Int> _touchGroups = new();
+        private readonly List<Component> _touchOwners = new();
+        private readonly List<IContactTouchListener> _touchListeners = new();
         private ContactStage.SphereProperties[] _layout;
         private ContactStage _stage;
         private NeighbourSimulation _simulation;
@@ -88,6 +93,68 @@ namespace Sonosthesia.ProcGeo
                 current.tint = new Color(tint.x, tint.y, tint.z, 1f);
                 return ContactSurfaceSettings.Validate(current);
             }
+        }
+
+        /// <summary>
+        /// The host's rest bounds, in its object space (<see cref="ProceduralMeshRenderer.RestBounds"/>):
+        /// the rest shape as generated, which a touch's <see cref="ContactTouch.RestPoint"/> lies on.
+        /// </summary>
+        public Bounds RestBounds => Target is ProceduralMeshRenderer host ? host.RestBounds : default;
+
+        /// <summary>The scripts told of touches; they stay registered when the stage is made again.</summary>
+        public int TouchListenerCount => _touchListeners.Count;
+
+        /// <summary>The reading's counters (Design §6.5), of the stage as it is now; zero without one.</summary>
+        public ContactTouchCounters TouchCounters => _stage != null ? _stage.TouchReader.Counters : default;
+
+        /// <summary>
+        /// Tells <paramref name="listener"/> of every touch from the next snapshot on; the first
+        /// listener starts the reading. Register in <c>OnEnable</c>. Kept when the host generates its
+        /// geometry again: the open touches then end with <see cref="ContactTouchEnd.Reset"/>.
+        /// </summary>
+        public void AddTouchListener(IContactTouchListener listener)
+        {
+            if (listener == null || _touchListeners.Contains(listener)) return;
+            _touchListeners.Add(listener);
+            _stage?.TouchReader.AddListener(listener);
+        }
+
+        /// <summary>Stops telling <paramref name="listener"/>; the last one removed stops the reading.</summary>
+        public void RemoveTouchListener(IContactTouchListener listener)
+        {
+            if (!_touchListeners.Remove(listener)) return;
+            _stage?.TouchReader.RemoveListener(listener);
+        }
+
+        /// <summary>
+        /// The <see cref="ContactSphereSet"/> or <see cref="ContactProbe"/> that a touch's
+        /// <see cref="ContactTouch.Group"/> names, or null.
+        /// </summary>
+        public Component TouchOwner(int group) =>
+            group >= 0 && group < _touchOwners.Count ? _touchOwners[group] : null;
+
+        /// <summary>
+        /// <paramref name="touch"/> in world space: its points and normal through the host's
+        /// transform, its radius, depth and speeds times the host's scale (uniform, D9). The impulse,
+        /// mass and contact time are the solver's and stay as they are.
+        /// </summary>
+        public ContactTouch TouchToWorld(in ContactTouch touch)
+        {
+            ContactTouch world = touch;
+            if (Target is not ProceduralMeshRenderer host) return world;
+            Transform t = host.transform;
+            float scale = Mathf.Abs(t.lossyScale.x);
+            world.Point = t.TransformPoint(touch.Point);
+            world.RestPoint = t.TransformPoint(touch.RestPoint);
+            world.Normal = t.TransformDirection(touch.Normal);
+            world.Radius *= scale;
+            world.Depth *= scale;
+            world.ApproachSpeed *= scale;
+            world.GrazeSpeed *= scale;
+            world.SurfaceSpeed *= scale;
+            world.SlideSpeed *= scale;
+            world.PartSpeed *= scale;
+            return world;
         }
 
         /// <summary>The surface of a host, or null.</summary>
@@ -148,6 +215,8 @@ namespace Sonosthesia.ProcGeo
                 GatherSets(host);
                 _simulation = simulation;
                 _stage = new ContactStage(geometry, SurfaceWave.Find(host).Stage, capacity) { FrameSource = this };
+                for (int i = 0; i < _touchListeners.Count; i++)
+                    _stage.TouchReader.AddListener(_touchListeners[i]);
                 simulation.AddStage(_stage);
                 CreateDrawer(host);
                 Layout();
@@ -237,10 +306,16 @@ namespace Sonosthesia.ProcGeo
         {
             _layoutDirty = false;
             if (_stage == null) return;
+            // In the order of the hierarchy, not of registration: a set's group index, which its
+            // touches carry, is then its place under the host (Phase 9).
+            _sets.Sort(HierarchyOrder.Compare);
+            _probes.Sort(HierarchyOrder.Compare);
             Transform host = ((ProceduralMeshRenderer)Target).transform;
             _layout ??= new ContactStage.SphereProperties[ContactStage.MaximumCapacity];
             System.Array.Clear(_layout, 0, _layout.Length);
             _groups.Clear();
+            _touchGroups.Clear();
+            _touchOwners.Clear();
             _probeSlots.Clear();
             List<Material> materials = new();
             int next = 0, wanted = 0, setIndex = 0;
@@ -254,6 +329,8 @@ namespace Sonosthesia.ProcGeo
                 _stage.SetSet(setIndex, set.SetData(host));
                 if (written > 0)
                 {
+                    _touchGroups.Add(new Vector2Int(next, written));
+                    _touchOwners.Add(set);
                     _groups.Add(new Vector2Int(next, written));
                     materials.Add(set.Material != null ? set.Material : FallbackMaterial);
                 }
@@ -274,6 +351,8 @@ namespace Sonosthesia.ProcGeo
                 }
                 _layout[next] = probe.Properties(host);
                 _probeSlots.Add(next);
+                _touchGroups.Add(new Vector2Int(next, 1));
+                _touchOwners.Add(probe);
                 if (probe.Material != null)
                 {
                     _groups.Add(new Vector2Int(next, 1));
@@ -285,6 +364,7 @@ namespace Sonosthesia.ProcGeo
             _stage.ClearSpheres(0, capacity);
             if (next > 0)
                 _stage.SetSpheres(0, _layout, next);
+            _stage.SetTouchGroups(_touchGroups);
             _stage.SetMeshGroups(_groups);
             _stage.SetMeshBounds(_staticBounds);
             if (_renderer != null)

@@ -1,0 +1,20 @@
+// Spike S1 of Reactive Geometry Phase 9 (plan §6, M2): a structured buffer of 256 records of
+// 80 bytes, written each frame with the frame's number, to be read back without waiting.
+// Test assembly only.
+#pragma kernel SpikeWrite
+
+RWStructuredBuffer<uint> _Records;
+uint _Frame;
+uint _RecordCount;
+
+[numthreads(64, 1, 1)]
+void SpikeWrite(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _RecordCount)
+        return;
+    uint begin = id.x * 20u;
+    _Records[begin] = _Frame;
+    _Records[begin + 1u] = id.x;
+    for (uint i = 2u; i < 20u; i++)
+        _Records[begin + i] = _Frame * 31u + i;
+}

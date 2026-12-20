@@ -130,6 +130,15 @@
         "com.unity.test-framework": "1.9.0"
       }
     },
+    "com.sonosthesia.procgeo.channels": {
+      "version": "file:com.sonosthesia.procgeo.channels",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.procgeo": "2.0.0",
+        "com.sonosthesia.channels": "2.0.0"
+      }
+    },
     "com.sonosthesia.procgeo.signals": {
       "version": "file:com.sonosthesia.procgeo.signals",
       "depth": 0,

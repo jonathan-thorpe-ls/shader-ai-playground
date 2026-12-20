@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, and `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters, and since Reactive Geometry Phase 9 `com.sonosthesia.procgeo.channels`, the bridge that writes the touches of its contact surfaces to Control Channels), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for what runs with Live (the mock in `Mock`, the Max for Live device in `Session`, the Remote Script in `Script`, the bench in `Bench`, the spikes of Phase 2 in `Spikes`), and `Link/Specs` for the specification of its protocol, of its channels and of a Live session, with their fixtures. `Link/Sessions` holds hub sessions (one per Link Phase 3 scene, written by its builder), and `Link/hub.sh` builds what is out of date and starts the hub, its window or the mock. Phase 1 built and finished on 2026-12-18, phases 2 and 3 on 2026-12-19 |
 | `Docs/` | Documentation, one folder per section |
@@ -379,6 +379,26 @@ stream with no impulse, the touch step measured) is in that section's
 backlog. No Virtual Instrument phase is in progress. Hands and
 controllers on a PC VR headset run from a Windows machine, first
 chosen as Phase 2, is postponed and has no number or plan.
+
+`Docs/ReactiveGeometry` Phase 9, Touches Seen and Heard, was planned
+on 2026-12-20 at the owner's request, its decisions confirmed by the
+owner the same day, and built and finished the same day; its plan and
+log are in `Docs/ReactiveGeometry/Done/Phase9-TouchesSeenAndHeard.md`
+(summary at the top of its §9). It fixed the jagged ripples of touched
+membranes (two settings of the surface wave, the contact scenes'
+shading), measured a capacity frontier of membrane size and sphere
+count (the sphere cap raised to 1,024), reads touches back to the CPU
+in procgeo (asynchronously, only while a script listens: the one
+exception to "nothing is read back per frame"), and added the bridge
+`com.sonosthesia.procgeo.channels` (the `surfaceTouch` schema, a source
+and a pitch source; on procgeo and the channels core only) and four
+scenes in `Unity/Assets/Scenes/ReactiveGeometry/Phase9` that play a
+note per touch through Virtual Instrument's gesture map. It changed
+nothing in the channels, interaction, instrument, sound or signals
+packages; the scale adapter from a Virtual Instrument pitch set is in
+its scenes' assembly, and whether it belongs in a package is the
+owner's decision (`Docs/ReactiveGeometry/Backlog.md` §2). No Reactive
+Geometry phase is in progress.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and

@@ -24,7 +24,20 @@ namespace Sonosthesia.ProcGeo
         /// its frames the test reads each host's contact and wave counters once: strikes happened,
         /// the wave holds something, and nothing is invalid.
         /// </summary>
-        ContactStrikes
+        ContactStrikes,
+        /// <summary>
+        /// Nothing is triggered: a script strikes the scene's waves from code over and over
+        /// (Phase 9 <c>01_ShadingBench</c>). After <see cref="ReactiveGeometryDemoCatalogue.ContactSeconds"/>
+        /// the test reads each host's wave once: it was struck, holds something, and nothing is invalid.
+        /// </summary>
+        WaveStrikes,
+        /// <summary>
+        /// Nothing is triggered: spheres or a probe touch the scene's membranes by themselves, and
+        /// each touch is written to a channel and played as a note (Phase 9 <c>02</c> to <c>05</c>).
+        /// The test checks what <see cref="ContactStrikes"/> checks, and the touches, streams and
+        /// notes of <c>TouchSceneTests</c>.
+        /// </summary>
+        TouchNotes
     }
 
     /// <summary>One generating host of a scene and the geometry it must generate.</summary>
@@ -212,7 +225,24 @@ namespace Sonosthesia.ProcGeo
                 new DemoHost("Contact Sine", 1681, 3200),
                 new DemoHost("Contact Cylinder", 1088, 2048)),
             new("Phase8/04_DrivenProbe", false, DemoAction.ContactStrikes, true,
-                new DemoHost("Probe Membrane", 1681, 3200))
+                new DemoHost("Probe Membrane", 1681, 3200)),
+            new("Phase9/01_ShadingBench", false, DemoAction.WaveStrikes, true,
+                new DemoHost("Phase 8 Icosphere", 2562, 5120),
+                new DemoHost("Remedied Icosphere", 2562, 5120),
+                new DemoHost("Phase 8 Plane", 1089, 2048),
+                new DemoHost("Remedied Plane", 1089, 2048),
+                new DemoHost("Phase 8 Torus", 1728, 3456),
+                new DemoHost("Remedied Torus", 1728, 3456)),
+            new("Phase9/02_SwarmChimes", false, DemoAction.TouchNotes, true,
+                new DemoHost("Chime Membrane", 2562, 5120)),
+            new("Phase9/03_TouchPropertiesHeard", false, DemoAction.TouchNotes, true,
+                new DemoHost("Crisp Membrane", 1089, 2048),
+                new DemoHost("Heavy Membrane", 1089, 2048),
+                new DemoHost("Lasting Membrane", 1089, 2048)),
+            new("Phase9/04_ProbePad", false, DemoAction.TouchNotes, true,
+                new DemoHost("Pad Membrane", 1681, 3200)),
+            new("Phase9/05_DenseSwarm", false, DemoAction.TouchNotes, true,
+                new DemoHost("Dense Membrane", 64002, 128000))
         };
     }
 }

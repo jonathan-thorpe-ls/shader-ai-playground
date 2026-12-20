@@ -69,9 +69,11 @@ flowchart LR
 Principles:
 
 1. **The GPU holds the truth.** Positions, velocities and every dynamic
-   value live in GPU buffers. Nothing is read back per frame. Readback
-   happens once after generation (a failure flag and a validation
-   result) and in editor tools and tests.
+   value live in GPU buffers. Nothing is read back per frame but the
+   touches of contact, and those only while a script listens for them,
+   asynchronously, without waiting (since Phase 9, §6.5). Other
+   readback happens once after generation (a failure flag and a
+   validation result) and in editor tools and tests.
 2. **GPU buffers are the contract between modules.** A generator fills
    them, a motion stage rewrites the dynamic ones, the renderer draws
    them. No module calls into another's internals.
@@ -113,12 +115,17 @@ flowchart TB
     GED["Sonosthesia.ProcGeo.Generators.Editor<br/>Editor.Generators/"]
     BR["Sonosthesia.ProcGeo.Signals<br/>com.sonosthesia.procgeo.signals"]
     SIG["Sonosthesia.Signals.Runtime<br/>com.sonosthesia.signals"]
+    BC["Sonosthesia.ProcGeo.Channels<br/>com.sonosthesia.procgeo.channels"]
+    CH["Sonosthesia.Channels.Runtime<br/>com.sonosthesia.channels"]
     MI[com.sonosthesia.modelimporter]
 
     GEN --> RT
     URP --> RT
     BR --> RT
     BR --> SIG
+    BC --> RT
+    BC --> URP
+    BC --> CH
     ED --> URP
     ED --> RT
     GED --> GEN
@@ -134,10 +141,33 @@ flowchart TB
 | `Sonosthesia.ProcGeo.Editor` | Inspectors | |
 | `Sonosthesia.ProcGeo.Generators.Editor` | The Inspector sections of the generators' settings | |
 | `Sonosthesia.ProcGeo.Signals` (package `com.sonosthesia.procgeo.signals`) | `GeometryControlSlots`, the adapter from Control Signals slots to procgeo parameters; its Inspector is in `Sonosthesia.ProcGeo.Signals.Editor` | Be referenced by procgeo |
+| `Sonosthesia.ProcGeo.Channels` (package `com.sonosthesia.procgeo.channels`, since Phase 9) | The bridge to Control Channels (§6.6): the `surfaceTouch` schema, `SurfaceTouchSource`, `SurfaceTouchPitch`; its Inspectors and the schema's registration in the Editor are in `Sonosthesia.ProcGeo.Channels.Editor` | Refer to anything but procgeo (`Runtime`, `Runtime.URP`) and the channels core; be referenced by procgeo or channels |
 
-No procgeo assembly references Control Signals, no procgeo `.asmdef`
-names it, and `package.json` does not list it; `ProcGeoDependencyTests`
-checks all three (§16.11).
+No procgeo assembly references Control Signals, Control Channels or the
+sections built on it (the instrument, sound, MIDI, Link), no procgeo
+`.asmdef` names them, and `package.json` lists none of their packages;
+`ProcGeoDependencyTests` checks all three (§16.11). The bridges depend
+on both sides; the bridge to channels has its own dependency tests, and
+its assembly's name does not begin `Sonosthesia.Channels`, so the
+channels core's dependency test does not take it for one of its own.
+The instrument and sound are known only to the scenes that sound
+(Phase 9, stage F):
+
+```mermaid
+flowchart LR
+    PG[com.sonosthesia.procgeo]
+    CH[com.sonosthesia.channels]
+    BR[com.sonosthesia.procgeo.channels]
+    IN[com.sonosthesia.instrument]
+    SO[com.sonosthesia.sound]
+    SC[Phase 9 scenes]
+    BR --> PG
+    BR --> CH
+    IN --> CH
+    IN --> SO
+    SC --> BR
+    SC --> IN
+```
 
 The model importer (`com.sonosthesia.modelimporter`, documented in
 [Model Importer](../ModelImporter/Overview.md)) is a fourth source of
@@ -525,7 +555,7 @@ sequenceDiagram
     Sim->>Wave: BeginFrame (settings from SurfaceWave)
     loop n fixed steps
         Sim->>Sim: NeighbourIntegrate (+ the wave's force)
-        Sim->>Wave: RecordStep: K x WaveStep
+        Sim->>Wave: RecordStep: K x (footprint, WaveStep), then WaveBend
     end
     Sim->>Sim: PublishDynamicMesh
     Sim->>Wave: RecordPublish
@@ -569,12 +599,39 @@ v_i    += dt_s · a_i ;  u_i += dt_s · v_i      dt_s = fixed step / K
   same on a fine mesh and a coarse one. Contact therefore gives a
   strike's glow as a brightness times the area of the sphere's
   footprint (§6.4). The contact
-  time is never under the time the wave takes to cross two edges at
-  that vertex, so a strike is never sharper than the mesh carries. A
+  time is never under the time the **layer** takes to cross two edges at
+  that vertex, so a strike is never sharper than the mesh carries. Each
+  layer's floor uses its own speed: until Phase 9 both used the
+  deformation layer's, so the glow, half as fast by default, entered in
+  half the time its own mesh could carry (a fault, fixed where it was:
+  Phase 9 R1, §16.14). A
   record needs no advancing: the elapsed time is computed from its
-  start step. 256 records are contact's (one per sphere); 8 more,
+  start step. 1,024 records are contact's (one per sphere; 256 until
+  Phase 9 raised the cap, §13.6); 8 more, after them,
   round robin, are for strikes from code (`SurfaceWave.Strike`, and its
   event parameter).
+- **The footprint** (Phase 9 R2, `SurfaceWaveSettings.footprintRings`,
+  0 to 8, default 0; the Phase 8 scenes have 4). A strike at one vertex,
+  or at the three of a triangle, is a pulse narrower than the mesh can
+  carry, and the wave showed it as saw teeth (§16.14). With rings,
+  each sub-step first gathers what the strikes put in at each vertex
+  (`WaveInject`), then spreads it over that many rings of the graph
+  (`WaveSpread`, ping-pong, a rate of `0.5 / max(S_i, S_j)` times the
+  slot weight, so the sum over the area is unchanged to 1e-4 %), and the
+  step reads the spread amount (`WaveStepInjected`) instead of
+  gathering it. Each ring is one more dispatch per sub-step: 2 + rings
+  with rings, 1 without. With 0 the kernels and the bits are those of
+  Phase 8.
+- **Bending** (Phase 9 R4, `SurfaceWaveSettings.bending`, 0 to 100,
+  default 0; the Phase 8 scenes have 1). The solver's surface came out
+  rougher than the wave that pushed it at a strike's peak (§16.14). A
+  bending term adds, after the sub-steps, `min(bending, 1 / (dt² S_i))
+  · L(d) · deformation weight · rest normal` to the wave's force, where
+  `d` is the displacement along the rest normal and `L` the same
+  cotangent Laplacian; the cap keeps it within one step's stability.
+  One dispatch per step (`WaveBend`); at 0 there is none, and the bits
+  are those of Phase 8. The stage hands the solver a force buffer when
+  the force gain or the bending is above 0.
 - **The force.** In the last sub-step the kernel writes
   `forceGain · u.x · deformation weight · rest normal`; the solver adds
   it in the next step. A strike thus pushes the membrane, and the
@@ -594,7 +651,10 @@ within 7.3 % of the speed asked on the coarsest icosphere and within
 3 % on finer meshes, the same along a diagonal of a grid as along an
 axis (2 %), stays bounded for 10,000 steps at the stability limit, and
 keeps the shape of a strike within 4 % (peak) and 16 % (width) across
-three resolutions. A step costs about 0.01 ms at one sub-step.
+three resolutions. A step costs about 0.01 ms at one sub-step; the
+footprint and bending of the scenes (4 rings, bending 1) take the wave
+at two sub-steps from 0.014 to 0.053 ms at frequency 16 and from 0.091
+to 0.268 ms at frequency 64 (§13.5).
 
 **The components.** `SurfaceWave` (on the host or below it) owns the
 stage while the simulation exists, holds both layers' settings, the
@@ -609,7 +669,8 @@ Since Phase 8 small spheres touch a simulated surface, with **no Unity
 physics and nothing read back** (owner, 2026-12-16). `ContactStage`
 (`Runtime/Contact`, `Contact.compute`) is a simulation stage of order
 0, so it runs after the solver and before the wave in every fixed step.
-It holds a fixed number of slots (64 by default, 256 at most, D12) in
+It holds a fixed number of slots (64 by default, 1,024 at most, D12;
+256 at most until Phase 9's sweep, §13.6) in
 the host's object space (D9), each a free sphere of a `ContactSphereSet`
 or a driven sphere of a `ContactProbe`.
 
@@ -715,6 +776,25 @@ step whatever the steps per frame.
 and resting at the last step, speed limits applied, invalid values (a
 sphere that is not finite returns to its start), steps.
 
+**The touch record** (since Phase 9, `ContactStage.TouchRecord`, 80
+bytes, one per slot in `ContactStage.Touches`). Resolve writes it at
+every pass, adding one writable buffer (five of the limit of 8, §11)
+and no dispatch:
+
+| Field | Holds |
+| --- | --- |
+| `Sequence` | Strikes of the slot since its reset; 0: never struck |
+| `StrikeStep`, `Triangle` | The step and the triangle of the latest strike |
+| `Position`, `Normal`, `RestPosition` | The point struck on the live surface, the normal from the surface to the sphere, and the same barycentric point on the rest shape, in the host's object space |
+| `ApproachSpeed`, `GrazeSpeed`, `SurfaceSpeed` | The normal and tangential parts of the sphere's speed relative to the surface, and the surface's own speed towards the sphere, at the strike (before the bounce) |
+| `Impulse`, `ContactTime` | As given to the wave (computed with no wave too, over a wave speed of 1) |
+| `State` | Clear, in contact or resting, at the last pass (packed with the triangle: 30 bits and 2) |
+| `Depth`, `SlideSpeed` | Now: how far the sphere is in the surface and its tangential speed against it; 0 when clear |
+| `PartSpeed` | The speed it left at, set at the step it became clear (also when it left the range of every triangle), 0 again at its next strike |
+
+The strike's fields are frozen at the strike; the rest follow the life
+cycle. `ContactReset` clears the records of the slots it resets.
+
 **The components.** `ContactSurface`, on the host or below it, holds
 the surface's settings and the capacity, owns the stage while the
 simulation exists, gathers the sets below the host and the probes that
@@ -732,6 +812,283 @@ once and leave contact off. A wave on the host that is enabled but has
 not attached yet is not a problem: while a scene opens, the surface can
 be enabled before the wave beside it, which attaches next, and contact
 attaches again after it.
+
+### 6.5 Touches read back
+
+Since Phase 9 a touch can reach the CPU, and only a touch: the touch
+records of §6.4, read back asynchronously, and only while something
+listens (§16.15). `ContactTouchReader` (`Runtime/Contact`, core
+assembly; one per `ContactStage`, `TouchReader`) does the reading;
+`ContactTouch`, `IContactTouchListener` and `ContactTouchEnd` are what
+a listener sees. Nothing here names a channel.
+
+```mermaid
+sequenceDiagram
+    participant H as Host
+    participant C as ContactStage (GPU)
+    participant R as ContactTouchReader
+    participant L as Listeners
+    H->>C: fixed steps of frame N (Resolve writes the touch records)
+    C->>R: RecordPublish: the frame in the time table
+    R->>C: request on the same command buffer, into a free array (if a listener)
+    Note over C,R: two frames on Metal at 60 and 120 fps (spike S1)
+    C-->>R: snapshot of frame N, at the start of frame N+2, before Update
+    R->>R: per slot, against the last snapshot seen
+    R->>L: TouchBegan, TouchChanged, TouchEnded, in slot order
+```
+
+- **When.** One request per frame that steps, queued in the stage's
+  `RecordPublish` on the command buffer that holds the frame's steps
+  (`CommandBuffer.RequestAsyncReadbackIntoNativeArray`), so the
+  snapshot holds them. With no listener there is no request and no
+  array: Phase 8's "nothing is read back" holds as before.
+- **Without allocating.** Four native arrays of the buffer's size, made
+  at the first listener, and one callback kept for the reader's life.
+  With all four in flight a frame's snapshot is skipped and counted.
+- **Decoding**, per slot against the last snapshot seen: a sequence
+  that rose is a touch that **began** (if it rose by more than one, the
+  strikes between are **lost** and counted; an open touch it replaces
+  ends as `Lost`); an open touch whose state is clear has **ended**
+  (`Clear`, with its part speed); an open touch still in contact has
+  **changed**. A touch that began and ended between two snapshots
+  gives both, in that order, in one delivery. A sequence that fell is a
+  slot reset since.
+- **Time.** A table of the last 64 frames that stepped (first step,
+  steps, the simulation's time at the end, the step's length) gives a
+  strike its time on the simulation's clock from its step
+  (`StrikeTime`). Strikes older than the table are counted back from
+  its oldest frame. `Age` is the time from the strike to the delivery:
+  the simulation's time from the strike to the snapshot's last step,
+  plus the game time (`Time.timeAsDouble`) from the frame that asked
+  for the snapshot to the frame it arrived in; `StateAge` is the second
+  part alone, the age of the state. A listener on another clock (a
+  channel hub) places the strike at its own now less `Age`.
+- **Resets.** A reset of the simulation ends every open touch (`Reset`),
+  drops the snapshots in flight when they arrive and clears the time
+  table; setting or freeing slots does the same for those slots (the
+  other slots' touches come with the next snapshot). The stage's
+  disposal ends every open touch; an array still in flight is released
+  when its snapshot arrives, which is dropped.
+- **Listeners.** Called on the main thread, in the frame a snapshot
+  arrives. The first listener starts the reading: strikes made before
+  it are not reported. When the last is removed, the open touches are
+  forgotten without events. A listener may remove itself while it is
+  told.
+- **Counters** (`Counters`, free): snapshots requested, received,
+  skipped, discarded and failed; touches begun, ended and lost; the age
+  of the last snapshot decoded in frames and milliseconds, and the
+  largest.
+
+`ContactTouch` carries the slot, its group (the stage's touch groups,
+`SetTouchGroups`: one per set or probe that holds slots, drawn or not;
+until they are given, the mesh groups stand for them) and its index
+there, the sphere's properties from the CPU's own table, the strike
+(step, time, triangle, point, normal, rest point, the three speeds,
+impulse, contact time), the state, depth, slide and part speed, and the
+sequence, in the host's object space.
+
+**For authors.** `ContactSurface.AddTouchListener` and
+`RemoveTouchListener` are the whole of it: a script that wants touches
+implements `IContactTouchListener` and registers in `OnEnable`. There
+is no switch: a listener is the switch. The surface keeps its
+listeners and registers them on every stage it makes, so they outlive
+a regeneration (the open touches then end with `Reset`).
+`TouchOwner(group)` gives the `ContactSphereSet` or `ContactProbe` a
+touch came from (the sets first, then the probes, each in the order
+of the hierarchy), and `TouchToWorld` the touch in world space:
+points and normal through the host's transform, radius, depth and
+speeds times its scale (uniform, Phase 8 D9); impulse, mass and contact
+time stay the solver's. The Inspector shows the listeners and the
+counters, free. A probe a test holds in a struck place may stop
+touching: the wave dents the surface under it (§6.3).
+
+**The order of the groups.** At each layout the surface sorts its sets
+and its probes as the Hierarchy window lists them (by scene, then
+depth first by sibling index; `HierarchyOrder`), and gives them their
+slots and groups in that order. Until M11 they kept the order they
+registered in, which is the order of `OnEnable`, and a loaded scene
+does not fix it: in `03_TouchPropertiesHeard` the three kinds of
+sphere, made small, middle, large, took the groups in another order,
+and the rule *By set* gave the small sphere the large one's note. A set
+moved in the hierarchy takes its new place at the next layout
+(`ContactSurfaceTouchTests`). The order also seeds each set's spheres
+(the set's index), so a scene's spheres may start elsewhere than they
+did before; no Phase 8 scene depends on where.
+
+### 6.6 Touches as a channel: the bridge
+
+Since Phase 9 the package `com.sonosthesia.procgeo.channels` writes
+touches to a channel of Control Channels, the one way a touch leaves
+procgeo. It is a touch listener (§6.5) like any script.
+
+**The schema `surfaceTouch`** (`SurfaceTouchSchema`, registered as the
+MIDI bridge registers `note`; 29 floats). Lengths, points and speeds
+are in the world. Names shared with `collision` and `touch` mean the
+same, so a mapping written for one reads much of the other. It has no
+`source` and no `actor`: those name interaction endpoints in the core's
+schemas, and a consumer would look a slot number up as one.
+
+| Field | Mode | Type | Meaning |
+| --- | --- | --- | --- |
+| `set` | Fixed | Id | The sphere set or probe, by its index on the surface (`ContactSurface.TouchOwner`) |
+| `sphere` | Fixed | Id | The slot |
+| `point`, `normal` | Fixed | Vector3 | Where the strike was; from the surface to the sphere |
+| `place` | Fixed | Vector3 | The rest point over the host's rest bounds, each axis from −1 to 1 |
+| `incidence` | Fixed | Float | 0 grazing to 1 perpendicular: approach speed over the speed |
+| `approachSpeed`, `grazeSpeed` | Fixed | Float | As in `collision` |
+| `surfaceSpeed` | Fixed | Float | The surface's own speed towards the sphere |
+| `mass`, `momentum` | Fixed | Float | The sphere's mass; `mass × approachSpeed` |
+| `impulse` | Fixed | Float | As given to the wave, as a size |
+| `radius`, `softness`, `bounciness` | Fixed | Float | The sphere's |
+| `colour` | Fixed | Color | The sphere's colour times the surface's tint |
+| `depth`, `slideSpeed` | Changing | Float | How far in and how fast along, now |
+| `partSpeed` | Final | Float | As in `collision` |
+| `pitch` | Fixed | Float | A note number, fractions allowed; last, as in the core's pitched schemas |
+
+**The source** (`SurfaceTouchSource`). It names a surface (or finds
+one above it) and a channel, registers as the surface's listener, keeps
+what it is told in a fixed queue of 2,048 and writes it in `Update`,
+before the hub steps in `LateUpdate`: a begin with every fixed field,
+a change with the two changing ones (one change waits per touch, the
+latest), an end with `partSpeed`. A touch's lengths and speeds go
+through `TouchToWorld`.
+
+- **The time** (D19), a setting that acts from the next touch.
+  *Aligned* (the default): a begin is due at its strike's time on the
+  hub's clock plus the delay (0.05 s), the strike's time being the
+  hub's time at the delivery less the touch's `Age`; it is written in
+  the frame that time falls in, with the offset that places it there.
+  So two strikes a step apart are two begins a step apart, whatever
+  frames their snapshots came in. A begin due before the frame it is
+  written in is placed at the frame's start and counted late. Changes
+  and ends are placed at the delivery less `StateAge`, plus the delay,
+  never before their begin. *Soonest*: each is written in the frame it
+  arrives.
+- **Filters.** A touch with a smaller impulse than the smallest is not
+  sent (counted); a stream that lives longer than the longest life
+  (2 s) ends `TimedOut`.
+- **Ends.** A touch that clears or is lost ends `Released`; a reset of
+  the simulation or a regeneration ends it `Reset`. A slot whose last
+  stream has not ended when its next touch begins ends it there.
+- **Problems** (reported once, nothing written): no surface; no channel;
+  a channel of another schema.
+- **Counters:** streams begun and ended, timed out, live and waiting;
+  touches filtered, late, dropped (queue full), refused by the channel.
+
+**The pitch** (D18, the owner's). The source asks the
+`SurfaceTouchPitch` it names once per begin, at the delivery, in the
+order touches are delivered (by snapshot, then slot); with none, or an
+empty scale, the stream carries the source's default pitch (60). The
+pitch source holds a scale (note numbers, fractions allowed) and a
+rule:
+
+| Rule | The note of a touch | Settings |
+| --- | --- | --- |
+| *Random* | Drawn by `ContactRandom` from the seed: the same seed and touches give the same notes | The seed; whether the note just given may come again at once |
+| *Ascending* | `stride` places above the last, round to the bottom at the top | The stride, where it starts |
+| *Descending* | The same, downward | The stride, where it starts |
+| *By set* | The note at the index of the touch's set or probe, going round | |
+| *By place* | The note at the touch's `place` along an axis, the scale spread evenly from −1 to 1 | The axis |
+
+`SetScale` replaces the list while a scene plays without allocating
+when its length is unchanged, and the counter keeps its place. The
+Inspector shows the scale as note names (60 is C4) and the note last
+given. A scale taken from a tuning and a scale of the instrument's
+library is given by an adapter in the scenes' assembly, since no
+package may refer to the instrument: `TouchScaleFromPitchSet` (in
+`Phase9/Demos`) makes a `PitchSet` from a tuning and a scale of a
+`PitchLibrary` by their ids, a root and a range of steps, and gives
+the pitch source the notes its `Pitch(step)` gives, when enabled and
+whenever a setting changes. Whether it belongs in a package is the
+owner's decision ([Backlog](Backlog.md)).
+
+**From a touch to a note** (Phase 9 M11; the scenes in
+[Demos](Demos.md) §11). The channel of `surfaceTouch` is read by the
+Virtual Instrument's `GestureMap`, which copies the stream's `pitch`
+(it copies it from any schema with a float `pitch`), with the mapping
+`Phase9/Mappings/SurfaceTouch.asset`; `GestureVoices` plays the
+gestures on the wavetable instrument with a response per patch. The
+mapping, written from `TouchScenePatches`:
+
+| Gesture | Combine | Terms (range) |
+| --- | --- | --- |
+| `energy` | Largest | `momentum`, logarithmic (0.2 to 12) |
+| `hardness` | Mean | `softness` inverted, with a floor of 0.15; `incidence`; `radius` inverted (0.04 to 0.12), from 0.2 to 1 |
+| `brightness` | Sum | `radius` inverted, from 0.1 to 0.8; `grazeSpeed` (0 to 2), up to 0.3 |
+| `pressure` | Largest | `depth` (0 to 0.05) |
+| `motion` | Largest | `slideSpeed` (0 to 1) |
+| `damping` | Mean | `softness`; `depth` |
+| `position` | Largest | `place.x` and `place.z` (−1 to 1) |
+| `lift` | Largest | `partSpeed` (0 to 4) |
+
+`Mean` is the instrument's geometric mean, where a term at 0 gives 0:
+without its floor, the softest sphere had a hardness of 0 whatever its
+size and incidence (M11). The three patches (*Membrane Chime*, *Knock*,
+*Tom*, from the factory's *Metal Hit*, *Wood Knock* and *Deep Tom*) have
+no sustain and ring 0.22 to 0.32 s. Their responses share one set of
+rows: hardness shortens the attack of the amplitude and of the first
+envelope (the amplitude's from 4 octaves longer at 0 to 2 shorter at 1:
+the chime's attack is 1 ms, and at 2.5 octaves its soft and middle
+onsets measured the same), energy lengthens the decay and raises the
+first envelope's peak, brightness opens the cutoff and moves the
+table's position, damping cuts the decay and the level, position pans,
+lift lets the note ring a little longer. Offline, through
+`GestureHarness` (`TouchSceneTests`), on each patch: a momentum of
+0.3, 1.5 and 8 gave levels of about −29, −21 and −17 dB; three spheres
+from large and soft to small and hard, onsets of 1.3 to 5.3 ms, 0.33
+and 0 ms; from large and square to small and glancing, centroids rising
+by 1.8 to 3.5 times. In `03_TouchPropertiesHeard`, live, the three
+kinds' gestures had hardness 0.98, 0.72 and 0.36 and energy 0.24, 0.59
+and 0.77, small to large.
+
+**Touches in time** (Phase 9 M13, 2026-12-20). Measured live in
+`04_ProbePad`, in Play Mode in the windowed Editor on the Mac (Apple
+M3 Pro, Metal, Unity 6000.7.0f1, 48 kHz, the direct path), the probe
+striking every beat, through the source, the gesture map and the
+consumer to the wavetable instrument, 52 strikes per case, three runs
+of each (`TouchDelayMeasurement`, explicit, category
+`ProcGeoPerformance`; report `Temp/ReactiveGeometryScenes/touch_delay.txt`).
+For each note, the engine frame it was sent for against the engine
+frame of its strike: the engine's frame when its touch was delivered,
+less the touch's age. The spacing of the notes is against the spacing
+of the strikes on the hub's clock (the delivery's game time less the
+age), from the second strike, as Virtual Instrument measures its own.
+
+| Measure | 60 fps | 120 fps |
+| --- | --- | --- |
+| A touch's age at delivery | 2 frames: 33.3 to 35.3 ms, 34 on average | 2 frames: 16.7 to 18.1 ms, 17 on average |
+| Notes for strikes | 52 for 52 in every case; none late, none not played | the same |
+| From the strike to the note, *Aligned* (delay 0.05 s) | 70 to 86 ms, 77 on average (sd 3) | 61 to 78 ms, 67 on average (sd 3) |
+| From the strike to the note, *Soonest* | 54 to 75 ms, 60 on average (sd 3 to 4) | 29 to 43 ms, 35 on average (sd 3) |
+| Of which the engine's lead (the schedule frame against the engine's frame) | 2 to 15 ms, 8 on average | 3 to 15 ms, 9 on average |
+| Spacing of the notes against the spacing of the strikes, *Aligned* | within −53 to 94 samples (2.0 ms) | within −72 to 55 samples (1.5 ms) |
+| Spacing, *Soonest* | within −67 to 249 samples (5.2 ms) | within −98 to 66 samples (2.0 ms) |
+
+So a note is heard at its strike plus: under *Soonest*, the touch's
+age (two frames, the readback) and then a frame and the engine's lead
+(about 26 ms at 60 fps, 17 at 120); under *Aligned*, the delay of
+0.05 s and then the same frame and lead, as long as the age is under
+the delay (it is, at both rates). The spread, about 3 ms, is the
+lead's: where in the engine's buffer the frame falls. *Aligned* costs
+16 ms at 60 fps and 33 at 120 against *Soonest*, and keeps the
+spacing to within 2 ms. In `04_ProbePad` *Soonest* keeps it nearly as
+well, because every strike there is two frames old when it arrives
+and one step falls in each frame; where ages differ (several steps a
+frame, a slow frame) *Soonest* moves a note by the difference and
+*Aligned* does not (the source's tests). The audio device's own output
+latency is not in these numbers. Against Virtual Instrument's
+collisions (from the physics callback to the note, 16 to 17 ms on
+average), a touch arrives two frames later, the price of reading it
+back without waiting (§16.15). No player was built for a scene that
+sounds, so the age in a player is not measured.
+
+The bridge's tests (`Sonosthesia.ProcGeo.Channels.Tests.EditMode`):
+its dependencies, the schema field by field, a probe's strike on a
+moved, turned and scaled host as one stream (its fields in the world,
+its time, its end), both time rules and a switch between them on
+touches delivered by hand, a late touch, an end held to its begin,
+changes, filters, the longest life, a regeneration, the problems, 0
+bytes for 32 touches written, and the pitch source's rules.
 
 ## 7. Paths
 
@@ -1038,6 +1395,7 @@ does exactly that, on the demo track ([Demos](Demos.md) §9).
 | Step accumulation, pose layer selection | All fields |
 | Debug overlay meshes and picking (readback once) | Simulation integrate and publish, and its stages (contact, the surface wave, the sphere mesh) |
 | The readback after generation | The whole path, pose, region and channel stages |
+| Decoding the touch records read back, asynchronously and only while listened to (since Phase 9, §6.5) | The touch records (Resolve) |
 
 **Compute shaders** (`Runtime/Shaders/Resources/ProcGeo/`, loaded with
 `Resources.Load`): `AttributeOps`, `EventFields`, `FieldOps`,
@@ -1045,7 +1403,8 @@ does exactly that, on the demo track ([Demos](Demos.md) §9).
 `PathClear`, `PathPipeline`, `PathPose`, `RegionPipeline`, `Shapes`
 (since model importer phase 2 M13, the kernel `AccumulateShape`),
 `SurfacePipeline`, `SurfaceWave` (since Phase 8: `WaveWeights`,
-`WaveReset`, `WaveStep`), `Contact` (since Phase 8: `ContactReset`,
+`WaveReset`, `WaveStep`; since Phase 9 `WaveInject`, `WaveSpread`,
+`WaveStepInjected`, `WaveBend`), `Contact` (since Phase 8: `ContactReset`,
 `ContactAdvance`, `ContactBroad`, `ContactResolve`,
 `ContactSphereMesh`), `TopologyBuild`, `Validate`; `Channels/ChannelEffects` (since M9b with the kernels `WriteAttributeWave`, `WriteAttributeNoise` and `WriteTrail`, since Phase 8 `WriteSurfaceWave`); and under
 `Deformers/`: `PathAttractor`, `PathBend`, `PathNoise`, `PathOffset`,
@@ -1101,11 +1460,28 @@ kernel can fail to compile on D3D.
   because changing a mesh from the CPU may give it a new buffer.
 - **Motion vectors** are not written. `PreviousPositions` is allocated
   and refreshed only on reset.
+- **The glow material and the camera** (Phase 9 R6, R8; §16.14). The
+  *Contact Glow* graph (written by the Phase 8 builder) gives the glow
+  channel's emission a **soft knee** that keeps its hue: below
+  `_KneeStart` the emission passes, above it the largest channel rolls
+  off towards `_KneeLimit` and the others are scaled with it. The
+  graph's defaults (1000, 2000) leave the emission as it was; the
+  scenes' materials set 1 and 2.5. Each Phase 8 scene's camera has
+  SMAA (high) and post-processing, and a global volume of the scene
+  holds a **neutral tone mapper** (`Phase8/Materials/ContactVolume.asset`).
+  Neither is in the shared pipeline asset, which stays as it was (D4).
+  Open surfaces (the Möbius strip, the sine surface, the cylinder) use
+  *Contact Glow Both Faces*, the same graph drawn on both faces. The
+  Möbius strip's normals still turn at its join, where its two edges
+  meet face to face.
+- **Normals** stay area-weighted: angle weights were measured no
+  smoother on these meshes (Phase 9 C5), so they did not change.
 
 ## 13. Performance
 
-The rules: no managed allocation in steady state, no readback per frame,
-bounded dispatches, budgets as test assertions.
+The rules: no managed allocation in steady state, no readback per frame
+(but the touches, when asked: §6.5), bounded dispatches, budgets as test
+assertions.
 
 ### 13.1 Two kinds of budget
 
@@ -1270,6 +1646,34 @@ The wave, against the solver alone:
 | 16 | 2,562 | 0.008 ms (0.016) | 0.026 ms (0.052) |
 | 32 | 10,242 | 0.010 ms (0.020) | 0.035 ms (0.070) |
 
+At two sub-steps, the scenes' setting, without and with the remedies of
+Phase 9 (4 footprint rings and bending 1, §6.3), measured at Phase 9 M5
+(2026-12-20, one run of five medians; `RemediedWaveMeetsTimeBudget`):
+
+| Frequency | Vertices | K = 2 | K = 2, 4 rings, bending 1 |
+| --- | --- | --- | --- |
+| 16 | 2,562 | 0.014 ms (0.028) | 0.053 ms (0.11) |
+| 32 | 10,242 | 0.019 ms (0.038) | 0.069 ms (0.14) |
+| 64 | 40,962 | 0.091 ms (0.19) | 0.268 ms (0.54) |
+
+The footprint adds 2 + 4 dispatches per sub-step and bending one per
+step, so at the small meshes submission is again most of it; at
+frequency 64 the rings' work over the vertices shows.
+
+Each kept remedy alone (Phase 9 M13, 2026-12-20, the median of three
+runs; the same test). The two others the plan named, the normal pass
+and motion between steps, were not kept (§16.14) and have no budget:
+
+| Frequency | K = 2, 4 rings | K = 2, bending 1 |
+| --- | --- | --- |
+| 16 | 0.049 ms (0.098) | 0.020 ms (0.040) |
+| 32 | 0.065 ms (0.13) | 0.024 ms (0.048) |
+
+These are the whole wave with the one remedy: against the wave at
+K = 2 alone (0.014 and 0.019 ms), the footprint adds about 0.035 and
+0.046 ms and bending about 0.006 ms. The footprint is most of the
+remedies' cost.
+
 Contact, against the solver and the wave (K = 1): a swarm drawn to the
 sphere, stirred and thrown off at each strike, so that spheres touch
 all the time (450 to 11,000 strikes in a test):
@@ -1285,6 +1689,32 @@ Mode runs it, against the host's simulation alone: **0.108 ms
 (0.22)**. Drawing the spheres is not in it (no camera renders in the
 test). It is under the 0.5 ms at which D18 would have had it reported
 to the owner before setting a budget.
+
+With Phase 9 (M13, 2026-12-20, three runs; `ReferenceFrameTime`,
+`ReferenceFrameWithTouchesReadTime`, `ReferenceFrameWithEverythingTime`),
+against the same host alone:
+
+| The reference frame | Adds (budget) | Of which the listener |
+| --- | --- | --- |
+| As in Phase 8, the touch record written, no listener | 0.123 ms (0.22) | none |
+| With a listener on the touches, and a wait each frame | 0.277 ms (0.56) | 0.135 ms |
+| With the remedies (4 rings, bending 1), a listener and a wait | 0.313 ms (0.63) | 0.154 ms |
+
+- **The touch record without a listener** costs about 0.015 ms more
+  than Phase 8's frame: the record is written in the resolve pass,
+  with no dispatch of its own (§6.5).
+- **The wait is not the listener's.** In Edit Mode only
+  `AsyncGPUReadback.WaitAllRequests` delivers a snapshot, and it stalls
+  the CPU until the GPU is done. So the test times the same frame with
+  the wait and no listener, then with the listener; the difference is
+  the listener's: the request, its copy and the decoding of the
+  snapshot, about 0.14 to 0.15 ms with the GPU waited for each frame.
+  In Play Mode nothing waits, and a snapshot arrives two frames later
+  (below, *Touches in time*); this figure bounds that cost, it does not
+  measure it.
+- **The budgets** are on what the whole adds; each test also writes the
+  listener's part. 282 and 286 touches were read in each pass, none
+  lost, every snapshot received.
 
 What the figures say:
 
@@ -1311,12 +1741,177 @@ Structural, in the regression run:
   used: 316 KiB at frequency 16 with 64 spheres (640 KiB), 1,219 KiB
   at frequency 32 with 256 (2,500 KiB); every buffer released
   (`ContactMeetsStructuralBudget`).
-- **Dispatches:** K per step for the wave, five per step for contact
+- **Dispatches:** K per step for the wave (K × (2 + rings) with a
+  footprint, and one more per step with bending:
+  `SurfaceWaveRemedyTests`), five per step for contact
   (Advance, then Broad and Resolve twice), one per frame that steps
   for the sphere mesh, one per frame for the glow channel effect
   (`SurfaceWaveComponentTests`, `ContactStageTests`).
 - **0 bytes** in steady state with contact, a probe, the wave and the
-  channel (`ContactComponentTests`, `SurfaceWaveComponentTests`).
+  channel (`ContactComponentTests`, `SurfaceWaveComponentTests`), and
+  with touches read back to a listener, touches beginning and ending
+  (`ContactSurfaceTouchTests`).
+- **Reading touches** (since Phase 9): the touch records add 80 bytes a
+  slot (80 KiB at the cap of 1,024) and no dispatch; with a listener,
+  one asynchronous request a frame that steps and four arrays of the
+  records' size on the CPU; without one, nothing. A listener changes
+  no bit on the GPU (`ContactTouchTests`).
+
+**The bridge's cost per stream** (Phase 9 M13, 2026-12-20; explicit
+`SurfaceTouchCostTests`, category `ProcGeoPerformance`; report
+`Temp/ProcGeoPerformance/bridge_cost.txt`), measured as Virtual
+Instrument measured its gesture map: the hub stepped on a manual clock
+with live touches whose depth and slide speed change every frame, once
+written by a writer of the test's (the channel alone) and once told to
+the source as the reader tells it and written in its tick; best of five
+runs of 600 frames, the median of three such measurements, Edit Mode:
+
+| Live streams | The channel alone (µs a frame) | With the source | The bridge | The bridge per stream |
+| --- | --- | --- | --- | --- |
+| 1 | 0.4 | 1.0 | 0.5 | 0.55 |
+| 8 | 2.1 | 6.1 | 3.9 | 0.48 |
+| 32 | 7.6 | 24.1 | 16.5 | 0.52 |
+| 64 | 15.2 | 51.4 | 36.5 | 0.57 |
+
+About half a microsecond a stream a frame, growing with the streams
+and nothing else: the listener's queue and the writing of the fields.
+It is a third of what the gesture map costs per stream
+([Virtual Instrument's Design](../VirtualInstrument/Design.md) §10). There is no budget, as for the map.
+
+### 13.6 The capacity sweep
+
+Phase 9 (M3, M4; 2026-12-20) measured how far contact goes on this
+machine: the icosphere at six sizes against a swarm that doubles from
+16 spheres, until one frame of geometry costs **5 ms** or the scene
+renders a median frame over **10 ms** (100 frames a second), whichever
+breaks first, then bisected to the nearest 8 spheres
+([plan](Done/Phase9-TouchesSeenAndHeard.md) §5.3).
+
+**How it measures.** Two passes, because one needs a camera and the
+other must not depend on one:
+
+- **Geometry**, in Edit Mode: one frame of the host as Play Mode runs
+  it with one fixed step (the solver, contact, the wave at two
+  sub-steps, the publish, the glow channel, the sphere mesh), 240
+  frames closed by one readback, five runs, the median
+  (`PerformanceProbe.Updates`). The explicit tests
+  `ContactCapacityTests` (category `ProcGeoCapacity`).
+- **Frame rate**, in Play Mode: the scene `Phase9/Sweep` and its
+  `CapacitySweepRunner`, vertical sync off, no frame-rate target; for
+  each point 2 s to settle after the host has generated and 10 s
+  measured. It records the median, the 95th percentile, the worst, the
+  mean (1000 / frames a second), the median of the frames that step,
+  and the steps per frame. It first measures the scene with its host
+  off: if that alone were under 100 frames a second, the Editor's
+  figures would be void.
+- **The workload** is Phase 8's swarm (the sphere set's defaults, seed
+  7, a launch of 1: drawn to the surface, stirred, thrown off at each
+  strike; about two strikes per sphere per second), the nominal preset
+  (a step of 1/60 s), the wave at two sub-steps.
+
+`ContactCapacitySweep` (*Sonosthesia > Reactive Geometry > Phase 9 >
+Run Capacity Sweep*, or `ContactCapacitySweep.Run()` from the CLI) runs
+both and joins them into `Unity/Temp/ProcGeoCapacity/frontier.md`;
+*Build Capacity Sweep Player (macOS)* builds the scene alone as a
+player that runs the frame-rate pass with `-capacityOut <folder>`.
+
+**The cap broke first.** At 256 spheres, the cap of Phase 8, every
+size was inside both budgets: 256 spheres on 128,000 triangles cost
+2.73 ms of geometry. So the cap was raised to **1,024**
+(`SurfaceWaveStage.MaximumContactStrikes`, which
+`ContactStage.MaximumCapacity` follows; the strike records grow by
+36 KiB, and the code strikes start after the contact records through a
+uniform, so a capacity of 256 or less runs as before) and the sweep
+run again. The triangle cap (the 17 bits of the packed minimum) was
+not reached: the largest size has 128,000 triangles.
+
+**The frontier** (Apple M3 Pro, Metal, Unity 6000.7.0f1; geometry in
+the windowed Editor, Debug code, not focused; frame rate in a macOS
+player, not a development build, at 1920 × 1080, focused; three runs of
+the Editor's two passes and one of the player):
+
+| Vertices | Triangles | Spheres within 5 ms | Geometry at the frontier | Spheres at 100 fps | Player at 1,024 spheres: median / mean / 95th percentile | First to break |
+| ---: | ---: | ---: | ---: | ---: | --- | --- |
+| 2,562 | 5,120 | 1,024 | 2.10 ms | 1,024 | 0.62 / 0.69 / 0.95 ms | the sphere cap |
+| 5,292 | 10,580 | 1,024 | 2.27 ms | 1,024 | 0.63 / 0.73 / 1.17 ms | the sphere cap |
+| 10,242 | 20,480 | 1,024 | 3.45 ms | 1,024 | 0.66 / 0.85 / 1.90 ms | the sphere cap |
+| 20,252 | 40,500 | **968** | 4.99 ms | 1,024 | 0.72 / 1.05 / 3.76 ms | 5 ms |
+| 40,962 | 81,920 | **624** | 4.99 ms | 1,024 | 0.92 / 1.74 / 6.33 ms | 5 ms |
+| 64,002 | 128,000 | **448 to 464** | 4.88 to 4.95 ms | 1,024 | 1.21 / 4.07 / 13.9 ms | 5 ms |
+
+What the figures say:
+
+- **The 5 ms of geometry breaks first at every size above 20,480
+  triangles**, and the sphere cap below it. The frame rate never
+  breaks: the player renders even 1,024 spheres on 128,000 triangles at
+  about 245 frames a second, every one of the 60 steps a second taken.
+  The geometry pass waits for the GPU at the end of its window; in a
+  rendered frame the step's GPU work overlaps the frames that follow,
+  so most frames take no step and cost about half a millisecond. The
+  geometry pass is therefore the worst frame, not the mean, as the
+  plan expected; the 95th percentile of the player shows the steps
+  arriving (13.9 ms at the largest point).
+- **Repeatable.** The three Editor runs agree within 1 % at every
+  fixed point, and the frontier moved by one bisection step (464, 464,
+  448) only at the finest size, where 448 to 472 spheres all cost
+  4.9 to 5.1 ms.
+- **The Editor's frame rates count, and are lower.** The empty scene
+  renders at about 1,000 frames a second in the Editor (Game view
+  1481 × 1125) and about 2,800 in the player; the Editor's mean frame
+  at 1,024 spheres on 128,000 triangles is 4.8 ms, the player's 4.1.
+- **The cost is the product.** A least-squares fit over the 58 points
+  of one run gives about 0.0018 ms per sphere plus 8 × 10⁻⁸ ms per
+  sphere and triangle (within 25 % from 256 spheres up): at the finest
+  size's frontier the product is about 85 % of the frame. Two parts grow with it, every
+  triangle against every sphere in contact's broad phase and every
+  vertex against every strike record in the wave (it reads as many
+  records as there are slots), and the frame cannot tell them apart:
+  on the icosphere the triangles are twice the vertices. A profile per
+  dispatch would; it is the first step of the Backlog's "A broad
+  phase".
+
+**Again with the remedies and the touches read** (M12, 2026-12-20).
+The table above was measured before the remedies (§6.3: the footprint
+of 4 rings and the bending of 1, which the scenes have) and before the
+touches could be read. The sweep has two switches since, `remedies`
+and `reading` in `settings.txt` (both on by default; `Run(remedies:,
+reading:)`), named in each line's conditions and in the heading of
+`frontier.md`. With both on, one run of the Editor's two passes:
+
+| Triangles | Spheres within 5 ms: before (M4) / with both (M12) | Geometry at the frontier (M12) | Spheres at 100 fps (M12, Editor) | Editor frame at the frontier: median / mean |
+| ---: | --- | ---: | ---: | --- |
+| 5,120 | 1,024 / 1,024 | 2.50 ms | 1,024 | 1.41 / 1.44 ms |
+| 10,580 | 1,024 / 1,024 | 2.55 ms | 1,024 | 1.42 / 1.57 ms |
+| 20,480 | 1,024 / 1,024 | 3.96 ms | 1,024 | 1.49 / 1.56 ms |
+| 40,500 | 968 / **896** | 4.97 ms | 1,024 | 1.57 / 1.90 ms |
+| 81,920 | 624 / **584** | 4.98 ms | 1,024 | 1.77 / 3.33 ms |
+| 128,000 | 448 to 464 / **424** | 4.78 ms | 1,024 | 1.60 / 2.08 ms (at 512) |
+
+- **7 to 9 % fewer spheres** where 5 ms breaks; below 20,480 triangles
+  the sphere cap still breaks first. At 1,024 spheres on the smallest
+  mesh one frame of geometry rose from 2.10 to 2.50 ms. M13 parted the
+  two on the reference frame (§13.5): the remedies add about 0.03 to
+  0.05 ms at the small meshes, and the listener about 0.15 ms, a bound
+  measured with a wait each frame. Measured again at Phase 9's close
+  (M14), the geometry pass gave the same frontier within 3 %: 872, 576
+  and 424 spheres.
+- **How the geometry pass reads.** In Edit Mode only
+  `AsyncGPUReadback.WaitAllRequests` delivers a snapshot, so with a
+  listener each timed frame first takes the snapshot of the frame
+  before: one frame in flight, where the frames without a listener run
+  ahead to the end of the run. Without it the reader's ring of four
+  filled in the first frames and every later request was skipped (1,316
+  of 1,320). The figure is a bound on the reading's cost; the frame-rate
+  pass reads as Unity delivers, once a frame.
+- **The frame rate still never breaks**: all 42 points of the
+  frame-rate pass within 10 ms, the largest (1,024 spheres on 128,000
+  triangles) a median of 4.8 ms and a mean of 5.8 in the Editor, with
+  19,103 strikes in its 10 s (about two a sphere a second) and a
+  listener reading the touches (the sweep does not count those lost;
+  `05_DenseSwarm`'s test does, and lost none).
+
+`Phase9/05_DenseSwarm` takes the finest size with a fifth to spare:
+336 spheres on 128,000 triangles ([Demos](Demos.md) §11).
 
 ## 14. Extension guide
 
@@ -1374,9 +1969,36 @@ Editor. With `-nographics` they fail with "Kernel not found".
 
 **The regression run** is every test of the Edit Mode assembly that is
 not `[Explicit]`. Wall-clock budgets are not in it: they are explicit
-tests of the `ProcGeoPerformance` category (§13.1). Reports that
+tests of the `ProcGeoPerformance` category (§13.1). Phase 9 added three
+explicit categories: `ProcGeoCapacity` (the geometry pass of the
+capacity sweep, §13.6; resumes from `Temp/ProcGeoCapacity/geometry.csv`,
+so delete it to measure again), `ProcGeoShading` (the shading bench's
+diagnosis, `Diagnosis_WritesTheShareOfEachCandidate`; the remedies
+measured against the target, `Remedies_MeasureEachAgainstTheTarget`,
+in `Temp/ProcGeoShading/remedies.md`; the hash of the wave's bits at
+its defaults, `DefaultBits_WritesTheirHash`, which shows that a
+setting at 0 leaves them unchanged; and in the Play Mode scene tests
+the captures of the contact scenes and the shading bench, named after
+`Temp/ReactiveGeometryScenes/capture_label.txt`) and `ProcGeoSpike` (spike S1, reading a small buffer
+back; Play Mode, with its allocation half in Edit Mode). Reports that
 measure without asserting (the mesh quality report, §16.9) are explicit
 too.
+`SurfaceWaveRemedyTests` (in the regression run) pins the remedies:
+the glow of a short strike enters over its own two edges (R1), a
+footprint keeps the totals at 1, 3 and 6 rings (R2), and each ring is
+one more dispatch per sub-step.
+
+**Touches.** `ContactTouchTests` checks the touch record and the
+reader on the stage (§6.5): the record against the sphere's state,
+the simulation identical with and without a listener, each case of the
+decoding, the time of a strike, nothing lost in a swarm, and the
+disposal with requests in flight; the tests wait for the snapshots
+with `AsyncGPUReadback.WaitAllRequests`, which also runs their
+callbacks in Edit Mode. `ContactSurfaceTouchTests` checks the same
+through the surface: owners, world space, counters, listeners kept
+through a regeneration, and no allocation. `ProcGeoDependencyTests`
+fails if procgeo refers to Control Signals, Control Channels, the
+instrument, sound, MIDI or Link.
 
 **Branch mesh quality.** `BranchMeshQualityTests` meshes nine settings
 cases (two, one, three and four children, a small branch angle, a large
@@ -1442,7 +2064,7 @@ ignored without the track. A builder
 sets every value the saved scene set and leaves the rest at the code's
 defaults, so a field added to a component later appears in the scene at
 its default, and a field renamed or removed leaves no trace. How to run
-all of it is in [Demos](Demos.md) §13.
+all of it is in [Demos](Demos.md) §14.
 
 ```mermaid
 flowchart LR
@@ -1678,6 +2300,77 @@ source in [Done](Done/) ("P1 §6" is section 6 of the Phase 1 document;
   100 bytes per vertex; a fast wave on a fine mesh needs sub-steps or
   runs slower where it would be unstable, and the Inspector says so.
 
+### 16.14 Where the jagged ripples came from, and the remedies
+
+- **Measured.** Phase 9 diagnosed the jagged, saw-toothed ripples of
+  the Phase 8 scenes on a bench: one strike from code, the totals a
+  sphere gives, on the scenes' meshes and on meshes four times finer,
+  with a roughness measure per field (displacement, glow, normal) and
+  a target of twice the finest mesh's roughness ([Phase 9 plan](Done/Phase9-TouchesSeenAndHeard.md)
+  §5.1, §9.1). On the scenes' meshes the roughness was 2.4 to 2.7 times
+  the target for the displacement, 1.2 to 1.6 for the glow and 1.2 to
+  1.3 for the normal. By share of the distance to the target: the
+  strike entering at one vertex or one triangle (C2: 69 to 75 % of the
+  displacement's, more than all of the glow's and the normal's), then
+  the mesh's resolution (C1), then a solver surface rougher than the
+  wave that pushes it (C4); for colour, emission clipping each channel
+  at 1 (up to 62 % of lit vertices on the bench, 39 % in the scenes),
+  which made flat patches and turned orange to yellow-white; and a
+  fault, the glow's floor on the wrong layer's speed (C8). The normals'
+  weighting (C5), the cut at zero of the glow (C7) and the solver's
+  limits (C3) added no roughness by the measure, and every generated
+  surface's vertices are welded.
+- **Decision.** Fix the fault where it is (R1, §6.3); spread each
+  strike over rings of the graph (R2, footprint, 4 rings in the
+  scenes) and add a bending force (R4, 1 in the scenes), both settings
+  of the wave whose default 0 gives Phase 8's bits; a soft knee in the
+  glow material, anti-aliasing on the scenes' cameras and a neutral
+  tone mapper on a volume of each scene (R6); both faces drawn on open
+  surfaces (R8). Not done: R3 (finer meshes: the target is met
+  without it, and the sweep prices it, §13.6), R5 (better normals: not
+  needed), R7 (motion between steps at a display faster than the step:
+  left to the owner's eye).
+- **Result.** At 4 rings and bending 1, the roughness over the target
+  on the icosphere of frequency 16, the plane 32 × 32 and the torus
+  72 × 24 is 0.82 / 0.95 / 0.92 for the displacement, 0.50 / 0.61 / 0.53
+  for the glow and 0.56 / 0.59 / 0.70 for the normal: every field meets
+  the target, and the totals are kept (1.000). The cost is a smoother,
+  slightly wider pulse: the resolution error of the displacement against
+  the finest mesh rises from about 0.084 to 0.11 to 0.13 of its peak. In
+  the scenes' captures no pixel clips (7 to 11 % of lit pixels did in
+  the swarm and the touch properties), and the share of clipped vertices
+  halves. The wave at two sub-steps costs 0.04 ms more at frequency 16
+  and 0.18 ms more at frequency 64. The scene `Phase9/01_ShadingBench`
+  shows the two side by side.
+
+### 16.15 One reading of touches, asynchronous, and only when asked
+
+- **Decision.** A touch reaches the CPU by one asynchronous readback of
+  a record per sphere slot, requested once per frame that steps and
+  only while a listener is registered (Phase 9, owner 2026-12-20,
+  option (a) of the Backlog's "contacts that other code can hear"; plan
+  D13 to D16). Nothing else is read back; the code never waits.
+- **Reason.** A touch exists only on the GPU, where the strike is
+  found, and sound, channels and signals need to know of it. A record
+  per slot (80 bytes) needs no list, no count and no atomic append, and
+  a snapshot of all of them says what happened since the last: a
+  sequence per slot makes a missed strike visible and countable. Spike
+  S1 measured the cost on Metal: two frames of age at 60 and 120 frames
+  a second, under 0.05 ms of CPU a request, 0 bytes, in order, and the
+  callback before `Update`. Waiting for the data would stall the frame
+  on the GPU. A listener as the switch keeps Phase 8's scenes, which
+  have none, exactly as they were.
+- **Consequence.** A touch is known two frames after its step (about
+  33 ms at 60 frames a second, 17 at 120); the bridge to Control
+  Channels can either play it at once or keep the spacing of the
+  strikes by a fixed delay (plan §5.6). Two strikes of one slot between
+  two snapshots lose the first; with four arrays and one request a
+  frame this happens only when snapshots are skipped. A touch known
+  before it happens (a record written a few steps early) is not built.
+  Phase 9 M13 measured the whole path in a scene: from a strike to its
+  note about 60 ms at 60 frames a second and 35 at 120 at once, 77 and
+  67 with the delay (§6.6, *Touches in time*).
+
 ## 17. Known limitations
 
 What the code does today. Work that would lift these is in the
@@ -1692,12 +2385,12 @@ What the code does today. Work that would lift these is in the
   no self-collision anywhere.
 - **Contact is a strike on a simulated surface** (Phase 8). Spheres
   touch only geometry the solver moves (not tubes or trees), one surface
-  each, at most 256 per surface, against at most 131,072 triangles; one
+  each, at most 1,024 per surface, against at most 131,072 triangles; one
   contact per sphere per step; no sphere against sphere; a touch that
   lasts does not press (Backlog items 15 to 18). Every triangle is
-  tested against every sphere: there is no spatial grid. Nothing about a
-  touch reaches the CPU, so no script or sound can know that one
-  happened.
+  tested against every sphere: there is no spatial grid. A touch reaches
+  the CPU two frames after its step, and only while something listens
+  (§6.5).
 - **Graph distance relaxes the whole graph** for a bounded number of
   iterations instead of following a frontier.
 - **Picking and debug snapshots are CPU work** on data read back once.

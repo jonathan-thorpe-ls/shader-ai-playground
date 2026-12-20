@@ -5,6 +5,10 @@
 #pragma kernel WaveWeights
 #pragma kernel WaveReset
 #pragma kernel WaveStep
+#pragma kernel WaveInject
+#pragma kernel WaveSpread
+#pragma kernel WaveStepInjected
+#pragma kernel WaveBend
 
 #include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/ProcGeoCommon.hlsl"
 #include "Packages/com.sonosthesia.procgeo/Runtime/Shaders/Includes/SurfaceWave.hlsl"
@@ -39,6 +43,14 @@ RWStructuredBuffer<float4> _RateA;
 RWStructuredBuffer<float4> _RateB;
 RWStructuredBuffer<float3> _WaveForce;
 StructuredBuffer<PG_StrikeRecord> _Strikes;
+// A footprint (Phase 9 R2): the strikes of a sub-step gathered per vertex as (deformation, glow),
+// then spread over rings of the graph before they enter the layers.
+StructuredBuffer<float4> _InjectRead;
+RWStructuredBuffer<float4> _InjectWrite;
+float _SpreadRate;
+// Bending (Phase 9 R4): the solver's current positions and the stiffness of the term.
+StructuredBuffer<float3> _Positions;
+float _Bending;
 
 // 0 invalid values, 1 vertex-steps whose speed was lowered for stability, 2 the largest S_i
 // (float bits), 3 weights clamped to zero, 4 degenerate faces, 5 steps.
@@ -152,11 +164,13 @@ void WaveReset(uint3 id : SV_DispatchThreadID)
         _WaveStatus[vertex] = 0;
 }
 
+// `shortest` is, per layer (x deformation, y glow), the time that layer takes to cross two
+// edges here. Until Phase 9 (R1, the fault C8) both layers took the deformation layer's.
 void Inject(
     PG_StrikeRecord record,
     uint vertex,
     float area,
-    float shortest,
+    float2 shortest,
     inout float deformation,
     inout float3 glow)
 {
@@ -168,23 +182,29 @@ void Inject(
     {
         float elapsed = (float)((int)_Step - (int)record.startStep) * _FixedDeltaTime +
             (float)_SubStep * _DeltaTime;
-        // Never sharper than the mesh can carry: at least the time to cross two edges here.
-        float duration = max(record.contactTime, shortest);
-        float share = PG_StrikeShare(elapsed, _DeltaTime, duration) * weight / area;
-        deformation += record.impulse * share;
-        glow += record.glow * share;
+        // Never sharper than the mesh can carry: at least the time each layer takes to cross
+        // two edges here.
+        float deformationShare = PG_StrikeShare(elapsed, _DeltaTime, max(record.contactTime, shortest.x)) * weight / area;
+        float glowShare = PG_StrikeShare(elapsed, _DeltaTime, max(record.contactTime, shortest.y)) * weight / area;
+        deformation += record.impulse * deformationShare;
+        glow += record.glow * glowShare;
     }
+}
+
+// The per-vertex speeds of both layers, lowered where the asked speed would be unstable: stable
+// where c dt sqrt(2 S) <= 1.
+float2 StableSpeeds(float sum)
+{
+    float limit = sum > 0.0 ? 1.0 / (_DeltaTime * sqrt(2.0 * sum)) : 1e30;
+    return min(_Speed, limit);
 }
 
 // One sub-step of both layers. A strike adds to the rate of the deformation layer and to the
 // value of the glow layer; records are gathered in a fixed order, so two strikes on one vertex
-// add the same way every time.
-[numthreads(64, 1, 1)]
-void WaveStep(uint3 id : SV_DispatchThreadID)
+// add the same way every time. With `injected`, the strikes were gathered and spread before
+// (WaveInject, WaveSpread) and are read from _InjectRead.
+void StepVertex(uint vertex, bool injected)
 {
-    uint vertex = id.x;
-    if (vertex >= _VertexCount)
-        return;
 
     float4 value = _WaveRead[vertex];
     float4 rate = _RateRead[vertex];
@@ -220,11 +240,20 @@ void WaveStep(uint3 id : SV_DispatchThreadID)
 
     float deformation = 0.0;
     float3 glow = 0.0;
-    float shortestDeformation = 2.0 * local.z / max(speed.x, 1e-6);
-    for (uint record = 0; record < _ContactStrikeCount; record++)
-        Inject(_Strikes[record], vertex, area, shortestDeformation, deformation, glow);
-    for (uint code = 0; code < _CodeStrikeCount; code++)
-        Inject(_Strikes[_CodeStrikeStart + code], vertex, area, shortestDeformation, deformation, glow);
+    if (injected)
+    {
+        float4 gathered = _InjectRead[vertex];
+        deformation = gathered.x;
+        glow = gathered.yzw;
+    }
+    else
+    {
+        float2 shortest = 2.0 * local.z / max(speed, 1e-6);
+        for (uint record = 0; record < _ContactStrikeCount; record++)
+            Inject(_Strikes[record], vertex, area, shortest, deformation, glow);
+        for (uint code = 0; code < _CodeStrikeCount; code++)
+            Inject(_Strikes[_CodeStrikeStart + code], vertex, area, shortest, deformation, glow);
+    }
     rate.x += deformation;
 
     float4 next = value + _DeltaTime * rate;
@@ -245,4 +274,85 @@ void WaveStep(uint3 id : SV_DispatchThreadID)
         if (vertex == 0)
             InterlockedAdd(_WaveStatus[5], 1);
     }
+}
+
+[numthreads(64, 1, 1)]
+void WaveStep(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x < _VertexCount)
+        StepVertex(id.x, false);
+}
+
+[numthreads(64, 1, 1)]
+void WaveStepInjected(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x < _VertexCount)
+        StepVertex(id.x, true);
+}
+
+// The strikes of this sub-step at each vertex, as WaveStep gathers them: (deformation, glow).
+[numthreads(64, 1, 1)]
+void WaveInject(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex >= _VertexCount)
+        return;
+    float4 local = _VertexWaveRead[vertex];
+    float area = max(local.y, 1e-12);
+    float2 speed = StableSpeeds(local.x);
+    float deformation = 0.0;
+    float3 glow = 0.0;
+    float2 shortest = 2.0 * local.z / max(speed, 1e-6);
+    for (uint record = 0; record < _ContactStrikeCount; record++)
+        Inject(_Strikes[record], vertex, area, shortest, deformation, glow);
+    for (uint code = 0; code < _CodeStrikeCount; code++)
+        Inject(_Strikes[_CodeStrikeStart + code], vertex, area, shortest, deformation, glow);
+    _InjectWrite[vertex] = float4(deformation, glow);
+}
+
+// One ring of spread: a diffusion over the cotangent weights with a rate symmetric on each edge,
+// _SpreadRate / max(S_i, S_j). Since A_i w_ij is symmetric, the area-weighted total of what is
+// injected is kept (Design §6.3); since the rates of a vertex add to at most _SpreadRate, no
+// vertex goes negative. Rings of the graph only: no straight line (rule 4).
+[numthreads(64, 1, 1)]
+void WaveSpread(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex >= _VertexCount)
+        return;
+    float4 own = _InjectRead[vertex];
+    float sum = _VertexWaveRead[vertex].x;
+    float4 change = 0.0;
+    for (uint slot = _NeighbourOffsets[vertex]; slot < _NeighbourOffsets[vertex + 1]; slot++)
+    {
+        uint neighbour = _Neighbours[slot];
+        float larger = max(max(sum, _VertexWaveRead[neighbour].x), 1e-12);
+        change += (_SlotWeightsRead[slot] / larger) * (_InjectRead[neighbour] - own);
+    }
+    _InjectWrite[vertex] = own + _SpreadRate * change;
+}
+
+// Bending (Phase 9 R4), after the last sub-step of a step that bends: a force along the rest
+// normal from the Laplacian of the displacement along it, with the wave's cotangent weights, so
+// the solver's surface is no rougher than what pushes it. Added to the wave's force; the stiffness
+// is capped per vertex where the solver's step would not hold it (1 / (dt^2 S_i)).
+[numthreads(64, 1, 1)]
+void WaveBend(uint3 id : SV_DispatchThreadID)
+{
+    uint vertex = id.x;
+    if (vertex >= _VertexCount)
+        return;
+    float3 normal = _RestNormals[vertex];
+    float displacement = dot(_Positions[vertex] - _RestPositions[vertex], normal);
+    float laplacian = 0.0;
+    for (uint slot = _NeighbourOffsets[vertex]; slot < _NeighbourOffsets[vertex + 1]; slot++)
+    {
+        uint neighbour = _Neighbours[slot];
+        float other = dot(_Positions[neighbour] - _RestPositions[neighbour], _RestNormals[neighbour]);
+        laplacian += _SlotWeightsRead[slot] * (other - displacement);
+    }
+    float sum = _VertexWaveRead[vertex].x;
+    float stable = sum > 0.0 ? 1.0 / (_FixedDeltaTime * _FixedDeltaTime * sum) : 0.0;
+    float weight = _UseDeformationWeights != 0 ? _DeformationWeights[vertex] : 1.0;
+    _WaveForce[vertex] += min(_Bending, stable) * laplacian * weight * normal;
 }

@@ -32,6 +32,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         private readonly Type _blockType;
         private readonly Type _surfaceFields;
         private readonly object _graph;
+        private readonly object _target;
 
         /// <param name="menuPath">Where the shader appears in a material's shader menu.</param>
         public ShaderGraphWriter(string menuPath)
@@ -49,6 +50,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             _surfaceFields = Nested(blockFields, "SurfaceDescription");
 
             object target = Activator.CreateInstance(Required(universal, TargetNamespace + "UniversalTarget"), true);
+            _target = target;
             bool lit = (bool)Call(target, "TrySetActiveSubTarget",
                 Required(universal, TargetNamespace + "UniversalLitSubTarget"));
             if (!lit)
@@ -68,6 +70,16 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             Type category = GraphType("CategoryData");
             Call(_graph, "AddCategory", Method(category, "DefaultCategory", 1).Invoke(null, new object[] { null }));
             Property(_graphType, "path").SetValue(_graph, menuPath);
+        }
+
+        /// <summary>
+        /// Which faces the Universal target draws: <c>Front</c> (the default), <c>Back</c> or
+        /// <c>Both</c> (Reactive Geometry Phase 9, R8: open surfaces seen from both sides).
+        /// </summary>
+        public void RenderFace(string face)
+        {
+            PropertyInfo info = Property(_target.GetType(), "renderFace");
+            info.SetValue(_target, Enum.Parse(info.PropertyType, face));
         }
 
         /// <summary>Adds a node of a Shader Graph node type, such as <c>LerpNode</c>, at a graph position.</summary>

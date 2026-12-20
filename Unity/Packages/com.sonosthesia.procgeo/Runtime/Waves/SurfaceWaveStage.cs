@@ -34,6 +34,7 @@ namespace Sonosthesia.ProcGeo
     {
         public const int MaximumSubSteps = 4;
         public const float MaximumSpeed = 50f;
+        public const int MaximumFootprintRings = 8;
 
         [Tooltip("The layer that pushes the membrane: its value, times the force gain, is a force along the rest normal.")]
         public SurfaceWaveLayer deformation;
@@ -43,6 +44,10 @@ namespace Sonosthesia.ProcGeo
         public float forceGain;
         [Range(1, MaximumSubSteps), Tooltip("Wave steps per solver step: more allow a faster wave on a finer mesh.")]
         public int subSteps;
+        [Range(0, MaximumFootprintRings), Tooltip("Rings of the graph each strike spreads over before it enters the layers, its total kept (Phase 9 R2). 0: at the vertices of the triangle touched, as in Phase 8. Each ring is one more dispatch per sub-step.")]
+        public int footprintRings;
+        [Min(0f), Tooltip("Stiffness of a bending term on the solver: a force along the rest normal from the Laplacian of the displacement, so the surface is no rougher than the wave that pushes it (Phase 9 R4). 0: none, as in Phase 8. Capped per vertex where the solver's step would not hold it.")]
+        public float bending;
 
         /// <summary>The defaults chosen in Phase 8 spike S2 (plan §9).</summary>
         public static SurfaceWaveSettings Default => new()
@@ -65,7 +70,9 @@ namespace Sonosthesia.ProcGeo
         {
             int count = 0;
             value.subSteps = ClampInt(value.subSteps, 1, MaximumSubSteps, ref count);
+            value.footprintRings = ClampInt(value.footprintRings, 0, MaximumFootprintRings, ref count);
             value.forceGain = ClampFloat(value.forceGain, 0f, 10000f, ref count);
+            value.bending = ClampFloat(value.bending, 0f, 100f, ref count);
             value.deformation = ClampLayer(value.deformation, subStepTime, ref count);
             value.glow = ClampLayer(value.glow, subStepTime, ref count);
             issues = count;
@@ -135,8 +142,12 @@ namespace Sonosthesia.ProcGeo
     {
         /// <summary>Records reserved for strikes from code, after the contact records.</summary>
         public const int CodeStrikeSlots = 8;
-        /// <summary>The most strike records contact may use: one per sphere (D12).</summary>
-        public const int MaximumContactStrikes = 256;
+        /// <summary>
+        /// The most strike records contact may use: one per sphere (Phase 8 D12). 256 until
+        /// Phase 9's sweep found every mesh size reach it within the 5 ms budget (Phase 9 D10);
+        /// a capacity of 256 or less gives the same bits as before.
+        /// </summary>
+        public const int MaximumContactStrikes = 1024;
         public const int StrikeRecordStride = 48;
         private const int StatusCount = 6;
 
@@ -155,6 +166,13 @@ namespace Sonosthesia.ProcGeo
         private static readonly ComputeKernelReference WeightsKernel = new("ProcGeo/SurfaceWave", "WaveWeights");
         private static readonly ComputeKernelReference ResetKernel = new("ProcGeo/SurfaceWave", "WaveReset");
         private static readonly ComputeKernelReference StepKernel = new("ProcGeo/SurfaceWave", "WaveStep");
+        private static readonly ComputeKernelReference StepInjectedKernel = new("ProcGeo/SurfaceWave", "WaveStepInjected");
+        private static readonly ComputeKernelReference InjectKernel = new("ProcGeo/SurfaceWave", "WaveInject");
+        private static readonly ComputeKernelReference SpreadKernel = new("ProcGeo/SurfaceWave", "WaveSpread");
+        private static readonly ComputeKernelReference BendKernel = new("ProcGeo/SurfaceWave", "WaveBend");
+
+        /// <summary>The rate of one ring of spread (R2): half of a vertex's share moves at most.</summary>
+        public const float SpreadRate = 0.5f;
 
         private static class Ids
         {
@@ -199,6 +217,11 @@ namespace Sonosthesia.ProcGeo
             public static readonly int ContactStrikeCount = Shader.PropertyToID("_ContactStrikeCount");
             public static readonly int CodeStrikeStart = Shader.PropertyToID("_CodeStrikeStart");
             public static readonly int CodeStrikeCount = Shader.PropertyToID("_CodeStrikeCount");
+            public static readonly int InjectRead = Shader.PropertyToID("_InjectRead");
+            public static readonly int InjectWrite = Shader.PropertyToID("_InjectWrite");
+            public static readonly int SpreadRate = Shader.PropertyToID("_SpreadRate");
+            public static readonly int Positions = Shader.PropertyToID("_Positions");
+            public static readonly int Bending = Shader.PropertyToID("_Bending");
         }
 
         private readonly GeometryResource _resource;
@@ -213,6 +236,8 @@ namespace Sonosthesia.ProcGeo
         private GraphicsBuffer _force;
         private GraphicsBuffer _strikes;
         private GraphicsBuffer _status;
+        // The strikes of a sub-step gathered and spread (R2); made at the first step that spreads.
+        private GraphicsBuffer[] _inject = new GraphicsBuffer[2];
         private readonly GraphicsBuffer _deformationWeights;
         private int _read;
         private int _nextCodeStrike;
@@ -293,8 +318,11 @@ namespace Sonosthesia.ProcGeo
         public GraphicsBuffer SlotWeights => _slotWeights;
         public GraphicsBuffer VertexWave => _vertexWave;
 
-        /// <summary>None with zero force gain: the solver then runs exactly as without the wave (§5.8).</summary>
-        public GraphicsBuffer StageForce => Settings.forceGain > 0f ? _force : null;
+        /// <summary>
+        /// None with zero force gain and no bending: the solver then runs exactly as without the
+        /// wave (§5.8).
+        /// </summary>
+        public GraphicsBuffer StageForce => Settings.forceGain > 0f || Settings.bending > 0f ? _force : null;
 
         /// <summary>Dispatches recorded since construction (one per sub-step, one per reset, one for the weights).</summary>
         public long DispatchCount { get; private set; }
@@ -343,8 +371,12 @@ namespace Sonosthesia.ProcGeo
             float subStep = context.FixedDeltaTime / subSteps;
             settings = SurfaceWaveSettings.Clamp(settings, subStep, out _);
 
-            ComputeShader shader = StepKernel.Shader;
-            int kernel = StepKernel.Kernel;
+            int rings = settings.footprintRings;
+            if (rings > 0)
+                EnsureInjectBuffers();
+            ComputeKernelReference step = rings > 0 ? StepInjectedKernel : StepKernel;
+            ComputeShader shader = step.Shader;
+            int kernel = step.Kernel;
             command.SetComputeIntParam(shader, Ids.VertexCount, VertexCount);
             command.SetComputeFloatParam(shader, Ids.DeltaTime, subStep);
             command.SetComputeFloatParam(shader, Ids.FixedDeltaTime, context.FixedDeltaTime);
@@ -374,6 +406,8 @@ namespace Sonosthesia.ProcGeo
                 int write = 1 - _read;
                 command.SetComputeIntParam(shader, Ids.SubStep, sub);
                 command.SetComputeIntParam(shader, Ids.LastSubStep, sub == subSteps - 1 ? 1 : 0);
+                if (rings > 0)
+                    command.SetComputeBufferParam(shader, kernel, Ids.InjectRead, RecordFootprint(command, shader, rings, groups));
                 command.SetComputeBufferParam(shader, kernel, Ids.WaveRead, _values[_read]);
                 command.SetComputeBufferParam(shader, kernel, Ids.RateRead, _rates[_read]);
                 command.SetComputeBufferParam(shader, kernel, Ids.WaveWrite, _values[write]);
@@ -382,7 +416,65 @@ namespace Sonosthesia.ProcGeo
                 DispatchCount++;
                 _read = write;
             }
+            if (settings.bending > 0f)
+                RecordBend(command, context, settings.bending, groups);
             command.EndSample("ProcGeo.SurfaceWave");
+        }
+
+        private void RecordBend(CommandBuffer command, in SimulationStageContext context, float bending, int groups)
+        {
+            ComputeShader shader = BendKernel.Shader;
+            int kernel = BendKernel.Kernel;
+            command.SetComputeFloatParam(shader, Ids.Bending, bending);
+            command.SetComputeBufferParam(shader, kernel, Ids.Positions, context.Positions);
+            command.SetComputeBufferParam(shader, kernel, Ids.RestPositions, Attribute(AttributeIds.RestPosition));
+            command.SetComputeBufferParam(shader, kernel, Ids.RestNormals, Attribute(AttributeIds.RestNormal));
+            command.SetComputeBufferParam(shader, kernel, Ids.NeighbourOffsets, _resource.Topology.NeighbourOffsets);
+            command.SetComputeBufferParam(shader, kernel, Ids.Neighbours, _resource.Topology.Neighbours);
+            command.SetComputeBufferParam(shader, kernel, Ids.SlotWeightsRead, _slotWeights);
+            command.SetComputeBufferParam(shader, kernel, Ids.VertexWaveRead, _vertexWave);
+            command.SetComputeBufferParam(shader, kernel, Ids.DeformationWeights, _deformationWeights ?? _resource.Neutral);
+            command.SetComputeBufferParam(shader, kernel, Ids.WaveForce, _force);
+            command.DispatchCompute(shader, kernel, groups, 1, 1);
+            DispatchCount++;
+        }
+
+        private void EnsureInjectBuffers()
+        {
+            if (_inject[0] != null) return;
+            string name = _resource.Layout.Name;
+            for (int i = 0; i < 2; i++)
+                _inject[i] = GpuBuffers.Structured<Vector4>(VertexCount, $"{name}.WaveInject{i}", this);
+        }
+
+        /// <summary>
+        /// Records the gather of this sub-step's strikes and <paramref name="rings"/> passes of
+        /// spread; returns the buffer that holds the result. Two dispatches and more per sub-step.
+        /// </summary>
+        private GraphicsBuffer RecordFootprint(CommandBuffer command, ComputeShader shader, int rings, int groups)
+        {
+            int inject = InjectKernel.Kernel;
+            command.SetComputeBufferParam(shader, inject, Ids.VertexWaveRead, _vertexWave);
+            command.SetComputeBufferParam(shader, inject, Ids.Strikes, _strikes);
+            command.SetComputeBufferParam(shader, inject, Ids.InjectWrite, _inject[0]);
+            command.DispatchCompute(shader, inject, groups, 1, 1);
+            DispatchCount++;
+            int spread = SpreadKernel.Kernel;
+            command.SetComputeFloatParam(shader, Ids.SpreadRate, SpreadRate);
+            command.SetComputeBufferParam(shader, spread, Ids.NeighbourOffsets, _resource.Topology.NeighbourOffsets);
+            command.SetComputeBufferParam(shader, spread, Ids.Neighbours, _resource.Topology.Neighbours);
+            command.SetComputeBufferParam(shader, spread, Ids.SlotWeightsRead, _slotWeights);
+            command.SetComputeBufferParam(shader, spread, Ids.VertexWaveRead, _vertexWave);
+            int from = 0;
+            for (int ring = 0; ring < rings; ring++)
+            {
+                command.SetComputeBufferParam(shader, spread, Ids.InjectRead, _inject[from]);
+                command.SetComputeBufferParam(shader, spread, Ids.InjectWrite, _inject[1 - from]);
+                command.DispatchCompute(shader, spread, groups, 1, 1);
+                DispatchCount++;
+                from = 1 - from;
+            }
+            return _inject[from];
         }
 
         public void RecordPublish(CommandBuffer command, in SimulationStageContext context)
@@ -454,6 +546,7 @@ namespace Sonosthesia.ProcGeo
             {
                 GpuBufferRegistry.Release(ref _values[i]);
                 GpuBufferRegistry.Release(ref _rates[i]);
+                GpuBufferRegistry.Release(ref _inject[i]);
             }
             GpuBufferRegistry.Release(ref _slotWeights);
             GpuBufferRegistry.Release(ref _vertexWave);

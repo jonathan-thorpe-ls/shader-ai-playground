@@ -5,7 +5,15 @@
     "Sonosthesia.ProcGeo.Runtime",
     "Sonosthesia.ProcGeo.Generators",
     "Sonosthesia.ProcGeo.Runtime.URP",
-    "Sonosthesia.ReactiveGeometry.Demos"
+    "Sonosthesia.ReactiveGeometry.Demos",
+    "Sonosthesia.ReactiveGeometry.Demos.Touch",
+    "Sonosthesia.ProcGeo.Channels",
+    "Sonosthesia.Channels.Runtime",
+    "Sonosthesia.Instrument",
+    "Sonosthesia.Instrument.Pitch",
+    "Sonosthesia.Instrument.Layout",
+    "Sonosthesia.Sound.Engine",
+    "Sonosthesia.Sound.Unity"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

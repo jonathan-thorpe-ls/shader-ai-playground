@@ -9,15 +9,20 @@ using UnityEditor.PackageManager;
 namespace Sonosthesia.ProcGeo.Tests
 {
     /// <summary>
-    /// Procgeo does not depend on Control Signals (owner's rule of 2026-12-15, Phase 7 M9): no
-    /// procgeo assembly references a <c>Sonosthesia.Signals</c> assembly, no procgeo
-    /// <c>.asmdef</c> names one, and the package does not list <c>com.sonosthesia.signals</c>.
-    /// The bridge, <c>com.sonosthesia.procgeo.signals</c>, depends on both.
+    /// Procgeo does not depend on Control Signals (owner's rule of 2026-12-15, Phase 7 M9), nor,
+    /// since Phase 9 M8, on Control Channels or the sections that build on it (instrument, sound,
+    /// MIDI, Link): no procgeo assembly references one of their assemblies, no procgeo
+    /// <c>.asmdef</c> names one, and the package lists none of their packages. The bridges,
+    /// <c>com.sonosthesia.procgeo.signals</c> and <c>com.sonosthesia.procgeo.channels</c>, depend on both sides.
     /// </summary>
     [NoAutoStaticsCleanup]
     public sealed class ProcGeoDependencyTests
     {
-        private const string Forbidden = "Sonosthesia.Signals";
+        private static readonly string[] Forbidden =
+        {
+            "Sonosthesia.Signals", "Sonosthesia.Channels", "Sonosthesia.Instrument", "Sonosthesia.Sound",
+            "Sonosthesia.Midi", "Sonosthesia.Link",
+        };
 
         private static readonly string[] Assemblies =
         {
@@ -43,7 +48,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 Assert.That(assembly, Is.Not.Null, $"{name} is not loaded.");
                 string[] references = assembly.GetReferencedAssemblies()
                     .Select(reference => reference.Name)
-                    .Where(reference => reference.StartsWith(Forbidden, StringComparison.Ordinal))
+                    .Where(reference => Forbidden.Any(f => reference.StartsWith(f, StringComparison.Ordinal)))
                     .ToArray();
                 Assert.That(references, Is.Empty, $"{name} references {string.Join(", ", references)}.");
             }
@@ -55,14 +60,16 @@ namespace Sonosthesia.ProcGeo.Tests
             string[] files = Directory.GetFiles(PackageRoot, "*.asmdef", SearchOption.AllDirectories);
             Assert.That(files, Is.Not.Empty);
             foreach (string file in files)
-                Assert.That(File.ReadAllText(file), Does.Not.Contain(Forbidden), file);
+            foreach (string forbidden in Forbidden)
+                Assert.That(File.ReadAllText(file), Does.Not.Contain(forbidden), file);
         }
 
         [Test]
         public void PackageDoesNotListControlSignals()
         {
             string manifest = File.ReadAllText(Path.Combine(PackageRoot, "package.json"));
-            Assert.That(manifest, Does.Not.Contain("\"com.sonosthesia.signals"));
+            foreach (string package in new[] { "signals", "channels", "instrument", "sound", "midi", "link" })
+                Assert.That(manifest, Does.Not.Contain($"\"com.sonosthesia.{package}"));
         }
     }
 }

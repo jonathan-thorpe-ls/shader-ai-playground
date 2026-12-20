@@ -17,7 +17,7 @@ scenes, all ok") and asked for the phase to be completed; Checkpoint
 §1 with the judgement of M14. The summary is at the top of §9.
 
 **Another phase depends on this one** (owner, 2026-12-20):
-[Reactive Geometry Phase 9](../../ReactiveGeometry/Phase9-TouchesSeenAndHeard.md),
+[Reactive Geometry Phase 9](../../ReactiveGeometry/Done/Phase9-TouchesSeenAndHeard.md),
 whose scenes play a note for each touch of a membrane. Its stage F
 waits for M2 to M4 here, and it changes nothing in this package. It
 needs two things of this phase, which M0 takes into §5:

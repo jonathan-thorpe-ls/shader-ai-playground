@@ -100,8 +100,10 @@ namespace Sonosthesia.ProcGeo
     /// Contact (Reactive Geometry Phase 8, plan §5.3 to §5.6): a fixed number of spheres on the GPU,
     /// in the host's object space, that find the closest triangle of the live surface at every
     /// fixed step (an atomic minimum, D1), are pushed out and bounce, and strike the surface wave.
-    /// Three dispatches per step (Advance, Broad, Resolve) and one per frame that steps for the
-    /// sphere mesh. Nothing is read back while it runs.
+    /// Five dispatches per step (Advance, then Broad and Resolve twice) and one per frame that
+    /// steps for the sphere mesh. Since Phase 9 Resolve also writes a touch record per slot, which
+    /// <see cref="TouchReader"/> reads back asynchronously while it has a listener; nothing else
+    /// is read back while it runs.
     /// </summary>
     [NoAutoStaticsCleanup]
     public sealed class ContactStage : ISimulationStage, IDisposable
@@ -173,6 +175,33 @@ namespace Sonosthesia.ProcGeo
             public bool Resting => (Flags & FlagResting) != 0;
         }
 
+        /// <summary>
+        /// C# twin of <c>TouchRecord</c> in <c>Contact.compute</c>; 80 bytes (plan §5.4). Written
+        /// by Resolve: the strike's fields at the strike, the state, depth and slide speed at every
+        /// step, the part speed at the step the sphere clears.
+        /// </summary>
+        [StructLayout(LayoutKind.Sequential)]
+        public struct TouchRecord
+        {
+            public uint Sequence;
+            public uint StrikeStep;
+            public uint TriangleState;
+            public float ApproachSpeed;
+            public Vector3 Position;
+            public float GrazeSpeed;
+            public Vector3 Normal;
+            public float SurfaceSpeed;
+            public Vector3 RestPosition;
+            public float Impulse;
+            public float ContactTime;
+            public float Depth;
+            public float SlideSpeed;
+            public float PartSpeed;
+
+            public int Triangle => (int)(TriangleState & 0x3FFFFFFFu);
+            public ContactTouchState State => (ContactTouchState)(TriangleState >> 30);
+        }
+
         private static readonly ComputeKernelReference ResetKernel = new("ProcGeo/Contact", "ContactReset");
         private static readonly ComputeKernelReference AdvanceKernel = new("ProcGeo/Contact", "ContactAdvance");
         private static readonly ComputeKernelReference BroadKernel = new("ProcGeo/Contact", "ContactBroad");
@@ -189,6 +218,8 @@ namespace Sonosthesia.ProcGeo
             public static readonly int Minimum = Shader.PropertyToID("_Minimum");
             public static readonly int Status = Shader.PropertyToID("_ContactStatus");
             public static readonly int Strikes = Shader.PropertyToID("_Strikes");
+            public static readonly int Touches = Shader.PropertyToID("_Touches");
+            public static readonly int RestPositions = Shader.PropertyToID("_RestPositions");
             public static readonly int Positions = Shader.PropertyToID("_Positions");
             public static readonly int Velocities = Shader.PropertyToID("_Velocities");
             public static readonly int Indices = Shader.PropertyToID("_Indices");
@@ -240,6 +271,11 @@ namespace Sonosthesia.ProcGeo
         private GraphicsBuffer _states;
         private GraphicsBuffer _minimum;
         private GraphicsBuffer _status;
+        private GraphicsBuffer _touches;
+        private readonly ContactTouchReader _reader;
+        private readonly int[] _slotGroup;
+        private readonly int[] _slotIndexInGroup;
+        private bool _touchGroupsSet;
         private GraphicsBuffer _templateBuffer;
         private GraphicsBuffer _meshVertices;
         private Mesh _mesh;
@@ -278,6 +314,11 @@ namespace Sonosthesia.ProcGeo
             _states = GpuBuffers.Structured<SphereState>(capacity, $"{name}.ContactStates", this);
             _minimum = GpuBuffers.Structured<uint>(capacity, $"{name}.ContactMinimum", this);
             _status = GpuBuffers.Structured<uint>(StatusCount, $"{name}.ContactStatus", this);
+            _touches = GpuBuffers.Structured<TouchRecord>(capacity, $"{name}.ContactTouches", this);
+            _reader = new ContactTouchReader(this, _touches, capacity);
+            _slotGroup = new int[capacity];
+            _slotIndexInGroup = new int[capacity];
+            Array.Fill(_slotGroup, -1);
             EnsureTemplate();
             _templateBuffer = GpuBuffers.Structured<Vector4>(_template.Length, $"{name}.ContactTemplate", this);
             _templateBuffer.SetData(_template);
@@ -313,6 +354,10 @@ namespace Sonosthesia.ProcGeo
         /// <summary>A geodesic sphere per slot; its vertex buffer is written on each frame that steps.</summary>
         public Mesh SphereMesh => _mesh;
         public GraphicsBuffer States => _states;
+        /// <summary>One touch record per slot (plan §5.4).</summary>
+        public GraphicsBuffer Touches => _touches;
+        /// <summary>Reads the touch records back while it has a listener (plan §5.4).</summary>
+        public ContactTouchReader TouchReader => _reader;
         public long DispatchCount { get; private set; }
         public static int VerticesPerSphere
         {
@@ -358,6 +403,7 @@ namespace Sonosthesia.ProcGeo
             RecordResetSlots(command, first, count, false);
             RecordMesh(command, _time);
             _scheduler.ExecuteOnce();
+            _reader.ResetSlots(first, count);
         }
 
         /// <summary>Frees slots [<paramref name="first"/>, + <paramref name="count"/>).</summary>
@@ -372,9 +418,25 @@ namespace Sonosthesia.ProcGeo
             RecordResetSlots(command, Mathf.Clamp(first, 0, Capacity), Mathf.Clamp(count, 0, Capacity - first), false);
             RecordMesh(command, _time);
             _scheduler.ExecuteOnce();
+            _reader.ResetSlots(first, count);
         }
 
         public SphereProperties GetSphere(int slot) => _properties[slot];
+
+        /// <summary>
+        /// The touch group (as <see cref="SetTouchGroups"/> gave them: a sphere set or a probe) that
+        /// holds <paramref name="slot"/>, and its index within it; −1 and 0 for a slot in no group.
+        /// </summary>
+        public int GroupOf(int slot, out int indexInGroup)
+        {
+            if ((uint)slot >= (uint)Capacity)
+            {
+                indexInGroup = 0;
+                return -1;
+            }
+            indexInGroup = _slotIndexInGroup[slot];
+            return _slotGroup[slot];
+        }
 
         /// <summary>A set's motion, uploaded at the next frame that steps.</summary>
         public void SetSet(int index, in SphereSet value)
@@ -486,6 +548,9 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.RestNormals,
                 _resource.Attributes.Require(AttributeIds.RestNormal).Buffer);
             command.SetComputeBufferParam(shader, kernel, Ids.Strikes, _wave != null ? _wave.Strikes : NoStrikes());
+            command.SetComputeBufferParam(shader, kernel, Ids.Touches, _touches);
+            command.SetComputeBufferParam(shader, kernel, Ids.RestPositions,
+                _resource.Attributes.Require(AttributeIds.RestPosition).Buffer);
             command.SetComputeIntParam(shader, Ids.LastPass, lastPass ? 1 : 0);
             command.DispatchCompute(shader, kernel, sphereGroups, 1, 1);
         }
@@ -509,6 +574,8 @@ namespace Sonosthesia.ProcGeo
         {
             ThrowIfDisposed();
             RecordMesh(command, context.Time);
+            // After the frame's steps and on the same command buffer, so the snapshot holds them.
+            _reader.RecordFrame(command, context);
         }
 
         public void RecordReset(CommandBuffer command, in SimulationStageContext context)
@@ -519,6 +586,7 @@ namespace Sonosthesia.ProcGeo
             command.SetBufferData(_driveFromBuffer, _driveFrom);
             _time = 0f;
             RecordResetSlots(command, 0, Capacity, true);
+            _reader.Reset();
         }
 
         private void RecordResetSlots(CommandBuffer command, int first, int count, bool clearStatus)
@@ -533,6 +601,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.States, _states);
             command.SetComputeBufferParam(shader, kernel, Ids.Minimum, _minimum);
             command.SetComputeBufferParam(shader, kernel, Ids.Status, _status);
+            command.SetComputeBufferParam(shader, kernel, Ids.Touches, _touches);
             command.DispatchCompute(shader, kernel, Math.Max(1, (count + 63) / 64), 1, 1);
             DispatchCount++;
         }
@@ -554,6 +623,34 @@ namespace Sonosthesia.ProcGeo
         }
 
         /// <summary>
+        /// The groups a touch names (<see cref="ContactTouch.Group"/>): each (first slot, count),
+        /// one per sphere set or probe that holds slots, whether or not it is drawn. Until this is
+        /// called, the mesh groups stand for them.
+        /// </summary>
+        public void SetTouchGroups(IReadOnlyList<Vector2Int> groups)
+        {
+            ThrowIfDisposed();
+            _touchGroupsSet = true;
+            FillSlotGroups(groups);
+        }
+
+        private void FillSlotGroups(IReadOnlyList<Vector2Int> groups)
+        {
+            Array.Fill(_slotGroup, -1);
+            Array.Clear(_slotIndexInGroup, 0, Capacity);
+            for (int g = 0; g < groups.Count; g++)
+            {
+                int first = Mathf.Clamp(groups[g].x, 0, Capacity);
+                int count = Mathf.Clamp(groups[g].y, 0, Capacity - first);
+                for (int s = 0; s < count; s++)
+                {
+                    _slotGroup[first + s] = g;
+                    _slotIndexInGroup[first + s] = s;
+                }
+            }
+        }
+
+        /// <summary>
         /// One submesh per group of slots (a sphere set or a probe), so each draws with its own
         /// material. Slots in no group are not drawn.
         /// </summary>
@@ -562,6 +659,8 @@ namespace Sonosthesia.ProcGeo
             ThrowIfDisposed();
             int perSphere = _templateTriangles.Length;
             int verticesPerSphere = _template.Length;
+            if (!_touchGroupsSet)
+                FillSlotGroups(groups);
             _mesh.subMeshCount = Math.Max(1, groups.Count);
             if (groups.Count == 0)
             {
@@ -631,6 +730,15 @@ namespace Sonosthesia.ProcGeo
             return new ContactStatus(raw);
         }
 
+        /// <summary>Every slot's touch record: one readback that waits, for tests and diagnostics.</summary>
+        public TouchRecord[] ReadTouches()
+        {
+            ThrowIfDisposed();
+            TouchRecord[] touches = new TouchRecord[Capacity];
+            _touches.GetData(touches);
+            return touches;
+        }
+
         /// <summary>Every slot's state: one readback, for tests and diagnostics.</summary>
         public SphereState[] ReadStates()
         {
@@ -646,6 +754,7 @@ namespace Sonosthesia.ProcGeo
             _disposed = true;
             if (_wave != null)
                 _wave.ContactStrikeCount = 0;
+            _reader.Dispose();
             _scheduler.Dispose();
             GpuBufferRegistry.Release(ref _propertyBuffer);
             GpuBufferRegistry.Release(ref _setBuffer);
@@ -654,6 +763,7 @@ namespace Sonosthesia.ProcGeo
             GpuBufferRegistry.Release(ref _states);
             GpuBufferRegistry.Release(ref _minimum);
             GpuBufferRegistry.Release(ref _status);
+            GpuBufferRegistry.Release(ref _touches);
             GpuBufferRegistry.Release(ref _templateBuffer);
             if (_noStrikes != null)
                 GpuBufferRegistry.Release(ref _noStrikes);

@@ -1,0 +1,26 @@
+{
+  "name": "Sonosthesia.ReactiveGeometry.Demos.Touch",
+  "rootNamespace": "Sonosthesia.ProcGeo",
+  "references": [
+    "Sonosthesia.ProcGeo.Runtime",
+    "Sonosthesia.ProcGeo.Generators",
+    "Sonosthesia.ProcGeo.Runtime.URP",
+    "Sonosthesia.ProcGeo.Channels",
+    "Sonosthesia.Channels.Runtime",
+    "Sonosthesia.Instrument",
+    "Sonosthesia.Instrument.Pitch",
+    "Sonosthesia.Instrument.Layout",
+    "Sonosthesia.Sound.Engine",
+    "Sonosthesia.Sound.Unity",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

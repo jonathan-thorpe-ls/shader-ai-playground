@@ -3,9 +3,11 @@
 Reactive Geometry generates procedural structures, keeps them on the
 GPU, moves them every frame, and draws them with ordinary URP
 materials. It lives in the repository's Unity project, `Unity/`, in the
-package `com.sonosthesia.procgeo`, with a bridge package,
+package `com.sonosthesia.procgeo`, with two bridge packages:
 `com.sonosthesia.procgeo.signals`, through which Control Signals drives
-it. Its demo scenes are under `Unity/Assets/Scenes/ReactiveGeometry`.
+it, and `com.sonosthesia.procgeo.channels`, through which its touches
+reach Control Channels and, from there, the sound engine. Its demo
+scenes are under `Unity/Assets/Scenes/ReactiveGeometry`.
 
 | Document | Read it for |
 | --- | --- |
@@ -101,6 +103,11 @@ simulation parameter and every deformer parameter is a **slot** that a
 the bass can bend a tree and a kick can strike a membrane with no
 script joining the two.
 
+Control also goes the other way. Since Phase 9 a touch on a surface
+reaches the CPU, read back without waiting and only while some script
+listens, and a bridge package writes each one as a stream of Control
+Channels, which Virtual Instrument plays as a note shaped by the touch.
+
 ### 2.5 Real-time cost as a requirement
 
 Budgets for update time, dispatch count, GPU memory and allocation are
@@ -150,7 +157,9 @@ where its influence is centred. [Design](Design.md) has the detail.
 
 ## 4. Principles
 
-1. **The GPU holds the truth.** Nothing is read back per frame.
+1. **The GPU holds the truth.** Nothing is read back per frame but
+   the touch records, asynchronously, never waited for, and only while
+   a script listens (since Phase 9).
 2. **Generation and motion are independent.** A new shape needs no new
    solver; a new deformer needs no new shape.
 3. **Drawing and connectivity are separate.** Triangles are for the
@@ -179,69 +188,76 @@ where its influence is centred. [Design](Design.md) has the detail.
 | For the model importer | Generators split into their own assembly; channels, regions and clips added to the core | 2026-12-08 | [Model Importer, phase 1](../ModelImporter/Done/Phase1-Foundation.md) |
 | 7 | Reliability and music: the failing tests settled, the missing measurements, builders and tests for every scene, procgeo freed of its dependency on Control Signals through a bridge package, and a tree and a membrane driven by the demo track | 2026-12-16 | [Phase 7](Done/Phase7-ReliabilityAndMusic.md) |
 | 8 | Contact: spheres simulated on the GPU, with no Unity physics and no readback, that touch a membrane exactly; each touch starts a pulse of deformation that pushes the surface and a spread of glow that reaches the material, both travelling over the surface's neighbour graph; driven probes; four scenes | 2026-12-20 | [Phase 8](Done/Phase8-Contact.md) |
-| 9 | **Planned, not started.** Touches seen and heard: the jagged ripples diagnosed and fixed, a sweep of membrane size and sphere count up to a budget, touches read back to the CPU, a bridge to Control Channels, and scenes in which each touch plays a note | | [Phase 9](Phase9-TouchesSeenAndHeard.md) (the plan) |
+| 9 | Touches seen and heard: the jagged ripples diagnosed and fixed (the wave's footprint and bending, the scenes' shading), a sweep of membrane size and sphere count up to a budget (the sphere cap raised to 1,024), touches read back to the CPU, the bridge `com.sonosthesia.procgeo.channels` to Control Channels, and five scenes, four of which play a note per touch | 2026-12-20 | [Phase 9](Done/Phase9-TouchesSeenAndHeard.md) |
 
 Dates are from the commit history (Phases 1 to 5 between 2026-11-16 and
 2026-11-20). The phase documents describe the plans
 and what was found; the rework replaced much of what Phases 4 to 6
 built, so read them as history.
 
-**How solid it is.** At the end of Phase 8 (2026-12-20, on a Mac with
-Metal), 318 of the package's 319 Edit Mode tests pass and its 10 Play
-Mode tests, with 6 of its bridge to Control Signals; the one failure
-is a tolerance of the simulation at rest that Metal misses by a hair,
-and one tree scene counts one vertex fewer there than on Windows. Every
-part has been measured: trees, the
-simulation and fields, the parametric surfaces and tubes,
-single-path deformation, and since Phase 8 the surface wave and
-contact, with budgets for time (run on purpose, apart
-from the regression run), dispatches, GPU memory and allocation
+**How solid it is.** At the end of Phase 9 (2026-12-20, on a Mac with
+Metal), 355 of the package's 356 Edit Mode tests pass and its
+10 Play Mode tests, with the 6 of its bridge to Control Signals and the
+25 of its bridge to Control Channels; the
+one failure is a tolerance of the simulation at rest that Metal misses
+by a hair, and one tree scene counts one vertex fewer there than on
+Windows. Every part has been measured: trees, the simulation and
+fields, the parametric surfaces and tubes, single-path deformation, the
+surface wave and contact, and since Phase 9 the remedies, the reading
+of touches, the bridge's cost per stream and the delay from a touch to
+its note, with budgets for time (run on purpose, apart from the
+regression run), dispatches, GPU memory and allocation
 ([Design](Design.md) §13). Contact is checked against a reference
 written on the CPU, and a sphere never ends a step inside the surface
 in the tests; but contact against dents deeper than the solver now
-allows failed when tried, so the solver's limit stays as it is. Smoothness at crowded junctions of a tree
-is still below what two-child junctions reach. Every demo scene is opened and
+allows failed when tried, so the solver's limit stays as it is. The
+ripples meet a measured target of smoothness; whether they look smooth
+is the owner's eye. Smoothness at crowded junctions of a tree is still
+below what two-child junctions reach. Every demo scene is opened and
 played by a test, which checks that it generates, binds its panel and
-moves as intended (one scene's impulses turned out never to act; fixed).
-Every scene is written by a builder. Nobody but the agent that tuned
-them has looked at the built scenes, the four of contact included, or
-listened to the one on the demo track; that check is the owner's. All of this is in the
-[Backlog](Backlog.md).
+moves as intended; the four that sound also have their touches, notes
+and pitches counted. Every scene is written by a builder. Nobody but
+the agent that tuned them has looked at the built scenes, or listened
+to the scenes that sound or the one on the demo track; that check is
+the owner's. All of this is in the [Backlog](Backlog.md).
 
 ## 6. Direction
 
-The [Backlog](Backlog.md) has the items. No phase is in progress;
-the next is planned.
+The [Backlog](Backlog.md) has the items. No phase is in progress.
 
-**Next: touches seen and heard.**
-[Phase 9](Phase9-TouchesSeenAndHeard.md) is planned and not started.
-The owner set its subjects on 2026-12-20. The ripples of a touched
-membrane are jagged in their lighting and their colour: the phase finds
-where that comes from, then fixes it. A script raises the size of the
-membrane and the number of spheres until the geometry costs 5 ms a
-frame or the scene falls under 100 frames a second. A touch reaches the
-CPU, which the owner allowed that day, through a small buffer read back
-without waiting; a bridge package turns it into a stream of Control
-Channels; and in the scenes each touch plays a short percussive note of
-the sound engine, shaped by the touch, at a pitch chosen on a scale.
-Those scenes wait for
-[Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md),
-which gives the scales and carries a stream's pitch to its note.
+**Just done: touches seen and heard.**
+[Phase 9](Done/Phase9-TouchesSeenAndHeard.md) (finished 2026-12-20)
+took the four subjects the owner set that day. The jagged ripples were
+measured before anything was changed: most of the fault was each
+strike entering the surface at one vertex or one triangle, then the
+mesh's resolution, and for colour the emission clipping at 1. A strike
+now spreads over a few rings of the graph, a bending force smooths the
+surface, the glow has a soft knee, and each contact scene's camera is
+anti-aliased with a neutral tone mapper. A sweep raised the membrane's size and the number of
+spheres until the geometry cost 5 ms a frame; the sphere cap rose to
+1,024 for it, and the frame rate never fell under 100 frames a second.
+A touch now reaches the CPU, two frames after its step, through a small
+buffer read back without waiting, and only while a script listens; a
+bridge package writes it as a stream of Control Channels; and in four
+scenes each touch plays a short percussive note of the sound engine,
+shaped by the touch, at a pitch chosen on a scale. From a strike to its
+note takes about 60 ms at 60 frames a second, or 77 when notes keep the
+spacing of their strikes. Whether it looks and sounds right is for the
+owner to say ([Backlog](Backlog.md) §1).
 
-**Just done: contact.** [Phase 8](Done/Phase8-Contact.md) (finished
+**Before that: contact.** [Phase 8](Done/Phase8-Contact.md) (finished
 2026-12-20) made things touch the geometry, the subject the owner set
 on 2026-12-16. Small spheres, simulated on the GPU with no use of
 Unity's physics, are drawn to a membrane and bounce off it, and probes
 moved by a script touch it too. Each touch starts a pulse of
 deformation and a spread of glow that travel over the surface itself,
 along its neighbour graph, and what they look like comes from the
-properties of the sphere and of the surface together. Nothing about a
-touch reaches the CPU, so no sound can follow one yet: that is
-Phase 9's.
+properties of the sphere and of the surface together.
 
-**After that, if contact goes on:** a press that lasts, the same on
+**Next, if contact goes on:** a press that lasts, the same on
 tubes and trees, and the spheres on the fingertips of XR hands
-([Backlog](Backlog.md) items 15, 16 and 18).
+([Backlog](Backlog.md) items 15, 16 and 18); a touch known before it
+happens, if the delay to its note is too long (item 19).
 
 The rest, in rough order:
 
@@ -269,16 +285,18 @@ The rest, in rough order:
 
 **In scope:** generating geometry; the resource and its lifecycle;
 topology and attributes; simulation, fields, paths, regions and
-channels; spheres that touch the geometry, simulated on the GPU;
-drawing through URP; validation, debugging and measurement;
-slots through which the geometry is controlled.
+channels; spheres that touch the geometry, simulated on the GPU, and
+their touches read back to the CPU for other code to hear; drawing
+through URP; validation, debugging and measurement; slots through which
+the geometry is controlled, and the bridges that carry its touches out.
 
 **Out of scope:** audio capture and analysis, Timeline and curve
 authoring, signal graphs and routing (Control Signals); gesture
 recognition and XR tracking (XR Interaction); authoring models (Blender
 and the Model Importer); per-frame deformation on the CPU; per-frame
-readback from the GPU (so far, a touch is not heard by any code on
-the CPU); Unity physics.
+readback from the GPU, except the touch records while a script
+listens; what a touch sounds like (Virtual Instrument and Sound);
+Unity physics.
 
 ## 8. When a phase is done
 
@@ -288,7 +306,8 @@ A phase is finished when:
    before fails;
 2. topology and numeric output are validated;
 3. lifecycle tests leave no GPU buffer registered;
-4. nothing is read back from the GPU per frame;
+4. nothing is read back from the GPU per frame, except the touch
+   records, asynchronously and only while a script listens;
 5. what it adds works across generators, not for one;
 6. a scene shows it, and that scene is in [Demos](Demos.md);
 7. the console is clean of script, shader and validation errors;
