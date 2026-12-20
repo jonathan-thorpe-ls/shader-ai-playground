@@ -96,7 +96,56 @@ function Num(props: { label: string; value: number; min?: number; max?: number; 
     onChange=${(e: Event) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v)) props.onSet(v); }} /></label>`;
 }
 
-export function OutputCard(props: { o: NoteOutputSummary; hubChannels: string[]; ports: string[]; act: (command: string, args: Record<string, unknown>) => Promise<boolean> }) {
+/** The value of the port picker's last choice, which asks for a new port's name. */
+export const NEW_PORT = "\u0000new";
+
+export interface PortGroup {
+  label: string;
+  ports: string[];
+}
+
+/**
+ * The choices of the port picker, in groups: this machine's output ports, as the hub lists them;
+ * ports the hub made for note outputs (named by an output and not among the machine's); and the
+ * present choice if it is neither, so that a missing port shows as missing rather than as
+ * another one.
+ */
+export function portGroups(machine: string[], outputs: NoteOutputSummary[], current: string): PortGroup[] {
+  const made = [...new Set(outputs.filter((o) => o.portOpen && o.output.port && !machine.includes(o.output.port)).map((o) => o.output.port))].sort();
+  const groups: PortGroup[] = [{ label: "This machine's ports", ports: machine }];
+  if (made.length > 0) groups.push({ label: "Made by the hub", ports: made });
+  if (current && !machine.includes(current) && !made.includes(current)) groups.push({ label: "Not found now", ports: [current] });
+  return groups;
+}
+
+/**
+ * A port chosen from a list rather than typed: the machine's ports, asked again each time the
+ * list opens; those the hub made; and, where the system can make ports, "New port…", which
+ * shows a field for its name.
+ */
+export function PortPicker(props: { cls: string; value: string; groups: PortGroup[]; canMake: boolean; onPick: (port: string) => void; onOpen?: () => void }) {
+  const [naming, setNaming] = useState(false);
+  if (naming)
+    return html`<span class="port-picker">
+      <input class=${`${props.cls} new-port-name`} type="text" size="18" placeholder="the new port's name" value=${props.value}
+        onInput=${(e: Event) => props.onPick((e.target as HTMLInputElement).value)} />
+      <button type="button" class="port-list" title="Choose from the list" onClick=${() => setNaming(false)}>List</button>
+    </span>`;
+  return html`<select class=${props.cls} value=${props.value} onFocus=${() => props.onOpen?.()} onPointerDown=${() => props.onOpen?.()}
+    onChange=${(e: Event) => {
+      const v = (e.target as HTMLSelectElement).value;
+      if (v === NEW_PORT) {
+        setNaming(true);
+        props.onPick("");
+      } else props.onPick(v);
+    }}>
+    ${props.value ? "" : html`<option value="" disabled>choose a port</option>`}
+    ${props.groups.filter((g) => g.ports.length > 0).map((g) => html`<optgroup label=${g.label}>${g.ports.map((p) => html`<option value=${p}>${g.label === "Not found now" ? `${p} (not found)` : p}</option>`)}</optgroup>`)}
+    ${props.canMake ? html`<option value=${NEW_PORT}>New port…</option>` : ""}
+  </select>`;
+}
+
+export function OutputCard(props: { o: NoteOutputSummary; hubChannels: string[]; ports: string[]; outputs: NoteOutputSummary[]; canMake: boolean; onOpenPorts?: () => void; act: (command: string, args: Record<string, unknown>) => Promise<boolean> }) {
   const { o, act } = props;
   const incoming = canonical(o.output);
   const [d, setD] = useState<NoteOutputJson>(() => structuredClone(o.output));
@@ -136,7 +185,8 @@ export function OutputCard(props: { o: NoteOutputSummary; hubChannels: string[];
     <form class="row output-form" onSubmit=${(e: Event) => { e.preventDefault(); apply({ ...d, on: o.output.on }); }}>
       <label>channel <select class="output-channel" value=${d.channel} onChange=${(e: Event) => setD({ ...d, channel: (e.target as HTMLSelectElement).value })}>
         ${[...new Set([d.channel, ...props.hubChannels])].map((c) => html`<option value=${c}>hub/${c}</option>`)}</select></label>
-      <label>port <input class="output-port" list="note-ports" type="text" size="20" value=${d.port} onInput=${(e: Event) => setD({ ...d, port: (e.target as HTMLInputElement).value })} /></label>
+      <label>port <${PortPicker} cls="output-port" value=${d.port} groups=${portGroups(props.ports, props.outputs, d.port)} canMake=${props.canMake}
+        onOpen=${props.onOpenPorts} onPick=${(port: string) => setD({ ...d, port })} /></label>
       <label>mode <select class="output-mode" value=${mpe ? "mpe" : "plain"} onChange=${(e: Event) => setD({ ...d, mode: (e.target as HTMLSelectElement).value })}>
         <option value="mpe">MPE</option><option value="plain">plain MIDI</option></select></label>
       ${mpe
@@ -209,7 +259,7 @@ function NoteRoute(props: { s: HubSummary; act: (command: string, args: Record<s
   </form>`;
 }
 
-function NewOutput(props: { s: HubSummary; ports: string[]; act: (command: string, args: Record<string, unknown>) => Promise<boolean> }) {
+function NewOutput(props: { s: HubSummary; ports: string[]; canMake: boolean; onOpenPorts?: () => void; act: (command: string, args: Record<string, unknown>) => Promise<boolean> }) {
   const hubChannels = (props.s.channels?.hubChannels ?? []).map((h) => h.hubChannel.channel);
   const [name, setName] = useState("");
   const [channel, setChannel] = useState("");
@@ -229,8 +279,9 @@ function NewOutput(props: { s: HubSummary; ports: string[]; act: (command: strin
     <input class="new-output-name" type="text" size="14" placeholder="its name" value=${name} onInput=${(e: Event) => setName((e.target as HTMLInputElement).value)} />
     plays <select class="new-output-channel" value=${c} onChange=${(e: Event) => setChannel((e.target as HTMLSelectElement).value)}>
       ${[...new Set([c, ...hubChannels])].map((x) => html`<option value=${x}>hub/${x}</option>`)}</select>
-    on <input class="new-output-port" list="note-ports" type="text" size="20" placeholder="a port, or a new name" value=${port} onInput=${(e: Event) => setPort((e.target as HTMLInputElement).value)} />
-    <button type="submit">Make</button>
+    on <${PortPicker} cls="new-output-port" value=${port} groups=${portGroups(props.ports, props.s.channels?.noteOutputs ?? [], port)} canMake=${props.canMake}
+      onOpen=${props.onOpenPorts} onPick=${setPort} />
+    <button type="submit" disabled=${!port.trim()}>Make</button>
   </form>`;
 }
 
@@ -246,19 +297,24 @@ export function NotesTab(props: { s: HubSummary; backend: Backend | null; onProb
       return false;
     }
   };
-  useEffect(() => {
-    backend?.invoke<{ ports: string[]; canMake: boolean }>("note_ports").then((p) => p && setPorts(p), () => {});
-  }, [backend]);
+  // Asked when the tab opens and again each time a port list is opened, so that a port plugged
+  // in or made by another program since is there to choose.
+  const askPorts = () => {
+    backend?.invoke<{ ports: string[]; canMake: boolean }>("note_ports").then(
+      (p) => p && setPorts((was) => (JSON.stringify(was) === JSON.stringify(p) ? was : p)),
+      () => {},
+    );
+  };
+  useEffect(askPorts, [backend]);
   const outputs = s.channels?.noteOutputs ?? [];
   const hubChannels = (s.channels?.hubChannels ?? []).map((h) => h.hubChannel.channel);
   return html`<div>
-    <datalist id="note-ports">${ports.ports.map((p) => html`<option value=${p} />`)}</datalist>
     <${HubChannels} s=${s} act=${act} />
     <section><h2>Note outputs</h2>
       ${outputs.length === 0 ? html`<p class="dim">No note output. A note output plays a hub channel as notes, plain or MPE, on a MIDI port of this machine.</p>` : ""}
-      ${outputs.map((o) => html`<${OutputCard} key=${o.output.name} o=${o} hubChannels=${hubChannels} ports=${ports.ports} act=${act} />`)}
-      <${NewOutput} s=${s} ports=${ports.ports} act=${act} />
-      <p class="dim">${ports.canMake ? "A port name that is not among this machine's makes a port of that name, which other programs see." : "This system cannot make ports: choose one of this machine's."}</p>
+      ${outputs.map((o) => html`<${OutputCard} key=${o.output.name} o=${o} hubChannels=${hubChannels} ports=${ports.ports} outputs=${outputs} canMake=${ports.canMake} onOpenPorts=${askPorts} act=${act} />`)}
+      <${NewOutput} s=${s} ports=${ports.ports} canMake=${ports.canMake} onOpenPorts=${askPorts} act=${act} />
+      <p class="dim">${ports.canMake ? "New port… makes a port of the name you give, which other programs see once the output is on." : "This system cannot make ports: choose one of this machine's."}</p>
       <${NoteRoute} s=${s} act=${act} />
     </section>
   </div>`;

@@ -258,11 +258,13 @@ const steps = {
     check(step, await bars.locator("button.apply").isDisabled(), "the switch leaves nothing to apply");
     const synth = p.locator('[data-output="a synth"]');
     check(step, await synth.locator("button.apply").isDisabled(), "Apply waits for a change");
-    await synth.locator("input.output-port").fill("Link Hub");
+    const choices = await synth.locator("select.output-port option").allInnerTexts();
+    check(step, ["IAC Driver Bus 1", "Link Hub", "Prophet Rev2", "New port…"].every((c) => choices.includes(c)), "the port is chosen from the machine's ports, or New port…");
+    await synth.locator("select.output-port").selectOption("Link Hub");
     await synth.locator("input.output-midi-channel").fill("5");
     await synth.locator("input.output-midi-channel").dispatchEvent("change");
     await p.waitForTimeout(400);
-    check(step, (await synth.locator("input.output-port").inputValue()) === "Link Hub", "the draft survives the summaries");
+    check(step, (await synth.locator("select.output-port").inputValue()) === "Link Hub", "the draft survives the summaries");
     await shot(p, "notes edited");
     await synth.locator("button.apply").click();
     sent = await commands(p);
@@ -271,6 +273,8 @@ const steps = {
     await synth.locator("select.output-mode").selectOption("mpe");
     check(step, (await synth.locator("input.output-members").count()) === 1, "MPE shows its members");
     await p.locator("input.new-output-name").fill("pads");
+    check(step, await p.locator(".new-output button[type=submit]").isDisabled(), "a new output waits for a port");
+    await p.locator("select.new-output-port").selectOption("\u0000new");
     await p.locator("input.new-output-port").fill("Sonosthesia Notes");
     await p.locator(".new-output button[type=submit]").click();
     await p.locator("input.hub-channel-name").fill("touches");

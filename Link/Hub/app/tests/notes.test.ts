@@ -5,7 +5,8 @@ import type { VNode } from "preact";
 import { render as renderNode } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { html } from "../src/html";
-import { bendRangeOf, KeyStrip, keyName, keyPlace, newOutput, NotesTab, pitchPlace, stripRange } from "../src/notes";
+import { bendRangeOf, KeyStrip, keyName, keyPlace, NEW_PORT, newOutput, NotesTab, pitchPlace, PortPicker, portGroups, stripRange } from "../src/notes";
+import type { NoteOutputSummary } from "../src/types";
 import type { HubSummary } from "../src/types";
 import one from "./fixtures/notes-1.json";
 import two from "./fixtures/notes-2.json";
@@ -100,5 +101,33 @@ describe("its helpers", () => {
     expect(bendRangeOf(newOutput("a", "notes", ""))).toBe(48);
     expect(bendRangeOf({ ...newOutput("a", "notes", ""), mode: "plain" })).toBe(2);
     expect(bendRangeOf({ ...newOutput("a", "notes", ""), bendRange: 24 })).toBe(24);
+  });
+
+  it("lists the machine's ports, those the hub made, and a missing choice apart", () => {
+    const outputs = (s1.channels?.noteOutputs ?? []) as NoteOutputSummary[];
+    const made = { ...outputs[0], portOpen: true, output: { ...outputs[0].output, port: "Link Notes" } };
+    const g = portGroups(["IAC Driver Bus 1", "Link Hub"], [made], "Gone Synth");
+    expect(g.map((x) => x.label)).toEqual(["This machine's ports", "Made by the hub", "Not found now"]);
+    expect(g[1].ports).toEqual(["Link Notes"]);
+    expect(g[2].ports).toEqual(["Gone Synth"]);
+    // A port of the machine, or one the hub made, is not repeated as missing.
+    expect(portGroups(["IAC Driver Bus 1"], [made], "Link Notes").map((x) => x.label)).toEqual(["This machine's ports", "Made by the hub"]);
+    // An output whose port is not open made nothing.
+    expect(portGroups(["IAC Driver Bus 1"], [{ ...made, portOpen: false }], "").map((x) => x.label)).toEqual(["This machine's ports"]);
+  });
+
+  it("chooses a port from a list, with New port… only where ports can be made", () => {
+    const groups = portGroups(["IAC Driver Bus 1", "Link Hub"], [], "Link Hub");
+    const m = render(html`<${PortPicker} cls="output-port" value="Link Hub" groups=${groups} canMake=${true} onPick=${() => {}} />`);
+    expect(m).toContain("<select");
+    expect(m).toMatch(/<optgroup label="This machine(&#39;|')s ports">/);
+    expect(m).toContain(`value="${NEW_PORT}"`);
+    expect(m).toContain("New port…");
+    expect(m).not.toContain("<input");
+    const none = render(html`<${PortPicker} cls="output-port" value="" groups=${groups} canMake=${false} onPick=${() => {}} />`);
+    expect(none).toContain("choose a port");
+    expect(none).not.toContain("New port…");
+    const missing = render(html`<${PortPicker} cls="output-port" value="Gone Synth" groups=${portGroups(["IAC Driver Bus 1"], [], "Gone Synth")} canMake=${true} onPick=${() => {}} />`);
+    expect(missing).toContain("Gone Synth (not found)");
   });
 });

@@ -698,6 +698,16 @@ port of that name with a loopback driver first.
 
 Needs: a hub with the session loaded:
 `Link/hub.sh --session "5 Touch To MPE"`.
+
+**In Live** (11): in *Preferences → Link, Tempo & MIDI*, turn *Track*
+and *MPE* on for the input `Link Notes`; give a MIDI track *MIDI
+From* `Link Notes`, *All Channels*, monitoring *In*, and an
+instrument that plays MPE (Wavetable or Sampler, or a plug-in with
+*Enable MPE Mode* and a bend range of 48). A hub built before
+2026-12-20 stamped its MIDI 0, which Live drops ([Design](Design.md)
+§24.9): rebuild it (`Link/hub.sh build`). If the hub's port appeared
+while Live was stuck on such MIDI, Live recovers when its MIDI devices
+change (the hub quits, or a port comes or goes).
 The scripted strokes are laid out for a 16:9 view; in a Game view of
 another shape they may fall on a neighbouring pad.
 
@@ -732,7 +742,14 @@ while the hub says it sounds its note.
 
 Needs: a hub with the session loaded:
 `Link/hub.sh --session "6 Strikes To Notes"`,
-and an instrument on the port `Link Notes`.
+and an instrument on the port `Link Notes`. Its output plays plain
+MIDI on channel 1: in Live, turn *MPE* off for `Link Notes`, or Live
+takes channel 1 for the MPE master channel and plays none of its
+notes; or set `bars` to MPE in the hub's *Notes* tab.
+
+Checked through Live on 2026-12-20, after the hub's MIDI was stamped
+with the time: a probe's strikes routed through the hub to a note
+output played in a track of Live over the IAC bus.
 
 Last checked 2026-12-19 (M12): built by the builder; its scene test
 passes against the scripted hub (a strike written on the bar of E5

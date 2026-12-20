@@ -2916,8 +2916,8 @@ The window (`Link/Hub/app/src`) is made with Preact, through `htm`'s
 tagged templates so that the build has no JSX step (D26 of the plan).
 Above the tabs, on every one, a bar holds the hub session: its name
 (sent when the field is left), its file or "not saved yet", *New*,
-*Open…* and *Save as…* (a path typed in a field that opens below the
-bar), *Save*, and the count of the session's errors, which opens their
+*Open…* and *Save as…* (the system's file dialog, in the sessions
+folder; until 2026-12-19 a path typed in a field), *Save*, and the count of the session's errors, which opens their
 list with the route each belongs to. The tabs are *Hub*, *Channels*,
 *Routes* and *Notes*.
 
@@ -2968,8 +2968,14 @@ list with the route each belongs to. The tabs are *Hub*, *Channels*,
   and polyphonic pressure; bend range, slide controller, velocities,
   least length) are a draft sent whole by *Apply*. The switch acts on
   the output as the hub has it and leaves the draft alone. The port is
-  typed, with the machine's ports proposed (`note_ports`); a name that
-  is not among them makes a port where the system can. A last form
+  chosen from a list, not typed, so that a name cannot be mistyped
+  (asked for by the owner on 2026-12-20): this machine's output ports
+  (`note_ports`, asked again each time the list opens), the ports the
+  hub made for note outputs (named by an output whose port is open and
+  not among the machine's), the present choice marked *not found* when
+  it is neither, and, where the system can make ports, *New port…*,
+  which shows a field for its name. A new output's *Make* waits for a
+  port. A last form
   starts a route from a peer's contact channel into a hub channel of
   the note schema with the default mapping (`make_note_route`), to be
   edited in *Routes*.
@@ -3274,6 +3280,24 @@ points out at 16:9 (`LinkPhase3Builder.Viewport`), and the tests
 pass whatever the Game view. In a Game view of another shape, a
 stroke still falls elsewhere than written. That is the nature of a
 viewport stroke, and Demos says so.
+
+**MIDI stamped with the time, for Live** (found on 2026-12-20). The
+hub writes MIDI through midir, which stamped each CoreMIDI packet 0
+unless its option `coremidi_send_timestamped` is on. Live reads the
+stamps: a packet stamped 0 is dropped, and so is everything that comes
+after it on the same port, from any program, until Live reopens its
+MIDI devices (when a port appears or goes, or when the hub quits).
+MIDI Monitor and rtmidi ignore stamps and saw every message, which hid
+it. It was measured on the IAC bus with two builds of one small midir
+program: stamped with the host time, four notes reached a track of
+Live and the port kept working; stamped 0, nothing reached it and the
+port stayed dead for notes stamped properly by another program. The
+same cause explains the notes of `Link Notes` that Live never played
+and the loop of `M15_TheDelaysThroughLive` that failed at Phase 3's
+close on `Link Hub`. The workspace now turns the option on for every
+program that uses midir (`Link/Cargo.toml`); through the hub, a
+probe's strikes routed to a note output on the IAC bus then played in
+Live, and the port stayed open.
 
 ### 24.10 What channels cost and how long they take (M13)
 

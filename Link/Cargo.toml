@@ -28,7 +28,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 crossbeam-channel = "0.5"
-midir = "0.11"
+# Stamped with the host time, not 0: Live drops MIDI stamped 0 and then everything after it on
+# that port until it reopens its MIDI devices (Docs/Link/Design.md §24.9, found on 2026-12-20).
+midir = { version = "0.11", features = ["coremidi_send_timestamped"] }
 mdns-sd = "0.23"
 sha1_smol = "1"
 base64 = "0.23"
