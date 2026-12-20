@@ -1,0 +1,26 @@
+{
+  "name": "Darbari Kanada (22 shruti)",
+  "family": "Hindustani raga",
+  "description": "",
+  "source": "The raga's notes placed on the 22 shruti by the agent, after common descriptions (an ati komal Re and Dha in Bhairav and Todi, a low Ga and Dha in Darbari, the just Ga and Dha of Yaman). Not checked against a named measurement; musicians disagree. For the owner's ear (plan D10).",
+  "tuningSize": 22,
+  "defaultTuning": "shruti-22",
+  "degrees": [
+    0,
+    4,
+    5,
+    9,
+    13,
+    14,
+    18
+  ],
+  "degreeNames": [
+    "Sa",
+    "Re",
+    "komal Ga",
+    "Ma",
+    "Pa",
+    "komal Dha",
+    "komal Ni"
+  ]
+}

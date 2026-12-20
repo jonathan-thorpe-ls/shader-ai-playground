@@ -1,0 +1,127 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d273a1c86724046fea6299a13fec8026, type: 3}
+  m_Name: dome
+  m_EditorClassIdentifier: Sonosthesia.Instrument.Layout::Sonosthesia.Instrument.Layout.LayoutPreset
+  title: Dome
+  description: Slendro (a gamelan's tuning, five notes) on a dome around the player, three periods from below the root, touched.
+  definition:
+    pitches:
+      tuning: slendro-kanyut-mesem
+      scale: 
+      root:
+        text: D4
+        note: 62
+      referenceA4: 440
+      middleCOctave: 4
+      rangeMode: 0
+      firstStep: -5
+      stepCount: 15
+      lowest:
+        text: C4
+        note: 60
+      highest:
+        text: C5
+        note: 72
+    arrangement: 5
+    line:
+      start: {x: -0.5, y: 0, z: 0}
+      end: {x: 0.5, y: 0, z: 0}
+      bend: 0
+      spacing: 0
+    keyboard:
+      keySize: {x: 0.022, y: 0.02, z: 0.14}
+      gap: 0.002
+      upperScale: {x: 0.6, y: 0.62}
+      upperRaise: 0.012
+      rows: ionian
+      ghosts: 0
+    grid:
+      columns: 8
+      rows: 4
+      columnStep: 1
+      rowStep: 5
+      cell: {x: 0.07, y: 0.07}
+      hexagonal: 0
+    ring:
+      radius: 0.25
+      centre: 1
+      startAngle: 0
+      clockwise: 1
+    spiral:
+      radius: 0.15
+      growthPerPeriod: 0.08
+      risePerPeriod: 0
+    dome:
+      radius: 0.6
+      capAngle: 150
+      axis: {x: 0, y: 0.4, z: 1}
+      facingIn: 1
+    free:
+      slots: []
+    order:
+      mode: 0
+      generator: 7
+      manual: 
+    sizeByPitch:
+      mode: 0
+      lengthAtLowest: 0.4
+      least: 0.05
+      greatest: 2
+      axis: 2
+      curve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 1
+          inSlope: 0
+          outSlope: -0.5
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 0.5
+          inSlope: -0.5
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    templates:
+    - name: pad
+      prefab: {fileID: 0}
+      prefabSize: {x: 1, y: 1, z: 1}
+      shape: 0
+      size: {x: 0.08, y: 0.015, z: 0.08}
+      contact: 0
+      sharpness: 0.2
+      hardness: 0.3
+      material: {fileID: 0}
+    defaultTemplate: pad
+    classTemplates: []
+    channels:
+      touch: layout-touch
+      collision: layout-strike
+    colors:
+      byDegree: 1
+      saturation: 0.55
+      value: 0.85
+      root: {r: 1, g: 0.93, b: 0.8, a: 1}
+      ghost: {r: 0.25, g: 0.25, b: 0.27, a: 1}
+      plain: {r: 0.6, g: 0.6, b: 0.65, a: 1}
+    overrides: []

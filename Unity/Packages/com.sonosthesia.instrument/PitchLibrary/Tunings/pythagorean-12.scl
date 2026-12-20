@@ -1,0 +1,19 @@
+! pythagorean-12.scl
+! Name: Pythagorean 12 (fifths from Eb to G#)
+! Source: Construction: a chain of pure fifths (3/2) from Eb to G#, folded into one octave. Arithmetic, not copied from a table.
+!
+Pythagorean 12 (fifths from Eb to G#)
+ 12
+!
+ 256/243
+ 9/8
+ 32/27
+ 81/64
+ 4/3
+ 729/512
+ 3/2
+ 128/81
+ 27/16
+ 16/9
+ 243/128
+ 2/1

@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.Instrument.Layout.Editor",
+    "rootNamespace": "Sonosthesia.Instrument.Layout.Editor",
+    "references": [
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Instrument.Pitch",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

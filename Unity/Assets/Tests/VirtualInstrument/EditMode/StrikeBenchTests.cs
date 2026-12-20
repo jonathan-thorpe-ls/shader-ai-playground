@@ -68,7 +68,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
 
                 GameObject bar = One<CollisionChannelSource>(scene).gameObject;
                 Assert.That(bar.GetComponent<InteractionEndpoint>(), Is.Not.Null, "the map finds the bar's pitch through its endpoint");
-                Assert.That(bar.GetComponent<GesturePitch>().Pitch, Is.EqualTo(B.BarPitch));
+                Assert.That(bar.GetComponent<ContactPitch>().Pitch, Is.EqualTo(B.BarPitch));
                 Assert.That(One<SceneBounceThreshold>(scene).Threshold, Is.EqualTo(B.BounceThreshold));
                 Assert.That(One<GestureOverlay>(scene), Is.Not.Null);
                 foreach (Phase1Patch patch in VirtualInstrumentPhase1Patches.All)

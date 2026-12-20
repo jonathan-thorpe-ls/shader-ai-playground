@@ -1,0 +1,22 @@
+{
+  "name": "Pelog barang (2 3 5 6 7)",
+  "family": "Javanese pelog",
+  "description": "",
+  "source": "The usual five-tone subsets of pelog as taught for Javanese gamelan: pelog bem (tones 1 2 3 5 6) and pelog barang (tones 2 3 5 6 7). Tones are numbered from 1; tone 1 is the tuning's root, so barang's step 0 is tone 2.",
+  "tuningSize": 7,
+  "defaultTuning": "pelog-kanyut-mesem",
+  "degrees": [
+    1,
+    2,
+    4,
+    5,
+    6
+  ],
+  "degreeNames": [
+    "ro",
+    "lu",
+    "mo",
+    "nem",
+    "pi"
+  ]
+}

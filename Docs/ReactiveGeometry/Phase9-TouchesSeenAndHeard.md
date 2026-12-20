@@ -16,7 +16,7 @@ machine can carry, and lets other code hear them:
 - in the demo scenes each touch plays a short percussive note, shaped
   by what the touch was like.
 
-**Status: planned on 2026-12-20, its decisions confirmed by the owner the same day (§2), not started. No milestone is built; the log (§9) is empty.** Its scenes that sound (stage F) wait for [Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md), which is written and not started (D20).
+**Status: planned on 2026-12-20, its decisions confirmed by the owner the same day (§2), not started. No milestone is built; the log (§9) is empty.** Its scenes that sound (stage F) wait for [Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md), which is written and not started (D20).
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
@@ -40,7 +40,7 @@ implementation. Read these first:
   (the response), §8 (the consumer), §9 (time). The plan the owner
   named, [Contacts to Notes](../VirtualInstrument/Done/Phase1-ContactsToNotes.md),
   is its log.
-- [Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md)
+- [Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md)
   §5.1 (the gesture map on pitched channels) and §5.4 (tunings,
   scales, pitch sets), and the note at its top on what this phase
   needs of it. This phase depends on it (D20).
@@ -114,7 +114,7 @@ reinterpretation.
 | Reading touches back | **Allowed.** This settles the decision left open by Phase 8 ([Backlog](Backlog.md) §2, "Whether contacts may be read back") and changes its "no readback" for this one thing. Rule 3 (§3) says how narrowly |
 | Where the reading lives | **In procgeo, with no dependency on Control Channels.** A **bridge** carries the touches to Control Channels, with **a channel schema made for them** |
 | The demo scenes | They **map the touches to short percussive synth notes, modulated by the characteristics of the touch**, as [Virtual Instrument Phase 1](../VirtualInstrument/Done/Phase1-ContactsToNotes.md) did for collisions |
-| The pitch of a touch | This phase **depends on [Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md)**, and does not change the instrument package itself (D20). Then **a pitch source gives each touch its pitch: it selects on a configurable scale, at random, ascending or descending, with strides** (D18) |
+| The pitch of a touch | This phase **depends on [Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md)**, and does not change the instrument package itself (D20). Then **a pitch source gives each touch its pitch: it selects on a configurable scale, at random, ascending or descending, with strides** (D18) |
 | The time of a note | **An option switches** between the two rules of D19 |
 | The planner's other defaults | **As recommended.** D1 to D17 and D21 to D25 are confirmed as written |
 
@@ -153,7 +153,7 @@ to, and note the change in the log.
 | D17 | The schema | **`surfaceTouch`**, 29 floats, the table of §5.6. Fields that mean what a field of `collision` or `touch` means take its name. It has no field named `source` or `actor` | §5.6 |
 | D18 | Who writes the pitch | **Set by the owner.** A **pitch source** (`SurfaceTouchPitch`, a component of the bridge), which the touch source asks at each begin. It holds a scale as a list of note numbers and a rule. The owner's three rules: *Random*, *Ascending* and *Descending*, each with a stride. Two more of the planner's, which follow the touch: *By set* and *By place*. The scale is typed by hand, or filled from a pitch set of Virtual Instrument Phase 2 (a tuning, a scale, a root, a range) by a small adapter in the scenes' assembly, since no package may refer to the instrument | §5.6 |
 | D19 | The time of a note | **Confirmed, with an option to switch (owner).** Two rules on the touch source, chosen by a setting that can be changed while a scene plays. **Aligned** (the default): a stream begins at its strike's time plus a fixed delay, so that notes keep the spacing of their strikes; the delay is set from what the spike measures. **Soonest**: a touch is sent in the frame it arrives | §5.6 |
-| D20 | The gesture map and the pitch | **Set by the owner: a dependency, not an edit.** The planner had proposed a small change to `GestureMap` in this phase. The owner made the phase depend on [Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md) instead: its M4 makes the gesture map copy the `pitch` of its input, and its M2 and M3 give tunings, scales and pitch sets as data. Nothing in `com.sonosthesia.instrument` is changed here. What this phase needs of that plan is written at its top. Stages A to E do not need it; stage F does, and waits | §5.7 |
+| D20 | The gesture map and the pitch | **Set by the owner: a dependency, not an edit.** The planner had proposed a small change to `GestureMap` in this phase. The owner made the phase depend on [Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md) instead: its M4 makes the gesture map copy the `pitch` of its input, and its M2 and M3 give tunings, scales and pitch sets as data. Nothing in `com.sonosthesia.instrument` is changed here. What this phase needs of that plan is written at its top. Stages A to E do not need it; stage F does, and waits | §5.7 |
 | D21 | Patches, responses, mapping | Three short percussive patches, adapted copies of factory percussion patches, stored in `Phase9/Patches`; their responses written by the builder; one gesture mapping asset for `surfaceTouch`. Nothing of the Virtual Instrument scenes is referred to | §5.7 |
 | D22 | Assemblies of the scenes | A new demos assembly under `Phase9/Demos` that refers to procgeo, the bridge, the channels core, the instrument (its gesture and pitch assemblies) and the sound engine, so that `Sonosthesia.ReactiveGeometry.Demos` gains no reference. The builder has no assembly definition (it uses `ShaderGraphWriter`). The two scene test assemblies gain the references | §5.9 |
 | D23 | The Phase 8 scenes | Built again with the remedies. They stay silent and read nothing back | §5.9 |
@@ -177,7 +177,7 @@ to, and note the change in the log.
    change it. **Nothing in the channels, interaction, instrument,
    sound or signals packages changes** (owner, D20), and none of their
    documents, but for the note of this phase's dependency at the top of
-   `Docs/VirtualInstrument/Phase2-PitchedLayouts.md`, written with this
+   `Docs/VirtualInstrument/Done/Phase2-PitchedLayouts.md`, written with this
    plan. If something there seems to need a change, stop and ask the
    owner.
 2. **No Unity physics**, as in Phase 8. No collider and no rigidbody in

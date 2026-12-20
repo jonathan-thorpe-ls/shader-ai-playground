@@ -1,0 +1,20 @@
+! bp-just.scl
+! Name: Bohlen-Pierce in ratios
+! Source: The just Bohlen-Pierce scale as given in the English Wikipedia article 'Bohlen–Pierce scale' (13 steps of 3/1 in ratios of 3, 5 and 7).
+!
+Bohlen-Pierce in ratios
+ 13
+!
+ 27/25
+ 25/21
+ 9/7
+ 7/5
+ 75/49
+ 5/3
+ 9/5
+ 49/25
+ 15/7
+ 7/3
+ 63/25
+ 25/9
+ 3/1

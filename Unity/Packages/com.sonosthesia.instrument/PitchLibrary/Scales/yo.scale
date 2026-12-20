@@ -1,0 +1,22 @@
+{
+  "name": "Yo",
+  "family": "Japanese pentatonic",
+  "description": "",
+  "source": "As commonly given in Western sources on Japanese scales (degrees above the root, 12 equal steps); several forms of each are in use and this is one.",
+  "tuningSize": 12,
+  "defaultTuning": "12-edo",
+  "degrees": [
+    0,
+    2,
+    5,
+    7,
+    9
+  ],
+  "degreeNames": [
+    "Do",
+    "Re",
+    "Fa",
+    "Sol",
+    "La"
+  ]
+}

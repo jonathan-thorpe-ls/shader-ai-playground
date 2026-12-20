@@ -1,0 +1,28 @@
+{
+    "name": "Sonosthesia.Instrument.Layout.Tests",
+    "rootNamespace": "Sonosthesia.Instrument.Layout.Tests",
+    "references": [
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Instrument.Layout.Editor",
+        "Sonosthesia.Instrument.Pitch",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

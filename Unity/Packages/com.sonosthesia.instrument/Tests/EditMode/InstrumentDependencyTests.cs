@@ -22,6 +22,8 @@ namespace Sonosthesia.Instrument.Tests
         {
             public string name;
             public string[] references = Array.Empty<string>();
+            public string[] includePlatforms = Array.Empty<string>();
+            public bool noEngineReferences;
         }
 
         [Serializable]
@@ -49,6 +51,59 @@ namespace Sonosthesia.Instrument.Tests
                 "Sonosthesia.Sound.Engine",
                 "Sonosthesia.Sound.Unity",
             }));
+        }
+
+        [Test]
+        public void ThePitchAssemblyRefersToNothingNotEvenTheEngine()
+        {
+            AssemblyDefinition pitch = Read($"{Package}/Runtime/Pitch/Sonosthesia.Instrument.Pitch.asmdef");
+            Assert.That(pitch.name, Is.EqualTo("Sonosthesia.Instrument.Pitch"));
+            Assert.That(pitch.references, Is.Empty);
+            Assert.That(pitch.noEngineReferences, Is.True);
+        }
+
+        [Test]
+        public void TheLayoutAssemblyRefersToThePitchAssemblyTheChannelsCoreAndTheInteractionPackageOnly()
+        {
+            AssemblyDefinition layout = Read($"{Package}/Runtime/Layout/Sonosthesia.Instrument.Layout.asmdef");
+            string[] sonosthesia = layout.references.Where(r => r.StartsWith("Sonosthesia.", StringComparison.Ordinal)).OrderBy(r => r).ToArray();
+            Assert.That(sonosthesia, Is.EqualTo(new[]
+            {
+                "Sonosthesia.Channels.Interaction.Runtime",
+                "Sonosthesia.Channels.Runtime",
+                "Sonosthesia.Instrument.Pitch",
+            }));
+        }
+
+        [Test]
+        public void TheGesturesAndTheLayoutDoNotReferToEachOtherAndNoLayoutAssemblyToSoundLinkOrMidi()
+        {
+            AssemblyDefinition gestures = Read($"{Package}/Runtime/Sonosthesia.Instrument.asmdef");
+            Assert.That(gestures.references.Where(r => r.StartsWith("Sonosthesia.Instrument", StringComparison.Ordinal)), Is.Empty);
+            foreach (string path in Definitions(Package))
+            {
+                AssemblyDefinition definition = Read(path);
+                if (!definition.name.StartsWith("Sonosthesia.Instrument.Layout", StringComparison.Ordinal) &&
+                    !definition.name.StartsWith("Sonosthesia.Instrument.Pitch", StringComparison.Ordinal)) continue;
+                foreach (string reference in definition.references)
+                {
+                    Assert.That(reference, Is.Not.EqualTo("Sonosthesia.Instrument"), $"{path}: the gestures");
+                    Assert.That(reference, Does.Not.StartWith("Sonosthesia.Instrument.Tests"), path);
+                    Assert.That(reference, Does.Not.StartWith("Sonosthesia.Sound").And.Not.StartWith("Sonosthesia.Link").And.Not.StartWith("Sonosthesia.Midi"), path);
+                }
+            }
+        }
+
+        [Test]
+        public void NoPitchOrLayoutLogicIsInAnEditorAssemblyThatARuntimeAssemblyNeeds()
+        {
+            // Rule 4: the runtime assemblies of the package refer to no Editor assembly.
+            foreach (string path in Definitions($"{Package}/Runtime"))
+            {
+                AssemblyDefinition definition = Read(path);
+                Assert.That(definition.includePlatforms, Is.Empty, $"{path} is a runtime assembly");
+                Assert.That(definition.references.Where(r => r.EndsWith(".Editor", StringComparison.Ordinal)), Is.Empty, path);
+            }
         }
 
         [Test]

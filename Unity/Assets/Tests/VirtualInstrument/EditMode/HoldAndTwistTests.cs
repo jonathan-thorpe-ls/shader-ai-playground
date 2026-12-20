@@ -65,7 +65,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
 
                 TouchSource source = One<TouchSource>(scene);
                 Assert.That(source.ChannelName, Is.EqualTo(B.Touches));
-                Assert.That(source.GetComponent<GesturePitch>().Pitch, Is.EqualTo(B.PadPitch));
+                Assert.That(source.GetComponent<ContactPitch>().Pitch, Is.EqualTo(B.PadPitch));
                 TouchActor actor = One<TouchActor>(scene);
                 Assert.That(actor.GetComponent<ContactProfile>(), Is.Not.Null);
                 Assert.That(One<GestureOverlay>(scene), Is.Not.Null);

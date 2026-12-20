@@ -123,7 +123,7 @@ namespace Sonosthesia.Instrument.Tests
                 bar.transform.SetParent(root.transform);
                 bar.transform.localScale = new Vector3(0.6f, 0.05f, 0.1f);
                 bar.AddComponent<CollisionChannelSource>().Configure("contacts", hold: 0.05f);
-                bar.AddComponent<GesturePitch>().Configure(64f);
+                bar.AddComponent<ContactPitch>().Configure(64f);
 
                 GameObject striker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 striker.name = "Striker";

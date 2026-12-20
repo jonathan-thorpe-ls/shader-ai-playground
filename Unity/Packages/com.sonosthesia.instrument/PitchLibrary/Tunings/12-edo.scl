@@ -1,0 +1,19 @@
+! 12-edo.scl
+! Name: 12 equal steps of the octave
+! Source: Definition: equal division of the period; the arithmetic is the file.
+!
+12 equal steps of the octave
+ 12
+!
+ 100.00000
+ 200.00000
+ 300.00000
+ 400.00000
+ 500.00000
+ 600.00000
+ 700.00000
+ 800.00000
+ 900.00000
+ 1000.00000
+ 1100.00000
+ 2/1

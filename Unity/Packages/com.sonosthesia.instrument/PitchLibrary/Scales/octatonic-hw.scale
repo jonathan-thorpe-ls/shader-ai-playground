@@ -1,0 +1,28 @@
+{
+  "name": "Octatonic, half-whole",
+  "family": "Western",
+  "description": "",
+  "source": "Common practice: the degrees as any theory text gives them (12 equal steps). Degree names are movable-do solfège, the root Do.",
+  "tuningSize": 12,
+  "defaultTuning": "12-edo",
+  "degrees": [
+    0,
+    1,
+    3,
+    4,
+    6,
+    7,
+    9,
+    10
+  ],
+  "degreeNames": [
+    "Do",
+    "Ra",
+    "Ri",
+    "Mi",
+    "Fi",
+    "Sol",
+    "La",
+    "Te"
+  ]
+}

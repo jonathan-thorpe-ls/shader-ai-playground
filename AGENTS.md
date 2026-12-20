@@ -348,25 +348,37 @@ and the delay, cost and allocation measured; tests in
 `Sonosthesia.Instrument.Tests.EditMode` and
 `Sonosthesia.VirtualInstrument.SceneTests`. The owner passed its
 checkpoints 1a and 1b (its §9.8, §9.9); the owner's judgement of the
-phase is in `Docs/VirtualInstrument/Backlog.md` §1. No Virtual
-Instrument phase is in progress. Each of
+phase is in `Docs/VirtualInstrument/Backlog.md` §1. Each of
 the three names
 checkpoints where the agent stops for the owner to listen
-or look. The plan of its Phase 2
-(`Docs/VirtualInstrument/Phase2-PitchedLayouts.md`: tools in the
-Editor that make and arrange many objects playing one instrument,
-each with a pitch written as a note number, a note name, a frequency,
-a ratio or a degree of a scale; tunings and scales as data;
-arrangements as a keyboard, a harp, a grid, a dome or by hand; built
-so that a layout can later be edited in VR) was written on 2026-12-19
-at the owner's request and is not started: it waits for Control
-Channels Phase 7 and for the owner's word. The owner decided that day
-that the pitch component and the pitched schemas are Control
-Channels', that pitch theory is in an assembly with no dependencies
-inside `com.sonosthesia.instrument`, and that the layout's assembly
-does not refer to the sound engine. Hands and controllers on a PC VR
-headset run from a Windows machine, first chosen as Phase 2, is
-postponed and has no number or plan.
+or look. Its Phase 2, Pitched Layouts (tools in the Editor that make
+and arrange many objects playing one instrument, each with a pitch
+written as a note number, a note name, a frequency, a ratio or a
+degree of a scale; tunings and scales as data; arrangements as a
+keyboard, a harp, a grid, a ring, a spiral, a dome or by hand; built
+so that a layout can later be edited in VR), written on 2026-12-19,
+was built and finished on 2026-12-20 at the owner's request, its
+defaults taken as written and unconfirmed; its plan and log are in
+`Docs/VirtualInstrument/Done/Phase2-PitchedLayouts.md` (summary at the
+top of §9). The owner passed its Checkpoint 2a ("Checked scenes, all
+ok") and asked for the phase to be completed, so Checkpoint 2b and the
+judgement of the phase are owner's checks in
+`Docs/VirtualInstrument/Backlog.md` §1. It built the assemblies
+`Sonosthesia.Instrument.Pitch` (no references, no engine),
+`Sonosthesia.Instrument.Layout` (no sound, Link or MIDI) and
+`Sonosthesia.Instrument.Layout.Editor`; the library and the eight
+presets in the package's `PitchLibrary/`; the Inspector, the Scene
+view's tools and the window *Pitched Layouts*; and four scenes in
+`Unity/Assets/Scenes/VirtualInstrument/Phase2`. The owner decided on
+2026-12-19 that the pitch component and the pitched schemas are
+Control Channels', that pitch theory is in an assembly with no
+dependencies inside `com.sonosthesia.instrument`, and that the
+layout's assembly does not refer to the sound engine. What it found
+for Control Channels (a speculative contact that begins a collision
+stream with no impulse, the touch step measured) is in that section's
+backlog. No Virtual Instrument phase is in progress. Hands and
+controllers on a PC VR headset run from a Windows machine, first
+chosen as Phase 2, is postponed and has no number or plan.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and

@@ -60,7 +60,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             try
             {
                 var bars = All<CollisionChannelSource>(scene).ToList();
-                Assert.That(bars.Select(b => b.GetComponent<GesturePitch>().Pitch), Is.EquivalentTo(B.BarPitches));
+                Assert.That(bars.Select(b => b.GetComponent<ContactPitch>().Pitch), Is.EquivalentTo(B.BarPitches));
                 Assert.That(bars.All(b => b.GetComponent<InteractionEndpoint>() != null && b.GetComponent<ContactProfile>() != null), Is.True);
                 StrikerDropper dropper = One<StrikerDropper>(scene);
                 Assert.That(dropper.StrikerCount, Is.EqualTo(B.Strikers.Length));

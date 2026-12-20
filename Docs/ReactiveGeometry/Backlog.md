@@ -15,7 +15,7 @@ procgeo, bridges them to Control Channels in a new package, and plays
 each touch as a short percussive note in its scenes. The owner set its
 four subjects that day and confirmed its decisions (plan §2). Its
 scenes that sound wait for
-[Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md),
+[Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md),
 which is not started; the rest does not. What it takes from this file
 is marked below with the source "P9".
 
@@ -104,7 +104,7 @@ M7 and M8: every scene has a builder, and the panels are kept).
 
 | # | Item | Note | From |
 | --- | --- | --- | --- |
-| | **[Phase 9: Touches Seen and Heard](Phase9-TouchesSeenAndHeard.md)**, planned and not started | The plan, with its decisions, design, milestones and, once work begins, its log. It starts with a diagnosis of the jagged ripples (a bench, two measures, twelve candidates) and a spike on reading a small buffer back without waiting; then the capacity sweep, the remedies for the shading, touches on the CPU, the bridge package `com.sonosthesia.procgeo.channels` with its `surfaceTouch` schema, and five scenes, three of which play a note per touch through the Virtual Instrument's gesture mapping, each note chosen on a scale by a pitch source (at random, ascending or descending, with a stride). Those scenes wait for [Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md). It takes item 17 (contacts that other code can hear), measures what "A broad phase" (§5) would relieve, and may take "Wave fronts follow the grid" and "The solver's inward limit" (§5) if its diagnosis names them. The owner allowed touches to be read back on 2026-12-20, which was a decision of §2 | Owner, 2026-12-20 |
+| | **[Phase 9: Touches Seen and Heard](Phase9-TouchesSeenAndHeard.md)**, planned and not started | The plan, with its decisions, design, milestones and, once work begins, its log. It starts with a diagnosis of the jagged ripples (a bench, two measures, twelve candidates) and a spike on reading a small buffer back without waiting; then the capacity sweep, the remedies for the shading, touches on the CPU, the bridge package `com.sonosthesia.procgeo.channels` with its `surfaceTouch` schema, and five scenes, three of which play a note per touch through the Virtual Instrument's gesture mapping, each note chosen on a scale by a pitch source (at random, ascending or descending, with a stride). Those scenes wait for [Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md). It takes item 17 (contacts that other code can hear), measures what "A broad phase" (§5) would relieve, and may take "Wave fronts follow the grid" and "The solver's inward limit" (§5) if its diagnosis names them. The owner allowed touches to be read back on 2026-12-20, which was a decision of §2 | Owner, 2026-12-20 |
 
 After it, the nearest candidates are the P2 items below, and among them
 the contact items 15, 16 and 18.

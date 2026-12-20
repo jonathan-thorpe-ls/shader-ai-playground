@@ -78,7 +78,7 @@ namespace Sonosthesia.Instrument.Editor
                 string label = $"'{entry.field}'";
                 if (entry.field == GestureField.Pitch)
                 {
-                    problems.Add($"{label}: the pitch is the object's (a Gesture Pitch), not mapped; the entry is left out.");
+                    problems.Add($"{label}: {GestureMap.PitchNotMapped}");
                     continue;
                 }
                 if (seen[(int)entry.field])

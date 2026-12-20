@@ -16,7 +16,9 @@ Written on 2026-12-19 from the owner's brief
 ([Done/Ideas.md](Done/Ideas.md)), the owner's answers of that day
 (§11.1) and a reading of the sound and channels packages as they stood
 (§11.2); brought up to date with what Phase 1 built and measured
-(§11.3).
+(§11.3). [Phase 2: Pitched Layouts](Done/Phase2-PitchedLayouts.md)
+was built and finished on 2026-12-20: what it built is in §2, §6 and
+§13, its decisions in §11.4.
 
 ## Contents
 
@@ -32,6 +34,7 @@ Written on 2026-12-19 from the owner's brief
 10. [Testing and measuring](#10-testing-and-measuring)
 11. [Decisions and their reasons](#11-decisions-and-their-reasons)
 12. [Risks and open questions](#12-risks-and-open-questions)
+13. [Pitched layouts](#13-pitched-layouts)
 
 ## 1. Purpose and principles
 
@@ -58,12 +61,21 @@ note ([Overview](Overview.md) §1). Its principles:
 
 ## 2. Packages and dependencies
 
-One package, `com.sonosthesia.instrument` (2.0.0), with a runtime
-assembly (`Sonosthesia.Instrument`), an Editor assembly
-(`Sonosthesia.Instrument.Editor`: the Inspector of a mapping, §6) and Edit Mode tests
-(`Sonosthesia.Instrument.Tests.EditMode`). The runtime depends on the
-channels core, on the interaction package and on the sound engine.
-Nothing depends on it.
+One package, `com.sonosthesia.instrument` (2.0.0). Its assemblies:
+
+| Assembly | Folder | Holds | Refers to |
+| --- | --- | --- | --- |
+| `Sonosthesia.Instrument` | `Runtime` | Gestures (Phase 1): the schema, the mapping, the gesture map, the response, the consumer, takes, the harness | The channels core, the interaction package, the sound engine |
+| `Sonosthesia.Instrument.Editor` | `Editor` | The Inspector of a mapping (§6) | The above |
+| `Sonosthesia.Instrument.Pitch` | `Runtime/Pitch` | Plain C#, no engine: notations, tunings, scales, pitch sets, the readers, the melakarta (§13) | Nothing |
+| `Sonosthesia.Instrument.Layout` | `Runtime/Layout` | The library's assets, the arrangements, the solver, the layout and its elements, the five templates, the eight presets and the preset asset (§13) | The pitch assembly, the channels core, the interaction package |
+| `Sonosthesia.Instrument.Layout.Editor` | `Editor/Layout` | The importers of `.scl` and `.scale`, the Editor's factory and undo, the Inspector, the pitch field, the Scene view, its tools and overlay, the window *Pitched Layouts*, the writers of the library and the presets (§13) | The layout and pitch assemblies, the channels core and interaction package |
+| Tests | `Tests/EditMode`, `Tests/Pitch`, `Tests/Layout` | Edit Mode tests, one assembly each | |
+
+The gestures and the layout do not refer to each other, and no layout
+or pitch assembly refers to the sound engine, Link or MIDI: a layout
+writes contacts with a pitch, and what plays them is the scene's
+choice. Nothing outside the package depends on it.
 
 ```mermaid
 flowchart TB
@@ -90,15 +102,20 @@ it reads are in the core.
 Sonosthesia assembly but the channels core, the interaction runtime
 and the three sound assemblies (`Dsp`, `Engine`, `Unity`), if another
 package refers to this one, or if the Editor and test assemblies refer
-outside the instrument, channels and sound assemblies.
+outside the instrument, channels and sound assemblies; and since
+Phase 2, if the pitch assembly refers to anything or to the engine, if
+the layout refers to more than the pitch assembly, the channels core
+and the interaction package, if the gestures and the layout refer to
+each other, or if a runtime assembly refers to an Editor one.
 
 | Folder | Holds |
 | --- | --- |
 | `Unity/Packages/com.sonosthesia.instrument/Runtime` | The schema, the mapping and the gesture map, the response, the consumer and its targets |
 | `.../Runtime/Takes` | Takes, their recorder, their player and their builder (§10) |
 | `.../Runtime/Measure` | The offline render and its measures, and the harness (§10) |
-| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold). It refers to the Input System, for the mouse of scenes 2 and 3 |
-| `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builder (`VirtualInstrumentPhase1Builder`), which holds the names and numbers the tests read |
+| `.../PitchLibrary` | The library's data (§13): `Tunings/*.scl`, `Scales/*.scale`, `PitchLibrary.asset` and, in `Presets`, the eight presets. Not `Library`, which `Unity/.gitignore` ignores at any depth |
+| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold; for Phase 2, `LayoutPlayer`, `LayoutDropper` and `LayoutSwitcher`). It refers to the Input System, for the mouse and keys of the scenes |
+| `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builders (`VirtualInstrumentPhase1Builder`, `VirtualInstrumentPhase2Builder`), which hold the names and numbers the tests read |
 | `Unity/Assets/Tests/VirtualInstrument` | `Sonosthesia.VirtualInstrument.SceneTests`: the patches' tests and the scenes' |
 
 This is a dependency between areas. The owner decided it on
@@ -142,7 +159,7 @@ channel, and the consumer a listener on the gesture channel.
 | Part | Type |
 | --- | --- |
 | The gesture schema | `GestureSchema`, `GestureField` |
-| The pitch of an object | `GesturePitch` (a component) |
+| The pitch of an object | `ContactPitch`, Control Channels' component (Phase 2 removed `GesturePitch`), or the `pitch` field of the contact |
 | The mapping | `GestureMapping` (an asset), `GestureFieldMapping`, `GestureTerm`; `GestureMappings` makes the two defaults |
 | The gesture map | `GestureMap`, a follower operation; `SurfaceFrame` places a point on an object |
 | The response | `GestureResponse` (an asset), `GestureResponseRow` |
@@ -282,12 +299,19 @@ The two default mappings (`GestureMappings.DefaultCollision` and
 | `position` | Largest | `surface.x` and `surface.y`, −1..1 |
 | `lift` | Largest | `partSpeed` 0..2 m/s |
 
-**Pitch.** A note's pitch is that of the object that is hit: a
-`GesturePitch` component carries a note number. When a stream begins,
-the gesture map looks its `source` up in the interaction package's
-registry of endpoints, and takes the nearest enabled `GesturePitch` on
-that object or above it; with none, the operation's default pitch
-(60). Position on an object does not change the pitch.
+**Pitch.** A note's pitch is that of the contact. When a stream
+begins, the gesture map copies its `pitch` field if the input schema
+has a float field of that name: the pitched schemas of Control
+Channels Phase 7 (`pitchedTouch`, `pitchedCollision`,
+`pitchedPointer`), or any other, such as Reactive Geometry's
+`surfaceTouch`, which has no `source`. Otherwise it looks the stream's
+`source` up in the interaction package's registry of endpoints, and
+takes the nearest enabled `ContactPitch` on that object or above it;
+with none, the operation's default pitch (60). Position on an object
+does not change the pitch. A mapping written for `collision` fits
+`collision`, its extensions, and `pitchedCollision` and its
+extensions (`GestureMap.Fits`); the same for `touch`. Phase 2 built
+this and removed `GesturePitch` for `ContactPitch`.
 
 Two gesture maps, one on a `collision` channel and one on a `touch`
 channel, may write the same gesture channel, so that a scene's
@@ -667,6 +691,28 @@ owner ([Backlog](Backlog.md) §1).
 | Which mapping scene 4 sets against the default (M9) | *Heavy is dark*: the default collision mapping with `brightness` the mean of the striker's sharpness and the inverse of its mass (on a log scale, 0.01 to 1 kg) | It makes one field of the gesture differ while the take stays the same, which is what the scene is for. The third lane is the default mapping into the plucked string: one gesture, another patch |
 | How pressure brings a held note's level (M8) | The held patches at 0.34 of their level, and pressure on `Level` and on the amplitude peak, +1 each | A level offset is a factor on the patch's level (§7). Built first as `Level` +0.6 on 0.4, pressure raised the glass by 1.4 times, where the response meant 2.5 |
 
+### 11.4 Taken while building Phase 2
+
+Taken by the agent, logged in the plan's §9, and not confirmed by the
+owner ([Backlog](Backlog.md) §1).
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| Where the library's data lives | `PitchLibrary/` in the package, not `Library/` (plan §5.2) | `Unity/.gitignore` ignores `[Ll]ibrary/` at any depth |
+| The octave of middle C (D4) | A field of each layout's pitch set, default 4 | It travels with the layout, its JSON and its preset; a project setting would be a dependency the scene does not show |
+| How an arrangement is held (spike S2) | An enum and one serialised block of parameters per arrangement; the spike was not run | It keeps every arrangement's settings when the kind changes, writes plain JSON, and lets a prefab override one parameter, with no `SerializeReference` (Control Channels lost such a field across a reload) |
+| A template's contact | A touch volume or a collision source; a pointer only through a prefab template | A prefab may carry any source; the layout then writes only `ContactPitch` |
+| When the layout is made again | Only when a hash of its definition differs from the one it was last made from | Opening a scene, selecting the layout or reloading scripts must not change the scene (plan rule 6) |
+| Static state in the pitch assembly | None | It has no engine reference, so cannot carry `[NoAutoStaticsCleanup]`, which Unity's analyzer asks of a mutable static |
+| The default channel names | `layout-touch` and `layout-strike` | A hub refuses a dot in a channel name (Control Channels Design §4.1); spike S3 found the first names, `layout.touch` and `layout.strike`, refused. The layout now reports a name a hub would refuse |
+| Where a label is drawn | At the top front edge of the element, not its centre | On a keyboard a ghost key stands between two keys of the scale, and labels at the centres overlapped |
+| A tuning's text as a degree name | Decimal cents shown without trailing zeros; the full text still names the degree | Scala files write cents as `100.00000`; on a layout with no scale every label was that long |
+| A cylinder element's collider | A convex mesh collider of the cylinder, in place of Unity's capsule | On a flat cylinder (a drum head, a cymbal) the capsule is a ball: a mallet struck it, and a finger touched it, far from the drawn shape |
+| How the presets are kept | Made by code in the runtime (`LayoutPresets`), written as assets by a menu that keeps their GUIDs; a test fails when an asset differs from its code | A run-time tool can make a preset with no asset; the assets are what the window lists and what a user saves beside them |
+| A change in Play Mode | The Editor's hooks make the layout again with the run-time factory | Undo has no meaning for a change made while the scene plays, and the run-time factory is the one a player uses |
+| The mallets of `3 Kit And Bars` | Swept (*Continuous*) collision, put away 0.3 s after they are let go | A speculative contact began a collision stream on the bars beside the one struck; a bounce fell back on the bar 0.36 s after the drop (§13.6) |
+| How the finger of a scene presses an element | Along the element's own up, to its top face | A pad of a dome faces its centre; pressing down the world's up crossed it edgewise |
+
 ## 12. Risks and open questions
 
 | Risk or question | Where it is answered |
@@ -679,3 +725,296 @@ owner ([Backlog](Backlog.md) §1).
 | One object touched through both interfaces would make two notes | Phase 1 gives each object one kind. One note across both is in the [Backlog](Backlog.md) |
 | Ten fields may be too many to tune by ear | The checkpoints of Phase 1. A field no patch uses is reported |
 | Sound and Control Channels were built and measured on Windows; the machine is now a Mac | M0 of each of the three phases: both finished on the Mac. This section's measurements are the Mac's |
+
+## 13. Pitched layouts
+
+**Built** by [Phase 2](Done/Phase2-PitchedLayouts.md), finished on
+2026-12-20: the pitch assembly, the library, the layout's runtime and
+the Editor's factory, the Inspector, the Scene view's labels, line,
+handles, tools and overlay, the window with the library and its
+ruler, five templates and eight presets, a layout changed while a
+scene plays, and four scenes ([Demos](Demos.md) §6 to §9), with their
+tests and measurements. **Not built**: the Inspector does not list
+what reads a layout's channels (the hub lists channels, not their
+readers; [Backlog](Backlog.md) §5).
+
+### 13.1 Pitch
+
+A pitch is typed as text and kept as text with the note number it
+resolved to (`TypedPitch`). `PitchNotation.Resolve` tries, in order:
+
+| Form | Typed | Note number |
+| --- | --- | --- |
+| Step | `@5`, `@-1` | The step of the pitch set |
+| Frequency | `440Hz`, `261.63 hz` | 69 + 12 log2(f / 440) |
+| Cents | `+702c`, `-50c` | The root + cents / 100 |
+| Ratio | `3/2`, `5 / 4` | The root + 12 log2(ratio) |
+| Note number | `61.5` | Itself |
+| Note name | `A#3`, `Bb3`, `C4 +14c` | 60 + 12 (octave − the octave of middle C) + the pitch class, shifted by 12 log2(A4 / 440) |
+| Degree name | `komal Re`, `Ga'`, `Ni,` | The degree of the scale in use; `'` a period up, `,` a period down |
+| Table name | `Snare`, `Ride` | General MIDI percussion |
+
+A text that resolves to nothing, or outside 0 to 127, gives a problem
+that says why. A note number is written back as its nearest note name
+with cents (sharps only), which reads back to the same number.
+
+A `Tuning` is the cents of each degree in one period, and the period
+(2/1 or any other: Bohlen-Pierce's is 3/1). A `Scale` is a rising
+list of indices into a tuning of a given size, with optional degree
+names. A `PitchSet` is a tuning, an optional scale and a root note:
+step *s* is degree *s* mod *n* of the scale, *s* div *n* periods up,
+so steps count both ways. A scale written for another size of tuning
+is set aside, with a problem.
+
+### 13.2 The library
+
+14 tunings as Scala files (`.scl`, with `! Name:` and `! Source:`
+comments) and 54 scales as small JSON files (`.scale`), each naming
+its source; the 72 melakarta are made by rule. Two `ScriptedImporter`s
+read them into `TuningAsset` and `ScaleAsset`; `PitchLibrary.asset`
+lists them all, and a scene refers to it. *Write Pitch Library*
+(menu *Sonosthesia > Virtual Instrument > Pitched Layouts*) writes the
+list again from the folder.
+
+Spike S5: a saved scene with a layout depends on `PitchLibrary.asset`
+and through it on every `.scl` and `.scale` file, so a player build
+takes them with it. The build itself was not run.
+
+### 13.3 The layout
+
+```mermaid
+flowchart LR
+    D["LayoutDefinition<br/>(serialised in the layout)"] --> S["LayoutSolver.Solve"]
+    L["PitchLibrary"] --> S
+    S --> SL["slots: id, step, pitch, label,<br/>pose, size, class, ghost, overrides"]
+    SL --> R["PitchedLayout.Rebuild"]
+    R --> E["child objects with PitchedElement,<br/>ContactPitch, ContactProfile and<br/>a TouchSource or CollisionChannelSource"]
+```
+
+A `PitchedLayout` holds a `LayoutDefinition`: a pitch set (tuning,
+scale, root, reference, octave of middle C, and a range as steps or
+between two pitches), one of seven arrangements with a block of
+parameters each (line or arc, keyboard, grid, ring, spiral, dome,
+free), an order (rising, alternating from the middle, by a generator,
+by hand), size by pitch (a string's 1/f, a bar's 1/√f, or a curve),
+templates (a primitive with its contact and profile, or a prefab),
+templates by class, the two channel names, colours, and the overrides
+of single slots (pose, size, pitch, template, muted).
+
+The solver is pure: from the definition and the library to a list of
+slots and problems. **A slot's identifier is stable**: the step for
+a line, ring, spiral and dome, the index in the tuning for a keyboard,
+the place for a grid, the slot's own for the free arrangement; so a
+wider range keeps the objects it had, and an override stays with its
+slot when the scale changes. A keyboard has a key for every index of
+the tuning in the range, lower or upper by a scale of rows (the major
+scale by default); a key the pitch set leaves out is a ghost, drawn
+grey and writing nothing (or left out).
+
+`Rebuild` matches children to slots by identifier, makes what is
+missing, writes only what differs, and removes what has no slot (and
+a second object of one slot). It makes an object again when its
+template's prefab, shape or kind of contact changed. A rebuild with
+nothing changed writes nothing (tested by counting). Every write goes
+through an `IElementFactory`: plain calls in a player; in the Editor,
+`EditorElementFactory`, which keeps a prefab linked and records each
+step for undo, and `LayoutEditorHooks.Change`, which makes a change and
+its rebuild one undo step (tested: undo removes the objects made and
+moves the others back). A change made outside that call (a field of
+the Inspector, a paste) is seen by `OnValidate`, and the layout is made
+again in the next Editor update, folded into the change's undo group.
+
+The layout checks that its channels are declared on its hub (the one
+above it, or the scene's default) with a schema that has a float
+`pitch`, and gives the rows to add, of the pitched schemas.
+
+### 13.4 Authoring in the Editor
+
+All of it is in `Sonosthesia.Instrument.Layout.Editor`; no pitch or
+layout logic is there. Every change goes through
+`LayoutEditorHooks.Change`, so a change and the rebuild it causes are
+one undo step.
+
+**The Inspector** of a `PitchedLayout` (UI Toolkit) has five
+sections:
+
+- *Pitches*: the tuning and the scale, each chosen from the library
+  with a searchable dropdown grouped by family; a scale written for
+  another size of tuning is offered apart, and choosing it takes its
+  tuning too. Then the root, the reference, the octave of middle C and
+  the range, a line that sums up the pitch set, and the **pitch
+  table**, one row per slot: the slot, its label, its pitch as typed
+  (editable: a text there writes the slot's pitch override, an empty
+  one clears it), the note number, the frequency, the cents away from
+  12 equal steps, and *Pin*, which fixes the slot's pose where it is,
+  or frees it.
+- *Arrangement*: the kind and the parameters of that kind only, the
+  order, size by pitch.
+- *Elements*: the templates, the templates by class, the colours, the
+  number of overrides with *Clear Overrides* and *Detach* (which
+  leaves the objects and removes the layout, in one undo step).
+- *Channels*: the two names, what is wrong with them, and *Add The
+  Missing Channels To The Hub*.
+- *Problems*: the solver's and the layout's.
+
+**The pitch field** is a property drawer for `TypedPitch`, used
+wherever a pitch is written (the root, an override): a text field
+beside a line that says what the text resolved to, or why it did not.
+It resolves against the layout's pitch set, so degree names and steps
+work.
+
+**The Scene view**, with a layout or one of its elements selected,
+draws, on each repaint: a label at the top front edge of each element,
+in a mode chosen in the overlay (degree name, as typed, note name,
+number, frequency, or none; a ghost has no degree, so no label in that
+mode); a line through the elements that play, in rising pitch; a ring
+on each root; a dot on each pinned element. Decimal cents in a
+tuning's text are shown without their trailing zeros (`100.00000` as
+`100`).
+
+**Two Editor tools**: *Pitched Layout*, for a selected layout, puts a
+handle on each control point of its arrangement (the ends and the bend
+of a line, the cell of a grid, the radius and cap of a dome: a slider
+along its axis, or a move handle); dragging one changes the definition
+and the layout follows, one undo step per drag. *Pin Pitched Element*,
+for a selected element, is a move and turn handle that sets the slot's
+pose. **The overlay** *Pitched Layout* shows while a layout or element
+is selected: the label mode, a quick choice of scale among those of
+the tuning's size, the root, *Clear Overrides* and *Detach*.
+
+**The window** *Pitched Layouts* (menu *Sonosthesia > Virtual
+Instrument > Pitched Layouts > Window*) has two pages. *Library*: the
+tunings and the scales, with a search (name, id, family, source) and
+a filter by family; the chosen one's size, family, description and
+source; and a **ruler** of one period, which draws every 100 cents in
+grey (the 12 equal steps of an octave), the tuning's degrees in blue
+and the scale's in orange, each with its name, its cents and its
+distance from the nearest equal step; *Use On The Selected Layout*
+gives the tuning and scale to the layout selected, in one undo step.
+*Presets*: the presets of the project, the package's eight first, each
+with what its solve gives (arrangement, number of elements, tuning,
+scale, templates); *Make In The Open Scene* (under the selection, at
+the Scene view's pivot, its channels added to the hub above it, one
+undo step) and *Save The Selected Layout As A Preset…*.
+
+**Presets** are `LayoutPreset` assets: a title, a description and a
+whole definition, without overrides. The eight that ship are made by
+code in the runtime (`LayoutPresets`: keyboard, marimba, harp,
+handpan, grid in fourths, spiral, dome, drum kit), so that a run-time
+tool can make them, and written to `PitchLibrary/Presets` by *Write
+Presets*; a test fails when an asset differs from its code. The drum
+kit is a free arrangement of eight pieces placed by hand, each pitch
+its General MIDI drum name (Kick is 36), the cymbals of a class and a
+template of their own. **Five templates** ship (`ElementTemplates`):
+key, bar, string, pad, drum head; the *Elements* section adds one in a
+click. A cylinder's collider is a convex mesh of it, not Unity's
+capsule, which on a flat cylinder is a ball (§11.4).
+
+**At run time** a script or a tool changes a layout through
+`PitchedLayout.Change` (or `Replace` for a whole definition), which
+makes it again with the run-time factory (§13.6). In Play Mode the
+Editor's hooks do the same, with no undo.
+
+**Spike S1** (a scene left clean, rule 6 of the plan): a saved scene
+with a layout stays clean when opened, when the layout and an element
+are selected (`LayoutEditorTests`), and, checked by hand on
+`1 Keyboard` with the layout selected, across a clean script reload.
+That reload also showed a fault of Control Channels: a
+`FollowOperation` (the gesture map is one) throws in `OnEnable` after
+a script reload, and stays unbound until the scene is opened again
+([Backlog](Backlog.md) §8).
+
+**Spike S4** (the cost of drawing): a dome of 128 elements, selected,
+in a Scene view of 1481 × 1115 pixels, mean of 30 repaints
+(`S4_TheSceneViewDrawsALayoutOf128ElementsQuickly`):
+
+| Labels | ms drawing the layout per repaint | ms per Editor frame |
+| --- | --- | --- |
+| None | 0.38 | 3.1 |
+| Degree | 2.83 | 5.6 |
+| Frequency | 3.01 | 5.8 |
+
+The labels are most of it, about 20 µs each; the line, rings and dots
+cost under 0.4 ms. No culling of labels is needed at this size.
+
+### 13.5 Cost at rest (spike S3)
+
+One physics step of a layout of 128 elements with nothing touching,
+measured in Edit Mode on the Mac by ticking the sources by hand (mean
+of 500 steps), `LayoutSpikes.S3_TheCostOfAStepOfALayoutAtRest`, as
+measured again at M13 (allocation read from *GC Allocated In Frame*
+through `LayoutProbe`; the first report read
+`GC.GetAllocatedBytesForCurrentThread`, which returns 0 in this
+Editor whatever is allocated):
+
+| Case | µs per step | Bytes per step |
+| --- | --- | --- |
+| 128 touch volumes, no actor | 30 | 0 |
+| 128 touch volumes, 2 actors near | 201 | 0 |
+| 128 touch volumes, 10 actors near | 889 | 1.8 (likely the Editor's other threads) |
+| 128 collision sources | 5 | 0 |
+
+A touch volume samples and tests every enabled actor at every step,
+with no broad phase: about 0.7 µs per volume and actor. Ten
+fingertips over 128 keys cost 0.9 ms of each physics step; a
+practical touch layout is about 100 elements for two hands, or more
+with fewer actors. Collision sources cost nothing at rest. A broad
+phase in the touch source is for Control Channels, in its backlog.
+The layout and its elements have no `Update`, `LateUpdate`,
+`FixedUpdate` or `OnGUI` (tested): a layout that does not change
+costs nothing in a frame but its sources' step.
+
+### 13.6 A layout changed while a scene plays (M12)
+
+`4 Dome And Grid` changes its layout through `PitchedLayout.Change`
+while its finger plays: ten changes of arrangement, pitch set and
+range, each followed by 100 frames of play
+(`M12_TheDomeIsChangedWhileItPlaysAndNothingLeaks`). After every
+change the layout's objects are its slots, no more and no fewer, each
+`ContactPitch` its slot's pitch, and no object is left over in the
+scene; every touch carries the pitch of an element as the layout then
+was. In Play Mode an element removed leaves the layout at once (it is
+switched off and unparented) and is destroyed at the end of the frame,
+so a script reading the layout in the same frame does not find it.
+`LayoutPlayer` starts its run again on the layout's `Rebuilt` event.
+An element made in Play Mode is made inactive and switched on last,
+once its source has the layout's channel: a source binds when it is
+enabled, and an element switched on first bound to its source's
+default channel (found by M12; the test fails on any channel warning).
+
+Allocation in the frames between changes cannot be shown to be zero
+in the Editor: with the overlay off, every frame allocated (median
+8.6 KB), and with the whole scene switched off, every frame allocated
+as much (median 10 KB, *GC Allocated In Frame* counts every thread).
+What shows the layout's part is structural (no frame callback, above)
+and S3. Allocation in a player is in the [Backlog](Backlog.md).
+
+In `3 Kit And Bars`, a mallet with *Continuous Speculative* detection
+began a collision stream on the bars beside the one it struck, 1 cm
+away: speculative contacts reach `OnCollisionEnter`, and the collision
+source's minimum impulse is 0. With swept detection each drop makes
+one strike. Written to Control Channels' backlog.
+
+### 13.7 Making a layout again (M13)
+
+A dome of 128 touch pads made again, Edit Mode on the Mac, median of
+7 runs (`LayoutCostTests`, explicit, category
+`InstrumentPerformance`); allocation the least of the runs:
+
+| Change | Editor factory, ms | KB | Run-time factory, ms | KB |
+| --- | --- | --- | --- | --- |
+| Made the first time | 122.8 | 1271 | 9.4 | 439 |
+| Nothing changed | 0.87 | 123 | 0.85 | 123 |
+| Another scale (retuned, ghosts) | 1.00 | 135 | 0.95 | 135 |
+| Another tuning (every pitch) | 0.94 | 126 | 0.88 | 126 |
+| Another arrangement (dome to grid) | 181.9 | 867 | 5.4 | 263 |
+| A narrower range (128 to 100) | 23.7 | 343 | 0.78 | 111 |
+| A wider range (100 to 128) | 146.4 | 592 | 2.7 | 189 |
+| Solved only | 0.27 | 77 | 0.26 | 77 |
+
+The Editor's factory is slow where it makes or moves objects, because
+it records each for undo; in a player a new arrangement takes a few
+milliseconds. A retuning touches no transform and costs under 1 ms
+either way. Every rebuild allocates at least 120 KB, 77 KB of it in
+the solver: nothing for a change made by hand, but a handle dragged in
+VR would rebuild every frame ([Backlog](Backlog.md) §5).

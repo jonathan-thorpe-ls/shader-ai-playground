@@ -3,6 +3,9 @@
     "rootNamespace": "Sonosthesia.VirtualInstrument.SceneTests",
     "references": [
         "Sonosthesia.Instrument",
+        "Sonosthesia.Instrument.Pitch",
+        "Sonosthesia.Instrument.Layout.Editor",
+        "Sonosthesia.Instrument.Layout",
         "Sonosthesia.Instrument.Editor",
         "Sonosthesia.Instrument.Tests.EditMode",
         "Sonosthesia.VirtualInstrument.Demos",

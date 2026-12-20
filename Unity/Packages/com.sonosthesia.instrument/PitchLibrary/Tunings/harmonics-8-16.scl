@@ -1,0 +1,15 @@
+! harmonics-8-16.scl
+! Name: Harmonics 8 to 16
+! Source: Definition: the harmonic series from the 8th to the 16th partial, over the 8th.
+!
+Harmonics 8 to 16
+ 8
+!
+ 9/8
+ 10/8
+ 11/8
+ 12/8
+ 13/8
+ 14/8
+ 15/8
+ 2/1

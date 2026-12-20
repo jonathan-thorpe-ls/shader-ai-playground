@@ -3,6 +3,9 @@
     "rootNamespace": "Sonosthesia.VirtualInstrument.Demos.Editor",
     "references": [
         "Sonosthesia.Instrument",
+        "Sonosthesia.Instrument.Pitch",
+        "Sonosthesia.Instrument.Layout.Editor",
+        "Sonosthesia.Instrument.Layout",
         "Sonosthesia.VirtualInstrument.Demos",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",

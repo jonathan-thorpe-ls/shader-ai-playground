@@ -1,0 +1,18 @@
+{
+  "name": "Maqam Hijaz",
+  "family": "Arabic maqam",
+  "description": "",
+  "source": "The maqam's lower octave on 24 equal steps (quarter tones), as commonly notated in Western sources on Arabic music; an approximation, since the neutral intervals are played lower or higher by region and performer. Anchors from the plan, §5.5.",
+  "tuningSize": 24,
+  "defaultTuning": "24-edo",
+  "degrees": [
+    0,
+    2,
+    8,
+    10,
+    14,
+    16,
+    20
+  ],
+  "degreeNames": []
+}

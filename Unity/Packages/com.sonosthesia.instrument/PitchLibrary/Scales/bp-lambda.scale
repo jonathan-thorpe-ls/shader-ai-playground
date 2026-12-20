@@ -1,0 +1,20 @@
+{
+  "name": "Bohlen-Pierce Lambda",
+  "family": "Bohlen-Pierce",
+  "description": "",
+  "source": "The Lambda mode (steps 2 1 1 2 1 2 1 2 1 of the 13), as given in the English Wikipedia article 'Bohlen–Pierce scale'.",
+  "tuningSize": 13,
+  "defaultTuning": "bp-13ed3",
+  "degrees": [
+    0,
+    2,
+    3,
+    4,
+    6,
+    7,
+    9,
+    10,
+    12
+  ],
+  "degreeNames": []
+}

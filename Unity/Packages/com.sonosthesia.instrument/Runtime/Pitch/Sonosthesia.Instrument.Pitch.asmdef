@@ -1,0 +1,14 @@
+{
+    "name": "Sonosthesia.Instrument.Pitch",
+    "rootNamespace": "Sonosthesia.Instrument.Pitch",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

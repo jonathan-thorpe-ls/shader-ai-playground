@@ -186,7 +186,7 @@ namespace Sonosthesia.Instrument.Tests
             Build(ChannelSchemas.CollisionName, mapping);
             string problems = string.Join("\n", Map.Problems);
             Assert.That(problems, Does.Contain("is a Vector3 field: name one component"));
-            Assert.That(problems, Does.Contain("the pitch is the object's"));
+            Assert.That(problems, Does.Contain("the pitch is the contact's"));
             StreamId id = Contact.Begin();
             Contact.Set(id, In(C.RelativeVelocity), new Vector3(0f, -1f, 0f));
             NextFrame();
@@ -214,7 +214,7 @@ namespace Sonosthesia.Instrument.Tests
             GameObject child = Made("Child");
             child.transform.SetParent(bar.transform);
             InteractionEndpoint childEndpoint = child.AddComponent<InteractionEndpoint>();
-            bar.AddComponent<GesturePitch>().Configure(64.5f);
+            bar.AddComponent<ContactPitch>().Configure(64.5f);
             GameObject plain = Made("Plain");
             InteractionEndpoint plainEndpoint = plain.AddComponent<InteractionEndpoint>();
 
@@ -226,6 +226,54 @@ namespace Sonosthesia.Instrument.Tests
             Assert.That(Read(onPlain, GestureField.Pitch), Is.EqualTo(50f), "the map's default");
             StreamView onActor = Strike((C.Momentum, 0.1f), (C.Actor, endpoint.Id));
             Assert.That(Read(onActor, GestureField.Pitch), Is.EqualTo(50f), "the actor's pitch is not read");
+        }
+
+        [Test]
+        public void APitchedContactGivesItsOwnPitchBeforeTheObjects()
+        {
+            // A mapping written for 'collision' reads 'pitchedCollision' with no problem (Phase 2 §5.1).
+            Build(ChannelSchemas.PitchedCollisionName, Keep(GestureMappings.DefaultCollision()), defaultPitch: 50f);
+            Assert.That(Map.Problems, Is.Empty, string.Join("\n", Map.Problems));
+            GameObject bar = Made("Bar");
+            InteractionEndpoint endpoint = bar.AddComponent<InteractionEndpoint>();
+            bar.AddComponent<ContactPitch>().Configure(64f);
+
+            StreamView carried = Strike((C.Momentum, 0.1f), (C.Source, endpoint.Id), (ChannelSchemas.PitchedFields.Pitch, 61.5f));
+            Assert.That(Read(carried, GestureField.Pitch), Is.EqualTo(61.5f), "the stream's pitch, not the object's");
+            StreamView clamped = Strike((C.Momentum, 0.1f), (ChannelSchemas.PitchedFields.Pitch, 140f));
+            Assert.That(Read(clamped, GestureField.Pitch), Is.EqualTo(127f), "held to 0 to 127");
+        }
+
+        [Test]
+        public void ThePitchIsCopiedFromAnySchemaWithAFloatPitch()
+        {
+            // As Reactive Geometry Phase 9's 'surfaceTouch': a schema of another package, with 'pitch' and no 'source'.
+            const string name = "instrumentTest.surface";
+            if (!ChannelSchemas.TryGet(name, out _))
+                Assert.That(ChannelSchemas.Register(ChannelSchema.Create(name,
+                    ChannelFieldDefinition.Fixed("pitch"), ChannelFieldDefinition.Changing("depth")), out string error), Is.True, error);
+            GestureMapping mapping = Keep(ScriptableObject.CreateInstance<GestureMapping>());
+            mapping.Configure(name, "A test mapping for a schema with a pitch.",
+                new GestureFieldMapping(GestureField.Pressure, GestureCombine.Largest, new GestureTerm("depth", 0f, 1f)));
+            Build(name, mapping, defaultPitch: 50f);
+            Assert.That(Map.Problems, Is.Empty, string.Join("\n", Map.Problems));
+
+            StreamView g = Strike(("pitch", 66.25f), ("depth", 0.5f));
+            Assert.That(Read(g, GestureField.Pitch), Is.EqualTo(66.25f));
+            Assert.That(Read(g, GestureField.Pressure), Is.EqualTo(0.5f).Within(Tolerance));
+        }
+
+        [Test]
+        public void AMappingFitsItsSchemaItsExtensionsAndItsPitchedForm()
+        {
+            Assert.That(GestureMap.Fits("collision", "collision"), Is.True);
+            Assert.That(GestureMap.Fits("collision", "collision+glow"), Is.True);
+            Assert.That(GestureMap.Fits("collision", "pitchedCollision"), Is.True);
+            Assert.That(GestureMap.Fits("touch", "pitchedTouch"), Is.True);
+            Assert.That(GestureMap.Fits("touch", "pitchedCollision"), Is.False);
+            Assert.That(GestureMap.Fits("collision", "touch"), Is.False);
+            Build(ChannelSchemas.PitchedTouchName, Keep(GestureMappings.DefaultCollision()));
+            Assert.That(string.Join("\n", Map.Problems), Does.Contain("is written for 'collision' and reads 'pitchedTouch'"));
         }
 
         [Test]

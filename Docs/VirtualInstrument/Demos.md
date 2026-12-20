@@ -1,7 +1,9 @@
 # Virtual Instrument - Demos
 
 The section's demo scenes: the four of Phase 1, finished on
-2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md)).
+2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md)), and the
+four of Phase 2, finished on 2026-12-20
+([plan and log](Done/Phase2-PitchedLayouts.md)).
 
 The scenes are under `Unity/Assets/Scenes/VirtualInstrument`, one
 subfolder per phase, made by a builder in
@@ -17,7 +19,11 @@ Their scripts are in `Unity/Assets/Scenes/VirtualInstrument/Demos`
 3. [2 Hold And Twist](#3-2-hold-and-twist)
 4. [3 Bars And Strikers](#4-3-bars-and-strikers)
 5. [4 Mapping Comparison](#5-4-mapping-comparison)
-6. [Scenes of other sections](#6-scenes-of-other-sections)
+6. [Phase 2: 1 Keyboard](#6-phase-2-1-keyboard)
+7. [Phase 2: 2 Raga Harp](#7-phase-2-2-raga-harp)
+8. [Phase 2: 3 Kit And Bars](#8-phase-2-3-kit-and-bars)
+9. [Phase 2: 4 Dome And Grid](#9-phase-2-4-dome-and-grid)
+10. [Scenes of other sections](#10-scenes-of-other-sections)
 
 ## 1. Building the scenes
 
@@ -36,6 +42,19 @@ Their scripts are in `Unity/Assets/Scenes/VirtualInstrument/Demos`
 *Write Responses And Mappings* writes the assets alone; a response or
 a mapping asset keeps its GUID when written again, so an edit made in
 its Inspector is lost on the next build: change the code instead.
+
+*Sonosthesia > Virtual Instrument > Phase 2 > Create All* writes
+`1 Keyboard.unity`, `2 Raga Harp.unity`, `3 Kit And Bars.unity` and
+`4 Dome And Grid.unity`, and their `Materials`, in
+`Unity/Assets/Scenes/VirtualInstrument/Phase2`. They use Phase 1's
+responses and mappings (built first if missing), and the pitch
+library and presets of the package
+(`Unity/Packages/com.sonosthesia.instrument/PitchLibrary`). Each
+layout in them is made as the Inspector makes one: the component, its
+definition, one rebuild, and its channels added to the hub; scenes 3
+and 4 start from the presets as they ship. *Sonosthesia > Virtual
+Instrument > Pitched Layouts > Window* opens the window (the library,
+the presets) with which a layout is made by hand in any scene.
 
 Every scene plays the wavetable instrument of the sound engine, with
 its hearing safety (it has no switch), at the level of the patch. It
@@ -336,7 +355,199 @@ go to `Unity/Temp/VirtualInstrument`.
 the three tests passed; the capture was looked at (the overlay, the
 bar, the table with two lanes full and the third filling).
 
-## 6. Scenes of other sections
+## 6. Phase 2: 1 Keyboard
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase2/1 Keyboard.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 2 > 1 Keyboard*
+(or *Create All*). Open it and press Play: it plays by itself.
+
+**What it shows.** A pitched layout of the *Keyboard* kind: two
+octaves of C major (15 steps, C4 to C6) on 12 equal steps, as 25 keys
+that are touch volumes on the channel `layout-touch`. The 10 keys the
+scale leaves out are ghosts: grey, raised, and silent. The keys are
+coloured by degree, the two Cs marked as roots. A fingertip (a touch
+actor, sharpness 0.5, hardness 0.4) presses each key that plays in
+rising pitch, held 0.3 s, then comes down again. Each key's
+`ContactPitch` gives the touch its pitch; the gesture map with
+Phase 1's default touch mapping writes the `gestures` channel, and
+the gesture voices play it on the **bowed glass**. The overlay shows
+the key being played (its label, its note number, note name and
+frequency), the touch's fields and the gesture's.
+
+**With the mouse** (the Input System): press on a key to play it.
+1 and 2 choose the bowed glass or the breath; R gives the finger back
+to the script.
+
+**In the Editor** (the first checkpoint, [Backlog](Backlog.md) §1):
+select *Keyboard* (under the hub). The Inspector shows its pitch set,
+its arrangement, its elements, its channels and the pitch table;
+the Scene view shows the labels, the line through the keys, the
+roots, the handle that sets the width of a key, and the overlay
+*Pitched Layout* (label mode, scale, root, *Clear Overrides*,
+*Detach*). Try: a pitch in every notation in a row of the table
+(`3/2`, `+702c`, `440Hz`, `61.5`, `Bb4 -14c`, `@3`, `Mi'`); another
+tuning, scale (a mode, a raga), root or range; drag the handle; select
+a key and move it, which pins it; then change the scale again. Every
+change is one undo step.
+
+**Tests** (`PitchedLayoutSceneTests`,
+`Sonosthesia.VirtualInstrument.SceneTests`): the scene as the builder
+makes it (25 keys at the 25 note numbers from C4, 10 of them ghosts
+whose touch source is off, the touch channel declared with the pitched
+schema by the layout, the touch mapping on it, no problem, the scene
+clean); the scene stepped on the hub's manual clock with the script
+pressing every key, up and down: the touch's `pitch` and the
+gesture's are the major scale's, in order; the scene played live in
+Play Mode for ten seconds (the test enters it): every key pressed
+begins a note, none unplayed, no problem; and a capture of the Scene
+view with the layout selected and its tool active. Captures and
+readings go to `Unity/Temp/VirtualInstrument`.
+
+**Last checked** 2026-12-20, on the Mac in the shared windowed
+Editor: the tests passed (in ten seconds, 18 keys pressed and 18 notes
+begun), again at the close of Phase 2. The game view capture was
+looked at (the overlay, the keys coloured by degree, the ghosts grey)
+and the Scene view capture (the labels at each key's front edge, the
+roots ringed, the width handle). The scene stayed clean when opened,
+with the layout selected, and through a script reload. Tried by the
+owner at Checkpoint 2a on 2026-12-20: "all ok". The mouse is not
+driven by any test.
+
+## 7. Phase 2: 2 Raga Harp
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase2/2 Raga Harp.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 2 > 2 Raga Harp*
+(or *Create All*). Open it and press Play: it plays by itself.
+
+**What it shows.** Two harps of 15 strings (two octaves of raga
+Yaman from Sa, C4): on the left on the 22 shruti (`shruti-22`, scale
+`raga-yaman-22`: Re 62.04, Ga 63.86, tivra Ma 65.90, Pa 67.02, Dha
+68.84, Ni 70.88), on the right on 12 equal steps (`12-edo`,
+`raga-yaman`). Each is a layout of the *Line* kind, bent by 70°, its
+strings cylinders that are touch volumes, their length set by pitch
+as a string's (1/f, 0.5 m at the lowest). A plectrum (the same actor
+as the keyboard's finger) runs up the shruti harp at 0.3 m/s, then up
+the other, so that the two tunings are heard one after the other, on
+the **plucked string**. The overlay shows the string played (the
+harp's name, its degree, note number, note name with cents, and
+frequency), the touch's fields and the gesture's.
+
+**With the mouse**: press on a string to pluck it. 1 and 2 choose the
+plucked string or the struck bar; R gives the plectrum back to the
+script.
+
+**What to listen for** (the first checkpoint): does the raga on the
+shruti sound right, against the same raga on 12 equal steps; which
+degree sounds wrong.
+
+**Tests** (`PitchedLayoutSceneTests`): the scene as the builder makes
+it (two layouts of 15 strings, the lowest 0.5 m long and its octave
+half that, no problem, each step of one harp within a quarter of a
+semitone of the other's); the scene stepped on the manual clock with the plectrum
+sweeping both harps: the pitches written are the shruti's, then the
+equal steps'; ten seconds in Play Mode: every string reached is
+plucked, none unplayed; and a capture of the Scene view with a harp
+selected and its tool active.
+
+**Last checked** 2026-12-20, on the Mac in the shared windowed
+Editor: the tests passed (in ten seconds, 40 strings reached and 39
+notes begun; the last was reached as the test stopped). The game view
+capture was looked at (the two harps, the plectrum on the shruti
+harp, the overlay naming the string played: Ni, 70.88, B4 −11.7
+cents, 490.5 Hz), and the Scene view
+capture (the degree names, the line, the ends and bend of the line as
+handles). Built again at Phase 2's M10, when a cylinder's collider
+became its mesh (§8); the tests passed again at the close. Heard by
+the owner at Checkpoint 2a on 2026-12-20: "all ok".
+
+## 8. Phase 2: 3 Kit And Bars
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase2/3 Kit And Bars.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 2 > 3 Kit And
+Bars* (or *Create All*). Open it and press Play: it plays by itself.
+
+**What it shows.** Two struck layouts made from the presets as they
+ship, both on the channel `layout-strike` (pitched collision): a
+**drum kit**, a free arrangement of eight pieces placed by hand, each
+pitch written as its General MIDI drum name (Kick 36, Snare 38,
+Hi-Hat 42, High Tom 50, Mid Tom, Floor Tom, Crash 49, Ride 51; the
+cymbals thin and of a template of their own), and a **marimba** of 15
+bars whose length follows the bar's law (1/√f). Their drum heads are
+cylinders whose collider is their mesh. Four mallets (3 cm, 60 g,
+bouncy) fall 25 cm onto the elements, one every 0.4 s: a groove of
+16 strikes on the kit by the pieces' names, then the marimba up and
+down. The default collision mapping of Phase 1 makes the gestures;
+the voices play the **struck bar** (2: the plucked string). The
+overlay names the element the last mallet fell on, the strike's fields
+and the gesture's. The scene lowers the bounce threshold while it
+plays, as Phase 1's scene 3 does.
+
+**With the mouse**: click an element to drop a mallet on it. 1 and 2
+choose the patch; R starts the runs again.
+
+**In the Editor**: select *Drum Kit* (under the hub); the Scene view
+names each piece and gives it a move handle; type another drum name
+in a piece's row of the pitch table, or add a piece. The window's
+*Presets* page makes another kit or marimba in the open scene.
+
+**Tests** (`KitAndDomeSceneTests`): the scene as the builder makes it
+(the strike channel declared by the layouts, each piece at its General
+MIDI pitch and with a mesh collider, the marimba's bars shorter as
+they rise, four mallets with a contact profile, the collision mapping,
+the scene clean); twelve seconds in Play Mode: the kit struck in the
+groove's order, one strike a drop, each strike and each gesture at the
+pitch of the element the mallet fell on, a note for each, none
+unplayed; a capture of the Scene view with the kit selected and its
+tool active.
+
+**Last checked** 2026-12-20, on the Mac in the shared windowed
+Editor: the tests passed (in twelve seconds, 26 mallets dropped, 25
+strikes, the last still falling, 25 notes). The game view capture and
+the Scene view capture were looked at. The mallets' collision is
+swept: with speculative detection, a mallet began strikes on the bars
+beside the one it hit ([Design](Design.md) §13.6). Not yet heard by
+the owner.
+
+## 9. Phase 2: 4 Dome And Grid
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase2/4 Dome And Grid.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 2 > 4 Dome And
+Grid* (or *Create All*). Open it and press Play: it plays by itself.
+
+**What it shows.** The dome preset: 15 touch pads of slendro (Kanyut
+Mesem), facing the centre of a dome 0.6 m across. A fingertip presses
+each pad along its own up, in rising pitch, up and down, on the
+**bowed glass** (2: the breath). At the end of each run the layout is
+changed while the scene plays, through the same call a run-time tool
+would make (`PitchedLayout.Change`): a spiral, a ring, a grid, the
+dome again; then another pitch set (pelog bem, pelog barang, the major
+pentatonic on 12 equal steps) and another range (15, 20, 10 steps).
+The finger starts again on the layout as it is. The overlay says the
+arrangement, the pitch set and the range.
+
+**Keys**: Space changes the arrangement, S the pitch set, W the
+range; A stops or restarts the changes. The mouse presses a pad; 1 and
+2 choose the patch; R gives the finger back to the script.
+
+**Tests** (`KitAndDomeSceneTests`): the scene as the builder makes it
+(15 pads on the dome's radius, each facing its centre, slendro, the
+touch channel declared, the switcher on the layout); the scene stepped
+on the manual clock: every pad pressed along its up, the touch's and
+the gesture's pitch the pad's, up and down; **M12**, in Play Mode: ten
+changes of arrangement, pitch set and range while the finger plays,
+after each as many objects as slots, each at its slot's pitch, no
+object left over, every touch at the pitch of an element as the
+layout then was; allocation in the frames between changes measured
+against the Editor alone ([Design](Design.md) §13.6); two captures
+(the dome, then the grid) and the Scene view with its tool active.
+
+**Last checked** 2026-12-20, on the Mac in the shared windowed
+Editor: the tests passed (41 pads pressed through the ten changes, 41
+touches, 42 notes, none unplayed). The captures were looked at. Not
+yet heard by the owner; the changes by themselves (A) are not driven
+by a test, only the switcher's calls.
+
+## 10. Scenes of other sections
 
 Two scenes of other sections show the two ends of what this section
 joins:

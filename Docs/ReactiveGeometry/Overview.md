@@ -225,7 +225,7 @@ without waiting; a bridge package turns it into a stream of Control
 Channels; and in the scenes each touch plays a short percussive note of
 the sound engine, shaped by the touch, at a pitch chosen on a scale.
 Those scenes wait for
-[Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md),
+[Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md),
 which gives the scales and carries a stream's pitch to its note.
 
 **Just done: contact.** [Phase 8](Done/Phase8-Contact.md) (finished

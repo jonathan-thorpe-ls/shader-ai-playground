@@ -13,6 +13,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
     {
         public const string SceneRoot = "Assets/Scenes/VirtualInstrument";
         public const string Phase1Root = SceneRoot + "/Phase1";
+        public const string Phase2Root = SceneRoot + "/Phase2";
         public const string FactoryTables = "Assets/Wavetables/FactoryWavetables.asset";
 
         /// <summary>Makes the folders of a path that do not exist.</summary>

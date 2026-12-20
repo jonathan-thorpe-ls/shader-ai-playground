@@ -8,7 +8,7 @@ three sources writing it when a stream begins.
 the owner's request, its defaults taken as written and unconfirmed.
 The log, a summary and the hand-over note for Virtual Instrument are
 in §9.** It is a **prerequisite
-of [Virtual Instrument Phase 2](../../VirtualInstrument/Phase2-PitchedLayouts.md)**,
+of [Virtual Instrument Phase 2](../../VirtualInstrument/Done/Phase2-PitchedLayouts.md)**,
 whose tools make many objects that each have a pitch. It is numbered 7
 so that Phase 4 (notes) and Phase 5 (a graph) keep their numbers;
 neither has a plan, and this phase does not wait for them. It waits
@@ -346,7 +346,7 @@ for channels of `pitchedTouch`.
 ### 9.4 M2: hand-over note for Virtual Instrument Phase 2
 
 For the agent building
-[Virtual Instrument Phase 2](../../VirtualInstrument/Phase2-PitchedLayouts.md):
+[Virtual Instrument Phase 2](../../VirtualInstrument/Done/Phase2-PitchedLayouts.md):
 
 - **The component** is `Sonosthesia.Channels.Interaction.ContactPitch`
   (assembly `Sonosthesia.Channels.Interaction.Runtime`, menu

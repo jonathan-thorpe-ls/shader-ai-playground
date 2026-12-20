@@ -1,0 +1,26 @@
+{
+  "name": "Bhairav",
+  "family": "Hindustani raga",
+  "description": "",
+  "source": "The notes of the raga as a set, as commonly taught (12 equal steps); ascent and descent, ornaments and the movement of the raga are not in a scale. The agent's reading, unchecked against a named source: for the owner's ear (plan D10).",
+  "tuningSize": 12,
+  "defaultTuning": "12-edo",
+  "degrees": [
+    0,
+    1,
+    4,
+    5,
+    7,
+    8,
+    11
+  ],
+  "degreeNames": [
+    "Sa",
+    "komal Re",
+    "Ga",
+    "Ma",
+    "Pa",
+    "komal Dha",
+    "Ni"
+  ]
+}

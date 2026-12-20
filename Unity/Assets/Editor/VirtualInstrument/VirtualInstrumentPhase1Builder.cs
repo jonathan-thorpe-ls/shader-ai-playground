@@ -176,7 +176,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             barObject.transform.localScale = new Vector3(0.6f, 0.05f, 0.1f);
             barObject.AddComponent<InteractionEndpoint>();
             barObject.AddComponent<ContactProfile>().Configure(BarSharpness, BarHardness);
-            barObject.AddComponent<GesturePitch>().Configure(BarPitch);
+            barObject.AddComponent<ContactPitch>().Configure(BarPitch);
             barObject.AddComponent<CollisionChannelSource>().Configure(Contacts, hold: 0.05f);
             foreach (float x in new[] { -0.24f, 0.24f })
             {
@@ -251,7 +251,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             pad.transform.localScale = PadSize;
             pad.AddComponent<InteractionEndpoint>();
             pad.AddComponent<ContactProfile>().Configure(PadSharpness, PadHardness);
-            pad.AddComponent<GesturePitch>().Configure(PadPitch);
+            pad.AddComponent<ContactPitch>().Configure(PadPitch);
             pad.AddComponent<TouchSource>().Configure(Touches, pad.GetComponent<BoxCollider>());
 
             GameObject body = Shape(PrimitiveType.Cube, "Puck", bodyMaterial, root.transform, collider: true);
@@ -326,7 +326,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
                 b.transform.localScale = new Vector3(0.08f, 0.035f, 0.42f - 0.035f * i);
                 b.AddComponent<InteractionEndpoint>();
                 b.AddComponent<ContactProfile>().Configure(BarSharpness, BarHardness);
-                b.AddComponent<GesturePitch>().Configure(BarPitches[i]);
+                b.AddComponent<ContactPitch>().Configure(BarPitches[i]);
                 b.AddComponent<CollisionChannelSource>().Configure(Contacts, hold: 0.05f);
                 b.AddComponent<GestureFlash>().Configure(Gestures, b.GetComponent<Renderer>(), wood.GetColor("_BaseColor"), new Color(1f, 0.8f, 0.4f));
                 bars[i] = b.GetComponent<BoxCollider>();

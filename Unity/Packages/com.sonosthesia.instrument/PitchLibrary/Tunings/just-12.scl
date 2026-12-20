@@ -1,0 +1,19 @@
+! just-12.scl
+! Name: Just 12 of the 5-limit
+! Source: Construction: the 5-limit chromatic scale whose major thirds are 5/4 and fifths 3/2 on I, IV and V, with 16/15, 6/5, 45/32, 8/5, 9/5 for the chromatic degrees. A common form among several; not checked against a named table.
+!
+Just 12 of the 5-limit
+ 12
+!
+ 16/15
+ 9/8
+ 6/5
+ 5/4
+ 4/3
+ 45/32
+ 3/2
+ 8/5
+ 5/3
+ 9/5
+ 15/8
+ 2/1

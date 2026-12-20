@@ -1,0 +1,13 @@
+! 5-edo.scl
+! Name: 5 equal steps of the octave
+! Source: Definition: equal division of the period; the arithmetic is the file.
+! Source: An idealisation of slendro; measured slendro tunings are in slendro-*.scl.
+!
+5 equal steps of the octave
+ 5
+!
+ 240.00000
+ 480.00000
+ 720.00000
+ 960.00000
+ 2/1

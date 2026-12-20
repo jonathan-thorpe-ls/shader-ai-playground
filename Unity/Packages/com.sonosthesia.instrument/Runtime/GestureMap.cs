@@ -10,8 +10,10 @@ namespace Sonosthesia.Instrument
     /// Follows a contact channel (<c>collision</c> or <c>touch</c>) and writes a gesture channel,
     /// one stream for each, through a <see cref="GestureMapping"/> (Design §6). The fixed fields
     /// are worked out at the begin, the changing ones at every step while the contact lasts, and
-    /// <c>lift</c> at the end. The pitch is that of the object hit: the stream's <c>source</c>
-    /// endpoint, or the object above it, carries a <see cref="GesturePitch"/> (D8). A gesture
+    /// <c>lift</c> at the end. The pitch is copied from the contact when its schema has a float
+    /// field <c>pitch</c> (the pitched schemas of Control Channels, or any other, Phase 2 §5.1);
+    /// otherwise it is that of the object hit, the nearest <see cref="ContactPitch"/> on the
+    /// stream's <c>source</c> endpoint or above it; otherwise the map's default. A gesture
     /// stream remembers its contact as its parent.
     /// <para>
     /// The mapping is read again when it changes, so it can be edited while a scene plays. Terms
@@ -49,7 +51,7 @@ namespace Sonosthesia.Instrument
             public float Pitch;
         }
 
-        [Tooltip("The contact channel read: a collision or touch channel of the same hub.")]
+        [Tooltip("The contact channel read: a collision or touch channel of the same hub, plain or pitched.")]
         [SerializeField] private string input = "collision";
 
         [Tooltip("The gesture channel written: a row of schema 'gesture' of the same hub, written by this operation only.")]
@@ -58,7 +60,7 @@ namespace Sonosthesia.Instrument
         [Tooltip("What each gesture field is made of.")]
         [SerializeField] private GestureMapping mapping;
 
-        [Tooltip("The pitch of a stream whose object hit has no Gesture Pitch.")]
+        [Tooltip("The pitch of a stream whose contact carries none and whose object hit has no Contact Pitch.")]
         [Range(0f, 127f)] [SerializeField] private float defaultPitch = GestureSchema.DefaultPitch;
 
         private CompiledTerm[] _terms = Array.Empty<CompiledTerm>();
@@ -69,7 +71,7 @@ namespace Sonosthesia.Instrument
         private readonly int[] _outComponents = new int[GestureSchema.FieldCount];
         private float[] _values = Array.Empty<float>();
         private SlotState[] _slotStates = Array.Empty<SlotState>();
-        private ChannelFieldHandle _source, _point;
+        private ChannelFieldHandle _source, _point, _pitchIn;
         private PointKind _pointKind;
         private int _configuredVersion = int.MinValue;
         private GestureMapping _configuredMapping;
@@ -134,6 +136,7 @@ namespace Sonosthesia.Instrument
             }
 
             _source = source.TryGetHandle(ChannelSchemas.CollisionFields.Source, ChannelFieldType.Id, out ChannelFieldHandle id) ? id : default;
+            _pitchIn = source.TryGetHandle(ChannelSchemas.PitchedFields.Pitch, ChannelFieldType.Float, out ChannelFieldHandle carried) ? carried : default;
             if (source.TryGetHandle(ChannelSchemas.CollisionFields.Point, ChannelFieldType.Vector3, out ChannelFieldHandle point))
             {
                 _point = point;
@@ -159,7 +162,7 @@ namespace Sonosthesia.Instrument
             else
             {
                 string expected = mapping.InputSchema?.Trim();
-                if (!string.IsNullOrEmpty(expected) && source.Name != expected && !source.Name.StartsWith(expected + "+", StringComparison.Ordinal))
+                if (!string.IsNullOrEmpty(expected) && !Fits(expected, source.Name))
                     problems.Add($"The mapping '{mapping.name}' is written for '{expected}' and reads '{source.Name}'.");
                 IReadOnlyList<GestureFieldMapping> entries = mapping.Fields;
                 bool[] seen = new bool[GestureSchema.FieldCount];
@@ -170,7 +173,7 @@ namespace Sonosthesia.Instrument
                     string label = $"'{entry.field}'";
                     if (entry.field == GestureField.Pitch)
                     {
-                        problems.Add($"{label}: the pitch is the object's (a Gesture Pitch), not mapped; the entry is left out.");
+                        problems.Add($"{label}: {PitchNotMapped}");
                         continue;
                     }
                     if (seen[(int)entry.field])
@@ -225,6 +228,21 @@ namespace Sonosthesia.Instrument
             _changing = changing.ToArray();
             _final = final.ToArray();
             EnsureSlotArrays(SlotCapacity);
+        }
+
+        /// <summary>What a map and the mapping's Inspector say of an entry for <c>pitch</c>.</summary>
+        public const string PitchNotMapped = "the pitch is the contact's (its 'pitch' field, or the Contact Pitch of the object hit), not mapped; the entry is left out.";
+
+        /// <summary>
+        /// Whether a mapping written for a schema reads a channel of another: the same schema, one
+        /// that extends it (<c>collision+...</c>), or its pitched form (<c>pitchedCollision</c>
+        /// for <c>collision</c>), whose fields are the same with <c>pitch</c> after them.
+        /// </summary>
+        public static bool Fits(string written, string read)
+        {
+            if (read == written || read.StartsWith(written + "+", StringComparison.Ordinal)) return true;
+            ChannelSchema pitched = ChannelSchemas.PitchedOf(written);
+            return pitched != null && (read == pitched.Name || read.StartsWith(pitched.Name + "+", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -311,7 +329,8 @@ namespace Sonosthesia.Instrument
             ref SlotState state = ref _slotStates[slot];
             state = default;
             int sourceId = _source.IsValid ? stream.GetId(_source) : 0;
-            state.Pitch = GesturePitch.TryFind(sourceId, out float pitch) ? pitch : defaultPitch;
+            if (_pitchIn.IsValid) state.Pitch = ContactPitch.Clamp(stream.GetFloat(_pitchIn));
+            else state.Pitch = ContactPitch.TryFind(sourceId, out float pitch) ? pitch : defaultPitch;
             if (_pointKind != PointKind.None && sourceId > 0 && InteractionEndpoints.TryGet(sourceId, out InteractionEndpoint endpoint))
                 state.Surface = SurfaceFrame.Of(ColliderOf(endpoint));
 

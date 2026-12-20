@@ -1,0 +1,22 @@
+{
+  "name": "Minor pentatonic",
+  "family": "Western",
+  "description": "",
+  "source": "Common practice: the degrees as any theory text gives them (12 equal steps). Degree names are movable-do solfège, the root Do.",
+  "tuningSize": 12,
+  "defaultTuning": "12-edo",
+  "degrees": [
+    0,
+    3,
+    5,
+    7,
+    10
+  ],
+  "degreeNames": [
+    "Do",
+    "Me",
+    "Fa",
+    "Sol",
+    "Te"
+  ]
+}

@@ -1,0 +1,217 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d273a1c86724046fea6299a13fec8026, type: 3}
+  m_Name: drum-kit
+  m_EditorClassIdentifier: Sonosthesia.Instrument.Layout::Sonosthesia.Instrument.Layout.LayoutPreset
+  title: Drum kit
+  description: 'A kit placed by hand, each piece''s pitch its General MIDI drum name: struck.'
+  definition:
+    pitches:
+      tuning: 12-edo
+      scale: 
+      root:
+        text: C4
+        note: 60
+      referenceA4: 440
+      middleCOctave: 4
+      rangeMode: 0
+      firstStep: 0
+      stepCount: 0
+      lowest:
+        text: C4
+        note: 60
+      highest:
+        text: C5
+        note: 72
+    arrangement: 6
+    line:
+      start: {x: -0.5, y: 0, z: 0}
+      end: {x: 0.5, y: 0, z: 0}
+      bend: 0
+      spacing: 0
+    keyboard:
+      keySize: {x: 0.022, y: 0.02, z: 0.14}
+      gap: 0.002
+      upperScale: {x: 0.6, y: 0.62}
+      upperRaise: 0.012
+      rows: ionian
+      ghosts: 0
+    grid:
+      columns: 8
+      rows: 4
+      columnStep: 1
+      rowStep: 5
+      cell: {x: 0.07, y: 0.07}
+      hexagonal: 0
+    ring:
+      radius: 0.25
+      centre: 1
+      startAngle: 0
+      clockwise: 1
+    spiral:
+      radius: 0.15
+      growthPerPeriod: 0.08
+      risePerPeriod: 0
+    dome:
+      radius: 0.9
+      capAngle: 140
+      axis: {x: 0, y: 0.35, z: 1}
+      facingIn: 1
+    free:
+      slots:
+      - id: 1
+        name: Kick
+        position: {x: 0, y: 0.1, z: 0.2}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: Kick
+          note: 36
+        classIndex: 0
+        template: kick
+      - id: 2
+        name: Snare
+        position: {x: -0.3, y: 0.45, z: -0.05}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: Snare
+          note: 38
+        classIndex: 0
+        template: drum
+      - id: 3
+        name: Hi-Hat
+        position: {x: -0.58, y: 0.6, z: 0.05}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: Hi-Hat
+          note: 42
+        classIndex: 1
+        template: cymbal
+      - id: 4
+        name: High Tom
+        position: {x: -0.15, y: 0.62, z: 0.2}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: High Tom
+          note: 50
+        classIndex: 0
+        template: drum
+      - id: 5
+        name: Mid Tom
+        position: {x: 0.17, y: 0.62, z: 0.2}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: Mid Tom
+          note: 47
+        classIndex: 0
+        template: drum
+      - id: 6
+        name: Floor Tom
+        position: {x: 0.45, y: 0.42, z: -0.02}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: Floor Tom
+          note: 41
+        classIndex: 0
+        template: drum
+      - id: 7
+        name: Crash
+        position: {x: -0.4, y: 0.85, z: 0.42}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: Crash
+          note: 49
+        classIndex: 1
+        template: cymbal
+      - id: 8
+        name: Ride
+        position: {x: 0.62, y: 0.78, z: 0.3}
+        rotation: {x: 0, y: 0, z: 0}
+        pitch:
+          text: Ride
+          note: 51
+        classIndex: 1
+        template: cymbal
+    order:
+      mode: 0
+      generator: 7
+      manual: 
+    sizeByPitch:
+      mode: 0
+      lengthAtLowest: 0.4
+      least: 0.05
+      greatest: 2
+      axis: 2
+      curve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 1
+          inSlope: 0
+          outSlope: -0.5
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 0.5
+          inSlope: -0.5
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    templates:
+    - name: kick
+      prefab: {fileID: 0}
+      prefabSize: {x: 1, y: 1, z: 1}
+      shape: 1
+      size: {x: 0.45, y: 0.2, z: 0.45}
+      contact: 1
+      sharpness: 0.3
+      hardness: 0.45
+      material: {fileID: 0}
+    - name: drum
+      prefab: {fileID: 0}
+      prefabSize: {x: 1, y: 1, z: 1}
+      shape: 1
+      size: {x: 0.28, y: 0.08, z: 0.28}
+      contact: 1
+      sharpness: 0.3
+      hardness: 0.45
+      material: {fileID: 0}
+    - name: cymbal
+      prefab: {fileID: 0}
+      prefabSize: {x: 1, y: 1, z: 1}
+      shape: 1
+      size: {x: 0.36, y: 0.008, z: 0.36}
+      contact: 1
+      sharpness: 0.8
+      hardness: 0.9
+      material: {fileID: 0}
+    defaultTemplate: drum
+    classTemplates: []
+    channels:
+      touch: layout-touch
+      collision: layout-strike
+    colors:
+      byDegree: 1
+      saturation: 0.55
+      value: 0.85
+      root: {r: 1, g: 0.93, b: 0.8, a: 1}
+      ghost: {r: 0.25, g: 0.25, b: 0.27, a: 1}
+      plain: {r: 0.6, g: 0.6, b: 0.65, a: 1}
+    overrides: []

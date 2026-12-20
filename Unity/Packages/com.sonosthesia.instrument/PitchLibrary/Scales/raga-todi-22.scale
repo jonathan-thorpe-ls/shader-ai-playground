@@ -1,0 +1,26 @@
+{
+  "name": "Todi (Miyan ki Todi) (22 shruti)",
+  "family": "Hindustani raga",
+  "description": "",
+  "source": "The raga's notes placed on the 22 shruti by the agent, after common descriptions (an ati komal Re and Dha in Bhairav and Todi, a low Ga and Dha in Darbari, the just Ga and Dha of Yaman). Not checked against a named measurement; musicians disagree. For the owner's ear (plan D10).",
+  "tuningSize": 22,
+  "defaultTuning": "shruti-22",
+  "degrees": [
+    0,
+    1,
+    5,
+    12,
+    13,
+    14,
+    21
+  ],
+  "degreeNames": [
+    "Sa",
+    "komal Re",
+    "komal Ga",
+    "tivra Ma",
+    "Pa",
+    "komal Dha",
+    "Ni"
+  ]
+}

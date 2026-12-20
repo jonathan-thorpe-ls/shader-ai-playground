@@ -7,18 +7,17 @@ written as a note number, a note name, a frequency, a ratio or a
 degree of a scale, in Western and in other tunings. The objects can be
 arranged as a keyboard, a harp, a drum kit, a dome and more.
 
-**Status: written on 2026-12-19, not started.** It waits for two
-things:
-
-1. [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md),
-   finished: one pitch component in the interaction package, the three
-   pitched contact schemas in the core, and the sources writing
-   `pitch`. That plan is written and not started.
-2. The owner, to confirm or change the defaults of §2.2 and to say
-   that it may start.
+**Status: finished on 2026-12-20.** Started the same day at the
+owner's request ("Implement Docs/VirtualInstrument/Phase2-PitchedLayouts.md"),
+its defaults (§2.2) taken as written and unconfirmed. [Control Channels
+Phase 7](../../ControlChannels/Done/Phase7-PitchedContacts.md) was
+finished the same day. The owner passed Checkpoint 2a ("Checked
+scenes, all ok") and asked for the phase to be completed; Checkpoint
+2b was not held, and is an owner's check in [Backlog](../Backlog.md)
+§1 with the judgement of M14. The summary is at the top of §9.
 
 **Another phase depends on this one** (owner, 2026-12-20):
-[Reactive Geometry Phase 9](../ReactiveGeometry/Phase9-TouchesSeenAndHeard.md),
+[Reactive Geometry Phase 9](../../ReactiveGeometry/Phase9-TouchesSeenAndHeard.md),
 whose scenes play a note for each touch of a membrane. Its stage F
 waits for M2 to M4 here, and it changes nothing in this package. It
 needs two things of this phase, which M0 takes into §5:
@@ -36,22 +35,22 @@ needs two things of this phase, which M0 takes into §5:
 **The number.** The owner chose hands and controllers in VR as Phase 2
 on 2026-12-19, and no plan was written for it. The same day the owner
 made Pitched Layouts Phase 2 and postponed hands in VR, which now has
-no number. [Done/Phase1-ContactsToNotes.md](Done/Phase1-ContactsToNotes.md)
+no number. [Done/Phase1-ContactsToNotes.md](Phase1-ContactsToNotes.md)
 keeps the earlier meaning of "Phase 2".
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Overview.md](Overview.md) and [Design.md](Design.md), above all
+- [Overview.md](../Overview.md) and [Design.md](../Design.md), above all
   Design §2 (the package), §6 (pitch from the object hit) and §11 (the
   decisions).
 - The hand-over note of Control Channels Phase 7 (§9 of its plan, at
   its M2), which gives the pitch component and the schemas as built.
-- The root [AGENTS.md](../../AGENTS.md) and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md).
-- [Control Channels Design](../ControlChannels/Design.md) §8 (names
+- The root [AGENTS.md](../../../AGENTS.md) and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md).
+- [Control Channels Design](../../ControlChannels/Design.md) §8 (names
   and the hub) and §10 (endpoints and the three sources).
-- [Link's Phase 3 plan](../Link/Done/Phase3-ChannelsAndRouting.md) §5.6 and
+- [Link's Phase 3 plan](../../Link/Done/Phase3-ChannelsAndRouting.md) §5.6 and
   `Link/Specs/Channels.md` §2 and §8: what the hub does with a pitched
   channel. This phase changes nothing there.
 - In the 1.x repository, `packages/com.sonosthesia.instrument/Runtime/Builder`
@@ -187,7 +186,7 @@ assemblies refer to less.
    `Docs/VirtualInstrument`, and the lines about this section in the
    two `AGENTS.md` files.
 2. **No package of another section is changed.** What the channels
-   packages lack is written in [Backlog](Backlog.md) §8. If the phase
+   packages lack is written in [Backlog](../Backlog.md) §8. If the phase
    cannot go on without it, stop and tell the owner.
 3. **The dependencies of D1 hold and are tested.** The pitch assembly
    refers to nothing. The layout assembly does not refer to the sound
@@ -234,9 +233,9 @@ On 2026-12-19:
 
 ## 5. Design fixed for this phase
 
-[Design](Design.md) describes what exists. This chapter is the design
+[Design](../Design.md) describes what exists. This chapter is the design
 of what the phase builds; all of it is **Not built**. Each milestone
-moves what it built into [Design](Design.md). M0 corrects this chapter
+moves what it built into [Design](../Design.md). M0 corrects this chapter
 against the code.
 
 ### 5.1 The spikes of M1, and the gesture map
@@ -244,8 +243,8 @@ against the code.
 | # | Question | If the answer is no |
 | --- | --- | --- |
 | S1 | Can a component make, move and remove child objects in Edit Mode so that every change is one undo step, prefab templates stay linked to their prefab, a layout inside a prefab works, and selecting or loading the scene does not mark it changed? | Find which of the four fails. A layout inside a prefab may be given up and said so; the other three may not |
-| S2 | Does a reference to an arrangement of any of seven classes, held in a component, survive a script reload, an undo, a duplicate and a prefab override? (Control Channels found a field lost across a reload: its [Backlog](../ControlChannels/Backlog.md) §4) | Hold the arrangement as an enum and a plain block of parameters |
-| S3 | What does a frame cost with 128 touch volumes, and with 128 collision sources, when nothing touches them? | Report it, write it for Control Channels in [Backlog](Backlog.md) §8, and say what size of layout is practical |
+| S2 | Does a reference to an arrangement of any of seven classes, held in a component, survive a script reload, an undo, a duplicate and a prefab override? (Control Channels found a field lost across a reload: its [Backlog](../../ControlChannels/Backlog.md) §4) | Hold the arrangement as an enum and a plain block of parameters |
+| S3 | What does a frame cost with 128 touch volumes, and with 128 collision sources, when nothing touches them? | Report it, write it for Control Channels in [Backlog](../Backlog.md) §8, and say what size of layout is practical |
 | S4 | Does the Scene view stay responsive with labels, colours and handles for 128 elements, and can a label be read at the distances of the four scenes? | Draw labels for the selection and its neighbours only, and say so |
 | S5 | Does a `.scl` file and a `.scale` file inside a package import to an asset that a scene can refer to, and that a player build contains? | Write the library's assets with a menu command from the same files, and commit the assets |
 
@@ -647,7 +646,7 @@ layout through the same calls as the Inspector.
 | `4 Dome And Grid` | A dome around the camera in slendro. Keys change the arrangement to a spiral, a ring and a grid, and the scale, while the scene plays. The scene of M12 |
 
 To send a scene's channels to the Link hub, add Link's channel shares
-to it; [Demos](Demos.md) will say how. The scenes hold no component
+to it; [Demos](../Demos.md) will say how. The scenes hold no component
 of Link.
 
 ### 5.13 Tests
@@ -670,7 +669,7 @@ Outlined. Each is detailed at M0.
 | # | Stage | Milestone |
 | --- | --- | --- |
 | M0 | A | Check that Control Channels Phase 7 is finished and read its hand-over note; if it is not, stop. Read the channels code this phase calls. Run this section's two test assemblies and record what passes. Correct this plan and detail the milestones |
-| M1 | A | The five spikes of §5.1, each with its result written in [Design](Design.md) |
+| M1 | A | The five spikes of §5.1, each with its result written in [Design](../Design.md) |
 | M2 | B | The pitch assembly: the notations, tunings, scales, pitch sets, the Scala reader, with their tests |
 | M3 | B | The library: its files with their sources, the two importers, the assets, `PitchLibrary`, the melakarta by rule |
 | M4 | C | The gesture map on pitched channels; `GesturePitch` removed; the four scenes of Phase 1 built again, their tests run and their captures looked at |
@@ -678,16 +677,16 @@ Outlined. Each is detailed at M0.
 | M6 | C | `PitchedLayout`, `PitchedElement`, the templates, overrides, channels, with their tests. **Hand-over note** |
 | M7 | D | The Inspector, the pitch field, the pitch table |
 | M8 | D | The Scene view: labels, colours, the line, control points and handles, the overlay, the tool |
-| M9 | D | `1 Keyboard` and `2 Raga Harp`, their tests, [Demos](Demos.md). **Checkpoint 2a: stop** |
+| M9 | D | `1 Keyboard` and `2 Raga Harp`, their tests, [Demos](../Demos.md). **Checkpoint 2a: stop** |
 | M10 | E | The window: the library with its ruler, the eight presets |
-| M11 | E | `3 Kit And Bars` and `4 Dome And Grid`, their tests, [Demos](Demos.md). **Checkpoint 2b: stop** |
+| M11 | E | `3 Kit And Bars` and `4 Dome And Grid`, their tests, [Demos](../Demos.md). **Checkpoint 2b: stop** |
 | M12 | F | A layout changed while a scene plays (§5.11), with its test on scene 4 |
-| M13 | F | The measurements of D24, and allocation; in [Design](Design.md) |
+| M13 | F | The measurements of D24, and allocation; in [Design](../Design.md) |
 | M14 | F | The close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents brought up to date, `Unity/AGENTS.md` given the assemblies, the folders and the test counts, and what this phase found for other sections written in their backlogs |
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 
 | From | Check |
 | --- | --- |
@@ -711,4 +710,538 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 
 ## 9. Implementation log
 
-Nothing yet.
+**Summary.** Built on 2026-12-20, M0 to M14 in one day, on the Mac
+in the shared windowed Editor:
+
+- Three assemblies in `com.sonosthesia.instrument`: the pitch
+  assembly (no references), the layout (no sound, Link or MIDI) and
+  the layout's Editor; the library of 14 tunings and 54 scales (the 72
+  melakarta by rule) in `PitchLibrary/`, with the eight presets in
+  `PitchLibrary/Presets`.
+- The Inspector with its pitch table, the pitch field, the Scene
+  view's labels, line, handles, two tools and overlay, and the window
+  *Pitched Layouts* (the library with its ruler, the presets).
+- Four scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase2`, each
+  heard through the gesture map and voices of Phase 1.
+- A layout changed while a scene plays (M12): no object leaked, each
+  element at its slot's pitch after every change.
+- Measured: a touch layout's step (S3), the Scene view's drawing (S4),
+  a rebuild of 128 elements (M13).
+
+Tests at the close: `Sonosthesia.Instrument.Pitch.Tests` 90 passed,
+`Sonosthesia.Instrument.Layout.Tests` 57 passed (plus the explicit
+`LayoutSpikes` and `LayoutCostTests`), `Sonosthesia.Instrument.Tests.EditMode`
+45 passed, `Sonosthesia.VirtualInstrument.SceneTests` 43 passed. Left
+open (all in [Backlog](../Backlog.md)): Checkpoint 2b and the owner's
+judgement; the scenes not heard by anyone but the tests since 2a; the
+mouse in the scenes, which no test drives; allocation in a player; a
+rebuild's 120 KB for editing in VR; what reads a channel, not listed
+by the Inspector (§9.16). Found for Control Channels and copied to
+its backlog: speculative contacts that begin collision streams with no
+impulse (§9.13), and the touch broad phase measured (S3).
+
+### 9.1 M0: the start (2026-12-20)
+
+- Control Channels Phase 7 is finished; its hand-over note (its §9.4)
+  was read. What this phase calls: `ContactPitch` (`Clamp`,
+  `TryFind`, `DefaultPitch`, `Configure`), `ChannelSchemas.PitchedTouch`,
+  `PitchedCollision`, `PitchedOf`, `PitchedFields.Pitch`, the hub's
+  declarations, and the `Configure` methods of `TouchSource` and
+  `CollisionChannelSource`.
+- Baseline, in the running Editor: `Sonosthesia.Instrument.Tests.EditMode`
+  38 passed; `Sonosthesia.VirtualInstrument.SceneTests` 28 passed.
+- **Correction to §5.2: the library's folder is `PitchLibrary/`, not
+  `Library/`.** `Unity/.gitignore` ignores `[Ll]ibrary/` at any depth,
+  so a package folder named `Library` would never be committed. The
+  data is in `Packages/com.sonosthesia.instrument/PitchLibrary/`
+  (`Tunings`, `Scales`, later `Presets`).
+- **Correction to D4: the octave of middle C is a field of each
+  layout's pitch set**, default 4, not a project setting. A project
+  setting would be one more asset or preference that a scene depends
+  on without saying so; a field travels with the layout, its JSON and
+  its preset. The pitch field and the labels read it from the layout.
+- **S2 answered by design, not run.** The arrangement is an enum and
+  one block of parameters per arrangement, all serialised (the fallback
+  of S2). It keeps every arrangement's parameters when the kind is
+  switched, writes plain JSON for presets, and lets a prefab override
+  one parameter. `SerializeReference` would have given none of the
+  three for free, and Control Channels' lost field (its Backlog §4) was
+  reason enough not to try. The spike was not run; say so if asked.
+- **Correction to §5.9: a template's contact is a touch volume or a
+  collision source.** A pointer source comes only through a prefab
+  template, which may carry any source; the layout then writes
+  nothing to it but `ContactPitch`.
+- Unity's analyzer (UAL0010, UAL0013) asks for
+  `[NoAutoStaticsCleanup]` on a type with a static field that is not
+  read-only. The pitch assembly has no engine reference and so cannot
+  carry the attribute: it keeps no static state at all (the table of
+  General MIDI names is made on each call).
+
+### 9.2 M2 and M3: the pitch assembly and the library (2026-12-20)
+
+- `Sonosthesia.Instrument.Pitch` (`Runtime/Pitch`, no references, no
+  engine): `PitchMath`, `Tuning`, `Scale`, `PitchSet`, `PitchNotation`
+  (with `PitchContext`, `ResolvedPitch`, `PitchForm`), `NameTable`
+  (General MIDI percussion), `ScalaReader` and `ScaleReader`, a small
+  JSON reader, and `Melakarta` (the rule and the 72 names).
+- The forms are tried in the order step (`@n`), frequency, cents,
+  ratio, note number, note name, degree name, table name. A degree name
+  takes `'` for each period up and `,` for each down; case and spaces
+  are ignored.
+- The library: 14 tunings (`.scl`) and 54 scales (`.scale`, JSON) in
+  `PitchLibrary/`, written from one script and each naming its source;
+  two `ScriptedImporter`s; `PitchLibrary.asset` lists them all, and the
+  72 melakarta are made by rule (`melakarta-NN`). Every file imports
+  with no problem. The gamelan tunings are four measured sets of
+  Surjodiningrat, Sudarjana and Susanto (1972) as the Database of
+  Musical Scales gives them; that database does not say which is
+  slendro and which pelog, so the files say the agent named them from
+  their number of tones. The four ragas on the 22 shruti are the
+  agent's placement (D10), unverified.
+- Tests: `Sonosthesia.Instrument.Pitch.Tests` (`Tests/Pitch`, refers
+  to the pitch assembly only): 89 passed. Two failures on the first
+  run were the tests' own data, not the code (a comment line only is
+  a Scala file with an empty description; `3` is the period 3/1).
+
+### 9.3 M4: the gesture map on pitched channels (2026-12-20)
+
+- `GestureMap` copies `pitch` from **any** input schema with a float
+  field of that name (what Reactive Geometry Phase 9 needs), else
+  finds `ContactPitch` on the object hit, else the default. A mapping
+  written for `collision` fits `collision`, its extensions, and
+  `pitchedCollision` and its extensions (`GestureMap.Fits`).
+- `GesturePitch` is removed; the Phase 1 builder, its scene tests and
+  the package's tests use `ContactPitch`. A comment in Link's
+  `LinkPitch.cs` still names `GesturePitch`; it is another section's
+  package and was left as it is.
+- The four scenes of Phase 1 were built again; none refers to the old
+  script. Tests: `Sonosthesia.Instrument.Tests.EditMode` 45 passed
+  (38, three new tests of M4, four of the dependency rules of D1);
+  `Sonosthesia.VirtualInstrument.SceneTests` 28 passed. The four
+  captures were looked at: as [Demos](../Demos.md) describes them, the
+  bars still giving 60, 62, 64, 67 and 69.
+
+### 9.4 M1: the spikes (2026-12-20)
+
+Results in [Design](../Design.md) §11.4 and §13.
+
+- **S1** (undo, prefab link, a layout in a prefab, a clean scene):
+  answered yes by tests of `Sonosthesia.Instrument.Layout.Tests`.
+  A change and its rebuild are one undo step, also when a field is
+  changed as the Inspector does (the rebuild comes in the next Editor
+  update and joins the field's undo group). A prefab template stays
+  linked. A scene with a layout, saved, opened and selected, stays
+  clean. A layout inside a prefab is made in the prefab's contents; on
+  an instance, a slot that goes away cannot remove a child that
+  belongs to the prefab, so the Editor's factory deactivates it and
+  the layout turns it on again when its slot comes back (added
+  children are removed as usual). A script reload is checked on the
+  scenes of M9.
+- **S2**: answered by design (§9.1); not run.
+- **S3** (cost at rest): 128 touch volumes cost 28 µs a physics step
+  with no actor, 193 µs with 2 and 831 µs with 10; 128 collision
+  sources 5 µs; nothing allocates. A touch volume tests every actor
+  with no broad phase: written for Control Channels in
+  [Backlog](../Backlog.md) §8, and the practical size (about 100 touch
+  elements for two hands) in [Backlog](../Backlog.md) §1. **S3 also found
+  that the layout's default channel names, `layout.touch` and
+  `layout.strike`, were refused by every hub** (no dot in a channel
+  name). They are now `layout-touch` and `layout-strike`, and the
+  layout reports a name a hub would refuse.
+- **S4** (the Scene view with 128 elements) waits for the Scene view
+  tools of M8.
+- **S5** (importer assets in a scene and a build): a saved scene with a
+  layout depends on `PitchLibrary.asset` and, through it, on every
+  `.scl` and `.scale` file, so a build takes them. The build itself
+  was not run.
+
+### 9.5 M5 and M6: arrangements, solver, layout (2026-12-20)
+
+- The seven arrangements, the four orders, size by pitch, the control
+  points of each arrangement, and the solver with its fallbacks, in
+  `Sonosthesia.Instrument.Layout` (`Arrangements`, `LayoutSolver`).
+- `PitchedLayout`, `PitchedElement`, `ElementBuilder` and the two
+  factories; templates by class, overrides by slot (pose, size, pitch,
+  template, muted), the check of channels and the rows to add.
+- **An addition to §5.8**: an element is made again when its template
+  keeps its name and changes its prefab, shape or kind of contact
+  (`PitchedElement.MadeFrom`). Without it, a touch key turned into a
+  collision bar kept its touch volume.
+- Tests: `Sonosthesia.Instrument.Layout.Tests` (`Tests/Layout`, refers
+  to the layout, its Editor assembly, the pitch assembly and the
+  channels): 40 passed. Among them: counts, places and stable
+  identifiers of every arrangement; no two of 128 slots in one place;
+  every order a permutation; the string and bar laws; the fallbacks;
+  a raga on the shruti within a quarter tone of the same raga on 12
+  steps; JSON round trip; a layout made, moved, narrowed, widened,
+  retuned, pinned and overridden, keeping its objects; a rebuild with
+  nothing changed writing nothing; undo; a prefab template; a layout
+  in a prefab; a clean scene. Two first failures were the tests' own
+  (a position compared with itself; a coincidence of positions).
+- `LayoutSpikes` (S3, S5) is Explicit.
+
+### 9.6 Hand-over note (M6)
+
+What exists, for whoever builds on it (Reactive Geometry Phase 9, the
+scenes of M9, a later phase in VR):
+
+- **A pitch set from a scene's assembly**, with no layout:
+  `PitchLibrary library = AssetDatabase.LoadAssetAtPath<PitchLibrary>(PitchLibrary.DefaultPath)`
+  in the Editor, or a serialised reference to the asset in a scene;
+  then `library.TryGetTuning("shruti-22", out Tuning t, out _)`,
+  `library.TryGetScale("raga-yaman-22", out Scale s, out _)`,
+  `new PitchSet(t, s, root: 60)`, and `set.Pitch(step)` for each step
+  (steps count both ways across periods), or
+  `set.StepsBetween(lowest, highest, list)`. A scene's assembly that
+  does this refers to `Sonosthesia.Instrument.Pitch` and, for the
+  library, `Sonosthesia.Instrument.Layout`; neither refers to sound.
+- **Typed pitches**: `PitchNotation.Resolve(text, PitchContext.Of(set))`
+  gives a note number or a problem; `PitchNotation.NoteName(note)`
+  writes one back.
+- **The gesture map** copies `pitch` from any input channel with a
+  float field of that name, else finds `ContactPitch` on the object
+  hit. `GesturePitch` is gone.
+- **A layout** is a `PitchedLayout` with a `LayoutDefinition` and the
+  library; in code, `Configure(definition, library)` then
+  `Rebuild()`. In the Editor, change it through
+  `LayoutEditorHooks.Change(layout, "what", d => ...)` for one undo
+  step. Its elements carry `ContactPitch` and a touch volume or a
+  collision source on `layout-touch` or `layout-strike`; declare those
+  on the hub with the pitched schemas (`WithMissingChannels` gives the
+  rows).
+- **What differs from this plan**: the data folder is `PitchLibrary/`;
+  the octave of middle C is per layout; a template's contact is touch
+  or collision (pointer through a prefab); the channel names have no
+  dot; a prefab instance's children are deactivated, not removed.
+
+### 9.7 M7 and M8: the Inspector and the Scene view (2026-12-20)
+
+Built in `Sonosthesia.Instrument.Layout.Editor`, as §5.10 says, and
+described in [Design](../Design.md) §13.4:
+
+- `PitchedLayoutEditor`, the Inspector in UI Toolkit, with the
+  sections *Pitches* (with the pitch table), *Arrangement*,
+  *Elements*, *Channels* and *Problems*; `LibraryDropdown`, the search
+  of the library grouped by family; `TypedPitchDrawer`, the pitch
+  field.
+- `PitchedLayoutSceneView`: labels in six modes, the line through the
+  elements that play, the roots, the pinned; the tools *Pitched
+  Layout* (control points) and *Pin Pitched Element*; the overlay
+  *Pitched Layout*.
+- Tests in `LayoutEditorTests`: a field changed as the Inspector does
+  is made again in one undo step; a scene stays clean when opened and
+  selected; a layout in a prefab.
+
+Differences from §5.10, and why:
+
+- **Colours by degree are the layout's**, set on the elements'
+  renderers from its colours, not drawn by the Scene view: so they show
+  in Play Mode and in a player too.
+- **Pin is a toggle in the pitch table** as well as the element's
+  tool: on, it fixes the slot's pose where it is now; off, it frees
+  it.
+- **Labels sit at each element's top front edge**: at the centres, a
+  keyboard's ghost keys and their neighbours overlapped. In the degree
+  mode a ghost has no label (it has no degree). Decimal cents in a
+  tuning's text are shown without trailing zeros (`100.00000` as
+  `100`): on a layout with no scale every label was that long (seen in
+  S4's capture). A test was added for it (`TuningAndScaleTests`).
+- **The undo test waits for the rebuild**, up to 2 s, instead of five
+  Editor frames: the rebuild is a delayed call, which a test frame
+  did not always reach in five (it failed twice in a row after M9's
+  play tests, and passed on waiting).
+
+**Spike S4** (the cost of drawing, `PitchedLayoutSceneTests`): a dome
+of 128 elements costs 0.38 ms a repaint with no labels, 2.83 ms with
+degree names and 3.01 ms with frequencies; the labels are most of it.
+No culling is needed at this size. Table in [Design](../Design.md) §13.4.
+
+**The capture of the Scene view** (rule 11) could not be read from
+the screen: `InternalEditorUtility.ReadScreenPixel` reads the main
+display, and the Editor's window was on another. The capture renders
+the Scene view's camera into a texture and lays over it the Editor's
+layer, read from the view's target during its repaint (labels, line,
+rings, handles). The tool's handles are drawn into it by the same
+method the tool uses. The floating overlay is not in it.
+
+### 9.8 M9: the two scenes (2026-12-20)
+
+- `VirtualInstrumentPhase2Builder` (menu *Sonosthesia > Virtual
+  Instrument > Phase 2*) writes `1 Keyboard` and `2 Raga Harp` in
+  `Unity/Assets/Scenes/VirtualInstrument/Phase2`, each layout made
+  through the same calls as the Inspector (`Configure`, `Rebuild` in
+  the Editor's factory, `LayoutEditorHooks.AddMissingChannels`). The
+  hub declares only the gesture channel; the layouts add theirs.
+- `LayoutPlayer` (in `Demos/`) plays one or more layouts with a
+  scripted fingertip: *Press* (each element that plays, in rising
+  pitch, up then down) for the keyboard, *Sweep* (a path through the
+  elements) for the harp; the mouse presses an element; 1 and 2 choose
+  the response, R gives the finger back to the script.
+- `PitchedLayoutSceneTests`, eight tests: each scene as built, each
+  stepped on the manual clock (the touch's and the gesture's pitches
+  are the scale's, in order), each played ten seconds in Play Mode,
+  the Scene view of each captured with its tool active, and S4.
+- **S1's script reload** (rule 6): with `1 Keyboard` open and its
+  layout selected, a clean recompile left the scene clean. The reload
+  also showed again Control Channels' fault in `FollowOperation`
+  (already in [Backlog](../Backlog.md) §8 from Phase 1): the gesture
+  map throws in `OnEnable` and stays unbound, so the scene is silent
+  until it is opened again.
+
+Tests on 2026-12-20, the shared windowed Editor on the Mac, through
+the Unity CLI: `Sonosthesia.Instrument.Pitch.Tests` 90 passed;
+`Sonosthesia.Instrument.Layout.Tests` 40 passed (twice), plus the
+explicit `LayoutSpikes` (S3, S5, run at M1); `Sonosthesia.Instrument.Tests.EditMode`
+45 passed; `Sonosthesia.VirtualInstrument.SceneTests` 36 passed
+(Phase 1's 28, Phase 2's 8). The console holds no new warning from
+this section's assemblies; the analyzer's two warnings in Phase 1's
+`VirtualInstrumentPhase1Builder.cs` and `PatchResponseTests.cs` are as
+before.
+
+Captures, in `Unity/Temp/VirtualInstrument`, all looked at:
+`1 Keyboard.png` and `2 Raga Harp.png` (the game view in Play Mode),
+`1 Keyboard - Scene view.png`, `2 Raga Harp - Scene view.png` and
+`S4 - Scene view.png`; the readings in `1 Keyboard.txt`,
+`2 Raga Harp.txt` and `P2-S4.txt`. The keyboard pressed 18 keys in ten
+seconds and began 18 notes; the harp reached 40 strings and began 39
+notes (the last was reached as the test stopped); none unplayed, no
+problem in either.
+
+Not done at M9: the mouse was not tried (no test drives it), and no
+one has listened to the scenes but the tests.
+
+### 9.9 Still to do after Checkpoint 2a
+
+M10 (the window: the library with its ruler, the eight presets), M11
+(`3 Kit And Bars`, `4 Dome And Grid`; Checkpoint 2b), M12 to M14.
+Done: §9.11 to §9.16.
+
+### 9.10 Checkpoint 2a: for the owner
+
+The phase stops here until the owner has tried the two scenes. In the
+Editor (one is open on this machine), run *Sonosthesia > Virtual
+Instrument > Phase 2 > Create All* first only if the scenes are
+missing.
+
+**1. `Unity/Assets/Scenes/VirtualInstrument/Phase2/1 Keyboard.unity`.**
+Press Play to hear the finger play C major up and down on the bowed
+glass (2 for the breath; the mouse presses a key). Then stop, and
+select *Keyboard* (under *Channel Hub* in the hierarchy):
+
+- In the pitch table's *Pitch* column, type a pitch in each notation:
+  `3/2`, `+702c`, `440Hz`, `61.5`, `Bb4 -14c`, `@3`, `Mi'`, `Snare`.
+  The line under the field says what it resolved to, or why not. An
+  empty field clears the override.
+- Change the tuning and the scale (the buttons open the library's
+  search), the root (`D4`, `293.66Hz`), the range.
+- In the Scene view, with the *Pitched Layout* tool, drag the handle
+  (the width of a key). Change the labels in the overlay.
+- Select one key, move it with its tool (it is pinned), then change
+  the scale again: the pinned key stays where it was put.
+- Undo each change: one step each.
+
+**2. `Unity/Assets/Scenes/VirtualInstrument/Phase2/2 Raga Harp.unity`.**
+Press Play: a plectrum runs up raga Yaman on the 22 shruti (left),
+then on 12 equal steps (right), on the plucked string (2 for the
+struck bar). Listen for the difference, mostly on Ga, tivra Ma, Dha
+and Ni.
+
+**What the tests and captures already say**: §9.8. Both scenes play
+every element their script reaches, at the element's pitch; the Scene
+view draws the labels, line and handles (captures looked at); the
+scenes stay clean when opened, selected and across a script reload.
+
+**If a scene is silent after a script reload**, open it again: the
+gesture map's fault in Control Channels (§9.8).
+
+**The questions** (§7): Is the pitch field clear? Which tunings and
+ragas sound wrong? What does the Scene view lack?
+
+### 9.11 Checkpoint 2a passed (2026-12-20)
+
+The owner: "Checked scenes, all ok. Screen recording rights have been
+granted for VS Code and Unity Hub. Resume and complete Phase." Read as
+the checkpoint passed with nothing to change, and as the word to build
+M10 to M14 without stopping at Checkpoint 2b, as Link's Phase 3 did
+at its second checkpoint: Checkpoint 2b is in [Backlog](../Backlog.md)
+§1 as an owner's check, with the judgement of M14. With screen
+recording allowed, `screencapture` of the Editor's windows was used
+from here for the window and the Inspector.
+
+### 9.12 M10: the window, the presets, the templates (2026-12-20)
+
+- **The window** *Sonosthesia > Virtual Instrument > Pitched Layouts >
+  Window* (`PitchedLayoutWindow`, UI Toolkit), two pages:
+  - *Library*: a search (name, id, family, source) and a family
+    filter; the tunings above the scales; the chosen one's title,
+    size, family, description and source; a **ruler** of one period
+    that draws every 100 cents in grey (the 12 equal steps of an
+    octave), the tuning's degrees in blue and the scale's in orange
+    with their name and cents and the cents from the nearest equal
+    step; *Use On The Selected Layout* (one undo step). A scale of
+    another size than the tuning is set aside with a reason; choosing
+    a scale whose size the tuning lacks takes the scale's tuning.
+  - *Presets*: the presets of the project (the package's eight first),
+    each with its arrangement, number of elements, tuning, scale and
+    templates read from its solve; *Make In The Open Scene* (under the
+    selection, at the Scene view's pivot, its channels added to the
+    hub above it; one undo step) and *Save The Selected Layout As A
+    Preset…*.
+- **Presets** are `LayoutPreset` assets (a title, a description, a
+  whole definition, no overrides). The eight are made by code
+  (`LayoutPresets`, in the runtime, so a run-time tool can make them
+  too) and written to `PitchLibrary/Presets` by *Write Presets*, which
+  keeps their GUIDs; a test fails when an asset differs from its code.
+  The keyboard (two octaves of C major), the marimba (15 bars, the
+  bar's law), the harp (15 strings bent 70°, the string's law), the
+  handpan (D minor, nine pads in a ring around one), the grid in
+  fourths (8 × 4, chromatic), the spiral (three octaves), the dome
+  (slendro, 15 pads facing in) and the drum kit (eight pieces placed
+  by hand, each named by its General MIDI drum).
+- **The five templates** (`ElementTemplates`): key, bar, string, pad,
+  drum head; the Inspector's *Elements* section adds one in a click.
+- **A cylinder's collider is its mesh**, convex, no longer Unity's
+  capsule: on a flat cylinder (a drum head, a cymbal) the capsule is a
+  ball, which struck or touched nowhere near the drawn shape. An
+  element made before is made again (its `MadeFrom` changed), so
+  `2 Raga Harp` was built again; its tests pass.
+- **`PitchedLayout.Change` and `Replace`**: the one way in for code
+  and a run-time tool (§5.11). In Play Mode the Editor's hooks make the
+  layout again with the run-time factory (no undo).
+
+Captured with `screencapture` and looked at: the window's library
+(pelog bem on the Udan Arum pelog: the five degrees at 0, 140, 264,
+678 and 787 cents, each with its distance from 12 equal steps) and its
+presets page (the drum kit). The eight presets made side by side in a
+scratch scene, captured in the Scene view and looked at.
+
+### 9.13 M11: the two last scenes (2026-12-20)
+
+- **`3 Kit And Bars`**: the drum-kit and marimba presets as they ship,
+  both struck (`layout-strike`, of the pitched collision schema), the
+  default collision mapping of Phase 1 and the struck bar (2: the
+  plucked string). `LayoutDropper` (in `Demos/`) lets four mallets
+  fall 25 cm onto the elements, one every 0.4 s: a groove on the kit
+  by the pieces' names, then the marimba up and down. A click drops a
+  mallet on an element.
+- **`4 Dome And Grid`**: the dome preset (slendro, 15 touch pads
+  facing its centre), played by `LayoutPlayer`, which now presses each
+  element along its own up (a key's is the world's, a pad of a dome
+  faces the centre). `LayoutSwitcher` changes the layout at the end of
+  each run: dome, spiral, ring, grid, then another pitch set (slendro,
+  pelog bem, pelog barang, the major pentatonic on 12 equal steps) and
+  another range (15, 20, 10 steps). Space, S, W change them by hand, A
+  stops the changes. `LayoutPlayer` starts its run again when its
+  layout is made again.
+- **Found**: a mallet with *Continuous Speculative* detection began a
+  collision stream on the bars beside the one it struck (bars 1 cm
+  apart; the speculative contacts reach the collision callback, and
+  the source's minimum impulse is 0): 26 strikes for 10 mallets on the
+  marimba, none extra on the kit, whose pieces are far apart. The
+  mallets are *Continuous* (swept); then each drop makes one strike.
+  Written to Control Channels' backlog (§4). The mallets are also put
+  away 0.3 s after they are let go, before their bounce can fall back:
+  the bars have no physics material, so the bounce is the mallet's 0.6
+  averaged with 0, and the second strike came at about 0.36 s.
+- Tests, `KitAndDomeSceneTests` (seven): each scene as built; the dome
+  stepped on the manual clock (every pad pressed along its up, the
+  touch's and the gesture's pitch the pad's, up and down); scene 3
+  played 12 s (the kit struck in the groove's order, once a drop; each
+  strike at the pitch of the element the mallet fell on; a note for
+  each); M12 (§9.14); no `Update` in the layout or its elements; the
+  Scene view of both captured with the tool active.
+
+Captures looked at: `3 Kit And Bars.png` (the overlay with the kick's
+strike; the kit and the marimba), its Scene view (the names, the move
+handle of each piece; the name beside each piece's handle was drawn
+twice and is now drawn once), `4 Dome And Grid.png` (the dome from
+outside, the finger on a pad) and `4 Dome And Grid - grid.png` (the
+same pads as a grid), its Scene view (degree names, the line, the
+dome's radius and cap). The game view of this Editor is about 4:3; the
+cameras are set for it.
+
+**Checkpoint 2b was not held** (§9.11): the owner's check is in
+[Backlog](../Backlog.md) §1.
+
+### 9.14 M12: a layout changed while a scene plays (2026-12-20)
+
+`M12_TheDomeIsChangedWhileItPlaysAndNothingLeaks`, in Play Mode on
+`4 Dome And Grid`: ten changes through `LayoutSwitcher` (so through
+`PitchedLayout.Change`), each followed by 100 frames in which the
+finger plays on. After each change: as many elements as slots, no
+other child, each `ContactPitch` its slot's pitch, and the scene's
+objects the others plus the elements (no object leaked). Every touch
+carried the pitch of an element as the layout then was. 41 pads
+pressed, 41 touches, 42 notes, none unplayed, no problem.
+
+**Found and fixed**: a pad made while the scene played (a wider range)
+was switched on before the layout gave its touch source its channel,
+so the source bound in `OnEnable` to its default channel, `touch`,
+which the hub does not declare, and the hub warned. `Apply` switched
+an inactive element on at its start; it now does so last, after the
+sources are set, and in Play Mode a new element is made inactive. The
+test now fails on a channel warning or error logged during the
+changes; it passes with none.
+
+Allocation in the 900 frames between changes, the overlay off
+(*GC Allocated In Frame*, every thread): every frame allocates,
+median 8.6 KB. The same frames with the whole scene switched off
+allocate a median of 10 KB: the Editor in Play Mode allocates that
+much by itself, so this measure cannot show the scene's zero. What
+shows it: the layout and its elements have no `Update`, `LateUpdate`,
+`FixedUpdate` or `OnGUI` (a test), and the touch step allocates
+nothing (S3, measured again below). Allocation in a player is in the
+backlog.
+
+### 9.15 M13: the cost of making a layout again (2026-12-20)
+
+`LayoutCostTests` (explicit, category `InstrumentPerformance`): a dome
+of 128 touch pads, Edit Mode, median of 7 runs; allocation the least
+of the runs:
+
+| Change | Editor factory, ms | KB | Run-time factory, ms | KB |
+| --- | --- | --- | --- | --- |
+| Made the first time | 122.8 | 1271 | 9.4 | 439 |
+| Nothing changed | 0.87 | 123 | 0.85 | 123 |
+| Another scale (retuned, ghosts) | 1.00 | 135 | 0.95 | 135 |
+| Another tuning (every pitch) | 0.94 | 126 | 0.88 | 126 |
+| Another arrangement (dome to grid) | 181.9 | 867 | 5.4 | 263 |
+| A narrower range (128 to 100) | 23.7 | 343 | 0.78 | 111 |
+| A wider range (100 to 128) | 146.4 | 592 | 2.7 | 189 |
+| Solved only | 0.27 | 77 | 0.26 | 77 |
+
+The Editor's factory is slow where objects are made or moved: it
+records each for undo. In a player, a change of arrangement is a few
+milliseconds. Every rebuild allocates at least 120 KB, most of it in
+the solver: nothing for a change made by hand, too much for a handle
+dragged in VR, which would rebuild at every frame (backlog).
+
+**S3 measured again.** Its first report said 0 bytes a step, read
+from `GC.GetAllocatedBytesForCurrentThread`, which returns 0 in this
+Editor whatever is allocated (checked: 0 after allocating 100 KB).
+The spike now reads *GC Allocated In Frame* through `LayoutProbe`, as
+the channels and procgeo tests do: 30, 201 and 889 µs a step for 128
+touch volumes with 0, 2 and 10 actors near, 5.3 µs for 128 collision
+sources, and 0 bytes a step (10 actors: 1.8 bytes a step over 500
+steps, likely the Editor's other threads).
+
+### 9.16 M14: the close (2026-12-20)
+
+- This plan moved to `Done/`; [Design](../Design.md) §2, §11.4 and
+  §13, [Demos](../Demos.md) §1, §6 to §9, [Backlog](../Backlog.md)
+  and [Overview](../Overview.md) brought up to date; the root
+  `AGENTS.md` and `Unity/AGENTS.md` given the assemblies, the
+  folders and the test counts.
+- For Control Channels, in its backlog: the speculative contact
+  (§9.13, a new item in its §4), the touch broad phase as S3 measured
+  it (added to its item in §5), and `FollowOperation` met again (its
+  item in §4).
+- **Not built**: the Inspector does not list what reads each channel
+  (§5.9: "where the hub's public interface allows it"). The hub lists
+  its channels, not their listeners; the layout shows the channel's
+  row and its problems. In the backlog.
+- Last runs, after the fix of §9.14: the four test assemblies of
+  §9's summary, with no warning in the console; the Phase 1
+  materials that the test runs rewrite (URP's `_Color`) put back with
+  git, as at M9.
+
