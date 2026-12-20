@@ -17,6 +17,22 @@ things:
 2. The owner, to confirm or change the defaults of §2.2 and to say
    that it may start.
 
+**Another phase depends on this one** (owner, 2026-12-20):
+[Reactive Geometry Phase 9](../ReactiveGeometry/Phase9-TouchesSeenAndHeard.md),
+whose scenes play a note for each touch of a membrane. Its stage F
+waits for M2 to M4 here, and it changes nothing in this package. It
+needs two things of this phase, which M0 takes into §5:
+
+1. **The gesture map copies `pitch` from any input channel whose
+   schema has a float field of that name** (M4, §5.1), not only from
+   the three pitched schemas of the channels core. That phase's
+   channel is of a schema of its own bridge package, `surfaceTouch`,
+   which has `pitch` and has no `source`.
+2. **A pitch set can be made and read from a scene's assembly**: from
+   a tuning and a scale of the library, a root and a range of steps,
+   to the note number of each step (M2, M3, §5.4). That phase's scenes
+   fill a list of notes from it. No package refers to this one for it.
+
 **The number.** The owner chose hands and controllers in VR as Phase 2
 on 2026-12-19, and no plan was written for it. The same day the owner
 made Pitched Layouts Phase 2 and postponed hands in VR, which now has

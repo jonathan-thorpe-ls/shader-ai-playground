@@ -179,6 +179,7 @@ where its influence is centred. [Design](Design.md) has the detail.
 | For the model importer | Generators split into their own assembly; channels, regions and clips added to the core | 2026-12-08 | [Model Importer, phase 1](../ModelImporter/Done/Phase1-Foundation.md) |
 | 7 | Reliability and music: the failing tests settled, the missing measurements, builders and tests for every scene, procgeo freed of its dependency on Control Signals through a bridge package, and a tree and a membrane driven by the demo track | 2026-12-16 | [Phase 7](Done/Phase7-ReliabilityAndMusic.md) |
 | 8 | Contact: spheres simulated on the GPU, with no Unity physics and no readback, that touch a membrane exactly; each touch starts a pulse of deformation that pushes the surface and a spread of glow that reaches the material, both travelling over the surface's neighbour graph; driven probes; four scenes | 2026-12-20 | [Phase 8](Done/Phase8-Contact.md) |
+| 9 | **Planned, not started.** Touches seen and heard: the jagged ripples diagnosed and fixed, a sweep of membrane size and sphere count up to a budget, touches read back to the CPU, a bridge to Control Channels, and scenes in which each touch plays a note | | [Phase 9](Phase9-TouchesSeenAndHeard.md) (the plan) |
 
 Dates are from the commit history (Phases 1 to 5 between 2026-11-16 and
 2026-11-20). The phase documents describe the plans
@@ -209,7 +210,23 @@ listened to the one on the demo track; that check is the owner's. All of this is
 
 ## 6. Direction
 
-The [Backlog](Backlog.md) has the items. No phase is in progress.
+The [Backlog](Backlog.md) has the items. No phase is in progress;
+the next is planned.
+
+**Next: touches seen and heard.**
+[Phase 9](Phase9-TouchesSeenAndHeard.md) is planned and not started.
+The owner set its subjects on 2026-12-20. The ripples of a touched
+membrane are jagged in their lighting and their colour: the phase finds
+where that comes from, then fixes it. A script raises the size of the
+membrane and the number of spheres until the geometry costs 5 ms a
+frame or the scene falls under 100 frames a second. A touch reaches the
+CPU, which the owner allowed that day, through a small buffer read back
+without waiting; a bridge package turns it into a stream of Control
+Channels; and in the scenes each touch plays a short percussive note of
+the sound engine, shaped by the touch, at a pitch chosen on a scale.
+Those scenes wait for
+[Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md),
+which gives the scales and carries a stream's pitch to its note.
 
 **Just done: contact.** [Phase 8](Done/Phase8-Contact.md) (finished
 2026-12-20) made things touch the geometry, the subject the owner set
@@ -219,12 +236,12 @@ moved by a script touch it too. Each touch starts a pulse of
 deformation and a spread of glow that travel over the surface itself,
 along its neighbour graph, and what they look like comes from the
 properties of the sphere and of the surface together. Nothing about a
-touch reaches the CPU, so no sound can follow one yet; whether it may
-is the owner's decision.
+touch reaches the CPU, so no sound can follow one yet: that is
+Phase 9's.
 
-**Next, if contact goes on:** a press that lasts, the same on tubes
-and trees, contacts that sound or channels can hear, and the spheres on
-the fingertips of XR hands ([Backlog](Backlog.md) items 15 to 18).
+**After that, if contact goes on:** a press that lasts, the same on
+tubes and trees, and the spheres on the fingertips of XR hands
+([Backlog](Backlog.md) items 15, 16 and 18).
 
 The rest, in rough order:
 

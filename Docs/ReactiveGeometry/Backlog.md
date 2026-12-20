@@ -5,7 +5,19 @@ When an item is taken up it moves into a phase plan
 (`PhaseN-Name.md` at the root of this folder) and leaves this file; when
 a phase finishes, what it left open is added here.
 
-No phase is in progress. The owner chooses the next.
+**The next phase is planned and not started:**
+[Phase 9: Touches Seen and Heard](Phase9-TouchesSeenAndHeard.md)
+(planned 2026-12-20, at the owner's request). It finds why the ripples
+of a touched membrane are jagged and fixes it, adds a script that
+raises the membrane's size and the sphere count to a budget (5 ms of
+geometry or 100 frames a second), reads touches back to the CPU in
+procgeo, bridges them to Control Channels in a new package, and plays
+each touch as a short percussive note in its scenes. The owner set its
+four subjects that day and confirmed its decisions (plan §2). Its
+scenes that sound wait for
+[Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md),
+which is not started; the rest does not. What it takes from this file
+is marked below with the source "P9".
 
 The last finished phase,
 [Phase 8: Contact](Done/Phase8-Contact.md) (planned 2026-12-16, built
@@ -69,7 +81,7 @@ importer) is planned in the
 | --- | --- | --- |
 | **Confirm or change the defaults D1 to D21 of Phase 8** | The planner's defaults, built as written except where its log says (§9, summary). Two shape what a touch looks like most: the wave pushes the spring solver as a force and is not an offset added after it (D3), and a strike enters the wave at the three vertices of the triangle touched, over a short contact time, with nothing measured in a straight line (D4). D19 (what happens if a spike fails) was never needed: both spikes passed | [Phase 8](Done/Phase8-Contact.md) §2.2 |
 | **Whether the cost of contact suits the target hardware** | The reference frame (frequency 16, 64 spheres, the wave, the glow, the sphere mesh) adds 0.108 ms on an Apple M3 Pro ([Design](Design.md) §13.5). Nothing is measured on a headset (item 11) | [Phase 8](Done/Phase8-Contact.md) §7 check 4 |
-| **Whether contacts may be read back for other code** | Phase 8 keeps contact on the GPU and reads nothing back (owner, 2026-12-16), so no script, sound or channel can know that a touch happened. Item 17 gives the options | P8 |
+| **Say that Virtual Instrument Phase 2 may start** | Phase 9's decisions are confirmed (owner, 2026-12-20), and one of them makes its scenes that sound wait for that phase: the gesture map copying a stream's `pitch`, and scales as data. That phase is written and waits for the owner's word. Phase 9's other stages (the shading, the sweep, touches on the CPU, the bridge) can be built before it | [Phase 9](Phase9-TouchesSeenAndHeard.md) §2, §7 |
 | **Confirm or change the defaults D1 to D16 of Phase 7** | The planner's defaults, built as written except for the departures its log records, §9 (scene name and staging, the parameter interface and adapter, test assemblies, budget values, the mesher time box, how thresholds are set, the scene fixes of D11). To undo one, change the code or the builder that applies it | [Phase 7](Done/Phase7-ReliabilityAndMusic.md) §2.2 |
 | **The Phase 7 scene in the Control Signals showcase** | `Phase7/01_TreeAndMembraneOnTrack` is built as a Phase 9 scene is (one root, *Stage*, *Playback*, *Content*, a `ShowcaseView`), so the showcase could host it. Adding it changes the showcase's catalogue (`Phase10Showcase`), which belongs to Control Signals | P7 D3 |
 | **The allocation tests of the other areas measure nothing** | `GC.GetAllocatedBytesForCurrentThread()` returns 0 in the Editor whatever is allocated, so every "does not allocate" test that uses it passes regardless. Procgeo's tests were moved to a profiler counter in Phase 7 M4, which then found 1.5 KB per frame in the simulation ([Design](Design.md) §13.1). The same call is in tests of Control Signals (`ControlLaneTests`, `ControlRouteGroupTests`, `ControlShapingTests`, `ControlSourceTests`, `DisplaySlotTests`, `PhysicsSlotTests`; invariant 2 rests on `SteadyStateEvaluation_DoesNotAllocate`), XAS, the model importer (`ImportedPerformanceTests`) and the sound probe. Phase 7 may not edit those packages: decide who changes them. `PerformanceProbe.SteadyAllocation` (procgeo tests) shows one way | P7 M4 |
@@ -90,9 +102,12 @@ M7 and M8: every scene has a builder, and the panels are kept).
 
 ## 3. P1: next
 
-Nothing is in P1: the owner sets the next subject, as for Phase 8. The
-nearest candidates are the P2 items below, and among them the
-contact items 15 to 18, which Phase 8 was built to take.
+| # | Item | Note | From |
+| --- | --- | --- | --- |
+| | **[Phase 9: Touches Seen and Heard](Phase9-TouchesSeenAndHeard.md)**, planned and not started | The plan, with its decisions, design, milestones and, once work begins, its log. It starts with a diagnosis of the jagged ripples (a bench, two measures, twelve candidates) and a spike on reading a small buffer back without waiting; then the capacity sweep, the remedies for the shading, touches on the CPU, the bridge package `com.sonosthesia.procgeo.channels` with its `surfaceTouch` schema, and five scenes, three of which play a note per touch through the Virtual Instrument's gesture mapping, each note chosen on a scale by a pitch source (at random, ascending or descending, with a stride). Those scenes wait for [Virtual Instrument Phase 2](../VirtualInstrument/Phase2-PitchedLayouts.md). It takes item 17 (contacts that other code can hear), measures what "A broad phase" (§5) would relieve, and may take "Wave fronts follow the grid" and "The solver's inward limit" (§5) if its diagnosis names them. The owner allowed touches to be read back on 2026-12-20, which was a decision of §2 | Owner, 2026-12-20 |
+
+After it, the nearest candidates are the P2 items below, and among them
+the contact items 15, 16 and 18.
 
 Phase 8 took the P4 idea "Diffusion and second-order wave
 propagation", the part of P3 "Collision with simple shapes" where
@@ -130,7 +145,7 @@ gather, and a probe is a sphere on a transform.
 | --- | --- | --- | --- |
 | 15 | **A press that lasts** | Phase 8 answers the moment of a touch. A fingertip also rests and pushes. Three parts. (1) The surface yields: a force on the solver's vertices that are inside a sphere, pushing them out along the line from the sphere's centre, against live positions. It is a gather per vertex over the spheres, so a sphere that covers many triangles needs no list of contacts. (2) The life cycle gains outputs while a touch is held and when it ends: glow fed into the glow layer for as long as the sphere stays, by its depth, and a second, smaller pulse at the release. (3) A free sphere that comes to rest then sinks into a soft membrane instead of sitting on it. Phase 8 keeps the states (clear, in contact, resting; a probe held in the surface is in contact) and acts only on the first strike. What it learned: the solver's soft inward limit holds a lasting moderate push near half its value, and contact failed against deeper, faster dents when that limit was softened (§5, Contact): both come before a surface that yields | P8, owner 2026-12-16 ("strike in this phase, press later"); P8 M9 |
 | 16 | **Contact on tubes and trees** | See the discussion under this table | P8, owner 2026-12-16 |
-| 17 | **Contacts that other code can hear** | With no readback, a touch exists only on the GPU. Sound (a note per touch), Control Channels (a touch is a stream: it begins, has values, ends) and Control Signals (an event) cannot know of it. Options: (a) an asynchronous readback of the strike records, a few hundred bytes, one to three frames late; about 16 to 50 ms, which is audible on a percussive touch; (b) for driven probes only, the CPU knows where the probe is, so a cheap estimate against the rest surface could time a sound while the GPU does what is seen; (c) nothing. The owner decides whether any readback is allowed (§2). Either way it would be a bridge package, as `com.sonosthesia.procgeo.signals` is; procgeo gains no dependency. The strike records exist on the GPU, 48 bytes each: the triangle's vertices and weights, the step, the impulse, the glow and the contact time (`SurfaceWaveStage.StrikeRecord`). A readback would carry these, with the sphere's identity added | P8 |
+| 17 | **Contacts that other code can hear.** Taken by [Phase 9](Phase9-TouchesSeenAndHeard.md) (planned, not started), with option (a); the owner allowed the readback on 2026-12-20 | With no readback, a touch exists only on the GPU. Sound (a note per touch), Control Channels (a touch is a stream: it begins, has values, ends) and Control Signals (an event) cannot know of it. Options: (a) an asynchronous readback of the strike records, a few hundred bytes, one to three frames late; about 16 to 50 ms, which is audible on a percussive touch; (b) for driven probes only, the CPU knows where the probe is, so a cheap estimate against the rest surface could time a sound while the GPU does what is seen; (c) nothing. The owner decides whether any readback is allowed (§2). Either way it would be a bridge package, as `com.sonosthesia.procgeo.signals` is; procgeo gains no dependency. The strike records exist on the GPU, 48 bytes each: the triangle's vertices and weights, the step, the impulse, the glow and the contact time (`SurfaceWaveStage.StrikeRecord`). A readback would carry these, with the sphere's identity added | P8 |
 | 18 | **Spheres on XR fingertips** | A `ContactProbe` on a tracked transform is all procgeo needs; tracking belongs to [XR Interaction](../XRInteraction/Overview.md). That section's overview (§4) puts spatial queries in its own adapter; with Phase 8 the query of a sphere against a surface is procgeo's, on the GPU, and that document needs a line saying so when XR work starts (Phase 8 does not edit it). It will want the press (item 15), a smoothed velocity (a tracked point is noisy, and the impulse of a strike is mass times speed), and probably capsules for the segments of a finger (§5) | P8, owner 2026-12-16 |
 
 **Item 16, tubes and trees: approaches.** Phase 8 covers geometry that
