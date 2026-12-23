@@ -484,7 +484,7 @@ classDiagram
   Unity audio type, and `OfflineRenderer` runs the same code in a test
   with no audio device.
 
-**What the instruments share** (2026-12-23, [code health check](../CodeHealth.md)
+**What the instruments share** (2026-12-23, [code health check](../General/CodeHealth.md)
 S1, S2, S4, S7). Each engine and each generator had its own copy of the
 same parts; they are now one of each, and the golden renders and the cost
 per voice did not move.
@@ -6445,7 +6445,7 @@ describes what was built.
 
 ### 13.10 Taken with the owner's word on 2026-12-23: Sound's MIDI input on the MIDI section
 
-The owner asked for the proposals of the [code health check](../CodeHealth.md)
+The owner asked for the proposals of the [code health check](../General/CodeHealth.md)
 to be implemented; its X4 makes `com.sonosthesia.sound.midi` depend on
 `com.sonosthesia.midi` and `com.sonosthesia.midi.rtmidi`. The sound engine
 itself (`com.sonosthesia.sound`) and its panels still depend on no other
