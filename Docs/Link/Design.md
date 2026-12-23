@@ -31,7 +31,9 @@ hub's window and in Graph Toolkit, with ranges declared by schemas
 numbers:** the owner gave Phase 3 its number on 2026-12-19 and asked
 for mapping graphs as Phase 4 on 2026-12-22. Sound analysis, a
 session in space and wider protocols, proposed as phases 3 to 5 at
-first and numbered 4 to 6 between those two days, are 5 to 7 on this
+first and numbered 4 to 6 between those two days, were 5 to 7 until
+the owner asked for ease of use as Phase 5 on 2026-12-23
+([its plan](Phase5-EaseOfUse.md), not started), and are 6 to 8 on this
 page; the documents in [Done](Done/) keep the earlier numbers. The owner's decisions are in §15.1; the planner's
 defaults, accepted by the owner when the phase started, in
 [Phase 1](Done/Phase1-HubAndUnityClient.md) §2.2; what the work changed, in
@@ -1717,7 +1719,7 @@ it ahead of the tracks (`receive_midi`, used for the wake), and a call
 on Live's display tick.
 
 **For a device only:** its place on a track, where it hears and plays
-that track's MIDI and audio (Phase 5's analysis); Max's scheduler and
+that track's MIDI and audio (Phase 6's analysis); Max's scheduler and
 audio threads (`plugsync~`, §18.4); and the LOM's `ControlSurface`
 class. Through that class a device can take a control of a running
 control surface script (`grab_control`, `release_control`), have the
@@ -1731,7 +1733,7 @@ boxes can be read and answered.
 **Not reached by either:** the Arrangement's automation (§18.6) and
 the interface's selection beyond `Song.View`.
 
-For Phase 6 (controllers), the list is:
+For Phase 7 (controllers), the list is:
 - the session highlight and MIDI mapped ahead of the tracks, which
   only a script has;
 - taking a running script's controls, which only a device has;
@@ -1782,7 +1784,7 @@ of §18. One row per candidate. Delays are median / p99 for a command
 to its change told, at 512 samples and then 64. "Told" means the
 candidate's own push, unless it has none.
 
-| Candidate | Delay, 512 | Delay, 64 | Rate (burst of 200 sets) | Time (best pairs, p99) | Reach | Cost to Live | Phase 5 |
+| Candidate | Delay, 512 | Delay, 64 | Rate (burst of 200 sets) | Time (best pairs, p99) | Reach | Cost to Live | Phase 6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **A**: device, `js` and Node | 4.2 / 12.5 ms | 2.1 / 3.1 ms | 2,989 a second; every change told | The Live API's: 9.5 ms (512), 1.6 ms (64) | The LOM (§18.8) | Walk and observers on Live's main thread: 0.93 s and 8.2 s on 64 × 32, the interface frozen; observers outlive `forget` | On a track, where the audio is |
 | **A2**: device, `js` and `udpsend` | **4.1 / 5.5 ms** | **1.7 / 2.8 ms** | 3,035 a second; every change told | As A | As A | As A; no Node process | As A |
@@ -1843,7 +1845,7 @@ with no compiled external and no Node.** The device is the only form
 that does all three of these things:
 - carries commands in 2–4 ms;
 - gives exact musical time;
-- can grow into Phase 5's analysis.
+- can grow into Phase 6's analysis.
 
 It would:
 - answer commands and push changes through the Live API in `js`;
@@ -1867,7 +1869,7 @@ M9's budget follows from §18.7.
 script reaches (undo steps around commands, data kept in the set, the
 browser, a controller's session highlight), and as a faster first
 walk of a large set. It is not needed for Phase 2's own goals, and
-each user would have to install it. It fits Phase 6 (controllers).
+each user would have to install it. It fits Phase 7 (controllers).
 
 **Alternatives for the owner's choice:**
 
@@ -1881,7 +1883,7 @@ each user would have to install it. It fits Phase 6 (controllers).
    matters more than one build per system. B2's rare late packet
    (13.6 ms once) is the case for it.
 4. **A Remote Script alone (C):** state with the most reach, but
-   commands at 13 to 100 ms, no exact time and no Phase 5. Not
+   commands at 13 to 100 ms, no exact time and no Phase 6. Not
    recommended.
 
 **Open before building** (they do not change the order of the

@@ -310,7 +310,8 @@ seven scenes in `Unity/Assets/Scenes/Link/Phase3`, each with its hub
 session in `Link/Sessions` (`Docs/Link/Design.md` §24). It was first numbered
 6; the owner numbered it 3, so sound analysis, a session in space and
 wider protocols, proposed as phases 3 to 5 until then, became 4 to 6
-and, since the plan of Phase 4 was written (below), are 5 to 7, with
+and, since the plan of Phase 4 was written (below), 5 to 7, and
+since the plan of Phase 5 was written (below) are 6 to 8, with
 no plan; the documents in `Docs/Link/Done` keep the earlier numbers. The owner passed its checkpoint 1 (routes and mappings in the
 window, "functional, we'll refine it later") and asked for the phase
 to be completed without waiting at its checkpoint 2: whether its notes
@@ -349,7 +350,13 @@ It built:
 Its first tutorial (rule 9), written on 2026-12-23, is
 `Docs/Link/Tutorials/ChannelsAndMappings.md`: channels in a scene,
 shared with the hub, mapped by a route there and by a graph in the
-scene.
+scene. The plan of Phase 5, Ease of Use
+(`Docs/Link/Phase5-EaseOfUse.md`), was written the same day at the
+owner's request from the friction that tutorial found, and is **not
+started**: it waits for the owner's word and for the answers to its
+open questions (its §2.4). It plans a window in the Unity Editor for
+the scene's channels, the hub and its routes, in a new Editor
+assembly of the bridge package.
 
 What it measured, and the eighteen earlier scenes checked against the
 release hub of 0.3, are in §25.14 and §25.15. What it left, and the

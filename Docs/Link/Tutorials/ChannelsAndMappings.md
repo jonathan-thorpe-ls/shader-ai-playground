@@ -757,8 +757,9 @@ A person who follows §5 to §7 by hand should correct what differs.
 ## 12. Ease of use: what this tutorial found
 
 What was slow, surprising or easy to get wrong, in the order met.
-Those that deserve work are in the [Backlog](../Backlog.md) (§5, and
-§8 for what belongs to Control Channels).
+Those of Link's that deserve work were taken up by the plan of
+[Phase 5](../Phase5-EaseOfUse.md) (its §5.1 answers each row); what
+belongs to Control Channels is in the [Backlog](../Backlog.md) §8.
 
 | Found | Where | Note |
 | --- | --- | --- |

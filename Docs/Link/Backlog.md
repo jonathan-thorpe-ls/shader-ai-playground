@@ -1,9 +1,14 @@
 # Link - Backlog
 
-No phase is in progress. [Phase 4](Done/Phase4-MappingGraphs.md)
+**The plan of [Phase 5: Ease of Use](Phase5-EaseOfUse.md) is this
+file's first item.** It was written on 2026-12-23 at the owner's
+request and is not started: it waits for the owner's word and for the
+answers to its open questions (its §2.4, and §1 below). It takes up
+what the first [tutorial](Tutorials/ChannelsAndMappings.md) found.
+[Phase 4](Done/Phase4-MappingGraphs.md)
 (mapping graphs) was built and finished on 2026-12-22 and 23, through
 its two checkpoints, which the owner passed; its plan and log are in
-`Done/`, its summary at the top of its §9. Phases 5 to 7 have no plan.
+`Done/`, its summary at the top of its §9. Phases 6 to 8 have no plan.
 
 The work proposed for Link and the candidates after it, highest
 priority first. When an item is taken up it moves into a phase plan and
@@ -21,19 +26,23 @@ contacts), and on 2026-12-22, when the plan of
 owner's request, and started the same day at the owner's word, and
 on 2026-12-23, when Phase 4 finished (mapping graphs in the hub, its
 window and Unity), and the same day with what the first
-[tutorial](Tutorials/ChannelsAndMappings.md) found (§1, §2, §5, §8). The owner passed Phase 3's
+[tutorial](Tutorials/ChannelsAndMappings.md) found (§1, §2, §8), and
+when the plan of Phase 5 was written from it, which took its items
+out of §5. The owner passed Phase 3's
 checkpoint 1 and asked for the phase to be completed without waiting
 at its checkpoint 2, whose checks are the first row of §1. The owner
 numbered that phase 3, so the phases this file called 3 to 5 until
 then became 4 to 6, and since the owner asked for mapping graphs as
-Phase 4 they are 5 to 7; [Done](Done/) keeps the earlier numbers.
+Phase 4 they were 5 to 7, and since ease of use is Phase 5 they are
+6 to 8; [Done](Done/) keeps the earlier numbers.
 Sources: "Brief" is [Done/Ideas.md](Done/Ideas.md); "Design" is
 [Design.md](Design.md); "Protocol" is
 [the specification](../../Link/Specs/Protocol.md); "P1" is the plan
 and log of [Phase 1](Done/Phase1-HubAndUnityClient.md); "P2" is the
 plan and log of [Phase 2](Done/Phase2-AbletonLive.md); "P3" is the
 plan and log of [Phase 3](Done/Phase3-ChannelsAndRouting.md); "P4" is
-the plan of [Phase 4](Done/Phase4-MappingGraphs.md).
+the plan of [Phase 4](Done/Phase4-MappingGraphs.md); "P5" is the
+plan of [Phase 5](Phase5-EaseOfUse.md).
 
 ## Contents
 
@@ -65,6 +74,7 @@ its close.
 
 | From | Check |
 | --- | --- |
+| P5, before M0 | **Say that Phase 5 may start, and answer its open questions** ([P5](Phase5-EaseOfUse.md) §2.4): may the Unity Editor send a graph to a route of the hub, which Phase 3's decision that a scene changes nothing in the hub does not plainly cover (O2); are Control Channels' four items (the channel hub's blank first row and stale warning, ready components that write and draw a stream, a range on a row's field) made in that phase or left for one of Control Channels (O3); who declares ranges in Unity, Phase 4's O2 again (O4); may a *declared* range with nothing declared be taken as 0 to 1 with a warning (O5); is `Unity/Assets/Scratch/` ignored by git (O6); the other defaults (O7) |
 | Tutorial, 2026-12-23 | **Follow the first tutorial by hand** ([Channels, the hub and mappings](Tutorials/ChannelsAndMappings.md)): an agent cannot click the hub's window or Unity's Inspectors, so its §5 to §7 (the window: *New*, *Watch*, making a route, a Remap and a Gradient, *Save as…*, *Export…*) were written from the window's source and checked through a session file, and its Inspector steps through serialized fields (its §11). Correct what differs, and say whether its §12 names the frictions that matter |
 | P4, M13 | **Judge the phase**: is the graph the right place for mappings, in the hub and in a scene; should the gesture map of Virtual Instrument and *Map* of Control Channels become graphs; should the channels graph of Control Channels (its Design §14) be planned on this ([P4](Done/Phase4-MappingGraphs.md) §7, §9.0) |
 | P4, M11 | **Read the measurements** ([Design](Design.md) §25.14): is a graph cheap enough in a scene to replace a chain of operations. A step of `LinkGraphMap` costs 6 to 15 % more than *Map* doing the same four things; Unity's engine was measured in the Editor's Mono (Debug and Release code), not in a player's IL2CPP |
@@ -74,7 +84,7 @@ its close.
 | P3, M2 | Read the new chapter of `Protocol.md` (§16) and `Link/Specs/Channels.md`: is this what was meant by sharing a channel; are the keys of a description the ones wanted; is the hub session file one you would edit by hand ([P3](Done/Phase3-ChannelsAndRouting.md) §7) |
 | P3, M5 | Open `1 Hub Directory` ([Demos](Demos.md) §5) in Play Mode with the hub, Live and a second client running (the mock, `link-probe` or a build of the scene): is everything that is connected there, with enough said of each; do the panel and the objects read as they should for a headset. Then `2 Shared Channels` with its session loaded (`link-hub --hub-session`): does each stroke come back beside itself |
 | P3, M6 | Start the application (`link-hub-app`, Demos §2) with a peer or two connected: does the window look as the captures of `npm run capture` do (Design §24.7), and do its *Hub* and *Channels* tabs say what you want to know of each channel. The agent could start it here but not capture its window |
-| P2, M16 | **Judge the phase**: is the source (the device with the Remote Script) the right one for Phases 5 and 6 (sound analysis and a session in space, numbered 3 and 4 when this was asked), and is their cut still right ([P2](Done/Phase2-AbletonLive.md) §9.0) |
+| P2, M16 | **Judge the phase**: is the source (the device with the Remote Script) the right one for Phases 6 and 7 (sound analysis and a session in space, numbered 3 and 4 when this was asked), and is their cut still right ([P2](Done/Phase2-AbletonLive.md) §9.0) |
 | P2, M15 | Put the device and the Remote Script in a large set of your own, as a user would: does it connect, does Live keep its audio and its interface, and is what the scenes show readable |
 | P2, M10 | Launch clips and move parameters of a real set from scene `1 Live Session` while it plays: is the delay acceptable; does Live stay as it should (undo, the set's saved state) |
 | P2, M12 | Watch `2 Live Time` against Live's own metronome, at your buffer: does the beat fall where it is heard |
@@ -106,6 +116,7 @@ decisions the owner did take on 2026-12-17 are in
 
 | What | Where | Note |
 | --- | --- | --- |
+| The defaults of the plan of Phase 5, D2 to D27, and its open questions O2 to O7 | [P5](Phase5-EaseOfUse.md) §2.2, §2.4 | The planner's, written on 2026-12-23. Among them: a range not declared taken as 0 to 1 with a warning; ranges of added fields in a component of Link's; the window's own connection to the hub, of kind `tool`; a route's graph read by a command of protocol 0.4 and never sent by default; `First Found` trying this machine |
 | Where a reader of a tutorial puts what it makes | [Tutorial](Tutorials/ChannelsAndMappings.md) §2 | The first tutorial uses `Unity/Assets/Scratch/LinkTutorial`, `Link/Sessions` and `Link/Graphs`, and asks the reader to delete the files afterwards: nothing there is ignored by git. A folder such as `Unity/Assets/Scratch/` in `.gitignore` would spare that; it is a rule for every section, so the owner's |
 | The defaults of the plan of Phase 4, D2 to D32, and its open questions O2 to O5: what a graph is and what a wire carries, the node types, the tick and the tail, the form of a range, a new document `Link/Specs/Graphs.md` with a catalogue file, the file `*.linkgraph.json` and the folder `Link/Graphs`, the assignment editor leaving the window, the window's own graph view, **a new package `com.sonosthesia.link.graph` on the channels core** (a dependency between areas), and who declares ranges in Unity | [P4](Done/Phase4-MappingGraphs.md) §2.2, §2.4 | The planner's, written on 2026-12-22. The owner fixed what its §2.1 lists, and answered O1 by starting the phase ("Implement Docs/Link/Phase4-MappingGraphs.md"). O2 to O5 were not answered, so their defaults were taken as written: ranges in Unity from a table of Link's (M7), the package `com.sonosthesia.link.graph` with Unity running graphs, the assignment editor gone from the window (done at M5), the other defaults standing. The phase was built on them ([P4](Done/Phase4-MappingGraphs.md) §9.0) |
 | The defaults of Phase 3 that its answers called for, D32 to D38: the names of the pitched schemas (`pitchedTouch`, `pitchedCollision`, `pitchedPointer`), where their pitch is written, the keys of a peer's description, the rates, what a demand holds, the word "hub session" and its file, where the scene's elements live. D1 to D31 were accepted "as recommended" on 2026-12-19, with the owner's changes | [P3](Done/Phase3-ChannelsAndRouting.md) §2.2, §2.4 | The planner's, written on 2026-12-19 after the owner's answers. Among what the owner accepted: a new package `com.sonosthesia.link.channels`, **a dependency between areas** (Link and Control Channels); a second new document of the specification, `Link/Specs/Channels.md`; Preact in the hub's window, left to the planner |
@@ -122,7 +133,7 @@ decisions the owner did take on 2026-12-17 are in
 Phase 1 (the hub, the mock and the Unity client) was built and
 finished on 2026-12-18; its plan and log are in
 [Done](Done/Phase1-HubAndUnityClient.md). Its measurements did not call
-for a UDP lane on one machine (Phase 7); across a network they are not
+for a UDP lane on one machine (Phase 8); across a network they are not
 taken yet (§5). Phase 2 (Ableton Live) was built and finished on
 2026-12-19; its plan and log are in [Done](Done/Phase2-AbletonLive.md),
 its summary at the top of its §9. Its source is a Max for Live device
@@ -132,13 +143,16 @@ built and finished on 2026-12-19; its plan and log are in
 its §9. The plan of Phase 4 (mapping graphs) was written on
 2026-12-22 and started the same day; it was built and finished on
 2026-12-23, its plan and log in [Done](Done/Phase4-MappingGraphs.md),
-its summary at the top of its §9. Phases 5 to 7 have no plan.
+its summary at the top of its §9. The plan of Phase 5 (ease of use)
+was written on 2026-12-23 and is not started. Phases 6 to 8 have no
+plan.
 
 | # | Item | State |
 | --- | --- | --- |
-| 5 | **Phase 5: Sound analysis.** No plan. Analysis of any track in real time inside Live (energy by band, peaks, measures in time and in spectrum) published as feeds; a bridge to Control Signals so that the values drive graphs and slots | After Phase 2. The feed kind for a stream of values at a fixed rate is not designed |
-| 6 | **Phase 6: A session in space.** No plan. An immersive view of the session built on the state mirror, with elements that send commands as a Push would | After Phase 2. It meets XR Interaction and Control Channels |
-| 7 | **Phase 7: Wider protocols.** No plan. MIDI 2.0 messages through the hub, with the MIDI section reading them; OSC ports in the hub; a UDP lane beside WebSocket if the measurements of Phase 1 call for one | After Phase 1; each part can be taken alone |
+| 5 | **[Phase 5: Ease of Use](Phase5-EaseOfUse.md).** Plan written on 2026-12-23. The friction of the first tutorial taken away: ranges that do not stop a first mapping, a window in the Unity Editor for the scene's channels, the hub and its routes, a route's graph taken into Unity, the tools built and started from one place, the tutorial rewritten | Not started: waits for the owner (§1, first row) |
+| 6 | **Phase 6: Sound analysis.** No plan. Analysis of any track in real time inside Live (energy by band, peaks, measures in time and in spectrum) published as feeds; a bridge to Control Signals so that the values drive graphs and slots | After Phase 2. The feed kind for a stream of values at a fixed rate is not designed |
+| 7 | **Phase 7: A session in space.** No plan. An immersive view of the session built on the state mirror, with elements that send commands as a Push would | After Phase 2. It meets XR Interaction and Control Channels |
+| 8 | **Phase 8: Wider protocols.** No plan. MIDI 2.0 messages through the hub, with the MIDI section reading them; OSC ports in the hub; a UDP lane beside WebSocket if the measurements of Phase 1 call for one | After Phase 1; each part can be taken alone |
 
 ## 4. P1: next, after the phases
 
@@ -146,7 +160,7 @@ its summary at the top of its §9. Phases 5 to 7 have no plan.
 | --- | --- | --- |
 | **Retire `LinkPitch` and `LinkPitchOperation`** (written by Control Channels Phase 7 at its close, 2026-12-20) | Control Channels Phase 7 made the pitched schemas the channels core's (`ChannelSchemas.PitchedPointer`, `PitchedCollision`, `PitchedTouch`, the same names and fields as `Link/Specs/Channels.md` §2), gave a target its pitch with `ContactPitch` (interaction package), and has the pointer, collision and touch sources write `pitch` at each begin on a channel of a pitched schema. In the same change `LinkPitchedSchemas` was made to hand back the core's schemas and register nothing; nothing else of Link's was touched, and `LinkPitch` and `LinkPitchOperation` work as before (the bridge's tests and Link's scene tests pass). To retire them: in scenes 5 to 7 of Phase 3, declare the sources' channels of the pitched schemas, put a `ContactPitch` where each `LinkPitch` is, drop the operation and the plain channel (one channel and a frame less per contact), build the scenes and their hub sessions again, then remove the two classes, and `LinkPitchedSchemas` if nothing needs its names. [Design](Design.md) §24.9 still says the bridge registers the schemas and writes the pitch | [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md) §5.4 |
 | **Notes heard** | Phase 3's notes were checked as bytes on a scripted port and on a virtual one, never played by an instrument (§1, first row). If the defaults sound wrong, the default mappings (`defaults.rs`) and scene 6's least length (80 ms) are where to start | P3 §9.0 |
-| **A bridge to Control Signals**: musical time as a clock for graphs, a state value as a signal | Phase 5 needs it for analysis; musical time could come sooner. Musical time as an input of a mapping graph is left out of Phase 4 (P4 §1) | Brief |
+| **A bridge to Control Signals**: musical time as a clock for graphs, a state value as a signal | Phase 6 needs it for analysis; musical time could come sooner. Musical time as an input of a mapping graph is left out of Phase 4 (P4 §1) | Brief |
 | **Hub MIDI to the synthesizer** on the audio thread's own path, not once per frame | The client offers events on its receive thread for this ([Design](Design.md) §7). The consumer is the MIDI section's candidate, and the dependency is for the owner to decide. It gives the section a delay that can be heard | Brief; offered for Phase 1 and not chosen |
 
 ## 5. P2: soon
@@ -160,11 +174,6 @@ its summary at the top of its §9. Phases 5 to 7 have no plan.
 | `glow` declares no ranges | Phase 3's scene schema `glow` (`LinkGlowSchema`) registers no ranges in `LinkSchemaRanges`, so a remap into it takes its output range in the graph. Phase 4's `centredPointer` shows how | P4 M7 |
 | **A graph's schemas told against the registered ones** | A `.linkgraph` holds its Source's and Destination's schemas as text and is checked against them; a schema registered later with other fields is not told field by field in the editor (a `LinkGraphMap` tells it against its channels, in `GraphErrors`). A check against the registered schema of the same name, with the fields that differ, was planned (§5.10 of the plan) and not built | Phase 4 M9 |
 | **Options shown by `when`** | The editor shows every option of a node; the catalogue's `when` names the option that makes one matter (a curve's exponent with the shape `power`). Graph Toolkit redefines a node's options when one changes, so hiding them is possible | Phase 4 M9 |
-| **A first Remap that works on a simple channel** | A Remap or a Curve takes its input range as *declared* by default, and a channel made of `empty` and added fields declares none: the first node a newcomer adds reports `no-range` until *declared* is unticked. Fall back to 0 to 1 (with a warning, not an error) when the field declares nothing, or make a new node's `in` typed when what feeds it has no range; and consider ranges on a channel hub's row, which is Control Channels' (§8) | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
-| A route's graph sent to a scene, and back | The same graph is made twice, in the window and in Unity, or carried through *Export…* and *Import Mapping Graph…* by hand. The two editors also label the same option differently (`in` with *declared*; *In Declared* and *In*) | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
-| Routes without the window | A headless hub takes no command that adds or changes a route: it comes from the window or from a session file written by hand, whose ends must spell their schemas field by field before `link-graph check` will check it. A `link-graph` command that writes a route for two named schemas (as `LinkGraph.NewFor` does), or a check that takes known schemas by name, would do | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
-| The small frictions of a first share | A new row of *Link Channel Shares* has no access chosen (an error until it is); a hub started with `--local-only` is not advertised, so the connection's default *First Found* never finds it; the window opens its last session, whose routes show errors against another scene | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
-| `hub.sh build` and the tools | It builds the window, the headless hub and the mock, not `link-probe` or `link-graph`. A `link-probe` built before protocol 0.3 connected and shared a `pointer` channel with no ranges, and nothing said it was old. Build the tools too, and have a peer's protocol version shown in the *Hub* tab. The probe's scripted `position.x` also runs from -0.5 to 0.5, outside the 0 to 1 that `pointer` declares | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
 | A UDP lane for events | If the measurements show WebSocket stalling on Wi-Fi. Notes must not be lost: it needs its own repeat or acknowledgement for note-offs | Owner's decision on transport |
 | Ableton Link as a source of musical time | The hub joins an Ableton Link session and publishes its tempo and beat. The library is C++ under the GPL or a paid licence **[memory]**, so the licence is the owner's question before any code | Design §8 |
 | OSC ports | Offered for Phase 1 and not chosen. Needed for workstations and tools that speak OSC and not Max for Live | Brief |
@@ -195,7 +204,7 @@ its summary at the top of its §9. Phases 5 to 7 have no plan.
 | Analyzer warnings of the graph core | Unity 6.7 warns (UAL0010, UAL0013) that the static fields of `LinkGraphCatalogue`, `LinkGraphMath` and `LinkSchemaRanges` need an `AutoStaticsCleanup` or `NoAutoStaticsCleanup` attribute. The assembly `Sonosthesia.Link.Graph` has no engine references, so it cannot take the attribute. Warnings, not errors. Either let the core refer to the one assembly that holds the attribute, or keep the statics behind an instance the channels assembly owns ([P4](Done/Phase4-MappingGraphs.md) §9.13) | P4 M12 |
 | The hub speaks RTP-MIDI or Network MIDI 2.0 as a kind of port | An instrument or a workstation on another machine reaches the hub with no software of ours | Design §15.2 |
 | State changes decoded without allocating | The client decodes state frames through objects: about 300 B for each value changed (Design §7.1, M14). Not on a message's path, so rule 9 allows it; a session whose values change many times a second (a mixer's meters published as state) would make garbage. Decode changes into the mirror's nodes directly | P1 M14 |
-| A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 5 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
+| A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 6 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
 | The hub's MIDI clock test under load | `the_test_pattern_sends_clock_that_the_follower_turns_into_time` read a tempo of 117.9 once while Live played a large set beside it, and failed again at M13 while the headless hub spun a core (since fixed); it passed alone each time. Make its tolerance follow the load, or mark the run | P2 §9.17 |
 | `adstatus` in the device | It answers nothing inside Live, so the device publishes no buffer of its own; the bridge reads it from the time pairs instead (Design §20.7). Remove it, or find what Max for Live needs | P2 §9.17 |
 | Live 12 and Max 9 | Phase 2 is built on Live 11.3.22 with Max 8.5.6. Max 9 brings a newer JavaScript engine for the Live API **[memory]**, and Live 12 more of the Live Object Model; the source is checked there and may be made simpler | P2 D22 |
