@@ -59,6 +59,9 @@ export function HubTab(props: { s: HubSummary; backend: Backend | null; onProble
         case "test-pattern":
           await backend.invoke("set_test_pattern", { on: a.on });
           break;
+        case "accept-graphs":
+          await backend.invoke("set_accept_graphs", { on: a.on });
+          break;
         case "feed":
           await backend.invoke("switch_feed", { id: a.feed, on: a.on });
           break;
@@ -79,7 +82,7 @@ export function HubTab(props: { s: HubSummary; backend: Backend | null; onProble
   const monitorHtml = monitor(s.monitor, s.feeds, filter);
   return html`<div onPointerDown=${onPointerDown}>
     <${Raw} html=${header(s)} />
-    <section><h2>Peers</h2><${Peers} peers=${s.peers} /></section>
+    <section><h2>Peers</h2><${Peers} peers=${s.peers} version=${s.version} /></section>
     <section><h2>Feeds</h2><${Raw} html=${feeds(s.feeds, s.peers)} /></section>
     <section><h2>MIDI ports</h2><${Raw} html=${ports(s.ports, s.feeds)} /></section>
     <section><h2>Monitor</h2>

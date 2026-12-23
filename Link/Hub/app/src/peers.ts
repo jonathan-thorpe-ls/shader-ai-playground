@@ -5,11 +5,11 @@
 import { useState } from "preact/hooks";
 import { html } from "./html";
 import type { PeerSummary } from "./types";
-import { count, delay, duration, ms } from "./view";
+import { count, delay, duration, isOlder, ms } from "./view";
 
 const ROLES = ["", "client", "source"];
 
-export function Peers(props: { peers: PeerSummary[] }) {
+export function Peers(props: { peers: PeerSummary[]; version?: string }) {
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   if (props.peers.length === 0) return html`<p class="dim">No peer connected.</p>`;
   const flip = (id: number) =>
@@ -30,6 +30,7 @@ export function Peers(props: { peers: PeerSummary[] }) {
     return html`<tr key=${p.id}>
       <td>
         <b>${p.name}</b> ${p.kind ? html`<span class=${`chip kind-${p.kind}`}>${p.kind}</span>` : ""}
+        ${p.version ? html` <span class=${`peer-version ${isOlder(p.version, props.version) ? "warning" : "dim"}`} title=${isOlder(p.version, props.version) ? `Older than this hub (${props.version}): it may leave out what later versions tell, ranges for one. Build it again.` : "The protocol version it speaks"}>${p.version}${isOlder(p.version, props.version) ? " △ older than the hub" : ""}</span>` : ""}
         <div class="dim">${p.application}, ${ROLES[p.role] ?? p.role}, ${p.address}</div>
         ${about.length > 0
           ? html`<button class="link" onPointerDown=${(e: PointerEvent) => { e.preventDefault(); flip(p.id); }}>${isOpen ? "Hide" : "Description"} (${about.length})</button>

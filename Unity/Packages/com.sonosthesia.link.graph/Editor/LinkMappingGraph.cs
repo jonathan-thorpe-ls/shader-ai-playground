@@ -18,15 +18,20 @@ namespace Sonosthesia.Link.Graph.Editor
     {
         public const string Extension = "linkgraph";
 
+        /// <summary>A mapping graph changed and was checked: what the views of its nodes show of the check.</summary>
+        public static event Action<GtGraph, LinkGraphCheck> Checked;
+
         public override void OnGraphChanged(GraphLogger logger)
         {
             LinkGraphCheck check = LinkGraphCheck.Of(this);
             foreach (LinkGraphCheck.Message m in check.Messages)
-                logger.LogError(m.Text, m.Context);
+                if (m.IsWarning) logger.LogWarning(m.Text, m.Context);
+                else logger.LogError(m.Text, m.Context);
+            Checked?.Invoke(this, check);
         }
     }
 
-    /// <summary>A mapping graph checked as the hub checks it: its errors, each with the node or port it sits on (Graphs.md §5).</summary>
+    /// <summary>A mapping graph checked as the hub checks it: its errors and warnings, each with the node or port it sits on (Graphs.md §5).</summary>
     public sealed class LinkGraphCheck
     {
         public readonly struct Message
@@ -35,9 +40,12 @@ namespace Sonosthesia.Link.Graph.Editor
             public readonly string Code;
             /// <summary>The node or port, or null for the graph.</summary>
             public readonly object Context;
+            /// <summary>True for what the graph had to assume (Graphs.md §5): it runs.</summary>
+            public readonly bool IsWarning;
 
-            public Message(string text, string code, object context)
+            public Message(string text, string code, object context, bool isWarning = false)
             {
+                IsWarning = isWarning;
                 Text = text;
                 Code = code;
                 Context = context;
@@ -51,6 +59,46 @@ namespace Sonosthesia.Link.Graph.Editor
         public IReadOnlyDictionary<string, INode> Nodes { get; private set; }
         public readonly List<Message> Messages = new();
 
+        /// <summary>
+        /// What an option set to <i>declared</i> takes (Graphs.md §3.3): the range declared by what
+        /// feeds the node (<c>in</c>) or by the first field it writes (<c>out</c>), or null when
+        /// none is; <paramref name="wired"/> says whether there is anything to ask.
+        /// </summary>
+        public LinkRange? DeclaredOf(string nodeId, string option, out bool wired)
+        {
+            wired = false;
+            string port = nodeId + ".value";
+            foreach (LinkGraphWire w in File.Graph.Wires)
+            {
+                if (option == "in" && w.To == port)
+                {
+                    wired = true;
+                    foreach (LinkGraphPortSlot s in Compiled.Ports)
+                        if (s.Name == w.From)
+                            return s.Range;
+                    return null;
+                }
+                if (option == "out" && w.From == port)
+                {
+                    wired = true;
+                    int dot = w.To.IndexOf('.');
+                    if (dot > 0 && Nodes.TryGetValue(w.To.Substring(0, dot), out INode to) && to is LinkCatalogueNode { NodeType: "destination" })
+                        return File.To.Field(w.To.Substring(dot + 1))?.Range;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>The line both editors show beside a <i>declared</i> range: what was taken, and whether it was assumed.</summary>
+        public string DeclaredText(string nodeId, string option, out bool assumed)
+        {
+            LinkRange? r = DeclaredOf(nodeId, option, out bool wired);
+            assumed = r == null && wired;
+            return r is LinkRange d ? $"declared {F(d.Least)} … {F(d.Most)}"
+                : wired ? "declared: none, taken as 0 … 1" : "declared: nothing wired, 0 … 1";
+            static string F(float v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         public static LinkGraphCheck Of(GtGraph graph)
         {
             LinkGraphCheck check = new();
@@ -60,7 +108,9 @@ namespace Sonosthesia.Link.Graph.Editor
             foreach ((INode node, string text) in problems)
                 check.Messages.Add(new Message(text, LinkGraphError.Invalid, node));
             check.Compiled = LinkCompiledGraph.Compile(check.File.Graph, check.File.From, check.File.To);
-            foreach (LinkGraphError e in check.Compiled.Errors)
+            List<LinkGraphError> found = new(check.Compiled.Errors);
+            found.AddRange(check.Compiled.Warnings);
+            foreach (LinkGraphError e in found)
             {
                 object context = null;
                 if (e.Node != null && byId.TryGetValue(e.Node, out INode node))
@@ -69,7 +119,7 @@ namespace Sonosthesia.Link.Graph.Editor
                     if (e.Port != null)
                         context = (object)node.GetInputPortByName(e.Port) ?? node.GetOutputPortByName(e.Port) ?? (object)node;
                 }
-                check.Messages.Add(new Message($"{e.Code}: {e.Line}", e.Code, context));
+                check.Messages.Add(new Message($"{e.Code}: {e.Line}", e.Code, context, e.IsWarning));
             }
             return check;
         }

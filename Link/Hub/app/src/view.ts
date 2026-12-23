@@ -35,19 +35,27 @@ export function count(n: number): string {
   return n >= 10_000 ? `${(n / 1000).toFixed(0)} k` : `${n}`;
 }
 
-function toggle(action: string, on: boolean, label: string, args: Record<string, string | number> = {}): string {
+function toggle(action: string, on: boolean, label: string, args: Record<string, string | number> = {}, title = ""): string {
   const data = Object.entries(args)
     .map(([k, v]) => ` data-${k}="${escape(String(v))}"`)
     .join("");
-  return `<button class="switch ${on ? "on" : "off"}" data-action="${action}" data-on="${on ? 0 : 1}"${data}>${escape(label)}</button>`;
+  return `<button class="switch ${on ? "on" : "off"}" data-action="${action}" data-on="${on ? 0 : 1}"${data}${title ? ` title="${escape(title)}"` : ""}>${escape(label)}</button>`;
+}
+
+/** True when a version, `major.minor`, is before another. */
+export function isOlder(version: string | undefined, than: string | undefined): boolean {
+  if (!version || !than) return false;
+  const [a, b] = [version, than].map((v) => v.split(".").map(Number));
+  return a[0] !== b[0] ? a[0] < b[0] : (a[1] ?? 0) < (b[1] ?? 0);
 }
 
 export function header(s: HubSummary): string {
   const where = s.local_only ? "this machine only" : "the local network";
   const discovery = s.discovery ? "announced by DNS-SD" : "not announced";
   return `<h1>${escape(s.name)}</h1>
-<p class="dim">ws://${escape(s.address)}/link, ${where}, ${discovery}. Id ${escape(s.id)}. Ports by ${escape(s.backend)}. Up ${duration(s.now / 1e6)}.</p>
-<p>${toggle("test-pattern", s.test_pattern, s.test_pattern ? "Test pattern on" : "Test pattern off")}</p>`;
+<p class="dim">ws://${escape(s.address)}/link, ${where}, ${discovery}. ${s.version ? `Protocol ${escape(s.version)}. ` : ""}Id ${escape(s.id)}. Ports by ${escape(s.backend)}. Up ${duration(s.now / 1e6)}.</p>
+<p>${toggle("test-pattern", s.test_pattern, s.test_pattern ? "Test pattern on" : "Test pattern off")}
+${toggle("accept-graphs", !!s.accept_graphs, `Accept graphs from tools: ${s.accept_graphs ? "on" : "off"}`, {}, "When this is on, a tool such as the Unity Editor may replace the graph of a route. The hub remembers it.")}</p>`;
 }
 
 export function ports(list: PortSummary[], feeds: FeedSummary[]): string {
@@ -143,6 +151,7 @@ export function sections(s: HubSummary, monitorFilter = ""): Record<string, stri
 /** What a control asks of the core, read from its data attributes. */
 export type Action =
   | { kind: "test-pattern"; on: boolean }
+  | { kind: "accept-graphs"; on: boolean }
   | { kind: "feed"; feed: number; on: boolean }
   | { kind: "commands"; feed: number; on: boolean }
   | { kind: "port"; port: string; input: boolean; open: boolean }
@@ -153,6 +162,8 @@ export function action(data: DOMStringMap): Action | null {
   switch (data.action) {
     case "test-pattern":
       return { kind: "test-pattern", on };
+    case "accept-graphs":
+      return { kind: "accept-graphs", on };
     case "feed":
       return { kind: "feed", feed: Number(data.feed), on };
     case "commands":

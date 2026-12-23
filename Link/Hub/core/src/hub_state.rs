@@ -13,6 +13,14 @@ pub fn segment(s: &str) -> String {
     s.replace('/', "-")
 }
 
+/// The actions a node of the tree takes: a route gives its graph, and takes one (Channels.md §4.1).
+fn actions_of(path: &str) -> &'static [&'static str] {
+    match path.strip_prefix("routes/") {
+        Some(name) if !name.contains('/') => &["graph", "set-graph"],
+        _ => &[],
+    }
+}
+
 #[derive(Default)]
 pub struct TreeWriter {
     /// Every node published: its id and its value (Nothing for a node with children).
@@ -70,6 +78,10 @@ impl TreeWriter {
                     let id = self.next_id;
                     self.next_id += 1;
                     out.push(Record::Declare { id, parent, name: name.into() });
+                    let actions = actions_of(path);
+                    if !actions.is_empty() {
+                        out.push(Record::Actions { id, actions: actions.iter().map(|a| a.to_string()).collect() });
+                    }
                     if *value != Value::Nothing {
                         out.push(Record::Set { id, value: value.clone() });
                     }

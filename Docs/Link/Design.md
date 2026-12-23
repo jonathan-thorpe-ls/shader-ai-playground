@@ -33,8 +33,8 @@ for mapping graphs as Phase 4 on 2026-12-22. Sound analysis, a
 session in space and wider protocols, proposed as phases 3 to 5 at
 first and numbered 4 to 6 between those two days, were 5 to 7 until
 the owner asked for ease of use as Phase 5 on 2026-12-23
-([its plan](Phase5-EaseOfUse.md), not started), and are 6 to 8 on this
-page; the documents in [Done](Done/) keep the earlier numbers. The owner's decisions are in §15.1; the planner's
+(built and finished the same day: [plan and
+log](Done/Phase5-EaseOfUse.md), §26), and are 6 to 8 on this page; the documents in [Done](Done/) keep the earlier numbers. The owner's decisions are in §15.1; the planner's
 defaults, accepted by the owner when the phase started, in
 [Phase 1](Done/Phase1-HubAndUnityClient.md) §2.2; what the work changed, in
 §15.3.
@@ -75,6 +75,7 @@ them (§3.4, §11, §13.3); the others still carry the mark.
 23. [The delays through Live (M15)](#23-the-delays-through-live-m15)
 24. [Control channels through the hub (Phase 3)](#24-control-channels-through-the-hub-phase-3)
 25. [Mapping graphs (Phase 4)](#25-mapping-graphs-phase-4)
+26. [Ease of use (Phase 5)](#26-ease-of-use-phase-5)
 
 ## 1. Vocabulary
 
@@ -4285,3 +4286,322 @@ the script is not restarted and nothing is allocated. The builders
 give it to every pad they script (`LinkPhase3Builder.ScriptOnPad`,
 which records the points as the strokes are made). The interaction
 package is not changed.
+
+## 26. Ease of use (Phase 5)
+
+What [Phase 5](Done/Phase5-EaseOfUse.md) built (2026-12-23): ranges that do not stop a
+first mapping, smaller defaults, protocol 0.4, a window in the Unity
+Editor, a route's graph taken into Unity and sent back, the hub window's part, and the first tutorial done again on all of
+it.
+
+### 26.1 What the spikes found (M1)
+
+| # | Question | Found |
+| --- | --- | --- |
+| S1 | A client of the Editor's own | It works in Edit Mode, driven from `EditorApplication.update`. The project enters Play Mode without a domain reload, so one connection lives through it. After a script reload it is made again, as one new peer with one socket and one thread; when the window closes none is left |
+| S2 | The cost of reading live streams | About 51 µs for three channels and six streams in Play Mode. Reading the scene (`FindObjectsByType`) costs 160 to 250 µs, so it is done twice a second and the streams ten times (§26.6 has the final figures) |
+| S3 | A graph as the result of a command | `CommandResult` gains an optional value after its text. A client of 0.3 reads up to the text and ignores the rest. A text is at most 65,535 bytes |
+| S4 | The hub's programs started from the Editor | An Editor started from the Dock has only the system's `PATH`: no `cargo`, no `npm`. The built programs run directly; `q` and a new line stop the headless hub in about 0.1 s |
+| S5 | What the fallback to 0 to 1 changes | Nothing in the committed sessions and graphs. One node of the fixture `graph/errors.json`, which was there for that error |
+| S6 | A `.linkgraph` rewritten while open | Making the asset again blanks its Graph Toolkit window. Changing the graph in place (record for undo, remove the nodes, fill, save) works, can be undone and keeps the asset's GUID. An option's label is separate from its id, so labels can change under saved assets |
+
+### 26.2 Ranges that were not declared
+
+An option left at `declared` takes the range of what feeds it. When
+none is declared it takes **0 to 1**, and the node carries the
+**warning** `no-range` (Graphs.md §3). Before, it was an error, and it
+stopped the first mapping of nearly every newcomer, since a channel of
+`empty` and added fields declares nothing.
+
+A warning never stops a route. It travels apart from the errors:
+`routes/<name>/warnings` in `hub/state`, `link-graph check` (which
+exits with 0), `LinkCompiledGraph.Warnings` and the `Severity` of a
+`LinkGraphError` in Unity. Both editors write on the node what was
+taken.
+
+The reason for a warning and not silence: a field that runs 0 to 127
+is then mapped wrongly, and the text has to say why.
+
+**A range for an added field** is a row of the component *Link Field
+Ranges* (`LinkFieldRanges`, in the graph package): channel, field,
+least, most. It registers them in `LinkSchemaRanges`, in Edit Mode
+too, where shares and maps already look. The table is keyed by the
+schema's name, so two channels of one schema share a field's range:
+the first declared holds, and the component says so. A range that a
+script registered is never replaced.
+
+**A schema by name.** A route's end in a session file may give its
+schema as text: `"pointer"`, or `"empty: x:fixed, level"` as a channel
+hub's row writes it. The hub, `link-graph` and Unity read both forms;
+the hub's window writes the full one.
+
+### 26.3 Smaller defaults
+
+- **A new share** is `Readable`, with the first channel not yet
+  shared.
+- **`First Found` tries this machine too** (Protocol §13). A hub
+  started with `--local-only` is not advertised, so a default
+  connection never found the safest hub there is. The client now also
+  tries `127.0.0.1:47400`; a hub found on the network before that one
+  answers wins. With neither, `LastProblem` names what was tried.
+- **`hub.sh`** builds `link-probe` and `link-graph` with the rest and
+  runs them (`probe`, `graph`). `link-graph new` writes a graph file,
+  or a route into a session. The probe stays within the range of
+  `pointer`.
+
+### 26.4 Protocol 0.4
+
+- `peers/<id>/version`, so that an old program is seen as old.
+- `routes/<name>/warnings`, and `routes/<name>/revision`: a **hash of
+  what the graph does** (53 bits; the places of nodes are left out).
+  The plan asked for a number that rises. A hash is the same after an
+  undo and after the hub starts again, where a count is not. So it
+  says that two graphs *differ*, and never which is newer.
+- The call `graph` on `routes/<name>` answers with the route's graph
+  as a graph file. It changes nothing and any peer may ask.
+
+A hub of 0.4 reads a client of 0.3 and the reverse.
+
+### 26.5 The Link window
+
+*Window > Sonosthesia > Link*, in the Editor assembly
+`Sonosthesia.Link.Channels.Editor` of the bridge package. Nothing of
+it is in a player, and no runtime type has a field for it.
+
+```mermaid
+flowchart LR
+    SC["open scenes"] --> M["LinkSceneModel<br/>twice a second"]
+    H["hub/state"] --> W["LinkHubWatch<br/>its own client, kind tool"]
+    F["a session file"] --> S["LinkSessionFile"]
+    M --> P["LinkProblems"]
+    W --> P
+    M --> S
+    P --> V["LinkWindow"]
+    M --> V
+    W --> V
+    S --> V
+    V -- "a click, one step of Undo" --> A["LinkSceneActions"] --> SC
+    V --> T["LinkTestStream<br/>Play Mode"] --> SC
+    V --> R["LinkHubProcess"]
+```
+
+- **It reads, and acts only on a click.** Every action is one step of
+  Undo; the window never saves a scene. It asks the hub for a graph or
+  sends it one (§26.7), and nothing else.
+- **Which hub**: a typed address, else the hub the window started,
+  else where the scene's connection goes, else the first found. It
+  says which it took and why. The address of a hub it started is read
+  from what the hub prints, because **a hub silently takes another
+  port when 47400 is in use**.
+- **Outside Play Mode it says so first**, with a *Play* button: a
+  scene declares its channels to the hub only while it plays, unless
+  its connection has *Connect In Edit Mode*. The owner was stopped by
+  this at the first try.
+- **Problems are asked again at each reading.** Components keep old
+  answers in Edit Mode: a channel hub remembers a name that was asked
+  for, and a *Stream Pool* that woke before its channel hub (after a
+  script reload) says there is none. The window drops the second and
+  offers *Look again* for the first.
+- **Sections are made again only when what they show changes**, so a
+  value being typed survives the ten draws a second. The bars of the
+  streams are kept and written in place.
+- **Ranges are edited on the field's own line**, and not in a dialog
+  as the plan had it: the range is wanted where its absence is seen.
+- **A test stream** is refused on a channel that an operation writes,
+  which has one writer.
+
+In the hub's window, **the ends of a new route are lists** of the
+channels shared now, filled in with a likely pair (`suggestedEnds` in
+`routes.ts`). An end not chosen follows what is shared; one whose
+client left stays and says so; `owner/channel` can still be typed for
+a client that is not connected.
+
+**A graph file of a route's name is offered beside the route**
+(Graphs.md §2), which is how a graph worked on in Unity returns to a hub
+that accepts none from tools (§26.7). It is offered and not taken, since
+the hub's session is its user's. `Hub::graph_offers` compares
+revisions, so nodes moved offer nothing, and holds the file's time
+against the last change of the route's graph, so an old file does not
+come back after an edit. Each route keeps that time in memory only: for
+a session loaded it is the session file's.
+
+**A route that waits is not in error** (`waitingFor` in `routes.ts`): it
+is what every session looks like before its clients start, and a red
+count at each start teaches its reader to ignore it. The same rule is in
+Unity's `LinkRouteInfo.IsWaiting`. Warnings are counted apart, and are
+drawn on their node.
+
+### 26.6 What the window costs
+
+`LinkWindowCostTests` (explicit, category `LinkCost`), Play Mode,
+eight channels of eight streams set each frame, the release hub, each
+state twice; the two runs agreed:
+
+| Window | Main thread, median | Allocated a frame, median (mean) | A draw, median (95 %) |
+| --- | --- | --- | --- |
+| Closed | 16.6–16.7 ms | 10,211 B (10.3 kB) | |
+| An empty window | 16.7 ms | 10,211 B (10.3 kB) | |
+| Hidden behind a tab | 16.6 ms | 10,211 B (10.3–10.4 kB) | none |
+| Open | 16.6–16.7 ms | 10,211–10,247 B (11.1 kB) | 20 µs (0.7 ms) |
+| Open, all eight channels unfolded | 16.8 ms | 10,299–10,391 B (12.2–12.7 kB) | 1.4 ms (2.0 ms) |
+
+- The 10 kB are the Editor's own. Closed or hidden, the window adds
+  nothing. The frame is held to 60 a second, so the median shows only
+  that no frame was lost; with every channel unfolded the 95 % point
+  rises from 20 to 25 ms.
+- What an open window allocates, it allocates in its draws. **A
+  stream's path allocates nothing** with it open
+  (`AStreamsPathAllocatesNothingWithTheWindowOpen`), nor does its
+  connection (0 bytes in 1,000 updates against the release hub).
+- The first run, against the hub in memory of the tests, showed 14 kB
+  a frame more even when hidden: it was that hub's, not the window's.
+
+**Measured again at the close (M10)**, this time with the frame not
+held to 60 a second, so that a cost would show in the median (about
+2,300 frames a state, two runs each):
+
+| Window | Main thread, median (95 %) | Allocated a frame, median (mean) | A draw, median (95 %) |
+| --- | --- | --- | --- |
+| Closed | 1.02–1.04 ms (1.21–1.25) | 10,473 B (10.6 kB) | |
+| An empty window | 1.01–1.02 ms (1.20–1.24) | 10,473 B (10.6 kB) | |
+| Hidden behind a tab | 1.01–1.03 ms (1.13–1.18) | 10,473 B (10.6 kB) | none |
+| Open | 1.01–1.06 ms (1.15–1.21) | 10,473 B (10.6 kB) | 8 µs (0.24 ms) |
+| Open, all eight channels unfolded | 1.06–1.07 ms (1.22–5.37) | 10,473 B (10.7 kB) | 0.55 ms (0.79 ms) |
+
+Closed, hidden and open are the same within the runs' own spread.
+
+### 26.7 A route's graph, in the hub and in Unity
+
+A route's graph is the hub's session's. Any peer may read it. A
+**tool** may replace it, once the hub's user has allowed it; for a hub
+that does not, the graph goes back as a file:
+
+```mermaid
+sequenceDiagram
+    participant W as Link window (Unity)
+    participant H as Hub
+    participant P as Hub's window
+    W->>H: call graph on routes/&lt;name&gt;
+    H-->>W: a graph file, with its revision
+    Note over W: beside the scene, as &lt;name&gt;.linkgraph
+    Note over W: changed in Graph Toolkit, saved
+    alt the hub accepts graphs from tools
+        W->>H: Send: call set-graph, with the revision it replaces
+        H-->>W: the new revision, or why not
+        H-->>P: the route's new graph, one step of Undo
+    else it does not
+        W->>W: Export: Link/Graphs/&lt;name&gt;.linkgraph.json
+        P->>H: which files are newer and differ
+        P->>H: Import, on a click
+    end
+```
+
+**Who may send one.** The owner decided in Phase 3 that a scene changes
+nothing in the hub, and on 2026-12-23 that a tool may send a graph.
+Both hold: the call `set-graph` (Channels.md §4.1) is refused to a peer
+of any kind but `tool`, whatever the switch says, and the Link window's
+own connection is the only one of Unity's that is a tool. The switch
+*Accept graphs from tools* is in the hub's window, off until its user
+puts it on, and kept in the hub's settings (`--accept-graphs` for one
+run, which a headless hub needs). `hub/accepts-graphs` tells it, so
+that Unity dims the button and says why, and does not find out by being
+refused.
+
+**What protects a working route:**
+- The sender names the revision of the graph it replaces. A graph
+  edited in the hub meanwhile has another, and the call is refused
+  where a plain write would lose the edit without a word.
+- A graph with an error against the route's schemas is refused with the
+  first error, and the route goes on with the graph it has. The hub's
+  own window does take such a graph, since a draft there is half made
+  most of the time; one that is sent is meant to work.
+- Only the graph changes: not the route's name, ends, rate or switch.
+  Its tick follows the rule of the window (Graphs.md §6.3).
+- A route open in the hub's window shows the graph sent, says who sent
+  it, and takes it back with Undo. One not open there has no Undo, so
+  Unity asks first when both sides changed.
+
+**The asset remembers its route** in its importer's user data (its
+`.meta`): the route, the hub's revision when a click last compared the
+two, and a mark of the graph as taken and as exported. A mark is a hash
+of `LinkGraph.Canonical()`: nodes, options, values and wires, in one
+order, without places. The state follows:
+
+| The hub's revision | The asset | State |
+| --- | --- | --- |
+| as remembered | as taken | *graph as in the hub* |
+| as remembered | as exported | *exported: Import it…* |
+| as remembered | otherwise | *changed here* |
+| another | as the hub's graph is now | *graph as in the hub* |
+| another | as taken or as exported | *hub's graph differs* |
+| another | otherwise | *changed here and in the hub* |
+
+A revision is the hub's own affair and Unity does not compute one, so
+in the last three rows the window asks the hub for the graph, once a
+revision, and compares marks. That is also how it learns that the hub
+took an export: the hub's revision changes, and its graph is the
+asset's.
+
+**Changed in place.** *Get graph* on an asset that exists removes the
+nodes and fills the graph again, which keeps its GUID and its open
+window. Undo is recorded only while a window shows the graph: without
+one Graph Toolkit restores a graph with no wires.
+
+**A graph made where one was deleted gets an identity of its own.**
+Graph Toolkit forgets a deleted graph only while one of its windows is
+open. Unity gives an asset made at the same path the deleted one's
+GUID, so after a script reload Graph Toolkit could give the deleted
+graph for the new asset, and a save wrote it over the new one: this
+happened at M9. `LinkGraphConvert.Build` now makes such a graph under a
+name never used and moves it into place, which keeps its GUID. Writing
+a `.meta` with a new GUID first does not work: Graph Toolkit asks for
+the GUID before Unity reads it.
+
+**Run in the scene** adds a *Link Graph Map* from the route's source.
+A channel has one writer, and the destination is usually written by the
+hub, so the map then writes a copy, `<name>-local`, and the two can be
+compared.
+
+**One set of names.** Options and ports have the catalogue's names in
+both editors.
+
+### 26.8 What it changed for a first mapping
+
+The [tutorial](Tutorials/ChannelsAndMappings.md) is the measure. It was
+counted before the phase and again once rewritten (M9):
+
+| Measure | Before | Now |
+| --- | --- | --- |
+| Lines of script before a stream is seen moving | 107 | 0 |
+| Errors and warnings met doing nothing wrong | 4, or 5 with a local hub | 0 with the range declared, one warning without |
+| Times the mapping's graph is made | 2 | 1, and one click to have it in the scene |
+| Numbered steps to both mappings running | About 26 | 16 |
+| Places to look to learn why nothing moves | 5 | 1 |
+
+The plan aimed at half the steps, 13. What is left is mostly the route,
+which is made in the hub's window: a tool may send a graph to a route
+that exists (§26.7), and none makes a route. The files that the tutorial prints are read
+by a test, `Link/Hub/channels/tests/tutorial.rs`.
+
+### 26.9 The hub's delay, and the earlier scenes (M10)
+
+**A graph asked for or sent does not hold back a note.** Release hub in
+process, a note a millisecond for three seconds, a route with a graph of
+63 nodes (`m10_notes_while_a_graph_is_asked_for` in
+`Link/Hub/core/tests/route_graph.rs`, ignored, two runs of each):
+
+| Meanwhile a tool | Hub delay of a note, median | p99 | Worst |
+| --- | --- | --- | --- |
+| does nothing | 9 µs | 17–18 µs | 122–252 µs |
+| asks for the graph 100 times a second | 8–9 µs | 13–14 µs | 60–105 µs |
+| sends one 100 times a second | 9 µs | 17 µs | 64–79 µs |
+
+The worst of 3,000 notes is the machine's: it is highest with nothing
+asked.
+
+**The twenty-two scenes of phases 1 to 4** were played in Play Mode for
+4 s each against the release hub of 0.4 (`LinkEarlierScenesTests`,
+explicit). Each connected with no problem. The sessions of phases 3 and
+4 loaded with no error, Phase 3's routes still of the earlier form and
+Phase 4's as graphs, and each route between the scene's own clients was
+bound.

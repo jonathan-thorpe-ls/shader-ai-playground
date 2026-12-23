@@ -56,6 +56,9 @@ namespace Sonosthesia.Link.Graph
         public int SourceWidth { get; private set; }
         public readonly List<LinkGraphDestField> Dest = new();
         public readonly List<LinkGraphError> Errors = new();
+
+        /// <summary>What was assumed (Graphs.md §5): it stops nothing.</summary>
+        public readonly List<LinkGraphError> Warnings = new();
         /// <summary>The source fields read on a path to a written destination field.</summary>
         public LinkFieldSet Reads;
         /// <summary>The destination fields written.</summary>

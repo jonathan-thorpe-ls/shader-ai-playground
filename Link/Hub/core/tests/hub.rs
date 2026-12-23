@@ -340,7 +340,7 @@ fn commands_go_to_the_source_and_results_come_back() {
     });
     let fwd = fwd.expect("the source got no command");
     assert_eq!(fwd.node, 5);
-    src.send_on(feed, Body::CommandResult(CommandResult { number: fwd.number, status: command_status::DONE, reason: 0, text: String::new() })).unwrap();
+    src.send_on(feed, Body::CommandResult(CommandResult { number: fwd.number, status: command_status::DONE, reason: 0, text: String::new(), value: None })).unwrap();
     assert_eq!(result(&c, 77).status, command_status::DONE);
     // Not in the client's part.
     c.send_on(feed, Body::Command(Command { number: 78, node: 1, op: CommandOp::Set(Value::Float(1.0)) })).unwrap();
@@ -364,7 +364,7 @@ fn commands_go_to_the_source_and_results_come_back() {
     assert_eq!(first.as_ref().unwrap().op, CommandOp::Set(Value::Float(0.0)));
     assert_eq!(result(&c, 101).status, command_status::REPLACED);
     assert_eq!(result(&c, 102).status, command_status::REPLACED);
-    src.send_on(feed, Body::CommandResult(CommandResult { number: first.unwrap().number, status: 0, reason: 0, text: String::new() })).unwrap();
+    src.send_on(feed, Body::CommandResult(CommandResult { number: first.unwrap().number, status: 0, reason: 0, text: String::new(), value: None })).unwrap();
     let last = src.wait_for(T, |f| match &f.body {
         Body::Command(cmd) => Some(cmd.clone()),
         _ => None,

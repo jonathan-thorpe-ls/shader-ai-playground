@@ -39,6 +39,8 @@ namespace Sonosthesia.Link
         /// <summary><c>other</c>, <c>engine</c>, <c>workstation</c> or <c>tool</c>.</summary>
         public string Kind = "other";
         public string Address = string.Empty;
+        /// <summary>The protocol version of its hello, <c>major.minor</c>; empty from a hub before 0.4, which does not tell it.</summary>
+        public string Version = string.Empty;
         public long Since;
         /// <summary>True for the client that reads the directory.</summary>
         public bool IsSelf;
@@ -87,7 +89,24 @@ namespace Sonosthesia.Link
         public string From = string.Empty, To = string.Empty;
         /// <summary>One a line; empty when bound.</summary>
         public string Errors = string.Empty;
+        /// <summary>What its graph had to assume (Graphs.md §5), one a line, since 0.4; the route works.</summary>
+        public string Warnings = string.Empty;
+        /// <summary>The number that stands for its graph (Channels.md §4.1), since 0.4: compared for equality only; 0 when the hub does not tell it.</summary>
+        public long Revision;
         public int Streams;
+
+        /// <summary>True when the route only waits for a client that is not connected (Channels.md §7, <c>missing-client</c>).</summary>
+        public bool IsWaiting
+        {
+            get
+            {
+                if (Bound || string.IsNullOrEmpty(Errors)) return false;
+                foreach (string line in Errors.Split('\n'))
+                    if (line.Length > 0 && !line.StartsWith("missing-client", StringComparison.Ordinal))
+                        return false;
+                return true;
+            }
+        }
 
         public string FromOwner => Owner(From);
         public string ToOwner => Owner(To);
@@ -168,6 +187,8 @@ namespace Sonosthesia.Link
         public string Version { get; private set; } = string.Empty;
         public string Address { get; private set; } = string.Empty;
         public string Session { get; private set; } = string.Empty;
+        /// <summary>The hub takes graphs that tools send to its routes (Channels.md §4.1, since 0.4); its user switches it.</summary>
+        public bool AcceptsGraphs { get; private set; }
 
         public IReadOnlyList<LinkPortInfo> Ports => _ports;
         public IReadOnlyList<LinkPeerInfo> Peers => _peers;
@@ -229,6 +250,7 @@ namespace Sonosthesia.Link
             Version = Text(hub, "version");
             Address = Text(hub, "address");
             Session = Text(hub, "session");
+            AcceptsGraphs = Bool(hub, "accepts-graphs");
 
             List<LinkPortInfo> ports = new();
             LinkStateNode portsNode = root.Child("ports");
@@ -250,6 +272,7 @@ namespace Sonosthesia.Link
                         Application = Text(n, "application"),
                         Kind = Text(n, "kind") is { Length: > 0 } k ? k : "other",
                         Address = Text(n, "address"),
+                        Version = Text(n, "version"),
                         Since = n.Child("since")?.Value.AsLong ?? 0,
                         IsSelf = id == _self && _self != 0
                     };
@@ -283,6 +306,8 @@ namespace Sonosthesia.Link
                         From = Text(r, "from"),
                         To = Text(r, "to"),
                         Errors = Text(r, "errors"),
+                        Warnings = Text(r, "warnings"),
+                        Revision = r.Child("revision")?.Value.AsLong ?? 0,
                         Streams = (int)(r.Child("streams")?.Value.AsLong ?? 0)
                     });
 

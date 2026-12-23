@@ -170,6 +170,32 @@ namespace Sonosthesia.Link.Channels.Tests
             Assert.That(d.TryGetRange(d.IndexOf("source"), out _, out _), Is.False, "an id declares none");
         }
 
+        /// <summary>A range declared while the channel is shared is told to the hub: the channel is declared again (plan of Phase 5, D4).</summary>
+        [Test]
+        public void ARangeDeclaredForAnAddedFieldTravels()
+        {
+            ShareRig rig = Connected(Row("pad", LinkShareAccess.Readable));
+            Assert.That(rig.Feed("pad").Channel.Ranges, Is.Empty);
+            string schema = rig.Channel("pad").Schema.Name;
+            Sonosthesia.Link.Graph.LinkSchemaRanges.Register(schema, "pressure", 0f, 3f);
+            try
+            {
+                rig.Frames(3);
+                LinkChannelDescription d = rig.Feed("pad").Channel;
+                Assert.That(d.TryGetRange(d.IndexOf("pressure"), out float least, out float most), Is.True);
+                Assert.That((least, most), Is.EqualTo((0f, 3f)));
+                LinkChannelShare share = rig.Shares.ShareAt(0);
+                Sonosthesia.Link.Graph.LinkSchemaRanges.Register("some other schema", "x", 0f, 3f);
+                rig.Frames(2);
+                Assert.That(rig.Shares.ShareAt(0), Is.SameAs(share), "another schema's range changes nothing here");
+            }
+            finally
+            {
+                Sonosthesia.Link.Graph.LinkSchemaRanges.Unregister(schema);
+                Sonosthesia.Link.Graph.LinkSchemaRanges.Unregister("some other schema");
+            }
+        }
+
         [Test]
         public void OutStreamsBeginSetAndEndWithTheirTimesAndFields()
         {

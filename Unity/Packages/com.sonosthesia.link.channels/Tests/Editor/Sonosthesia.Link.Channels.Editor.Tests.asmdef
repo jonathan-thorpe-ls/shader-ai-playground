@@ -1,0 +1,35 @@
+{
+    "name": "Sonosthesia.Link.Channels.Editor.Tests",
+    "rootNamespace": "Sonosthesia.Link.Channels.Editor.Tests",
+    "references": [
+        "Sonosthesia.Testing",
+        "Sonosthesia.Link",
+        "Sonosthesia.Link.Unity",
+        "Sonosthesia.Link.Tests.Runtime",
+        "Sonosthesia.Link.Channels",
+        "Sonosthesia.Link.Channels.Editor",
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Link.Graph.Channels",
+        "Sonosthesia.Link.Graph.Editor",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Midi",
+        "Sonosthesia.Json",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

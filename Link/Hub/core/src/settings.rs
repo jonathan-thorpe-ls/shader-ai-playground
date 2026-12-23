@@ -21,6 +21,8 @@ pub struct HubSettings {
     pub signature: (u8, u8),
     pub pass_clock: bool,
     pub test_pattern: bool,
+    /// Take graphs that tools send to routes (Channels.md §4.1, `set-graph`).
+    pub accept_graphs: bool,
     /// The name of the hub's virtual MIDI ports, off Windows (Design §3.4); none or empty
     /// for no virtual ports.
     pub virtual_port: Option<String>,
@@ -43,6 +45,7 @@ impl Default for HubSettings {
             signature: c.signature,
             pass_clock: false,
             test_pattern: false,
+            accept_graphs: false,
             virtual_port: crate::ports::VIRTUAL_PORTS.then(|| "Link Hub".to_string()),
             live_port: Some(crate::live::LIVE_PORT),
         }
@@ -147,6 +150,7 @@ impl HubSettings {
             queue_capacity: 1024,
             port_scan: Duration::from_secs(1),
             test_pattern: self.test_pattern,
+            accept_graphs: self.accept_graphs,
             load: 0,
             live_port: self.live_port,
             // The present hub session is kept beside this file (Channels.md §7).

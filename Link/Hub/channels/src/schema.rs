@@ -91,6 +91,7 @@ impl Schema {
         SchemaJson {
             name: self.name.clone(),
             fields: self.fields.iter().map(|f| FieldJson { name: f.name.clone(), ty: ty::name(f.ty).into(), mode: mode::name(f.mode).into(), range: f.range.map(|(a, b)| [a, b]) }).collect(),
+            unread: None,
         }
     }
 
@@ -105,6 +106,43 @@ impl Schema {
             f.range = fj.range.filter(|r| r[0] <= r[1]).map(|r| (r[0], r[1]));
         }
         Some(s)
+    }
+
+    /// A schema from its text (Channels.md §6.1): a name the hub knows or `empty`, then
+    /// optionally `:` and added fields, each `name[:type][:mode]`, as a channel hub's row in
+    /// Unity has them.
+    pub fn from_text(text: &str) -> Result<Schema, String> {
+        let (name, added) = match text.split_once(':') {
+            Some((n, a)) => (n.trim(), a),
+            None => (text.trim(), ""),
+        };
+        let mut s = if name == "empty" { Schema::new("empty", &[]) } else { Schema::known(name).ok_or_else(|| format!("'{name}' is no schema the hub knows"))? };
+        for entry in added.split(|c: char| c == ',' || c == ';' || c.is_whitespace()).filter(|e| !e.is_empty()) {
+            let mut parts = entry.split(':');
+            let field = parts.next().unwrap_or("");
+            if !field.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') || !field.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                return Err(format!("'{field}' is no name of a field (in '{entry}')"));
+            }
+            if s.field(field).is_some() {
+                return Err(format!("the field '{field}' is given twice"));
+            }
+            let (mut t, mut m) = (None, None);
+            for part in parts {
+                if let (None, Some(x)) = (t, ty::from_name(part)) {
+                    t = Some(x);
+                } else if let (None, Some(x)) = (m, mode::from_name(part)) {
+                    m = Some(x);
+                } else {
+                    return Err(format!("in '{entry}', '{part}' is not a type (float, vector2, vector3, quaternion, colour, id) or a mode (fixed, changing, final), or is given twice"));
+                }
+            }
+            let d = FieldDescription::new(field, t.unwrap_or(ty::FLOAT), m.unwrap_or(mode::CHANGING));
+            let width = d.width();
+            s.fields.push(Field { name: d.name, ty: d.ty, mode: d.mode, offset: s.width, width, range: None });
+            s.width += width;
+            s.name = format!("{}+{field}", s.name);
+        }
+        Ok(s)
     }
 
     /// The schemas the hub knows by name (Channels.md §2), with their ranges (§2.1).
@@ -224,11 +262,58 @@ pub fn component_index(letter: &str) -> Option<usize> {
     })
 }
 
+/// A schema as a file has it (Channels.md §6), read from an object or from a text (§6.1) and
+/// written as an object. A text that cannot be read is kept and written back.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(from = "SchemaForm", into = "SchemaForm")]
 pub struct SchemaJson {
     pub name: String,
-    #[serde(default)]
     pub fields: Vec<FieldJson>,
+    unread: Option<(String, String)>,
+}
+
+impl SchemaJson {
+    pub fn new(name: &str, fields: Vec<FieldJson>) -> SchemaJson {
+        SchemaJson { name: name.into(), fields, unread: None }
+    }
+
+    /// Why its text could not be read, if it is one that could not.
+    pub fn problem(&self) -> Option<&str> {
+        self.unread.as_ref().map(|(_, why)| why.as_str())
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum SchemaForm {
+    Text(String),
+    Fields {
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        fields: Vec<FieldJson>,
+    },
+}
+
+impl From<SchemaForm> for SchemaJson {
+    fn from(f: SchemaForm) -> SchemaJson {
+        match f {
+            SchemaForm::Fields { name, fields } => SchemaJson { name, fields, unread: None },
+            SchemaForm::Text(text) => match Schema::from_text(&text) {
+                Ok(s) => s.to_json(),
+                Err(why) => SchemaJson { name: String::new(), fields: Vec::new(), unread: Some((text, why)) },
+            },
+        }
+    }
+}
+
+impl From<SchemaJson> for SchemaForm {
+    fn from(s: SchemaJson) -> SchemaForm {
+        match s.unread {
+            Some((text, _)) => SchemaForm::Text(text),
+            None => SchemaForm::Fields { name: s.name, fields: s.fields },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

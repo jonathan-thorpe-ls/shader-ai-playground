@@ -54,6 +54,7 @@ namespace Sonosthesia.Link.Graph.Tests
         {
             public List<Rec> Records = new();
             public List<LinkGraphError> Errors;
+            public List<LinkGraphError> Warnings = new();
             public List<(long time, uint stream, string port, float[] value)> Ports = new();
             public LinkGraphCounters Counters;
         }
@@ -136,6 +137,7 @@ namespace Sonosthesia.Link.Graph.Tests
                 }
             }
             got.Errors = run.Errors();
+            got.Warnings = run.Graph.Warnings;
             got.Counters = run.Counters;
             return got;
         }
@@ -197,6 +199,13 @@ namespace Sonosthesia.Link.Graph.Tests
                 List<string> want = errors.Cast<JsonObject>().Select(e => $"{e["node"] as string}|{e["port"] as string}|{e["code"]}").OrderBy(s => s, StringComparer.Ordinal).ToList();
                 Assert.That(have, Is.EqualTo(want), $"{name}: errors {string.Join("; ", got.Errors)}");
             }
+            if (j["warnings"] is List<object> warnings)
+            {
+                List<string> have = got.Warnings.Select(e => $"{e.Node}|{e.Port}|{e.Code}").OrderBy(s => s, StringComparer.Ordinal).ToList();
+                List<string> want = warnings.Cast<JsonObject>().Select(e => $"{e["node"] as string}|{e["port"] as string}|{e["code"]}").OrderBy(s => s, StringComparer.Ordinal).ToList();
+                Assert.That(have, Is.EqualTo(want), $"{name}: warnings {string.Join("; ", got.Warnings)}");
+                Assert.That(got.Warnings.All(w => w.IsWarning) && got.Errors.All(e => !e.IsWarning), Is.True, $"{name}: severities");
+            }
             if (j["counters"] is JsonObject c)
             {
                 Dictionary<string, ulong> counters = new()
@@ -218,6 +227,36 @@ namespace Sonosthesia.Link.Graph.Tests
             }
             int portsWanted = j["ports"] is List<object> pw ? pw.Count : 0;
             Assert.That(got.Ports.Count, Is.EqualTo(portsWanted), $"{name}: ports");
+        }
+
+        /// <summary>Schemas by their names, as the hub reads them (<c>hubsession/named-schemas.json</c>, Channels.md §6.1).</summary>
+        [Test]
+        public void ASchemaIsReadByItsName()
+        {
+            JsonObject expect = (JsonObject)LinkGraphTestFiles.Fixture("hubsession", "named-schemas")["expect"];
+            foreach (JsonObject want in ((List<object>)expect["schemas"]).Cast<JsonObject>())
+            {
+                string text = (string)want["text"];
+                Assert.That(LinkGraphSchema.TryParse(text, LinkGraphChannelSchemas.Known, out LinkGraphSchema s, out string problem), Is.True, $"'{text}': {problem}");
+                Assert.That(s.Name, Is.EqualTo(want["name"]), text);
+                List<object> fields = (List<object>)want["fields"];
+                Assert.That(s.Fields.Select(f => $"{f.Name} {LinkGraphTypes.Name(f.Type)} {LinkGraphTypes.ModeName(f.Mode)} {f.Range}"),
+                    Is.EqualTo(fields.Cast<List<object>>().Select(f => $"{f[0]} {f[1]} {f[2]} {(f.Count > 3 ? new LinkRange(Floats(f[3])[0], Floats(f[3])[1]) : (LinkRange?)null)}")), text);
+            }
+            foreach (string text in ((List<object>)expect["unread"]).Cast<string>())
+                Assert.That(LinkGraphSchema.TryParse(text, LinkGraphChannelSchemas.Known, out _, out string problem) || string.IsNullOrEmpty(problem), Is.False, $"'{text}' cannot be read");
+        }
+
+        /// <summary>The words of the warning, which the hub says too (Graphs.md §5): the option, the field and its schema, what was taken, the remedies.</summary>
+        [Test]
+        public void TheWarningNamesTheFieldAndItsSchema()
+        {
+            LinkGraphSchema s = new("empty+x+level", new[] { ("x", LinkGraphType.Float, LinkGraphMode.Fixed), ("level", LinkGraphType.Float, LinkGraphMode.Changing) });
+            LinkCompiledGraph g = LinkCompiledGraph.Compile(LinkGraph.Parse(@"{ ""nodes"": [ { ""id"": ""source"", ""type"": ""source"" },
+                { ""id"": ""n"", ""type"": ""remap"", ""options"": { ""out"": [0, 2] } }, { ""id"": ""destination"", ""type"": ""destination"" } ],
+              ""wires"": [ { ""from"": ""source.level"", ""to"": ""n.value"" }, { ""from"": ""n.value"", ""to"": ""destination.level"" } ] }"), s, s);
+            Assert.That(g.Errors, Is.Empty);
+            Assert.That(g.Warnings.Single().Text, Is.EqualTo("'in' is declared, and the field 'level' of 'empty+x+level' declares no range: taken as 0 to 1. Type the range, or declare one for the field"));
         }
 
         [Test]

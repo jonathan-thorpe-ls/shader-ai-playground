@@ -188,6 +188,38 @@ namespace Sonosthesia.Link.Graph
             return o;
         }
 
+        /// <summary>
+        /// The graph as a text that is equal for two graphs of the same nodes, options, values and
+        /// wires: without the places of the nodes, in one order, its numbers as the engines hold them.
+        /// </summary>
+        public string Canonical()
+        {
+            LinkGraph g = Clone();
+            foreach (LinkGraphNode n in g.Nodes) n.At = null;
+            g.Nodes.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            g.Wires.Sort((a, b) => string.CompareOrdinal(a.From, b.From) is var c && c != 0 ? c : string.CompareOrdinal(a.To, b.To));
+            return JsonText.Write(Ordered(g.ToJson()));
+
+            static object Ordered(object v)
+            {
+                switch (v)
+                {
+                    case double d:
+                        return JsonText.Decimal((float)d);
+                    case List<object> list:
+                        return list.ConvertAll(Ordered);
+                    case JsonObject o:
+                        List<string> keys = new(o.Keys);
+                        keys.Sort(string.CompareOrdinal);
+                        JsonObject sorted = new();
+                        foreach (string k in keys) sorted[k] = Ordered(o[k]);
+                        return sorted;
+                    default:
+                        return v;
+                }
+            }
+        }
+
         public string ToText(bool indent = true) => JsonText.Write(ToJson(), indent ? JsonStyle.Indented : JsonStyle.Compact);
     }
 
@@ -202,7 +234,10 @@ namespace Sonosthesia.Link.Graph
         public LinkGraphSchema To;
         public LinkGraph Graph = new();
 
-        public static bool TryParse(string text, out LinkGraphFile file, out string problem)
+        public static bool TryParse(string text, out LinkGraphFile file, out string problem) => TryParse(text, null, out file, out problem);
+
+        /// <summary>Reads a graph file; <paramref name="known"/> gives the schemas it may name (Channels.md §6.1).</summary>
+        public static bool TryParse(string text, System.Func<string, LinkGraphSchema> known, out LinkGraphFile file, out string problem)
         {
             file = null;
             if (!JsonText.TryParse(text, out object json, out problem)) return false;
@@ -213,11 +248,12 @@ namespace Sonosthesia.Link.Graph
             }
             JsonObject rest = new();
             foreach (string k in o.Keys)
-                if (k != "format" && k != "version" && k != "name" && k != "from" && k != "to")
+                // `revision` is what a hub says of the graph it gives (Channels.md §4.1), and no part of it.
+                if (k != "format" && k != "version" && k != "name" && k != "from" && k != "to" && k != "revision")
                     rest[k] = o[k];
             LinkGraph g = LinkGraph.FromJson(rest);
-            LinkGraphSchema from = LinkGraphSchema.FromJson(o["from"]);
-            LinkGraphSchema to = LinkGraphSchema.FromJson(o["to"]);
+            LinkGraphSchema from = LinkGraphSchema.FromJson(o["from"], known);
+            LinkGraphSchema to = LinkGraphSchema.FromJson(o["to"], known);
             if (g == null || from == null || to == null)
             {
                 problem = "a graph file whose graph or schemas cannot be read";

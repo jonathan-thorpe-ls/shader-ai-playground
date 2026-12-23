@@ -78,7 +78,11 @@ namespace Sonosthesia.Link.Graph
         /// <summary>The graph checked against the two channels' schemas; null when there is none.</summary>
         public LinkCompiledGraph Compiled => _compiled;
 
-        /// <summary>The errors of the graph against the two channels (Graphs.md §5), and a graph that cannot be read.</summary>
+        /// <summary>
+        /// The errors of the graph against the two channels (Graphs.md §5), or a graph that cannot
+        /// be read; then its warnings (<see cref="LinkGraphError.IsWarning"/>), which stop nothing
+        /// and are not in <see cref="ChannelOperation.Problems"/>.
+        /// </summary>
         public IReadOnlyList<LinkGraphError> GraphErrors => _errors;
 
         /// <summary>Output streams begun, input streams ended, streams the graph let go in their tail, and tails cut at <see cref="Tail"/>, since enabled.</summary>
@@ -147,6 +151,23 @@ namespace Sonosthesia.Link.Graph
             return null;
         }
 
+        /// <summary>Compiles again when the ranges of <see cref="LinkSchemaRanges"/> are not those its schemas were given.</summary>
+        public void RefreshRanges()
+        {
+            if (_from == null || _to == null) return;
+            if (Changed(_from) || Changed(_to)) MarkChanged();
+
+            static bool Changed(LinkGraphSchema s)
+            {
+                foreach (LinkGraphField f in s.Fields)
+                {
+                    LinkRange? now = LinkSchemaRanges.TryGet(s.Name, f.Name, out LinkRange r) ? r : null;
+                    if (!Nullable.Equals(now, f.Range)) return true;
+                }
+                return false;
+            }
+        }
+
         protected override void OnConfigureFollow(List<string> problems)
         {
             ChannelSchema inSchema = GetInput(0).Schema, outSchema = GetOutput(0).Schema;
@@ -166,8 +187,9 @@ namespace Sonosthesia.Link.Graph
             {
                 _compiled = LinkCompiledGraph.Compile(g, _from, _to);
                 _errors.AddRange(_compiled.Errors);
-                if (_errors.Count > 0)
-                    problems.Add(_errors.Count == 1 ? $"The graph has an error: {_errors[0].Line}" : $"The graph has {_errors.Count} errors; the first: {_errors[0].Line}");
+                _errors.AddRange(_compiled.Warnings);
+                if (_compiled.Errors.Count > 0)
+                    problems.Add(_compiled.Errors.Count == 1 ? $"The graph has an error: {_errors[0].Line}" : $"The graph has {_compiled.Errors.Count} errors; the first: {_errors[0].Line}");
             }
 
             int n = inSchema.FieldCount;

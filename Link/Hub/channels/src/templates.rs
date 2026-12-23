@@ -25,6 +25,11 @@ pub fn file_name(name: &str) -> String {
     format!("{name}.linkgraph.json")
 }
 
+/// The name of a route's graph file (Graphs.md §2): what a file's name cannot hold is written `-`.
+pub fn route_file_name(route: &str) -> String {
+    file_name(&route.replace(['/', '\\', ':'], "-"))
+}
+
 /// The template of notes made for this contact schema, by its name; None for any other schema.
 pub fn note_template(from: &Schema) -> Option<GraphFile> {
     NOTE_TEMPLATES.iter().find(|(s, _, _)| *s == from.name).map(|(_, _, text)| GraphFile::parse(text).expect("a template of notes compiled in"))

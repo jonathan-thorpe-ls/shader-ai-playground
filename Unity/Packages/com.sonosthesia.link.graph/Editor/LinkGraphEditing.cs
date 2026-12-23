@@ -28,7 +28,11 @@ namespace Sonosthesia.Link.Graph.Editor
             asset.name = check.File.Name;
             asset.SetText(check.File.ToText());
             List<string> errors = new();
-            foreach (LinkGraphCheck.Message m in check.Messages) errors.Add(m.Text);
+            // A warning stops nothing, so it is not among the asset's errors: the map that runs the
+            // graph works it out again against its own channels.
+            foreach (LinkGraphCheck.Message m in check.Messages)
+                if (!m.IsWarning)
+                    errors.Add(m.Text);
             asset.SetErrors(errors);
             // A graph with no node at all is the one Graph Toolkit saves while a graph is made,
             // before its nodes are added: its errors are kept on the asset and not logged.
@@ -46,7 +50,7 @@ namespace Sonosthesia.Link.Graph.Editor
         public const string FileExtension = ".linkgraph.json";
 
         /// <summary>The repository's folder of graphs, <c>Link/Graphs</c>, where an export goes by default.</summary>
-        public static string GraphsFolder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Link", "Graphs"));
+        public static string GraphsFolder => Environment.GetEnvironmentVariable("LINK_GRAPHS") is { Length: > 0 } folder ? folder : Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Link", "Graphs"));
 
         /// <summary>A new graph for two schemas (Graphs.md §4): Source, Stream and Destination, and a wire between fields of one name and type.</summary>
         public static LinkMappingGraph Create(string assetPath, LinkGraphSchema from, LinkGraphSchema to)
@@ -79,8 +83,48 @@ namespace Sonosthesia.Link.Graph.Editor
         /// <summary>Makes a <c>.linkgraph</c> asset from a graph file; null, with the problem, when the file is not one.</summary>
         public static LinkMappingGraph Import(string filePath, string assetPath, out string problem)
         {
-            if (!LinkGraphFile.TryParse(File.ReadAllText(filePath), out LinkGraphFile file, out problem)) return null;
+            if (!LinkGraphFile.TryParse(File.ReadAllText(filePath), LinkGraphChannelSchemas.Known, out LinkGraphFile file, out problem)) return null;
             return LinkGraphConvert.Build(file, assetPath);
+        }
+
+        /// <summary>
+        /// Changes the graph of an asset to a file's, in place, so that its window goes on showing it and
+        /// whatever refers to the asset keeps it. One step of Undo when a window shows the graph, and
+        /// none otherwise: Graph Toolkit restores only a part of a graph that no window holds.
+        /// </summary>
+        public static void Rewrite(string assetPath, LinkGraphFile file, string undoName)
+        {
+            LinkMappingGraph graph = GraphDatabase.LoadGraph<LinkMappingGraph>(assetPath);
+            if (graph == null) throw new InvalidOperationException($"'{assetPath}' is not a mapping graph.");
+            bool shown = IsShown(graph);
+            if (shown) graph.UndoBeginRecordGraph(undoName);
+            try
+            {
+                foreach (INode n in new List<INode>(graph.GetNodes())) graph.RemoveNode(n);
+                LinkGraphConvert.Fill(graph, file);
+            }
+            finally
+            {
+                if (shown) graph.UndoEndRecordGraph();
+            }
+            GraphDatabase.SaveGraph(graph);
+        }
+
+        private static bool IsShown(GtGraph graph)
+        {
+            foreach (EditorWindow w in Resources.FindObjectsOfTypeAll<EditorWindow>())
+                if (w is IGraphWindow g && ReferenceEquals(g.Graph, graph))
+                    return true;
+            return false;
+        }
+
+        /// <summary>Saves an asset's graph, with what was changed in its window, and imports it.</summary>
+        public static void Save(string assetPath)
+        {
+            LinkMappingGraph graph = GraphDatabase.LoadGraph<LinkMappingGraph>(assetPath);
+            if (graph == null) return;
+            GraphDatabase.SaveGraph(graph);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
         }
 
         // ------------------------------------------------------------------ menus

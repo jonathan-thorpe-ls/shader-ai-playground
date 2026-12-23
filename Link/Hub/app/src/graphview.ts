@@ -89,8 +89,17 @@ function NumberField(props: { value: number | undefined; placeholder?: string; s
 
 // ------------------------------------------------------------------------------- options
 
+/**
+ * What a range set to `declared` took (Graphs.md §3.3), beside its tick: the range declared, or 0 to 1
+ * when none is. Unity's editor says the same.
+ */
+export function declaredText(declared: [number, number] | undefined, wired = true): string {
+  if (declared) return `${fmt(declared[0])} … ${fmt(declared[1])}`;
+  return wired ? "none, taken as 0 … 1" : "nothing wired, 0 … 1";
+}
+
 /** The editor of one option, compact in a node or full in the panel. */
-function OptionEditor(props: { o: OptionDef; n: NodeJson; full: boolean; onSet: (v: unknown) => void; declared?: [number, number] }) {
+function OptionEditor(props: { o: OptionDef; n: NodeJson; full: boolean; onSet: (v: unknown) => void; declared?: [number, number]; wired?: boolean }) {
   const { o, n } = props;
   const v = optionValue(n, o.name);
   switch (o.kind) {
@@ -108,7 +117,7 @@ function OptionEditor(props: { o: OptionDef; n: NodeJson; full: boolean; onSet: 
       return html`<span class="range-edit">
         ${o.declared ? html`<label class="declared" title="Take the range its input or its field declares"><input type="checkbox" checked=${declared} onChange=${(e: Event) => props.onSet((e.target as HTMLInputElement).checked ? "declared" : [...pair])} />${props.full || declared ? " declared" : ""}</label>` : ""}
         ${declared
-          ? html`<span class="dim">${props.declared ? `${fmt(props.declared[0])} … ${fmt(props.declared[1])}` : "none"}</span>`
+          ? html`<span class=${props.declared || props.wired === false ? "dim" : "warning"}>${declaredText(props.declared, props.wired)}</span>`
           : html`<${NumberField} value=${pair[0]} onSet=${(x: number | undefined) => x !== undefined && props.onSet([x, pair[1]])} /> … <${NumberField} value=${pair[1]} onSet=${(x: number | undefined) => x !== undefined && props.onSet([pair[0], x])} />`}
       </span>`;
     }
@@ -297,7 +306,7 @@ function NodeBox(props: {
   n: NodeJson;
   ends: Ends;
   selected: boolean;
-  errors: GraphError[];
+  errors: GraphError[]; warnings: GraphError[];
   wired: Set<string>;
   live: Live;
   worked: boolean;
@@ -306,6 +315,7 @@ function NodeBox(props: {
   onOption: (id: string, name: string, v: unknown) => void;
   onInput: (id: string, name: string, v: unknown) => void;
   declared: (n: NodeJson, option: string) => [number, number] | undefined;
+  fed: (n: NodeJson, option: string) => boolean;
 }) {
   const { n, ends } = props;
   const d = nodeDef(n.type);
@@ -322,15 +332,15 @@ function NodeBox(props: {
   };
   const cls = ["gnode", props.selected ? "selected" : "", nodeErrors.length > 0 ? "has-error" : "", d ? "" : "unknown", props.worked ? "" : "idle"].join(" ");
   return html`<div class=${cls} data-node=${n.id} style=${`left:${at[0]}px; top:${at[1]}px; width:${NODE_WIDTH}px; height:${nodeHeight(n, ends)}px`}>
-    <div class="gnode-head" style=${`border-top-color:${CATEGORY_COLOURS[d?.category ?? ""] ?? "#888"}`} title=${nodeErrors.map((e) => `${e.code}: ${e.text}`).join("\n")}>
+    <div class="gnode-head" data-warnings=${props.warnings.length} style=${`border-top-color:${CATEGORY_COLOURS[d?.category ?? ""] ?? "#888"}`} title=${[...nodeErrors, ...props.warnings].map((e) => `${e.code}: ${e.text}`).join("\n")}>
       <span class="title">${d?.title ?? n.type}</span><span class="id">${n.id}</span>
-      ${nodeErrors.length > 0 ? html`<span class="error-badge">${nodeErrors[0].code}</span>` : ""}
+      ${nodeErrors.length > 0 ? html`<span class="error-badge">${nodeErrors[0].code}</span>` : props.warnings.length > 0 ? html`<span class="error-badge warning-badge">${props.warnings[0].code}</span>` : ""}
     </div>
     <div class="gnode-options">
       ${d?.typed ? html`<div class="opt" style=${`height:${OPTION_ROW}px`}><span class="opt-name">type</span>
         <select value=${typed} onChange=${(e: Event) => props.onOption(n.id, "type", (e.target as HTMLSelectElement).value)}>${d.typed.types.map((t) => html`<option value=${t}>${t}</option>`)}</select></div>` : ""}
       ${shownOptions(n).map((o) => html`<div class=${`opt opt-${o.kind}`} style=${`height:${optionHeight(o)}px`}><span class="opt-name">${o.name}</span>
-        <${OptionEditor} o=${o} n=${n} full=${false} declared=${props.declared(n, o.name)} onSet=${(v: unknown) => props.onOption(n.id, o.name, v)} /></div>`)}
+        <${OptionEditor} o=${o} n=${n} full=${false} declared=${props.declared(n, o.name)} wired=${props.fed(n, o.name)} onSet=${(v: unknown) => props.onOption(n.id, o.name, v)} /></div>`)}
     </div>
     <div class="gnode-ports">
       ${Array.from({ length: rows }, (_, i) => {
@@ -371,7 +381,7 @@ function NodeBox(props: {
 
 // ------------------------------------------------------------------------------- the panel
 
-function NodePanel(props: { n: NodeJson; errors: GraphError[]; probe: GraphProbe | null; live: Live; ends: Ends; trace: number[]; tracePort: string | null; onOption: (name: string, v: unknown) => void; onRemove: () => void; declared: (option: string) => [number, number] | undefined }) {
+function NodePanel(props: { n: NodeJson; errors: GraphError[]; warnings: GraphError[]; probe: GraphProbe | null; live: Live; ends: Ends; trace: number[]; tracePort: string | null; onOption: (name: string, v: unknown) => void; onRemove: () => void; declared: (option: string) => [number, number] | undefined; fed: (option: string) => boolean }) {
   const { n } = props;
   const d = nodeDef(n.type);
   const ports = portsOf(n, props.ends);
@@ -379,10 +389,11 @@ function NodePanel(props: { n: NodeJson; errors: GraphError[]; probe: GraphProbe
     <h3>${d?.title ?? n.type} <span class="dim">${n.id}</span></h3>
     ${!d ? html`<p class="problem">A node of a type the catalogue does not have: kept as it is.</p>` : ""}
     ${props.errors.length > 0 ? html`<ul class="route-errors">${props.errors.map((e) => html`<li><span class="problem">${e.code}</span> ${e.port ? html`<b>${e.port}</b> ` : ""}${e.text}</li>`)}</ul>` : ""}
+    ${props.warnings.length > 0 ? html`<ul class="route-errors route-warnings">${props.warnings.map((e) => html`<li><span class="warning">${e.code}</span> ${e.text}</li>`)}</ul>` : ""}
     ${(n.type === "envelope" || n.type === "trackedEnvelope") ? html`<${EnvelopeView} n=${n} probe=${props.probe} />` : ""}
     ${d?.typed ? html`<label class="opt-full">type <select value=${typedOf(n, d)} onChange=${(e: Event) => props.onOption("type", (e.target as HTMLSelectElement).value)}>${d.typed.types.map((t) => html`<option value=${t}>${t}</option>`)}</select></label>` : ""}
     ${shownOptions(n).map((o) => html`<div class=${`opt-full opt-${o.kind}`}><span class="opt-name">${o.name}</span>
-      <${OptionEditor} o=${o} n=${n} full=${true} declared=${props.declared(o.name)} onSet=${(v: unknown) => props.onOption(o.name, v)} /></div>`)}
+      <${OptionEditor} o=${o} n=${n} full=${true} declared=${props.declared(o.name)} wired=${props.fed(o.name)} onSet=${(v: unknown) => props.onOption(o.name, v)} /></div>`)}
     ${ports.outputs.length > 0
       ? html`<table class="compact port-values"><tbody>${ports.outputs.map((p) => {
           const ref = `${n.id}.${p.name}`;
@@ -438,6 +449,9 @@ export interface GraphViewProps {
   settings: (send: (route: RouteJson) => void) => unknown;
   /** The templates a route can start from (`graph_templates`); those that fit are offered. */
   templates?: GraphFile[];
+  /** A graph file to put in the route once its graph is known, as one change that Undo takes back. */
+  incoming?: GraphFile | null;
+  onTaken?: () => void;
 }
 
 /** The route as the window sends it: its settings and the draft graph, no mapping. */
@@ -473,6 +487,11 @@ export function GraphView(props: GraphViewProps) {
   const pointer = useRef<[number, number]>([200, 150]);
   const [note, setNote] = useState("");
 
+  // What it shows now, and how many graphs tools had sent the route when it was fetched.
+  const shown = useRef<GraphJson | null>(null);
+  shown.current = draft;
+  const sentHere = useRef<number | null>(null);
+
   // The graph, asked for whenever the route's revision is new.
   useEffect(() => {
     if (!backend) return;
@@ -481,6 +500,16 @@ export function GraphView(props: GraphViewProps) {
       if (gone || !g) return;
       setInfo(g);
       const c = canonical(g.graph);
+      const before = sentHere.current;
+      sentHere.current = g.sent ?? 0;
+      if (before !== null && sentHere.current > before && c !== taken.current && shown.current) {
+        // A tool sent it (Channels.md §4.1): one change, that Undo takes back.
+        history.current.push(shown.current);
+        remember(c);
+        setDraft(structuredClone(g.graph));
+        setNote(`'${g.sentBy}' sent this graph. Undo brings the earlier one back.`);
+        return;
+      }
       if (c !== taken.current && !sent.current.includes(c)) {
         taken.current = c;
         setDraft(structuredClone(g.graph));
@@ -530,6 +559,7 @@ export function GraphView(props: GraphViewProps) {
   }
   const readOnly = !!info && info.earlier && !info.known;
   const errors = info?.errors ?? [];
+  const warnings = info?.warnings ?? [];
   const worked = new Set(info?.order ?? []);
 
   const commit = (next: GraphJson, why = "") => {
@@ -558,6 +588,14 @@ export function GraphView(props: GraphViewProps) {
     setSelection([]);
     commit(graphOf(f), templateFits(f, ends) ? `${what} '${f.name}'.` : `${what} '${f.name}': made for other channels, so some of its ports may be missing here.`);
   };
+  // The file of the route's name, taken in the Routes tab: once the graph is known.
+  const incoming = props.incoming ?? null;
+  useEffect(() => {
+    if (!incoming || !g || !info) return;
+    if (readOnly) setNote(`'${incoming.name}' was not taken: the route's channels are not known yet.`);
+    else useFile(incoming, "Imported");
+    props.onTaken?.();
+  }, [incoming, g !== null, info !== null]);
   const importFile = async () => {
     try {
       const f = await backend?.invoke<GraphFile | null>("import_graph_dialog");
@@ -809,6 +847,9 @@ export function GraphView(props: GraphViewProps) {
     }
     return undefined;
   };
+  /** True when something feeds the option's port, or it feeds something: only then is a missing range a warning. */
+  const wiredOf = (n: NodeJson, option: string): boolean =>
+    option === "in" ? g.wires.some((x) => x.to === `${n.id}.value`) : option === "out" ? g.wires.some((x) => x.from === `${n.id}.value`) : true;
   const selected = selection.length === 1 ? g.nodes.find((n) => n.id === selection[0]) : undefined;
   const routeErrors = errors.filter((e) => !e.node);
   const dragType = drag?.kind === "wire" ? { type: drag.type, input: drag.input, from: drag.from } : null;
@@ -865,9 +906,10 @@ export function GraphView(props: GraphViewProps) {
                 })()
               : ""}
           </svg>
-          ${g.nodes.map((n) => html`<${NodeBox} key=${n.id} n=${n} ends=${ends} selected=${selection.includes(n.id)} errors=${errors.filter((e) => e.node === n.id)} wired=${wired} live=${live}
+          ${g.nodes.map((n) => html`<${NodeBox} key=${n.id} n=${n} ends=${ends} selected=${selection.includes(n.id)} errors=${errors.filter((e) => e.node === n.id)} warnings=${warnings.filter((e) => e.node === n.id)} wired=${wired} live=${live}
             worked=${worked.has(n.id) || n.type === "source" || n.type === "destination" || !info} offset=${offsetOf(n.id)} dragType=${dragType}
             declared=${declaredOf}
+            fed=${wiredOf}
             onOption=${(id: string, o: string, v: unknown) => commit(setOption(g, id, o, v))}
             onInput=${(id: string, p: string, v: unknown) => commit(setInput(g, id, p, v))} />`)}
           ${box ? html`<div class="select-box" style=${`left:${Math.min(box.start[0], box.end[0])}px; top:${Math.min(box.start[1], box.end[1])}px; width:${Math.abs(box.end[0] - box.start[0])}px; height:${Math.abs(box.end[1] - box.start[1])}px`}></div>` : ""}
@@ -876,9 +918,10 @@ export function GraphView(props: GraphViewProps) {
       </div>
       <aside class="graph-panel">
         ${selected
-          ? html`<${NodePanel} n=${selected} ends=${ends} errors=${errors.filter((e) => e.node === selected.id)} probe=${probe} live=${live}
+          ? html`<${NodePanel} n=${selected} ends=${ends} errors=${errors.filter((e) => e.node === selected.id)} warnings=${warnings.filter((e) => e.node === selected.id)} probe=${probe} live=${live}
               trace=${tracePort ? traces.current.get(tracePort) ?? [] : []} tracePort=${tracePort && splitPort(tracePort)?.[0] === selected.id ? tracePort : null}
               declared=${(o: string) => declaredOf(selected, o)}
+              fed=${(o: string) => wiredOf(selected, o)}
               onOption=${(o: string, v: unknown) => commit(setOption(g, selected.id, o, v))}
               onRemove=${() => { commit(removeNodes(g, [selected.id])); setSelection([]); }} />
             <p class="dim">Trace <select class="trace-port" value=${tracePort ?? ""} onChange=${(e: Event) => setTracePort((e.target as HTMLSelectElement).value || null)}>

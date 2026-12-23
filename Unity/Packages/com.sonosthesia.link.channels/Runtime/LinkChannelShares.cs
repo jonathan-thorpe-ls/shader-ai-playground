@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sonosthesia.Channels;
+using Sonosthesia.Link.Graph;
 using UnityEngine;
 
 namespace Sonosthesia.Link.Channels
@@ -51,6 +52,7 @@ namespace Sonosthesia.Link.Channels
             public LinkClient Client;
             public Row Row;
             public string Problem;
+            public int Ranges;
         }
 
         private readonly List<Slot> _slots = new();
@@ -104,6 +106,28 @@ namespace Sonosthesia.Link.Channels
             _rowsChanged = true;
         }
 
+        /// <summary>
+        /// The row a new share starts from (plan of Phase 5, D6): readable, with the first channel
+        /// of the channel hub on this object or above it that no row shares yet; its name is empty
+        /// when every channel is shared or there is no hub.
+        /// </summary>
+        public Row NewRow()
+        {
+            ControlChannelHub hub = GetComponentInParent<ControlChannelHub>();
+            if (hub == null || !hub.IsUsable) hub = ControlChannelHub.SceneDefaultOf(gameObject.scene);
+            if (hub != null)
+                foreach (ChannelDeclaration d in hub.Declarations)
+                {
+                    string name = d?.name?.Trim();
+                    if (hub.TryGetChannel(name, out _) && !rows.Exists(r => r.channel?.Trim() == name))
+                        return new Row(name, LinkShareAccess.Readable);
+                }
+            return new Row("", LinkShareAccess.Readable);
+        }
+
+        /// <summary>Call after changing the rows in place: they are resolved again at the next <see cref="Tick"/>.</summary>
+        public void MarkChanged() => _rowsChanged = true;
+
         /// <summary>Resolves the rows, then writes what the hub sent into the channels. Called from <c>Update</c>.</summary>
         public void Tick()
         {
@@ -130,6 +154,12 @@ namespace Sonosthesia.Link.Channels
         private void Refresh(Slot s, LinkClient client)
         {
             bool changed = s.Binding.Refresh(this, s.Row.channel);
+            // The ranges travel in the channel's description: other ranges are another description.
+            if (s.Ranges != LinkSchemaRanges.Version)
+            {
+                s.Ranges = LinkSchemaRanges.Version;
+                changed |= s.Share != null && s.Binding.Channel != null && !s.Share.DescribesTheRangesOf(s.Binding.Channel);
+            }
             if (!changed && s.Client == client && (s.Share != null || s.Problem != null)) return;
             Drop(s);
             s.Client = client;

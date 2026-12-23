@@ -1,47 +1,47 @@
 # Tutorial: channels, the hub and mappings
 
-You make a control channel in a Unity scene, share it with the Link
-hub, map it to a second channel with a route in the hub, and work the
-same mapping inside the scene with no hub. Every step is done twice:
-by hand in the Editor and the hub's window, then from code and files.
+You make two control channels in a Unity scene, share them with the
+Link hub, map one to the other with a route in the hub, and work the
+same mapping inside the scene with no hub. You need **no script** for
+any of it: the Link window in Unity makes the channels, plays a test
+stream and shows what moves. Two optional parts follow: drawing the
+streams in the scene, and making all of it from code and files.
 
-It takes about an hour. Last checked on 2026-12-23
-([§11](#11-how-this-was-last-checked) says which steps were run and
-which were not).
+The main part (§3 to §7) takes about twenty minutes. Last checked on
+2026-12-23 ([§12](#12-how-this-was-last-checked) says which steps were
+run and which were not).
 
-![The finished scene playing](Images/ChannelsAndMappings-Scene.png)
+![The Link window while the scene plays](Images/ChannelsAndMappings-LinkWindow.png)
 
-*The finished scene. Top row: the streams of `pulses` as the scene
-writes them. Middle row: `lamps`, written by a route in the hub.
-Bottom row: `lamps-local`, written by a graph in the scene. The two
-lower rows show the same mapping worked in two places.*
+*Where the main part leads: a test stream in `pulses`, and the stream
+that a route in the hub makes from it in `lamps`. The scene's own map
+(§6) writes `lamps-local` at the same time.*
 
 ## Contents
 
 1. [What you build](#1-what-you-build)
 2. [Before you start](#2-before-you-start)
-3. [Two scripts](#3-two-scripts)
-4. [A channel in a scene](#4-a-channel-in-a-scene)
-5. [Start the hub](#5-start-the-hub)
-6. [Share the channel with the hub](#6-share-the-channel-with-the-hub)
-7. [A mapping in the hub](#7-a-mapping-in-the-hub)
-8. [The same mapping in the scene](#8-the-same-mapping-in-the-scene)
-9. [All of it from code and files](#9-all-of-it-from-code-and-files)
-10. [When it does not work](#10-when-it-does-not-work)
-11. [How this was last checked](#11-how-this-was-last-checked)
-12. [Ease of use: what this tutorial found](#12-ease-of-use-what-this-tutorial-found)
+3. [Two channels in a scene](#3-two-channels-in-a-scene)
+4. [Share them with the hub](#4-share-them-with-the-hub)
+5. [A mapping in the hub](#5-a-mapping-in-the-hub)
+6. [The same mapping in the scene](#6-the-same-mapping-in-the-scene)
+7. [Change it in one place, take it to the other](#7-change-it-in-one-place-take-it-to-the-other)
+8. [Optional: draw the streams](#8-optional-draw-the-streams)
+9. [The same by hand in the Inspector](#9-the-same-by-hand-in-the-inspector)
+10. [Optional: all of it from code and files](#10-optional-all-of-it-from-code-and-files)
+11. [When it does not work](#11-when-it-does-not-work)
+12. [How this was last checked](#12-how-this-was-last-checked)
+13. [Ease of use: what this tutorial found](#13-ease-of-use-what-this-tutorial-found)
 
 ## 1. What you build
 
 ```mermaid
 flowchart LR
     subgraph Scene["Unity scene, client 'Tutorial'"]
-        W[Tutorial Pulses] --> P([pulses])
-        P --> PL[Stream Pool: top row]
+        T["a test stream<br/>(or your script, §8)"] --> P([pulses])
         P --> M[Link Graph Map]
         M --> LL([lamps-local])
-        LL --> BL[Stream Pool: bottom row]
-        L([lamps]) --> ML[Stream Pool: middle row]
+        L([lamps])
     end
     subgraph Hub["Link hub"]
         R["route 'pulses to lamps'"]
@@ -54,7 +54,8 @@ The words used below, each in one line:
 
 | Word | Meaning |
 | --- | --- |
-| Channel | A table of **streams** that share a **schema**. A scene's channels are the rows of its *Control Channel Hub* |
+| Channel | A named place in a scene that carries streams, declared in a *Control Channel Hub* |
+| Schema | The fields that every stream of a channel has |
 | Stream | One thing with a beginning and an end (a pulse, a touch, a note). It holds a value for each field of the schema |
 | Field | A named value of a stream: `fixed` (set at the begin), `changing` (the default) or `final` (set at the end) |
 | Share | A scene's channel told to the Link hub: **readable** (the scene's streams go to the hub), **writable** (the hub's streams come into the channel) or both |
@@ -66,35 +67,214 @@ Two hubs appear here and are different things. The **channel hub**
 hub**, with no other word, is the Link hub: the program that clients
 connect to.
 
+Two windows appear too. **The Link window** is in Unity (*Window >
+Sonosthesia > Link*). **The hub's window** is the hub's own.
+
 Reference: [Control Channels Design](../../ControlChannels/Design.md),
-[Link Design](../Design.md) §24 and §25,
+[Link Design](../Design.md) §24 to §26,
 [Channels.md](../../../Link/Specs/Channels.md) and
 [Graphs.md](../../../Link/Specs/Graphs.md).
 
 ## 2. Before you start
 
 - The `Unity/` project open in Unity 6000.7.0f1.
-- Rust and Node, for the hub (`cargo` and `npm` on the `PATH`). The
-  first start builds the hub and takes a few minutes.
-- A terminal at the root of the repository.
+- Rust and Node, for the hub (`cargo` and `npm` on the `PATH`).
+- The hub built, once, from the root of the repository. The first
+  build takes a few minutes:
+
+  ```bash
+  Link/hub.sh build
+  ```
 
 What you make is **not committed**. Put it here:
 
 | What | Where |
 | --- | --- |
-| Scripts, the prefab, scenes, graph assets | `Unity/Assets/Scratch/LinkTutorial/` (make the folder in the Project window) |
+| The scene, its graph, and the scripts and prefab of §8 | `Unity/Assets/Scratch/LinkTutorial/` (make the folder in the Project window) |
 | The hub session | `Link/Sessions/Tutorial.hubsession.json` |
-| The exported graph file | `Link/Graphs/pulses to lamps.linkgraph.json` |
+| The exported graph | `Link/Graphs/pulses to lamps.linkgraph.json` |
 
 None of these is ignored by git: delete them when you have finished,
 the `.meta` files with them.
 
-## 3. Two scripts
+## 3. Two channels in a scene
+
+1. **A new scene.** *File > New Scene*, the basic template. Save it as
+   `Assets/Scratch/LinkTutorial/Tutorial.unity`. The scene's name
+   matters: the hub will know the scene as the client `Tutorial`.
+2. **The Link window.** *Window > Sonosthesia > Link*. It says that
+   there is no hub, which is fine for now, and that the scene has no
+   channel.
+3. **The channel `pulses`.** Unfold **Add channel…** and set *Name* to
+   `pulses`, with *Schema* left at `empty`. Press **Add field** twice
+   and fill the two rows:
+
+   | Name | Type | Mode | range |
+   | --- | --- | --- | --- |
+   | `x` | `float` | `fixed` | |
+   | `level` | `float` | `changing` | ticked, `0` to `1` |
+
+   Press **Add channel**. The window adds an object *Control Channels*
+   to the scene, with the channel in it.
+
+   The range says which values `level` is expected to take. It is not
+   needed, but a graph can then ask for "the declared range"; without
+   it, 0 to 1 is taken, with a warning.
+4. **The channel `lamps`**, in the same way:
+
+   | Name | Type | Mode |
+   | --- | --- | --- |
+   | `x` | `float` | `fixed` |
+   | `size` | `float` | `changing` |
+   | `tint` | `color` | `changing` |
+
+5. **See a stream.** Save the scene and press **Play**. In the Link
+   window, unfold `pulses` with its arrow and press **Test**. A stream
+   appears under the channel, `level` rises and falls for a second,
+   and the stream ends. Stop playing.
+
+This is all a channel needs, and nothing of Link is in the scene yet.
+
+## 4. Share them with the hub
+
+1. **Share `pulses`.** Press **Share** on its row. The window asks to
+   add a *Link Connection* and a *Link Channel Shares*: accept. The
+   row says `R`: **readable**, the hub may read it.
+2. **Share `lamps`.** Press **Share** on its row, unfold it, and
+   beside *shared with the hub* choose **Writable**. The row says `W`:
+   the hub may write it.
+3. **Start the hub.** *Start hub ▾ > With its window > No session*.
+   The hub's window opens, and after a few seconds the first line of
+   the Link window names the hub and its address, `127.0.0.1:47400`.
+
+   The same from a terminal: `Link/hub.sh --local-only`. That form
+   opens the hub with the session it had last; press **New** in its
+   bar to begin with none.
+4. **Play.** Outside Play Mode a scene's channels are not declared to
+   the hub, and the Link window says so (*Not in Play Mode*). In the hub's window, the
+   *Hub* tab now lists the client `Tutorial`, and the *Channels* tab
+   its two channels: `pulses` with access `R` and `lamps` with `W`.
+
+   `pulses` is *not wanted*. This is the point of the design: a shared
+   channel sends nothing until something in the hub asks for it.
+
+Keep playing for the next section.
+
+## 5. A mapping in the hub
+
+In the hub's window, open the *Routes* tab.
+
+1. **Make the route.** In *A new route*, name it `pulses to lamps`.
+   *from* and *to* are lists of the channels shared now; they already
+   say `Tutorial/pulses` and `Tutorial/lamps`. Leave `a new graph` and
+   press **Make**. The route's state is **bound**. Click its row to
+   open its graph.
+
+   ![The graph view of the hub's window](Images/ChannelsAndMappings-HubGraphView.png)
+
+   *Where things are in the graph view. This is a recorded capture of
+   another route (`pad to lights`); yours has fewer nodes.*
+
+   A new graph has a *Source* (the fields of `pulses`), a *Stream*
+   (the stream's age and gate) and a *Destination* (the fields of
+   `lamps`). Fields of the same name and type are wired already: here
+   `x` to `x`.
+2. **A size.** Press **Add a node** (or right-click the canvas) and
+   choose *Shape > Remap*. Leave `in` on **declared**, which is the
+   range you gave `level`, and set `out` to `0.2 … 1`. Drag from the
+   Source's `level` to the Remap's `value` input, and from the Remap's
+   `value` output to the Destination's `size`.
+3. **A colour.** Add *Shape > Gradient*. Select it, and in the panel at
+   the right set its two stops: the first blue (`#1A4DFF`), the second
+   orange (`#FF991A`). Wire the Source's `level` to its `value` input
+   and its `value` output to the Destination's `tint`.
+4. **See it work.** In Unity, unfold `lamps` in the Link window and
+   press **Test** on `pulses`. A stream appears in both channels. While
+   `level` rises to 1, `size` goes from 0.2 to 1 and `tint` from blue
+   to orange. The ports in the hub's window show the same values.
+   Every edit of the graph takes effect at once.
+5. **Keep it.** In the bar at the top of the hub's window, name the
+   session `Tutorial` and press **Save as…**, to
+   `Link/Sessions/Tutorial.hubsession.json`. From now on *Start hub ▾ >
+   With its window > Tutorial* brings the route back.
+
+In the *Channels* tab, `pulses` is now *wanted at 100/s* for the
+fields `x` and `level`, which are what the graph reads.
+
+## 6. The same mapping in the scene
+
+A *Link Graph Map* works a graph between two channels of one scene. It
+needs no hub, and gives the values that the hub gives.
+
+1. Stop playing, with the hub still running. In the Link window, under
+   *Routes*, press **Run in the scene** below `pulses to lamps`, and
+   accept what it says it will add:
+
+   - a channel `lamps-local`, a copy of `lamps` (a channel has one
+     writer of a kind, and the hub writes `lamps`);
+   - the route's graph, as the asset `pulses to lamps.linkgraph`
+     beside the scene;
+   - an object with a *Link Graph Map* that works that graph from
+     `pulses` to `lamps-local`.
+
+   It is one step of *Edit > Undo*.
+2. Save the scene and press **Play**, unfold `lamps-local`, and press
+   **Test** on `pulses`. `lamps` and `lamps-local` move together: one
+   is worked in the hub, the other in the scene.
+
+Now stop the hub (**Stop** in the Link window) and press **Test**
+again. `lamps-local` still moves and `lamps` does not.
+
+## 7. Change it in one place, take it to the other
+
+The graph is now in two places. Under the route, the Link window says
+how the two compare, starting with *graph as in the hub*. Start the hub
+again with the session `Tutorial`.
+
+- **Changed in the hub's window.** Change the Remap's `out` there. The
+  Link window says *hub's graph differs*. Press **Get graph**:
+  the asset in Unity is now the hub's graph.
+- **Changed in Unity.** Once, in the hub's window, tab *Hub*, press
+  **Accept graphs from tools: off**, which turns it on. The hub
+  remembers it. Then in Unity press **Open graph**, change the Remap's
+  `out`, and save the graph (the disk icon of its toolbar). The Link
+  window says *changed here*. Press **Send to the hub**: the route works
+  the new graph at once. If the route is open in the hub's window it
+  shows the new graph there, and **Undo** brings the earlier one back.
+
+A graph with an error is refused, and the route goes on with the one it
+has. The Link window says which error.
+
+**With a hub that does not accept graphs**, *Send to the hub* is dim.
+Press **Export for the hub** in its place: it writes
+`Link/Graphs/pulses to lamps.linkgraph.json`, and the hub's window,
+*Routes*, then shows **Import** beside the route.
+
+![The graph in Unity's editor](Images/ChannelsAndMappings-UnityGraph.png)
+
+*The same graph in Unity, with live values at the ports while the scene
+plays. The nodes, options and ports have the same names in both
+editors.*
+
+Nothing merges two graphs. When both were changed, the one you take
+replaces the other. **Get graph** asks first when the asset was changed
+in Unity, and **Send to the hub** when the hub's graph changed too.
+
+## 8. Optional: draw the streams
 
 The packages hold the channels and move streams between them. What
-writes a stream and what draws one are yours. Make these two files in
-`Unity/Assets/Scratch/LinkTutorial/`. They need no assembly
-definition: the packages are referenced automatically.
+writes a stream and what draws one in the scene are yours to write.
+With two scripts and a prefab, the three channels become three rows of
+spheres.
+
+![The finished scene playing](Images/ChannelsAndMappings-Scene.png)
+
+*Top row: the streams of `pulses` as the script writes them. Middle
+row: `lamps`, written by the route in the hub. Bottom row:
+`lamps-local`, written by the graph in the scene.*
+
+Make the two files in `Unity/Assets/Scratch/LinkTutorial/`. They need
+no assembly definition: the packages are referenced automatically.
 
 `TutorialPulses.cs` writes a channel. A stream begins every half
 second at a place across the row (`x`, a fixed field); its `level`
@@ -170,9 +350,9 @@ public sealed class TutorialPulses : MonoBehaviour
 ```
 
 The pattern to keep: a `ChannelBinding` finds the channel by name in
-the channel hub above the component, `CreateWriter` gives a `ChannelWriter`,
-names become handles once, and each stream is `Begin`, any number of
-`Set`, then `End`.
+the channel hub above the component, `CreateWriter` gives a
+`ChannelWriter`, names become handles once, and each stream is `Begin`,
+any number of `Set`, then `End`.
 
 `TutorialLamp.cs` draws one stream as a sphere. It goes on the prefab
 of a *Stream Pool*, which makes one copy per live stream.
@@ -222,257 +402,56 @@ public sealed class TutorialLamp : MonoBehaviour, IStreamHandler
 ```
 
 It reads `size` when the channel has one and `level` otherwise, so the
-same prefab draws all three channels of this tutorial.
+same prefab draws all three channels.
 
-## 4. A channel in a scene
+1. **The writer.** Stop playing. Right-click *Control Channels* in the
+   Hierarchy, *Create Empty*, name the child `Pulses` and add *Tutorial
+   Pulses*. A component finds its channel in the channel hub on its own
+   object or above it, so everything here is a child of *Control
+   Channels*.
+2. **The prefab.** *GameObject > 3D Object > Sphere*, name it `Lamp`,
+   add *Tutorial Lamp*, drag it into `Assets/Scratch/LinkTutorial` to
+   make a prefab, and delete it from the scene.
+3. **Three pools.** Make three empty children of *Control Channels*,
+   each with *Add Component > Sonosthesia > Channels > Stream Pool*
+   and *Prefab* set to `Lamp`:
 
-1. **A new scene.** *File > New Scene*, the basic template. Set the
-   *Main Camera* to position `(0, 1.5, -6)`. Save it as
-   `Assets/Scratch/LinkTutorial/Tutorial.unity`.
-2. **The channel hub.** *GameObject > Create Empty*, name it
-   `Tutorial`. *Add Component > Sonosthesia > Channels > Control
-   Channel Hub*. Leave *Clock* on `Game`.
-3. **A row for the channel.** Press **+** under *Channels* and fill
-   the row:
+   | Object | Position | Channel Name |
+   | --- | --- | --- |
+   | `Pulse Lamps` | `(0, 3, 0)` | `pulses` |
+   | `Hub Lamps` | `(0, 1.5, 0)` | `lamps` |
+   | `Local Lamps` | `(0, 0, 0)` | `lamps-local` |
 
-   | Field | Value |
-   | --- | --- |
-   | Name | `pulses` |
-   | Schema | `empty` |
-   | Added Fields | `x:fixed, level` |
+4. **The camera.** Set the *Main Camera* to position `(0, 1.5, -6)`.
+5. **Play**, with the hub running. Three streams live at a time in
+   each row, and the two lower rows move together.
 
-   The first row of a list comes out blank, and the Inspector says
-   `Row 1: '' is not a valid channel name` until it has a name and a
-   schema. Leave the strand counts: 0 means the defaults (16 at start,
-   1,024 at most).
+## 9. The same by hand in the Inspector
 
-   *Added Fields* is a list of `name[:type][:mode]`. A field is a
-   changing float unless it says otherwise, so `level` is a changing
-   float and `x:fixed` a float set once. The channel's schema is then
-   named `empty+x+level`.
-4. **The writer.** Right-click `Tutorial`, *Create Empty*, name the
-   child `Pulses`, and add *Tutorial Pulses*. A component finds its
-   channel in the channel hub on its own object or above it, which is why
-   everything here is a child of `Tutorial`.
-5. **The prefab.** *GameObject > 3D Object > Sphere*, name it `Lamp`,
-   add *Tutorial Lamp*, drag it into
-   `Assets/Scratch/LinkTutorial` to make a prefab, and delete it from
-   the scene.
-6. **The pool.** Under `Tutorial`, an empty child `Pulse Lamps` at
-   position `(0, 3, 0)`. *Add Component > Sonosthesia > Channels >
-   Stream Pool*. Set *Channel Name* to `pulses` and *Prefab* to
-   `Lamp`.
+What the Link window's buttons do, for when you prefer to do it
+yourself or need an option that the window does not show. All of it is
+on one object with a *Control Channel Hub*, or on its children.
 
-   Until you type the name, the pool asks for a channel called
-   `channel`, and the channel hub's Inspector may keep the warning
-   `Channel 'channel' asked for by ... is not declared here` after you
-   have corrected it. It goes when a row of the channel hub changes
-   or Play Mode starts.
-7. **Play.** White spheres swell and shrink along the top row, three
-   at a time. Select `Tutorial`: the channel hub's Inspector lists `pulses`
-   with its live streams and its counts (begun, ended, refused).
-
-Nothing of Link is in the scene yet. This is all a channel needs.
-
-## 5. Start the hub
-
-From the root of the repository:
-
-```bash
-Link/hub.sh --local-only
-```
-
-It builds what is out of date, then opens the hub's window. The hub
-listens on `127.0.0.1:47400`.
-
-| Form | What it does |
+| Button | By hand |
 | --- | --- |
-| `Link/hub.sh` | The hub with its window, reachable from the network and advertised, so a scene's *First Found* finds it |
-| `Link/hub.sh --local-only` | Listens on this machine only. It is **not advertised**, so a scene must be given its address |
-| `Link/hub.sh --session Tutorial` | Loads `Link/Sessions/Tutorial.hubsession.json` (a name in `Link/Sessions`, or a path) |
-| `Link/hub.sh headless` | No window; `q` and Enter stop it. `Link/hub.sh headless --help` lists its options |
-| `... --port 47401` | Another port, when 47400 is taken |
-| `... headless --summary 2 --json` | Prints a line of JSON every two seconds: peers, channels and their demand, routes and their errors |
-| `... headless --no-session` | Neither reads nor keeps the present session (see below) |
-| `Link/hub.sh --help` | The forms above |
+| **Add channel** | *Add Component > Sonosthesia > Channels > Control Channel Hub*; press **+** under *Channels*; *Name* `pulses`, *Schema* `empty`, *Added Fields* `x:fixed, level`. *Added Fields* is a list of `name[:type][:mode]`: a field is a changing float unless it says otherwise. For `lamps` it is `x:fixed, size, tint:color` |
+| The *range* of a field, or **Declare** | *Add Component > Sonosthesia > Link > Link Field Ranges*, with a row for the channel and the field |
+| **Share** | *Link Connection* and *Link Channel Shares*, both under *Sonosthesia > Link*; a row in the shares with *Channel* and *Access*. On the connection, *Client Name* is how routes name this scene (**Share** writes the scene's name there; left empty it is the project's name), and *Hub* says how the hub is found: `First Found`, or `Address` with `127.0.0.1:47400` |
+| **Run in the scene** | A row for `lamps-local` in the channel hub; *Assets > Sonosthesia > Link > Import Mapping Graph…* with a file that the hub's window exported (**Export…** above the graph); a child with *Link Graph Map*: *Input* `pulses`, *Output* `lamps-local`, *Graph* the asset |
+| **Map to ▾**, which starts from no route | *Link Graph Map* with its *Input* and *Output*, then **New Graph For These Channels** in its Inspector |
+| **Export for the hub** | Select the `.linkgraph` asset, *Assets > Sonosthesia > Link > Export Mapping Graph…*; then **Import…** above the route's graph in the hub's window |
 
-**The window opens with the session it had last.** In the bar at the
-top (*Hub session*), press **New** so that no route of an earlier
-session is in the way.
+The first row added to a channel hub comes out blank, and its
+Inspector says `Row 1: '' is not a valid channel name` until the row is
+filled.
 
-## 6. Share the channel with the hub
+## 10. Optional: all of it from code and files
 
-1. **The connection.** Select `Tutorial` and *Add Component >
-   Sonosthesia > Link > Link Connection*:
+### 10.1 The scene from one script
 
-   | Field | Value |
-   | --- | --- |
-   | Hub | `Address` |
-   | Address | `127.0.0.1:47400` |
-   | Client Name | `Tutorial` |
-
-   The client name is how routes name this scene (`Tutorial/pulses`).
-2. **The share.** Under `Tutorial`, an empty child `Shares` with
-   *Add Component > Sonosthesia > Link > Link Channel Shares*. Add a
-   row:
-
-   | Field | Value |
-   | --- | --- |
-   | Channel | `pulses` |
-   | Shared As | (empty: the channel's own name) |
-   | Access | `Readable` |
-
-   A new row has no access chosen and reports `No access: readable,
-   writable or both.` until you choose one.
-3. **Play**, with the hub running.
-4. **In the window**, the *Hub* tab lists the peer `Tutorial`, an
-   engine. The *Channels* tab lists under it:
-
-   | Channel | Access | Schema | Demand |
-   | --- | --- | --- | --- |
-   | `pulses` | `R` | `empty+x+level` · 2 fields | not wanted |
-
-   **Not wanted** is the point of the design: a shared channel sends
-   nothing until something in the hub asks for it. Press **Watch** on
-   its row. The demand becomes *wanted at 100/s, every field*, and the
-   *Watched* table at the bottom shows each stream with its `x` and
-   its `level` moving. Press it again to stop.
-
-Stopping and starting the hub while the scene plays is fine: the
-client connects again by itself.
-
-## 7. A mapping in the hub
-
-The hub will read `pulses` and write a second channel, `lamps`, whose
-streams have a size and a colour.
-
-### 7.1 A channel for the hub to write
-
-1. On `Tutorial`'s channel hub, add a row: `lamps`, `empty`,
-   `x:fixed, size, tint:color`. (A row added after another
-   copies it: change all three fields.)
-2. On `Shares`, add a row: `lamps`, *Access* `Writable`.
-3. Under `Tutorial`, an empty child `Hub Lamps` at `(0, 1.5, 0)` with
-   a *Stream Pool*: *Channel Name* `lamps`, *Prefab* `Lamp`.
-4. Play. The *Channels* tab now lists `lamps` with access `W`.
-   Nothing writes it yet, so the middle row is empty.
-
-### 7.2 The route
-
-In the window's *Routes* tab, the form *A new route*:
-
-| Field | Value |
-| --- | --- |
-| its name | `pulses to lamps` |
-| from | `Tutorial/pulses` |
-| to | `Tutorial/lamps` |
-| (the list) | `a new graph` |
-
-Press **Make**. The route appears in the table with the state
-**bound**. Click its row to open its graph.
-
-![The window's graph view](Images/ChannelsAndMappings-HubGraphView.png)
-
-*Where things are in the graph view. This is the window's recorded
-capture of another route (`pad to lights`); yours has fewer nodes.*
-
-A new graph has a *Source* (the fields of `pulses`), a *Stream* (the
-stream's age and gate) and a *Destination* (the fields of `lamps`),
-and **fields of the same name and type are already wired**: here
-`x` to `x`. Each pulse already has a stream in `lamps`, at the right
-place (the *Routes* table counts them), but with no size yet it is
-too small to see.
-
-1. **A size.** Right-click the canvas (or press Space, or **Add a
-   node**) and choose *Shape > Remap*. On the node:
-
-   | Option | Value |
-   | --- | --- |
-   | in | untick **declared**, then `0 … 1` |
-   | out | `0.2 … 1` |
-
-   Drag from the Source's `level` to the Remap's `value` input, and
-   from the Remap's `value` output to the Destination's `size`.
-
-   **Why untick *declared*.** A Remap takes its input range from the
-   range the field declares. The schemas the hub knows (`pointer`,
-   `touch`, `collision`, `note`) declare ranges; a channel made of
-   `empty` and added fields declares none. Left ticked, the option
-   shows `none` and the route reports
-   `no-range: 'in' is declared and there is no range to take`.
-2. **A colour.** Add *Shape > Gradient*. Select it, and in the panel
-   at the right set its two stops: the first blue (`#1A4DFF`), the
-   second orange (`#FF991A`). Wire the Source's `level` to its `value`
-   input and its `value` output to the Destination's `tint`.
-3. **Look at the scene.** The middle row now swells from a fifth of
-   full size and goes from blue to orange with each pulse. The ports
-   in the window show the live values. Every edit takes effect at
-   once.
-4. **Keep it.** In the session bar, name the session `Tutorial` and
-   press **Save as…**; save it as
-   `Link/Sessions/Tutorial.hubsession.json`. Next time,
-   `Link/hub.sh --local-only --session Tutorial` brings the route
-   back.
-5. **Export the graph** for the next section: **Export…** in the
-   graph's toolbar, to `Link/Graphs/pulses to lamps.linkgraph.json`.
-
-In the *Channels* tab, `pulses` is now *wanted at 100/s* for the
-fields `x` and `level` only (what the graph reads), and `lamps` is
-*written by the hub*.
-
-## 8. The same mapping in the scene
-
-*Link Graph Map* works a graph between two channels of one scene. It
-needs no hub and no connection, and gives the values the hub gives.
-
-A channel has one writer of a kind: a channel that a map writes
-cannot also be the writable share. So the map writes a third channel,
-and you compare the two rows by eye.
-
-1. On the channel hub, add a row: `lamps-local`, `empty`,
-   `x:fixed, size, tint:color`.
-2. Under `Tutorial`, an empty child `Local Lamps` at `(0, 0, 0)` with
-   a *Stream Pool*: `lamps-local`, `Lamp`.
-3. Under `Tutorial`, an empty child `Map` with *Add Component >
-   Sonosthesia > Link > Link Graph Map*: *Input* `pulses`, *Output*
-   `lamps-local`.
-4. Give it a graph, in one of two ways.
-
-   **From the hub's file.** Select `Assets/Scratch/LinkTutorial` in
-   the Project window, then *Assets > Sonosthesia > Link > Import
-   Mapping Graph…* and choose
-   `Link/Graphs/pulses to lamps.linkgraph.json`. It makes the asset
-   `pulses to lamps.linkgraph`. Drag it to the map's *Graph* field.
-   The graph was made for `lamps`; it fits `lamps-local` because the
-   fields are the same.
-
-   **From scratch.** Press **New Graph For These Channels** in the
-   map's Inspector and save the asset in the scratch folder. As in the
-   window, it has a Source, a Stream and a Destination with `x` wired.
-   Press **Open Graph**, then in the Graph Toolkit window right-click
-   the canvas to add *Shape > Remap* and *Shape > Gradient*, and set
-   and wire them as in §7.2: on the Remap, untick **In Declared**,
-   *In* `0` and `1`, *Out* `0.2` and `1`; on the Gradient, the two
-   stops. Save the graph (the disk icon of its toolbar).
-
-   ![The graph in Unity's editor](Images/ChannelsAndMappings-UnityGraph.png)
-
-   *The finished graph in Unity, with live values at the ports while
-   the scene plays.*
-5. **Play.** The bottom row moves with the middle row. The map's
-   Inspector lists *Graph errors* (none) and what it counted.
-
-To take a graph the other way, select the `.linkgraph` asset and use
-*Assets > Sonosthesia > Link > Export Mapping Graph…*, then
-**Import…** in the window's graph toolbar.
-
-## 9. All of it from code and files
-
-### 9.1 The scene from one script
-
-`TutorialFromCode.cs` builds everything of §4 to §8. Make a new scene
+`TutorialFromCode.cs` builds everything of §3 to §8. Make a new scene
 with a camera at `(0, 1.5, -6)`, add an empty object with this
-component, and play. It uses the two scripts of §3.
+component, and play. It uses the two scripts of §8.
 
 ```csharp
 using Sonosthesia.Channels;
@@ -573,28 +552,22 @@ Three things to notice:
 - **`Configure` is the code form of the Inspector's fields** on the
   hub, the pool, the shares and the map.
 - **A graph is JSON**: `LinkGraph.Parse` takes the `nodes` and `wires`
-  of a graph file. `LinkGraph.NewFor` makes the new graph of §7.2
-  (same-name fields wired) from two schemas.
+  of a graph file. `LinkGraph.NewFor` makes the new graph of §5
+  (same-name fields wired) from two schemas. Here the Remap's `in` is
+  typed, so no range has to be declared.
 
-### 9.2 The route from a file
+### 10.2 The route from a file
 
-A hub session is a JSON file. This one holds the route of §7; write
-it by hand as `Link/Sessions/Tutorial.hubsession.json` (in place of
-the one the window saved):
+A hub session is a JSON file. This one holds the route of §5; write it
+as `Link/Sessions/Tutorial.hubsession.json`, in place of the one the
+window saved:
 
 ```json
 { "format": "sonosthesia-link-hub-session", "version": 2, "name": "Tutorial",
   "routes": [
     { "name": "pulses to lamps",
-      "from": { "owner": "Tutorial", "channel": "pulses",
-        "schema": { "name": "empty+x+level", "fields": [
-          { "name": "x", "type": "float", "mode": "fixed" },
-          { "name": "level", "type": "float", "mode": "changing" } ] } },
-      "to": { "owner": "Tutorial", "channel": "lamps",
-        "schema": { "name": "empty+x+size+tint", "fields": [
-          { "name": "x", "type": "float", "mode": "fixed" },
-          { "name": "size", "type": "float", "mode": "changing" },
-          { "name": "tint", "type": "colour", "mode": "changing" } ] } },
+      "from": { "owner": "Tutorial", "channel": "pulses", "schema": "empty: x:fixed, level" },
+      "to": { "owner": "Tutorial", "channel": "lamps", "schema": "empty: x:fixed, size, tint:colour" },
       "graph": {
         "nodes": [
           { "id": "source", "type": "source", "at": [0, 0] },
@@ -611,23 +584,31 @@ the one the window saved):
 
 The `graph` is the same nodes and wires as in the script (`at` only
 places a node on the canvas). Each end names an `owner` (a client's
-name) and a `channel`. The `schema` of an end may be left out, and
-the hub then takes it from the client when it connects; with it, the
-file can be checked with no hub and no scene:
+name) and a `channel`. Its `schema` is a name the hub knows, or `empty`
+with its fields. It may be left out, and the hub then takes it from the
+client when it connects; with it, the file can be checked with no hub
+and no scene:
 
 ```bash
-cd Link
-cargo run --release -p link-channels --bin link-graph -- check "Sessions/Tutorial.hubsession.json"
+Link/hub.sh graph check Link/Sessions/Tutorial.hubsession.json
 ```
 
 ```text
-route 'pulses to lamps': 2 nodes worked out, 3 fields written
+Link/Sessions/Tutorial.hubsession.json: route 'pulses to lamps': 2 nodes worked out, 3 fields written
 ```
 
-It exits with 1 and names the node when a graph is wrong, for example
-`no-range size: 'in' is declared and there is no range to take` if the
-Remap's `in` is left out. A route whose ends have no schema is not
-checked (`its schemas are not saved, not checked`).
+It exits with 1 and names the node when a graph is wrong. If the
+Remap's `in` is left out it prints the warning `no-range` and exits
+with 0, because a schema written as text declares no range.
+
+A command writes the start of such a file, with same-name fields wired,
+for you to go on from:
+
+```bash
+Link/hub.sh graph new --name "pulses to lamps" \
+  --from "empty: x:fixed, level" --to "empty: x:fixed, size, tint:colour" \
+  --owner Tutorial --channels pulses,lamps -o Link/Sessions/Tutorial.hubsession.json
+```
 
 Start the hub with the session, with no window:
 
@@ -635,25 +616,23 @@ Start the hub with the session, with no window:
 Link/hub.sh headless --local-only --no-session --session Tutorial --summary 2 --json
 ```
 
-`--no-session` leaves the window's present session as it was. Play
-the scene: in the JSON, the route's state is bound with no errors,
-`pulses` is wanted at 100 a second for `x` and `level`, and `lamps`
-is written by the route.
+`--no-session` leaves the window's last session as it was. Play the
+scene: in the JSON, the route is bound with no errors, `pulses` is
+wanted at 100 a second for `x` and `level`, and `lamps` is written by
+the route. `q` and Enter stop the hub.
 
 A graph file (`.linkgraph.json`, [Graphs.md](../../../Link/Specs/Graphs.md)
 §2) holds the same `nodes` and `wires` with `"format":
-"sonosthesia-link-graph"`, `"version": 1`, a `name` and the two
-schemas as `from` and `to`.
+"sonosthesia-link-graph"`, `"version": 1`, a `name` and the two schemas
+as `from` and `to`.
 
-### 9.3 A second client, with no second scene
+### 10.3 A second client, with no second scene
 
-`link-probe` is a small client in the terminal. It shares a channel
-of a schema the hub knows and plays scripted strokes on it:
+`link-probe` is a small client in the terminal. It shares a channel of
+a schema that the hub knows and plays scripted strokes on it:
 
 ```bash
-cd Link
-cargo build --release -p link-probe
-target/release/link-probe --name Probe --share pointer:pad --every 1 --for 30
+Link/hub.sh probe --name Probe --share pointer:pad --every 1 --for 30
 ```
 
 ```text
@@ -663,13 +642,13 @@ demand on pad: wanted at 100 a second, fields [position, pressure]
 ```
 
 The last line comes once a route reads it. Add this route to the
-session file, after the first (or make it in the window, from
+session file, after the first (or make it in the hub's window, from
 `Probe/pad` to `Tutorial/lamps`), and start the hub again:
 
 ```json
 { "name": "pad to lamps",
-  "from": { "owner": "Probe", "channel": "pad" },
-  "to": { "owner": "Tutorial", "channel": "lamps" },
+  "from": { "owner": "Probe", "channel": "pad", "schema": "pointer" },
+  "to": { "owner": "Tutorial", "channel": "lamps", "schema": "empty: x:fixed, size, tint:colour" },
   "graph": {
     "nodes": [
       { "id": "source", "type": "source", "at": [0, 0] },
@@ -684,102 +663,106 @@ session file, after the first (or make it in the window, from
 ```
 
 Green lamps join the middle row, one a second: two routes write the
-same channel. Here the Remap's `in` is left at *declared*, and it
-works, because `pointer` declares the range of `pressure`. The
-Destination's `tint` has no wire and takes the constant in `inputs`.
+same channel. The Remap's `in` is left at *declared*, with no warning,
+because `pointer` declares the range of `pressure`. The Destination's
+`tint` has no wire and takes the constant in `inputs`.
 
-## 10. When it does not work
+## 11. When it does not work
+
+Look first at **Problems** in the Link window. It gathers what the
+components, the hub and its routes say, with a button where there is a
+remedy.
 
 | What you see | Where | Cause and remedy |
 | --- | --- | --- |
-| `Row 1: '' is not a valid channel name` | Control Channel Hub's Inspector | A new, blank row. Give it a name and the schema `empty` |
-| `Channel 'channel' asked for by ... is not declared here` | Control Channel Hub's Inspector | A pool or a map still has its default channel name, or the warning is stale (§4, step 6) |
-| No sphere appears | Scene | The pool's *Prefab* is empty, the pool is not under the object with the channel hub, or the channel names differ |
-| `No access: readable, writable or both.` | Link Channel Shares | A new row: choose its *Access* |
-| The peer is not in the *Hub* tab | Hub's window | The scene is not playing; the hub runs with `--local-only` and the connection's *Hub* is `First Found` (set `Address`); or another port |
-| The hub does not start: the port is taken | Terminal | Another hub is running. Stop it, or use `--port` and the same port in *Address* |
-| Route state `missing-client` | *Routes* tab | No client of that name is connected: the scene is stopped, or its *Client Name* is not the route's owner |
-| Route state `missing-channel` | *Routes* tab | The client shares no channel of that name. Check the *Shares* rows and *Shared As* |
-| Route state `wrong-access` | *Routes* tab | The *from* channel must be readable and the *to* channel writable |
-| `no-range` on a Remap or a Curve | Graph view, session bar (*N errors*), `link-graph check` | Its range is *declared* and the field declares none (§7.2, step 1) |
+| *Not in Play Mode: this scene's shared channels … are not declared to the hub* | Link window | Press **Play** |
+| *No hub at …* | Link window | No hub runs there. Start one, or type its address in the field beside *Folders ▾* |
+| *this hub is at 127.0.0.1:…* | *Problems* | Port 47400 was in use and the hub took another. Press **Use …** beside it, or stop the other hub |
+| … *is not built*, or *is older than its sources* | Link window | Run `Link/hub.sh build` |
+| **Test** is dim | Link window | Its tooltip says why: most often the scene is not playing |
+| *waiting for 'Tutorial'* | Routes, both windows | The client is not connected: the scene is stopped, or its name is not the route's owner |
+| `missing-channel` | Routes, both windows | The client shares no channel of that name |
+| `wrong-access` | Routes, both windows | The *from* channel must be readable and the *to* channel writable |
+| The warning `no-range` | Routes, *Problems*, `link-graph check` | A Remap or a Curve takes the *declared* range of a field that declares none: 0 to 1 was taken. Unfold the channel and press **Declare**, or type the range on the node |
 | `type-mismatch` on a wire | Graph view | A float wired to a colour, and so on. Put a node between them (*Gradient*, *Split*, *Join*) |
-| Old routes with errors at start | Session bar | The window opened its last session. Press **New** |
-| The map reports a problem and the bottom row is empty | Link Graph Map's Inspector | Its output is also a writable share or written by another operation; or its graph was made for other fields (*Graph errors*) |
+| **Send to the hub** is dim | Link window | The hub does not accept graphs from tools: press **Accept graphs from tools** in its window, tab *Hub* |
+| No **Import** beside a route | Hub's window | The file is not newer than the route's graph, or the route was renamed since. **Import…** above the graph takes any file |
+| A map reports a problem | *Problems* | Its output is also written by the hub or by another operation, or its graph was made for other fields |
+| No sphere appears (§8) | Scene | The pool's *Prefab* is empty, the pool is not under *Control Channels*, or the channel names differ |
 
-## 11. How this was last checked
+## 12. How this was last checked
 
-On 2026-12-23, on the Mac (macOS 15, Unity 6000.7.0f1, the release
-hub of protocol 0.3), by an agent, at the close of Link Phase 4.
+On 2026-12-23, on the Mac (macOS 15, Unity 6000.7.0f1, the release hub
+of protocol 0.4), by an agent, at M9 and M10 of Link
+[Phase 5](../Done/Phase5-EaseOfUse.md).
 
 **Run as written:**
 
-- The three scripts, compiled in `Assets/Scratch/LinkTutorial` with no
-  assembly definition.
-- §4 in Play Mode: 3 live streams, begun and ended counts advancing,
-  no problem on the channel hub.
-- §6 against a headless hub: the peer `Tutorial`, `pulses` readable
-  with the schema `empty+x+level`, not wanted.
-- §7's route, loaded from the session file of §9.2: bound, no errors;
-  `pulses` wanted at 100/s for `x` and `level`; `lamps` written with
-  `size = 0.2 + 0.8 × level` and the gradient's colours.
-- §8 both ways: the new graph for the two channels has only `x` wired;
-  the imported file gives an asset with no errors; `lamps` and
-  `lamps-local` agree within a frame (for example 0.673 and 0.671).
-- §9.1 in a scene holding only the script: connected, both shares
-  made, all three channels live.
-- §9.2: `link-graph check` with both results quoted; the hub loading
-  a session by name (checked with a session already in
-  `Link/Sessions`) and by path.
-- §9.3: both peers listed, both routes bound with no errors, green
-  lamps arriving.
-- The hub stopped and started while the scene played: the client
-  connected again.
-- The pictures of the scene and of Unity's graph editor are captures
-  of these runs.
+- §3 through the Link window's own fields and buttons: both channels
+  added with no error, `level` with its range, and a test stream seen
+  moving.
+- §4, sharing: one question, both rows shared, the client `Tutorial`
+  and its two channels in the hub.
+- §5, step 4, with the Remap's `in` left at *declared*: the route bound
+  with no warning, and *Problems* empty; at `level` 0.996 `size` was
+  0.996 and `tint` orange.
+- §6: **Run in the scene** asked once, was one step of Undo, and
+  `lamps` and `lamps-local` agreed within a frame (0.555 and 0.580
+  while both moved). With the hub stopped, only `lamps-local` moved.
+- §7: **Get graph** replaced a changed asset after asking. With the
+  scene playing, `out` was changed from 0.2 to 0.5 in Unity, **Send to
+  the hub** was pressed, and the next stream of `lamps` followed it. An
+  edit was also exported to a file that passed `graph check`.
+- §8 with its two scripts and three pools: three streams in each row.
+- The Link window and the graph in Unity are captures of these runs.
+  The picture of §8 is of the same day, before Phase 5.
+- The JSON of §10 and the graph in its script are read and checked by a
+  test (`Link/Hub/channels/tests/tutorial.rs`).
+- §10.1 to §10.3 together: a scene holding only `TutorialFromCode`,
+  the hub with the session file and its second route, and the probe,
+  whose six strokes were written to `lamps` with no warning.
+- The commands of §10, `graph check`, `graph new` and `probe`, as
+  printed.
 
 **Not run as written:**
 
-- **The clicks.** An agent cannot click the hub's window or Unity's
-  Inspectors. The Inspector steps were done by setting the same
-  serialized fields and calling the functions the buttons call; the
-  blank first row, the unset access and the stale warning were seen
-  that way. The window's steps (§5 to §7) were written from its
-  source (`Link/Hub/app/src`) and its recorded captures, and their
-  effect was checked through the session file. The owner passed the
-  window's graph view by hand at Phase 4's checkpoint 1, on another
-  route.
-- `Link/hub.sh` with the window was not started; every hub here was
-  `Link/hub.sh headless`.
-- `First Found` against a hub without `--local-only` was not tried.
+- **The hub's window**, by the agent, who cannot click it. The route of §5 was
+  given to a headless hub in a session file; its steps are written from
+  the window's source and its recorded captures. **Import** and
+  the switch *Accept graphs from tools* (§7) were pressed only on the
+  window's page in a browser with a made-up hub; the hub that took the
+  graph was a headless one started with `--accept-graphs`.
+- **Menus**: *Start hub ▾* was not opened. What it calls was run by a
+  test (`TheReleaseHubIsStartedReadAndStopped`), with the hub without a
+  window; the hub of the other steps was started from a terminal.
+- In §7, the graph in Unity was changed by a script and not with the
+  mouse.
 
-A person who follows §5 to §7 by hand should correct what differs.
+**Followed by a person**: the owner did the tutorial by hand on
+2026-12-23, the hub's window and the menus included, and it worked. That
+was before *Send to the hub*; §7 went by **Export for the hub** and
+**Import** then.
 
-## 12. Ease of use: what this tutorial found
+## 13. Ease of use: what this tutorial found
 
-What was slow, surprising or easy to get wrong, in the order met.
-Those of Link's that deserve work were taken up by the plan of
-[Phase 5](../Phase5-EaseOfUse.md) (its §5.1 answers each row); what
-belongs to Control Channels is in the [Backlog](../Backlog.md) §8.
+The first form of this tutorial (2026-12-23, before Phase 5) needed 107
+lines of script before anything moved, met four errors with nothing done
+wrong, and made the graph twice. [Phase 5](../Done/Phase5-EaseOfUse.md)
+answered most of that; the counts are in [Design](../Design.md) §26.8.
+What is left, in the order met:
 
 | Found | Where | Note |
 | --- | --- | --- |
-| Two scripts before anything is seen | §3 | The packages have no ready component that draws a stream, and the demo scenes' handlers are in `Assets`, not in a package. A first channel costs about a hundred lines |
-| A blank first row | §4, step 3 | The first row of the channel hub's list has no name, no schema and 0 strands, and shows an error until filled. A row's defaults (`channel`, `empty`, 16 and 1,024) apply only from code |
-| A stale warning | §4, step 6 | A pool's default channel name leaves a warning on the channel hub after the name is corrected |
-| *Added Fields* is typed text | §4, §7.1 | `x:fixed, size, tint:color` must be typed again for each channel of the same shape; nothing names a schema once for several rows without code |
-| A new share has no access | §6 | An error until chosen; `Readable` would be a harmless default |
-| `--local-only` and *First Found* do not meet | §5, §6 | The safest way to start the hub is the one a default connection cannot find |
-| The window opens its last session | §5 | Its routes show errors against a new scene until **New** is pressed |
-| ***declared* is the default and fails on simple channels** | §7.2 | The first Remap on a channel of `empty` and added fields gives `no-range`. This is the step most likely to stop a newcomer. A row cannot declare a range; only a schema registered in code can (`LinkSchemaRanges.Register`) |
-| One writer for a channel | §8 | A map and a writable share cannot write the same channel, so comparing the hub's work with the scene's needs a second channel and a second pool |
-| The same graph is made twice | §7.2, §8 | By hand in two editors with different labels (`in` and *In Declared*), or through export and import. No step sends a route's graph to a scene, or back |
-| A headless hub takes no routes | §9.2 | A route comes from the window or from a session file written by hand; no command adds one |
-| `link-graph check` wants schemas | §9.2 | A session file written by hand must spell each end's schema field by field to be checked |
-| `hub.sh build` leaves the tools | §9.3 | It builds the window, the headless hub and the mock, not `link-probe` or `link-graph`. A `link-probe` built before protocol 0.3 connected, shared its channel and declared no ranges, with nothing to say it was old: the route reported `no-range` |
-| The probe's strokes leave `pointer`'s range | §9.3 | Its `position.x` runs from -0.5 to 0.5 where `pointer` declares 0 to 1, so the tutorial reads `y` |
+| Two windows and two graph editors | §5, §7 | The route is made in the hub's window and the scene in Unity. The Link window cannot make a route |
+| A colour is `color` in Unity and `colour` in the hub | §3, §10.2 | Each side reads both spellings but shows its own |
+| Finding the hub takes some seconds | §4, step 3 | The Link window tries again at intervals, so a hub just started is not seen at once |
+| `no-range` is shown twice | §5 | Under the route and in *Problems* |
+| The hub must be told once to accept graphs | §7 | **Send to the hub** is dim until **Accept graphs from tools** is on in the hub's window. On purpose: the session is the hub's user's |
+| Undo of **Get graph** needs the graph open | §7 | Graph Toolkit gives back only a part of a graph that no window shows |
+| Nothing ready draws a stream | §8 | The packages have no component for it, so seeing streams *in the scene* still takes a script. The Link window's bars do without |
+| A blank first row, and typed fields | §9 | Only in the Inspector: the Link window avoids both. They are Control Channels' ([Backlog](../Backlog.md) §8) |
 | Nowhere to put a tutorial's files | §2 | No folder under `Unity/Assets` is ignored by git; what a reader makes shows as untracked |
 
-What was easy: a channel is one row and needs nothing of Link; a
-share is one row; a new route wires same-name fields by itself and
-shows live values; the client reconnects by itself; the scene and the hub agree within a
-frame.
+What was easy: a channel, a share and a map are one press each; a new
+route wires same-name fields by itself and shows live values; the client
+connects again by itself; the scene and the hub agree within a frame.

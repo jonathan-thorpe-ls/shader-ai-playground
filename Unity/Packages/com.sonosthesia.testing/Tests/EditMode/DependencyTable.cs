@@ -158,8 +158,9 @@ namespace Sonosthesia.Testing.Tests
                 .Runtime("Link.Graph", "Json").WithoutEngine()
                 .Runtime("Link.Graph.Channels", "Link.Graph", "Json", "Channels.Runtime")
                 .Editor("Link.Graph.Editor", "Link.Graph", "Link.Graph.Channels", "Json", "Channels.Runtime"),
-            Package("link.channels", Uses("link", "link.graph", "midi", "channels"), "Link.Tests.EditMode", "Link.Tests.Runtime")
-                .Runtime("Link.Channels", "Link", "Link.Unity", "Link.Graph", "Midi", "Channels.Runtime"),
+            Package("link.channels", Uses("link", "link.graph", "midi", "channels", "json"), "Link.Tests.EditMode", "Link.Tests.Runtime")
+                .Runtime("Link.Channels", "Link", "Link.Unity", "Link.Graph", "Midi", "Channels.Runtime")
+                .Editor("Link.Channels.Editor", "Link", "Link.Unity", "Link.Channels", "Link.Graph", "Link.Graph.Channels", "Link.Graph.Editor", "Json", "Midi", "Channels.Runtime"),
 
             // Sound
             Package("sound", Uses())

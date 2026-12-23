@@ -41,7 +41,7 @@ fields of `body`, by kind:
 | `snapshot`, `changes` | `revision`, `records`: each has `record` (`declare`, `set`, `remove`, `actions`) and `id`, then `parent` and `name` (declare), `value` (set), `actions` (actions) |
 | `snapshot-request` | nothing |
 | `command` | `number`, `node`, `op` (`set` or `call`), then `value` (set), or `action` and `arguments` (call) |
-| `command-result` | `number`, `status`, `reason`, `text` |
+| `command-result` | `number`, `status`, `reason`, `text`, and since 0.4 `value` when the result has one |
 | `demand` (0.2) | `wanted`, `rate`, `mask` (the bytes as numbers) |
 | `streams` (0.2) | `baseTime`, `records`: each `{ "record" (`begin`, `set`, `end`), "stream", "offset", "reason" (an end only), "fields" }`, each field `{ "index", "values" }` |
 
@@ -64,10 +64,11 @@ numbers that both formats hold exactly.
 | `connection` (0.2) | `hello-kind` (a hello of 0.2 with its kind), `describe` |
 | `feeds` (0.2) | `declare-channel` (a channel readable and writable, with a field of each mode), `feed-list-channel` (a channel feed and `hub/state`), `withdraw` |
 | `feeds` (0.3) | `declare-channel-ranges`: `declare-channel` with the ranges of two of its fields |
-| `graph` (0.3) | Not frames: mapping graphs with the records that go in, those that must come out, their errors and the values at some ports ([Graphs.md](../Graphs.md) §10) |
+| `commands` (0.4) | `command-result-value`: a result that gives a text |
+| `graph` (0.3, warnings since 0.4) | Not frames: mapping graphs with the records that go in, those that must come out, their errors and warnings and the values at some ports ([Graphs.md](../Graphs.md) §10) |
 | `channels` (0.2) | `demand`; `streams-begin`, `streams-sets` (two streams), `streams-end` (with a final field), `streams-all` (a begin, a set and an end with no field, in one frame) |
 | `mapping` (0.2) | Not frames: mappings with the records that go in and those that must come out ([Channels.md](../Channels.md) §9) |
 | `hubsession` (0.2) | Not frames: hub session files, the peers present, and what must be bound and what must show an error ([Channels.md](../Channels.md) §9) |
 | `notes` (0.2) | Not frames: a note output, the records of a `note` channel that go in, and the MIDI messages that must come out ([Channels.md](../Channels.md) §8.3, §9). Read by the hub's encoder and by the MIDI section's, through the Unity client's tests |
-| `hubstate` (0.3) | Not frames: a rig (a peer, its channels, a route, a note output) and every leaf `hub/state` must have for it ([Channels.md](../Channels.md) §4). Read by the hub (`Hub/core/tests/hub_state_fixture.rs`) and by the Unity client's scripted hub (`HubStateFixtureTests`). `hubOnly` holds the leaves the scripted hub does not write |
+| `hubstate` (0.4) | Not frames: a rig (a peer, its channels, a route, a note output) and every leaf `hub/state` must have for it ([Channels.md](../Channels.md) §4). Read by the hub (`Hub/core/tests/hub_state_fixture.rs`) and by the Unity client's scripted hub (`HubStateFixtureTests`). `hubOnly` holds the leaves the scripted hub does not write; `actions` the actions each node takes |
 | `session` | Not frames: the session fixtures of [LiveSession](../LiveSession.md) §8, `<name>.session.json` and `<name>.tree.json` for `empty`, `small` and `group`. Read by `Link/Live/Mock/tests/session_fixtures.rs` |

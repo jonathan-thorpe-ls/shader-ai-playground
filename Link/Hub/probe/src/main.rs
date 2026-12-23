@@ -119,9 +119,12 @@ fn play(schema: &Schema, stroke: u64, t: f64, row: &mut [f32]) -> bool {
         set(schema, row, "contacts", &[1.0]);
         set(schema, row, "partSpeed", &[0.5 * speed]);
     } else {
-        let x = -0.5 + p;
-        set(schema, row, "startPosition", &[-0.5, 0.0, 0.0]);
-        set(schema, row, "position", &[x, pitch_like, 0.0]);
+        // Across the range the schema declares for a position: 0 to 1 for a pointer, -0.5 to
+        // 0.5 for a touch (Channels.md §2.1).
+        let (least, most) = schema.field("position").and_then(|f| f.range).unwrap_or((0.0, 1.0));
+        let y = least + pitch_like * (most - least);
+        set(schema, row, "startPosition", &[least, y, 0.0]);
+        set(schema, row, "position", &[least + p * (most - least), y, 0.0]);
         set(schema, row, "velocity", &[1.0 / length as f32, 0.0, 0.0]);
         set(schema, row, "speed", &[1.0 / length as f32]);
         set(schema, row, "distance", &[p]);
@@ -353,4 +356,30 @@ fn main() {
         std::thread::sleep(Duration::from_millis(10));
     }
     peer.close();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// D23: what the script plays stays within the ranges its schema declares.
+    #[test]
+    fn the_scripted_strokes_stay_within_the_declared_ranges() {
+        for name in ["pointer", "touch", "collision", "pitchedPointer", "pitchedTouch", "pitchedCollision"] {
+            let schema = Schema::known(name).unwrap();
+            let mut row = vec![0.0; schema.width];
+            schema.write_defaults(&mut row);
+            for stroke in 0..8 {
+                for step in 0..=20 {
+                    play(&schema, stroke, step as f64 * 0.08, &mut row);
+                    for f in &schema.fields {
+                        let Some((least, most)) = f.range else { continue };
+                        for v in &row[f.offset..f.offset + f.width] {
+                            assert!(*v >= least - 1e-6 && *v <= most + 1e-6, "{name}.{} is {v}, outside {least}..{most}", f.name);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

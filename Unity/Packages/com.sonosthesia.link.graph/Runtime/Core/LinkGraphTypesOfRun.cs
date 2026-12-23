@@ -61,7 +61,14 @@ namespace Sonosthesia.Link.Graph
         public override int GetHashCode() => HashCode.Combine(_a, _b, _c, _d);
     }
 
-    /// <summary>An error of a graph, on its node, or its node and port (Graphs.md §5).</summary>
+    /// <summary>What a line about a graph is: an error stops a node or a wire, a warning says what was assumed and stops nothing (Graphs.md §5).</summary>
+    public enum LinkGraphSeverity : byte
+    {
+        Error = 0,
+        Warning = 1
+    }
+
+    /// <summary>An error or a warning of a graph, on its node, or its node and port (Graphs.md §5).</summary>
     public sealed class LinkGraphError
     {
         public const string UnknownNode = "unknown-node";
@@ -69,6 +76,7 @@ namespace Sonosthesia.Link.Graph
         public const string Cycle = "cycle";
         public const string MissingPort = "missing-port";
         public const string Invalid = "invalid";
+        /// <summary>A warning since 0.4: a declared range that nothing declares, taken as 0 to 1.</summary>
         public const string NoRange = "no-range";
 
         /// <summary>The text of the error of a route whose graph holds and that has no tick (Graphs.md §6.4).</summary>
@@ -78,9 +86,13 @@ namespace Sonosthesia.Link.Graph
         public string Port;
         public string Code;
         public string Text;
+        public LinkGraphSeverity Severity;
 
-        public LinkGraphError(string node, string port, string code, string text)
+        public bool IsWarning => Severity == LinkGraphSeverity.Warning;
+
+        public LinkGraphError(string node, string port, string code, string text, LinkGraphSeverity severity = LinkGraphSeverity.Error)
         {
+            Severity = severity;
             Node = node;
             Port = port;
             Code = code;

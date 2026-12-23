@@ -19,4 +19,5 @@ pub mod ws;
 
 pub use hub::{Hub, HubConfig, HubSummary};
 pub use link_channels;
+pub use link_protocol;
 pub use ports::{MidirBackend, PortBackend, ScriptedBackend};

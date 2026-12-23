@@ -354,6 +354,8 @@ pub struct CommandResult {
     pub status: u8,
     pub reason: u8,
     pub text: String,
+    /// What the action gives, since 0.4: left out when it gives nothing (Protocol §12).
+    pub value: Option<Value>,
 }
 
 /// The body of a frame, by kind.
@@ -762,6 +764,9 @@ fn encode_body(body: &Body, out: &mut Vec<u8>) {
             out.push(r.status);
             out.push(r.reason);
             put_str8(out, &r.text);
+            if let Some(v) = &r.value {
+                encode_value(v, out);
+            }
         }
         Body::Unknown(bytes) => out.extend_from_slice(bytes),
     }
@@ -889,7 +894,9 @@ fn decode_body(k: u8, bytes: &[u8]) -> Result<Body, DecodeError> {
             Body::Command(Command { number, node, op })
         }
         kind::COMMAND_RESULT => {
-            Body::CommandResult(CommandResult { number: r.u32()?, status: r.u8()?, reason: r.u8()?, text: r.str8()? })
+            let (number, status, reason, text) = (r.u32()?, r.u8()?, r.u8()?, r.str8()?);
+            let value = if r.remaining() > 0 { Some(decode_value(&mut r)?) } else { None };
+            Body::CommandResult(CommandResult { number, status, reason, text, value })
         }
         _ => Body::Unknown(bytes.to_vec()),
     })

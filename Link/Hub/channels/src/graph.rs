@@ -79,15 +79,28 @@ pub struct GraphFile {
 
 impl GraphFile {
     pub fn parse(text: &str) -> Result<GraphFile, String> {
-        let f: GraphFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let mut f: GraphFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        // What a hub says of the graph it gives (Channels.md §4.1), and no part of the graph.
+        f.graph.extra.remove("revision");
         if f.format != FILE_FORMAT {
             return Err(format!("not a graph: format '{}'", f.format));
+        }
+        for (end, s) in [("from", &f.from), ("to", &f.to)] {
+            if let Some(why) = s.problem() {
+                return Err(format!("its schema '{end}' cannot be read: {why}"));
+            }
         }
         Ok(f)
     }
 }
 
 impl GraphJson {
+    /// Whether a node of it is one of time by the catalogue (Graphs.md §6.3): a filter or an
+    /// envelope, which a route must tick for.
+    pub fn has_time_node(&self) -> bool {
+        self.nodes.iter().any(|n| Catalogue::get().node(&n.ty).is_some_and(|d| d.time.as_bool() == Some(true)))
+    }
+
     /// A new graph for a route (Graphs.md §4): a Source, a Stream and a Destination, and a wire
     /// from each source field to the destination field of the same name and type.
     pub fn new_for(from: &Schema, to: &Schema) -> GraphJson {
@@ -105,6 +118,73 @@ impl GraphJson {
 
     pub fn node(&self, id: &str) -> Option<&NodeJson> {
         self.nodes.iter().find(|n| n.id == id)
+    }
+}
+
+/// The text of the warning `no-range` (Graphs.md §5): the option, the field and its schema when
+/// the port is a field's (else `schema` says what has no range), what was taken, the remedies.
+fn assumed_text(option: &str, field: Option<&str>, schema: &str) -> String {
+    match field {
+        Some(f) => format!("'{option}' is declared, and the field '{f}' of '{schema}' declares no range: taken as 0 to 1. Type the range, or declare one for the field"),
+        None => format!("'{option}' is declared, and {schema} has no range: taken as 0 to 1. Type the range"),
+    }
+}
+
+/// FNV-1a over a JSON value, the same whatever the order of an object's members and whether a
+/// whole number was written `1` or `1.0`.
+fn hash_json(j: &J, h: &mut u64) {
+    fn bytes(b: &[u8], h: &mut u64) {
+        for x in b {
+            *h = (*h ^ *x as u64).wrapping_mul(0x100_0000_01b3);
+        }
+    }
+    match j {
+        J::Null => bytes(b"n", h),
+        J::Bool(b) => bytes(if *b { b"t" } else { b"f" }, h),
+        J::Number(n) => {
+            bytes(b"#", h);
+            // As the engines read it: a value the window sent back as an f32 is the same value.
+            bytes(&(n.as_f64().unwrap_or(0.0) as f32).to_bits().to_le_bytes(), h);
+        }
+        J::String(s) => {
+            bytes(b"s", h);
+            bytes(&(s.len() as u32).to_le_bytes(), h);
+            bytes(s.as_bytes(), h);
+        }
+        J::Array(a) => {
+            bytes(b"[", h);
+            a.iter().for_each(|x| hash_json(x, h));
+            bytes(b"]", h);
+        }
+        J::Object(o) => {
+            bytes(b"{", h);
+            let mut keys: Vec<&String> = o.keys().collect();
+            keys.sort();
+            for k in keys {
+                bytes(k.as_bytes(), h);
+                bytes(b":", h);
+                hash_json(&o[k], h);
+            }
+            bytes(b"}", h);
+        }
+    }
+}
+
+impl GraphJson {
+    /// The number that stands for what the graph is (Channels.md §4.1), from 1 to 2^53 - 1: of
+    /// its nodes, options, values and wires, and not of the places of its nodes.
+    pub fn revision(&self) -> i64 {
+        let mut j = serde_json::to_value(self).unwrap_or(J::Null);
+        if let Some(nodes) = j.get_mut("nodes").and_then(|n| n.as_array_mut()) {
+            for n in nodes {
+                if let Some(o) = n.as_object_mut() {
+                    o.remove("at");
+                }
+            }
+        }
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        hash_json(&j, &mut h);
+        ((h >> 11) as i64).max(1)
     }
 }
 
@@ -340,6 +420,8 @@ pub struct CompiledGraph {
     stream_at: usize,
     pub dest: Vec<DestField>,
     pub errors: Vec<GraphError>,
+    /// What was assumed (Graphs.md §5): it stops nothing.
+    pub warnings: Vec<GraphError>,
     /// The source fields read on a path to a written destination field.
     pub reads: FieldSet,
     /// The destination fields written.
@@ -396,7 +478,6 @@ impl<'a> Checker<'a> {
 
 enum OptErr {
     Invalid(String),
-    NoRange(String),
 }
 
 fn opt_num(j: &J, name: &str) -> Result<f32, OptErr> {
@@ -415,9 +496,13 @@ fn opt_pair(j: &J) -> Option<(f32, f32)> {
     Some((num(&a[0])?, num(&a[1])?))
 }
 
+/// What `declared` takes when no range is declared (Graphs.md §3.3).
+pub const NONE_DECLARED: (f32, f32) = (0.0, 1.0);
+
 fn opt_range(j: &J, name: &str, declared: Option<(f32, f32)>) -> Result<(f32, f32), OptErr> {
     if j.as_str() == Some("declared") {
-        return declared.ok_or_else(|| OptErr::NoRange(format!("'{name}' is declared and there is no range to take")));
+        // With nothing declared: 0 to 1, with a warning when something is wired (Graphs.md §3.3).
+        return Ok(declared.unwrap_or(NONE_DECLARED));
     }
     opt_pair(j).ok_or_else(|| OptErr::Invalid(format!("'{name}' is not two numbers")))
 }
@@ -784,6 +869,22 @@ impl CompiledGraph {
                 }
                 None
             };
+            // What a `declared` option of the node had to assume (Graphs.md §3.3, §5).
+            let mut assumed: Vec<String> = Vec::new();
+            if matches!(ty, "remap" | "curve") {
+                let is_declared = |name: &str| opt(name).as_str() == Some("declared");
+                if let Some(&(f, o)) = k.wired[i].get("value").filter(|_| is_declared("in") && range_in("value").is_none()) {
+                    let feeds = &k.nodes[f];
+                    assumed.push(if feeds.json.ty == "source" { assumed_text("in", from.fields.get(o).map(|x| x.name.as_str()), &from.name) } else { assumed_text("in", None, &format!("what feeds it, '{}',", feeds.json.id)) });
+                }
+                if is_declared("out") && dest_range().is_none() {
+                    let port = g.wires.iter().filter_map(|w| Some((split_port(&w.from)?.0, split_port(&w.to)?))).find(|(a, (n, _))| *a == id && dest_node.is_some() && k.by_id.get(*n) == dest_node.as_ref()).map(|(_, (_, p))| p);
+                    assumed.push(match port {
+                        Some(p) => assumed_text("out", Some(p), &to.name),
+                        None => assumed_text("out", None, "what it feeds"),
+                    });
+                }
+            }
             let mut outs: Vec<usize> = Vec::new();
             let mut out_ranges: Vec<Option<(f32, f32)>> = Vec::new();
             let new_out = |w: usize, width: &mut usize, r: Option<(f32, f32)>, outs: &mut Vec<usize>, out_ranges: &mut Vec<Option<(f32, f32)>>| {
@@ -977,15 +1078,14 @@ impl CompiledGraph {
                     for (oi, o) in outs.iter().enumerate() {
                         at.insert((i, oi), (*o, out_ranges[oi]));
                     }
+                    out.warnings.extend(assumed.into_iter().map(|text| GraphError { node: Some(id.clone()), port: None, code: "no-range", text }));
                     out.order.push(id);
                 }
                 Err(e) => {
                     // Nothing of the node is kept; its state and places are simply unused.
                     k.nodes[i].bad = true;
-                    match e {
-                        OptErr::Invalid(t) => k.err(Some(&id), None, "invalid", t),
-                        OptErr::NoRange(t) => k.err(Some(&id), None, "no-range", t),
-                    }
+                    let OptErr::Invalid(t) = e;
+                    k.err(Some(&id), None, "invalid", t);
                 }
             }
         }

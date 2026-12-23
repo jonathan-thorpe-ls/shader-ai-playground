@@ -77,12 +77,28 @@ describe("the Hub tab and the session bar", () => {
   });
 
   it("shows the session's name, its file and its errors", () => {
-    expect(sessionErrors(s2)).toEqual([{ route: "pad to the studio", error: { code: "missing-client", text: "no peer named 'Studio' is connected" } }]);
+    expect(sessionErrors(s2)).toEqual([]);
+    const spoilt = structuredClone(s2);
+    spoilt.channels!.routes.find((r) => r.route.name === "pad to the studio")!.errors.push({ code: "schema", text: "no field" });
+    expect(sessionErrors(spoilt).map((e) => `${e.route} ${e.error.code}`)).toEqual(["pad to the studio missing-client", "pad to the studio schema"]);
     const out = render(html`<${SessionBar} s=${s2} backend=${null} />`);
     expect(out).toContain('value="Window"');
     expect(text(out)).toContain("not saved yet");
-    expect(text(out)).toContain("1 error");
+    expect(text(out)).toContain("0 errors, 1 waiting");
+    spoilt.channels!.routes[0].warnings = [{ code: "no-range", text: "taken as 0 to 1" }];
+    expect(text(render(html`<${SessionBar} s=${spoilt} backend=${null} />`))).toContain("2 errors, 1 warning");
     expect(out).toMatch(/<button[^>]*disabled[^>]*>Save<\/button>/);
+  });
+
+  it("marks a peer that speaks an older protocol than the hub", () => {
+    const s = structuredClone(s2);
+    s.version = "0.10";
+    [s.peers[0].version, s.peers[1].version] = ["0.9", "0.10"];
+    const out = render(html`<${HubTab} s=${s} backend=${null} />`);
+    expect(out.match(/older than the hub/g)).toHaveLength(1);
+    expect(text(out)).toContain("Protocol 0.10");
+    expect(text(out)).toContain("0.9 △ older than the hub");
+    expect(render(html`<${HubTab} s=${s2} backend=${null} />`)).not.toContain("peer-version");
   });
 
   it("opens on the tab it is asked for", () => {

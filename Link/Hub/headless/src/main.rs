@@ -42,6 +42,9 @@ struct Args {
     /// Play the hub's test pattern.
     #[arg(long)]
     test_pattern: bool,
+    /// Accept graphs from tools, such as the Unity Editor: they replace the graph of a route.
+    #[arg(long)]
+    accept_graphs: bool,
     /// Add the port `Link Load`, which sends this many messages a second, one a frame, to
     /// measure the limits.
     #[arg(long)]
@@ -193,6 +196,7 @@ fn main() {
         }
     }
     config.test_pattern |= args.test_pattern;
+    config.accept_graphs |= args.accept_graphs;
     if args.no_session {
         config.session_dir = None;
     }

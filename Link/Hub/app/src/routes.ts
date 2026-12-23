@@ -9,7 +9,7 @@ import type { Backend } from "./backend";
 import { graphOf, newGraph, templateFits } from "./graph";
 import { GraphView } from "./graphview";
 import { html } from "./html";
-import type { ChannelSummary, EndJson, GraphFile, HubSummary, RouteGraph, RouteJson, RouteSummary } from "./types";
+import type { ChannelSummary, EndJson, GraphFile, GraphOffer, HubSummary, RouteGraph, RouteJson, RouteSummary } from "./types";
 import { count } from "./view";
 
 export { canonical } from "./graph";
@@ -50,21 +50,43 @@ export function newRoute(name: string, from: EndJson, to: EndJson, s?: HubSummar
   return { name, on: true, from, to, graph, streams: 64, whenFull: "refuse", rate: 0, tick: 100, tail: 10 };
 }
 
-function stateText(r: RouteSummary): string {
+/**
+ * The clients a route waits for: those its ends name that are not connected, when that is all that
+ * keeps it from being bound. Null when it waits for none. A route that waits is not in error.
+ */
+export function waitingFor(s: HubSummary, r: RouteSummary): string[] | null {
+  if (!r.route.on || r.bound || r.errors.length === 0 || r.errors.some((e) => e.code !== "missing-client")) return null;
+  const there = new Set(s.peers.map((p) => p.name));
+  return [...new Set([r.route.from.owner, r.route.to.owner])].filter((o) => o !== "hub" && o !== "*" && !there.has(o));
+}
+
+function stateText(s: HubSummary, r: RouteSummary): string {
   if (!r.route.on) return "off";
-  if (r.bound) return r.errors.length > 0 ? `bound, ${r.errors.length} error${r.errors.length === 1 ? "" : "s"}` : "bound";
+  const waits = waitingFor(s, r);
+  if (waits) return `waiting for ${waits.join(" and ") || "its client"}`;
+  const n = r.warnings?.length ?? 0;
+  if (r.bound) return r.errors.length > 0 ? `bound, ${r.errors.length} error${r.errors.length === 1 ? "" : "s"}` : n > 0 ? `bound, ${n} warning${n === 1 ? "" : "s"}` : "bound";
   return r.errors.map((e) => e.code).join(", ") || "not bound";
 }
 
-function Row(props: { r: RouteSummary; selected: boolean; onSelect: () => void; act: (command: string, args: Record<string, unknown>) => void }) {
+/** The graph file of the route's name, newer than its graph: taken on a press, never by itself. */
+export function Offer(props: { offer: GraphOffer; onImport: () => void }) {
+  const o = props.offer;
+  const when = new Date(o.written).toLocaleString();
+  if (o.problem) return html`<span class="warning offer" title=${o.problem}>${o.file} cannot be read</span>`;
+  return html`<button class="offer" title=${`Written ${when}, after this route's graph was last changed. Undo in the graph takes it back.`}
+    onClick=${(e: Event) => { e.stopPropagation(); props.onImport(); }}>Import ${o.file}</button>`;
+}
+
+function Row(props: { s: HubSummary; r: RouteSummary; selected: boolean; offer?: GraphOffer; onImport: () => void; onSelect: () => void; act: (command: string, args: Record<string, unknown>) => void }) {
   const { r, act } = props;
   const k = r.counters;
-  const problem = r.route.on && (!r.bound || r.errors.length > 0);
+  const problem = r.route.on && !waitingFor(props.s, r) && (!r.bound || r.errors.length > 0);
   return html`<tr class=${props.selected ? "selected" : ""} data-route=${r.route.name} onClick=${props.onSelect}>
-    <td><b>${r.route.name}</b></td>
+    <td><b>${r.route.name}</b>${props.offer ? html` <${Offer} offer=${props.offer} onImport=${props.onImport} />` : ""}</td>
     <td>${endText(r.route.from)}</td>
     <td>${endText(r.route.to)}</td>
-    <td class=${problem ? "problem" : r.bound ? "on-text" : "dim"} title=${r.errors.map((e) => `${e.code}: ${e.text}`).join("\n")}>${stateText(r)}</td>
+    <td class=${problem ? "problem" : !r.bound || !r.route.on ? "dim" : r.warnings?.length ? "warning" : "on-text"} title=${[...r.errors, ...(r.warnings ?? [])].map((e) => `${e.code}: ${e.text}`).join("\n")}>${stateText(props.s, r)}</td>
     <td class="num">${r.streams}${r.inTail ? html` <span class="dim" title="in their tail">(${r.inTail})</span>` : ""}</td>
     <td class="num">${count(k.begun)} / ${count(k.ended)}</td>
     <td class="num">${count(k.sets)}</td>
@@ -76,13 +98,59 @@ function Row(props: { r: RouteSummary; selected: boolean; onSelect: () => void; 
   </tr>`;
 }
 
+/** The channels a route may read (`r`) or write (`w`), as `owner/channel`, by owner and name; the hub's own last. */
+export function endChoices(s: HubSummary, access: "r" | "w"): { value: string; label: string }[] {
+  const last = (c: ChannelSummary) => (c.owner === 0 ? 1 : 0);
+  return (s.channels?.channels ?? [])
+    .filter((c) => c.access.includes(access))
+    .sort((a, b) => last(a) - last(b) || a.ownerName.localeCompare(b.ownerName) || a.channel.localeCompare(b.channel))
+    .map((c) => ({ value: `${c.ownerName}/${c.channel}`, label: `${c.ownerName}/${c.channel} (${c.schema})` }));
+}
+
+/** The ends a new route starts with: the first channel no route reads yet, then one to write,
+ * of the same client where it has one, and never the channel read. Empty when there is none. */
+export function suggestedEnds(s: HubSummary, from: string | null): { from: string; to: string } {
+  const routes = s.channels?.routes ?? [];
+  const readable = endChoices(s, "r").map((c) => c.value);
+  const f = from ?? readable.find((v) => !routes.some((r) => endText(r.route.from) === v)) ?? readable[0] ?? "";
+  const writable = endChoices(s, "w").map((c) => c.value).filter((v) => v !== f);
+  const owner = parseEnd(f)?.owner;
+  return { from: f, to: writable.find((v) => parseEnd(v)?.owner === owner) ?? writable[0] ?? "" };
+}
+
+const TYPED = "\u0000typed";
+
+/** An end of a route: a channel shared now, chosen from a list, or `owner/channel` typed for a
+ * client that is not connected. A channel chosen whose client left stays, and says so. */
+export function EndPicker(props: { cls: string; value: string; choices: { value: string; label: string }[]; none: string; onPick: (end: string) => void; initialTyped?: boolean }) {
+  const [typed, setTyped] = useState(props.initialTyped ?? false);
+  if (typed)
+    return html`<span class="end-picker">
+      <input class=${props.cls} type="text" size="22" placeholder="owner/channel" value=${props.value} onInput=${(e: Event) => props.onPick((e.target as HTMLInputElement).value)} />
+      <button type="button" class=${`${props.cls}-list`} title="Choose from the channels shared now" onClick=${() => { setTyped(false); props.onPick(props.choices[0]?.value ?? ""); }}>List</button>
+    </span>`;
+  const known = props.choices.some((c) => c.value === props.value);
+  return html`<select class=${props.cls} value=${props.value} onChange=${(e: Event) => {
+      const v = (e.target as HTMLSelectElement).value;
+      if (v === TYPED) setTyped(true);
+      else props.onPick(v);
+    }}>
+    ${props.value === "" ? html`<option key="none" value="" disabled>${props.none}</option>` : known ? "" : html`<option key=${props.value} value=${props.value}>${props.value} (not shared now)</option>`}
+    ${props.choices.map((c) => html`<option key=${c.value} value=${c.value}>${c.label}</option>`)}
+    <option key="typed" value=${TYPED}>another, typed…</option>
+  </select>`;
+}
+
 function NewRoute(props: { s: HubSummary; templates: GraphFile[]; act: (command: string, args: Record<string, unknown>) => Promise<boolean>; onMade: (name: string) => void }) {
   const [name, setName] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // Null until chosen: an end not chosen follows what is shared.
+  const [pickedFrom, setFrom] = useState<string | null>(null);
+  const [pickedTo, setTo] = useState<string | null>(null);
+  const suggested = suggestedEnds(props.s, pickedFrom);
+  const from = pickedFrom ?? suggested.from;
+  const to = pickedTo ?? suggested.to;
   const [template, setTemplate] = useState("");
   const [problem, setProblem] = useState("");
-  const channels = props.s.channels?.channels ?? [];
   // The templates that fit the two channels named, once both are known.
   const [f0, t0] = [parseEnd(from), parseEnd(to)];
   const fitting = f0 && t0 ? props.templates.filter((x) => templateFits(x, { from: endFields(f0, props.s), to: endFields(t0, props.s) })) : [];
@@ -98,14 +166,14 @@ function NewRoute(props: { s: HubSummary; templates: GraphFile[]; act: (command:
       if (await props.act("set_route", { route: newRoute(n, f, t, props.s, chosen) })) {
         props.onMade(n);
         setName("");
+        setFrom(null);
+        setTo(null);
       }
     }}>
     <b>A new route</b>
     <input class="new-name" type="text" size="18" placeholder="its name" value=${name} onInput=${(e: Event) => setName((e.target as HTMLInputElement).value)} />
-    from <input class="new-from" list="readable-channels" type="text" size="22" placeholder="owner/channel" value=${from} onInput=${(e: Event) => setFrom((e.target as HTMLInputElement).value)} />
-    to <input class="new-to" list="writable-channels" type="text" size="22" placeholder="owner/channel" value=${to} onInput=${(e: Event) => setTo((e.target as HTMLInputElement).value)} />
-    <datalist id="readable-channels">${channels.filter((c) => c.access.includes("r")).map((c) => html`<option value=${`${c.ownerName}/${c.channel}`} />`)}</datalist>
-    <datalist id="writable-channels">${channels.filter((c) => c.access.includes("w")).map((c) => html`<option value=${`${c.ownerName}/${c.channel}`} />`)}</datalist>
+    from <${EndPicker} cls="new-from" value=${from} choices=${endChoices(props.s, "r")} none="no readable channel is shared" onPick=${setFrom} />
+    to <${EndPicker} cls="new-to" value=${to} choices=${endChoices(props.s, "w").filter((c) => c.value !== from)} none="no writable channel is shared" onPick=${setTo} />
     <select class="new-template" title="The graph it starts with: a new one, or a template that fits the two channels" value=${chosen ? template : ""} onChange=${(e: Event) => setTemplate((e.target as HTMLSelectElement).value)}>
       <option value="">a new graph</option>
       ${fitting.map((x) => html`<option value=${x.name}>${x.name}</option>`)}
@@ -146,11 +214,12 @@ function RouteSettings(props: { s: HubSummary; route: RouteJson; send: (r: Route
   </div>`;
 }
 
-export function RouteEditor(props: { s: HubSummary; r: RouteSummary; backend: Backend | null; act: (command: string, args: Record<string, unknown>) => Promise<boolean>; onRenamed: (name: string) => void; onClose: () => void; initial?: RouteGraph | null; templates?: GraphFile[] }) {
+export function RouteEditor(props: { s: HubSummary; r: RouteSummary; backend: Backend | null; act: (command: string, args: Record<string, unknown>) => Promise<boolean>; onRenamed: (name: string) => void; onClose: () => void; initial?: RouteGraph | null; templates?: GraphFile[]; incoming?: GraphFile | null; onTaken?: () => void }) {
   const { s, r, act } = props;
   const d = r.route;
   const [removing, setRemoving] = useState(false);
   const absent = !r.bound && r.errors.some((e) => e.code === "missing-client");
+  const waits = waitingFor(s, r);
   const copy = async () => {
     const g = props.initial ?? (await props.backend?.invoke<RouteGraph | null>("route_graph", { name: d.name }));
     const route: RouteJson = { ...structuredClone(d), name: uniqueName(s, `${d.name} copy`) };
@@ -168,20 +237,39 @@ export function RouteEditor(props: { s: HubSummary; r: RouteSummary; backend: Ba
         if (await act("rename_route", { from: d.name, to })) props.onRenamed(to);
       }} /></label>
       <b>${endText(d.from)}</b> <span class="dim">${d.from.schema.name}</span> → <b>${endText(d.to)}</b> <span class="dim">${d.to.schema.name}</span>
-      <span class=${r.bound ? "on-text" : "problem"} title=${r.errors.map((e) => `${e.code}: ${e.text}`).join("\n")}>${stateText(r)}</span>
+      <span class=${waits ? "dim" : !r.bound || r.errors.length > 0 ? "problem" : r.warnings?.length ? "warning" : "on-text"} title=${[...r.errors, ...(r.warnings ?? [])].map((e) => `${e.code}: ${e.text}`).join("\n")}>${stateText(s, r)}</span>
       <span class="spacer"></span>
       <button onClick=${copy}>Copy</button>
       <button class=${removing ? "danger" : ""} onClick=${async () => { if (!removing) return setRemoving(true); if (await act("remove_route", { name: d.name })) props.onClose(); }}>${removing ? "Remove it?" : "Remove"}</button>
       <button onClick=${props.onClose}>Close</button>
     </div>
-    ${r.errors.length > 0 ? html`<ul class="route-errors">${r.errors.map((e) => html`<li><span class="problem">${e.code}</span> ${e.text}</li>`)}</ul>` : ""}
+    ${r.errors.length > 0 && !waits ? html`<ul class="route-errors">${r.errors.map((e) => html`<li><span class="problem">${e.code}</span> ${e.text}</li>`)}</ul>` : ""}
+    ${r.warnings?.length ? html`<ul class="route-errors route-warnings">${r.warnings.map((e) => html`<li><span class="warning">${e.code}</span> ${e.text}</li>`)}</ul>` : ""}
     ${absent ? html`<p class="dim">Its client is not connected: drawn against the schemas the route kept.</p>` : ""}
-    <${GraphView} key=${d.name} s=${s} r=${r} backend=${props.backend} act=${act} initial=${props.initial} templates=${props.templates}
+    <${GraphView} key=${d.name} s=${s} r=${r} backend=${props.backend} act=${act} initial=${props.initial} templates=${props.templates} incoming=${props.incoming} onTaken=${props.onTaken}
       settings=${(send: (route: RouteJson) => void) => html`<${RouteSettings} s=${s} route=${d} send=${send} />`} />
   </section>`;
 }
 
-export function RoutesTab(props: { s: HubSummary; backend: Backend | null; onProblem?: (p: string) => void; initialSelected?: string | null; graphs?: Record<string, RouteGraph>; templates?: GraphFile[] }) {
+/** Said once when every route of the session waits: for which clients, and the way to another session. */
+function SessionWaits(props: { s: HubSummary; act: (command: string, args: Record<string, unknown>) => Promise<boolean> }) {
+  const [sure, setSure] = useState(false);
+  const routes = props.s.channels?.routes ?? [];
+  const waits = routes.map((r) => waitingFor(props.s, r));
+  if (routes.length === 0 || waits.some((w) => !w)) return "";
+  const names = [...new Set(waits.flat())];
+  const session = props.s.channels?.session;
+  const press = async () => {
+    // A session with no file would be lost.
+    if (!session?.file && !sure) return setSure(true);
+    setSure(false);
+    await props.act("new_hub_session", {});
+  };
+  return html`<p class="session-waits">The session${session?.name ? ` '${session.name}'` : ""} waits for ${names.length > 0 ? names.map((n) => `'${n}'`).join(" and ") : "its clients"}, not connected. Start ${names.length === 1 ? "it" : "them"}, or go on with an empty session:${" "}
+    <button class=${sure ? "danger" : ""} onClick=${press}>${sure ? "It is not saved: discard it?" : "New"}</button></p>`;
+}
+
+export function RoutesTab(props: { s: HubSummary; backend: Backend | null; onProblem?: (p: string) => void; initialSelected?: string | null; graphs?: Record<string, RouteGraph>; templates?: GraphFile[]; offers?: GraphOffer[] }) {
   const { s, backend } = props;
   const [selected, setSelected] = useState<string | null>(props.initialSelected ?? null);
   // The templates, asked for once (given by tests).
@@ -190,6 +278,28 @@ export function RoutesTab(props: { s: HubSummary; backend: Backend | null; onPro
     if (props.templates || !backend) return;
     backend.invoke<GraphFile[]>("graph_templates").then((t) => setTemplates(t ?? []), () => setTemplates([]));
   }, [backend]);
+  // The graph files offered to routes, asked for once a second while the tab is open, and the
+  // one being taken, which the graph view puts in its route.
+  const [offers, setOffers] = useState<GraphOffer[]>(props.offers ?? []);
+  const [incoming, setIncoming] = useState<{ route: string; file: GraphFile } | null>(null);
+  useEffect(() => {
+    if (props.offers || !backend) return;
+    const ask = () => backend.invoke<GraphOffer[]>("graph_offers").then((o) => setOffers(o ?? []), () => setOffers([]));
+    ask();
+    const timer = setInterval(ask, 1000);
+    return () => clearInterval(timer);
+  }, [backend]);
+  const importOffer = async (route: string) => {
+    try {
+      const file = await backend?.invoke<GraphFile | null>("take_graph_offer", { route });
+      if (!file) return;
+      setSelected(route);
+      setIncoming({ route, file });
+      setOffers((o) => o.filter((x) => x.route !== route));
+    } catch (problem) {
+      props.onProblem?.(String(problem));
+    }
+  };
   const act = async (command: string, args: Record<string, unknown>): Promise<boolean> => {
     try {
       await backend?.invoke(command, args);
@@ -218,11 +328,12 @@ export function RoutesTab(props: { s: HubSummary; backend: Backend | null; onPro
     };
   }, [sourceId]);
   return html`<div>
+    <${SessionWaits} s=${s} act=${act} />
     ${routes.length === 0
       ? html`<p class="dim">No route. A route maps the streams of one channel into another, between peers or back to the same one.</p>`
       : html`<table class="routes"><thead><tr><th>Route</th><th>From</th><th>To</th><th>State</th><th>Streams</th><th>Begun / ended</th><th>Sets</th><th>Refused / stolen / not admitted</th><th>Held</th><th></th></tr></thead>
-        <tbody>${routes.map((x) => html`<${Row} key=${x.route.name} r=${x} selected=${x.route.name === selected} onSelect=${() => setSelected(x.route.name === selected ? null : x.route.name)} act=${act} />`)}</tbody></table>`}
+        <tbody>${routes.map((x) => html`<${Row} key=${x.route.name} s=${s} r=${x} selected=${x.route.name === selected} offer=${offers.find((o) => o.route === x.route.name)} onImport=${() => importOffer(x.route.name)} onSelect=${() => setSelected(x.route.name === selected ? null : x.route.name)} act=${act} />`)}</tbody></table>`}
     <${NewRoute} s=${s} templates=${templates} act=${act} onMade=${setSelected} />
-    ${r ? html`<${RouteEditor} key=${r.route.name} s=${s} r=${r} backend=${backend} act=${act} initial=${props.graphs?.[r.route.name] ?? null} templates=${templates} onRenamed=${setSelected} onClose=${() => setSelected(null)} />` : ""}
+    ${r ? html`<${RouteEditor} key=${r.route.name} s=${s} r=${r} backend=${backend} act=${act} initial=${props.graphs?.[r.route.name] ?? null} templates=${templates} incoming=${incoming?.route === r.route.name ? incoming.file : null} onTaken=${() => setIncoming(null)} onRenamed=${setSelected} onClose=${() => setSelected(null)} />` : ""}
   </div>`;
 }

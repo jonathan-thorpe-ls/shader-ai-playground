@@ -6,35 +6,36 @@ give Unity one window that shows the channels of the scene, the hub
 it is connected to and the routes declared there, with the graphs and
 the tools one click away.
 
-**Status: written on 2026-12-23, not started.** The owner asked for
-the plan that day. Nothing of it is built, and it waits for the
-owner's word (O1). Its defaults (§2.2) are the planner's and are not
-confirmed.
+**Status: finished on 2026-12-23** (summary in §9.0). The owner asked
+for the plan that day, and the same day for its implementation, which
+answers O1, passed its two checkpoints (§9.8, §9.14) and answered O2
+with yes. O3 to O7 were not answered: their defaults were taken as
+written and are not confirmed, nor are those of §2.2.
 
 **The number.** The owner asked for this as Phase 5. Sound analysis, a
 session in space and wider protocols, which the
-[Overview](Overview.md) listed as phases 5 to 7 until then, are now 6
-to 8 and still have no plan. The documents in [Done](Done/) keep the
+[Overview](../Overview.md) listed as phases 5 to 7 until then, are now 6
+to 8 and still have no plan. The documents in [Done](.) keep the
 earlier numbers.
 
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [The tutorial](Tutorials/ChannelsAndMappings.md), all of it, and do
+- [The tutorial](../Tutorials/ChannelsAndMappings.md), all of it, and do
   it once as written: its §12 is the list this phase answers, and its
   §11 says what was never done by hand.
-- [Overview.md](Overview.md), and [Design.md](Design.md) §24 (channels
+- [Overview.md](../Overview.md), and [Design.md](../Design.md) §24 (channels
   through the hub, the window in tabs, the hub seen from a scene) and
   §25 (mapping graphs, both engines, both editors).
-- [Channels.md](../../Link/Specs/Channels.md) §2.1 (ranges), §4 (the
+- [Channels.md](../../../Link/Specs/Channels.md) §2.1 (ranges), §4 (the
   tree of `hub/state`), §6 and §7 (routes, hub sessions);
-  [Graphs.md](../../Link/Specs/Graphs.md) §2 to §4 and its errors;
-  [the protocol](../../Link/Specs/Protocol.md) §5 (versions), §11 and
+  [Graphs.md](../../../Link/Specs/Graphs.md) §2 to §4 and its errors;
+  [the protocol](../../../Link/Specs/Protocol.md) §5 (versions), §11 and
   §12 (state and commands), §13 (discovery), §16.
-- [Control Channels Design](../ControlChannels/Design.md) §3 and §4
+- [Control Channels Design](../../ControlChannels/Design.md) §3 and §4
   (the channel hub, its rows, schemas and added fields).
-- The root [AGENTS.md](../../AGENTS.md), rule 9 (tutorials), and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md) for the Unity CLI and the
+- The root [AGENTS.md](../../../AGENTS.md), rule 9 (tutorials), and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md) for the Unity CLI and the
   Link tests.
 
 ## Contents
@@ -117,7 +118,7 @@ baseline. M0 counts it again by hand; M9 counts the rewritten one.
    the four of Phase 4 still pass against the new hub.
 
 **Not in this phase:** new node types; ranges shown on the ports of
-Unity's graph editor ([Backlog](Backlog.md) §5); the hub's panel in a
+Unity's graph editor ([Backlog](../Backlog.md) §5); the hub's panel in a
 scene (`LinkHubPanel`), which stays as it is; a second writer for a
 channel (§2.3); anything of Live.
 
@@ -133,9 +134,9 @@ From the request for this plan:
 | The aim | Reduce the most important friction points the tutorial identified |
 | An Editor window | Included. It shows the channels in the scene, a connected hub and the declared routes, and gives quick access to the relevant graphs and tools where possible |
 
-Earlier decisions that bind this phase ([Design](Design.md) §15.1,
-[Phase 3](Done/Phase3-ChannelsAndRouting.md) §2.1,
-[Phase 4](Done/Phase4-MappingGraphs.md) §2.1): performance and low
+Earlier decisions that bind this phase ([Design](../Design.md) §15.1,
+[Phase 3](Phase3-ChannelsAndRouting.md) §2.1,
+[Phase 4](Phase4-MappingGraphs.md) §2.1): performance and low
 delay first; what is a contract is specified in `Link/Specs`; **a
 scene declares itself and its channels and changes nothing else in
 the hub** (Phase 3, D9); a graph made in Unity reaches the hub as a
@@ -163,8 +164,8 @@ except the rows marked **owner**.
 | D12 | Live streams in the window | In Play Mode, each channel's streams in flight with their values as bars within their range, read ten times a second from the channel's public table. Nothing is added to a channel while the window is closed | §5.4 |
 | D13 | A test stream | A button on a channel, in Play Mode: one stream of a second, its changing floats swelling within their range, its fixed fields at a value typed in the row. Refused, with the reason, on a channel that an operation writes | §5.4 |
 | D14 | Routes with no hub | The window can read a hub session file of `Link/Sessions` and tell its routes against the open scene before the hub runs: a client name that is not the connection's, a channel not shared, a wrong access, and the graph's errors by Unity's engine | §5.4 |
-| D15 | A route's graph into Unity | **Read from the hub**, protocol 0.4: a command on the route's node of `hub/state` answers with the graph as a graph file. The window makes or updates a `.linkgraph` asset and opens it. A route's `revision` in the state tells the window when the hub's graph has changed since | §5.5 |
-| D16 | A graph from Unity into the hub (**open, O2**) | **Not sent.** The owner decided that a scene changes nothing in the hub. Until the owner says otherwise the way stays a file, made one click on each side: *Export for the hub* in Unity writes `Link/Graphs/<route>.linkgraph.json`, and the hub's window offers **Import** on the route of that name when the file is newer than its graph | §5.5 |
+| D15 | A route's graph into Unity | **Read from the hub**, protocol 0.4: a command on the route's node of `hub/state` answers with the graph as a graph file. The window makes or updates a `.linkgraph` asset and opens it. A route's `revision` in the state tells the window when the hub's graph differs from the one taken (corrected at M2: it is a hash and does not say which is newer) | §5.5 |
+| D16 | A graph from Unity into the hub (**O2 answered yes on 2026-12-23**: *Send to the hub*, as O2 describes it, was built, §9.15; the file stays for a hub that does not accept graphs) | Until that answer: **not sent.** The owner decided that a scene changes nothing in the hub. Until the owner says otherwise the way stays a file, made one click on each side: *Export for the hub* in Unity writes `Link/Graphs/<route>.linkgraph.json`, and the hub's window offers **Import** on the route of that name when the file is newer than its graph | §5.5 |
 | D17 | A route's graph run in the scene | One action, *Run in the scene*: it takes the route's graph, makes a *Link Graph Map* between the two channels when both ends are this scene's, and, because a map and a writable share cannot write one channel, offers to write a copy of the destination channel (`<name>-local`) | §5.5 |
 | D18 | The same option, two labels | Unity's node options take the catalogue's names as the hub's window shows them (`in`, with a *declared* tick beside it), where Graph Toolkit allows; where it does not, the catalogue gains a `label` that both editors read | §5.5 |
 | D19 | The tools | `Link/hub.sh build` builds `link-probe` and `link-graph` too; `Link/hub.sh probe ...` and `Link/hub.sh graph ...` run them. `link-graph new` writes a route or a graph file for two named schemas | §5.6 |
@@ -173,7 +174,7 @@ except the rows marked **owner**.
 | D22 | The hub's window at start | A route whose client is not connected is **waiting**, not in error: it is not counted in the session bar's errors, and the *Routes* tab says once which clients the session waits for | §5.7 |
 | D23 | The probe | Its scripted pointer stays within the range `pointer` declares | §5.6 |
 | D24 | The tutorial | Rewritten on the window as its main path, with the Inspector path kept short beside it, and done again step by step (root `AGENTS.md`, rule 9). A test reads its JSON blocks and checks them | §5.8 |
-| D25 | Scenes | None new. The scene of the tutorial is not committed. The window is shown in [Demos](Demos.md) on `4 One Graph Two Places` of Phase 4 | §5.8 |
+| D25 | Scenes | None new. The scene of the tutorial is not committed. The window is shown in [Demos](../Demos.md) on `4 One Graph Two Places` of Phase 4 | §5.8 |
 | D26 | Checkpoints | Two: after the window (M5) and after the rewritten tutorial (M9). The agent stops at each | §7 |
 | D27 | Cost | Measured: no allocation on a stream's path with the window open; a frame of the scene of the tutorial no slower with the window closed; the hub's delay of a MIDI message unchanged while a graph is asked for | §5.8 |
 
@@ -196,9 +197,9 @@ Kept here so that they are not proposed again as new.
 
 | # | Question | Until answered |
 | --- | --- | --- |
-| O1 | May the phase start | It does not |
-| O2 | **May the Unity Editor send a graph to a route of the hub (D16).** Phase 3's decision was about a scene. The window is a tool in the Editor, not a scene, and the hub's user could allow it: a switch in the hub's window, off by default, *Accept graphs from tools*, and only from a peer of kind `tool`. With it, an edit in Graph Toolkit could be heard through the hub at once | Not sent. M6 and M7 build the reading only, and the file both ways |
-| O3 | **Control Channels' share of the friction.** Four items are that section's: the blank first row and the stale warning of the channel hub's Inspector, no ready component that writes or draws a stream, and no range on a row's field. May this phase make those named changes in `com.sonosthesia.channels`, with that section's tests and documents, or do they wait for a phase of Control Channels | They wait. The window works round the first three (it adds a filled row, and shows and makes streams); they stay in [Backlog](Backlog.md) §8 |
+| O1 | May the phase start | **Answered on 2026-12-23**: "Implement Docs/Link/Phase5-EaseOfUse.md" |
+| O2 | **Answered on 2026-12-23: yes** ("yes to O2"). **May the Unity Editor send a graph to a route of the hub (D16).** Phase 3's decision was about a scene. The window is a tool in the Editor, not a scene, and the hub's user could allow it: a switch in the hub's window, off by default, *Accept graphs from tools*, and only from a peer of kind `tool`. With it, an edit in Graph Toolkit could be heard through the hub at once | Not sent. M6 and M7 build the reading only, and the file both ways |
+| O3 | **Control Channels' share of the friction.** Four items are that section's: the blank first row and the stale warning of the channel hub's Inspector, no ready component that writes or draws a stream, and no range on a row's field. May this phase make those named changes in `com.sonosthesia.channels`, with that section's tests and documents, or do they wait for a phase of Control Channels | They wait. The window works round the first three (it adds a filled row, and shows and makes streams); they stay in [Backlog](../Backlog.md) §8 |
 | O4 | **Who declares ranges in Unity**, Phase 4's O2, still not answered: Link's table and now a component of Link's (D4), or the schemas and rows of Control Channels | Link's component. If the owner answers Control Channels, D4 is not built and the fallback of D3 carries the phase |
 | O5 | **The fallback to 0 to 1 (D3).** It changes what a graph of Phase 4 means where it was an error, and nowhere else. A field that runs 0 to 127 with no range declared will be mapped wrongly, with a warning, where today it does not run | Taken as written |
 | O6 | **A place for what a tutorial's reader makes**: `Unity/Assets/Scratch/` in `.gitignore`. A rule for every section | Not added. The tutorial goes on asking the reader to delete the files |
@@ -215,7 +216,7 @@ Kept here so that they are not proposed again as new.
    answers O3 with yes, and then only the changes it names, with that
    section's tests run and its documents updated in the same change.
    What this phase finds for other sections goes to
-   [Backlog](Backlog.md) §8.
+   [Backlog](../Backlog.md) §8.
 3. **A scene still cannot change the hub.** No runtime component of
    Link's sends the hub a command. Only the window's own connection
    does: to read a graph (D15), and to send one only if O2 is
@@ -273,7 +274,7 @@ Kept here so that they are not proposed again as new.
   its session and its graph are in the tutorial's text; M0 makes them
   again from there.
 - Never done by hand: the window's steps of the tutorial (its §11).
-  [Backlog](Backlog.md) §1 asks the owner; M0 does not wait for it.
+  [Backlog](../Backlog.md) §1 asks the owner; M0 does not wait for it.
 
 ## 5. Design fixed for this phase
 
@@ -373,7 +374,7 @@ tests can read it, in `Sonosthesia.Link.Channels.Editor`.
 │ Probe     tool    0.3 ! pad R not wanted                             │
 ├ Routes ──────────────────────────────────────────────────────────────┤
 │ ● pulses to lamps   Tutorial/pulses → Tutorial/lamps   bound   3     │
-│       [Get graph] [Run in the scene]            hub's graph is newer │
+│       [Get graph] [Run in the scene]            hub's graph differs  │
 │ ○ pad to lamps      Probe/pad → Tutorial/lamps         waiting       │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -428,8 +429,9 @@ tests can read it, in `Sonosthesia.Link.Channels.Editor`.
 ### 5.5 One graph, two places
 
 - **Reading (D15).** Protocol 0.4, in `Protocol.md` §16 and
-  `Channels.md` §4: `routes/<name>/revision`, an integer that rises
-  with each change of the route's graph; and a **call** named `graph`
+  `Channels.md` §4: `routes/<name>/revision`, a hash of what the
+  route's graph does (corrected at M2; the plan had an integer that
+  rises); and a **call** named `graph`
   on the node `routes/<name>`, whose result carries the route's graph
   as the text of a graph file (`Graphs.md` §2: format, version, name,
   the two schemas, nodes, wires). A hub of 0.4 answers any peer; it
@@ -439,8 +441,8 @@ tests can read it, in `Sonosthesia.Link.Channels.Editor`.
   `<route>.linkgraph` beside the scene (or in a folder the window
   remembers), or updates the asset it made before, and opens it. The
   asset remembers the hub, the route and the revision it came from;
-  the window writes *hub's graph is newer* when the state's revision
-  has passed it, and *changed here* when the asset was saved since.
+  the window writes *hub's graph differs* when the state's revision
+  is not that one, and *changed here* when the asset was saved since.
   Nothing is taken or overwritten without a click. **Spike S6**: an
   asset rewritten while its Graph Toolkit window is open.
 - **Writing (D16).** *Export for the hub* writes
@@ -515,7 +517,7 @@ tests can read it, in `Sonosthesia.Link.Channels.Editor`.
   agent does every step it can; what it cannot click it says, as
   today.
 - **The measure** of §1, counted at M0 and at M9, in
-  [Design](Design.md).
+  [Design](../Design.md).
 
 ### 5.9 The spikes of M1
 
@@ -535,7 +537,7 @@ Outlined. Each is detailed at M0.
 | # | Stage | Milestone |
 | --- | --- | --- |
 | M0 | A | Read the documents and the code this phase calls. Take the baseline: the Rust tests, the window's, the Unity tests of Link. Make the tutorial's scene again and do the tutorial once, counting the measure of §1. See what the owner said of O2 to O7, correct this plan and detail the milestones |
-| M1 | A | The six spikes of §5.9, each with its result written in [Design](Design.md) |
+| M1 | A | The six spikes of §5.9, each with its result written in [Design](../Design.md) |
 | M2 | B | The specification: the fallback and warnings in `Graphs.md`; a schema by name, `warnings`, `revision` and a peer's `version` in `Channels.md`; protocol 0.4 in `Protocol.md` (the call `graph`, `First Found` and this machine); the fixtures, written by hand |
 | M3 | B | Both engines on the new fixtures; warnings carried to the hub's summary, `link-graph` and Unity; *Link Field Ranges*; the share's new row; `First Found`; the probe; `hub.sh` and `link-graph new`. Hand-over note |
 | M4 | C | The window, reading only: the scene's channels and live streams, its own connection, the hub, peers, routes, maps, problems. Its tests and its cost |
@@ -543,17 +545,17 @@ Outlined. Each is detailed at M0.
 | M6 | D | The hub of 0.4: the revision, the call `graph`, a peer's version; the window's *Import* beside a route; if O2 says yes, `set-graph` and its switch |
 | M7 | D | Unity: *Get graph* into an asset and its state against the hub's, *Export for the hub*, *Run in the scene*, the labels. Hand-over note |
 | M8 | E | The hub's window: waiting routes, warnings, versions |
-| M9 | F | The tutorial rewritten and done again; its JSON blocks under test; the measure counted. [Demos](Demos.md) shows the window on a scene of Phase 4. **Checkpoint 2: stop** |
-| M10 | F | The measurements of D27; the twenty-two earlier scenes against the hub of 0.4; the close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents and the tutorial brought up to date, the two `AGENTS.md` files given the window, the assembly and the test counts, and what is left written in [Backlog](Backlog.md) |
+| M9 | F | The tutorial rewritten and done again; its JSON blocks under test; the measure counted. [Demos](../Demos.md) shows the window on a scene of Phase 4. **Checkpoint 2: stop** |
+| M10 | F | The measurements of D27; the twenty-two earlier scenes against the hub of 0.4; the close, as rule 3 of the documentation structure: this plan to `Done/`, the four documents and the tutorial brought up to date, the two `AGENTS.md` files given the window, the assembly and the test counts, and what is left written in [Backlog](../Backlog.md) |
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 
 | From | Check |
 | --- | --- |
 | Before M0 | Say that the phase may start (O1). Say whether the Editor may send a graph to the hub (O2), whether Control Channels' four items are made here (O3), who declares ranges in Unity (O4), and whether a range not declared may be taken as 0 to 1 (O5). Say whether `Unity/Assets/Scratch/` is ignored (O6). Confirm or change the other defaults (O7) |
-| Before M0 | Follow the tutorial as it is by hand ([Backlog](Backlog.md) §1, first row): what the agent could not click is the ground this phase is planned on |
+| Before M0 | Follow the tutorial as it is by hand ([Backlog](../Backlog.md) §1, first row): what the agent could not click is the ground this phase is planned on |
 | M2 | Read the changes to `Graphs.md`, `Channels.md` and `Protocol.md`: is a warning the right weight for a range that was assumed |
 | M5 | **Checkpoint 1.** In an empty scene, with the window alone and no script: make a channel, see a test stream, share it, start the hub from the window, see the peer and a route. Is this the window that was meant; what does it lack; is anything in it in the way |
 | M7 | Take a route's graph into Unity, change it, bring it back to the hub: is one click on each side enough, or should the Editor send it (O2 again) |
@@ -570,7 +572,7 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
   this plan and why.
 - At a checkpoint, write in §9 what the owner is asked to open and
   try, with the commands that start the hub and the scene's path.
-- Each spike's result is written in [Design](Design.md), whether it
+- Each spike's result is written in [Design](../Design.md), whether it
   helped or not.
 - A friction met while building, which the tutorial did not name, is
   added to the tutorial's §12 and answered or sent to the backlog.
@@ -578,4 +580,413 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 
 ## 9. Implementation log
 
-Nothing yet.
+### 9.0 Summary
+
+Built on 2026-12-23 (M0 to M10), at the owner's word, through its two
+checkpoints. The owner's try of the window at Checkpoint 1 asked for
+two changes, made at once (§9.8); at Checkpoint 2 the owner followed
+the tutorial ("Tutorial works") and answered O2 with yes. O3 to O7 were
+not answered; their defaults were taken and stay unconfirmed
+([Backlog](../Backlog.md) §2).
+
+- **Done when** (§1):
+  1. Met at M5: a channel, a share and a test stream from the window
+     with no script and no error; the owner did it at Checkpoint 1.
+  2. Met at M3: a *declared* range with none declared is taken as 0 to
+     1, with a warning in both editors and in `link-graph check`.
+  3. Met at M4 and M5: the window, in Edit Mode and in Play Mode.
+  4. Met at M7.
+  5. Met at M3 and M5. An agent has not opened the menus; the owner
+     started the hub from them in the tutorial.
+  6. Met at M4 and again at M10 (§9.16).
+  7. Met at M9 and M10: the tutorial was followed by the owner, and the
+     twenty-two scenes pass against the hub of 0.4.
+- **Beyond the plan**: the warning outside Play Mode and the lists of a
+  new route's ends (§9.8); `set-graph` and *Send to the hub* (§9.15),
+  which the plan described and left to the owner.
+- **Missed**: 16 steps in place of 13 (§1). What is left is the route,
+  made in the hub's window.
+- **What differs from the plan**: a route's revision is a hash and says
+  only that two graphs differ (§9.3); ranges are edited on the field's
+  line and not in a dialog.
+
+**Hand-over.** `Link/hub.sh build`, then *Window > Sonosthesia > Link*
+in Unity on any scene with channels. [Design](../Design.md) §26 is how
+it works, [the tutorial](../Tutorials/ChannelsAndMappings.md) how to use
+it. What is left is in [Backlog](../Backlog.md): the owner's checks in
+§1, the defaults in §2, a route made from the Link window first in §5,
+and what is Control Channels' in §8.
+
+### 9.1 M0: the baseline (2026-12-23)
+
+Tests before any change: `cargo test --workspace` 147 passed; `npm
+test` 56; in Unity `Link.Tests` 150 and 1 skipped, `Link.Channels` 25,
+`Link.Graph` 43 with `ARunOfManyStreamsAllocatesNothingOnceWarm`
+failing on 3,192 bytes (seven times the 456 bytes the Editor allocates
+by itself now and then), `Link.Graph.Editor` 28, `Link.SceneTests` 63,
+`Testing` 126.
+
+The tutorial was done once, its clicks replaced by the serialized
+fields and the functions behind the buttons. The measure of §1 holds:
+
+| Measure | Counted |
+| --- | --- |
+| Lines of script | 107 (66 and 41) |
+| Errors met doing nothing wrong | 4, and a fifth with `First Found` against a `--local-only` hub, which browsed for ever and said nothing |
+| Times the graph is made | 2 |
+| Steps | About 26 |
+| Places to look | 5 |
+
+Three frictions the tutorial had not named: the hub silently takes
+another port when 47400 is in use; `link-hub-app --help` opened the
+window; `link-graph check` said *not checked* for a session without
+schemas and exited with 0.
+
+### 9.2 M1: the spikes (2026-12-23)
+
+All six gave a way to build what was planned
+([Design](../Design.md) §26.1). S6 fixes how M7 rewrites an asset: in
+place.
+
+### 9.3 M2: the specification (2026-12-23)
+
+`Graphs.md`, `Channels.md` and `Protocol.md` (0.4) with their
+fixtures, written before the engines. Corrected in this plan:
+`revision` is a hash, so Unity can say that the hub's graph differs
+and not that it is newer (D15, §5.5).
+
+### 9.4 M3: the engines and the small defaults (2026-12-23)
+
+Built as planned, with these differences:
+
+- The call `graph`, `revision` and a peer's `version` were built in
+  the hub here and not at M6, since the fixtures of M2 needed them.
+  M6 keeps *Import* beside a route.
+- `link-graph new -o <session>` adds the route to a hub session.
+- `link-hub-app` has `--help` and `--no-session` and prints the
+  address it listens on, which the Unity window needs.
+- One change outside this section's folders: its rows in the shared
+  table of dependencies that the tests of `com.sonosthesia.testing`
+  check.
+
+**Hand-over note.** Rebuild with `Link/hub.sh build`: a hub of 0.3
+has no warnings and no call `graph`. `LinkSchemaRanges.TryGet` is
+unchanged; `LinkGraphMap.GraphErrors` now holds warnings after the
+errors, so test `IsWarning` before treating one as a failure.
+
+### 9.5 M4: the window, reading (2026-12-23)
+
+[Design](../Design.md) §26.5 describes it and §26.6 its cost. Found by
+looking at it on real scenes:
+
+- After each script reload it listed two pools of `4 One Graph Two
+  Places` as having no channel hub. The pools had woken before the
+  hub and kept that answer. The window now asks again; the cause is
+  Control Channels' ([Backlog](../Backlog.md) §8).
+- The lines of streams broke in the middle of a field, and long
+  numbers were cut. A field now stays whole.
+
+### 9.6 M5: the window's actions (2026-12-23)
+
+Add, duplicate, share, map, ranges, test stream, remedies, a session
+read with no hub, the hub started and stopped. Differences:
+
+- A range is edited on the field's line; there is no *Ranges…*
+  dialog.
+- *Get graph*, *Run in the scene* and *Export for the hub* are M7's
+  and have no button yet.
+- *Map to* writes the graph beside the scene, and in `Assets/` when
+  the scene was never saved.
+
+Tests at the end of M5: `cargo test --workspace` 151 passed; `npm
+test` 57; `Link` 158 and 1 skipped; `Link.Channels` 26;
+`Link.Channels.Editor` 23; `Link.Graph` 54, of which two allocation
+tests failed in the full run: the one of M0, and
+`NothingIsAllocatedWhileStreamsPass` on 456 bytes, which then passed
+alone three times of three; `Link.Graph.Editor` 29;
+`Link.SceneTests` 63; `Testing` 126. Explicit, against the release
+hub: `TheReleaseHubIsStartedReadAndStopped` and `TheCostOfTheWindow`
+passed. **Not run**: `LinkEarlierScenesTests` against the hub of 0.4
+(M10).
+
+`the_test_pattern_sends_clock_that_the_follower_turns_into_time` is
+flaky with or without this phase: 2 of 10 runs alone failed, and 2 of
+10 on the code as committed before it.
+
+### 9.7 Checkpoint 1: what the owner is asked to try
+
+Rehearsed by the agent through the window's own buttons, with a
+headless hub, except the menus, the dialogs and the hub with its
+window, which an agent cannot click.
+
+0. In a terminal, once: `Link/hub.sh build`.
+1. *File > New Scene*, save it (for example
+   `Unity/Assets/Scratch/Checkpoint1.unity`; git does not ignore that
+   folder), then *Window > Sonosthesia > Link*.
+2. *Add channel…*: name `pulses`, **Add field**, `level`, **Add
+   channel**. Again: `lamps`, with a field `size`.
+3. **Share** on `pulses`, and accept what it adds. On `lamps`,
+   **Share**, unfold it, and choose *Writable*.
+4. *Start hub ▾ > With its window > No session*.
+5. Play. Unfold `pulses` and press **Test**: a bar rises and falls.
+6. In the hub's window, *Routes*: make a route from `pulses` to
+   `lamps`, and wire `level` to a *Remap* and to `size`, leaving
+   *declared* ticked. It works, with a warning. Back in Unity the
+   route is listed as this scene's; press **Test** again and `lamps`
+   moves too.
+7. Stop playing. Undo a few steps. Press **Stop** in the window.
+8. Open `Unity/Assets/Scenes/Link/Phase4/4 One Graph Two
+   Places.unity` and look at the window there, then *Session ▾* with
+   one of the sessions while no hub runs.
+
+Questions: is this the window that was meant; what does it lack; is
+anything in it in the way; and O2 to O7 (§2.4), O2 before M6.
+
+**Next: M6**, when the owner says so.
+
+### 9.8 After the owner's first try (2026-12-23)
+
+The owner got stuck at step 5: with the scene not playing, the
+channels were not in the hub and **Test** was off, and the window gave
+the reason only in a tooltip and in a dim line at its end. Once
+playing: "works nicely". Two suggestions, both built the same day:
+
+- **A warning outside Play Mode**, under the hub's line: the scene's
+  shared channels are not declared to the hub and no stream passes,
+  with a **Play** button. It is a state and not one of *Problems*. It
+  is not shown when the connection has *Connect In Edit Mode*, since
+  the channels are then declared.
+- **The ends of a new route chosen from a list** in the hub's window:
+  the channels shared now, by client, those that can be read for
+  *from* and written for *to*, already filled in (a channel that no
+  route reads yet, and a channel of the same client to write).
+  *another, typed…* takes `owner/channel` for a client that is not
+  connected. The fields had suggestions before (`datalist`), but in
+  the window on the Mac nothing showed that they were there. This is
+  work on the hub's window that M8 did not list.
+
+Checked: `npm test` 59 passed, `npm run capture` passed, the warning
+seen on the owner's scene, and the Unity tests once that scene was
+saved: `Sonosthesia.Link.Channels.Editor.Tests` 24 passed (with the
+new `OutsidePlayModeItWarnsThatTheHubSeesNoChannel`),
+`Sonosthesia.Link.Channels.Tests.EditMode` 26,
+`Sonosthesia.Testing.Tests.EditMode` 126. The hub's own window was not
+looked at, only its page in a browser.
+
+**Checkpoint 1 is passed**: the owner asked for M6 the same day. O2 to
+O7 were not answered; for O2 the default is built (nothing is sent to
+the hub).
+
+### 9.9 M6: Import beside a route (2026-12-23)
+
+The rest of M6 was built at M3 (§9.4). *Import* beside a route:
+
+- The rule is in [Graphs.md](../../../Link/Specs/Graphs.md) §2. The plan
+  said "newer than its graph" and not since when: it is since the
+  graph was last changed in the hub, or, for a route loaded with a
+  session, since the session was saved. A route just made is offered
+  any file of its name. A node moved is not a change.
+- The hub never takes a file by itself. The window asks once a second
+  while *Routes* is open, and the file goes in through the graph view,
+  so *Undo* takes it back.
+- A file that is newer and cannot be read says so instead.
+- `/`, `\` and `:` of a route's name are written `-` in the file's
+  name, for *Export…* too. Two routes whose names differ only there
+  share a file.
+
+Checked: `cargo test --workspace` 152 passed, `npm test` 60, `npm run
+capture` passed with a new step, the release hub built. **Not done**:
+the button pressed in the hub's own window with a real file. The
+owner's hub was running and was left alone.
+
+### 9.10 M7: one graph, two places, in Unity (2026-12-23)
+
+Under each route of the Link window: **Get graph**, **Run in the
+scene**, and once the route has an asset, *Open graph*, its state
+against the hub's, and **Export for the hub** when it was changed here.
+Each map of the scene has *Export for the hub* too.
+[Design](../Design.md) §26.7 says how the state is told.
+
+What differs from the plan, and what was found:
+
+- **Undo of a rewritten graph works only while a window shows it.**
+  With none, Graph Toolkit gives back the nodes of the new graph
+  without its wires. So *Get graph* records a step of Undo only when
+  the graph is open, and asks first when the asset was changed here.
+- The asset is looked for among the scene's maps and beside the scene,
+  and nowhere else: a route of another scene may have the same name.
+- *Run in the scene* asks before it adds the channel `<name>-local`,
+  and is one step of Undo with it. The new map is pointed at and not
+  selected, since a selection is a step of Undo of its own.
+- A graph that a hub gives says its `revision`. Both readers kept it as
+  an unknown member and would have written it back into the graph; they
+  now leave it out (Channels.md §4.1).
+- **Labels (D18)**: Unity's options and ports carry the catalogue's
+  names (`in`, `in declared`, `attackEase`) and no longer *In
+  Declared*, *Attack Ease*. The catalogue gained no `label`. A test
+  reads the catalogue.
+
+Checked: `Sonosthesia.Link.Channels.Editor.Tests` 26 passed,
+`Sonosthesia.Link.Graph.Editor.Tests` 32. A graph was taken from the
+release hub (the session `4 One Graph Two Places`, a headless hub),
+found the same, exported, and passed `link-graph check`. **Not done**:
+the whole way by hand, with *Import* pressed in the hub's window; it is
+in [Backlog](../Backlog.md) §1.
+
+**Hand-over note.** A route's graph is changed in one of two places.
+In the hub's window: *Get graph* in Unity takes it. In Unity: save the
+graph, *Export for the hub*, then *Import* beside the route in the
+hub's window. When both changed, the one that is taken replaces the
+other; nothing merges two graphs. The state in the Link window is of
+the graph as it was last **saved**.
+
+### 9.11 M8: the hub's window (2026-12-23)
+
+- **Waiting (D22).** A route kept from being bound only by clients that
+  are not connected says *waiting for Tutorial*, dim, and is counted as
+  waiting and not as an error. When every route of the session waits,
+  *Routes* says so once, with **New**, which asks first when the
+  session has no file.
+- **Warnings** in the route's row, above its graph, on their node and
+  in the session bar's list, apart from the errors.
+- **Versions (D21)**: the hub's own, and each peer's, marked when it is
+  older than the hub.
+
+The plan had the message only when no peer is connected at all; the
+Link window is itself a peer, so it would never have been seen.
+
+Checked: `npm test` 63 passed; `npm run capture` passed with two new
+steps, their captures looked at.
+
+### 9.12 M9: the tutorial (2026-12-23)
+
+The new path was done step by step on the Link window, with a headless
+hub and no script, then the [tutorial](../Tutorials/ChannelsAndMappings.md)
+was rewritten on it: the window first, the scripts that draw streams as
+an optional part, the Inspector as one table, code and files last. Its
+§12 says what was run and what was not.
+
+**The measure of §1:**
+
+| Measure | Before (§9.1) | Aim | Now |
+| --- | --- | --- | --- |
+| Lines of script before a stream is seen moving | 107 | 0 | 0 |
+| Errors and warnings met doing nothing wrong | 4, or 5 | 0 | 0 on the tutorial's path; one warning, `no-range`, for who does not tick *range* |
+| Times the graph is made | 2 | 1, and one click | 1, and one click (*Run in the scene*) |
+| Numbered steps to both mappings running | About 26 | Half | **16: the aim is not met** |
+| Places to look to learn why nothing moves | 5 | 1 | 1 for the scene and its routes (*Problems*); the graph itself is still in the hub's window |
+
+Of the 16 steps, 5 make the two channels and show a stream, 4 share
+them and start the hub, 5 make and save the route, and 2 run it in the
+scene. The route's 5 are the largest part left, and the window cannot
+shorten them while it sends the hub nothing (O2).
+
+**Found and fixed.** A graph deleted with no graph window open stays in
+Graph Toolkit's memory, and could be given for a graph made later under
+the same name, and saved over it ([Design](../Design.md) §26.7;
+`AGraphMadeWhereOneWasDeletedHasAnIdentityOfItsOwn`). The labels *Keys*
+and *Stops* are now the catalogue's `keys` and `stops`, which M7 had
+missed.
+
+**A test reads the tutorial** (`Link/Hub/channels/tests/tutorial.rs`):
+its session, its second route and the graph in its script, each with no
+error and no warning.
+
+Checked: `cargo test --workspace` 154 passed;
+`Sonosthesia.Link.Channels.Editor.Tests` 26,
+`Sonosthesia.Link.Graph.Editor.Tests` 33,
+`Sonosthesia.Link.Graph.Tests.EditMode` 54,
+`Sonosthesia.Link.Channels.Tests.EditMode` 26,
+`Sonosthesia.Link.Tests.EditMode` 158 and 1 skipped,
+`Sonosthesia.Testing.Tests.EditMode` 126; explicit,
+`TheReleaseHubIsStartedReadAndStopped`. `LinkEarlierScenesTests`
+against the hub of 0.4 is M10's.
+
+### 9.13 Checkpoint 2: what the owner is asked to try
+
+Follow §2 to §7 of the
+[tutorial](../Tutorials/ChannelsAndMappings.md) by hand, start to end, and
+**count what stopped you**. It takes about twenty minutes. No agent has
+clicked these, so look at them most:
+
+1. *Start hub ▾ > With its window > No session* (§4, step 3).
+2. The route and its graph in the hub's window (§5).
+3. **Import** beside the route, after **Export for the hub** in Unity
+   (§7).
+
+Then, if you like, §8 to see the streams drawn in the scene.
+
+Questions: what stopped you; are 16 steps few enough; and O2 to O7
+(§2.4). O2 matters most now: with it, the change made in Unity could
+reach the hub in one press and not two, and the window could make the
+route.
+
+**Next: M10**, when the owner says so: the earlier scenes against the
+hub of 0.4, the last measurements and the close.
+
+### 9.14 Checkpoint 2, passed (2026-12-23)
+
+The owner: "Tutorial works, yes to O2, start M10". So the steps that no
+agent had clicked (the menus, the route in the hub's window, *Import*)
+were followed by a person and work. No change was asked for.
+
+### 9.15 A tool may send a graph: O2 answered (2026-12-23)
+
+Built before M10's measurements, so that they are of the final hub.
+[Design](../Design.md) §26.7 has the reasons.
+
+- **Specification**: the call `set-graph` and the leaf
+  `hub/accepts-graphs` (Channels.md §4, §4.1; Protocol.md §16.6). It
+  stays protocol 0.4, which was made in this phase.
+- **The hub**: `Channels::set_route_graph`; the switch in its settings,
+  `--accept-graphs` for the hub and the headless hub, and *Accept graphs
+  from tools* in the tab *Hub*. A route open in the window shows the
+  graph sent, says who sent it, and Undo takes it back.
+- **Unity**: *Send to the hub* under a route whose asset was changed
+  here; dim, with the reason, for a hub that does not accept graphs.
+  *Export for the hub* stays.
+- **Not in the plan**: the sender gives the revision it replaces, so an
+  edit made in the hub meanwhile is not lost; and a graph with an error
+  is refused.
+- **Checked**: three tests of the hub (`route_graph.rs`); the window in
+  a browser (`npm run capture`, *graph sent by a tool*); in Unity
+  against `ScriptedHub`, and against the release hub
+  (`AGraphIsSentToTheReleaseHub`, explicit); and §7 of the tutorial with
+  the scene playing: `out` changed from 0.2 to 0.5 in Unity was sent,
+  and the next stream of `lamps` had it.
+
+Found beside it: the tutorial still said that the probe leaves
+`pointer`'s range, which M3 had put right; the line is gone.
+
+### 9.16 M10: the measurements and the earlier scenes (2026-12-23)
+
+**D27 holds in its three parts**; the figures are in
+[Design](../Design.md) §26.6 and §26.9:
+
+- the window closed, hidden or open costs a frame nothing that can be
+  measured, now also with the frame not held to 60 a second;
+- a stream's path allocates nothing with the window open;
+- the hub's delay of a MIDI message is the same while a graph is asked
+  for, or sent, a hundred times a second.
+
+**The twenty-two earlier scenes** played for 4 s each against the
+release hub of 0.4 (`LinkEarlierScenesTests`, Phase 4's four added), all
+passed.
+
+### 9.17 The close (2026-12-23)
+
+As rule 3 of the documentation structure: this plan moved to `Done/`,
+the four documents, the tutorial and the two `AGENTS.md` files brought
+up to date, what is left written in [Backlog](../Backlog.md).
+
+**Tests at the close.** `cargo test --workspace` 157 passed, 0 failed,
+14 ignored; `npm test` 63; `npm run capture` all passed. Unity:
+`Link.Channels.Editor.Tests` 26, `Link.Graph.Editor.Tests` 33,
+`Link.Graph.Tests.EditMode` 54, `Link.Channels.Tests.EditMode` 26,
+`Link.Tests.EditMode` 158 and 1 skipped, `Testing.Tests.EditMode` 126,
+`Link.SceneTests` 63; explicit, `LinkEarlierScenesTests` 22,
+`AGraphIsSentToTheReleaseHub`, `TheReleaseHubIsStartedReadAndStopped`
+and `TheCostOfTheWindow`.
+
+**Not checked**: *Send to the hub* against the hub with its window open,
+which only a person can do ([Backlog](../Backlog.md) §1).

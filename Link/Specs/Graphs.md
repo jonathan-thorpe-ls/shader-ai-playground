@@ -14,8 +14,8 @@ on 2026-12-22. Reasons are not here: they are in
 
 | | |
 | --- | --- |
-| Version | Graph files 1; catalogue 1; with protocol 0.3 and Channels.md 2 |
-| State | Specified at M2. Not confirmed by the owner |
+| Version | Graph files 1; catalogue 1; with protocol 0.4 and Channels.md 3 |
+| State | Specified at M2 of Phase 4. Changed at M2 of Phase 5 (2026-12-23): a `declared` range with nothing declared is 0 to 1 with a warning (§3.3, §5), where it was an error; a schema may be written by its name (§2). Not confirmed by the owner |
 | Fixtures | [`Fixtures/graph`](Fixtures/graph) (§10) |
 
 ## Contents
@@ -68,7 +68,7 @@ A graph is JSON:
 | --- | --- |
 | `format`, `version` | `sonosthesia-link-graph`, 1. Only in a file that stands alone |
 | `name` | Text; for a person |
-| `from`, `to` | The schemas the graph was made for, as Channels.md §6 writes a route's (with ranges, §3.3). Only in a file that stands alone: in a route, the route's own schemas are the graph's |
+| `from`, `to` | The schemas the graph was made for, as Channels.md §6 writes a route's (with ranges, §3.3), field by field or by its name. Only in a file that stands alone: in a route, the route's own schemas are the graph's |
 | `nodes` | Each: `id` (text, unique in the graph, with no `.`), `type` (a type of the catalogue), `at` (its place, two numbers, the left and top of the node in the editor's units; a reader that cannot place nodes lays them out by depth), `options` (by name; an option left out has its default), `inputs` (by input port name: the value of a port with no wire, a number for every component or one number a component) |
 | `wires` | Each: `from`, an output port written `node.port`; `to`, an input port written the same way |
 
@@ -79,6 +79,15 @@ A graph is JSON:
   folder of sessions is (Channels.md §7). A file imported into a route
   whose schemas differ from its own is checked against the route's:
   wires whose ports exist work, the others are errors (§5).
+- **The file of a route** is the one named after it in the folder of
+  graphs, a `/`, `\` or `:` of its name written `-`. It is how a graph
+  made elsewhere (exported from Unity) reaches a route: the hub never
+  takes it by itself. Its window offers **Import** beside the route
+  while the file says another graph than the route's (their revisions
+  differ, Channels.md §4.1) and was written after the route's graph was
+  last changed: in the hub, or, for a route loaded with a session,
+  when the session was saved. A route made in the hub whose graph was
+  not changed since is offered any file of its name.
 - **Templates** are graph files in `Link/Graphs/Templates`. A template
   **fits** a route when every Source and Destination port it wires,
   and every Destination port it gives a value, exists in the route's
@@ -148,6 +157,17 @@ of the first Destination port its output is wired to (in the order of
 the schemas of the channels it works between (§5), so one graph serves
 channels whose ranges differ.
 
+**When there is no range to take, `declared` is 0 to 1**, and the node
+carries the warning `no-range` (§5), one for each option:
+
+- `in`, when a wire that works reaches `value` and the port it comes
+  from has no range;
+- `out`, when a wire that works leaves the node's output, and the first
+  Destination port it reaches has no range, or it reaches none.
+
+With no such wire the option is 0 to 1 and there is no warning: a node
+just added to a graph is not yet wrong.
+
 ## 4. Roles and the catalogue
 
 | Role | Ports | Types |
@@ -210,12 +230,25 @@ the fields it reads and writes.
 | `cycle` | A wire that closes a loop. The nodes of the loop are in error |
 | `missing-port` | A wire from or to a port its node does not have: a field gone from a schema, a component gone with a node's type. The wire is kept |
 | `invalid` | An option that cannot be read (a range that is not two numbers, keys out of order, a choice not listed); a second wire into one input; a second *Source* or *Destination*, or none; a wire that names no node |
-| `no-range` | A remap or curve set to `declared` where there is no range to take |
+
+**Warnings.** A warning says that something was assumed. It sits where
+an error would, has a code and a text as an error does, and stops
+nothing: the node is worked out, the fields that depend on it are
+written, the route is bound. Warnings are kept apart from errors
+wherever they are told (Channels.md §4, §7).
+
+| Code | When |
+| --- | --- |
+| `no-range` | A remap's or a curve's `in` or `out` set to `declared` where there is no range to take: 0 to 1 was taken (§3.3). On the node |
+
+The text of `no-range` names the option, the field and its schema when
+the port is a field's, what was taken, and the two remedies: type the
+range in the node, or declare one for the field.
 
 - **Where an error sits.** An error of a wire sits on the port the wire
   reaches (`type-mismatch`, a second wire into one input); `missing-port`
   on the port that is missing, at whichever end; `cycle`,
-  `unknown-node`, `no-range` and an option that cannot be read on the
+  `unknown-node` and an option that cannot be read on the
   node. An error of the route as a whole (no *Source*, a graph that
   holds with `tick` 0) has no node.
 - A wire in error carries nothing: the input it reaches takes its
@@ -527,7 +560,8 @@ before either engine read it:
           { "record": "tick", "time": 10000 },
           { "record": "end", "stream": 1, "time": 20000, "reason": 1, "fields": { } } ],
   "out": [ ],
-  "errors": [ { "node": "n2", "port": "value", "code": "no-range" } ],
+  "errors": [ { "node": "n2", "port": "value", "code": "type-mismatch" } ],
+  "warnings": [ { "node": "n3", "code": "no-range" } ],
   "ports": [ { "time": 10000, "stream": 1, "port": "n2.weight", "value": [0.2] } ] }
 ```
 
@@ -538,6 +572,8 @@ before either engine read it:
   the fields it carries, as the mapping fixtures of Channels.md §9 do.
   Destination streams are numbered from 1 in the order they begin.
 - `errors` lists every error, by node, port where it has one, and code.
+  `warnings` lists every warning in the same way; a fixture without it
+  must have none.
 - `ports` gives the value expected at an output port of a stream right
   after the record at that time; `stream` is the source stream's number.
 - `counters`, where given, are the route's counts at the end: `begun`,

@@ -1270,7 +1270,7 @@ impl Bridge {
         let n = |i: usize| args.get(i).and_then(Arg::int);
         let (Some(number), Some(status), Some(reason)) = (n(0), n(1), n(2)) else { return Err("no number, status and reason".into()) };
         let text = args.get(3).and_then(guarded).unwrap_or_default();
-        let r = CommandResult { number: number as u32, status: status as u8, reason: reason as u8, text };
+        let r = CommandResult { number: number as u32, status: status as u8, reason: reason as u8, text, value: None };
         hub::local_frame(&self.shared, d.peer, Frame::on_feed(d.state_feed, 0, Body::CommandResult(r)));
         Ok(())
     }
@@ -1367,7 +1367,7 @@ impl Bridge {
         let guard = self.source.lock().unwrap();
         let Some(d) = guard.as_ref().filter(|d| d.state_feed == frame.feed) else { return };
         let Some(path) = d.tree.paths.get(&c.node).cloned() else {
-            let r = CommandResult { number: c.number, status: command_status::REFUSED, reason: command_reason::NO_SUCH_NODE, text: "no such node".into() };
+            let r = CommandResult { number: c.number, status: command_status::REFUSED, reason: command_reason::NO_SUCH_NODE, text: "no such node".into(), value: None };
             hub::local_frame(&self.shared, d.peer, Frame::on_feed(d.state_feed, 0, Body::CommandResult(r)));
             return;
         };

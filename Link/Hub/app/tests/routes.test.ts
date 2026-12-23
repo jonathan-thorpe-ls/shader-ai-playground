@@ -30,9 +30,9 @@ import {
   setOption,
   templateFits,
 } from "../src/graph";
-import { routeWithGraph } from "../src/graphview";
+import { declaredText, routeWithGraph } from "../src/graphview";
 import { html } from "../src/html";
-import { canonical, channelOf, newRoute, parseEnd, RoutesTab, uniqueName } from "../src/routes";
+import { canonical, channelOf, endChoices, EndPicker, newRoute, parseEnd, RoutesTab, suggestedEnds, uniqueName } from "../src/routes";
 import type { GraphFile, GraphJson, HubSummary, RouteGraph } from "../src/types";
 import one from "./fixtures/graph-1.json";
 import two from "./fixtures/graph-2.json";
@@ -232,6 +232,12 @@ describe("the shapes drawn, against Graphs.md", () => {
     expect(trackedRelease({ ...s, release: 0.4, releaseEase: "outQuad" }, 1, 0.2)).toBeCloseTo(0.5 * 0.25);
   });
 
+  it("says what a declared range took when none is declared (Graphs.md §3.3)", () => {
+    expect(declaredText([-1, 2.5])).toMatch(/^-1.* … 2\.5/);
+    expect(declaredText(undefined, true)).toBe("none, taken as 0 … 1");
+    expect(declaredText(undefined, false)).toBe("nothing wired, 0 … 1");
+  });
+
   it("draws a gradient as the engine works it (§7.3)", () => {
     const stops = [[0, 1, 0, 0, 1], [0.5, 0, 1, 0, 1], [1, 0, 0, 1, 0]];
     expect(gradientAt(stops, 0.25)).toEqual([0.5, 0.5, 0, 1]);
@@ -244,8 +250,26 @@ describe("the Routes tab", () => {
     const out = render(html`<${RoutesTab} s=${s2} backend=${null} />`);
     const t = text(out);
     expect(out).toContain('data-route="pad to lights"');
-    expect(t).toMatch(/pad to the studio .*missing-client/);
+    expect(t).toMatch(/pad to the studio .*waiting for Studio/);
+    expect(out).not.toContain("session-waits");
     expect(out).not.toContain("route-editor");
+  });
+
+  it("says once which clients a session waits for when every route does, and asks before it discards one not saved", () => {
+    const s = structuredClone(s2);
+    s.channels!.routes = s.channels!.routes.filter((r) => r.route.name === "pad to the studio");
+    const out = render(html`<${RoutesTab} s=${s} backend=${null} />`);
+    expect(text(out)).toContain("waits for 'Studio', not connected. Start it, or go on with an empty session: New");
+    expect(out).not.toContain("problem\">waiting");
+  });
+
+  it("shows a route's warnings, which are no errors, in its row and on their node", () => {
+    const s = structuredClone(s2);
+    const r = s.channels!.routes.find((x) => x.route.name === "pad to lights")!;
+    r.warnings = [{ code: "no-range", text: "'in' is declared" }];
+    const row = render(html`<${RoutesTab} s=${s} backend=${null} />`).split("<tr").find((x) => x.includes('data-route="pad to lights"'))!;
+    expect(row).toContain('class="warning"');
+    expect(text(row)).toContain("bound, 1 warning");
   });
 
   it("opens a route as its graph: nodes, wires, live values from the probe, the route's settings", () => {
@@ -273,6 +297,48 @@ describe("the Routes tab", () => {
     expect(t).toContain("Its client is not connected");
     expect(t).toContain("is edited once both are known");
     expect(out).toMatch(/<button class="add-node" disabled/);
+  });
+
+  it("offers the channels shared as the ends of a new route, already filled in", () => {
+    const shared = (access: "r" | "w") => s2.channels!.channels.filter((c) => c.access.includes(access)).map((c) => `${c.ownerName}/${c.channel}`).sort();
+    expect(endChoices(s2, "r").map((c) => c.value).sort()).toEqual(shared("r"));
+    expect(endChoices(s2, "w").map((c) => c.value).sort()).toEqual(shared("w"));
+    const channel = (owner: number, ownerName: string, name: string, access: string) => ({ ...s2.channels!.channels[0], owner, ownerName, channel: name, access });
+    const s = structuredClone(s2);
+    s.channels!.routes = [];
+    s.channels!.channels = [channel(0, "hub", "notes", "rw"), channel(3, "Other", "lights", "w"), channel(2, "Stage", "pulses", "r"), channel(2, "Stage", "lamps", "w")];
+    expect(suggestedEnds(s, null)).toEqual({ from: "Stage/pulses", to: "Stage/lamps" });
+    expect(suggestedEnds(s, "hub/notes")).toEqual({ from: "hub/notes", to: "Other/lights" }); // never the channel read
+    s.channels!.routes = [{ ...s2.channels!.routes[0], route: { ...s2.channels!.routes[0].route, from: parseEnd("Stage/pulses")! } }];
+    expect(suggestedEnds(s, null).from).toBe("hub/notes"); // a channel no route reads comes first
+    const out = render(html`<${RoutesTab} s=${{ ...s, channels: { ...s.channels!, routes: [] } }} backend=${null} />`);
+    expect(out).toMatch(/<select class="new-from">.*<option selected value="Stage\/pulses">/);
+    expect(out).toMatch(/<select class="new-to">.*<option selected value="Stage\/lamps">/);
+  });
+
+  it("offers the file of a route's name beside it, and says when it cannot be read", () => {
+    const offer = { route: "pad to lights", file: "pad to lights.linkgraph.json", written: 1 };
+    const rows = (offers: object[]) => render(html`<${RoutesTab} s=${s2} backend=${null} offers=${offers} />`).split("<tr").filter((x) => x.includes("data-route="));
+    const [with1, without] = rows([offer]);
+    expect(with1).toContain("Import pad to lights.linkgraph.json</button>");
+    expect(without).not.toContain("offer");
+    expect(rows([])[0]).not.toContain("offer");
+    const broken = rows([{ ...offer, problem: "line 1" }])[0];
+    expect(broken).toContain("cannot be read");
+    expect(broken).not.toContain("Import");
+  });
+
+  it("says that nothing is shared, keeps an end whose client left, and takes a typed one", () => {
+    const s = structuredClone(s2);
+    s.channels!.channels = [];
+    expect(suggestedEnds(s, null)).toEqual({ from: "", to: "" });
+    const none = render(html`<${RoutesTab} s=${s} backend=${null} />`);
+    expect(none).toContain("no readable channel is shared");
+    expect(none).toContain("no writable channel is shared");
+    const pick = (value: string, initialTyped = false) => render(html`<${EndPicker} cls="new-from" value=${value} choices=${[]} none="none" onPick=${() => {}} initialTyped=${initialTyped} />`);
+    expect(pick("Gone/pad")).toContain("Gone/pad (not shared now)");
+    expect(pick("Gone/pad")).toContain("another, typed…");
+    expect(pick("Gone/pad", true)).toMatch(/<input class="new-from"[^>]*value="Gone\/pad"/);
   });
 
   it("reads an end, finds a free name and makes a new route with its graph", () => {

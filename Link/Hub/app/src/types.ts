@@ -44,6 +44,8 @@ export interface PeerSummary {
   address: string;
   /** Its kind: other, engine, workstation, tool (Protocol 0.2). */
   kind?: string;
+  /** The protocol version of its hello, `major.minor`, since 0.4. */
+  version?: string;
   /** Its description, in the order it gave (Protocol §2.4). */
   about?: [string, string][];
   connected_for: number;
@@ -80,6 +82,8 @@ export interface CommandLine {
 
 export interface HubSummary {
   name: string;
+  /** The protocol version it speaks, `major.minor`, since 0.4. */
+  version?: string;
   id: string;
   address: string;
   port: number;
@@ -88,6 +92,8 @@ export interface HubSummary {
   now: number;
   backend: string;
   test_pattern: boolean;
+  /** Whether it takes graphs that tools send to routes (Channels.md §4.1), since 0.4. */
+  accept_graphs?: boolean;
   ports: PortSummary[];
   feeds: FeedSummary[];
   peers: PeerSummary[];
@@ -219,6 +225,15 @@ export interface GraphFile extends GraphJson {
   to: { name: string; fields: FieldSummary[] };
 }
 
+/** A graph file of a route's name, newer than the route's graph and saying another (Graphs.md §2). */
+export interface GraphOffer {
+  route: string;
+  file: string;
+  /** Milliseconds since 1970. */
+  written: number;
+  problem?: string;
+}
+
 /** An error of a graph, on its node or its node and port (Graphs.md §5). */
 export interface GraphError {
   node?: string;
@@ -238,10 +253,15 @@ export interface RouteGraph {
   live: boolean;
   known: boolean;
   errors: GraphError[];
+  /** What the graph had to assume (Graphs.md §5), since 0.4: it stops nothing. */
+  warnings?: GraphError[];
   ports: { port: string; type: string; range?: [number, number] }[];
   order: string[];
   time: boolean;
   holds: boolean;
+  /** How many graphs a tool has sent the route, and who sent the last one. */
+  sent?: number;
+  sentBy?: string;
   reads: string[];
   writes: string[];
 }
@@ -269,6 +289,9 @@ export interface RouteSummary {
   form?: string;
   bound: boolean;
   errors: RouteError[];
+  /** Since 0.4: the warnings of its graph, and the number that stands for it (Channels.md §4.1). */
+  warnings?: RouteError[];
+  graphRevision?: number;
   pairs: [number, number][];
   streams: number;
   inTail?: number;
@@ -361,4 +384,5 @@ export interface HubSettings {
   signature: [number, number];
   pass_clock: boolean;
   test_pattern: boolean;
+  accept_graphs?: boolean;
 }

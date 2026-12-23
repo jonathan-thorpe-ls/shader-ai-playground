@@ -2,7 +2,7 @@
 // tests (plan §5.7, D27), a stand-in that plays summaries recorded from the real hub and
 // records the commands it is sent. The window never speaks the Link protocol.
 
-import type { GraphFile, HubSettings, HubSummary, RouteGraph } from "./types";
+import type { GraphFile, GraphOffer, HubSettings, HubSummary, RouteGraph } from "./types";
 
 export interface Backend {
   /** Sends a command to the core; resolves with its answer. */
@@ -40,6 +40,7 @@ const SETTINGS: HubSettings = {
   signature: [4, 4],
   pass_clock: false,
   test_pattern: true,
+  accept_graphs: false,
 };
 
 /**
@@ -47,7 +48,7 @@ const SETTINGS: HubSettings = {
  * A command answers what the hub would where the window reads the answer (the summary, the
  * settings, the session's file); the others answer nothing.
  */
-export function standInBackend(summaries: HubSummary[], interval = 100, recorded: RecordedCommand[] = [], graphs: Record<string, RouteGraph> = {}, templates: GraphFile[] = []): Backend & { recorded: RecordedCommand[]; next(): HubSummary } {
+export function standInBackend(summaries: HubSummary[], interval = 100, recorded: RecordedCommand[] = [], graphs: Record<string, RouteGraph> = {}, templates: GraphFile[] = [], offers: GraphOffer[] = []): Backend & { recorded: RecordedCommand[]; next(): HubSummary } {
   let at = 0;
   const callbacks: ((s: HubSummary) => void)[] = [];
   const next = () => {
@@ -79,6 +80,11 @@ export function standInBackend(summaries: HubSummary[], interval = 100, recorded
           return templates as T;
         case "import_graph_dialog":
           // The last template stands for the file picked.
+          return (templates.at(-1) ?? null) as T;
+        case "graph_offers":
+          // A file taken is offered no more.
+          return offers.filter((o) => !recorded.some((c) => c.command === "take_graph_offer" && c.args.route === o.route)) as T;
+        case "take_graph_offer":
           return (templates.at(-1) ?? null) as T;
         case "export_graph_dialog":
           return `Graphs/${String(args.route)}.linkgraph.json` as T;
@@ -115,7 +121,11 @@ export async function harnessFromAddress(search: string): Promise<(Backend & { r
   // `&templates=graph-templates`: what `graph_templates` answers, recorded from the hub.
   const templatesName = new URLSearchParams(search).get("templates");
   const templates = templatesName ? ((await (await fetch(`/tests/fixtures/${encodeURIComponent(templatesName)}.json`)).json()) as GraphFile[]) : [];
-  const backend = standInBackend(summaries, interval, [], graphs, templates);
+  // `&offer=<route>`: a graph file of that name is offered to the route.
+  const offers = new URLSearchParams(search).getAll("offer").map((route) => ({ route, file: `${route}.linkgraph.json`, written: Date.UTC(2026, 11, 23, 14, 30) }));
+  const backend = standInBackend(summaries, interval, [], graphs, templates, offers);
   (globalThis as unknown as { __linkCommands: RecordedCommand[] }).__linkCommands = backend.recorded;
+  // What it plays, for a capture that changes it while the page is open.
+  (globalThis as unknown as { __linkPlays: unknown }).__linkPlays = { summaries, graphs };
   return backend;
 }

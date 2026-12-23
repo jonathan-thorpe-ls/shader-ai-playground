@@ -45,7 +45,7 @@ namespace Sonosthesia.Link.Graph
             if (!JsonText.TryParse(text, out object json, out problem)) return false;
             if (json is JsonObject o && o.Has("format"))
             {
-                if (!LinkGraphFile.TryParse(text, out file, out problem)) return false;
+                if (!LinkGraphFile.TryParse(text, LinkGraphChannelSchemas.Known, out file, out problem)) return false;
                 graph = file.Graph;
                 return true;
             }

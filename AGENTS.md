@@ -348,17 +348,36 @@ It built:
 Its first tutorial (rule 9), written on 2026-12-23, is
 `Docs/Link/Tutorials/ChannelsAndMappings.md`: channels in a scene,
 shared with the hub, mapped by a route there and by a graph in the
-scene. The plan of Phase 5, Ease of Use
-(`Docs/Link/Phase5-EaseOfUse.md`), was written the same day at the
-owner's request from the friction that tutorial found, and is **not
-started**: it waits for the owner's word and for the answers to its
-open questions (its §2.4). It plans a window in the Unity Editor for
-the scene's channels, the hub and its routes, in a new Editor
-assembly of the bridge package.
+scene. Phase 5, Ease of Use (`Docs/Link/Done/Phase5-EaseOfUse.md`,
+summary at the top of its §9), was written the same day at the owner's request from the friction that
+tutorial found, and built and finished the same day. The owner passed
+its two checkpoints and answered its O2 with yes: a tool, such as the
+Unity Editor, may send a graph to a route of the hub, where a scene
+still changes nothing there. O3 to O7 were not answered and their
+defaults were taken, unconfirmed. No Link phase is in progress.
+It built (`Docs/Link/Design.md` §26):
+- protocol 0.4, and a *declared* range with none declared taken as 0
+  to 1 with a warning, in both engines;
+- the component `LinkFieldRanges`;
+- *Window > Sonosthesia > Link*, a window for the scene's channels,
+  the hub and its routes, in `Sonosthesia.Link.Channels.Editor`, the
+  new Editor assembly of the bridge package; since M7 it takes a
+  route's graph into a `.linkgraph`, runs it in the scene and exports
+  it back;
+- the call `set-graph` (`Link/Specs/Channels.md` §4.1), by which that
+  window sends a graph back to its route: refused to a peer that is no
+  tool, until the hub's user presses *Accept graphs from tools* in the
+  hub's window (`--accept-graphs` for a headless hub), and when the
+  graph has an error or was changed in the hub meanwhile;
+- in the hub's window, *Import* beside a route whose graph file is
+  newer, routes that wait told apart from errors, warnings, and the
+  versions of the peers;
+- the tutorial rewritten on the window, its files read by the test
+  `Link/Hub/channels/tests/tutorial.rs`.
 
-What it measured, and the eighteen earlier scenes checked against the
-release hub of 0.3, are in §25.14 and §25.15. What it left, and the
-judgement of the phase, are in `Docs/Link/Backlog.md`. Rust is built
+What Phase 4 measured is in §25.14, what Phase 5 did in §26.6 and
+§26.9, with the twenty-two scenes of phases 1 to 4 checked against the
+release hub of 0.4. What they left, and the judgement of each, are in `Docs/Link/Backlog.md`. Rust is built
 with `cargo` from `Link/`. `Link/hub.sh` builds and starts the hub (`--help`); on the Mac `Link/hub` would be the folder `Link/Hub`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
 `~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development

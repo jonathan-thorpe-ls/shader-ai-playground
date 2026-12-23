@@ -101,24 +101,96 @@ namespace Sonosthesia.Link.Graph.Editor
             node.GetNodeOptionByName(option) is INodeOption o && o.TryGetValue(out string t) ? t ?? "" : "";
     }
 
+    /// <summary>
+    /// The lines under a node whose range is <i>declared</i> (Graphs.md §3.3): what was taken, in
+    /// the warning's colour when nothing declares one. Written again whenever its graph is checked.
+    /// </summary>
+    public sealed class LinkDeclaredRanges : VisualElement
+    {
+        private static readonly string[] s_options = { "in", "out" };
+        private static readonly Color s_warning = new(1f, 0.76f, 0.03f);
+        private readonly Node _node;
+        private readonly Label[] _lines = new Label[2];
+
+        public LinkDeclaredRanges(Node node)
+        {
+            _node = node;
+            name = "link-graph-declared";
+            for (int i = 0; i < 2; i++)
+            {
+                _lines[i] = new Label { name = "declared-" + s_options[i] };
+                _lines[i].style.marginLeft = 6;
+                _lines[i].style.marginRight = 6;
+                Add(_lines[i]);
+            }
+        }
+
+        public void Attach()
+        {
+            LinkMappingGraph.Checked += Show;
+            if (_node.Graph is { } graph) Show(graph, LinkGraphCheck.Of(graph));
+        }
+
+        public void Detach() => LinkMappingGraph.Checked -= Show;
+
+        private void Show(GtGraph graph, LinkGraphCheck check)
+        {
+            string id = null;
+            foreach (KeyValuePair<string, INode> n in check.Nodes)
+                if (ReferenceEquals(n.Value, _node))
+                    id = n.Key;
+            if (id == null) return;
+            for (int i = 0; i < 2; i++)
+            {
+                bool declared = _node.GetNodeOptionByName(s_options[i] + LinkCatalogueNode.DeclaredSuffix) is INodeOption o && o.TryGetValue(out bool d) && d;
+                _lines[i].style.display = declared ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!declared) continue;
+                _lines[i].text = $"{s_options[i]}: {check.DeclaredText(id, s_options[i], out bool assumed)}";
+                _lines[i].style.color = assumed ? new StyleColor(s_warning) : new StyleColor(StyleKeyword.Null);
+            }
+        }
+    }
+
+    /// <summary>A Remap node with what its declared ranges took.</summary>
+    public sealed class LinkRemapNodeView : NodeView<LinkRemapNode>
+    {
+        private LinkDeclaredRanges _ranges;
+
+        public override void OnViewBuilt() => View.Root.Add(_ranges = new LinkDeclaredRanges(Node));
+        public override void OnViewAttached() => _ranges?.Attach();
+        public override void OnViewDetached() => _ranges?.Detach();
+    }
+
     /// <summary>The curve's keys drawn and edited as an animation curve.</summary>
     public sealed class LinkCurveNodeView : NodeView<LinkCurveNode>
     {
         private CurveField _field;
+        private LinkDeclaredRanges _ranges;
 
         public override void OnViewBuilt()
         {
-            _field = new CurveField("Keys") { name = "link-graph-keys" };
+            _field = new CurveField("keys") { name = "link-graph-keys" };
             _field.style.minWidth = 160;
             _field.style.height = 40;
             _field.SetValueWithoutNotify(LinkGraphShapes.Curve(LinkGraphNodeViewText.Read(Node, "keys")));
             _field.RegisterValueChangedCallback(e => LinkGraphNodeViewText.Write(Node, "keys",
                 LinkGraphShapes.Keys(e.newValue, LinkGraphNodeViewText.Read(Node, "keys")), "Edit Curve Keys"));
             View.Root.Add(_field);
+            View.Root.Add(_ranges = new LinkDeclaredRanges(Node));
         }
 
-        public override void OnViewAttached() => Undo.undoRedoPerformed += Reload;
-        public override void OnViewDetached() => Undo.undoRedoPerformed -= Reload;
+        public override void OnViewAttached()
+        {
+            Undo.undoRedoPerformed += Reload;
+            _ranges?.Attach();
+        }
+
+        public override void OnViewDetached()
+        {
+            Undo.undoRedoPerformed -= Reload;
+            _ranges?.Detach();
+        }
+
         private void Reload() => _field?.SetValueWithoutNotify(LinkGraphShapes.Curve(LinkGraphNodeViewText.Read(Node, "keys")));
     }
 
@@ -129,7 +201,7 @@ namespace Sonosthesia.Link.Graph.Editor
 
         public override void OnViewBuilt()
         {
-            _field = new CurveField("Keys") { name = "link-graph-keys" };
+            _field = new CurveField("keys") { name = "link-graph-keys" };
             _field.style.minWidth = 160;
             _field.style.height = 40;
             _field.SetValueWithoutNotify(LinkGraphShapes.Curve(LinkGraphNodeViewText.Read(Node, "keys")));
@@ -150,7 +222,7 @@ namespace Sonosthesia.Link.Graph.Editor
 
         public override void OnViewBuilt()
         {
-            _field = new GradientField("Stops") { name = "link-graph-stops" };
+            _field = new GradientField("stops") { name = "link-graph-stops" };
             _field.style.minWidth = 160;
             _field.SetValueWithoutNotify(LinkGraphShapes.Gradient(LinkGraphNodeViewText.Read(Node, "stops")));
             _field.RegisterValueChangedCallback(e => LinkGraphNodeViewText.Write(Node, "stops", LinkGraphShapes.Stops(e.newValue), "Edit Gradient Stops"));

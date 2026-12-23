@@ -180,6 +180,8 @@ namespace Sonosthesia.Link
         public LinkCommandStatus Status;
         public LinkCommandReason Reason;
         public string Text = "";
+        /// <summary>What the action gives, since 0.4 (Protocol §12); nothing when it gives nothing, and from a hub before 0.4.</summary>
+        public LinkValue Value;
     }
 
     /// <summary>A frame of a kind this implementation does not know: skipped (Protocol §5).</summary>
@@ -368,6 +370,7 @@ namespace Sonosthesia.Link
                     w.U8((byte)r.Status);
                     w.U8((byte)r.Reason);
                     w.Str8(r.Text);
+                    if (!r.Value.IsNothing) r.Value.Write(w);
                     break;
                 case LinkUnknown u:
                     w.Bytes(u.Bytes);
@@ -553,8 +556,17 @@ namespace Sonosthesia.Link
                     break;
                 }
                 case LinkKind.CommandResult:
-                    body = new LinkCommandResult { Number = r.U32(), Status = (LinkCommandStatus)r.U8(), Reason = (LinkCommandReason)r.U8(), Text = r.Str8() };
+                {
+                    LinkCommandResult result = new() { Number = r.U32(), Status = (LinkCommandStatus)r.U8(), Reason = (LinkCommandReason)r.U8(), Text = r.Str8() };
+                    // Since 0.4: a value after the text, when the action gives one.
+                    if (r.Ok && r.Remaining > 0)
+                    {
+                        if (!LinkValue.TryRead(ref r, out LinkValue given)) return false;
+                        result.Value = given;
+                    }
+                    body = result;
                     break;
+                }
                 default:
                     body = new LinkUnknown { Bytes = r.Rest().ToArray() };
                     break;

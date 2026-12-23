@@ -1,0 +1,33 @@
+{ "about": "Schemas written by their names (Channels.md 6.1): one the hub knows, empty with added fields, a known one with an added field, and a text that cannot be read, which is an error of its route and stops nothing else. And a graph whose declared range is not there: a warning, bound, no error (Graphs.md 5).",
+  "session": { "format": "sonosthesia-link-hub-session", "version": 2, "name": "Named",
+    "routes": [
+      { "name": "by name",
+        "from": { "owner": "Left", "channel": "pad", "schema": "pointer" },
+        "to": { "owner": "Left", "channel": "lamp", "schema": "empty: x:fixed, level" },
+        "graph": { "nodes": [ { "id": "source", "type": "source" }, { "id": "n", "type": "remap", "options": { "out": [0.2, 1] } }, { "id": "destination", "type": "destination" } ],
+          "wires": [ { "from": "source.pressure", "to": "n.value" }, { "from": "n.value", "to": "destination.level" } ] } },
+      { "name": "assumed",
+        "from": { "owner": "Left", "channel": "lamp", "schema": "empty:level,x:fixed:float" },
+        "to": { "owner": "Left", "channel": "lamp", "schema": "pointer: hue, tint:changing:colour" },
+        "graph": { "nodes": [ { "id": "source", "type": "source" }, { "id": "n", "type": "remap" }, { "id": "destination", "type": "destination" } ],
+          "wires": [ { "from": "source.level", "to": "n.value" }, { "from": "n.value", "to": "destination.level" } ] } },
+      { "name": "unread",
+        "from": { "owner": "Left", "channel": "lamp", "schema": "empty: x:sometimes" },
+        "to": { "owner": "Left", "channel": "lamp", "schema": "wobble" },
+        "graph": { "nodes": [ { "id": "source", "type": "source" }, { "id": "destination", "type": "destination" } ],
+          "wires": [ { "from": "source.level", "to": "destination.level" } ] } } ] },
+  "peers": [
+    { "name": "Left", "channels": [
+      { "channel": "pad", "access": "r", "schema": "pointer" },
+      { "channel": "lamp", "access": "rw", "schema": "empty: x:fixed, level" } ] } ],
+  "expect": {
+    "routes": {
+      "by name": { "bound": true, "errors": [], "warnings": [] },
+      "assumed": { "bound": true, "errors": [], "warnings": ["no-range"] },
+      "unread": { "bound": true, "errors": ["invalid"], "warnings": [] } },
+    "schemas": [
+      { "text": "empty: x:fixed, level", "name": "empty+x+level", "fields": [["x", "float", "fixed"], ["level", "float", "changing"]] },
+      { "text": "empty:level,x:fixed:float", "name": "empty+level+x", "fields": [["level", "float", "changing"], ["x", "float", "fixed"]] },
+      { "text": "empty", "name": "empty", "fields": [] },
+      { "text": "note", "name": "note", "fields": [["pitch", "float", "changing", [0, 127]], ["velocity", "float", "fixed", [0, 1]], ["bend", "float", "changing", [-48, 48]], ["pressure", "float", "changing", [0, 1]], ["slide", "float", "changing", [0, 1]], ["channel", "id", "fixed"], ["releaseVelocity", "float", "final", [0, 1]]] } ],
+    "unread": ["", "wobble", "empty: x:sometimes", "empty: x, x", "note: pitch", "empty: x:float:vector2", "empty: x.y"] } }

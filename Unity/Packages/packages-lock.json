@@ -94,7 +94,8 @@
         "com.sonosthesia.link": "2.0.0",
         "com.sonosthesia.link.graph": "2.0.0",
         "com.sonosthesia.midi": "2.0.0",
-        "com.sonosthesia.channels": "2.0.0"
+        "com.sonosthesia.channels": "2.0.0",
+        "com.sonosthesia.json": "2.0.0"
       }
     },
     "com.sonosthesia.link.graph": {

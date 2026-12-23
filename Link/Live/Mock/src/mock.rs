@@ -945,7 +945,7 @@ impl Mock {
     /// number, and what to publish.
     pub fn command(&mut self, now: i64, command: &Command) -> (CommandResult, Vec<Output>) {
         let mut out = self.advance(now);
-        let refuse = |reason: u8, text: &str| CommandResult { number: command.number, status: command_status::REFUSED, reason, text: text.into() };
+        let refuse = |reason: u8, text: &str| CommandResult { number: command.number, status: command_status::REFUSED, reason, text: text.into(), value: None };
         let Some(node) = (command.node as usize).checked_sub(1).and_then(|i| self.nodes.get(i)) else {
             return (refuse(command_reason::NO_SUCH_NODE, ""), out);
         };
@@ -1112,7 +1112,7 @@ impl Mock {
         self.push_changes(&mut out, records);
         // What a launch with no quantisation did is due now.
         out.extend(self.advance(now));
-        let done = CommandResult { number: command.number, status: command_status::DONE, reason: command_reason::NONE, text: String::new() };
+        let done = CommandResult { number: command.number, status: command_status::DONE, reason: command_reason::NONE, text: String::new(), value: None };
         (done, out)
     }
 

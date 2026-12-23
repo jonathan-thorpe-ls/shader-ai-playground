@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Sonosthesia.Json;
 using Unity.GraphToolkit.Editor;
 using GtGraph = Unity.GraphToolkit.Editor.Graph;
+using UnityEditor;
 using UnityEngine;
 
 namespace Sonosthesia.Link.Graph.Editor
@@ -252,12 +254,29 @@ namespace Sonosthesia.Link.Graph.Editor
         // ------------------------------------------------------------------ from a file
 
         /// <summary>Makes a <c>.linkgraph</c> asset at <paramref name="path"/> holding the file's graph, and saves it.</summary>
+        /// <remarks>
+        /// Unity gives an asset made where one was deleted the deleted one's GUID, and Graph Toolkit may
+        /// still hold the deleted graph under it: after a script reload it can give that graph for the new
+        /// asset, and a save then writes it over the new one. So such a graph is made under a name never
+        /// used and moved into place, which keeps the GUID it was made with.
+        /// </remarks>
         public static LinkMappingGraph Build(LinkGraphFile file, string path)
         {
-            LinkMappingGraph graph = GraphDatabase.CreateGraph<LinkMappingGraph>(path);
+            bool deleted = !File.Exists(path) && !string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(path));
+            string made = deleted ? $"{Path.GetDirectoryName(path)}/{GUID.Generate()}.{LinkMappingGraph.Extension}" : path;
+            LinkMappingGraph graph = GraphDatabase.CreateGraph<LinkMappingGraph>(made);
             Fill(graph, file);
             GraphDatabase.SaveGraph(graph);
-            return graph;
+            if (!deleted) return graph;
+            string problem = AssetDatabase.MoveAsset(made, path);
+            if (!string.IsNullOrEmpty(problem))
+            {
+                AssetDatabase.DeleteAsset(made);
+                throw new IOException(problem);
+            }
+            // The asset is named after its file, which only an import does.
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return GraphDatabase.LoadGraph<LinkMappingGraph>(path);
         }
 
         /// <summary>Adds the file's nodes and wires to a graph.</summary>

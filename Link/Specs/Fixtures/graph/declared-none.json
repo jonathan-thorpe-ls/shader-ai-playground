@@ -1,0 +1,276 @@
+{
+ "about": "A declared range where there is none (Graphs.md §3.3): 0 to 1, with a warning for each option on its node, and the route works. soft: in declared from a field with none. firm: in and out declared with a range each, no warning. both: a curve with neither, two warnings. sum: in declared from an output with no range, held at 1 by its clamp. loose: declared and wired to nothing, no warning.",
+ "from": {
+  "name": "knock",
+  "fields": [
+   {
+    "name": "level",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "force",
+    "type": "float",
+    "mode": "changing",
+    "range": [
+     0,
+     4
+    ]
+   }
+  ]
+ },
+ "to": {
+  "name": "lamp",
+  "fields": [
+   {
+    "name": "size",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "lift",
+    "type": "float",
+    "mode": "changing",
+    "range": [
+     10,
+     20
+    ]
+   },
+   {
+    "name": "glow",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "sum",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "soft",
+    "type": "remap",
+    "at": [
+     300,
+     0
+    ],
+    "options": {
+     "in": "declared",
+     "out": [
+      0.2,
+      1
+     ]
+    }
+   },
+   {
+    "id": "firm",
+    "type": "remap",
+    "at": [
+     300,
+     120
+    ],
+    "options": {
+     "in": "declared",
+     "out": "declared"
+    }
+   },
+   {
+    "id": "both",
+    "type": "curve",
+    "at": [
+     300,
+     240
+    ],
+    "options": {
+     "shape": "linear",
+     "in": "declared",
+     "out": "declared"
+    }
+   },
+   {
+    "id": "twice",
+    "type": "add",
+    "at": [
+     300,
+     360
+    ]
+   },
+   {
+    "id": "sum",
+    "type": "remap",
+    "at": [
+     500,
+     360
+    ],
+    "options": {
+     "in": "declared",
+     "out": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "id": "loose",
+    "type": "remap",
+    "at": [
+     300,
+     480
+    ],
+    "options": {
+     "in": "declared",
+     "out": "declared"
+    }
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     800,
+     0
+    ]
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.level",
+    "to": "soft.value"
+   },
+   {
+    "from": "soft.value",
+    "to": "destination.size"
+   },
+   {
+    "from": "source.force",
+    "to": "firm.value"
+   },
+   {
+    "from": "firm.value",
+    "to": "destination.lift"
+   },
+   {
+    "from": "source.level",
+    "to": "both.value"
+   },
+   {
+    "from": "both.value",
+    "to": "destination.glow"
+   },
+   {
+    "from": "source.level",
+    "to": "twice.a"
+   },
+   {
+    "from": "source.level",
+    "to": "twice.b"
+   },
+   {
+    "from": "twice.value",
+    "to": "sum.value"
+   },
+   {
+    "from": "sum.value",
+    "to": "destination.sum"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "level": [
+     0.25
+    ],
+    "force": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "level": [
+     1
+    ]
+   }
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "size": [
+     0.4
+    ],
+    "lift": [
+     12.5
+    ],
+    "glow": [
+     0.25
+    ],
+    "sum": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "size": [
+     1
+    ],
+    "glow": [
+     1
+    ],
+    "sum": [
+     2
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "warnings": [
+  {
+   "node": "soft",
+   "code": "no-range"
+  },
+  {
+   "node": "both",
+   "code": "no-range"
+  },
+  {
+   "node": "both",
+   "code": "no-range"
+  },
+  {
+   "node": "sum",
+   "code": "no-range"
+  }
+ ],
+ "ports": []
+}

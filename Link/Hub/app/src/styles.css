@@ -7,6 +7,7 @@
   --dim: color-mix(in srgb, currentColor 60%, transparent);
   --on: #2f9e6e;
   --problem: #d1495b;
+  --warning: #c98a00;
 }
 
 body {
@@ -51,6 +52,10 @@ th {
 
 .dim {
   color: var(--dim);
+}
+
+.warning {
+  color: var(--warning);
 }
 
 .problem {
@@ -129,6 +134,14 @@ button.tab.selected {
   background: color-mix(in srgb, currentColor 8%, transparent);
   color: inherit;
   font-weight: 600;
+}
+
+button.offer {
+  border: 1px solid var(--on);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--on);
 }
 
 button.link {
@@ -534,6 +547,19 @@ path.wire.pending {
   font-size: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.warning-badge.warning-badge {
+  background: var(--warning);
+}
+
+button.errors.warning {
+  border-color: var(--warning);
+}
+
+.session-waits {
+  border-left: 3px solid var(--warning);
+  padding: 4px 10px;
 }
 
 .error-badge {

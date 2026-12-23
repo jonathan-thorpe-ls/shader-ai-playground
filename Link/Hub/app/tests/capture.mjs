@@ -31,12 +31,19 @@ const check = (step, ok, what) => {
   if (!ok) failures.push(`${step}: ${what}`);
 };
 
-async function page(step, query, scheme = "light") {
+// `change` alters each summary and each set of graphs before the page has it: a state no recording holds.
+async function page(step, query, scheme = "light", change = null) {
   const p = await browser.newPage({ viewport: { width: 1400, height: 900 }, colorScheme: scheme });
   p.on("pageerror", (e) => check(step, false, `page error ${e.message}`));
   p.on("console", (m) => {
     if (m.type() === "error") check(step, false, `console error ${m.text()}`);
   });
+  if (change)
+    await p.route("**/tests/fixtures/*.json", async (r) => {
+      const json = await (await r.fetch()).json();
+      change(json);
+      await r.fulfill({ json });
+    });
   await p.goto(query.includes("harness=") ? `${base}/?${query}` : `${base}/?harness=channels-1,channels-2&${query}`);
   await p.waitForSelector("#app > *");
   await p.waitForTimeout(400);
@@ -88,9 +95,9 @@ const steps = {
 
   async "session bar"(step) {
     const p = await page(step, "tab=channels");
-    check(step, (await p.locator("button.errors").innerText()) === "1 error", "one error is counted");
+    check(step, (await p.locator("button.errors").innerText()) === "0 errors, 1 waiting", "a route whose client is absent waits, and is no error");
     await p.locator("button.errors").click();
-    check(step, (await p.locator(".error-list").innerText()).includes("missing-client"), "its list names the error");
+    check(step, (await p.locator(".error-list").innerText()).includes("waiting for Studio"), "its list names the client");
     await shot(p, "3 session bar");
     await p.getByRole("button", { name: "Save as…" }).click();
     await p.getByRole("button", { name: "Open…" }).click();
@@ -227,8 +234,8 @@ const steps = {
     await p.getByRole("button", { name: "Undo" }).click();
     sent = await routes();
     check(step, !sent.at(-1)?.graph?.nodes.some((n) => n.id === "calm"), "Undo takes a template back");
-    await p.locator("input.new-from").fill("Left/pad");
-    await p.locator("input.new-to").fill("Right/lights");
+    await p.locator("select.new-from").selectOption("Left/pad");
+    await p.locator("select.new-to").selectOption("Right/lights");
     const made = await p.locator("select.new-template option").allInnerTexts();
     check(step, made.join(",") === "a new graph,pad glow", `a new route offers the templates that fit its channels (${made.join(", ")})`);
     await p.locator("select.new-template").selectOption("pad glow");
@@ -237,6 +244,96 @@ const steps = {
     await p.waitForTimeout(200);
     sent = await routes();
     check(step, sent.at(-1)?.name === "pad to lights 2" && sent.at(-1)?.graph?.nodes.length === 7, "and is made from the one chosen");
+    await p.close();
+  },
+
+  async "graph import offered"(step) {
+    const p = await page(step, "harness=graph-1,graph-2&graphs=graph-routes&templates=graph-templates&tab=routes&offer=pad%20to%20lights");
+    const offer = p.locator('tr[data-route="pad to lights"] button.offer');
+    await offer.waitFor();
+    await shot(p, "10 graph import offered");
+    check(step, !(await commands(p)).some((c) => c.command === "set_route"), "a file offered is not taken by itself");
+    await offer.click();
+    await p.waitForTimeout(300);
+    let sent = (await commands(p)).filter((c) => c.command === "set_route");
+    const taken = sent.at(-1)?.args.route;
+    check(step, sent.length === 1 && taken.name === "pad to lights", "Import sends the route once, with the file's graph");
+    check(step, (await p.locator(".graph-note").innerText()).includes("Imported"), "opens the route and says what was taken");
+    check(step, (await offer.count()) === 0, "and is offered no more");
+    await p.getByRole("button", { name: "Undo" }).click();
+    sent = (await commands(p)).filter((c) => c.command === "set_route");
+    check(step, sent.length === 2 && JSON.stringify(sent[1].args.route.graph) !== JSON.stringify(taken.graph), "Undo takes it back");
+    await p.close();
+  },
+
+  async "graph sent by a tool"(step) {
+    const p = await page(step, "harness=graph-1,graph-2&graphs=graph-routes&tab=routes&route=pad%20to%20lights");
+    const nodes = () => p.locator("[data-node]").count();
+    const before = await nodes();
+    const send = (id) =>
+      p.evaluate((id) => {
+        const { summaries, graphs } = window.__linkPlays;
+        const g = structuredClone(graphs["pad to lights"]);
+        g.graph.nodes.push({ id, type: "constant", at: [0, 420] });
+        g.sent = (g.sent ?? 0) + 1;
+        g.sentBy = "Unity Editor";
+        graphs["pad to lights"] = g;
+        for (const s of summaries) for (const r of s.channels.routes) if (r.route.name === "pad to lights") r.revision = 1000 + g.sent;
+      }, id);
+    await send("fromUnity");
+    await p.locator('[data-node="fromUnity"]').waitFor();
+    check(step, (await nodes()) === before + 1, "a graph a tool sent is shown in the view that is open");
+    check(step, (await p.locator(".graph-note").innerText()).includes("'Unity Editor' sent this graph"), "which says who sent it");
+    check(step, !(await commands(p)).some((c) => c.command === "set_route"), "and sends nothing back");
+    await shot(p, "14 graph sent by a tool");
+    await p.getByRole("button", { name: "Undo" }).click();
+    check(step, (await nodes()) === before, "Undo brings the earlier one back");
+    check(step, (await commands(p)).filter((c) => c.command === "set_route").length === 1, "in the hub too");
+    await p.locator('button[data-tab="hub"]').click();
+    const accept = p.locator('[data-action="accept-graphs"]');
+    check(step, (await accept.getAttribute("class")).includes("off"), "graphs from tools are refused until the switch is on");
+    await accept.dispatchEvent("pointerdown");
+    check(step, (await commands(p)).some((c) => c.command === "set_accept_graphs" && c.args.on === true), "the switch asks the hub to take them");
+    await shot(p, "15 accept graphs");
+    await p.close();
+  },
+
+  async "routes waiting"(step) {
+    const p = await page(step, "tab=routes&route=pad%20to%20the%20studio", "light", (s) => {
+      if (s.channels) s.channels.routes = s.channels.routes.filter((r) => r.route.name === "pad to the studio");
+    });
+    check(step, (await p.locator(".session-waits").innerText()).includes("waits for 'Studio', not connected"), "a session whose routes all wait says for whom");
+    check(step, (await p.locator("tr[data-route] .problem").count()) === 0, "in no colour of an error");
+    await shot(p, "11 routes waiting");
+    const button = p.locator(".session-waits button");
+    await button.click();
+    check(step, !(await commands(p)).some((c) => c.command === "new_hub_session"), "New asks before it discards a session not saved");
+    await button.click();
+    check(step, (await commands(p)).some((c) => c.command === "new_hub_session"), "then starts an empty one");
+    await p.close();
+  },
+
+  async "graph warnings"(step) {
+    const warning = { code: "no-range", text: "'in' is declared, and the field 'level' declares no range: taken as 0 to 1. Type the range, or declare one for the field" };
+    let node = "";
+    const p = await page(step, "harness=graph-1,graph-2&graphs=graph-routes&templates=graph-templates&tab=routes&route=pad%20to%20lights", "light", (s) => {
+      const g = s["pad to lights"];
+      if (g) {
+        node = g.graph.nodes.find((n) => !["source", "stream", "destination"].includes(n.type)).id;
+        g.warnings = [{ node, ...warning }];
+      }
+      const route = s.channels?.routes.find((r) => r.route.name === "pad to lights");
+      if (route) route.warnings = [warning];
+      if (s.peers) [s.version, s.peers[0].version] = ["0.4", "0.3"];
+    });
+    check(step, (await p.locator(`[data-node="${node}"] .warning-badge`).innerText()) === "no-range", "a warning is on its node");
+    check(step, (await p.locator(".gnode.has-error").count()) === 0, "which is not in error");
+    check(step, (await p.locator('tr[data-route="pad to lights"] td.warning').innerText()) === "bound, 1 warning", "and in the route's row");
+    check(step, (await p.locator("button.errors").innerText()).startsWith("0 errors, 1 warning"), "and is counted apart from the errors");
+    await shot(p, "12 graph warnings");
+    await p.locator('button[data-tab="hub"]').click();
+    check(step, (await p.locator(".peer-version.warning").innerText()).includes("0.3 △ older than the hub"), "a peer older than the hub is marked");
+    await shot(p, "13 older peer");
     await p.close();
   },
 
@@ -253,13 +350,19 @@ const steps = {
     await p.locator('tr[data-route="pad to the studio"] button.switch').dispatchEvent("pointerdown");
     let sent = await commands(p);
     check(step, sent.some((c) => c.command === "set_route" && c.args.route.name === "pad to the studio" && c.args.route.on === false), "a route switched off");
+    const ends = { from: await p.locator("select.new-from").inputValue(), to: await p.locator("select.new-to").inputValue() };
+    check(step, ends.from.includes("/") && ends.to.includes("/") && ends.from !== ends.to, `the ends of a new route are filled in (${ends.from} to ${ends.to})`);
+    await shot(p, "routes new, ends from a list");
+    // A client that is not connected is typed.
+    await p.locator("select.new-from").selectOption({ label: "another, typed…" });
     await p.locator("input.new-from").fill("Left/echo");
-    await p.locator("input.new-to").fill("Right/lights");
+    await p.locator("select.new-to").selectOption("Right/lights");
     await p.getByRole("button", { name: "Make" }).click();
     await p.waitForTimeout(200);
     sent = await commands(p);
     const made = sent.find((c) => c.command === "set_route" && c.args.route.name === "echo to lights");
     check(step, !!made && made.args.route.from.owner === "Left" && made.args.route.graph?.wires.length === 4 && !made.args.route.mapping, "a route made, named after its channels, with a new graph");
+    if ((await p.locator("input.new-from").count()) === 0) await p.locator("select.new-from").selectOption({ label: "another, typed…" });
     await p.locator("input.new-from").fill("echo");
     await p.getByRole("button", { name: "Make" }).click();
     check(step, (await p.locator(".new-route .problem").innerText()).includes("owner/channel"), "an end that is not owner/channel is refused");

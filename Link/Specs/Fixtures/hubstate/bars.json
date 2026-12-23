@@ -1,5 +1,5 @@
 {
-  "about": "What hub/state must say (Channels.md section 4) of one peer that shares two channels, a route between them and a note output. The hub and the Unity client's scripted hub each make the rig and compare every leaf. <peer> is the peer's id; <int> and <text> are any value of that type.",
+  "about": "What hub/state must say (Channels.md section 4) of one peer that shares two channels, a route between them and a note output. The hub and the Unity client's scripted hub each make the rig and compare every leaf, and the actions each node takes. <peer> is the peer's id; <int> and <text> are any value of that type.",
   "hub": "Studio Hub",
   "peer": {
     "name": "Bars",
@@ -22,12 +22,14 @@
   "leaves": {
     "hub/name": "Studio Hub",
     "hub/id": "<text>",
-    "hub/version": "0.3",
+    "hub/version": "0.4",
     "hub/address": "<text>",
     "hub/session": "<text>",
+    "hub/accepts-graphs": false,
     "peers/<peer>/name": "Bars",
     "peers/<peer>/application": "tests",
     "peers/<peer>/kind": "engine",
+    "peers/<peer>/version": "0.4",
     "peers/<peer>/address": "<text>",
     "peers/<peer>/since": "<int>",
     "peers/<peer>/about/engine": "Unity",
@@ -49,6 +51,8 @@
     "routes/strikes to lamps/from": "Bars/strikes",
     "routes/strikes to lamps/to": "Bars/lamps",
     "routes/strikes to lamps/errors": "",
+    "routes/strikes to lamps/warnings": "",
+    "routes/strikes to lamps/revision": "<int>",
     "routes/strikes to lamps/streams": 0,
     "notes/keys/port": "Synth",
     "notes/keys/mode": "mpe",
@@ -61,6 +65,7 @@
     "notes/keys/delay/p99": 0,
     "notes/keys/delay/worst": 0
   },
+  "actions": { "routes/strikes to lamps": ["graph", "set-graph"] },
   "hubOnly": {
     "ports/out/Synth/open": false,
     "channels/notes/access": "<text>",

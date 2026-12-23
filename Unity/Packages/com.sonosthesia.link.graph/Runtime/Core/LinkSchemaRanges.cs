@@ -40,6 +40,9 @@ namespace Sonosthesia.Link.Graph
             return d;
         }
 
+        /// <summary>Rises each time a range is registered, changed or taken back: what copied ranges compares it.</summary>
+        public static int Version { get; private set; }
+
         private static string Plain(string schema) => schema switch
         {
             "pitchedPointer" => "pointer",
@@ -51,12 +54,18 @@ namespace Sonosthesia.Link.Graph
         /// <summary>The schemas the table knows from the specification.</summary>
         public static IEnumerable<string> Known => s_known.Keys;
 
+        /// <summary>True for a schema of the specification (Channels.md §2), the pitched ones included.</summary>
+        public static bool IsKnown(string schema) => schema != null && s_known.ContainsKey(Plain(schema));
+
         /// <summary>The range of a field of a schema, when the table has one.</summary>
         public static bool TryGet(string schema, string field, out LinkRange range)
         {
             range = default;
             if (schema == null || field == null) return false;
             if (s_added.TryGetValue(schema, out Dictionary<string, LinkRange> own) && own.TryGetValue(field, out range)) return true;
+            // A schema with added fields, "pointer+hue", keeps the ranges of the one it extends (Channels.md §6.1).
+            int plus = schema.IndexOf('+');
+            if (plus > 0) return TryGet(schema.Substring(0, plus), field, out range);
             string plain = Plain(schema);
             if (plain != schema && field == "pitch")
             {
@@ -70,11 +79,32 @@ namespace Sonosthesia.Link.Graph
         public static void Register(string schema, string field, float least, float most)
         {
             if (!s_added.TryGetValue(schema, out Dictionary<string, LinkRange> own)) s_added[schema] = own = new Dictionary<string, LinkRange>();
-            own[field] = new LinkRange(least, most);
+            LinkRange range = new(least, most);
+            if (own.TryGetValue(field, out LinkRange had) && had.Equals(range)) return;
+            own[field] = range;
+            Version++;
+        }
+
+        /// <summary>The range <see cref="Register"/> gave a field, when it gave one.</summary>
+        public static bool TryGetRegistered(string schema, string field, out LinkRange range)
+        {
+            range = default;
+            return schema != null && field != null && s_added.TryGetValue(schema, out Dictionary<string, LinkRange> own) && own.TryGetValue(field, out range);
         }
 
         /// <summary>Takes back what <see cref="Register"/> added for a schema.</summary>
-        public static void Unregister(string schema) => s_added.Remove(schema);
+        public static void Unregister(string schema)
+        {
+            if (s_added.Remove(schema)) Version++;
+        }
+
+        /// <summary>Takes back the range of one field.</summary>
+        public static void Unregister(string schema, string field)
+        {
+            if (!s_added.TryGetValue(schema, out Dictionary<string, LinkRange> own) || !own.Remove(field)) return;
+            if (own.Count == 0) s_added.Remove(schema);
+            Version++;
+        }
 
         /// <summary>Gives each field of a schema that has none the table's range.</summary>
         public static LinkGraphSchema Apply(LinkGraphSchema schema)

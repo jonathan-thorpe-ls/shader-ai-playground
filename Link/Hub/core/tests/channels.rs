@@ -156,7 +156,8 @@ fn hub_state_tells_the_hub_its_peers_and_their_channels_and_takes_no_command() {
     assert_eq!(value(&format!("peers/{id}/kind")), Some(Value::Text("engine".into())));
     assert_eq!(value(&format!("peers/{id}/channels/pad/access")), Some(Value::Text("r".into())));
     assert_eq!(value(&format!("peers/{id}/channels/pad/wanted")), Some(Value::Bool(false)));
-    assert_eq!(value("hub/version"), Some(Value::Text("0.3".into())));
+    assert_eq!(value("hub/version"), Some(Value::Text("0.4".into())));
+    assert_eq!(value(&format!("peers/{id}/version")), Some(Value::Text("0.4".into())));
     // Read-only.
     let node = store.find("hub/name").unwrap();
     watcher.send_on(state, Body::Command(Command { number: 5, node, op: CommandOp::Set(Value::Text("x".into())) })).unwrap();
@@ -166,7 +167,7 @@ fn hub_state_tells_the_hub_its_peers_and_their_channels_and_takes_no_command() {
             _ => None,
         })
         .unwrap();
-    assert_eq!((r.status, r.reason, r.text.as_str()), (command_status::REFUSED, command_reason::OTHER, "hub/state is read-only"));
+    assert_eq!((r.status, r.reason, r.text.as_str()), (command_status::REFUSED, command_reason::READ_ONLY, "hub/state is read-only"));
     // A peer that leaves takes its subtree with it.
     left.close();
     let until = Instant::now() + T;

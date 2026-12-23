@@ -1,5 +1,5 @@
 {
- "about": "Every error of a graph (Graphs.md \u00a75), each on its node or port: a node of an unknown type, a wire between two types, a loop, a port that is not there, a second wire into one input (the first works), an option that cannot be read, a declared range where there is none. A Destination field whose way back passes an error is not written; one with a value in inputs is.",
+ "about": "Every error of a graph (Graphs.md \u00a75), each on its node or port: a node of an unknown type, a wire between two types, a loop, a port that is not there, a second wire into one input (the first works), an option that cannot be read. A Destination field whose way back passes an error is not written; one with a value in inputs is. A declared range where there is none is a warning, not an error: its field is written, from 0 to 1, clamped.",
  "from": {
   "name": "in",
   "fields": [
@@ -252,6 +252,9 @@
     "g": [
      1,
      2
+    ],
+    "h": [
+     1
     ]
    }
   },
@@ -297,11 +300,13 @@
   {
    "node": "n5",
    "code": "invalid"
-  },
+  }
+ ],
+ "ports": [],
+ "warnings": [
   {
    "node": "n6",
    "code": "no-range"
   }
- ],
- "ports": []
+ ]
 }

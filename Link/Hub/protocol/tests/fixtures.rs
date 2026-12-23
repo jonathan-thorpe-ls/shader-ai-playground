@@ -211,7 +211,13 @@ pub fn frame_to_json(f: &Frame) -> J {
             CommandOp::Set(v) => json!({ "number": c.number, "node": c.node, "op": "set", "value": value_to_json(v) }),
             CommandOp::Call { action, arguments } => json!({ "number": c.number, "node": c.node, "op": "call", "action": action, "arguments": arguments.iter().map(value_to_json).collect::<Vec<_>>() }),
         },
-        Body::CommandResult(r) => json!({ "number": r.number, "status": r.status, "reason": r.reason, "text": r.text }),
+        Body::CommandResult(r) => {
+            let mut j = json!({ "number": r.number, "status": r.status, "reason": r.reason, "text": r.text });
+            if let Some(v) = &r.value {
+                j["value"] = value_to_json(v);
+            }
+            j
+        }
         Body::Unknown(_) => json!({}),
     };
     json!({ "kind": kind_name(f.kind()), "flags": f.flags, "feed": f.feed, "sequence": f.sequence, "body": body })
@@ -337,7 +343,7 @@ pub fn frame_from_json(j: &J) -> Frame {
                 _ => CommandOp::Call { action: s(&b["action"]), arguments: b["arguments"].as_array().unwrap().iter().map(value_from_json).collect() },
             },
         }),
-        "command-result" => Body::CommandResult(CommandResult { number: u(&b["number"]) as u32, status: u(&b["status"]) as u8, reason: u(&b["reason"]) as u8, text: s(&b["text"]) }),
+        "command-result" => Body::CommandResult(CommandResult { number: u(&b["number"]) as u32, status: u(&b["status"]) as u8, reason: u(&b["reason"]) as u8, text: s(&b["text"]), value: b.get("value").map(value_from_json) }),
         k => panic!("kind {k}"),
     };
     Frame { flags: u(&j["flags"]) as u8, feed: u(&j["feed"]) as u16, sequence: u(&j["sequence"]) as u32, body, unknown_kind: 0 }

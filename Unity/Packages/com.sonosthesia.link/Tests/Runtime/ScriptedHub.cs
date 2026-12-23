@@ -43,7 +43,7 @@ namespace Sonosthesia.Link.Tests
         public sealed class ListedPeer
         {
             public uint Id;
-            public string Name = string.Empty, Application = string.Empty, Address = "listed";
+            public string Name = string.Empty, Application = string.Empty, Address = "listed", Version = $"{LinkProtocol.Major}.{LinkProtocol.Minor}";
             public byte Kind;
             public readonly List<KeyValuePair<string, string>> About = new();
             public readonly List<(string name, byte access, string schema)> Channels = new();
@@ -70,6 +70,9 @@ namespace Sonosthesia.Link.Tests
             public string Name = string.Empty;
             public bool On = true;
             public Feed From, To;
+            /// <summary>What <c>hub/state</c> tells of its graph since 0.4, and what the call <c>graph</c> gives; a test sets them. With no text the call is refused, as for a route whose schemas are not known.</summary>
+            public string Warnings = string.Empty, GraphText;
+            public long Revision = 1;
             public Func<LinkStreamRecord, LinkStreamRecord> Map;
             public ILinkRouteWork Work;
             internal readonly Dictionary<uint, uint> Numbers = new();
@@ -91,7 +94,7 @@ namespace Sonosthesia.Link.Tests
             public uint Id;
             public string Name = string.Empty;
             public byte Kind;
-            public string Application = string.Empty;
+            public string Application = string.Empty, Version = string.Empty;
             public long Since;
             public List<KeyValuePair<string, string>> About = new();
             public readonly Queue<byte[]> Inbox = new();
@@ -174,6 +177,10 @@ namespace Sonosthesia.Link.Tests
 
         /// <summary>The name of the hub session <c>hub/state</c> shows.</summary>
         public string SessionName = "Untitled";
+        /// <summary>Takes the graphs that tools send to its routes (Channels.md §4.1), as the switch of the hub's window.</summary>
+        public bool AcceptsGraphs;
+        /// <summary>Why it refuses a graph that is sent, as the hub does one with an error; null when it takes it.</summary>
+        public string RefusesGraph;
 
         public bool PublishesHubState
         {
@@ -181,7 +188,7 @@ namespace Sonosthesia.Link.Tests
             set
             {
                 if (!value || HubState != null) return;
-                HubState = AddFeed("hub/state", LinkFeedKind.State);
+                HubState = AddFeed("hub/state", LinkFeedKind.State, takesCommands: true);
                 HubState.Snapshot = new List<LinkRecord>();
             }
         }
@@ -225,7 +232,8 @@ namespace Sonosthesia.Link.Tests
                 ["hub/id"] = LinkValue.Of(Id.ToString("x16")),
                 ["hub/version"] = LinkValue.Of($"{LinkProtocol.Major}.{LinkProtocol.Minor}"),
                 ["hub/address"] = LinkValue.Of("scripted"),
-                ["hub/session"] = LinkValue.Of(SessionName)
+                ["hub/session"] = LinkValue.Of(SessionName),
+                ["hub/accepts-graphs"] = LinkValue.Of(AcceptsGraphs)
             };
             foreach (Peer p in Live())
             {
@@ -233,6 +241,7 @@ namespace Sonosthesia.Link.Tests
                 leaves[b + "/name"] = LinkValue.Of(p.Name);
                 leaves[b + "/application"] = LinkValue.Of(p.Application);
                 leaves[b + "/kind"] = LinkValue.Of(KindText(p.Kind));
+                leaves[b + "/version"] = LinkValue.Of(p.Version);
                 leaves[b + "/address"] = LinkValue.Of("scripted");
                 leaves[b + "/since"] = LinkValue.Of(p.Since);
                 foreach (KeyValuePair<string, string> a in p.About) leaves[$"{b}/about/{Segment(a.Key)}"] = LinkValue.Of(a.Value);
@@ -243,6 +252,7 @@ namespace Sonosthesia.Link.Tests
                 leaves[b + "/name"] = LinkValue.Of(p.Name);
                 leaves[b + "/application"] = LinkValue.Of(p.Application);
                 leaves[b + "/kind"] = LinkValue.Of(KindText(p.Kind));
+                leaves[b + "/version"] = LinkValue.Of(p.Version);
                 leaves[b + "/address"] = LinkValue.Of(p.Address);
                 leaves[b + "/since"] = LinkValue.Of(0L);
                 foreach (KeyValuePair<string, string> a in p.About) leaves[$"{b}/about/{Segment(a.Key)}"] = LinkValue.Of(a.Value);
@@ -278,6 +288,8 @@ namespace Sonosthesia.Link.Tests
                 leaves[rb + "/from"] = LinkValue.Of($"{r.From.Owner}/{r.From.Name.Substring(r.From.Name.LastIndexOf('/') + 1)}");
                 leaves[rb + "/to"] = LinkValue.Of($"{r.To.Owner}/{r.To.Name.Substring(r.To.Name.LastIndexOf('/') + 1)}");
                 leaves[rb + "/errors"] = LinkValue.Of(bound ? "" : "missing-channel: an end is not shared");
+                leaves[rb + "/warnings"] = LinkValue.Of(r.Warnings);
+                leaves[rb + "/revision"] = LinkValue.Of(r.Revision);
                 leaves[rb + "/streams"] = LinkValue.Of((long)r.Numbers.Count);
             }
             foreach (ListedNoteOutput o in _noteOutputs)
@@ -348,6 +360,8 @@ namespace Sonosthesia.Link.Tests
                 uint id = _nextNode++;
                 records.Add(LinkRecord.Declare(id, parent, i < 0 ? path : path.Substring(i + 1)));
                 if (!value.IsNothing) records.Add(LinkRecord.Set(id, value));
+                // A route takes two actions (Channels.md §4.1).
+                if (path.StartsWith("routes/", StringComparison.Ordinal) && path.IndexOf('/', 7) < 0) records.Add(LinkRecord.ActionsOf(id, "graph", "set-graph"));
                 _stateNodes[path] = (id, value);
             }
             return records;
@@ -686,11 +700,44 @@ namespace Sonosthesia.Link.Tests
         }
 
         /// <summary>Answers a command later, when <see cref="CommandHandler"/> returned null for it.</summary>
-        public void Answer(ReceivedCommand command, LinkCommandStatus status, LinkCommandReason reason = LinkCommandReason.None, string text = "")
+        public void Answer(ReceivedCommand command, LinkCommandStatus status, LinkCommandReason reason = LinkCommandReason.None, string text = "", LinkValue value = default)
         {
             Peer p = _peers.Find(x => x.Id == command.Peer);
             if (p == null || p.Closed) return;
-            Send(p, new LinkFrame(LinkKind.CommandResult, new LinkCommandResult { Number = command.Command.Number, Status = status, Reason = reason, Text = text }, command.Feed));
+            Send(p, new LinkFrame(LinkKind.CommandResult, new LinkCommandResult { Number = command.Command.Number, Status = status, Reason = reason, Text = text, Value = value }, command.Feed));
+        }
+
+        /// <summary>A command on <c>hub/state</c>, as the hub answers it (Channels.md §4.1): nothing is set, and a route gives its graph.</summary>
+        private void AnswerHubState(ReceivedCommand rc)
+        {
+            string path = null;
+            foreach (KeyValuePair<string, (uint id, LinkValue value)> n in _stateNodes)
+                if (n.Value.id == rc.Command.Node)
+                    path = n.Key;
+            if (path == null) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.NoSuchNode, "no such node");
+            else if (!rc.Command.IsCall) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.ReadOnly, "hub/state is read-only");
+            else if (_routes.Find(r => path == $"routes/{Segment(r.Name)}") is not Route route || rc.Command.Action is not ("graph" or "set-graph"))
+                Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.NoSuchAction, "no such action");
+            else if (rc.Command.Action == "set-graph") TakeGraph(rc, route);
+            else if (route.GraphText == null) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.Other, "the route's schemas are not known yet");
+            else Answer(rc, LinkCommandStatus.Done, value: LinkValue.Of(route.GraphText));
+        }
+
+        /// <summary>The call <c>set-graph</c>, with the hub's refusals but those of the graph itself, which it does not work: <see cref="RefusesGraph"/> stands for them.</summary>
+        private void TakeGraph(ReceivedCommand rc, Route route)
+        {
+            List<LinkValue> a = rc.Command.Arguments;
+            if (_peers.Find(p => p.Id == rc.Peer)?.Kind != LinkPeerKind.Tool) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.Other, "only a tool may send a graph");
+            else if (!AcceptsGraphs) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.CommandsOff, "the hub does not accept graphs from tools");
+            else if (a.Count != 2 || a[0].Type != LinkValueType.Text || a[1].Type != LinkValueType.Int) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.BadValue, "set-graph takes a graph file and the revision it replaces");
+            else if (a[1].AsLong != route.Revision) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.Other, "the route's graph was changed in the hub meanwhile: get it first");
+            else if (RefusesGraph != null) Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.Other, RefusesGraph);
+            else
+            {
+                route.GraphText = a[0].AsText;
+                route.Revision++;
+                Answer(rc, LinkCommandStatus.Done, value: LinkValue.Of(route.Revision));
+            }
         }
 
         // ------------------------------------------------------------------ connections
@@ -796,6 +843,7 @@ namespace Sonosthesia.Link.Tests
                 p.Name = hello.Name;
                 p.Kind = (byte)Math.Max(0, hello.PeerKind);
                 p.Application = hello.Application ?? string.Empty;
+                p.Version = $"{hello.Major}.{hello.Minor}";
                 p.Since = Clock.Now;
                 Send(p, new LinkFrame(LinkKind.Welcome, new LinkWelcome { Major = LinkProtocol.Major, Minor = LinkProtocol.Minor, HubId = Id, PeerId = p.Id, HubTime = Clock.Now, HubName = Name }));
                 LinkFeedList list = new() { Mode = 0 };
@@ -910,13 +958,18 @@ namespace Sonosthesia.Link.Tests
                         Answer(rc, LinkCommandStatus.Refused, LinkCommandReason.CommandsOff, "commands are off");
                         break;
                     }
+                    if (f == HubState)
+                    {
+                        AnswerHubState(rc);
+                        break;
+                    }
                     if (CommandHandler == null)
                     {
                         Answer(rc, LinkCommandStatus.Done);
                         break;
                     }
                     LinkCommandResult result = CommandHandler(rc);
-                    if (result != null) Answer(rc, result.Status, result.Reason, result.Text);
+                    if (result != null) Answer(rc, result.Status, result.Reason, result.Text, result.Value);
                     break;
                 }
             }

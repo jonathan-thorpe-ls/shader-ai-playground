@@ -74,8 +74,11 @@ fn run_fixture(path: &Path, j: &J) {
     }
     let want = expected(&j["out"]);
     assert!(same(&got.records, &want, tol), "{name}\n got\n{}\n want\n{}", show(&got.records), show(&want));
-    if let Some(e) = j.get("errors") {
-        let mut have: Vec<(Option<String>, Option<String>, String)> = got.errors.iter().map(|e| (e.node.clone(), e.port.clone(), e.code.to_string())).collect();
+    // A fixture that lists no warnings must have none (Graphs.md §10).
+    let none = J::Array(Vec::new());
+    for (what, e, got) in [("errors", j.get("errors"), &got.errors), ("warnings", Some(j.get("warnings").unwrap_or(&none)), &got.warnings)] {
+        let Some(e) = e else { continue };
+        let mut have: Vec<(Option<String>, Option<String>, String)> = got.iter().map(|e| (e.node.clone(), e.port.clone(), e.code.to_string())).collect();
         let mut want: Vec<(Option<String>, Option<String>, String)> = e
             .as_array()
             .unwrap()
@@ -84,7 +87,7 @@ fn run_fixture(path: &Path, j: &J) {
             .collect();
         have.sort();
         want.sort();
-        assert_eq!(have, want, "{name}: errors {:?}", got.errors);
+        assert_eq!(have, want, "{name}: {what} {got:?}");
     }
     if let Some(c) = j.get("counters") {
         let counters = serde_json::to_value(got.counters).unwrap();

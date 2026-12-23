@@ -1,0 +1,26 @@
+{
+    "name": "Sonosthesia.Link.Channels.Editor",
+    "rootNamespace": "Sonosthesia.Link.Channels.Editor",
+    "references": [
+        "Sonosthesia.Link",
+        "Sonosthesia.Link.Unity",
+        "Sonosthesia.Link.Channels",
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Link.Graph.Channels",
+        "Sonosthesia.Link.Graph.Editor",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Midi",
+        "Sonosthesia.Json"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

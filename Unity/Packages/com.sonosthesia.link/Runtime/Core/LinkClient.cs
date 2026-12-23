@@ -17,8 +17,28 @@ namespace Sonosthesia.Link
         Waiting
     }
 
+    /// <summary>How the hub of a connection was found (Protocol §13).</summary>
+    public enum LinkHubFound
+    {
+        /// <summary>No hub yet.</summary>
+        Not,
+        /// <summary>Its address was given.</summary>
+        ByAddress,
+        /// <summary>By browsing, by its name.</summary>
+        ByName,
+        /// <summary>By browsing: the first found on the network.</summary>
+        OnTheNetwork,
+        /// <summary>It answered on this machine before one was found on the network.</summary>
+        OnThisMachine
+    }
+
     public sealed class LinkClientSettings
     {
+        /// <summary>Where a client that takes the first hub it finds looks on its own machine (Protocol §13).</summary>
+        public LinkHubAddress ThisMachine = new("127.0.0.1");
+        /// <summary>Seconds between two looks on this machine while no hub is found.</summary>
+        public double ThisMachineInterval = 2.0;
+
         /// <summary>The name the hub shows for this client.</summary>
         public string Name = "Unity";
         public string Application = "Unity";
@@ -128,6 +148,10 @@ namespace Sonosthesia.Link
         private bool _browserStarted;
         private long _deadline, _retryAt, _nextPing, _nextStatistics;
         private double _retryDelay;
+        // While browsing for the first hub: the next look on this machine, and an address found by
+        // browsing that just failed, which waits for the look on this machine to end.
+        private long _nextLocal;
+        private LinkHubAddress? _failed;
         private int _pingsSent;
         private long _offset;
         private int _pongCount, _pongNext;
@@ -192,6 +216,12 @@ namespace Sonosthesia.Link
         /// <summary>The address of the hub of the current or last attempt.</summary>
         public LinkHubAddress? CurrentAddress { get; private set; }
         public string HubName { get; private set; } = string.Empty;
+
+        /// <summary>How the hub of the present connection was found; <see cref="LinkHubFound.Not"/> while there is none.</summary>
+        public LinkHubFound Found { get; private set; }
+
+        /// <summary>True when the client takes the first hub it finds, and so looks on this machine too.</summary>
+        public bool TakesFirstFound => !_address.HasValue && _browser != null && string.IsNullOrEmpty(_hubName);
         public ulong HubId { get; private set; }
         public uint PeerId { get; private set; }
 
@@ -228,16 +258,22 @@ namespace Sonosthesia.Link
             Disconnect();
             _address = address;
             _browser = null;
+            _failed = null;
             Begin(LocalClock.Now);
         }
 
-        /// <summary>Connects to the hub of that name, or to the first found when the name is empty, through a browser.</summary>
+        /// <summary>
+        /// Connects to the hub of that name, through a browser; or, when the name is empty, to the
+        /// first found (Protocol §13): it browses and looks on this machine at once, and a hub
+        /// found by browsing before the one here has welcomed it is taken instead.
+        /// </summary>
         public void ConnectToHub(string hubName, ILinkHubBrowser browser)
         {
             Disconnect();
             _address = null;
             _hubName = hubName ?? string.Empty;
             _browser = browser ?? throw new ArgumentNullException(nameof(browser));
+            _failed = null;
             Begin(LocalClock.Now);
         }
 
@@ -251,6 +287,7 @@ namespace Sonosthesia.Link
                 if (wasConnected) OnLost();
             }
             StopBrowser();
+            Found = LinkHubFound.Not;
             _retryDelay = _settings.RetryMinimum;
             SetState(LinkConnectionState.Idle);
         }
@@ -270,6 +307,7 @@ namespace Sonosthesia.Link
                     _browser.Start();
                     _browserStarted = true;
                 }
+                _nextLocal = now;
                 SetState(LinkConnectionState.Browsing);
             }
             else
@@ -286,8 +324,19 @@ namespace Sonosthesia.Link
 
         private void StartConnecting(LinkHubAddress address, long now)
         {
+            if (!OpenSession(address, now, out string problem))
+            {
+                Fail(problem, now);
+                return;
+            }
+            SetState(LinkConnectionState.Connecting);
+        }
+
+        private bool OpenSession(LinkHubAddress address, long now, out string problem)
+        {
             CurrentAddress = address;
             _closeReason = null;
+            problem = null;
             ILinkTransport transport;
             try
             {
@@ -295,15 +344,43 @@ namespace Sonosthesia.Link
             }
             catch (Exception e)
             {
-                Fail(e.Message, now);
-                return;
+                problem = e.Message;
+                return false;
             }
             LinkWriter w = new();
             LinkFrames.Encode(new LinkFrame(LinkKind.Hello, new LinkHello { Role = _settings.Role, Name = _settings.Name, Application = _settings.Application, PeerKind = _settings.PeerKind }), w);
             _session = new Session(this, transport, w.ToArray());
-            SetState(LinkConnectionState.Connecting);
             _deadline = now + Micro(_settings.GreetingTimeout) * 2;
             transport.Open(_session);
+            return true;
+        }
+
+        /// <summary>
+        /// Looks on this machine while browsing for the first hub (Protocol §13). The state stays
+        /// <see cref="LinkConnectionState.Browsing"/>: the connection opened here is dropped for a
+        /// hub found by browsing, until its welcome comes.
+        /// </summary>
+        private void LookOnThisMachine(long now)
+        {
+            Session s = _session;
+            if (s == null)
+            {
+                if (now < _nextLocal) return;
+                if (OpenSession(_settings.ThisMachine, now, out string problem)) return;
+                NotHere(problem, now);
+            }
+            else if (s.Closed) NotHere(_closeReason ?? s.CloseReason, now);
+            else if (now > _deadline) NotHere("no welcome", now);
+        }
+
+        private void NotHere(string reason, long now)
+        {
+            CloseSession();
+            _failed = null;
+            _nextLocal = now + Micro(_settings.ThisMachineInterval);
+            LastProblem = $"No hub found on the network yet, and none at {_settings.ThisMachine.Host}:{_settings.ThisMachine.Port}" +
+                          (_closeReason != null ? $" that takes this client ({_closeReason})" : string.IsNullOrEmpty(reason) ? "" : $" ({reason})") + ".";
+            _closeReason = null;
         }
 
         private void CloseSession()
@@ -326,6 +403,8 @@ namespace Sonosthesia.Link
             bool wasConnected = _state == LinkConnectionState.Connected;
             CloseSession();
             if (wasConnected) OnLost();
+            else if (TakesFirstFound) _failed = CurrentAddress;
+            Found = LinkHubFound.Not;
             LastProblem = _closeReason ?? reason ?? string.Empty;
             _closeReason = null;
             _retryAt = now + Micro(_retryDelay);
@@ -354,12 +433,18 @@ namespace Sonosthesia.Link
                 SetState(LinkConnectionState.Greeting);
                 _deadline = now + Micro(_settings.GreetingTimeout);
             }
+            // Before the drain: a hub found by browsing goes before a welcome not yet read (Protocol §13).
+            if (_state == LinkConnectionState.Browsing && _browser != null && TryPick(out LinkHubAddress found))
+            {
+                CloseSession();
+                StartConnecting(found, now);
+            }
             Drain(now);
             s = _session;
             switch (_state)
             {
                 case LinkConnectionState.Browsing:
-                    if (_browser != null && TryPick(out LinkHubAddress found)) StartConnecting(found, now);
+                    if (TakesFirstFound) LookOnThisMachine(now);
                     break;
                 case LinkConnectionState.Connecting:
                     if (s == null || s.Closed) Fail(s?.CloseReason ?? "closed", now);
@@ -395,6 +480,9 @@ namespace Sonosthesia.Link
             _browser.CopyHubs(_found);
             foreach (LinkHubInfo h in _found)
             {
+                // The same hub as the one that answers here, or one that just failed while this machine is asked.
+                if (TakesFirstFound && _session != null && h.Address.Equals(_settings.ThisMachine)) continue;
+                if (TakesFirstFound && _failed is LinkHubAddress failed && h.Address.Equals(failed)) continue;
                 if (string.IsNullOrEmpty(_hubName) || h.Name == _hubName)
                 {
                     address = h.Address;
@@ -415,7 +503,7 @@ namespace Sonosthesia.Link
                 switch (f.Kind)
                 {
                     case LinkKind.Welcome:
-                        if (_state is LinkConnectionState.Greeting or LinkConnectionState.Connecting && f.Body is LinkWelcome w)
+                        if (_state is LinkConnectionState.Greeting or LinkConnectionState.Connecting or LinkConnectionState.Browsing && f.Body is LinkWelcome w)
                             OnWelcome(w, now);
                         break;
                     case LinkKind.Refuse:
@@ -460,6 +548,10 @@ namespace Sonosthesia.Link
 
         private void OnWelcome(LinkWelcome w, long now)
         {
+            Found = _address.HasValue ? LinkHubFound.ByAddress
+                : !string.IsNullOrEmpty(_hubName) ? LinkHubFound.ByName
+                : _state == LinkConnectionState.Browsing ? LinkHubFound.OnThisMachine : LinkHubFound.OnTheNetwork;
+            _failed = null;
             HubName = w.HubName;
             HubId = w.HubId;
             PeerId = w.PeerId;

@@ -19,6 +19,7 @@ pub type PortSeen = (i64, u32, String, Option<Vec<f32>>);
 pub struct FixtureRun {
     pub records: Vec<Rec>,
     pub errors: Vec<GraphError>,
+    pub warnings: Vec<GraphError>,
     pub ports: Vec<PortSeen>,
     pub counters: RouteCounters,
 }
@@ -134,7 +135,7 @@ pub fn run(j: &J) -> Result<FixtureRun, String> {
             seen.push((time, stream, port, value));
         }
     }
-    Ok(FixtureRun { records, errors: run.errors(), ports: seen, counters: run.counters })
+    Ok(FixtureRun { records, errors: run.errors(), warnings: run.graph.warnings.clone(), ports: seen, counters: run.counters })
 }
 
 /// A record as the fixtures write it.

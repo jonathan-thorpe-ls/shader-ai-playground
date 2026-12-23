@@ -8,8 +8,8 @@ fixtures (§14).
 
 | | |
 | --- | --- |
-| Protocol version | **0.3** (major 0, minor 3) |
-| State | Version 0.1 was complete for Phase 1 of the section, written on 2026-12-17. Version 0.2 (Phase 3, M2, 2026-12-19) adds a peer's kind and description (§6), a fourth kind of feed that carries a control channel (§8, §16), the withdrawal of a feed (§8), and the hub's own state feed (§16.6). Everything 0.2 adds can be skipped by a receiver of 0.1 (§5), so the fixtures of 0.1 are unchanged. Version 0.3 (Phase 4, M2, 2026-12-22) adds the ranges of a channel's fields after its description (§16.1), which a receiver of 0.2 ignores; the fixtures of 0.2 are unchanged |
+| Protocol version | **0.4** (major 0, minor 4) |
+| State | Version 0.1 was complete for Phase 1 of the section, written on 2026-12-17. Version 0.2 (Phase 3, M2, 2026-12-19) adds a peer's kind and description (§6), a fourth kind of feed that carries a control channel (§8, §16), the withdrawal of a feed (§8), and the hub's own state feed (§16.6). Everything 0.2 adds can be skipped by a receiver of 0.1 (§5), so the fixtures of 0.1 are unchanged. Version 0.3 (Phase 4, M2, 2026-12-22) adds the ranges of a channel's fields after its description (§16.1), which a receiver of 0.2 ignores; the fixtures of 0.2 are unchanged. Version 0.4 (Phase 5, M2, 2026-12-23) adds a value after the text of a command's result (§12), which a receiver of 0.3 ignores, two actions on the hub's own state (§16.6), and how a client that takes the first hub it finds looks on its own machine (§13); the fixtures of 0.3 are unchanged |
 | Companion | [Channels.md](Channels.md): what is a contract but not a frame. The schemas that travel, the words of a description, the tree of `hub/state`, mappings, routes and the hub session file |
 | Reasons | Not here. [Docs/Link/Design.md](../../Docs/Link/Design.md) explains why the protocol is as it is |
 | Words | Hub, peer, source, client, port and feed are defined in [Design](../../Docs/Link/Design.md) §1 |
@@ -547,7 +547,10 @@ the hub. The feed's id is in the header.
 | `u8` | Status: 0 done; 1 refused; 2 replaced by a later set of the same node from the same client |
 | `u8` | Reason, when refused: 0 none; 1 commands are off; 2 the feed has no publisher connected; 3 no such node; 4 the node is not in the client's part; 5 the node does not take that action; 6 the value is not one the node takes; 7 the node cannot be set; 8 another reason, in the text |
 | `str8` | A text for a person, or empty |
+| a value | Since 0.4, and only when the action gives something: what it gives (§11's values). Left out otherwise: the frame ends after the text |
 
+- A receiver of 0.3 reads up to the text and ignores the value (§5). A
+  hub that forwards a result forwards its value.
 - The hub must refuse a command when the feed's commands are off
   (reason 1), when the feed has no publisher connected (2), when the
   node is not in the tree (3), or when the node is not in the client's
@@ -574,7 +577,7 @@ the hub. The feed's id is in the header.
 
 | Key | Value |
 | --- | --- |
-| `v` | The protocol version, `major.minor`: `0.2` |
+| `v` | The protocol version, `major.minor`: `0.4` |
 | `id` | The hub's id as 16 lowercase hexadecimal digits |
 | `path` | The WebSocket request path: `/link` |
 
@@ -582,13 +585,36 @@ the hub. The feed's id is in the header.
   unicast answer to that port (multicast DNS, RFC 6762 §6.7), so that a
   client can browse without holding port 5353.
 
+**The first hub found, and this machine.** A hub that listens on its
+own machine only is not advertised. So a client that takes the first
+hub it finds, and was given neither an address nor a name, does two
+things at once:
+
+1. it browses, as above;
+2. it connects to `127.0.0.1:47400`.
+
+- The connection to this machine holds once its welcome has come. **A
+  hub found by browsing before that welcome is taken instead**, unless
+  it is this same address, and the connection to this machine is
+  dropped.
+- When nothing answers there, the client goes on browsing and tries
+  this machine again every two seconds, until it is connected.
+- A client given a name browses for it and does not try this machine:
+  the hub there may have another name.
+- A client should show which hub it took and how it found it. A hub on
+  this machine answers in a few milliseconds and one on the network in
+  some tens, so a hub left running here is usually taken before one
+  elsewhere. A scene made for a hub on another machine gives its name
+  or its address.
+
 ## 14. Fixtures
 
 The tree that a source of Ableton Live publishes, and its own session
 fixtures, are specified in [LiveSession.md](LiveSession.md).
 
 Fixtures are in [`Fixtures/`](Fixtures/), one folder per group of
-kinds. Version 0.2 added fixtures and changed none of 0.1's.
+kinds. Versions 0.2 to 0.4 added fixtures of frames and changed none
+of those before them.
 
 - A fixture is two files of the same name: `<name>.hex` holds one
   frame as bytes, and `<name>.json` the content the bytes decode to.
@@ -790,7 +816,10 @@ name and its own (Channels.md §6), so they bind again by themselves.
 The hub publishes a state feed of its own, **`hub/state`** (publisher
 0): the hub, its ports, its peers with their kinds and descriptions,
 their channels, the routes and the note outputs. Its tree is in
-[Channels.md](Channels.md) §4. It takes no command: the hub refuses
-one with reason 8 and the text *hub/state is read-only*. A client
+[Channels.md](Channels.md) §4. Nothing in it can be set: the hub
+refuses a set with reason 7. Since 0.4 it takes two actions on the node
+of a route (Channels.md §4.1): `graph`, which reads the route's graph
+and changes nothing, and `set-graph`, by which a tool replaces it when
+the hub's user allows it; any other call is refused with reason 5. A client
 subscribes to it as to any state feed (§11), and knows its own peer id
 from its welcome.

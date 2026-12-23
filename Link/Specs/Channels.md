@@ -12,8 +12,8 @@ on 2026-12-19. Reasons are not here: they are in
 
 | | |
 | --- | --- |
-| Version | 2, with protocol 0.3 (version 1 went with protocol 0.2) |
-| State | Schemas, descriptions, `hub/state`, mappings, routes and hub sessions specified at M2 of Phase 3; the note output and the pitched schemas (§8) at its M10. Version 2, at M2 of Phase 4 (2026-12-22): ranges of fields (§2.1), a route's mapping as a graph ([Graphs.md](Graphs.md)) with its `tick` and `tail` (§6), the errors of a graph (§7), hub sessions of version 2 |
+| Version | 3, with protocol 0.4 (version 2 went with protocol 0.3, version 1 with 0.2) |
+| State | Schemas, descriptions, `hub/state`, mappings, routes and hub sessions specified at M2 of Phase 3; the note output and the pitched schemas (§8) at its M10. Version 2, at M2 of Phase 4 (2026-12-22): ranges of fields (§2.1), a route's mapping as a graph ([Graphs.md](Graphs.md)) with its `tick` and `tail` (§6), the errors of a graph (§7), hub sessions of version 2. Version 3, at M2 of Phase 5 (2026-12-23): a schema written by its name (§6.1), a route's warnings and the revision of its graph and a peer's version in `hub/state` (§4), and the call that gives a route's graph (§4.1). A hub session keeps version 2: what a hub writes has not changed |
 | Fixtures | [`Fixtures/mapping`](Fixtures/mapping) and [`Fixtures/hubsession`](Fixtures/hubsession) (§9); [`Fixtures/graph`](Fixtures/graph) ([Graphs.md](Graphs.md) §10) |
 
 ## Contents
@@ -196,11 +196,13 @@ channel is one segment (each `/` replaced by `-`).
 
 | Path | Value |
 | --- | --- |
-| `hub/name`, `hub/id`, `hub/version`, `hub/address` | Text: the hub's name, its id (16 hexadecimal digits), the protocol version (`0.3`) and the address it listens on |
+| `hub/name`, `hub/id`, `hub/version`, `hub/address` | Text: the hub's name, its id (16 hexadecimal digits), the protocol version (`0.4`) and the address it listens on |
 | `hub/session` | Text: the name of the hub session |
+| `hub/accepts-graphs` | Boolean, since protocol 0.4: the hub takes graphs from tools (§4.1, `set-graph`) |
 | `ports/in/<port>/open`, `ports/out/<port>/open` | Boolean: each MIDI port the hub knows and whether it is open |
 | `peers/<id>/name`, `peers/<id>/application` | Text: from the peer's hello |
 | `peers/<id>/kind` | Text: `other`, `engine`, `workstation`, `tool` |
+| `peers/<id>/version` | Text, since protocol 0.4: the version the peer's hello gave, `major.minor`. A peer older than `hub/version` works, and may leave out what later versions tell (a tool of 0.2 declares no ranges) |
 | `peers/<id>/address` | Text: where it connected from; `inside the hub` for the Live bridge |
 | `peers/<id>/since` | Integer: the hub clock when it connected |
 | `peers/<id>/about/<key>` | Text: each pair of its description |
@@ -213,7 +215,9 @@ channel is one segment (each `/` replaced by `-`).
 | `channels/<name>/schema`, `channels/<name>/streams` | The hub's own channels |
 | `routes/<name>/on`, `routes/<name>/bound` | Boolean |
 | `routes/<name>/from`, `routes/<name>/to` | Text: `owner/channel` |
-| `routes/<name>/errors` | Text: the route's errors, one a line, empty when bound |
+| `routes/<name>/errors` | Text: the route's errors, one a line, `code: text`; empty when it has none |
+| `routes/<name>/warnings` | Text, since protocol 0.4: the warnings of its graph (Graphs.md §5), one a line, written as errors are; empty when it has none. A route with warnings and no error is bound and works |
+| `routes/<name>/revision` | Integer, since protocol 0.4, from 1 to 2⁵³ − 1: a number that stands for the route's graph (§4.1) |
 | `routes/<name>/streams` | Integer: its streams in flight |
 | `notes/<name>/port`, `notes/<name>/mode` | Text: a note output's port, and `mpe` or `plain` |
 | `notes/<name>/bound` | Boolean: on, its hub channel and its port found, its port open |
@@ -227,6 +231,68 @@ channel is one segment (each `/` replaced by `-`).
 - Values that change with every stream (`streams`, `sounding`, `delay`) are
   told at most four times a second; the others within a tenth of a
   second of their change.
+
+### 4.1 A route's graph
+
+Since protocol 0.4 the node `routes/<name>` takes two actions
+(Protocol §11, §12; its Actions record says so): `graph`, which reads
+the route's graph, and `set-graph`, which replaces it.
+
+**`graph`** has no argument. It changes nothing in the hub, and any
+subscriber may call it.
+
+- The result is *done*, with a value (Protocol §12): a text, the
+  route's graph as a graph file (Graphs.md §2) named after the route.
+  `from` and `to` are the schemas it is checked against now: those of
+  the channels it is bound to, or those it was saved with. The file has
+  one more member, `revision`, the number below for the graph it holds.
+  It is no part of the graph: who reads the file leaves it out.
+- A route of the earlier form gives its mapping turned into a graph
+  (Graphs.md §9).
+- It is refused with reason 8, and a text, when the graph cannot be
+  told: a route whose two schemas are not known yet, or a graph file of
+  more than 65,535 bytes.
+
+**`set-graph`** puts a graph in a route that exists. It is for a tool in
+which a person edits a graph, such as the Unity Editor, and it is the
+only thing of a hub session that a client may change. It has two
+arguments:
+
+| Argument | Value |
+| --- | --- |
+| 1 | Text: the graph as a graph file (Graphs.md §2), at most 65,535 bytes. Its `name`, `from` and `to` are not used: the route keeps its name and its ends |
+| 2 | Integer: the `revision` of the hub's graph that this one replaces, as the sender last knew it |
+
+It is refused, and nothing changes, in this order:
+
+| When | Reason |
+| --- | --- |
+| the sender's kind is not `tool` (Protocol §6): a scene never changes the hub | 8 |
+| the hub does not take graphs: a switch of the hub's own, off until its user puts it on, told by `hub/accepts-graphs` | 1 |
+| the arguments are not the two above, or the text is not a graph file | 6 |
+| the route's two schemas are not known yet | 8 |
+| the second argument is not the route's revision now: the graph was changed in the hub meanwhile, and the sender must read it first | 8 |
+| the graph has an error against the route's schemas (Graphs.md §5). A warning is no error | 8 |
+
+Otherwise the result is *done* with a value, an integer: the route's
+revision now. The new graph applies from the next records, as an edit
+in the hub's window does, and the streams in flight go on. A route of
+the earlier form then holds a graph. A route that does not tick begins
+to, 100 times a second, when the graph brings it its first node of time
+(Graphs.md §6.3).
+
+**The revision** stands for what the graph is, not for when it changed.
+It is worked out from the graph's nodes, options, values and wires, and
+not from the places of its nodes nor from its schemas. So:
+
+- it changes whenever an edit changes what the graph does or holds, and
+  not when a node is moved;
+- it is the same again when an edit is undone, and after the hub is
+  started again with the same session;
+- it says that two graphs **differ**, never which of them is newer. How
+  it is worked out is the hub's own affair: a client compares it for
+  equality with one that the same hub gave it, and does nothing else
+  with it.
 
 ## 5. Mappings
 
@@ -340,7 +406,7 @@ and works the others.
   "fields": [ { "name", "type", "mode", "range" } ] }`, with the type and mode
   as their words and the range when the field has one (§2.1). Kept so that a route whose peer is absent can still
   be read and edited, and so that a channel that changed is told field
-  by field.
+  by field. It may be written as a text instead (§6.1).
 - **`admit`**: a stream is admitted when, at its begin, the field's
   first component is at least `min` and at most `max` (either may be
   left out). A stream that is not admitted is counted and never
@@ -367,6 +433,29 @@ and works the others.
   (Protocol §16.2) is the union of the fields the bound routes reading
   it read (Graphs.md §5) and those their admissions read, every field while the window watches it, and the lowest
   rate that the hub is set to for that channel (100 by default).
+
+### 6.1 A schema by its name
+
+Wherever a hub session or a graph file has a schema, a reader takes an
+object as above **or a text**, as a channel hub's row in Unity has it:
+a name, then optionally `:` and added fields between commas or spaces.
+
+| Text | Schema |
+| --- | --- |
+| `"pointer"` | A schema the hub knows (§2), with its ranges (§2.1) |
+| `"empty: x:fixed, level"` | `empty`, which has no field, and the fields given. Its name is `empty+x+level` |
+| `"pointer: hue"` | A schema the hub knows and the fields given; its name is `pointer+hue` |
+
+- An added field is `name[:type][:mode]`, the type and the mode in
+  either order. A type is `float`, `vector2`, `vector3`, `quaternion`,
+  `colour` or `id`, and is `float` when left out; a mode is `fixed`,
+  `changing` or `final`, and is `changing` when left out. A field added
+  this way declares no range.
+- A text that cannot be read (a name the reader does not know, a word
+  that is neither a type nor a mode, a field given twice) does not stop
+  the file from loading. It is an error `invalid` of the route, and the
+  end is as if it had no schema.
+- A writer writes the object. The text is for a file written by hand.
 
 ## 7. Hub sessions
 
@@ -418,10 +507,11 @@ carries its errors, each saying what and why:
 | Unknown node | `unknown-node` | A node of a type the catalogue does not have (Graphs.md §5) |
 | Type mismatch | `type-mismatch` | A wire between ports of two types |
 | Missing port | `missing-port` | A wire to a port its node does not have: a field gone from a schema |
-| No range | `no-range` | A remap or curve set to a declared range where there is none |
 
 - An error clears when its cause does: a client that connects later
   binds its routes.
+- A **warning** (`no-range`, Graphs.md §5) is not an error: it is told
+  beside the errors, is not counted with them, and the route is bound.
 - Loading ends the streams and notes of what it replaces.
 
 ## 8. Hub channels and note outputs

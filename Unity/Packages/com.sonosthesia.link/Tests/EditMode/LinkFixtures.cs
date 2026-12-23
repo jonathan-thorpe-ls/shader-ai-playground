@@ -81,7 +81,7 @@ namespace Sonosthesia.Link.Tests
                 LinkKind.Snapshot or LinkKind.Changes => State(b),
                 LinkKind.SnapshotRequest => new LinkSnapshotRequest(),
                 LinkKind.Command => Command(b),
-                LinkKind.CommandResult => new LinkCommandResult { Number = U32(b, "number"), Status = (LinkCommandStatus)U8(b, "status"), Reason = (LinkCommandReason)U8(b, "reason"), Text = S(b, "text") },
+                LinkKind.CommandResult => new LinkCommandResult { Number = U32(b, "number"), Status = (LinkCommandStatus)U8(b, "status"), Reason = (LinkCommandReason)U8(b, "reason"), Text = S(b, "text"), Value = b.Has("value") ? Value((JsonObject)b["value"]) : default },
                 _ => throw new ArgumentException("unknown kind " + j["kind"])
             };
             return new LinkFrame(kind, body, (ushort)L(j, "feed"), (uint)L(j, "sequence"), (byte)L(j, "flags"));

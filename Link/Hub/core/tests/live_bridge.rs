@@ -328,7 +328,7 @@ fn changes_commands_and_results_pass_both_ways() {
         Body::CommandResult(r) => Some(r.clone()),
         _ => None,
     });
-    assert_eq!(res.unwrap(), CommandResult { number: 7, status: command_status::DONE, reason: 0, text: String::new() });
+    assert_eq!(res.unwrap(), CommandResult { number: 7, status: command_status::DONE, reason: 0, text: String::new(), value: None });
 
     // A call, refused by the device with its reason.
     let clip = store.find("tracks/0/clips/0").unwrap();
@@ -340,7 +340,7 @@ fn changes_commands_and_results_pass_both_ways() {
         Body::CommandResult(r) => Some(r.clone()),
         _ => None,
     });
-    assert_eq!(res.unwrap(), CommandResult { number: 8, status: command_status::REFUSED, reason: 3, text: "the clip is gone".into() });
+    assert_eq!(res.unwrap(), CommandResult { number: 8, status: command_status::REFUSED, reason: 3, text: "the clip is gone".into(), value: None });
     summary_when(&hub, |s| (s.snapshots, s.commands, s.errors) == (1, 2, 0));
 }
 

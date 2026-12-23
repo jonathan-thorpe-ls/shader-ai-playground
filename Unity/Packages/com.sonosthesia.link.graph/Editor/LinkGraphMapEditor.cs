@@ -35,9 +35,9 @@ namespace Sonosthesia.Link.Graph.Editor
 
             if (map.GraphErrors.Count > 0)
             {
-                EditorGUILayout.LabelField("Graph errors", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("The graph's errors and warnings", EditorStyles.boldLabel);
                 foreach (LinkGraphError e in map.GraphErrors)
-                    EditorGUILayout.HelpBox($"{e.Code}: {e.Line}", MessageType.Warning);
+                    EditorGUILayout.HelpBox($"{e.Code}: {e.Line}", e.IsWarning ? MessageType.Warning : MessageType.Error);
             }
             foreach (string p in map.Problems)
                 if (!p.StartsWith("The graph has", System.StringComparison.Ordinal))

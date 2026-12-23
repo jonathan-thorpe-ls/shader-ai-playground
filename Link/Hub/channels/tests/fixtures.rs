@@ -161,6 +161,27 @@ fn every_hub_session_fixture_binds_as_it_says() {
             let codes: Vec<&str> = want["errors"].as_array().unwrap().iter().map(|e| e.as_str().unwrap()).collect();
             assert_eq!(b.bound(), want["bound"].as_bool().unwrap(), "{} {name}: {:?}", path.display(), b.errors);
             assert_eq!(b.codes(), codes, "{} {name}: {:?}", path.display(), b.errors);
+            let warnings: Vec<&str> = want.get("warnings").and_then(|w| w.as_array()).map(|w| w.iter().map(|e| e.as_str().unwrap()).collect()).unwrap_or_default();
+            assert_eq!(b.warnings.iter().map(|w| w.code).collect::<Vec<_>>(), warnings, "{} {name}: {:?}", path.display(), b.warnings);
+        }
+        for want in j["expect"].get("schemas").and_then(|s| s.as_array()).into_iter().flatten() {
+            let s = schema(&want["text"]);
+            assert_eq!(s.name, want["name"], "{want}");
+            let have: Vec<J> = s
+                .to_json()
+                .fields
+                .iter()
+                .map(|f| match f.range {
+                    Some(r) => serde_json::json!([f.name, f.ty, f.mode, [r[0] as i64, r[1] as i64]]),
+                    None => serde_json::json!([f.name, f.ty, f.mode]),
+                })
+                .collect();
+            assert_eq!(&J::Array(have), &want["fields"], "{want}");
+        }
+        for text in j["expect"].get("unread").and_then(|s| s.as_array()).into_iter().flatten() {
+            let s: SchemaJson = serde_json::from_value(text.clone()).unwrap();
+            assert!(s.problem().is_some(), "{text} must not be read");
+            assert_eq!(&serde_json::to_value(&s).unwrap(), text, "kept as it was written");
         }
         // A session is written back with what it read, unknown members included.
         let again: SessionJson = serde_json::from_str(&session.to_text()).unwrap();

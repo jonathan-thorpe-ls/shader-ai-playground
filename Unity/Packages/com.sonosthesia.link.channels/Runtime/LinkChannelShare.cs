@@ -167,6 +167,17 @@ namespace Sonosthesia.Link.Channels
             return d;
         }
 
+        /// <summary>True when what was told of the channel's ranges is what <see cref="LinkSchemaRanges"/> gives now.</summary>
+        internal bool DescribesTheRangesOf(ControlChannel channel)
+        {
+            List<LinkFieldRange> now = DescriptionOf(channel, Access).Ranges;
+            if (now.Count != Description.Ranges.Count) return false;
+            for (int i = 0; i < now.Count; i++)
+                if (now[i].Index != Description.Ranges[i].Index || now[i].Least != Description.Ranges[i].Least || now[i].Most != Description.Ranges[i].Most)
+                    return false;
+            return true;
+        }
+
         // ------------------------------------------------------------------ time
 
         /// <summary>A time of the channel's clock on the hub's clock, in microseconds.</summary>

@@ -1,0 +1,6 @@
+61 00 0200 00000000         # header: command result, feed 2
+07 00 00 00                 # number 7
+00                          # done
+00                          # reason 0: none
+00                          # no text for a person
+04 02 00 7B 7D              # since 0.4, a value: a text of 2 bytes, "{}"

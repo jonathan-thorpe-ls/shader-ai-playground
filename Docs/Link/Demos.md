@@ -23,7 +23,7 @@ None is obsolete.
 | Graph files | `Link/Graphs` at the root of the repository (since Phase 4): graphs exported from the window or from Unity, and in `Templates` the templates the window offers, the six of notes among them (written by `link-graph templates`, Design §25.9). The five graphs of the Phase 4 scenes (`strike glow`, `touch level`, `pad glow`, `pad centred`, `pad echo`) are written there by `LinkPhase4Builder`, as Unity's editor exports their assets |
 | Builders | `Unity/Assets/Editor/Link/LinkPhase1Builder.cs`, `LinkPhase2Builder.cs`, `LinkPhase3Builder.cs` and `LinkPhase4Builder.cs`, menus *Sonosthesia > Link > Phase 1 > Create All*, *Phase 2 > Create All*, *Phase 3 > Create All* and *Phase 4 > Create All* (one entry per scene too). Change the builder, not the scene. The folder constant is `LinkDemoUtility.SceneRoot`. Without an Editor open, a batch Editor runs a builder: `Unity -batchmode -quit -projectPath Unity -executeMethod Sonosthesia.Link.Demos.Editor.LinkPhase2Builder.CreateAll` |
 | Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4); for Phase 3, `LinkStreamDot` (a stream's dot, with its age when it came back), `LinkActorMover` (a touch actor on a Lissajous figure), `LinkShareStatus` (what the hub asks of each shared channel), `LinkGlowSchema` and `LinkGlowDot` (scene 3's own schema and its dots), `LinkBallDrop` (balls dropped in turn, scenes 3, 6 and 7), `LinkSoundingKeys` (targets lit while the hub sounds their key, scenes 5 to 7) and `LinkChannelLatencyView` (scene 7's rows); `LinkStrokesFollowView` (since Phase 4 M12: keeps a pad's scripted strokes on the pad whatever the Game view's shape, for the Phase 3 and Phase 4 pads); for Phase 4, `LinkGraphHandOver` (the scene's map switched off while a route of the hub reads its source), `LinkLevelTrace` (a level's last seconds drawn as a line), `LinkCentredPointerSchema` (scene 3's schema of other ranges, registered with Link's table of ranges too), `LinkEchoDot` and `LinkEchoDifference` (scene 4's echoes and their difference). The assembly refers to `Sonosthesia.Link.Graph` and `Sonosthesia.Link.Graph.Channels` since Phase 4, and to the interaction package (`Sonosthesia.Channels.Interaction.Runtime`, for the scripted provider) since its M12. The panel and the objects of the hub are in the package (`Sonosthesia.Link.UI`). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
-| Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2, `LinkPhase3SceneTests` and `LinkPhase3PlayTests` for Phase 3, `LinkPhase4SceneTests` and `LinkPhase4PlayTests` for Phase 4, and `LinkEarlierScenesTests` (explicit), the scenes of phases 1 to 3 against the release hub; the Play Mode ones enter Play Mode themselves, where UI Toolkit draws the panels, and leave the scene unsaved and an empty scene open). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
+| Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2, `LinkPhase3SceneTests` and `LinkPhase3PlayTests` for Phase 3, `LinkPhase4SceneTests` and `LinkPhase4PlayTests` for Phase 4, and `LinkEarlierScenesTests` (explicit), the scenes of phases 1 to 4 against the release hub; the Play Mode ones enter Play Mode themselves, where UI Toolkit draws the panels, and leave the scene unsaved and an empty scene open). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
 
 ## 2. Starting the hub
 
@@ -38,7 +38,9 @@ Link/hub.sh --session "6 Strikes To Notes"         # ... with a session of Link/
 Link/hub.sh headless                               # no window; q and Enter stop it
 Link/hub.sh headless --live --session "4 Two Clients"   # with the ports Live uses, "Link Hub" both ways
 Link/hub.sh mock                                   # the mock of Live, beside a hub
-Link/hub.sh build                                  # build the three, start nothing
+Link/hub.sh build                                  # build them and the tools, start nothing
+Link/hub.sh probe --name Probe --share pointer:pad # a small client that plays strokes
+Link/hub.sh graph check Link/Sessions/<name>.hubsession.json   # check a session's graphs
 Link/hub.sh --help
 ```
 
@@ -113,8 +115,11 @@ channel shared, by owner, with its demand, streams and counters; it
 switches one, sets its rate, and watches one to see its streams as
 bars. *Routes* shows the routes and opens one as its graph: nodes
 and wires drawn and edited, the value at each port from the hub, the
-route's settings, templates that fit it, *Import…* and *Export…* of
-graph files in `Link/Graphs`. A route saved by Phase 3 as assignments
+route's settings, templates that fit it, a new route's ends from
+lists of the channels shared, *Import…* and *Export…* of
+graph files in `Link/Graphs`, and **Import** beside a route whose file
+there is newer and differs. A route whose client is absent *waits* and
+is no error; warnings are told apart from errors. A route saved by Phase 3 as assignments
 opens as the graph the hub turned it into. [Design](Design.md) §3.2,
 §24.7 and §25.8 describe it.
 
@@ -128,12 +133,14 @@ a route with a curve, an envelope through a gradient and a smoother,
 probed on two strokes, beside one of the earlier form whose client is
 missing. `npm run capture` does the same in a headless browser,
 checks the commands each control sends and writes captures to
-`captures/`; last run on 2026-12-22 at M6 of Phase 4, 89 checks
-passed, its captures looked at.
+`captures/`; last run on 2026-12-23 at M10 of Phase 5, all passed, the
+new captures looked at.
 
 A scene's `Link` object holds its `LinkConnection`: by default it
-connects to the first hub found by discovery. With `--local-only` there
-is no discovery: set *Hub* to *Address* (`127.0.0.1:47400` by default).
+connects to the first hub found by discovery, or to one on this machine
+at `127.0.0.1:47400` when none is found before it answers (since
+Phase 5), so a hub started with `--local-only` is found too. For a hub
+on another port, set *Hub* to *Address*.
 In Edit Mode a scene connects only when *Connect In Edit Mode* is on.
 
 ## 3. The scenes
@@ -175,6 +182,17 @@ how it was checked before.
   Phase 4 `3 Curves And Ranges` and `4 One Graph Two Places`. Their
   strokes now stay on their pad whatever the Game view's shape
   (Design §25.15); their sessions and graph files came out the same.
+
+**And against the hub of version 0.4** (Phase 5 M10, 2026-12-23), for
+every scene of phases 1 to 4, this section to §6:
+- `LinkEarlierScenesTests` played the twenty-two scenes in Play Mode
+  for 4 s each against the release hub, with the same test pattern,
+  mock and sessions, and Phase 4's with their own sessions, whose
+  routes hold graphs. All passed: every connection with no problem,
+  every session with no error, every route between a scene's own
+  clients bound.
+- Their scene tests pass against the scripted hub
+  (`Sonosthesia.Link.SceneTests`, 63).
 
 ### 1 Connection
 
@@ -995,3 +1013,41 @@ on the system's clock: a median of 0.0005 and a peak of 0.39 over
 6.5 s, the frames of the Editor being uneven. Captures looked at. Not
 run against the real hub; not opened by a person.
 
+## 7. The Link window on a scene
+
+*Window > Sonosthesia > Link* (Phase 5) is not a scene. It shows any
+open scene that uses channels, so it is the quickest way to see how
+one of the scenes above is made and whether it is well connected.
+
+![The Link window on 4 One Graph Two Places, in Play Mode](Images/link-window.png)
+
+Open `4 One Graph Two Places` and the window, start the hub with
+*Start hub ▾ > Headless > 4 One Graph Two Places* (once built:
+`Link/hub.sh build`), and play:
+
+- **Scene**: `pad` is written by the pointer source and shared
+  readable; `scene-echo` is written by the scene's graph; `hub-echo`
+  by the hub. Unfold one to see its fields, their ranges and its
+  streams as bars.
+- **Maps** opens the scene's graph. **Routes** has `pad echo`, bound.
+- **Get graph** under the route takes its graph into Unity. Once the
+  asset is changed there, **Send to the hub** puts it back, if *Accept
+  graphs from tools* is on in the hub's window (or the headless hub was
+  started with `--accept-graphs`).
+- **Problems** gathers what is wrong in the scene and in the routes
+  that name it, with a button where the remedy is known.
+- *Session ▾*, with no hub running, tells a session's routes against
+  the open scene.
+
+[Design](Design.md) §26.5 describes it. *Add channel…*, *Share* and
+the others change the open scene: undo, or do not save.
+
+Last checked 2026-12-23 (Phase 5, M5), on this scene and on a new one,
+against the release hub of 0.4: its captures looked at, its buttons
+pressed by script; `Sonosthesia.Link.Channels.Editor.Tests` 23 passed.
+On 2026-12-23 at M9 it was used again on the scene of the
+[tutorial](Tutorials/ChannelsAndMappings.md), 26 of its tests passed,
+and the owner had tried it (Phase 5, §9.8) and followed the tutorial
+with it. At M10 *Send to the hub* was pressed, by script, on that scene
+while it played, against the release hub: the next stream had the
+change. Its menus and dialogs were not clicked by an agent.

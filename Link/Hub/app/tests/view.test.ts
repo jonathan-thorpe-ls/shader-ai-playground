@@ -43,6 +43,9 @@ describe("the sections", () => {
     expect(h).toContain("this machine only");
     expect(h).toContain("not announced");
     expect(h).toContain(`data-action="test-pattern" data-on="0"`);
+    // Graphs from tools: off until its user puts it on.
+    expect(h).toContain(`switch off" data-action="accept-graphs" data-on="1"`);
+    expect(header({ ...summary, accept_graphs: true })).toContain(`switch on" data-action="accept-graphs" data-on="0"`);
   });
   it("list the ports with their feed", () => {
     const p = ports(summary.ports, summary.feeds);
@@ -90,6 +93,7 @@ describe("actions", () => {
     expect(action({ action: "port", port: "Keys", input: "1", on: "1" })).toEqual({ kind: "port", port: "Keys", input: true, open: true });
     expect(action({ action: "clock-port", port: "Keys", on: "1" })).toEqual({ kind: "clock-port", port: "Keys" });
     expect(action({ action: "clock-port", port: "Keys", on: "0" })).toEqual({ kind: "clock-port", port: null });
+    expect(action({ action: "accept-graphs", on: "1" })).toEqual({ kind: "accept-graphs", on: true });
     expect(action({ action: "test-pattern", on: "1" })).toEqual({ kind: "test-pattern", on: true });
     expect(action({ action: "nothing" })).toBeNull();
   });

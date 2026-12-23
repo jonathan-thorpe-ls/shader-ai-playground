@@ -149,21 +149,6 @@ namespace Sonosthesia.Link.Graph.Editor
             if (!type.IsInstanceOfType(value)) return false;
             return (bool)method.MakeGenericMethod(type).Invoke(target, new[] { value });
         }
-
-        /// <summary>A name in words for a person: <c>releaseTime</c> gives <c>Release Time</c>.</summary>
-        public static string Words(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return name;
-            StringBuilder s = new();
-            for (int i = 0; i < name.Length; i++)
-            {
-                char c = name[i];
-                if (i == 0) s.Append(char.ToUpperInvariant(c));
-                else if (char.IsUpper(c) && !char.IsUpper(name[i - 1])) s.Append(' ').Append(c);
-                else s.Append(c);
-            }
-            return s.ToString();
-        }
     }
 
     /// <summary>
@@ -214,7 +199,7 @@ namespace Sonosthesia.Link.Graph.Editor
             if (d != null)
             {
                 if (d.IsTyped && ChoiceOf(TypeOption) is Type typeEnum)
-                    context.AddOption(TypeOption, typeEnum).WithDisplayName("Type").WithDefaultValue(Enum.Parse(typeEnum, d.TypedDefault))
+                    context.AddOption(TypeOption, typeEnum).WithDisplayName(TypeOption).WithDefaultValue(Enum.Parse(typeEnum, d.TypedDefault))
                         .WithTooltip("The type of the ports marked T (Graphs.md §3.1).").Build();
                 foreach (LinkGraphOptionDef o in d.Options)
                     DefineOption(context, o);
@@ -227,7 +212,8 @@ namespace Sonosthesia.Link.Graph.Editor
 
         private void DefineOption(IOptionDefinitionContext context, LinkGraphOptionDef o)
         {
-            string display = LinkGraphValues.Words(o.Name);
+            // Named as the catalogue names them, as the hub's window does (D18): one graph, one set of words.
+            string display = o.Name;
             string tip = o.When != null && o.When.Count > 0 ? $"{o.Kind}; used when {o.When.Keys[0]} is {o.When[o.When.Keys[0]]}" : o.Kind;
             switch (o.Kind)
             {
@@ -248,7 +234,7 @@ namespace Sonosthesia.Link.Graph.Editor
                     break;
                 case "range":
                     if (o.Declared)
-                        context.AddOption(o.Name + DeclaredSuffix, typeof(bool)).WithDisplayName(display + " Declared")
+                        context.AddOption(o.Name + DeclaredSuffix, typeof(bool)).WithDisplayName(display + DeclaredSuffix)
                             .WithTooltip("Take the range declared by the field (Graphs.md §3.3)").WithDefaultValue(o.Default is string).Build();
                     Vector2 r = o.Default is List<object> l && l.Count == 2 && l[0] is double a && l[1] is double z ? new Vector2((float)a, (float)z) : new Vector2(0f, 1f);
                     context.AddOption(o.Name, typeof(Vector2)).WithDisplayName(display).WithTooltip(tip + ": least, most").WithDefaultValue(r).Build();
@@ -282,7 +268,7 @@ namespace Sonosthesia.Link.Graph.Editor
                 string type = p.ResolvedType(typed);
                 Type data = LinkGraphValues.DataTypeOf(type);
                 if (data == null) continue;
-                context.AddInputPort(p.Name).WithDataType(data).WithDisplayName(LinkGraphValues.Words(p.Name))
+                context.AddInputPort(p.Name).WithDataType(data).WithDisplayName(p.Name)
                     .WithDefaultValue(LinkGraphValues.Box(type, LinkGraphValues.DefaultOf(catalogue, type, p.Default))).Build();
             }
             foreach (LinkGraphPortDef p in d.Outputs)
@@ -290,7 +276,7 @@ namespace Sonosthesia.Link.Graph.Editor
                 if (!p.ExistsFor(typed)) continue;
                 Type data = LinkGraphValues.DataTypeOf(p.ResolvedType(typed));
                 if (data == null) continue;
-                context.AddOutputPort(p.Name).WithDataType(data).WithDisplayName(LinkGraphValues.Words(p.Name))
+                context.AddOutputPort(p.Name).WithDataType(data).WithDisplayName(p.Name)
                     .WithCapacity(PortCapacity.Multi).Build();
             }
         }

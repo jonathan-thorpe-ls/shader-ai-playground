@@ -64,6 +64,8 @@ pub struct HubConfig {
     pub port_scan: Duration,
     /// Start the test pattern.
     pub test_pattern: bool,
+    /// Take graphs that tools send to routes (Channels.md §4.1, `set-graph`).
+    pub accept_graphs: bool,
     /// Messages a second of the load port; 0 for none.
     pub load: u32,
     /// The UDP port of the Live bridge (LiveSession.md §7), on this machine's own address; 0
@@ -92,6 +94,7 @@ impl Default for HubConfig {
             queue_capacity: 1024,
             port_scan: Duration::from_secs(1),
             test_pattern: false,
+            accept_graphs: false,
             load: 0,
             live_port: None,
             session_dir: None,
@@ -178,6 +181,8 @@ struct PeerEntry {
     role: u8,
     /// Its kind from hello (Protocol §6), 0 when it did not say.
     kind: u8,
+    /// The version its hello gave.
+    version: (u16, u16),
     /// Its description (Protocol §6), in the order it gave.
     about: Vec<(String, String)>,
     address: SocketAddr,
@@ -302,6 +307,19 @@ pub struct Hub {
     pub live_error: Option<String>,
 }
 
+/// A graph file the window offers to a route (Graphs.md §2).
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct GraphOffer {
+    pub route: String,
+    /// The file's name in the folder of graphs.
+    pub file: String,
+    /// When it was written, in milliseconds since 1970.
+    pub written: u64,
+    /// Why it cannot be read, when it cannot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
 impl Hub {
     /// Starts the hub: binds its port (or a free one when it is taken), opens the ports the
     /// configuration names, and advertises itself.
@@ -346,7 +364,7 @@ impl Hub {
         });
         {
             let mut reg = shared.reg.lock().unwrap();
-            reg.hub_state = add_feed(&mut reg, HUB_STATE, FeedKind::State, 0, false, false);
+            reg.hub_state = add_feed(&mut reg, HUB_STATE, FeedKind::State, 0, false, true);
         }
         load_first_session(&shared, &config);
         let mut threads = Vec::new();
@@ -454,6 +472,11 @@ impl Hub {
         set_test_pattern(&self.shared, on);
     }
 
+    /// Takes graphs that tools send to routes, or refuses them (Channels.md §4.1).
+    pub fn set_accept_graphs(&self, on: bool) {
+        self.shared.config.lock().unwrap().accept_graphs = on;
+    }
+
     /// Follows the MIDI clock of an input port, or none.
     pub fn set_clock_port(&self, port: Option<String>) {
         self.shared.config.lock().unwrap().clock_port = port;
@@ -518,6 +541,35 @@ impl Hub {
         all
     }
 
+    /// The files offered to routes (Graphs.md §2): for each route, the graph file of its name in
+    /// `folder` when it says another graph and was written after the route's was last changed.
+    /// Files are read with no lock held.
+    pub fn graph_offers(&self, folder: &std::path::Path) -> Vec<GraphOffer> {
+        let routes = self.shared.channels.lock().unwrap().graph_times();
+        let mut offers = Vec::new();
+        for (route, revision, changed) in routes {
+            let file = link_channels::templates::route_file_name(&route);
+            let path = folder.join(&file);
+            let Some(written) = std::fs::metadata(&path).ok().filter(|m| m.is_file()).and_then(|m| m.modified().ok()) else { continue };
+            if changed.is_some_and(|c| written <= c) {
+                continue;
+            }
+            let problem = match read_graph_file(&path) {
+                Ok(f) if f.graph.revision() == revision => continue,
+                Ok(_) => None,
+                Err(e) => Some(e),
+            };
+            let written = written.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+            offers.push(GraphOffer { route, file, written, problem });
+        }
+        offers
+    }
+
+    /// The graph file of a route's name in `folder`, to put in the route.
+    pub fn read_offer(folder: &std::path::Path, route: &str) -> Result<link_channels::GraphFile, String> {
+        read_graph_file(&folder.join(link_channels::templates::route_file_name(route)))
+    }
+
     /// Probes a route's graph: the values at its ports for one stream (the newest when none is
     /// named) in the summary, about ten times a second; or none.
     pub fn watch_graph(&self, route: Option<String>, stream: Option<u32>) {
@@ -546,7 +598,7 @@ impl Hub {
 
     /// Replaces the hub session with an empty one.
     pub fn new_hub_session(&self) {
-        load_session(&self.shared, link_channels::SessionJson::default(), None);
+        load_session(&self.shared, link_channels::SessionJson::default(), None, None);
     }
 
     /// Loads a hub session from a file in place of the present one: it binds as far as it
@@ -554,7 +606,7 @@ impl Hub {
     pub fn open_hub_session(&self, path: &std::path::Path) -> Result<(), String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let s = link_channels::SessionJson::parse(&text)?;
-        load_session(&self.shared, s, Some(path.to_path_buf()));
+        load_session(&self.shared, s, Some(path.to_path_buf()), written(path));
         Ok(())
     }
 
@@ -1522,6 +1574,7 @@ fn session(shared: Arc<Shared>, mut stream: TcpStream, address: SocketAddr) -> i
                 application: hello.application.clone(),
                 role: hello.role,
                 kind: hello.peer_kind.unwrap_or(peer_kind::OTHER),
+                version: (hello.major, hello.minor),
                 about: Vec::new(),
                 address,
                 tx: tx.clone(),
@@ -1616,6 +1669,10 @@ fn read_loop(shared: &Arc<Shared>, stream: &mut TcpStream, reader: &mut ws::Mess
                 on_withdraw(shared, peer_id, frame.feed);
                 continue;
             }
+            Body::Command(c) => {
+                on_peer_command(shared, peer_id, frame.feed, c);
+                continue;
+            }
             _ => {}
         }
         let mut reg = shared.reg.lock().unwrap();
@@ -1688,10 +1745,6 @@ fn on_frame(shared: &Shared, reg: &mut Registry, peer_id: u32, frame: Frame) -> 
                 }
             }
         }
-        Body::Command(c) => {
-            let now = shared.now();
-            on_command(reg, peer_id, frame.feed, c, now);
-        }
         Body::CommandResult(r) => {
             let now = shared.now();
             on_command_result(reg, peer_id, frame.feed, r, now);
@@ -1722,6 +1775,7 @@ pub(crate) fn add_local_peer(shared: &Shared, role: u8, name: &str, application:
             application: application.into(),
             role,
             kind: peer_kind::OTHER,
+            version: (MAJOR, MINOR),
             about: Vec::new(),
             address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
             tx,
@@ -2021,12 +2075,23 @@ fn remove_hub_channel(shared: &Shared, id: u16) {
     shared.channels.lock().unwrap().remove(id, now);
 }
 
-/// Replaces the hub session; the registry's switches follow the session's.
-fn load_session(shared: &Arc<Shared>, s: link_channels::SessionJson, file: Option<PathBuf>) {
+/// When a file was last written.
+fn written(path: &std::path::Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+fn read_graph_file(path: &std::path::Path) -> Result<link_channels::GraphFile, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    link_channels::GraphFile::parse(&text)
+}
+
+/// Replaces the hub session, saved at `saved`; the registry's switches follow the session's.
+fn load_session(shared: &Arc<Shared>, s: link_channels::SessionJson, file: Option<PathBuf>, saved: Option<std::time::SystemTime>) {
     let now = shared.now();
     let switches = {
         let mut ch = shared.channels.lock().unwrap();
         ch.load(s, file, now);
+        ch.set_graphs_saved(saved);
         ch.switches()
     };
     for (id, on) in switches {
@@ -2055,7 +2120,7 @@ fn load_first_session(shared: &Arc<Shared>, config: &HubConfig) {
             // format: taken out, so that a session saved later does not carry it.
             let noted = s.extra.remove("file").and_then(|f| f.as_str().map(PathBuf::from));
             let file = file.or(noted);
-            load_session(shared, s, file)
+            load_session(shared, s, file, written(&path))
         }
         Err(e) => eprintln!("link-hub: the hub session {} could not be read: {e}", path.display()),
     }
@@ -2158,6 +2223,7 @@ fn hub_state_leaves(shared: &Shared) -> BTreeMap<String, Value> {
             l.insert(format!("{base}/name"), text(&p.name));
             l.insert(format!("{base}/application"), text(&p.application));
             l.insert(format!("{base}/kind"), text(kind_text(p.kind)));
+            l.insert(format!("{base}/version"), Value::Text(format!("{}.{}", p.version.0, p.version.1)));
             let address = if p.stream.is_none() && p.address.port() == 0 { "inside the hub".to_string() } else { p.address.to_string() };
             l.insert(format!("{base}/address"), Value::Text(address));
             l.insert(format!("{base}/since"), Value::Int(p.connected_at));
@@ -2186,7 +2252,10 @@ fn hub_state_leaves(shared: &Shared) -> BTreeMap<String, Value> {
         l.insert(format!("{base}/bound"), Value::Bool(r.bound));
         l.insert(format!("{base}/from"), Value::Text(format!("{}/{}", r.route.from.owner, r.route.from.channel)));
         l.insert(format!("{base}/to"), Value::Text(format!("{}/{}", r.route.to.owner, r.route.to.channel)));
-        l.insert(format!("{base}/errors"), Value::Text(r.errors.iter().map(|e| format!("{}: {}", e.code, e.text)).collect::<Vec<_>>().join("\n")));
+        let lines = |list: &[link_channels::RouteError]| Value::Text(list.iter().map(|e| format!("{}: {}", e.code, e.text)).collect::<Vec<_>>().join("\n"));
+        l.insert(format!("{base}/errors"), lines(&r.errors));
+        l.insert(format!("{base}/warnings"), lines(&r.warnings));
+        l.insert(format!("{base}/revision"), Value::Int(r.graph_revision));
         l.insert(format!("{base}/streams"), Value::Int(r.streams as i64));
     }
     for o in &summary.note_outputs {
@@ -2210,6 +2279,7 @@ fn hub_state_leaves(shared: &Shared) -> BTreeMap<String, Value> {
     if let Some(s) = &summary.session {
         l.insert("hub/session".into(), text(&s.name));
     }
+    l.insert("hub/accepts-graphs".into(), Value::Bool(shared.config.lock().unwrap().accept_graphs));
     l
 }
 
@@ -2284,8 +2354,13 @@ fn on_source_state(reg: &mut Registry, peer_id: u32, feed_id: u16, revision: u64
 }
 
 fn answer_client(reg: &Registry, client: u32, feed: u16, number: u32, status: u8, reason: u8, text: &str) {
+    answer_with(reg, client, feed, number, status, reason, text, None);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn answer_with(reg: &Registry, client: u32, feed: u16, number: u32, status: u8, reason: u8, text: &str, value: Option<Value>) {
     if let Some(p) = reg.peers.get(&client) {
-        let f = Frame::on_feed(feed, 0, Body::CommandResult(CommandResult { number, status, reason, text: text.into() }));
+        let f = Frame::on_feed(feed, 0, Body::CommandResult(CommandResult { number, status, reason, text: text.into(), value }));
         send_out(&p.tx, &p.dropped, frame_out(&f));
     }
 }
@@ -2312,9 +2387,61 @@ fn log_command(reg: &mut Registry, line: CommandLine) {
     reg.command_log.push_back(line);
 }
 
-fn on_command(reg: &mut Registry, client: u32, feed_id: u16, c: Command, now: i64) {
+/// A command from a peer. What it asks of the hub's own state is read with the channels' lock,
+/// which is never taken with the registry's.
+fn on_peer_command(shared: &Shared, client: u32, feed_id: u16, c: Command) {
+    let now = shared.now();
+    let number = c.number;
+    let accepts = shared.config.lock().unwrap().accept_graphs;
+    let asked = on_command(&mut shared.reg.lock().unwrap(), client, feed_id, c, now, accepts);
+    let Some(OwnCall { path, node, graph }) = asked else { return };
+    let what = if graph.is_some() { "call set-graph" } else { "call graph" };
+    let told = {
+        let mut channels = shared.channels.lock().unwrap();
+        match graph {
+            Some(g) => channels.set_route_graph(&node, &g.text, g.replaces, &g.by, now).map(Value::Int),
+            None => match channels.route_graph_text(&node) {
+                Ok(text) if text.len() <= u16::MAX as usize => Ok(Value::Text(text)),
+                other => Err((command_reason::OTHER, other.err().unwrap_or_else(|| "the graph is too long to be told: save it to a file in the hub's window".into()))),
+            },
+        }
+    };
+    let mut reg = shared.reg.lock().unwrap();
+    let result = match told {
+        Ok(value) => {
+            answer_with(&reg, client, feed_id, number, command_status::DONE, command_reason::NONE, "", Some(value));
+            "done".to_string()
+        }
+        Err((reason, why)) => {
+            answer_client(&reg, client, feed_id, number, command_status::REFUSED, reason, &why);
+            format!("refused: {why}")
+        }
+    };
+    log_command(&mut reg, CommandLine { time: now, peer: client, feed: feed_id, node: path, what: what.into(), result, delay: None, hub_number: 0 });
+}
+
+/// A call on a route of the hub's own state (Channels.md §4.1): the node's path and name, and
+/// what `set-graph` sends; none for `graph`.
+struct OwnCall {
+    path: String,
+    node: String,
+    graph: Option<SentGraph>,
+}
+
+struct SentGraph {
+    text: String,
+    /// The revision of the graph it replaces.
+    replaces: i64,
+    /// The name of the peer that sent it.
+    by: String,
+}
+
+/// Refuses a command or forwards it to its publisher. A call on a route of the hub's own state
+/// (Channels.md §4.1) that may be made is given back: the caller answers it.
+fn on_command(reg: &mut Registry, client: u32, feed_id: u16, c: Command, now: i64, accepts_graphs: bool) -> Option<OwnCall> {
     let Some(feed) = reg.feeds.get(&feed_id) else {
-        return answer_client(reg, client, feed_id, c.number, command_status::REFUSED, command_reason::NO_SUCH_NODE, "no such feed");
+        answer_client(reg, client, feed_id, c.number, command_status::REFUSED, command_reason::NO_SUCH_NODE, "no such feed");
+        return None;
     };
     let what = match &c.op {
         CommandOp::Set(v) => format!("set {v:?}"),
@@ -2323,26 +2450,52 @@ fn on_command(reg: &mut Registry, client: u32, feed_id: u16, c: Command, now: i6
     let node_path = feed.state.as_ref().and_then(|s| s.path(c.node)).unwrap_or_else(|| format!("#{}", c.node));
     let publisher = feed.publisher;
     let refuse = |reason: u8, text: &str| (reason, text.to_string());
-    let refusal = if feed.publisher == 0 && feed.name == HUB_STATE {
-        Some(refuse(command_reason::OTHER, "hub/state is read-only"))
-    } else if feed.kind != FeedKind::State || !feed.takes_commands {
+    let own = feed.publisher == 0 && feed.name == HUB_STATE;
+    let refusal = if feed.kind != FeedKind::State || !feed.takes_commands {
         Some(refuse(command_reason::OTHER, "the feed takes no commands"))
     } else if !feed.on || !feed.commands_on {
         Some(refuse(command_reason::COMMANDS_OFF, "commands are off"))
-    } else if !reg.peers.contains_key(&feed.publisher) {
+    } else if !own && !reg.peers.contains_key(&feed.publisher) {
         Some(refuse(command_reason::NO_PUBLISHER, "the feed has no publisher"))
     } else if !feed.state.as_ref().unwrap().nodes.contains_key(&c.node) {
         Some(refuse(command_reason::NO_SUCH_NODE, "no such node"))
     } else {
         let sub = feed.subs.iter().find(|s| s.peer == client);
         match sub {
-            Some(s) if feed.state.as_ref().unwrap().in_part(c.node, &s.part) => None,
+            Some(s) if feed.state.as_ref().unwrap().in_part(c.node, &s.part) => match &c.op {
+                CommandOp::Set(_) if own => Some(refuse(command_reason::READ_ONLY, "hub/state is read-only")),
+                CommandOp::Call { action, .. } if own && !feed.state.as_ref().unwrap().nodes[&c.node].actions.contains(action) => Some(refuse(command_reason::NO_SUCH_ACTION, "no such action")),
+                CommandOp::Call { action, arguments } if own && action == "set-graph" => {
+                    if reg.peers.get(&client).map(|p| p.kind) != Some(peer_kind::TOOL) {
+                        Some(refuse(command_reason::OTHER, "only a tool may send a graph"))
+                    } else if !accepts_graphs {
+                        Some(refuse(command_reason::COMMANDS_OFF, "the hub does not accept graphs from tools: its window has the switch, in the tab Hub"))
+                    } else if !matches!(arguments.as_slice(), [Value::Text(_), Value::Int(_)]) {
+                        Some(refuse(command_reason::BAD_VALUE, "set-graph takes a graph file and the revision it replaces"))
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            },
             _ => Some(refuse(command_reason::NOT_IN_PART, "the node is not in the client's part")),
         }
     };
     if let Some((reason, text)) = refusal {
         log_command(reg, CommandLine { time: now, peer: client, feed: feed_id, node: node_path, what, result: format!("refused: {text}"), delay: None, hub_number: 0 });
-        return answer_client(reg, client, feed_id, c.number, command_status::REFUSED, reason, &text);
+        answer_client(reg, client, feed_id, c.number, command_status::REFUSED, reason, &text);
+        return None;
+    }
+    if own {
+        let name = node_path.rsplit('/').next().unwrap_or_default().to_string();
+        let graph = match c.op {
+            CommandOp::Call { action, arguments } if action == "set-graph" => match <[Value; 2]>::try_from(arguments) {
+                Ok([Value::Text(text), Value::Int(replaces)]) => Some(SentGraph { text, replaces, by: reg.peers.get(&client).map(|p| p.name.clone()).unwrap_or_default() }),
+                _ => None,
+            },
+            _ => None,
+        };
+        return Some(OwnCall { path: node_path, node: name, graph });
     }
     let is_set = matches!(c.op, CommandOp::Set(_));
     let key = (client, feed_id, c.node);
@@ -2353,9 +2506,10 @@ fn on_command(reg: &mut Registry, client: u32, feed_id: u16, c: Command, now: i6
                 answer_client(reg, client, feed_id, old, command_status::REPLACED, command_reason::NONE, "");
             }
         }
-        return;
+        return None;
     }
     forward_command(reg, client, feed_id, publisher, c, node_path, what, now);
+    None
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2382,7 +2536,7 @@ fn on_command_result(reg: &mut Registry, source: u32, feed_id: u16, r: CommandRe
         return;
     }
     let Some(p) = reg.pending.remove(&r.number) else { return };
-    answer_client(reg, p.client, p.feed, p.client_number, r.status, r.reason, &r.text);
+    answer_with(reg, p.client, p.feed, p.client_number, r.status, r.reason, &r.text, r.value.clone());
     let result = if r.status == command_status::DONE { "done".to_string() } else { format!("refused ({}): {}", r.reason, r.text) };
     if let Some(line) = reg.command_log.iter_mut().rev().find(|l| l.hub_number == r.number) {
         line.result = result;
@@ -2440,6 +2594,8 @@ pub struct PeerSummary {
     pub address: String,
     /// Its kind: other, engine, workstation, tool.
     pub kind: String,
+    /// The version its hello gave, `major.minor`.
+    pub version: String,
     /// Its description, in the order it gave.
     pub about: Vec<(String, String)>,
     pub connected_for: f64,
@@ -2469,6 +2625,8 @@ pub struct MonitorLine {
 #[derive(Clone, Debug, Serialize)]
 pub struct HubSummary {
     pub name: String,
+    /// The protocol version it speaks, `major.minor`.
+    pub version: String,
     pub id: String,
     pub address: String,
     pub port: u16,
@@ -2477,6 +2635,8 @@ pub struct HubSummary {
     pub now: i64,
     pub backend: String,
     pub test_pattern: bool,
+    /// Whether it takes graphs that tools send to routes (Channels.md §4.1).
+    pub accept_graphs: bool,
     pub ports: Vec<PortSummary>,
     pub feeds: Vec<FeedSummary>,
     pub peers: Vec<PeerSummary>,
@@ -2569,6 +2729,7 @@ fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary 
                 role: p.role,
                 address: p.address.to_string(),
                 kind: kind_text(p.kind).into(),
+                version: format!("{}.{}", p.version.0, p.version.1),
                 about: p.about.clone(),
                 connected_for: (now - p.connected_at) as f64 / 1e6,
                 frames_in: p.frames_in,
@@ -2588,6 +2749,7 @@ fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary 
         .collect();
     let monitor = reg.monitor.iter().rev().take(64).map(|e| MonitorLine { time: e.time, feed: e.feed, outgoing: e.outgoing, text: describe(e.words) }).collect();
     HubSummary {
+        version: format!("{MAJOR}.{MINOR}"),
         name: shared.name.clone(),
         id: format!("{:016x}", shared.hub_id),
         address: address.to_string(),
@@ -2597,6 +2759,7 @@ fn summary(shared: &Shared, address: SocketAddr, discovery: bool) -> HubSummary 
         now,
         backend: shared.backend.name(),
         test_pattern: shared.test_pattern_on.load(Ordering::SeqCst),
+        accept_graphs: config.accept_graphs,
         ports,
         feeds,
         peers,

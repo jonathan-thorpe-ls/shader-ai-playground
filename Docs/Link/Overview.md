@@ -55,6 +55,14 @@ strike, the tracked envelope of 1.x on a touch, curves and declared
 ranges, and one graph worked in the scene and in the hub side by side.
 The owner passed the second checkpoint, and the costs are measured:
 a graph in a scene costs about what a *Map* operation does.
+**[Phase 5](Done/Phase5-EaseOfUse.md), ease of use, was built and
+finished on 2026-12-23**: a window in the Unity Editor shows a scene's
+channels with their live streams, the hub, its peers and routes, and
+what is wrong, and makes a channel, a share, a map and a test stream
+with no script; a mapping works before any range is declared; a route's
+graph is taken into Unity with one press, and sent back with another
+when the hub's user allows it. The first tutorial was rewritten on it.
+The owner passed its two checkpoints. No phase is in progress.
 
 Sonosthesia 1.x explored some of these ideas. This section is not a
 port of it: the owner said that 1.x is a source of ideas and not a
@@ -68,11 +76,11 @@ always call by its full name.
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
 | [Design](Design.md) | The architecture and the reasons for the decisions taken so far. What is not built yet is marked **Not built** |
-| [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.3, with its fixtures. It is in `Link/Specs`, beside the code, with [Channels.md](../../Link/Specs/Channels.md) for what channels carry and what the hub does with them, and [Graphs.md](../../Link/Specs/Graphs.md) for mapping graphs |
+| [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.4, with its fixtures. It is in `Link/Specs`, beside the code, with [Channels.md](../../Link/Specs/Channels.md) for what channels carry and what the hub does with them, and [Graphs.md](../../Link/Specs/Graphs.md) for mapping graphs |
 | [Demos](Demos.md) | The demo scenes built so far, and how to start the hub they connect to |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
 | [Tutorials](Tutorials/) | How to use the tools from scratch, step by step, and what each tutorial found about their ease of use. The first: [channels, the hub and mappings](Tutorials/ChannelsAndMappings.md) |
-| [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 to 4. A log, not a description of the current state |
+| [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 to 5. A log, not a description of the current state |
 
 Neighbouring sections:
 [MIDI](../MIDI/Overview.md) owns MIDI inside Unity: messages, MPE,
@@ -196,7 +204,7 @@ flowchart LR
 | [2: Ableton Live](Done/Phase2-AbletonLive.md) | An investigation. The hub and the Unity client on the Mac. How an agent writes for Live and works with it. Several ways of publishing a session and taking commands, built small and measured against each other: Max for Live with scripts, with a compiled external, a MIDI Remote Script, existing tools. Then the chosen one built: the session's state, musical time with lookahead, musical data, commands carried out in Live. The mock is corrected against Live | Live and Max for Live (Live 11.3.22 is on the Mac, with Unity 6000.7.0f1); the Rust toolchain installed there | **Finished** on 2026-12-19. The source is a device with a Remote Script beside it |
 | [3: Channels and routing](Done/Phase3-ChannelsAndRouting.md) | Control channels shared between clients and the hub, each readable, writable or both, and sent only as the hub demands; what each peer says of itself; the hub's window in tabs, with every peer's channels; routes that map streams between channels of different schemas, between clients or back to the same one, kept in hub sessions that are saved and loaded; touches, collisions and pointers mapped to notes, with the pitch of their target, and played as MIDI or MPE on a port the user chooses; the hub and its peers shown in a scene, made to serve in XR | Phase 1. A bridge package between the Link client and [Control Channels](../ControlChannels/Overview.md). Contact schemas that carry a pitch, whose writer is for the owner to decide | **Finished** on 2026-12-19. The owner passed checkpoint 1 and asked for the phase to be completed without stopping at checkpoint 2; the notes are not yet heard through an instrument. The bridge's operation writes the pitch (the owner did not choose a writer) |
 | [4: Mapping graphs](Done/Phase4-MappingGraphs.md) | A route's mapping as a graph of nodes with typed ports, in the style of Graph Toolkit: input, output and processing nodes; arithmetic, remap, curves, filters, envelopes and the tracked envelope of 1.x; streams that outlive their source while an envelope releases; ranges declared by schemas; an editor in the hub's window and one in Unity on Graph Toolkit, with one file between them; a component that runs a graph in a scene | Phase 3. A new Unity package on the channels core. Ranges on the schemas of [Control Channels](../ControlChannels/Overview.md), whose writer is for the owner to decide | **Finished** on 2026-12-23. The owner passed both checkpoints and asked for no change. Ranges are declared by a table of Link's in Unity (O2's default); its defaults are unconfirmed |
-| [5: Ease of use](Phase5-EaseOfUse.md) | The friction the first [tutorial](Tutorials/ChannelsAndMappings.md) found, taken away: a first mapping that works with no range declared; a window in the Unity Editor that shows the scene's channels and their live streams, the hub it connects to, its peers and its routes, with the actions that make a channel, a share and a map, and the graphs and tools one click away; a route's graph taken from the hub into Unity; the hub's small defaults; the tutorial rewritten and done again | Phases 3 and 4 | **Plan written** on 2026-12-23, not started: it waits for the owner's word |
+| [5: Ease of use](Done/Phase5-EaseOfUse.md) | The friction the first [tutorial](Tutorials/ChannelsAndMappings.md) found, taken away: a first mapping that works with no range declared; a window in the Unity Editor that shows the scene's channels and their live streams, the hub it connects to, its peers and its routes, with the actions that make a channel, a share and a map, and the graphs and tools one click away; a route's graph taken from the hub into Unity and sent back; the hub's small defaults; the tutorial rewritten and done again | Phases 3 and 4 | **Finished** on 2026-12-23. The owner passed both checkpoints and allowed a tool to send a graph to the hub (O2). Its other defaults are unconfirmed |
 | 6: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
 | 7: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
 | 8: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |

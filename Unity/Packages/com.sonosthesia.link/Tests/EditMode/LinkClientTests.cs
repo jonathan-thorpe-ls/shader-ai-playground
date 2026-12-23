@@ -453,6 +453,143 @@ namespace Sonosthesia.Link.Tests
             Assert.That(_client.CurrentAddress.Value.Host, Is.EqualTo("5.6.7.8"));
         }
 
+        // ------------------------------------------------------------------ the first hub found (Protocol §13)
+
+        /// <summary>Transports that open the scripted hub for the hosts given, and refuse any other as a machine with no hub does.</summary>
+        private sealed class HostsOnly : ILinkTransportFactory
+        {
+            private readonly ScriptedHub _hub;
+            public readonly HashSet<string> Hosts = new();
+            public readonly List<string> Asked = new();
+
+            public HostsOnly(ScriptedHub hub, params string[] hosts)
+            {
+                _hub = hub;
+                foreach (string h in hosts) Hosts.Add(h);
+            }
+
+            public ILinkTransport Create(LinkHubAddress address)
+            {
+                Asked.Add($"{address.Host}:{address.Port}");
+                return Hosts.Contains(address.Host) ? _hub.Create(address) : new Refused();
+            }
+
+            private sealed class Refused : ILinkTransport
+            {
+                public bool IsOpen => false;
+                public void Open(ILinkTransportHandler handler) => handler.OnClosed("connection refused");
+                public bool Send(System.ReadOnlySpan<byte> frame) => false;
+                public void Close() { }
+                public void Dispose() { }
+            }
+        }
+
+        [Test]
+        public void TheFirstFoundIsTheHubOfThisMachineWhenItAnswersFirst()
+        {
+            HostsOnly machines = new(_hub, "127.0.0.1", "5.6.7.8");
+            _client.Transports = machines;
+            FixedHubBrowser browser = new();
+            _client.ConnectToHub("", browser);
+            Step(2);
+            Assert.That(_client.State, Is.EqualTo(LinkConnectionState.Connected), _client.LastProblem);
+            Assert.That(_client.Found, Is.EqualTo(LinkHubFound.OnThisMachine));
+            Assert.That(_client.CurrentAddress.Value, Is.EqualTo(new LinkHubAddress("127.0.0.1")));
+            browser.Hubs.Add(new LinkHubInfo { Name = "Studio", Address = new LinkHubAddress("5.6.7.8") });
+            Step(5);
+            Assert.That(_client.CurrentAddress.Value.Host, Is.EqualTo("127.0.0.1"), "a hub found later does not take the client away");
+            Assert.That(_client.Connections, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AHubFoundByBrowsingBeforeTheWelcomeIsTakenInstead()
+        {
+            HostsOnly machines = new(_hub, "127.0.0.1", "5.6.7.8");
+            _client.Transports = machines;
+            FixedHubBrowser browser = new();
+            _client.ConnectToHub("", browser);
+            _client.Update();
+            _hub.Pump();   // the welcome of this machine's hub has arrived and is not read yet
+            browser.Hubs.Add(new LinkHubInfo { Name = "Studio", Address = new LinkHubAddress("5.6.7.8") });
+            _client.Update();
+            Step(3);
+            Assert.That(_client.State, Is.EqualTo(LinkConnectionState.Connected), _client.LastProblem);
+            Assert.That(_client.CurrentAddress.Value.Host, Is.EqualTo("5.6.7.8"));
+            Assert.That(_client.Found, Is.EqualTo(LinkHubFound.OnTheNetwork));
+            Assert.That(_hub.PeerCount, Is.EqualTo(1), "the connection to this machine was dropped");
+        }
+
+        [Test]
+        public void WithNoHubAnywhereItSaysSoAndLooksAgainEveryTwoSeconds()
+        {
+            HostsOnly machines = new(_hub);
+            _client.Transports = machines;
+            _client.ConnectToHub("", new FixedHubBrowser());
+            Step(2);
+            Assert.That(_client.State, Is.EqualTo(LinkConnectionState.Browsing));
+            Assert.That(_client.Found, Is.EqualTo(LinkHubFound.Not));
+            Assert.That(_client.LastProblem, Does.Contain("127.0.0.1:47400"));
+            Step(100, 0.05);
+            Assert.That(machines.Asked, Has.Count.InRange(3, 4), "at once, then every two seconds");
+            machines.Hosts.Add("127.0.0.1");
+            Step(50, 0.05);
+            Assert.That(_client.State, Is.EqualTo(LinkConnectionState.Connected), "a hub started later is found");
+            Assert.That(_client.LastProblem, Is.Empty);
+            _hub.DropAll();
+            Step(1);
+            Assert.That(_client.Found, Is.EqualTo(LinkHubFound.Not));
+            Step(60, 0.05);
+            Assert.That(_client.State, Is.EqualTo(LinkConnectionState.Connected), "and again once it was lost");
+        }
+
+        [Test]
+        public void AHubOfTheNetworkThatFailsDoesNotHideTheOneHere()
+        {
+            HostsOnly machines = new(_hub, "127.0.0.1");
+            _client.Transports = machines;
+            FixedHubBrowser browser = new();
+            browser.Hubs.Add(new LinkHubInfo { Name = "Stale", Address = new LinkHubAddress("5.6.7.8") });
+            _client.ConnectToHub("", browser);
+            Step(60, 0.05);
+            Assert.That(_client.State, Is.EqualTo(LinkConnectionState.Connected), _client.LastProblem);
+            Assert.That(_client.Found, Is.EqualTo(LinkHubFound.OnThisMachine));
+        }
+
+        [Test]
+        public void AClientGivenANameDoesNotLookOnThisMachine()
+        {
+            HostsOnly machines = new(_hub, "127.0.0.1");
+            _client.Transports = machines;
+            _client.ConnectToHub("Studio", new FixedHubBrowser());
+            Step(100, 0.05);
+            Assert.That(machines.Asked, Is.Empty);
+            Assert.That(_client.State, Is.EqualTo(LinkConnectionState.Browsing));
+        }
+
+        [Test]
+        public void ARoutesGraphIsAskedForAndNothingElseIsTaken()
+        {
+            _hub.PublishesHubState = true;
+            LinkChannelDescription channel = new() { Access = LinkAccess.Both, Schema = "s", Streams = 4 };
+            Connect();
+            _client.ShareChannel("a", channel);
+            _client.ShareChannel("b", channel);
+            Step();
+            ScriptedHub.Route route = _hub.AddRoute(_hub.FindChannel(_client.Settings.Name, "a"), _hub.FindChannel(_client.Settings.Name, "b"), name: "a to b");
+            route.GraphText = "{\"format\":\"sonosthesia-link-graph\"}";
+            LinkStateFeed state = _client.SubscribeState("hub/state");
+            Step(3);
+            List<LinkCommandResult> results = new();
+            state.Call("routes/a to b", "graph", results.Add);
+            state.Call("routes/a to b", "wobble", results.Add);
+            state.Set("routes/a to b/on", LinkValue.Of(false), results.Add);
+            Step(3);
+            Assert.That(results.ConvertAll(r => r.Status), Is.EqualTo(new[] { LinkCommandStatus.Done, LinkCommandStatus.Refused, LinkCommandStatus.Refused }));
+            Assert.That(results[0].Value.AsText, Is.EqualTo(route.GraphText));
+            Assert.That(results[1].Reason, Is.EqualTo(LinkCommandReason.NoSuchAction));
+            Assert.That(results[2].Reason, Is.EqualTo(LinkCommandReason.ReadOnly));
+        }
+
         [Test]
         public void DisconnectSaysGoodbyeAndStaysIdle()
         {

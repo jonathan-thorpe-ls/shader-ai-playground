@@ -132,6 +132,12 @@ fn the_tree_of_the_rig_is_the_fixture() {
             }
         }
     }
+    for (path, want) in rig["actions"].as_object().unwrap() {
+        let node = &store.nodes[&store.find(path).unwrap()];
+        let want: Vec<&str> = want.as_array().unwrap().iter().map(|a| a.as_str().unwrap()).collect();
+        assert_eq!(node.actions, want, "{path}");
+    }
+    assert_eq!(store.nodes.values().filter(|n| !n.actions.is_empty()).count(), rig["actions"].as_object().unwrap().len(), "no other node takes an action");
     let d = differences(&expected, &leaves(&store));
     assert!(d.is_empty(), "\n{}", d.join("\n"));
     hub.stop();

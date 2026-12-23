@@ -63,6 +63,12 @@ namespace Sonosthesia.Link.Tests
                     default: Assert.That(value, Is.EqualTo(Value(want)), path); break;
                 }
             }
+
+            Dictionary<string, object> actions = Map(rig, "actions").ToDictionary(l => l.Key, l => l.Value);
+            Dictionary<string, List<string>> takes = new();
+            CollectActions(state.Root, takes);
+            Assert.That(takes.Keys, Is.EquivalentTo(actions.Keys), "the nodes that take an action");
+            foreach ((string path, object want) in actions) Assert.That(takes[path], Is.EqualTo((List<object>)want), path);
         }
 
         private static JsonObject Map(JsonObject d, string key) => (JsonObject)d[key];
@@ -88,6 +94,12 @@ namespace Sonosthesia.Link.Tests
             foreach (List<object> f in List(c, "fields").Cast<List<object>>())
                 d.Fields.Add(new LinkChannelField((string)f[0], System.Enum.Parse<LinkFieldType>((string)f[1], true), System.Enum.Parse<LinkFieldMode>((string)f[2], true)));
             return d;
+        }
+
+        private static void CollectActions(LinkStateNode node, Dictionary<string, List<string>> into)
+        {
+            if (node.Actions.Count > 0) into.Add(node.Path, node.Actions.ToList());
+            foreach (LinkStateNode child in node.Children) CollectActions(child, into);
         }
 
         /// <summary>The tree's leaves: every node with a value.</summary>

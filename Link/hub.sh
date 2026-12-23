@@ -7,10 +7,15 @@
 #   Link/hub.sh headless              the hub without a window (q and Enter to stop it)
 #   Link/hub.sh headless --live       ... opening the ports Live uses ("Link Hub" both ways)
 #   Link/hub.sh mock                  the mock of Live, for a hub already running
-#   Link/hub.sh build                 build the window, the headless hub and the mock only
+#   Link/hub.sh probe --name Probe --share pointer:pad
+#                                     a small client that shares a channel and plays on it
+#   Link/hub.sh graph check Link/Sessions/*.json
+#                                     check hub sessions and graph files; `graph new ...`
+#                                     writes a graph, a route or a session
+#   Link/hub.sh build                 build all of them only
 #
 # Other options go to the program as they are (--local-only, --test-pattern, --port 47400;
-# `Link/hub.sh headless --help` lists the headless hub's). The window's Open… and Save as…
+# `--help` after headless, mock, probe or graph lists its own). The window's Open… and Save as…
 # start in Link/Sessions.
 
 set -euo pipefail
@@ -52,9 +57,14 @@ ARGS=()
 LIVE=0
 mode="app"
 case "${1:-}" in
-  app|headless|mock|build) mode="$1"; shift ;;
-  -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  app|headless|mock|probe|graph|build) mode="$1"; shift ;;
+  -h|--help) sed -n '2,/^# start in Link/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
+# The two tools take their arguments as they are.
+if [ "$mode" = probe ] || [ "$mode" = graph ]; then
+  ARGS=("$@")
+  set --
+fi
 while [ $# -gt 0 ]; do
   case "$1" in
     --session) ARGS+=(--hub-session "$2"); shift 2 ;;
@@ -79,10 +89,20 @@ case "$mode" in
     build_cargo link-mock link-mock
     exec "$TARGET/link-mock" ${ARGS[@]+"${ARGS[@]}"}
     ;;
+  probe)
+    build_cargo link-probe link-probe
+    exec "$TARGET/link-probe" ${ARGS[@]+"${ARGS[@]}"}
+    ;;
+  graph)
+    build_cargo link-channels link-graph
+    exec "$TARGET/link-graph" ${ARGS[@]+"${ARGS[@]}"}
+    ;;
   build)
     build_app
     build_cargo link-hub link-hub
     build_cargo link-mock link-mock
+    build_cargo link-probe link-probe
+    build_cargo link-channels link-graph
     say "built in $TARGET"
     ;;
 esac

@@ -106,6 +106,84 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
 
         // ------------------------------------------------------------------ a new graph
 
+        /// <summary>One name for one option and one port in both editors (Link Phase 5, D18): the catalogue's, which the hub's window writes too.</summary>
+        [Test]
+        public void OptionsAndPortsAreNamedAsTheCatalogueNamesThem()
+        {
+            LinkMappingGraph graph = GraphDatabase.CreateGraph<LinkMappingGraph>(PathOf("names"));
+            foreach (LinkGraphNodeDef d in LinkGraphCatalogue.Default.Nodes)
+            {
+                LinkCatalogueNode n = (LinkCatalogueNode)Activator.CreateInstance(LinkGraphNodeClasses.ByType[d.Type]);
+                graph.AddNode(n);
+                foreach (LinkGraphOptionDef o in d.Options)
+                {
+                    if (n.GetNodeOptionByName(o.Name) is INodeOption option) Assert.That(option.DisplayName, Is.EqualTo(o.Name), d.Type);
+                    if (o.Declared) Assert.That(n.GetNodeOptionByName(o.Name + LinkCatalogueNode.DeclaredSuffix).DisplayName, Is.EqualTo(o.Name + " declared"), d.Type);
+                }
+                if (n is LinkSchemaNode) continue;
+                foreach (IPort p in n.GetInputPorts().Concat(n.GetOutputPorts())) Assert.That(p.DisplayName, Is.EqualTo(p.Name), d.Type);
+            }
+        }
+
+        /// <summary>Undo gives a rewritten graph back whole while a window shows it, and leaves one that none shows as it is.</summary>
+        [UnityTest]
+        public IEnumerator AGraphIsRewrittenInPlaceAndUndoneWhileAWindowShowsIt([Values] bool shown)
+        {
+            LinkGraphSchema from = Schema("a", ("x", LinkGraphType.Float, LinkGraphMode.Changing)), to = Schema("b", ("x", LinkGraphType.Float, LinkGraphMode.Changing));
+            string path = PathOf("rewritten");
+            LinkMappingGraphs.Create(path, from, to);
+            string Now()
+            {
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                return LinkGraphConvert.ToFile(GraphDatabase.LoadGraph<LinkMappingGraph>(path), out _).Graph.Canonical();
+            }
+            string first = Now(), guid = AssetDatabase.AssetPathToGUID(path);
+            LinkGraphFile other = new() { From = from, To = to, Graph = LinkGraph.NewFor(from, to) };
+            other.Graph.Wires.Clear();
+            other.Graph.Nodes.Add(new LinkGraphNode("n", "remap", 200, 20));
+            other.Graph.Wires.Add(new LinkGraphWire("source.x", "n.value"));
+            if (shown) AssetDatabase.OpenAsset(AssetDatabase.LoadMainAssetAtPath(path));
+            for (int i = 0; i < 10; i++) yield return null;
+            Undo.IncrementCurrentGroup();
+            GameObject before = new("before");
+            Undo.RegisterCreatedObjectUndo(before, "before");
+            Undo.IncrementCurrentGroup();
+            LinkMappingGraphs.Rewrite(path, other, "Get Graph");
+            Assert.That((Now(), AssetDatabase.AssetPathToGUID(path)), Is.EqualTo((other.Graph.Canonical(), guid)));
+            for (int i = 0; i < 10; i++) yield return null;
+            Undo.PerformUndo();
+            for (int i = 0; i < 10; i++) yield return null;
+            LinkMappingGraphs.Save(path);
+            string after = Now();
+            foreach (EditorWindow w in Resources.FindObjectsOfTypeAll<EditorWindow>())
+                if (w is IGraphWindow { Graph: LinkMappingGraph g } && GraphDatabase.GetGraphAssetPath(g) == path) w.Close();
+            bool stepBefore = before == null;
+            if (before != null) Object.DestroyImmediate(before);
+            Assert.That((after, stepBefore), Is.EqualTo((shown ? first : other.Graph.Canonical(), !shown)));
+        }
+
+        /// <summary>
+        /// Deleted outside the Editor, as when no graph window is open, Graph Toolkit keeps the graph in
+        /// memory under its GUID; the graph made in its place must not share it.
+        /// </summary>
+        [Test]
+        public void AGraphMadeWhereOneWasDeletedHasAnIdentityOfItsOwn()
+        {
+            LinkGraphSchema a = Schema("a", ("x", LinkGraphType.Float, LinkGraphMode.Changing)), b = Schema("b", ("x", LinkGraphType.Float, LinkGraphMode.Changing));
+            string path = PathOf("made twice");
+            LinkMappingGraphs.Create(path, a, a);
+            string first = AssetDatabase.AssetPathToGUID(path);
+            File.Delete(path);
+            File.Delete(path + ".meta");
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            LinkMappingGraphs.Create(path, a, b);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            Assert.That(AssetDatabase.AssetPathToGUID(path), Is.Not.EqualTo(first).And.Length.EqualTo(32));
+            Assert.That(LinkGraphConvert.ToFile(GraphDatabase.LoadGraph<LinkMappingGraph>(path), out _).To.Name, Is.EqualTo("b"));
+            Assert.That(AssetDatabase.LoadAssetAtPath<LinkGraphAsset>(path).name, Is.EqualTo("made twice"));
+            Assert.That(Directory.GetFiles(Folder, "*." + LinkMappingGraph.Extension), Has.Length.EqualTo(1), "nothing is left of the name it was made under");
+        }
+
         [Test]
         public void ANewGraphHasSourceStreamDestinationAndAWireForEachFieldOfOneNameAndType()
         {
@@ -296,8 +374,17 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
             LinkGraphCheck check = LinkGraphCheck.Of(graph);
             LinkGraphCheck.Message noRange = check.Messages.Single(m => m.Code == LinkGraphError.NoRange);
             Assert.That(noRange.Context, Is.SameAs(check.Nodes["r"]), "a remap with no range to take, on its node");
+            Assert.That(noRange.IsWarning, Is.True, "0 to 1 was taken: the graph runs");
             LinkGraphCheck.Message second = check.Messages.Single(m => m.Code != LinkGraphError.NoRange);
+            Assert.That(second.IsWarning, Is.False);
             Assert.That(second.Context, Is.SameAs(check.Nodes["destination"].GetInputPortByName("level")), $"{second.Text}: on the port the wire reaches");
+            Assert.That(check.DeclaredText("r", "in", out bool assumed), Is.EqualTo("declared: none, taken as 0 … 1"));
+            Assert.That(assumed, Is.True);
+            from.WithRange("x", -1f, 2.5f);
+            check = LinkGraphCheck.Of(LinkGraphConvert.Build(file, PathOf("ranges")));
+            Assert.That(check.DeclaredText("r", "in", out assumed), Is.EqualTo("declared -1 … 2.5"));
+            Assert.That(assumed, Is.False);
+            Assert.That(check.Messages.Any(m => m.IsWarning), Is.False);
         }
 
         [Test]

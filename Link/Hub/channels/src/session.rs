@@ -105,6 +105,8 @@ pub struct Binding {
     /// Pairs of feeds (source, destination) the route works between.
     pub pairs: Vec<(u16, u16)>,
     pub errors: Vec<RouteError>,
+    /// What its graph assumed (Graphs.md §5): it stops nothing.
+    pub warnings: Vec<RouteError>,
 }
 
 impl Binding {
@@ -196,6 +198,13 @@ pub fn bind(r: &RouteJson, shared: &[SharedChannel]) -> Binding {
     if !b.errors.is_empty() {
         return b;
     }
+    // A schema written as a text that cannot be read (Channels.md §6.1): told, and the live one
+    // serves.
+    for (end, which) in [(&r.from, "from"), (&r.to, "to")] {
+        if let Some(why) = end.schema.problem() {
+            push(&mut b.errors, "invalid", format!("the schema of '{which}' cannot be read: {why}"));
+        }
+    }
     for s in find(shared, &r.from.owner, &r.from.channel).filter(|c| c.readable) {
         for d in find(shared, &r.to.owner, &r.to.channel).filter(|c| c.writable) {
             // With '*' at both ends, each stream goes back to its own peer.
@@ -231,6 +240,9 @@ pub fn bind(r: &RouteJson, shared: &[SharedChannel]) -> Binding {
         let cg = CompiledGraph::compile(&g, &s.schema, &d.schema);
         for e in &cg.errors {
             push(&mut b.errors, e.code, e.line());
+        }
+        for w in &cg.warnings {
+            push(&mut b.warnings, w.code, w.line());
         }
         if cg.holds && r.effective_tick() == 0 {
             push(&mut b.errors, "invalid", HOLDS_WITHOUT_TICK.into());

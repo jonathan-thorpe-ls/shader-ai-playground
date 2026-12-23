@@ -116,10 +116,23 @@ namespace Sonosthesia.Link.Graph
             return (x, y);
         }
 
+        /// <summary>What <c>declared</c> takes when no range is declared (Graphs.md §3.3).</summary>
+        public static readonly LinkRange NoneDeclared = new(0f, 1f);
+
+        /// <summary>
+        /// The text of the warning <c>no-range</c> (Graphs.md §5), as the hub's engine words it: the
+        /// option, the field and its schema when the port is a field's (else <paramref name="schema"/>
+        /// says what has no range), what was taken, and the remedies.
+        /// </summary>
+        private static string AssumedText(string option, string field, string schema) => field != null
+            ? $"'{option}' is declared, and the field '{field}' of '{schema}' declares no range: taken as 0 to 1. Type the range, or declare one for the field"
+            : $"'{option}' is declared, and {schema} has no range: taken as 0 to 1. Type the range";
+
         private static (float, float) OptRange(object j, string name, LinkRange? declared)
         {
+            // With nothing declared: 0 to 1, with a warning when something is wired (Graphs.md §3.3).
             if (j as string == "declared")
-                return declared is LinkRange r ? (r.Least, r.Most) : throw new OptionException(LinkGraphError.NoRange, $"'{name}' is declared and there is no range to take");
+                return declared is LinkRange r ? (r.Least, r.Most) : (NoneDeclared.Least, NoneDeclared.Most);
             return OptPair(j) ?? throw new OptionException(LinkGraphError.Invalid, $"'{name}' is not two numbers");
         }
 
@@ -477,15 +490,33 @@ namespace Sonosthesia.Link.Graph
                 int w = ni.Typed != null ? c.Width(ni.Typed) : 1;
                 object Opt(string name) => Option(ni, name);
                 // The first Destination port the node's output is wired to: for `out: declared`.
-                LinkRange? DestRange()
+                string DestPort()
                 {
                     if (destNode < 0) return null;
                     foreach (LinkGraphWire wj in g.Wires)
                     {
                         if (!SplitPort(wj.From, out string fnode, out _) || !SplitPort(wj.To, out string tnode, out string tport)) continue;
-                        if (fnode == id && byId.TryGetValue(tnode, out int ti) && ti == destNode) return to.Field(tport)?.Range;
+                        if (fnode == id && byId.TryGetValue(tnode, out int ti) && ti == destNode) return tport;
                     }
                     return null;
+                }
+                LinkRange? DestRange() => DestPort() is string port ? to.Field(port)?.Range : null;
+                // What a `declared` option of the node had to assume (Graphs.md §3.3, §5).
+                List<string> assumed = null;
+                if (ty == "remap" || ty == "curve")
+                {
+                    if (Opt("in") as string == "declared" && ni.Wired.TryGetValue("value", out (int node, int output) fed) && RangeIn("value") == null)
+                    {
+                        NodeInfo feeds = nodes[fed.node];
+                        (assumed ??= new List<string>()).Add(feeds.Json.Type == "source"
+                            ? AssumedText("in", from.Fields[fed.output].Name, from.Name)
+                            : AssumedText("in", null, $"what feeds it, '{feeds.Json.Id}',"));
+                    }
+                    if (Opt("out") as string == "declared" && DestRange() == null)
+                    {
+                        string port = DestPort();
+                        (assumed ??= new List<string>()).Add(port != null ? AssumedText("out", port, to.Name) : AssumedText("out", null, "what it feeds"));
+                    }
                 }
                 List<int> outs = new();
                 List<LinkRange?> outRanges = new();
@@ -755,6 +786,9 @@ namespace Sonosthesia.Link.Graph
                     out_._ops.Add(op);
                 }
                 for (int oi = 0; oi < outs.Count; oi++) at[(i, oi)] = new Place(outs[oi], outRanges[oi]);
+                if (assumed != null)
+                    foreach (string text in assumed)
+                        out_.Warnings.Add(new LinkGraphError(id, null, LinkGraphError.NoRange, text, LinkGraphSeverity.Warning));
                 out_.Order.Add(id);
             }
 

@@ -8,7 +8,7 @@ namespace Sonosthesia.Link
     public static class LinkProtocol
     {
         public const ushort Major = 0;
-        public const ushort Minor = 3;
+        public const ushort Minor = 4;
         public const string WebSocketPath = "/link";
         public const string Subprotocol = "sonosthesia-link";
         public const int DefaultPort = 47400;

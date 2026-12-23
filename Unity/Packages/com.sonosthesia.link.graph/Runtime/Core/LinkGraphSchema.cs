@@ -172,9 +172,10 @@ namespace Sonosthesia.Link.Graph
             }
         }
 
-        /// <summary>A schema from its JSON form (Channels.md §6): <c>{"name", "fields": [{"name", "type", "mode", "range"}]}</c>. Null when a type or a mode is unknown.</summary>
-        public static LinkGraphSchema FromJson(object json)
+        /// <summary>A schema from its JSON form (Channels.md §6): <c>{"name", "fields": [{"name", "type", "mode", "range"}]}</c>, or its name (§6.1). Null when a type or a mode is unknown, or the name cannot be read.</summary>
+        public static LinkGraphSchema FromJson(object json, Func<string, LinkGraphSchema> known = null)
         {
+            if (json is string text) return TryParse(text, known, out LinkGraphSchema named, out _) ? named : null;
             if (json is not JsonObject o) return null;
             string name = o["name"] as string ?? "";
             List<(string, LinkGraphType, LinkGraphMode)> fields = new();
@@ -193,6 +194,74 @@ namespace Sonosthesia.Link.Graph
             LinkGraphSchema s = new(name, fields);
             for (int i = 0; i < ranges.Count; i++) s.Fields[i].Range = ranges[i];
             return s;
+        }
+
+        /// <summary>
+        /// A schema written by its name (Channels.md §6.1): <c>empty</c>, or one that
+        /// <paramref name="known"/> gives, then optionally ':' and added fields,
+        /// <c>name[:type][:mode]</c>, between commas, semicolons or spaces. This assembly knows the
+        /// ranges of Link's schemas and not their fields; whoever has the channels core gives them
+        /// (<c>LinkGraphChannelSchemas.Known</c>).
+        /// </summary>
+        public static bool TryParse(string text, Func<string, LinkGraphSchema> known, out LinkGraphSchema schema, out string problem)
+        {
+            schema = null;
+            text ??= "";
+            int colon = text.IndexOf(':');
+            string name = (colon < 0 ? text : text.Substring(0, colon)).Trim();
+            LinkGraphSchema start = name == "empty" ? new LinkGraphSchema(name, Array.Empty<(string, LinkGraphType, LinkGraphMode)>()) : known?.Invoke(name);
+            if (start == null)
+            {
+                problem = $"'{name}' is no schema Link knows";
+                return false;
+            }
+            List<(string, LinkGraphType, LinkGraphMode)> fields = new();
+            foreach (LinkGraphField f in start.Fields) fields.Add((f.Name, f.Type, f.Mode));
+            string full = start.Name;
+            foreach (string entry in colon < 0 ? Array.Empty<string>() : text.Substring(colon + 1).Split(s_between, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] parts = entry.Split(':');
+                string field = parts[0];
+                if (!IsFieldName(field))
+                {
+                    problem = $"'{field}' is no name of a field (in '{entry}')";
+                    return false;
+                }
+                if (fields.Exists(f => f.Item1 == field))
+                {
+                    problem = $"the field '{field}' is given twice";
+                    return false;
+                }
+                LinkGraphType? type = null;
+                LinkGraphMode? mode = null;
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    if (type == null && LinkGraphTypes.TryParse(parts[i], out LinkGraphType t)) type = t;
+                    else if (mode == null && LinkGraphTypes.TryParseMode(parts[i], out LinkGraphMode m)) mode = m;
+                    else
+                    {
+                        problem = $"in '{entry}', '{parts[i]}' is not a type (float, vector2, vector3, quaternion, colour, id) or a mode (fixed, changing, final), or is given twice";
+                        return false;
+                    }
+                }
+                fields.Add((field, type ?? LinkGraphType.Float, mode ?? LinkGraphMode.Changing));
+                full += "+" + field;
+            }
+            schema = new LinkGraphSchema(full, fields);
+            for (int i = 0; i < start.Fields.Count; i++) schema.Fields[i].Range = start.Fields[i].Range;
+            problem = null;
+            return true;
+        }
+
+        private static readonly char[] s_between = { ',', ';', ' ', '\t', '\r', '\n' };
+
+        private static bool IsFieldName(string s)
+        {
+            if (string.IsNullOrEmpty(s) || !(char.IsLetter(s[0]) || s[0] == '_')) return false;
+            foreach (char c in s)
+                if (!char.IsLetterOrDigit(c) && c != '_')
+                    return false;
+            return true;
         }
 
         public JsonObject ToJson()
