@@ -173,7 +173,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             ImportedModelGeneratorSettings settings = (ImportedModelGeneratorSettings)host.GeneratorSettings;
             settings.staticChannels.Add(new ImportedStaticChannel("DistanceFromRoot", ChannelSlot.TexCoord1, 0));
             host.SetGeneratorSettings(settings);
-            host.SetDynamicChannels(new[] { new ChannelDeclaration(BandChannel, ChannelSlot.Color, 0, 1) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration(BandChannel, ChannelSlot.Color, 0, 1) });
             host.Material = ModelImporterFieldDemoBuilder.MaterialFor(ModelImporterFieldDemoBuilder.PeristalsisGraphPath);
 
             band = host.gameObject.AddComponent<AttributeWeightSource>();

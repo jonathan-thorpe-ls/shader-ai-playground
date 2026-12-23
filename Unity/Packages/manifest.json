@@ -66,29 +66,5 @@
         "jp.keijiro"
       ]
     }
-  ],
-  "testables": [
-    "com.sonosthesia.channels",
-    "com.sonosthesia.channels.interaction",
-    "com.sonosthesia.channels.r3",
-    "com.sonosthesia.channels.signals",
-    "com.sonosthesia.channels.xr",
-    "com.sonosthesia.instrument",
-    "com.sonosthesia.link",
-    "com.sonosthesia.link.channels",
-    "com.sonosthesia.midi",
-    "com.sonosthesia.midi.channels",
-    "com.sonosthesia.midi.rtmidi",
-    "com.sonosthesia.modelimporter",
-    "com.sonosthesia.procgeo",
-    "com.sonosthesia.procgeo.channels",
-    "com.sonosthesia.procgeo.signals",
-    "com.sonosthesia.signals",
-    "com.sonosthesia.signals.timeline",
-    "com.sonosthesia.signals.xas",
-    "com.sonosthesia.sound",
-    "com.sonosthesia.sound.midi",
-    "com.sonosthesia.sound.ui",
-    "com.sonosthesia.xas"
   ]
 }

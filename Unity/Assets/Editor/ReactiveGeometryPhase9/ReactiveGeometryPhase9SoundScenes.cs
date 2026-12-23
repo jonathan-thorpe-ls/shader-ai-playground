@@ -47,7 +47,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
         }
 
         /// <summary>
-        /// Phase 8's swarm on its icosphere, each strike a short metallic note: its pitch drawn at
+        /// Phase 8's swarm on a finer icosphere, each strike a short metallic note: its pitch drawn at
         /// random from a major pentatonic over two octaves (R: by place, how high on the sphere it
         /// lands), its loudness from the momentum, its colour from the sphere's size, its pan from
         /// where it lands.
@@ -58,7 +58,11 @@ namespace Sonosthesia.ProcGeo.DemoTools
             P8.Rig(new Vector3(0f, 1.1f, -3.6f), new Vector3(15f, 0f, 0f));
             Listen();
             ProceduralMeshRenderer host = P8.Membrane("Chime Membrane", Vector3.zero,
-                new IcosphereGeneratorSettings { frequency = 16, radius = 1f }, "Membrane");
+                new IcosphereGeneratorSettings { frequency = FineFrequency, radius = 1f }, "Membrane");
+            SurfaceWave wave = host.GetComponent<SurfaceWave>();
+            SurfaceWaveSettings settings = wave.Settings;
+            settings.deformation.speed = FineSpeed;
+            wave.Settings = settings;
             ContactSphereSet set = P8.Set(host, "Sphere Swarm", Vector3.zero, 32, 7);
             set.ShellRadius = 1.7f;
             set.Range = 0.7f;

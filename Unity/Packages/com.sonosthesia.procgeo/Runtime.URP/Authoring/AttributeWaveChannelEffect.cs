@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -9,6 +10,8 @@ namespace Sonosthesia.ProcGeo
     /// deformer's phase attribute, range, cycles and speed (routed values included), so its
     /// crests stay on the wave's crests.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Attribute Wave Channel Effect")]
     public sealed class AttributeWaveChannelEffect : AttributeWeightedChannelEffect
     {
         [SerializeField, Tooltip("A wave deformer on this host to keep in phase with. When set, its phase attribute, " +

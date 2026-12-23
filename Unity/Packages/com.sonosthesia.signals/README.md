@@ -3,9 +3,10 @@
 Provider-neutral control signal graphs, fixed-buffer execution and typed slot
 routing. The package does not depend on XAS, Timeline or procedural geometry.
 
-Implement `IControlSignalProvider` to publish values, feed a
-`ControlSignalFrame` into `ControlSignalTarget`, and implement
-`IControlSlotTarget` on consumer adapters.
+A source of values implements `IControlSource`, and a component that receives
+them implements `IControlSlotTarget`; a `ControlSignalTarget` evaluates its
+graph between the two. How to use them is in `Docs/ControlSignals/Manual.md`,
+how they work in `Docs/ControlSignals/Design.md`.
 
 Control graphs are authored as `.controlgraph` assets through
 `Assets/Create/Sonosthesia/Control Signal Graph`. Graph Toolkit is Editor-only;

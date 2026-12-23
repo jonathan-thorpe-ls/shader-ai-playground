@@ -7,6 +7,8 @@ using Sonosthesia.Instrument.Pitch;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
+using Sonosthesia.Testing;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Instrument.Layout.Tests
@@ -17,12 +19,17 @@ namespace Sonosthesia.Instrument.Layout.Tests
     /// one undo step, a layout saved as a preset and read back, and the window's library and
     /// presets.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PresetAndWindowTests
     {
-        private const string SavedPath = "Assets/Tests/VirtualInstrument/SavedPreset.asset";
+        private const string SavedPath = TestAssets.Folder + "/SavedPreset.asset";
 
         [SetUp]
-        public void SetUp() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        public void SetUp()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            TestAssets.Begin();
+        }
 
         [TearDown]
         public void TearDown()
@@ -30,7 +37,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
             Selection.activeObject = null;
             foreach (PitchedLayoutWindow w in Resources.FindObjectsOfTypeAll<PitchedLayoutWindow>()) w.Close();
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            AssetDatabase.DeleteAsset(SavedPath);
+            TestAssets.Clear();
         }
 
         private static List<PitchedElement> Elements(PitchedLayout layout)

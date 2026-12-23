@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -108,7 +109,7 @@ namespace Sonosthesia.ProcGeo.Tests
 
                 int frames = rig.Frames, steps = rig.StepsTaken, published = rig.PublishedFrames;
                 long dispatches = rig.Dispatches;
-                long allocated = PerformanceProbe.SteadyAllocation(() =>
+                long allocated = AllocationProbe.SteadyAllocation(() =>
                 {
                     for (int i = 0; i < PerformanceProbe.DefaultUpdates; i++)
                         rig.Update(10 + i);

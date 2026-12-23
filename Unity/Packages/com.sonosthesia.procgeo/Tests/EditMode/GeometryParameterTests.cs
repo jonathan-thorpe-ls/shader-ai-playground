@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -14,17 +15,12 @@ namespace Sonosthesia.ProcGeo.Tests
     /// </summary>
     public sealed class GeometryParameterTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         private static IEnumerable<Type> ComponentTypes() =>
@@ -93,7 +89,7 @@ namespace Sonosthesia.ProcGeo.Tests
             PathWaveDeformer wave = owner.AddComponent<PathWaveDeformer>();
             wave.SetFloat(0, 0.1f);
             wave.SetVector3(4, Vector3.up);
-            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 0; i < 1000; i++)
                 {

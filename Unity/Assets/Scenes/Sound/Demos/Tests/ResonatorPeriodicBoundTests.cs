@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using R = Sonosthesia.Sound.Engine.ResonatorParam;
 
@@ -24,8 +25,6 @@ namespace Sonosthesia.Sound.Demos.Tests
         const int Seconds = 10;
         /// <summary>The fastest a body strikes in the environments: once a physics step (the default 20 ms).</summary>
         const double StepSeconds = 0.02;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         public static readonly float[] Shapes = { 0f, 1f, 2f };
         public static readonly float[] Brightnesses = { -1f, 1f };
@@ -128,7 +127,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// <see cref="ResonatorStrikeBound.Scale"/> every case stays at 0.9 or under. Takes about half a
         /// minute: 1152 ten-second renders on every core.
         /// </summary>
-        [Test, Category("P5M16"), Timeout(600000)]
+        [Test, Timeout(600000)] // Phase 5, M16
         public void PeriodicStrikesStayUnderFullScaleWithTheScale()
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();

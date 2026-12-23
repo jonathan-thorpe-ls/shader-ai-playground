@@ -1,17 +1,17 @@
 {
-  "name": "Sonosthesia.ProcGeo.Signals",
-  "rootNamespace": "Sonosthesia.ProcGeo.Signals",
-  "references": [
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.ProcGeo.Runtime"
-  ],
-  "includePlatforms": [],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "Sonosthesia.ProcGeo.Signals",
+    "rootNamespace": "Sonosthesia.ProcGeo.Signals",
+    "references": [
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.ProcGeo.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

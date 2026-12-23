@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Json;
 using Sonosthesia.Midi;
 
 namespace Sonosthesia.Link.Tests
@@ -24,14 +25,14 @@ namespace Sonosthesia.Link.Tests
 
         private static double D(object v) => Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture);
 
-        private static double Number(Dictionary<string, object> o, string key, double fallback) =>
-            o.TryGetValue(key, out object v) && v != null && !(v is string) && !(v is bool) ? D(v) : fallback;
+        private static double Number(JsonObject o, string key, double fallback) =>
+            o.TryGet(key, out object v) && v != null && !(v is string) && !(v is bool) ? D(v) : fallback;
 
-        private static string Text(Dictionary<string, object> o, string key, string fallback) =>
-            o.TryGetValue(key, out object v) && v is string s ? s : fallback;
+        private static string Text(JsonObject o, string key, string fallback) =>
+            o.TryGet(key, out object v) && v is string s ? s : fallback;
 
-        private static bool Flag(Dictionary<string, object> o, string key, bool fallback) =>
-            o.TryGetValue(key, out object v) && v is bool b ? b : fallback;
+        private static bool Flag(JsonObject o, string key, bool fallback) =>
+            o.TryGet(key, out object v) && v is bool b ? b : fallback;
 
         [Test]
         public void TheNoteFixturesAreThere() => Assert.That(Names().Count(), Is.GreaterThanOrEqualTo(3));
@@ -39,11 +40,11 @@ namespace Sonosthesia.Link.Tests
         [TestCaseSource(nameof(Names))]
         public void TheMidiEncoderGivesTheBytesOfTheFixture(string name)
         {
-            var fixture = (Dictionary<string, object>)MiniJson.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json")));
-            var output = (Dictionary<string, object>)fixture["output"];
-            var records = ((List<object>)fixture["in"]).Cast<Dictionary<string, object>>().ToList();
+            var fixture = (JsonObject)JsonText.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json")));
+            var output = (JsonObject)fixture["output"];
+            var records = ((List<object>)fixture["in"]).Cast<JsonObject>().ToList();
             if (Number(output, "leastLength", 0) > 0) Assert.Ignore("a least length: the MIDI section's encoder has none");
-            if (records.Any(r => ((Dictionary<string, object>)r["fields"]).ContainsKey("channel"))) Assert.Ignore("a stream's own channel: the MIDI section's encoder has none");
+            if (records.Any(r => ((JsonObject)r["fields"]).Has("channel"))) Assert.Ignore("a stream's own channel: the MIDI section's encoder has none");
             if (!Flag(output, "polyPressure", true)) Assert.Ignore("channel pressure in plain MIDI: the MIDI section's encoder has none");
             if (Math.Abs(Number(output, "slideController", 74) - 74) > 0.5) Assert.Ignore("another slide controller: the MIDI section's encoder has none");
 
@@ -65,8 +66,8 @@ namespace Sonosthesia.Link.Tests
             {
                 long stream = (long)D(r["stream"]);
                 long time = (long)D(r["time"]);
-                var fields = (Dictionary<string, object>)r["fields"];
-                float F(string key, float last) => fields.TryGetValue(key, out object v) ? (float)D(((List<object>)v)[0]) : last;
+                var fields = (JsonObject)r["fields"];
+                float F(string key, float last) => fields.TryGet(key, out object v) ? (float)D(((List<object>)v)[0]) : last;
                 switch ((string)r["record"])
                 {
                     case "begin":
@@ -97,7 +98,7 @@ namespace Sonosthesia.Link.Tests
                 int n = MidiBytes.Write(recording[i].Message, bytes);
                 got.Add($"{recording[i].Time} {string.Join(" ", bytes.Slice(0, n).ToArray().Select(b => b.ToString("X2")))}");
             }
-            List<string> want = ((List<object>)fixture["out"]).Cast<Dictionary<string, object>>().Select(o => $"{(long)D(o["time"])} {o["bytes"]}").ToList();
+            List<string> want = ((List<object>)fixture["out"]).Cast<JsonObject>().Select(o => $"{(long)D(o["time"])} {o["bytes"]}").ToList();
             Assert.That(got, Is.EqualTo(want));
         }
     }

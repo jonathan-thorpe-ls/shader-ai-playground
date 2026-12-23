@@ -230,7 +230,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             gestures.RemoveListener(gatherer);
             int begun = bench.Gestures;
             long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed, forgotten = voices.VoicesForgotten;
-            int touches = source.StreamsBegun;
+            long touches = source.StreamsBegun;
             var problems = map.Problems.Concat(voices.Problems).ToList();
             var run = gatherer.Gestures.ToList();
             yield return new ExitPlayMode();

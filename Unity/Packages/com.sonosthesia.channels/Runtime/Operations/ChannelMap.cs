@@ -49,8 +49,8 @@ namespace Sonosthesia.Channels
 
         private Compiled[] _compiled = Array.Empty<Compiled>();
         private FieldPlan[] _plans = Array.Empty<FieldPlan>();
-        private float[] _held = Array.Empty<float>();
-        private int _width;
+        [NonSerialized] private float[] _held = Array.Empty<float>();
+        [NonSerialized] private int _width;
 
         public string Input => input;
         public string Output => output;
@@ -173,41 +173,19 @@ namespace Sonosthesia.Channels
         /// <summary>"pitch" or "position.x": the field and the component (-1 for the whole field).</summary>
         private static bool TryParse(ChannelSchema schema, string text, out ChannelFieldHandle field, out int component, out string error)
         {
-            field = default;
-            component = -1;
             error = null;
-            string name = text?.Trim() ?? "";
-            int dot = name.IndexOf('.');
-            string part = dot >= 0 ? name.Substring(dot + 1) : null;
-            if (dot >= 0) name = name.Substring(0, dot);
+            bool named = ChannelSchema.TryParseComponent(text, out string name, out string part, out component);
             if (!schema.TryGetHandle(name, out field))
             {
-                error = $"field '{text}' is not in the schema '{schema.Name}' (fields: {FieldNames(schema)}).";
+                error = $"field '{text}' is not in the schema '{schema.Name}' (fields: {schema.FieldNames()}).";
                 return false;
             }
-            if (part == null) return true;
-            component = part.ToLowerInvariant() switch
-            {
-                "x" or "r" => 0,
-                "y" or "g" => 1,
-                "z" or "b" => 2,
-                "w" or "a" => 3,
-                _ => -2,
-            };
-            if (component < 0 || component >= field.Width)
+            if (!named || component >= field.Width)
             {
                 error = $"'{text}': '{part}' is not a component of a {field.Type.TextName()} field.";
                 return false;
             }
             return true;
-        }
-
-        private static string FieldNames(ChannelSchema schema)
-        {
-            if (schema.FieldCount == 0) return "none";
-            string[] names = new string[schema.FieldCount];
-            for (int i = 0; i < names.Length; i++) names[i] = schema[i].Name;
-            return string.Join(", ", names);
         }
 
         protected override void OnSlotCapacityChanged(int capacity) => EnsureHeld(capacity);

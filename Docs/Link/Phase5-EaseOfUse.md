@@ -229,7 +229,7 @@ Kept here so that they are not proposed again as new.
    Editor only, and no runtime type gains a field for it.
 6. **Performance first.** No allocation on a stream's path because
    the window is open; nothing at all when it is closed. Measure with
-   `LinkProbe` (*GC Allocated In Frame*).
+   `AllocationProbe` (*GC Allocated In Frame*).
 7. **The specification first.** A change of meaning (D3, D5, D7, D15,
    D21) is written in `Link/Specs` with its fixture before either
    engine or either editor is changed. Protocol 0.4 is read by a

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Sonosthesia.Sound.Engine;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Unity
 {
@@ -49,6 +50,7 @@ namespace Sonosthesia.Sound.Unity
     /// and macro names) and <see cref="tags"/> (one category and one energy band).
     /// </summary>
     [Serializable]
+    [NoAutoStaticsCleanup]
     public sealed class SynthPatch
     {
         public const int CurrentFormatVersion = 1;
@@ -158,82 +160,33 @@ namespace Sonosthesia.Sound.Unity
             instrument == ResonatorInstrument ? "resonator" : instrument == WavetableInstrument ? "wavetable synth" : "subtractive synth";
 
         /// <summary>A wavetable patch holding every persisted parameter at its default (phase 5, M10).</summary>
-        public static SynthPatch CreateWavetableDefault(string name = "Init")
-        {
-            var patch = new SynthPatch { name = name, instrument = WavetableInstrument };
-            for (int p = 0; p < WavetableParameters.Count; p++)
-            {
-                ParamInfo info = WavetableParameters.Info((WavetableParam)p);
-                if (info.persist) patch.entries.Add(new PatchEntry(info.id, info.spec.defaultValue));
-            }
-            return patch;
-        }
+        public static SynthPatch CreateWavetableDefault(string name = "Init") => CreateDefault(WavetableParameters.Table, WavetableInstrument, name);
 
         /// <summary>The value of every wavetable parameter, indexed by <see cref="WavetableParam"/> and clamped: stored values for persisted parameters, defaults otherwise.</summary>
-        public float[] ResolveWavetable(out int unknown)
-        {
-            var values = new float[WavetableParameters.Count];
-            for (int p = 0; p < values.Length; p++) values[p] = WavetableParameters.Spec((WavetableParam)p).defaultValue;
-            unknown = 0;
-            foreach (PatchEntry e in entries)
-            {
-                if (!WavetableParameters.TryParse(e.id, out WavetableParam p) || !WavetableParameters.Info(p).persist)
-                {
-                    unknown++;
-                    continue;
-                }
-                values[(int)p] = WavetableParameters.Spec(p).Clamp(e.value);
-            }
-            return values;
-        }
+        public float[] ResolveWavetable(out int unknown) => Resolve(WavetableParameters.Table, out unknown);
 
         public float[] ResolveWavetable() => ResolveWavetable(out _);
 
         /// <summary>A resonator patch holding every parameter at its default.</summary>
-        public static SynthPatch CreateResonatorDefault(string name = "Init")
-        {
-            var patch = new SynthPatch { name = name, instrument = ResonatorInstrument };
-            for (int p = 0; p < ResonatorParameters.Count; p++)
-            {
-                ParamInfo info = ResonatorParameters.Info((ResonatorParam)p);
-                if (info.persist) patch.entries.Add(new PatchEntry(info.id, info.spec.defaultValue));
-            }
-            return patch;
-        }
+        public static SynthPatch CreateResonatorDefault(string name = "Init") => CreateDefault(ResonatorParameters.Table, ResonatorInstrument, name);
 
         /// <summary>Stores a resonator parameter's value (clamped).</summary>
-        public void Set(ResonatorParam parameter, float value) =>
-            SetEntry(parameter.ToString(), ResonatorParameters.Spec(parameter).Clamp(value));
+        public void Set(ResonatorParam parameter, float value) => Set(ResonatorParameters.Table, (int)parameter, value);
 
         /// <summary>The value of every resonator parameter, indexed by <see cref="ResonatorParam"/> and clamped; defaults for missing entries.</summary>
-        public float[] ResolveResonator(out int unknown)
-        {
-            var values = new float[ResonatorParameters.Count];
-            for (int p = 0; p < values.Length; p++) values[p] = ResonatorParameters.Spec((ResonatorParam)p).defaultValue;
-            unknown = 0;
-            foreach (PatchEntry e in entries)
-            {
-                if (!ResonatorParameters.TryParse(e.id, out ResonatorParam p))
-                {
-                    unknown++;
-                    continue;
-                }
-                values[(int)p] = ResonatorParameters.Spec(p).Clamp(e.value);
-            }
-            return values;
-        }
+        public float[] ResolveResonator(out int unknown) => Resolve(ResonatorParameters.Table, out unknown);
 
         public float[] ResolveResonator() => ResolveResonator(out _);
 
-        /// <summary>A patch holding every persisted parameter at its default.</summary>
-        public static SynthPatch CreateDefault(string name = "Init")
+        /// <summary>A subtractive patch holding every persisted parameter at its default.</summary>
+        public static SynthPatch CreateDefault(string name = "Init") => CreateDefault(SubtractiveParameters.Table, SubtractiveInstrument, name);
+
+        /// <summary>A patch for an instrument, holding every parameter its table persists at its default.</summary>
+        public static SynthPatch CreateDefault(ParamTable table, string instrument, string name = "Init")
         {
-            var patch = new SynthPatch { name = name };
-            for (int p = 0; p < SubtractiveParameters.Count; p++)
-            {
-                ParamInfo info = SubtractiveParameters.Info((SubtractiveParam)p);
-                if (info.persist) patch.entries.Add(new PatchEntry(info.id, info.spec.defaultValue));
-            }
+            var patch = new SynthPatch { name = name, instrument = instrument };
+            for (int p = 0; p < table.Count; p++)
+                if (table[p].persist) patch.entries.Add(new PatchEntry(table[p].id, table[p].spec.defaultValue));
             return patch;
         }
 
@@ -255,26 +208,25 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>The stored value of a parameter; false when the patch has no entry for it.</summary>
         public bool TryGet(SubtractiveParam parameter, out float value)
         {
-            int i = IndexOf(parameter.ToString());
+            int i = IndexOf(SubtractiveParameters.Table[(int)parameter].id);
             value = i >= 0 ? entries[i].value : 0f;
             return i >= 0;
         }
 
         /// <summary>Stores a persisted parameter's value (clamped); does nothing for a performance parameter.</summary>
-        public void Set(SubtractiveParam parameter, float value)
+        public void Set(SubtractiveParam parameter, float value) => Set(SubtractiveParameters.Table, (int)parameter, value);
+
+        /// <summary>Stores the value (clamped) of a parameter of <paramref name="table"/>; does nothing for one it does not persist.</summary>
+        public void Set(ParamTable table, int parameter, float value)
         {
-            ParamInfo info = SubtractiveParameters.Info(parameter);
-            if (!info.persist) return;
-            var entry = new PatchEntry(info.id, info.spec.Clamp(value));
-            int i = IndexOf(info.id);
-            if (i >= 0) entries[i] = entry;
-            else entries.Add(entry);
+            ref readonly ParamInfo info = ref table[parameter];
+            if (info.persist) SetEntry(info.id, info.spec.Clamp(value));
         }
 
         /// <summary>
         /// Sets the entry named <paramref name="id"/> (a stored parameter's enum name) to a value
-        /// already clamped, without reading the parameter's metadata, which allocates: once the
-        /// entry exists this allocates nothing (phase 4, M4: streams write the patch every frame).
+        /// already clamped. Once the entry exists this allocates nothing (phase 4, M4: streams write
+        /// the patch every frame).
         /// </summary>
         public void SetEntry(string id, float value)
         {
@@ -285,27 +237,29 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>
-        /// The value of every parameter, indexed by <see cref="SubtractiveParam"/> and clamped:
-        /// stored values for persisted parameters, defaults for missing entries and for
-        /// performance parameters. <paramref name="unknown"/> counts entries naming no
-        /// persisted parameter.
+        /// The value of every parameter of <paramref name="table"/>, by number and clamped: stored
+        /// values for persisted parameters, defaults for missing entries and for performance
+        /// parameters. <paramref name="unknown"/> counts entries naming no persisted parameter.
         /// </summary>
-        public float[] Resolve(out int unknown)
+        public float[] Resolve(ParamTable table, out int unknown)
         {
-            var values = new float[SubtractiveParameters.Count];
-            for (int p = 0; p < values.Length; p++) values[p] = SubtractiveParameters.Spec((SubtractiveParam)p).defaultValue;
+            var values = new float[table.Count];
+            for (int p = 0; p < values.Length; p++) values[p] = table[p].spec.defaultValue;
             unknown = 0;
             foreach (PatchEntry e in entries)
             {
-                if (!SubtractiveParameters.TryParse(e.id, out SubtractiveParam p) || !SubtractiveParameters.Info(p).persist)
+                if (!table.TryFind(e.id, out int p) || !table[p].persist)
                 {
                     unknown++;
                     continue;
                 }
-                values[(int)p] = SubtractiveParameters.Spec(p).Clamp(e.value);
+                values[p] = table[p].spec.Clamp(e.value);
             }
             return values;
         }
+
+        /// <summary><see cref="Resolve(ParamTable, out int)"/> for the subtractive synthesizer, indexed by <see cref="SubtractiveParam"/>.</summary>
+        public float[] Resolve(out int unknown) => Resolve(SubtractiveParameters.Table, out unknown);
 
         public float[] Resolve() => Resolve(out _);
 

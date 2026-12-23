@@ -53,21 +53,21 @@ namespace Sonosthesia.Channels.Signals
             public ChannelFieldHandle Payload;
         }
 
-        private ControlSignalTarget _target;
+        [NonSerialized] private ControlSignalTarget _target;
         private ControlSourceBinding _binding;
         private ControlInputDescriptor[] _schema = Array.Empty<ControlInputDescriptor>();
         private Entry[] _entries = Array.Empty<Entry>();
         private readonly List<string> _problems = new();
         private readonly List<string> _channelProblems = new();
-        private CompiledControlGraph _resolvedGraph;
+        [NonSerialized] private CompiledControlGraph _resolvedGraph;
         private ControlChannel _resolvedChannel;
 
         private ControlChannel _channel;
-        private int _strand = -1;
-        private bool _beginPending;
-        private bool _endPending;
-        private double _beginTime;
-        private double _endTime;
+        [NonSerialized] private int _strand = -1;
+        [NonSerialized] private bool _beginPending;
+        [NonSerialized] private bool _endPending;
+        [NonSerialized] private double _beginTime;
+        [NonSerialized] private double _endTime;
 
         public string SchemaName => schema;
         public string Fields => fields;
@@ -217,7 +217,7 @@ namespace Sonosthesia.Channels.Signals
                     {
                         if (!against.TryGetHandle(entry.PayloadName, out ChannelFieldHandle payload))
                         {
-                            problem = $"'{entry.Name}': {where} has no field '{entry.PayloadName}' (fields: {FieldList(against)}).";
+                            problem = $"'{entry.Name}': {where} has no field '{entry.PayloadName}' (fields: {against.FieldNames()}).";
                             return false;
                         }
                         if (!ChannelRequestNames.IsPayloadType(payload.Type))
@@ -231,7 +231,7 @@ namespace Sonosthesia.Channels.Signals
                 case What.Field:
                     if (!against.TryGetHandle(entry.Signal, out ChannelFieldHandle field))
                     {
-                        problem = $"'{entry.Name}': {where} has no field '{entry.Signal}' (fields: {FieldList(against)}).";
+                        problem = $"'{entry.Name}': {where} has no field '{entry.Signal}' (fields: {against.FieldNames()}).";
                         return false;
                     }
                     entry.Field = field;
@@ -246,15 +246,6 @@ namespace Sonosthesia.Channels.Signals
                 return false;
             }
             return true;
-        }
-
-        private static string FieldList(ChannelSchema schema)
-        {
-            if (schema.FieldCount == 0) return "none";
-            string[] names = new string[schema.FieldCount];
-            for (int i = 0; i < names.Length; i++)
-                names[i] = schema[i].Name;
-            return string.Join(", ", names);
         }
 
         /// <summary>Takes the handles from the channel of the stream; once per channel, and setup only.</summary>

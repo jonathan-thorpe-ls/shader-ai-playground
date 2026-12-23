@@ -2,6 +2,8 @@
     "name": "Sonosthesia.Link.Phase4.Spikes",
     "rootNamespace": "Sonosthesia.Link.Phase4.Spikes",
     "references": [
+        "Sonosthesia.Link.Tests.Runtime",
+        "Sonosthesia.Testing",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Link.Phase4.Spikes.Runtime",
         "Sonosthesia.Link",

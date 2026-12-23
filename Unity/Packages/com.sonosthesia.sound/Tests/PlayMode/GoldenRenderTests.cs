@@ -7,6 +7,7 @@ using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Tests;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Sound.PlayTests
@@ -18,6 +19,7 @@ namespace Sonosthesia.Sound.PlayTests
     /// version: if a Burst or Unity upgrade changes them while every other test passes, record
     /// them again from the commit before the change, not from the changed engine.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public unsafe class GoldenRenderTests
     {
         const int Sr = 48000;
@@ -112,7 +114,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// Before an engine change that alters the golden renders (phase 3 plan §3, rule 4): saves
         /// both golden sequences as rendered by the current engine.
         /// </summary>
-        [Test, Explicit, Category("Golden")]
+        [Test, Explicit, Category("SoundGolden")]
         public void SaveRenders()
         {
             System.IO.Directory.CreateDirectory(SavedFolder);
@@ -130,11 +132,11 @@ namespace Sonosthesia.Sound.PlayTests
         /// largest difference, and the engine's first steal at full polyphony (frame, or -1).
         /// Logged only (M13, M14: the change touches every note).
         /// </summary>
-        [Test, Explicit, Category("Golden")]
+        [Test, Explicit, Category("SoundGolden")]
         public void CompareWithSavedRenders() => Compare(false);
 
         /// <summary>As <see cref="CompareWithSavedRenders"/>, and no difference before the first steal (M11).</summary>
-        [Test, Explicit, Category("Golden")]
+        [Test, Explicit, Category("SoundGolden")]
         public void CompareWithSavedRendersFromTheFirstSteal() => Compare(true);
 
         void Compare(bool fromFirstSteal)

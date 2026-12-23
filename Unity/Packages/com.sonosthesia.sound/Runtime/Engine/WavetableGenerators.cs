@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Engine
 {
@@ -50,6 +51,7 @@ namespace Sonosthesia.Sound.Engine
     }
 
     /// <summary>The generators of the factory tables (phase 5 plan §5.2): each gives one cycle per frame, as harmonics or as an oversampled time-domain cycle.</summary>
+    [NoAutoStaticsCleanup]
     public static class WavetableGenerators
     {
         /// <summary>Length of the time-domain cycles the generators draw: four times the frame, so a shaped cycle loses only what lies above harmonic 1024.</summary>

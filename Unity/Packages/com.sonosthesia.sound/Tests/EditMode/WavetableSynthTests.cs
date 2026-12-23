@@ -11,6 +11,7 @@ using Sonosthesia.Sound.Engine;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Mathematics;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using W = Sonosthesia.Sound.Engine.WavetableParam;
 
@@ -23,8 +24,6 @@ namespace Sonosthesia.Sound.Tests
         const int Block = WavetableSynth.ControlBlockFrames;
         const float MinQ = 0.70710678f;
         const float QOctaves = 5.1438562f;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         WavetableTestBank _bank;
 
@@ -68,7 +67,7 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ parameters
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void ParameterTableIsComplete()
         {
             Array all = Enum.GetValues(typeof(W));
@@ -216,7 +215,7 @@ namespace Sonosthesia.Sound.Tests
                     ampTo = env.Next() * 1f * (1f - 1f + 1f * velocity);
                     for (int k = 0; k < parts; k++)
                     {
-                        float factor = SubtractiveVoice.UnisonFactor(k, parts);
+                        float factor = EngineMath.UnisonFactor(k, parts);
                         for (int j = 0; j < 3; j++)
                             osc[3 * k + j].SetBlock(Hz(pitch + 0.01f * 0f * factor + oscPitch[j]), position + positionSpread * factor, 0f);
                     }
@@ -261,7 +260,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(worst, Is.LessThanOrEqualTo(tolerance), what);
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void BasicsAtPositionZeroThroughOpenFiltersIsTheOscillatorTimesTheEnvelope()
         {
             int frames = Sr;
@@ -276,7 +275,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(r.left.Skip(frames - 1000).Max(Math.Abs), Is.EqualTo(0f));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void FilterSerialMatchesHandRenders([Values(0f, 0.5f, 1f)] float serial, [Values(0.5f, 0.25f)] float mix)
         {
             int frames = Sr / 2;
@@ -297,7 +296,7 @@ namespace Sonosthesia.Sound.Tests
             AssertClose(r.left, expected, 1e-3f * expected.Max(Math.Abs), Inv($"serial {serial}, mix {mix}"));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void FilterMixTakesEachFilterAloneAtItsEnds()
         {
             int frames = Sr / 4;
@@ -315,7 +314,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(both, Is.Not.EqualTo(one));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void FilterTypeChangeClearsItsState()
         {
             // A ringing low-pass (Q 25 at 200 Hz) whose input stops; then its type changes to band-pass,
@@ -336,7 +335,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(after, Is.LessThan(1e-12f));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void EveryFilterTypeChangeAtFullResonanceStaysFinite()
         {
             int step = Sr / 10, frames = step * WavetableParameters.FilterTypeCount * 3;
@@ -414,7 +413,7 @@ namespace Sonosthesia.Sound.Tests
             [W.ReverbOn] = 1f, [W.ReverbMix] = 0.2f, [W.EqOn] = 1f, [W.EqLowGainDb] = 3f, [W.EqMidHz] = 1200f, [W.EqMidGainDb] = -4f, [W.EqHighGainDb] = 2f,
         };
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void OutputDoesNotDependOnTheHostBlock()
         {
             int frames = Sr;
@@ -431,7 +430,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(reference.voiceEvents.Count(v => v.kind == VoiceEventKind.Stolen), Is.GreaterThan(0));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void SameSeedSameOutputOtherSeedOtherNoise()
         {
             int frames = Sr / 4;
@@ -450,7 +449,7 @@ namespace Sonosthesia.Sound.Tests
             foreach (var kv in setup) s->Initialise(kv.Key, kv.Value);
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void NoteStartsOnItsExactFrame([Values(37, 256)] int hostBlock)
         {
             int frames = 4096, on = 1001;
@@ -461,7 +460,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(r.voiceEvents.First().frame, Is.EqualTo(on));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void NinthNoteStealsTheOldestAndStartsInTheSpareSlot()
         {
             int frames = Sr / 2, ninth = 8 * 2000 + 3;
@@ -480,7 +479,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(ended.frame, Is.EqualTo(ninth + (int)math.round(WavetableSynth.StealFadeSeconds * Sr)));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void RenderDoesNotAllocate()
         {
             WavetableSynth* s = WavetableSynth.Create(Sr);
@@ -545,7 +544,7 @@ namespace Sonosthesia.Sound.Tests
             return found;
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void MonoAndLegatoShareOneVoiceAndReturnToTheNoteHeld([Values(WavetableVoiceMode.Mono, WavetableVoiceMode.Legato)] WavetableVoiceMode mode)
         {
             WavetableSynth* s = WavetableSynth.Create(Sr);
@@ -602,7 +601,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void GlideMovesThePitchOverItsTimeInEveryMode([Values(WavetableVoiceMode.Poly, WavetableVoiceMode.Mono, WavetableVoiceMode.Legato)] WavetableVoiceMode mode)
         {
             WavetableSynth* s = WavetableSynth.Create(Sr);
@@ -636,7 +635,7 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ unison
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void UnisonKeepsTheLevel([Values(2, 3, 4)] int parts)
         {
             int frames = 2 * Sr;
@@ -653,7 +652,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Math.Abs(db), Is.LessThan(1.5));
         }
 
-        [Test, Category("P5M6")]
+        [Test] // Phase 5, M6
         public void UnisonSpreadsThePositionAroundTheNotes()
         {
             int frames = Sr / 2;
@@ -740,7 +739,7 @@ namespace Sonosthesia.Sound.Tests
         /// The profile of the Plain configuration (plan §5.6's stop rule), in one session: what one
         /// note-sample costs with parts of it taken away, against the oscillator alone through Burst.
         /// </summary>
-        [Test, Explicit, Category("P5Cost")]
+        [Test, Explicit, Category("SoundPerformance")]
         public void PlainProfile()
         {
             Setup Variant(Action<Setup> change)
@@ -774,7 +773,7 @@ namespace Sonosthesia.Sound.Tests
         /// the profile is <see cref="PlainProfile"/>): by the stop rule the figure is reported against
         /// the budget, and the test fails only below 15 times, as a guard against a regression.
         /// </summary>
-        [Test, Category("P5M6"), Category("P5Cost")]
+        [Test, Category("SoundPerformance")] // Phase 5, M6
         public void PlainCostAgainstRealTime()
         {
             double perSecond = EngineSecondsPerSecond(PlainSetup(), EightHeld(), 10);

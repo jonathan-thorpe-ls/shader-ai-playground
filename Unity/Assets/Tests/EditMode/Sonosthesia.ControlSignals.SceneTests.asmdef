@@ -1,34 +1,36 @@
 {
-  "name": "Sonosthesia.ControlSignals.SceneTests",
-  "rootNamespace": "Sonosthesia.ControlSignals.SceneTests",
-  "references": [
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.Signals.Editor",
-    "Sonosthesia.Signals.Timeline.Runtime",
-    "Sonosthesia.Signals.Timeline.Editor",
-    "Sonosthesia.Signals.Xas.Runtime",
-    "Sonosthesia.Signals.Xas.Editor",
-    "Sonosthesia.Xas.Runtime",
-    "Unity.Timeline",
-    "Sonosthesia.Signals.Xas.Text.Runtime",
-    "Sonosthesia.Signals.Slots.Runtime",
-    "Unity.TextMeshPro",
-    "Sonosthesia.ControlSignals.Showcase"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ],
-  "versionDefines": [],
-  "noEngineReferences": false,
-  "optionalUnityReferences": [
-    "TestAssemblies"
-  ]
+    "name": "Sonosthesia.ControlSignals.SceneTests",
+    "rootNamespace": "Sonosthesia.ControlSignals.SceneTests",
+    "references": [
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Signals.Editor",
+        "Sonosthesia.Signals.Timeline.Runtime",
+        "Sonosthesia.Signals.Timeline.Editor",
+        "Sonosthesia.Signals.Xas.Runtime",
+        "Sonosthesia.Signals.Xas.Editor",
+        "Sonosthesia.Xas.Runtime",
+        "Sonosthesia.Pitch",
+        "Unity.Timeline",
+        "Sonosthesia.Signals.Xas.Text.Runtime",
+        "Sonosthesia.Signals.Slots.Runtime",
+        "Unity.TextMeshPro",
+        "Sonosthesia.ControlSignals.Showcase",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

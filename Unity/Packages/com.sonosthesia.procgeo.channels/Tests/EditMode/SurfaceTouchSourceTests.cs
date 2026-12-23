@@ -5,6 +5,7 @@ using System.Reflection;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.ProcGeo.Channels.Editor;
+using Sonosthesia.Testing;
 using UnityEditor.PackageManager;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -12,46 +13,12 @@ using UnityEngine.TestTools;
 namespace Sonosthesia.ProcGeo.Channels.Tests
 {
     /// <summary>
-    /// The bridge (Reactive Geometry Phase 9 M9, plan §5.6): its dependencies, the
+    /// The bridge (Reactive Geometry Phase 9 M9, plan §5.6): the
     /// <c>surfaceTouch</c> schema, and <see cref="SurfaceTouchSource"/> on a struck surface and on
     /// touches delivered by hand (its two time rules, filters, problems, allocation).
     /// </summary>
     public sealed class SurfaceTouchSourceTests
     {
-        // ------------------------------------------------------------------ dependencies
-
-        private static readonly string[] Allowed =
-        {
-            "Sonosthesia.ProcGeo.Runtime", "Sonosthesia.ProcGeo.Runtime.URP", "Sonosthesia.Channels.Runtime",
-            "Sonosthesia.ProcGeo.Channels",
-        };
-
-        [TestCase("Sonosthesia.ProcGeo.Channels")]
-        [TestCase("Sonosthesia.ProcGeo.Channels.Editor")]
-        public void TheBridgeRefersToProcGeoAndTheChannelsCoreOnly(string name)
-        {
-            Assembly assembly = typeof(SurfaceTouchSource).Assembly.GetName().Name == name
-                ? typeof(SurfaceTouchSource).Assembly
-                : typeof(SurfaceTouchSourceEditor).Assembly;
-            string[] references = assembly.GetReferencedAssemblies()
-                .Select(r => r.Name)
-                .Where(r => r.StartsWith("Sonosthesia", StringComparison.Ordinal) && !Allowed.Contains(r))
-                .ToArray();
-            Assert.That(references, Is.Empty, $"{name} refers to {string.Join(", ", references)}.");
-        }
-
-        [Test]
-        public void ThePackageListsProcGeoAndTheChannelsCoreOnly()
-        {
-            string root = PackageInfo.FindForAssembly(typeof(SurfaceTouchSource).Assembly).resolvedPath;
-            string manifest = File.ReadAllText(Path.Combine(root, "package.json"));
-            Assert.That(manifest, Does.Contain("\"com.sonosthesia.procgeo\": \"2.0.0\""));
-            Assert.That(manifest, Does.Contain("\"com.sonosthesia.channels\": \"2.0.0\""));
-            Assert.That(manifest, Does.Contain("\"version\": \"2.0.0\""));
-            foreach (string other in new[] { "signals", "instrument", "sound", "midi", "link", "channels.interaction" })
-                Assert.That(manifest, Does.Not.Contain($"\"com.sonosthesia.{other}"), other);
-        }
-
         // ------------------------------------------------------------------ the schema
 
         [Test]
@@ -332,7 +299,7 @@ namespace Sonosthesia.ProcGeo.Channels.Tests
             }
             Window();
             rig.Recording = false;
-            long allocated = BridgeAllocation.Steady(Window);
+            long allocated = AllocationProbe.SteadyAllocation(Window);
             Assert.That(allocated, Is.Zero, "bytes allocated by 32 touches written");
             Assert.That(rig.Source.Begun, Is.GreaterThan(32));
             Assert.That(rig.Source.Ended, Is.EqualTo(rig.Source.Begun));

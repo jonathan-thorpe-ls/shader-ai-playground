@@ -33,10 +33,9 @@ namespace Sonosthesia.Midi.Ports
         private IMidiClock _clock = new StopwatchMidiClock();
         private IMidiInputPort _port;
         private MidiByteParser _parser;
-        private TimedMidiMessage[] _ring;
-        private int _head, _count;
+        // Its size is the field's when a port is opened.
+        [NonSerialized] private MidiThreadBuffer _buffer = new(1);
         private long _interruptions;
-        private IMidiReceiver[] _receivers = Array.Empty<IMidiReceiver>();
         private MidiPortBytesHandler _handler;
 
         public override string InputName => _port?.Name ?? (string.IsNullOrEmpty(portName) ? name : portName);
@@ -65,7 +64,7 @@ namespace Sonosthesia.Midi.Ports
         public string Problem { get; private set; }
 
         /// <summary>Messages dropped because the ring was full.</summary>
-        public long Dropped { get; private set; }
+        public long Dropped => _buffer.Dropped;
 
         /// <summary>Bytes the parser could not make into messages.</summary>
         public long Malformed => _parser?.Dropped ?? 0;
@@ -91,46 +90,23 @@ namespace Sonosthesia.Midi.Ports
         /// <summary>Lists the ports at the next frame, whatever their number.</summary>
         public void Rescan() => _watcher.Invalidate();
 
+        // Under the gate, which the library's thread holds while it calls the receivers: a receiver
+        // is not called once it has been removed.
         public void AddReceiver(IMidiReceiver receiver)
         {
-            lock (_gate)
-            {
-                IMidiReceiver[] next = new IMidiReceiver[_receivers.Length + 1];
-                _receivers.CopyTo(next, 0);
-                next[^1] = receiver;
-                _receivers = next;
-            }
+            lock (_gate) _buffer.AddReceiver(receiver);
         }
 
         public void RemoveReceiver(IMidiReceiver receiver)
         {
-            lock (_gate)
-            {
-                int index = Array.IndexOf(_receivers, receiver);
-                if (index < 0) return;
-                IMidiReceiver[] next = new IMidiReceiver[_receivers.Length - 1];
-                Array.Copy(_receivers, 0, next, 0, index);
-                Array.Copy(_receivers, index + 1, next, index, next.Length - index);
-                _receivers = next;
-            }
+            lock (_gate) _buffer.RemoveReceiver(receiver);
         }
 
         protected override long SourceInterruptions => _interruptions;
 
         protected override void OnGatherBegin() => Poll();
 
-        protected override int ReadNew(Span<TimedMidiMessage> destination)
-        {
-            lock (_gate)
-            {
-                int read = Math.Min(destination.Length, _count);
-                for (int i = 0; i < read; i++)
-                    destination[i] = _ring[(_head + i) % _ring.Length];
-                _head = (_head + read) % Math.Max(1, _ring?.Length ?? 1);
-                _count -= read;
-                return read;
-            }
-        }
+        protected override int ReadNew(Span<TimedMidiMessage> destination) => _buffer.Read(destination);
 
         protected override void OnDisable()
         {
@@ -186,10 +162,9 @@ namespace Sonosthesia.Midi.Ports
         {
             lock (_gate)
             {
-                if (_ring == null || _ring.Length != ringCapacity) _ring = new TimedMidiMessage[ringCapacity];
                 _parser ??= new MidiByteParser();
                 _parser.Reset();
-                _head = _count = 0;
+                _buffer.Resize(ringCapacity);
             }
             _sink ??= new Sink(this);
             _handler ??= OnBytes;
@@ -208,7 +183,7 @@ namespace Sonosthesia.Midi.Ports
             lock (_gate)
             {
                 _parser?.Reset();
-                _head = _count = 0;
+                _buffer.Clear();
             }
             if (interrupt) _interruptions++;
         }
@@ -218,7 +193,6 @@ namespace Sonosthesia.Midi.Ports
         {
             lock (_gate)
             {
-                if (_ring == null) return;
                 _sink.Time = _clock.Now;
                 _parser.Parse(bytes, _sink);
             }
@@ -235,16 +209,7 @@ namespace Sonosthesia.Midi.Ports
             public void Write(in MidiMessage message)
             {
                 TimedMidiMessage timed = new(Time, message);
-                MidiPortInput owner = _owner;
-                IMidiReceiver[] receivers = owner._receivers;
-                for (int i = 0; i < receivers.Length; i++) receivers[i].Receive(timed);
-                if (owner._count == owner._ring.Length)
-                {
-                    owner.Dropped++;
-                    return;
-                }
-                owner._ring[(owner._head + owner._count) % owner._ring.Length] = timed;
-                owner._count++;
+                _owner._buffer.Write(in timed);
             }
         }
     }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
@@ -57,7 +58,7 @@ namespace Sonosthesia.Channels.Tests
                 Hub.StepManual(time);
             };
             for (int i = 0; i < 300; i++) frame();
-            bytes = ChannelsProbe.SteadyAllocation(frame);
+            bytes = AllocationProbe.SteadyAllocation(frame);
             ChannelsProbe.Timing timing = ChannelsProbe.PerCall(frame, calls: 500, runs: 7);
             Assert.That(input.LiveCount, Is.EqualTo(streams));
             List<string> outputs = new();

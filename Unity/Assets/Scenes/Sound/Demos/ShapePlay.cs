@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Pitch;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.UI;
@@ -316,7 +317,7 @@ namespace Sonosthesia.Sound.Demos
                 key.AddToClassList("shape-play__key");
                 bool black = Array.IndexOf(new[] { 1, 3, 6, 8, 10 }, pitch % 12) >= 0;
                 if (black) key.AddToClassList("shape-play__key--black");
-                key.Add(new Label(NoteName(pitch)) { pickingMode = PickingMode.Ignore });
+                key.Add(new Label(NoteNames.Of(pitch)) { pickingMode = PickingMode.Ignore });
                 key.RegisterCallback<PointerDownEvent>(e => PressKey(key, p, e));
                 key.RegisterCallback<PointerMoveEvent>(MoveKey);
                 key.RegisterCallback<PointerUpEvent>(e => LiftKey(e.pointerId, e.position));
@@ -339,8 +340,6 @@ namespace Sonosthesia.Sound.Demos
             return graph;
         }
 
-        static string NoteName(int pitch) =>
-            new[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }[pitch % 12] + (pitch / 12 - 1);
 
         /// <summary>
         /// Envelope 4 of the patch, and the same through the last note's factors as the engine reads

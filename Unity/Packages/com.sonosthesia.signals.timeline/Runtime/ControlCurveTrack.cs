@@ -30,7 +30,7 @@ namespace Sonosthesia.Signals.Timeline
         }
     }
 
-    public sealed class ControlCurveMixerBehaviour : PlayableBehaviour, IControlSource
+    public sealed class ControlCurveMixerBehaviour : ControlMixerBehaviour
     {
         private ControlInputDescriptor[] _schema = Array.Empty<ControlInputDescriptor>();
         private ControlCurveClip[] _clips = Array.Empty<ControlCurveClip>();
@@ -39,13 +39,8 @@ namespace Sonosthesia.Signals.Timeline
         private ControlInputHandle[] _handles = Array.Empty<ControlInputHandle>();
         private readonly List<string> _problems = new();
 
-        private ControlSignalTarget _target;
-        private ControlSourceBinding _binding;
-        private ControlPlaybackTracker _tracker;
-
-        public ReadOnlySpan<ControlInputDescriptor> Schema => _schema;
+        public override ReadOnlySpan<ControlInputDescriptor> Schema => _schema;
         public IReadOnlyList<string> Problems => _problems;
-        public ControlSourceBinding Binding => _binding;
 
         public void Initialize(IEnumerable<TimelineClip> clips, int inputCount)
         {
@@ -118,17 +113,9 @@ namespace Sonosthesia.Signals.Timeline
             }
         }
 
-        public override void ProcessFrame(Playable playable, FrameData info, object playerData)
+        protected override void Mix(Playable playable, in ControlFrameHeader header)
         {
-            var target = playerData as ControlSignalTarget;
-            if (target != _target)
-                Bind(target);
-            if (_binding == null)
-                return;
-
-            ControlFrameHeader header = _tracker.Advance(playable.GetTime(), info.deltaTime);
-            _binding.BeginFrame();
-            Span<float> value = stackalloc float[4];
+            Span<float> value = stackalloc float[ControlValueType.MaximumWidth];
             int inputCount = Math.Min(playable.GetInputCount(), _clips.Length);
             for (int input = 0; input < inputCount; input++)
             {
@@ -150,10 +137,9 @@ namespace Sonosthesia.Signals.Timeline
                         continue;
                     ControlCurveChannel channel = channels[index];
                     int width = Read(behaviour, channel, value);
-                    _binding.SetContinuous(_handles[entry], value.Slice(0, width), weight);
+                    Binding.SetContinuous(_handles[entry], value.Slice(0, width), weight);
                 }
             }
-            _binding.Submit(header);
         }
 
         private static int Read(ControlCurveBehaviour behaviour, ControlCurveChannel channel, Span<float> value)
@@ -174,30 +160,10 @@ namespace Sonosthesia.Signals.Timeline
             return width;
         }
 
-        private void Bind(ControlSignalTarget target)
+        protected override void OnBound()
         {
-            _binding?.Dispose();
-            _binding = null;
-            _target = target;
-            _tracker.Clear();
-            if (target == null)
-                return;
-            _binding = target.Bind(this);
             for (int entry = 0; entry < _schema.Length; entry++)
-                _binding.TryGetHandle(_schema[entry].Id, out _handles[entry]);
-        }
-
-        public override void OnGraphStop(Playable playable)
-        {
-            _binding?.Clear();
-            _tracker.Clear();
-        }
-
-        public override void OnPlayableDestroy(Playable playable)
-        {
-            _binding?.Dispose();
-            _binding = null;
-            _target = null;
+                Binding.TryGetHandle(_schema[entry].Id, out _handles[entry]);
         }
     }
 }

@@ -22,6 +22,7 @@ namespace Sonosthesia.Signals
     [DisallowMultipleComponent]
     [ExecuteAlways]
     [DefaultExecutionOrder(1000)]
+    [AddComponentMenu("Sonosthesia/Signals/Control Signal Target")]
     public sealed class ControlSignalTarget : MonoBehaviour
     {
         [SerializeField] private CompiledControlGraph graph;

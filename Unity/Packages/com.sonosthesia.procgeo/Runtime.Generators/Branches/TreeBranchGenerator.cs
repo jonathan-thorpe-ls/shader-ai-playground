@@ -362,8 +362,6 @@ namespace Sonosthesia.ProcGeo
             settings.maximumSamplesPerBranch = Mathf.Max(
                 settings.maximumSamplesPerBranch, settings.minimumSamples);
             settings.meshCellSize = Mathf.Max(settings.meshCellSize, 0.01f);
-            settings.meshSmoothingRadius =
-                Mathf.Max(settings.meshSmoothingRadius, 0f);
             settings.maximumBranches = Mathf.Clamp(settings.maximumBranches, 1, 4096);
             settings.maximumPathSamples = Mathf.Max(2, settings.maximumPathSamples);
             settings.tipInfluenceStart = Mathf.Clamp01(settings.tipInfluenceStart);

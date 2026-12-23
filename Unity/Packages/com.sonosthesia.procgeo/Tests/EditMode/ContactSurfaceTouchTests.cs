@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -12,7 +13,7 @@ namespace Sonosthesia.ProcGeo.Tests
     /// </summary>
     public sealed class ContactSurfaceTouchTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         /// <summary>Counts what it is told, without allocating.</summary>
         private sealed class Counter : IContactTouchListener
@@ -38,22 +39,13 @@ namespace Sonosthesia.ProcGeo.Tests
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(string name)
         {
-            Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            GameObject hostObject = new(name);
-            _owned.Add(hostObject);
-            ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SimulationEnabled = true;
-            host.SetGeneratorSettings(new IcosphereGeneratorSettings(16, 1f));
-            Assert.That(host.IsGenerated, Is.True, host.GenerationError);
-            hostObject.AddComponent<SurfaceWave>();
+            ProceduralMeshRenderer host = TestHosts.Sphere(_owned, name, glowWidth: 0);
+            host.gameObject.AddComponent<SurfaceWave>();
             return host;
         }
 
@@ -264,7 +256,7 @@ namespace Sonosthesia.ProcGeo.Tests
             }
             Frames();
             int began = counter.Began;
-            long allocated = PerformanceProbe.SteadyAllocation(Frames);
+            long allocated = AllocationProbe.SteadyAllocation(Frames);
             Assert.That(allocated, Is.Zero, "bytes allocated by 16 frames of contact read back");
             Assert.That(counter.Began, Is.GreaterThan(began), "touches were read while measuring");
             Object.DestroyImmediate(surface);

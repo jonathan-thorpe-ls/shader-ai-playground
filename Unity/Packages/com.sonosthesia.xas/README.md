@@ -4,45 +4,12 @@
 Timeline and other editor APIs so the same reader can back timeline tracks,
 runtime players, XR applications, and tools.
 
-The package holds two readers, one per format version. They share nothing,
-and a file is one version or the other: `Xas2File.Probe` tells them apart.
+It reads format version 2, which `schemas/xas2.md` in
+`sonosthesia-audio-pipeline` specifies. Files of version 1 are no longer read:
+`Xas2File.Probe` recognises them and `Xas2File.Open` says what to do. The
+package depends on `com.sonosthesia.json` only.
 
-| Version | Reader | Specification (in `sonosthesia-audio-pipeline`) |
-| --- | --- | --- |
-| 1 | `XasReader` (`Runtime/`) | `schemas/streamingbinary.md` |
-| 2 | `Xas2File` and the `Xas2*` types (`Runtime/V2/`) | `schemas/xas2.md` |
-
-## Version 1
-
-`XasReader` reads a file with two fixed streams without loading frame and
-event payloads into memory.
-
-```csharp
-using var reader = new XasReader("Assets/Audio/MyTrack.xas");
-
-if (reader.TryEvaluateContinuous(playheadSeconds, out XasContinuousFrame frame))
-{
-    // Interpolated rms, lows, mids, highs, and centroid.
-}
-
-var peakBuffer = new XasPeakEvent[64];
-int peakCount = reader.GetEventsOverlapping(
-    rangeStartSeconds,
-    rangeEndSeconds,
-    peakBuffer);
-```
-
-`TryEvaluateContinuous` and event queries allocate no managed objects after the
-required chunks have been cached. Event queries write into caller-owned memory
-and report `peakCount`. If the range contains more events than the destination,
-the returned count is truncated; use `GetEventCountOverlapping` to size a buffer.
-
-The reader owns its file stream and is not thread-safe. Dispose it when the
-analysis source is unloaded.
-
-## Version 2
-
-A version 2 file is a container of named streams that differ per file:
+A file is a container of named streams that differ per file:
 continuous components, point events and segments, baked responses and
 metadata. `Xas2File` opens a byte array, validates the header, descriptor and
 index, and decodes a stream whole the first time one of its signals is asked

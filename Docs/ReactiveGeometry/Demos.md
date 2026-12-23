@@ -284,10 +284,6 @@ its range lean towards it and settle, and keep their length. Change the
 seed or the preset on the host to grow another tree. Turn on the overlay
 to see the paths, their samples and frames.
 
-The tree's generator settings still carry `meshSmoothingRadius`, which
-nothing has read since the ring-hull mesher ([Design](Design.md) §16.9);
-the field is kept so that older settings still load.
-
 Some generator settings are rejected: sibling branches that are almost
 parallel cannot be meshed, and the host reports the error instead of
 drawing a bad mesh ([Design](Design.md) §16.9).
@@ -525,8 +521,12 @@ acceptable.
 Six simulated surfaces in pairs, struck together from code: on the
 left as Phase 8 drew them, on the right as the Phase 8 scenes now draw
 them. In front *Phase 8 Icosphere* and *Remedied Icosphere* (frequency
-16), behind them two tori (72 × 24), at the back two planes (32 × 32):
-the shading bench's three surfaces. The left ones have no footprint,
+32, 10,242 vertices), behind them two tori (256 × 50), at the back two
+planes (200 × 128): the shading bench's three surfaces, on the finer
+meshes the owner chose on 2026-12-23 (until then 16, 72 × 24 and
+32 × 32). A finer mesh carries a slower wave: the dent's speed is 1.1
+on the icospheres and tori, and both waves' is 0.4 on the planes, under
+the stable limit of each mesh. The left ones have no footprint,
 no bending and the material `Phase9/Materials/BenchPhase8Membrane.mat`
 (the membrane's, with the knee out of reach); the right ones have 4
 rings, a bending of 1 and the knee. The fault fixed in the wave (the
@@ -550,14 +550,16 @@ striker's *Interval* or *Kinds*, or a wave's *Footprint Rings* and
 
 **Last checked** (2026-12-20, Phase 9 M6): built; both scene tests
 passed (the Play Mode case: 24 strikes from code in its 3 s, every
-wave holds something, nothing invalid); captured at frames 60, 120 and
+wave holds something, nothing invalid); built again on the finer meshes
+and both scene tests passed on 2026-12-23; captured on the coarser ones at frames 60, 120 and
 180 (`Unity/Temp/ReactiveGeometryScenes/p9_after_Phase9_01_ShadingBench_*.png`).
 Nobody but the agent has looked at it yet.
 
 ### `02_SwarmChimes`
 
-The swarm of `Phase8/01_SphereSwarm` (32 spheres on an icosphere of
-frequency 16), each strike a short metallic note (*Membrane Chime*).
+The swarm of `Phase8/01_SphereSwarm` (32 spheres), on an icosphere of
+frequency 32 where that scene's is 16 (the owner's choice, 2026-12-23;
+the dent's wave runs at 1.1), each strike a short metallic note (*Membrane Chime*).
 Its pitch is drawn at *Random* (seed 9, no note twice running) from
 the major pentatonic scale of the library on C5 (72) over eleven
 steps, to 96; its loudness from the sphere's momentum, its colour
@@ -572,7 +574,8 @@ notes at the bottom, high at the top.
 passed. In the Play Mode case's 4.3 s, 73 strikes, 73 touches read, none
 lost, 72 streams and 72 notes (the last stream waiting for its time),
 the eleven pitches of the scale all heard, each touch read about 33 ms
-(two frames) after its strike. Heard only through the recorded
+(two frames) after its strike. Built again on the finer mesh and both
+scene tests passed on 2026-12-23. Heard only through the recorded
 gestures; not yet by the owner.
 
 ### `03_TouchPropertiesHeard`

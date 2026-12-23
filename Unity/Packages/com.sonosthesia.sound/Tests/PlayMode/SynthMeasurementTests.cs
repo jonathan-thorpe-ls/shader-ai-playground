@@ -16,7 +16,7 @@ namespace Sonosthesia.Sound.PlayTests
     public class SynthMeasurementTests
     {
         /// <summary>M4 method: stamps sent once per frame at 60 fps, delay to the start of the next block after arrival.</summary>
-        [UnityTest, Category("M12"), Timeout(600000)]
+        [UnityTest, Category("SoundLive"), Timeout(600000)] // M12
         public IEnumerator MessageToAudioDelay()
         {
             LiveSynth.OpenEmptyScene();
@@ -49,7 +49,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// <c>latencyFrames</c>), one note-on and one note-off per frame at 60 fps: the arrival margin
         /// (event frame minus engine frame when the event arrived) and the late count.
         /// </summary>
-        [UnityTest, Category("M12"), Timeout(600000)]
+        [UnityTest, Category("SoundLive"), Timeout(600000)] // M12
         public IEnumerator LiveNoteMargin()
         {
             LiveSynth.OpenEmptyScene();
@@ -85,7 +85,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>Live block duration with 1, 4 and 8 held voices (saw, two oscillators and noise, SVF then ladder).</summary>
-        [UnityTest, Category("M12"), Timeout(600000)]
+        [UnityTest, Category("SoundLive"), Timeout(600000)] // M12
         public IEnumerator LiveBlockDuration()
         {
             LiveSynth.OpenEmptyScene();
@@ -136,7 +136,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(failures, Is.Empty);
         }
 
-        [UnityTest, Explicit, Category("M12Long"), Timeout(2400000 * 2)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(2400000 * 2)] // M12
         public IEnumerator ThirtyMinuteSequenceRun()
         {
             LiveSynth.OpenEmptyScene();

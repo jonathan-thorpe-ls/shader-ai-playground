@@ -30,7 +30,7 @@ namespace Sonosthesia.ProcGeo
             set
             {
                 channel = value;
-                (Target as ProceduralMeshRenderer)?.RefreshChannelProblems();
+                Target?.RefreshChannelProblems();
             }
         }
 
@@ -69,13 +69,7 @@ namespace Sonosthesia.ProcGeo
         {
             base.OnValidate();
             if (isActiveAndEnabled)
-                (Target as ProceduralMeshRenderer)?.RefreshChannelProblems();
+                Target?.RefreshChannelProblems();
         }
-
-        protected override void RegisterWith(IPathDeformerHost host) =>
-            (host as IChannelEffectHost)?.RegisterChannelEffect(this);
-
-        protected override void UnregisterWith(IPathDeformerHost host) =>
-            (host as IChannelEffectHost)?.UnregisterChannelEffect(this);
     }
 }

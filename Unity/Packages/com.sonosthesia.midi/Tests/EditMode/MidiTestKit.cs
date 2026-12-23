@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
-using Unity.Profiling;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -23,23 +22,6 @@ namespace Sonosthesia.Midi.Tests
     {
         public const string Category = "MidiPerformance";
         public const string Folder = "Temp/MidiPerformance";
-
-        public static long AllocatedBytes(Action action)
-        {
-            using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-            long start = recorder.CurrentValue;
-            action();
-            return recorder.CurrentValue - start;
-        }
-
-        /// <summary>The smallest of up to <paramref name="attempts"/> runs: the Editor allocates on its own threads now and then.</summary>
-        public static long SteadyAllocation(Action window, int attempts = 3)
-        {
-            long smallest = long.MaxValue;
-            for (int attempt = 0; attempt < attempts && smallest > 0; attempt++)
-                smallest = Math.Min(smallest, AllocatedBytes(window));
-            return smallest;
-        }
 
         /// <summary>Microseconds per call: the median of <paramref name="runs"/> runs of <paramref name="calls"/> calls, after a warm-up.</summary>
         public static double MedianMicroseconds(Action operation, int calls, int runs = 7)

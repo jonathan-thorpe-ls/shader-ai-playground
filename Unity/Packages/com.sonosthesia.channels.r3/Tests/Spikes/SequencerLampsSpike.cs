@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using R3;
 using Sonosthesia.Channels.Tests;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Channels.Reactive.Tests
 {
@@ -14,6 +15,7 @@ namespace Sonosthesia.Channels.Reactive.Tests
     /// Frame</i>: bytes per stream (frames with a begin or an end) and per update (frames with
     /// values only). Kept as a record, as the bridge's spikes are.
     /// </summary>
+    [Explicit, Category("ChannelsSpike")]
     public sealed class SequencerLampsSpike
     {
         private const double Frame = 1.0 / 60.0;
@@ -134,7 +136,7 @@ namespace Sonosthesia.Channels.Reactive.Tests
             {
                 double previous = start + f * Frame, time = start + (f + 1) * Frame;
                 bool changed = false;
-                long bytes = ChannelsProbe.AllocatedBytes(() => changed = tick(previous, time));
+                long bytes = AllocationProbe.AllocatedBytes(() => changed = tick(previous, time));
                 if (changed)
                 {
                     tally.ChangeBytes += bytes;

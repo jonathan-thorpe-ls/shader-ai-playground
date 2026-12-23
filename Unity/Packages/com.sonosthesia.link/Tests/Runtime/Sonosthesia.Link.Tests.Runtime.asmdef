@@ -1,0 +1,19 @@
+{
+    "name": "Sonosthesia.Link.Tests.Runtime",
+    "rootNamespace": "Sonosthesia.Link.Tests",
+    "references": [
+        "Sonosthesia.Link",
+        "Sonosthesia.Midi"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

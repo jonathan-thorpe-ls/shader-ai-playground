@@ -9,6 +9,7 @@ namespace Sonosthesia.ProcGeo
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(ProceduralMeshRenderer))]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Debug Overlay")]
     public sealed class PathDebugOverlay : MonoBehaviour
     {
         [SerializeField] private Color restColor =

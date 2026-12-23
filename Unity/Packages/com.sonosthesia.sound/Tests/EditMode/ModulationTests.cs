@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 using Debug = UnityEngine.Debug;
 
@@ -59,13 +60,6 @@ namespace Sonosthesia.Sound.Tests
             double m = 0;
             for (int i = (int)(from * Sr); i < (int)(to * Sr); i++) m = Math.Max(m, Math.Abs(a[i] - b[i]));
             return m;
-        }
-
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++)
-                if (BitConverter.SingleToInt32Bits(a[i]) != BitConverter.SingleToInt32Bits(b[i])) return i;
-            return -1;
         }
 
         /// <summary>Renders the events and copies one slot's own output (before pan) to the returned array.</summary>
@@ -358,14 +352,14 @@ namespace Sonosthesia.Sound.Tests
         public void RenderingWithSlotsAndExpressionsDoesNotDependOnHostBlockSize()
         {
             var (refL, refR) = OfflineRenderer.RenderStereo(ModulatedSequence(), 5 * Sr, 256);
-            Assert.That(FirstDifference(refL, refR), Is.Not.EqualTo(-1), "the pan route makes the channels differ");
+            Assert.That(FirstBitDifference(refL, refR), Is.Not.EqualTo(-1), "the pan route makes the channels differ");
             var (plainL, _) = OfflineRenderer.RenderStereo(SubtractiveSynthTests.Sequence(), 5 * Sr, 256);
-            Assert.That(FirstDifference(refL, plainL), Is.Not.EqualTo(-1), "the routes change the sound");
+            Assert.That(FirstBitDifference(refL, plainL), Is.Not.EqualTo(-1), "the routes change the sound");
             foreach (int block in new[] { 37, 64, 1024 })
             {
                 var (l, r) = OfflineRenderer.RenderStereo(ModulatedSequence(), 5 * Sr, block);
-                Assert.That(FirstDifference(refL, l), Is.EqualTo(-1), $"host block {block}: left");
-                Assert.That(FirstDifference(refR, r), Is.EqualTo(-1), $"host block {block}: right");
+                Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1), $"host block {block}: left");
+                Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1), $"host block {block}: right");
             }
         }
 
@@ -379,8 +373,8 @@ namespace Sonosthesia.Sound.Tests
             e.Add(Set(P.Macro2, 0.6f));
             e.Add(SynthEvent.Expression(2000, 1, NoteExpression.X, 0.5f));
             var (l, r) = OfflineRenderer.RenderStereo(e, 3 * Sr);
-            Assert.That(FirstDifference(refL, l), Is.EqualTo(-1));
-            Assert.That(FirstDifference(refR, r), Is.EqualTo(-1));
+            Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1));
+            Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1));
         }
 
         [Test]

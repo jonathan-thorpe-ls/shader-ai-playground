@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.Xas;
 using UnityEngine;
 using UnityEngine.Timeline;
@@ -749,7 +750,7 @@ namespace Sonosthesia.Signals.Xas.Tests
             Xas2Analysis nothing = Xas2Analysis.CreateFromBytes(new byte[] { 1, 2, 3 }, "Nothing");
             try
             {
-                Assert.That(old.IsVersion1, Is.True);
+                Assert.That(old.FormatVersion, Is.EqualTo(1));
                 Assert.That(old.IsValid, Is.False);
                 Assert.That(old.Error, Does.Contain("version 1"));
                 Assert.That(old.File, Is.Null);
@@ -833,7 +834,7 @@ namespace Sonosthesia.Signals.Xas.Tests
                 rig.Step(time);
 
             Assert.That(rig.Target.Executor.TryGetOutputIndex("o" + probes.Count, out int eventOutput), Is.True);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             int events = 0;
             for (int frame = 0; frame < 300; frame++, time += step)
             {
@@ -842,7 +843,7 @@ namespace Sonosthesia.Signals.Xas.Tests
                 rig.Target.Evaluate();
                 events += rig.Target.Executor.GetOutputEventCount(eventOutput);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
 
             Assert.That(events, Is.GreaterThan(10), "events flowed while measuring");
             Assert.That(allocated, Is.EqualTo(0), "300 frames through track, target and graph");

@@ -8,8 +8,6 @@
 
 using Sonosthesia.Sound.Dsp;
 using Unity.Burst;
-using Unity.Collections;
-using Unity.Collections.LowLevel.Unsafe;
 using Unity.Mathematics;
 
 namespace Sonosthesia.Sound.Engine
@@ -72,9 +70,9 @@ namespace Sonosthesia.Sound.Engine
     /// square root of the mode count, as the plan asks), and they are panned alternately by
     /// <c>Width</c>. Then the reverb, the master gain and, when on, the limiter.
     /// </remarks>
-    public unsafe struct ScrapedResonator
+    public unsafe struct ScrapedResonator : IRenderedEngine
     {
-        public const int ControlBlockFrames = SubtractiveSynth.ControlBlockFrames;
+        public const int ControlBlockFrames = EngineLimits.ControlBlockFrames;
         /// <summary>Contacts that touch at once.</summary>
         public const int MaxContacts = 4;
         /// <summary>Contact slots: one more than <see cref="MaxContacts"/>, for a contact fading while the one that replaced it starts.</summary>
@@ -121,8 +119,7 @@ namespace Sonosthesia.Sound.Engine
         long _frame;
         long _lastGlobalUpdate;
 
-        LinearSmoother* _smoothers;
-        float* _values;
+        ParameterBlock _parameters;
         SynthEvent* _queueStorage;
         EventQueue _queue;
         VoiceEventSink* _sink;
@@ -160,6 +157,7 @@ namespace Sonosthesia.Sound.Engine
 
         public float SampleRate => _sampleRate;
         public long Frame => _frame;
+        public VoiceEventSink* VoiceEvents => _sink;
         public long EventsDropped => _queue.Dropped;
         public int QueuedEvents => _queue.Count;
         public long Resets => _resets;
@@ -178,8 +176,8 @@ namespace Sonosthesia.Sound.Engine
         public VoiceEvent ReadyVoiceEvent(int index) => _sink->items[index];
         public void ConsumeVoiceEvents(int count) => _sink->Consume(count);
 
-        public float Value(ResonatorParam parameter) => _values[(int)parameter];
-        public float Target(ResonatorParam parameter) => _smoothers[(int)parameter].Target;
+        public float Value(ResonatorParam parameter) => _parameters.Values[(int)parameter];
+        public float Target(ResonatorParam parameter) => _parameters.Target((int)parameter);
 
         /// <summary>The frequency of mode <paramref name="k"/> (0-based) as last applied; 0 beyond the mode count.</summary>
         public float ModeFrequency(int k) => (uint)k < (uint)_modes ? _frequencies[k] : 0f;
@@ -221,14 +219,6 @@ namespace Sonosthesia.Sound.Engine
             return s;
         }
 
-        static T* Alloc<T>(int count) where T : unmanaged
-        {
-            long bytes = sizeof(T) * (long)count;
-            var p = (T*)UnsafeUtility.Malloc(bytes, 16, Allocator.Persistent);
-            UnsafeUtility.MemClear(p, bytes);
-            return p;
-        }
-
         /// <summary>A free-free bar's k-th root of cos β cosh β = 1 (0-based).</summary>
         static double BarBeta(int k)
         {
@@ -263,37 +253,31 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>Allocates and initialises a resonator. Not real-time safe.</summary>
         public static ScrapedResonator* Create(float sampleRate, uint seed = 1)
         {
-            ScrapedResonator* s = Alloc<ScrapedResonator>(1);
+            ScrapedResonator* s = EngineMemory.Alloc<ScrapedResonator>(1);
             s->_sampleRate = sampleRate;
             s->_updateRate = sampleRate / ControlBlockFrames;
             s->_lastGlobalUpdate = -1;
-            s->_smoothers = Alloc<LinearSmoother>(ResonatorParameters.Count);
-            s->_values = Alloc<float>(ResonatorParameters.Count);
-            s->_queueStorage = Alloc<SynthEvent>(EventQueue.Capacity);
+            s->_parameters.Allocate(ResonatorParameters.Count, s->_updateRate);
+            s->_queueStorage = EngineMemory.Alloc<SynthEvent>(EventQueue.Capacity);
             s->_queue.Init(s->_queueStorage);
-            s->_sink = Alloc<VoiceEventSink>(1);
-            s->_sink->items = Alloc<VoiceEvent>(VoiceEventSink.Capacity);
-            s->_contacts = Alloc<Contact>(ContactSlots);
-            s->_strikes = Alloc<Strike>(StrikeSlots);
-            s->_scratch = Alloc<float>(Inputs * ControlBlockFrames);
-            s->_bankMemory = Alloc<float4>(ModalBank.Float4sFor(MaxModes, Inputs));
+            s->_sink = EngineMemory.Alloc<VoiceEventSink>(1);
+            s->_sink->items = EngineMemory.Alloc<VoiceEvent>(VoiceEventSink.Capacity);
+            s->_contacts = EngineMemory.Alloc<Contact>(ContactSlots);
+            s->_strikes = EngineMemory.Alloc<Strike>(StrikeSlots);
+            s->_scratch = EngineMemory.Alloc<float>(Inputs * ControlBlockFrames);
+            s->_bankMemory = EngineMemory.Alloc<float4>(ModalBank.Float4sFor(MaxModes, Inputs));
             s->_bank.Init(s->_bankMemory, MaxModes, Inputs, sampleRate);
-            s->_logRatios = Alloc<float>(Shapes * MaxModes);
+            s->_logRatios = EngineMemory.Alloc<float>(Shapes * MaxModes);
             for (int shape = 0; shape < Shapes; shape++)
                 for (int k = 0; k < MaxModes; k++)
                     s->_logRatios[shape * MaxModes + k] = (float)math.log2(ModeRatio(shape, k));
-            s->_frequencies = Alloc<float>(MaxModes);
-            s->_contactNorm = Alloc<float>(MaxModes);
-            s->_reverbMemory = Alloc<float>(FdnReverb.RequiredFloats(sampleRate));
+            s->_frequencies = EngineMemory.Alloc<float>(MaxModes);
+            s->_contactNorm = EngineMemory.Alloc<float>(MaxModes);
+            s->_reverbMemory = EngineMemory.Alloc<float>(FdnReverb.RequiredFloats(sampleRate));
             s->_reverb.Init(s->_reverbMemory, sampleRate);
             s->_limiter.Init(sampleRate);
             s->_fadeUpdates = math.max(1, (int)math.ceil(FadeSeconds * sampleRate * InvControlBlock));
-            for (int p = 0; p < ResonatorParameters.Count; p++)
-            {
-                ParamSpec spec = ResonatorParameters.Spec((ResonatorParam)p);
-                s->_smoothers[p].Init(s->_updateRate, spec.smoothingSeconds, spec.defaultValue);
-                s->_values[p] = spec.defaultValue;
-            }
+            for (int p = 0; p < ResonatorParameters.Count; p++) s->_parameters.Define(p, ResonatorParameters.Spec((ResonatorParam)p));
             for (int c = 0; c < ContactSlots; c++)
             {
                 s->_contacts[c].exciter.Init(sampleRate, seed * 16 + (uint)c);
@@ -303,7 +287,7 @@ namespace Sonosthesia.Sound.Engine
                 s->_contacts[c].id = -1;
             }
             s->interpolateWeights = true;
-            s->_masterFrom = s->_masterTo = SubtractiveSynth.DbToGain(s->_values[(int)ResonatorParam.MasterGainDb]);
+            s->_masterFrom = s->_masterTo = EngineMath.DbToGain(s->_parameters.Values[(int)ResonatorParam.MasterGainDb]);
             s->UpdateBody();
             return s;
         }
@@ -311,20 +295,19 @@ namespace Sonosthesia.Sound.Engine
         public static void Destroy(ScrapedResonator* s)
         {
             if (s == null) return;
-            UnsafeUtility.Free(s->_smoothers, Allocator.Persistent);
-            UnsafeUtility.Free(s->_values, Allocator.Persistent);
-            UnsafeUtility.Free(s->_queueStorage, Allocator.Persistent);
-            UnsafeUtility.Free(s->_sink->items, Allocator.Persistent);
-            UnsafeUtility.Free(s->_sink, Allocator.Persistent);
-            UnsafeUtility.Free(s->_contacts, Allocator.Persistent);
-            UnsafeUtility.Free(s->_strikes, Allocator.Persistent);
-            UnsafeUtility.Free(s->_scratch, Allocator.Persistent);
-            UnsafeUtility.Free(s->_bankMemory, Allocator.Persistent);
-            UnsafeUtility.Free(s->_logRatios, Allocator.Persistent);
-            UnsafeUtility.Free(s->_frequencies, Allocator.Persistent);
-            UnsafeUtility.Free(s->_contactNorm, Allocator.Persistent);
-            UnsafeUtility.Free(s->_reverbMemory, Allocator.Persistent);
-            UnsafeUtility.Free(s, Allocator.Persistent);
+            s->_parameters.Free();
+            EngineMemory.Free(s->_queueStorage);
+            EngineMemory.Free(s->_sink->items);
+            EngineMemory.Free(s->_sink);
+            EngineMemory.Free(s->_contacts);
+            EngineMemory.Free(s->_strikes);
+            EngineMemory.Free(s->_scratch);
+            EngineMemory.Free(s->_bankMemory);
+            EngineMemory.Free(s->_logRatios);
+            EngineMemory.Free(s->_frequencies);
+            EngineMemory.Free(s->_contactNorm);
+            EngineMemory.Free(s->_reverbMemory);
+            EngineMemory.Free(s);
         }
 
         /// <summary>Sets a parameter's value and target at once, clamped, without smoothing. Control side, before rendering.</summary>
@@ -333,9 +316,8 @@ namespace Sonosthesia.Sound.Engine
             int p = (int)parameter;
             if (p < 0 || p >= ResonatorParameters.Count) return;
             float v = ResonatorParameters.Spec(parameter).Clamp(value);
-            _smoothers[p].Reset(v);
-            _values[p] = v;
-            if (parameter == ResonatorParam.MasterGainDb) _masterFrom = _masterTo = SubtractiveSynth.DbToGain(v);
+            _parameters.Initialise(p, v);
+            if (parameter == ResonatorParam.MasterGainDb) _masterFrom = _masterTo = EngineMath.DbToGain(v);
             _bodyValid = false;
             UpdateBody();
         }
@@ -458,13 +440,14 @@ namespace Sonosthesia.Sound.Engine
 
         void GlobalUpdate()
         {
-            for (int p = 0; p < ResonatorParameters.Count; p++) _values[p] = _smoothers[p].Next();
+            _parameters.Advance();
+            float* values = _parameters.Values;
             _masterFrom = _masterTo;
-            _masterTo = SubtractiveSynth.DbToGain(_values[(int)ResonatorParam.MasterGainDb]);
-            _reverb.SetDecay(_values[(int)ResonatorParam.ReverbDecaySeconds]);
+            _masterTo = EngineMath.DbToGain(values[(int)ResonatorParam.MasterGainDb]);
+            _reverb.SetDecay(values[(int)ResonatorParam.ReverbDecaySeconds]);
             bool bodyChanged = UpdateBody();
             _bank.StartRamps(ControlBlockFrames);
-            float roughness = _values[(int)ResonatorParam.Roughness];
+            float roughness = values[(int)ResonatorParam.Roughness];
             for (int c = 0; c < ContactSlots; c++)
             {
                 ref Contact contact = ref _contacts[c];
@@ -495,10 +478,11 @@ namespace Sonosthesia.Sound.Engine
         /// </summary>
         bool UpdateBody()
         {
-            float tune = _values[(int)ResonatorParam.Tune], shape = _values[(int)ResonatorParam.Shape];
-            float modes = math.round(_values[(int)ResonatorParam.Modes]), decay = _values[(int)ResonatorParam.DecaySeconds];
-            float damping = _values[(int)ResonatorParam.Damping], brightness = _values[(int)ResonatorParam.Brightness];
-            float width = _values[(int)ResonatorParam.Width];
+            float* values = _parameters.Values;
+            float tune = values[(int)ResonatorParam.Tune], shape = values[(int)ResonatorParam.Shape];
+            float modes = math.round(values[(int)ResonatorParam.Modes]), decay = values[(int)ResonatorParam.DecaySeconds];
+            float damping = values[(int)ResonatorParam.Damping], brightness = values[(int)ResonatorParam.Brightness];
+            float width = values[(int)ResonatorParam.Width];
             if (!_bodyValid || width != _bodyWidth)
             {
                 for (int k = 0; k < MaxModes; k++)
@@ -578,7 +562,7 @@ namespace Sonosthesia.Sound.Engine
 
         void ProcessReverb(float* l, float* r, int n)
         {
-            float mix = _values[(int)ResonatorParam.ReverbMix];
+            float mix = _parameters.Values[(int)ResonatorParam.ReverbMix];
             if (mix <= 0f)
             {
                 if (_reverbActive)
@@ -595,6 +579,13 @@ namespace Sonosthesia.Sound.Engine
                 l[i] = l[i] * (1f - mix) + wl * mix;
                 r[i] = r[i] * (1f - mix) + wr * mix;
             }
+        }
+
+        void Set(int p, float value, int rampUpdates)
+        {
+            if (p < 0 || p >= ResonatorParameters.Count) return;
+            ParamSpec spec = ResonatorParameters.Spec((ResonatorParam)p);
+            _parameters.Set(p, spec, spec.Clamp(value), rampUpdates);
         }
 
         void Apply(in SynthEvent e)
@@ -621,27 +612,15 @@ namespace Sonosthesia.Sound.Engine
                         if (_contacts[c].active && _contacts[c].touching) Release(c);
                     break;
                 case SynthEventKind.SetParameter:
-                    if (e.parameter >= 0 && e.parameter < ResonatorParameters.Count)
-                    {
-                        float value = ResonatorParameters.Spec((ResonatorParam)e.parameter).Clamp(e.value0);
-                        _smoothers[e.parameter].SetTarget(value);
-                        _values[e.parameter] = _smoothers[e.parameter].Value;
-                    }
+                    Set(e.parameter, e.value0, 0);
                     break;
                 case SynthEventKind.RampParameter:
-                    if (e.parameter >= 0 && e.parameter < ResonatorParameters.Count)
-                    {
-                        ParamSpec spec = ResonatorParameters.Spec((ResonatorParam)e.parameter);
-                        float value = spec.Clamp(e.value0);
-                        if (spec.smoothingSeconds <= 0f) _smoothers[e.parameter].SetTarget(value);
-                        else _smoothers[e.parameter].SetTargetOver(value, SubtractiveSynth.RampUpdates(e.value1));
-                        _values[e.parameter] = _smoothers[e.parameter].Value;
-                    }
+                    Set(e.parameter, e.value0, EngineMath.RampUpdates(e.value1));
                     break;
                 case SynthEventKind.VoiceParameter:
                 {
                     bool matched = false;
-                    int updates = SubtractiveSynth.RampUpdates(e.value1);
+                    int updates = EngineMath.RampUpdates(e.value1);
                     float value = math.saturate(e.value0);
                     for (int c = 0; c < ContactSlots; c++)
                     {
@@ -719,7 +698,7 @@ namespace Sonosthesia.Sound.Engine
             contact.exciter.Reset();
             // The rest of this control block: speed 0, the pressure rising from 0.
             int remaining = ControlBlockFrames - (int)(_frame & (ControlBlockFrames - 1));
-            contact.exciter.Begin(0f, pressure, _values[(int)ResonatorParam.Roughness], remaining);
+            contact.exciter.Begin(0f, pressure, _parameters.Values[(int)ResonatorParam.Roughness], remaining);
             SetContactWeights(free, position);
             Emit(VoiceEventKind.Started, id, free, position, pressure);
         }
@@ -735,7 +714,7 @@ namespace Sonosthesia.Sound.Engine
                 for (int k = 1; k < StrikeSlots; k++)
                     if (_strikes[k].age < _strikes[slot].age) slot = k;
             }
-            float hardness = _values[(int)ResonatorParam.Hardness];
+            float hardness = _parameters.Values[(int)ResonatorParam.Hardness];
             float seconds = ResonatorParameters.LongestPulseSeconds *
                             math.pow(ResonatorParameters.ShortestPulseSeconds / ResonatorParameters.LongestPulseSeconds, hardness);
             int length = math.max(1, (int)math.round(seconds * _sampleRate));

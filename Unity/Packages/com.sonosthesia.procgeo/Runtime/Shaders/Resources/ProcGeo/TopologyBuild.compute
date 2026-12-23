@@ -307,14 +307,15 @@ void SortFaces(uint3 id : SV_DispatchThreadID)
 
 uint FindEdgeId(uint source, uint target)
 {
-    for (uint slot = _NeighbourOffsets[source];
-         slot < _NeighbourOffsets[source + 1];
-         slot++)
+    // One return (Metal, Design section 11).
+    uint edge = 0xffffffff;
+    uint end = _NeighbourOffsets[source + 1];
+    for (uint slot = _NeighbourOffsets[source]; slot < end && edge == 0xffffffff; slot++)
     {
         if (_NeighboursRead[slot] == target)
-            return _NeighbourEdge[slot];
+            edge = _NeighbourEdge[slot];
     }
-    return 0xffffffff;
+    return edge;
 }
 
 [numthreads(64, 1, 1)]

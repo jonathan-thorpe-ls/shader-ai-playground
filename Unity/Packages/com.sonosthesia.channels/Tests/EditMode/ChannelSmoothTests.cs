@@ -38,7 +38,7 @@ namespace Sonosthesia.Channels.Tests
             _writer.Set(_id, Channel("in").Schema.GetHandle("p"), p);
         }
 
-        private float Frame(double time, float x)
+        private float FrameAt(double time, float x)
         {
             Hub.ManualTime = time;
             _writer.Set(_id, Channel("in").Schema.GetHandle("x"), x);
@@ -57,10 +57,10 @@ namespace Sonosthesia.Channels.Tests
             Step(0);
             float last = 0f;
             for (int frame = 1; frame <= 60; frame++)
-                last = Frame(frame / 60.0, 1f);
+                last = FrameAt(frame / 60.0, 1f);
             // Constant input between frames: the product of the steps is exp(-T / tau) exactly.
             Assert.That(last, Is.EqualTo(1f - (float)Math.Exp(-1.0 / 0.1)).Within(1e-5));
-            Assert.That(Frame(1.5, 1f), Is.GreaterThan(last));
+            Assert.That(FrameAt(1.5, 1f), Is.GreaterThan(last));
         }
 
         [Test]
@@ -72,7 +72,7 @@ namespace Sonosthesia.Channels.Tests
             Step(0);
             List<float> values = new();
             for (int frame = 1; frame <= 180; frame++)
-                values.Add(Frame(frame / 60.0, 1f));
+                values.Add(FrameAt(frame / 60.0, 1f));
             Assert.That(values[0], Is.GreaterThan(0f).And.LessThan(0.5f), "the first frame moves part of the way");
             for (int i = 1; i < values.Count; i++)
                 Assert.That(values[i], Is.GreaterThanOrEqualTo(values[i - 1] - 1e-6f), "no overshoot back");
@@ -98,7 +98,7 @@ namespace Sonosthesia.Channels.Tests
             for (int frame = 1; frame <= 240; frame++)
             {
                 float x = 0.5f + (float)(random.NextDouble() - 0.5) * 0.02f;
-                float y = Frame(frame / 60.0, x);
+                float y = FrameAt(frame / 60.0, x);
                 if (frame > 60) { raw.Add(x); still.Add(y); }
             }
             double noise = Deviation(still) / Deviation(raw);
@@ -116,7 +116,7 @@ namespace Sonosthesia.Channels.Tests
                 Step(0);
                 float y = 0f;
                 for (int frame = 1; frame <= 60; frame++)
-                    y = Frame(frame / 60.0, 2f * frame / 60f);
+                    y = FrameAt(frame / 60.0, 2f * frame / 60f);
                 return 2f - y;
             }
             double adaptive = Lag(beta), fixedCutoff = Lag(0f);
@@ -152,9 +152,9 @@ namespace Sonosthesia.Channels.Tests
             Smooth(s => s.ConfigureTimeConstant("in", "out", 0.1f, "x"));
             Begin(0f);
             Step(0);
-            float first = Frame(0.1, 1f);
-            Assert.That(Frame(0.1, 1f), Is.EqualTo(first), "the same time again: no step");
-            Assert.That(Frame(0.1, 5f), Is.EqualTo(first));
+            float first = FrameAt(0.1, 1f);
+            Assert.That(FrameAt(0.1, 1f), Is.EqualTo(first), "the same time again: no step");
+            Assert.That(FrameAt(0.1, 5f), Is.EqualTo(first));
         }
 
         [Test]
@@ -188,7 +188,7 @@ namespace Sonosthesia.Channels.Tests
             for (int frame = 1; frame <= frames; frame++)
             {
                 double time = frame / framesPerSecond;
-                values.Add((time, Frame(time, (float)Math.Sin(2.0 * Math.PI * 0.5 * time))));
+                values.Add((time, FrameAt(time, (float)Math.Sin(2.0 * Math.PI * 0.5 * time))));
             }
             return values;
         }
@@ -228,7 +228,7 @@ namespace Sonosthesia.Channels.Tests
             Begin(0f);
             Step(0);
             for (int frame = 1; frame <= 30; frame++)
-                Frame(frame / 60.0, 1f);
+                FrameAt(frame / 60.0, 1f);
             int strand = Channel("out").ActiveStrands[0];
             Hub.ManualTime = 0.6;
             _writer.End(_id);
@@ -241,7 +241,7 @@ namespace Sonosthesia.Channels.Tests
             Step(1.0);
             Assert.That(Channel("out").ActiveStrands[0], Is.EqualTo(strand), "the same strand");
             Assert.That(Get(Only(Channel("out")), "x"), Is.EqualTo(5f), "its own first value, not the last stream's");
-            Assert.That(Frame(1.0 + 1 / 60.0, 5f), Is.EqualTo(5f).Within(1e-6), "and no speed carried over");
+            Assert.That(FrameAt(1.0 + 1 / 60.0, 5f), Is.EqualTo(5f).Within(1e-6), "and no speed carried over");
         }
 
         [Test]

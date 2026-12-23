@@ -66,6 +66,7 @@ namespace Sonosthesia.Channels.Reactive
     [NoAutoStaticsCleanup]
     internal sealed class ChannelStreamSource : IChannelListener
     {
+        // Kept at Play: a source leaves with its last observer.
         private static readonly Dictionary<ControlChannel, ChannelStreamSource> s_sources = new();
 
         private readonly ControlChannel _channel;

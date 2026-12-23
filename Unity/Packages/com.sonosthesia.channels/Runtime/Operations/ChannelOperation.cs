@@ -37,9 +37,9 @@ namespace Sonosthesia.Channels
         private readonly List<string> _resolveProblems = new();
         private readonly List<string> _configProblems = new();
         private readonly List<string> _problems = new();
-        private int _version = int.MinValue;
-        private bool _configDirty = true;
-        private bool _bound;
+        [NonSerialized] private int _version = int.MinValue;
+        [NonSerialized] private bool _configDirty = true;
+        [NonSerialized] private bool _bound;
 
         /// <summary>Problems the hub found in its order: a cycle, a second writer (set by the hub).</summary>
         internal readonly List<string> OrderProblems = new();

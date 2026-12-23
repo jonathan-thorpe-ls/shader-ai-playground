@@ -65,15 +65,12 @@ namespace Sonosthesia.Link
     /// </summary>
     public sealed class LinkEventsFeed : LinkFeedSink, IMidiInput, IMidiThreadInput
     {
-        private readonly TimedMidiMessage[] _ring;
-        private int _head, _count;
-        private readonly object _lock = new();
-        private IMidiReceiver[] _receivers = Array.Empty<IMidiReceiver>();
+        private readonly MidiThreadBuffer _buffer;
         private long _interruptions;
 
         internal LinkEventsFeed(LinkClient client, string pattern, int capacity) : base(client, pattern)
         {
-            _ring = new TimedMidiMessage[Math.Max(16, capacity)];
+            _buffer = new MidiThreadBuffer(Math.Max(16, capacity));
         }
 
         public override LinkFeedKind Kind => LinkFeedKind.Events;
@@ -82,18 +79,17 @@ namespace Sonosthesia.Link
         public long Interruptions => Interlocked.Read(ref _interruptions);
 
         /// <summary>Messages received, and dropped because the ring was full.</summary>
-        public long Received { get; private set; }
-        public long Overflowed { get; private set; }
+        public long Received => _buffer.Received;
+        public long Overflowed => _buffer.Dropped;
 
         /// <summary>Records skipped: UMP messages of three or four words, which the MIDI section does not carry, and utility messages.</summary>
         public long Skipped { get; private set; }
 
-        public int Capacity => _ring.Length;
+        public int Capacity => _buffer.Capacity;
 
         internal override void OnEvents(ushort feed, long baseTime, ReadOnlySpan<byte> records, long hubNow)
         {
             LinkReader r = new(records);
-            IMidiReceiver[] receivers = _receivers;
             while (r.Remaining > 0)
             {
                 if (!LinkEventRecord.TryRead(ref r, out LinkEventRecord rec)) break;
@@ -105,20 +101,7 @@ namespace Sonosthesia.Link
                 }
                 TimedMidiMessage m = new(baseTime + rec.Offset, new MidiMessage(rec.W0, rec.Length > 1 ? rec.W1 : 0));
                 Client.ArrivalAges.Add(hubNow - m.Time);
-                lock (_lock)
-                {
-                    Received++;
-                    if (_count == _ring.Length)
-                    {
-                        Overflowed++;
-                    }
-                    else
-                    {
-                        _ring[(_head + _count) % _ring.Length] = m;
-                        _count++;
-                    }
-                }
-                for (int i = 0; i < receivers.Length; i++) receivers[i].Receive(in m);
+                _buffer.Write(in m);
             }
         }
 
@@ -126,17 +109,7 @@ namespace Sonosthesia.Link
 
         public int Read(Span<TimedMidiMessage> destination)
         {
-            int n;
-            lock (_lock)
-            {
-                n = Math.Min(destination.Length, _count);
-                for (int i = 0; i < n; i++)
-                {
-                    destination[i] = _ring[_head];
-                    _head = (_head + 1) % _ring.Length;
-                }
-                _count -= n;
-            }
+            int n = _buffer.Read(destination);
             if (n > 0)
             {
                 long now = Client.HubClock.Now;
@@ -145,29 +118,9 @@ namespace Sonosthesia.Link
             return n;
         }
 
-        public void AddReceiver(IMidiReceiver receiver)
-        {
-            lock (_lock)
-            {
-                IMidiReceiver[] next = new IMidiReceiver[_receivers.Length + 1];
-                Array.Copy(_receivers, next, _receivers.Length);
-                next[_receivers.Length] = receiver;
-                _receivers = next;
-            }
-        }
+        public void AddReceiver(IMidiReceiver receiver) => _buffer.AddReceiver(receiver);
 
-        public void RemoveReceiver(IMidiReceiver receiver)
-        {
-            lock (_lock)
-            {
-                int i = Array.IndexOf(_receivers, receiver);
-                if (i < 0) return;
-                IMidiReceiver[] next = new IMidiReceiver[_receivers.Length - 1];
-                Array.Copy(_receivers, 0, next, 0, i);
-                Array.Copy(_receivers, i + 1, next, i, _receivers.Length - i - 1);
-                _receivers = next;
-            }
-        }
+        public void RemoveReceiver(IMidiReceiver receiver) => _buffer.RemoveReceiver(receiver);
     }
 
     /// <summary>

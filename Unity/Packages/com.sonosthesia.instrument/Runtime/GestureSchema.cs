@@ -59,7 +59,7 @@ namespace Sonosthesia.Instrument
         }
 
         /// <summary>The pitch of a gesture whose object carries none and whose map has no default.</summary>
-        public const float DefaultPitch = 60f;
+        public const float DefaultPitch = ChannelPitch.Default;
 
         public static readonly ChannelSchema Schema = ChannelSchema.Create(Name,
             ChannelFieldDefinition.Fixed(Fields.Pitch),
@@ -105,7 +105,7 @@ namespace Sonosthesia.Instrument
         {
             switch (field)
             {
-                case GestureField.Pitch: min = 0f; max = 127f; break;
+                case GestureField.Pitch: min = ChannelPitch.Minimum; max = ChannelPitch.Maximum; break;
                 case GestureField.Twist:
                 case GestureField.PositionX:
                 case GestureField.PositionY: min = -1f; max = 1f; break;
@@ -157,9 +157,7 @@ namespace Sonosthesia.Instrument
         public static string Problem { get; private set; }
 
         /// <summary>
-        /// Registers the schema once. A hub enabled before it was registered (a scene opened as the
-        /// Editor starts) reported its <c>gesture</c> rows as unknown; each such hub is told to build
-        /// again. Every component of this package calls it when enabled.
+        /// Registers the schema once; the hubs hear of it (<see cref="ChannelSchemas.Version"/>).
         /// </summary>
         public static bool EnsureRegistered()
         {
@@ -172,25 +170,13 @@ namespace Sonosthesia.Instrument
                 return false;
             }
             Problem = null;
-            RebuildHubsThatMissedIt();
             return true;
         }
 
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void RegisterAtStart() => EnsureRegistered();
-
-        private static void RebuildHubsThatMissedIt()
-        {
-            foreach (ControlChannelHub hub in Object.FindObjectsByType<ControlChannelHub>(FindObjectsInactive.Exclude))
-            {
-                foreach (ChannelDeclaration row in hub.Declarations)
-                {
-                    if (row == null || row.schema?.Trim() != Name) continue;
-                    if (hub.TryGetChannel(row.name?.Trim(), out _)) continue;
-                    hub.MarkChanged();
-                    break;
-                }
-            }
-        }
     }
 }

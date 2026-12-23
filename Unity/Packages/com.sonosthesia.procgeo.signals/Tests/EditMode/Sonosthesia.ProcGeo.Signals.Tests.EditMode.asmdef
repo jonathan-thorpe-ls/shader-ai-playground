@@ -1,27 +1,29 @@
 {
-  "name": "Sonosthesia.ProcGeo.Signals.Tests.EditMode",
-  "rootNamespace": "Sonosthesia.ProcGeo.Signals.Tests",
-  "references": [
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.ProcGeo.Runtime",
-    "Sonosthesia.ProcGeo.Generators",
-    "Sonosthesia.ProcGeo.Runtime.URP",
-    "Sonosthesia.ProcGeo.Signals"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ],
-  "versionDefines": [],
-  "noEngineReferences": false,
-  "optionalUnityReferences": [
-    "TestAssemblies"
-  ]
+    "name": "Sonosthesia.ProcGeo.Signals.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.ProcGeo.Signals.Tests",
+    "references": [
+        "Sonosthesia.Testing",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.ProcGeo.Runtime",
+        "Sonosthesia.ProcGeo.Generators",
+        "Sonosthesia.ProcGeo.Runtime.URP",
+        "Sonosthesia.ProcGeo.Signals",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

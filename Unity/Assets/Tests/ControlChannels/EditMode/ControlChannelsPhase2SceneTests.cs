@@ -8,6 +8,7 @@ using Sonosthesia.Channels.Signals;
 using Sonosthesia.ControlChannels.Demos;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
+using Sonosthesia.Testing;
 using Unity.GraphToolkit.Editor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -611,8 +612,8 @@ namespace Sonosthesia.ControlChannels.SceneTests
             // Scene 6 allocates at each begin: one window, so the bytes and the begins are of the same frames.
             bool rebuilds = name == Builder.StreamGraphs;
             long bytes = rebuilds
-                ? Sonosthesia.Channels.Tests.ChannelsProbe.AllocatedBytes(frames)
-                : Sonosthesia.Channels.Tests.ChannelsProbe.SteadyAllocation(frames);
+                ? Sonosthesia.Testing.AllocationProbe.AllocatedBytes(frames)
+                : Sonosthesia.Testing.AllocationProbe.SteadyAllocation(frames);
             long begunAfter = 0;
             for (int i = 0; i < hub.ChannelCount; i++) begunAfter += hub.GetChannel(i).Counters.Begun;
             long streams = begunAfter - begunBefore;

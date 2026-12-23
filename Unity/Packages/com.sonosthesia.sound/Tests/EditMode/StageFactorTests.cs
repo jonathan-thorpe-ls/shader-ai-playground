@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Unity.Mathematics;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using D = Sonosthesia.Sound.Engine.WavetableDestination;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
@@ -24,8 +25,6 @@ namespace Sonosthesia.Sound.Tests
     {
         const int Sr = 48000;
         const float Rate = Sr / 32f;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         WavetableTestBank _bank;
 
@@ -69,7 +68,7 @@ namespace Sonosthesia.Sound.Tests
             return (attack, decay, release);
         }
 
-        [Test, Category("P6M2")]
+        [Test] // Phase 6, M2
         public void EachStageTakesItsTimeTimesTwoToItsFactor([Values(-6f, -3f, -1f, 0f, 0.5f, 1f, 3f)] float octaves)
         {
             var (a0, d0, r0) = StageUpdates(0f, 0f, 0f);
@@ -81,7 +80,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(StageUpdates(0f, 0f, octaves), Is.EqualTo((150, 300, Expected(0.3f))), "release");
         }
 
-        [Test, Category("P6M2")]
+        [Test] // Phase 6, M2
         public void FactorsAreClampedToSixOctaves()
         {
             Assert.That(StageUpdates(9f, 0f, 0f).attack, Is.EqualTo(150 * 64));
@@ -105,7 +104,7 @@ namespace Sonosthesia.Sound.Tests
             return v;
         }
 
-        [Test, Category("P6M2")]
+        [Test] // Phase 6, M2
         public void BendsBendTheAttackAndTheReleaseOnly()
         {
             Assert.That(Middle(false, 0f), Is.EqualTo(0.5f).Within(1e-4f));
@@ -126,7 +125,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(c.EffectiveCurve(1, EnvelopeSegmentStage.Attack), Is.EqualTo(1f), "the sum is clamped to 1");
         }
 
-        [Test, Category("P6M2")]
+        [Test] // Phase 6, M2
         public void ALoopTurnsAtItsDecayTime([Values(-1f, 0f, 1f)] float octaves)
         {
             // Points 2 and 3 loop: 0.04 s back to 2, 0.06 s to 3 (whole updates at every factor, so no rounding at half an update).
@@ -149,7 +148,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(arrivals[11] - arrivals[1], Is.EqualTo(10 * expected), "no drift");
         }
 
-        [Test, Category("P6M2")]
+        [Test] // Phase 6, M2
         public void NeutralFactorsChangeNothing()
         {
             var a = Envelope((0.02f, 0.1f, 0f), (0.03f, 1f, 0.4f), (0.05f, 0.2f, -0.6f), (0.04f, 0.8f, 0.2f), (0.1f, 0.5f, 0f), (0.2f, 0f, -0.3f));
@@ -173,7 +172,7 @@ namespace Sonosthesia.Sound.Tests
         /// it was, at the same place along the curve, and the step at the change is no larger than
         /// the steps either side would give at the new speed, plus rounding to a whole update.
         /// </summary>
-        [Test, Category("P6M2"), Category("P6Spike")]
+        [Test, Category("SoundSpike")] // Phase 6, M2
         public void ATimeChangedMidSegmentKeepsThePlaceAndHasNoStep([Values(-3f, -1f, 1f, 3f)] float octaves, [Values(-1f, 0f, 0.6f)] float curve)
         {
             var e = Envelope((0f, 0f, 0f), (1f, 1f, curve), (0.5f, 0.3f, 0f));
@@ -202,7 +201,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Spike S2: a bend changed in the middle of a segment re-aims the rest from the value, with no jump.</summary>
-        [Test, Category("P6M2"), Category("P6Spike")]
+        [Test, Category("SoundSpike")] // Phase 6, M2
         public void ABendChangedMidSegmentReaimsFromTheValue([Values(-1f, 1f)] float bend)
         {
             var e = Envelope((0f, 0f, 0f), (1f, 1f, 0f), (0.5f, 0.3f, 0f));
@@ -226,7 +225,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(at, Is.EqualTo((float)first).Within(1e-6f));
         }
 
-        [Test, Category("P6M2")]
+        [Test] // Phase 6, M2
         public void AReleaseFactorDuringTheReleaseScalesWhatIsLeft([Values(-1f, 1f)] float octaves)
         {
             var e = Envelope((0f, 0f, 0f), (0.01f, 1f, 0f), (1f, 0f, 0f));
@@ -245,7 +244,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(e.SegmentStage, Is.EqualTo(EnvelopeSegmentStage.Release));
         }
 
-        [Test, Category("P6M2")]
+        [Test] // Phase 6, M2
         public void StagesAreAttackThenDecayThenRelease()
         {
             var e = Envelope((0f, 0f, 0f), (0.01f, 1f, 0f), (0.01f, 0.5f, 0f), (0.01f, 0.8f, 0f), (0.01f, 0f, 0f));
@@ -287,7 +286,7 @@ namespace Sonosthesia.Sound.Tests
             return (attack, decay, release);
         }
 
-        [Test, Category("P6M4")]
+        [Test] // Phase 6, M4
         public void AdsrStagesTakeTheirTimesTimesTwoToTheirFactors([Values(-1f, 0f, 1f, 3f)] float octaves)
         {
             int Expected(float seconds) => Math.Max(1, (int)Math.Round(seconds * Math.Pow(2, octaves) * Rate));
@@ -296,7 +295,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(AdsrUpdates(0f, 0f, octaves), Is.EqualTo((150, 300, Expected(0.3f))));
         }
 
-        [Test, Category("P6M4")]
+        [Test] // Phase 6, M4
         public void AnAdsrScaleChangedMidSegmentDoesNotJump()
         {
             var e = new AdsrEnvelope();
@@ -374,7 +373,7 @@ namespace Sonosthesia.Sound.Tests
             return e;
         }
 
-        [Test, Category("P6M3")]
+        [Test] // Phase 6, M3
         public void AShapeSentWithTheNoteEqualsTheEditedPatch()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -397,7 +396,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(shaped.left, Run(setup, NoteWith(24000)).left), Is.GreaterThan(1e-3), "and it differs from the patch");
         }
 
-        [Test, Category("P6M3")]
+        [Test] // Phase 6, M3
         public void AReleaseShapeSentBeforeTheNoteOffShapesThatRelease()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -409,7 +408,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(shaped.left, reference.left), Is.LessThan(1e-6));
         }
 
-        [Test, Category("P6M3")]
+        [Test] // Phase 6, M3
         public void VelocityRoutedToAnAttackTimeEqualsTheEditedPatch()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -425,7 +424,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(routed.left, reference.left), Is.LessThan(1e-6));
         }
 
-        [Test, Category("P6M3")]
+        [Test] // Phase 6, M3
         public void TwoNotesOfOnePatchTakeTheirOwnShapes()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -448,7 +447,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(plain.First(v => v.voiceId == 1).frame, Is.EqualTo(end1), "note 1 is the same whatever note 2 does");
         }
 
-        [Test, Category("P6M3")]
+        [Test] // Phase 6, M3
         public void ThePeakOfEnvelopeFourIsLevelAndOfTheOthersScalesThem()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -465,7 +464,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(halved.left, Run(half, NoteWith(24000)).left), Is.LessThan(1e-5));
         }
 
-        [Test, Category("P6M3")]
+        [Test] // Phase 6, M3
         public void TheVoiceReportsItsFactors()
         {
             WavetableSynth* s = WavetableSynth.Create(Sr);
@@ -513,7 +512,7 @@ namespace Sonosthesia.Sound.Tests
             return e;
         }
 
-        [Test, Category("P6M4")]
+        [Test] // Phase 6, M4
         public void ASubtractiveShapeEqualsTheEditedPatch()
         {
             float[] shaped = RenderSubtractive(SubtractiveNote(SubtractivePatch(), 24000,
@@ -527,7 +526,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(shaped, RenderSubtractive(SubtractiveNote(SubtractivePatch(), 24000))), Is.GreaterThan(1e-3));
         }
 
-        [Test, Category("P6M4")]
+        [Test] // Phase 6, M4
         public void ASubtractiveSlotFromVelocityToTheAttackEqualsTheEditedPatch()
         {
             List<SynthEvent> patch = SubtractivePatch();
@@ -540,7 +539,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(routed, reference), Is.LessThan(1e-6));
         }
 
-        [Test, Category("P6M4")]
+        [Test] // Phase 6, M4
         public void TheFilterEnvelopesPeakScalesIt()
         {
             float[] peak = RenderSubtractive(SubtractiveNote(SubtractivePatch(), 24000, (ModDestination.FilterPeak, -0.5f)));
@@ -582,7 +581,7 @@ namespace Sonosthesia.Sound.Tests
         /// 90 % of the way through its stage; the expected time is 0.9 of the stage's time times 2^x.
         /// Within 1.5 ms (a control update, the amplitude's ramp over it, the 64-frame window) plus 1 %.
         /// </summary>
-        [Test, Category("P6M9")]
+        [Test] // Phase 6, M9
         public void MeasuredTimesFollowTheFactors()
         {
             const int window = 64;
@@ -658,7 +657,7 @@ namespace Sonosthesia.Sound.Tests
             yield return new TestCaseData(D.Osc1Warp, 0.5f, new[] { (W.Osc1Warp, (float)WarpMode.Bend), (W.Osc1WarpAmount, 0.5f) });
         }
 
-        [Test, Category("P6M5"), TestCaseSource(nameof(WavetableAbsolutes))]
+        [Test, TestCaseSource(nameof(WavetableAbsolutes))] // Phase 6, M5
         public void AnAbsoluteValueEqualsThePatchsValue(D destination, float value, (W p, float v)[] patch)
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -675,7 +674,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Math.Max(MaxDifference(absolute.left, plain.left), MaxDifference(absolute.right, plain.right)), Is.GreaterThan(1e-4), "and it differs from the patch");
         }
 
-        [Test, Category("P6M5")]
+        [Test] // Phase 6, M5
         public void AnAbsolutePitchIsTheNotesPitch()
         {
             var absolute = Run(EnvelopeSetup(), AbsoluteNote((int)D.Pitch, 64f));
@@ -684,7 +683,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(absolute.left, Run(EnvelopeSetup(), events).left), Is.LessThan(1e-6));
         }
 
-        [Test, Category("P6M5")]
+        [Test] // Phase 6, M5
         public void RoutesAndOffsetsAddToAnAbsoluteValue()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -696,7 +695,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(Run(setup, events).left, Run(edited, offset).left), Is.LessThan(1e-6), "the offset (and Envelope 1's route) on the absolute base");
         }
 
-        [Test, Category("P6M5")]
+        [Test] // Phase 6, M5
         public void AnAbsoluteStageFactorIsTheNotesBase()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -705,7 +704,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(Run(setup, events).left, Run(setup, NoteWith(30000, (D.Env4Attack, 1f))).left), Is.LessThan(1e-6));
         }
 
-        [Test, Category("P6M5")]
+        [Test] // Phase 6, M5
         public void ClearingAnAbsoluteValueReturnsToThePatch()
         {
             WavetableSynthTests.Setup setup = EnvelopeSetup();
@@ -721,7 +720,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(after, Is.LessThan(1e-6));
         }
 
-        [Test, Category("P6M5")]
+        [Test] // Phase 6, M5
         public void AnAbsoluteValueRampsFromThePatchs()
         {
             WavetableSynth* s = WavetableSynth.Create(Sr);
@@ -755,7 +754,7 @@ namespace Sonosthesia.Sound.Tests
             yield return new TestCaseData(ModDestination.PulseWidth, 0.3f, P.PulseWidth, 0.3f);
         }
 
-        [Test, Category("P6M5"), TestCaseSource(nameof(SubtractiveAbsolutes))]
+        [Test, TestCaseSource(nameof(SubtractiveAbsolutes))] // Phase 6, M5
         public void ASubtractiveAbsoluteValueEqualsThePatchsValue(ModDestination destination, float value, P parameter, float patchValue)
         {
             List<SynthEvent> patch = SubtractivePatch();
@@ -766,7 +765,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(MaxDifference(RenderSubtractive(absolute), RenderSubtractive(SubtractiveNote(edited, 24000))), Is.LessThan(1e-6));
         }
 
-        [Test, Category("P6M5")]
+        [Test] // Phase 6, M5
         public void SubtractiveLevelAndPanAreAGainAndAPosition()
         {
             List<SynthEvent> level = SubtractiveNote(SubtractivePatch(), 24000);

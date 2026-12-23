@@ -23,9 +23,9 @@ namespace Sonosthesia.Channels.Interaction
     public sealed class ContactPitch : MonoBehaviour
     {
         /// <summary>The pitch of a target that has none, unless a source says otherwise: middle C.</summary>
-        public const float DefaultPitch = 60f;
-        public const float MinimumPitch = 0f;
-        public const float MaximumPitch = 127f;
+        public const float DefaultPitch = ChannelPitch.Default;
+        public const float MinimumPitch = ChannelPitch.Minimum;
+        public const float MaximumPitch = ChannelPitch.Maximum;
 
         [Tooltip("The note number of the target, fractions allowed (60 is middle C).")]
         [Range(MinimumPitch, MaximumPitch)] [SerializeField] private float pitch = DefaultPitch;
@@ -36,7 +36,7 @@ namespace Sonosthesia.Channels.Interaction
         public void Configure(float notePitch) => pitch = Clamp(notePitch);
 
         /// <summary>A note number held to the range a pitch may take.</summary>
-        public static float Clamp(float notePitch) => Mathf.Clamp(notePitch, MinimumPitch, MaximumPitch);
+        public static float Clamp(float notePitch) => ChannelPitch.Clamp(notePitch);
 
         private void OnValidate() => pitch = Clamp(pitch);
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -100,7 +101,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     rig.Update(i);
                 rig.Synchronise();
 
-                long allocated = PerformanceProbe.SteadyAllocation(() =>
+                long allocated = AllocationProbe.SteadyAllocation(() =>
                 {
                     for (int i = 0; i < PerformanceProbe.DefaultUpdates; i++)
                         rig.Update(10 + i);
@@ -161,7 +162,6 @@ namespace Sonosthesia.ProcGeo.Tests
         /// <summary>A generated tree on the GPU with its path pipeline and four deformers.</summary>
         private sealed class TreeRig : IDisposable
         {
-            private readonly GeometryCommandScheduler _scheduler;
             private readonly BranchGeometryGenerator _generator;
             private readonly List<IPathDeformer> _pathDeformers = new()
             {
@@ -179,17 +179,9 @@ namespace Sonosthesia.ProcGeo.Tests
                 Plan = new TreeBranchGenerator().Plan(settings);
                 _generator = new BranchGeometryGenerator(Plan, settings.meshCellSize);
                 Resource = new GeometryResource(_generator.Plan());
-                _scheduler = new GeometryCommandScheduler("Branch Performance");
                 try
                 {
-                    _scheduler.Record(command =>
-                    {
-                        _generator.Record(command, Resource);
-                        new TopologyBuilder().Record(command, Resource);
-                        new AttributeProcessor().Record(command, Resource);
-                        new GeometryValidator().Record(command, Resource);
-                    });
-                    _scheduler.ExecuteOnce();
+                    GeometryBuild.Run("Branch Performance", _generator, Resource);
                     BranchTreeGeneratorSettings host = new(settings);
                     Pipeline = new PathDeformationPipeline(
                         Resource, _generator.CreatePathSkinning(PathFlags.Inextensible), host.PathDeformationSettings);
@@ -215,7 +207,6 @@ namespace Sonosthesia.ProcGeo.Tests
             public void Dispose()
             {
                 Pipeline?.Dispose();
-                _scheduler.Dispose();
                 Resource.Dispose();
                 _generator.Dispose();
             }

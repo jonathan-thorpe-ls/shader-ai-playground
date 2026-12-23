@@ -9,6 +9,7 @@ namespace Sonosthesia.ProcGeo
     /// XR fingertip will be. Sizes are in the surface host's object units.
     /// </summary>
     [ExecuteAlways]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Contact Probe")]
     public sealed class ContactProbe : MonoBehaviour
     {
         [SerializeField, Tooltip("The surface this probe touches.")] private ContactSurface surface;

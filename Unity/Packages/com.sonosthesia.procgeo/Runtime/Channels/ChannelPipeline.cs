@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -10,7 +11,7 @@ namespace Sonosthesia.ProcGeo
     /// from a vertex attribute. Effects run in registration order after the frame's
     /// deformation, on a stream the pipeline has cleared to zero.
     /// </summary>
-    public interface IChannelEffect
+    public interface IChannelEffect : IGeometryHostItem
     {
         bool Enabled { get; }
         /// <summary>Name of the dynamic channel to write, as the layout declares it.</summary>
@@ -22,13 +23,7 @@ namespace Sonosthesia.ProcGeo
         void Record(CommandBuffer command, in ChannelEffectContext context, in ChannelTarget target);
     }
 
-    /// <summary>A component that runs a channel pipeline and accepts effect registrations.</summary>
-    public interface IChannelEffectHost
-    {
-        void RegisterChannelEffect(IChannelEffect effect);
-        void UnregisterChannelEffect(IChannelEffect effect);
-    }
-
+    [NoAutoStaticsCleanup]
     internal static class ChannelShaderIds
     {
         public static readonly int Stream = Shader.PropertyToID("_ChannelStream");
@@ -83,7 +78,7 @@ namespace Sonosthesia.ProcGeo
             Regions = regions;
             DeltaTime = deltaTime;
             Time = time;
-            VertexThreadGroups = (geometry.Layout.VertexCount + 63) / 64;
+            VertexThreadGroups = GeometryCompute.Groups(geometry.Layout.VertexCount);
         }
 
         public GeometryResource Geometry { get; }
@@ -110,6 +105,7 @@ namespace Sonosthesia.ProcGeo
     /// Clears the dynamic channel stream and runs the channel effects into it. The
     /// stream is the mesh's own vertex buffer, so there is no copy afterwards.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class ChannelPipeline : IDisposable
     {
         internal static readonly ComputeKernelReference Clear =

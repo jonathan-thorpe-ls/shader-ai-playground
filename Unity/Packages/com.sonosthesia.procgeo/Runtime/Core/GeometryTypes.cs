@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -71,6 +72,7 @@ namespace Sonosthesia.ProcGeo
         public override string ToString() => Value;
     }
 
+    [NoAutoStaticsCleanup]
     public static class AttributeIds
     {
         public static readonly AttributeId RestPosition = new("RestPosition");

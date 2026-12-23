@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -65,6 +66,7 @@ namespace Sonosthesia.ProcGeo
     /// tubes and branch graphs: paths resolve root first, one dispatch per depth,
     /// so attached paths follow their parent's live attachment frame.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathDeformationPipeline : IDisposable
     {
         private static readonly int PathResponsesId = Shader.PropertyToID("_PathResponses");
@@ -147,10 +149,7 @@ namespace Sonosthesia.ProcGeo
                 Shapes = new ShapeStage(
                     data.Shapes, data.Shapes.DeltasInRestFrames(data.Paths, data.Skin), name);
             _noShapes = GpuBuffers.Structured<Vector3>(1, $"{name}.NoShapes", this);
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/PathPipeline")
-                    ?? throw new InvalidOperationException("ProcGeo/PathPipeline.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/PathPipeline");
             _resolveKernel = _shader.FindKernel("ResolvePaths");
             _skinKernel = _shader.FindKernel("SkinGeometry");
             _clearVertexKernel = _shader.FindKernel("ClearVertexOffsets");
@@ -229,14 +228,6 @@ namespace Sonosthesia.ProcGeo
             _scheduler.ExecuteOnce();
         }
 
-        /// <summary>Phase 5 name for <see cref="Execute"/>.</summary>
-        public void Record(
-            IReadOnlyList<IPathDeformer> pathDeformers,
-            IReadOnlyList<IVertexDeformer> vertexDeformers,
-            float deltaTime,
-            float time) =>
-            Execute(pathDeformers, vertexDeformers, deltaTime, time);
-
         /// <summary>Records one update into an external command buffer. Allocation free.</summary>
         public void Record(
             CommandBuffer command,
@@ -296,7 +287,7 @@ namespace Sonosthesia.ProcGeo
                     continue;
                 command.SetComputeIntParam(_shader, PathRangeStartId, range.Start);
                 command.SetComputeIntParam(_shader, PathRangeCountId, range.Count);
-                command.DispatchCompute(_shader, _resolveKernel, (range.Count + 63) / 64, 1, 1);
+                command.DispatchCompute(_shader, _resolveKernel, GeometryCompute.Groups(range.Count), 1, 1);
             }
             command.EndSample("ProcGeo.Paths.Resolve");
 
@@ -308,7 +299,7 @@ namespace Sonosthesia.ProcGeo
             }
             bool skinned = !SeparateStages && _settings.normals == PathNormalMode.Skinned;
             _surfaceDispatches = SurfaceDispatchCount(deforming);
-            int vertexGroups = (_geometry.Layout.VertexCount + 63) / 64;
+            int vertexGroups = GeometryCompute.Groups(_geometry.Layout.VertexCount);
             command.SetComputeIntParam(_shader, PathShaderIds.VertexCount, _geometry.Layout.VertexCount);
             command.SetComputeFloatParam(_shader, PathShaderIds.Epsilon, 1e-6f);
 

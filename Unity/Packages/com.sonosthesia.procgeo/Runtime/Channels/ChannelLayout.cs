@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -36,7 +37,7 @@ namespace Sonosthesia.ProcGeo
 
     /// <summary>A serializable channel declaration, for Inspectors.</summary>
     [Serializable]
-    public struct ChannelDeclaration
+    public struct VertexChannelDeclaration
     {
         [Tooltip("The name effects and materials know the channel by.")]
         public string name;
@@ -47,7 +48,7 @@ namespace Sonosthesia.ProcGeo
         [Range(1, 4), Tooltip("Number of components.")]
         public int width;
 
-        public ChannelDeclaration(string name, ChannelSlot slot, int component = 0, int width = 1)
+        public VertexChannelDeclaration(string name, ChannelSlot slot, int component = 0, int width = 1)
         {
             this.name = name;
             this.slot = slot;
@@ -97,6 +98,7 @@ namespace Sonosthesia.ProcGeo
     /// share one vertex stream and dynamic channels another, so a slot is either all
     /// static or all dynamic.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class ChannelLayout
     {
         /// <summary>Bytes one slot takes in a channel stream: four floats.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Channels.Interaction
 {
@@ -109,7 +110,7 @@ namespace Sonosthesia.Channels.Interaction
     /// found while it is enabled and forgotten when it is disabled or destroyed; its identifier
     /// stays its own.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public static class InteractionEndpoints
     {
         // Index = identifier - 1. Kept for the session: identifiers are not reused.

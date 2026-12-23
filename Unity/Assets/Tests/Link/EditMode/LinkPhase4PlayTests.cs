@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
+using Sonosthesia.Link.Channels.Tests;
 using Sonosthesia.Link.Channels;
 using Sonosthesia.Link.Demos;
 using Sonosthesia.Link.Graph;
@@ -123,7 +124,7 @@ namespace Sonosthesia.Link.SceneTests
             Application.targetFrameRate = 60;
             LinkConnection connection = Object.FindAnyObjectByType<LinkConnection>();
             ScriptedHub hub = new(null, "Studio Hub") { PublishesHubState = true, SessionName = Builder.TwoPlacesClient };
-            connection.ScriptedHub = hub;
+            connection.PumpedTransports = hub;
             connection.Restart();
             for (int f = 0; f < 20; f++) yield return null;
             Assert.That(connection.Client.IsConnected, Is.True, connection.Client.LastProblem);

@@ -19,6 +19,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// The bindings are made again after a live reload of the UXML, or a change of layout.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
+    [AddComponentMenu("Sonosthesia/Sound/Subtractive Synth Panel")]
     public sealed class SubtractiveSynthPanel : MonoBehaviour
     {
         public const string PanelUssClassName = "synth-panel";

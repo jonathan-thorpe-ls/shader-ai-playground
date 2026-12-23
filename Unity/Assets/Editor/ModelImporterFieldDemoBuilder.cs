@@ -323,8 +323,8 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             // edge, places the glitter. The control graph moves both, and the coat per pixel.
             ProceduralMeshRenderer blob = Host("Frost (Blob)", blobModel, new Vector3(-4.6f, 0f, 0f), FrostGraphPath,
                 new[] { new ImportedStaticChannel("ArrivalTime", ChannelSlot.TexCoord1, 0) },
-                new ChannelDeclaration(GlitterChannel, ChannelSlot.Color, 0, 1),
-                new ChannelDeclaration(SparkleChannel, ChannelSlot.Color, 1, 1));
+                new VertexChannelDeclaration(GlitterChannel, ChannelSlot.Color, 0, 1),
+                new VertexChannelDeclaration(SparkleChannel, ChannelSlot.Color, 1, 1));
             blob.transform.localScale = Vector3.one * 0.85f;
             AttributeWeightSource front = blob.gameObject.AddComponent<AttributeWeightSource>();
             front.Settings = Weight(AttributeWeightShape.Front, "ArrivalTime", -FrostWidth, FrostWidth);
@@ -362,7 +362,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             {
                 ProceduralMeshRenderer horseshoe = Host(name, horseshoeModel, new Vector3(x, 0f, 0f), RippleGraphPath,
                     new[] { new ImportedStaticChannel(field, ChannelSlot.TexCoord1, 0) },
-                    new ChannelDeclaration(CrestChannel, ChannelSlot.Color, 0, 1));
+                    new VertexChannelDeclaration(CrestChannel, ChannelSlot.Color, 0, 1));
                 VertexAttributeWaveDeformer wave = horseshoe.gameObject.AddComponent<VertexAttributeWaveDeformer>();
                 wave.PhaseAttribute = field;
                 wave.Amplitude = 0f;
@@ -388,7 +388,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
                     new ImportedStaticChannel("Thickness", ChannelSlot.TexCoord1, 0),
                     new ImportedStaticChannel("Sharpness", ChannelSlot.TexCoord1, 1)
                 },
-                new ChannelDeclaration(ShimmerChannel, ChannelSlot.Color, 0, 1));
+                new VertexChannelDeclaration(ShimmerChannel, ChannelSlot.Color, 0, 1));
             // Thin is under a quarter of a metre: the fins are 0.035 thick, the body about 0.76.
             AttributeWeightSettings thin = new()
             {
@@ -418,8 +418,8 @@ namespace Sonosthesia.ReactiveGeometry.Editor
                     new ImportedStaticChannel("ArrivalTime", ChannelSlot.TexCoord1, 0),
                     new ImportedStaticChannel("SurfaceDistance", ChannelSlot.TexCoord1, 1)
                 },
-                new ChannelDeclaration(PulseChannelName, ChannelSlot.Color, 0, 1),
-                new ChannelDeclaration(TraceChannel, ChannelSlot.Color, 1, 1));
+                new VertexChannelDeclaration(PulseChannelName, ChannelSlot.Color, 0, 1),
+                new VertexChannelDeclaration(TraceChannel, ChannelSlot.Color, 1, 1));
             coral.transform.localScale = Vector3.one * 0.9f;
             AttributeWaveChannelEffect pulse = coral.gameObject.AddComponent<AttributeWaveChannelEffect>();
             Effect(pulse, PulseChannelName);
@@ -490,7 +490,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         /// </summary>
         private static ProceduralMeshRenderer Host(
             string name, ReactiveModelAsset model, Vector3 position, string graphPath,
-            ImportedStaticChannel[] staticChannels, params ChannelDeclaration[] dynamicChannels)
+            ImportedStaticChannel[] staticChannels, params VertexChannelDeclaration[] dynamicChannels)
         {
             GameObject hostObject = new(name);
             hostObject.transform.position = position;

@@ -127,26 +127,10 @@ namespace Sonosthesia.Signals
 
         // ---- Lane node ports ----------------------------------------------------
 
-        private static int LaneInputCount(Node node) => node.LaneOp switch
-        {
-            ControlLaneOp.Pack => Math.Max(0, node.Count),
-            ControlLaneOp.Numbers => 0,
-            ControlLaneOp.Switch or ControlLaneOp.Select => 2,
-            _ => 1
-        };
-
-        private static int LaneOutputCount(Node node) =>
-            node.LaneOp == ControlLaneOp.Unpack ? Math.Max(0, node.Count) : 1;
-
-        private static string LaneInputName(Node node, int port) => node.LaneOp switch
-        {
-            ControlLaneOp.Pack => "In " + port.ToString(CultureInfo.InvariantCulture),
-            ControlLaneOp.Switch or ControlLaneOp.Select => port == 0 ? "In" : "Index",
-            _ => "In"
-        };
-
-        private static string LaneOutputName(Node node, int port) =>
-            node.LaneOp == ControlLaneOp.Unpack ? "Out " + port.ToString(CultureInfo.InvariantCulture) : "Out";
+        private static int LaneInputCount(Node node) => ControlLanePorts.InputCount(node.LaneOp, node.Count);
+        private static int LaneOutputCount(Node node) => ControlLanePorts.OutputCount(node.LaneOp, node.Count);
+        private static string LaneInputName(Node node, int port) => ControlLanePorts.InputName(node.LaneOp, port);
+        private static string LaneOutputName(Node node, int port) => ControlLanePorts.OutputName(node.LaneOp, port);
 
         private static int LanePortIndex(Node node, string name, bool input)
         {
@@ -159,19 +143,11 @@ namespace Sonosthesia.Signals
             throw new ArgumentException($"{node.Label} has no {(input ? "input" : "output")} '{name}'.");
         }
 
-        private static void LaneInputSpec(Node node, int port, out ControlSignalKind kind, out int valueType)
-        {
-            bool index = (node.LaneOp == ControlLaneOp.Switch || node.LaneOp == ControlLaneOp.Select) && port == 1;
-            kind = index ? ControlSignalKind.Continuous : node.SignalKind;
-            valueType = index ? ControlValueType.Float : node.ValueType;
-        }
+        private static void LaneInputSpec(Node node, int port, out ControlSignalKind kind, out int valueType) =>
+            ControlLanePorts.InputSpec(node.LaneOp, port, node.SignalKind, node.ValueType, out kind, out valueType);
 
-        private static void LaneOutputSpec(Node node, out ControlSignalKind kind, out int valueType)
-        {
-            bool numbers = node.LaneOp == ControlLaneOp.Numbers;
-            kind = numbers ? ControlSignalKind.Continuous : node.SignalKind;
-            valueType = numbers ? ControlValueType.Float : node.ValueType;
-        }
+        private static void LaneOutputSpec(Node node, out ControlSignalKind kind, out int valueType) =>
+            ControlLanePorts.OutputSpec(node.LaneOp, node.SignalKind, node.ValueType, out kind, out valueType);
 
         private ControlGraphBuildResult BuildWithLanes() => new LaneExpansion(this).Run();
 

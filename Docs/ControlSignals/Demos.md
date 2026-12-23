@@ -86,11 +86,11 @@ instead).
 | 5 Particle Fountains | `Phase9/Physics` | Demo track | Play Mode | Current |
 | 6 Springs | `Phase9/Physics` | Demo track | Play Mode | Current |
 | 7 ProcGeo Membrane | `Phase9/Physics` | Demo track | Play Mode | Current |
-| XAS Procedural Mesh | `Phase1` | Nothing (committed XAS 1 fixture) | Edit and Play Mode | Current |
-| Hybrid Typed Controls | `Phase2` | Nothing (committed XAS 1 fixture) | Edit and Play Mode | Current |
+| XAS Procedural Mesh | `Phase1` | Nothing (committed fixture) | Edit and Play Mode | Current |
+| Hybrid Typed Controls | `Phase2` | Nothing (committed fixture) | Edit and Play Mode | Current |
 | Curve Cube Heights | `Phase3` | Nothing | Edit and Play Mode | Current |
-| Pulse Envelope Cube | `Phase4` | Nothing (generated XAS 1 fixture) | Edit and Play Mode | Current |
-| Typed Events Showcase | `Phase5` | Nothing (generated XAS 1 fixture) | Edit and Play Mode | Current |
+| Pulse Envelope Cube | `Phase4` | Nothing (committed fixture) | Edit and Play Mode | Current |
+| Typed Events Showcase | `Phase5` | Nothing (committed fixture) | Edit and Play Mode | Current |
 | XAS Time-Aware Signals | `Phase7` | Nothing (committed fixture) | Edit and Play Mode | Current |
 
 The folder names carry the phase that first made each scene. They are
@@ -209,18 +209,21 @@ layer of the system. All scrub in Edit Mode.
 1 > Create XAS Procedural Mesh Demo*
 (`Assets/Editor/ControlSignalsPhase1DemoBuilder.cs`).
 
-The first vertical slice: an XAS version 1 track drives a simulated
+The first vertical slice: an XAS 2 track drives a simulated
 icosphere. RMS and Lows go through Remap and Attack Release into the
 field amplitude and the stiffness; each audio peak fires one impulse.
 Scrub back and forth: impulses never fire in reverse. Uses
-`StreamingAssets/ControlSignalsPhase1/Synthetic.xas`.
+`Phase1/Synthetic.xas`, two seconds in which every signal rises evenly,
+with four peaks in each of four channels. The builder writes it from
+formulas (`Assets/Editor/XasFixtures.cs`) and `XasFixtureTests` asserts
+what it holds: change both together.
 
 ### Hybrid Typed Controls
 
 `Assets/Scenes/ControlSignals/Phase2/HybridTypedControls.unity`;
 *Phase 2 > Create Hybrid Typed Controls Demo*.
 
-Two sources on one target. An XAS track and a Control Curve track with
+Two sources on one target. An XAS 2 track and a Control Curve track with
 two overlapping clips (`manual.radius`, `manual.angle`, `manual.height`,
 `manual.hue`) feed Polar, Cylindrical and HSV nodes; the outputs are a
 Vector2, a Vector3 and a Color on a 2D marker, a 3D marker and a URP Lit
@@ -247,10 +250,9 @@ and Play Mode. Select the clip to edit channels in its Inspector.
 Events into continuous values. The same peaks go through an Envelope
 with Max overlap (first cube) and with Add (second); a third cube scales
 the envelope by the event's magnitude; a fourth fires on a Threshold
-Crossing of RMS. The fixture
-(`StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas`, 8 seconds)
-is written by `PulseEnvelopeXasWriter` and asserted by
-`PulseEnvelopeXasFixtureTests`: change both together.
+Crossing of RMS. The fixture (`Phase4/PulseEnvelopes.xas`, 8 seconds,
+twelve peaks) is written by `XasFixtures` and asserted by
+`XasFixtureTests`: change both together.
 
 ### Typed Events Showcase
 

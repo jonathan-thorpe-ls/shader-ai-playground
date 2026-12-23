@@ -9,6 +9,7 @@ using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Sonosthesia.Testing;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Sound.UI.Tests
@@ -16,7 +17,7 @@ namespace Sonosthesia.Sound.UI.Tests
     /// <summary>The synth generator's Inspector (phase 2 plan M8).</summary>
     public class SynthInspectorTests
     {
-        const string PrefabPath = "Assets/SynthInspectorTestPrefab.prefab";
+        const string PrefabPath = TestAssets.Folder + "/SynthInspectorTestPrefab.prefab";
 
         static SubtractiveSynthGenerator CreateSynth(GameObject go)
         {
@@ -81,6 +82,7 @@ namespace Sonosthesia.Sound.UI.Tests
             using var panel = new TestPanel();
             var source = new GameObject("SynthPrefabSource");
             CreateSynth(source);
+            TestAssets.Begin();
             GameObject asset = PrefabUtility.SaveAsPrefabAsset(source, PrefabPath);
             Object.DestroyImmediate(source);
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(asset);
@@ -100,7 +102,7 @@ namespace Sonosthesia.Sound.UI.Tests
             {
                 if (editor != null) Object.DestroyImmediate(editor);
                 Object.DestroyImmediate(instance);
-                AssetDatabase.DeleteAsset(PrefabPath);
+                TestAssets.Clear();
             }
         }
     }

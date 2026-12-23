@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.ProcGeo;
 using UnityEditor;
 using UnityEngine;
@@ -21,17 +22,12 @@ namespace Sonosthesia.ModelImporter.Tests
         private const float Step = 1f / 60f;
         private const int MeasuredUpdates = 240;
 
-        private readonly List<GameObject> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (GameObject owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(ImportedModelGeneratorSettings settings, string name = "Performance Host")
@@ -100,7 +96,7 @@ namespace Sonosthesia.ModelImporter.Tests
             // Bent: the same surface as with recomputed normals, and normals that follow it.
             foreach (ProceduralMeshRenderer host in new[] { skinned, recomputed })
             {
-                host.RegisterPathDeformer(new PathWaveOperation
+                host.Register(new PathWaveOperation
                 {
                     Direction = Vector3.right, Amplitude = 0.25f, Frequency = 2.5f, Speed = 0f, Phase = 0.6f
                 });
@@ -182,12 +178,12 @@ namespace Sonosthesia.ModelImporter.Tests
             if (preset.Regions)
             {
                 Assert.That(host.RegionDeformation, Is.Not.Null);
-                host.RegisterRegionDeformer(new RegionMotionOperation
+                host.Register(new RegionMotionOperation
                 {
                     Shape = RegionWeightShape.Band, Attribute = new AttributeId("RegionOrder"),
                     Position = 0.4f, Width = 0.22f, Amount = 1f, Lift = 0.3f, SpinRadians = 0.6f, Variation = 0.35f
                 });
-                host.RegisterRegionDeformer(new RegionMotionOperation
+                host.Register(new RegionMotionOperation
                 {
                     Shape = RegionWeightShape.Front, Attribute = new AttributeId("RegionOrder"),
                     Position = 0.5f, Width = 0.25f, Amount = 1f, Lift = 0.9f, TumbleRadians = 2.2f, Scale = 0.7f
@@ -198,11 +194,11 @@ namespace Sonosthesia.ModelImporter.Tests
             else
             {
                 Assert.That(host.PathDeformation, Is.Not.Null);
-                host.RegisterPathDeformer(new PathBendOperation
+                host.Register(new PathBendOperation
                 {
                     Axis = Vector3.forward, AngleRadians = 0.5f, FalloffStart = 0f, FalloffEnd = 2f
                 });
-                host.RegisterPathDeformer(new PathWaveOperation
+                host.Register(new PathWaveOperation
                 {
                     Direction = Vector3.right, Amplitude = 0.05f, Frequency = 3f, Speed = 1f
                 });
@@ -227,11 +223,12 @@ namespace Sonosthesia.ModelImporter.Tests
                 update();
             host.Resource.Live.DynamicVertices.GetData(vertex, 0, 0, 6);
 
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            Stopwatch watch = Stopwatch.StartNew();
+            Stopwatch watch = new();
+            using AllocationMeter meter = AllocationMeter.Start();
+            watch.Start();
             for (int index = 0; index < MeasuredUpdates; index++)
                 update();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            long allocated = meter.Bytes;
             double recordMilliseconds = watch.Elapsed.TotalMilliseconds / MeasuredUpdates;
             // The mesh's vertices are written by the last dispatch of an update, so reading
             // one back waits for every queued update: the average is CPU and GPU together.
@@ -286,8 +283,8 @@ namespace Sonosthesia.ModelImporter.Tests
             ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
             host.SetDynamicChannels(new[]
             {
-                new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 1),
-                new ChannelDeclaration("Trail", ChannelSlot.Color, 1, 1)
+                new VertexChannelDeclaration("Glow", ChannelSlot.Color, 0, 1),
+                new VertexChannelDeclaration("Trail", ChannelSlot.Color, 1, 1)
             });
             host.SetGeneratorSettings(new ImportedModelGeneratorSettings(asset) { useSurface = true });
             Assert.That(host.GenerationError, Is.Null);
@@ -301,29 +298,29 @@ namespace Sonosthesia.ModelImporter.Tests
             switch (model)
             {
                 case "Horseshoe":
-                    host.RegisterVertexDeformer(new VertexAttributeWaveOperation
+                    host.Register(new VertexAttributeWaveOperation
                         { Amplitude = 0.03f, PhaseAttribute = new AttributeId("SurfaceDistance") });
-                    host.RegisterChannelEffect(new AttributeWaveChannelOperation
+                    host.Register(new AttributeWaveChannelOperation
                         { Channel = "Glow", PhaseAttribute = new AttributeId("SurfaceDistance"), Sharpness = 4f });
                     description = "wave deformer, wave channel";
                     break;
                 case "Finned":
                     VertexAttributeNoiseOperation flutter = new() { Amplitude = 0.035f, Frequency = 3f };
                     Thin(flutter.Weight);
-                    host.RegisterVertexDeformer(flutter);
+                    host.Register(flutter);
                     AttributeNoiseChannelOperation shimmer = new() { Channel = "Glow", Frequency = 3f, Threshold = 0.25f };
                     Thin(shimmer.Weight);
-                    host.RegisterChannelEffect(shimmer);
+                    host.Register(shimmer);
                     description = "noise deformer, noise channel";
                     break;
                 default:
                     VertexAttributeOffsetOperation swell = new() { Amount = 0.045f };
                     Copy(front, swell.Weight);
-                    host.RegisterVertexDeformer(swell);
+                    host.Register(swell);
                     AttributeNoiseChannelOperation glitter = new() { Channel = "Glow", Frequency = 11f, Threshold = 0.55f };
                     Copy(front, glitter.Weight);
-                    host.RegisterChannelEffect(glitter);
-                    host.RegisterChannelEffect(new TrailChannelOperation { Channel = "Trail", SourceChannel = "Glow" });
+                    host.Register(glitter);
+                    host.Register(new TrailChannelOperation { Channel = "Trail", SourceChannel = "Glow" });
                     description = "offset deformer, noise channel, trail";
                     break;
             }
@@ -351,7 +348,7 @@ namespace Sonosthesia.ModelImporter.Tests
                 for (int index = 0; index < 30; index++)
                     Update();
             };
-            long allocated = SteadyAllocation(window);
+            long allocated = AllocationProbe.SteadyAllocation(window);
 
             string report = string.Format(
                 CultureInfo.InvariantCulture,
@@ -424,7 +421,7 @@ namespace Sonosthesia.ModelImporter.Tests
                     Shape = AttributeWeightShape.Band, Attribute = new AttributeId("DistanceFromRoot"),
                     Position = 0.5f, Width = 0.1f
                 };
-                host.RegisterShapeDriver(new LayerDriver((data.Find("Bulge"), 1f, band)));
+                host.Register(new LayerDriver((data.Find("Bulge"), 1f, band)));
                 PathClipPlayer player = host.gameObject.AddComponent<PathClipPlayer>();
                 player.Clip = "Curl";
                 player.Playing = true;
@@ -436,7 +433,7 @@ namespace Sonosthesia.ModelImporter.Tests
             }
             else
             {
-                host.RegisterShapeDriver(new LayerDriver(
+                host.Register(new LayerDriver(
                     (data.Find("Swell"), 0.6f, null), (data.Find("Spikes"), 0.8f, null),
                     (data.Find("Lobes"), 0.5f, null), (data.Find("Pinch"), 0.4f, null)));
                 layers = 4;
@@ -461,7 +458,7 @@ namespace Sonosthesia.ModelImporter.Tests
                 for (int index = 0; index < 30; index++)
                     update();
             };
-            long allocated = SteadyAllocation(window);
+            long allocated = AllocationProbe.SteadyAllocation(window);
 
             string report = string.Format(
                 CultureInfo.InvariantCulture,
@@ -478,26 +475,6 @@ namespace Sonosthesia.ModelImporter.Tests
             Assert.That(allocated, Is.Zero, "Steady-state updates must not allocate.");
             Assert.That(updateMilliseconds, Is.LessThanOrEqualTo(budgetMilliseconds), report);
             Assert.That(gpuBytes, Is.LessThanOrEqualTo(budgetBytes), report);
-        }
-
-        /// <summary>
-        /// Bytes a steady-state window allocates, on any thread, through the profiler counter
-        /// <c>GC Allocated In Frame</c>: the smallest of three runs, as procgeo's
-        /// <c>PerformanceProbe.SteadyAllocation</c> measures it. <c>GC.GetAllocatedBytesForCurrentThread</c>
-        /// returns 0 in this Editor whatever is allocated.
-        /// </summary>
-        private static long SteadyAllocation(Action window)
-        {
-            long smallest = long.MaxValue;
-            for (int attempt = 0; attempt < 3 && smallest > 0; attempt++)
-            {
-                using Unity.Profiling.ProfilerRecorder recorder = Unity.Profiling.ProfilerRecorder.StartNew(
-                    Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-                long start = recorder.CurrentValue;
-                window();
-                smallest = Math.Min(smallest, recorder.CurrentValue - start);
-            }
-            return smallest;
         }
 
         private static void Thin(AttributeWeight weight)

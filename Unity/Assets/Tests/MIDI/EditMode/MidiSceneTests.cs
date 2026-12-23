@@ -9,6 +9,7 @@ using Sonosthesia.Midi.Channels;
 using Sonosthesia.Midi.Demos;
 using Sonosthesia.Midi.Ports;
 using Sonosthesia.Midi.Tests;
+using Sonosthesia.Testing;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -365,7 +366,7 @@ namespace Sonosthesia.Midi.SceneTests
             };
             frames();
             long gathered = All<MidiInputComponent>().Sum(i => i.Gathered);
-            long bytes = MidiProbe.SteadyAllocation(frames);
+            long bytes = AllocationProbe.SteadyAllocation(frames);
             long after = All<MidiInputComponent>().Sum(i => i.Gathered);
             MidiOutputMonitor monitor = All<MidiOutputMonitor>().FirstOrDefault();
             Assert.That(after > gathered || (monitor != null && monitor.Total > 0), Is.True, "MIDI moved while measured");

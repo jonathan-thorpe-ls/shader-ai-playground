@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -13,6 +14,8 @@ namespace Sonosthesia.ProcGeo
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Surface Wave")]
     public sealed class SurfaceWave : HostBoundComponent, ISimulationStageSource, ISurfaceWaveSettingsSource
     {
         [SerializeField] private SurfaceWaveSettings settings = SurfaceWaveSettings.Default;
@@ -164,7 +167,7 @@ namespace Sonosthesia.ProcGeo
         /// </summary>
         public void RefreshProblem()
         {
-            ProceduralMeshRenderer host = Target as ProceduralMeshRenderer;
+            IGeometryHost host = Target;
             if (host == null)
                 _problem = "No host found. Put the Surface Wave on a Procedural Mesh Renderer or one of its children.";
             else if (!host.SimulationEnabled)
@@ -180,7 +183,7 @@ namespace Sonosthesia.ProcGeo
 
         private string DuplicateProblem()
         {
-            SurfaceWave first = Find(Target as ProceduralMeshRenderer);
+            SurfaceWave first = Find(Target);
             return first != null && first != this
                 ? $"The host already has a Surface Wave, on '{first.name}': a host has one wave."
                 : null;
@@ -194,7 +197,7 @@ namespace Sonosthesia.ProcGeo
             return null;
         }
 
-        private string SpeedProblem(ProceduralMeshRenderer host)
+        private string SpeedProblem(IGeometryHost host)
         {
             SurfaceWaveSettings current = CurrentSettings;
             float stable = _stage.StableSpeed(host.Parameters.fixedDeltaTime, current.subSteps);
@@ -235,18 +238,12 @@ namespace Sonosthesia.ProcGeo
             strikeVertex = Mathf.Max(0, strikeVertex);
             strikeContactTime = Mathf.Max(0.001f, strikeContactTime);
             settings.subSteps = Mathf.Clamp(settings.subSteps, 1, SurfaceWaveSettings.MaximumSubSteps);
-            if (_stage != null && Target is ProceduralMeshRenderer)
+            if (_stage != null && Target != null)
                 RefreshProblem();
         }
 
-        protected override void RegisterWith(IPathDeformerHost host) =>
-            (host as ISimulationStageHost)?.RegisterStageSource(this);
-
-        protected override void UnregisterWith(IPathDeformerHost host) =>
-            (host as ISimulationStageHost)?.UnregisterStageSource(this);
-
         /// <summary>The one surface wave of a host, or null (one per host).</summary>
-        public static SurfaceWave Find(ProceduralMeshRenderer host)
+        public static SurfaceWave Find(IGeometryHost host)
         {
             if (host == null) return null;
             IReadOnlyList<ISimulationStageSource> sources = host.StageSources;

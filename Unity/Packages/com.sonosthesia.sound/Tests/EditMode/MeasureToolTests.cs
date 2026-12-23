@@ -31,7 +31,7 @@ namespace Sonosthesia.Sound.Tests
 
         static double Sine(double hz, int i) => Math.Sin(2 * Math.PI * hz * i / Sr);
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void SineHasItsLevelCentroidAndNothingElse()
         {
             float[] x = Make(2 * Sr, i => 0.5 * Sine(440, i));
@@ -48,7 +48,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(d.nonFinite, Is.EqualTo(0));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void LowToneIsAllLow()
         {
             SoundDescription d = Mono(Make(2 * Sr, i => 0.5 * Sine(100, i)));
@@ -56,7 +56,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(d.centroidHz, Is.EqualTo(100).Within(100 * 0.05));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void DecayingSineHasItsAttackAndRelease()
         {
             // Silent 0.1 s, a linear rise to full over 200 ms, held to 1.0 s, then down 40 dB in 300 ms (exponentially).
@@ -76,7 +76,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(d.releaseMs, Is.EqualTo(300).Within(15));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void AbruptStartHasAnAttackOfAFewMilliseconds()
         {
             int start = Sr / 10;
@@ -85,7 +85,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(d.attackMs, Is.InRange(0, 6));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void WhiteNoiseIsCentredAndIndependentChannelsAreWide()
         {
             var a = new Random(1);
@@ -101,7 +101,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(d.roughness, Is.LessThan(0.005));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void SlowTremoloIsNotRoughAndFastModulationIs()
         {
             SoundDescription tremolo = Mono(Make(2 * Sr, i => 0.4 * (1 + 0.5 * Sine(4, i)) * Sine(440, i)));
@@ -112,7 +112,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(tremolo.motion, Is.LessThan(0.01));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void HardPannedToneIsAsWideAsItIsCentred()
         {
             float[] l = Make(Sr, i => 0.5 * Sine(440, i));
@@ -121,7 +121,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(d.width, Is.EqualTo(0).Within(0.01));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void HealthCountsDcAndNonFiniteSamples()
         {
             float[] x = Make(Sr, i => 0.1 + 0.2 * Sine(440, i));
@@ -131,7 +131,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(d.dc, Is.EqualTo(0.1).Within(1e-3));
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void StandardPhrasesHaveTheirNotes()
         {
             Assert.That(StandardPhrases.P1().notes.Count, Is.EqualTo(1));
@@ -172,7 +172,7 @@ namespace Sonosthesia.Sound.Tests
             return (r48, r192);
         }
 
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void TheDecimatorPassesTheBandAndStopsAbove()
         {
             // Each tone alone, measured as an RMS in time: an FFT's window sidelobes (about -92 dB for
@@ -196,7 +196,7 @@ namespace Sonosthesia.Sound.Tests
         /// The new measure against phase 3's (plan M1: within 3 dB below 10 kHz on the subtractive
         /// saw at notes 60, 84 and 96).
         /// </summary>
-        [Test, Category("P5M1")]
+        [Test] // Phase 5, M1
         public void OversampledMeasureAgreesWithTheHarmonicMeasureOnTheSaw([Values(60, 84, 96)] int note)
         {
             var (r48, r192) = SubtractiveRenders(SawEvents(note));

@@ -3,11 +3,11 @@
   "displayName": "Sonosthesia Link Channels",
   "version": "2.0.0",
   "unity": "6000.7",
-  "description": "The bridge between the Link client and Control Channels: shares control channels of a scene with the Link hub, readable (the scene's streams go to the hub, the fields and rate it demands), writable (the hub's routes write streams into the channel) or both. Since Link Phase 3 M10 also the pitched contact schemas and the operation that writes them (assembly Sonosthesia.Link.Channels.Interaction, which refers to com.sonosthesia.channels.interaction). Since Link Phase 4 M7 it declares the ranges of the fields of the schemas Link knows, from the table of com.sonosthesia.link.graph. Depends on com.sonosthesia.link, com.sonosthesia.link.graph, com.sonosthesia.channels and com.sonosthesia.channels.interaction, and changes none of them.",
+  "description": "The bridge between the Link client and Control Channels: shares control channels of a scene with the Link hub, readable (the scene's streams go to the hub, the fields and rate it demands), writable (the hub's routes write streams into the channel) or both; declares the ranges of the fields of the schemas Link knows, from the table of com.sonosthesia.link.graph; and works a graph as a route of the scripted hub. Changes none of the packages it depends on.",
   "dependencies": {
     "com.sonosthesia.link": "2.0.0",
     "com.sonosthesia.link.graph": "2.0.0",
-    "com.sonosthesia.channels": "2.0.0",
-    "com.sonosthesia.channels.interaction": "2.0.0"
+    "com.sonosthesia.midi": "2.0.0",
+    "com.sonosthesia.channels": "2.0.0"
   }
 }

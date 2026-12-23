@@ -9,6 +9,7 @@ using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using D = Sonosthesia.Sound.Engine.WavetableDestination;
 using S = Sonosthesia.Sound.Engine.WavetableSource;
@@ -24,8 +25,6 @@ namespace Sonosthesia.Sound.Tests
     public unsafe class WavetableEffectTests
     {
         const int Sr = 48000;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         WavetableTestBank _bank;
 
@@ -50,7 +49,7 @@ namespace Sonosthesia.Sound.Tests
         // ------------------------------------------------------------------ bypass and gates
 
         /// <summary>Each effect off, whatever its other settings, is no effect at all, sample for sample.</summary>
-        [Test, Category("P5M9")]
+        [Test] // Phase 5, M9
         public void EachEffectOffEqualsBypass()
         {
             int frames = Sr;
@@ -66,7 +65,7 @@ namespace Sonosthesia.Sound.Tests
         /// An effect switched on leaves everything before its update untouched and fades in over
         /// 20 ms; switched off it fades out, then stops and clears (the subtractive synth's gates).
         /// </summary>
-        [Test, Category("P5M9")]
+        [Test] // Phase 5, M9
         public void EffectsFadeInAndOut([Values(W.ChorusOn, W.DelayOn, W.ReverbOn, W.EqOn)] W on)
         {
             Setup setup = EveryEffect(new Setup());
@@ -112,7 +111,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Every effect on: the output does not depend on how the host divides it into blocks.</summary>
-        [Test, Category("P5M9")]
+        [Test] // Phase 5, M9
         public void EveryEffectOnDoesNotDependOnTheHostBlock()
         {
             int frames = Sr;
@@ -179,7 +178,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The EQ's three bands in series against the product of their analytic responses (the cookbook in double precision).</summary>
-        [Test, Category("P5M9")]
+        [Test] // Phase 5, M9
         public void TheEqMatchesItsBands([Values(30.0, 100.0, 200.0, 500.0, 800.0, 2500.0, 4000.0, 8000.0, 16000.0)] double hz)
         {
             const float low = 6f, midHz = 800f, mid = -9f, high = 4f;
@@ -206,7 +205,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The EQ on at 0 dB in every band is transparent within float rounding; switched on, it fades in.</summary>
-        [Test, Category("P5M9")]
+        [Test] // Phase 5, M9
         public void TheEqAtZeroIsTransparent()
         {
             int frames = Sr;
@@ -265,7 +264,7 @@ namespace Sonosthesia.Sound.Tests
             (W.ChorusOn, 1f), (W.ChorusMix, 0.4f), (W.ReverbOn, 1f), (W.ReverbMix, 0.25f));
 
         /// <summary>Worst on eight notes at full velocity, limiter on, two seconds: finite, held at −1 dBFS.</summary>
-        [Test, Category("P5M9")]
+        [Test] // Phase 5, M9
         public void WorstIsBounded()
         {
             var events = WavetableSynthTests.EightHeld().Select(e => { e.value1 = 1f; return e; }).ToList();
@@ -287,7 +286,7 @@ namespace Sonosthesia.Sound.Tests
         /// The three budgets of plan §5.6 in one session (explicit; run with the machine unlocked):
         /// eight notes held, the Burst render calls alone, best of three 5 s runs.
         /// </summary>
-        [Test, Explicit, Category("P5Cost"), Category("P5M9"), Timeout(1800000)]
+        [Test, Explicit, Category("SoundPerformance"), Timeout(1800000)] // Phase 5, M9
         public void ThreeBudgets()
         {
             List<SynthEvent> eight = WavetableSynthTests.EightHeld();
@@ -313,7 +312,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Worst, one feature taken away at a time: where its cost goes (explicit, P5Cost).</summary>
-        [Test, Explicit, Category("P5Cost"), Category("P5M9"), Timeout(1800000)]
+        [Test, Explicit, Category("SoundPerformance"), Timeout(1800000)] // Phase 5, M9
         public void WorstProfile()
         {
             List<SynthEvent> eight = WavetableSynthTests.EightHeld();

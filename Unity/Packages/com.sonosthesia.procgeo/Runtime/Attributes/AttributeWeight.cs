@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -70,6 +71,7 @@ namespace Sonosthesia.ProcGeo
     /// changes, so a frame allocates nothing.
     /// </para>
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class AttributeWeight
     {
         private static readonly int AttributeBufferId = Shader.PropertyToID("_WeightAttribute");

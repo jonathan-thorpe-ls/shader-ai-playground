@@ -4,7 +4,9 @@
     "references": [
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
-        "RtMidi.Runtime"
+        "Sonosthesia.Midi",
+        "Sonosthesia.Midi.Unity",
+        "Sonosthesia.Midi.RtMidi"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

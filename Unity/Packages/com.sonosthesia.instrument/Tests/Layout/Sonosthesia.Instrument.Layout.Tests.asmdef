@@ -2,6 +2,7 @@
     "name": "Sonosthesia.Instrument.Layout.Tests",
     "rootNamespace": "Sonosthesia.Instrument.Layout.Tests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Instrument.Layout",
         "Sonosthesia.Instrument.Layout.Editor",
         "Sonosthesia.Instrument.Pitch",

@@ -14,13 +14,12 @@ namespace Sonosthesia.Midi.Channels
     /// </summary>
     [ExecuteAlways]
     [AddComponentMenu("Sonosthesia/MIDI/MIDI Note Source")]
-    public sealed class MidiNoteSource : MonoBehaviour, IMidiNoteListener
+    public sealed class MidiNoteSource : ChannelSource, IMidiNoteListener
     {
+        public MidiNoteSource() : base("notes") { }
+
         /// <summary>Notes followed at once; a note beyond it gets no stream and is counted.</summary>
         public const int MaximumStreams = 256;
-
-        [Tooltip("The channel the notes are written to; its schema should be 'note' or extend it.")]
-        [SerializeField] private string channelName = "notes";
 
         [Tooltip("The MIDI input; if none, the first on this object or above it.")]
         [SerializeField] private MidiInputComponent input;
@@ -28,24 +27,20 @@ namespace Sonosthesia.Midi.Channels
         [Tooltip("Plain MIDI or MPE, the zones and the bend ranges.")]
         [SerializeField] private MidiNoteDecoderSettings decoding = MidiNoteDecoderSettings.Plain;
 
-        private readonly ChannelBinding _binding = new();
-        private ChannelWriter _writer;
         private ChannelFieldHandle _pitch, _velocity, _bend, _pressure, _slide, _channel, _release;
         private MidiNoteDecoder _decoder;
-        private MidiInputComponent _input;
-        private long _seenInterruptions;
-        private double _offset;
+        [NonSerialized] private MidiInputComponent _input;
+        [NonSerialized] private long _seenInterruptions;
+        [NonSerialized] private double _offset;
         private readonly int[] _noteIds = new int[MaximumStreams];
         private readonly StreamId[] _streams = new StreamId[MaximumStreams];
-        private int _streamCount;
-        private string _problem;
+        [NonSerialized] private int _streamCount;
 
-        public string ChannelName => channelName;
-        public ControlChannel Channel => _binding.Channel;
         public MidiNoteDecoderSettings Decoding => decoding;
         public MidiNoteDecoder Decoder => _decoder ??= new MidiNoteDecoder(decoding);
         public MidiInputComponent Input => MidiInputComponent.Find(this, input);
-        public string Problem => MidiNoteSchema.Problem ?? _binding.Problem ?? _problem;
+        public override string Problem => MidiNoteSchema.Problem ?? base.Problem;
+        public override string Status => $"{MessagesRead} messages read; {_streamCount} notes now; {NotFollowed} not followed.";
 
         /// <summary>Streams followed now.</summary>
         public int StreamCount => _streamCount;
@@ -66,12 +61,10 @@ namespace Sonosthesia.Midi.Channels
         /// <summary>Sets the source up; for builders and tests.</summary>
         public void Configure(string channel, MidiInputComponent source, MidiNoteDecoderSettings settings)
         {
-            EndAll(StreamEndReason.Released);
-            channelName = channel;
+            SetChannel(channel);
             input = source;
             decoding = settings;
             Decoder.Configure(settings);
-            _binding.Clear();
             _input = null;
         }
 
@@ -80,15 +73,14 @@ namespace Sonosthesia.Midi.Channels
         {
             if (!isActiveAndEnabled) return;
             MidiNoteSchema.EnsureRegistered();
-            Bind();
-            if (_binding.Channel == null) return;
+            if (!Bind()) return;
             MidiInputComponent source = Input;
             if (source == null)
             {
-                _problem = "No MIDI input: name one, or put one on this object or above it.";
+                SetProblem("No MIDI input: name one, or put one on this object or above it.");
                 return;
             }
-            _problem = null;
+            SetProblem(null);
             MidiNoteDecoder decoder = Decoder;
             ReadOnlySpan<TimedMidiMessage> messages = source.Messages;
             long interruptions = source.Interruptions;
@@ -132,7 +124,7 @@ namespace Sonosthesia.Midi.Channels
                 NotFollowed++;
                 return;
             }
-            StreamId id = _writer.Begin(_offset);
+            StreamId id = Writer.Begin(_offset);
             if (!id.IsValid) return;
             _noteIds[_streamCount] = note.Id;
             _streams[_streamCount] = id;
@@ -164,7 +156,7 @@ namespace Sonosthesia.Midi.Channels
             _noteIds[index] = _noteIds[_streamCount];
             _streams[index] = _streams[_streamCount];
             Set(id, _release, note.ReleaseVelocity);
-            _writer.End(id, ReasonOf(reason), _offset);
+            Writer.End(id, ReasonOf(reason), _offset);
         }
 
         void IMidiNoteListener.OnControl(int channel, int controller, int value, long time) { }
@@ -182,7 +174,7 @@ namespace Sonosthesia.Midi.Channels
 
         private void Set(StreamId id, ChannelFieldHandle field, float value)
         {
-            if (field.IsValid) _writer.Set(id, field, value);
+            if (field.IsValid) Writer.Set(id, field, value);
         }
 
         private int IndexOf(int noteId)
@@ -193,37 +185,22 @@ namespace Sonosthesia.Midi.Channels
             return -1;
         }
 
-        private void Bind()
+        // The notes held on the old channel are forgotten.
+        protected override void OnStreamsReleased(StreamEndReason reason)
         {
-            if (!_binding.Refresh(this, channelName))
-                return;
-            // A new channel: the streams on the old one end; the notes held are forgotten.
-            _writer.Release(StreamEndReason.SourceLost);
+            _decoder?.EndAll(0, MidiNoteEndReason.Reset, null);
             _streamCount = 0;
-            Decoder.EndAll(0, MidiNoteEndReason.Reset, null);
-            ControlChannel channel = _binding.Channel;
-            _writer = channel != null ? channel.CreateWriter(this) : default;
-            ChannelSchema schema = channel?.Schema;
-            _pitch = Handle(schema, MidiNoteSchema.Fields.Pitch);
-            _velocity = Handle(schema, MidiNoteSchema.Fields.Velocity);
-            _bend = Handle(schema, MidiNoteSchema.Fields.Bend);
-            _pressure = Handle(schema, MidiNoteSchema.Fields.Pressure);
-            _slide = Handle(schema, MidiNoteSchema.Fields.Slide);
-            _channel = Handle(schema, MidiNoteSchema.Fields.Channel);
-            _release = Handle(schema, MidiNoteSchema.Fields.ReleaseVelocity);
         }
 
-        private static ChannelFieldHandle Handle(ChannelSchema schema, string field) =>
-            schema != null && schema.TryGetHandle(field, out ChannelFieldHandle handle) &&
-            (handle.Type == ChannelFieldType.Float || handle.Type == ChannelFieldType.Id)
-                ? handle
-                : default;
-
-        private void EndAll(StreamEndReason reason)
+        protected override void OnChannelChanged(ChannelSchema schema)
         {
-            if (_decoder != null) _decoder.EndAll(0, MidiNoteEndReason.Reset, null);
-            _writer.EndAll(reason);
-            _streamCount = 0;
+            _pitch = NumberField(MidiNoteSchema.Fields.Pitch);
+            _velocity = NumberField(MidiNoteSchema.Fields.Velocity);
+            _bend = NumberField(MidiNoteSchema.Fields.Bend);
+            _pressure = NumberField(MidiNoteSchema.Fields.Pressure);
+            _slide = NumberField(MidiNoteSchema.Fields.Slide);
+            _channel = NumberField(MidiNoteSchema.Fields.Channel);
+            _release = NumberField(MidiNoteSchema.Fields.ReleaseVelocity);
         }
 
         private void OnEnable()
@@ -232,12 +209,9 @@ namespace Sonosthesia.Midi.Channels
             _decoder ??= new MidiNoteDecoder(decoding);
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
-            EndAll(StreamEndReason.SourceLost);
-            _writer.Release(StreamEndReason.SourceLost);
-            _binding.Clear();
-            _writer = default;
+            base.OnDisable();
             _input = null;
         }
 

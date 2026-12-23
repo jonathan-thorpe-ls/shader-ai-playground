@@ -188,7 +188,8 @@ namespace Sonosthesia.ProcGeo.Editor
                 root.schedule.Execute(UpdateStatus).Every(500);
                 UpdateStatus();
             }
-            AddField("target");
+            if (serializedObject.FindProperty("target") != null)
+                AddField("target");
             foreach (string propertyName in Properties)
             {
                 if (propertyName != "target")
@@ -207,17 +208,18 @@ namespace Sonosthesia.ProcGeo.Editor
                 "the field above while this component is enabled; the serialized value is unchanged."));
 
             Button refresh = new(() =>
-                ((SpatialDeformerComponent)target).Target?.RefreshDeformers())
+            {
+                if (((SpatialDeformerComponent)target).Target is ProceduralMeshRenderer mesh)
+                    mesh.RefreshDeformers();
+            })
             {
                 text = "Refresh Deformer Registration"
             };
             root.Add(refresh);
             Button reset = new(() =>
             {
-                IPathDeformerHost host = ((SpatialDeformerComponent)target).Target;
-                if (host is ProceduralMeshRenderer mesh && mesh.PathDeformation == null)
-                    return;
-                host?.ResetPathDeformation();
+                if (((SpatialDeformerComponent)target).Target is ProceduralMeshRenderer mesh && mesh.PathDeformation != null)
+                    mesh.ResetPathDeformation();
             })
             {
                 text = "Reset Path Base Pose"
@@ -238,7 +240,14 @@ namespace Sonosthesia.ProcGeo.Editor
                 SerializedProperty property =
                     serializedObject.FindProperty(propertyName);
                 if (property != null)
+                {
                     root.Add(new PropertyField(property));
+                    return;
+                }
+                // A renamed field would otherwise leave the Inspector without a word.
+                string missing = $"{target.GetType().Name} has no serialized field \"{propertyName}\", which {GetType().Name} shows.";
+                Debug.LogError(missing, target);
+                root.Add(new HelpBox(missing, HelpBoxMessageType.Error));
             }
         }
     }

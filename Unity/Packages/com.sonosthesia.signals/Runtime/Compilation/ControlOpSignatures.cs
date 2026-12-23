@@ -26,16 +26,45 @@ namespace Sonosthesia.Signals
         public int Width => ControlValueTypes.Width(ValueType);
     }
 
-    /// <summary>A named float parameter in an operation's constant block.</summary>
+    /// <summary>
+    /// A named parameter in an operation's constant block. The block holds
+    /// floats; <see cref="Type"/> says what the number stands for, and is
+    /// the type of the node option of the same name.
+    /// </summary>
     public readonly struct ControlParameterSpec
     {
         public readonly string Name;
         public readonly float Default;
+        /// <summary>float, int, bool or an enum.</summary>
+        public readonly Type Type;
 
-        public ControlParameterSpec(string name, float defaultValue)
+        public ControlParameterSpec(string name, float defaultValue, Type type)
         {
             Name = name;
             Default = defaultValue;
+            Type = type;
+        }
+
+        /// <summary>The default as a value of <see cref="Type"/>.</summary>
+        public object TypedDefault
+        {
+            get
+            {
+                if (Type == typeof(int)) return (int)Default;
+                if (Type == typeof(bool)) return Default != 0f;
+                if (Type.IsEnum) return Enum.ToObject(Type, (int)Default);
+                return Default;
+            }
+        }
+
+        /// <summary>False for a number that is no value of the parameter's enum.</summary>
+        public bool Accepts(float value)
+        {
+            if (!Type.IsEnum)
+                return true;
+            int number = (int)value;
+            object member = Enum.ToObject(Type, number);
+            return number == value && Convert.ToInt32(member) == number && Enum.IsDefined(Type, member);
         }
     }
 
@@ -91,6 +120,32 @@ namespace Sonosthesia.Signals
             return -1;
         }
 
+        internal void Parameter(int index, string name, float defaultValue) =>
+            Declare(index, new ControlParameterSpec(name, defaultValue, typeof(float)));
+
+        internal void Parameter<TEnum>(int index, string name, TEnum defaultValue) where TEnum : struct, Enum =>
+            Declare(index, new ControlParameterSpec(name, Convert.ToInt32(defaultValue), typeof(TEnum)));
+
+        internal void Whole(int index, string name, int defaultValue) =>
+            Declare(index, new ControlParameterSpec(name, defaultValue, typeof(int)));
+
+        internal void Flag(int index, string name, bool defaultValue) =>
+            Declare(index, new ControlParameterSpec(name, defaultValue ? 1f : 0f, typeof(bool)));
+
+        /// <summary>A parameter's value in a constant block, or its default when the block does not reach it.</summary>
+        internal float Value(ReadOnlySpan<float> parameters, int index) =>
+            index < parameters.Length ? parameters[index] : Parameters[index].Default;
+
+        // The executor reads a parameter by the index named after it, so a
+        // declaration out of order would make it read another one.
+        private void Declare(int index, ControlParameterSpec parameter)
+        {
+            if (index != Parameters.Count)
+                throw new InvalidOperationException(
+                    $"{Opcode} declares {parameter.Name} at {Parameters.Count}; its index says {index}.");
+            Parameters.Add(parameter);
+        }
+
         public float[] DefaultParameters()
         {
             var result = new float[Parameters.Count];
@@ -100,7 +155,7 @@ namespace Sonosthesia.Signals
         }
     }
 
-    public static class ControlOpSignatures
+    public static partial class ControlOpSignatures
     {
         public const int MaximumPortCount = 16;
         public const int MaximumEnvelopeVoices = 64;
@@ -109,20 +164,6 @@ namespace Sonosthesia.Signals
         public const int MaximumCurveSamples = 256;
         public const int MaximumGradientKeys = 16;
         public const int RateHistory = 64;
-
-        // Envelope parameter layout.
-        public const int EnvelopeMode = 0;
-        public const int EnvelopeOverlap = 1;
-        public const int EnvelopeScale = 2;
-        public const int EnvelopeAttack = 3;
-        public const int EnvelopeDecay = 4;
-        public const int EnvelopeSustainLevel = 5;
-        public const int EnvelopeSustain = 6;
-        public const int EnvelopeRelease = 7;
-        public const int EnvelopeDuration = 8;
-        public const int EnvelopeVoices = 9;
-        public const int EnvelopeSampleCount = 10;
-        public const int EnvelopeFixedCount = 11;
 
         private static readonly string[] VectorComponents = { "X", "Y", "Z", "W" };
         private static readonly string[] ColorComponents = { "R", "G", "B", "A" };
@@ -184,7 +225,7 @@ namespace Sonosthesia.Signals
                     if (!RequireArithmetic(info, opcode, ref error)) return false;
                     s.Inputs.Add(In("A", valueType));
                     s.Inputs.Add(In("B", valueType, Ones(w)));
-                    s.Parameters.Add(new ControlParameterSpec("Fallback", 0f));
+                    s.Parameter(DivideFallback, "Fallback", 0f);
                     s.Outputs.Add(Out("Out", valueType));
                     break;
                 case ControlOpcode.Scale:
@@ -219,39 +260,39 @@ namespace Sonosthesia.Signals
                     s.Inputs.Add(In("A", valueType));
                     s.Inputs.Add(In("B", valueType));
                     s.Inputs.Add(InF("Selector", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Threshold", 0.5f));
+                    s.Parameter(SelectThreshold, "Threshold", 0.5f);
                     s.Outputs.Add(Out("Out", valueType));
                     break;
                 case ControlOpcode.Smooth:
                     if (!RequireArithmetic(info, opcode, ref error)) return false;
                     s.Inputs.Add(In("In", valueType));
-                    s.Parameters.Add(new ControlParameterSpec("Time", 0.1f));
+                    s.Parameter(SmoothTime, "Time", 0.1f);
                     s.Outputs.Add(Out("Out", valueType));
                     s.StateCount = w;
                     break;
                 case ControlOpcode.AttackRelease:
                     if (!RequireArithmetic(info, opcode, ref error)) return false;
                     s.Inputs.Add(In("In", valueType));
-                    s.Parameters.Add(new ControlParameterSpec("Attack", 0.05f));
-                    s.Parameters.Add(new ControlParameterSpec("Release", 0.25f));
+                    s.Parameter(AttackReleaseAttack, "Attack", 0.05f);
+                    s.Parameter(AttackReleaseRelease, "Release", 0.25f);
                     s.Outputs.Add(Out("Out", valueType));
                     s.StateCount = w;
                     break;
                 case ControlOpcode.Slew:
                     if (!RequireArithmetic(info, opcode, ref error)) return false;
                     s.Inputs.Add(In("In", valueType));
-                    s.Parameters.Add(new ControlParameterSpec("Rate", 1f));
+                    s.Parameter(SlewRate, "Rate", 1f);
                     s.Outputs.Add(Out("Out", valueType));
                     s.StateCount = w;
                     break;
                 case ControlOpcode.Delay:
                     {
                         s.Inputs.Add(In("In", valueType));
-                        s.Parameters.Add(new ControlParameterSpec("Delay", 0.25f));
-                        s.Parameters.Add(new ControlParameterSpec("Maximum Rate", 240f));
+                        s.Parameter(DelayDelay, "Delay", 0.25f);
+                        s.Parameter(DelayMaximumRate, "Maximum Rate", 240f);
                         s.Outputs.Add(Out("Out", valueType));
-                        float delay = Param(parameters, 0, 0.25f);
-                        float rate = Param(parameters, 1, 240f);
+                        float delay = s.Value(parameters, DelayDelay);
+                        float rate = s.Value(parameters, DelayMaximumRate);
                         if (!NonNegative("Delay", delay, ref error) || !Positive("Maximum Rate", rate, ref error))
                             return false;
                         int entries = DelayEntries(delay, rate);
@@ -273,7 +314,7 @@ namespace Sonosthesia.Signals
                     break;
                 case ControlOpcode.Change:
                     s.Inputs.Add(In("In", valueType));
-                    s.Parameters.Add(new ControlParameterSpec("Tolerance", 0.0001f));
+                    s.Parameter(ChangeTolerance, "Tolerance", 0.0001f);
                     s.Outputs.Add(OutEvent("Changed", valueType));
                     s.StateCount = w;
                     s.IntStateCount = 1;
@@ -281,7 +322,7 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.SwitchN:
                     s.Inputs.Add(In("In", valueType));
                     s.Inputs.Add(InF("Index", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Rest", (float)ControlSwitchRest.Hold));
+                    s.Parameter(SwitchNRest, "Rest", ControlSwitchRest.Hold);
                     for (int index = 0; index < count; index++)
                         s.Outputs.Add(Out($"Out {index}", valueType));
                     s.StateCount = count * w;
@@ -308,8 +349,8 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.Smoothstep:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("In", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Edge 0", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Edge 1", 1f));
+                    s.Parameter(SmoothstepEdge0, "Edge 0", 0f);
+                    s.Parameter(SmoothstepEdge1, "Edge 1", 1f);
                     s.Outputs.Add(OutF("Out"));
                     break;
                 case ControlOpcode.Invert:
@@ -329,19 +370,18 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.Threshold:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("In", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Threshold", 0.5f));
-                    s.Parameters.Add(new ControlParameterSpec("Hysteresis", 0f));
+                    s.Parameter(ThresholdThreshold, "Threshold", 0.5f);
+                    s.Parameter(ThresholdHysteresis, "Hysteresis", 0f);
                     s.Outputs.Add(OutF("Out"));
                     s.StateCount = 1;
-                    if (!NonNegative("Hysteresis", Param(parameters, 1, 0f), ref error)) return false;
+                    if (!NonNegative("Hysteresis", s.Value(parameters, ThresholdHysteresis), ref error)) return false;
                     break;
                 case ControlOpcode.Ease:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("In", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Curve", (float)ControlEaseCurve.EaseInOut));
-                    s.Parameters.Add(new ControlParameterSpec("Direction", (float)ControlEaseDirection.Rise));
+                    s.Parameter(EaseCurve, "Curve", ControlEaseCurve.EaseInOut);
+                    s.Parameter(EaseDirection, "Direction", ControlEaseDirection.Rise);
                     s.Outputs.Add(OutF("Out"));
-                    if (!ValidCurve("Curve", Param(parameters, 0, 0f), ref error)) return false;
                     break;
                 case ControlOpcode.Curve:
                     {
@@ -349,16 +389,16 @@ namespace Sonosthesia.Signals
                         s.Inputs.Add(InF("In", 0f));
                         s.Inputs.Add(InF("In Min", 0f));
                         s.Inputs.Add(InF("In Max", 1f));
-                        s.Parameters.Add(new ControlParameterSpec("Sample Count", 0f));
+                        s.Whole(CurveSampleCount, "Sample Count", 0);
                         s.Outputs.Add(OutF("Out"));
                         s.AcceptsTail = true;
-                        int samples = (int)Param(parameters, 0, 0f);
+                        int samples = (int)s.Value(parameters, CurveSampleCount);
                         if (samples < 0 || samples == 1 || samples > MaximumCurveSamples)
                         {
                             error = $"Curve sample count must be 0 (a straight line) or 2..{MaximumCurveSamples}.";
                             return false;
                         }
-                        if (parameters.Length > 0 && parameters.Length != 1 + samples)
+                        if (parameters.Length > 0 && parameters.Length != CurveFixedCount + samples)
                         {
                             error = "Curve sample data does not match the sample count.";
                             return false;
@@ -369,17 +409,15 @@ namespace Sonosthesia.Signals
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("Until", 1f));
                     s.Inputs.Add(InF("Length", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Curve", (float)ControlEaseCurve.Linear));
+                    s.Parameter(RampToCurve, "Curve", ControlEaseCurve.Linear);
                     s.Outputs.Add(OutF("Out"));
-                    if (!ValidCurve("Curve", Param(parameters, 0, 0f), ref error)) return false;
                     break;
                 case ControlOpcode.RampFrom:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("Since", 1f));
                     s.Inputs.Add(InF("Length", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Curve", (float)ControlEaseCurve.Linear));
+                    s.Parameter(RampFromCurve, "Curve", ControlEaseCurve.Linear);
                     s.Outputs.Add(OutF("Out"));
-                    if (!ValidCurve("Curve", Param(parameters, 0, 0f), ref error)) return false;
                     break;
                 case ControlOpcode.PulseShape:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
@@ -390,11 +428,9 @@ namespace Sonosthesia.Signals
                     s.Inputs.Add(InF("Decay", 0.2f));
                     s.Inputs.Add(InF("Previous Strength", 1f));
                     s.Inputs.Add(InF("Next Strength", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Rise", (float)ControlEaseCurve.Linear));
-                    s.Parameters.Add(new ControlParameterSpec("Fall", (float)ControlEaseCurve.Linear));
+                    s.Parameter(PulseShapeRise, "Rise", ControlEaseCurve.Linear);
+                    s.Parameter(PulseShapeFall, "Fall", ControlEaseCurve.Linear);
                     s.Outputs.Add(OutF("Out"));
-                    if (!ValidCurve("Rise", Param(parameters, 0, 0f), ref error)
-                        || !ValidCurve("Fall", Param(parameters, 1, 0f), ref error)) return false;
                     break;
                 case ControlOpcode.Fract:
                 case ControlOpcode.Floor:
@@ -412,7 +448,7 @@ namespace Sonosthesia.Signals
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("In", 0f));
                     s.Inputs.Add(InF("Step", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Mode", (float)ControlQuantiseMode.Floor));
+                    s.Parameter(QuantiseMode, "Mode", ControlQuantiseMode.Floor);
                     s.Outputs.Add(OutF("Out"));
                     break;
                 case ControlOpcode.Phase:
@@ -449,7 +485,7 @@ namespace Sonosthesia.Signals
                     if (valueType != ControlValueType.Vector2) { error = "Polar produces Vector2."; return false; }
                     s.Inputs.Add(InF("Angle", 0f));
                     s.Inputs.Add(InF("Radius", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Degrees", 1f));
+                    s.Flag(PolarDegrees, "Degrees", true);
                     s.Outputs.Add(Out("Out", valueType));
                     break;
                 case ControlOpcode.Cylindrical:
@@ -457,7 +493,7 @@ namespace Sonosthesia.Signals
                     s.Inputs.Add(InF("Angle", 0f));
                     s.Inputs.Add(InF("Radius", 1f));
                     s.Inputs.Add(InF("Height", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Degrees", 1f));
+                    s.Flag(CylindricalDegrees, "Degrees", true);
                     s.Outputs.Add(Out("Out", valueType));
                     break;
                 case ControlOpcode.Spherical:
@@ -465,7 +501,7 @@ namespace Sonosthesia.Signals
                     s.Inputs.Add(InF("Azimuth", 0f));
                     s.Inputs.Add(InF("Elevation", 0f));
                     s.Inputs.Add(InF("Radius", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Degrees", 1f));
+                    s.Flag(SphericalDegrees, "Degrees", true);
                     s.Outputs.Add(Out("Out", valueType));
                     break;
                 case ControlOpcode.DirectionWithLength:
@@ -480,8 +516,8 @@ namespace Sonosthesia.Signals
                     s.Inputs.Add(InF("Amplitude", 1f));
                     s.Inputs.Add(InF("Excitation", 1f));
                     s.Inputs.Add(InF("Phase", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Phase B", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Phase C", 0f));
+                    s.Parameter(OscillatorPhaseB, "Phase B", 0f);
+                    s.Parameter(OscillatorPhaseC, "Phase C", 0f);
                     s.Outputs.Add(Out("Out", valueType));
                     break;
                 case ControlOpcode.Brownian:
@@ -489,13 +525,13 @@ namespace Sonosthesia.Signals
                     s.Inputs.Add(InF("Amplitude", 1f));
                     s.Inputs.Add(InF("Frequency", 1f));
                     s.Inputs.Add(InF("Excitation", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Seed", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Octaves", 3f));
-                    s.Parameters.Add(new ControlParameterSpec("Persistence", 0.5f));
-                    s.Parameters.Add(new ControlParameterSpec("Lacunarity", 2f));
+                    s.Whole(BrownianSeed, "Seed", 0);
+                    s.Whole(BrownianOctaves, "Octaves", 3);
+                    s.Parameter(BrownianPersistence, "Persistence", 0.5f);
+                    s.Parameter(BrownianLacunarity, "Lacunarity", 2f);
                     s.Outputs.Add(Out("Out", valueType));
                     {
-                        float octaves = Param(parameters, 1, 3f);
+                        float octaves = s.Value(parameters, BrownianOctaves);
                         if (octaves < 1f || octaves > 8f) { error = "Octaves must be 1..8."; return false; }
                     }
                     break;
@@ -567,35 +603,35 @@ namespace Sonosthesia.Signals
                     {
                         if (!RequireColor(isColor, opcode, ref error)) return false;
                         s.Inputs.Add(InF("Time", 0f));
-                        s.Parameters.Add(new ControlParameterSpec("Wrap", 0f));
-                        s.Parameters.Add(new ControlParameterSpec("Key Count", 0f));
+                        s.Parameter(GradientWrap, "Wrap", ControlGradientWrap.Clamp);
+                        s.Whole(GradientKeyCount, "Key Count", 0);
                         s.Outputs.Add(Out("Color", valueType));
                         s.AcceptsTail = true;
-                        int keys = (int)Param(parameters, 1, 0f);
+                        int keys = (int)s.Value(parameters, GradientKeyCount);
                         if (keys < 0 || keys > MaximumGradientKeys) { error = $"Gradient key count must be 0..{MaximumGradientKeys}."; return false; }
-                        if (parameters.Length > 0 && parameters.Length != 2 + keys * 5) { error = "Gradient key data does not match the key count."; return false; }
+                        if (parameters.Length > 0 && parameters.Length != GradientFixedCount + keys * 5) { error = "Gradient key data does not match the key count."; return false; }
                         break;
                     }
                 case ControlOpcode.Palette:
                     {
                         if (!RequireColor(isColor, opcode, ref error)) return false;
                         s.Inputs.Add(InF("Time", 0f));
-                        s.Parameters.Add(new ControlParameterSpec("Color Count", 0f));
+                        s.Whole(PaletteColorCount, "Color Count", 0);
                         s.Outputs.Add(Out("Color", valueType));
                         s.AcceptsTail = true;
-                        int colors = (int)Param(parameters, 0, 0f);
+                        int colors = (int)s.Value(parameters, PaletteColorCount);
                         if (colors < 0 || colors > MaximumGradientKeys) { error = $"Palette size must be 0..{MaximumGradientKeys}."; return false; }
-                        if (parameters.Length > 0 && parameters.Length != 1 + colors * 4) { error = "Palette data does not match the color count."; return false; }
+                        if (parameters.Length > 0 && parameters.Length != PaletteFixedCount + colors * 4) { error = "Palette data does not match the color count."; return false; }
                         break;
                     }
                 case ControlOpcode.Tint:
                     if (!RequireColor(isColor, opcode, ref error)) return false;
                     s.Inputs.Add(In("Color", valueType));
                     s.Inputs.Add(InF("Strength", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Tint R", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Tint G", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Tint B", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Tint A", 1f));
+                    s.Parameter(TintTintR, "Tint R", 1f);
+                    s.Parameter(TintTintG, "Tint G", 1f);
+                    s.Parameter(TintTintB, "Tint B", 1f);
+                    s.Parameter(TintTintA, "Tint A", 1f);
                     s.Outputs.Add(Out("Color", valueType));
                     break;
                 case ControlOpcode.MultiplyScalar:
@@ -608,30 +644,30 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.ThresholdCrossing:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("In", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Threshold", 0.5f));
-                    s.Parameters.Add(new ControlParameterSpec("Hysteresis", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Edge", (float)ControlEdge.Rising));
-                    s.Parameters.Add(new ControlParameterSpec("Payload", (float)ControlCrossingPayload.Value));
-                    s.Parameters.Add(new ControlParameterSpec("Fixed Value", 1f));
+                    s.Parameter(ThresholdCrossingThreshold, "Threshold", 0.5f);
+                    s.Parameter(ThresholdCrossingHysteresis, "Hysteresis", 0f);
+                    s.Parameter(ThresholdCrossingEdge, "Edge", ControlEdge.Rising);
+                    s.Parameter(ThresholdCrossingPayload, "Payload", ControlCrossingPayload.Value);
+                    s.Parameter(ThresholdCrossingFixedValue, "Fixed Value", 1f);
                     s.Outputs.Add(OutEvent("Crossed", ControlValueType.Float));
                     s.IntStateCount = 1;
-                    if (!NonNegative("Hysteresis", Param(parameters, 1, 0f), ref error)) return false;
+                    if (!NonNegative("Hysteresis", s.Value(parameters, ThresholdCrossingHysteresis), ref error)) return false;
                     break;
                 case ControlOpcode.PeakPick:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("In", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Threshold", 0.1f));
-                    s.Parameters.Add(new ControlParameterSpec("Minimum Interval", 0.1f));
+                    s.Parameter(PeakPickThreshold, "Threshold", 0.1f);
+                    s.Parameter(PeakPickMinimumInterval, "Minimum Interval", 0.1f);
                     s.Outputs.Add(OutEvent("Peak", ControlValueType.Float));
                     s.StateCount = 2;
                     s.DoubleStateCount = 1;
                     s.IntStateCount = 1;
-                    if (!NonNegative("Minimum Interval", Param(parameters, 1, 0.1f), ref error)) return false;
+                    if (!NonNegative("Minimum Interval", s.Value(parameters, PeakPickMinimumInterval), ref error)) return false;
                     break;
                 case ControlOpcode.Clock:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InF("Interval", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Offset", 0f));
+                    s.Parameter(ClockOffset, "Offset", 0f);
                     s.Outputs.Add(OutEvent("Tick", ControlValueType.Float));
                     s.DoubleStateCount = 1;
                     s.IntStateCount = 1;
@@ -640,21 +676,21 @@ namespace Sonosthesia.Signals
                     {
                         if (!RequireFloat(isFloat, opcode, ref error)) return false;
                         s.Inputs.Add(InEvent("Trigger", ControlValueType.Float, true));
-                        s.Parameters.Add(new ControlParameterSpec("Mode", (float)ControlEnvelopeMode.Adsr));
-                        s.Parameters.Add(new ControlParameterSpec("Overlap", (float)ControlEnvelopeOverlap.Max));
-                        s.Parameters.Add(new ControlParameterSpec("Scale", (float)ControlEnvelopeScale.Payload));
-                        s.Parameters.Add(new ControlParameterSpec("Attack", 0.01f));
-                        s.Parameters.Add(new ControlParameterSpec("Decay", 0.1f));
-                        s.Parameters.Add(new ControlParameterSpec("Sustain Level", 0.5f));
-                        s.Parameters.Add(new ControlParameterSpec("Sustain", 0f));
-                        s.Parameters.Add(new ControlParameterSpec("Release", 0.2f));
-                        s.Parameters.Add(new ControlParameterSpec("Duration", 1f));
-                        s.Parameters.Add(new ControlParameterSpec("Voices", 8f));
-                        s.Parameters.Add(new ControlParameterSpec("Sample Count", 0f));
+                        s.Parameter(EnvelopeMode, "Mode", ControlEnvelopeMode.Adsr);
+                        s.Parameter(EnvelopeOverlap, "Overlap", ControlEnvelopeOverlap.Max);
+                        s.Parameter(EnvelopeScale, "Scale", ControlEnvelopeScale.Payload);
+                        s.Parameter(EnvelopeAttack, "Attack", 0.01f);
+                        s.Parameter(EnvelopeDecay, "Decay", 0.1f);
+                        s.Parameter(EnvelopeSustainLevel, "Sustain Level", 0.5f);
+                        s.Parameter(EnvelopeSustain, "Sustain", 0f);
+                        s.Parameter(EnvelopeRelease, "Release", 0.2f);
+                        s.Parameter(EnvelopeDuration, "Duration", 1f);
+                        s.Whole(EnvelopeVoices, "Voices", 8);
+                        s.Whole(EnvelopeSampleCount, "Sample Count", 0);
                         s.Outputs.Add(OutF("Out"));
                         s.AcceptsTail = true;
                         if (!ValidateEnvelope(parameters, ref error)) return false;
-                        int voices = (int)Param(parameters, EnvelopeVoices, 8f);
+                        int voices = (int)s.Value(parameters, EnvelopeVoices);
                         s.StateCount = voices;
                         s.DoubleStateCount = voices;
                         break;
@@ -662,18 +698,18 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.Decay:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InEvent("Trigger", ControlValueType.Float, true));
-                    s.Parameters.Add(new ControlParameterSpec("Rate", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Mode", (float)ControlDecayMode.Linear));
+                    s.Parameter(DecayRate, "Rate", 1f);
+                    s.Parameter(DecayMode, "Mode", ControlDecayMode.Linear);
                     s.Outputs.Add(OutF("Out"));
                     s.StateCount = 1;
-                    if (!NonNegative("Rate", Param(parameters, 0, 1f), ref error)) return false;
+                    if (!NonNegative("Rate", s.Value(parameters, DecayRate), ref error)) return false;
                     break;
                 case ControlOpcode.Counter:
                     s.Inputs.Add(InEvent("Trigger", valueType, true));
-                    s.Parameters.Add(new ControlParameterSpec("Modulo", 0f));
+                    s.Whole(CounterModulo, "Modulo", 0);
                     s.Outputs.Add(OutF("Count"));
                     s.IntStateCount = 1;
-                    if (!NonNegative("Modulo", Param(parameters, 0, 0f), ref error)) return false;
+                    if (!NonNegative("Modulo", s.Value(parameters, CounterModulo), ref error)) return false;
                     break;
                 case ControlOpcode.Toggle:
                     s.Inputs.Add(InEvent("Trigger", valueType, true));
@@ -682,19 +718,19 @@ namespace Sonosthesia.Signals
                     break;
                 case ControlOpcode.Gate:
                     s.Inputs.Add(InEvent("Trigger", valueType, true));
-                    s.Parameters.Add(new ControlParameterSpec("Duration", 0.1f));
+                    s.Parameter(GateDuration, "Duration", 0.1f);
                     s.Outputs.Add(OutF("Out"));
                     s.DoubleStateCount = 1;
                     s.IntStateCount = 1;
-                    if (!NonNegative("Duration", Param(parameters, 0, 0.1f), ref error)) return false;
+                    if (!NonNegative("Duration", s.Value(parameters, GateDuration), ref error)) return false;
                     break;
                 case ControlOpcode.Rate:
                     s.Inputs.Add(InEvent("Trigger", valueType, true));
-                    s.Parameters.Add(new ControlParameterSpec("Window", 1f));
+                    s.Parameter(RateWindow, "Window", 1f);
                     s.Outputs.Add(OutF("Rate"));
                     s.DoubleStateCount = RateHistory;
                     s.IntStateCount = 2;
-                    if (!Positive("Window", Param(parameters, 0, 1f), ref error)) return false;
+                    if (!Positive("Window", s.Value(parameters, RateWindow), ref error)) return false;
                     break;
                 case ControlOpcode.Hold:
                     s.Inputs.Add(InEvent("Trigger", valueType, true));
@@ -708,11 +744,11 @@ namespace Sonosthesia.Signals
                         s.Inputs.Add(InF("Position", 0f));
                         s.Inputs.Add(InF("Division", 1f));
                         s.Inputs.Add(InF("Offset", 0f));
-                        s.Parameters.Add(new ControlParameterSpec("Maximum Per Frame", 8f));
+                        s.Whole(GridTriggerMaximumPerFrame, "Maximum Per Frame", 8);
                         s.Outputs.Add(OutEvent("Step", ControlValueType.Float));
                         s.DoubleStateCount = 1;
                         s.IntStateCount = 1;
-                        float most = Param(parameters, 0, 8f);
+                        float most = s.Value(parameters, GridTriggerMaximumPerFrame);
                         if (!(most >= 1f && most <= 256f)) { error = "Maximum Per Frame must be 1..256."; return false; }
                         break;
                     }
@@ -725,39 +761,39 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.Filter:
                     if (!RequireFloat(isFloat, opcode, ref error)) return false;
                     s.Inputs.Add(InEvent("In", ControlValueType.Float, true));
-                    s.Parameters.Add(new ControlParameterSpec("Minimum", 0f));
-                    s.Parameters.Add(new ControlParameterSpec("Maximum", 1f));
+                    s.Parameter(FilterMinimum, "Minimum", 0f);
+                    s.Parameter(FilterMaximum, "Maximum", 1f);
                     s.Outputs.Add(OutEvent("Out", ControlValueType.Float));
                     break;
                 case ControlOpcode.EveryNth:
                     {
                         s.Inputs.Add(InEvent("In", valueType, true));
-                        s.Parameters.Add(new ControlParameterSpec("N", 2f));
-                        s.Parameters.Add(new ControlParameterSpec("Offset", 0f));
+                        s.Whole(EveryNthN, "N", 2);
+                        s.Whole(EveryNthOffset, "Offset", 0);
                         s.Outputs.Add(OutEvent("Out", valueType));
                         s.IntStateCount = 1;
-                        if (Param(parameters, 0, 2f) < 1f) { error = "N must be at least 1."; return false; }
+                        if (s.Value(parameters, EveryNthN) < 1f) { error = "N must be at least 1."; return false; }
                         break;
                     }
                 case ControlOpcode.Probability:
                     {
                         s.Inputs.Add(InEvent("In", valueType, true));
-                        s.Parameters.Add(new ControlParameterSpec("Probability", 0.5f));
-                        s.Parameters.Add(new ControlParameterSpec("Seed", 0f));
+                        s.Parameter(ProbabilityProbability, "Probability", 0.5f);
+                        s.Whole(ProbabilitySeed, "Seed", 0);
                         s.Outputs.Add(OutEvent("Out", valueType));
                         s.IntStateCount = 1;
-                        float p = Param(parameters, 0, 0.5f);
+                        float p = s.Value(parameters, ProbabilityProbability);
                         if (!(p >= 0f && p <= 1f)) { error = "Probability must be 0..1."; return false; }
                         break;
                     }
                 case ControlOpcode.DelayEvents:
                     {
                         s.Inputs.Add(InEvent("In", valueType, true));
-                        s.Parameters.Add(new ControlParameterSpec("Delay", 0.25f));
-                        s.Parameters.Add(new ControlParameterSpec("Capacity", 16f));
+                        s.Parameter(DelayEventsDelay, "Delay", 0.25f);
+                        s.Whole(DelayEventsCapacity, "Capacity", 16);
                         s.Outputs.Add(OutEvent("Out", valueType));
-                        if (!NonNegative("Delay", Param(parameters, 0, 0.25f), ref error)) return false;
-                        int capacity = (int)Param(parameters, 1, 16f);
+                        if (!NonNegative("Delay", s.Value(parameters, DelayEventsDelay), ref error)) return false;
+                        int capacity = (int)s.Value(parameters, DelayEventsCapacity);
                         if (capacity < 1 || capacity > MaximumDelayedEvents) { error = $"Capacity must be 1..{MaximumDelayedEvents}."; return false; }
                         s.StateCount = capacity * w;
                         s.DoubleStateCount = capacity;
@@ -773,12 +809,12 @@ namespace Sonosthesia.Signals
                     break;
                 case ControlOpcode.Dispatch:
                     s.Inputs.Add(InEvent("In", valueType, true));
-                    s.Parameters.Add(new ControlParameterSpec("Mode", (float)ControlDispatchMode.RoundRobin));
-                    s.Parameters.Add(new ControlParameterSpec("Seed", 0f));
+                    s.Parameter(DispatchMode, "Mode", ControlDispatchMode.RoundRobin);
+                    s.Whole(DispatchSeed, "Seed", 0);
                     for (int index = 0; index < count; index++)
                         s.Outputs.Add(OutEvent($"Out {index}", valueType));
                     s.IntStateCount = 2;
-                    if (Param(parameters, 0, 0f) == (float)ControlDispatchMode.ByPayload && !isFloat)
+                    if (s.Value(parameters, DispatchMode) == (float)ControlDispatchMode.ByPayload && !isFloat)
                     {
                         error = "Dispatch by payload needs float events.";
                         return false;
@@ -787,7 +823,7 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.EventGate:
                     s.Inputs.Add(InEvent("In", valueType, true));
                     s.Inputs.Add(InF("Gate", 1f));
-                    s.Parameters.Add(new ControlParameterSpec("Threshold", 0.5f));
+                    s.Parameter(EventGateThreshold, "Threshold", 0.5f);
                     s.Outputs.Add(OutEvent("Out", valueType));
                     break;
                 default:
@@ -815,6 +851,11 @@ namespace Sonosthesia.Signals
                     if (!float.IsFinite(parameters[index]))
                     {
                         error = $"Parameter {ParameterName(s, index)} is not finite.";
+                        return false;
+                    }
+                    if (index < s.Parameters.Count && !s.Parameters[index].Accepts(parameters[index]))
+                    {
+                        error = $"{s.Parameters[index].Name}: {parameters[index]} is not a value of {s.Parameters[index].Type.Name}.";
                         return false;
                     }
                 }
@@ -910,13 +951,13 @@ namespace Sonosthesia.Signals
             switch (opcode)
             {
                 case ControlOpcode.Smooth:
-                    return NonNegative("Time", parameters[0], ref error);
+                    return NonNegative("Time", parameters[SmoothTime], ref error);
                 case ControlOpcode.AttackRelease:
-                    return NonNegative("Attack", parameters[0], ref error) && NonNegative("Release", parameters[1], ref error);
+                    return NonNegative("Attack", parameters[AttackReleaseAttack], ref error) && NonNegative("Release", parameters[AttackReleaseRelease], ref error);
                 case ControlOpcode.Slew:
-                    return NonNegative("Rate", parameters[0], ref error);
+                    return NonNegative("Rate", parameters[SlewRate], ref error);
                 case ControlOpcode.Change:
-                    return NonNegative("Tolerance", parameters[0], ref error);
+                    return NonNegative("Tolerance", parameters[ChangeTolerance], ref error);
                 default:
                     return true;
             }
@@ -925,22 +966,11 @@ namespace Sonosthesia.Signals
         private static string ParameterName(ControlOpSignature signature, int index) =>
             index < signature.Parameters.Count ? signature.Parameters[index].Name : $"#{index}";
 
-        private static float Param(ReadOnlySpan<float> parameters, int index, float fallback) =>
-            index < parameters.Length ? parameters[index] : fallback;
-
         private static bool NonNegative(string name, float value, ref string error)
         {
             if (value >= 0f && float.IsFinite(value))
                 return true;
             error = $"{name} must be finite and non-negative.";
-            return false;
-        }
-
-        private static bool ValidCurve(string name, float value, ref string error)
-        {
-            if (value >= 0f && value <= (float)ControlEaseCurve.Exponential)
-                return true;
-            error = $"{name} is not a known curve.";
             return false;
         }
 

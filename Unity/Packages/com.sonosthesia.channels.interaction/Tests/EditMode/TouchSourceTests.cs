@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Channels.Tests;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -357,7 +358,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
                 for (int i = 0; i < 120; i++)
                     Step();
             };
-            long bytes = ChannelsProbe.SteadyAllocation(window);
+            long bytes = AllocationProbe.SteadyAllocation(window);
             Assert.That(_channel.Counters.Begun, Is.GreaterThan(begun), "streams began while measured");
             Assert.That(bytes, Is.Zero, "bytes over 120 steps of 8 actors");
         }

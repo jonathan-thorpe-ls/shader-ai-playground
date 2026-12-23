@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Channels.Interaction.Tests
 {
@@ -13,7 +15,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
     /// by the test (<see cref="Physics.Simulate"/>), each step given its own time on the hub's
     /// manual clock, with <see cref="Physics.reuseCollisionCallbacks"/> on.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public sealed class CollisionDetailTests
     {
         private const float Step = 0.02f;
@@ -537,14 +539,13 @@ namespace Sonosthesia.Channels.Interaction.Tests
             }
             Run(200);
             int begunBefore = _begun.Count, allocating = 0;
-            using (Unity.Profiling.ProfilerRecorder recorder = Unity.Profiling.ProfilerRecorder.StartNew(
-                       Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+            using (AllocationMeter meter = AllocationMeter.Start())
             {
-                long last = recorder.CurrentValue;
+                long last = meter.Bytes;
                 for (int i = 0; i < 120; i++)
                 {
                     Run(1);
-                    long now = recorder.CurrentValue;
+                    long now = meter.Bytes;
                     if (now != last) allocating++;
                     last = now;
                 }

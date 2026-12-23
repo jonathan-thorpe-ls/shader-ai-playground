@@ -58,7 +58,7 @@ namespace Sonosthesia.ProcGeo.Tests
         private readonly Vector3[] _onePosition = new Vector3[1];
         private long _frameEnd;
 
-        [UnityTest, Explicit("A measurement that takes several minutes."), Category("Spike"), Timeout(3600000)]
+        [UnityTest, Explicit("A measurement that takes several minutes."), Category("ProcGeoSpike"), Timeout(3600000)]
         public IEnumerator PathPipelineAgainstSkinnedMeshRenderer()
         {
             Assume.That(SystemInfo.supportsComputeShaders);

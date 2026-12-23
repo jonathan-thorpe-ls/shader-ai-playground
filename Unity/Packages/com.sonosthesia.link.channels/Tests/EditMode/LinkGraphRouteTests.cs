@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Link.Graph;
+using Sonosthesia.Link.Tests;
 
 namespace Sonosthesia.Link.Channels.Tests
 {

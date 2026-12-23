@@ -11,6 +11,7 @@ using Sonosthesia.Sound.PlayTests;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.Demos.Tests
@@ -24,8 +25,6 @@ namespace Sonosthesia.Sound.Demos.Tests
     /// </summary>
     public static class EnvironmentChecks
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         /// <summary>
         /// The buttons of a laid-out document whose text is wider than the room inside them (M16:
         /// the layout checks measure a target's box, not its words, and a 34-unit Scenes button
@@ -122,12 +121,6 @@ namespace Sonosthesia.Sound.Demos.Tests
                 case ResonatorGenerator r: return ResonatorHostTests.RenderOffline(r, events, frames, sampleRate);
                 default: throw new ArgumentException("no offline renderer for " + generator.GetType().Name);
             }
-        }
-
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return i;
-            return -1;
         }
 
         /// <summary>

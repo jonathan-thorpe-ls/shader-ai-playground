@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Xas.Tests
 {
@@ -10,6 +11,7 @@ namespace Sonosthesia.Xas.Tests
     /// a synthetic file and the results of the reference reader. Regenerate
     /// both with `sonosthesia-audio conformance -o Tests/EditMode/Fixtures`.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class Xas2Fixture
     {
         public const string Folder = "Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures";

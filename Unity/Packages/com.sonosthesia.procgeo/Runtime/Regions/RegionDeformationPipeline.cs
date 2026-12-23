@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -36,19 +37,13 @@ namespace Sonosthesia.ProcGeo
     /// Adds to the frame's per-region transforms. Deformers run in registration order
     /// on buffers the pipeline has cleared, so each frame is built from rest.
     /// </summary>
-    public interface IRegionDeformer
+    public interface IRegionDeformer : IGeometryHostItem
     {
         bool Enabled { get; }
         void Record(CommandBuffer command, in RegionDeformerContext context);
     }
 
-    /// <summary>A component that runs a region pipeline and accepts deformer registrations.</summary>
-    public interface IRegionDeformerHost
-    {
-        void RegisterRegionDeformer(IRegionDeformer deformer);
-        void UnregisterRegionDeformer(IRegionDeformer deformer);
-    }
-
+    [NoAutoStaticsCleanup]
     internal static class RegionShaderIds
     {
         public static readonly int RegionCount = Shader.PropertyToID("_RegionCount");
@@ -89,7 +84,7 @@ namespace Sonosthesia.ProcGeo
             Buffers = buffers;
             DeltaTime = deltaTime;
             Time = time;
-            RegionThreadGroups = (regions.RegionCount + 63) / 64;
+            RegionThreadGroups = GeometryCompute.Groups(regions.RegionCount);
         }
 
         public GeometryResource Geometry { get; }
@@ -124,6 +119,7 @@ namespace Sonosthesia.ProcGeo
     /// from one frame to the next, so the result depends only on the deformers'
     /// parameters, and a scrubbed timeline shows the same thing as a played one.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class RegionDeformationPipeline : IDisposable
     {
         private static readonly ComputeKernelReference Clear = new("ProcGeo/RegionPipeline", "ClearRegions");
@@ -231,7 +227,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(apply, kernel, RegionShaderIds.DynamicVertices,
                 _geometry.Live.DynamicVertices);
             command.SetComputeBufferParam(apply, kernel, RegionShaderIds.StaticVertices, _geometry.StaticVertices);
-            command.DispatchCompute(apply, kernel, (vertexCount + 63) / 64, 1, 1);
+            command.DispatchCompute(apply, kernel, GeometryCompute.Groups(vertexCount), 1, 1);
             command.EndSample("ProcGeo.Regions.Apply");
         }
 

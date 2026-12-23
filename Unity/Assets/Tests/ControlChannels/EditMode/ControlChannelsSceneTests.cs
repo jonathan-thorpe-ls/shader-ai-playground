@@ -6,6 +6,7 @@ using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.ControlChannels.Demos;
 using Sonosthesia.ControlChannels.Editor;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -413,7 +414,7 @@ namespace Sonosthesia.ControlChannels.SceneTests
             frames();
             long begunBefore = 0;
             for (int i = 0; i < hub.ChannelCount; i++) begunBefore += hub.GetChannel(i).Counters.Begun;
-            long bytes = Sonosthesia.Channels.Tests.ChannelsProbe.SteadyAllocation(frames);
+            long bytes = Sonosthesia.Testing.AllocationProbe.SteadyAllocation(frames);
             long begunAfter = 0;
             for (int i = 0; i < hub.ChannelCount; i++) begunAfter += hub.GetChannel(i).Counters.Begun;
             Assert.That(begunAfter, Is.GreaterThan(begunBefore), "streams came and went while measured");

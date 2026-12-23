@@ -40,7 +40,7 @@ namespace Sonosthesia.Sound.UI.Tests
             return root;
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void EveryResonatorParameterHasExactlyOneBoundControl()
         {
             using var panel = new TestPanel();
@@ -63,7 +63,7 @@ namespace Sonosthesia.Sound.UI.Tests
             finally { Object.DestroyImmediate(resonator.gameObject); }
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void MovingAKnobSetsTheParameterOnceAndAChangeElsewhereMovesTheKnob()
         {
             using var panel = new TestPanel();
@@ -97,7 +97,7 @@ namespace Sonosthesia.Sound.UI.Tests
             finally { Object.DestroyImmediate(resonator.gameObject); }
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void ShapeIsShownByItsBodies()
         {
             Assert.That(ResonatorBinding.Text(ResonatorParam.Shape, 0f), Is.EqualTo("String"));
@@ -107,7 +107,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(ResonatorBinding.Text(ResonatorParam.Shape, 0.99f), Is.EqualTo("Bar"));
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void PollWithoutAnInstanceShowsFreeLamps()
         {
             using var panel = new TestPanel();
@@ -121,7 +121,7 @@ namespace Sonosthesia.Sound.UI.Tests
             finally { Object.DestroyImmediate(resonator.gameObject); }
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void ThePanelComponentBindsThePresetBarOfTheResonatorsPresets()
         {
             var go = new GameObject("Resonator");

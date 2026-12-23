@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Signals;
-using Unity.Profiling;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -164,23 +163,6 @@ namespace Sonosthesia.Channels.Signals.Tests
                 events.Add((offset, payload[0]));
             }
             return events;
-        }
-
-        protected static long Allocated(Action action)
-        {
-            using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-            long start = recorder.CurrentValue;
-            action();
-            return recorder.CurrentValue - start;
-        }
-
-        /// <summary>The fewest managed bytes over a few runs of <paramref name="window"/> (*GC Allocated In Frame*).</summary>
-        protected static long SteadyAllocation(Action window, int attempts = 3)
-        {
-            long smallest = long.MaxValue;
-            for (int attempt = 0; attempt < attempts && smallest > 0; attempt++)
-                smallest = Math.Min(smallest, Allocated(window));
-            return smallest;
         }
 
         protected int CountOf(string problemPart)

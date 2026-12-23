@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Channels.Interaction.Tests
 {
@@ -13,7 +15,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
     /// channel. Physics is simulated by the test, each step given its own time on the hub's manual
     /// clock, as in <see cref="CollisionDetailTests"/>.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public sealed class PitchedCollisionTests
     {
         private const float Step = 0.02f;
@@ -148,7 +150,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             Assert.That(PitchOf(own, a), Is.EqualTo(64.5f), "a pitch on the bar");
             Assert.That(PitchOf(above, b), Is.EqualTo(45f), "a pitch above it");
             Assert.That(PitchOf(none, c), Is.EqualTo(72f), "no pitch: the source's default");
-            Assert.That((own.Defaulted, above.Defaulted, none.Defaulted), Is.EqualTo((0, 0, 1)));
+            Assert.That((own.Defaulted, above.Defaulted, none.Defaulted), Is.EqualTo((0L, 0L, 1L)));
         }
 
         [Test]
@@ -210,14 +212,13 @@ namespace Sonosthesia.Channels.Interaction.Tests
             }
             Run(200);
             int begunBefore = _begun, allocating = 0;
-            using (Unity.Profiling.ProfilerRecorder recorder = Unity.Profiling.ProfilerRecorder.StartNew(
-                       Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+            using (AllocationMeter meter = AllocationMeter.Start())
             {
-                long last = recorder.CurrentValue;
+                long last = meter.Bytes;
                 for (int i = 0; i < 120; i++)
                 {
                     Run(1);
-                    long now = recorder.CurrentValue;
+                    long now = meter.Bytes;
                     if (now != last) allocating++;
                     last = now;
                 }

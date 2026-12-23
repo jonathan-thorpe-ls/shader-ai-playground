@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using Sonosthesia.Json;
 using Unity.GraphToolkit.Editor;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
@@ -99,9 +100,9 @@ namespace Sonosthesia.Link.Graph.Editor
         /// <summary>Floats as JSON: one number for a width of one, else an array.</summary>
         public static object Json(float[] v)
         {
-            if (v.Length == 1) return LinkJson.Decimal(v[0]);
+            if (v.Length == 1) return JsonText.Decimal(v[0]);
             List<object> list = new();
-            foreach (float f in v) list.Add(LinkJson.Decimal(f));
+            foreach (float f in v) list.Add(JsonText.Decimal(f));
             return list;
         }
 
@@ -264,7 +265,7 @@ namespace Sonosthesia.Link.Graph.Editor
                     // keys, stops and kinds a later catalogue adds: the option's JSON, edited as text
                     // (and, for keys and stops, by the node's own view).
                     context.AddOption(o.Name, typeof(string)).WithDisplayName(display).WithTooltip(tip + " (JSON)")
-                        .WithDefaultValue(o.Default == null ? "" : LinkJson.Write(o.Default)).Delayed().ShowInInspectorOnly().Build();
+                        .WithDefaultValue(o.Default == null ? "" : JsonText.Write(o.Default)).Delayed().ShowInInspectorOnly().Build();
                     break;
             }
         }
@@ -370,7 +371,7 @@ namespace Sonosthesia.Link.Graph.Editor
     /// <summary>A schema's fields as the text of a Source or Destination node.</summary>
     public static class LinkSchemaText
     {
-        public static string Number(float f) => LinkJson.NumberText(LinkJson.Decimal(f));
+        public static string Number(float f) => JsonText.NumberText(JsonText.Decimal(f));
 
         public static string Write(LinkGraphSchema schema)
         {
@@ -446,7 +447,7 @@ namespace Sonosthesia.Link.Graph.Editor
             foreach (object v in list)
             {
                 if (s.Length > 0) s.Append(", ");
-                if (v is double d) s.Append(LinkJson.NumberText(d));
+                if (v is double d) s.Append(JsonText.NumberText(d));
             }
             return s.ToString();
         }

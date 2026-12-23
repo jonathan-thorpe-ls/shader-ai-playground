@@ -53,22 +53,7 @@ namespace Sonosthesia.ProcGeo.Tests
             try
             {
                 resource = new GeometryResource(generator.Plan());
-                TopologyBuilder topology = new();
-                AttributeProcessor attributes = new();
-                GeometryValidator validator = new();
-                using GeometryCommandScheduler scheduler = new("ProcGeo Test Contact Geometry");
-                GeometryResource target = resource;
-                scheduler.Record(command =>
-                {
-                    generator.Record(command, target);
-                    topology.Record(command, target);
-                    attributes.Record(command, target);
-                    validator.Record(command, target);
-                });
-                scheduler.ExecuteOnce();
-                uint[] failure = new uint[1];
-                resource.Topology.Scratch.Failure.GetData(failure);
-                Assert.That(failure[0], Is.Zero, "Topology builder failure flag.");
+                GeometryBuild.Run("ProcGeo Test Contact Geometry", generator, resource);
                 ContactTestGeometry geometry = new(generator, resource);
                 resource = null;
                 return geometry;

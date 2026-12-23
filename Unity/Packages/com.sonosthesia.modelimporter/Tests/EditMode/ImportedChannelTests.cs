@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using static Sonosthesia.Testing.BufferReads;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.ModelImporter.Tests
@@ -15,25 +17,12 @@ namespace Sonosthesia.ModelImporter.Tests
     /// </summary>
     public sealed class ImportedChannelTests
     {
-        private readonly List<GameObject> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (GameObject owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer NewHost(string name)
@@ -46,18 +35,11 @@ namespace Sonosthesia.ModelImporter.Tests
         private static ImportedAttribute Attribute(ReactiveModelAsset asset, string id) =>
             asset.Content.attributes.First(attribute => attribute.id == id);
 
-        private static float[] Read(GraphicsBuffer buffer, int count)
-        {
-            float[] values = new float[count];
-            buffer.GetData(values);
-            return values;
-        }
-
         [Test]
         public void StaticChannels_PutModelAttributesInTheMesh()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.CoralAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.CoralAssetPath);
             ImportedAttribute distance = Attribute(asset, "DistanceFromRoot");
             ImportedAttribute tip = Attribute(asset, "TipWeight");
             Assert.That(distance.hasRange, Is.True, "The fixture declares a range for distance from the root.");
@@ -86,7 +68,7 @@ namespace Sonosthesia.ModelImporter.Tests
             Assert.That(host.Channels, Is.Null, "Static channels alone need no per-frame pipeline.");
 
             int points = host.VertexCount;
-            float[] stream = Read(host.Resource.StaticChannels, points * 8);
+            float[] stream = Read<float>(host.Resource.StaticChannels, points * 8);
             float range = distance.maximum - distance.minimum;
             float largest = 0f;
             for (int point = 0; point < points; point++)
@@ -104,7 +86,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void StaticChannels_NameWhatTheModelHasWhenAnAttributeIsMissing()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.CoralAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.CoralAssetPath);
             ImportedModelGeneratorSettings settings = new(asset);
             settings.staticChannels.Add(new ImportedStaticChannel("Glowiness", ChannelSlot.TexCoord1));
             ProceduralMeshRenderer host = NewHost("Missing Attribute");
@@ -126,15 +108,15 @@ namespace Sonosthesia.ModelImporter.Tests
         public void ChannelEffects_RunOnAnImportedPathModel()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.CoralAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.CoralAssetPath);
             ImportedAttribute distance = Attribute(asset, "DistanceFromRoot");
             ImportedModelGeneratorSettings settings = new(asset);
             settings.staticChannels.Add(new ImportedStaticChannel("TipWeight", ChannelSlot.TexCoord1));
             ProceduralMeshRenderer host = NewHost("Glowing Coral");
             host.SetDynamicChannels(new[]
             {
-                new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
-                new ChannelDeclaration("Motion", ChannelSlot.Color, 3, 1)
+                new VertexChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
+                new VertexChannelDeclaration("Motion", ChannelSlot.Color, 3, 1)
             });
             host.SetGeneratorSettings(settings);
             Assert.That(host.GenerationError, Is.Null);
@@ -162,7 +144,7 @@ namespace Sonosthesia.ModelImporter.Tests
             host.StepChannels(0f);
 
             int points = host.VertexCount;
-            float[] stream = Read(host.Resource.DynamicChannels, points * 4);
+            float[] stream = Read<float>(host.Resource.DynamicChannels, points * 4);
             float range = distance.maximum - distance.minimum;
             float[] sampleMotion = SampleDisplacements(host);
             ImportedPathSet paths = asset.Content.paths;

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using Sonosthesia.Json;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Xas
 {
@@ -22,6 +24,7 @@ namespace Sonosthesia.Xas
     /// deserialisation cannot hold, so the reader keeps the whole tree.
     /// Members keep the order of the document.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class Xas2JsonValue
     {
         public static readonly Xas2JsonValue Null = new(Xas2JsonKind.Null);
@@ -30,10 +33,13 @@ namespace Sonosthesia.Xas
         private readonly List<string> _names;
         private readonly double _number;
         private readonly string _string;
+        /// <summary>The object or array as it was read, to be written.</summary>
+        private readonly object _source;
 
-        private Xas2JsonValue(Xas2JsonKind kind)
+        private Xas2JsonValue(Xas2JsonKind kind, object source = null)
         {
             Kind = kind;
+            _source = source;
             if (kind is Xas2JsonKind.Array or Xas2JsonKind.Object)
                 _items = new List<Xas2JsonValue>();
             if (kind == Xas2JsonKind.Object)
@@ -126,304 +132,60 @@ namespace Sonosthesia.Xas
             return current;
         }
 
-        // ---- Parsing ----------------------------------------------------------
-
-        public const int MaximumDepth = 64;
+        // ---- Reading ----------------------------------------------------------
 
         public static Xas2JsonValue Parse(byte[] utf8, int offset, int count) =>
             Parse(new UTF8Encoding(false, true).GetString(utf8, offset, count));
 
+        /// <summary>Reads a document; a wrong one is an <see cref="InvalidDataException"/> that says what is wrong.</summary>
         public static Xas2JsonValue Parse(string text)
         {
-            if (text == null)
-                throw new ArgumentNullException(nameof(text));
-            int position = 0;
-            SkipWhitespace(text, ref position);
-            Xas2JsonValue value = ParseValue(text, ref position, 0);
-            SkipWhitespace(text, ref position);
-            if (position != text.Length)
-                throw Error(text, position, "unexpected text after the document");
-            return value;
-        }
-
-        private static Xas2JsonValue ParseValue(string text, ref int position, int depth)
-        {
-            if (depth > MaximumDepth)
-                throw Error(text, position, "the document is nested too deeply");
-            if (position >= text.Length)
-                throw Error(text, position, "unexpected end");
-            char c = text[position];
-            switch (c)
+            try
             {
-                case '{':
-                    return ParseObject(text, ref position, depth);
-                case '[':
-                    return ParseArray(text, ref position, depth);
-                case '"':
-                    return new Xas2JsonValue(ParseString(text, ref position));
-                case 't':
-                    Expect(text, ref position, "true");
-                    return new Xas2JsonValue(true);
-                case 'f':
-                    Expect(text, ref position, "false");
-                    return new Xas2JsonValue(false);
-                case 'n':
-                    Expect(text, ref position, "null");
-                    return Null;
-                // Python's writer emits these for non-finite numbers.
-                case 'N':
-                    Expect(text, ref position, "NaN");
-                    return new Xas2JsonValue(double.NaN);
-                case 'I':
-                    Expect(text, ref position, "Infinity");
-                    return new Xas2JsonValue(double.PositiveInfinity);
-                default:
-                    return ParseNumber(text, ref position);
+                // Python's writer gives NaN and Infinity for numbers that are not finite.
+                return Of(JsonText.Parse(text, true));
+            }
+            catch (FormatException exception)
+            {
+                throw new InvalidDataException(exception.Message, exception);
             }
         }
 
-        private static Xas2JsonValue ParseObject(string text, ref int position, int depth)
+        private static Xas2JsonValue Of(object value)
         {
-            var result = new Xas2JsonValue(Xas2JsonKind.Object);
-            position++;
-            SkipWhitespace(text, ref position);
-            if (position < text.Length && text[position] == '}')
+            switch (value)
             {
-                position++;
-                return result;
-            }
-            while (true)
-            {
-                SkipWhitespace(text, ref position);
-                if (position >= text.Length || text[position] != '"')
-                    throw Error(text, position, "a member name is expected");
-                string name = ParseString(text, ref position);
-                SkipWhitespace(text, ref position);
-                if (position >= text.Length || text[position] != ':')
-                    throw Error(text, position, "':' is expected");
-                position++;
-                SkipWhitespace(text, ref position);
-                Xas2JsonValue value = ParseValue(text, ref position, depth + 1);
-                result._names.Add(name);
-                result._items.Add(value);
-                SkipWhitespace(text, ref position);
-                if (position >= text.Length)
-                    throw Error(text, position, "unexpected end in an object");
-                if (text[position] == ',')
+                case null: return Null;
+                case bool flag: return new Xas2JsonValue(flag);
+                case double number: return new Xas2JsonValue(number);
+                case string text: return new Xas2JsonValue(text);
+                case List<object> items:
                 {
-                    position++;
-                    continue;
+                    var array = new Xas2JsonValue(Xas2JsonKind.Array, value);
+                    foreach (object item in items)
+                        array._items.Add(Of(item));
+                    return array;
                 }
-                if (text[position] == '}')
+                default:
                 {
-                    position++;
+                    var result = new Xas2JsonValue(Xas2JsonKind.Object, value);
+                    foreach (KeyValuePair<string, object> member in (JsonObject)value)
+                    {
+                        result._names.Add(member.Key);
+                        result._items.Add(Of(member.Value));
+                    }
                     return result;
                 }
-                throw Error(text, position, "',' or '}' is expected");
             }
         }
 
-        private static Xas2JsonValue ParseArray(string text, ref int position, int depth)
+        /// <summary>This value as JSON text on one line, to be read in a label.</summary>
+        public override string ToString() => JsonText.Write(Kind switch
         {
-            var result = new Xas2JsonValue(Xas2JsonKind.Array);
-            position++;
-            SkipWhitespace(text, ref position);
-            if (position < text.Length && text[position] == ']')
-            {
-                position++;
-                return result;
-            }
-            while (true)
-            {
-                SkipWhitespace(text, ref position);
-                result._items.Add(ParseValue(text, ref position, depth + 1));
-                SkipWhitespace(text, ref position);
-                if (position >= text.Length)
-                    throw Error(text, position, "unexpected end in an array");
-                if (text[position] == ',')
-                {
-                    position++;
-                    continue;
-                }
-                if (text[position] == ']')
-                {
-                    position++;
-                    return result;
-                }
-                throw Error(text, position, "',' or ']' is expected");
-            }
-        }
-
-        private static string ParseString(string text, ref int position)
-        {
-            int start = ++position;
-            // Fast path: no escapes.
-            while (position < text.Length && text[position] != '"' && text[position] != '\\')
-                position++;
-            if (position >= text.Length)
-                throw Error(text, position, "unterminated string");
-            if (text[position] == '"')
-                return text.Substring(start, position++ - start);
-
-            var builder = new StringBuilder(text, start, position - start, Math.Max(16, (position - start) * 2));
-            while (true)
-            {
-                if (position >= text.Length)
-                    throw Error(text, position, "unterminated string");
-                char c = text[position++];
-                if (c == '"')
-                    return builder.ToString();
-                if (c != '\\')
-                {
-                    builder.Append(c);
-                    continue;
-                }
-                if (position >= text.Length)
-                    throw Error(text, position, "unterminated escape");
-                char escape = text[position++];
-                switch (escape)
-                {
-                    case '"': builder.Append('"'); break;
-                    case '\\': builder.Append('\\'); break;
-                    case '/': builder.Append('/'); break;
-                    case 'b': builder.Append('\b'); break;
-                    case 'f': builder.Append('\f'); break;
-                    case 'n': builder.Append('\n'); break;
-                    case 'r': builder.Append('\r'); break;
-                    case 't': builder.Append('\t'); break;
-                    case 'u':
-                        if (position + 4 > text.Length
-                            || !ushort.TryParse(text.Substring(position, 4), NumberStyles.AllowHexSpecifier,
-                                CultureInfo.InvariantCulture, out ushort code))
-                            throw Error(text, position, "invalid \\u escape");
-                        builder.Append((char)code);
-                        position += 4;
-                        break;
-                    default:
-                        throw Error(text, position - 1, "invalid escape");
-                }
-            }
-        }
-
-        private static Xas2JsonValue ParseNumber(string text, ref int position)
-        {
-            int start = position;
-            if (position < text.Length && text[position] == '-')
-            {
-                position++;
-                if (position < text.Length && text[position] == 'I')
-                {
-                    Expect(text, ref position, "Infinity");
-                    return new Xas2JsonValue(double.NegativeInfinity);
-                }
-            }
-            while (position < text.Length)
-            {
-                char c = text[position];
-                if ((c >= '0' && c <= '9') || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-')
-                    position++;
-                else
-                    break;
-            }
-            if (position == start
-                || !double.TryParse(text.Substring(start, position - start), NumberStyles.Float,
-                    CultureInfo.InvariantCulture, out double number))
-                throw Error(text, start, "a value is expected");
-            return new Xas2JsonValue(number);
-        }
-
-        private static void Expect(string text, ref int position, string word)
-        {
-            if (string.CompareOrdinal(text, position, word, 0, word.Length) != 0)
-                throw Error(text, position, $"'{word}' is expected");
-            position += word.Length;
-        }
-
-        private static void SkipWhitespace(string text, ref int position)
-        {
-            while (position < text.Length)
-            {
-                char c = text[position];
-                if (c == ' ' || c == '\n' || c == '\r' || c == '\t')
-                    position++;
-                else
-                    break;
-            }
-        }
-
-        private static InvalidDataException Error(string text, int position, string message) =>
-            new($"Invalid JSON at character {Math.Min(position, text.Length)}: {message}.");
-
-        // ---- Writing ----------------------------------------------------------
-
-        /// <summary>Compact JSON text of this value.</summary>
-        public override string ToString()
-        {
-            var builder = new StringBuilder();
-            Write(builder);
-            return builder.ToString();
-        }
-
-        private void Write(StringBuilder builder)
-        {
-            switch (Kind)
-            {
-                case Xas2JsonKind.Null:
-                    builder.Append("null");
-                    break;
-                case Xas2JsonKind.Boolean:
-                    builder.Append(_number != 0 ? "true" : "false");
-                    break;
-                case Xas2JsonKind.Number:
-                    builder.Append(_number.ToString("R", CultureInfo.InvariantCulture));
-                    break;
-                case Xas2JsonKind.String:
-                    WriteString(builder, _string);
-                    break;
-                case Xas2JsonKind.Array:
-                    builder.Append('[');
-                    for (int index = 0; index < _items.Count; index++)
-                    {
-                        if (index > 0) builder.Append(", ");
-                        _items[index].Write(builder);
-                    }
-                    builder.Append(']');
-                    break;
-                default:
-                    builder.Append('{');
-                    for (int index = 0; index < _items.Count; index++)
-                    {
-                        if (index > 0) builder.Append(", ");
-                        WriteString(builder, _names[index]);
-                        builder.Append(": ");
-                        _items[index].Write(builder);
-                    }
-                    builder.Append('}');
-                    break;
-            }
-        }
-
-        private static void WriteString(StringBuilder builder, string text)
-        {
-            builder.Append('"');
-            foreach (char c in text)
-            {
-                switch (c)
-                {
-                    case '"': builder.Append("\\\""); break;
-                    case '\\': builder.Append("\\\\"); break;
-                    case '\n': builder.Append("\\n"); break;
-                    case '\r': builder.Append("\\r"); break;
-                    case '\t': builder.Append("\\t"); break;
-                    default:
-                        if (c < ' ')
-                            builder.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-                        else
-                            builder.Append(c);
-                        break;
-                }
-            }
-            builder.Append('"');
-        }
+            Xas2JsonKind.Boolean => _number != 0,
+            Xas2JsonKind.Number => _number,
+            Xas2JsonKind.String => _string,
+            _ => _source
+        }, JsonStyle.Spaced);
     }
 }

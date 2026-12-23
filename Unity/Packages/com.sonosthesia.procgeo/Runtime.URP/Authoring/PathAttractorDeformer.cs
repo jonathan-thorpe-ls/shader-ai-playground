@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -7,6 +8,8 @@ namespace Sonosthesia.ProcGeo
     /// target is the attractor transform, or localTarget in host space.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Attractor Deformer")]
     public sealed class PathAttractorDeformer : PathDeformerComponent
     {
         [SerializeField] private Transform attractor;
@@ -34,7 +37,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             _operation.Target = Controlled(TargetSlot, attractor != null
                 ? host.transform.InverseTransformPoint(attractor.position)
@@ -46,7 +49,7 @@ namespace Sonosthesia.ProcGeo
         private void OnDrawGizmosSelected()
         {
             DrawSpatialGizmos(new Color(1f, 0.72f, 0.15f, 1f));
-            IPathDeformerHost host = Target;
+            IGeometryHost host = Target;
             if (host == null) return;
             Gizmos.color = new Color(1f, 0.3f, 0.1f, 1f);
             Vector3 point = attractor != null

@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Tests;
 using Sonosthesia.Sound.Unity;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 
 using Debug = UnityEngine.Debug;
 
@@ -24,16 +25,14 @@ namespace Sonosthesia.Sound.PlayTests
     {
         const int Sr = 48000;
 
-        static string Inv(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
-
-        [Test, Category("P6M6")]
+        [Test] // Phase 6, M6
         public void ThePredictionExtendsTheLastChange()
         {
             Assert.That(SynthStreams.Predict(0.2f, 1000, 0.3f, 1800, 800, Sr), Is.EqualTo(0.4f).Within(1e-6f));
             Assert.That(SynthStreams.Predict(0.2f, 1000, 0.3f, 1800, 400, Sr), Is.EqualTo(0.35f).Within(1e-6f), "half an interval ahead");
         }
 
-        [Test, Category("P6M6")]
+        [Test] // Phase 6, M6
         public void NoPredictionWithoutAHistoryAPauseOrARamp()
         {
             Assert.That(SynthStreams.Predict(0f, -1, 0.3f, 1800, 800, Sr), Is.EqualTo(0.3f), "a first send");
@@ -42,7 +41,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(SynthStreams.Predict(0.2f, 1800, 0.3f, 1800, 800, Sr), Is.EqualTo(0.3f), "two sends at one frame");
         }
 
-        [Test, Category("P6M6")]
+        [Test] // Phase 6, M6
         public void TheStreamRemembersTheValueNotThePrediction()
         {
             var streams = new SynthStreams();
@@ -112,7 +111,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// interval and the predicted one by none; on a step, the ramped stream never overshoots and
         /// the predicted one overshoots by the step times ramp over interval, for one interval.
         /// </summary>
-        [Test, Category("P6M6"), Category("P6Spike")]
+        [Test, Category("SoundSpike")] // Phase 6, M6
         public void PredictionRemovesTheDelayAndOvershootsASingleStep()
         {
             long[] sends = ZipperMeasure.Uniform(800);
@@ -182,7 +181,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// the trajectory itself. Logged for Design.md; it asserts only that prediction is no
         /// further from the trajectory than the ramped stream is.
         /// </summary>
-        [Test, Category("P6M6"), Category("P6Spike")]
+        [Test, Category("SoundSpike")] // Phase 6, M6
         public void ZipperOfPredictedStreams()
         {
             const ZipperSignal signal = ZipperSignal.Z1Level;

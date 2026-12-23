@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Midi;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Link.Tests
 {
@@ -279,7 +280,7 @@ namespace Sonosthesia.Link.Tests
                 }
             }
             for (int i = 0; i < Frames; i++) Once();
-            long bytes = LinkProbe.SteadyAllocation(() =>
+            long bytes = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 0; i < Frames && next < incoming.Length; i++) Once();
             });

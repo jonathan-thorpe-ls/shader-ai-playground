@@ -1,14 +1,10 @@
-# Sonosthesia Manual Curve Signals
+# Sonosthesia Control Signals Timeline
 
-Provides `ManualControlTrack` for authoring named float curves in Unity
-Timeline's native Curves View. The track binds to `ControlSignalTarget` and
-does not depend on XAS or procedural geometry.
+Curves authored on Unity Timeline as a source of Control Signals. A **Control
+Curve Track** binds to a `ControlSignalTarget`; each of its clips holds named
+channels (float, vector, colour, rotation) in 64 animatable slots, edited in
+Timeline's Curves view. A quaternion channel uses three slots, as Euler angles.
 
-Each manual clip contains one named curve backed by the
-`ManualControlBehaviour.value` template field. Unity records that field in the
-clip's AnimationClip through Timeline's Curves View, and the mixer blends clips
-with the same signal name into a provider-neutral profile.
-
-Unity 6000.6 did not preserve dynamic list-element curve bindings through the
-public serialized-playable API, so the package intentionally uses unlimited
-single-value clips instead of a fixed or unreliable channel bank.
+The package depends on `com.sonosthesia.signals` and Timeline only, not on XAS
+or procedural geometry. How to use it is in `Docs/ControlSignals/Manual.md`,
+how it works in `Docs/ControlSignals/Design.md`.

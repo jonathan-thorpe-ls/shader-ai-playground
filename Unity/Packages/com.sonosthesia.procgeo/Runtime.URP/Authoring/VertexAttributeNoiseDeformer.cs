@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -8,6 +9,8 @@ namespace Sonosthesia.ProcGeo
     /// inverted ramp over Thickness (the default), thin parts flutter and thick ones stay.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Vertex Attribute Noise Deformer")]
     public sealed class VertexAttributeNoiseDeformer : AttributeWeightedVertexDeformer
     {
         [SerializeField, Tooltip("Largest offset along the normal, in local units.")]
@@ -62,11 +65,11 @@ namespace Sonosthesia.ProcGeo
         protected override GeometryParameter[] ParameterTable => ParameterList;
         protected override VertexAttributeDeformerOperation WeightedOperation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
         }
 
-        protected override void Configure(IPathDeformerHost host, in VertexDeformerContext context)
+        protected override void Configure(IGeometryHost host, in VertexDeformerContext context)
         {
             ConfigureWeight(context.Time, WeightPosition, WeightWidth, WeightSpeed);
             _operation.Amplitude = Controlled(AmplitudeSlot, amplitude);

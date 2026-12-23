@@ -48,16 +48,16 @@ namespace Sonosthesia.Sound.Tests
             return values;
         }
 
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void RampsAreRoundedUpToWholeBlocksWithOneAtLeast()
         {
-            Assert.That(SubtractiveSynth.RampUpdates(0), Is.EqualTo(1));
-            Assert.That(SubtractiveSynth.RampUpdates(1), Is.EqualTo(1));
-            Assert.That(SubtractiveSynth.RampUpdates(32), Is.EqualTo(1));
-            Assert.That(SubtractiveSynth.RampUpdates(33), Is.EqualTo(2));
-            Assert.That(SubtractiveSynth.RampUpdates(800), Is.EqualTo(25));
-            Assert.That(SubtractiveSynth.RampUpdates(-5), Is.EqualTo(1));
-            Assert.That(SubtractiveSynth.RampUpdates(float.NaN), Is.EqualTo(1));
+            Assert.That(EngineMath.RampUpdates(0), Is.EqualTo(1));
+            Assert.That(EngineMath.RampUpdates(1), Is.EqualTo(1));
+            Assert.That(EngineMath.RampUpdates(32), Is.EqualTo(1));
+            Assert.That(EngineMath.RampUpdates(33), Is.EqualTo(2));
+            Assert.That(EngineMath.RampUpdates(800), Is.EqualTo(25));
+            Assert.That(EngineMath.RampUpdates(-5), Is.EqualTo(1));
+            Assert.That(EngineMath.RampUpdates(float.NaN), Is.EqualTo(1));
         }
 
         /// <summary>
@@ -65,7 +65,7 @@ namespace Sonosthesia.Sound.Tests
         /// its frame (128), moves by equal steps, and reaches its target 25 updates later (at 896,
         /// within one block of 100 + 800).
         /// </summary>
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void ARampIsLinearAndEndsWithinOneBlockOfItsLength()
         {
             SubtractiveSynth* s = Synth(SynthEvent.Ramp(100, P.CutoffHz, 2000f, 800));
@@ -83,7 +83,7 @@ namespace Sonosthesia.Sound.Tests
             finally { SubtractiveSynth.Destroy(s); }
         }
 
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void ARampOfZeroIsInForceAtTheNextUpdate()
         {
             SubtractiveSynth* s = Synth(SynthEvent.Ramp(70, P.CutoffHz, 3000f, 0));
@@ -98,7 +98,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A parameter that is not smoothed (a shape, a time) ignores the ramp and changes at its event.</summary>
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void AParameterWithNoSmoothingIgnoresTheRamp()
         {
             SubtractiveSynth* s = Synth(SynthEvent.Ramp(50, P.AmpAttack, 2f, 4000), SynthEvent.Ramp(50, P.Osc1Shape, 2f, 4000));
@@ -112,7 +112,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>After a ramp, a SetParameter takes the parameter's own smoothing time again (10 ms: 15 updates).</summary>
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void ASetParameterAfterARampUsesTheSmoothingTime()
         {
             SubtractiveSynth* s = Synth(SynthEvent.Ramp(0, P.CutoffHz, 2000f, 3200), SynthEvent.SetParameter(6400, P.CutoffHz, 500f));
@@ -131,7 +131,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A ramp that interrupts another starts from the value reached, with no jump, and takes its own length.</summary>
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void ANewRampStartsFromTheCurrentValue()
         {
             SubtractiveSynth* s = Synth(SynthEvent.Ramp(0, P.CutoffHz, 2000f, 25 * B), SynthEvent.Ramp(10 * B, P.CutoffHz, 1000f, 4 * B));
@@ -148,7 +148,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The smoother's new target with its own number of updates, alone.</summary>
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void SmootherTargetOverUpdates()
         {
             var sm = new LinearSmoother();
@@ -166,7 +166,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A stream of ramp events on two parameters renders the same whatever the host block.</summary>
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void RampsAreBlockSizeInvariant([Values(37, 64, 1024)] int hostBlock)
         {
             var events = new List<SynthEvent>

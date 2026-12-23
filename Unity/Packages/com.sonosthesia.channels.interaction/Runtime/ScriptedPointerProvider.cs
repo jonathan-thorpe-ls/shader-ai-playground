@@ -69,8 +69,8 @@ namespace Sonosthesia.Channels.Interaction
         [Tooltip("Seconds without a live press before the script plays again.")]
         [Min(0)] [SerializeField] private float idleSeconds = 2f;
 
-        private double _startTime = double.NaN;
-        private double _lastLive = double.NegativeInfinity;
+        [NonSerialized] private double _startTime = double.NaN;
+        [NonSerialized] private double _lastLive = double.NegativeInfinity;
         private PointerSample[] _live = new PointerSample[16];
 
         public IReadOnlyList<ScriptedStroke> Strokes => strokes;

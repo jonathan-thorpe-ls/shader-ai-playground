@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
+using static Sonosthesia.Testing.BufferReads;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.ModelImporter.Tests
@@ -17,25 +19,12 @@ namespace Sonosthesia.ModelImporter.Tests
     /// </summary>
     public sealed class ImportedShapeStageTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(ImportedModelGeneratorSettings settings)
@@ -66,13 +55,6 @@ namespace Sonosthesia.ModelImporter.Tests
             return positions;
         }
 
-        private static Vector3[] Read(GraphicsBuffer buffer, int count)
-        {
-            Vector3[] values = new Vector3[count];
-            buffer.GetData(values);
-            return values;
-        }
-
         private static ReadOnlySpan<Vector3> Deltas(ReactiveModelContent content, string shape) =>
             content.shapes.Deltas(content.shapes.IndexOf(shape));
 
@@ -80,7 +62,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void Shapes_OnTheSurfaceStage_AddTheirDeltas()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset model = Load(ModelFixtures.ShapesAssetPath);
+            ReactiveModelAsset model = ModelFixtures.Load(ModelFixtures.ShapesAssetPath);
             ProceduralMeshRenderer host = Host(
                 new ImportedModelGeneratorSettings(model, usePaths: false) { useSurface = true });
             Assert.That(host.Shapes, Is.Not.Null);
@@ -107,7 +89,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void Shape_OnABentPath_TurnsWithTheSkin()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset model = Load(ModelFixtures.ShapesAssetPath);
+            ReactiveModelAsset model = ModelFixtures.Load(ModelFixtures.ShapesAssetPath);
             ImportedModelGeneratorSettings settings = new(model);
             ProceduralMeshRenderer host = Host(settings);
             Assert.That(host.PathDeformation, Is.Not.Null);
@@ -121,7 +103,7 @@ namespace Sonosthesia.ModelImporter.Tests
             host.StepPathDeformation(1f / 60f);
             int count = host.VertexCount;
             Vector3[] shaped = LivePositions(host);
-            Vector3[] tangents = Read(host.PathDeformation.Buffers.BaseTangents, count);
+            Vector3[] tangents = Read<Vector3>(host.PathDeformation.Buffers.BaseTangents, count);
             bulge.Weight = 0f;
             host.StepPathDeformation(1f / 60f);
             Vector3[] plain = LivePositions(host);
@@ -162,7 +144,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void MaskedShape_MovesOnlyWhereTheMaskIs()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset model = Load(ModelFixtures.ShapesAssetPath);
+            ReactiveModelAsset model = ModelFixtures.Load(ModelFixtures.ShapesAssetPath);
             ReactiveModelContent content = model.Content;
             Assert.That(content.TryFindAttribute("DistanceFromRoot", out ImportedAttribute distance), Is.True);
             ProceduralMeshRenderer host = Host(
@@ -208,7 +190,7 @@ namespace Sonosthesia.ModelImporter.Tests
             [Values(true, false)] bool paths, [Values(-1f, 2f)] float limit)
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset model = Load(ModelFixtures.ShapesAssetPath);
+            ReactiveModelAsset model = ModelFixtures.Load(ModelFixtures.ShapesAssetPath);
             ProceduralMeshRenderer host = Host(
                 new ImportedModelGeneratorSettings(model, usePaths: paths) { useSurface = !paths });
             // Asked for beyond the range, given the limit.
@@ -238,7 +220,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void MissingShape_IsReportedAndTheSurfaceRests()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset model = Load(ModelFixtures.ShapesAssetPath);
+            ReactiveModelAsset model = ModelFixtures.Load(ModelFixtures.ShapesAssetPath);
             ProceduralMeshRenderer host = Host(
                 new ImportedModelGeneratorSettings(model, usePaths: false) { useSurface = true });
             ShapeKeyDeformer missing = AddShape(host, "Swell", 1f);
@@ -252,7 +234,7 @@ namespace Sonosthesia.ModelImporter.Tests
                 Assert.That(Vector3.Distance(positions[point], model.Content.positions[point]), Is.LessThan(1e-6f));
 
             // A model without shape keys gives its host no shape pass.
-            ProceduralMeshRenderer plain = Host(new ImportedModelGeneratorSettings(Load(ModelFixtures.TentacleAssetPath)));
+            ProceduralMeshRenderer plain = Host(new ImportedModelGeneratorSettings(ModelFixtures.Load(ModelFixtures.TentacleAssetPath)));
             Assert.That(plain.Shapes, Is.Null);
             ShapeKeyDeformer orphan = AddShape(plain, "Bulge", 1f);
             Assert.That(orphan.ProblemFor(plain, plain.Resource), Does.Contain("no shapes"));
@@ -262,7 +244,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void WithoutAShape_ThePathPipelineKeepsItsFusedOrders()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset model = Load(ModelFixtures.ShapesAssetPath);
+            ReactiveModelAsset model = ModelFixtures.Load(ModelFixtures.ShapesAssetPath);
             ImportedModelGeneratorSettings settings = new(model);
             settings.pathDeformation.normals = PathNormalMode.Skinned;
             ProceduralMeshRenderer host = Host(settings);
@@ -338,7 +320,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void ShapedUpdates_DoNotAllocate([Values(true, false)] bool paths)
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset model = Load(ModelFixtures.ShapesAssetPath);
+            ReactiveModelAsset model = ModelFixtures.Load(ModelFixtures.ShapesAssetPath);
             ProceduralMeshRenderer host = Host(
                 new ImportedModelGeneratorSettings(model, usePaths: paths) { useSurface = !paths });
             AddShape(host, "Lean", 0.7f);
@@ -359,11 +341,9 @@ namespace Sonosthesia.ModelImporter.Tests
             long smallest = long.MaxValue;
             for (int attempt = 0; attempt < 3 && smallest > 0; attempt++)
             {
-                using Unity.Profiling.ProfilerRecorder recorder = Unity.Profiling.ProfilerRecorder.StartNew(
-                    Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-                long start = recorder.CurrentValue;
+                using AllocationMeter meter = AllocationMeter.Start();
                 Step();
-                smallest = Math.Min(smallest, recorder.CurrentValue - start);
+                smallest = Math.Min(smallest, meter.Bytes);
             }
             Assert.That(host.Shapes.DispatchCount, Is.EqualTo(2));
             Assert.That(smallest, Is.Zero, "Steady-state shaped updates must not allocate.");

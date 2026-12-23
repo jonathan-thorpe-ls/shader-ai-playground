@@ -71,32 +71,88 @@ namespace Sonosthesia.ModelImporter.Editor
             if (skin == null) throw new ArgumentNullException(nameof(skin));
             if (samplesPerBone < MinimumSamplesPerBone || samplesPerBone > MaximumSamplesPerBone)
                 throw new ArgumentOutOfRangeException(nameof(samplesPerBone));
-            int jointCount = skin.Joints.Count;
 
-            // --- Bones in Unity space ------------------------------------------
-            Vector3[] heads = new Vector3[jointCount];
-            Vector3[] tails = new Vector3[jointCount];
-            Vector3[] rolls = new Vector3[jointCount];
+            Bones bones = new(skin);
+            List<int>[] children = Children(skin);
+            int[] continuation = Continuations(skin, children);
+            List<PathPlan> plans = PlanPaths(skin, children, continuation);
+
+            int pathCount = plans.Count;
+            ImportedPathSet result = new()
             {
+                pathNames = new string[pathCount],
+                pathSampleOffsets = new int[pathCount],
+                pathSampleCounts = new int[pathCount],
+                pathParents = new int[pathCount],
+                pathParentSamples = new int[pathCount],
+                pathDepths = new int[pathCount],
+                pathRestLengths = new float[pathCount]
+            };
+            SampleLayout layout = LayOutSamples(skin, bones, continuation, plans, samplesPerBone, result);
+            result.samplePositions = layout.Positions.ToArray();
+            result.sampleResponses = layout.Responses.ToArray();
+            BuildRestFrames(result, bones, plans);
+            Bind(result, skin, bones, layout, positions, firstRender, samplesPerBone, out int trimmed, out float largestTrimmedWeight);
+            return new Result(
+                result, layout.Depth, trimmed, largestTrimmedWeight,
+                layout.Joints.ToArray(), layout.Fractions.ToArray(), layout.FrameJoints.ToArray());
+        }
+
+        /// <summary>The bones at rest, in Unity space: head, tail and the direction their roll points to.</summary>
+        private sealed class Bones
+        {
+            public readonly Vector3[] Heads;
+            public readonly Vector3[] Tails;
+            public readonly Vector3[] Rolls;
+
+            public Bones(ModelSkin skin)
+            {
+                int jointCount = skin.Joints.Count;
+                Heads = new Vector3[jointCount];
+                Tails = new Vector3[jointCount];
+                Rolls = new Vector3[jointCount];
                 // Rest transforms are composed in glTF space, where the file's
                 // quaternions mean what they say, and the results are mirrored.
-                Vector3[] worldPositions = new Vector3[jointCount];
-                Quaternion[] worldRotations = new Quaternion[jointCount];
-                int[] state = new int[jointCount];
-                for (int joint = 0; joint < jointCount; joint++)
-                    Resolve(skin, joint, worldPositions, worldRotations, state);
+                SkeletonPose rest = SkeletonPose.Rest(skin);
                 for (int joint = 0; joint < jointCount; joint++)
                 {
-                    Vector3 head = worldPositions[joint];
-                    Vector3 tail = head + worldRotations[joint] * new Vector3(0f, skin.Joints[joint].Length, 0f);
-                    Vector3 roll = worldRotations[joint] * Vector3.forward;
-                    heads[joint] = ModelBaker.GltfToUnity(head.x, head.y, head.z);
-                    tails[joint] = ModelBaker.GltfToUnity(tail.x, tail.y, tail.z);
-                    rolls[joint] = ModelBaker.GltfToUnity(roll.x, roll.y, roll.z);
+                    Vector3 head = rest.Positions[joint];
+                    Vector3 tail = head + rest.Rotations[joint] * new Vector3(0f, skin.Joints[joint].Length, 0f);
+                    Vector3 roll = rest.Rotations[joint] * Vector3.forward;
+                    Heads[joint] = ModelBaker.GltfToUnity(head.x, head.y, head.z);
+                    Tails[joint] = ModelBaker.GltfToUnity(tail.x, tail.y, tail.z);
+                    Rolls[joint] = ModelBaker.GltfToUnity(roll.x, roll.y, roll.z);
                 }
             }
+        }
 
-            // --- Which child continues a bone's path ---------------------------
+        /// <summary>The samples of every path, one after another, and where each sits on the skeleton.</summary>
+        private sealed class SampleLayout
+        {
+            public readonly List<Vector3> Positions = new();
+            public readonly List<float> Responses = new();
+            /// <summary>The bone a sample is on, the fraction along it, and the bone that turns its frame.</summary>
+            public readonly List<int> Joints = new();
+            public readonly List<float> Fractions = new();
+            public readonly List<int> FrameJoints = new();
+            public readonly int[] HeadSamples;
+            /// <summary>
+            /// The sample a bone's head end is bound to. It is the head sample, except
+            /// where a path starts on its parent: there it is the parent's sample.
+            /// </summary>
+            public readonly int[] BoundHeads;
+            public int Depth;
+
+            public SampleLayout(int jointCount)
+            {
+                HeadSamples = new int[jointCount];
+                BoundHeads = new int[jointCount];
+            }
+        }
+
+        private static List<int>[] Children(ModelSkin skin)
+        {
+            int jointCount = skin.Joints.Count;
             List<int>[] children = new List<int>[jointCount];
             for (int joint = 0; joint < jointCount; joint++)
                 children[joint] = new List<int>();
@@ -106,6 +162,13 @@ namespace Sonosthesia.ModelImporter.Editor
                 if (parent >= 0)
                     children[parent].Add(joint);
             }
+            return children;
+        }
+
+        /// <summary>Which child continues each bone's path, or -1.</summary>
+        private static int[] Continuations(ModelSkin skin, List<int>[] children)
+        {
+            int jointCount = skin.Joints.Count;
             int[] continuation = new int[jointCount];
             for (int joint = 0; joint < jointCount; joint++)
             {
@@ -126,8 +189,13 @@ namespace Sonosthesia.ModelImporter.Editor
                     continuation[joint] = child;
                 }
             }
+            return continuation;
+        }
 
-            // --- Paths, breadth first: parents first, depth never decreasing ---
+        /// <summary>The paths, breadth first: parents first, depth never decreasing.</summary>
+        private static List<PathPlan> PlanPaths(ModelSkin skin, List<int>[] children, int[] continuation)
+        {
+            int jointCount = skin.Joints.Count;
             List<PathPlan> plans = new();
             Queue<PathPlan> pending = new();
             for (int joint = 0; joint < jointCount; joint++)
@@ -137,7 +205,6 @@ namespace Sonosthesia.ModelImporter.Editor
             }
             if (pending.Count == 0)
                 throw new ModelFormatException("The skin has no root joint.");
-            int[] pathOfJoint = new int[jointCount];
             while (pending.Count > 0)
             {
                 PathPlan plan = pending.Dequeue();
@@ -145,7 +212,6 @@ namespace Sonosthesia.ModelImporter.Editor
                 plans.Add(plan);
                 for (int joint = plan.FirstJoint; joint >= 0; joint = continuation[joint])
                 {
-                    pathOfJoint[joint] = index;
                     foreach (int child in children[joint])
                     {
                         if (child != continuation[joint])
@@ -159,108 +225,92 @@ namespace Sonosthesia.ModelImporter.Editor
                     }
                 }
             }
+            return plans;
+        }
 
-            // --- Samples ---------------------------------------------------------
-            List<Vector3> samples = new();
-            List<float> responses = new();
-            // Where each sample sits on the skeleton: bone, fraction along it, and the
-            // bone that turns its frame.
-            List<int> sampleJoints = new();
-            List<float> sampleFractions = new();
-            List<int> sampleFrameJoints = new();
-            int[] headSample = new int[jointCount];
-            // The sample a bone's head end is bound to. It is the head sample, except
-            // where a path starts on its parent: there it is the parent's sample.
-            int[] boundHead = new int[jointCount];
-            int pathCount = plans.Count;
-            ImportedPathSet result = new()
-            {
-                pathNames = new string[pathCount],
-                pathSampleOffsets = new int[pathCount],
-                pathSampleCounts = new int[pathCount],
-                pathParents = new int[pathCount],
-                pathParentSamples = new int[pathCount],
-                pathDepths = new int[pathCount],
-                pathRestLengths = new float[pathCount]
-            };
-            int depth = 0;
-            for (int path = 0; path < pathCount; path++)
+        /// <summary>Divides each path's bones into samples, and writes the paths' own rows of <paramref name="result"/>.</summary>
+        private static SampleLayout LayOutSamples(
+            ModelSkin skin, Bones bones, int[] continuation, List<PathPlan> plans, int samplesPerBone, ImportedPathSet result)
+        {
+            SampleLayout layout = new(skin.Joints.Count);
+            for (int path = 0; path < plans.Count; path++)
             {
                 PathPlan plan = plans[path];
                 ModelJoint first = skin.Joints[plan.FirstJoint];
-                int offset = samples.Count;
+                int offset = layout.Positions.Count;
                 float startResponse = first.HasHeadResponse ? first.HeadResponse : 1f;
                 if (plan.ParentJoint >= 0)
                 {
                     // The attachment point. Its response does not matter: the
                     // resolve stage pins an attached path's first sample.
-                    samples.Add(tails[plan.ParentJoint]);
-                    responses.Add(skin.Joints[plan.ParentJoint].Response);
-                    sampleJoints.Add(plan.ParentJoint);
-                    sampleFractions.Add(1f);
-                    sampleFrameJoints.Add(plan.FirstJoint);
+                    layout.Positions.Add(bones.Tails[plan.ParentJoint]);
+                    layout.Responses.Add(skin.Joints[plan.ParentJoint].Response);
+                    layout.Joints.Add(plan.ParentJoint);
+                    layout.Fractions.Add(1f);
+                    layout.FrameJoints.Add(plan.FirstJoint);
                 }
                 float previousResponse = startResponse;
                 for (int joint = plan.FirstJoint; joint >= 0; joint = continuation[joint])
                 {
                     bool starts = joint == plan.FirstJoint;
-                    bool joined = samples.Count > offset &&
-                                  Vector3.Distance(samples[samples.Count - 1], heads[joint]) <= JoinTolerance;
+                    bool joined = layout.Positions.Count > offset &&
+                                  Vector3.Distance(layout.Positions[layout.Positions.Count - 1], bones.Heads[joint]) <= JoinTolerance;
                     if (!joined)
                     {
                         // The root's head, or a bone that does not start where the
                         // previous one ends: the head is a sample of its own.
-                        samples.Add(heads[joint]);
-                        responses.Add(starts ? startResponse : previousResponse);
-                        sampleJoints.Add(joint);
-                        sampleFractions.Add(0f);
-                        sampleFrameJoints.Add(joint);
+                        layout.Positions.Add(bones.Heads[joint]);
+                        layout.Responses.Add(starts ? startResponse : previousResponse);
+                        layout.Joints.Add(joint);
+                        layout.Fractions.Add(0f);
+                        layout.FrameJoints.Add(joint);
                     }
                     else if (starts && first.HasHeadResponse)
-                        responses[samples.Count - 1] = startResponse;
-                    headSample[joint] = samples.Count - 1;
+                        layout.Responses[layout.Positions.Count - 1] = startResponse;
+                    layout.HeadSamples[joint] = layout.Positions.Count - 1;
                     // An attached path's first sample sits on the parent's sample and
                     // is pinned there, but has the branch's frame, which turns as the
                     // branch bends. Surface around the junction that is weighted to the
                     // branch's first bone must stay with the parent, or the parent
                     // would be sheared by every movement of the branch.
-                    boundHead[joint] = starts && joined && plan.ParentJoint >= 0
-                        ? headSample[plan.ParentJoint] + samplesPerBone
-                        : headSample[joint];
-                    float headResponse = responses[headSample[joint]];
+                    layout.BoundHeads[joint] = starts && joined && plan.ParentJoint >= 0
+                        ? layout.HeadSamples[plan.ParentJoint] + samplesPerBone
+                        : layout.HeadSamples[joint];
+                    float headResponse = layout.Responses[layout.HeadSamples[joint]];
                     float tailResponse = skin.Joints[joint].Response;
                     for (int step = 1; step <= samplesPerBone; step++)
                     {
                         float t = (float)step / samplesPerBone;
-                        samples.Add(Vector3.LerpUnclamped(heads[joint], tails[joint], t));
-                        responses.Add(Mathf.LerpUnclamped(headResponse, tailResponse, t));
-                        sampleJoints.Add(joint);
-                        sampleFractions.Add(t);
-                        sampleFrameJoints.Add(joint);
+                        layout.Positions.Add(Vector3.LerpUnclamped(bones.Heads[joint], bones.Tails[joint], t));
+                        layout.Responses.Add(Mathf.LerpUnclamped(headResponse, tailResponse, t));
+                        layout.Joints.Add(joint);
+                        layout.Fractions.Add(t);
+                        layout.FrameJoints.Add(joint);
                     }
                     previousResponse = tailResponse;
                 }
 
                 result.pathNames[path] = first.Chain.Length > 0 ? first.Chain : first.Name;
                 result.pathSampleOffsets[path] = offset;
-                result.pathSampleCounts[path] = samples.Count - offset;
+                result.pathSampleCounts[path] = layout.Positions.Count - offset;
                 result.pathParents[path] = plan.ParentPath;
                 result.pathParentSamples[path] = plan.ParentJoint >= 0
-                    ? headSample[plan.ParentJoint] + samplesPerBone
+                    ? layout.HeadSamples[plan.ParentJoint] + samplesPerBone
                     : -1;
                 result.pathDepths[path] = plan.Depth;
-                depth = Math.Max(depth, plan.Depth);
+                layout.Depth = Math.Max(layout.Depth, plan.Depth);
             }
+            return layout;
+        }
 
-            // --- Rest frames and distances -------------------------------------
-            int sampleCount = samples.Count;
-            result.samplePositions = samples.ToArray();
-            result.sampleResponses = responses.ToArray();
+        private static void BuildRestFrames(ImportedPathSet result, Bones bones, List<PathPlan> plans)
+        {
+            int sampleCount = result.samplePositions.Length;
             result.sampleTangents = new Vector3[sampleCount];
             result.sampleNormals = new Vector3[sampleCount];
             result.sampleBinormals = new Vector3[sampleCount];
             result.sampleDistances = new float[sampleCount];
-            for (int path = 0; path < pathCount; path++)
+            for (int path = 0; path < plans.Count; path++)
             {
                 int offset = result.pathSampleOffsets[path];
                 int count = result.pathSampleCounts[path];
@@ -268,7 +318,7 @@ namespace Sonosthesia.ModelImporter.Editor
                 // carried the way the resolve stage carries it, or the surface
                 // would jump on the first deformation.
                 PathFrames.Build(
-                    result.samplePositions, offset, count, closed: false, rolls[plans[path].FirstJoint],
+                    result.samplePositions, offset, count, closed: false, bones.Rolls[plans[path].FirstJoint],
                     result.sampleTangents, result.sampleNormals, result.sampleBinormals);
                 float distance = 0f;
                 for (int sample = offset + 1; sample < offset + count; sample++)
@@ -278,13 +328,18 @@ namespace Sonosthesia.ModelImporter.Editor
                 }
                 result.pathRestLengths[path] = distance;
             }
+        }
 
-            // --- Binding ---------------------------------------------------------
+        /// <summary>Binds each point to at most four samples, from its four bone weights.</summary>
+        private static void Bind(
+            ImportedPathSet result, ModelSkin skin, Bones bones, SampleLayout layout, Vector3[] positions, int[] firstRender,
+            int samplesPerBone, out int trimmed, out float largestTrimmedWeight)
+        {
             int pointCount = positions.Length;
             result.skinIndices = new int[pointCount * 4];
             result.skinWeights = new Vector4[pointCount];
-            int trimmed = 0;
-            float largestTrimmedWeight = 0f;
+            trimmed = 0;
+            largestTrimmedWeight = 0f;
             // A point has four bones, each touching two samples.
             int[] candidates = new int[8];
             float[] candidateWeights = new float[8];
@@ -300,15 +355,15 @@ namespace Sonosthesia.ModelImporter.Editor
                         continue;
                     int joint = skin.JointIndices[render * 4 + slot];
                     total += weight;
-                    Vector3 axis = tails[joint] - heads[joint];
+                    Vector3 axis = bones.Tails[joint] - bones.Heads[joint];
                     float along = Mathf.Clamp01(
-                        Vector3.Dot(positions[point] - heads[joint], axis) / Vector3.Dot(axis, axis));
+                        Vector3.Dot(positions[point] - bones.Heads[joint], axis) / Vector3.Dot(axis, axis));
                     float scaled = along * samplesPerBone;
                     int segment = Mathf.Min((int)scaled, samplesPerBone - 1);
                     float blend = scaled - segment;
-                    int sample = headSample[joint] + segment;
+                    int sample = layout.HeadSamples[joint] + segment;
                     used = Accumulate(candidates, candidateWeights, used,
-                        segment == 0 ? boundHead[joint] : sample, weight * (1f - blend));
+                        segment == 0 ? layout.BoundHeads[joint] : sample, weight * (1f - blend));
                     used = Accumulate(candidates, candidateWeights, used, sample + 1, weight * blend);
                 }
                 if (used == 0 || Mathf.Abs(total - 1f) > WeightSumTolerance)
@@ -339,10 +394,6 @@ namespace Sonosthesia.ModelImporter.Editor
                 }
                 result.skinWeights[point] = weights;
             }
-
-            return new Result(
-                result, depth, trimmed, largestTrimmedWeight,
-                sampleJoints.ToArray(), sampleFractions.ToArray(), sampleFrameJoints.ToArray());
         }
 
         private static int Accumulate(int[] samples, float[] weights, int used, int sample, float weight)
@@ -359,37 +410,6 @@ namespace Sonosthesia.ModelImporter.Editor
             samples[used] = sample;
             weights[used] = weight;
             return used + 1;
-        }
-
-        private static void Resolve(
-            ModelSkin skin, int joint, Vector3[] positions, Quaternion[] rotations, int[] state)
-        {
-            if (state[joint] == 2)
-                return;
-            if (state[joint] == 1)
-                throw new ModelFormatException("The joint hierarchy has a cycle.");
-            state[joint] = 1;
-            ModelJoint description = skin.Joints[joint];
-            Vector3 translation = new(
-                description.Translation[0], description.Translation[1], description.Translation[2]);
-            Quaternion rotation = new(
-                description.Rotation[0], description.Rotation[1], description.Rotation[2], description.Rotation[3]);
-            float norm = Mathf.Sqrt(Quaternion.Dot(rotation, rotation));
-            if (!(norm > 1e-6f))
-                throw new ModelFormatException($"Joint '{description.Name}' has a zero rotation.");
-            rotation = new Quaternion(rotation.x / norm, rotation.y / norm, rotation.z / norm, rotation.w / norm);
-            if (description.Parent < 0)
-            {
-                positions[joint] = translation;
-                rotations[joint] = rotation;
-            }
-            else
-            {
-                Resolve(skin, description.Parent, positions, rotations, state);
-                positions[joint] = positions[description.Parent] + rotations[description.Parent] * translation;
-                rotations[joint] = rotations[description.Parent] * rotation;
-            }
-            state[joint] = 2;
         }
 
         private sealed class PathPlan

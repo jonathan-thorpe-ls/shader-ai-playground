@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -74,7 +75,7 @@ namespace Sonosthesia.ProcGeo.Tests
             yield return new TestCaseData(32, 256, 2500.0 * 1024).SetName("Contact32Spheres256Structure");
         }
 
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [OneTimeSetUp]
         public void WarmUp()
@@ -91,10 +92,7 @@ namespace Sonosthesia.ProcGeo.Tests
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         [Explicit("Wall-clock budget: run with the ProcGeoPerformance category."), Category(PerformanceProbe.Category)]
@@ -341,17 +339,7 @@ namespace Sonosthesia.ProcGeo.Tests
         private static void Synchronise(NeighbourSimulation simulation, ContactTestGeometry geometry) =>
             SimulationDiagnostics.ReadStatus(geometry.Resource);
 
-        private ProceduralMeshRenderer Host(string name)
-        {
-            GameObject hostObject = new(name);
-            _owned.Add(hostObject);
-            ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SimulationEnabled = true;
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3) });
-            host.SetGeneratorSettings(new IcosphereGeneratorSettings(16, 1f));
-            Assert.That(host.IsGenerated, Is.True, host.GenerationError);
-            return host;
-        }
+        private ProceduralMeshRenderer Host(string name) => TestHosts.Sphere(_owned, name);
 
         /// <summary>One frame of the host as Play Mode runs it at 60 fps: one step, then the channels.</summary>
         private static void Frame(ProceduralMeshRenderer host)

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,25 +12,12 @@ namespace Sonosthesia.ModelImporter.Tests
     {
         private const float Step = 1f / 60f;
 
-        private readonly List<GameObject> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (GameObject owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(string name, GeometryGeneratorSettings settings)
@@ -61,7 +49,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void SkinnedModel_IsPathBoundAndReproducesItsRestPose()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.TentacleAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.TentacleAssetPath);
             ImportedModelGeneratorSettings settings = new(asset);
             Assert.That(settings.IsPathBound, Is.True);
             ProceduralMeshRenderer host = Host("Imported Tentacle", settings);
@@ -86,7 +74,7 @@ namespace Sonosthesia.ModelImporter.Tests
             // them from live positions as soon as something does. If the importer's
             // rest frames were not the ones that rebuild produces, a contribution of a
             // tenth of a millimetre would move the surface by centimetres.
-            ReactiveModelAsset asset = Load(ModelFixtures.TentacleAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.TentacleAssetPath);
             foreach (bool preserveLength in new[] { false, true })
             {
                 ProceduralMeshRenderer host = Host(
@@ -109,7 +97,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void Offset_MovesEachSampleByItsResponse()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.TentacleAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.TentacleAssetPath);
             ProceduralMeshRenderer host = Host(
                 "Imported Tentacle", new ImportedModelGeneratorSettings(asset, preserveLength: false));
             PathOffsetDeformer offset = host.gameObject.AddComponent<PathOffsetDeformer>();
@@ -130,7 +118,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void BranchingModel_FollowsItsTrunk()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.CoralAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.CoralAssetPath);
             ProceduralMeshRenderer host = Host("Imported Coral", new ImportedModelGeneratorSettings(asset));
             Assert.That(host.PathCount, Is.EqualTo(3));
             Assert.That(host.PathData.MaximumDepth, Is.EqualTo(1));
@@ -179,7 +167,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void UsePathsOff_RunsTheSimulationInstead()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.TentacleAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.TentacleAssetPath);
             ImportedModelGeneratorSettings settings = new(asset, usePaths: false);
             Assert.That(settings.IsPathBound, Is.False);
             ProceduralMeshRenderer host = Host("Imported Tentacle", settings);
@@ -198,7 +186,7 @@ namespace Sonosthesia.ModelImporter.Tests
             tube.tubeRadius = 0.3f;
             ProceduralMeshRenderer procedural = Host(
                 "Procedural Tube", new ParametricGeneratorSettings(ParametricGeometryType.LineTube, tube));
-            ReactiveModelAsset asset = Load(ModelFixtures.TubeAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.TubeAssetPath);
             // A procedural tube does not preserve length, so neither does this one.
             ProceduralMeshRenderer imported = Host(
                 "Imported Tube", new ImportedModelGeneratorSettings(asset, preserveLength: false));

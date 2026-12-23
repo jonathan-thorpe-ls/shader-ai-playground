@@ -35,7 +35,7 @@ namespace Sonosthesia.Sound.Tests
             return (re, im);
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void ThereAreSixteenFactoryRecipesWithKnownGenerators()
         {
             List<(string file, WavetableRecipe recipe)> recipes = FactoryRecipes();
@@ -53,7 +53,7 @@ namespace Sonosthesia.Sound.Tests
         /// Each level of each factory table holds no harmonic above its limit (under -100 dB of
         /// the frame's strongest) and equals level 0 below it (plan M2).
         /// </summary>
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void EveryLevelIsBandLimitedAndEqualsLevelZeroBelowItsLimit()
         {
             var lines = new List<string>();
@@ -88,7 +88,7 @@ namespace Sonosthesia.Sound.Tests
             Debug.Log("P5M2 tables: " + string.Join("; ", lines));
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void TheSameRecipeBuildsTheSameBytes()
         {
             foreach (var (file, recipe) in FactoryRecipes())
@@ -101,7 +101,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void SpectralNoiseFollowsItsSeed()
         {
             WavetableRecipe Recipe(int seed) => new WavetableRecipe { name = "n", generator = "SpectralNoise", frames = 4, seed = seed };
@@ -110,7 +110,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(a, Is.Not.EqualTo(c));
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void AnOversampledCycleLosesOnlyWhatLiesAboveTheFrame()
         {
             // A saw of 3 harmonics drawn at 8192 samples equals the same harmonics drawn at 2048, at every level that holds them.
@@ -127,7 +127,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void DcIsRemovedAndTheLastLevelIsTheFundamental()
         {
             var cycle = new float[N];

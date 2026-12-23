@@ -174,6 +174,7 @@ namespace Sonosthesia.ProcGeo
         /// <summary>The rate of one ring of spread (R2): half of a vertex's share moves at most.</summary>
         public const float SpreadRate = 0.5f;
 
+        [NoAutoStaticsCleanup]
         private static class Ids
         {
             public static readonly int RestPositions = Shader.PropertyToID("_RestPositions");
@@ -399,7 +400,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.WaveForce, _force);
             command.SetComputeBufferParam(shader, kernel, Ids.Strikes, _strikes);
             command.SetComputeBufferParam(shader, kernel, Ids.WaveStatus, _status);
-            int groups = (VertexCount + 63) / 64;
+            int groups = GeometryCompute.Groups(VertexCount);
             command.BeginSample("ProcGeo.SurfaceWave");
             for (int sub = 0; sub < subSteps; sub++)
             {
@@ -498,7 +499,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.RateB, _rates[1]);
             command.SetComputeBufferParam(shader, kernel, Ids.WaveForce, _force);
             command.SetComputeBufferParam(shader, kernel, Ids.WaveStatus, _status);
-            command.DispatchCompute(shader, kernel, Math.Max(1, (VertexCount + 63) / 64), 1, 1);
+            command.DispatchCompute(shader, kernel, Math.Max(1, GeometryCompute.Groups(VertexCount)), 1, 1);
             DispatchCount++;
             command.SetBufferData(_strikes, _clearStrikes);
             _read = 0;
@@ -522,7 +523,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.SlotWeights, _slotWeights);
             command.SetComputeBufferParam(shader, kernel, Ids.VertexWave, _vertexWave);
             command.SetComputeBufferParam(shader, kernel, Ids.WaveStatus, _status);
-            command.DispatchCompute(shader, kernel, Math.Max(1, (VertexCount + 63) / 64), 1, 1);
+            command.DispatchCompute(shader, kernel, Math.Max(1, GeometryCompute.Groups(VertexCount)), 1, 1);
             DispatchCount++;
         }
 

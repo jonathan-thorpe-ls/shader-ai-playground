@@ -1,7 +1,9 @@
 {
     "name": "Sonosthesia.Sound.UI",
     "rootNamespace": "Sonosthesia.Sound.UI",
-    "references": [],
+    "references": [
+        "Sonosthesia.Pitch"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

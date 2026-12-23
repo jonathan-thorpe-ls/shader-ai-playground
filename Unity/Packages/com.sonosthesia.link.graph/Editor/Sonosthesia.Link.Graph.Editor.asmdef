@@ -4,7 +4,8 @@
     "references": [
         "Sonosthesia.Link.Graph",
         "Sonosthesia.Link.Graph.Channels",
-        "Sonosthesia.Channels.Runtime"
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Json"
     ],
     "includePlatforms": [
         "Editor"

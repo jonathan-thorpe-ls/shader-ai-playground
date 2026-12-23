@@ -52,8 +52,8 @@ namespace Sonosthesia.Channels
         [SerializeField] private string scale = "";
 
         private ChannelFieldHandle _level;
-        private int _scaleOffset = -1;
-        private float[] _scales = Array.Empty<float>();
+        [NonSerialized] private int _scaleOffset = -1;
+        [NonSerialized] private float[] _scales = Array.Empty<float>();
 
         public string Input => input;
         public string Output => output;

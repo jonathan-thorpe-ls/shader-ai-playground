@@ -1,5 +1,7 @@
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -7,6 +9,7 @@ namespace Sonosthesia.ProcGeo.Tests
     /// The vertex deformers whose strength is an attribute weight (model importer phase 2,
     /// M9a), on the surface stage of a tetrahedron with a known field, against the CPU.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class VertexAttributeDeformerTests
     {
         private const float Tolerance = 1e-5f;
@@ -190,7 +193,7 @@ namespace Sonosthesia.ProcGeo.Tests
             IVertexDeformer[] deformers = { offset, wave, noise };
             pipeline.Execute(deformers, 1f / 60f, 0f);
             float time = 0f;
-            long bytes = PerformanceProbe.SteadyAllocation(() =>
+            long bytes = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int frame = 0; frame < 30; frame++)
                 {

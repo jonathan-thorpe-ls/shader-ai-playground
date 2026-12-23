@@ -9,6 +9,8 @@ using Sonosthesia.Xas;
 using Unity.GraphToolkit.Editor;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
+using Sonosthesia.Testing;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Signals.Xas.Tests
@@ -18,9 +20,10 @@ namespace Sonosthesia.Signals.Xas.Tests
     /// (one graph input per connected port), and the worked examples of
     /// Phase 7 section 10 built from code and played from the fixture.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class Xas2NodeTests
     {
-        private const string GraphPath = "Assets/Scenes/ControlSignals/Xas2NodeFixture.controlgraph";
+        private const string GraphPath = TestAssets.Folder + "/Xas2NodeFixture.controlgraph";
 
         private static readonly MethodInfo OptionSetter = typeof(INodeOption).GetMethod(nameof(INodeOption.TrySetValue));
         private static readonly MethodInfo PortSetter = typeof(IPort).GetMethod(nameof(IPort.TrySetValue));
@@ -31,14 +34,14 @@ namespace Sonosthesia.Signals.Xas.Tests
         [SetUp]
         public void SetUp()
         {
-            AssetDatabase.DeleteAsset(GraphPath);
+            TestAssets.Begin();
             _graph = GraphDatabase.CreateGraph<ControlSignalGraph>(GraphPath);
         }
 
         [TearDown]
         public void TearDown()
         {
-            AssetDatabase.DeleteAsset(GraphPath);
+            TestAssets.Clear();
             foreach (Object value in _objects)
                 if (value != null)
                     Object.DestroyImmediate(value);

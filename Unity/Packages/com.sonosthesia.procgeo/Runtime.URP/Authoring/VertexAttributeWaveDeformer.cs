@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -10,6 +11,8 @@ namespace Sonosthesia.ProcGeo
     /// the envelope: everywhere, a band, a front, or a ramp.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Vertex Attribute Wave Deformer")]
     public sealed class VertexAttributeWaveDeformer : AttributeWeightedVertexDeformer
     {
         [SerializeField, Tooltip("A per-vertex scalar the phase follows, such as SurfaceDistance.")]
@@ -81,11 +84,11 @@ namespace Sonosthesia.ProcGeo
             return _operation.PhaseProblem(geometry) ?? base.Problem(geometry);
         }
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
         }
 
-        protected override void Configure(IPathDeformerHost host, in VertexDeformerContext context)
+        protected override void Configure(IGeometryHost host, in VertexDeformerContext context)
         {
             ConfigureWeight(context.Time, Controlled(PositionSlot, WeightPosition),
                 Controlled(WidthSlot, WeightWidth), WeightSpeed);

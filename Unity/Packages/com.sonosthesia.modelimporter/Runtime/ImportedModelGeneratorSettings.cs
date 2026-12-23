@@ -298,7 +298,7 @@ namespace Sonosthesia.ModelImporter
             try
             {
                 geometry.AddStaticChannel(
-                    new ChannelDeclaration(name, channel.slot, channel.component, width), values);
+                    new VertexChannelDeclaration(name, channel.slot, channel.component, width), values);
             }
             catch (ArgumentException exception)
             {

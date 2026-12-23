@@ -105,7 +105,7 @@ namespace Sonosthesia.Sound.Tests
         /// octave: the level of the harmonics near 5, 10, 15 and 20 kHz of a 261.6 Hz saw against
         /// the ideal saw's.
         /// </summary>
-        [Test, Category("M13")]
+        [Test] // M13
         public void FourPointBlepMeetsTheAliasingTarget()
         {
             var lines = new System.Collections.Generic.List<string>();

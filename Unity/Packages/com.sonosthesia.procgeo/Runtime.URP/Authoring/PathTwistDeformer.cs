@@ -1,9 +1,12 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
     /// <summary>Twists path frames about their tangent, masked along each path.</summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Twist Deformer")]
     public sealed class PathTwistDeformer : PathDeformerComponent
     {
         [SerializeField, Range(-360f, 360f)] private float angle = 45f;
@@ -30,7 +33,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             _operation.AngleRadians = Controlled(AngleSlot, angle) * Mathf.Deg2Rad;
             _operation.MaskStart = Mathf.Clamp01(Controlled(FalloffStartSlot, falloffStart));

@@ -5,7 +5,8 @@
         "Sonosthesia.Instrument.Layout",
         "Sonosthesia.Instrument.Pitch",
         "Sonosthesia.Channels.Runtime",
-        "Sonosthesia.Channels.Interaction.Runtime"
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Pitch"
     ],
     "includePlatforms": [
         "Editor"

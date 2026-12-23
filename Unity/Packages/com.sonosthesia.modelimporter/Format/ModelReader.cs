@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
+// Kept at Play. The attribute that says so is Unity's, and this assembly has no engine references.
+#pragma warning disable UAL0010, UAL0013
 namespace Sonosthesia.ModelImporter.Format
 {
     /// <summary>

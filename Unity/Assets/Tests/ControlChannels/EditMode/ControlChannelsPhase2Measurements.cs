@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Tests;
 using Sonosthesia.Signals;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -69,7 +70,7 @@ namespace Sonosthesia.ControlChannels.SceneTests
                     targets[i].Evaluate(header);
             }
 
-            buildBytes = ChannelsProbe.AllocatedBytes(() =>
+            buildBytes = AllocationProbe.AllocatedBytes(() =>
             {
                 for (int i = 0; i < objects; i++)
                 {
@@ -84,7 +85,7 @@ namespace Sonosthesia.ControlChannels.SceneTests
             targets = pool.GetComponentsInChildren<ControlSignalTarget>(false);
             Assert.That(targets.Length, Is.EqualTo(objects), "an object per stream");
             for (int i = 0; i < 120; i++) Frame();
-            bytes = ChannelsProbe.SteadyAllocation(Frame);
+            bytes = AllocationProbe.SteadyAllocation(Frame);
             ChannelsProbe.Timing timing = ChannelsProbe.PerCall(Frame, calls: objects >= 256 ? 100 : 300, runs: 7);
             Assert.That(notes.LiveCount, Is.EqualTo(objects));
             foreach (ControlSignalTarget target in targets)

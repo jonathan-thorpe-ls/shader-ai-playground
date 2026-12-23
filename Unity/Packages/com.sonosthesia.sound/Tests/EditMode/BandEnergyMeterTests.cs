@@ -52,7 +52,7 @@ namespace Sonosthesia.Sound.Tests
 
         static double Db(double x) => 10 * Math.Log10(Math.Max(x, 1e-30));
 
-        [Test, Category("P4M7")]
+        [Test] // Phase 4, M7
         public void SinesReadTheAnalyticResponse([Values(0, 1, 2, 3, 4, 5, 6, 7)] int band, [Values(-0.5, 0.0, 0.5)] double octaves)
         {
             const double amplitude = 0.5;
@@ -68,7 +68,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M7")]
+        [Test] // Phase 4, M7
         public void WhiteNoiseRisesThreeDecibelsAnOctave()
         {
             var noise = new WhiteNoise();
@@ -80,14 +80,14 @@ namespace Sonosthesia.Sound.Tests
             foreach (double s in steps) Assert.That(s, Is.EqualTo(3.01).Within(1.5));
         }
 
-        [Test, Category("P4M7")]
+        [Test] // Phase 4, M7
         public void SilenceReadsZero()
         {
             float[] means = Read(_ => 0f, 1000, 10000);
             Assert.That(means, Is.All.EqualTo(0f));
         }
 
-        [Test, Category("P4M7")]
+        [Test] // Phase 4, M7
         public void ABandAbovePointFourFiveOfTheRateReadsZero()
         {
             var meter = new BandEnergyMeter();
@@ -100,7 +100,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(means[6], Is.GreaterThan(0f));
         }
 
-        [Test, Category("P4M7")]
+        [Test] // Phase 4, M7
         public void TakeClearsTheSums()
         {
             var meter = new BandEnergyMeter();
@@ -120,7 +120,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The meter's cost per 256-frame block at 48 kHz, through Burst as the host runs it (target: under 1 % of a block, 53 µs).</summary>
-        [Test, Category("P4M7"), Category("P4Cost")]
+        [Test, Category("SoundPerformance")] // Phase 4, M7
         public void CostPerBlock()
         {
             const int blocks = 4000;

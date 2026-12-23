@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using Sonosthesia.Midi;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Link.Tests
 {
@@ -56,7 +57,7 @@ namespace Sonosthesia.Link.Tests
             {
                 Publish();
                 read = 0;
-                measured = Math.Min(measured, LinkProbe.AllocatedBytes(() =>
+                measured = Math.Min(measured, AllocationProbe.AllocatedBytes(() =>
                 {
                     hub.Pump();
                     client.Update();

@@ -6,8 +6,8 @@ using NUnit.Framework;
 using Sonosthesia.Channels.Signals.Editor;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
+using Sonosthesia.Testing;
 using Unity.GraphToolkit.Editor;
-using Unity.Profiling;
 using UnityEditor;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -22,10 +22,11 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
     /// evaluation, K3 the cost of many targets sharing one graph, K4 a source node in another
     /// package's editor assembly. Nothing in Control Signals is changed for them.
     /// </summary>
+    [Explicit, Category("ChannelsSpike")]
     public sealed class BridgeSpikeTests
     {
         private const double Frame = 1.0 / 60.0;
-        private const string FixturePath = "Assets/Scenes/ControlChannels/BridgeSpikeFixture.controlgraph";
+        private const string FixturePath = TestAssets.Folder + "/BridgeSpikeFixture.controlgraph";
 
         private readonly List<Object> _objects = new();
 
@@ -36,7 +37,7 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
                 if (made != null)
                     Object.DestroyImmediate(made);
             _objects.Clear();
-            AssetDatabase.DeleteAsset(FixturePath);
+            TestAssets.Clear();
         }
 
         // ---------------------------------------------------------------- helpers
@@ -57,22 +58,6 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
             ControlSignalTarget target = made.AddComponent<ControlSignalTarget>();
             target.SetGraph(graph);
             return target;
-        }
-
-        private static long Allocated(Action action)
-        {
-            using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-            long start = recorder.CurrentValue;
-            action();
-            return recorder.CurrentValue - start;
-        }
-
-        private static long SteadyAllocation(Action window, int attempts = 3)
-        {
-            long smallest = long.MaxValue;
-            for (int attempt = 0; attempt < attempts && smallest > 0; attempt++)
-                smallest = Math.Min(smallest, Allocated(window));
-            return smallest;
         }
 
         /// <summary>
@@ -270,7 +255,7 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
             };
             for (int frame = 0; frame < 200; frame++)
                 Frame(check: false);
-            long bytes = SteadyAllocation(window);
+            long bytes = AllocationProbe.SteadyAllocation(window);
             Frame(check: true);
             Debug.Log($"[Bridge spike K1] {bytes} bytes over 100 frames, 90 live streams, 3 begins and 3 ends a frame");
             Assert.That(bytes, Is.Zero);
@@ -324,7 +309,7 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
                 }
             };
             resetAndEvaluate();
-            Assert.That(SteadyAllocation(resetAndEvaluate), Is.Zero);
+            Assert.That(AllocationProbe.SteadyAllocation(resetAndEvaluate), Is.Zero);
             Assert.That(target.TryGetOutput("total", out float last), Is.True);
             Assert.That(last, Is.EqualTo(1f));
         }
@@ -371,7 +356,7 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
             {
                 ControlSignalTarget[] targets = new ControlSignalTarget[count];
                 SpikeStreamSource[] sources = new SpikeStreamSource[count];
-                long setup = Allocated(() =>
+                long setup = AllocationProbe.AllocatedBytes(() =>
                 {
                     for (int i = 0; i < count; i++)
                     {
@@ -404,7 +389,7 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
                 }
                 Array.Sort(runs);
                 Action window = () => { for (int f = 0; f < 50; f++) EvaluateAll(); };
-                long steady = SteadyAllocation(window);
+                long steady = AllocationProbe.SteadyAllocation(window);
                 string line = $"{count} targets: {runs[3]:0.000} ms per frame ({runs[0]:0.000}..{runs[6]:0.000}), " +
                               $"{runs[3] * 1000.0 / count:0.00} µs per target, setup {setup / count} bytes per target " +
                               $"(target, executor, binding), steady {steady} bytes";
@@ -437,7 +422,7 @@ namespace Sonosthesia.Channels.Signals.Tests.Spikes
                 "the graph tools find node types through the type cache, as the tooltip test does");
             Assert.That(TypeCache.GetTypesWithAttribute<UseWithGraphAttribute>(), Does.Contain(typeof(ChannelSummaryNode)));
 
-            AssetDatabase.DeleteAsset(FixturePath);
+            TestAssets.Begin();
             ControlSignalGraph graph = GraphDatabase.CreateGraph<ControlSignalGraph>(FixturePath);
             // Run with a node of its own in M6; since M8 with Channel Summary, the node it stood for.
             ChannelSummaryNode node = new();

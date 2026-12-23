@@ -1,5 +1,6 @@
 using System;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
@@ -55,7 +56,7 @@ namespace Sonosthesia.ProcGeo.Tests
             try
             {
                 window();
-                long bytes = PerformanceProbe.SteadyAllocation(window);
+                long bytes = AllocationProbe.SteadyAllocation(window);
                 string line = $"S1 (b): {bytes} bytes over 200 requests and their callbacks; received {received}, last frame {last} of {frame}";
                 Debug.Log(line);
                 TestContext.WriteLine(line);

@@ -299,7 +299,7 @@ namespace Sonosthesia.Editor
         {
             EnsureFolder(Root);
             TimelineAsset timeline = NewTimeline(SharedTimelinePath);
-            AddXas2Clip(timeline, analysis);
+            AddXasClip(timeline, analysis);
             AudioTrack sound = timeline.CreateTrack<AudioTrack>(null, "Audio");
             TimelineClip clip = sound.CreateClip(audio);
             clip.start = 0;
@@ -307,16 +307,6 @@ namespace Sonosthesia.Editor
             EditorUtility.SetDirty(timeline);
             AssetDatabase.SaveAssets();
             return timeline;
-        }
-
-        public static void AddXas2Clip(TimelineAsset timeline, Xas2Analysis analysis)
-        {
-            Xas2Track track = timeline.CreateTrack<Xas2Track>(null, "XAS 2");
-            TimelineClip clip = track.CreateClip<Xas2Clip>();
-            ((Xas2Clip)clip.asset).Analysis = analysis;
-            clip.start = 0;
-            clip.duration = analysis.Duration;
-            clip.displayName = analysis.name;
         }
 
         // ---- What the file has -----------------------------------------------

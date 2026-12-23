@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.Signals.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -12,32 +13,6 @@ namespace Sonosthesia.Signals.Tests
     /// <summary>Phase 10 route groups (plan §7, §11): resolution, problems, allocation and the Inspector.</summary>
     public sealed class ControlRouteGroupTests
     {
-        private sealed class TestSource : IControlSource
-        {
-            private readonly ControlInputDescriptor[] _schema;
-            public TestSource(params ControlInputDescriptor[] schema) => _schema = schema;
-            public ReadOnlySpan<ControlInputDescriptor> Schema => _schema;
-        }
-
-        private sealed class FloatSlot : MonoBehaviour, IControlSlotTarget, IControlSlotWriter<float>
-        {
-            public float Value = float.NaN;
-            public int Writes;
-
-            public bool TryGetControlSlot(ControlSignalId id, out int handle, out ControlSlotInfo info)
-            {
-                handle = 0;
-                info = ControlSlotInfo.Continuous<float>();
-                return id == ControlSignalId.FromString("value");
-            }
-
-            public void Write(int handle, in float value)
-            {
-                Value = value;
-                Writes++;
-            }
-        }
-
         private ControlTestGraphs _graphs;
         private ControlSignalTarget _target;
         private ControlSourceBinding _binding;
@@ -255,10 +230,10 @@ namespace Sonosthesia.Signals.Tests
 
             for (int frame = 0; frame < 10; frame++)
                 Frame(frame);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 10; frame < 310; frame++)
                 Frame(frame);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
 
             Assert.That(allocated, Is.EqualTo(0));
             Assert.That(bars.GetChild(15).GetComponent<FloatSlot>().Writes, Is.EqualTo(310));

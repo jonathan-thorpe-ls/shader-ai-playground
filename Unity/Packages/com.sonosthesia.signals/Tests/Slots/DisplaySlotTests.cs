@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -113,14 +114,14 @@ namespace Sonosthesia.Signals.Slots.Tests
 
             int color = Handle(slot, TextValueControlSlot.ColorSlot);
             slot.Write(color, Color.red);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 0; frame < 300; frame++)
             {
                 slot.Write(handle, 1.26f + (frame % 10) * 0.001f);
                 slot.Write(color, Color.red);
                 slot.Flush();
             }
-            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
+            Assert.That(meter.Bytes, Is.EqualTo(0));
         }
 
         [Test]
@@ -219,13 +220,13 @@ namespace Sonosthesia.Signals.Slots.Tests
             Assert.That(s.x, Is.EqualTo(0.7f).Within(1e-6f));
 
             int smoothness = Handle(slot, "material.smoothness");
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 0; frame < 300; frame++)
             {
                 slot.Write(emission, new Color(frame / 300f, 0, 0, 1));
                 slot.Write(smoothness, frame / 300f);
             }
-            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
+            Assert.That(meter.Bytes, Is.EqualTo(0));
         }
 
         [Test]

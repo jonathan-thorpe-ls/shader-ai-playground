@@ -11,13 +11,6 @@ namespace Sonosthesia.ModelImporter.Tests
     /// </summary>
     public sealed class ImportedFieldTests
     {
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
-        }
 
         private static float[] Scalars(ReactiveModelContent content, string id)
         {
@@ -29,7 +22,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void FieldsFixture_ImportsItsFieldsWithTheirRanges()
         {
-            ReactiveModelContent content = Load(ModelFixtures.FieldsAssetPath).Content;
+            ReactiveModelContent content = ModelFixtures.Load(ModelFixtures.FieldsAssetPath).Content;
             Assert.That(content.PointCount, Is.EqualTo(138), "Seventeen rings of eight around and the two foot centres.");
 
             float[] distance = Scalars(content, "SurfaceDistance");
@@ -70,10 +63,10 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void DemoModels_ImportWithTheirFields()
         {
-            ReactiveModelContent horseshoe = Load("Assets/Models/Horseshoe.rglb").Content;
+            ReactiveModelContent horseshoe = ModelFixtures.Load("Assets/Models/Horseshoe.rglb").Content;
             foreach (string id in new[] { "SurfaceDistance", "ArrivalTime", "FlowDirection", "Thickness" })
                 Assert.That(horseshoe.TryFindAttribute(id, out _), Is.True, id);
-            ReactiveModelContent finned = Load("Assets/Models/Finned.rglb").Content;
+            ReactiveModelContent finned = ModelFixtures.Load("Assets/Models/Finned.rglb").Content;
             float[] thickness = Scalars(finned, "Thickness");
             Scalars(finned, "Sharpness");
             Assert.That(Mathf.Min(thickness), Is.LessThan(0.04f), "The fins are thin.");

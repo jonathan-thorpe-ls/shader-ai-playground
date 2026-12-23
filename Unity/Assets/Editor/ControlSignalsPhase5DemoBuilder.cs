@@ -2,7 +2,6 @@ using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
 using Sonosthesia.Signals.Xas;
-using Sonosthesia.Signals.Xas.Editor;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -21,7 +20,6 @@ namespace Sonosthesia.Editor
         private const string ScenePath = Folder + "/TypedEventsShowcase.unity";
         private const string GraphPath = Folder + "/TypedEventsShowcase.controlgraph";
         private const string TimelinePath = Folder + "/TypedEventsShowcase.playable";
-        private const string AnalysisPath = Folder + "/PulseFixture-Xas.asset";
         private const string MaterialPath = Folder + "/PaletteLit.mat";
 
         public const string EulerChannel = "showcase.euler";
@@ -37,7 +35,7 @@ namespace Sonosthesia.Editor
         public static void Create()
         {
             EnsureFolder(Folder);
-            XasAnalysisAsset analysis = ControlSignalsPhase4DemoBuilder.CreateFixture(AnalysisPath, "Pulse Fixture");
+            Xas2Analysis analysis = XasFixtures.Pulses();
             CompiledControlGraph graph = CreateGraph();
             TimelineAsset timeline = CreateTimeline(analysis);
             CreateScene(graph, timeline);
@@ -75,7 +73,7 @@ namespace Sonosthesia.Editor
             Connect(graph, smooth, position, ControlOutputNode.ValuePort);
 
             // Conversions: RMS crossings count through a palette; a clock toggles a scale.
-            var rms = Add<XasRmsNode>(graph);
+            var rms = XasValue(graph, XasFixtures.Rms);
             var crossing = Add<ThresholdCrossingNode>(graph,
                 "Threshold", ControlSignalsPhase4DemoBuilder.RmsThreshold,
                 "Hysteresis", 1f,
@@ -108,7 +106,7 @@ namespace Sonosthesia.Editor
             Connect(graph, blinkRemap, blink, ControlOutputNode.ValuePort);
 
             // Dispatch: successive XAS peaks move across four envelopes.
-            var peak = Add<XasMainPeakNode>(graph);
+            var peak = XasPeaks(graph);
             var dispatch = Add<DispatchNode>(graph, ControlOpNode.CountOption, DispatchCount);
             Connect(graph, peak, dispatch, "In");
             for (int index = 0; index < DispatchCount; index++)
@@ -127,7 +125,7 @@ namespace Sonosthesia.Editor
             return Compile(graph, GraphPath);
         }
 
-        private static TimelineAsset CreateTimeline(XasAnalysisAsset analysis)
+        private static TimelineAsset CreateTimeline(Xas2Analysis analysis)
         {
             TimelineAsset timeline = NewTimeline(TimelinePath);
             AddXasClip(timeline, analysis);

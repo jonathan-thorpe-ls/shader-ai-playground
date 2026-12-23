@@ -282,17 +282,17 @@ namespace Sonosthesia.Sound.Tests
         [Test]
         public void PanLawIsBalanceWithUnityAtTheCentre()
         {
-            SubtractiveVoice.PanGains(0f, out float l, out float r);
+            EngineMath.PanGains(0f, out float l, out float r);
             Assert.That((l, r), Is.EqualTo((1f, 1f)));
-            SubtractiveVoice.PanGains(-1f, out l, out r);
+            EngineMath.PanGains(-1f, out l, out r);
             Assert.That((l, r), Is.EqualTo((1f, 0f)));
-            SubtractiveVoice.PanGains(1f, out l, out r);
+            EngineMath.PanGains(1f, out l, out r);
             Assert.That((l, r), Is.EqualTo((0f, 1f)));
-            SubtractiveVoice.PanGains(0.5f, out l, out r);
+            EngineMath.PanGains(0.5f, out l, out r);
             Assert.That((l, r), Is.EqualTo((0.5f, 1f)));
-            SubtractiveVoice.PanGains(-0.25f, out l, out r);
+            EngineMath.PanGains(-0.25f, out l, out r);
             Assert.That((l, r), Is.EqualTo((1f, 0.75f)));
-            SubtractiveVoice.PanGains(3f, out l, out r);
+            EngineMath.PanGains(3f, out l, out r);
             Assert.That((l, r), Is.EqualTo((0f, 1f)), "clamped");
         }
     }

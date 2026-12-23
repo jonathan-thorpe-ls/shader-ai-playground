@@ -140,7 +140,6 @@ namespace Sonosthesia.Signals.Editor
     public sealed class SwitchNNode : ControlOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.SwitchN;
-        protected override Type ParameterOptionType(string parameter) => parameter == "Rest" ? typeof(ControlSwitchRest) : typeof(float);
     }
 
     [Serializable, Node("Signals/Math", null, "Split"), UseWithGraph(typeof(ControlSignalGraph))]
@@ -217,7 +216,6 @@ namespace Sonosthesia.Signals.Editor
     public sealed class QuantiseNode : FloatOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.Quantise;
-        protected override Type ParameterOptionType(string parameter) => typeof(ControlQuantiseMode);
     }
 
     // ---- Shaping (values from timing inputs; exact under scrubbing) ---------------
@@ -225,12 +223,6 @@ namespace Sonosthesia.Signals.Editor
     [Serializable]
     public abstract class ShapingOpNode : FloatOpNode
     {
-        protected override Type ParameterOptionType(string parameter) => parameter switch
-        {
-            "Curve" or "Rise" or "Fall" => typeof(ControlEaseCurve),
-            "Direction" => typeof(ControlEaseDirection),
-            _ => typeof(float)
-        };
     }
 
     [Serializable, Node("Signals/Shaping", null, "Ease"), UseWithGraph(typeof(ControlSignalGraph))]
@@ -299,8 +291,6 @@ namespace Sonosthesia.Signals.Editor
     public abstract class VectorOpNode : ControlOpNode
     {
         protected override ControlValueTypeOption DefaultType => ControlValueTypeOption.Vector3;
-        protected override Type ParameterOptionType(string parameter) =>
-            parameter == "Degrees" ? typeof(bool) : parameter == "Octaves" || parameter == "Seed" ? typeof(int) : typeof(float);
     }
 
     [Serializable, Node("Signals/Vector", null, "Normalize"), UseWithGraph(typeof(ControlSignalGraph))]
@@ -406,7 +396,6 @@ namespace Sonosthesia.Signals.Editor
     {
         public override ControlOpcode Opcode => ControlOpcode.Gradient;
         protected override bool IsParameterOption(string parameter) => parameter == "Wrap";
-        protected override Type ParameterOptionType(string parameter) => typeof(ControlGradientWrap);
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context)
         {
@@ -478,8 +467,6 @@ namespace Sonosthesia.Signals.Editor
     public sealed class ThresholdCrossingNode : FloatOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.ThresholdCrossing;
-        protected override Type ParameterOptionType(string parameter) =>
-            parameter == "Edge" ? typeof(ControlEdge) : parameter == "Payload" ? typeof(ControlCrossingPayload) : typeof(float);
     }
 
     [Serializable, Node("Signals/Conversion", null, "Change"), UseWithGraph(typeof(ControlSignalGraph))]
@@ -501,14 +488,12 @@ namespace Sonosthesia.Signals.Editor
     public sealed class DecayNode : FloatOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.Decay;
-        protected override Type ParameterOptionType(string parameter) => parameter == "Mode" ? typeof(ControlDecayMode) : typeof(float);
     }
 
     [Serializable, Node("Signals/Conversion", null, "Counter"), UseWithGraph(typeof(ControlSignalGraph))]
     public sealed class CounterNode : ControlOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.Counter;
-        protected override Type ParameterOptionType(string parameter) => typeof(int);
     }
 
     [Serializable, Node("Signals/Conversion", null, "Toggle"), UseWithGraph(typeof(ControlSignalGraph))]
@@ -529,14 +514,6 @@ namespace Sonosthesia.Signals.Editor
         public override ControlOpcode Opcode => ControlOpcode.Envelope;
         protected override bool IsParameterOption(string parameter) => parameter != "Sample Count";
 
-        protected override Type ParameterOptionType(string parameter) => parameter switch
-        {
-            "Mode" => typeof(ControlEnvelopeMode),
-            "Overlap" => typeof(ControlEnvelopeOverlap),
-            "Scale" => typeof(ControlEnvelopeScale),
-            "Voices" => typeof(int),
-            _ => typeof(float)
-        };
 
         protected override void DefineExtraOptions(IOptionDefinitionContext context) =>
             context.AddOption<PulseEnvelopeShape>(ShapeOption).WithDefaultValue(null).WithTooltip(OptionTooltip(ShapeOption)).Build();
@@ -585,7 +562,6 @@ namespace Sonosthesia.Signals.Editor
     public sealed class GridTriggerNode : FloatOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.GridTrigger;
-        protected override Type ParameterOptionType(string parameter) => typeof(int);
     }
 
     // ---- Event to event ------------------------------------------------------------------
@@ -603,21 +579,18 @@ namespace Sonosthesia.Signals.Editor
     public sealed class EveryNthNode : ControlOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.EveryNth;
-        protected override Type ParameterOptionType(string parameter) => typeof(int);
     }
 
     [Serializable, Node("Signals/Events", null, "Probability"), UseWithGraph(typeof(ControlSignalGraph))]
     public sealed class ProbabilityNode : ControlOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.Probability;
-        protected override Type ParameterOptionType(string parameter) => parameter == "Seed" ? typeof(int) : typeof(float);
     }
 
     [Serializable, Node("Signals/Events", null, "Delay Events"), UseWithGraph(typeof(ControlSignalGraph))]
     public sealed class DelayEventsNode : ControlOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.DelayEvents;
-        protected override Type ParameterOptionType(string parameter) => parameter == "Capacity" ? typeof(int) : typeof(float);
     }
 
     [Serializable, Node("Signals/Events", null, "Map Payload"), UseWithGraph(typeof(ControlSignalGraph))]
@@ -627,7 +600,5 @@ namespace Sonosthesia.Signals.Editor
     public sealed class DispatchNode : ControlOpNode
     {
         public override ControlOpcode Opcode => ControlOpcode.Dispatch;
-        protected override Type ParameterOptionType(string parameter) =>
-            parameter == "Mode" ? typeof(ControlDispatchMode) : typeof(int);
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -10,7 +11,8 @@ namespace Sonosthesia.Signals
     /// </summary>
     [DisallowMultipleComponent]
     [ExecuteAlways]
-    [AddComponentMenu("Sonosthesia/Physics World Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Physics World Control Slot")]
+    [NoAutoStaticsCleanup]
     public sealed class PhysicsWorldControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
@@ -28,6 +30,7 @@ namespace Sonosthesia.Signals
             new(GravityScaleSlot, ControlSlotInfo.Continuous<float>())
         };
 
+        // Kept at Play: OnDisable lets go of it, and a destroyed one compares equal to null.
         private static PhysicsWorldControlSlot _active;
 
         private Vector3 _found;
@@ -75,7 +78,7 @@ namespace Sonosthesia.Signals
         public void Write(int handle, in Vector3 value)
         {
             if (handle == GravityHandle && _owns && ControlPhysics.Active
-                && float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z))
+                && ControlFinite.Is(value))
                 Physics.gravity = value;
         }
     }

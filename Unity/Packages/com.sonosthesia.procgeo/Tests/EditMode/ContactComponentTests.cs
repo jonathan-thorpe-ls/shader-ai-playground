@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -11,29 +12,19 @@ namespace Sonosthesia.ProcGeo.Tests
     /// </summary>
     public sealed class ContactComponentTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(string name, bool wave = true, int frequency = 16)
         {
-            Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            GameObject hostObject = new(name);
-            _owned.Add(hostObject);
-            ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SimulationEnabled = true;
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3) });
-            host.SetGeneratorSettings(new IcosphereGeneratorSettings(frequency, 1f));
-            Assert.That(host.IsGenerated, Is.True, host.GenerationError);
+            ProceduralMeshRenderer host = TestHosts.Sphere(_owned, name, frequency);
             if (wave)
-                hostObject.AddComponent<SurfaceWave>();
+                host.gameObject.AddComponent<SurfaceWave>();
             return host;
         }
 
@@ -200,7 +191,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 host.StepChannels(1f / 60f);
             }
             int frame = 0;
-            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 0; i < 16; i++)
                 {

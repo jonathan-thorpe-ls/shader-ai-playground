@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Sonosthesia.Channels
@@ -60,43 +58,6 @@ namespace Sonosthesia.Channels
             Hub = null;
             Problem = null;
             _version = int.MinValue;
-        }
-    }
-
-    /// <summary>
-    /// Small whole numbers for scene objects, so that a field of type
-    /// <see cref="ChannelFieldType.Id"/> names an object exactly (Design §4.1): an instance
-    /// identifier can exceed what a float holds. A consumer turns an identifier back into the
-    /// object. Identifiers are kept for the whole process.
-    /// </summary>
-    [NoAutoStaticsCleanup]
-    public static class ChannelObjectIds
-    {
-        private static readonly Dictionary<Object, int> s_ids = new();
-        private static readonly List<Object> s_objects = new();
-
-        /// <summary>The identifier of an object, given on first use; 0 for none.</summary>
-        public static int Of(Object target)
-        {
-            if (target == null) return 0;
-            if (s_ids.TryGetValue(target, out int id)) return id;
-            s_objects.Add(target);
-            id = s_objects.Count;
-            s_ids.Add(target, id);
-            return id;
-        }
-
-        /// <summary>The object an identifier names, while it exists.</summary>
-        public static bool TryGet(int id, out Object target)
-        {
-            target = id > 0 && id <= s_objects.Count ? s_objects[id - 1] : null;
-            return target != null;
-        }
-
-        public static bool TryGet<T>(int id, out T target) where T : Object
-        {
-            target = TryGet(id, out Object found) ? found as T : null;
-            return target != null;
         }
     }
 }

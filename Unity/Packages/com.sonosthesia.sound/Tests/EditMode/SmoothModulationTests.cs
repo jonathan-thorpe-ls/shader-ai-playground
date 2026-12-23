@@ -7,13 +7,14 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.Tests
 {
     /// <summary>A second source per slot, and smooth destinations (phase 3, M16). Offline, through the Burst-compiled renderer.</summary>
-    [Category("M16")]
+    // M16
     public unsafe class SmoothModulationTests
     {
         const int Sr = 48000;
@@ -67,13 +68,6 @@ namespace Sonosthesia.Sound.Tests
                 return (l, r);
             }
             finally { SubtractiveSynth.Destroy(synth); }
-        }
-
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++)
-                if (BitConverter.SingleToInt32Bits(a[i]) != BitConverter.SingleToInt32Bits(b[i])) return i;
-            return -1;
         }
 
         // ---------------------------------------------------------------- the scale source
@@ -188,7 +182,7 @@ namespace Sonosthesia.Sound.Tests
             var (smooth, _) = Render(events, Sr / 2, false);
             bool ramps = destination == ModDestination.Pitch || destination == ModDestination.Osc2Pitch ||
                          destination == ModDestination.PulseWidth || destination == ModDestination.Cutoff;
-            int first = FirstDifference(stepped, smooth);
+            int first = FirstBitDifference(stepped, smooth);
             Debug.Log($"M16 route to {destination}: first difference between stepped and ramped at frame {first}");
             if (ramps) Assert.That(first, Is.Not.EqualTo(-1), "the ramp changes the sound");
             else Assert.That(first, Is.EqualTo(-1), "no ramp: identical");
@@ -222,12 +216,12 @@ namespace Sonosthesia.Sound.Tests
         {
             var (refL, refR) = OfflineRenderer.RenderStereo(ScaledSequence(unison), 5 * Sr, 256);
             var (steppedL, _) = Render(ScaledSequence(unison), 5 * Sr, true);
-            Assert.That(FirstDifference(refL, steppedL), Is.Not.EqualTo(-1), "the ramps change the sound");
+            Assert.That(FirstBitDifference(refL, steppedL), Is.Not.EqualTo(-1), "the ramps change the sound");
             foreach (int block in new[] { 37, 64, 1024 })
             {
                 var (l, r) = OfflineRenderer.RenderStereo(ScaledSequence(unison), 5 * Sr, block);
-                Assert.That(FirstDifference(refL, l), Is.EqualTo(-1), $"host block {block}: left");
-                Assert.That(FirstDifference(refR, r), Is.EqualTo(-1), $"host block {block}: right");
+                Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1), $"host block {block}: left");
+                Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1), $"host block {block}: right");
             }
         }
 

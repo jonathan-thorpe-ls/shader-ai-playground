@@ -12,13 +12,14 @@ using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Sound.Demos.Tests
 {
     public partial class SceneTests
     {
-        [Test, Category("P6M8")]
+        [Test] // Phase 6, M8
         public void ShapePlayMappings()
         {
             Assert.That(ShapePlayMapping.Attack(0f), Is.EqualTo(-3f), "the top of a key: short");
@@ -39,7 +40,7 @@ namespace Sonosthesia.Sound.Demos.Tests
             Assert.That(ShapePlayMapping.StageOf(2, -1, -1, -1), Is.EqualTo(EnvelopeSegmentStage.Decay), "a one-shot has no release");
         }
 
-        [UnityTest, Category("P6M8"), Timeout(180000)]
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 6, M8
         public IEnumerator ShapePlayWorks()
         {
             Open("ShapePlay");

@@ -11,6 +11,7 @@ using Sonosthesia.Sound.PlayTests;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
@@ -268,7 +269,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// when let go, the debris strikes the plates at the frames of its steps, and Coil keeps the
         /// arcs on its scale.
         /// </summary>
-        [UnityTest, Category("P5M19"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 5, M19
         public IEnumerator StormWorks()
         {
             Open("Storm");
@@ -339,7 +340,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// peak and the time its limiter acted reported (the depth of the limiter's reduction is not
         /// in the live report). About sixteen minutes; written to <c>Temp/P5M19/storm-rule6.txt</c>.
         /// </summary>
-        [UnityTest, Explicit, Category("P5M19"), Timeout(1500000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(1500000)] // Phase 5, M19
         public IEnumerator StormAtFullEnergyStaysFinite()
         {
             Open("Storm");
@@ -401,7 +402,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// at energy 1 held to the Charged band in every mood (M19's check; FactoryPatchTests). About
         /// four minutes; written to <c>Temp/P5M19/storm-descriptors.txt</c>.
         /// </summary>
-        [UnityTest, Explicit, Category("P5M19"), Timeout(600000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(600000)] // Phase 5, M19
         public IEnumerator StormMoodsHoldTheirBands()
         {
             Open("Storm");

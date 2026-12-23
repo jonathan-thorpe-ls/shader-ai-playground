@@ -146,10 +146,10 @@ flowchart TB
 No procgeo assembly references Control Signals, Control Channels or the
 sections built on it (the instrument, sound, MIDI, Link), no procgeo
 `.asmdef` names them, and `package.json` lists none of their packages;
-`ProcGeoDependencyTests` checks all three (§16.11). The bridges depend
-on both sides; the bridge to channels has its own dependency tests, and
-its assembly's name does not begin `Sonosthesia.Channels`, so the
-channels core's dependency test does not take it for one of its own.
+`DependencyTests` in `com.sonosthesia.testing` checks all three (§16.11). The bridges depend
+on both sides, and have their rows in the same table; the name of the
+bridge to channels does not begin `Sonosthesia.Channels`, so the rules do
+not take it for one of Control Channels' own.
 The instrument and sound are known only to the scenes that sound
 (Phase 9, stage F):
 
@@ -424,7 +424,9 @@ counts. Region-bound and simulated geometry gets no shapes. See
 2. If the renderer is not visible and *Update When Offscreen* is off,
    skip: clocks advance, pose drivers are driven, nothing is dispatched.
    Becoming visible catches up with one zero-time step.
-3. Run the one motion stage:
+3. Run the one motion stage (`IMotionStage`, `Runtime/Hosting`). The host
+   makes it with the geometry and only steps, skips, catches up and resets
+   it; the clock, the drivers and the pipeline are the stage's:
    - **path**: advance the path clock, drive the pose, execute the path
      pipeline with the registered path and vertex deformers (§7);
    - **region**: clear, record each region deformer, apply;
@@ -438,16 +440,20 @@ counts. Region-bound and simulated geometry gets no shapes. See
 5. Run the channel pipeline, if any, after the motion "so effects read
    the pose that is drawn" (§8).
 
-The host owns four clocks (path, region, simulation, channel). No
-component reads `Time.time`; deformers receive time from the host, and
+There are two clocks: the motion stage's and the host's own for the
+channels. No component reads `Time.time`; deformers receive time from the host, and
 a reset of the base pose resets the clock.
 
 Components find their host by walking up the hierarchy
-(`HostBoundComponent`) and register on enable. The host keeps the lists
-of fields, path deformers, vertex deformers, region deformers, channel
-effects, pose drivers and, since Phase 8, stage sources
-(`ISimulationStageSource`, through `ISimulationStageHost`): components
-that add stages to the simulation. A source attaches its stages when it
+(`HostBoundComponent`) and register on enable, through one pair of
+methods: `IGeometryHost.Register` and `Unregister` take an
+`IGeometryHostItem`, and what it does there is said by the interfaces it
+implements (path, vertex or region deformer, channel effect, pose or
+shape driver, stage source). `GeometryHostItems` keeps a list of each.
+Fields given by a script (`RegisterField`) are kept apart, as they are
+not components.
+A **stage source** (`ISimulationStageSource`, Phase 8) is a component
+that adds stages to the simulation. A source attaches its stages when it
 registers, if the simulation exists, or when the host next generates
 with one; it detaches them when the host releases its geometry, so a
 stage never outlives the simulation it runs in.
@@ -1295,11 +1301,13 @@ How they are authored in Blender, and the scenes that show them, are in
 ## 9. Attributes, operators and debugging
 
 - **Operators** (`Runtime/Attributes`) are GPU passes that produce an
-  attribute from others: fill, remap, combine, normalise
-  (`ScalarAttributeOperator`), and `GraphDistanceOperator`, which
+  attribute from others. There is one, `GraphDistanceOperator`, which
   relaxes distance over the whole neighbour graph for a bounded number
   of iterations (at least 8, growing with the square root of the vertex
-  count). `AttributeRecipe` runs a list of them.
+  count). The scalar operators of Phase 3 (fill, remap, combine) and the
+  recipe that ran a list of them were removed on 2026-12-23 (owner's
+  decision): nothing but their tests used them. `AttributeDependency`
+  says which attribute a field or a deformer needs.
 - **`GeometryDebugOverlay`** (`Runtime.URP/Debug`) colours the mesh by
   an attribute, and draws the rest wireframe, vertices and normals. Its
   picking finds the nearest vertex on the CPU from a snapshot read back
@@ -1391,14 +1399,14 @@ does exactly that, on the demo track ([Demos](Demos.md) §9).
 | All parametric and tube geometry | Topology build |
 | The tree plan, ring-hull mesh, hulls, junction remeshing | Normals and curvature |
 | Skin, path-set and region binding data | Validation |
-| Per-frame parameter marshalling and command recording | Graph distance and scalar operators |
+| Per-frame parameter marshalling and command recording | Graph distance |
 | Step accumulation, pose layer selection | All fields |
 | Debug overlay meshes and picking (readback once) | Simulation integrate and publish, and its stages (contact, the surface wave, the sphere mesh) |
 | The readback after generation | The whole path, pose, region and channel stages |
 | Decoding the touch records read back, asynchronously and only while listened to (since Phase 9, §6.5) | The touch records (Resolve) |
 
 **Compute shaders** (`Runtime/Shaders/Resources/ProcGeo/`, loaded with
-`Resources.Load`): `AttributeOps`, `EventFields`, `FieldOps`,
+`Resources.Load`): `EventFields`, `FieldOps`,
 `GraphDistance`, `NeighbourSimulation`, `NoiseFields`, `Normals`,
 `PathClear`, `PathPipeline`, `PathPose`, `RegionPipeline`, `Shapes`
 (since model importer phase 2 M13, the kernel `AccumulateShape`),
@@ -1513,7 +1521,7 @@ median of three run medians), rounded up to two significant figures; a
 GPU-memory budget is set the same way from the measured bytes.
 
 **Allocation is counted with the profiler counter `GC Allocated In
-Frame`** (`PerformanceProbe.SteadyAllocation`), not with
+Frame`** (`AllocationProbe.SteadyAllocation` in `com.sonosthesia.testing`), not with
 `GC.GetAllocatedBytesForCurrentThread`, which returns 0 in the Editor
 whatever is allocated (found in Phase 7 M4; tests that used it proved
 nothing). The counter is exact but counts every thread, and the Editor
@@ -1996,7 +2004,7 @@ disposal with requests in flight; the tests wait for the snapshots
 with `AsyncGPUReadback.WaitAllRequests`, which also runs their
 callbacks in Edit Mode. `ContactSurfaceTouchTests` checks the same
 through the surface: owners, world space, counters, listeners kept
-through a regeneration, and no allocation. `ProcGeoDependencyTests`
+through a regeneration, and no allocation. `DependencyTests`
 fails if procgeo refers to Control Signals, Control Channels, the
 instrument, sound, MIDI or Link.
 
@@ -2036,7 +2044,7 @@ in the change's log.
 **State of the run.** At the start of Phase 7 (2026-12-15) 177 of 193
 passed; the failures were 12 branch mesh quality cases, two zero-area
 triangles in
-`Phase6BranchGraphTests.UnifiedMeshIsClosedAndSupportsFourChildrenPerNode`,
+`BranchGraphTests.UnifiedMeshIsClosedAndSupportsFourChildrenPerNode`,
 and the three wall-clock budgets (since moved out of the run). Since
 Phase 7 M3 the regression run has no failure; at the close of the phase
 (2026-12-16) 221 passed in 70 s, the 42 performance tests passed, and so

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Xas.Tests
 {
@@ -284,11 +285,11 @@ namespace Sonosthesia.Xas.Tests
                     for (int index = 0; index < 2000; index++)
                         sink += query(index * step);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             foreach (Func<double, double> query in queries)
                 for (int index = 0; index < 2000; index++)
                     sink += query(index * step);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
 
             Assert.That(allocated, Is.EqualTo(0));
             Assert.That(double.IsNaN(sink), Is.False);

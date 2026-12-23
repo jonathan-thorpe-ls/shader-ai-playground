@@ -1,5 +1,7 @@
 using System;
 
+// Kept at Play. The attribute that says so is Unity's, and this assembly has no engine references.
+#pragma warning disable UAL0010, UAL0013
 namespace Sonosthesia.Link.Graph
 {
     /// <summary>An ease (Graphs.md §8.2).</summary>

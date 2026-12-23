@@ -25,11 +25,11 @@ namespace Sonosthesia.Channels.Interaction
         [Tooltip("The collider that enters volumes; the first one on this object if none.")]
         [SerializeField] private Collider body;
 
-        private InteractionEndpoint _endpoint;
-        private bool _sampled;
-        private double _sampleTime;
-        private Vector3 _samplePosition;
-        private Vector3 _velocity;
+        [System.NonSerialized] private InteractionEndpoint _endpoint;
+        [System.NonSerialized] private bool _sampled;
+        [System.NonSerialized] private double _sampleTime;
+        [System.NonSerialized] private Vector3 _samplePosition;
+        [System.NonSerialized] private Vector3 _velocity;
 
         /// <summary>The actors enabled now. Read only; touch sources walk it at each step.</summary>
         public static IReadOnlyList<TouchActor> Enabled => s_enabled;

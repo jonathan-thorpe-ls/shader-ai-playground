@@ -1,27 +1,28 @@
 {
-  "name": "Sonosthesia.ControlSignals.PlayModeTests",
-  "rootNamespace": "Sonosthesia.ControlSignals.PlayModeTests",
-  "references": [
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.Signals.Slots.Runtime",
-    "Sonosthesia.Signals.Xas.Runtime",
-    "Sonosthesia.Xas.Runtime",
-    "Unity.Timeline",
-    "Sonosthesia.ControlSignals.Showcase",
-    "Unity.InputSystem"
-  ],
-  "includePlatforms": [],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ],
-  "versionDefines": [],
-  "noEngineReferences": false,
-  "optionalUnityReferences": [
-    "TestAssemblies"
-  ]
+    "name": "Sonosthesia.ControlSignals.PlayModeTests",
+    "rootNamespace": "Sonosthesia.ControlSignals.PlayModeTests",
+    "references": [
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Signals.Slots.Runtime",
+        "Sonosthesia.Signals.Xas.Runtime",
+        "Sonosthesia.Xas.Runtime",
+        "Unity.Timeline",
+        "Sonosthesia.ControlSignals.Showcase",
+        "Unity.InputSystem",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

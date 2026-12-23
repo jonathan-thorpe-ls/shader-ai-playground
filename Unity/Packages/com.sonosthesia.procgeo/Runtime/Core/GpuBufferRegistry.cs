@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -23,6 +24,7 @@ namespace Sonosthesia.ProcGeo
         public bool OwnsBuffer { get; }
     }
 
+    [NoAutoStaticsCleanup]
     public static class GpuBufferRegistry
     {
         private static readonly object Sync = new();

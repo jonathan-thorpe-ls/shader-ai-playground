@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Json;
 
 namespace Sonosthesia.Link.Graph
 {
@@ -135,7 +136,7 @@ namespace Sonosthesia.Link.Graph
             LinkKey[] keys = new LinkKey[a.Count];
             for (int i = 0; i < a.Count; i++)
             {
-                if (a[i] is not LinkJsonObject k) return null;
+                if (a[i] is not JsonObject k) return null;
                 LinkKeyJoin to;
                 switch (k.Has("to") ? k["to"] as string : "smooth")
                 {

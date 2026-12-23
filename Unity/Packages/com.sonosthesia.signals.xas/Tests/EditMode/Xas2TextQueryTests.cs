@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.Xas;
 using UnityEngine.Timeline;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals.Xas.Tests
 {
@@ -11,6 +13,7 @@ namespace Sonosthesia.Signals.Xas.Tests
     /// Phase 9 M2: the playhead of the XAS 2 mixer, and text read from the
     /// records of a stream (Xas2TextQuery), against the fixture read directly.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class Xas2TextQueryTests
     {
         private static Xas2File _file;
@@ -328,10 +331,10 @@ namespace Sonosthesia.Signals.Xas.Tests
             int sum = 0;
             for (double t = 0; t < 2; t += 0.01)
                 sum += current.PositionAt(t) + beat.PositionAt(t);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (double t = 0; t < File.Duration; t += 1.0 / 60)
                 sum += current.PositionAt(t) + beat.PositionAt(t);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
             Assert.That(sum, Is.Not.EqualTo(int.MinValue));
             Assert.That(allocated, Is.EqualTo(0));
         }

@@ -66,7 +66,7 @@ namespace Sonosthesia.Link.SceneTests
         {
             _connection = One<LinkConnection>();
             _hub = new ScriptedHub();
-            _connection.ScriptedHub = _hub;
+            _connection.PumpedTransports = _hub;
             _connection.ConnectInEditMode = true;
             _connection.Restart();
         }

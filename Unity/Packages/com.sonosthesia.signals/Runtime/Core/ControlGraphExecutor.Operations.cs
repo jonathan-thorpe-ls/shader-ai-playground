@@ -65,7 +65,7 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.Divide:
                     {
                         Span<float> a = In(op, 0, w), b = In(op, 1, w), o = Out(op, 0, w);
-                        float fallback = K(op, 0);
+                        float fallback = K(op, P.DivideFallback);
                         for (int c = 0; c < w; c++) o[c] = b[c] == 0f ? fallback : a[c] / b[c];
                         break;
                     }
@@ -117,7 +117,7 @@ namespace Sonosthesia.Signals
                         break;
                     }
                 case ControlOpcode.Select:
-                    (InF(op, 2) >= K(op, 0) ? In(op, 1, w) : In(op, 0, w)).CopyTo(Out(op, 0, w));
+                    (InF(op, 2) >= K(op, P.SelectThreshold) ? In(op, 1, w) : In(op, 0, w)).CopyTo(Out(op, 0, w));
                     break;
                 case ControlOpcode.Smooth:
                     {
@@ -126,7 +126,7 @@ namespace Sonosthesia.Signals
                             v.CopyTo(s);
                         else if (dt > 0f)
                         {
-                            float time = K(op, 0);
+                            float time = K(op, P.SmoothTime);
                             float alpha = time <= 0f ? 1f : 1f - Mathf.Exp(-dt / time);
                             for (int c = 0; c < w; c++) s[c] += (v[c] - s[c]) * alpha;
                         }
@@ -142,7 +142,7 @@ namespace Sonosthesia.Signals
                         {
                             for (int c = 0; c < w; c++)
                             {
-                                float time = v[c] >= s[c] ? K(op, 0) : K(op, 1);
+                                float time = v[c] >= s[c] ? K(op, P.AttackReleaseAttack) : K(op, P.AttackReleaseRelease);
                                 float alpha = time <= 0f ? 1f : 1f - Mathf.Exp(-dt / time);
                                 s[c] += (v[c] - s[c]) * alpha;
                             }
@@ -157,7 +157,7 @@ namespace Sonosthesia.Signals
                             v.CopyTo(s);
                         else if (dt > 0f)
                         {
-                            float maxDelta = K(op, 0) * dt;
+                            float maxDelta = K(op, P.SlewRate) * dt;
                             for (int c = 0; c < w; c++) s[c] += Mathf.Clamp(v[c] - s[c], -maxDelta, maxDelta);
                         }
                         s.CopyTo(Out(op, 0, w));
@@ -185,7 +185,7 @@ namespace Sonosthesia.Signals
                             break;
                         }
                         bool changed = false;
-                        float tolerance = K(op, 0);
+                        float tolerance = K(op, P.ChangeTolerance);
                         for (int c = 0; c < w; c++)
                             changed |= Mathf.Abs(v[c] - s[c]) > tolerance;
                         if (changed)
@@ -201,7 +201,7 @@ namespace Sonosthesia.Signals
                         Span<float> v = In(op, 0, w);
                         int n = op.Count;
                         int selected = Mathf.Clamp(Mathf.RoundToInt(InF(op, 1)), 0, n - 1);
-                        bool hold = (int)K(op, 0) == (int)ControlSwitchRest.Hold;
+                        bool hold = (int)K(op, P.SwitchNRest) == (int)ControlSwitchRest.Hold;
                         ReadOnlySpan<float> fallback = ControlValueTypes.Get(op.ValueType).Default;
                         for (int output = 0; output < n; output++)
                         {
@@ -237,7 +237,7 @@ namespace Sonosthesia.Signals
 
                 case ControlOpcode.Smoothstep:
                     {
-                        float e0 = K(op, 0), e1 = K(op, 1);
+                        float e0 = K(op, P.SmoothstepEdge0), e1 = K(op, P.SmoothstepEdge1);
                         float range = e1 - e0;
                         float t = Mathf.Abs(range) < 0.000001f ? (InF(op, 0) >= e1 ? 1f : 0f) : Mathf.Clamp01((InF(op, 0) - e0) / range);
                         OutF(op, 0) = t * t * (3f - 2f * t);
@@ -260,7 +260,7 @@ namespace Sonosthesia.Signals
                     break;
                 case ControlOpcode.Threshold:
                     {
-                        float v = InF(op, 0), threshold = K(op, 0), hysteresis = K(op, 1);
+                        float v = InF(op, 0), threshold = K(op, P.ThresholdThreshold), hysteresis = K(op, P.ThresholdHysteresis);
                         ref float s = ref _state[op.StateOffset];
                         if (reset)
                             s = v >= threshold ? 1f : 0f;
@@ -275,8 +275,8 @@ namespace Sonosthesia.Signals
                     }
                 case ControlOpcode.Ease:
                     {
-                        var curve = (ControlEaseCurve)(int)K(op, 0);
-                        OutF(op, 0) = (int)K(op, 1) == (int)ControlEaseDirection.Fall
+                        var curve = (ControlEaseCurve)(int)K(op, P.EaseCurve);
+                        OutF(op, 0) = (int)K(op, P.EaseDirection) == (int)ControlEaseDirection.Fall
                             ? (float)ControlEase.Fall(InF(op, 0), curve)
                             : (float)ControlEase.Rise(InF(op, 0), curve);
                         break;
@@ -285,13 +285,13 @@ namespace Sonosthesia.Signals
                     {
                         float low = InF(op, 1), range = InF(op, 2) - low;
                         float u = Mathf.Abs(range) < 0.000001f ? (InF(op, 0) >= low ? 1f : 0f) : Mathf.Clamp01((InF(op, 0) - low) / range);
-                        int samples = (int)K(op, 0);
+                        int samples = (int)K(op, P.CurveSampleCount);
                         if (samples < 2)
                         {
                             OutF(op, 0) = u;
                             break;
                         }
-                        int curveBase = op.ConstantOffset + 1;
+                        int curveBase = op.ConstantOffset + P.CurveFixedCount;
                         float position = u * (samples - 1);
                         int left = (int)position;
                         OutF(op, 0) = left >= samples - 1
@@ -300,15 +300,15 @@ namespace Sonosthesia.Signals
                         break;
                     }
                 case ControlOpcode.RampTo:
-                    OutF(op, 0) = (float)ControlEase.RampTo(InF(op, 0), InF(op, 1), (ControlEaseCurve)(int)K(op, 0));
+                    OutF(op, 0) = (float)ControlEase.RampTo(InF(op, 0), InF(op, 1), (ControlEaseCurve)(int)K(op, P.RampToCurve));
                     break;
                 case ControlOpcode.RampFrom:
-                    OutF(op, 0) = (float)ControlEase.RampFrom(InF(op, 0), InF(op, 1), (ControlEaseCurve)(int)K(op, 0));
+                    OutF(op, 0) = (float)ControlEase.RampFrom(InF(op, 0), InF(op, 1), (ControlEaseCurve)(int)K(op, P.RampFromCurve));
                     break;
                 case ControlOpcode.PulseShape:
                     OutF(op, 0) = (float)ControlEase.Pulse(
                         InF(op, 0), InF(op, 1), InF(op, 2), InF(op, 3), InF(op, 4), InF(op, 5), InF(op, 6),
-                        (ControlEaseCurve)(int)K(op, 0), (ControlEaseCurve)(int)K(op, 1));
+                        (ControlEaseCurve)(int)K(op, P.PulseShapeRise), (ControlEaseCurve)(int)K(op, P.PulseShapeFall));
                     break;
                 case ControlOpcode.Fract:
                     {
@@ -334,7 +334,7 @@ namespace Sonosthesia.Signals
                             break;
                         }
                         float steps = v / step;
-                        steps = (ControlQuantiseMode)(int)K(op, 0) switch
+                        steps = (ControlQuantiseMode)(int)K(op, P.QuantiseMode) switch
                         {
                             ControlQuantiseMode.Round => Mathf.Floor(steps + 0.5f),
                             ControlQuantiseMode.Ceiling => Mathf.Ceil(steps),
@@ -379,7 +379,7 @@ namespace Sonosthesia.Signals
                     }
                 case ControlOpcode.Polar:
                     {
-                        float angle = InF(op, 0) * (K(op, 0) != 0f ? Mathf.Deg2Rad : 1f);
+                        float angle = InF(op, 0) * (K(op, P.PolarDegrees) != 0f ? Mathf.Deg2Rad : 1f);
                         float radius = InF(op, 1);
                         Span<float> o = Out(op, 0, 2);
                         o[0] = Mathf.Cos(angle) * radius;
@@ -388,7 +388,7 @@ namespace Sonosthesia.Signals
                     }
                 case ControlOpcode.Cylindrical:
                     {
-                        float angle = InF(op, 0) * (K(op, 0) != 0f ? Mathf.Deg2Rad : 1f);
+                        float angle = InF(op, 0) * (K(op, P.CylindricalDegrees) != 0f ? Mathf.Deg2Rad : 1f);
                         float radius = InF(op, 1);
                         Span<float> o = Out(op, 0, 3);
                         o[0] = Mathf.Cos(angle) * radius;
@@ -398,7 +398,7 @@ namespace Sonosthesia.Signals
                     }
                 case ControlOpcode.Spherical:
                     {
-                        float scale = K(op, 0) != 0f ? Mathf.Deg2Rad : 1f;
+                        float scale = K(op, P.SphericalDegrees) != 0f ? Mathf.Deg2Rad : 1f;
                         float azimuth = InF(op, 0) * scale, elevation = InF(op, 1) * scale, radius = InF(op, 2);
                         Span<float> o = Out(op, 0, 3);
                         o[0] = Mathf.Cos(elevation) * Mathf.Cos(azimuth) * radius;
@@ -425,13 +425,13 @@ namespace Sonosthesia.Signals
                         if (w == 2)
                         {
                             o[0] = Mathf.Sin(t) * scale;
-                            o[1] = Mathf.Cos(t + K(op, 0)) * scale;
+                            o[1] = Mathf.Cos(t + K(op, P.OscillatorPhaseB)) * scale;
                         }
                         else
                         {
                             o[0] = Mathf.Sin(t) * scale;
-                            o[1] = Mathf.Sin(t * 2f + K(op, 0)) * scale;
-                            o[2] = Mathf.Cos(t + K(op, 1)) * scale;
+                            o[1] = Mathf.Sin(t * 2f + K(op, P.OscillatorPhaseB)) * scale;
+                            o[2] = Mathf.Cos(t + K(op, P.OscillatorPhaseC)) * scale;
                         }
                         break;
                     }
@@ -439,10 +439,10 @@ namespace Sonosthesia.Signals
                     {
                         float strength = Mathf.Max(InF(op, 0), 0f) * Mathf.Max(InF(op, 2), 0f);
                         float x = (float)_step.Time * InF(op, 1);
-                        float seed = K(op, 0);
-                        int octaves = Mathf.Clamp((int)K(op, 1), 1, 8);
-                        float persistence = Mathf.Clamp01(K(op, 2));
-                        float lacunarity = Mathf.Max(K(op, 3), 1f);
+                        float seed = K(op, P.BrownianSeed);
+                        int octaves = Mathf.Clamp((int)K(op, P.BrownianOctaves), 1, 8);
+                        float persistence = Mathf.Clamp01(K(op, P.BrownianPersistence));
+                        float lacunarity = Mathf.Max(K(op, P.BrownianLacunarity), 1f);
                         Span<float> o = Out(op, 0, w);
                         o[0] = FractalNoise(x, seed, octaves, persistence, lacunarity) * strength;
                         o[1] = FractalNoise(x, seed + 17.13f, octaves, persistence, lacunarity) * strength;
@@ -511,7 +511,7 @@ namespace Sonosthesia.Signals
                     {
                         Span<float> v = In(op, 0, 4), o = Out(op, 0, 4);
                         float amount = Mathf.Clamp01(InF(op, 1));
-                        for (int c = 0; c < 4; c++) o[c] = v[c] + (K(op, c) - v[c]) * amount;
+                        for (int c = 0; c < 4; c++) o[c] = v[c] + (K(op, P.TintTintR + c) - v[c]) * amount;
                         break;
                     }
                 case ControlOpcode.MultiplyScalar:
@@ -545,7 +545,7 @@ namespace Sonosthesia.Signals
                         ref int count = ref _intState[op.IntStateOffset];
                         if (reset) count = 0;
                         count += EventCount(InPort(op, 0));
-                        int modulo = (int)K(op, 0);
+                        int modulo = (int)K(op, P.CounterModulo);
                         if (modulo > 0) count %= modulo;
                         OutF(op, 0) = count;
                         break;
@@ -571,7 +571,7 @@ namespace Sonosthesia.Signals
                             has = 1;
                         }
                         double elapsed = _step.Time - last;
-                        OutF(op, 0) = has != 0 && elapsed >= 0 && elapsed < K(op, 0) ? 1f : 0f;
+                        OutF(op, 0) = has != 0 && elapsed >= 0 && elapsed < K(op, P.GateDuration) ? 1f : 0f;
                         break;
                     }
                 case ControlOpcode.Rate:
@@ -611,7 +611,7 @@ namespace Sonosthesia.Signals
                 case ControlOpcode.Filter:
                     {
                         int port = InPort(op, 0), output = OutPort(op, 0);
-                        float min = K(op, 0), max = K(op, 1);
+                        float min = K(op, P.FilterMinimum), max = K(op, P.FilterMaximum);
                         int count = EventCount(port);
                         for (int e = 0; e < count; e++)
                         {
@@ -625,8 +625,8 @@ namespace Sonosthesia.Signals
                     {
                         ref int counter = ref _intState[op.IntStateOffset];
                         if (reset) counter = 0;
-                        int n = Mathf.Max(1, (int)K(op, 0));
-                        int offsetIndex = (int)K(op, 1);
+                        int n = Mathf.Max(1, (int)K(op, P.EveryNthN));
+                        int offsetIndex = (int)K(op, P.EveryNthOffset);
                         int port = InPort(op, 0), output = OutPort(op, 0);
                         int count = EventCount(port);
                         for (int e = 0; e < count; e++)
@@ -642,8 +642,8 @@ namespace Sonosthesia.Signals
                     {
                         ref int counter = ref _intState[op.IntStateOffset];
                         if (reset) counter = 0;
-                        float probability = K(op, 0);
-                        int seed = (int)K(op, 1);
+                        float probability = K(op, P.ProbabilityProbability);
+                        int seed = (int)K(op, P.ProbabilitySeed);
                         int port = InPort(op, 0), output = OutPort(op, 0);
                         int count = EventCount(port);
                         for (int e = 0; e < count; e++)
@@ -681,8 +681,8 @@ namespace Sonosthesia.Signals
                             draws = 0;
                         }
                         int n = op.Count;
-                        var mode = (ControlDispatchMode)(int)K(op, 0);
-                        int seed = (int)K(op, 1);
+                        var mode = (ControlDispatchMode)(int)K(op, P.DispatchMode);
+                        int seed = (int)K(op, P.DispatchSeed);
                         int port = InPort(op, 0);
                         int count = EventCount(port);
                         for (int e = 0; e < count; e++)
@@ -708,7 +708,7 @@ namespace Sonosthesia.Signals
                     }
                 case ControlOpcode.EventGate:
                     {
-                        if (!(InF(op, 1) >= K(op, 0)))
+                        if (!(InF(op, 1) >= K(op, P.EventGateThreshold)))
                             break;
                         int port = InPort(op, 0), output = OutPort(op, 0);
                         int count = EventCount(port);
@@ -747,7 +747,7 @@ namespace Sonosthesia.Signals
                 count = Math.Min(count + 1, capacity);
             }
 
-            double target = now - K(op, 0);
+            double target = now - K(op, P.DelayDelay);
             Span<float> o = Out(op, 0, w);
             int newest = Modulo(write - 1, capacity);
             int oldest = Modulo(write - count, capacity);
@@ -779,9 +779,9 @@ namespace Sonosthesia.Signals
 
         private void ExecuteThresholdCrossing(in ControlOp op, bool reset)
         {
-            float v = InF(op, 0), threshold = K(op, 0), hysteresis = K(op, 1);
-            var edge = (ControlEdge)(int)K(op, 2);
-            bool fixedPayload = (int)K(op, 3) == (int)ControlCrossingPayload.Fixed;
+            float v = InF(op, 0), threshold = K(op, P.ThresholdCrossingThreshold), hysteresis = K(op, P.ThresholdCrossingHysteresis);
+            var edge = (ControlEdge)(int)K(op, P.ThresholdCrossingEdge);
+            bool fixedPayload = (int)K(op, P.ThresholdCrossingPayload) == (int)ControlCrossingPayload.Fixed;
             ref int state = ref _intState[op.IntStateOffset]; // 0 unknown, 1 low, 2 high
             if (reset || state == 0)
             {
@@ -802,7 +802,7 @@ namespace Sonosthesia.Signals
             if (!_step.Advancing)
                 return;
             if ((rose && edge != ControlEdge.Falling) || (fell && edge != ControlEdge.Rising))
-                AddEvent(OutPort(op, 0), 0f, fixedPayload ? K(op, 4) : v);
+                AddEvent(OutPort(op, 0), 0f, fixedPayload ? K(op, P.ThresholdCrossingFixedValue) : v);
         }
 
         private void ExecutePeakPick(in ControlOp op, bool reset, float dt)
@@ -826,8 +826,8 @@ namespace Sonosthesia.Signals
             if (samples >= 2
                 && previous > beforePrevious
                 && previous >= v
-                && previous >= K(op, 0)
-                && peakTime - lastPeak >= K(op, 1))
+                && previous >= K(op, P.PeakPickThreshold)
+                && peakTime - lastPeak >= K(op, P.PeakPickMinimumInterval))
             {
                 AddEvent(OutPort(op, 0), -dt, previous);
                 lastPeak = peakTime;
@@ -843,7 +843,7 @@ namespace Sonosthesia.Signals
             ref int initialized = ref _intState[op.IntStateOffset];
             double now = _step.Time;
             float interval = InF(op, 0);
-            double offset = K(op, 0);
+            double offset = K(op, P.ClockOffset);
             int output = OutPort(op, 0);
             if (interval > 0.000001f)
             {
@@ -885,7 +885,7 @@ namespace Sonosthesia.Signals
                 double first = Math.Floor((previous - offset) / division) + 1.0;
                 double last = Math.Floor((position - offset) / division);
                 double crossed = last - first + 1.0;
-                if (crossed >= 1.0 && crossed <= (int)K(op, 0))
+                if (crossed >= 1.0 && crossed <= (int)K(op, P.GridTriggerMaximumPerFrame))
                 {
                     int output = OutPort(op, 0);
                     double span = position - previous;
@@ -1013,8 +1013,8 @@ namespace Sonosthesia.Signals
         private void ExecuteDecay(in ControlOp op, bool reset, float dt)
         {
             ref float value = ref _state[op.StateOffset];
-            float rate = K(op, 0);
-            bool exponential = (int)K(op, 1) == (int)ControlDecayMode.Exponential;
+            float rate = K(op, P.DecayRate);
+            bool exponential = (int)K(op, P.DecayMode) == (int)ControlDecayMode.Exponential;
             if (reset)
                 value = 0f;
             else if (dt > 0f)
@@ -1057,7 +1057,7 @@ namespace Sonosthesia.Signals
                 write = (write + 1) % capacity;
                 count = Math.Min(count + 1, capacity);
             }
-            float window = K(op, 0);
+            float window = K(op, P.RateWindow);
             double from = _step.Time - window;
             int inside = 0;
             for (int entry = 0; entry < count; entry++)
@@ -1077,7 +1077,7 @@ namespace Sonosthesia.Signals
             if (reset)
                 pending = 0;
             double now = _step.Time;
-            float delay = K(op, 0);
+            float delay = K(op, P.DelayEventsDelay);
 
             int port = InPort(op, 0);
             int count = EventCount(port);
@@ -1119,9 +1119,9 @@ namespace Sonosthesia.Signals
 
         private void EvaluateGradient(in ControlOp op, float time, Span<float> output)
         {
-            var wrap = (ControlGradientWrap)(int)K(op, 0);
-            int keys = (int)K(op, 1);
-            int keyBase = op.ConstantOffset + 2;
+            var wrap = (ControlGradientWrap)(int)K(op, P.GradientWrap);
+            int keys = (int)K(op, P.GradientKeyCount);
+            int keyBase = op.ConstantOffset + P.GradientFixedCount;
             if (keys == 0)
             {
                 output.Clear();
@@ -1156,8 +1156,8 @@ namespace Sonosthesia.Signals
 
         private void EvaluatePalette(in ControlOp op, float time, Span<float> output)
         {
-            int colors = (int)K(op, 0);
-            int colorBase = op.ConstantOffset + 1;
+            int colors = (int)K(op, P.PaletteColorCount);
+            int colorBase = op.ConstantOffset + P.PaletteFixedCount;
             if (colors == 0)
             {
                 output.Clear();

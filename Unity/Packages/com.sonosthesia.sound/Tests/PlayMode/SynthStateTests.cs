@@ -9,17 +9,16 @@ using NUnit.Framework;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 
 namespace Sonosthesia.Sound.PlayTests
 {
     /// <summary><see cref="SynthState"/> on a live synthesizer (phase 4 plan §5.4, M5). Run with the machine unlocked.</summary>
     public unsafe class SynthStateTests
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         static (GameObject listener, SubtractiveSynthGenerator synth, SynthState state) Create()
         {
             SynthState state = null;
@@ -38,7 +37,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// start (the estimated engine frame a host block past its start frame), and its peak falls to
         /// 0 once its release is over.
         /// </summary>
-        [UnityTest, Category("P4M5")]
+        [UnityTest, Category("SoundLive")] // Phase 4, M5
         public IEnumerator ShowsALiveNoteWithinTwoFramesAndItsPeakFallsAfterRelease()
         {
             LiveSynth.OpenEmptyScene();
@@ -95,7 +94,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// in order and none lost, those of the recorded events rendered offline with the instance's
         /// initial values, over the frames both cover (phase 4, M6).
         /// </summary>
-        [UnityTest, Category("P4M6")]
+        [UnityTest, Category("SoundLive")] // Phase 4, M6
         public IEnumerator VoiceEventsLiveEqualOffline()
         {
             LiveSynth.OpenEmptyScene();
@@ -145,7 +144,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// (the block number stays), measured while on (it advances, a 1 kHz sine puts the fifth band
         /// on top), and stopped again; the block cost with and without the meter, from the capture.
         /// </summary>
-        [UnityTest, Category("P4M7")]
+        [UnityTest, Category("SoundLive")] // Phase 4, M7
         public IEnumerator BandsOnlyWhileAskedAndA1kHzSineTopsTheFifthBand()
         {
             LiveSynth.OpenEmptyScene();
@@ -240,7 +239,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// every thread, and the Editor allocates on its own now and then; one small object per call
         /// would show 24 KB in a burst. The smallest of three bursts.
         /// </summary>
-        [UnityTest, Category("P4M5")]
+        [UnityTest, Category("SoundLive")] // Phase 4, M5
         public IEnumerator UpdateAllocatesNothing()
         {
             LiveSynth.OpenEmptyScene();
@@ -254,27 +253,25 @@ namespace Sonosthesia.Sound.PlayTests
             double sink = 0;
             for (int f = 0; f < 100; f++)
             {
-                using (ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+                using (AllocationMeter meter = AllocationMeter.Start())
                 {
-                    long before = recorder.CurrentValue;
                     state.Refresh();
                     if (state.TryGetVoice(id, out VoiceState v)) sink += state.SecondsSince(v.startFrame) + state.Voices[0].level;
-                    perFrame.Add(recorder.CurrentValue - before);
+                    perFrame.Add(meter.Bytes);
                 }
                 yield return null;
             }
             long burst = long.MaxValue;
             for (int attempt = 0; attempt < 3; attempt++)
             {
-                using (ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+                using (AllocationMeter meter = AllocationMeter.Start())
                 {
-                    long before = recorder.CurrentValue;
                     for (int i = 0; i < 1000; i++)
                     {
                         state.Refresh();
                         if (state.TryGetVoice(id, out VoiceState v)) sink += state.SecondsSince(v.startFrame);
                     }
-                    burst = Math.Min(burst, recorder.CurrentValue - before);
+                    burst = Math.Min(burst, meter.Bytes);
                 }
                 yield return null;
             }

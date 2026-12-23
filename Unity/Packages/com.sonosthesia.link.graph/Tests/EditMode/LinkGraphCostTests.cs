@@ -6,7 +6,7 @@ using System.IO;
 using System.Text;
 using NUnit.Framework;
 using Sonosthesia.Channels;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEditor.Compilation;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -299,12 +299,11 @@ namespace Sonosthesia.Link.Graph.Tests
             for (int attempt = 0; attempt < 5; attempt++)
                 foreach (Rig r in rigs)
                 {
-                    using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-                    long start = recorder.CurrentValue;
+                    using AllocationMeter meter = AllocationMeter.Start();
                     watch.Restart();
                     for (int k = 0; k < frames; k++) Frame(r, frame + k);
                     watch.Stop();
-                    bytes[r] = Math.Min(bytes[r], recorder.CurrentValue - start);
+                    bytes[r] = Math.Min(bytes[r], meter.Bytes);
                     best[r] = Math.Min(best[r], watch.Elapsed.TotalMilliseconds * 1e3 / frames);
                 }
 

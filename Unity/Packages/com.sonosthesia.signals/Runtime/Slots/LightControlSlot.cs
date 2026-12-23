@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -10,7 +11,8 @@ namespace Sonosthesia.Signals
     /// </summary>
     [DisallowMultipleComponent]
     [ExecuteAlways]
-    [AddComponentMenu("Sonosthesia/Light Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Light Control Slot")]
+    [NoAutoStaticsCleanup]
     public sealed class LightControlSlot :
         MonoBehaviour,
         IControlSlotTarget,

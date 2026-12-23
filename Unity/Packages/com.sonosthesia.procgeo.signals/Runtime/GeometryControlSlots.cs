@@ -26,6 +26,7 @@ namespace Sonosthesia.ProcGeo.Signals
     /// </para>
     /// </summary>
     [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Geometry Control Slots")]
     public sealed class GeometryControlSlots : MonoBehaviour,
         IControlSlotTarget, IControlSlotWriter<float>, IControlSlotWriter<Vector3>, IControlEventSlotWriter<float>
     {

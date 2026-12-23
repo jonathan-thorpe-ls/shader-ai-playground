@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.Signals.Xas.Editor;
 using Sonosthesia.Xas;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.Timeline;
 using UnityEngine.UIElements;
 using Debug = UnityEngine.Debug;
@@ -20,17 +23,14 @@ namespace Sonosthesia.Signals.Xas.Tests
     /// </summary>
     public sealed class Xas2EditorTests
     {
-        private const string Version1Path = "Assets/StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas";
-        // Files under StreamingAssets keep Unity's default importer, so the version 1 file is copied out to meet ours.
-        private const string Version1Copy = "Assets/Scenes/ControlSignals/Xas2Version1Fixture.xas";
+        private const string Version1Path = TestAssets.Folder + "/Version1.xas";
 
         private readonly List<Object> _objects = new();
 
         [TearDown]
         public void TearDown()
         {
-            if (System.IO.File.Exists(Version1Copy))
-                AssetDatabase.DeleteAsset(Version1Copy);
+            TestAssets.Clear();
             foreach (Object value in _objects)
                 if (value != null)
                     Object.DestroyImmediate(value);
@@ -45,11 +45,14 @@ namespace Sonosthesia.Signals.Xas.Tests
 
         private static Xas2Analysis ImportVersion1()
         {
-            if (!System.IO.File.Exists(Version1Path))
-                Assert.Ignore($"{Version1Path} is missing; run the Phase 4 demo builder.");
-            System.IO.File.Copy(Version1Path, Version1Copy, true);
-            AssetDatabase.ImportAsset(Version1Copy, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
-            return AssetDatabase.LoadAssetAtPath<Xas2Analysis>(Version1Copy);
+            // The magic is what tells the versions apart: "XAS1".
+            byte[] bytes = Xas2Rig.FixtureBytes();
+            bytes[3] = (byte)'1';
+            TestAssets.Begin();
+            System.IO.File.WriteAllBytes(Version1Path, bytes);
+            LogAssert.Expect(LogType.Error, new Regex("version 1 file, which is no longer read"));
+            AssetDatabase.ImportAsset(Version1Path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            return AssetDatabase.LoadAssetAtPath<Xas2Analysis>(Version1Path);
         }
 
         private static Xas2Analysis Imported()
@@ -109,21 +112,17 @@ namespace Sonosthesia.Signals.Xas.Tests
         }
 
         [Test]
-        public void Importer_LeavesVersion1FilesInert()
+        public void Importer_ReportsAVersion1File()
         {
             Xas2Analysis analysis = ImportVersion1();
 
             Assert.That(analysis, Is.Not.Null, "a version 1 file still imports");
-            Assert.That(analysis.IsVersion1, Is.True);
+            Assert.That(analysis.FormatVersion, Is.EqualTo(1));
             Assert.That(analysis.IsValid, Is.False);
             Assert.That(analysis.ByteCount, Is.EqualTo(0), "none of the file is copied into the asset");
             Assert.That(analysis.Error, Does.Contain("version 1"));
             Assert.That(analysis.File, Is.Null);
             Assert.That(Xas2ClipEditor.ErrorText(analysis), Does.Contain("version 1"));
-
-            // Where version 1 files live, nothing changes: StreamingAssets is not imported.
-            Assert.That(AssetDatabase.GetMainAssetTypeAtPath(Version1Path), Is.EqualTo(typeof(DefaultAsset)));
-            Assert.That(AssetImporter.GetAtPath(Version1Path), Is.Not.InstanceOf<Xas2Importer>());
         }
 
         [Test]
@@ -220,12 +219,9 @@ namespace Sonosthesia.Signals.Xas.Tests
 
             Assert.That(Xas2CatalogueView.Build(null).Q<HelpBox>(Xas2CatalogueView.StatusName), Is.Not.Null);
 
-            if (System.IO.File.Exists(Version1Path))
-            {
-                Xas2Analysis version1 = ImportVersion1();
-                var info = Xas2CatalogueView.Build(version1).Q<HelpBox>(Xas2CatalogueView.StatusName);
-                Assert.That(info.messageType, Is.EqualTo(HelpBoxMessageType.Info), "version 1 is not an error");
-            }
+            var version1 = Xas2CatalogueView.Build(ImportVersion1()).Q<HelpBox>(Xas2CatalogueView.StatusName);
+            Assert.That(version1.messageType, Is.EqualTo(HelpBoxMessageType.Error));
+            Assert.That(version1.text, Does.Contain("version 1"));
         }
 
         [Test]
@@ -414,8 +410,9 @@ namespace Sonosthesia.Signals.Xas.Tests
             for (int warm = 0; warm < 50; warm++)
                 Xas2PreviewRenderer.ComputeCurve(preview, duration, 0, duration, columns, low, high);
             const int iterations = 2000;
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            var watch = Stopwatch.StartNew();
+            var watch = new Stopwatch();
+            using AllocationMeter meter = AllocationMeter.Start();
+            watch.Start();
             for (int iteration = 0; iteration < iterations; iteration++)
             {
                 (double start, double end) = ranges[iteration % ranges.Length];
@@ -424,7 +421,7 @@ namespace Sonosthesia.Signals.Xas.Tests
                 Xas2PreviewRenderer.VisibleBars(preview, start, end, out _, out _);
             }
             watch.Stop();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
             double milliseconds = watch.Elapsed.TotalMilliseconds / iterations;
             Debug.Log($"XAS v2 clip preview: {milliseconds * 1000.0:0.0} us per clip at {columns} px (budget 200 us)");
             Assert.That(milliseconds, Is.LessThan(0.2));

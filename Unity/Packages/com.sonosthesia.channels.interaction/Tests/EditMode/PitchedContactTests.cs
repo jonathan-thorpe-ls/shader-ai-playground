@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Channels.Tests;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -125,7 +126,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             Assert.That(PitchOf(_channel, own.StreamOf(1)), Is.EqualTo(62.5f), "a pitch on the pad");
             Assert.That(PitchOf(_channel, above.StreamOf(1)), Is.EqualTo(48f), "a pitch above the source");
             Assert.That(PitchOf(_channel, none.StreamOf(1)), Is.EqualTo(55f), "no pitch: the source's default");
-            Assert.That((own.Defaulted, above.Defaulted, none.Defaulted), Is.EqualTo((0, 0, 1)));
+            Assert.That((own.Defaulted, above.Defaulted, none.Defaulted), Is.EqualTo((0L, 0L, 1L)));
         }
 
         [Test]
@@ -183,7 +184,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             {
                 for (int i = 0; i < 120; i++) Step();
             };
-            long bytes = ChannelsProbe.SteadyAllocation(window);
+            long bytes = AllocationProbe.SteadyAllocation(window);
             Assert.That(_channel.Counters.Begun, Is.GreaterThan(begun), "streams began while measured");
             Assert.That(bytes, Is.Zero, "bytes over 120 steps of three pads");
         }
@@ -209,7 +210,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             Assert.That(PitchOf(channel, own.StreamOf(a)), Is.EqualTo(61f), "a pitch on the volume");
             Assert.That(PitchOf(channel, above.StreamOf(b)), Is.EqualTo(43.25f), "a pitch above it");
             Assert.That(PitchOf(channel, none.StreamOf(c)), Is.EqualTo(70f), "no pitch: the source's default");
-            Assert.That((own.Defaulted, above.Defaulted, none.Defaulted), Is.EqualTo((0, 0, 1)));
+            Assert.That((own.Defaulted, above.Defaulted, none.Defaulted), Is.EqualTo((0L, 0L, 1L)));
             Assert.That(ContactPitch.TryFind(own.Endpoint.Id, out float found), Is.True, "a consumer finds it from 'source'");
             Assert.That(found, Is.EqualTo(61f));
             Assert.That(ContactPitch.TryFind(none.Endpoint.Id, out _), Is.False);
@@ -288,7 +289,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             {
                 for (int i = 0; i < 120; i++) Step();
             };
-            long bytes = ChannelsProbe.SteadyAllocation(window);
+            long bytes = AllocationProbe.SteadyAllocation(window);
             Assert.That(channel.Counters.Begun, Is.GreaterThan(begun), "streams began while measured");
             Assert.That(bytes, Is.Zero, "bytes over 120 steps of four actors");
         }

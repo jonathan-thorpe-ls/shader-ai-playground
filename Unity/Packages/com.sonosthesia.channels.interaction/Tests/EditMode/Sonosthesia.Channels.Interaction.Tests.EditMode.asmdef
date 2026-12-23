@@ -2,13 +2,11 @@
     "name": "Sonosthesia.Channels.Interaction.Tests.EditMode",
     "rootNamespace": "Sonosthesia.Channels.Interaction.Tests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
-        "Sonosthesia.Channels.Interaction.Pointer",
         "Sonosthesia.Channels.Interaction.Tests.Runtime",
         "Sonosthesia.Channels.Tests.EditMode",
-        "Unity.InputSystem",
-        "Unity.InputSystem.TestFramework",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
@@ -23,15 +21,8 @@
     ],
     "autoReferenced": false,
     "defineConstraints": [
-        "UNITY_INCLUDE_TESTS",
-        "SONOSTHESIA_INPUT_SYSTEM"
+        "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [
-        {
-            "name": "com.unity.inputsystem",
-            "expression": "1.0.0",
-            "define": "SONOSTHESIA_INPUT_SYSTEM"
-        }
-    ],
+    "versionDefines": [],
     "noEngineReferences": false
 }

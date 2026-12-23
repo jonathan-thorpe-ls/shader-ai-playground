@@ -12,7 +12,8 @@
         "Sonosthesia.Channels.Interaction.Runtime",
         "Unity.InputSystem",
         "Sonosthesia.Link.Graph",
-        "Sonosthesia.Link.Graph.Channels"
+        "Sonosthesia.Link.Graph.Channels",
+        "Sonosthesia.Pitch"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

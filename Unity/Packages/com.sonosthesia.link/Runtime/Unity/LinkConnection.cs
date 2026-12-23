@@ -50,7 +50,7 @@ namespace Sonosthesia.Link
 
         private LinkClient _client;
         private DnsSdBrowser _browser;
-        private ScriptedHub _scriptedHub;
+        private ILinkPumpedTransports _pumped;
         private readonly List<KeyValuePair<string, string>> _description = new();
         private Scene _describedScene;
         private bool _describedPlaying;
@@ -65,7 +65,7 @@ namespace Sonosthesia.Link
                 {
                     string name = string.IsNullOrEmpty(clientName) ? Application.productName : clientName;
                     _client = new LinkClient(new LinkClientSettings { Name = name, Application = "Unity " + Application.unityVersion }, null, LocalClock);
-                    if (_scriptedHub != null) _client.Transports = _scriptedHub;
+                    if (_pumped != null) _client.Transports = _pumped;
                 }
                 return _client;
             }
@@ -125,27 +125,27 @@ namespace Sonosthesia.Link
         }
 
         /// <summary>
-        /// A hub in memory in place of a real one: the connection uses it, by address, and pumps
-        /// it each frame. For tests and for scenes shown with no hub. Set it before enabling, or
-        /// call <see cref="Restart"/>.
+        /// A hub in memory in place of a real one: the connection uses its transports, whatever hub
+        /// the fields name, and pumps them each frame. For tests. Set it before enabling, or call
+        /// <see cref="Restart"/>.
         /// </summary>
-        public ScriptedHub ScriptedHub
+        public ILinkPumpedTransports PumpedTransports
         {
-            get => _scriptedHub;
+            get => _pumped;
             set
             {
-                _scriptedHub = value;
-                if (_client != null) _client.Transports = value != null ? value : new WebSocketTransportFactory();
+                _pumped = value;
+                if (_client != null) _client.Transports = value ?? (ILinkTransportFactory)new WebSocketTransportFactory();
             }
         }
 
         /// <summary>The browser used when the hub is found by discovery; one of the component's own when not set.</summary>
         public ILinkHubBrowser BrowserOverride { get; set; }
 
-        /// <summary>Adds the hubs that the browser in use has found; none when the hub is typed or scripted.</summary>
+        /// <summary>Adds the hubs that the browser in use has found; none when the hub is typed or in memory.</summary>
         public void CopyHubs(System.Collections.Generic.List<LinkHubInfo> into)
         {
-            if (_scriptedHub != null || hub == HubChoice.Address) return;
+            if (_pumped != null || hub == HubChoice.Address) return;
             (BrowserOverride ?? _browser)?.CopyHubs(into);
         }
 
@@ -232,14 +232,14 @@ namespace Sonosthesia.Link
             Client.SetDescription(_description);
         }
 
-        /// <summary>Pumps the scripted hub, if any, and moves the client on. Edit Mode tests call it.</summary>
+        /// <summary>Pumps the hub in memory, if any, and moves the client on. Edit Mode tests call it.</summary>
         public void Tick()
         {
             if (_client == null) return;
             Describe();
-            _scriptedHub?.Pump();
+            _pumped?.Pump();
             _client.Update();
-            _scriptedHub?.Pump();
+            _pumped?.Pump();
         }
 
         /// <summary>Connects as the fields say. Called on enable; call it after changing them.</summary>
@@ -247,9 +247,9 @@ namespace Sonosthesia.Link
         {
             LinkClient client = Client;
             Describe();
-            if (_scriptedHub != null)
+            if (_pumped != null)
             {
-                client.ConnectTo(new LinkHubAddress("scripted", LinkProtocol.DefaultPort));
+                client.ConnectTo(new LinkHubAddress("memory", LinkProtocol.DefaultPort));
                 return;
             }
             switch (hub)

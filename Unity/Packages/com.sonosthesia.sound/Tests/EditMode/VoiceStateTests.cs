@@ -61,7 +61,7 @@ namespace Sonosthesia.Sound.Tests
             return default;
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void SoundingPitchIncludesTheOffsetAndBasePitchDoesNot()
         {
             WithRender(Flat(SynthEvent.NoteOn(0, 1, 57f, 1f), SynthEvent.VoiceParameter(0, 1, D.Pitch, 7f, 0)), 9600, synth =>
@@ -72,14 +72,14 @@ namespace Sonosthesia.Sound.Tests
             });
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void SoundingPitchIncludesBend()
         {
             WithRender(Flat(Set(P.PitchBendSemitones, -2f), SynthEvent.NoteOn(0, 1, 60f, 1f)), 9600, synth =>
                 Assert.That(StateOf(synth, 1).soundingPitch, Is.EqualTo(58f).Within(1e-4f)));
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void CutoffWithTheFilterEnvelopeAtItsPeak()
         {
             // Sustain 1: the filter envelope stays at its peak; note 60 makes key tracking 0.
@@ -89,7 +89,7 @@ namespace Sonosthesia.Sound.Tests
                 Assert.That(StateOf(synth, 1).cutoffHz, Is.EqualTo(4000f).Within(4000f * 1e-5f), "1000 Hz two octaves up"));
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void CutoffIncludesAnOffset()
         {
             var events = Flat(Set(P.CutoffHz, 1000f), SynthEvent.NoteOn(0, 1, 60f, 1f), SynthEvent.VoiceParameter(0, 1, D.Cutoff, -1f, 0));
@@ -97,7 +97,7 @@ namespace Sonosthesia.Sound.Tests
                 Assert.That(StateOf(synth, 1).cutoffHz, Is.EqualTo(500f).Within(500f * 1e-5f), "an octave down"));
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void PanIsTheSlotPlusTheOffset()
         {
             // Velocity 1 times amount 0.3 on Pan, plus an offset of 0.2.
@@ -106,20 +106,20 @@ namespace Sonosthesia.Sound.Tests
             WithRender(events, 24000, synth => Assert.That(StateOf(synth, 1).pan, Is.EqualTo(0.5f).Within(1e-5f)));
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void PanIsClampedToOne()
         {
             var events = Flat(SynthEvent.NoteOn(0, 1, 60f, 1f), SynthEvent.VoiceParameter(0, 1, D.Pan, 1.5f, 0));
             WithRender(events, 9600, synth => Assert.That(StateOf(synth, 1).pan, Is.EqualTo(1f)));
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void VelocityIsTheNotes()
         {
             WithRender(Flat(SynthEvent.NoteOn(0, 1, 60f, 0.6f)), 4800, synth => Assert.That(StateOf(synth, 1).velocity, Is.EqualTo(0.6f)));
         }
 
-        [TestCase(256), TestCase(37), Category("P4M5")]
+        [TestCase(256), TestCase(37)] // Phase 4, M5
         public void StartFrameIsTheNoteOnsFrame(int hostBlock)
         {
             WithRender(Flat(SynthEvent.NoteOn(1234, 1, 60f, 1f), SynthEvent.NoteOn(2001, 2, 64f, 1f)), 4800, synth =>
@@ -134,7 +134,7 @@ namespace Sonosthesia.Sound.Tests
         /// ninth that takes the spare slot (one fades), then a tenth at frame F, during that fade, that has to wait for a
         /// second fade, which starts at F and lasts <see cref="SubtractiveSynth.StealFadeSeconds"/>.
         /// </summary>
-        [TestCase(256), TestCase(37), Category("P4M5")]
+        [TestCase(256), TestCase(37)] // Phase 4, M5
         public void AWaitingNoteStartsAfterTheFade(int hostBlock)
         {
             var events = Flat();
@@ -152,7 +152,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The peak taken after each host block equals the largest magnitude of the slot's tap over that block, exactly.</summary>
-        [TestCase(1, false), TestCase(3, false), TestCase(3, true), Category("P4M5")]
+        [TestCase(1, false), TestCase(3, false), TestCase(3, true)] // Phase 4, M5
         public void PeakEqualsTheTapsPeakOverEachBlock(int unison, bool scalarParts)
         {
             const int frames = 24000, block = 256;
@@ -200,7 +200,7 @@ namespace Sonosthesia.Sound.Tests
             finally { SubtractiveSynth.Destroy(synth); }
         }
 
-        [Test, Category("P4M5")]
+        [Test] // Phase 4, M5
         public void PeakIsZeroOnceTheNoteEnded()
         {
             var events = Flat(Set(P.AmpRelease, 0.01f), SynthEvent.NoteOn(0, 1, 60f, 1f), SynthEvent.NoteOff(4800, 1));

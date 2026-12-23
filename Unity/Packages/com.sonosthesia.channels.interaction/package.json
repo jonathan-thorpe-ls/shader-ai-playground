@@ -3,7 +3,7 @@
   "displayName": "Sonosthesia Control Channels Interaction",
   "version": "2.0.0",
   "unity": "6000.7",
-  "description": "Sources of Control Channels for interaction: pointers on a pad (mouse, pen and touch screen through the Input System, or scripted) and collisions between bodies. The Input System provider is in an assembly of its own, compiled only when the Input System is present.",
+  "description": "Sources of Control Channels for interaction: pointers on a pad (mouse, pen and touch screen through the Input System, or scripted), collisions between bodies, and touch volumes with their actors; what a contact is described by (its profile and its pitch); endpoints, gates, groups and kill zones. The Input System provider is in an assembly of its own, compiled only when the Input System is present.",
   "dependencies": {
     "com.sonosthesia.channels": "2.0.0",
     "com.unity.modules.physics": "1.0.0"

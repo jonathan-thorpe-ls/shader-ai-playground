@@ -40,7 +40,7 @@ namespace Sonosthesia.Midi.Channels
         private readonly ChannelBinding _binding = new();
         private ControlChannel _channel;
         private ChannelFieldHandle _pitch, _velocity, _bend, _pressure, _slide, _release;
-        private int[] _handles = Array.Empty<int>();
+        [NonSerialized] private int[] _handles = Array.Empty<int>();
         private MidiNoteEncoder _encoder;
         private IMidiOutput _sentTo;
 
@@ -151,10 +151,7 @@ namespace Sonosthesia.Midi.Channels
         }
 
         private static ChannelFieldHandle Handle(ChannelSchema schema, string field) =>
-            schema != null && !string.IsNullOrWhiteSpace(field) &&
-            schema.TryGetHandle(field.Trim(), ChannelFieldType.Float, out ChannelFieldHandle handle)
-                ? handle
-                : default;
+            schema?.GetHandle(field?.Trim(), ChannelFieldType.Float) ?? default;
 
         private void Grow(int capacity)
         {

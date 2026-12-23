@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -8,6 +9,8 @@ namespace Sonosthesia.ProcGeo
     /// that slides along the surface), or along a fixed axis.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Vertex Attribute Offset Deformer")]
     public sealed class VertexAttributeOffsetDeformer : AttributeWeightedVertexDeformer
     {
         [SerializeField, Tooltip("How far a vertex of full weight moves, in local units. The stage clamps the total.")]
@@ -65,11 +68,11 @@ namespace Sonosthesia.ProcGeo
             return _operation.DirectionProblem(geometry) ?? base.Problem(geometry);
         }
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
         }
 
-        protected override void Configure(IPathDeformerHost host, in VertexDeformerContext context)
+        protected override void Configure(IGeometryHost host, in VertexDeformerContext context)
         {
             ConfigureWeight(context.Time, Controlled(PositionSlot, WeightPosition),
                 Controlled(WidthSlot, WeightWidth), Controlled(SpeedSlot, WeightSpeed));

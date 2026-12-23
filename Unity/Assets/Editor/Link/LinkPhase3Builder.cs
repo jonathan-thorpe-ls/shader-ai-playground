@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.Text;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
+using Sonosthesia.Json;
 using Sonosthesia.Link.Channels;
+using Sonosthesia.Link.Graph;
 using Sonosthesia.Link.UI;
 using Sonosthesia.Midi.Channels;
 using Unity.Scripting.LifecycleManagement;
@@ -748,9 +748,9 @@ namespace Sonosthesia.Link.Demos.Editor
         public const string TouchOutput = "touch mpe";
         public const string StrikesOutput = "bars";
 
-        public const string KeysTouch = "touch", KeysChannel = "keys", PadsPointer = "pad", PadsChannel = "pads";
+        public const string KeysChannel = "keys", PadsChannel = "pads";
         public const string KeysRoute = "keys to notes", PadsRoute = "pads to notes";
-        public const string BarsContacts = "contacts", BarsChannel = "strikes", BarsRoute = "strikes to notes";
+        public const string BarsChannel = "strikes", BarsRoute = "strikes to notes";
 
         /// <summary>
         /// The default mappings of Channels.md §8.4 for the pitched schemas, as <c>link-channels</c>
@@ -794,13 +794,24 @@ namespace Sonosthesia.Link.Demos.Editor
             "        { \"to\": \"bend\", \"kind\": \"remap\", \"from\": \"twist\", \"in\": [-90, 90], \"out\": [-2, 2] },\n" +
             "        { \"to\": \"releaseVelocity\", \"kind\": \"remap\", \"from\": \"partSpeed\", \"in\": [0, 2], \"out\": [0, 1] } ]";
 
-        private static string NotesHubChannels => "[ { \"channel\": " + Quote(NotesHubChannel) + ", \"schema\": \"note\", \"streams\": 64 } ]";
+        private static JsonObject NotesHubChannels => new() { ["channel"] = NotesHubChannel, ["schema"] = MidiNoteSchema.Name, ["streams"] = 64.0 };
 
-        private static string NoteOutput(string name, string mode, int midiChannel, float leastLength) =>
-            "[ { \"name\": " + Quote(name) + ", \"channel\": " + Quote(NotesHubChannel) + ", \"port\": " + Quote(NotesPort) + ", \"on\": true,\n" +
-            "      \"mode\": " + Quote(mode) + ", \"zone\": \"lower\", \"members\": 15, \"midiChannel\": " + midiChannel.ToString(CultureInfo.InvariantCulture) +
-            ", \"polyPressure\": true, \"slideController\": 74,\n" +
-            "      \"velocity\": 0.8, \"releaseVelocity\": 0.5, \"leastLength\": " + leastLength.ToString("0.###", CultureInfo.InvariantCulture) + " } ]";
+        private static JsonObject NoteOutput(string name, string mode, int midiChannel, float leastLength) => new()
+        {
+            ["name"] = name,
+            ["channel"] = NotesHubChannel,
+            ["port"] = NotesPort,
+            ["on"] = true,
+            ["mode"] = mode,
+            ["zone"] = "lower",
+            ["members"] = 15.0,
+            ["midiChannel"] = (double)midiChannel,
+            ["polyPressure"] = true,
+            ["slideController"] = 74.0,
+            ["velocity"] = 0.8,
+            ["releaseVelocity"] = 0.5,
+            ["leastLength"] = JsonText.Decimal(leastLength)
+        };
 
         /// <summary>The note output a scene's caption and its lit targets follow, written beside it.</summary>
         public static string NoteOutputOf(string scene) => scene == StrikesToNotes ? StrikesOutput : TouchOutput;
@@ -850,10 +861,8 @@ namespace Sonosthesia.Link.Demos.Editor
 
         public static ChannelDeclaration[] TouchDeclarations() => new[]
         {
-            new ChannelDeclaration(KeysTouch, ChannelSchemas.TouchName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
-            new ChannelDeclaration(KeysChannel, LinkPitchedSchemas.PitchedTouchName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
-            new ChannelDeclaration(PadsPointer, ChannelSchemas.PointerName, tail: 0.2f),
-            new ChannelDeclaration(PadsChannel, LinkPitchedSchemas.PitchedPointerName, tail: 0.2f),
+            new ChannelDeclaration(KeysChannel, ChannelSchemas.PitchedTouchName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+            new ChannelDeclaration(PadsChannel, ChannelSchemas.PitchedPointerName, tail: 0.2f),
         };
 
         public static LinkChannelShares.Row[] TouchRows() => new[]
@@ -865,7 +874,6 @@ namespace Sonosthesia.Link.Demos.Editor
         [MenuItem(Menu + TouchToMpe)]
         public static void CreateTouchToMpe()
         {
-            LinkPitchedSchemas.EnsureRegistered();
             MidiNoteSchema.EnsureRegistered();
             Scene scene = NewScene();
             string folder = Folder(Phase);
@@ -879,8 +887,6 @@ namespace Sonosthesia.Link.Demos.Editor
 
             GameObject root = new("Channels");
             root.AddComponent<ControlChannelHub>().Configure(ChannelClockMode.Game, true, TouchDeclarations());
-            root.AddComponent<LinkPitchOperation>().Configure(KeysTouch, KeysChannel);
-            root.AddComponent<LinkPitchOperation>().Configure(PadsPointer, PadsChannel, PadPitches[0]);
 
             // The keyboard: a touch volume a key, each with its pitch, its body a slab at its floor.
             GameObject keyboard = new("Keyboard");
@@ -893,8 +899,8 @@ namespace Sonosthesia.Link.Demos.Editor
                 BoxCollider zone = key.AddComponent<BoxCollider>();
                 zone.size = KeySize;
                 zone.isTrigger = true;
-                key.AddComponent<TouchSource>().Configure(KeysTouch, zone);
-                key.AddComponent<LinkPitch>().Configure(KeyPitches[i]);
+                key.AddComponent<TouchSource>().Configure(KeysChannel, zone);
+                key.AddComponent<ContactPitch>().Configure(KeyPitches[i]);
                 GameObject body = Shape(PrimitiveType.Cube, "Body", keyIdle, key.transform);
                 Object.DestroyImmediate(body.GetComponent<Collider>());
                 body.transform.localPosition = new Vector3(0f, -KeySize.y * 0.5f, 0f);
@@ -938,8 +944,8 @@ namespace Sonosthesia.Link.Demos.Editor
                 pad.transform.position = PadOfRowCentre(i);
                 pad.transform.localScale = PadOfRowSize;
                 pad.AddComponent<InteractionEndpoint>();
-                pad.AddComponent<LinkPitch>().Configure(PadPitches[i]);
-                pad.AddComponent<PointerChannelSource>().ConfigureCollider(PadsPointer, pad.GetComponent<Collider>(), camera, script, PointerLeaveMode.End);
+                pad.AddComponent<ContactPitch>().Configure(PadPitches[i]);
+                pad.AddComponent<PointerChannelSource>().ConfigureCollider(PadsChannel, pad.GetComponent<Collider>(), camera, script, PointerLeaveMode.End);
                 padBodies[i] = pad.GetComponent<Renderer>();
                 Label(LinkNoteOutputInfo.KeyName(PadPitches[i]), PadOfRowCentre(i) + new Vector3(0f, PadOfRowSize.y * 0.5f + 0.002f, -PadOfRowSize.z * 0.5f + 0.03f), 0.012f,
                     TextAnchor.LowerCenter, pads.transform).transform.rotation = Quaternion.Euler(90f, 0f, 0f);
@@ -976,8 +982,8 @@ namespace Sonosthesia.Link.Demos.Editor
             Save(scene, ScenePath(TouchToMpe));
             WriteSession(SessionPath(TouchToMpe), "Touch To MPE", new[]
             {
-                (KeysRoute, TouchClient, KeysChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedTouchName, MidiNoteSchema.Name, PitchedTouchMapping),
-                (PadsRoute, TouchClient, PadsChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedPointerName, MidiNoteSchema.Name, PitchedPointerMapping),
+                (KeysRoute, TouchClient, KeysChannel, "hub", NotesHubChannel, ChannelSchemas.PitchedTouchName, MidiNoteSchema.Name, PitchedTouchMapping),
+                (PadsRoute, TouchClient, PadsChannel, "hub", NotesHubChannel, ChannelSchemas.PitchedPointerName, MidiNoteSchema.Name, PitchedPointerMapping),
             }, NotesHubChannels, NoteOutput(TouchOutput, "mpe", 1, 0f));
         }
 
@@ -1041,8 +1047,7 @@ namespace Sonosthesia.Link.Demos.Editor
 
         public static ChannelDeclaration[] StrikesDeclarations() => new[]
         {
-            new ChannelDeclaration(BarsContacts, ChannelSchemas.CollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
-            new ChannelDeclaration(BarsChannel, LinkPitchedSchemas.PitchedCollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+            new ChannelDeclaration(BarsChannel, ChannelSchemas.PitchedCollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
         };
 
         public static LinkChannelShares.Row[] StrikesRows() => new[] { new LinkChannelShares.Row(BarsChannel, LinkShareAccess.Readable) };
@@ -1050,7 +1055,6 @@ namespace Sonosthesia.Link.Demos.Editor
         [MenuItem(Menu + StrikesToNotes)]
         public static void CreateStrikesToNotes()
         {
-            LinkPitchedSchemas.EnsureRegistered();
             MidiNoteSchema.EnsureRegistered();
             Scene scene = NewScene();
             string folder = Folder(Phase);
@@ -1063,7 +1067,6 @@ namespace Sonosthesia.Link.Demos.Editor
 
             GameObject root = new("Channels");
             root.AddComponent<ControlChannelHub>().Configure(ChannelClockMode.Game, true, StrikesDeclarations());
-            root.AddComponent<LinkPitchOperation>().Configure(BarsContacts, BarsChannel, BarPitches[0]);
 
             GameObject bars = new("Bars");
             Renderer[] bodies = new Renderer[BarPitches.Length];
@@ -1074,8 +1077,8 @@ namespace Sonosthesia.Link.Demos.Editor
                 bar.transform.localScale = new Vector3(BarWidth, BarHeight, BarLength(i));
                 bar.GetComponent<Collider>().sharedMaterial = bounce;
                 bar.AddComponent<InteractionEndpoint>();
-                bar.AddComponent<LinkPitch>().Configure(BarPitches[i]);
-                bar.AddComponent<CollisionChannelSource>().Configure(BarsContacts, 0.02f, BarStrikeLength);
+                bar.AddComponent<ContactPitch>().Configure(BarPitches[i]);
+                bar.AddComponent<CollisionChannelSource>().Configure(BarsChannel, 0.02f, BarStrikeLength);
                 bodies[i] = bar.GetComponent<Renderer>();
                 Label(LinkNoteOutputInfo.KeyName(BarPitches[i]), BarCentre(i) + new Vector3(0f, -0.02f, -BarLength(i) * 0.5f - 0.03f), 0.012f, TextAnchor.UpperCenter)
                     .transform.rotation = Quaternion.Euler(30f, 0f, 0f);
@@ -1124,7 +1127,7 @@ namespace Sonosthesia.Link.Demos.Editor
             Save(scene, ScenePath(StrikesToNotes));
             WriteSession(SessionPath(StrikesToNotes), "Strikes To Notes", new[]
             {
-                (BarsRoute, StrikesClient, BarsChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedCollisionName, MidiNoteSchema.Name, PitchedCollisionMapping),
+                (BarsRoute, StrikesClient, BarsChannel, "hub", NotesHubChannel, ChannelSchemas.PitchedCollisionName, MidiNoteSchema.Name, PitchedCollisionMapping),
             }, NotesHubChannels, NoteOutput(StrikesOutput, "plain", 1, 0.08f));
         }
 
@@ -1159,8 +1162,7 @@ namespace Sonosthesia.Link.Demos.Editor
         {
             new ChannelDeclaration(PadChannel, ChannelSchemas.PointerName, tail: 0.2f),
             new ChannelDeclaration(EchoChannel, ChannelSchemas.PointerName, tail: 0.2f),
-            new ChannelDeclaration(BarsContacts, ChannelSchemas.CollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
-            new ChannelDeclaration(BarsChannel, LinkPitchedSchemas.PitchedCollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
+            new ChannelDeclaration(BarsChannel, ChannelSchemas.PitchedCollisionName, initialStrands: 8, maximumStrands: 32, tail: 0.2f),
         };
 
         public static LinkChannelShares.Row[] LatencyRows() => new[]
@@ -1224,7 +1226,6 @@ namespace Sonosthesia.Link.Demos.Editor
         [MenuItem(Menu + ChannelLatency)]
         public static void CreateChannelLatency()
         {
-            LinkPitchedSchemas.EnsureRegistered();
             MidiNoteSchema.EnsureRegistered();
             Scene scene = NewScene();
             string folder = Folder(Phase);
@@ -1241,7 +1242,6 @@ namespace Sonosthesia.Link.Demos.Editor
 
             GameObject root = new("Channels");
             root.AddComponent<ControlChannelHub>().Configure(ChannelClockMode.Game, true, LatencyDeclarations());
-            root.AddComponent<LinkPitchOperation>().Configure(BarsContacts, BarsChannel, LatencyBarPitches[0]);
 
             // The pad, played by three scripted fingers until someone presses it, and where its strokes come back.
             GameObject pad = Solid("Pad", padMaterial, null);
@@ -1277,8 +1277,8 @@ namespace Sonosthesia.Link.Demos.Editor
                 bar.transform.localScale = new Vector3(BarWidth * 1.4f, BarHeight, 0.5f);
                 bar.GetComponent<Collider>().sharedMaterial = bounce;
                 bar.AddComponent<InteractionEndpoint>();
-                bar.AddComponent<LinkPitch>().Configure(LatencyBarPitches[i]);
-                bar.AddComponent<CollisionChannelSource>().Configure(BarsContacts, 0.02f, BarStrikeLength);
+                bar.AddComponent<ContactPitch>().Configure(LatencyBarPitches[i]);
+                bar.AddComponent<CollisionChannelSource>().Configure(BarsChannel, 0.02f, BarStrikeLength);
                 bodies[i] = bar.GetComponent<Renderer>();
             }
             Label("strikes: shared readable, to notes", LatencyBarsCentre + new Vector3(-0.35f, 0.03f, 0.35f), 0.012f, TextAnchor.LowerLeft)
@@ -1329,7 +1329,7 @@ namespace Sonosthesia.Link.Demos.Editor
             WriteSession(SessionPath(ChannelLatency), "Channel Latency", new[]
             {
                 (BackRoute, LatencyClient, PadChannel, LatencyClient, EchoChannel, ChannelSchemas.PointerName, ChannelSchemas.PointerName, (string)null),
-                (BarsRoute, LatencyClient, BarsChannel, "hub", NotesHubChannel, LinkPitchedSchemas.PitchedCollisionName, MidiNoteSchema.Name, PitchedCollisionMapping),
+                (BarsRoute, LatencyClient, BarsChannel, "hub", NotesHubChannel, ChannelSchemas.PitchedCollisionName, MidiNoteSchema.Name, PitchedCollisionMapping),
             }, NotesHubChannels, NoteOutput(LatencyOutput, "plain", 1, 0.08f));
         }
 
@@ -1350,46 +1350,40 @@ namespace Sonosthesia.Link.Demos.Editor
         /// </summary>
         public static void WriteSession(string path, string name,
             IEnumerable<(string route, string fromOwner, string fromChannel, string toOwner, string toChannel, string fromSchema, string toSchema, string assignments)> routes,
-            string hubChannels = "[]", string noteOutputs = "[]")
+            JsonObject hubChannel = null, JsonObject noteOutput = null)
         {
-            StringBuilder b = new();
-            b.Append("{ \"format\": \"sonosthesia-link-hub-session\", \"version\": 1,\n  \"name\": ").Append(Quote(name)).Append(",\n");
-            b.Append("  \"channels\": [],\n  \"hubChannels\": ").Append(hubChannels).Append(",\n  \"noteOutputs\": ").Append(noteOutputs).Append(",\n  \"routes\": [");
-            bool first = true;
+            List<object> list = new();
             foreach (var r in routes)
             {
-                b.Append(first ? "\n" : ",\n");
-                first = false;
-                b.Append("    { \"name\": ").Append(Quote(r.route)).Append(", \"on\": true,\n");
-                b.Append("      \"from\": { \"owner\": ").Append(Quote(r.fromOwner)).Append(", \"channel\": ").Append(Quote(r.fromChannel))
-                    .Append(", \"schema\": ").Append(SchemaJson(r.fromSchema)).Append(" },\n");
-                b.Append("      \"to\": { \"owner\": ").Append(Quote(r.toOwner)).Append(", \"channel\": ").Append(Quote(r.toChannel))
-                    .Append(", \"schema\": ").Append(SchemaJson(r.toSchema)).Append(" },\n");
-                b.Append("      \"mapping\": { \"assignments\": ").Append(string.IsNullOrEmpty(r.assignments) ? "[]" : r.assignments).Append(" } }");
+                list.Add(new JsonObject
+                {
+                    ["name"] = r.route,
+                    ["on"] = true,
+                    ["from"] = new JsonObject { ["owner"] = r.fromOwner, ["channel"] = r.fromChannel, ["schema"] = SchemaJson(r.fromSchema) },
+                    ["to"] = new JsonObject { ["owner"] = r.toOwner, ["channel"] = r.toChannel, ["schema"] = SchemaJson(r.toSchema) },
+                    ["mapping"] = new JsonObject { ["assignments"] = string.IsNullOrEmpty(r.assignments) ? new List<object>() : JsonText.Parse(r.assignments) }
+                });
             }
-            b.Append(" ] }\n");
-            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, b.ToString());
-        }
-
-        private static string SchemaJson(string schemaName)
-        {
-            if (!ChannelSchemas.TryGet(schemaName, out ChannelSchema schema))
-                throw new System.ArgumentException($"no schema '{schemaName}'");
-            StringBuilder b = new();
-            b.Append("{ \"name\": ").Append(Quote(schema.Name)).Append(", \"fields\": [");
-            for (int i = 0; i < schema.FieldCount; i++)
+            JsonObject session = new()
             {
-                ChannelField f = schema.Fields[i];
-                if (i > 0) b.Append(',');
-                b.Append(" { \"name\": ").Append(Quote(f.Name))
-                    .Append(", \"type\": ").Append(Quote(((LinkFieldType)(byte)f.Type).ToString().ToLowerInvariant()))
-                    .Append(", \"mode\": ").Append(Quote(((LinkFieldMode)(byte)f.Mode).ToString().ToLowerInvariant())).Append(" }");
-            }
-            b.Append(" ] }");
-            return b.ToString();
+                ["format"] = "sonosthesia-link-hub-session",
+                ["version"] = 1.0,
+                ["name"] = name,
+                ["channels"] = new List<object>(),
+                ["hubChannels"] = ListOf(hubChannel),
+                ["noteOutputs"] = ListOf(noteOutput),
+                ["routes"] = list
+            };
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, JsonText.Write(session, JsonStyle.Indented) + "\n");
         }
 
-        private static string Quote(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        private static List<object> ListOf(JsonObject one) => one == null ? new List<object>() : new List<object> { one };
+
+        /// <summary>A session of version 1 names the fields only: ranges came with version 2.</summary>
+        private static JsonObject SchemaJson(string schemaName) =>
+            ChannelSchemas.TryGet(schemaName, out ChannelSchema schema)
+                ? LinkGraphChannelSchemas.Of(schema, false).ToJson()
+                : throw new System.ArgumentException($"no schema '{schemaName}'");
     }
 }

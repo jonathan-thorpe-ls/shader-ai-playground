@@ -89,11 +89,11 @@ namespace Sonosthesia.ControlChannels.PlayModeTests
                 foreach (StreamPool pool in Object.FindObjectsByType<StreamPool>())
                     Assert.That(pool.Problem, Is.Null, pool.name);
                 foreach (PointerChannelSource source in Object.FindObjectsByType<PointerChannelSource>())
-                    Assert.That((source.Problem, source.Defaulted), Is.EqualTo(((string)null, 0)), source.name);
+                    Assert.That((source.Problem, source.Defaulted), Is.EqualTo(((string)null, 0L)), source.name);
                 foreach (TouchSource source in Object.FindObjectsByType<TouchSource>())
-                    Assert.That((source.Problem, source.Defaulted), Is.EqualTo(((string)null, 0)), source.name);
+                    Assert.That((source.Problem, source.Defaulted), Is.EqualTo(((string)null, 0L)), source.name);
                 foreach (CollisionChannelSource source in Object.FindObjectsByType<CollisionChannelSource>())
-                    Assert.That((source.Problem, source.Defaulted), Is.EqualTo(((string)null, 0)), source.name);
+                    Assert.That((source.Problem, source.Defaulted), Is.EqualTo(((string)null, 0L)), source.name);
 
                 for (int i = 0; i < channels.Length; i++)
                 {

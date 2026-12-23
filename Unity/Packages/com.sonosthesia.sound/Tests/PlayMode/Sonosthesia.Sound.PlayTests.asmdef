@@ -2,16 +2,13 @@
     "name": "Sonosthesia.Sound.PlayTests",
     "rootNamespace": "Sonosthesia.Sound.PlayTests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Measure",
         "Sonosthesia.Sound.Editor",
         "Sonosthesia.Sound.Tests",
-        "Sonosthesia.Sound.UI",
-        "Sonosthesia.Sound.UI.Synth",
-        "Sonosthesia.Sound.Probe",
-        "Sonosthesia.Sound.Midi",
-        "Unity.InputSystem",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -43,8 +43,10 @@ namespace Sonosthesia.Channels.Interaction
     [RequireComponent(typeof(InteractionEndpoint))]
     [AddComponentMenu("Sonosthesia/Channels/Touch Source")]
     [ExecuteAlways]
-    public sealed class TouchSource : MonoBehaviour, IInteractionStreamOwner
+    public sealed class TouchSource : ChannelSource, IInteractionStreamOwner
     {
+        public TouchSource() : base(ChannelSchemas.TouchName) { }
+
         private struct Contact
         {
             public TouchActor Actor;
@@ -64,9 +66,6 @@ namespace Sonosthesia.Channels.Interaction
             public Quaternion BeginRotation;
         }
 
-        [Tooltip("The channel the touches are written to; its schema should be 'touch' or extend it.")]
-        [SerializeField] private string channelName = "touch";
-
         [Tooltip("The volume actors enter; the first collider on this object if none.")]
         [SerializeField] private Collider volume;
 
@@ -79,42 +78,38 @@ namespace Sonosthesia.Channels.Interaction
         [Tooltip("On a pitched channel: the pitch written for a volume with no Contact Pitch on it or above it (60 is middle C).")]
         [Range(ContactPitch.MinimumPitch, ContactPitch.MaximumPitch)] [SerializeField] private float defaultPitch = ContactPitch.DefaultPitch;
 
-        private readonly ChannelBinding _binding = new();
-        private ChannelWriter _writer;
         private ChannelFieldHandle _source, _actor, _startPosition, _position, _velocity, _speed, _distance, _twist, _pinch, _curl, _grip;
         private ChannelFieldHandle _incidence, _approachSpeed, _grazeSpeed, _mass, _momentum;
         private ChannelFieldHandle _sourceSharpness, _sourceHardness, _actorSharpness, _actorHardness;
         private ChannelFieldHandle _depth, _normal, _slideSpeed, _slide, _rotation, _twistRate, _partSpeed;
         private ChannelFieldHandle _pitch;
         /// <summary>The channel's schema has at least one field of Phase 6.</summary>
-        private bool _detail;
+        [NonSerialized] private bool _detail;
         private Contact[] _contacts = new Contact[8];
-        private int _contactCount;
-        private string _problem;
-        private InteractionEndpoint _endpoint;
+        [NonSerialized] private int _contactCount;
+        [NonSerialized] private InteractionEndpoint _endpoint;
 
-        public string ChannelName => channelName;
         public Collider Volume => volume != null ? volume : volume = GetComponent<Collider>();
         public TouchDistanceMode DistanceMode => distanceMode;
         public float MaximumLength => maximumLength;
-        public ControlChannel Channel => _binding.Channel;
         public InteractionEndpoint Endpoint => _endpoint != null ? _endpoint : _endpoint = GetComponent<InteractionEndpoint>();
         /// <summary>Actors inside now, with or without a stream.</summary>
         public int ContactCount => _contactCount;
-        public string Problem => _binding.Problem ?? _problem;
+        public override string Status => $"{StreamsBegun} streams begun, {Defaulted} with the default pitch; {Refused} refused by a group, " +
+            $"{Gated} gated, {Killed} killed, {TimedOut} timed out; {_contactCount} actors inside now.";
 
         /// <summary>Streams begun since the source was enabled.</summary>
-        public int StreamsBegun { get; private set; }
+        public long StreamsBegun { get; private set; }
         /// <summary>Begins a group refused since the source was enabled.</summary>
-        public int Refused { get; private set; }
+        public long Refused { get; private set; }
         /// <summary>Streams ended by a continuous gate since the source was enabled.</summary>
-        public int Gated { get; private set; }
+        public long Gated { get; private set; }
         /// <summary>Streams ended by a kill zone since the source was enabled.</summary>
-        public int Killed { get; private set; }
+        public long Killed { get; private set; }
         /// <summary>Streams ended at the maximum length since the source was enabled.</summary>
-        public int TimedOut { get; private set; }
+        public long TimedOut { get; private set; }
         /// <summary>Streams begun on a pitched channel with <see cref="DefaultPitch"/>, since the source was enabled.</summary>
-        public int Defaulted { get; private set; }
+        public long Defaulted { get; private set; }
 
         /// <summary>On a pitched channel, the pitch of a stream whose volume has no <see cref="ContactPitch"/>; clamped to 0 to 127.</summary>
         public float DefaultPitch
@@ -126,12 +121,10 @@ namespace Sonosthesia.Channels.Interaction
         /// <summary>For builders and tests.</summary>
         public void Configure(string channel, Collider zone = null, TouchDistanceMode mode = TouchDistanceMode.FromCentre, float maximum = 0f)
         {
-            EndAll(StreamEndReason.Released);
-            channelName = channel;
+            SetChannel(channel);
             volume = zone;
             distanceMode = mode;
             maximumLength = Mathf.Max(0f, maximum);
-            _binding.Clear();
         }
 
         public void ResetCounters() => StreamsBegun = Refused = Gated = Killed = TimedOut = Defaulted = 0;
@@ -155,16 +148,16 @@ namespace Sonosthesia.Channels.Interaction
             if (!isActiveAndEnabled)
                 return;
             Bind();
-            ControlChannel channel = _binding.Channel;
+            ControlChannel channel = Channel;
             if (channel == null)
                 return;
             Collider zone = Volume;
             if (zone == null)
             {
-                _problem = "No volume: add a collider to this object, or name one.";
+                SetProblem("No volume: add a collider to this object, or name one.");
                 return;
             }
-            _problem = null;
+            SetProblem(null);
 
             double now = channel.Now;
             Transform frame = transform;
@@ -222,8 +215,8 @@ namespace Sonosthesia.Channels.Interaction
                     bool lost = actor == null || !actor.isActiveAndEnabled || actor.Body == null || !actor.Body.enabled;
                     // The speed along the last normal at which it left, from its velocity over the step it left in.
                     if (!lost)
-                        _writer.Set(gone.Id, _partSpeed, Mathf.Max(0f, Vector3.Dot(inverse * actor.Velocity, gone.Normal)));
-                    _writer.End(gone.Id, lost ? StreamEndReason.SourceLost : StreamEndReason.Released);
+                        Writer.Set(gone.Id, _partSpeed, Mathf.Max(0f, Vector3.Dot(inverse * actor.Velocity, gone.Normal)));
+                    Writer.End(gone.Id, lost ? StreamEndReason.SourceLost : StreamEndReason.Released);
                     InteractionGroups.Forget(gone.Id);
                 }
                 _contacts[i] = _contacts[--_contactCount];
@@ -253,7 +246,7 @@ namespace Sonosthesia.Channels.Interaction
                     Refused++;
                     return;
                 }
-                StreamId id = _writer.Begin();
+                StreamId id = Writer.Begin();
                 contact.Id = id;
                 contact.Begin = now;
                 contact.Twist = 0f;
@@ -263,9 +256,9 @@ namespace Sonosthesia.Channels.Interaction
                 contact.Slide = 0f;
                 contact.BeginRotation = rotation;
                 StreamsBegun++;
-                _writer.SetId(id, _source, self.Id);
-                _writer.SetId(id, _actor, other.Id);
-                _writer.Set(id, _startPosition, local);
+                Writer.SetId(id, _source, self.Id);
+                Writer.SetId(id, _actor, other.Id);
+                Writer.Set(id, _startPosition, local);
                 if (_pitch.IsValid)
                 {
                     // Phase 7 (D3, D4): the pitch of the volume, read at each begin.
@@ -274,17 +267,17 @@ namespace Sonosthesia.Channels.Interaction
                         pitch = defaultPitch;
                         Defaulted++;
                     }
-                    _writer.Set(id, _pitch, pitch);
+                    Writer.Set(id, _pitch, pitch);
                 }
                 if (_detail)
                     WriteEntry(id, actor, velocity, normal);
                 Write(id, actor, local, velocity, 0f);
                 WriteDetail(id, in contact, velocity, rotation, depth, 0f);
-                InteractionGroups.Register(transform, this, _binding.Channel, id);
+                InteractionGroups.Register(transform, this, Channel, id);
                 return;
             }
 
-            if (!_writer.IsLive(contact.Id))
+            if (!Writer.IsLive(contact.Id))
             {
                 // Refused or stolen by the channel: wait until the actor leaves.
                 InteractionGroups.Forget(contact.Id);
@@ -346,27 +339,27 @@ namespace Sonosthesia.Channels.Interaction
             float mass = ActorMass(actor);
             ContactProfile.Read(Volume, out float sourceSharpness, out float sourceHardness);
             ContactProfile.Read(actor.Body != null ? actor.Body : actor, out float actorSharpness, out float actorHardness);
-            _writer.Set(id, _incidence, speed > 1e-6f ? approach / speed : 0f);
-            _writer.Set(id, _approachSpeed, approach);
-            _writer.Set(id, _grazeSpeed, graze);
-            _writer.Set(id, _mass, mass);
-            _writer.Set(id, _momentum, mass * approach);
-            _writer.Set(id, _sourceSharpness, sourceSharpness);
-            _writer.Set(id, _sourceHardness, sourceHardness);
-            _writer.Set(id, _actorSharpness, actorSharpness);
-            _writer.Set(id, _actorHardness, actorHardness);
+            Writer.Set(id, _incidence, speed > 1e-6f ? approach / speed : 0f);
+            Writer.Set(id, _approachSpeed, approach);
+            Writer.Set(id, _grazeSpeed, graze);
+            Writer.Set(id, _mass, mass);
+            Writer.Set(id, _momentum, mass * approach);
+            Writer.Set(id, _sourceSharpness, sourceSharpness);
+            Writer.Set(id, _sourceHardness, sourceHardness);
+            Writer.Set(id, _actorSharpness, actorSharpness);
+            Writer.Set(id, _actorHardness, actorHardness);
         }
 
         /// <summary>The changing fields of Phase 6 (§5.3).</summary>
         private void WriteDetail(StreamId id, in Contact contact, Vector3 velocity, Quaternion rotation, float depth, float twistRate)
         {
             if (!_detail) return;
-            _writer.Set(id, _depth, depth);
-            _writer.Set(id, _normal, contact.Normal);
-            _writer.Set(id, _slideSpeed, Across(velocity, contact.Normal).magnitude);
-            _writer.Set(id, _slide, contact.Slide);
-            _writer.Set(id, _rotation, rotation * Quaternion.Inverse(contact.BeginRotation));
-            _writer.Set(id, _twistRate, twistRate);
+            Writer.Set(id, _depth, depth);
+            Writer.Set(id, _normal, contact.Normal);
+            Writer.Set(id, _slideSpeed, Across(velocity, contact.Normal).magnitude);
+            Writer.Set(id, _slide, contact.Slide);
+            Writer.Set(id, _rotation, rotation * Quaternion.Inverse(contact.BeginRotation));
+            Writer.Set(id, _twistRate, twistRate);
         }
 
         private static Vector3 Across(Vector3 velocity, Vector3 normal) => velocity - Vector3.Dot(velocity, normal) * normal;
@@ -394,14 +387,14 @@ namespace Sonosthesia.Channels.Interaction
 
         private void Write(StreamId id, TouchActor actor, Vector3 local, Vector3 velocity, float twist)
         {
-            _writer.Set(id, _position, local);
-            _writer.Set(id, _velocity, velocity);
-            _writer.Set(id, _speed, velocity.magnitude);
-            _writer.Set(id, _distance, Distance(local));
-            _writer.Set(id, _twist, twist);
-            _writer.Set(id, _pinch, actor.Pinch);
-            _writer.Set(id, _curl, actor.Curl);
-            _writer.Set(id, _grip, actor.Grip);
+            Writer.Set(id, _position, local);
+            Writer.Set(id, _velocity, velocity);
+            Writer.Set(id, _speed, velocity.magnitude);
+            Writer.Set(id, _distance, Distance(local));
+            Writer.Set(id, _twist, twist);
+            Writer.Set(id, _pinch, actor.Pinch);
+            Writer.Set(id, _curl, actor.Curl);
+            Writer.Set(id, _grip, actor.Grip);
         }
 
         /// <summary>The rotation about the frame's up axis of a rotation given in the frame, in degrees, -180 to 180 (the twist of a swing-twist split).</summary>
@@ -410,7 +403,7 @@ namespace Sonosthesia.Channels.Interaction
 
         private void End(ref Contact contact, StreamEndReason reason, double offset)
         {
-            _writer.End(contact.Id, reason, offset);
+            Writer.End(contact.Id, reason, offset);
             InteractionGroups.Forget(contact.Id);
             contact.Id = StreamId.None;
             contact.Done = true;
@@ -436,55 +429,45 @@ namespace Sonosthesia.Channels.Interaction
             return -1;
         }
 
-        private void Bind()
+        protected override void OnChannelChanged(ChannelSchema schema)
         {
-            if (!_binding.Refresh(this, channelName))
-                return;
-            EndAll(StreamEndReason.SourceLost);
-            ControlChannel channel = _binding.Channel;
-            _writer = channel != null ? channel.CreateWriter(this) : default;
-            ChannelSchema schema = channel?.Schema;
-            _source = Handle(schema, ChannelSchemas.TouchFields.Source, ChannelFieldType.Id);
-            _actor = Handle(schema, ChannelSchemas.TouchFields.Actor, ChannelFieldType.Id);
-            _startPosition = Handle(schema, ChannelSchemas.TouchFields.StartPosition, ChannelFieldType.Vector3);
-            _position = Handle(schema, ChannelSchemas.TouchFields.Position, ChannelFieldType.Vector3);
-            _velocity = Handle(schema, ChannelSchemas.TouchFields.Velocity, ChannelFieldType.Vector3);
-            _speed = Handle(schema, ChannelSchemas.TouchFields.Speed, ChannelFieldType.Float);
-            _distance = Handle(schema, ChannelSchemas.TouchFields.Distance, ChannelFieldType.Float);
-            _twist = Handle(schema, ChannelSchemas.TouchFields.Twist, ChannelFieldType.Float);
-            _pinch = Handle(schema, ChannelSchemas.TouchFields.Pinch, ChannelFieldType.Float);
-            _curl = Handle(schema, ChannelSchemas.TouchFields.Curl, ChannelFieldType.Float);
-            _grip = Handle(schema, ChannelSchemas.TouchFields.Grip, ChannelFieldType.Float);
-            _incidence = Handle(schema, ChannelSchemas.TouchFields.Incidence, ChannelFieldType.Float);
-            _approachSpeed = Handle(schema, ChannelSchemas.TouchFields.ApproachSpeed, ChannelFieldType.Float);
-            _grazeSpeed = Handle(schema, ChannelSchemas.TouchFields.GrazeSpeed, ChannelFieldType.Float);
-            _mass = Handle(schema, ChannelSchemas.TouchFields.Mass, ChannelFieldType.Float);
-            _momentum = Handle(schema, ChannelSchemas.TouchFields.Momentum, ChannelFieldType.Float);
-            _sourceSharpness = Handle(schema, ChannelSchemas.TouchFields.SourceSharpness, ChannelFieldType.Float);
-            _sourceHardness = Handle(schema, ChannelSchemas.TouchFields.SourceHardness, ChannelFieldType.Float);
-            _actorSharpness = Handle(schema, ChannelSchemas.TouchFields.ActorSharpness, ChannelFieldType.Float);
-            _actorHardness = Handle(schema, ChannelSchemas.TouchFields.ActorHardness, ChannelFieldType.Float);
-            _depth = Handle(schema, ChannelSchemas.TouchFields.Depth, ChannelFieldType.Float);
-            _normal = Handle(schema, ChannelSchemas.TouchFields.Normal, ChannelFieldType.Vector3);
-            _slideSpeed = Handle(schema, ChannelSchemas.TouchFields.SlideSpeed, ChannelFieldType.Float);
-            _slide = Handle(schema, ChannelSchemas.TouchFields.Slide, ChannelFieldType.Float);
-            _rotation = Handle(schema, ChannelSchemas.TouchFields.Rotation, ChannelFieldType.Quaternion);
-            _twistRate = Handle(schema, ChannelSchemas.TouchFields.TwistRate, ChannelFieldType.Float);
-            _partSpeed = Handle(schema, ChannelSchemas.TouchFields.PartSpeed, ChannelFieldType.Float);
-            _pitch = Handle(schema, ChannelSchemas.PitchedFields.Pitch, ChannelFieldType.Float);
+            _source = Field(ChannelSchemas.TouchFields.Source, ChannelFieldType.Id);
+            _actor = Field(ChannelSchemas.TouchFields.Actor, ChannelFieldType.Id);
+            _startPosition = Field(ChannelSchemas.TouchFields.StartPosition, ChannelFieldType.Vector3);
+            _position = Field(ChannelSchemas.TouchFields.Position, ChannelFieldType.Vector3);
+            _velocity = Field(ChannelSchemas.TouchFields.Velocity, ChannelFieldType.Vector3);
+            _speed = Field(ChannelSchemas.TouchFields.Speed);
+            _distance = Field(ChannelSchemas.TouchFields.Distance);
+            _twist = Field(ChannelSchemas.TouchFields.Twist);
+            _pinch = Field(ChannelSchemas.TouchFields.Pinch);
+            _curl = Field(ChannelSchemas.TouchFields.Curl);
+            _grip = Field(ChannelSchemas.TouchFields.Grip);
+            _incidence = Field(ChannelSchemas.TouchFields.Incidence);
+            _approachSpeed = Field(ChannelSchemas.TouchFields.ApproachSpeed);
+            _grazeSpeed = Field(ChannelSchemas.TouchFields.GrazeSpeed);
+            _mass = Field(ChannelSchemas.TouchFields.Mass);
+            _momentum = Field(ChannelSchemas.TouchFields.Momentum);
+            _sourceSharpness = Field(ChannelSchemas.TouchFields.SourceSharpness);
+            _sourceHardness = Field(ChannelSchemas.TouchFields.SourceHardness);
+            _actorSharpness = Field(ChannelSchemas.TouchFields.ActorSharpness);
+            _actorHardness = Field(ChannelSchemas.TouchFields.ActorHardness);
+            _depth = Field(ChannelSchemas.TouchFields.Depth);
+            _normal = Field(ChannelSchemas.TouchFields.Normal, ChannelFieldType.Vector3);
+            _slideSpeed = Field(ChannelSchemas.TouchFields.SlideSpeed);
+            _slide = Field(ChannelSchemas.TouchFields.Slide);
+            _rotation = Field(ChannelSchemas.TouchFields.Rotation, ChannelFieldType.Quaternion);
+            _twistRate = Field(ChannelSchemas.TouchFields.TwistRate);
+            _partSpeed = Field(ChannelSchemas.TouchFields.PartSpeed);
+            _pitch = Field(ChannelSchemas.PitchedFields.Pitch);
             _detail = _incidence.IsValid || _approachSpeed.IsValid || _grazeSpeed.IsValid || _mass.IsValid || _momentum.IsValid ||
                       _sourceSharpness.IsValid || _sourceHardness.IsValid || _actorSharpness.IsValid || _actorHardness.IsValid ||
                       _depth.IsValid || _normal.IsValid || _slideSpeed.IsValid || _slide.IsValid || _rotation.IsValid ||
                       _twistRate.IsValid || _partSpeed.IsValid;
         }
 
-        private static ChannelFieldHandle Handle(ChannelSchema schema, string field, ChannelFieldType type) =>
-            schema != null && schema.TryGetHandle(field, type, out ChannelFieldHandle handle) ? handle : default;
-
-        private void EndAll(StreamEndReason reason)
+        // Actors stay known (with no stream) until they leave, so a touch does not begin again mid-way.
+        protected override void OnStreamsReleased(StreamEndReason reason)
         {
-            _writer.EndAll(reason);
-            // Actors stay known (with no stream) until they leave, so a touch does not begin again mid-way.
             for (int i = 0; i < _contactCount; i++)
             {
                 InteractionGroups.Forget(_contacts[i].Id);
@@ -499,15 +482,11 @@ namespace Sonosthesia.Channels.Interaction
             Bind();
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
-            _writer.EndAll(StreamEndReason.SourceLost);
-            for (int i = 0; i < _contactCount; i++)
-                InteractionGroups.Forget(_contacts[i].Id);
+            base.OnDisable();
             Array.Clear(_contacts, 0, _contactCount);
             _contactCount = 0;
-            _binding.Clear();
-            _writer = default;
         }
 
         private void FixedUpdate()

@@ -1,8 +1,11 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
     /// <summary>Writes how far each vertex has moved from its rest position.</summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Displacement Channel Effect")]
     public sealed class DisplacementChannelEffect : ChannelEffectComponent
     {
         [SerializeField, Min(0f), Tooltip("Channel value per unit of distance moved.")]

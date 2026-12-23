@@ -93,7 +93,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// slot's tap) equals that voice rendered alone with its own streams, bit for bit; the
         /// ramps are 0 for the first send and the interval after.
         /// </summary>
-        [Test, Category("P4M4")]
+        [Test] // Phase 4, M4
         public void SixStreamedVoicesAreIndependent()
         {
             List<SynthEvent> all = Swarm(Frames, out List<int> ramps);
@@ -118,7 +118,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// 0, 1 ms, -3 ms and 7.3 ms starts on the expected sample (nothing before it, the note's
         /// signal from it, equal to the same note started earlier and moved), at host blocks of 37 and 256.
         /// </summary>
-        [Test, Category("P4M4")]
+        [Test] // Phase 4, M4
         public void NotesStampedWithTimeOffsetsStartOnTheirSample([Values(37, 256)] int hostBlock)
         {
             const long streamFrame = 4000;
@@ -154,7 +154,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         }
 
         /// <summary>The memory of streams: a first send without its note-on ramps over 10 ms; a pause caps the ramp at 50 ms; one block at least.</summary>
-        [Test, Category("P4M4")]
+        [Test] // Phase 4, M4
         public void StreamRamps()
         {
             var streams = new SynthStreams();

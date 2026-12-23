@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Sonosthesia.Pitch;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Xas;
@@ -42,7 +43,6 @@ namespace Sonosthesia.Editor
 
         private static readonly Color Accent = new(1f, 0.55f, 0.2f);
         private static readonly Color Cool = new(0.3f, 0.7f, 1f);
-        private static readonly string[] PitchClasses = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
         [MenuItem(MenuRoot + "Phase 9/Create All")]
         public static void CreateAll()
@@ -74,7 +74,7 @@ namespace Sonosthesia.Editor
             Xas2Analysis analysis = ImportFixture();
             EnsureFolder(Folder);
             TimelineAsset timeline = NewTimeline(FixtureTimelinePath);
-            Kit.AddXas2Clip(timeline, analysis);
+            AddXasClip(timeline, analysis);
             EditorUtility.SetDirty(timeline);
             AssetDatabase.SaveAssets();
             return (analysis, timeline, null);
@@ -316,7 +316,7 @@ namespace Sonosthesia.Editor
                 var dispatch = kit.Node<LaneSwitchNode>(ControlLaneNode.TypeOption, ControlValueTypeOption.Float,
                     ControlLaneNode.LanesOption, "1..4", "Rest", ControlSwitchRest.Default);
                 kit.Wire(beat, Xas2EnvelopeNode.ValuePort, dispatch, "In");
-                kit.Wire(modulo, "Out", dispatch, ControlLaneNode.IndexPort);
+                kit.Wire(modulo, "Out", dispatch, ControlLanePorts.Index);
                 // The first beat's colour differs: a wire of colours rather than a gradient.
                 kit.Lamps("Lamps", beats, kit.ColourWire(new[] { Accent, Cool, Cool, Cool }, beats), "Out", dispatch, "Out", "beat.{i}",
                     i => new Kit.Element($"beat {i + 1}", new Vector3(-4.5f + i * 1.1f, 1, 0), i == 0 ? Accent : Cool), size: 0.7f);
@@ -393,9 +393,9 @@ namespace Sonosthesia.Editor
                 {
                     float turn = (7 * p % 12) / 12f;
                     Vector3 at = centre + radius * new Vector3(Mathf.Cos(2 * Mathf.PI * turn), Mathf.Sin(2 * Mathf.PI * turn), 0);
-                    spheres.Add(kit.Shape("chroma " + PitchClasses[p], PrimitiveType.Sphere, at, Vector3.one * 0.55f,
+                    spheres.Add(kit.Shape("chroma " + NoteNames.OfPitchClass(p), PrimitiveType.Sphere, at, Vector3.one * 0.55f,
                         Color.HSVToRGB(turn, 0.7f, 0.9f)));
-                    Kit.NewLabel(PitchClasses[p], centre + (radius + 0.75f) * (at - centre) / radius + new Vector3(0, 0, -0.3f), 0.28f, Kit.Dim);
+                    Kit.NewLabel(NoteNames.OfPitchClass(p), centre + (radius + 0.75f) * (at - centre) / radius + new Vector3(0, 0, -0.3f), 0.28f, Kit.Dim);
                 }
                 kit.LaneGroup("Spheres", spheres);
                 kit.DriveScales(spheres, kit.Remap(chroma, Xas2ElementsNode.LanePort, 0, 1, 0.35f, 1.4f), "Out", "chroma.{i}.scale", Kit.Range(12));
@@ -848,12 +848,12 @@ namespace Sonosthesia.Editor
                 var keys = kit.Node<LaneSwitchNode>(ControlLaneNode.TypeOption, ControlValueTypeOption.Float, ControlLaneNode.LanesOption, "0..11",
                     "Rest", ControlSwitchRest.Default);
                 kit.Wire(sounding, Xas2EventsNode.ActivePort, keys, "In");
-                kit.Wire(key, "Out", keys, ControlLaneNode.IndexPort);
+                kit.Wire(key, "Out", keys, ControlLanePorts.Index);
                 var index = kit.Node<LaneNumbersNode>(ControlLaneNode.LanesOption, "0..11", ControlLaneNode.ValueOption, ControlLaneNumber.Index);
                 FromHsvNode hues = kit.Hue(kit.Times(index, "Out", 1f / 12f), "Out", saturation: 0.7f);
-                kit.Lamps("Keys", pitchLanes, hues, "Color", keys, "Out", Kit.Slug(stem) + ".{i}", p => new Kit.Element($"{stem} {PitchClasses[p]}",
-                        new Vector3(x0 + 2f + p * 0.45f, PitchClasses[p].Length > 1 ? 1.1f : 0.6f, 0), Color.HSVToRGB(p / 12f, 0.7f, 1f)),
-                    size: 0.38f, gain: 2f, label: false, names: PitchClasses.Select(Kit.Slug).ToArray());
+                kit.Lamps("Keys", pitchLanes, hues, "Color", keys, "Out", Kit.Slug(stem) + ".{i}", p => new Kit.Element($"{stem} {NoteNames.OfPitchClass(p)}",
+                        new Vector3(x0 + 2f + p * 0.45f, NoteNames.OfPitchClass(p).Length > 1 ? 1.1f : 0.6f, 0), Color.HSVToRGB(p / 12f, 0.7f, 1f)),
+                    size: 0.38f, gain: 2f, label: false, names: NoteNames.PitchClasses.Select(Kit.Slug).ToArray());
                 if (kit.Has(stem + " voicing", stem + ".voicing"))
                     kit.Bar(stem + ".voicing", new Vector3(x0 + 7.4f, 0, 0), Cool, kit.Value(stem + ".voicing"), Xas2ValueNode.ValuePort, maxHeight: 2.5f,
                         width: 0.5f);

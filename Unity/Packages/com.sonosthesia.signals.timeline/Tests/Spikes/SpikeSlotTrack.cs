@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals.Timeline.Tests.Spikes
 {
@@ -14,6 +15,7 @@ namespace Sonosthesia.Signals.Timeline.Tests.Spikes
         }
     }
 
+    [NoAutoStaticsCleanup]
     public sealed class SpikeSlotMixer : PlayableBehaviour
     {
         public const int SlotCount = 16;

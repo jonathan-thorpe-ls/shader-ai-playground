@@ -18,23 +18,23 @@ namespace Sonosthesia.ProcGeo
             _velocities = new GraphicsBuffer[2];
             for (int index = 0; index < 2; index++)
             {
-                _positions[index] = Create(
+                _positions[index] = GpuBuffers.Structured(
                     $"{layout.Name}.SimulationPositions{index}",
                     owner,
                     layout.VertexCount,
                     3 * sizeof(float));
-                _velocities[index] = Create(
+                _velocities[index] = GpuBuffers.Structured(
                     $"{layout.Name}.SimulationVelocities{index}",
                     owner,
                     layout.VertexCount,
                     3 * sizeof(float));
             }
-            _status = Create(
+            _status = GpuBuffers.Structured(
                 $"{layout.Name}.SimulationStatus",
                 owner,
                 6,
                 sizeof(uint));
-            _externalForces = Create(
+            _externalForces = GpuBuffers.Structured(
                 $"{layout.Name}.ExternalForces",
                 owner,
                 layout.VertexCount,
@@ -64,17 +64,6 @@ namespace Sonosthesia.ProcGeo
             }
             GpuBufferRegistry.Release(ref _externalForces);
             GpuBufferRegistry.Release(ref _status);
-        }
-
-        private static GraphicsBuffer Create(
-            string name,
-            object owner,
-            int count,
-            int stride)
-        {
-            GraphicsBuffer buffer = new(GraphicsBuffer.Target.Structured, count, stride);
-            GpuBufferRegistry.Register(buffer, name, owner);
-            return buffer;
         }
     }
 

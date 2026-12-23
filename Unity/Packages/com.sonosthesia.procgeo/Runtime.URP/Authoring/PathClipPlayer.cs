@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -12,6 +13,8 @@ namespace Sonosthesia.ProcGeo
     /// curve can drive or scrub the clip.
     /// </para>
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Clip Player")]
     public sealed class PathClipPlayer : HostBoundComponent, IPathPoseDriver
     {
         [SerializeField, Tooltip("Name of a clip of the host's geometry. Empty plays the first one.")]
@@ -184,11 +187,5 @@ namespace Sonosthesia.ProcGeo
             _resolvedSet = null;
             base.OnEnable();
         }
-
-        protected override void RegisterWith(IPathDeformerHost host) =>
-            (host as IPathPoseHost)?.RegisterPoseDriver(this);
-
-        protected override void UnregisterWith(IPathDeformerHost host) =>
-            (host as IPathPoseHost)?.UnregisterPoseDriver(this);
     }
 }

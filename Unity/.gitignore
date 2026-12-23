@@ -48,3 +48,7 @@ ehthumbs.db
 
 # Android build scratch (CMake), written at the project root
 .utmp/
+
+# What the tests write under Assets (Sonosthesia.Testing.TestAssets)
+/Assets/TestTemporary/
+/Assets/TestTemporary.meta

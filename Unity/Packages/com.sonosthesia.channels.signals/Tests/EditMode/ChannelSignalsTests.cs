@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Signals;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Channels.Signals.Tests
 {
@@ -12,6 +14,7 @@ namespace Sonosthesia.Channels.Signals.Tests
     /// each reduce rule on each type it fits, the problems, the order components are enabled in,
     /// a table that grows, Edit Mode, and the allocation of a busy frame.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class ChannelSignalsTests : BridgeFixture
     {
         // ---------------------------------------------------------------- names
@@ -583,7 +586,7 @@ namespace Sonosthesia.Channels.Signals.Tests
                 Next(writes);
             Assert.That(Channel("notes").LiveCount, Is.EqualTo(64));
             Assert.That(Target.Problems, Is.Empty, string.Join("\n", Target.Problems));
-            long bytes = SteadyAllocation(window);
+            long bytes = AllocationProbe.SteadyAllocation(window);
             Assert.That(bytes, Is.Zero, "bytes over 100 frames");
             Assert.That(Signals.Binding.DroppedEvents, Is.Zero);
             Assert.That(Float(ChannelRequestNames.Count("notes")), Is.EqualTo(64f));

@@ -83,7 +83,7 @@ namespace Sonosthesia.Link.SceneTests
             foreach (LinkConnection c in _connections)
             {
                 c.LocalClock = _clock;
-                c.ScriptedHub = _hub;
+                c.PumpedTransports = _hub;
                 c.ConnectInEditMode = true;
                 c.Restart();
             }
@@ -464,7 +464,7 @@ namespace Sonosthesia.Link.SceneTests
         /// <summary>The pitches of the streams in flight in a pitched channel.</summary>
         private static float[] PitchesOf(ControlChannel pitched)
         {
-            ChannelFieldHandle h = pitched.Schema.GetHandle(LinkPitchedSchemas.Pitch);
+            ChannelFieldHandle h = pitched.Schema.GetHandle(ChannelSchemas.PitchedFields.Pitch);
             return pitched.ActiveStrands.ToArray().Select(s => pitched.View(s).GetFloat(h)).ToArray();
         }
 
@@ -480,8 +480,8 @@ namespace Sonosthesia.Link.SceneTests
             ScriptedHub.Feed keys = _hub.FindChannel(Builder.TouchClient, Builder.KeysChannel);
             ScriptedHub.Feed pads = _hub.FindChannel(Builder.TouchClient, Builder.PadsChannel);
             Assert.That(keys != null && pads != null, Is.True, "keys and pads shared");
-            Assert.That(keys.Channel.Schema, Is.EqualTo(LinkPitchedSchemas.PitchedTouchName));
-            Assert.That(pads.Channel.Schema, Is.EqualTo(LinkPitchedSchemas.PitchedPointerName));
+            Assert.That(keys.Channel.Schema, Is.EqualTo(ChannelSchemas.PitchedTouchName));
+            Assert.That(pads.Channel.Schema, Is.EqualTo(ChannelSchemas.PitchedPointerName));
             Assert.That(All<TouchSource>().Length, Is.EqualTo(Builder.KeyPitches.Length));
             Assert.That(All<PointerChannelSource>().Length, Is.EqualTo(Builder.PadPitches.Length));
             Assert.That(All<PointerChannelSource>().All(s => s.GetComponent<Collider>() != null), Is.True, "each pad keeps its collider");
@@ -499,7 +499,7 @@ namespace Sonosthesia.Link.SceneTests
             int[] pressed = Builder.Fingers.Select(f => Builder.KeyPitches[f.key]).ToArray();
             Assert.That(keyPitches, Is.EquivalentTo(pressed.Select(k => (float)k)), "each finger plays the pitch of the key it presses, and no other");
             Assert.That(padPitches, Is.EquivalentTo(new[] { (float)Builder.PadPitches[1], Builder.PadPitches[3] }), "the scripted strokes play the pads they press");
-            Assert.That(All<LinkPitchOperation>().Sum(o => o.Defaulted), Is.Zero, "every target has its pitch");
+            Assert.That(All<TouchSource>().Sum(o => o.Defaulted) + All<PointerChannelSource>().Sum(o => o.Defaulted), Is.Zero, "every target has its pitch");
             Assert.That(_hub.Streams.Any(s => s.Feed == keys.Id) && _hub.Streams.Any(s => s.Feed == pads.Id), Is.True, "both sent when wanted");
         }
 
@@ -538,21 +538,22 @@ namespace Sonosthesia.Link.SceneTests
             Step(4);
             ScriptedHub.Feed strikes = _hub.FindChannel(Builder.StrikesClient, Builder.BarsChannel);
             Assert.That(strikes, Is.Not.Null);
-            Assert.That(strikes.Channel.Schema, Is.EqualTo(LinkPitchedSchemas.PitchedCollisionName));
+            Assert.That(strikes.Channel.Schema, Is.EqualTo(ChannelSchemas.PitchedCollisionName));
             _hub.DemandAll(strikes, 30);
             CollisionChannelSource[] bars = All<CollisionChannelSource>().OrderBy(b => b.transform.position.x).ToArray();
             Assert.That(bars.Length, Is.EqualTo(Builder.BarPitches.Length));
             Assert.That(bars.All(b => b.GetComponent<Collider>() != null), Is.True, "each bar keeps its collider");
-            Assert.That(_channels.TryGetChannel(Builder.BarsContacts, out ControlChannel contacts), Is.True);
             Assert.That(_channels.TryGetChannel(Builder.BarsChannel, out ControlChannel pitched), Is.True);
 
             // Edit Mode runs no physics: a strike on the bar of E5 written by hand, as its source writes it.
-            ChannelWriter writer = contacts.CreateWriter(this);
+            ChannelWriter writer = pitched.CreateWriter(this);
             StreamId id = writer.Begin();
-            Assert.That(contacts.Schema.TryGetHandle(ChannelSchemas.CollisionFields.Source, out ChannelFieldHandle source), Is.True);
-            Assert.That(contacts.Schema.TryGetHandle(ChannelSchemas.CollisionFields.Momentum, out ChannelFieldHandle momentum), Is.True);
+            Assert.That(pitched.Schema.TryGetHandle(ChannelSchemas.CollisionFields.Source, out ChannelFieldHandle source), Is.True);
+            Assert.That(pitched.Schema.TryGetHandle(ChannelSchemas.CollisionFields.Momentum, out ChannelFieldHandle momentum), Is.True);
             writer.SetId(id, source, InteractionEndpoint.IdOf(bars[2]));
             writer.Set(id, momentum, 1.2f);
+            Assert.That(ContactPitch.TryRead(bars[2], out float pitch), Is.True, "the bar has its pitch");
+            writer.Set(id, pitched.Schema.GetHandle(ChannelSchemas.PitchedFields.Pitch), pitch);
             Step(3);
             Assert.That(PitchesOf(pitched), Is.EqualTo(new[] { (float)Builder.BarPitches[2] }), "E5");
             Assert.That(_hub.Streams.Any(s => s.Feed == strikes.Id), Is.True, "sent when wanted");

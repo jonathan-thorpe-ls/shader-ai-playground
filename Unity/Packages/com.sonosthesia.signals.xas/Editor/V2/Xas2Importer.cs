@@ -9,13 +9,8 @@ namespace Sonosthesia.Signals.Xas.Editor
     /// of the file, validated (structure, every chunk, every checksum), with
     /// what its clips draw. A problem with the file is an import error on the
     /// asset, not a failure at play time, and changing the file reimports it.
-    /// <para>
-    /// A version 1 file imports as an asset that says it is version 1 and
-    /// holds none of the file: those play from StreamingAssets through an
-    /// <see cref="XasAnalysisAsset"/>, as before.
-    /// </para>
     /// </summary>
-    [ScriptedImporter(3, "xas")]
+    [ScriptedImporter(4, "xas")]
     public sealed class Xas2Importer : ScriptedImporter
     {
         [SerializeField, Tooltip("What clips of this file draw in the Timeline window.")]
@@ -46,8 +41,7 @@ namespace Sonosthesia.Signals.Xas.Editor
             context.AddObjectToAsset("Analysis", analysis);
             context.SetMainObject(analysis);
 
-            // A version 1 file is not an error: it is simply not for this importer.
-            if (!analysis.IsVersion1 && !analysis.IsValid)
+            if (!analysis.IsValid)
                 context.LogImportError($"XAS file '{context.assetPath}': {analysis.Error}");
         }
     }

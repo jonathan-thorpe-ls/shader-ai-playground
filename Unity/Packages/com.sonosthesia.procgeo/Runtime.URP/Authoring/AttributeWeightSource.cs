@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -15,6 +16,8 @@ namespace Sonosthesia.ProcGeo
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Attribute Weight Source")]
     public sealed class AttributeWeightSource : HostBoundComponent
     {
         [SerializeField] private AttributeWeightSettings weight = AttributeWeightSettings.Default("ArrivalTime");
@@ -85,11 +88,11 @@ namespace Sonosthesia.ProcGeo
                 time);
         }
 
-        protected override void RegisterWith(IPathDeformerHost host)
+        protected override void RegisterWith(IGeometryHost host)
         {
         }
 
-        protected override void UnregisterWith(IPathDeformerHost host)
+        protected override void UnregisterWith(IGeometryHost host)
         {
         }
 

@@ -77,7 +77,7 @@ namespace Sonosthesia.Midi
 
     /// <summary>
     /// The second way to read an input, for a consumer that cannot wait for a frame, such as a
-    /// synthesizer (Design §4). Defined in Phase 1; nothing in this section uses it.
+    /// synthesizer (Design §4): the sound section's MIDI input takes its notes this way.
     /// </summary>
     public interface IMidiThreadInput
     {

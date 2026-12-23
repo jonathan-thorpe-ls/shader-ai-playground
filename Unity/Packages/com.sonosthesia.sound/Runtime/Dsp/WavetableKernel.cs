@@ -8,6 +8,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Dsp
 {
@@ -18,7 +19,7 @@ namespace Sonosthesia.Sound.Dsp
     /// <see cref="Phases"/> + 1 fractional positions, each row of <see cref="Taps"/> coefficients
     /// summing to 1. Allocated once on first use, on the main thread, and kept for the domain's life.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public static unsafe class WavetableKernel
     {
         public const int Taps = 12;

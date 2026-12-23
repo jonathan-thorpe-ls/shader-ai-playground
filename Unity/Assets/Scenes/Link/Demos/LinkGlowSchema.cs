@@ -36,8 +36,7 @@ namespace Sonosthesia.Link.Demos
         public static string Problem { get; private set; }
 
         /// <summary>
-        /// Registers the schema once; a hub enabled before (a scene open as the Editor starts)
-        /// is told to build again.
+        /// Registers the schema once; the hubs hear of it (<see cref="ChannelSchemas.Version"/>).
         /// </summary>
         public static bool EnsureRegistered()
         {
@@ -50,16 +49,6 @@ namespace Sonosthesia.Link.Demos
                 return false;
             }
             Problem = null;
-            foreach (ControlChannelHub hub in Object.FindObjectsByType<ControlChannelHub>(FindObjectsInactive.Exclude))
-            {
-                foreach (ChannelDeclaration row in hub.Declarations)
-                {
-                    if (row == null || row.schema?.Trim() != Name) continue;
-                    if (hub.TryGetChannel(row.name?.Trim(), out _)) continue;
-                    hub.MarkChanged();
-                    break;
-                }
-            }
             return true;
         }
 

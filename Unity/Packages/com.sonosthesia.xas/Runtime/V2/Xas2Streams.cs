@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Xas
 {
@@ -264,6 +265,7 @@ namespace Sonosthesia.Xas
     }
 
     /// <summary>Which records of an event stream a query sees. Empty lists mean no restriction.</summary>
+    [NoAutoStaticsCleanup]
     public sealed class Xas2EventFilter
     {
         public static readonly Xas2EventFilter None = new();

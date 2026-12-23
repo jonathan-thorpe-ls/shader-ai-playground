@@ -1,12 +1,11 @@
 {
   "name": "com.sonosthesia.signals.timeline",
-  "displayName": "Sonosthesia Manual Curve Signals",
+  "displayName": "Sonosthesia Control Signals Timeline",
   "version": "2.0.0",
   "unity": "6000.7",
-  "description": "Named manual float curves for provider-neutral Sonosthesia control signals.",
+  "description": "Curves authored on Unity Timeline as sources of Control Signals: a track of clips, each with up to 64 named curves.",
   "dependencies": {
     "com.sonosthesia.signals": "2.0.0",
-    "com.unity.test-framework": "1.9.0",
     "com.unity.timeline": "6.7.0"
   }
 }

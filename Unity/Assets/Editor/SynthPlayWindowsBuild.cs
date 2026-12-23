@@ -6,6 +6,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using Sonosthesia.Sound.Editor;
 
 namespace Sonosthesia.Sound.Builds
 {
@@ -19,7 +20,7 @@ namespace Sonosthesia.Sound.Builds
     /// </summary>
     public static class SynthPlayWindowsBuild
     {
-        public const string Scene = "Assets/Scenes/Sound/SynthPlay.unity";
+        public const string Scene = SoundFolders.Scenes + "/SynthPlay.unity";
         public const string Output = "Builds/Windows/SynthPlay.exe";
 
         [MenuItem("Sonosthesia/Sound/Build the Demo Scenes for Windows (development)")]

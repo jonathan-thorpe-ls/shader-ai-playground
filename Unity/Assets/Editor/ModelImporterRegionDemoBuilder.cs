@@ -185,7 +185,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             shellObject.transform.position = new Vector3(0f, 1.5f, 0f);
             ProceduralMeshRenderer shell = shellObject.AddComponent<ProceduralMeshRenderer>();
             shell.SetGeneratorSettings(settings);
-            shell.SetDynamicChannels(new[] { new ChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3) });
+            shell.SetDynamicChannels(new[] { new VertexChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3) });
             shell.Material = material;
 
             // A band over the plates' order: the plates it passes lift, turn and settle.

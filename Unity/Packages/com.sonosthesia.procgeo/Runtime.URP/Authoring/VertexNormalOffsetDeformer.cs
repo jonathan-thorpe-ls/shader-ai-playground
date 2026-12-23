@@ -1,9 +1,12 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
     /// <summary>Offsets vertices along their path-skinned normal with a travelling sine.</summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Vertex Normal Offset Deformer")]
     public sealed class VertexNormalOffsetDeformer : VertexDeformerComponent
     {
         [SerializeField, Min(0f)] private float amplitude = 0.05f;
@@ -32,7 +35,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override VertexDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             _operation.Amplitude = Mathf.Max(0f, Controlled(AmplitudeSlot, amplitude));
             _operation.Frequency = Mathf.Max(0f, Controlled(FrequencySlot, spatialFrequency));

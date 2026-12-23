@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -9,6 +10,8 @@ namespace Sonosthesia.ProcGeo
     /// (or always, with <see cref="AttractToPoint"/>). Sizes are in the host's object units.
     /// </summary>
     [ExecuteAlways]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Contact Sphere Set")]
     public sealed class ContactSphereSet : HostBoundComponent
     {
         [Header("Spheres")]
@@ -130,13 +133,13 @@ namespace Sonosthesia.ProcGeo
             MarkLayoutDirty();
         }
 
-        protected override void RegisterWith(IPathDeformerHost host)
+        protected override void RegisterWith(IGeometryHost host)
         {
-            _surface = ContactSurface.Find(host as ProceduralMeshRenderer);
+            _surface = ContactSurface.Find(host);
             _surface?.RegisterSet(this);
         }
 
-        protected override void UnregisterWith(IPathDeformerHost host)
+        protected override void UnregisterWith(IGeometryHost host)
         {
             _surface?.UnregisterSet(this);
             _surface = null;

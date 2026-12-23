@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using UnityEngine.Rendering;
+using static Sonosthesia.Testing.BufferReads;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -14,17 +16,12 @@ namespace Sonosthesia.ProcGeo.Tests
     public sealed class ChannelTests
     {
         private static readonly float[] Radii = { 0.1f, 0.2f, 0.3f, 0.4f };
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         [Test]
@@ -85,8 +82,8 @@ namespace Sonosthesia.ProcGeo.Tests
             for (int i = 0; i < tint.Length; i++)
                 tint[i] = 0.5f + i;
             ChannelGeometryGenerator generator = new(data => data
-                .AddStaticChannel(new ChannelDeclaration("Depth", ChannelSlot.TexCoord1, 1, 1), Radii)
-                .AddStaticChannel(new ChannelDeclaration("Tint", ChannelSlot.TexCoord2, 0, 3), tint));
+                .AddStaticChannel(new VertexChannelDeclaration("Depth", ChannelSlot.TexCoord1, 1, 1), Radii)
+                .AddStaticChannel(new VertexChannelDeclaration("Tint", ChannelSlot.TexCoord2, 0, 3), tint));
             GeometryLayout layout = generator.Plan();
             layout = layout.WithChannels(layout.Channels.With(new[]
             {
@@ -104,7 +101,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(mesh.GetVertexAttributeFormat(VertexAttribute.Color), Is.EqualTo(VertexAttributeFormat.Float32));
             Assert.That(mesh.HasVertexAttribute(VertexAttribute.TexCoord3), Is.False);
 
-            float[] stream = Read(resource.StaticChannels, 4 * 8);
+            float[] stream = Read<float>(resource.StaticChannels, 4 * 8);
             for (int vertex = 0; vertex < 4; vertex++)
             {
                 Assert.That(stream[vertex * 8], Is.Zero, "Unused component");
@@ -113,7 +110,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     Assert.That(stream[vertex * 8 + 4 + component], Is.EqualTo(tint[vertex * 3 + component]));
                 Assert.That(stream[vertex * 8 + 7], Is.Zero, "Unused component");
             }
-            Assert.That(Read(resource.DynamicChannels, 16), Is.All.Zero, "A dynamic stream starts at zero.");
+            Assert.That(Read<float>(resource.DynamicChannels, 16), Is.All.Zero, "A dynamic stream starts at zero.");
         }
 
         [Test]
@@ -122,13 +119,13 @@ namespace Sonosthesia.ProcGeo.Tests
             ChannelGeometryGenerator generator = new(data => data);
             CpuGeometryData data = generator.Geometry;
             Assert.Throws<ArgumentException>(
-                () => data.AddStaticChannel(new ChannelDeclaration("Depth", ChannelSlot.TexCoord1), new float[3]));
-            data.AddStaticChannel(new ChannelDeclaration("Depth", ChannelSlot.TexCoord1), new float[4]);
+                () => data.AddStaticChannel(new VertexChannelDeclaration("Depth", ChannelSlot.TexCoord1), new float[3]));
+            data.AddStaticChannel(new VertexChannelDeclaration("Depth", ChannelSlot.TexCoord1), new float[4]);
             Assert.Throws<ArgumentException>(
-                () => data.AddStaticChannel(new ChannelDeclaration("Depth", ChannelSlot.TexCoord2), new float[4]),
+                () => data.AddStaticChannel(new VertexChannelDeclaration("Depth", ChannelSlot.TexCoord2), new float[4]),
                 "A repeated name");
             Assert.Throws<ArgumentException>(
-                () => data.AddStaticChannel(new ChannelDeclaration("Other", ChannelSlot.TexCoord1), new float[4]),
+                () => data.AddStaticChannel(new VertexChannelDeclaration("Other", ChannelSlot.TexCoord1), new float[4]),
                 "An overlapping component");
             Assert.That(data.StaticChannels.Count, Is.EqualTo(1), "A rejected channel is not kept.");
             Assert.That(data.CreateLayout().Channels.Channels.Count, Is.EqualTo(1));
@@ -189,7 +186,7 @@ namespace Sonosthesia.ProcGeo.Tests
             pipeline.Execute(new IChannelEffect[] { band, added, pulse }, null, 1f / 60f, 0f);
 
             // Color is the first dynamic slot and UV1 the second: eight floats a vertex.
-            float[] stream = Read(resource.DynamicChannels, 4 * 8);
+            float[] stream = Read<float>(resource.DynamicChannels, 4 * 8);
             for (int vertex = 0; vertex < 4; vertex++)
             {
                 float value = Mathf.Clamp01((Radii[vertex] - 0.1f) / 0.3f);
@@ -207,7 +204,7 @@ namespace Sonosthesia.ProcGeo.Tests
             band.Enabled = false;
             added.Enabled = false;
             pipeline.Execute(new IChannelEffect[] { band, added, pulse }, null, 1f / 60f, 0f);
-            stream = Read(resource.DynamicChannels, 4 * 8);
+            stream = Read<float>(resource.DynamicChannels, 4 * 8);
             for (int vertex = 0; vertex < 4; vertex++)
             {
                 Assert.That(stream[vertex * 8] + stream[vertex * 8 + 1] + stream[vertex * 8 + 2], Is.Zero);
@@ -239,7 +236,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 Loop = true
             };
             pipeline.Execute(new IChannelEffect[] { band }, null, 0f, 0f);
-            float[] stream = Read(resource.DynamicChannels, 4 * 4);
+            float[] stream = Read<float>(resource.DynamicChannels, 4 * 4);
             for (int vertex = 0; vertex < 4; vertex++)
             {
                 float value = Mathf.Clamp01(Radii[vertex] / 0.4f);
@@ -250,10 +247,10 @@ namespace Sonosthesia.ProcGeo.Tests
             // An attribute the geometry lacks, or one that is not a vertex scalar, writes nothing.
             band.Attribute = new AttributeId("NoSuchAttribute");
             pipeline.Execute(new IChannelEffect[] { band }, null, 0f, 0f);
-            Assert.That(Read(resource.DynamicChannels, 16), Is.All.Zero);
+            Assert.That(Read<float>(resource.DynamicChannels, 16), Is.All.Zero);
             band.Attribute = AttributeIds.RestPosition;
             pipeline.Execute(new IChannelEffect[] { band }, null, 0f, 0f);
-            Assert.That(Read(resource.DynamicChannels, 16), Is.All.Zero);
+            Assert.That(Read<float>(resource.DynamicChannels, 16), Is.All.Zero);
         }
 
         [Test]
@@ -270,7 +267,7 @@ namespace Sonosthesia.ProcGeo.Tests
             using ChannelPipeline pipeline = new(resource);
 
             // Move the first vertex by 0.5 and the second by 3 in the live stream.
-            float[] live = Read(resource.Live.DynamicVertices, 4 * 6);
+            float[] live = Read<float>(resource.Live.DynamicVertices, 4 * 6);
             live[0] += 0.5f;
             live[6 + 1] -= 3f;
             resource.Live.DynamicVertices.SetData(live);
@@ -280,7 +277,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 Channel = "Moved", Gain = 0.5f, Maximum = 1f, Blend = ChannelBlend.Replace
             };
             pipeline.Execute(new IChannelEffect[] { displacement }, null, 0f, 0f);
-            float[] stream = Read(resource.DynamicChannels, 16);
+            float[] stream = Read<float>(resource.DynamicChannels, 16);
             Assert.That(stream[0], Is.EqualTo(0.25f).Within(1e-5f));
             Assert.That(stream[4], Is.EqualTo(1f).Within(1e-5f), "Limited to the maximum.");
             Assert.That(stream[8], Is.Zero);
@@ -292,7 +289,7 @@ namespace Sonosthesia.ProcGeo.Tests
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             ChannelGeometryGenerator generator = new(data => data
-                .AddStaticChannel(new ChannelDeclaration("Depth", ChannelSlot.TexCoord1), Radii));
+                .AddStaticChannel(new VertexChannelDeclaration("Depth", ChannelSlot.TexCoord1), Radii));
             GeometryLayout layout = generator.Plan();
             layout = layout.WithChannels(layout.Channels.With(new[]
             {
@@ -316,10 +313,10 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(ChannelPipeline.Problem(channels, needsPaths, true), Is.Null);
             Assert.That(ChannelPipeline.Problem(channels, fine, false), Is.Null);
 
-            float[] before = Read(resource.StaticChannels, 16);
+            float[] before = Read<float>(resource.StaticChannels, 16);
             Assert.DoesNotThrow(() => pipeline.Execute(
                 new IChannelEffect[] { unknown, onStatic, unnamed, needsPaths, null, fine }, null, 0f, 0f));
-            Assert.That(Read(resource.StaticChannels, 16), Is.EqualTo(before), "A static channel is never written.");
+            Assert.That(Read<float>(resource.StaticChannels, 16), Is.EqualTo(before), "A static channel is never written.");
 
             ChannelGeometryGenerator plain = new(data => data);
             using GeometryResource withoutChannels = new(plain.Plan());
@@ -366,8 +363,8 @@ namespace Sonosthesia.ProcGeo.Tests
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             ProceduralMeshRenderer host = Tube("Channel Tube",
-                new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
-                new ChannelDeclaration("Moved", ChannelSlot.Color, 3, 1));
+                new VertexChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
+                new VertexChannelDeclaration("Moved", ChannelSlot.Color, 3, 1));
             Assert.That(host.Channels, Is.Not.Null);
             Assert.That(host.ChannelLayout.DynamicStride, Is.EqualTo(16));
 
@@ -399,7 +396,7 @@ namespace Sonosthesia.ProcGeo.Tests
 
             // Every sample moved by 0.5, so every vertex reads the same values.
             int vertexCount = host.VertexCount;
-            float[] stream = Read(host.Resource.DynamicChannels, vertexCount * 4);
+            float[] stream = Read<float>(host.Resource.DynamicChannels, vertexCount * 4);
             for (int vertex = 0; vertex < vertexCount; vertex++)
             {
                 Assert.That(stream[vertex * 4], Is.EqualTo(0.25f).Within(1e-4f), $"Red {vertex}");
@@ -414,7 +411,7 @@ namespace Sonosthesia.ProcGeo.Tests
             sampled.EffectEnabled = false;
             wrong.EffectEnabled = false;
             host.StepChannels(1f / 60f);
-            stream = Read(host.Resource.DynamicChannels, vertexCount * 4);
+            stream = Read<float>(host.Resource.DynamicChannels, vertexCount * 4);
             Assert.That(stream[0] + stream[1], Is.Zero, "A disabled effect leaves its channel at zero.");
             Assert.That(stream[3], Is.EqualTo(0.5f).Within(1e-4f));
         }
@@ -429,15 +426,15 @@ namespace Sonosthesia.ProcGeo.Tests
             host.SimulationEnabled = false;
             host.SetDynamicChannels(new[]
             {
-                new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
-                new ChannelDeclaration("Mask", ChannelSlot.Color, 2, 1)
+                new VertexChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
+                new VertexChannelDeclaration("Mask", ChannelSlot.Color, 2, 1)
             });
             Assert.Throws<GeometryGenerationException>(
                 () => host.SetGeneratorSettings(new IcosphereGeneratorSettings(2, 1f)));
             Assert.That(host.GenerationError, Does.Contain("Dynamic channels").And.Contain("overlap"));
             Assert.That(host.IsGenerated, Is.False);
 
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration("Glow", ChannelSlot.Color, 0, 3) });
             Assert.That(host.IsGenerated, Is.True);
             Assert.That(host.GenerationError, Is.Null);
             Assert.That(host.PathDeformation, Is.Null);
@@ -448,9 +445,9 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(host.ChannelProblems.Count, Is.EqualTo(1));
             Assert.That(host.ChannelProblems[0], Does.Contain("not path-bound"));
             Assert.DoesNotThrow(() => host.StepChannels(1f / 60f));
-            Assert.That(Read(host.Resource.DynamicChannels, host.VertexCount * 4), Is.All.Zero);
+            Assert.That(Read<float>(host.Resource.DynamicChannels, host.VertexCount * 4), Is.All.Zero);
 
-            host.SetDynamicChannels(Array.Empty<ChannelDeclaration>());
+            host.SetDynamicChannels(Array.Empty<VertexChannelDeclaration>());
             Assert.That(host.Channels, Is.Null);
             Assert.That(host.Resource.Mesh.HasVertexAttribute(VertexAttribute.Color), Is.False);
             Assert.Throws<InvalidOperationException>(() => host.StepChannels(1f / 60f));
@@ -461,8 +458,8 @@ namespace Sonosthesia.ProcGeo.Tests
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             ProceduralMeshRenderer host = Tube("Allocation Tube",
-                new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
-                new ChannelDeclaration("Moved", ChannelSlot.Color, 3, 1));
+                new VertexChannelDeclaration("Glow", ChannelSlot.Color, 0, 3),
+                new VertexChannelDeclaration("Moved", ChannelSlot.Color, 3, 1));
             AttributeBandChannelEffect band = host.gameObject.AddComponent<AttributeBandChannelEffect>();
             band.Channel = "Glow";
             band.Attribute = AttributeIds.Mass.Value;
@@ -474,7 +471,7 @@ namespace Sonosthesia.ProcGeo.Tests
 
             for (int i = 0; i < 4; i++)
                 host.StepChannels(1f / 60f);
-            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 0; i < 16; i++)
                     host.StepChannels(1f / 60f);
@@ -482,7 +479,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(allocated, Is.Zero, "Bytes allocated by 16 channel updates.");
         }
 
-        private ProceduralMeshRenderer Tube(string name, params ChannelDeclaration[] channels)
+        private ProceduralMeshRenderer Tube(string name, params VertexChannelDeclaration[] channels)
         {
             GameObject hostObject = new(name);
             _owned.Add(hostObject);
@@ -507,24 +504,8 @@ namespace Sonosthesia.ProcGeo.Tests
             return 1f - t * t * (3f - 2f * t);
         }
 
-        private static void Upload(IGeometryGenerator generator, GeometryResource resource)
-        {
-            using GeometryCommandScheduler scheduler = new("Channel Test Upload");
-            scheduler.Record(command =>
-            {
-                generator.Record(command, resource);
-                new TopologyBuilder().Record(command, resource);
-                new AttributeProcessor().Record(command, resource);
-            });
-            scheduler.ExecuteOnce();
-        }
-
-        private static float[] Read(GraphicsBuffer buffer, int count)
-        {
-            float[] values = new float[count];
-            buffer.GetData(values);
-            return values;
-        }
+        private static void Upload(IGeometryGenerator generator, GeometryResource resource) =>
+            GeometryBuild.Run("Channel Test Upload", generator, resource);
 
         /// <summary>A tetrahedron with a radius attribute and a tip weight that declares a range.</summary>
         private sealed class ChannelGeometryGenerator : CpuGeometryGenerator

@@ -29,14 +29,27 @@ namespace Sonosthesia.Sound.Unity
     public struct SequenceParameter
     {
         public float time;
+        [Tooltip("The subtractive synthesizer's parameter to set, when no id is given.")]
         public SubtractiveParam parameter;
         public float value;
+        [Tooltip("The parameter's id in the instrument played, as patches name it (Filter1Cutoff); empty: the subtractive synthesizer's parameter above.")]
+        public string id;
 
         public SequenceParameter(float time, SubtractiveParam parameter, float value)
         {
             this.time = time;
             this.parameter = parameter;
             this.value = value;
+            id = "";
+        }
+
+        /// <summary>A change of the parameter an instrument names <paramref name="id"/>, whichever instrument plays.</summary>
+        public SequenceParameter(float time, string id, float value)
+        {
+            this.time = time;
+            parameter = default;
+            this.value = value;
+            this.id = id;
         }
     }
 
@@ -45,9 +58,11 @@ namespace Sonosthesia.Sound.Unity
     /// engine frames: the first loop starts at the estimated engine frame plus the generator's
     /// latency (<see cref="SynthGeneratorBase.NextScheduleFrame"/>), and events are sent once they fall within that point plus
     /// <see cref="lookaheadSeconds"/>. Times in seconds from the loop start.
-    /// The notes play either note instrument; the parameter changes name the subtractive
-    /// synthesizer's parameters and are sent to it only (phase 5, M10).
+    /// The notes play either note instrument. A parameter change with an id sets the parameter the
+    /// instrument played names so, with one warning for an id it does not have; one without names a
+    /// parameter of the subtractive synthesizer, and is sent to it only (phase 5, M10).
     /// </summary>
+    [AddComponentMenu("Sonosthesia/Sound/Sequence Synth Input")]
     public sealed class SequenceSynthInput : MonoBehaviour
     {
         public NoteSynthGeneratorBase synth;
@@ -79,6 +94,7 @@ namespace Sonosthesia.Sound.Unity
         public long FirstLoopFrame { get; private set; } = -1;
 
         int _loopsAppended;
+        [NonSerialized] bool _warnedId;
 
         /// <summary>Played once (<see cref="loop"/> off): every event has been sent.</summary>
         public bool Finished => !loop && _loopsAppended > 0 && _next >= _pending.Count;
@@ -94,6 +110,7 @@ namespace Sonosthesia.Sound.Unity
             _next = 0;
             _nextLoopStart = -1;
             _loopsAppended = 0;
+            _warnedId = false;
             FirstLoopFrame = -1;
         }
 
@@ -162,7 +179,16 @@ namespace Sonosthesia.Sound.Unity
                 default:
                 {
                     SequenceParameter s = parameters[p.index];
-                    if (synth is SubtractiveSynthGenerator subtractive) subtractive.SetParameterAt(s.parameter, s.value, p.frame);
+                    if (string.IsNullOrEmpty(s.id))
+                    {
+                        if (synth is SubtractiveSynthGenerator subtractive) subtractive.SetParameterAt(s.parameter, s.value, p.frame);
+                    }
+                    else if (synth.ParameterTable.TryFind(s.id, out int parameter)) synth.SetParameterIndexAt(parameter, s.value, p.frame);
+                    else if (!_warnedId)
+                    {
+                        _warnedId = true;
+                        Debug.LogWarning($"{name}: the instrument has no parameter \"{s.id}\"; that change of the sequence is not sent.", this);
+                    }
                     break;
                 }
             }

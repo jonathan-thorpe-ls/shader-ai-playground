@@ -4,6 +4,7 @@ namespace Sonosthesia.ProcGeo
 {
     [ExecuteAlways]
     [DisallowMultipleComponent]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Impulse Wave Source")]
     public sealed class ImpulseWaveSource : MonoBehaviour
     {
         [SerializeField] private ProceduralMeshRenderer target;

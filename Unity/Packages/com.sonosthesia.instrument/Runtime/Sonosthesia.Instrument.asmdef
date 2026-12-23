@@ -4,14 +4,12 @@
     "references": [
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
-        "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
-        "Sonosthesia.Sound.Unity",
-        "Unity.Mathematics"
+        "Sonosthesia.Sound.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
-    "allowUnsafeCode": true,
+    "allowUnsafeCode": false,
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,

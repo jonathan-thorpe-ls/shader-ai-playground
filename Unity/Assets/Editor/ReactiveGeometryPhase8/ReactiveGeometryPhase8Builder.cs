@@ -348,7 +348,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
             gameObject.SetActive(false);
             ProceduralMeshRenderer host = Host(gameObject, generator);
             host.SimulationEnabled = true;
-            host.SetDynamicChannels(new[] { new ChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3) });
             host.Material = SurfaceMaterial(material);
             // Two sub-steps: at one, the default speeds are above the stable speed of these meshes
             // at the host's fixed step (the component warns), and the wave would be slowed.

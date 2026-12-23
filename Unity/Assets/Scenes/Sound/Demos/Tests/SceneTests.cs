@@ -16,6 +16,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using Sonosthesia.Sound.Editor;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
@@ -30,10 +32,8 @@ namespace Sonosthesia.Sound.Demos.Tests
     /// </summary>
     public partial class SceneTests
     {
-        const string SceneFolder = "Assets/Scenes/Sound/";
+        const string SceneFolder = SoundFolders.Scenes + "/";
         const int SettleFrames = 60;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         readonly List<string> _errors = new List<string>();
         ExceptionDispatchInfo _failure;
@@ -189,7 +189,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// output peak; the offsets at the engine are the bodies' places through the mapping; a
         /// body's scale follows its voice's level; a ring flashes on a restart; the bands sound.
         /// </summary>
-        [UnityTest, Category("P4M8"), Timeout(180000)]
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 4, M8
         public IEnumerator VoiceSwarmWorks()
         {
             Open("VoiceSwarm");
@@ -198,12 +198,6 @@ namespace Sonosthesia.Sound.Demos.Tests
             yield return Check(CheckVoiceSwarm);
             yield return new ExitPlayMode();
             Close("VoiceSwarm");
-        }
-
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return i;
-            return -1;
         }
 
         static IEnumerator CheckVoiceSwarmLiveEqualsOffline()
@@ -254,7 +248,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// Phase 4, M8: ten seconds of the VoiceSwarm scene, captured live from a fresh instance,
         /// equal the offline render of the events it sent, on both channels; nothing late.
         /// </summary>
-        [UnityTest, Category("P4M8"), Timeout(180000)]
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 4, M8
         public IEnumerator VoiceSwarmLiveEqualsOffline()
         {
             Open("VoiceSwarm");
@@ -398,7 +392,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// bar through the band's stage is a contact whose position follows it and whose excitation
         /// is non-zero; lifting it ends the contact; Drop gives strikes and Struck events.
         /// </summary>
-        [UnityTest, Category("P4M15"), Timeout(180000)]
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 4, M15
         public IEnumerator ScrapeTableWorks()
         {
             Open("ScrapeTable");
@@ -478,7 +472,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// struck the steps' spacing apart in samples, within one sample; inside a collision
         /// callback <c>Time.time</c> reads the step's time.
         /// </summary>
-        [UnityTest, Category("P4M15"), Timeout(180000)]
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 4, M15
         public IEnumerator ScrapeTableStrikesKeepTheirPhysicsSteps()
         {
             Open("ScrapeTable");
@@ -571,7 +565,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// three seconds, whatever marbles rest on the bar), captured live from a fresh instance,
         /// equal the offline render of the events it sent, on both channels; nothing late.
         /// </summary>
-        [UnityTest, Category("P4M15"), Timeout(180000)]
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 4, M15
         public IEnumerator ScrapeTableLiveEqualsOffline()
         {
             Open("ScrapeTable");
@@ -706,7 +700,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         }
 
         /// <summary>The VoiceSwarm band at the five sizes (phase 5, M16). Explicit: it needs a windowed Editor with a Game view.</summary>
-        [UnityTest, Explicit, Category("P5M16")]
+        [UnityTest, Explicit, Category("SoundLong")] // Phase 5, M16
         public IEnumerator VoiceSwarmBandAtEverySize()
         {
             Open("VoiceSwarm");
@@ -717,7 +711,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         }
 
         /// <summary>The ScrapeTable band at the five sizes (phase 5, M16), with the table bound to the band shown. Explicit, as above.</summary>
-        [UnityTest, Explicit, Category("P5M16")]
+        [UnityTest, Explicit, Category("SoundLong")] // Phase 5, M16
         public IEnumerator ScrapeTableBandAtEverySize()
         {
             Open("ScrapeTable");
@@ -734,7 +728,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// document with a row per scene, the current one marked, and Back closes it; and the way back.
         /// Since phase 5 (M20) round the eight play scenes.
         /// </summary>
-        [UnityTest, Category("P4M16"), Category("P5M20"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 4, M16; phase 5, M20
         public IEnumerator SceneMenuSwitches()
         {
             Open("SynthPlay");

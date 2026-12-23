@@ -5,7 +5,6 @@
         "Sonosthesia.Link",
         "Sonosthesia.Link.Unity",
         "Sonosthesia.Link.Channels",
-        "Sonosthesia.Link.Channels.Interaction",
         "Sonosthesia.Link.UI",
         "Sonosthesia.Link.Demos",
         "Sonosthesia.Midi",
@@ -16,7 +15,8 @@
         "Sonosthesia.Channels.Interaction.Pointer",
         "Sonosthesia.Link.Graph",
         "Sonosthesia.Link.Graph.Channels",
-        "Sonosthesia.Link.Graph.Editor"
+        "Sonosthesia.Link.Graph.Editor",
+        "Sonosthesia.Json"
     ],
     "includePlatforms": [
         "Editor"

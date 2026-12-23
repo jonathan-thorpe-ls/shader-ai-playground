@@ -15,12 +15,13 @@ namespace Sonosthesia.ProcGeo
         }
 
         public static GraphicsBuffer Structured<T>(int count, string name, object owner)
-            where T : struct
+            where T : struct =>
+            Structured(name, owner, Mathf.Max(1, count), Marshal.SizeOf<T>());
+
+        /// <summary>For elements that have no C# type; <paramref name="count"/> must not be 0.</summary>
+        public static GraphicsBuffer Structured(string name, object owner, int count, int stride)
         {
-            GraphicsBuffer buffer = new(
-                GraphicsBuffer.Target.Structured,
-                Mathf.Max(1, count),
-                Marshal.SizeOf<T>());
+            GraphicsBuffer buffer = new(GraphicsBuffer.Target.Structured, count, stride);
             GpuBufferRegistry.Register(buffer, name, owner);
             return buffer;
         }

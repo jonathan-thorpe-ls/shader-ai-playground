@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -121,7 +122,7 @@ namespace Sonosthesia.Channels.Tests
                 for (int frame = 0; frame < frames; frame++)
                     StepQuiet(at += Frame);
             };
-            long bytes = ChannelsProbe.SteadyAllocation(window);
+            long bytes = AllocationProbe.SteadyAllocation(window);
             time = at;
             return bytes;
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Midi.Tests
 {
@@ -198,7 +199,7 @@ namespace Sonosthesia.Midi.Tests
                 }
             };
             decode();
-            Assert.That(MidiProbe.SteadyAllocation(decode), Is.Zero);
+            Assert.That(AllocationProbe.SteadyAllocation(decode), Is.Zero);
             Assert.That(listener.Begins, Is.GreaterThan(0));
         }
 

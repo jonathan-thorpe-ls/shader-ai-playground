@@ -5,10 +5,12 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo.Editor
 {
     [CustomEditor(typeof(ProceduralMeshRenderer))]
+    [NoAutoStaticsCleanup]
     public sealed class ProceduralMeshRendererEditor : UnityEditor.Editor
     {
         private const string NoGeneratorLabel = "None";

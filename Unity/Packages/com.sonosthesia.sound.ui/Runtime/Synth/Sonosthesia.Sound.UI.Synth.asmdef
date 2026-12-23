@@ -5,6 +5,7 @@
         "Sonosthesia.Sound.UI",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Measure",
         "Sonosthesia.Sound.Dsp",
         "Unity.InputSystem"
     ],

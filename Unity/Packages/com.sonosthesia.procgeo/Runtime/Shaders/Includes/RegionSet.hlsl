@@ -45,9 +45,10 @@ float3 PG_QuaternionRotate(float4 rotation, float3 value)
 float4 PG_QuaternionOrIdentity(float4 rotation)
 {
     float lengthSquared = dot(rotation, rotation);
-    if (!(lengthSquared > 1e-12) || isinf(lengthSquared))
-        return float4(0.0, 0.0, 0.0, 1.0);
-    return rotation * rsqrt(lengthSquared);
+    float4 result = float4(0.0, 0.0, 0.0, 1.0);
+    if (lengthSquared > 1e-12 && !isinf(lengthSquared))
+        result = rotation * rsqrt(lengthSquared);
+    return result;
 }
 
 uint PG_HashUint(uint value)

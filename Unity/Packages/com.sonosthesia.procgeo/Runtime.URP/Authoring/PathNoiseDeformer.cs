@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -7,6 +8,8 @@ namespace Sonosthesia.ProcGeo
     /// rest frame axes.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Noise Deformer")]
     public sealed class PathNoiseDeformer : PathDeformerComponent
     {
         [SerializeField, Min(0f)] private float amplitude = 0.15f;
@@ -40,7 +43,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             _operation.Amplitude = Mathf.Max(0f, Controlled(AmplitudeSlot, amplitude));
             _operation.Frequency = Mathf.Max(0.0001f, Controlled(FrequencySlot, spatialFrequency));

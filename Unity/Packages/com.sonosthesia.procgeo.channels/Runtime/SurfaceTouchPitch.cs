@@ -64,13 +64,13 @@ namespace Sonosthesia.ProcGeo.Channels
         [Tooltip("By Place: the axis of the touch's place along which the scale is spread.")]
         [SerializeField] private SurfaceTouchAxis axis = SurfaceTouchAxis.X;
 
-        private float[] _notes = Array.Empty<float>();
-        private int _count;
-        private bool _loaded;
-        private int _last = -1;
+        [NonSerialized] private float[] _notes = Array.Empty<float>();
+        [NonSerialized] private int _count;
+        [NonSerialized] private bool _loaded;
+        [NonSerialized] private int _last = -1;
         private ContactRandom _random;
-        private bool _randomSeeded;
-        private string _reported;
+        [NonSerialized] private bool _randomSeeded;
+        [NonSerialized] private string _reported;
 
         public SurfaceTouchPitchRule Rule { get => rule; set => rule = value; }
         public int Stride { get => stride; set => stride = Mathf.Max(1, value); }

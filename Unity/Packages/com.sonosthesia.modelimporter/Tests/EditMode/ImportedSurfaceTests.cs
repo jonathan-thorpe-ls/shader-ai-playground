@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -13,25 +14,12 @@ namespace Sonosthesia.ModelImporter.Tests
     /// </summary>
     public sealed class ImportedSurfaceTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(ImportedModelGeneratorSettings settings)
@@ -58,7 +46,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void Blob_RunsVertexNormalOffsetDeformerInSurfaceMode()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset blob = Load(ModelFixtures.BlobAssetPath);
+            ReactiveModelAsset blob = ModelFixtures.Load(ModelFixtures.BlobAssetPath);
             ImportedModelGeneratorSettings settings = new(blob) { useSurface = true };
             Assert.That(settings.UsesSurfaceStage, Is.True);
             ProceduralMeshRenderer host = Host(settings);
@@ -104,9 +92,9 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void SurfaceStage_GivesWayToPathsAndRegions_AndIsOffByDefault()
         {
-            ReactiveModelAsset blob = Load(ModelFixtures.BlobAssetPath);
-            ReactiveModelAsset tentacle = Load(ModelFixtures.TentacleAssetPath);
-            ReactiveModelAsset shell = Load(ModelFixtures.ShellAssetPath);
+            ReactiveModelAsset blob = ModelFixtures.Load(ModelFixtures.BlobAssetPath);
+            ReactiveModelAsset tentacle = ModelFixtures.Load(ModelFixtures.TentacleAssetPath);
+            ReactiveModelAsset shell = ModelFixtures.Load(ModelFixtures.ShellAssetPath);
             Assert.That(new ImportedModelGeneratorSettings(blob).UsesSurfaceStage, Is.False, "Off by default");
             Assert.That(new ImportedModelGeneratorSettings(tentacle) { useSurface = true }.UsesSurfaceStage,
                 Is.False, "Paths come first");

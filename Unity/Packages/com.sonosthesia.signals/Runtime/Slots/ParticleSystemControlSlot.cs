@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -10,7 +11,8 @@ namespace Sonosthesia.Signals
     /// </summary>
     [DisallowMultipleComponent]
     [ExecuteAlways]
-    [AddComponentMenu("Sonosthesia/Particle System Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Particle System Control Slot")]
+    [NoAutoStaticsCleanup]
     public sealed class ParticleSystemControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
@@ -107,8 +109,7 @@ namespace Sonosthesia.Signals
         public void Write(int handle, in Color value)
         {
             ParticleSystem system = Particles;
-            if (handle != ColorHandle || system == null || !float.IsFinite(value.r) || !float.IsFinite(value.g)
-                || !float.IsFinite(value.b) || !float.IsFinite(value.a))
+            if (handle != ColorHandle || system == null || !ControlFinite.Is(value))
                 return;
             ParticleSystem.MainModule main = system.main;
             main.startColor = new ParticleSystem.MinMaxGradient(value);

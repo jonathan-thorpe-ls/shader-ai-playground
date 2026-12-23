@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.ModelImporter.Editor;
 using Sonosthesia.ModelImporter.Format;
 using Sonosthesia.ProcGeo;
@@ -19,25 +20,12 @@ namespace Sonosthesia.ModelImporter.Tests
     public sealed class ImportedRegionTests
     {
         private const float Frame = 1f / 60f;
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(ImportedModelGeneratorSettings settings, string name = "Region Host")
@@ -230,7 +218,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Shell_ImportsAsSeparatePlates()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.ShellAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.ShellAssetPath);
             ReactiveModelContent content = asset.Content;
             ImportedRegionSet regions = content.regionSet;
 
@@ -275,7 +263,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void Host_MovesTheShellAsRigidPlates()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.ShellAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.ShellAssetPath);
             ImportedRegionSet regions = asset.Content.regionSet;
             ImportedModelGeneratorSettings settings = new(asset) { useRegions = true };
             Assert.That(settings.IsRegionBound, Is.True);
@@ -343,7 +331,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void RegionsAreAChoice_AndPathsComeFirst()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset shell = Load(ModelFixtures.ShellAssetPath);
+            ReactiveModelAsset shell = ModelFixtures.Load(ModelFixtures.ShellAssetPath);
             ImportedModelGeneratorSettings settings = new(shell);
             Assert.That(settings.useRegions, Is.False);
             Assert.That(settings.IsRegionBound, Is.False);
@@ -352,14 +340,14 @@ namespace Sonosthesia.ModelImporter.Tests
             Assert.That(simulated.Simulation, Is.Not.Null, "Left alone, a shell is simulated like any other model.");
 
             // Regions that share points can still be moved; the report says what that costs.
-            ReactiveModelAsset blob = Load(ModelFixtures.BlobAssetPath);
+            ReactiveModelAsset blob = ModelFixtures.Load(ModelFixtures.BlobAssetPath);
             Assert.That(blob.Content.regionSet.sharedPoints, Is.GreaterThan(0));
             Assert.That(blob.Report.sharedRegionPoints, Is.EqualTo(blob.Content.regionSet.sharedPoints));
             ProceduralMeshRenderer blobHost = Host(new ImportedModelGeneratorSettings(blob) { useRegions = true }, "Blob");
             Assert.That(blobHost.RegionCount, Is.EqualTo(4));
 
             // A model driven by its paths is not also moved by regions.
-            ReactiveModelAsset tentacle = Load(ModelFixtures.TentacleAssetPath);
+            ReactiveModelAsset tentacle = ModelFixtures.Load(ModelFixtures.TentacleAssetPath);
             ImportedModelGeneratorSettings skinned = new(tentacle) { useRegions = true };
             Assert.That(skinned.IsPathBound, Is.True);
             Assert.That(skinned.IsRegionBound, Is.False);
@@ -376,7 +364,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void StaticChannel_CarriesARegionValueToEveryPointOfTheRegion()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.ShellAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.ShellAssetPath);
             ImportedModelGeneratorSettings settings = new(asset) { useRegions = true };
             settings.staticChannels.Add(new ImportedStaticChannel("RegionOrder", ChannelSlot.TexCoord1));
             settings.staticChannels.Add(new ImportedStaticChannel("Outside", ChannelSlot.TexCoord1, 1));
@@ -407,11 +395,11 @@ namespace Sonosthesia.ModelImporter.Tests
         public void ActivityChannel_LightsThePlatesThatMove()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.ShellAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.ShellAssetPath);
             GameObject hostObject = new("Glowing Shell");
             _owned.Add(hostObject);
             ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration("Glow", ChannelSlot.Color) });
             host.SetGeneratorSettings(new ImportedModelGeneratorSettings(asset) { useRegions = true });
 
             asset.Content.TryFindAttribute("RegionOrder", out ImportedAttribute order);
@@ -449,11 +437,11 @@ namespace Sonosthesia.ModelImporter.Tests
         public void MovingShell_DoesNotAllocate()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.ShellAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.ShellAssetPath);
             GameObject hostObject = new("Allocation Shell");
             _owned.Add(hostObject);
             ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration("Glow", ChannelSlot.Color) });
             host.SetGeneratorSettings(new ImportedModelGeneratorSettings(asset) { useRegions = true });
             RegionMotionDeformer motion = hostObject.AddComponent<RegionMotionDeformer>();
             motion.Attribute = "RegionOrder";
@@ -469,14 +457,15 @@ namespace Sonosthesia.ModelImporter.Tests
                 host.StepRegionDeformation(Frame);
                 host.StepChannels(Frame);
             }
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 16; i++)
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
-                motion.SetFloat(position, i / 16f);
-                host.StepRegionDeformation(Frame);
-                host.StepChannels(Frame);
-            }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                for (int i = 0; i < 16; i++)
+                {
+                    motion.SetFloat(position, i / 16f);
+                    host.StepRegionDeformation(Frame);
+                    host.StepChannels(Frame);
+                }
+            });
             Assert.That(allocated, Is.Zero, "Bytes allocated by 16 updates of a region deformer and its channel.");
         }
     }

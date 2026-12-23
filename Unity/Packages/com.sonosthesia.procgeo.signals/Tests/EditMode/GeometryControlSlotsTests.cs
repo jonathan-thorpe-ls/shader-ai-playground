@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Sonosthesia.Signals;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -18,17 +18,12 @@ namespace Sonosthesia.ProcGeo.Signals.Tests
     /// </summary>
     public sealed class GeometryControlSlotsTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         private GameObject Owned(string name)
@@ -186,14 +181,13 @@ namespace Sonosthesia.ProcGeo.Signals.Tests
             long allocated = long.MaxValue;
             for (int attempt = 0; attempt < 3 && allocated > 0; attempt++)
             {
-                using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-                long start = recorder.CurrentValue;
+                using AllocationMeter meter = AllocationMeter.Start();
                 for (int i = 0; i < 1000; i++)
                 {
                     floats.Write(amplitude, i * 0.001f);
                     vectors.Write(direction, new Vector3(0f, 1f, i * 0.001f));
                 }
-                allocated = Math.Min(allocated, recorder.CurrentValue - start);
+                allocated = Math.Min(allocated, meter.Bytes);
             }
             Assert.That(allocated, Is.Zero, "bytes allocated by 2,000 routed writes");
         }

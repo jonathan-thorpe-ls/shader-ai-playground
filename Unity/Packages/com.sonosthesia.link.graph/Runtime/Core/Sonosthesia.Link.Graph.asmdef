@@ -1,7 +1,9 @@
 {
     "name": "Sonosthesia.Link.Graph",
     "rootNamespace": "Sonosthesia.Link.Graph",
-    "references": [],
+    "references": [
+        "Sonosthesia.Json"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

@@ -36,16 +36,15 @@ namespace Sonosthesia.Channels
     /// </summary>
     [ExecuteAlways]
     [AddComponentMenu("Sonosthesia/Channels/Channel Sequencer")]
-    public sealed class ChannelSequencer : MonoBehaviour
+    public sealed class ChannelSequencer : ChannelSource
     {
+        public ChannelSequencer() : base("channel") { }
+
         private struct Running
         {
             public StreamId Id;
             public double EndTime;
         }
-
-        [Tooltip("The channel the sequence is written to.")]
-        [SerializeField] private string channelName = "channel";
 
         [SerializeField] private List<SequencerStep> steps = new();
 
@@ -54,32 +53,27 @@ namespace Sonosthesia.Channels
 
         [SerializeField] private bool playOnEnable = true;
 
-        private readonly ChannelBinding _binding = new();
-        private ChannelWriter _writer;
-        private bool _playing;
-        private bool _startPending;
-        private double _startTime;
-        private int[] _nextOccurrence = Array.Empty<int>();
+        [NonSerialized] private bool _playing;
+        [NonSerialized] private bool _startPending;
+        [NonSerialized] private double _startTime;
+        [NonSerialized] private int[] _nextOccurrence = Array.Empty<int>();
         private Running[] _running = new Running[16];
-        private int _runningCount;
+        [NonSerialized] private int _runningCount;
 
-        public string ChannelName => channelName;
         public IReadOnlyList<SequencerStep> Steps => steps;
         public float LoopLength => loopLength;
         public bool IsPlaying => _playing;
         public double StartTime => _startTime;
-        public ControlChannel Channel => _binding.Channel;
-        public string Problem => _binding.Problem;
+        public override string Status => _playing ? $"Playing; {_runningCount} streams live." : "Stopped.";
 
         /// <summary>Sets the sequence; for builders and tests. It has no reference to anything.</summary>
         public void Configure(string channel, IEnumerable<SequencerStep> sequence, float loop = 0f, bool play = true)
         {
             Stop(StreamEndReason.Released);
-            channelName = channel;
+            SetChannel(channel);
             steps = new List<SequencerStep>(sequence ?? Array.Empty<SequencerStep>());
             loopLength = loop;
             playOnEnable = play;
-            _binding.Clear();
         }
 
         /// <summary>Starts the sequence at the channel's current time (or at its first <see cref="Tick"/> if not yet bound).</summary>
@@ -87,9 +81,8 @@ namespace Sonosthesia.Channels
         {
             Stop(StreamEndReason.Released);
             _playing = true;
-            Bind();
-            if (_binding.Channel != null)
-                _startTime = _binding.Channel.Now;
+            if (Bind())
+                _startTime = Channel.Now;
             else
                 _startPending = true;
             if (_nextOccurrence.Length != steps.Count)
@@ -100,7 +93,7 @@ namespace Sonosthesia.Channels
         /// <summary>Stops and ends the streams it began.</summary>
         public void Stop(StreamEndReason reason = StreamEndReason.Released)
         {
-            _writer.EndAll(reason);
+            Writer.EndAll(reason);
             _runningCount = 0;
             _playing = false;
             _startPending = false;
@@ -109,10 +102,9 @@ namespace Sonosthesia.Channels
         /// <summary>Issues every begin and end due by the channel's current time. Called from <c>Update</c> in Play Mode.</summary>
         public void Tick()
         {
-            Bind();
-            ControlChannel channel = _binding.Channel;
-            if (!_playing || channel == null)
+            if (!Bind() || !_playing)
                 return;
+            ControlChannel channel = Channel;
             double now = channel.Now;
             if (_startPending)
             {
@@ -140,12 +132,12 @@ namespace Sonosthesia.Channels
                         break;
                     }
                     _nextOccurrence[i] = occurrence + 1;
-                    StreamId id = _writer.Begin(begin - now);
+                    StreamId id = Writer.Begin(begin - now);
                     ReadOnlySpan<float> row = step.values;
                     foreach (ChannelField field in schema.Fields)
                     {
                         if (field.Offset >= row.Length) break;
-                        _writer.Set(id, field.Handle, row.Slice(field.Offset, Math.Min(field.Width, row.Length - field.Offset)));
+                        Writer.Set(id, field.Handle, row.Slice(field.Offset, Math.Min(field.Width, row.Length - field.Offset)));
                     }
                     AddRunning(id, begin + step.length);
                 }
@@ -156,7 +148,7 @@ namespace Sonosthesia.Channels
             {
                 if (_running[i].EndTime <= now)
                 {
-                    _writer.End(_running[i].Id, StreamEndReason.Released, _running[i].EndTime - now);
+                    Writer.End(_running[i].Id, StreamEndReason.Released, _running[i].EndTime - now);
                     _running[i] = _running[--_runningCount];
                 }
                 else
@@ -176,15 +168,8 @@ namespace Sonosthesia.Channels
             _running[_runningCount++] = new Running { Id = id, EndTime = endTime };
         }
 
-        private void Bind()
-        {
-            if (!_binding.Refresh(this, channelName))
-                return;
-            // A new channel: the streams on the old one end, the sequence goes on.
-            _writer.Release(StreamEndReason.SourceLost);
-            _runningCount = 0;
-            _writer = _binding.Channel != null ? _binding.Channel.CreateWriter(this) : default;
-        }
+        // On a new channel the sequence goes on.
+        protected override void OnStreamsReleased(StreamEndReason reason) => _runningCount = 0;
 
         private void OnEnable()
         {
@@ -192,12 +177,10 @@ namespace Sonosthesia.Channels
                 Play();
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
+            base.OnDisable();
             Stop(StreamEndReason.SourceLost);
-            _writer.Release(StreamEndReason.SourceLost);
-            _binding.Clear();
-            _writer = default;
         }
 
         private void Update()

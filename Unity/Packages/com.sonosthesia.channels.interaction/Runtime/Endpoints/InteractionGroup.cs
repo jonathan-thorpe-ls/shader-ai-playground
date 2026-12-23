@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Channels.Interaction
 {
@@ -47,7 +48,7 @@ namespace Sonosthesia.Channels.Interaction
         [SerializeField] private InteractionGroupFullPolicy whenFull = InteractionGroupFullPolicy.Refuse;
 
         private Entry[] _entries = new Entry[8];
-        private int _count;
+        [System.NonSerialized] private int _count;
 
         public int MaximumConcurrent => maximumConcurrent;
         public InteractionGroupFullPolicy WhenFull => whenFull;
@@ -63,11 +64,11 @@ namespace Sonosthesia.Channels.Interaction
         }
 
         /// <summary>Begins this group refused since it was enabled.</summary>
-        public int Refused { get; private set; }
+        public long Refused { get; private set; }
         /// <summary>Streams this group stole since it was enabled.</summary>
-        public int Stolen { get; private set; }
+        public long Stolen { get; private set; }
         /// <summary>Streams this group admitted since it was enabled.</summary>
-        public int Admitted { get; private set; }
+        public long Admitted { get; private set; }
         /// <summary>The most streams it held at once.</summary>
         public int Peak { get; private set; }
 
@@ -153,7 +154,7 @@ namespace Sonosthesia.Channels.Interaction
     /// Admission through the groups above a source (plan §5.4), for the touch source and any
     /// other owner of streams. Main thread only; allocates nothing once its lists have grown.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public static class InteractionGroups
     {
         private static readonly List<InteractionGroup> s_enabled = new();

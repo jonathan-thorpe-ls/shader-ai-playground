@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -12,29 +13,16 @@ namespace Sonosthesia.ProcGeo.Tests
     /// </summary>
     public sealed class SurfaceWaveComponentTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
-        private ProceduralMeshRenderer Host(string name, bool simulation = true, int width = 3)
-        {
-            Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            GameObject hostObject = new(name);
-            _owned.Add(hostObject);
-            ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SimulationEnabled = simulation;
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color, 0, width) });
-            host.SetGeneratorSettings(new IcosphereGeneratorSettings(8, 1f));
-            Assert.That(host.IsGenerated, Is.True, host.GenerationError);
-            return host;
-        }
+        private ProceduralMeshRenderer Host(string name, bool simulation = true, int width = 3) =>
+            TestHosts.Sphere(_owned, name, 8, width, simulation);
 
         [Test]
         public void ParametersAreTheOnesThePlanNames()
@@ -215,7 +203,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 host.SingleStepSimulation();
                 host.StepChannels(1f / 60f);
             }
-            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 0; i < 16; i++)
                 {

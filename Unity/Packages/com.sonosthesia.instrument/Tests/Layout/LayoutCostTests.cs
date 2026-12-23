@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 using Sonosthesia.Instrument.Layout.Editor;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -21,7 +22,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
     /// <c>Temp/VirtualInstrument/P2-M13.txt</c>.
     /// </summary>
     [Explicit]
-    [Category(LayoutProbe.Category)]
+    [Category("InstrumentPerformance")]
     public sealed class LayoutCostTests
     {
         private const string Folder = "Temp/VirtualInstrument";
@@ -74,7 +75,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
                 watch.Stop();
                 times.Add(watch.Elapsed.TotalMilliseconds);
                 prepare();
-                bytes = Math.Min(bytes, LayoutProbe.AllocatedBytes(change));
+                bytes = Math.Min(bytes, AllocationProbe.AllocatedBytes(change));
             }
             return (Median(times), bytes);
         }

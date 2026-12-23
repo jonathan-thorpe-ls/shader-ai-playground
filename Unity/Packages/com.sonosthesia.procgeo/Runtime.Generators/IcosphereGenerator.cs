@@ -29,10 +29,7 @@ namespace Sonosthesia.ProcGeo
                 throw new ArgumentException(
                     "Recursive projection requires a power-of-two frequency.",
                     nameof(frequency));
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/Icosphere")
-                    ?? throw new InvalidOperationException("ProcGeo/Icosphere.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/Icosphere");
             _plan = IcospherePlan.Create(frequency);
             _verticesKernel = _shader.FindKernel("GenerateVertices");
             _indicesKernel = _shader.FindKernel("GenerateIndicesAndAttributes");
@@ -147,7 +144,7 @@ namespace Sonosthesia.ProcGeo
                 _shader, _indicesKernel, AttributeIds.RegionId, "_RegionIds");
         }
 
-        private static int ThreadGroups(int count) => (count + 63) / 64;
+        private static int ThreadGroups(int count) => GeometryCompute.Groups(count);
         private static bool IsPowerOfTwo(int value) => value > 0 && (value & (value - 1)) == 0;
 
         private static GraphicsBuffer Create<T>(T[] values, string name, object owner)

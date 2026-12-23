@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Json;
 
 namespace Sonosthesia.Link.Graph
 {
@@ -174,7 +175,7 @@ namespace Sonosthesia.Link.Graph
         /// <summary>A schema from its JSON form (Channels.md §6): <c>{"name", "fields": [{"name", "type", "mode", "range"}]}</c>. Null when a type or a mode is unknown.</summary>
         public static LinkGraphSchema FromJson(object json)
         {
-            if (json is not LinkJsonObject o) return null;
+            if (json is not JsonObject o) return null;
             string name = o["name"] as string ?? "";
             List<(string, LinkGraphType, LinkGraphMode)> fields = new();
             List<LinkRange?> ranges = new();
@@ -182,7 +183,7 @@ namespace Sonosthesia.Link.Graph
             {
                 foreach (object f in list)
                 {
-                    if (f is not LinkJsonObject fo || fo["name"] is not string n) return null;
+                    if (f is not JsonObject fo || fo["name"] is not string n) return null;
                     if (!LinkGraphTypes.TryParse(fo["type"] as string ?? "", out LinkGraphType t)) return null;
                     if (!LinkGraphTypes.TryParseMode(fo["mode"] as string ?? "", out LinkGraphMode m)) return null;
                     fields.Add((n, t, m));
@@ -194,14 +195,14 @@ namespace Sonosthesia.Link.Graph
             return s;
         }
 
-        public LinkJsonObject ToJson()
+        public JsonObject ToJson()
         {
-            LinkJsonObject o = new() { ["name"] = Name };
+            JsonObject o = new() { ["name"] = Name };
             List<object> fields = new();
             foreach (LinkGraphField f in Fields)
             {
-                LinkJsonObject fo = new() { ["name"] = f.Name, ["type"] = LinkGraphTypes.Name(f.Type), ["mode"] = LinkGraphTypes.ModeName(f.Mode) };
-                if (f.Range is LinkRange r) fo["range"] = new List<object> { LinkJson.Decimal(r.Least), LinkJson.Decimal(r.Most) };
+                JsonObject fo = new() { ["name"] = f.Name, ["type"] = LinkGraphTypes.Name(f.Type), ["mode"] = LinkGraphTypes.ModeName(f.Mode) };
+                if (f.Range is LinkRange r) fo["range"] = new List<object> { JsonText.Decimal(r.Least), JsonText.Decimal(r.Most) };
                 fields.Add(fo);
             }
             o["fields"] = fields;

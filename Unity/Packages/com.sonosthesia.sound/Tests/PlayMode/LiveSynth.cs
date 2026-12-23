@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Sonosthesia.Sound.Measure;
 using Sonosthesia.Sound.Unity;
 using UnityEditor.Profiling;
 using UnityEditorInternal;

@@ -17,11 +17,11 @@ namespace Sonosthesia.Sound.PlayTests
     /// <summary>The imported tables, the WAV recipe and the store (phase 5 plan §5.2, M2).</summary>
     public unsafe class WavetableAssetTests
     {
-        const string Folder = "Assets/Wavetables";
+        const string Folder = SoundFolders.Wavetables;
 
         static ulong Hash(float[] samples) => GoldenRenderTests.Hash(samples);
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void EveryFactoryRecipeImportsToAValidTable()
         {
             string[] guids = AssetDatabase.FindAssets("", new[] { Folder });
@@ -42,7 +42,7 @@ namespace Sonosthesia.Sound.PlayTests
             Debug.Log(FormattableString.Invariant($"P5M2 imported: {tables} tables, {bytes / 1048576.0:F1} MB in all, {bytes / (double)tables / 1048576.0:F2} MB each"));
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void ImportingTheSameRecipeTwiceGivesTheSameBytes()
         {
             const string path = Folder + "/Vowels.wavetable";
@@ -53,7 +53,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>A WAV file of a table's level-0 frames, read back and cut into frames, builds the same table (plan M2).</summary>
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void AWavRecipeRoundTripsAKnownTable()
         {
             WavetableData known = WavetableGenerators.Build(new WavetableRecipe { name = "k", generator = "Basics", frames = 8 });
@@ -68,7 +68,7 @@ namespace Sonosthesia.Sound.PlayTests
                 Assert.That(again.samples[i], Is.EqualTo(known.samples[i]).Within(1e-6), "sample " + i);
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void AWavRecipeFileImports()
         {
             const string wavPath = Folder + "/RoundTripFixture.wav", recipePath = Folder + "/RoundTripFixture.wavetable";
@@ -95,7 +95,7 @@ namespace Sonosthesia.Sound.PlayTests
             }
         }
 
-        [Test, Category("P5M2")]
+        [Test] // Phase 5, M2
         public void TheStoreSharesOneCopyAndFreesItAfterTheLast()
         {
             WavetableAsset asset = WavetableAsset.Create("t", WavetableGenerators.Build(new WavetableRecipe { name = "t", generator = "Glass", frames = 2 }));

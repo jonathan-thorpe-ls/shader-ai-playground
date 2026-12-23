@@ -10,6 +10,7 @@ using Sonosthesia.Sound.Editor;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.UI.Editor;
 using Sonosthesia.Sound.UI.Synth;
+using Sonosthesia.Sound.Measure;
 using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEngine;
@@ -18,7 +19,7 @@ using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Sound.UI.Tests
 {
-    [Category("P5M13")]
+    // Phase 5, M13
     public class WavetablePanelTests
     {
         const string PanelUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/WavetableSynthPanel.uxml";

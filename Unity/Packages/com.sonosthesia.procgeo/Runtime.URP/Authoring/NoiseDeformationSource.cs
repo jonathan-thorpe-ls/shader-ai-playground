@@ -4,6 +4,7 @@ namespace Sonosthesia.ProcGeo
 {
     [ExecuteAlways]
     [DisallowMultipleComponent]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Noise Deformation Source")]
     public sealed class NoiseDeformationSource : MonoBehaviour
     {
         [SerializeField] private ProceduralMeshRenderer target;

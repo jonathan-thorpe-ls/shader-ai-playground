@@ -1,17 +1,17 @@
 {
-  "name": "Sonosthesia.Channels.Signals.Runtime",
-  "rootNamespace": "Sonosthesia.Channels.Signals",
-  "references": [
-    "Sonosthesia.Channels.Runtime",
-    "Sonosthesia.Signals.Runtime"
-  ],
-  "includePlatforms": [],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "Sonosthesia.Channels.Signals.Runtime",
+    "rootNamespace": "Sonosthesia.Channels.Signals",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Signals.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

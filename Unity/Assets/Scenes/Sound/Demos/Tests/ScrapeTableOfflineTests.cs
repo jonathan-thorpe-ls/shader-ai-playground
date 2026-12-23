@@ -9,7 +9,7 @@ namespace Sonosthesia.Sound.Demos.Tests
     /// <summary>The ScrapeTable scene's mapping and the arithmetic of its strike times (phase 4, M15), offline.</summary>
     public class ScrapeTableOfflineTests
     {
-        [Test, Category("P4M15")]
+        [Test] // Phase 4, M15
         public void PointerMappingGivesPositionSpeedAndPressure()
         {
             ScrapeTableMapping m = ScrapeTableMapping.Default;
@@ -25,7 +25,7 @@ namespace Sonosthesia.Sound.Demos.Tests
             Assert.That(m.Pointer(1.2f, 0f, 0f).position, Is.EqualTo(1f));
         }
 
-        [Test, Category("P4M15")]
+        [Test] // Phase 4, M15
         public void StrikeStrengthFollowsTheImpulseAboveAThreshold()
         {
             ScrapeTableMapping m = ScrapeTableMapping.Default;
@@ -35,7 +35,7 @@ namespace Sonosthesia.Sound.Demos.Tests
             Assert.That(m.StrikeStrength(1f), Is.EqualTo(1f));
         }
 
-        [Test, Category("P4M15")]
+        [Test] // Phase 4, M15
         public void SlideMappingGivesSpeedFromTheTangentAndPressureFromTheLoad()
         {
             ScrapeTableMapping m = ScrapeTableMapping.Default;
@@ -53,7 +53,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// land the steps' spacing apart in samples, within one sample; offsets from the end of the
         /// frame would be clamped by <c>FrameAfter</c> at half the lead, and lose it.
         /// </summary>
-        [Test, Category("P4M15")]
+        [Test] // Phase 4, M15
         public void StepOffsetsFromTheFramesStartKeepTheirSpacing()
         {
             const int rate = 48000, lead = 1056;

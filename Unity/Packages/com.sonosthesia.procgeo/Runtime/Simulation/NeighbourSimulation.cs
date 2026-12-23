@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -22,11 +23,7 @@ namespace Sonosthesia.ProcGeo
             ComputeShader shader = null)
         {
             _resource = resource ?? throw new ArgumentNullException(nameof(resource));
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/NeighbourSimulation")
-                    ?? throw new InvalidOperationException(
-                        "ProcGeo/NeighbourSimulation.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/NeighbourSimulation");
             _scheduler = new GeometryCommandScheduler($"{resource.Layout.Name} Simulation");
             _initializeKernel = _shader.FindKernel("InitializeState");
             _impulseKernel = _shader.FindKernel("ApplyImpulse");
@@ -87,12 +84,12 @@ namespace Sonosthesia.ProcGeo
             int read = ReadIndex;
             _scheduler.Record(command =>
             {
-                command.SetComputeIntParam(_shader, "_VertexCount", _resource.Layout.VertexCount);
-                command.SetComputeIntParam(_shader, "_ImpulseVertex", vertex);
-                command.SetComputeVectorParam(_shader, "_ImpulseDirection", normalized);
-                command.SetComputeFloatParam(_shader, "_ImpulseMagnitude", magnitude);
+                command.SetComputeIntParam(_shader, NeighbourSimulationIds.VertexCount, _resource.Layout.VertexCount);
+                command.SetComputeIntParam(_shader, NeighbourSimulationIds.ImpulseVertex, vertex);
+                command.SetComputeVectorParam(_shader, NeighbourSimulationIds.ImpulseDirection, normalized);
+                command.SetComputeFloatParam(_shader, NeighbourSimulationIds.ImpulseMagnitude, magnitude);
                 command.SetComputeBufferParam(
-                    _shader, _impulseKernel, "_CurrentVelocities",
+                    _shader, _impulseKernel, NeighbourSimulationIds.CurrentVelocities,
                     _resource.Live.Simulation.Velocity(read));
                 command.DispatchCompute(_shader, _impulseKernel, 1, 1, 1);
                 DispatchCount++;
@@ -108,25 +105,25 @@ namespace Sonosthesia.ProcGeo
             {
                 BindCommon(_initializeKernel, command);
                 command.SetComputeBufferParam(
-                    _shader, _initializeKernel, "_PositionsA",
+                    _shader, _initializeKernel, NeighbourSimulationIds.PositionsA,
                     _resource.Live.Simulation.Position(0));
                 command.SetComputeBufferParam(
-                    _shader, _initializeKernel, "_PositionsB",
+                    _shader, _initializeKernel, NeighbourSimulationIds.PositionsB,
                     _resource.Live.Simulation.Position(1));
                 command.SetComputeBufferParam(
-                    _shader, _initializeKernel, "_VelocitiesA",
+                    _shader, _initializeKernel, NeighbourSimulationIds.VelocitiesA,
                     _resource.Live.Simulation.Velocity(0));
                 command.SetComputeBufferParam(
-                    _shader, _initializeKernel, "_VelocitiesB",
+                    _shader, _initializeKernel, NeighbourSimulationIds.VelocitiesB,
                     _resource.Live.Simulation.Velocity(1));
                 command.SetComputeBufferParam(
-                    _shader, _initializeKernel, "_PreviousPositions",
+                    _shader, _initializeKernel, NeighbourSimulationIds.PreviousPositions,
                     _resource.Live.PreviousPositions);
                 command.SetComputeBufferParam(
-                    _shader, _initializeKernel, "_ExternalForces",
+                    _shader, _initializeKernel, NeighbourSimulationIds.ExternalForces,
                     _resource.Live.Simulation.ExternalForces);
                 command.SetComputeBufferParam(
-                    _shader, _initializeKernel, "_SimulationStatus",
+                    _shader, _initializeKernel, NeighbourSimulationIds.SimulationStatus,
                     _resource.Live.Simulation.Status);
                 command.DispatchCompute(
                     _shader, _initializeKernel, ThreadGroups(_resource.Layout.VertexCount), 1, 1);
@@ -241,43 +238,43 @@ namespace Sonosthesia.ProcGeo
             int read = ReadIndex;
             int write = 1 - read;
             CommandBuffer command = _scheduler.BeginRecording();
-            command.SetComputeIntParam(_shader, "_VertexCount", _resource.Layout.VertexCount);
-            command.SetComputeFloatParam(_shader, "_DeltaTime", parameters.fixedDeltaTime);
-            command.SetComputeFloatParam(_shader, "_Epsilon", 1e-7f);
-            command.SetComputeFloatParam(_shader, "_Stiffness", parameters.stiffness);
+            command.SetComputeIntParam(_shader, NeighbourSimulationIds.VertexCount, _resource.Layout.VertexCount);
+            command.SetComputeFloatParam(_shader, NeighbourSimulationIds.DeltaTime, parameters.fixedDeltaTime);
+            command.SetComputeFloatParam(_shader, NeighbourSimulationIds.Epsilon, 1e-7f);
+            command.SetComputeFloatParam(_shader, NeighbourSimulationIds.Stiffness, parameters.stiffness);
             command.SetComputeFloatParam(
-                _shader, "_RestoringStiffness", parameters.restoringStiffness);
-            command.SetComputeFloatParam(_shader, "_Damping", parameters.damping);
-            command.SetComputeFloatParam(_shader, "_MaximumVelocity", parameters.maximumVelocity);
+                _shader, NeighbourSimulationIds.RestoringStiffness, parameters.restoringStiffness);
+            command.SetComputeFloatParam(_shader, NeighbourSimulationIds.Damping, parameters.damping);
+            command.SetComputeFloatParam(_shader, NeighbourSimulationIds.MaximumVelocity, parameters.maximumVelocity);
             command.SetComputeFloatParam(
-                _shader, "_MaximumDisplacement", parameters.maximumDisplacement);
+                _shader, NeighbourSimulationIds.MaximumDisplacement, parameters.maximumDisplacement);
             command.SetComputeFloatParam(
                 _shader,
-                "_MaximumInwardDisplacement",
+                NeighbourSimulationIds.MaximumInwardDisplacement,
                 parameters.maximumInwardDisplacement);
             command.SetComputeBufferParam(
-                _shader, _integrateKernel, "_ReadPositions",
+                _shader, _integrateKernel, NeighbourSimulationIds.ReadPositions,
                 _resource.Live.Simulation.Position(read));
             command.SetComputeBufferParam(
-                _shader, _integrateKernel, "_ReadVelocities",
+                _shader, _integrateKernel, NeighbourSimulationIds.ReadVelocities,
                 _resource.Live.Simulation.Velocity(read));
             command.SetComputeBufferParam(
-                _shader, _integrateKernel, "_WritePositions",
+                _shader, _integrateKernel, NeighbourSimulationIds.WritePositions,
                 _resource.Live.Simulation.Position(write));
             command.SetComputeBufferParam(
-                _shader, _integrateKernel, "_WriteVelocities",
+                _shader, _integrateKernel, NeighbourSimulationIds.WriteVelocities,
                 _resource.Live.Simulation.Velocity(write));
             command.SetComputeBufferParam(
-                _shader, _integrateKernel, "_ExternalForces",
+                _shader, _integrateKernel, NeighbourSimulationIds.ExternalForces,
                 _resource.Live.Simulation.ExternalForces);
             command.SetComputeBufferParam(
-                _shader, _integrateKernel, "_SimulationStatus",
+                _shader, _integrateKernel, NeighbourSimulationIds.SimulationStatus,
                 _resource.Live.Simulation.Status);
             BindAttribute(
-                command, _integrateKernel, "_RestPositions", AttributeIds.RestPosition);
+                command, _integrateKernel, NeighbourSimulationIds.RestPositions, AttributeIds.RestPosition);
             BindAttribute(
-                command, _integrateKernel, "_RestNormals", AttributeIds.RestNormal);
-            BindAttribute(command, _integrateKernel, "_Masses", AttributeIds.Mass);
+                command, _integrateKernel, NeighbourSimulationIds.RestNormals, AttributeIds.RestNormal);
+            BindAttribute(command, _integrateKernel, NeighbourSimulationIds.Masses, AttributeIds.Mass);
             BindTopology(command, _integrateKernel);
             // With no stage force the kernel reads a flag, not the buffer, and runs as it did
             // before stages existed: the same bits (Phase 8, §5.8 "The force").
@@ -310,28 +307,28 @@ namespace Sonosthesia.ProcGeo
 
         private void BindCommon(int kernel, CommandBuffer command)
         {
-            command.SetComputeIntParam(_shader, "_VertexCount", _resource.Layout.VertexCount);
-            BindAttribute(command, kernel, "_RestPositions", AttributeIds.RestPosition);
+            command.SetComputeIntParam(_shader, NeighbourSimulationIds.VertexCount, _resource.Layout.VertexCount);
+            BindAttribute(command, kernel, NeighbourSimulationIds.RestPositions, AttributeIds.RestPosition);
         }
 
         private void BindPublish(CommandBuffer command)
         {
-            command.SetComputeIntParam(_shader, "_VertexCount", _resource.Layout.VertexCount);
-            command.SetComputeFloatParam(_shader, "_Epsilon", 1e-6f);
+            command.SetComputeIntParam(_shader, NeighbourSimulationIds.VertexCount, _resource.Layout.VertexCount);
+            command.SetComputeFloatParam(_shader, NeighbourSimulationIds.Epsilon, 1e-6f);
             command.SetComputeBufferParam(
-                _shader, _publishKernel, "_ReadPositions",
+                _shader, _publishKernel, NeighbourSimulationIds.ReadPositions,
                 _resource.Live.Simulation.Position(ReadIndex));
             command.SetComputeBufferParam(
-                _shader, _publishKernel, "_DynamicVertices", _resource.Live.DynamicVertices);
-            BindAttribute(command, _publishKernel, "_RestPositions", AttributeIds.RestPosition);
+                _shader, _publishKernel, NeighbourSimulationIds.DynamicVertices, _resource.Live.DynamicVertices);
+            BindAttribute(command, _publishKernel, NeighbourSimulationIds.RestPositions, AttributeIds.RestPosition);
             command.SetComputeBufferParam(
-                _shader, _publishKernel, "_Indices", _resource.Indices);
+                _shader, _publishKernel, NeighbourSimulationIds.Indices, _resource.Indices);
             command.SetComputeBufferParam(
-                _shader, _publishKernel, "_VertexFaceOffsets",
+                _shader, _publishKernel, NeighbourSimulationIds.VertexFaceOffsets,
                 _resource.Topology.VertexFaceOffsets);
             command.SetComputeBufferParam(
-                _shader, _publishKernel, "_VertexFaces", _resource.Topology.VertexFaces);
-            BindAttribute(command, _publishKernel, "_RestNormals", AttributeIds.RestNormal);
+                _shader, _publishKernel, NeighbourSimulationIds.VertexFaces, _resource.Topology.VertexFaces);
+            BindAttribute(command, _publishKernel, NeighbourSimulationIds.RestNormals, AttributeIds.RestNormal);
         }
 
         private void DispatchPublish(CommandBuffer command) =>
@@ -351,21 +348,21 @@ namespace Sonosthesia.ProcGeo
         private void BindTopology(CommandBuffer command, int kernel)
         {
             command.SetComputeBufferParam(
-                _shader, kernel, "_NeighbourOffsets", _resource.Topology.NeighbourOffsets);
+                _shader, kernel, NeighbourSimulationIds.NeighbourOffsets, _resource.Topology.NeighbourOffsets);
             command.SetComputeBufferParam(
-                _shader, kernel, "_Neighbours", _resource.Topology.Neighbours);
+                _shader, kernel, NeighbourSimulationIds.Neighbours, _resource.Topology.Neighbours);
             command.SetComputeBufferParam(
-                _shader, kernel, "_NeighbourEdge", _resource.Topology.NeighbourEdge);
+                _shader, kernel, NeighbourSimulationIds.NeighbourEdge, _resource.Topology.NeighbourEdge);
             command.SetComputeBufferParam(
-                _shader, kernel, "_RestLengths", _resource.Topology.EdgeRestLength);
+                _shader, kernel, NeighbourSimulationIds.RestLengths, _resource.Topology.EdgeRestLength);
             command.SetComputeBufferParam(
-                _shader, kernel, "_EdgeTypes", _resource.Topology.EdgeTypes);
+                _shader, kernel, NeighbourSimulationIds.EdgeTypes, _resource.Topology.EdgeTypes);
         }
 
         private void BindAttribute(
             CommandBuffer command,
             int kernel,
-            string name,
+            int name,
             AttributeId id) =>
             command.SetComputeBufferParam(
                 _shader, kernel, name, _resource.Attributes.Require(id).Buffer);
@@ -382,11 +379,52 @@ namespace Sonosthesia.ProcGeo
             if (_disposed) throw new ObjectDisposedException(nameof(NeighbourSimulation));
         }
 
-        private static int ThreadGroups(int count) => (count + 63) / 64;
+        private static int ThreadGroups(int count) => GeometryCompute.Groups(count);
 
         private static bool IsFinite(Vector3 value) =>
             !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
             !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
             !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+    }
+
+    [NoAutoStaticsCleanup]
+    internal static class NeighbourSimulationIds
+    {
+        public static readonly int CurrentVelocities = Shader.PropertyToID("_CurrentVelocities");
+        public static readonly int Damping = Shader.PropertyToID("_Damping");
+        public static readonly int DeltaTime = Shader.PropertyToID("_DeltaTime");
+        public static readonly int DynamicVertices = Shader.PropertyToID("_DynamicVertices");
+        public static readonly int EdgeTypes = Shader.PropertyToID("_EdgeTypes");
+        public static readonly int Epsilon = Shader.PropertyToID("_Epsilon");
+        public static readonly int ExternalForces = Shader.PropertyToID("_ExternalForces");
+        public static readonly int ImpulseDirection = Shader.PropertyToID("_ImpulseDirection");
+        public static readonly int ImpulseMagnitude = Shader.PropertyToID("_ImpulseMagnitude");
+        public static readonly int ImpulseVertex = Shader.PropertyToID("_ImpulseVertex");
+        public static readonly int Indices = Shader.PropertyToID("_Indices");
+        public static readonly int Masses = Shader.PropertyToID("_Masses");
+        public static readonly int MaximumDisplacement = Shader.PropertyToID("_MaximumDisplacement");
+        public static readonly int MaximumInwardDisplacement = Shader.PropertyToID("_MaximumInwardDisplacement");
+        public static readonly int MaximumVelocity = Shader.PropertyToID("_MaximumVelocity");
+        public static readonly int NeighbourEdge = Shader.PropertyToID("_NeighbourEdge");
+        public static readonly int NeighbourOffsets = Shader.PropertyToID("_NeighbourOffsets");
+        public static readonly int Neighbours = Shader.PropertyToID("_Neighbours");
+        public static readonly int PositionsA = Shader.PropertyToID("_PositionsA");
+        public static readonly int PositionsB = Shader.PropertyToID("_PositionsB");
+        public static readonly int PreviousPositions = Shader.PropertyToID("_PreviousPositions");
+        public static readonly int ReadPositions = Shader.PropertyToID("_ReadPositions");
+        public static readonly int ReadVelocities = Shader.PropertyToID("_ReadVelocities");
+        public static readonly int RestLengths = Shader.PropertyToID("_RestLengths");
+        public static readonly int RestNormals = Shader.PropertyToID("_RestNormals");
+        public static readonly int RestPositions = Shader.PropertyToID("_RestPositions");
+        public static readonly int RestoringStiffness = Shader.PropertyToID("_RestoringStiffness");
+        public static readonly int SimulationStatus = Shader.PropertyToID("_SimulationStatus");
+        public static readonly int Stiffness = Shader.PropertyToID("_Stiffness");
+        public static readonly int VelocitiesA = Shader.PropertyToID("_VelocitiesA");
+        public static readonly int VelocitiesB = Shader.PropertyToID("_VelocitiesB");
+        public static readonly int VertexCount = Shader.PropertyToID("_VertexCount");
+        public static readonly int VertexFaceOffsets = Shader.PropertyToID("_VertexFaceOffsets");
+        public static readonly int VertexFaces = Shader.PropertyToID("_VertexFaces");
+        public static readonly int WritePositions = Shader.PropertyToID("_WritePositions");
+        public static readonly int WriteVelocities = Shader.PropertyToID("_WriteVelocities");
     }
 }

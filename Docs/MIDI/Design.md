@@ -71,13 +71,14 @@ flowchart TB
   output.
 - Nothing here knows Link. The Link client will depend on the core
   package and give the hub's feeds as inputs and outputs (§4.4).
-- `MidiDependencyTests` (in the core's tests) fail if a package lists
-  another dependency, if the core's assembly gains a reference, or if
-  a compiled MIDI assembly refers to a Sonosthesia assembly it may not.
+- `DependencyTests` in `com.sonosthesia.testing` fails if a package
+  lists another dependency, if the core's assembly gains a reference, or
+  if a compiled MIDI assembly refers to a Sonosthesia assembly it may
+  not: the project's one table of dependencies has a row for each.
 - The bridge's assembly is named `Sonosthesia.Midi.Channels`, not
-  `Sonosthesia.Channels.Midi`: Control Channels' own dependency test
-  checks every assembly whose name starts with `Sonosthesia.Channels`
-  and would count it as one of its own.
+  `Sonosthesia.Channels.Midi`: the dependency rules treat every assembly
+  whose name starts with `Sonosthesia.Channels` as one of Control
+  Channels' own.
 
 Scenes are in `Unity/Assets/Scenes/MIDI` ([Demos](Demos.md)).
 
@@ -160,8 +161,8 @@ classDiagram
   `ManualMidiClock` is set by tests.
 - **The second way to read.** `IMidiThreadInput` gives each message to
   receivers on the thread that receives it, for a consumer that cannot
-  wait for a frame. The port input offers it; nothing in this section
-  uses it.
+  wait for a frame. The port inputs (§7) and Link's MIDI input offer it,
+  and the synthesizer's `MidiSynthInput` takes its notes this way.
 - **For tests.** `ScriptedMidiInput` plays messages added at stated
   times against its clock (`AddBytes` parses bytes) and can be
   interrupted. `RecordingMidiOutput` keeps what it was given, counts
@@ -326,8 +327,9 @@ include it). The two sections have not agreed the fields yet
 **When it is registered.** At `SubsystemRegistration` in a player, by
 an `[InitializeOnLoadMethod]` in the Editor, and by every component of
 the bridge when it is enabled. A hub enabled before the schema was
-registered has reported its `note` rows as unknown; registration tells
-each such hub to build again.
+registered has reported its `note` rows as unknown; it hears of the
+registration and builds them (Control Channels
+[Design](../ControlChannels/Design.md) §8).
 
 ### 6.2 The note source and the note output
 
@@ -362,8 +364,8 @@ give the output an `IMidiOutput` in code (`OutputOverride`).
 ## 7. Local ports
 
 Package `com.sonosthesia.midi.rtmidi`, over `jp.keijiro.rtmidi` 2.2.0,
-which the synthesizer already used. Its manifest entry was not
-changed, and `com.sonosthesia.sound.midi` was not touched.
+which the synthesizer already used. Since 2026-12-23 it is the only
+package that does: the synthesizer's MIDI input is built on it.
 
 - **A library layer.** `IMidiPortLibrary` lists the input and output
   ports, counts them without allocating, and opens one by name.
@@ -372,12 +374,24 @@ changed, and `com.sonosthesia.sound.midi` was not touched.
   does. `MidiPorts.Library` is the one the components use: RtMidi's,
   made at first use, unless a test sets another. A missing native
   plug-in leaves it null and the components say so.
+- **`MidiThreadBuffer`** (in the core) is what an input that receives on a
+  thread of its own keeps between two reads: the ring, the receivers and
+  the counts. `MidiPortInput` and Link's events feed hold one each. The
+  port calls its receivers under its own lock, so that one that was
+  removed is not called again.
 - **`MidiPortInput`** names a port, `*` for the first there is, or
   nothing for none. Bytes are parsed on RtMidi's thread, stamped there
   with the clock, given to the thread receivers, and kept in a ring
   made at set-up until the frame gathers them; a full ring drops the
   newest and counts them. RtMidi is told to keep system exclusive and
   to drop timing clock and active sensing.
+- **`MidiEveryPortInput`** (2026-12-23) is every local input port as one
+  input, for something to be played by whatever keyboard is plugged in.
+  Each port has a UMP group of its own, so the same key on two of them is
+  two notes for a reader that looks at the group. A port that goes away
+  has its notes ended by note-offs, and the others play on; so that is
+  not an interruption. A port that is refused is tried again every two
+  seconds.
 - **`MidiPortOutput`** names a port the same way, writes each message
   as bytes at once (it cannot schedule) and keeps the notes it has
   sounding. `Silence`, disabling and a lost port end or forget them.
@@ -397,9 +411,10 @@ GS Wavetable Synth. Opening that output a second time while it was
 open failed ("error creating Windows MM MIDI output port"). So **a
 port opens for one handle at a time**, even within one program. The
 same was not checked for an input, for want of one. If it holds, a
-scene's port input and the synthesizer's `MidiSynthInput`, which opens
-every input port it finds, cannot both have the same keyboard; that is
-for the owners of both ([Backlog](Backlog.md) §1 and §8).
+scene's `MidiPortInput` and a `MidiEveryPortInput`, which the
+synthesizer's `MidiSynthInput` uses when it is given no input, cannot
+both have the same keyboard. In such a scene give the synthesizer the
+`MidiPortInput`: several components read one input.
 
 ## 8. Measurements
 
@@ -455,9 +470,9 @@ was read on 2026-12-17). The Link protocol reserves the message type
 No package of the 2.0 repository handled MIDI in general.
 `com.sonosthesia.sound.midi` is the synthesizer's input from a local
 port and depends on the sound engine, so nothing else can build on it
-without depending on Sound. A leaf package had to be new. Whether the
-synthesizer's input should be rebuilt on it is for the owner of Sound
-([Backlog](Backlog.md) §8).
+without depending on Sound. A leaf package had to be new. The
+synthesizer's input was rebuilt on it on 2026-12-23, with the owner's
+word (Sound [Design](../Sound/Design.md) §13.10).
 
 ### 10.3 What the spikes of Phase 1 found
 
@@ -483,11 +498,9 @@ synthesizer's input should be rebuilt on it is for the owner of Sound
 ## 11. What exists elsewhere
 
 - **`com.sonosthesia.sound.midi`** (2.0, Sound): the synthesizer's
-  input. It lists ports through an `IMidiPortSource` (RtMidi's or a
-  fake), opens every input port it finds in `MidiSynthInput`, parses
-  bytes with its own parser on RtMidi's thread and feeds the sound
-  engine directly. It was read for Phase 1 and not changed. Its port
-  layer was the model for this section's.
+  input, a receiver on an input of this section since 2026-12-23. Until
+  then it had a parser and a port layer of its own, which were the model
+  for this section's.
 - **Control Channels** (2.0): no MIDI code. Its documents still
   describe the package it had planned for its Phase 4
   (`com.sonosthesia.channels.midi`); see [Backlog](Backlog.md) §8.

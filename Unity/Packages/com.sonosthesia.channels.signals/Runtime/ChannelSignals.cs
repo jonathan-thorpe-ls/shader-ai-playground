@@ -69,7 +69,7 @@ namespace Sonosthesia.Channels.Signals
             public bool BeyondReported;
         }
 
-        private ControlSignalTarget _target;
+        [NonSerialized] private ControlSignalTarget _target;
         private ControlSourceBinding _binding;
         private ControlInputDescriptor[] _schema = Array.Empty<ControlInputDescriptor>();
         private Entry[] _entries = Array.Empty<Entry>();
@@ -77,9 +77,9 @@ namespace Sonosthesia.Channels.Signals
         private readonly List<string> _structural = new();
         private readonly List<string> _reported = new();
         private readonly List<string> _scratch = new();
-        private int _eventCapacity = MinimumEventCapacity;
-        private int _version = int.MinValue;
-        private bool _rebuildWanted;
+        [NonSerialized] private int _eventCapacity = MinimumEventCapacity;
+        [NonSerialized] private int _version = int.MinValue;
+        [NonSerialized] private bool _rebuildWanted;
 
         public ControlSignalTarget Target => _target;
         public ControlSourceBinding Binding => _binding;
@@ -265,7 +265,7 @@ namespace Sonosthesia.Channels.Signals
                     {
                         if (!schema.TryGetHandle(request.Payload, out ChannelFieldHandle payload))
                         {
-                            problem = $"'{request.Name}': channel '{channel.Name}' has no field '{request.Payload}' (fields: {FieldList(schema)}).";
+                            problem = $"'{request.Name}': channel '{channel.Name}' has no field '{request.Payload}' (fields: {schema.FieldNames()}).";
                             return false;
                         }
                         if (!ChannelRequestNames.IsPayloadType(payload.Type))
@@ -281,7 +281,7 @@ namespace Sonosthesia.Channels.Signals
                     if (request.IsBuiltIn) break;
                     if (!schema.TryGetHandle(request.Signal, out ChannelFieldHandle field))
                     {
-                        problem = $"'{request.Name}': channel '{channel.Name}' has no field '{request.Signal}' (fields: {FieldList(schema)}).";
+                        problem = $"'{request.Name}': channel '{channel.Name}' has no field '{request.Signal}' (fields: {schema.FieldNames()}).";
                         return false;
                     }
                     if (request.Kind == ChannelRequestKind.Reduced && !ChannelRequestNames.Fits(request.Reduce, field.Type))
@@ -302,15 +302,6 @@ namespace Sonosthesia.Channels.Signals
                 return false;
             }
             return true;
-        }
-
-        private static string FieldList(ChannelSchema schema)
-        {
-            if (schema.FieldCount == 0) return "none";
-            string[] names = new string[schema.FieldCount];
-            for (int i = 0; i < names.Length; i++)
-                names[i] = schema[i].Name;
-            return string.Join(", ", names);
         }
 
         private static bool Same(List<string> a, List<string> b)

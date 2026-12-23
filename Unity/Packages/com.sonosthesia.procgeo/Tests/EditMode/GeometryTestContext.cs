@@ -32,29 +32,10 @@ namespace Sonosthesia.ProcGeo.Tests
                     frequency,
                     recursiveProjection: recursiveProjection);
                 resource = new GeometryResource(generator.Plan());
-                TopologyBuilder topology = new();
-                AttributeProcessor attributes = new();
-                GeometryValidator validator = new();
-                using GeometryCommandScheduler scheduler =
-                    new($"ProcGeo Test Icosphere {frequency}");
-                scheduler.Record(command =>
-                {
-                    generator.Record(command, resource);
-                    topology.Record(command, resource);
-                    attributes.Record(command, resource);
-                    validator.Record(command, resource);
-                });
-                scheduler.ExecuteOnce();
-
-                uint[] failure = new uint[1];
-                resource.Topology.Scratch.Failure.GetData(failure);
-                Assert.That(failure[0], Is.Zero, "Topology builder failure flag.");
-
-                ValidationResult[] validation = new ValidationResult[1];
-                resource.ValidationResult.GetData(validation);
+                ValidationResult validation = GeometryBuild.Run($"ProcGeo Test Icosphere {frequency}", generator, resource);
                 GeometryTestContext context = new(generator, resource)
                 {
-                    Validation = validation[0]
+                    Validation = validation
                 };
                 generator = null;
                 resource = null;

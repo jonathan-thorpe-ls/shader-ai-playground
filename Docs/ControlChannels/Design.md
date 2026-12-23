@@ -208,12 +208,12 @@ Rules:
   beyond Unity's own modules. It names no Control Signals, Input
   System, physics, XR, R3 or MIDI type.
 - **`com.sonosthesia.channels.signals` is the only package that
-  depends on both channels and signals.** A test in the core
-  (`ChannelsDependencyTests`, after `ProcGeoDependencyTests`) reads the
-  assembly definitions, the `package.json` files and the compiled
-  assemblies, and fails if any channels assembly or package other than
-  the bridge refers to another Sonosthesia assembly or package (a
-  first case shows that the check fails on a forbidden reference).
+  depends on both channels and signals.** What every assembly and
+  package may refer to is one table for the whole project,
+  `DependencyTable` in `com.sonosthesia.testing`; `DependencyTests`
+  there reads the assembly definitions, the `package.json` files and the
+  compiled assemblies against it, and says why a channels assembly other
+  than the bridge may refer to no other section.
 - **`com.sonosthesia.channels.r3` is the only package that refers to
   R3** (Phase 3, D2). The same test checks it on the definitions, the
   `package.json` files and the references the compiled assemblies
@@ -381,9 +381,7 @@ there is none, and `InteractionEndpoints.TryGet` turns one back into
 the endpoint. An endpoint's identifier is a small whole number issued
 at its first use and never issued again in the session. An instance
 identifier is not used: it can be larger than a float holds exactly.
-`ChannelObjectIds` (Phase 1), which numbers any object the same way,
-stays in the core for other uses; no source of this section writes it
-any more. `pointer` is the provider's own number for the pointer.
+`pointer` is the provider's own number for the pointer.
 
 ### 4.2 The table
 
@@ -638,8 +636,7 @@ channel.AddListener(this);                                    // IChannelListene
 ## 8. Names and the hub
 
 Built in Phase 1 (`ControlChannelHub`, `ChannelDeclaration`,
-`ChannelBinding`), except the check of a schema against what a
-component needs (below). The owner chose a hub scoped by the hierarchy
+`ChannelBinding`). The owner chose a hub scoped by the hierarchy
 on 2026-12-16 (§20.9), and confirmed the same day that channels are
 declared statically: only their streams are dynamic.
 
@@ -683,14 +680,19 @@ oldest), more initial strands than the maximum, a maximum beyond
 65,536. Nothing throws, and the other channels go on working. A hub
 that is enabled, disabled or changed raises a version number
 (`ControlChannelHub.Version`); a `ChannelBinding` compares it each
-frame (one integer) and resolves again. A row that changes keeps its
+frame (one integer) and resolves again. Registering a schema raises
+the same number: a hub that met the schema's name before it was
+registered (a scene open as the Editor starts) builds that row when it
+is next asked, and keeps its other channels. A package that brings a
+schema therefore only calls `ChannelSchemas.Register`. A row that changes keeps its
 channel if the row is the same, and otherwise ends its streams with
 `Reset` and builds it again.
 
-**Not built:** a schema that does not fit what a component needs (a
-field missing, or of another type) is not reported. In Phase 1 a
-source or a handler leaves out a field its channel does not have, and
-says nothing ([Backlog](Backlog.md)).
+**A schema that does not fit.** A source leaves out a field its channel
+does not have, on purpose: a schema may be the earlier, narrower one,
+or have no `pitch`. A channel with none of the fields a source writes
+is a problem of the source (§10.1). A handler still leaves out a field
+in silence ([Backlog](Backlog.md)).
 
 No component of this section has a serialized reference to a channel,
 a source or a consumer.
@@ -861,6 +863,23 @@ follows:
 4. It takes its input through a small provider interface (pointers,
    hand poses, MIDI messages), with a scripted provider for tests, so
    that no test needs a device.
+
+**The base class.** `ChannelSource` (core, `Runtime/Unity`) holds what
+every source component repeated: the channel's name, the binding, the
+writer, and its release when the channel changes or the component is
+disabled, so that the streams end and the hub no longer counts the
+source as a writer of the channel it left. A source calls `Bind` before
+it writes, resolves its handles in `OnChannelChanged` with `Field`, and
+forgets the streams it follows in `OnStreamsReleased`. The sequencer,
+the pointer, collision and touch sources, the MIDI section's note
+source, procgeo's surface touch source and Virtual Instrument's take
+player derive from it. It gives them one list of problems (the name
+does not resolve, the schema has none of the fields, what the source
+says of its own: no provider, no volume), logged once in Play Mode, and
+one Inspector, `ChannelSourceEditor` (§15). It is not required: rule 1
+to 4 are the contract, and code that holds a `ChannelWriter` is a source
+without it. Its name, `channelName`, is serialized as it was in each
+source, so scenes made before it load as they were.
 
 ### 10.2 Endpoints
 
@@ -1059,7 +1078,7 @@ The touch source of Phase 3 (M4), as built:
   (`Gated`, `Killed`, `Stolen`). A begin the channel refuses makes the
   actor wait until it leaves.
 - **No allocation per step**: eight actors circling a pad, crossing in
-  and out, allocate 0 bytes over 120 steps (`ChannelsProbe`).
+  and out, allocate 0 bytes over 120 steps (`AllocationProbe`).
 
 **Contact detail (Phase 6).** Both sources describe a
 contact more fully since Phase 6: how it came in, what met, how it
@@ -1173,8 +1192,9 @@ of what it met.
   its `source` names: put it on the pad. A target with none takes the
   source's **`defaultPitch`** (a setting of each of the three sources,
   60 unless set; D4), and the source counts those streams
-  (`Defaulted`, since it was enabled). The counter is a property: no
-  Inspector of these sources shows it yet ([Backlog](Backlog.md) §5).
+  (`Defaulted`, since it was enabled), which its Inspector shows (§15).
+  The number's default and range are `ChannelPitch`, in the core, for
+  the packages that write a pitch and may not refer to this one.
 - **When it is written.** Each source takes a handle to a float
   `pitch` when it binds, with its other handles, and writes it at the
   begin only where the handle is valid: on a channel of a pitched
@@ -1723,7 +1743,7 @@ sequenceDiagram
   adapter's assemblies compile only when `com.cysharp.r3` is present
   (a version define, `SONOSTHESIA_R3`, as their constraint), and the
   core compiles and passes without the adapter (checked in M2 by taking
-  the package out). `ChannelsDependencyTests` fails if a definition
+  the package out). `DependencyTests` fails if a definition
   outside the adapter names R3, if a package other than the adapter
   lists it, or if a compiled channels assembly other than the
   adapter's references it. The check is on compiled references because
@@ -1777,7 +1797,8 @@ its type, or sources). Every operation has an Inspector of its own
 (`ChannelOperationEditor`): its settings, its problems (with those of
 the order: a cycle, a second writer, a source on its output), the hub
 it runs on and its step, and the number of streams it follows and of
-those it did not. 1.x had a button that
+those it did not. Every source has one too (`ChannelSourceEditor`): its
+settings, its problems, and its counters in one line. 1.x had a button that
 logged the number of streams. The scenes of Phase 1 also show their
 channels' numbers in the Game view, with a text of their own
 (`ChannelStatusOverlay`).
@@ -1836,7 +1857,7 @@ every channels package.
   returns 0 in this Editor whatever is allocated (Reactive Geometry
   [Design](../ReactiveGeometry/Design.md) §13.1), so a test built on
   it proves nothing.
-- **Separation**: `ChannelsDependencyTests` (§3), and from Phase 2 a
+- **Separation**: `DependencyTests` (§3), and from Phase 2 a
   check that `git diff` shows no change under the signals packages.
 - **Sources are tested through scripted providers**; devices are for
   the owner's checks. The Input System provider's mapping is tested
@@ -2198,7 +2219,7 @@ windowed Editor with focus, code in Debug mode (the Editor's default),
 working tree at commit `e446ece` with Phase 1 uncommitted. Each time is
 the median of 7 runs of many calls, with the range; growth is 5 runs.
 Allocation is read with the profiler counter *GC Allocated In Frame*,
-shown to count by `ChannelsProbeTests` (§17).
+shown to count by `AllocationProbeTests` (§17).
 
 | What | Result |
 | --- | --- |
@@ -2625,9 +2646,8 @@ this section's, and that the sources write `pitch`
   already registered, and Link's bridge registered these three. In the
   same change that added them to the core, `LinkPitchedSchemas` was
   made to hand back the core's schemas and register nothing (the
-  plan's rule 2, the only change outside this section's packages);
-  `LinkPitch` and `LinkPitchOperation` work as before and are Link's
-  to retire ([Link Backlog](../Link/Backlog.md)). `GesturePitch` is
-  Virtual Instrument's to retire in its Phase 2.
+  plan's rule 2, the only change outside this section's packages).
+  Virtual Instrument retired `GesturePitch` in its Phase 2, and Link
+  its three classes on 2026-12-23.
 - **What it costs.** Nothing measurable: one walk up a short hierarchy
   and one write at a begin, nothing per step. Not measured further.

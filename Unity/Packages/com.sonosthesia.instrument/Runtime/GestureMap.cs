@@ -61,7 +61,7 @@ namespace Sonosthesia.Instrument
         [SerializeField] private GestureMapping mapping;
 
         [Tooltip("The pitch of a stream whose contact carries none and whose object hit has no Contact Pitch.")]
-        [Range(0f, 127f)] [SerializeField] private float defaultPitch = GestureSchema.DefaultPitch;
+        [Range(ChannelPitch.Minimum, ChannelPitch.Maximum)] [SerializeField] private float defaultPitch = GestureSchema.DefaultPitch;
 
         private CompiledTerm[] _terms = Array.Empty<CompiledTerm>();
         private CompiledField[] _fixed = Array.Empty<CompiledField>();
@@ -69,12 +69,12 @@ namespace Sonosthesia.Instrument
         private CompiledField[] _final = Array.Empty<CompiledField>();
         private readonly ChannelFieldHandle[] _out = new ChannelFieldHandle[GestureSchema.FieldCount];
         private readonly int[] _outComponents = new int[GestureSchema.FieldCount];
-        private float[] _values = Array.Empty<float>();
+        [NonSerialized] private float[] _values = Array.Empty<float>();
         private SlotState[] _slotStates = Array.Empty<SlotState>();
         private ChannelFieldHandle _source, _point, _pitchIn;
-        private PointKind _pointKind;
-        private int _configuredVersion = int.MinValue;
-        private GestureMapping _configuredMapping;
+        [NonSerialized] private PointKind _pointKind;
+        [NonSerialized] private int _configuredVersion = int.MinValue;
+        [NonSerialized] private GestureMapping _configuredMapping;
 
         public string Input => input;
         public string Output => output;
@@ -90,7 +90,7 @@ namespace Sonosthesia.Instrument
             input = inputChannel;
             output = outputChannel;
             mapping = gestureMapping;
-            defaultPitch = Mathf.Clamp(pitchWhenNone, 0f, 127f);
+            defaultPitch = ChannelPitch.Clamp(pitchWhenNone);
             MarkChanged();
         }
 
@@ -273,28 +273,25 @@ namespace Sonosthesia.Instrument
                 }
                 return true;
             }
-            int dot = name.IndexOf('.');
-            string part = dot >= 0 ? name.Substring(dot + 1) : null;
-            string fieldName = dot >= 0 ? name.Substring(0, dot) : name;
+            bool named = ChannelSchema.TryParseComponent(name, out string fieldName, out string part, out int component);
             if (string.IsNullOrEmpty(fieldName) || !schema.TryGetHandle(fieldName, out ChannelFieldHandle handle))
             {
                 error = $"'{text}' is not a field of '{schema.Name}'.";
                 return false;
             }
-            int component = 0;
-            if (part != null)
+            if (!named || component >= handle.Width)
             {
-                component = part.ToLowerInvariant() switch { "x" => 0, "y" => 1, "z" => 2, "w" => 3, _ => -1 };
-                if (component < 0 || component >= handle.Width)
+                error = $"'{text}': '{part}' is not a component of a {handle.Type} field.";
+                return false;
+            }
+            if (part == null)
+            {
+                if (handle.Width != 1)
                 {
-                    error = $"'{text}': '{part}' is not a component of a {handle.Type} field.";
+                    error = $"'{text}' is a {handle.Type} field: name one component ('{fieldName}.x').";
                     return false;
                 }
-            }
-            else if (handle.Width != 1)
-            {
-                error = $"'{text}' is a {handle.Type} field: name one component ('{fieldName}.x').";
-                return false;
+                component = 0;
             }
             offset = handle.Offset + component;
             return true;

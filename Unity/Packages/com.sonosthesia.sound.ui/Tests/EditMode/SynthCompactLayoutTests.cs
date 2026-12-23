@@ -8,6 +8,7 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.UI.Synth;
+using Sonosthesia.Sound.Measure;
 using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEditor.SceneManagement;

@@ -9,6 +9,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Sonosthesia.Testing;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Instrument.Layout.Tests
@@ -20,20 +21,22 @@ namespace Sonosthesia.Instrument.Layout.Tests
     /// </summary>
     public sealed class LayoutEditorTests
     {
-        private const string Folder = "Assets/Tests/VirtualInstrument";
-        private const string ScenePath = Folder + "/LayoutEditorTest.unity";
-        private const string PrefabPath = Folder + "/LayoutEditorTest.prefab";
+        private const string ScenePath = TestAssets.Folder + "/LayoutEditorTest.unity";
+        private const string PrefabPath = TestAssets.Folder + "/LayoutEditorTest.prefab";
 
         [SetUp]
-        public void SetUp() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        public void SetUp()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            TestAssets.Begin();
+        }
 
         [TearDown]
         public void TearDown()
         {
             Selection.activeObject = null;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            AssetDatabase.DeleteAsset(ScenePath);
-            AssetDatabase.DeleteAsset(PrefabPath);
+            TestAssets.Clear();
         }
 
         private static PitchedLayout Make(LayoutDefinition d)

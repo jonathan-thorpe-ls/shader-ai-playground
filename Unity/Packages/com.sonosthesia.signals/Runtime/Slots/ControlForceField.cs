@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -28,7 +29,8 @@ namespace Sonosthesia.Signals
     /// impulse. Play Mode only.
     /// </summary>
     [DisallowMultipleComponent]
-    [AddComponentMenu("Sonosthesia/Control Force Field")]
+    [AddComponentMenu("Sonosthesia/Signals/Control Force Field")]
+    [NoAutoStaticsCleanup]
     public sealed class ControlForceField :
         MonoBehaviour,
         IControlSlotTarget,
@@ -131,8 +133,7 @@ namespace Sonosthesia.Signals
 
         public void Write(int handle, in Vector3 value)
         {
-            if (handle != DirectionHandle || !ControlPhysics.Active || !float.IsFinite(value.x) || !float.IsFinite(value.y)
-                || !float.IsFinite(value.z) || value.sqrMagnitude < 1e-12f)
+            if (handle != DirectionHandle || !ControlPhysics.Active || !ControlFinite.Is(value) || value.sqrMagnitude < 1e-12f)
                 return;
             _direction = value.normalized;
             _directionFresh.Mark();

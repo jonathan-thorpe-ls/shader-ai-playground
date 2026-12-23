@@ -874,13 +874,15 @@ at milestone M2 of its Phase 1.
 
 Package `com.sonosthesia.link` (Phase 1 M4). It depends on
 `com.sonosthesia.midi` (§12) and on no other Sonosthesia package;
-`LinkDependencyTests` fails otherwise.
+the project's table of dependencies (`DependencyTests` in
+`com.sonosthesia.testing`) fails otherwise.
 
 | Assembly | Folder | Holds |
 | --- | --- | --- |
 | `Sonosthesia.Link` | `Runtime/Core` | Everything but the components. No engine references; refers to `Sonosthesia.Midi` only |
 | `Sonosthesia.Link.Unity` | `Runtime/Unity` | The components (§13.6) |
-| `Sonosthesia.Link.Tests.EditMode` | `Tests/EditMode` | The fixtures, the client against `ScriptedHub`, the dependency, allocation; explicit spikes against the real hub |
+| `Sonosthesia.Link.Tests.Runtime` | `Tests/Runtime` | `ScriptedHub`, the hub in memory of the tests, with its transport. Compiled only where tests are |
+| `Sonosthesia.Link.Tests.EditMode` | `Tests/EditMode` | The fixtures, the client against `ScriptedHub`, allocation; explicit spikes against the real hub |
 
 ### 13.1 Layers
 
@@ -1066,15 +1068,24 @@ One connection component for a scene, `LinkConnection`, on a root
 object, with the hub to use (first found, by name, or an address). It
 connects in Play Mode, and in Edit Mode only when told. It runs early
 in each frame (`DefaultExecutionOrder(-1000)`) and moves the client on.
-Given a `ScriptedHub`, it connects to that hub in memory and pumps it
-each frame: this is how the scenes' tests run, and how a scene can be
-shown with no hub.
+Given transports that are pumped (`PumpedTransports`), it uses them in
+place of a hub and pumps them each frame: this is how the scenes' tests
+run, against `ScriptedHub`, a hub in memory in the tests' own assembly.
+That hub is written by hand from the specification, so it is held to the
+real one: both must write the leaves of `hub/state` that
+`Link/Specs/Fixtures/hubstate` lists for the same rig.
 
 Feed components below it name a feed and find the connection in their
 parents, as the components of Control Channels find their channel hub.
 Nothing is dragged from one object to another: `LinkMidiInput` (a
 `MidiInputComponent`), `LinkMidiOutput` (a `MidiOutputComponent`),
 `LinkClock`, `LinkStateMirror`.
+
+A `LinkMidiInput` is also an `IMidiThreadInput`: what cannot wait for the
+next frame takes its messages on the thread that receives them. The
+synthesizers of the Sound section do ([Sound Design](../Sound/Design.md)
+§2.8), so a `MidiSynthInput` whose field `input` names a `LinkMidiInput`
+plays a feed of the hub.
 
 ## 14. Notes as streams
 
@@ -3098,8 +3109,8 @@ channel of a schema no section defines, `glow` (`where`, `tint`,
 `level`, `size`), registered by the scene's scripts
 (`LinkGlowSchema`) through the channels core's public registration, as
 the MIDI bridge registers `note`: once at load in the Editor and at
-the start of the player, and once by each glow drawn, with the channel
-hubs that missed it told to build again. It shares no field name with
+the start of the player, and once by each glow drawn; a channel hub
+that missed it hears of it and builds the row. It shares no field name with
 `collision`, so the default copy writes nothing and every field the
 scene draws comes from the mapping: what the window changes is all
 there is.
@@ -3162,9 +3173,9 @@ test on the scene's session.
 ```mermaid
 flowchart LR
     subgraph S["A scene"]
-        C[("strikes<br/>collision")] --> PO["Link Pitch Operation"]
-        LP["Link Pitch<br/>on each target"] -.-> PO
-        PO --> PC[("pitched<br/>pitchedCollision, readable")]
+        CS["Collision Channel Source"]
+        LP["Contact Pitch<br/>on each target"] -.-> CS
+        CS --> PC[("pitched<br/>pitchedCollision, readable")]
     end
     subgraph H["The hub"]
         R["route: the default mapping<br/>of Channels.md §8.4"] --> N[("hub channel 'notes'<br/>schema note")]
@@ -3175,24 +3186,20 @@ flowchart LR
     W --> P["a MIDI port:<br/>one of the machine, or made by name"]
 ```
 
-**Who writes the pitch (O2).** The owner did not answer O2, so, as
-the plan said, Link's bridge writes it, and Control Channels is not
-changed. `LinkPitchOperation` (assembly
-`Sonosthesia.Link.Channels.Interaction` of
-`com.sonosthesia.link.channels`, which refers to the channels core
-and the interaction package only) is a `FollowOperation` of the
-channels core. It follows a `pointer`, `collision` or `touch` channel
-and writes a channel of its pitched schema: every field is copied, and
-`pitch` is set at the begin. The pitch comes from the `LinkPitch` on
-the endpoint that the stream's `source` names, or on an object above
-it, or else from the operation's default; each default is counted.
-`LinkPitchedSchemas` registers `pitchedPointer`, `pitchedCollision`
-and `pitchedTouch` as the glow schema of §24.8 is registered. This
-answers S1's second question: an operation outside Control Channels
-can follow a contact channel and write a pitched one through the
-public interface alone. Virtual Instrument's `GesturePitch` does the
-same work for its own section. One component should serve both in the
-end; that is in [Backlog](Backlog.md) §8.
+**Who writes the pitch (O2).** The sources do, since Control Channels
+Phase 7: a pointer, collision or touch source on a channel of a pitched
+schema (`pitchedPointer`, `pitchedCollision`, `pitchedTouch`, schemas of
+the channels core with the names and fields of Channels.md §2) writes
+`pitch` at each begin, from the `ContactPitch` on its target or above
+it, or else its own default, and counts each default. Phase 3 was built
+before that, while O2 had no answer, with an operation of Link's bridge
+that followed a plain contact channel and wrote a pitched one
+(`LinkPitchOperation`, with `LinkPitch` and `LinkPitchedSchemas`). It
+showed that an operation outside Control Channels can do so through the
+public interface alone, at the price of a channel and a frame per
+contact. The three classes and their assembly were retired on
+2026-12-23, and Link's bridge no longer refers to the interaction
+package.
 
 **Hub channels.** A session lists them (Channels.md §8.1). The hub
 makes a feed of owner 0, readable and writable, for each, and removes
@@ -3269,11 +3276,10 @@ sounds. The scripted hub lists note outputs a test sets
 a real hub.
 
 **The scenes of notes.** `5 Touch To MPE` and `6 Strikes To Notes`
-declare the plain contact channels and their pitched forms, with a
-`LinkPitchOperation` between them, and share only the pitched ones.
-Each target carries an endpoint and a `LinkPitch`: the touch
-volumes have one by their source, and the pads and bars are given
-one. Their sessions are written by the builder with the default
+declare channels of the pitched contact schemas, which their sources
+write, and share them. Each target carries an endpoint and a
+`ContactPitch`: the touch volumes have an endpoint by their source, and
+the pads and bars are given one. Their sessions are written by the builder with the default
 mappings as JSON text. `link-channels`' `scene_sessions` test fails
 when that text and `defaults.rs` differ (numbers compared within a
 millionth). Both sessions play on `Link Notes`, a port the hub makes
@@ -3738,7 +3744,8 @@ ranges of its fields after them (Protocol §16.1), written only when
 there is one, so that a hub of 0.2 reads it as before. The ranges a
 scene declares come from a **table**, `LinkSchemaRanges`, of the
 schemas Link knows, by schema and field name: the hub's own table
-(Channels.md §2.1), which a test reads from `schema.rs`, with the
+(Channels.md §2.1). Both are held by a test each to one file,
+`Link/Specs/SchemaRanges.json` (since 2026-12-23), with the
 pitched three, and those a scene registers for a schema of its own.
 The plan offered ranges carried by the channels core's schemas
 instead; that would change a package of Control Channels, and O2's
@@ -3746,8 +3753,9 @@ default, a table of Link's, was taken. A channel may still declare
 other ranges than the table's (the description has `SetRange`).
 
 The engine is the package **`com.sonosthesia.link.graph`**. Its core
-assembly, `Sonosthesia.Link.Graph`, refers to nothing, not even a Unity
-type: it reads and writes a graph's JSON keeping what it does not know,
+assembly, `Sonosthesia.Link.Graph`, refers to `Sonosthesia.Json` only
+(its own reader until 2026-12-23) and to no Unity type: it reads and
+writes a graph's JSON keeping what it does not know,
 holds a copy of the catalogue, checks a graph against two schemas and
 runs it stream by stream. It is a port, line for line, of
 `link-channels`' `graph.rs` and `route.rs`, and the graph fixtures are
@@ -3899,12 +3907,14 @@ The probe (`TryGetPort`, `TryGetNewest`) reads the newest stream's
 values, for M9's live values.
 
 **The scripted hub takes a graph.** `ScriptedHub`, the hub in memory
-of the client's tests and scenes, takes a route whose work is an
+of the client's tests, takes a route whose work is an
 `ILinkRouteWork`: it is given the source's frames, ticked at each
 `Pump`, and told to end what it wrote when the route is removed or
 its source goes. The client's core still refers to the MIDI core
-alone; the work that runs a graph, `LinkGraphRoute`, is in the bridge
-`com.sonosthesia.link.channels`, which refers to the graph package.
+alone; the work that runs a graph, `LinkGraphRoute`, is in the tests of
+the bridge `com.sonosthesia.link.channels`
+(`Sonosthesia.Link.Channels.Tests.Runtime`), which refer to the graph
+package.
 It wraps `LinkGraphRun`, the port of the hub's route, so a scene
 tested without the hub sees what a graph in the hub would send, ticks
 and tails included: an envelope's stream outlives its source by its

@@ -22,6 +22,7 @@ namespace Sonosthesia.Sound.Unity
     /// a save. Main thread only.
     /// </summary>
     [RequireComponent(typeof(SynthGeneratorBase))]
+    [AddComponentMenu("Sonosthesia/Sound/Synth Presets")]
     public sealed class SynthPresets : MonoBehaviour
     {
         /// <summary>The subtractive synth's user folder name.</summary>

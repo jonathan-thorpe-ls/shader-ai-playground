@@ -2,24 +2,26 @@
     "name": "Sonosthesia.ControlChannels.PlayModeTests",
     "rootNamespace": "Sonosthesia.ControlChannels.PlayModeTests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.ControlChannels.Demos",
         "Sonosthesia.Signals.Runtime",
-        "Sonosthesia.Channels.Signals.Runtime"
+        "Sonosthesia.Channels.Signals.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
     "versionDefines": [],
-    "noEngineReferences": false,
-    "optionalUnityReferences": [
-        "TestAssemblies"
-    ]
+    "noEngineReferences": false
 }

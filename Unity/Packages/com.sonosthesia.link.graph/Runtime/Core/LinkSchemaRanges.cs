@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 
+// Kept at Play. The attribute that says so is Unity's, and this assembly has no engine references.
+#pragma warning disable UAL0010, UAL0013
 namespace Sonosthesia.Link.Graph
 {
     /// <summary>
@@ -28,6 +30,7 @@ namespace Sonosthesia.Link.Graph
             ["note"] = Table(("pitch", 0, 127), ("velocity", 0, 1), ("bend", -48, 48), ("pressure", 0, 1), ("slide", 0, 1), ("releaseVelocity", 0, 1)),
         };
 
+        // Kept at Play: whoever registers a schema's ranges does it again, to the same values, or takes them back.
         private static readonly Dictionary<string, Dictionary<string, LinkRange>> s_added = new();
 
         private static Dictionary<string, LinkRange> Table(params (string name, float least, float most)[] rows)

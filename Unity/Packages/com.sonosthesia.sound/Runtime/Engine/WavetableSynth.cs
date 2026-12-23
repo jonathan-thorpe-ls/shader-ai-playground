@@ -5,8 +5,6 @@
 
 using Sonosthesia.Sound.Dsp;
 using Unity.Burst;
-using Unity.Collections;
-using Unity.Collections.LowLevel.Unsafe;
 using Unity.Mathematics;
 
 namespace Sonosthesia.Sound.Engine
@@ -29,13 +27,13 @@ namespace Sonosthesia.Sound.Engine
     /// oscillator, feedback and inserts (M7), envelopes 1 to 3, modulators, routes, expressions and
     /// per-voice offsets (M8) and the effects (M9) have their parameters and do nothing yet.
     /// </remarks>
-    public unsafe struct WavetableSynth
+    public unsafe struct WavetableSynth : IRenderedEngine
     {
-        public const int ControlBlockFrames = SubtractiveSynth.ControlBlockFrames;
-        public const int MaxVoices = 8;
-        public const int SlotCount = MaxVoices + 1;
-        public const int MaxUnison = 4;
-        public const float StealFadeSeconds = SubtractiveSynth.StealFadeSeconds;
+        public const int ControlBlockFrames = EngineLimits.ControlBlockFrames;
+        public const int MaxVoices = EngineLimits.MaxVoices;
+        public const int SlotCount = EngineLimits.SlotCount;
+        public const int MaxUnison = EngineLimits.MaxUnison;
+        public const float StealFadeSeconds = EngineLimits.StealFadeSeconds;
         /// <summary>Notes held in mono and legato modes, newest last.</summary>
         public const int StackDepth = 8;
         const int MonoChunk = 256;
@@ -47,11 +45,8 @@ namespace Sonosthesia.Sound.Engine
         long _lastGlobalUpdate;
 
         WavetableVoice* _voices;
-        LinearSmoother* _smoothers;
+        ParameterBlock _parameters;
         WavetableShared* _shared;
-        /// <summary>The indices of the smoothed parameters: only they advance at each global update.</summary>
-        int* _smoothed;
-        int _smoothedCount;
         SynthEvent* _queueStorage;
         EventQueue _queue;
         float* _monoLeft;
@@ -61,14 +56,11 @@ namespace Sonosthesia.Sound.Engine
         WavetableModulator _free0, _free1, _free2, _free3;
         fixed float _freeOctaves[WavetableParameters.Modulators];
 
-        // After the notes (M9): chorus, delay and reverb with the subtractive synth's parameters and gates, then the EQ.
-        StereoChorus _chorus;
-        StereoDelay _delay;
-        FdnReverb _reverb;
+        // After the notes (M9): chorus, delay and reverb, as in the subtractive synth, then the EQ, with a gate as theirs.
+        EffectRack _effects;
         WavetableEq _eq;
-        float* _effectMemory;
-        EffectGate _chorusGate, _delayGate, _reverbGate, _eqGate;
-        float _effectStep;
+        EffectGate _eqGate;
+        float _eqStep;
 
         PeakLimiter _limiter;
         /// <summary>The output limiter, after the master gain. The generator turns it on; offline renders choose.</summary>
@@ -96,6 +88,7 @@ namespace Sonosthesia.Sound.Engine
 
         public float SampleRate => _sampleRate;
         public long Frame => _frame;
+        public VoiceEventSink* VoiceEvents => _sink;
         public long EventsDropped => _queue.Dropped;
         public int QueuedEvents => _queue.Count;
         public long Resets => _resets;
@@ -103,7 +96,7 @@ namespace Sonosthesia.Sound.Engine
         public long FirstStealFrame => _firstSteal;
         public long VoiceEventsUnmatched => _voiceEventsUnmatched;
         /// <summary>Whether an effect is running: 0 chorus, 1 delay, 2 reverb, 3 the EQ (M9).</summary>
-        public bool EffectActive(int effect) => effect == 0 ? _chorusGate.active : effect == 1 ? _delayGate.active : effect == 2 ? _reverbGate.active : _eqGate.active;
+        public bool EffectActive(int effect) => effect == 3 ? _eqGate.active : _effects.IsActive(effect);
         public long VoiceEventsDropped => _sink->dropped;
         public int PendingVoiceEvents => _sink->count;
         public long LimitedFrames => _limiter.LimitedFrames;
@@ -141,63 +134,36 @@ namespace Sonosthesia.Sound.Engine
         }
 
         public float Value(WavetableParam parameter) => _shared->values[(int)parameter];
-        public float Target(WavetableParam parameter) => _smoothers[(int)parameter].Target;
-
-        static T* Alloc<T>(long count) where T : unmanaged
-        {
-            long bytes = sizeof(T) * count;
-            var p = (T*)UnsafeUtility.Malloc(bytes, 16, Allocator.Persistent);
-            UnsafeUtility.MemClear(p, bytes);
-            return p;
-        }
-
-        static void Free(void* p)
-        {
-            if (p != null) UnsafeUtility.Free(p, Allocator.Persistent);
-        }
+        public float Target(WavetableParam parameter) => _parameters.Target((int)parameter);
 
         /// <summary>Allocates and initialises a synthesizer. Not real-time safe; main thread (the oscillators read the sinc kernel).</summary>
         public static WavetableSynth* Create(float sampleRate, uint seed = 1)
         {
-            WavetableSynth* s = Alloc<WavetableSynth>(1);
+            WavetableSynth* s = EngineMemory.Alloc<WavetableSynth>(1);
             s->_sampleRate = sampleRate;
             s->_updateRate = sampleRate / ControlBlockFrames;
             s->_lastGlobalUpdate = -1;
-            s->_shared = Alloc<WavetableShared>(1);
-            s->_shared->values = Alloc<float>(WavetableParameters.Count);
-            s->_shared->globalSources = Alloc<float>(WavetableParameters.SourceCount);
+            s->_shared = EngineMemory.Alloc<WavetableShared>(1);
+            s->_parameters.Allocate(WavetableParameters.Count, s->_updateRate);
+            for (int p = 0; p < WavetableParameters.Count; p++) s->_parameters.Define(p, WavetableParameters.Spec((WavetableParam)p));
+            s->_shared->values = s->_parameters.Values;
+            s->_shared->globalSources = EngineMemory.Alloc<float>(WavetableParameters.SourceCount);
             s->_shared->sampleRate = sampleRate;
             s->_shared->updateRate = s->_updateRate;
-            s->_smoothers = Alloc<LinearSmoother>(WavetableParameters.Count);
-            s->_smoothed = Alloc<int>(WavetableParameters.Count);
-            for (int p = 0; p < WavetableParameters.Count; p++)
-            {
-                ParamSpec spec = WavetableParameters.Spec((WavetableParam)p);
-                s->_smoothers[p].Init(s->_updateRate, spec.smoothingSeconds, spec.defaultValue);
-                s->_shared->values[p] = spec.defaultValue;
-                if (spec.smoothingSeconds > 0f) s->_smoothed[s->_smoothedCount++] = p;
-            }
-            s->_queueStorage = Alloc<SynthEvent>(EventQueue.Capacity);
+            s->_queueStorage = EngineMemory.Alloc<SynthEvent>(EventQueue.Capacity);
             s->_queue.Init(s->_queueStorage);
-            s->_monoLeft = Alloc<float>(MonoChunk);
-            s->_monoRight = Alloc<float>(MonoChunk);
-            int chorus = StereoChorus.LineLength(sampleRate), delay = StereoDelay.LineLength(sampleRate);
-            s->_effectMemory = Alloc<float>(2 * chorus + 2 * delay + FdnReverb.RequiredFloats(sampleRate));
-            float* m = s->_effectMemory;
-            s->_chorus.Init(m, m + chorus, sampleRate);
-            m += 2 * chorus;
-            s->_delay.Init(m, m + delay, sampleRate);
-            m += 2 * delay;
-            s->_reverb.Init(m, sampleRate);
-            s->_effectStep = 1f / math.max(1f, SubtractiveSynth.EffectFadeSeconds * sampleRate);
+            s->_monoLeft = EngineMemory.Alloc<float>(MonoChunk);
+            s->_monoRight = EngineMemory.Alloc<float>(MonoChunk);
+            s->_effects.Allocate(sampleRate);
+            s->_eqStep = EffectGate.StepFor(sampleRate);
             s->_limiter.Init(sampleRate);
-            s->_sink = Alloc<VoiceEventSink>(1);
-            s->_sink->items = Alloc<VoiceEvent>(VoiceEventSink.Capacity);
+            s->_sink = EngineMemory.Alloc<VoiceEventSink>(1);
+            s->_sink->items = EngineMemory.Alloc<VoiceEvent>(VoiceEventSink.Capacity);
             s->tapSlot = -1;
             s->_firstSteal = -1;
             int combPerSlot = MaxUnison * 2 * CombFilter.BufferLength;
-            s->_combMemory = Alloc<float>((long)SlotCount * combPerSlot);
-            s->_voices = Alloc<WavetableVoice>(SlotCount);
+            s->_combMemory = EngineMemory.Alloc<float>((long)SlotCount * combPerSlot);
+            s->_voices = EngineMemory.Alloc<WavetableVoice>(SlotCount);
             // The noise colour measures its filters once (a long loop); every part takes a copy.
             var noise = new NoiseColour();
             noise.Init(sampleRate, 1);
@@ -209,39 +175,35 @@ namespace Sonosthesia.Sound.Engine
                 free[k].Init(s->_updateRate);
                 free[k].Restart(seed * 2654435769u + (uint)(2 * k + 1));
             }
-            s->_masterFrom = s->_masterTo = DbToGain(s->_shared->values[(int)WavetableParam.MasterGainDb]);
+            s->_masterFrom = s->_masterTo = EngineMath.DbToGain(s->_shared->values[(int)WavetableParam.MasterGainDb]);
             return s;
         }
 
         public static void Destroy(WavetableSynth* s)
         {
             if (s == null) return;
-            Free(s->_voices);
-            Free(s->_smoothers);
-            Free(s->_smoothed);
-            Free(s->_shared->values);
-            Free(s->_shared->globalSources);
-            Free(s->_shared);
-            Free(s->_queueStorage);
-            Free(s->_monoLeft);
-            Free(s->_monoRight);
-            Free(s->_combMemory);
-            Free(s->_effectMemory);
-            Free(s->_sink->items);
-            Free(s->_sink);
-            Free(s);
+            EngineMemory.Free(s->_voices);
+            s->_parameters.Free();
+            EngineMemory.Free(s->_shared->globalSources);
+            EngineMemory.Free(s->_shared);
+            EngineMemory.Free(s->_queueStorage);
+            EngineMemory.Free(s->_monoLeft);
+            EngineMemory.Free(s->_monoRight);
+            EngineMemory.Free(s->_combMemory);
+            s->_effects.Free();
+            EngineMemory.Free(s->_sink->items);
+            EngineMemory.Free(s->_sink);
+            EngineMemory.Free(s);
         }
 
         /// <summary>Bytes of native memory one instance holds at 48 kHz (the comb lines and the effects' lines are most of it).</summary>
         public static long MemoryBytes =>
-            sizeof(WavetableSynth) + sizeof(WavetableShared) + (long)WavetableParameters.Count * (sizeof(float) + sizeof(LinearSmoother) + sizeof(int))
+            sizeof(WavetableSynth) + sizeof(WavetableShared) + ParameterBlock.BytesFor(WavetableParameters.Count)
             + (long)EventQueue.Capacity * sizeof(SynthEvent) + 2L * MonoChunk * sizeof(float)
             + (long)SlotCount * MaxUnison * 2 * CombFilter.BufferLength * sizeof(float) + (long)SlotCount * sizeof(WavetableVoice)
             + sizeof(VoiceEventSink) + (long)VoiceEventSink.Capacity * sizeof(VoiceEvent)
             + (long)WavetableParameters.SourceCount * sizeof(float)
-            + (2L * StereoChorus.LineLength(48000f) + 2L * StereoDelay.LineLength(48000f) + FdnReverb.RequiredFloats(48000f)) * sizeof(float);
-
-        public static float DbToGain(float db) => math.pow(10f, db * 0.05f);
+            + EffectRack.FloatsFor(48000f) * sizeof(float);
 
         /// <summary>The bank of table descriptors the oscillators read (<see cref="WavetableParameters.TableSlots"/> of them); null for none. The caller owns it and keeps it alive.</summary>
         public void SetBank(WavetableDescriptor* bank) => _shared->bank = bank;
@@ -252,10 +214,9 @@ namespace Sonosthesia.Sound.Engine
             int p = (int)parameter;
             if (p < 0 || p >= WavetableParameters.Count) return;
             float v = WavetableParameters.Spec(parameter).Clamp(value);
-            _smoothers[p].Reset(v);
-            _shared->values[p] = v;
+            _parameters.Initialise(p, v);
             if (WavetableParameters.IsEnvelope(parameter)) _shared->envelopeVersion++;
-            if (parameter == WavetableParam.MasterGainDb) _masterFrom = _masterTo = DbToGain(v);
+            if (parameter == WavetableParam.MasterGainDb) _masterFrom = _masterTo = EngineMath.DbToGain(v);
         }
 
         public bool Enqueue(in SynthEvent e) => _queue.Push(e);
@@ -273,10 +234,9 @@ namespace Sonosthesia.Sound.Engine
                 _voices[v].Reset();
             }
             _stackCount = 0;
-            ClearEffect(ref _chorusGate, 0);
-            ClearEffect(ref _delayGate, 1);
-            ClearEffect(ref _reverbGate, 2);
-            ClearEffect(ref _eqGate, 3);
+            _effects.Clear();
+            _eqGate.Close();
+            _eq.Reset();
             _limiter.Reset();
             _resets++;
         }
@@ -321,7 +281,8 @@ namespace Sonosthesia.Sound.Engine
                     float* t = v == tapSlot && tap != null && _frame + n <= tapLength ? tap + _frame : null;
                     _voices[v].Render(l, r, t, n, _frame);
                 }
-                ProcessEffects(l, r, n);
+                _effects.Process(_shared->values + (int)WavetableParam.ChorusOn, l, r, n);
+                ProcessEq(l, r, n);
                 float from = _masterFrom, delta = _masterTo - _masterFrom;
                 for (int i = 0; i < n; i++)
                 {
@@ -338,24 +299,14 @@ namespace Sonosthesia.Sound.Engine
 
         void GlobalUpdate()
         {
+            _parameters.Advance();
             float* values = _shared->values;
-            for (int k = 0; k < _smoothedCount; k++)
-            {
-                int p = _smoothed[k];
-                values[p] = _smoothers[p].Next();
-            }
             UpdateGlobalSources();
             _masterFrom = _masterTo;
-            _masterTo = DbToGain(values[(int)WavetableParam.MasterGainDb]);
+            _masterTo = EngineMath.DbToGain(values[(int)WavetableParam.MasterGainDb]);
 
-            Switch(ref _chorusGate, WavetableParam.ChorusOn);
-            Switch(ref _delayGate, WavetableParam.DelayOn);
-            Switch(ref _reverbGate, WavetableParam.ReverbOn);
-            Switch(ref _eqGate, WavetableParam.EqOn);
-            _chorus.SetRate(values[(int)WavetableParam.ChorusRateHz]);
-            _chorus.depth = values[(int)WavetableParam.ChorusDepth];
-            _reverb.SetDecay(values[(int)WavetableParam.ReverbDecaySeconds]);
-            _reverb.SetDamping(values[(int)WavetableParam.ReverbDamping]);
+            _effects.Update(values + (int)WavetableParam.ChorusOn);
+            _eqGate.Switch(values[(int)WavetableParam.EqOn] >= 0.5f);
             if (_eqGate.active)
                 _eq.Set(_sampleRate, values[(int)WavetableParam.EqLowGainDb], values[(int)WavetableParam.EqMidHz],
                     values[(int)WavetableParam.EqMidGainDb], values[(int)WavetableParam.EqHighGainDb]);
@@ -403,110 +354,25 @@ namespace Sonosthesia.Sound.Engine
             return k >= 0 && k < WavetableParameters.Modulators && WavetableModulator.Trigger(values, k) == ModulatorTrigger.Free;
         }
 
-        /// <summary>An effect switched on starts from a cleared state with its wet part at 0 (as the subtractive synth's).</summary>
-        void Switch(ref EffectGate gate, WavetableParam on)
+        /// <summary>The EQ, in place, faded in and out over the effects' 20 ms.</summary>
+        void ProcessEq(float* l, float* r, int n)
         {
-            gate.on = _shared->values[(int)on] >= 0.5f;
-            if (gate.on && !gate.active)
+            if (!_eqGate.active) return;
+            for (int i = 0; i < n; i++)
             {
-                gate.active = true;
-                gate.level = 0f;
-            }
-        }
-
-        void ClearEffect(ref EffectGate gate, int effect)
-        {
-            gate.active = false;
-            gate.level = 0f;
-            if (effect == 0) _chorus.Clear();
-            else if (effect == 1) _delay.Clear();
-            else if (effect == 2) _reverb.Clear();
-            else _eq.Reset();
-        }
-
-        /// <summary>Moves the gate one frame towards on or off; false once an off gate has faded out (the effect is then cleared).</summary>
-        bool StepGate(ref EffectGate gate, int effect)
-        {
-            if (gate.on) gate.level = math.min(1f, gate.level + _effectStep);
-            else
-            {
-                gate.level -= _effectStep;
-                if (gate.level <= 0f)
-                {
-                    ClearEffect(ref gate, effect);
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        /// <summary>
-        /// Chorus, delay and reverb in series, in place, as the subtractive synth runs them (M9), then
-        /// the EQ, faded in and out over the same 20 ms. A skipped stage leaves the samples untouched.
-        /// </summary>
-        void ProcessEffects(float* l, float* r, int n)
-        {
-            float* values = _shared->values;
-            if (_chorusGate.active)
-            {
-                float mix = values[(int)WavetableParam.ChorusMix];
-                for (int i = 0; i < n; i++)
-                {
-                    if (!StepGate(ref _chorusGate, 0)) break;
-                    _chorus.Next(l[i], r[i], out float wl, out float wr);
-                    float m = mix * _chorusGate.level;
-                    l[i] = l[i] * (1f - m) + wl * m;
-                    r[i] = r[i] * (1f - m) + wr * m;
-                }
-            }
-            if (_delayGate.active)
-            {
-                float mix = values[(int)WavetableParam.DelayMix];
-                float time = values[(int)WavetableParam.DelayTimeSeconds] * _sampleRate;
-                float feedback = values[(int)WavetableParam.DelayFeedback];
-                for (int i = 0; i < n; i++)
-                {
-                    if (!StepGate(ref _delayGate, 1)) break;
-                    _delay.Next(l[i], r[i], time, feedback, out float wl, out float wr);
-                    float m = mix * _delayGate.level;
-                    l[i] = l[i] * (1f - m) + wl * m;
-                    r[i] = r[i] * (1f - m) + wr * m;
-                }
-            }
-            if (_reverbGate.active)
-            {
-                float mix = values[(int)WavetableParam.ReverbMix];
-                for (int i = 0; i < n; i++)
-                {
-                    if (!StepGate(ref _reverbGate, 2)) break;
-                    _reverb.Next(0.5f * (l[i] + r[i]), out float wl, out float wr);
-                    float m = mix * _reverbGate.level;
-                    l[i] = l[i] * (1f - m) + wl * m;
-                    r[i] = r[i] * (1f - m) + wr * m;
-                }
-            }
-            if (_eqGate.active)
-            {
-                for (int i = 0; i < n; i++)
-                {
-                    if (!StepGate(ref _eqGate, 3)) break;
-                    float el = l[i], er = r[i];
-                    _eq.Next(ref el, ref er);
-                    float m = _eqGate.level;
-                    l[i] += (el - l[i]) * m;
-                    r[i] += (er - r[i]) * m;
-                }
+                if (!_eqGate.Step(_eqStep)) { _eq.Reset(); break; }
+                float el = l[i], er = r[i];
+                _eq.Next(ref el, ref er);
+                float m = _eqGate.level;
+                l[i] += (el - l[i]) * m;
+                r[i] += (er - r[i]) * m;
             }
         }
 
         void Set(int p, float value, int rampUpdates)
         {
             ParamSpec spec = WavetableParameters.Spec((WavetableParam)p);
-            float v = spec.Clamp(value);
-            // A parameter that is not smoothed (a choice, a toggle, a count, a time, an envelope point) changes at once.
-            if (rampUpdates <= 0 || spec.smoothingSeconds <= 0f) _smoothers[p].SetTarget(v);
-            else _smoothers[p].SetTargetOver(v, rampUpdates);
-            _shared->values[p] = _smoothers[p].Value;
+            _parameters.Set(p, spec, spec.Clamp(value), rampUpdates);
             if (WavetableParameters.IsEnvelope((WavetableParam)p)) _shared->envelopeVersion++;
         }
 
@@ -542,12 +408,12 @@ namespace Sonosthesia.Sound.Engine
                     if (e.parameter >= 0 && e.parameter < WavetableParameters.Count) Set(e.parameter, e.value0, 0);
                     break;
                 case SynthEventKind.RampParameter:
-                    if (e.parameter >= 0 && e.parameter < WavetableParameters.Count) Set(e.parameter, e.value0, SubtractiveSynth.RampUpdates(e.value1));
+                    if (e.parameter >= 0 && e.parameter < WavetableParameters.Count) Set(e.parameter, e.value0, EngineMath.RampUpdates(e.value1));
                     break;
                 case SynthEventKind.VoiceParameter:
                 {
                     bool matched = false;
-                    int updates = SubtractiveSynth.RampUpdates(e.value1);
+                    int updates = EngineMath.RampUpdates(e.value1);
                     for (int v = 0; v < SlotCount; v++) matched |= _voices[v].SetOffset(e.voiceId, e.parameter, e.value0, updates);
                     // A stream that runs a frame past its note's end is normal; the count is for diagnosis.
                     if (!matched) _voiceEventsUnmatched++;
@@ -556,7 +422,7 @@ namespace Sonosthesia.Sound.Engine
                 case SynthEventKind.VoiceValue:
                 {
                     bool matched = false;
-                    int updates = SubtractiveSynth.RampUpdates(e.value1);
+                    int updates = EngineMath.RampUpdates(e.value1);
                     for (int v = 0; v < SlotCount; v++) matched |= _voices[v].SetValue(e.voiceId, e.parameter, e.value0, updates);
                     if (!matched) _voiceEventsUnmatched++;
                     break;

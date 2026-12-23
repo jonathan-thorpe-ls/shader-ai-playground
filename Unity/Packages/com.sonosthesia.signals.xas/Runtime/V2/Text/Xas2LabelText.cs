@@ -10,7 +10,7 @@ namespace Sonosthesia.Signals.Xas
     /// pattern, a line of lyrics. The text is set only when the record
     /// changes.
     /// </summary>
-    [AddComponentMenu("Sonosthesia/XAS Label Text")]
+    [AddComponentMenu("Sonosthesia/Signals/XAS Label Text")]
     public sealed class Xas2LabelText : Xas2TextBehaviour
     {
         [SerializeField, Tooltip("The event stream to read, such as structure.sections, harmony.chords or drums.patterns. The track's file lists its streams in its Inspector.")]

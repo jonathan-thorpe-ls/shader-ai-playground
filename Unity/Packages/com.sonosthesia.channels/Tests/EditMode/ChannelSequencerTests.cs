@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
@@ -148,7 +149,7 @@ namespace Sonosthesia.Channels.Tests
                 }
             };
             frames();
-            Assert.That(ChannelsProbe.SteadyAllocation(frames), Is.Zero);
+            Assert.That(AllocationProbe.SteadyAllocation(frames), Is.Zero);
         }
     }
 }

@@ -72,9 +72,16 @@ namespace Sonosthesia.Link
         private readonly Dictionary<string, Instance> _instances = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, IPAddress> _hosts = new(StringComparer.OrdinalIgnoreCase);
         private readonly string _service;
-        private Socket _socket;
-        private Thread _thread;
-        private volatile bool _running;
+        private readonly List<string> _expired = new();
+        private Search _search;
+
+        /// <summary>One start of the browser: its socket, and whether it was stopped. The thread
+        /// of a stopped search never sees the socket of the next.</summary>
+        private sealed class Search
+        {
+            public Socket Socket;
+            public volatile bool Stopped;
+        }
 
         /// <param name="service">The service type, without the trailing dot.</param>
         public DnsSdBrowser(string service = LinkProtocol.ServiceType)
@@ -93,11 +100,12 @@ namespace Sonosthesia.Link
         public int Answers { get; private set; }
         public string LastProblem { get; private set; } = string.Empty;
 
-        public bool IsRunning => _running;
+        public bool IsRunning => _search != null;
 
         public void Start()
         {
-            if (_running) return;
+            if (_search != null) return;
+            Search search = new();
             try
             {
                 Socket s = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -105,24 +113,25 @@ namespace Sonosthesia.Link
                 s.MulticastLoopback = true;
                 s.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 255);
                 s.ReceiveTimeout = 200;
-                _socket = s;
+                search.Socket = s;
             }
             catch (Exception e)
             {
                 LastProblem = e.Message;
                 return;
             }
-            _running = true;
-            _thread = new Thread(Run) { IsBackground = true, Name = "Link discovery" };
-            _thread.Start();
+            _search = search;
+            new Thread(() => Run(search)) { IsBackground = true, Name = "Link discovery" }.Start();
         }
 
         public void Stop()
         {
-            _running = false;
-            try { _socket?.Close(); }
+            Search search = _search;
+            if (search == null) return;
+            _search = null;
+            search.Stopped = true;
+            try { search.Socket.Close(); }
             catch (Exception) { /* closed */ }
-            _socket = null;
         }
 
         public void Dispose() => Stop();
@@ -132,9 +141,16 @@ namespace Sonosthesia.Link
             long now = Now();
             lock (_lock)
             {
-                foreach (Instance i in _instances.Values)
+                _expired.Clear();
+                foreach (KeyValuePair<string, Instance> entry in _instances)
                 {
-                    if (!i.HasSrv || now - i.SeenAt > (long)(Expiry * 1e6)) continue;
+                    Instance i = entry.Value;
+                    if (now - i.SeenAt > (long)(Expiry * 1e6))
+                    {
+                        _expired.Add(entry.Key);
+                        continue;
+                    }
+                    if (!i.HasSrv) continue;
                     IPAddress ip = i.From;
                     if (ip == null && i.Target != null) _hosts.TryGetValue(i.Target, out ip);
                     if (ip == null) continue;
@@ -147,6 +163,7 @@ namespace Sonosthesia.Link
                         SeenAt = i.SeenAt
                     });
                 }
+                foreach (string name in _expired) _instances.Remove(name);
             }
         }
 
@@ -174,16 +191,15 @@ namespace Sonosthesia.Link
             }
         }
 
-        private void Run()
+        private void Run(Search search)
         {
+            Socket s = search.Socket;
             byte[] query = Query(_service);
             byte[] buffer = new byte[9000];
             long next = 0;
             int sent = 0;
-            while (_running)
+            while (!search.Stopped)
             {
-                Socket s = _socket;
-                if (s == null) break;
                 long now = Now();
                 if (now >= next)
                 {
@@ -216,7 +232,7 @@ namespace Sonosthesia.Link
                 }
                 catch (Exception e)
                 {
-                    if (_running) LastProblem = e.Message;
+                    if (!search.Stopped) LastProblem = e.Message;
                 }
             }
         }
@@ -326,7 +342,7 @@ namespace Sonosthesia.Link
             if (!_instances.TryGetValue(fullName, out Instance i))
             {
                 string label = fullName.EndsWith(serviceSuffix, StringComparison.OrdinalIgnoreCase) ? fullName.Substring(0, fullName.Length - serviceSuffix.Length) : fullName;
-                i = new Instance { Name = label };
+                i = new Instance { Name = label, SeenAt = Now() };
                 _instances[fullName] = i;
             }
             return i;

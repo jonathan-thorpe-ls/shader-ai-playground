@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using Sonosthesia.Instrument.Pitch;
+using Sonosthesia.Pitch;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.EditorTools;
@@ -80,7 +81,7 @@ namespace Sonosthesia.Instrument.Layout.Editor
             LayoutLabelMode.Typed => e.PitchText,
             LayoutLabelMode.NoteName => PitchNotation.NoteName(e.Pitch, p.middleCOctave, p.referenceA4),
             LayoutLabelMode.Number => PitchNotation.FormatNumber(e.Pitch),
-            LayoutLabelMode.Frequency => PitchNotation.FormatFrequency(PitchMath.FrequencyOfNote(e.Pitch)),
+            LayoutLabelMode.Frequency => PitchNotation.FormatFrequency(NoteFrequency.OfNote(e.Pitch)),
             _ => null,
         };
 

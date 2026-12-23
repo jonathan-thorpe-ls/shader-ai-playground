@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Unity.GraphToolkit.Editor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals.Editor
 {
@@ -12,6 +13,7 @@ namespace Sonosthesia.Signals.Editor
     /// and port counts; the constants were measured in the Graph Toolkit
     /// window (Phase 6 spike L1).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class ControlGraphLayout
     {
         /// <summary>Horizontal space between columns.</summary>

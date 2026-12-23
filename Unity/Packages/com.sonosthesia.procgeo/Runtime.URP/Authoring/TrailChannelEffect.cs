@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -9,6 +10,8 @@ namespace Sonosthesia.ProcGeo
     /// component is enabled; it decays by the time missed when a host out of view catches up,
     /// and it does not rewind when a Timeline is scrubbed backwards.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Trail Channel Effect")]
     public sealed class TrailChannelEffect : ChannelEffectComponent, IChannelReadingEffect
     {
         [SerializeField, Tooltip("A dynamic channel that other effects on this host write, such as Glow.")]

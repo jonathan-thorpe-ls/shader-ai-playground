@@ -77,7 +77,7 @@ to 3 are all open; how to make each is in its plan's §7 and
 | P6 M9 | Judge Phase 6: may Virtual Instrument Phase 1 start on it ([Phase 6](Done/Phase6-ContactDetail.md) §9.0, the hand-over notes §9.8 and §9.13) |
 | P7 M0 | Confirm or change the defaults D1 to D8 of [Phase 7](Done/Phase7-PitchedContacts.md) §2.2 (also §2 below). The owner asked for the phase to be built on 2026-12-20; its defaults were taken as written. Its rule 2 asked for the owner's word before `LinkPitchedSchemas` (Link's bridge) was changed, because Link's Phase 3 was then uncommitted; that phase was committed and finished by then, and the change was made with the request to build the phase (its §9.1). Say if it should have waited |
 | P7 M4 | Open `1 Pitched Targets` in Play Mode ([Demos](Demos.md) §9): does each contact show the pitch of what it met; does a pitch changed in the Inspector while it plays show at the next contact. Say whether Virtual Instrument Phase 2 may start on it ([Phase 7](Done/Phase7-PitchedContacts.md) §9, the hand-over note) |
-| P2 M12 | Remove `com.sonosthesia.channels.signals` from the project in a scratch copy, compile, run the other channels assemblies, and put it back (the plan's fifth aim). Not done by the agent: with the shared Editor, the section's scene tests and the bridge builder in `Assets` would stop compiling and the Editor would not reload. What was checked instead: no channels package assembly names the bridge (only the bridge's own four and the section's two scene-test assemblies do), and `ChannelsDependencyTests` passes |
+| P2 M12 | Remove `com.sonosthesia.channels.signals` from the project in a scratch copy, compile, run the other channels assemblies, and put it back (the plan's fifth aim). Not done by the agent: with the shared Editor, the section's scene tests and the bridge builder in `Assets` would stop compiling and the Editor would not reload. What was checked instead: no channels package assembly names the bridge (only the bridge's own four and the section's two scene-test assemblies do), and `DependencyTests` passes |
 
 ## 2. Decisions to confirm
 
@@ -92,6 +92,10 @@ The documents were written with these defaults. None is confirmed.
 | The eight defaults of Phase 7 | [P7](Done/Phase7-PitchedContacts.md) §2.2 | Among them: `ContactPitch`, a note number 0 to 127 with fractions, beside `ContactProfile` (D2); the nearest enabled pitch on the source's object or above, read at each begin (D3); a `defaultPitch` of 60 on each source (D4); the pitched schemas built from the plain ones (D5) |
 | The cut into five phases, and notes before the graph | [Design](Design.md) §20.7 | The owner said the core comes first, the graph later, and that parity may come after Phase 3. The rest is the planner's |
 | The six packages | [Design](Design.md) §3 | The owner decided a core, a bridge, an R3 adapter and extension packages; the cut into six is the planner's |
+| Handles of a schema in one struct | [Code health](../CodeHealth.md) H4 (b), 2026-12-23 | Open. A field added to `touch` is written in its name constant, the schema's list, a handle and a `Bind` line of each user. A struct of resolved handles beside each core schema would take the last two away. The typed lookup it needs, `TryGetHandle` with a type, is built |
+| The range of a field on its definition | [Code health](../CodeHealth.md) H4 (c), 2026-12-23 | Open. Ranges are in `LinkSchemaRanges` (Link) and `GestureSchema.RangeOf` (Virtual Instrument), apart from the fields they describe. On the definition, both would read them there. It changes this section's core for its users; Link took its own table by default when question O2 of its Phase 4 was not answered ([Link backlog](../Link/Backlog.md) §2) |
+| The name of `TouchSource` | [Code health](../CodeHealth.md) H10, 2026-12-23 | Open. It stands beside `PointerChannelSource` and `CollisionChannelSource`: rename it `TouchChannelSource`, or leave it. A rename keeps the `.meta` file, so scenes hold |
+| One form for the names of new assemblies (a question for all sections) | [Code health](../CodeHealth.md) X9, 2026-12-23 | Open. Runtime assemblies are `Sonosthesia.X.Runtime` (Channels, Signals, ProcGeo, ModelImporter, Xas) or `Sonosthesia.X` (Midi, Link, Sound, Instrument, Json, Pitch, and bridges such as `Channels.XR`); test assemblies mostly `...Tests.EditMode`, some `...Tests`. The proposal: choose for new ones, and rename none |
 | The first three plans were replaced, not moved to `Done/` | This folder | They were never started, so they are no log of work. Git keeps them at `05cffa0`, and [Design](Design.md) §20.2 records what they showed. The plans have new file names; phase numbers 1 to 3 are kept |
 
 ## 3. The phases planned
@@ -106,9 +110,8 @@ The documents were written with these defaults. None is confirmed.
 | Item | Note | From |
 | --- | --- | --- |
 | **The hand's pose in the `touch` schema: spread, tension, grasp** (asked by the owner on 2026-12-19, for Virtual Instrument's hands) | The `touch` schema has three hand fields today, set by `HandTouchActors` in `com.sonosthesia.channels.xr`: `pinch` and `grip` for the hand, `curl` for the joint (a controller gives its trigger and grip, `curl` 0). Wanted: **spread** (how far the fingers are apart), **tension** (how tense the hand is, which no tracker reports as such: to be found from the joints) and **grasp** (whether it is `grip` as it stands or a measure of its own is to be settled). Each new field needs a definition from the joints of XR Hands, a value for a controller and for a scripted hand (tests need no headset), and its place in the schema. The gesture map reads any field of its input schema as a term, so the mappings need no code: the default touch mapping and the responses decide which gesture fields the pose shapes (a tense hand harder, a spread hand brighter, for example), or the gesture vocabulary gains a field. Virtual Instrument judged its Phase 1 not ready for a hand without it | [Virtual Instrument Backlog](../VirtualInstrument/Backlog.md) §4 |
-| **`FollowOperation` throws after a domain reload** (found by Virtual Instrument on 2026-12-19) | With a scene open that holds a follower (the core's operations, Virtual Instrument's gesture map), a recompile and the next bind throw `IndexOutOfRangeException` in `EnsureSlots`: Unity keeps `_freeSlots` and `_freeCount` across the reload, as private fields of supported types, but not `_slots`, whose `Slot` type is not serializable, so the count overruns the array. Resetting the free list in `OnBind`, or marking the fields `[NonSerialized]`, would fix it. Opening the scene again clears it. Met again by Virtual Instrument's Phase 2 (its M9), after a script reload with a scene of pitched keys open: the scene stays silent until it is opened again | [Virtual Instrument Phase 1](../VirtualInstrument/Done/Phase1-ContactsToNotes.md) §9.9; [Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md) §9.8 |
 | **A speculative contact begins a collision stream with no impulse** (found by Virtual Instrument on 2026-12-20) | A body whose collision detection is *Continuous Speculative* makes contacts with colliders near its path, not only with what it strikes. A `CollisionChannelSource` on such a collider gets `OnCollisionEnter` and, with `minimumImpulse` at its default of 0, begins a stream: in Virtual Instrument's `3 Kit And Bars`, a mallet falling on one bar of a marimba (bars 1 cm apart) began a stream on the two bars beside it too, 26 strikes for 10 mallets. With *Continuous* (swept) detection there were none. Options: a default minimum impulse above 0, or the source leaving out a contact whose impulse is 0 at the enter and beginning the stream at the first step with an impulse; either needs Phase 6's hold and gentle strikes measured again | [Virtual Instrument Phase 2](../VirtualInstrument/Done/Phase2-PitchedLayouts.md) §9.13 |
-| **Report a schema that does not fit what a component needs** (a field missing, or of another type), on the component and on the hub, as [Design](Design.md) §8 describes | Phase 2's operations and the bridge report a field that does not fit, on themselves (and the operations on the hub). Phase 1's sources and handlers still leave out a field their channel lacks, without a word | P1 M4 |
+| **Report a schema that does not fit what a component needs** (a field missing, or of another type), on the component and on the hub, as [Design](Design.md) §8 describes | Phase 2's operations and the bridge report a field that does not fit, on themselves (and the operations on the hub). Since 2026-12-23 a source whose channel has none of its fields says so (`ChannelSource`). Left: the hub does not repeat it, and a handler still leaves out a field its channel lacks, without a word | P1 M4 |
 | **A burst larger than the maximum in one frame is dropped before the policy sees it** | The pending list is bounded by the maximum ([Design](Design.md) §5.5). Scene 4 spreads its bursts over frames to avoid it; a long frame in Play Mode, or an operation that fans one stream out, can still drop. Options: let refused begins be decided at issue time, or let the pending list hold more than the maximum | P1 M3, M9 |
 | **Notes from an XAS file as a channel.** A source that is a function of the time: the table follows the playhead, so it scrubs where a live channel does not | Needs a rule that gives a note the same strand whether it is reached by playing or by a seek (study spike K5), and a clock to follow. `com.sonosthesia.xas` (the readers) has no dependency on signals, so the package can depend on it and on channels alone | Study §5 (S3), §12.1 |
 | **What Phase 4's account of 1.x leaves unported** | Filled by that phase | §3 item 4 |
@@ -121,7 +124,6 @@ The documents were written with these defaults. None is confirmed.
 | The cost of a pool's turnover | Every stream replaced in one frame: 2.4 ms at 256 streams with two handlers per object (Debug). Activation of the objects is the likely part and was not timed apart; a pool set not to deactivate would show it. With a target per object (*Stream Signals*), the first begin of an object costs 12.6 to 14.5 KB and later begins 1.4 to 2.3 KB ([Design](Design.md) §20.15) | P1 M10, P2 M11 |
 | A broad phase for touch sources | A touch step tests every actor against every pad from the transforms: about 6 µs per actor and pad in Debug code, 0.76 ms for 32 actors and four pads ([Design](Design.md) §20.19). Fine at a hand's scale; a room of pads and many actors would want physics triggers or a grid of the pads. Virtual Instrument's Phase 2 measured it on its layouts (its spike S3, its [Design](../VirtualInstrument/Design.md) §13.5): 128 touch volumes cost 30 µs a physics step with no actor, 201 µs with 2 actors near and 889 µs with 10, about 0.7 µs per volume and actor; each source also samples each actor again. A broad phase (an actor's bounds against the volume's, or one overlap query per actor that finds the volumes) and one sample per actor per step would let a keyboard of 128 keys under two hands cost little | P3 M10; Virtual Instrument P2 M1 |
 | What allocates on the Editor's other threads | On 2026-12-17 the Editor allocated about 3.5 KB/s with the main thread asleep, before and after a restart (*GC Allocated In Frame* counts every thread). Phase 3's scene tests count the frames that allocate rather than the bytes, so the scenes still show they allocate nothing; a long window measured in bytes no longer reads 0. Find the source with the Profiler (the CLI's Pipeline server, the XR packages and NuGetForUnity are the candidates) and tell the other sections, whose allocation tests read the same counter ([Design](Design.md) §20.18) | P3 M9 |
-| **The pitch counters in an Inspector** | The three sources count the streams that took their `defaultPitch` (`Defaulted`), which the plan meant for their Inspectors; none of the three has an Inspector of its own, so the counter is a property, read by the tests. An Inspector that shows it in Play Mode (with `StreamsBegun`, `Rejoined` and the touch source's counters) would tell an author which target has no pitch | P7 M2 |
 | **The parting of a gentle strike** | A collision's `partSpeed` is 0 when the strike is too slow to bounce (below `Physics.bounceThreshold` along the normal, [Design](Design.md) §10.4, S5). Besides the threshold itself (§1, P6 S5): decide whether the section says more, a field for "bounced", or the speed the solver left along the normal at the step after the enter | P6 M7, S5 |
 | **The hold with a low bounce threshold** | M4 measured the hold with the project's threshold, at which a body at rest never parts. With the threshold low (scene 1 of Phase 6, or the project if the owner lowers it), a settling body bounces more often and more lightly; measure its gaps again and check the defaults (0.1 s, 5 mm) | P6 S5 |
 | **Profiles for hands and controllers** | `HandTouchActors` gives its joints no `ContactProfile` (D10): a fingertip reads 0.5, 0.5 and no mass. For the phase that puts a headset on (Virtual Instrument's hands in VR, postponed on 2026-12-19 and without a number) | P6 D10 |
@@ -144,7 +146,7 @@ The documents were written with these defaults. None is confirmed.
 | A log of every update of a field, for a consumer that needs more than one value per frame | Nothing planned needs it | Design §20.11 |
 | `ContactPitch.TryFind` and the sources may disagree for a pitch below an endpoint | A source looks for the pitch from its own object up; `TryFind` from the endpoint's object up ([Design](Design.md) §10.4, *Pitched contacts*). A collision source on a collider below the bar's endpoint, with the pitch on the collider, is pitched on a pitched channel and not through `TryFind`. Put the pitch on or above the endpoint, or have `TryFind` look below it too | P7 M2 |
 | `ExamplePulseWriter` (the ten-line example) does not end its pulse on the old channel when its channel changes | It makes a new writer and leaves the old pulse live on the old channel until that channel is reset or the object is destroyed. Kept short on purpose; the sequencer and the sources do end theirs. Say so in the example, or add the two lines | P1 M5 |
-| An `.Editor` assembly for the interaction package (an Inspector for the pointer pad: its rectangle drawn in the Scene view) | Nothing needed one in Phase 1 | P1 M7 |
+| An Inspector for the pointer pad: its rectangle drawn in the Scene view | The interaction package has an Editor assembly since 2026-12-23; nothing has needed this yet | P1 M7 |
 | Giving memory back: a table or a pool that shrinks on request | The owner asked that allocated space stay for reuse; a scene change may want it back | Design §4.3 |
 | MIDI output at the event's time within the frame | Needs a scheduler on a thread of its own | Design §19 |
 | MIDI clock, MIDI files, control surfaces | Beyond what a note needs | §3 item 4 |
@@ -180,13 +182,6 @@ Found while planning. They belong to other sections and are not this
 section's to change. What the bridge's spikes find missing in the
 public API of Control Signals (P2 M6) is added here.
 
-- **Reactive Geometry: procgeo's shaders warn on Metal** (P6 M0, M7,
-  M9). On the Mac, `PathPipeline.compute` (`ResolvedTwist`,
-  `BasePosition`, `BaseDirection`) and `VertexNormalOffset`
-  (`PG_FalloffShape`) log *use of potentially uninitialized variable*
-  when compiled for Metal, so Phase 3's scene `5 Deform` fails its
-  Play Mode test (no warning allowed) although it renders right. Seen
-  in every run of Phase 6, before any change. For that section.
 - **Control Signals: a target rebuilds when its object is activated**
   (P2 M9). `ControlSignalTarget.OnEnable` rebuilds its executor even
   when the graph is unchanged. A target on a pooled object whose pool
@@ -200,16 +195,6 @@ public API of Control Signals (P2 M6) is added here.
   the same graph, and resets it, would remove the choice. This is for
   the owner of Control Signals to decide, for that library's own
   reasons.
-- **Control Signals: the allocation tests may prove nothing.** They
-  measure with `GC.GetAllocatedBytesForCurrentThread`
-  (`ControlSourceTests`, `ControlLaneTests`, `ControlShapingTests`,
-  `ControlRouteGroupTests`, the slot tests, `Xas2EditorTests`).
-  Reactive Geometry found that this counter returns 0 in this Editor
-  whatever is allocated, and measures with the profiler counter *GC
-  Allocated In Frame* instead (its [Design](../ReactiveGeometry/Design.md)
-  §13.1). Not verified for the Control Signals tests: one deliberate
-  allocation inside one of them would settle it. Invariant 2 of
-  Control Signals rests on these tests.
 - **Control Signals: two operations this section no longer brings.**
   The first design would have added a *Gate Envelope* (sustain held by
   an open gate, which the Control Signals backlog already lists as an
@@ -227,21 +212,6 @@ public API of Control Signals (P2 M6) is added here.
   `None`, each with `EnableKeyword("_EMISSION")`. Not checked: load
   one of their emissive materials again and read
   `IsKeywordEnabled("_EMISSION")`.
-- **Link: `LinkPitch` and `LinkPitchOperation` can retire** (Phase 7,
-  its §5.4). Since Phase 7 the pitched schemas are the core's, the
-  three sources write `pitch` themselves from a `ContactPitch`, and
-  `LinkPitchedSchemas` hands back the core's schemas and registers
-  nothing (the one change Phase 7 made in Link's package). `LinkPitch`
-  and `LinkPitchOperation` work as before, and Link's scenes 5 to 7 of
-  its Phase 3 still use them; a source on a pitched channel with a
-  `ContactPitch` on its target would replace both. Link's Design
-  §24.9 still says that its bridge registers the schemas. Written for
-  Link in its [Backlog](../Link/Backlog.md) §4.
-- **Virtual Instrument: `GesturePitch` can retire**, in that
-  section's Phase 2 as its plan says: its gesture map reads `pitch`
-  from a pitched channel and calls `ContactPitch.TryFind` for a plain
-  one. That section's documents still say its Phase 2 waits for this
-  phase.
 - **XR Interaction** has an overview and no plan. Phase 3 of this
   section builds hands and controllers as touch actors in a channels
   package; that overview is not edited by it. The owner may want a

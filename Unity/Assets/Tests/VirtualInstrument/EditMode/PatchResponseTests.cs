@@ -10,6 +10,7 @@ using Sonosthesia.Sound.Unity;
 using Sonosthesia.VirtualInstrument.Demos.Editor;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.VirtualInstrument.SceneTests
@@ -22,6 +23,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
     /// level; more brightness, a higher centroid; more lift, a longer fall. Nothing about whether
     /// it sounds good: that is the checkpoints'.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PatchResponseTests
     {
         public enum Relation

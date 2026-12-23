@@ -14,7 +14,7 @@ namespace Sonosthesia.Sound.UI.Tests
     {
         static TouchPadModel Model() => new TouchPadModel { Width = 400f, Height = 200f };
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void PositionsAreZeroToOneAtTheCornersAndTheCentreWithYUpwards()
         {
             TouchPadModel m = Model();
@@ -26,7 +26,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(m.Local(new Vector2(0.25f, 0.75f)), Is.EqualTo(new Vector2(100f, 50f)), "back to local");
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void SpeedIsInPadWidthsPerSecondSmoothedOverFiftyMilliseconds()
         {
             TouchPadModel m = Model();
@@ -51,7 +51,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(m.Find(1).speed, Is.LessThan(0.005f), "still touch slows down");
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void TenTouchesAreTrackedAndAnEleventhIgnored()
         {
             TouchPadModel m = Model();
@@ -67,7 +67,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(m.Press(10, new Vector2(10f, 10f), 0.3), Is.Not.Null, "room again after a release");
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void ATouchThatLeavesThePadLastsUntilItLiftsHeldAtTheEdge()
         {
             TouchPadModel m = Model();
@@ -86,7 +86,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(m.Touches, Is.Empty);
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void ATapIsShortAndNearlyStill()
         {
             TouchPadModel m = Model();
@@ -107,7 +107,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(m.Find(3).isTap, Is.False, "held too long");
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void MovesAreRaisedOncePerFlushForTouchesThatMoved()
         {
             TouchPadModel m = Model();
@@ -127,7 +127,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(m.Find(1).trail.Count, Is.EqualTo(3));
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void PressureIsKeptAndTheTrailIsBounded()
         {
             TouchPadModel m = Model();
@@ -140,7 +140,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(m.Find(1).trail[0], Is.EqualTo(m.Normalise(new Vector2(26f, 10f))));
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void MarksAndTheGridAreSetFromOutside()
         {
             var pad = new TouchPad();
@@ -158,7 +158,7 @@ namespace Sonosthesia.Sound.UI.Tests
             Assert.That(pad.HorizontalLines, Is.EqualTo(new[] { 0.25f }));
         }
 
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void PadIsInTheControlAssembly()
         {
             Assert.That(typeof(TouchPad).Assembly, Is.SameAs(typeof(Knob).Assembly),
@@ -166,7 +166,7 @@ namespace Sonosthesia.Sound.UI.Tests
         }
 
         /// <summary>Three fingers through a real panel: three touches; one leaves the pad and keeps its touch; lifting and cancelling end them.</summary>
-        [Test, Category("P4M9")]
+        [Test] // Phase 4, M9
         public void TouchesThroughThePanelStartMoveAndEnd()
         {
             using var panel = new TestPanel();

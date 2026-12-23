@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ControlSignals.Showcase
 {
@@ -27,6 +28,7 @@ namespace Sonosthesia.ControlSignals.Showcase
     /// frames and fades back; the music never stops.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
     public sealed class ShowcaseHost : MonoBehaviour
     {
         /// <summary>The host alive now: a view that wakes while it is set is hosted.</summary>

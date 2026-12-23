@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
@@ -355,7 +356,7 @@ namespace Sonosthesia.Channels.Tests
 
             Action load = Load;
             load(); // the dictionary and lists reach their size
-            long bytes = ChannelsProbe.SteadyAllocation(load);
+            long bytes = AllocationProbe.SteadyAllocation(load);
             Assert.That(bytes, Is.Zero);
             Assert.That(channel.Counters.Grown, Is.EqualTo(1), "Only the Reserve grew the table.");
         }
@@ -787,7 +788,7 @@ namespace Sonosthesia.Channels.Tests
             double time = 0.0;
             Action step = () => { time += 0.01; channel.Step(time); };
             step();
-            Assert.That(ChannelsProbe.SteadyAllocation(step), Is.Zero);
+            Assert.That(AllocationProbe.SteadyAllocation(step), Is.Zero);
         }
 
         [Test]
@@ -832,7 +833,7 @@ namespace Sonosthesia.Channels.Tests
             Action frames = Frames;
             frames(); // warm-up: growth, dictionary entries
             long grownBefore = channel.Counters.Grown;
-            long bytes = ChannelsProbe.SteadyAllocation(frames);
+            long bytes = AllocationProbe.SteadyAllocation(frames);
             Assert.That(bytes, Is.Zero);
             Assert.That(channel.Counters.Grown, Is.EqualTo(grownBefore));
             Assert.That(counter.Begins, Is.GreaterThan(50));

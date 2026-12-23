@@ -6,6 +6,7 @@ using Sonosthesia.Sound.Dsp;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Unity
 {
@@ -15,7 +16,7 @@ namespace Sonosthesia.Sound.Unity
     /// bank) acquires a table when it is first chosen and releases it when the holder is disposed;
     /// the copy is freed after the last release.
     /// </summary>
-    [global::Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public static unsafe class WavetableStore
     {
         sealed class Entry

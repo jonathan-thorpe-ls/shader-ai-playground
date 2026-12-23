@@ -6,6 +6,7 @@ using System.IO;
 using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Editor
 {
@@ -15,9 +16,10 @@ namespace Sonosthesia.Sound.Editor
     /// (<see cref="AssetPath"/>) is written by the menu item; the bounce and the tests build the same
     /// set in memory.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class FactoryWavetables
     {
-        public const string Folder = "Assets/Wavetables";
+        public const string Folder = SoundFolders.Wavetables;
         public const string AssetPath = Folder + "/FactoryWavetables.asset";
 
         /// <summary>The recipe files, in the set's order.</summary>
@@ -89,6 +91,6 @@ namespace Sonosthesia.Sound.Editor
             return list;
         }
 
-        public const string PatchFolder = "Assets/Patches";
+        public const string PatchFolder = SoundFolders.Patches;
     }
 }

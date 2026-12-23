@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Sonosthesia.ModelImporter.Format;
 using Sonosthesia.ProcGeo;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ModelImporter.Editor
 {
@@ -32,6 +33,7 @@ namespace Sonosthesia.ModelImporter.Editor
         public float clipFrameRate = ClipBaker.DefaultFrameRate;
     }
 
+    [NoAutoStaticsCleanup]
     public static class ModelBaker
     {
         private const float PositionTolerance = 1e-5f;
@@ -82,9 +84,133 @@ namespace Sonosthesia.ModelImporter.Editor
             if (document == null) throw new ArgumentNullException(nameof(document));
             if (options == null) throw new ArgumentNullException(nameof(options));
             List<string> warnings = new();
-            int renderCount = document.RenderVertexCount;
 
-            // --- Points -----------------------------------------------------
+            WeldedSurface surface = Weld(document, warnings);
+            Vector3[] positions = surface.Positions;
+            int pointCount = positions.Length;
+            TriangleTopologySummary topology = ReadTriangles(
+                document, surface.RenderPoints, pointCount, out Vector3Int[] triangles, out Vector3Int[] renderTriangles);
+            int triangleCount = triangles.Length;
+            uint[] regions = ReadRegions(document, renderTriangles, out bool hasRegions, out int regionCount);
+            AttributeValues values = ReadAttributes(document, surface, renderTriangles, hasRegions, regions, regionCount, warnings);
+            List<ImportedAttribute> attributes = values.Attributes;
+
+            // --- The file's own account of itself -----------------------------
+            ModelManifest manifest = document.Manifest
+                ?? throw new ModelFormatException("The model has no manifest.");
+            RequireManifest("points", manifest.Points, pointCount);
+            RequireManifest("triangles", manifest.Triangles, triangleCount);
+            RequireManifest("edges", manifest.Edges, topology.EdgeCount);
+            RequireManifest("regions", manifest.Regions, regionCount);
+            RequireManifest("joints", manifest.Joints, document.Skin?.Joints.Count ?? 0);
+            if (manifest.Paths >= 0 && document.Curves != null)
+                RequireManifest("curve paths", manifest.Paths, document.Curves.Paths.Count);
+            if (manifest.Samples >= 0 && document.Curves != null)
+                RequireManifest("curve samples", manifest.Samples, document.Curves.PathIds.Length);
+            ImportedShapeSet shapes = BakeShapes(values.ShapeDeltas, manifest.Shapes, pointCount);
+            if (manifest.Closed != topology.Closed)
+                throw new ModelFormatException(
+                    $"The manifest says the surface is {(manifest.Closed ? "closed" : "open")}, " +
+                    $"but it has {topology.BoundaryEdgeCount} boundary edge(s).");
+
+            Bounds bounds = new(positions[0], Vector3.zero);
+            foreach (Vector3 position in positions)
+                bounds.Encapsulate(position);
+
+            // --- Region tables ----------------------------------------------------
+            ImportedRegionSet regionSet = hasRegions
+                ? BakeRegions(positions, triangles, regions, regionCount, bounds.center, attributes)
+                : new ImportedRegionSet();
+
+            BakedPaths baked = BakePaths(document, options, positions, surface.FirstRender, values, warnings);
+
+            int seamPoints = Count(surface.Seam);
+            int smoothedPoints = Count(surface.Smoothed);
+            if (seamPoints > 0)
+                warnings.Add(
+                    $"{seamPoints} point(s) lie on a UV seam. Welded import keeps one UV per point, " +
+                    "so textures will smear across the seam.");
+            if (smoothedPoints > 0)
+                warnings.Add(
+                    $"{smoothedPoints} point(s) lie on a hard edge. Welded import averages their normals, " +
+                    "so the edge is shaded smooth.");
+
+            return new ReactiveModelContent
+            {
+                modelName = document.Name,
+                positions = positions,
+                normals = surface.Normals,
+                tangents = surface.Tangents,
+                coordinates = surface.Coordinates,
+                triangles = triangles,
+                regions = regions,
+                edgeCount = topology.EdgeCount,
+                regionCount = regionCount,
+                closed = topology.Closed,
+                bounds = bounds,
+                masses = values.Masses,
+                deformationWeights = values.DeformationWeights,
+                attributes = attributes.ToArray(),
+                paths = baked.Paths,
+                clips = baked.Clips,
+                regionSet = regionSet,
+                shapes = shapes,
+                renderPoints = surface.RenderPoints,
+                renderNormals = surface.RenderNormals,
+                renderTangents = surface.RenderTangents,
+                renderCoordinates = surface.RenderCoordinates,
+                renderTriangles = renderTriangles,
+                report = new ImportReport
+                {
+                    valid = true,
+                    warnings = warnings.ToArray(),
+                    profile = document.Profile,
+                    blender = document.Blender ?? string.Empty,
+                    exporter = document.Exporter ?? string.Empty,
+                    generator = document.Generator ?? string.Empty,
+                    points = pointCount,
+                    renderVertices = document.RenderVertexCount,
+                    triangles = triangleCount,
+                    edges = topology.EdgeCount,
+                    boundaryEdges = topology.BoundaryEdgeCount,
+                    regions = regionCount,
+                    sharedRegionPoints = regionSet.sharedPoints,
+                    closed = topology.Closed,
+                    seamPoints = seamPoints,
+                    smoothedPoints = smoothedPoints,
+                    joints = document.Skin?.Joints.Count ?? 0,
+                    paths = baked.Paths.PathCount,
+                    curvePaths = document.Curves != null,
+                    closedPaths = baked.ClosedPaths,
+                    pathSamples = baked.Paths.SampleCount,
+                    pathDepth = baked.Depth,
+                    trimmedPoints = baked.TrimmedPoints,
+                    clips = baked.Clips.Length,
+                    shapes = shapes.Count
+                }
+            };
+        }
+
+        /// <summary>The file's render vertices in Unity space, and the points they are welded into.</summary>
+        private sealed class WeldedSurface
+        {
+            public int[] RenderPoints;
+            /// <summary>For each point, the first render vertex that is it.</summary>
+            public int[] FirstRender;
+            public Vector3[] RenderNormals;
+            public Vector4[] RenderTangents;
+            public Vector2[] RenderCoordinates;
+            public Vector3[] Positions;
+            public Vector3[] Normals;
+            public Vector4[] Tangents;
+            public Vector2[] Coordinates;
+            public bool[] Seam;
+            public bool[] Smoothed;
+        }
+
+        private static WeldedSurface Weld(ModelDocument document, List<string> warnings)
+        {
+            int renderCount = document.RenderVertexCount;
             ModelAttribute pointIds = document.FindRole(ModelRoles.PointId)
                 ?? throw new ModelFormatException("The model has no point id attribute.");
             int[] renderPoints = WeldMap(pointIds, renderCount, out int pointCount, out int missingIds);
@@ -185,10 +311,28 @@ namespace Sonosthesia.ModelImporter.Editor
             if (!hasCoordinates)
                 warnings.Add("The file has no UV map; coordinates are zero.");
 
-            // --- Triangles ----------------------------------------------------
+            return new WeldedSurface
+            {
+                RenderPoints = renderPoints,
+                FirstRender = firstRender,
+                RenderNormals = renderNormals,
+                RenderTangents = renderTangents,
+                RenderCoordinates = renderCoordinates,
+                Positions = positions,
+                Normals = normals,
+                Tangents = tangents,
+                Coordinates = coordinates,
+                Seam = seam,
+                Smoothed = smoothed
+            };
+        }
+
+        private static TriangleTopologySummary ReadTriangles(
+            ModelDocument document, int[] renderPoints, int pointCount, out Vector3Int[] triangles, out Vector3Int[] renderTriangles)
+        {
             int triangleCount = document.Indices.Length / 3;
-            Vector3Int[] triangles = new Vector3Int[triangleCount];
-            Vector3Int[] renderTriangles = new Vector3Int[triangleCount];
+            triangles = new Vector3Int[triangleCount];
+            renderTriangles = new Vector3Int[triangleCount];
             for (int triangle = 0; triangle < triangleCount; triangle++)
             {
                 // Mirroring turns the surface inside out; swapping two corners turns
@@ -213,12 +357,18 @@ namespace Sonosthesia.ModelImporter.Editor
                 throw new ModelFormatException(
                     $"{topology.InconsistentEdgeCount} edge(s) join triangles that face opposite ways. " +
                     "Recalculate the normals in Blender.");
+            return topology;
+        }
 
-            // --- Regions and other attributes ---------------------------------
+        /// <summary>The region of each triangle, all 0 in a model without regions.</summary>
+        private static uint[] ReadRegions(ModelDocument document, Vector3Int[] renderTriangles, out bool hasRegions, out int regionCount)
+        {
+            int triangleCount = renderTriangles.Length;
             uint[] regions = new uint[triangleCount];
-            int regionCount = 1;
+            regionCount = 1;
             ModelAttribute regionAttribute = document.FindRole(ModelRoles.RegionId);
-            if (regionAttribute != null)
+            hasRegions = regionAttribute != null;
+            if (hasRegions)
             {
                 float[] perTriangle = PerTriangle(regionAttribute, renderTriangles, 1);
                 RequireWholeNumbers(regionAttribute, perTriangle);
@@ -230,13 +380,25 @@ namespace Sonosthesia.ModelImporter.Editor
                 }
                 regionCount = (int)highest + 1;
             }
+            return regions;
+        }
 
-            float[] masses = Array.Empty<float>();
-            float[] deformationWeights = Array.Empty<float>();
-            float[] curvePathIds = null;
-            float[] curveParameters = null;
-            List<ImportedAttribute> attributes = new();
-            List<(string Name, float[] Values)> shapeDeltas = new();
+        /// <summary>The file's attributes, sorted by what the bake does with them.</summary>
+        private sealed class AttributeValues
+        {
+            public float[] Masses = Array.Empty<float>();
+            public float[] DeformationWeights = Array.Empty<float>();
+            public float[] CurvePathIds;
+            public float[] CurveParameters;
+            public readonly List<ImportedAttribute> Attributes = new();
+            public readonly List<(string Name, float[] Values)> ShapeDeltas = new();
+        }
+
+        private static AttributeValues ReadAttributes(
+            ModelDocument document, WeldedSurface surface, Vector3Int[] renderTriangles, bool hasRegions, uint[] regions, int regionCount,
+            List<string> warnings)
+        {
+            AttributeValues result = new();
             foreach (ModelAttribute source in document.Attributes)
             {
                 if (source.Role == ModelRoles.PointId || source.Role == ModelRoles.RegionId)
@@ -244,11 +406,11 @@ namespace Sonosthesia.ModelImporter.Editor
                 bool perPoint = source.Domain == "Vertex";
                 bool perRegion = source.Domain == "Region";
                 float[] values = perPoint
-                    ? PerPoint(source, renderPoints, firstRender, pointCount, warnings)
+                    ? PerPoint(source, surface.RenderPoints, surface.FirstRender, surface.Positions.Length, warnings)
                     : PerTriangle(source, renderTriangles, source.Width);
                 if (perRegion)
                 {
-                    if (regionAttribute == null)
+                    if (!hasRegions)
                         throw new ModelFormatException(
                             $"{source.FileName} is declared per region, but the model has no region ids.");
                     values = PerRegion(source, values, regions, regionCount);
@@ -270,7 +432,7 @@ namespace Sonosthesia.ModelImporter.Editor
 
                 if (source.Role == ModelRoles.Shape)
                 {
-                    shapeDeltas.Add((source.Shape, values));
+                    result.ShapeDeltas.Add((source.Shape, values));
                     continue;
                 }
                 if (source.Role == ModelRoles.PathId || source.Role == ModelRoles.PathParameter)
@@ -278,9 +440,9 @@ namespace Sonosthesia.ModelImporter.Editor
                     if (!perPoint || source.Width != 1)
                         throw new ModelFormatException($"{source.FileName} must be a per-point scalar.");
                     if (source.Role == ModelRoles.PathId)
-                        curvePathIds = values;
+                        result.CurvePathIds = values;
                     else
-                        curveParameters = values;
+                        result.CurveParameters = values;
                     continue;
                 }
                 if (source.Role == ModelRoles.Mass || source.Role == ModelRoles.DeformationWeight)
@@ -294,10 +456,10 @@ namespace Sonosthesia.ModelImporter.Editor
                             if (!(mass > 0f))
                                 throw new ModelFormatException($"{source.FileName} holds a mass that is not positive.");
                         }
-                        masses = values;
+                        result.Masses = values;
                     }
                     else
-                        deformationWeights = values;
+                        result.DeformationWeights = values;
                     continue;
                 }
                 if (!string.IsNullOrEmpty(source.Role))
@@ -306,7 +468,7 @@ namespace Sonosthesia.ModelImporter.Editor
                     throw new ModelFormatException(
                         $"{source.FileName} maps to '{source.Id}', which the pipeline computes itself.");
 
-                attributes.Add(new ImportedAttribute
+                result.Attributes.Add(new ImportedAttribute
                 {
                     id = source.Id,
                     sourceName = source.FileName,
@@ -325,71 +487,55 @@ namespace Sonosthesia.ModelImporter.Editor
                     values = values
                 });
             }
+            return result;
+        }
 
-            // --- The file's own account of itself -----------------------------
-            ModelManifest manifest = document.Manifest
-                ?? throw new ModelFormatException("The model has no manifest.");
-            RequireManifest("points", manifest.Points, pointCount);
-            RequireManifest("triangles", manifest.Triangles, triangleCount);
-            RequireManifest("edges", manifest.Edges, topology.EdgeCount);
-            RequireManifest("regions", manifest.Regions, regionCount);
-            RequireManifest("joints", manifest.Joints, document.Skin?.Joints.Count ?? 0);
-            if (manifest.Paths >= 0 && document.Curves != null)
-                RequireManifest("curve paths", manifest.Paths, document.Curves.Paths.Count);
-            if (manifest.Samples >= 0 && document.Curves != null)
-                RequireManifest("curve samples", manifest.Samples, document.Curves.PathIds.Length);
-            ImportedShapeSet shapes = BakeShapes(shapeDeltas, manifest.Shapes, pointCount);
-            if (manifest.Closed != topology.Closed)
-                throw new ModelFormatException(
-                    $"The manifest says the surface is {(manifest.Closed ? "closed" : "open")}, " +
-                    $"but it has {topology.BoundaryEdgeCount} boundary edge(s).");
+        /// <summary>The paths of the model's bones or of its curves, and the clips of its bones.</summary>
+        private sealed class BakedPaths
+        {
+            public ImportedPathSet Paths = new();
+            public ImportedClip[] Clips = Array.Empty<ImportedClip>();
+            public int Depth;
+            public int TrimmedPoints;
+            public int ClosedPaths;
+        }
 
-            Bounds bounds = new(positions[0], Vector3.zero);
-            foreach (Vector3 position in positions)
-                bounds.Encapsulate(position);
-
-            // --- Region tables ----------------------------------------------------
-            ImportedRegionSet regionSet = regionAttribute != null
-                ? BakeRegions(positions, triangles, regions, regionCount, bounds.center, attributes)
-                : new ImportedRegionSet();
-
-            // --- Paths ------------------------------------------------------------
-            ImportedPathSet paths = new();
-            ImportedClip[] clips = Array.Empty<ImportedClip>();
-            int pathDepth = 0;
-            int trimmedPoints = 0;
+        private static BakedPaths BakePaths(
+            ModelDocument document, ModelBakeOptions options, Vector3[] positions, int[] firstRender, AttributeValues values,
+            List<string> warnings)
+        {
+            BakedPaths result = new();
             if (document.Skin != null)
             {
                 PathBaker.Result baked = PathBaker.Bake(
                     document.Skin, positions, firstRender,
                     Mathf.Clamp(options.samplesPerBone, PathBaker.MinimumSamplesPerBone, PathBaker.MaximumSamplesPerBone));
-                paths = baked.Paths;
-                pathDepth = baked.Depth;
-                trimmedPoints = baked.TrimmedPoints;
+                result.Paths = baked.Paths;
+                result.Depth = baked.Depth;
+                result.TrimmedPoints = baked.TrimmedPoints;
                 // Four bones touch up to eight samples, so trimming to four is routine
                 // and only worth a warning when it throws real weight away.
                 if (baked.LargestTrimmedWeight > TrimmedWeightWarning)
                     warnings.Add(
-                        $"{trimmedPoints} point(s) were bound to more than four path samples, and one lost " +
+                        $"{result.TrimmedPoints} point(s) were bound to more than four path samples, and one lost " +
                         $"{Mathf.RoundToInt(baked.LargestTrimmedWeight * 100f)}% of its weight when the smallest were dropped. " +
                         "Use fewer or tighter bone influences there.");
-                clips = ClipBaker.Bake(
+                result.Clips = ClipBaker.Bake(
                     document.Skin, baked,
                     Mathf.Clamp(options.clipFrameRate, ClipBaker.MinimumFrameRate, ClipBaker.MaximumFrameRate),
-                    manifest.ClipProbes,
+                    document.Manifest.ClipProbes,
                     warnings);
             }
-            int closedPaths = 0;
             if (document.Curves != null)
             {
-                if (curvePathIds == null || curveParameters == null)
+                if (values.CurvePathIds == null || values.CurveParameters == null)
                     throw new ModelFormatException(
                         "The file carries curve paths, but its points have no path id and parameter to bind them.");
-                CurvePathBaker.Result baked = CurvePathBaker.Bake(document.Curves, curvePathIds, curveParameters);
-                paths = baked.Paths;
-                pathDepth = baked.Depth;
-                closedPaths = baked.ClosedPaths;
-                int[] bound = CurvePathBaker.PointsPerPath(document.Curves.Paths.Count, curvePathIds);
+                CurvePathBaker.Result baked = CurvePathBaker.Bake(document.Curves, values.CurvePathIds, values.CurveParameters);
+                result.Paths = baked.Paths;
+                result.Depth = baked.Depth;
+                result.ClosedPaths = baked.ClosedPaths;
+                int[] bound = CurvePathBaker.PointsPerPath(document.Curves.Paths.Count, values.CurvePathIds);
                 List<string> unbound = new();
                 for (int path = 0; path < bound.Length; path++)
                 {
@@ -399,76 +545,11 @@ namespace Sonosthesia.ModelImporter.Editor
                 if (unbound.Count > 0)
                     warnings.Add($"No point is bound to the curve path(s) {string.Join(", ", unbound)}.");
             }
-            else if (curvePathIds != null || curveParameters != null)
+            else if (values.CurvePathIds != null || values.CurveParameters != null)
                 throw new ModelFormatException(
                     "The points carry curve path bindings, but the file has no curve paths.");
-            RequireClips(manifest.Clips, clips);
-
-            int seamPoints = Count(seam);
-            int smoothedPoints = Count(smoothed);
-            if (seamPoints > 0)
-                warnings.Add(
-                    $"{seamPoints} point(s) lie on a UV seam. Welded import keeps one UV per point, " +
-                    "so textures will smear across the seam.");
-            if (smoothedPoints > 0)
-                warnings.Add(
-                    $"{smoothedPoints} point(s) lie on a hard edge. Welded import averages their normals, " +
-                    "so the edge is shaded smooth.");
-
-            return new ReactiveModelContent
-            {
-                modelName = document.Name,
-                positions = positions,
-                normals = normals,
-                tangents = tangents,
-                coordinates = coordinates,
-                triangles = triangles,
-                regions = regions,
-                edgeCount = topology.EdgeCount,
-                regionCount = regionCount,
-                closed = topology.Closed,
-                bounds = bounds,
-                masses = masses,
-                deformationWeights = deformationWeights,
-                attributes = attributes.ToArray(),
-                paths = paths,
-                clips = clips,
-                regionSet = regionSet,
-                shapes = shapes,
-                renderPoints = renderPoints,
-                renderNormals = renderNormals,
-                renderTangents = renderTangents,
-                renderCoordinates = renderCoordinates,
-                renderTriangles = renderTriangles,
-                report = new ImportReport
-                {
-                    valid = true,
-                    warnings = warnings.ToArray(),
-                    profile = document.Profile,
-                    blender = document.Blender ?? string.Empty,
-                    exporter = document.Exporter ?? string.Empty,
-                    generator = document.Generator ?? string.Empty,
-                    points = pointCount,
-                    renderVertices = renderCount,
-                    triangles = triangleCount,
-                    edges = topology.EdgeCount,
-                    boundaryEdges = topology.BoundaryEdgeCount,
-                    regions = regionCount,
-                    sharedRegionPoints = regionSet.sharedPoints,
-                    closed = topology.Closed,
-                    seamPoints = seamPoints,
-                    smoothedPoints = smoothedPoints,
-                    joints = document.Skin?.Joints.Count ?? 0,
-                    paths = paths.PathCount,
-                    curvePaths = document.Curves != null,
-                    closedPaths = closedPaths,
-                    pathSamples = paths.SampleCount,
-                    pathDepth = pathDepth,
-                    trimmedPoints = trimmedPoints,
-                    clips = clips.Length,
-                    shapes = shapes.Count
-                }
-            };
+            RequireClips(document.Manifest.Clips, result.Clips);
+            return result;
         }
 
         /// <summary>

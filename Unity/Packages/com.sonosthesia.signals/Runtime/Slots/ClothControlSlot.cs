@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -9,7 +10,8 @@ namespace Sonosthesia.Signals
     /// </summary>
     [DisallowMultipleComponent]
     [ExecuteAlways]
-    [AddComponentMenu("Sonosthesia/Cloth Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Cloth Control Slot")]
+    [NoAutoStaticsCleanup]
     public sealed class ClothControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
@@ -62,8 +64,7 @@ namespace Sonosthesia.Signals
         public void Write(int handle, in Vector3 value)
         {
             Cloth target = Cloth;
-            if (target == null || !ControlPhysics.Active || !float.IsFinite(value.x) || !float.IsFinite(value.y)
-                || !float.IsFinite(value.z))
+            if (target == null || !ControlPhysics.Active || !ControlFinite.Is(value))
                 return;
             if (!_captured)
                 Capture();

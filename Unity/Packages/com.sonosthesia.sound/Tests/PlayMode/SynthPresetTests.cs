@@ -9,12 +9,15 @@ using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
+using Sonosthesia.Sound.Editor;
 using Object = UnityEngine.Object;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 
 namespace Sonosthesia.Sound.PlayTests
 {
     /// <summary>Presets (phase 2 plan §7.6, M9). Edit Mode, with a temporary user folder.</summary>
+    [NoAutoStaticsCleanup]
     public unsafe class SynthPresetTests
     {
         string _folder;
@@ -231,7 +234,7 @@ namespace Sonosthesia.Sound.PlayTests
         [Test]
         public void FactoryPatchFilesAreValid()
         {
-            string[] guids = AssetDatabase.FindAssets("t:TextAsset", new[] { "Assets/Patches" });
+            string[] guids = AssetDatabase.FindAssets("t:TextAsset", new[] { SoundFolders.Patches });
             var names = new List<string>();
             foreach (string guid in guids)
             {

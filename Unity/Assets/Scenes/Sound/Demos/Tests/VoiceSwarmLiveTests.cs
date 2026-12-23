@@ -9,9 +9,10 @@ using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.PlayTests;
 using Sonosthesia.Sound.Unity;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.Demos.Tests
@@ -23,8 +24,6 @@ namespace Sonosthesia.Sound.Demos.Tests
     /// </summary>
     public class VoiceSwarmLiveTests
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         /// <summary>Starts the six swarm voices at one <c>StreamFrame</c> and streams their four offsets every frame.</summary>
         public sealed class SwarmStreamer : MonoBehaviour
         {
@@ -92,12 +91,6 @@ namespace Sonosthesia.Sound.Demos.Tests
             s.initialPatch.Set(SubtractiveParam.MasterGainDb, -18f);
         }
 
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return i;
-            return -1;
-        }
-
         /// <summary>
         /// The first criterion live: six voices, four offsets each, streamed from <c>Update</c> for
         /// five seconds; the recorded events rendered offline equal the live capture on both
@@ -105,7 +98,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// and never going back; each stream's ramps the differences of successive stream frames.
         /// Then 64 stream calls a frame for 100 frames allocate no managed memory.
         /// </summary>
-        [UnityTest, Category("P4M4"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 4, M4
         public IEnumerator SixVoicesStreamedLiveEqualOffline()
         {
             LiveSynth.OpenEmptyScene();
@@ -154,13 +147,12 @@ namespace Sonosthesia.Sound.Demos.Tests
             for (int f = 0; f < 100; f++)
             {
                 long frame = synth.StreamFrame;
-                using (ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+                using (AllocationMeter meter = AllocationMeter.Start())
                 {
-                    long start = recorder.CurrentValue;
                     watch.Restart();
                     streamer.Send(frame);
                     watch.Stop();
-                    perFrame.Add(recorder.CurrentValue - start);
+                    perFrame.Add(meter.Bytes);
                 }
                 sendMicroseconds.Add(watch.Elapsed.TotalMilliseconds * 1000.0);
                 yield return null;
@@ -172,11 +164,10 @@ namespace Sonosthesia.Sound.Demos.Tests
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 long frame = synth.StreamFrame;
-                using (ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+                using (AllocationMeter meter = AllocationMeter.Start())
                 {
-                    long start = recorder.CurrentValue;
                     for (int i = 0; i < 20; i++) streamer.Send(frame);
-                    burst = Math.Min(burst, recorder.CurrentValue - start);
+                    burst = Math.Min(burst, meter.Bytes);
                 }
                 yield return null;
             }
@@ -224,7 +215,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// 50 ms; <c>StreamParameter</c> writes the patch and raises <c>ParameterChanged</c> as
         /// <c>SetParameter</c> does, and sends a ramp event; <c>SetVoiceParameter</c> ramps over 10 ms.
         /// </summary>
-        [UnityTest, Category("P4M4"), Timeout(120000)]
+        [UnityTest, Category("SoundLive"), Timeout(120000)] // Phase 4, M4
         public IEnumerator StreamRampsAndGlobalStreams()
         {
             LiveSynth.OpenEmptyScene();
@@ -274,7 +265,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         }
 
         /// <summary>After a forced audio configuration reset, held notes come back with their offsets, in force from their first sample (ramp 0).</summary>
-        [UnityTest, Category("P4M4"), Timeout(120000)]
+        [UnityTest, Category("SoundLive"), Timeout(120000)] // Phase 4, M4
         public IEnumerator HeldNotesComeBackWithTheirOffsetsAfterAReset()
         {
             LiveSynth.OpenEmptyScene();

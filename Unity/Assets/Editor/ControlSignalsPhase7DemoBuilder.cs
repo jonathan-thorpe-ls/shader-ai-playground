@@ -151,12 +151,7 @@ namespace Sonosthesia.Editor
         private static void CreateTimeline(Xas2Analysis analysis)
         {
             TimelineAsset timeline = NewTimeline(TimelinePath);
-            Xas2Track track = timeline.CreateTrack<Xas2Track>(null, "XAS 2");
-            TimelineClip clip = track.CreateClip<Xas2Clip>();
-            ((Xas2Clip)clip.asset).Analysis = analysis;
-            clip.start = 0;
-            clip.duration = analysis.Duration;
-            clip.displayName = analysis.name;
+            AddXasClip(timeline, analysis);
             EditorUtility.SetDirty(timeline);
             AssetDatabase.SaveAssets();
         }

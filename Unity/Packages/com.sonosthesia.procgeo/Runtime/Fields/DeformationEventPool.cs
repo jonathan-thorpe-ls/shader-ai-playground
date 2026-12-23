@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -328,9 +329,7 @@ namespace Sonosthesia.ProcGeo
             _name = name;
             _kind = kind;
             _pool = pool ?? throw new ArgumentNullException(nameof(pool));
-            _shader = shader ?? Resources.Load<ComputeShader>("ProcGeo/EventFields")
-                ?? throw new InvalidOperationException(
-                    "ProcGeo/EventFields.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/EventFields");
             _kernel = _shader.FindKernel("EventForce");
         }
 
@@ -365,28 +364,41 @@ namespace Sonosthesia.ProcGeo
         {
             _pool.Prepare(command, parameters.simulationTime);
             command.SetComputeIntParam(
-                _shader, "_VertexCount", resource.Layout.VertexCount);
-            command.SetComputeIntParam(_shader, "_EventCapacity", _pool.Capacity);
-            command.SetComputeIntParam(_shader, "_EventKind", (int)_kind);
+                _shader, DeformationEventPoolIds.VertexCount, resource.Layout.VertexCount);
+            command.SetComputeIntParam(_shader, DeformationEventPoolIds.EventCapacity, _pool.Capacity);
+            command.SetComputeIntParam(_shader, DeformationEventPoolIds.EventKind, (int)_kind);
             command.SetComputeFloatParam(
-                _shader, "_SimulationTime", parameters.simulationTime);
+                _shader, DeformationEventPoolIds.SimulationTime, parameters.simulationTime);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_Events", _pool.Buffer);
+                _shader, _kernel, DeformationEventPoolIds.Events, _pool.Buffer);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_RestPositions",
+                _shader, _kernel, DeformationEventPoolIds.RestPositions,
                 resource.Attributes.Require(AttributeIds.RestPosition).Buffer);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_RestNormals",
+                _shader, _kernel, DeformationEventPoolIds.RestNormals,
                 resource.Attributes.Require(AttributeIds.RestNormal).Buffer);
             SpatialDeformationValidation.BindWeight(
                 command, _shader, _kernel, resource);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_ForceBuffer", contribution);
+                _shader, _kernel, DeformationEventPoolIds.ForceBuffer, contribution);
             command.DispatchCompute(
                 _shader, _kernel,
-                (resource.Layout.VertexCount + 63) / 64, 1, 1);
+                GeometryCompute.Groups(resource.Layout.VertexCount), 1, 1);
             if (_kind == DeformationEventKind.Impulse)
                 _pool.ConsumeImpulses();
         }
+    }
+
+    [NoAutoStaticsCleanup]
+    internal static class DeformationEventPoolIds
+    {
+        public static readonly int EventCapacity = Shader.PropertyToID("_EventCapacity");
+        public static readonly int EventKind = Shader.PropertyToID("_EventKind");
+        public static readonly int Events = Shader.PropertyToID("_Events");
+        public static readonly int ForceBuffer = Shader.PropertyToID("_ForceBuffer");
+        public static readonly int RestNormals = Shader.PropertyToID("_RestNormals");
+        public static readonly int RestPositions = Shader.PropertyToID("_RestPositions");
+        public static readonly int SimulationTime = Shader.PropertyToID("_SimulationTime");
+        public static readonly int VertexCount = Shader.PropertyToID("_VertexCount");
     }
 }

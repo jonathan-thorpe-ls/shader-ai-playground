@@ -6,6 +6,7 @@ using System.Text;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -58,7 +59,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
             {
                 for (int i = 0; i < steps; i++) step();
             }
-            long bytes = LayoutProbe.SteadyAllocation(Steps);
+            long bytes = AllocationProbe.SteadyAllocation(Steps);
             return (watch.Elapsed.TotalMilliseconds * 1000.0 / steps, bytes);
         }
 
@@ -125,10 +126,11 @@ namespace Sonosthesia.Instrument.Layout.Tests
         [Test]
         public void S5_ASceneThatRefersToTheLibraryDependsOnItsFiles()
         {
-            const string path = "Assets/Tests/VirtualInstrument/S5.unity";
+            const string path = TestAssets.Folder + "/S5.unity";
             PitchedLayout layout = Layout(ContactKind.Touch, 16);
             layout.Definition.pitches.tuning = "shruti-22";
             layout.Definition.pitches.scale = "raga-yaman-22";
+            TestAssets.Begin();
             EditorSceneManager.SaveScene(layout.gameObject.scene, path);
             try
             {
@@ -146,7 +148,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
             finally
             {
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                AssetDatabase.DeleteAsset(path);
+                TestAssets.Clear();
             }
         }
     }

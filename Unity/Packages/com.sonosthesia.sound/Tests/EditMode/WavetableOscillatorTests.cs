@@ -9,12 +9,14 @@ using NUnit.Framework;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Unity.Collections.LowLevel.Unsafe;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.Tests
 {
     /// <summary>The wavetable oscillator and its warps (phase 5 plan §5.3, M3).</summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public unsafe class WavetableOscillatorTests
     {
         const int Sr = 48000;
@@ -68,8 +70,6 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ rendering
 
-        public static double Hz(double note) => 440.0 * Math.Pow(2.0, (note - 69.0) / 12.0);
-
         /// <summary>The settings of one render; <see cref="position"/> may follow a function of time in seconds.</summary>
         public struct Setup
         {
@@ -119,7 +119,7 @@ namespace Sonosthesia.Sound.Tests
         // ------------------------------------------------------------------ frequency and purity
 
         /// <summary>Frequency within 0.01 cent at notes 24, 60 and 108 (plan M3), from upward zero crossings over 10 s.</summary>
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void FrequencyIsWithinAHundredthOfACent([Values(24, 60, 108)] int note)
         {
             double hz = Hz(note);
@@ -146,7 +146,7 @@ namespace Sonosthesia.Sound.Tests
         /// At position 0 of Basics (a sine) the output is a sine: what is left after the best fit
         /// of a sine at the note's frequency is under -100 dB (plan M3), which bounds every other component.
         /// </summary>
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void PositionZeroOfBasicsIsASine([Values(24, 60, 96)] int note, [Values(false, true)] bool linear)
         {
             double hz = Hz(note);
@@ -182,7 +182,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Each warp at amount 0 gives the samples of no warp (plan M3).</summary>
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void EachWarpAtAmountZeroIsNoWarp([Values(WarpMode.Bend, WarpMode.Sync, WarpMode.Mirror, WarpMode.Squeeze, WarpMode.Spectrum)] WarpMode warp)
         {
             WavetableDescriptor t = Get("Vowels").descriptor;
@@ -197,7 +197,7 @@ namespace Sonosthesia.Sound.Tests
         /// on has no jump of slope anywhere, the cycle's join included (M3: the kinks of the first
         /// design aliased at -26 to -37 dB).
         /// </summary>
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void WarpsMapTheCycleSmoothlyAndReportTheirSlope([Values(WarpMode.Bend, WarpMode.Mirror, WarpMode.Squeeze, WarpMode.Sync)] WarpMode warp,
             [Values(-1f, -0.5f, 0.1f, 0.5f, 1f)] float amount)
         {
@@ -306,7 +306,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A quick subset of the targets, in every run: three tables of different kinds.</summary>
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void ThreeTablesMeetTheTargetsWithNoWarp()
         {
             List<Row> rows = MeasureNoWarp(new[] { "Basics", "Spectral Noise", "Vowels" }, new[] { 24, 60, 96, 108 }, false);
@@ -314,7 +314,7 @@ namespace Sonosthesia.Sound.Tests
             AssertNoWarp(rows);
         }
 
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void TwoTablesMeetTheWarpTargets()
         {
             List<Row> rows = MeasureWarps(new[] { "Basics", "Vowels" }, new[] { 36, 60, 84 });
@@ -324,7 +324,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Every factory table, positions 0, 0.5, 1 and a sweep, notes 24 to 108 (plan §5.3). About a minute.</summary>
-        [Test, Explicit("Every table, about four minutes"), Category("P5M3Table"), Timeout(1800000)]
+        [Test, Explicit("Every table, about four minutes"), Category("SoundLong"), Timeout(1800000)] // Phase 5, M3
         public void EveryTableMeetsTheTargetsWithNoWarp()
         {
             var names = new List<string>(Tables().Keys);
@@ -335,7 +335,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Every factory table under each warp at amounts 0.5 and 1, position 0.5, notes 24 to 84 held, above reported.</summary>
-        [Test, Explicit("Every table and warp, about nine minutes"), Category("P5M3Table"), Timeout(1800000)]
+        [Test, Explicit("Every table and warp, about nine minutes"), Category("SoundLong"), Timeout(1800000)] // Phase 5, M3
         public void EveryTableMeetsTheWarpTargets()
         {
             var names = new List<string>(Tables().Keys);
@@ -354,7 +354,7 @@ namespace Sonosthesia.Sound.Tests
         /// four notes, and its cost a sample at a note that reads a sinc level (36) and one that does
         /// not (72).
         /// </summary>
-        [Test, Explicit("Six choices, about four minutes"), Category("P5M3Table"), Timeout(1800000)]
+        [Test, Explicit("Six choices, about four minutes"), Category("SoundLong"), Timeout(1800000)] // Phase 5, M3
         public void ReadChoices()
         {
             string[] tables = { "Basics", "Spectral Noise", "Vowels", "Glass" };
@@ -397,7 +397,7 @@ namespace Sonosthesia.Sound.Tests
         /// interval late), against the floor: straight lines between the same points through the same
         /// delay, read exactly at every sample. Both are compared with the trajectory itself, delayed alike.
         /// </summary>
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void StreamedPositionIsWithinOneDecibelOfItsFloor()
         {
             const int interval = 800, frames = Sr * 3, lead = Sr / 2;
@@ -487,7 +487,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>One oscillator, nanoseconds a sample through Burst, with and without each warp (plan M3).</summary>
-        [Test, Category("P5M3")]
+        [Test] // Phase 5, M3
         public void CostPerSampleThroughBurst()
         {
             var parts = new List<string>();

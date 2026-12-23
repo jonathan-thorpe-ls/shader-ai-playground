@@ -48,7 +48,7 @@ namespace Sonosthesia.Signals
     /// </summary>
     [DisallowMultipleComponent]
     [ExecuteAlways]
-    [AddComponentMenu("Sonosthesia/Material Property Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Material Property Control Slot")]
     public sealed class MaterialPropertyControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
@@ -174,7 +174,7 @@ namespace Sonosthesia.Signals
 
         public void Write(int handle, in Color value)
         {
-            if (!float.IsFinite(value.r) || !float.IsFinite(value.g) || !float.IsFinite(value.b) || !float.IsFinite(value.a)
+            if (!ControlFinite.Is(value)
                 || !Ready(handle, MaterialPropertyKind.Color, out Renderer renderer))
                 return;
             float gain = entries[handle].gain;
@@ -185,7 +185,7 @@ namespace Sonosthesia.Signals
 
         public void Write(int handle, in Vector3 value)
         {
-            if (!float.IsFinite(value.x) || !float.IsFinite(value.y) || !float.IsFinite(value.z)
+            if (!ControlFinite.Is(value)
                 || !Ready(handle, MaterialPropertyKind.Vector, out Renderer renderer))
                 return;
             renderer.GetPropertyBlock(_block, materialIndex);

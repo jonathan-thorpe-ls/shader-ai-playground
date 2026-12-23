@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -90,6 +91,7 @@ namespace Sonosthesia.Signals
     }
 
     /// <summary>Per-type codec used to move typed values in and out of float registers without boxing.</summary>
+    [NoAutoStaticsCleanup]
     public static class ControlValueCodec<T> where T : unmanaged
     {
         public delegate void WriteFunction(in T value, Span<float> destination);
@@ -105,6 +107,7 @@ namespace Sonosthesia.Signals
     /// here, adding any type-specific opcodes, and implementing
     /// <see cref="IControlSlotWriter{T}"/> on the slots that accept it.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class ControlValueTypes
     {
         private static readonly ControlValueTypeInfo[] Types =

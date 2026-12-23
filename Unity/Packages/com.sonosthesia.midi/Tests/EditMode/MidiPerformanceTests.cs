@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Midi.Tests
 {
@@ -58,7 +59,7 @@ namespace Sonosthesia.Midi.Tests
             NullSink sink = new();
             double perSecond = MidiProbe.MedianMicroseconds(() => parser.Parse(bytes, sink), 20);
             double perMessage = perSecond / second.Length;
-            long allocated = MidiProbe.SteadyAllocation(() => parser.Parse(bytes, sink));
+            long allocated = AllocationProbe.SteadyAllocation(() => parser.Parse(bytes, sink));
             MidiProbe.Report($"parse: {perMessage:0.000} µs per message, {perSecond:0} µs for one second of {second.Length} messages ({bytes.Length} bytes); {allocated} bytes allocated");
             Assert.That(allocated, Is.Zero);
             Assert.That(perMessage, Is.LessThan(1.0), "a budget of 1 µs a message");
@@ -77,7 +78,7 @@ namespace Sonosthesia.Midi.Tests
             }
             double perSecond = MidiProbe.MedianMicroseconds(Decode, 20);
             double perMessage = perSecond / second.Length;
-            long allocated = MidiProbe.SteadyAllocation(Decode);
+            long allocated = AllocationProbe.SteadyAllocation(Decode);
             MidiProbe.Report($"decode MPE: {perMessage:0.000} µs per message, {perSecond:0} µs for one second of {second.Length} messages " +
                              $"({perSecond / 1e6 * 100:0.00} % of one core); {allocated} bytes allocated");
             Assert.That(allocated, Is.Zero);
@@ -107,7 +108,7 @@ namespace Sonosthesia.Midi.Tests
             const int changes = 250 * Notes;
             double perSecond = MidiProbe.MedianMicroseconds(Changes, 10);
             double perChange = perSecond / changes;
-            long allocated = MidiProbe.SteadyAllocation(Changes);
+            long allocated = AllocationProbe.SteadyAllocation(Changes);
             MidiProbe.Report($"encode MPE: {perChange:0.000} µs per change of three expressions, {perSecond:0} µs for one second of {changes} changes " +
                              $"({output.Count} messages sent in the last); {allocated} bytes allocated");
             Assert.That(allocated, Is.Zero);

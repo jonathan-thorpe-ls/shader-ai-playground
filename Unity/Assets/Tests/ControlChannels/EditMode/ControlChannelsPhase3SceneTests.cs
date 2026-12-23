@@ -10,6 +10,7 @@ using Sonosthesia.ControlChannels.Demos;
 using Sonosthesia.ProcGeo;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
+using Sonosthesia.Testing;
 using Unity.GraphToolkit.Editor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -267,7 +268,7 @@ namespace Sonosthesia.ControlChannels.SceneTests
             // cost per begin in each frame that begins; the Editor's in a few.
             long bytes = 0;
             int allocating = 0;
-            Sonosthesia.Channels.Tests.ChannelsProbe.AllocationMeter meter = Sonosthesia.Channels.Tests.ChannelsProbe.AllocationMeter.Start();
+            Sonosthesia.Testing.AllocationMeter meter = Sonosthesia.Testing.AllocationMeter.Start();
             long last = meter.Bytes;
             for (int i = 0; i < 1000; i++)
             {
@@ -377,7 +378,7 @@ namespace Sonosthesia.ControlChannels.SceneTests
                 peakInner = Mathf.Max(peakInner, inside);
                 peakAll = Mathf.Max(peakAll, live.Length);
             });
-            int refused = _sources.Sum(s => s.Refused);
+            long refused = _sources.Sum(s => s.Refused);
             int stolen = _ended.Count(e => e.Reason == StreamEndReason.Stolen);
             int killed = _ended.Count(e => e.Reason == StreamEndReason.Killed);
             TestContext.WriteLine($"peaks {peakInner} inner, {peakAll} in all; {refused} refused, {stolen} stolen, {killed} killed, {touch.Counters.Begun} begun");

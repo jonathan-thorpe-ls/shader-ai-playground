@@ -211,9 +211,9 @@ the mesh.
   afresh.
 
 **Needs:** `Coral.rglb`; the Control Signals pulse-envelope fixture
-(the version 1 XAS file written by the Control Signals phase 4 builder,
-which this builder calls); `ImportedGlow.controlgraph`,
-`ImportedGlow.playable`, `ImportedGlow-Xas.asset`; the shared panel
+(`Assets/Scenes/ControlSignals/Phase4/PulseEnvelopes.xas`, which this
+builder writes again); `ImportedGlow.controlgraph`,
+`ImportedGlow.playable`; the shared panel
 settings. It plays a fixture, not music: there is no audio to hear.
 
 **Do and expect:**
@@ -523,9 +523,9 @@ The blob carries the panel of `ImportedModelDemoController`.
   2026-12-16, after M13 gave them their keys. The builder stops and
   names the model if a key is missing: rebuild it with
   `Blender/build.py`.
-- The Control Signals Phase 4 analysis fixture, which the builder
-  rewrites (`StreamingAssets/ControlSignalsPhase4/PulseEnvelopes.xas`)
-  and refers to as `ImportedShapes-Xas.asset`.
+- The Control Signals Phase 4 analysis fixture
+  (`Assets/Scenes/ControlSignals/Phase4/PulseEnvelopes.xas`), which the
+  builder writes again.
 - `ImportedShapes.controlgraph` and `ImportedShapes.playable`, written
   by the builder.
 - The `ChannelGlow` material of scene 3.

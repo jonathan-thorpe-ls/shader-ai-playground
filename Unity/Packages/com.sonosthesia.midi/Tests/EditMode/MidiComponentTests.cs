@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -166,7 +167,7 @@ namespace Sonosthesia.Midi.Tests
                     sum += host.Messages.Length;
                 }
             };
-            Assert.That(MidiProbe.SteadyAllocation(frames), Is.Zero);
+            Assert.That(AllocationProbe.SteadyAllocation(frames), Is.Zero);
             Assert.That(sum, Is.GreaterThan(0));
         }
     }

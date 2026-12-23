@@ -22,7 +22,7 @@ namespace Sonosthesia.Channels.XR
         [SerializeField] private HandSide side = HandSide.Right;
 
         private IControllerPoseProvider _provider;
-        private TouchActor _actor;
+        [System.NonSerialized] private TouchActor _actor;
 
         public TouchActor Actor => _actor != null ? _actor : _actor = GetComponent<TouchActor>();
         public ControllerState State { get; private set; }

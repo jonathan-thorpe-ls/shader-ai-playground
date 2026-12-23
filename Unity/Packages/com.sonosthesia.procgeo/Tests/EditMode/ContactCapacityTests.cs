@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -47,7 +48,7 @@ namespace Sonosthesia.ProcGeo.Tests
             public void TouchEnded(in ContactTouch touch, ContactTouchEnd reason) { }
         }
 
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         private static IEnumerable<TestCaseData> Sizes() =>
             Frequencies.Select(f => new TestCaseData(f).SetName($"GeometryPass_Frequency{f}"));
@@ -55,10 +56,7 @@ namespace Sonosthesia.ProcGeo.Tests
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         [Explicit("The capacity sweep: run with the ProcGeoCapacity category or ContactCapacitySweep."), Category(Category)]
@@ -188,13 +186,13 @@ namespace Sonosthesia.ProcGeo.Tests
         /// seed 7 and a launch of 1, as Phase 8's M10 and the scene <c>Sweep</c> (drawn to the
         /// surface, stirred, thrown off at each strike).
         /// </summary>
-        internal static ProceduralMeshRenderer SwarmHost(int frequency, int spheres, int stepRate, int subSteps, List<Object> owned)
+        internal static ProceduralMeshRenderer SwarmHost(int frequency, int spheres, int stepRate, int subSteps, OwnedObjects owned)
         {
             GameObject hostObject = new($"Capacity {frequency} x {spheres}");
             owned.Add(hostObject);
             ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
             host.SimulationEnabled = true;
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color, 0, 3) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration("Glow", ChannelSlot.Color, 0, 3) });
             host.SetGeneratorSettings(new IcosphereGeneratorSettings(frequency, 1f));
             Assert.That(host.IsGenerated, Is.True, host.GenerationError);
             SimulationParameters parameters = SimulationParameters.Nominal;

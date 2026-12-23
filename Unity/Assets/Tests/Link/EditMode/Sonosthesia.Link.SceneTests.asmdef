@@ -2,10 +2,12 @@
     "name": "Sonosthesia.Link.SceneTests",
     "rootNamespace": "Sonosthesia.Link.SceneTests",
     "references": [
+        "Sonosthesia.Link.Tests.Runtime",
+        "Sonosthesia.Link.Channels.Tests.Runtime",
+        "Sonosthesia.Testing",
         "Sonosthesia.Link",
         "Sonosthesia.Link.Unity",
         "Sonosthesia.Link.Channels",
-        "Sonosthesia.Link.Channels.Interaction",
         "Sonosthesia.Link.UI",
         "Sonosthesia.Link.Demos",
         "Sonosthesia.Link.Demos.Editor",
@@ -16,22 +18,24 @@
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Link.Graph",
-        "Sonosthesia.Link.Graph.Channels"
+        "Sonosthesia.Link.Graph.Channels",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Sonosthesia.Json"
     ],
     "includePlatforms": [
         "Editor"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
     "versionDefines": [],
-    "noEngineReferences": false,
-    "optionalUnityReferences": [
-        "TestAssemblies"
-    ]
+    "noEngineReferences": false
 }

@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Sonosthesia.Link.Demos;
 using Sonosthesia.Link.Tests;
 using Sonosthesia.Midi;
+using Sonosthesia.Testing;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -64,7 +65,7 @@ namespace Sonosthesia.Link.SceneTests
         {
             _connection = One<LinkConnection>();
             _hub = new ScriptedHub();
-            _connection.ScriptedHub = _hub;
+            _connection.PumpedTransports = _hub;
             _connection.ConnectInEditMode = true;
             _connection.Restart();
         }
@@ -339,7 +340,7 @@ namespace Sonosthesia.Link.SceneTests
             int port = LinkHubSpikes.FreePort();
             // The fixture from beat 0 rather than 5: the chord, triggered for beat 8, starts 5.3 s
             // after the mock, time enough for the scene to see it triggered.
-            string source = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Link", "Specs", "Fixtures", "session", "group.session.json"));
+            string source = RepositoryPaths.InRepository("Link", "Specs", "Fixtures", "session", "group.session.json");
             string fixture = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "group-from-0.session.json"));
             string text = File.ReadAllText(source);
             Assert.That(text, Does.Contain("\"position\": 5.0"));

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -104,9 +105,7 @@ namespace Sonosthesia.ProcGeo
             Settings = settings.Equals(default)
                 ? NoiseDeformationSettings.Default
                 : settings;
-            _shader = shader ?? Resources.Load<ComputeShader>("ProcGeo/NoiseFields")
-                ?? throw new InvalidOperationException(
-                    "ProcGeo/NoiseFields.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/NoiseFields");
             _kernel = _shader.FindKernel("SpatialNoiseForce");
         }
 
@@ -162,36 +161,36 @@ namespace Sonosthesia.ProcGeo
             NoiseDeformationSettings value = ValidateSettings(Settings);
             SpatialSourceParameters source = value.source;
             command.SetComputeIntParam(
-                _shader, "_VertexCount", resource.Layout.VertexCount);
-            command.SetComputeIntParam(_shader, "_NoiseMode", (int)value.noise);
-            command.SetComputeIntParam(_shader, "_OutputMode", (int)value.output);
-            command.SetComputeIntParam(_shader, "_Octaves", value.octaves);
-            command.SetComputeIntParam(_shader, "_Seed", value.seed);
+                _shader, SpatialDeformationFieldsIds.VertexCount, resource.Layout.VertexCount);
+            command.SetComputeIntParam(_shader, SpatialDeformationFieldsIds.NoiseMode, (int)value.noise);
+            command.SetComputeIntParam(_shader, SpatialDeformationFieldsIds.OutputMode, (int)value.output);
+            command.SetComputeIntParam(_shader, SpatialDeformationFieldsIds.Octaves, value.octaves);
+            command.SetComputeIntParam(_shader, SpatialDeformationFieldsIds.Seed, value.seed);
             command.SetComputeFloatParam(
-                _shader, "_SpatialFrequency", value.spatialFrequency);
-            command.SetComputeVectorParam(_shader, "_AxisScale", value.axisScale);
+                _shader, SpatialDeformationFieldsIds.SpatialFrequency, value.spatialFrequency);
+            command.SetComputeVectorParam(_shader, SpatialDeformationFieldsIds.AxisScale, value.axisScale);
             command.SetComputeFloatParam(
-                _shader, "_NoiseTime",
+                _shader, SpatialDeformationFieldsIds.NoiseTime,
                 value.timePhase + parameters.simulationTime * value.temporalSpeed);
-            command.SetComputeFloatParam(_shader, "_Amplitude", value.amplitude);
-            command.SetComputeFloatParam(_shader, "_Lacunarity", value.lacunarity);
-            command.SetComputeFloatParam(_shader, "_Gain", value.gain);
+            command.SetComputeFloatParam(_shader, SpatialDeformationFieldsIds.Amplitude, value.amplitude);
+            command.SetComputeFloatParam(_shader, SpatialDeformationFieldsIds.Lacunarity, value.lacunarity);
+            command.SetComputeFloatParam(_shader, SpatialDeformationFieldsIds.Gain, value.gain);
             SpatialDeformationValidation.BindSource(
                 command, _shader, source, out bool active);
-            command.SetComputeIntParam(_shader, "_SourceEnabled", active ? 1 : 0);
+            command.SetComputeIntParam(_shader, SpatialDeformationFieldsIds.SourceEnabled, active ? 1 : 0);
             SpatialDeformationValidation.BindWeight(
                 command, _shader, _kernel, resource);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_RestPositions",
+                _shader, _kernel, SpatialDeformationFieldsIds.RestPositions,
                 resource.Attributes.Require(AttributeIds.RestPosition).Buffer);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_RestNormals",
+                _shader, _kernel, SpatialDeformationFieldsIds.RestNormals,
                 resource.Attributes.Require(AttributeIds.RestNormal).Buffer);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_ForceBuffer", contribution);
+                _shader, _kernel, SpatialDeformationFieldsIds.ForceBuffer, contribution);
             command.DispatchCompute(
                 _shader, _kernel,
-                (resource.Layout.VertexCount + 63) / 64, 1, 1);
+                GeometryCompute.Groups(resource.Layout.VertexCount), 1, 1);
         }
 
         private static NoiseDeformationSettings ValidateSettings(
@@ -264,9 +263,9 @@ namespace Sonosthesia.ProcGeo
             bool hasWeights = resource.Attributes.TryGet(
                 AttributeIds.DeformationWeight, out AttributeSet.Entry entry);
             command.SetComputeIntParam(
-                shader, "_UseDeformationWeights", hasWeights ? 1 : 0);
+                shader, SpatialDeformationFieldsIds.UseDeformationWeights, hasWeights ? 1 : 0);
             command.SetComputeBufferParam(
-                shader, kernel, "_DeformationWeights",
+                shader, kernel, SpatialDeformationFieldsIds.DeformationWeights,
                 hasWeights ? entry.Buffer : resource.Live.Simulation.Status);
         }
 
@@ -292,11 +291,11 @@ namespace Sonosthesia.ProcGeo
             SpatialSourceParameters source,
             out bool active)
         {
-            command.SetComputeVectorParam(shader, "_SourceCenter", source.localCenter);
-            command.SetComputeFloatParam(shader, "_InnerRadius", source.innerRadius);
-            command.SetComputeFloatParam(shader, "_OuterRadius", source.outerRadius);
-            command.SetComputeFloatParam(shader, "_SourceWeight", source.weight);
-            command.SetComputeIntParam(shader, "_FalloffMode", (int)source.falloff);
+            command.SetComputeVectorParam(shader, SpatialDeformationFieldsIds.SourceCenter, source.localCenter);
+            command.SetComputeFloatParam(shader, SpatialDeformationFieldsIds.InnerRadius, source.innerRadius);
+            command.SetComputeFloatParam(shader, SpatialDeformationFieldsIds.OuterRadius, source.outerRadius);
+            command.SetComputeFloatParam(shader, SpatialDeformationFieldsIds.SourceWeight, source.weight);
+            command.SetComputeIntParam(shader, SpatialDeformationFieldsIds.FalloffMode, (int)source.falloff);
             active = source.enabled && source.outerRadius > 0f && source.weight != 0f;
         }
 
@@ -309,5 +308,32 @@ namespace Sonosthesia.ProcGeo
                 Finite(value.y, fallback.y),
                 Finite(value.z, fallback.z));
 
+    }
+
+    [NoAutoStaticsCleanup]
+    internal static class SpatialDeformationFieldsIds
+    {
+        public static readonly int Amplitude = Shader.PropertyToID("_Amplitude");
+        public static readonly int AxisScale = Shader.PropertyToID("_AxisScale");
+        public static readonly int DeformationWeights = Shader.PropertyToID("_DeformationWeights");
+        public static readonly int FalloffMode = Shader.PropertyToID("_FalloffMode");
+        public static readonly int ForceBuffer = Shader.PropertyToID("_ForceBuffer");
+        public static readonly int Gain = Shader.PropertyToID("_Gain");
+        public static readonly int InnerRadius = Shader.PropertyToID("_InnerRadius");
+        public static readonly int Lacunarity = Shader.PropertyToID("_Lacunarity");
+        public static readonly int NoiseMode = Shader.PropertyToID("_NoiseMode");
+        public static readonly int NoiseTime = Shader.PropertyToID("_NoiseTime");
+        public static readonly int Octaves = Shader.PropertyToID("_Octaves");
+        public static readonly int OuterRadius = Shader.PropertyToID("_OuterRadius");
+        public static readonly int OutputMode = Shader.PropertyToID("_OutputMode");
+        public static readonly int RestNormals = Shader.PropertyToID("_RestNormals");
+        public static readonly int RestPositions = Shader.PropertyToID("_RestPositions");
+        public static readonly int Seed = Shader.PropertyToID("_Seed");
+        public static readonly int SourceCenter = Shader.PropertyToID("_SourceCenter");
+        public static readonly int SourceEnabled = Shader.PropertyToID("_SourceEnabled");
+        public static readonly int SourceWeight = Shader.PropertyToID("_SourceWeight");
+        public static readonly int SpatialFrequency = Shader.PropertyToID("_SpatialFrequency");
+        public static readonly int UseDeformationWeights = Shader.PropertyToID("_UseDeformationWeights");
+        public static readonly int VertexCount = Shader.PropertyToID("_VertexCount");
     }
 }

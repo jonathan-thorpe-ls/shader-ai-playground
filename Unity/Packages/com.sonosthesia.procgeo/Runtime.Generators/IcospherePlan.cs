@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
+    [NoAutoStaticsCleanup]
     internal readonly struct IcospherePlan
     {
         internal readonly struct Locator

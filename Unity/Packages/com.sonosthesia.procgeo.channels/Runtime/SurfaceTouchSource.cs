@@ -35,8 +35,10 @@ namespace Sonosthesia.ProcGeo.Channels
     [ExecuteAlways]
     [DisallowMultipleComponent]
     [AddComponentMenu("Sonosthesia/Reactive Geometry/Surface Touch Source")]
-    public sealed class SurfaceTouchSource : MonoBehaviour, IContactTouchListener
+    public sealed class SurfaceTouchSource : ChannelSource, IContactTouchListener
     {
+        public SurfaceTouchSource() : base("surfaceTouches") { }
+
         /// <summary>Begins, changes and ends waiting to be written; a begin beyond it is dropped and counted.</summary>
         public const int MaximumPending = 2048;
 
@@ -51,9 +53,6 @@ namespace Sonosthesia.ProcGeo.Channels
 
         [Tooltip("The surface whose touches are written; if none, the first on this object or above it.")]
         [SerializeField] private ContactSurface surface;
-
-        [Tooltip("The channel the touches are written to; its schema must be 'surfaceTouch'.")]
-        [SerializeField] private string channelName = "surfaceTouches";
 
         [Tooltip("Aligned: each touch at its strike's time plus the delay, so notes keep the spacing of their strikes. Soonest: each touch in the frame it arrives.")]
         [SerializeField] private SurfaceTouchTiming timing = SurfaceTouchTiming.Aligned;
@@ -71,7 +70,7 @@ namespace Sonosthesia.ProcGeo.Channels
         [SerializeField] private SurfaceTouchPitch pitch;
 
         [Tooltip("The pitch of a touch when no pitch source gives one (60 is middle C).")]
-        [SerializeField] private float defaultPitch = 60f;
+        [SerializeField] private float defaultPitch = ChannelPitch.Default;
 
         private struct Pending
         {
@@ -85,24 +84,20 @@ namespace Sonosthesia.ProcGeo.Channels
             public ContactTouch Touch;
         }
 
-        private readonly ChannelBinding _binding = new();
-        private ChannelWriter _writer;
         private ChannelFieldHandle _set, _sphere, _point, _normal, _place, _incidence, _approach, _graze, _surfaceSpeed,
             _mass, _momentum, _impulse, _radius, _softness, _bounciness, _colour, _depth, _slide, _part, _pitch;
         private readonly Pending[] _pending = new Pending[MaximumPending];
-        private int _pendingCount;
+        [NonSerialized] private int _pendingCount;
         private readonly StreamId[] _streams = new StreamId[ContactStage.MaximumCapacity];
         private readonly uint[] _streamSequence = new uint[ContactStage.MaximumCapacity];
         private readonly double[] _streamBegin = new double[ContactStage.MaximumCapacity];
         private readonly uint[] _queuedSequence = new uint[ContactStage.MaximumCapacity];
         private readonly double[] _queuedBeginDue = new double[ContactStage.MaximumCapacity];
         private readonly int[] _live = new int[ContactStage.MaximumCapacity];
-        private int _liveCount;
-        private ContactSurface _listening;
-        private double _lastNow;
-        private bool _hasLastNow;
-        private string _problem;
-        private string _reported;
+        [NonSerialized] private int _liveCount;
+        [NonSerialized] private ContactSurface _listening;
+        [NonSerialized] private double _lastNow;
+        [NonSerialized] private bool _hasLastNow;
 
         public ContactSurface Surface
         {
@@ -114,14 +109,11 @@ namespace Sonosthesia.ProcGeo.Channels
             }
         }
 
-        public string ChannelName
+        /// <summary>The channel written to; its schema must be <c>surfaceTouch</c>.</summary>
+        public new string ChannelName
         {
-            get => channelName;
-            set
-            {
-                channelName = value;
-                _binding.Clear();
-            }
+            get => base.ChannelName;
+            set => SetChannel(value, StreamEndReason.SourceLost);
         }
 
         /// <summary>The rule for when a touch is written; a change acts from the next touch.</summary>
@@ -132,10 +124,8 @@ namespace Sonosthesia.ProcGeo.Channels
         public SurfaceTouchPitch Pitch { get => pitch; set => pitch = value; }
         public float DefaultPitch { get => defaultPitch; set => defaultPitch = value; }
 
-        public ControlChannel Channel => _binding.Channel;
-
         /// <summary>What keeps the source from writing (no surface, no channel, a channel of another schema), or null.</summary>
-        public string Problem => SurfaceTouchSchema.Problem ?? _problem ?? _binding.Problem;
+        public override string Problem => SurfaceTouchSchema.Problem ?? base.Problem;
 
         /// <summary>Streams begun and ended on the channel.</summary>
         public long Begun { get; private set; }
@@ -165,8 +155,8 @@ namespace Sonosthesia.ProcGeo.Channels
             if (!isActiveAndEnabled) return;
             SurfaceTouchSchema.EnsureRegistered();
             if (_listening == null) Listen();
-            if (!Bind()) return;
-            double now = _writer.Channel.Now;
+            if (!Bind() || _listening == null) return;
+            double now = Channel.Now;
             double frameStart = _hasLastNow && _lastNow <= now ? _lastNow : now;
             int kept = 0;
             for (int i = 0; i < _pendingCount; i++)
@@ -184,7 +174,7 @@ namespace Sonosthesia.ProcGeo.Channels
                     int slot = _live[i];
                     double end = _streamBegin[slot] + longestLife;
                     if (end > now) continue;
-                    _writer.End(_streams[slot], StreamEndReason.TimedOut, Math.Max(end, frameStart) - now);
+                    Writer.End(_streams[slot], StreamEndReason.TimedOut, Math.Max(end, frameStart) - now);
                     TimedOut++;
                     Ended++;
                     RemoveLive(i);
@@ -198,7 +188,7 @@ namespace Sonosthesia.ProcGeo.Channels
 
         void IContactTouchListener.TouchBegan(in ContactTouch touch)
         {
-            if (!Bind() || (uint)touch.Slot >= (uint)_streams.Length) return;
+            if (!Bind() || _listening == null || (uint)touch.Slot >= (uint)_streams.Length) return;
             if (Mathf.Abs(touch.Impulse) < smallestImpulse)
             {
                 Filtered++;
@@ -209,7 +199,7 @@ namespace Sonosthesia.ProcGeo.Channels
                 Dropped++;
                 return;
             }
-            double now = _writer.Channel.Now;
+            double now = Channel.Now;
             double due = timing == SurfaceTouchTiming.Aligned ? now - touch.Age + delay : now;
             ContactSurface source = _listening;
             Vector3 place = PlaceOf(source, touch.RestPoint);
@@ -267,12 +257,12 @@ namespace Sonosthesia.ProcGeo.Channels
         // ------------------------------------------------------------------
 
         private bool Queued(in ContactTouch touch) =>
-            _writer.IsValid && (uint)touch.Slot < (uint)_streams.Length && touch.Sequence != 0 &&
+            Writer.IsValid && (uint)touch.Slot < (uint)_streams.Length && touch.Sequence != 0 &&
             _queuedSequence[touch.Slot] == touch.Sequence;
 
         private double DueAfterBegin(in ContactTouch touch)
         {
-            double now = _writer.Channel.Now;
+            double now = Channel.Now;
             double due = timing == SurfaceTouchTiming.Aligned ? now - touch.StateAge + delay : now;
             return Math.Max(due, _queuedBeginDue[touch.Slot]);
         }
@@ -316,11 +306,11 @@ namespace Sonosthesia.ProcGeo.Channels
                     {
                         // The slot's last touch has not ended yet (its end comes later in this
                         // snapshot's order, or was dropped): it ends where this one begins.
-                        _writer.End(_streams[slot], StreamEndReason.Released, offset);
+                        Writer.End(_streams[slot], StreamEndReason.Released, offset);
                         Ended++;
                         RemoveLive(IndexOfLive(slot));
                     }
-                    StreamId id = _writer.Begin(offset);
+                    StreamId id = Writer.Begin(offset);
                     if (!id.IsValid)
                     {
                         Refused++;
@@ -343,7 +333,7 @@ namespace Sonosthesia.ProcGeo.Channels
                     Set(id, _radius, touch.Radius);
                     Set(id, _softness, touch.Softness);
                     Set(id, _bounciness, touch.Bounciness);
-                    if (_colour.IsValid) _writer.Set(id, _colour, touch.Colour);
+                    if (_colour.IsValid) Writer.Set(id, _colour, touch.Colour);
                     Set(id, _depth, touch.Depth);
                     Set(id, _slide, touch.SlideSpeed);
                     Set(id, _pitch, entry.Pitch);
@@ -364,7 +354,7 @@ namespace Sonosthesia.ProcGeo.Channels
                     Set(_streams[slot], _depth, entry.Touch.Depth);
                     Set(_streams[slot], _slide, entry.Touch.SlideSpeed);
                     Set(_streams[slot], _part, entry.Touch.PartSpeed);
-                    _writer.End(_streams[slot], entry.Reason, offset);
+                    Writer.End(_streams[slot], entry.Reason, offset);
                     Ended++;
                     RemoveLive(IndexOfLive(slot));
                     break;
@@ -408,23 +398,24 @@ namespace Sonosthesia.ProcGeo.Channels
 
         private void Set(StreamId id, ChannelFieldHandle field, float value)
         {
-            if (field.IsValid) _writer.Set(id, field, value);
+            if (field.IsValid) Writer.Set(id, field, value);
         }
 
         private void Set(StreamId id, ChannelFieldHandle field, Vector3 value)
         {
-            if (field.IsValid) _writer.Set(id, field, value);
+            if (field.IsValid) Writer.Set(id, field, value);
         }
 
         private void SetId(StreamId id, ChannelFieldHandle field, int value)
         {
-            if (field.IsValid) _writer.SetId(id, field, value);
+            if (field.IsValid) Writer.SetId(id, field, value);
         }
 
         /// <summary>Registers on the surface named, or found above; the last one is left.</summary>
         private void Listen()
         {
             ContactSurface target = isActiveAndEnabled ? Surface : null;
+            SetProblem(target == null && isActiveAndEnabled ? "No contact surface: name one, or put this on or below one." : null);
             if (target == _listening) return;
             if (_listening != null)
             {
@@ -434,70 +425,50 @@ namespace Sonosthesia.ProcGeo.Channels
             _listening = target;
             if (_listening != null)
                 _listening.AddTouchListener(this);
-            RefreshProblem();
         }
 
-        /// <summary>Resolves the channel if anything changed; false while there is none to write to.</summary>
-        private bool Bind()
+        protected override bool LogsProblems => true;
+
+        protected override string SchemaProblem(ChannelSchema schema) => schema.Name == SurfaceTouchSchema.Name
+            ? null
+            : $"Channel '{ChannelName}' has the schema '{schema.Name}'; a surface touch source writes '{SurfaceTouchSchema.Name}'.";
+
+        // The streams have ended, and what waits is forgotten.
+        protected override void OnStreamsReleased(StreamEndReason reason)
         {
-            if (_binding.Refresh(this, channelName))
-            {
-                // A new channel: the streams on the old one end, and what waits is forgotten.
-                _writer.Release(StreamEndReason.SourceLost);
-                ForgetAll();
-                ControlChannel channel = _binding.Channel;
-                ChannelSchema schema = channel?.Schema;
-                bool ours = schema != null && schema.Name == SurfaceTouchSchema.Name;
-                _writer = ours ? channel.CreateWriter(this) : default;
-                _set = Handle(schema, SurfaceTouchSchema.Fields.Set, ChannelFieldType.Id);
-                _sphere = Handle(schema, SurfaceTouchSchema.Fields.Sphere, ChannelFieldType.Id);
-                _point = Handle(schema, SurfaceTouchSchema.Fields.Point, ChannelFieldType.Vector3);
-                _normal = Handle(schema, SurfaceTouchSchema.Fields.Normal, ChannelFieldType.Vector3);
-                _place = Handle(schema, SurfaceTouchSchema.Fields.Place, ChannelFieldType.Vector3);
-                _incidence = Handle(schema, SurfaceTouchSchema.Fields.Incidence, ChannelFieldType.Float);
-                _approach = Handle(schema, SurfaceTouchSchema.Fields.ApproachSpeed, ChannelFieldType.Float);
-                _graze = Handle(schema, SurfaceTouchSchema.Fields.GrazeSpeed, ChannelFieldType.Float);
-                _surfaceSpeed = Handle(schema, SurfaceTouchSchema.Fields.SurfaceSpeed, ChannelFieldType.Float);
-                _mass = Handle(schema, SurfaceTouchSchema.Fields.Mass, ChannelFieldType.Float);
-                _momentum = Handle(schema, SurfaceTouchSchema.Fields.Momentum, ChannelFieldType.Float);
-                _impulse = Handle(schema, SurfaceTouchSchema.Fields.Impulse, ChannelFieldType.Float);
-                _radius = Handle(schema, SurfaceTouchSchema.Fields.Radius, ChannelFieldType.Float);
-                _softness = Handle(schema, SurfaceTouchSchema.Fields.Softness, ChannelFieldType.Float);
-                _bounciness = Handle(schema, SurfaceTouchSchema.Fields.Bounciness, ChannelFieldType.Float);
-                _colour = Handle(schema, SurfaceTouchSchema.Fields.Colour, ChannelFieldType.Color);
-                _depth = Handle(schema, SurfaceTouchSchema.Fields.Depth, ChannelFieldType.Float);
-                _slide = Handle(schema, SurfaceTouchSchema.Fields.SlideSpeed, ChannelFieldType.Float);
-                _part = Handle(schema, SurfaceTouchSchema.Fields.PartSpeed, ChannelFieldType.Float);
-                _pitch = Handle(schema, SurfaceTouchSchema.Fields.Pitch, ChannelFieldType.Float);
-                RefreshProblem();
-            }
-            return _writer.IsValid && _listening != null;
+            Ended += _liveCount;
+            ForgetAll();
         }
 
-        private static ChannelFieldHandle Handle(ChannelSchema schema, string field, ChannelFieldType type) =>
-            schema != null && schema.TryGetHandle(field, type, out ChannelFieldHandle handle) ? handle : default;
-
-        private void RefreshProblem()
+        protected override void OnChannelChanged(ChannelSchema schema)
         {
-            ControlChannel channel = _binding.Channel;
-            if (_listening == null)
-                _problem = "No contact surface: name one, or put this on or below one.";
-            else if (channel != null && channel.Schema.Name != SurfaceTouchSchema.Name)
-                _problem = $"Channel '{channel.Name}' has the schema '{channel.Schema.Name}'; a surface touch source writes '{SurfaceTouchSchema.Name}'.";
-            else
-                _problem = null;
-            string problem = Problem;
-            if (problem == _reported) return;
-            _reported = problem;
-            if (problem != null)
-                Debug.LogWarning($"{name}: {problem}", this);
+            _set = Field(SurfaceTouchSchema.Fields.Set, ChannelFieldType.Id);
+            _sphere = Field(SurfaceTouchSchema.Fields.Sphere, ChannelFieldType.Id);
+            _point = Field(SurfaceTouchSchema.Fields.Point, ChannelFieldType.Vector3);
+            _normal = Field(SurfaceTouchSchema.Fields.Normal, ChannelFieldType.Vector3);
+            _place = Field(SurfaceTouchSchema.Fields.Place, ChannelFieldType.Vector3);
+            _incidence = Field(SurfaceTouchSchema.Fields.Incidence);
+            _approach = Field(SurfaceTouchSchema.Fields.ApproachSpeed);
+            _graze = Field(SurfaceTouchSchema.Fields.GrazeSpeed);
+            _surfaceSpeed = Field(SurfaceTouchSchema.Fields.SurfaceSpeed);
+            _mass = Field(SurfaceTouchSchema.Fields.Mass);
+            _momentum = Field(SurfaceTouchSchema.Fields.Momentum);
+            _impulse = Field(SurfaceTouchSchema.Fields.Impulse);
+            _radius = Field(SurfaceTouchSchema.Fields.Radius);
+            _softness = Field(SurfaceTouchSchema.Fields.Softness);
+            _bounciness = Field(SurfaceTouchSchema.Fields.Bounciness);
+            _colour = Field(SurfaceTouchSchema.Fields.Colour, ChannelFieldType.Color);
+            _depth = Field(SurfaceTouchSchema.Fields.Depth);
+            _slide = Field(SurfaceTouchSchema.Fields.SlideSpeed);
+            _part = Field(SurfaceTouchSchema.Fields.PartSpeed);
+            _pitch = Field(SurfaceTouchSchema.Fields.Pitch);
         }
 
         private void ClearStreams(StreamEndReason reason)
         {
             for (int i = 0; i < _liveCount; i++)
             {
-                _writer.End(_streams[_live[i]], reason);
+                Writer.End(_streams[_live[i]], reason);
                 _streams[_live[i]] = StreamId.None;
                 Ended++;
             }
@@ -521,18 +492,14 @@ namespace Sonosthesia.ProcGeo.Channels
             Listen();
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
             if (_listening != null)
             {
                 _listening.RemoveTouchListener(this);
                 _listening = null;
             }
-            ClearStreams(StreamEndReason.SourceLost);
-            _writer.Release(StreamEndReason.SourceLost);
-            _writer = default;
-            _binding.Clear();
-            _reported = null;
+            base.OnDisable();
         }
 
         private void OnValidate()

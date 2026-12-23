@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using NUnit.Framework;
+using Sonosthesia.Json;
 using Sonosthesia.Link.Graph;
 using Sonosthesia.Link.Tests;
 using UnityEditor.SceneManagement;
@@ -105,20 +106,20 @@ namespace Sonosthesia.Link.SceneTests
             if (session != null)
             {
                 Assert.That(summary, Is.Not.Empty, "the hub's summary");
-                LinkJsonObject channels = (LinkJsonObject)((LinkJsonObject)LinkJson.Parse(summary))["channels"];
-                LinkJsonObject loaded = channels["session"] as LinkJsonObject;
+                JsonObject channels = (JsonObject)((JsonObject)JsonText.Parse(summary))["channels"];
+                JsonObject loaded = channels["session"] as JsonObject;
                 Assert.That(loaded, Is.Not.Null, "a session loaded");
                 if (System.Convert.ToDouble(loaded["errors"]) != 0) problems.Add($"the session has {loaded["errors"]} errors");
                 int bound = 0, routes = 0;
                 foreach (object o in (List<object>)channels["routes"])
                 {
-                    LinkJsonObject r = (LinkJsonObject)o;
-                    LinkJsonObject route = (LinkJsonObject)r["route"];
+                    JsonObject r = (JsonObject)o;
+                    JsonObject route = (JsonObject)r["route"];
                     string routeName = route["name"] as string;
                     routes++;
                     if (r["form"] as string != "mapping") problems.Add($"route '{routeName}' is of the form '{r["form"]}', not the earlier one");
-                    if (((List<object>)r["errors"]).Count > 0) problems.Add($"route '{routeName}' has errors: {LinkJson.Write(r["errors"])}");
-                    string Owner(string end) => (route[end] as LinkJsonObject)?["owner"] as string ?? "";
+                    if (((List<object>)r["errors"]).Count > 0) problems.Add($"route '{routeName}' has errors: {JsonText.Write(r["errors"])}");
+                    string Owner(string end) => (route[end] as JsonObject)?["owner"] as string ?? "";
                     bool ours = (clients.Contains(Owner("from")) || Owner("from") == "hub") && (clients.Contains(Owner("to")) || Owner("to") == "hub");
                     bool isBound = r["bound"] is bool b && b;
                     if (isBound) bound++;

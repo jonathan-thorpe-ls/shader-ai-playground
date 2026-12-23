@@ -1,9 +1,12 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
     /// <summary>Travelling sine displacement along each path (direction in host space).</summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Wave Deformer")]
     public sealed class PathWaveDeformer : PathDeformerComponent
     {
         [SerializeField, Min(0f)] private float amplitude = 0.1f;
@@ -36,7 +39,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             _operation.Dynamic = false;
             _operation.Direction = Controlled(DirectionSlot, localDirection);

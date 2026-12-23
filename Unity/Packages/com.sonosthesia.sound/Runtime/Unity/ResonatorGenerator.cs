@@ -81,7 +81,7 @@ namespace Sonosthesia.Sound.Unity
                 core.WriteBands();
                 core.monitor->WriteResonator(resonator);
                 core.monitor->EndBlock(peakLeft, peakRight, core.clamped);
-                core.monitor->TakeEvents(resonator);
+                core.monitor->TakeEvents(resonator->VoiceEvents, resonator->Frame);
             }
             else
             {
@@ -175,6 +175,7 @@ namespace Sonosthesia.Sound.Unity
     /// (the synth's held notes are): a contact that was touching then is gone, and its later events
     /// are counted as unmatched.
     /// </summary>
+    [AddComponentMenu("Sonosthesia/Sound/Resonator Generator")]
     public sealed class ResonatorGenerator : SynthGeneratorBase
     {
         [Tooltip("Parameter values the resonator starts with. SetParameter and ApplyPatch write it.")]
@@ -186,11 +187,8 @@ namespace Sonosthesia.Sound.Unity
         public const int MinStreamRampFrames = ScrapedResonator.ControlBlockFrames;
         public const float MaxStreamRampSeconds = 0.05f;
 
-        readonly float[] _targets = new float[ResonatorParameters.Count];
-        readonly float[] _initial = new float[ResonatorParameters.Count];
-        readonly string[] _ids = new string[ResonatorParameters.Count];
+        readonly ParameterTargets _targets = new ParameterTargets(ResonatorParameters.Table);
         readonly long[] _globalSends = new long[ResonatorParameters.Count];
-        bool _targetsReady;
 
         /// <summary>A contact begun and not ended: when it started and each stream's last send.</summary>
         sealed class Contact
@@ -213,7 +211,7 @@ namespace Sonosthesia.Sound.Unity
         public event Action<ResonatorParam, float> ParameterChanged;
 
         /// <summary>Parameter values the current instance was created with.</summary>
-        public IReadOnlyList<float> InitialValues => _initial;
+        public IReadOnlyList<float> InitialValues => _targets.Initial;
 
         void Changed(ResonatorParam parameter, float v)
         {
@@ -234,22 +232,14 @@ namespace Sonosthesia.Sound.Unity
 
         void EnsureTargets()
         {
-            if (_targetsReady) return;
-            _targetsReady = true;
-            for (int p = 0; p < ResonatorParameters.Count; p++)
-            {
-                _ids[p] = ((ResonatorParam)p).ToString();
-                _targets[p] = ResonatorParameters.Spec((ResonatorParam)p).defaultValue;
-            }
-            SyncTargets();
+            if (_targets.TryBegin()) SyncTargets();
         }
 
         /// <summary>Targets take the initial patch's values, which a script may have written directly.</summary>
         void SyncTargets()
         {
             if (initialPatch == null || !initialPatch.IsResonator) initialPatch = SynthPatch.CreateResonatorDefault();
-            float[] values = initialPatch.ResolveResonator();
-            for (int p = 0; p < ResonatorParameters.Count; p++) _targets[p] = values[p];
+            _targets.Load(initialPatch.ResolveResonator());
         }
 
         private protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
@@ -258,13 +248,8 @@ namespace Sonosthesia.Sound.Unity
             EnsureTargets();
             SyncTargets();
             var control = new ResonatorControl { seed = seed, core = core };
-            for (int p = 0; p < ResonatorParameters.Count; p++)
-            {
-                float v = _targets[p];
-                control.initial[p] = v;
-                _initial[p] = v;
-                _globalSends[p] = -1;
-            }
+            _targets.BeginInstance(control.initial);
+            for (int p = 0; p < _globalSends.Length; p++) _globalSends[p] = -1;
             control.poison = PoisonNextInstance;
             PoisonNextInstance = false;
             // The contacts of an earlier instance are gone with it.
@@ -286,15 +271,15 @@ namespace Sonosthesia.Sound.Unity
 
         void OnValidate()
         {
-            if (!_targetsReady)
+            if (!_targets.Ready)
             {
                 EnsureTargets();
                 return;
             }
             if (initialPatch == null || !initialPatch.IsResonator) return;
             float[] values = initialPatch.ResolveResonator();
-            for (int p = 0; p < ResonatorParameters.Count; p++)
-                if (values[p] != _targets[p]) SetParameter((ResonatorParam)p, values[p]);
+            for (int p = 0; p < values.Length; p++)
+                if (_targets.Differs(p, values)) SetParameter((ResonatorParam)p, values[p]);
         }
 
         /// <summary>
@@ -316,9 +301,7 @@ namespace Sonosthesia.Sound.Unity
         public override SynthPatch CapturePatch(string patchName)
         {
             EnsureTargets();
-            var patch = new SynthPatch { name = patchName, instrument = SynthPatch.ResonatorInstrument };
-            for (int p = 0; p < ResonatorParameters.Count; p++) patch.entries.Add(new PatchEntry(_ids[p], _targets[p]));
-            return patch;
+            return _targets.Capture(patchName, PatchInstrument);
         }
 
         // Parameters.
@@ -369,9 +352,7 @@ namespace Sonosthesia.Sound.Unity
         float Target(ResonatorParam parameter, float value)
         {
             EnsureTargets();
-            float v = ResonatorParameters.Spec(parameter).Clamp(value);
-            _targets[(int)parameter] = v;
-            initialPatch.SetEntry(_ids[(int)parameter], v);
+            float v = _targets.Set(initialPatch, (int)parameter, value);
             return v;
         }
 

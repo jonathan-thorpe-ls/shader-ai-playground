@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using static Sonosthesia.Testing.BufferReads;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -13,17 +14,7 @@ namespace Sonosthesia.ProcGeo.Tests
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
             TetrahedronGenerator generator = new();
             using GeometryResource resource = new(generator.Plan());
-            using (GeometryCommandScheduler scheduler = new("Cpu Upload Test"))
-            {
-                scheduler.Record(command =>
-                {
-                    generator.Record(command, resource);
-                    new TopologyBuilder().Record(command, resource);
-                    new AttributeProcessor().Record(command, resource);
-                    new GeometryValidator().Record(command, resource);
-                });
-                scheduler.ExecuteOnce();
-            }
+            GeometryBuild.Run("Cpu Upload Test", generator, resource);
 
             CpuGeometryData data = generator.Geometry;
             float[] dynamicVertices = Read<float>(resource.Live.DynamicVertices, data.VertexCount * 6);
@@ -82,13 +73,6 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.Throws<ArgumentException>(() => valid.AddVertexAttribute(AttributeIds.TipWeight, new float[2]));
             valid.AddVertexAttribute(AttributeIds.TipWeight, new float[3]);
             Assert.Throws<ArgumentException>(() => valid.AddVertexAttribute(AttributeIds.TipWeight, new float[3]));
-        }
-
-        private static T[] Read<T>(GraphicsBuffer buffer, int count) where T : struct
-        {
-            T[] values = new T[count];
-            buffer.GetData(values);
-            return values;
         }
 
         private sealed class TetrahedronGenerator : CpuGeometryGenerator

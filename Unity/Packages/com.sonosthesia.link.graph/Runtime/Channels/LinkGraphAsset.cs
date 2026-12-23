@@ -1,4 +1,5 @@
 using UnityEngine;
+using Sonosthesia.Json;
 
 namespace Sonosthesia.Link.Graph
 {
@@ -41,8 +42,8 @@ namespace Sonosthesia.Link.Graph
                 problem = "The graph is empty.";
                 return false;
             }
-            if (!LinkJson.TryParse(text, out object json, out problem)) return false;
-            if (json is LinkJsonObject o && o.Has("format"))
+            if (!JsonText.TryParse(text, out object json, out problem)) return false;
+            if (json is JsonObject o && o.Has("format"))
             {
                 if (!LinkGraphFile.TryParse(text, out file, out problem)) return false;
                 graph = file.Graph;

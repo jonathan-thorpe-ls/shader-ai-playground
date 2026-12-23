@@ -86,6 +86,16 @@ namespace Sonosthesia.Link
         ILinkTransport Create(LinkHubAddress address);
     }
 
+    /// <summary>
+    /// Transports that move nothing by themselves: whoever uses them calls <see cref="Pump"/>. A
+    /// hub in memory is one (the tests' <c>ScriptedHub</c>).
+    /// </summary>
+    public interface ILinkPumpedTransports : ILinkTransportFactory
+    {
+        /// <summary>Delivers what waits in both directions.</summary>
+        void Pump();
+    }
+
     /// <summary>The package's own WebSocket client over a socket (D14).</summary>
     public sealed class WebSocketTransportFactory : ILinkTransportFactory
     {

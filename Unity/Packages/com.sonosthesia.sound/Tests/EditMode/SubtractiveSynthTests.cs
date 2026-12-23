@@ -247,7 +247,7 @@ namespace Sonosthesia.Sound.Tests
         /// At full polyphony the oldest note fades out over 5 ms in its slot while the new note starts
         /// on its own frame in the spare slot (phase 3, M11; before, it waited for the fade).
         /// </summary>
-        [Test, Category("M11")]
+        [Test] // M11
         public void NinthNoteStartsAtOnceInTheSpareSlotWhileTheOldestFades()
         {
             const int stealAt = 24011;
@@ -686,7 +686,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Nine slots never hold more than eight notes; notes 10 ms apart never fade more than one at a time.</summary>
-        [Test, Category("M11")]
+        [Test] // M11
         public void NineSlotsHoldAtMostEightNotes()
         {
             var events = Plain((P.Osc1Shape, 0f), (P.AmpRelease, 2f));
@@ -709,7 +709,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The worst case for cost: eight ladder notes and a steal every 5 ms, so nine slots render.</summary>
-        [Test, Category("M11")]
+        [Test] // M11
         public void NineSlotsDuringStealsRenderFasterThanRealTime()
         {
             const int seconds = 10;

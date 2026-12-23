@@ -1,29 +1,30 @@
 {
-  "name": "Sonosthesia.ModelImporter.SceneTests",
-  "rootNamespace": "Sonosthesia.ModelImporter.SceneTests",
-  "references": [
-    "Sonosthesia.ProcGeo.Runtime",
-    "Sonosthesia.ProcGeo.Runtime.URP",
-    "Sonosthesia.ModelImporter.Runtime",
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.Signals.Slots.Runtime",
-    "Sonosthesia.ProcGeo.Signals",
-    "Unity.Timeline"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ],
-  "versionDefines": [],
-  "noEngineReferences": false,
-  "optionalUnityReferences": [
-    "TestAssemblies"
-  ]
+    "name": "Sonosthesia.ModelImporter.SceneTests",
+    "rootNamespace": "Sonosthesia.ModelImporter.SceneTests",
+    "references": [
+        "Sonosthesia.ProcGeo.Runtime",
+        "Sonosthesia.ProcGeo.Runtime.URP",
+        "Sonosthesia.ModelImporter.Runtime",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Signals.Slots.Runtime",
+        "Sonosthesia.ProcGeo.Signals",
+        "Unity.Timeline",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

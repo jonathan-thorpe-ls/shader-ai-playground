@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Sonosthesia.Midi;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.Link.Tests
@@ -39,7 +40,7 @@ namespace Sonosthesia.Link.Tests
             public HubProcess(int port, string extra = "", bool network = false, string name = "Spike")
             {
                 Port = port;
-                string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Link", "target"));
+                string root = RepositoryPaths.InRepository("Link", "target");
                 string exe = Path.Combine(root, "release", "link-hub" + Executable);
                 if (!File.Exists(exe)) exe = Path.Combine(root, "debug", "link-hub" + Executable);
                 if (!File.Exists(exe)) Assert.Ignore($"No hub built in {root}: run cargo build --release -p link-hub in Link/.");
@@ -165,7 +166,7 @@ namespace Sonosthesia.Link.Tests
 
             for (int i = 0; i < 200; i++) Round(0);
             int at = 0;
-            long bytes = LinkProbe.AllocatedBytes(() =>
+            long bytes = AllocationProbe.AllocatedBytes(() =>
             {
                 for (; at < Pings; at++) Round(at);
             });
@@ -213,11 +214,10 @@ namespace Sonosthesia.Link.Tests
                         receiveThread = Thread.CurrentThread.ManagedThreadId;
                     }
                     for (int i = 0; i < 200; i++) await Round(0);
-                    using (Unity.Profiling.ProfilerRecorder recorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+                    using (AllocationMeter meter = AllocationMeter.Start())
                     {
-                        long start = recorder.CurrentValue;
                         for (int i = 0; i < Pings; i++) await Round(i);
-                        bytes = recorder.CurrentValue - start;
+                        bytes = meter.Bytes;
                     }
                     await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
                 }
@@ -259,7 +259,7 @@ namespace Sonosthesia.Link.Tests
             client.ArrivalAges.Summarise(true);
             client.ApplicationAges.Summarise(true);
             client.RoundTrips.Summarise(true);
-            long bytes = LinkProbe.AllocatedBytes(() =>
+            long bytes = AllocationProbe.AllocatedBytes(() =>
             {
                 long end = LinkProbe.Now() + 4_000_000;
                 while (LinkProbe.Now() < end)

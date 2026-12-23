@@ -6,8 +6,8 @@ namespace Sonosthesia.Midi.Ports
 {
     /// <summary>
     /// RtMidi's ports (Design §7). On Windows the classic MIDI interface gives a port to one
-    /// handle at a time: opening a port that another program, or the synthesizer's
-    /// <c>MidiSynthInput</c>, holds fails, and the component reports it (spike S2).
+    /// handle at a time: opening a port that another program, or a
+    /// <see cref="MidiEveryPortInput"/>, holds fails, and the component reports it (spike S2).
     /// </summary>
     public sealed class RtMidiPortLibrary : IMidiPortLibrary, IDisposable
     {

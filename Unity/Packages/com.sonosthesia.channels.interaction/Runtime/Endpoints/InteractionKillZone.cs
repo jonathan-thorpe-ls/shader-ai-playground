@@ -29,7 +29,7 @@ namespace Sonosthesia.Channels.Interaction
         public InteractionLayers Layers => layers;
 
         /// <summary>Streams this zone ended since it was enabled.</summary>
-        public int Killed { get; private set; }
+        public long Killed { get; private set; }
 
         public void Configure(Collider zone, InteractionLayers zoneLayers)
         {

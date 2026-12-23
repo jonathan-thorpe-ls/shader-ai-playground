@@ -82,7 +82,7 @@ namespace Sonosthesia.Sound.Unity
             {
                 core.WriteBands();
                 core.monitor->EndBlock(peakLeft, peakRight, core.clamped, synth);
-                core.monitor->TakeEvents(synth);
+                core.monitor->TakeEvents(synth->VoiceEvents, synth->Frame);
             }
             else
             {
@@ -171,28 +171,24 @@ namespace Sonosthesia.Sound.Unity
     /// Notes, their offsets and streams, and the notes held across a reset are the
     /// <see cref="NoteSynthGeneratorBase"/>'s (phase 5, M10); the typed methods here call it.
     /// </summary>
+    [AddComponentMenu("Sonosthesia/Sound/Subtractive Synth Generator")]
     public sealed class SubtractiveSynthGenerator : NoteSynthGeneratorBase
     {
         [Tooltip("Parameter values the synthesizer starts with. SetParameter and ApplyPatch write it.")]
         public SynthPatch initialPatch = SynthPatch.CreateDefault();
 
-        readonly float[] _targets = new float[SubtractiveParameters.Count];
-        readonly bool[] _persist = new bool[SubtractiveParameters.Count];
-        readonly float[] _initial = new float[SubtractiveParameters.Count];
-        /// <summary>Each parameter's enum name, read once, so a stream writes the patch without allocating.</summary>
-        readonly string[] _ids = new string[SubtractiveParameters.Count];
-        bool _targetsReady;
+        readonly ParameterTargets _targets = new ParameterTargets(SubtractiveParameters.Table);
 
         /// <summary>A parameter's target changed: parameter, new target (clamped).</summary>
         public event Action<SubtractiveParam, float> ParameterChanged;
 
         /// <summary>Parameter values the current instance was created with.</summary>
-        public IReadOnlyList<float> InitialValues => _initial;
+        public IReadOnlyList<float> InitialValues => _targets.Initial;
 
         void Changed(SubtractiveParam parameter, float v)
         {
             ParameterChanged?.Invoke(parameter, v);
-            if (_persist[(int)parameter]) RaiseStoredParameterChanged();
+            if (_targets.Persists((int)parameter)) RaiseStoredParameterChanged();
             switch (parameter)
             {
                 case SubtractiveParam.PitchBendSemitones: RaisePerformanceChanged(PerformanceControl.Bend); break;
@@ -214,7 +210,7 @@ namespace Sonosthesia.Sound.Unity
             SubtractiveVoice.OffsetLimits((ModDestination)destination, out min, out max);
         public override float ClampVoiceValue(int destination, float value) =>
             SubtractiveParameters.ClampAbsolute((ModDestination)destination, value);
-        public override int ParameterCount => SubtractiveParameters.Count;
+        public override ParamTable ParameterTable => SubtractiveParameters.Table;
         protected override float ReleaseSeconds => _targets[(int)SubtractiveParam.AmpRelease];
         public override int SlotCount => SubtractiveSynth.SlotCount;
         public override int VoiceDestination(ModDestination destination) =>
@@ -255,30 +251,22 @@ namespace Sonosthesia.Sound.Unity
 
         public override void SetParameterIndex(int parameter, float value) => SetParameter((SubtractiveParam)parameter, value);
 
+        public override void SetParameterIndexAt(int parameter, float value, long engineFrame) =>
+            SetParameterAt((SubtractiveParam)parameter, value, engineFrame);
+
         public override void NotifyParameterIndexSet(int parameter, float value) => NotifyParameterSet((SubtractiveParam)parameter, value);
 
         /// <summary>Targets start as the initial patch's values (performance parameters at their defaults).</summary>
         void EnsureTargets()
         {
-            if (_targetsReady) return;
-            _targetsReady = true;
-            for (int p = 0; p < SubtractiveParameters.Count; p++)
-            {
-                ParamInfo info = SubtractiveParameters.Info((SubtractiveParam)p);
-                _persist[p] = info.persist;
-                _ids[p] = info.id;
-                _targets[p] = SubtractiveParameters.Spec((SubtractiveParam)p).defaultValue;
-            }
-            SyncPersistedTargets();
+            if (_targets.TryBegin()) SyncPersistedTargets();
         }
 
         /// <summary>Persisted parameters' targets take the initial patch's values, which a script may have written directly.</summary>
         void SyncPersistedTargets()
         {
             initialPatch ??= SynthPatch.CreateDefault();
-            float[] values = initialPatch.Resolve();
-            for (int p = 0; p < SubtractiveParameters.Count; p++)
-                if (_persist[p]) _targets[p] = values[p];
+            _targets.Load(initialPatch.Resolve());
         }
 
         private protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
@@ -287,12 +275,7 @@ namespace Sonosthesia.Sound.Unity
             EnsureTargets();
             SyncPersistedTargets();
             var control = new SubtractiveSynthControl { seed = seed, core = core };
-            for (int p = 0; p < SubtractiveParameters.Count; p++)
-            {
-                float v = _targets[p];
-                control.initial[p] = v;
-                _initial[p] = v;
-            }
+            _targets.BeginInstance(control.initial);
             BeginNoteInstance();
             return context.AllocateGenerator(new SubtractiveSynthRealtime(), control, nestedFormat, creationParameters);
         }
@@ -304,18 +287,15 @@ namespace Sonosthesia.Sound.Unity
         /// </summary>
         void OnValidate()
         {
-            if (!_targetsReady)
+            if (!_targets.Ready)
             {
                 EnsureTargets();
                 return;
             }
             initialPatch ??= SynthPatch.CreateDefault();
             float[] values = initialPatch.Resolve();
-            for (int p = 0; p < SubtractiveParameters.Count; p++)
-            {
-                if (!_persist[p] || values[p] == _targets[p]) continue;
-                SetParameter((SubtractiveParam)p, values[p]);
-            }
+            for (int p = 0; p < values.Length; p++)
+                if (_targets.Differs(p, values)) SetParameter((SubtractiveParam)p, values[p]);
         }
 
         /// <summary>
@@ -330,7 +310,7 @@ namespace Sonosthesia.Sound.Unity
             string patchName = patch.name;
             EnsureTargets();
             for (int p = 0; p < SubtractiveParameters.Count; p++)
-                if (_persist[p]) SetParameter((SubtractiveParam)p, values[p]);
+                if (_targets.Persists(p)) SetParameter((SubtractiveParam)p, values[p]);
             initialPatch.name = patchName;
             return true;
         }
@@ -339,10 +319,7 @@ namespace Sonosthesia.Sound.Unity
         public override SynthPatch CapturePatch(string patchName)
         {
             EnsureTargets();
-            var patch = new SynthPatch { name = patchName };
-            for (int p = 0; p < SubtractiveParameters.Count; p++)
-                if (_persist[p]) patch.entries.Add(new PatchEntry(((SubtractiveParam)p).ToString(), _targets[p]));
-            return patch;
+            return _targets.Capture(patchName, PatchInstrument);
         }
 
         // Per-voice offsets by the subtractive voice's destinations (phase 4 plan §5.2); the base does the work.
@@ -420,10 +397,7 @@ namespace Sonosthesia.Sound.Unity
         float Target(SubtractiveParam parameter, float value)
         {
             EnsureTargets();
-            float v = SubtractiveParameters.Spec(parameter).Clamp(value);
-            _targets[(int)parameter] = v;
-            if (_persist[(int)parameter]) initialPatch.SetEntry(_ids[(int)parameter], v);
-            return v;
+            return _targets.Set(initialPatch, (int)parameter, value);
         }
 
         public void SetParameter(SubtractiveParam parameter, float value) => SetParameterAt(parameter, value, -1);
@@ -437,10 +411,7 @@ namespace Sonosthesia.Sound.Unity
         {
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return;
-            EnsureTargets();
-            float v = SubtractiveParameters.Spec(parameter).Clamp(value);
-            _targets[p] = v;
-            if (_persist[p]) initialPatch.Set(parameter, v);
+            float v = Target(parameter, value);
             if (HasInstance) Send(SynthEvent.SetParameter(engineFrame < 0 ? ScheduleFrame() : engineFrame, parameter, v));
             Changed(parameter, v);
         }
@@ -450,7 +421,7 @@ namespace Sonosthesia.Sound.Unity
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return -1f;
             EnsureTargets();
-            if (_persist[p] && !HasInstance) SyncPersistedTargets();
+            if (_targets.Persists(p) && !HasInstance) SyncPersistedTargets();
             return _targets[p];
         }
 
@@ -462,10 +433,7 @@ namespace Sonosthesia.Sound.Unity
         {
             int p = (int)parameter;
             if (p < 0 || p >= SubtractiveParameters.Count) return;
-            EnsureTargets();
-            float v = SubtractiveParameters.Spec(parameter).Clamp(value);
-            _targets[p] = v;
-            if (_persist[p]) initialPatch.Set(parameter, v);
+            float v = Target(parameter, value);
             Changed(parameter, v);
         }
     }

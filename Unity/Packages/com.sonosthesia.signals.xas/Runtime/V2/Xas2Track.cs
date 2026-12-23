@@ -77,9 +77,9 @@ namespace Sonosthesia.Signals.Xas
     /// track's namespace is a request, matched to each clip's file when the
     /// clip first plays. Continuous requests are functions of the clip's
     /// source time and blend across clips by the Timeline weights; trigger
-    /// requests fire by the frame rules of the version 1 track.
+    /// requests fire by the rules of <c>Fire</c> below.
     /// </summary>
-    public sealed class Xas2TrackMixerBehaviour : PlayableBehaviour, IControlRequestSource
+    public sealed class Xas2TrackMixerBehaviour : ControlMixerBehaviour, IControlRequestSource
     {
         public const int EventsPerRequest = 16;
         public const int MaximumEventCapacity = 1024;
@@ -90,9 +90,6 @@ namespace Sonosthesia.Signals.Xas
         private int _version;
         private int _preparedVersion = -1;
 
-        private ControlSignalTarget _target;
-        private ControlSourceBinding _binding;
-        private ControlPlaybackTracker _tracker;
         private readonly List<string> _scratchProblems = new();
         private readonly List<string> _scratchWarnings = new();
         private Xas2Playhead _playhead;
@@ -105,9 +102,8 @@ namespace Sonosthesia.Signals.Xas
             set => _requests.Namespace = string.IsNullOrEmpty(value) ? Xas2Request.DefaultNamespace : value;
         }
 
-        public ReadOnlySpan<ControlInputDescriptor> Schema => _requests.Schema;
+        public override ReadOnlySpan<ControlInputDescriptor> Schema => _requests.Schema;
         public Xas2RequestSet Requests => _requests;
-        public ControlSourceBinding Binding => _binding;
 
         /// <summary>
         /// The playhead of the leading clip on the last frame processed. False
@@ -171,23 +167,20 @@ namespace Sonosthesia.Signals.Xas
             _version++;
         }
 
-        public override void ProcessFrame(Playable playable, FrameData info, object playerData)
+        protected override void OnFrame(Playable playable)
         {
-            var target = playerData as ControlSignalTarget;
-            if (target != _target)
-                Bind(target);
             _hasPlayhead = false;
             _playable = playable;
-            if (_binding == null)
+            if (Binding == null)
                 return;
 
             // Make the target rebuild now if its graph changed, so the schema
             // written to below is the one that will be read.
-            _ = target.Executor;
+            _ = Target.Executor;
             if (_handlesStale)
             {
                 for (int entry = 0; entry < _handles.Length; entry++)
-                    _handles[entry] = _binding.GetHandle(entry);
+                    _handles[entry] = Binding.GetHandle(entry);
                 _handlesStale = false;
             }
             if (_preparedVersion != _version)
@@ -195,9 +188,10 @@ namespace Sonosthesia.Signals.Xas
                 _preparedVersion = _version;
                 Prepare(playable);
             }
+        }
 
-            ControlFrameHeader header = _tracker.Advance(playable.GetTime(), info.deltaTime);
-            _binding.BeginFrame();
+        protected override void Mix(Playable playable, in ControlFrameHeader header)
+        {
             int inputCount = playable.GetInputCount();
             for (int inputIndex = 0; inputIndex < inputCount; inputIndex++)
             {
@@ -213,7 +207,6 @@ namespace Sonosthesia.Signals.Xas
                 }
                 Sample(behaviour, input.GetTime(), weight, header);
             }
-            _binding.Submit(header);
         }
 
         private void Sample(Xas2ClipBehaviour behaviour, double sourceTime, float weight, in ControlFrameHeader header)
@@ -225,7 +218,7 @@ namespace Sonosthesia.Signals.Xas
                 if (!behaviour.Failed && analysis != null)
                 {
                     behaviour.Failed = true;
-                    _target.ReportProblem($"XAS clip '{analysis.name}' cannot play: {analysis.Error}");
+                    Target.ReportProblem($"XAS clip '{analysis.name}' cannot play: {analysis.Error}");
                 }
                 return;
             }
@@ -250,7 +243,7 @@ namespace Sonosthesia.Signals.Xas
                     continue;
                 }
                 sampler.Evaluate(sourceTime, value);
-                _binding.SetContinuous(_handles[entry], value.Slice(0, sampler.Width), weight);
+                Binding.SetContinuous(_handles[entry], value.Slice(0, sampler.Width), weight);
             }
 
             if (events > 0)
@@ -260,7 +253,7 @@ namespace Sonosthesia.Signals.Xas
             behaviour.HasPrevious = true;
         }
 
-        // Which records fire this frame (Phase 7 design 8.4):
+        // Which records fire this frame:
         //   forward, continuous            fire time in (previous, t]
         //   discontinuity                  fire time equal to t
         //   clip became active while playing   fire time in [t - dt, t], not before the clip's start
@@ -297,7 +290,7 @@ namespace Sonosthesia.Signals.Xas
             {
                 Xas2Sampler sampler = samplers[entry];
                 if (sampler != null && sampler.IsEvent)
-                    sampler.Fire(sourceTime, windowStart, inclusive, maximumOffset, _binding, _handles[entry]);
+                    sampler.Fire(sourceTime, windowStart, inclusive, maximumOffset, Binding, _handles[entry]);
             }
         }
 
@@ -332,36 +325,23 @@ namespace Sonosthesia.Signals.Xas
             behaviour.Problems.Clear();
             behaviour.Problems.AddRange(_scratchProblems);
             foreach (string problem in _scratchProblems)
-                _target.ReportProblem($"XAS '{analysis.name}': {problem}");
+                Target.ReportProblem($"XAS '{analysis.name}': {problem}");
             foreach (string warning in _scratchWarnings)
-                _target.ReportProblem($"XAS '{analysis.name}': {warning}");
+                Target.ReportProblem($"XAS '{analysis.name}': {warning}");
         }
 
-        private void Bind(ControlSignalTarget target)
-        {
-            _binding?.Dispose();
-            _binding = null;
-            _target = target;
-            _tracker.Clear();
-            if (target == null)
-                return;
-            _binding = target.Bind(this);
-            _handlesStale = true;
-        }
+        protected override void OnBound() => _handlesStale = true;
 
         public override void OnGraphStop(Playable playable)
         {
-            _binding?.Clear();
-            _tracker.Clear();
+            base.OnGraphStop(playable);
             _hasPlayhead = false;
         }
 
         public override void OnPlayableDestroy(Playable playable)
         {
+            base.OnPlayableDestroy(playable);
             _hasPlayhead = false;
-            _binding?.Dispose();
-            _binding = null;
-            _target = null;
         }
     }
 }

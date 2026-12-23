@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-1528020968989901188
+--- !u!114 &-8599780368016877152
 MonoBehaviour:
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
@@ -9,9 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 42c51fbc1445d244d83b0221033f7841, type: 3}
+  m_Script: {fileID: 11500000, guid: 1b533bf92ae90d54d8bc24477eeba653, type: 3}
   m_Name: Pulse Envelope XAS
-  m_EditorClassIdentifier: Sonosthesia.Signals.Xas.Runtime::Sonosthesia.Signals.Xas.XasTrack
+  m_EditorClassIdentifier: Sonosthesia.Signals.Xas.Runtime::Sonosthesia.Signals.Xas.Xas2Track
   m_Version: 3
   m_AnimClip: {fileID: 0}
   m_Locked: 0
@@ -24,10 +24,10 @@ MonoBehaviour:
   - m_Version: 1
     m_Start: 0
     m_ClipIn: 0
-    m_Asset: {fileID: 3260892677301110654}
+    m_Asset: {fileID: -4387534665590004019}
     m_Duration: 8
     m_TimeScale: 1
-    m_ParentTrack: {fileID: -1528020968989901188}
+    m_ParentTrack: {fileID: -8599780368016877152}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
     m_BlendInDuration: -1
@@ -89,9 +89,23 @@ MonoBehaviour:
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
     m_PreExtrapolationTime: 0
-    m_DisplayName: PulseEnvelopeXas
+    m_DisplayName: PulseEnvelopes
   m_Markers:
     m_Objects: []
+  signalNamespace: xas
+--- !u!114 &-4387534665590004019
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6046617b7d174cb46a22eb1e1f21190e, type: 3}
+  m_Name: Xas2Clip
+  m_EditorClassIdentifier: Sonosthesia.Signals.Xas.Runtime::Sonosthesia.Signals.Xas.Xas2Clip
+  analysis: {fileID: 4843960983229835118, guid: 1de95fc7ba12e424c8ea8460cc92029a, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -106,27 +120,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.TimelineAsset
   m_Version: 0
   m_Tracks:
-  - {fileID: -1528020968989901188}
+  - {fileID: -8599780368016877152}
   m_FixedDuration: 0
   m_EditorSettings:
     m_Framerate: 60
     m_ScenePreview: 1
   m_DurationMode: 0
   m_MarkerTrack: {fileID: 0}
---- !u!114 &3260892677301110654
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ef7c89c350c22ac47a06e128d16203aa, type: 3}
-  m_Name: XasPlayableAsset
-  m_EditorClassIdentifier: Sonosthesia.Signals.Xas.Runtime::Sonosthesia.Signals.Xas.XasPlayableAsset
-  source: {fileID: 11400000, guid: 6c1b98e776d98564d8d0eb0e1721710a, type: 2}
-  sourceTrimSeconds: 0
-  playbackSpeed: 1
-  gain: 1
-  includeEvents: 1

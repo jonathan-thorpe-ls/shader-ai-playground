@@ -2,6 +2,7 @@
 
 using Sonosthesia.Sound.Dsp;
 using Unity.Mathematics;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Engine
 {
@@ -179,6 +180,7 @@ namespace Sonosthesia.Sound.Engine
         public float Clamp(float value) => math.clamp(value, min, max);
     }
 
+    [NoAutoStaticsCleanup]
     public static class SubtractiveParameters
     {
         /// <summary>
@@ -313,8 +315,15 @@ namespace Sonosthesia.Sound.Engine
         }
 
 
-        /// <summary>Display and storage metadata (phase 2 plan §7.1). Allocates; main thread only.</summary>
-        public static ParamInfo Info(SubtractiveParam parameter)
+        static ParamTable s_table;
+
+        /// <summary>Every parameter's description, made at the first use and kept. Control side only.</summary>
+        public static ParamTable Table => s_table ??= new ParamTable(Count, p => Describe((SubtractiveParam)p));
+
+        /// <summary>Display and storage metadata, from <see cref="Table"/>. Control side only.</summary>
+        public static ParamInfo Info(SubtractiveParam parameter) => Table[(int)parameter];
+
+        static ParamInfo Describe(SubtractiveParam parameter)
         {
             ParamInfo Make(string label, ParamGroup group, ParamUnit unit, ParamTaper taper = ParamTaper.Linear) =>
                 new ParamInfo
@@ -426,14 +435,9 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>The parameter whose <see cref="ParamInfo.id"/> is <paramref name="id"/> (ordinal, case-sensitive).</summary>
         public static bool TryParse(string id, out SubtractiveParam parameter)
         {
-            for (int p = 0; p < Count; p++)
-            {
-                if (((SubtractiveParam)p).ToString() != id) continue;
-                parameter = (SubtractiveParam)p;
-                return true;
-            }
-            parameter = default;
-            return false;
+            bool found = Table.TryFind(id, out int p);
+            parameter = found ? (SubtractiveParam)p : default;
+            return found;
         }
 
         /// <summary>Range, default and smoothing time of each parameter. Shapes, filter type, times and glide are not smoothed.</summary>

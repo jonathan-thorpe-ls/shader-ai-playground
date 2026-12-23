@@ -12,8 +12,8 @@ namespace Sonosthesia.Instrument.Layout
     {
         [SerializeField] [TextArea(4, 20)] private string text = "";
         private Scale _scale;
-        private string _problem;
-        private bool _read;
+        [System.NonSerialized] private string _problem;
+        [System.NonSerialized] private bool _read;
 
         public string Text => text;
         public string Id => name;

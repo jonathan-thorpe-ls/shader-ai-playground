@@ -69,4 +69,5 @@ numbers that both formats hold exactly.
 | `mapping` (0.2) | Not frames: mappings with the records that go in and those that must come out ([Channels.md](../Channels.md) §9) |
 | `hubsession` (0.2) | Not frames: hub session files, the peers present, and what must be bound and what must show an error ([Channels.md](../Channels.md) §9) |
 | `notes` (0.2) | Not frames: a note output, the records of a `note` channel that go in, and the MIDI messages that must come out ([Channels.md](../Channels.md) §8.3, §9). Read by the hub's encoder and by the MIDI section's, through the Unity client's tests |
+| `hubstate` (0.3) | Not frames: a rig (a peer, its channels, a route, a note output) and every leaf `hub/state` must have for it ([Channels.md](../Channels.md) §4). Read by the hub (`Hub/core/tests/hub_state_fixture.rs`) and by the Unity client's scripted hub (`HubStateFixtureTests`). `hubOnly` holds the leaves the scripted hub does not write |
 | `session` | Not frames: the session fixtures of [LiveSession](../LiveSession.md) §8, `<name>.session.json` and `<name>.tree.json` for `empty`, `small` and `group`. Read by `Link/Live/Mock/tests/session_fixtures.rs` |

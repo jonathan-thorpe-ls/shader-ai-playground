@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
+using static Sonosthesia.Testing.BufferReads;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -137,14 +138,6 @@ namespace Sonosthesia.ProcGeo.Tests
             Assert.That(offsets[offsets.Length - 1], Is.EqualTo(edgeCount * 2));
             Vector2Int[] edges = Read<Vector2Int>(resource.Topology.Edges);
             Assert.That(edges.Distinct().Count(), Is.EqualTo(edgeCount));
-        }
-
-        private static T[] Read<T>(GraphicsBuffer buffer)
-            where T : struct
-        {
-            T[] result = new T[buffer.count];
-            buffer.GetData(result);
-            return result;
         }
     }
 }

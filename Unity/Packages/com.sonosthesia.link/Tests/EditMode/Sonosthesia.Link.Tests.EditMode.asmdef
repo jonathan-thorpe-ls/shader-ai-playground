@@ -2,13 +2,16 @@
     "name": "Sonosthesia.Link.Tests.EditMode",
     "rootNamespace": "Sonosthesia.Link.Tests",
     "references": [
+        "Sonosthesia.Link.Tests.Runtime",
+        "Sonosthesia.Testing",
         "Sonosthesia.Link",
         "Sonosthesia.Link.Unity",
         "Sonosthesia.Link.UI",
         "Sonosthesia.Midi",
         "Sonosthesia.Midi.Unity",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Sonosthesia.Json"
     ],
     "includePlatforms": [
         "Editor"

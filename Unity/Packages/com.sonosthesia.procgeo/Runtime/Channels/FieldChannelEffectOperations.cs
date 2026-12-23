@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -48,6 +49,7 @@ namespace Sonosthesia.ProcGeo
     /// <c>c = 0.5 + 0.5 sin(2π (cycles × a − speed × time))</c>; a large sharpness turns soft
     /// waves into thin rings.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class AttributeWaveChannelOperation : AttributeWeightedChannelOperation
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteAttributeWave");
@@ -147,6 +149,7 @@ namespace Sonosthesia.ProcGeo
     /// speed and seed). Writes <c>amplitude × weight × max(0, n − threshold) / (1 − threshold)</c>
     /// with <c>n</c> the noise in 0 to 1: a shimmer at threshold 0, sparse glitter near 1.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class AttributeNoiseChannelOperation : AttributeWeightedChannelOperation
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteAttributeNoise");
@@ -201,6 +204,7 @@ namespace Sonosthesia.ProcGeo
     /// time missed. The clock never runs backwards: a scrubbed Timeline does not rewind the
     /// trail. Its memory starts empty with each new geometry (a host reset).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class TrailChannelOperation : ChannelEffectOperation, IChannelReadingEffect, IDisposable
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteTrail");
@@ -242,8 +246,7 @@ namespace Sonosthesia.ProcGeo
         /// <summary>Forgets what the trail kept; the next update starts from zero.</summary>
         public void Clear()
         {
-            _state?.Dispose();
-            _state = null;
+            GpuBufferRegistry.Release(ref _state);
             _stateGeometry = null;
             _stateVertices = 0;
         }
@@ -265,8 +268,7 @@ namespace Sonosthesia.ProcGeo
             {
                 // Setup only: a new geometry starts with an empty memory.
                 Clear();
-                _state = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(1, vertices), sizeof(float) * 4);
-                _state.SetData(new Vector4[Mathf.Max(1, vertices)]);
+                _state = GpuBuffers.Upload(new Vector4[Mathf.Max(1, vertices)], "TrailChannelOperation.State", this);
                 _stateGeometry = geometry;
                 _stateVertices = vertices;
                 elapsed = 0f;

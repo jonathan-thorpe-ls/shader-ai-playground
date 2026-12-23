@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 using Debug = UnityEngine.Debug;
 
@@ -17,8 +18,6 @@ namespace Sonosthesia.Sound.Tests
         const int Sr = 48000;
 
         static SynthEvent Set(P p, float v, long time = 0) => SynthEvent.SetParameter(time, p, v);
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         static (float[] l, float[] r) Render(List<SynthEvent> events, int frames, bool scalar, int hostBlock = 256, bool stepped = false)
         {
@@ -65,7 +64,7 @@ namespace Sonosthesia.Sound.Tests
         /// the largest difference under 1e-6 (the plan's bound when Burst does not give the same
         /// bits); how many samples differ is logged.
         /// </summary>
-        [Test, Category("M14")]
+        [Test] // M14
         public void LanesEqualThePartsOneByOne([Values(2, 3, 4)] int unison,
             [Values(SynthFilterType.SvfLowPass, SynthFilterType.SvfBandPass, SynthFilterType.SvfHighPass, SynthFilterType.LadderLowPass)] SynthFilterType type)
         {
@@ -88,7 +87,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The same for each oscillator shape on both oscillators, with the pulse width modulated (unison 4, ladder).</summary>
-        [Test, Category("M14")]
+        [Test] // M14
         public void LanesEqualThePartsForEveryShape([Values] Sonosthesia.Sound.Dsp.OscillatorShape shape)
         {
             List<SynthEvent> events = Busy(4, SynthFilterType.LadderLowPass);
@@ -121,7 +120,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Block-size invariance with lanes: host blocks of 37 and 1024 against 256.</summary>
-        [Test, Category("M14")]
+        [Test] // M14
         public void LanesAreBlockSizeInvariant([Values(37, 1024)] int hostBlock)
         {
             List<SynthEvent> events = Busy(4, SynthFilterType.LadderLowPass);
@@ -172,7 +171,7 @@ namespace Sonosthesia.Sound.Tests
         /// not fall under 0.95 (the stop rule's "no case slower"). Unison 1 runs the same code either
         /// way; it is compared with the speed tests' figures from before the change instead.
         /// </summary>
-        [Test, Category("M14")]
+        [Test] // M14
         public void LanesAgainstPartsSpeed()
         {
             const int seconds = 10;

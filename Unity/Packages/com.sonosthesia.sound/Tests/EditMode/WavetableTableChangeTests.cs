@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using W = Sonosthesia.Sound.Engine.WavetableParam;
 
@@ -21,8 +22,6 @@ namespace Sonosthesia.Sound.Tests
         const int Sr = 48000;
         const int Block = WavetableSynth.ControlBlockFrames;
 
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         WavetableTestBank _bank;
 
         /// <summary>Bank slots: 0 Basics, 1 Vowels, 2 Bell.</summary>
@@ -32,7 +31,7 @@ namespace Sonosthesia.Sound.Tests
         [OneTimeTearDown]
         public void FreeTables() => _bank?.Dispose();
 
-        [Test, Category("P5M10")]
+        [Test] // Phase 5, M10
         public void TheOscillatorCrossfadesForOneBlock()
         {
             var osc = new WavetableOscillator();
@@ -77,7 +76,7 @@ namespace Sonosthesia.Sound.Tests
         /// largest step plus their largest difference over a block (the crossfade's bound). An abrupt
         /// change could jump by the difference itself; it is reported beside the bound.
         /// </summary>
-        [Test, Category("P5M10")]
+        [Test] // Phase 5, M10
         public void ATableChangeDoesNotClick()
         {
             const int frames = 28800;

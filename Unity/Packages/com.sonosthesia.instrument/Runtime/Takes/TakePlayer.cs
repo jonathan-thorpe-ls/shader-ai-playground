@@ -14,10 +14,9 @@ namespace Sonosthesia.Instrument
     /// </summary>
     [ExecuteAlways]
     [AddComponentMenu("Sonosthesia/Instrument/Take Player")]
-    public sealed class TakePlayer : MonoBehaviour
+    public sealed class TakePlayer : ChannelSource
     {
-        [Tooltip("The channel written: its schema must have the take's fields.")]
-        [SerializeField] private string channelName = "collision";
+        public TakePlayer() : base(ChannelSchemas.CollisionName) { }
 
         [Tooltip("A take written by a Take Recorder or a test (JSON).")]
         [SerializeField] private TextAsset take;
@@ -34,23 +33,18 @@ namespace Sonosthesia.Instrument
         /// <summary>Times within this of each other are the same time: the take's and the hub's are differences of doubles.</summary>
         public const double Epsilon = 1e-6;
 
-        private readonly ChannelBinding _binding = new();
-        private ChannelWriter _writer;
-        private ControlChannel _channel;
-        private ChannelTake _take;
-        private TextAsset _parsed;
+        [NonSerialized] private ChannelTake _take;
+        [NonSerialized] private TextAsset _parsed;
         private ChannelFieldHandle[] _handles = Array.Empty<ChannelFieldHandle>();
         private StreamId[] _ids = Array.Empty<StreamId>();
-        private int[] _rows = Array.Empty<int>();
-        private bool[] _begun = Array.Empty<bool>();
-        private bool[] _ended = Array.Empty<bool>();
-        private double _start = double.NaN;
-        private int _pass = -1;
-        private string _problem;
+        [NonSerialized] private int[] _rows = Array.Empty<int>();
+        [NonSerialized] private bool[] _begun = Array.Empty<bool>();
+        [NonSerialized] private bool[] _ended = Array.Empty<bool>();
+        [NonSerialized] private double _start = double.NaN;
+        [NonSerialized] private int _pass = -1;
 
-        public string ChannelName => channelName;
         public ChannelTake Take => _take ??= ChannelTake.FromAsset(take);
-        public string Problem => _binding.Problem ?? _problem;
+        public override string Status => $"{StreamsBegun} streams begun; pass {_pass}.";
         public long StreamsBegun { get; private set; }
 
         /// <summary>The length of one pass, gap included.</summary>
@@ -65,30 +59,25 @@ namespace Sonosthesia.Instrument
         /// <summary>For builders and tests.</summary>
         public void Configure(string channel, TextAsset takeFile, bool looping = true, float silence = 1f, bool onlyInPlayMode = true)
         {
-            Release();
-            channelName = channel;
+            SetChannel(channel, StreamEndReason.SourceLost);
             take = takeFile;
             _take = null;
             _parsed = null;
             loop = looping;
             gap = Mathf.Max(0f, silence);
             playModeOnly = onlyInPlayMode;
-            _binding.Clear();
         }
 
         /// <summary>Plays a take given in code; for tests and the harness.</summary>
         public void Play(ChannelTake playing, string channel, bool looping = false, float silence = 0f)
         {
-            Release();
-            channelName = channel;
+            SetChannel(channel, StreamEndReason.SourceLost);
             take = null;
             _take = playing;
             _parsed = null;
             loop = looping;
             gap = silence;
             playModeOnly = false;
-            _binding.Clear();
-            _start = double.NaN;
         }
 
         /// <summary>Starts again from the take's beginning at the next tick.</summary>
@@ -100,37 +89,32 @@ namespace Sonosthesia.Instrument
             PassTime = double.NaN;
         }
 
-        private void Release()
+        // On another channel, or another take, the take starts from its beginning.
+        protected override void OnStreamsReleased(StreamEndReason reason)
         {
-            if (_writer.IsValid) _writer.Release(StreamEndReason.SourceLost);
-            _writer = default;
-            _channel = null;
+            _start = double.NaN;
+            _pass = -1;
         }
 
-        private bool Bind()
+        protected override string SchemaProblem(ChannelSchema schema) =>
+            Take != null && !Take.Fits(schema, out string problem) ? problem : null;
+
+        protected override void OnChannelChanged(ChannelSchema schema)
         {
-            _binding.Refresh(this, channelName);
-            ControlChannel channel = _binding.Channel;
-            if (!ReferenceEquals(channel, _channel))
+            if (schema == null || Take == null || SchemaProblem(schema) != null) return;
+            _handles = new ChannelFieldHandle[Take.fields.Length];
+            for (int i = 0; i < _handles.Length; i++) _handles[i] = schema[i].Handle;
+        }
+
+        private bool Prepare()
+        {
+            if (take != null && take != _parsed)
             {
-                Release();
-                _channel = channel;
-                if (channel != null) _writer = channel.CreateWriter(this);
-                _start = double.NaN;
-                _pass = -1;
-                if (channel != null && Take != null)
-                {
-                    _problem = Take.Fits(channel.Schema, out string problem) ? null : problem;
-                    _handles = new ChannelFieldHandle[Take.fields.Length];
-                    for (int i = 0; i < _handles.Length; i++) _handles[i] = channel.Schema[i].Handle;
-                }
-            }
-            if (take != _parsed && take != null)
-            {
+                Unbind(StreamEndReason.SourceLost);
                 _parsed = take;
                 _take = ChannelTake.FromAsset(take);
             }
-            return _channel != null && Take != null && _problem == null;
+            return Bind() && Take != null;
         }
 
         private void PreparePass()
@@ -151,11 +135,11 @@ namespace Sonosthesia.Instrument
 
         private void EndOpen(StreamEndReason reason)
         {
-            if (!_writer.IsValid || _take == null) return;
+            if (!Writer.IsValid || _take == null) return;
             for (int i = 0; i < _take.streams.Count && i < _ids.Length; i++)
                 if (_begun[i] && !_ended[i])
                 {
-                    _writer.End(_ids[i], reason);
+                    Writer.End(_ids[i], reason);
                     _ended[i] = true;
                 }
         }
@@ -163,8 +147,8 @@ namespace Sonosthesia.Instrument
         /// <summary>Writes what the take holds up to the hub's present time. Called each frame; tests call it before the hub steps.</summary>
         public void Tick()
         {
-            if (!Bind()) return;
-            double now = _channel.Now;
+            if (!Prepare()) return;
+            double now = Channel.Now;
             if (double.IsNaN(_start)) _start = now;
             double elapsed = now - _start;
             double period = Math.Max(1e-3, Period);
@@ -184,7 +168,7 @@ namespace Sonosthesia.Instrument
                 if (_ended[i] || s.begin > t) continue;
                 if (!_begun[i])
                 {
-                    _ids[i] = _writer.Begin(Math.Min(0, s.begin - t + Epsilon));
+                    _ids[i] = Writer.Begin(Math.Min(0, s.begin - t + Epsilon));
                     _begun[i] = true;
                     StreamsBegun++;
                     if (s.rows.Count > 0) Write(_ids[i], s.rows[0].values, ChannelFieldMode.Fixed, true);
@@ -205,7 +189,7 @@ namespace Sonosthesia.Instrument
                         Write(_ids[i], last, ChannelFieldMode.Changing, false);
                         Write(_ids[i], last, ChannelFieldMode.Final, false);
                     }
-                    _writer.End(_ids[i], s.reason == StreamEndReason.None ? StreamEndReason.Released : s.reason, Math.Min(0, s.end - t + Epsilon));
+                    Writer.End(_ids[i], s.reason == StreamEndReason.None ? StreamEndReason.Released : s.reason, Math.Min(0, s.end - t + Epsilon));
                     _ended[i] = true;
                 }
             }
@@ -219,19 +203,11 @@ namespace Sonosthesia.Instrument
                 ChannelFieldHandle h = _handles[f];
                 bool due = atBegin ? h.Mode != ChannelFieldMode.Final : h.Mode == mode;
                 if (!due || h.Offset + h.Width > values.Length) continue;
-                _writer.Set(id, h, new ReadOnlySpan<float>(values, h.Offset, h.Width));
+                Writer.Set(id, h, new ReadOnlySpan<float>(values, h.Offset, h.Width));
             }
         }
 
         private void OnEnable() => GestureSchema.EnsureRegistered();
-
-        private void OnDisable()
-        {
-            Release();
-            _binding.Clear();
-            _start = double.NaN;
-            _pass = -1;
-        }
 
         private void Update()
         {

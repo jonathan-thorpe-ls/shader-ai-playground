@@ -105,7 +105,7 @@ namespace Sonosthesia.Link.Demos
 
             if (hubs == null) return;
             _builder.Clear();
-            if (link.ScriptedHub != null) _builder.Append("A hub in memory (the scene's tests).");
+            if (link.PumpedTransports != null) _builder.Append("A hub in memory (the scene's tests).");
             else if (link.Hub == LinkConnection.HubChoice.Address) _builder.Append("Discovery is off: the hub is typed, ").Append(link.Address).Append('.');
             else
             {

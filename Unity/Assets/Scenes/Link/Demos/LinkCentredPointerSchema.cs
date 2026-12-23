@@ -48,16 +48,6 @@ namespace Sonosthesia.Link.Demos
                 return false;
             }
             Problem = null;
-            foreach (ControlChannelHub hub in Object.FindObjectsByType<ControlChannelHub>(FindObjectsInactive.Exclude))
-            {
-                foreach (ChannelDeclaration row in hub.Declarations)
-                {
-                    if (row == null || row.schema?.Trim() != Name) continue;
-                    if (hub.TryGetChannel(row.name?.Trim(), out _)) continue;
-                    hub.MarkChanged();
-                    break;
-                }
-            }
             return true;
         }
 

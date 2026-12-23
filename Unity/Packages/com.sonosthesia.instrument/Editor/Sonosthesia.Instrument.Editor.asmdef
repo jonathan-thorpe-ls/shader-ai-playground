@@ -3,8 +3,7 @@
     "rootNamespace": "Sonosthesia.Instrument.Editor",
     "references": [
         "Sonosthesia.Instrument",
-        "Sonosthesia.Channels.Runtime",
-        "Sonosthesia.Sound.Engine"
+        "Sonosthesia.Channels.Runtime"
     ],
     "includePlatforms": [
         "Editor"

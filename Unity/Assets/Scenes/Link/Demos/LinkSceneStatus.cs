@@ -85,7 +85,7 @@ namespace Sonosthesia.Link.Demos
                     _builder.Append(" to ").Append(client.HubName).Append(" at ").Append(client.CurrentAddress?.ToString() ?? "");
                 else if (!string.IsNullOrEmpty(client.LastProblem))
                     _builder.Append(" (").Append(client.LastProblem).Append(')');
-                if (link.ScriptedHub != null) _builder.Append(" [scripted hub]");
+                if (link.PumpedTransports != null) _builder.Append(" [scripted hub]");
                 _feeds.Clear();
                 client.CopyFeeds(_feeds);
                 if (_feeds.Count > 0)

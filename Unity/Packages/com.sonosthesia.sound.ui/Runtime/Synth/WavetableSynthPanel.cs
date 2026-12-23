@@ -21,6 +21,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// expressions of dragged notes; Android Back (Escape) closes the overlay.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
+    [AddComponentMenu("Sonosthesia/Sound/Wavetable Synth Panel")]
     public sealed class WavetableSynthPanel : MonoBehaviour
     {
         public WavetableSynthGenerator synth;

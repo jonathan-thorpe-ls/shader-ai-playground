@@ -1,9 +1,7 @@
-using System.IO;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
 using Sonosthesia.Signals.Xas;
-using Sonosthesia.Signals.Xas.Editor;
 using Unity.GraphToolkit.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -24,9 +22,7 @@ namespace Sonosthesia.Editor
         private const string ScenePath = Folder + "/PulseEnvelopeCube.unity";
         private const string GraphPath = Folder + "/PulseEnvelopeGraph.controlgraph";
         private const string TimelinePath = Folder + "/PulseEnvelopeTimeline.playable";
-        private const string AnalysisPath = Folder + "/PulseEnvelopeXas.asset";
         private const string ShapePath = Folder + "/PulseEnvelopeShape.asset";
-        public const string StreamingRelativePath = "ControlSignalsPhase4/PulseEnvelopes.xas";
 
         public const string MaxOutput = "height.max";
         public const string AddOutput = "height.add";
@@ -38,22 +34,13 @@ namespace Sonosthesia.Editor
         public static void Create()
         {
             EnsureFolder(Folder);
-            XasAnalysisAsset analysis = CreateFixture(AnalysisPath, "Pulse Envelope Fixture");
+            Xas2Analysis analysis = XasFixtures.Pulses();
             PulseEnvelopeShape shape = CreateShape();
             CompiledControlGraph graph = CreateGraph(shape);
             TimelineAsset timeline = NewTimeline(TimelinePath);
             AddXasClip(timeline, analysis, "Pulse Envelope XAS");
             EditorUtility.SetDirty(timeline);
             CreateScene(graph, timeline);
-        }
-
-        /// <summary>Writes the pulse fixture and returns an analysis asset for it (also used by Phase 5).</summary>
-        public static XasAnalysisAsset CreateFixture(string analysisPath, string displayName)
-        {
-            string path = Path.Combine(Application.streamingAssetsPath, StreamingRelativePath);
-            double duration = PulseEnvelopeXasWriter.Write(path);
-            AssetDatabase.ImportAsset("Assets/StreamingAssets/" + StreamingRelativePath, ImportAssetOptions.ForceUpdate);
-            return Analysis(analysisPath, StreamingRelativePath, displayName, duration);
         }
 
         private static PulseEnvelopeShape CreateShape()
@@ -72,15 +59,15 @@ namespace Sonosthesia.Editor
         {
             ControlSignalGraph graph = NewGraph(GraphPath);
 
-            var peak = Add<XasMainPeakNode>(graph);
+            var peak = XasPeaks(graph);
             CurveBranch(graph, peak, shape, ControlEnvelopeOverlap.Max, MaxOutput);
             CurveBranch(graph, peak, shape, ControlEnvelopeOverlap.Add, AddOutput);
 
             // The magnitude event carries the peak magnitude instead of its strength.
-            var magnitude = Add<XasMainPeakMagnitudeNode>(graph);
+            var magnitude = XasPeaks(graph, XasFixtures.Magnitude);
             CurveBranch(graph, magnitude, shape, ControlEnvelopeOverlap.Max, MagnitudeOutput);
 
-            var rms = Add<XasRmsNode>(graph);
+            var rms = XasValue(graph, XasFixtures.Rms);
             var crossing = Add<ThresholdCrossingNode>(graph,
                 "Threshold", RmsThreshold,
                 "Hysteresis", 1f,

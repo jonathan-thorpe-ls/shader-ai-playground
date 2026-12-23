@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -15,28 +16,15 @@ namespace Sonosthesia.ModelImporter.Tests
     public sealed class ImportedFieldLookTests
     {
         private const float Frame = 1f / 60f;
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
-        }
-
-        private ProceduralMeshRenderer Host(ReactiveModelAsset asset, params ChannelDeclaration[] channels)
+        private ProceduralMeshRenderer Host(ReactiveModelAsset asset, params VertexChannelDeclaration[] channels)
         {
             GameObject hostObject = new("Field Look Host");
             _owned.Add(hostObject);
@@ -80,8 +68,8 @@ namespace Sonosthesia.ModelImporter.Tests
         public void WaveEffect_FollowingTheWaveDeformer_GlowsWhereTheSurfaceIsPushedOut()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset fields = Load(ModelFixtures.FieldsAssetPath);
-            ProceduralMeshRenderer host = Host(fields, new ChannelDeclaration("Crest", ChannelSlot.Color, 0, 1));
+            ReactiveModelAsset fields = ModelFixtures.Load(ModelFixtures.FieldsAssetPath);
+            ProceduralMeshRenderer host = Host(fields, new VertexChannelDeclaration("Crest", ChannelSlot.Color, 0, 1));
             const float amplitude = 0.02f;
             VertexAttributeWaveDeformer wave = host.gameObject.AddComponent<VertexAttributeWaveDeformer>();
             wave.Amplitude = amplitude;
@@ -125,12 +113,12 @@ namespace Sonosthesia.ModelImporter.Tests
         public void Frost_OneWeightSourceMovesTheSurface_LightsItsCoverageAndRim_AndLeavesATrail()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset fields = Load(ModelFixtures.FieldsAssetPath);
+            ReactiveModelAsset fields = ModelFixtures.Load(ModelFixtures.FieldsAssetPath);
             ReactiveModelContent content = fields.Content;
             Assert.That(content.TryFindAttribute("ArrivalTime", out ImportedAttribute arrival), Is.True);
             ProceduralMeshRenderer host = Host(fields,
-                new ChannelDeclaration("Frost", ChannelSlot.Color, 0, 2),
-                new ChannelDeclaration("Afterglow", ChannelSlot.Color, 2, 1));
+                new VertexChannelDeclaration("Frost", ChannelSlot.Color, 0, 2),
+                new VertexChannelDeclaration("Afterglow", ChannelSlot.Color, 2, 1));
 
             AttributeWeightSource front = host.gameObject.AddComponent<AttributeWeightSource>();
             AttributeWeightSettings settings = AttributeWeightSettings.Default("ArrivalTime");

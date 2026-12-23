@@ -98,21 +98,22 @@ is why the runtime refers to it; the planned design had the runtime on
 the core alone, and Phase 1 corrected that at M0 (§11.3). The schemas
 it reads are in the core.
 
-`InstrumentDependencyTests` fails if the runtime refers to any
-Sonosthesia assembly but the channels core, the interaction runtime
-and the three sound assemblies (`Dsp`, `Engine`, `Unity`), if another
-package refers to this one, or if the Editor and test assemblies refer
-outside the instrument, channels and sound assemblies; and since
-Phase 2, if the pitch assembly refers to anything or to the engine, if
-the layout refers to more than the pitch assembly, the channels core
-and the interaction package, if the gestures and the layout refer to
-each other, or if a runtime assembly refers to an Editor one.
+The project's table of dependencies (`DependencyTable` in
+`com.sonosthesia.testing`, checked by its `DependencyTests`) holds what
+each assembly refers to, and why some may not: the gestures refer to the
+channels core, the interaction runtime and the sound engine
+(`Sonosthesia.Sound.Engine`, `.Unity`); the measuring assembly adds the
+sound engine's `Dsp`; the pitch assembly refers to `Sonosthesia.Pitch` (note
+names, note numbers and frequencies) and `Sonosthesia.Json` only, not
+even to the engine; the layout to the pitch assembly, the channels core and the
+interaction package; gestures and layouts not to each other; and nothing
+refers to this package.
 
 | Folder | Holds |
 | --- | --- |
 | `Unity/Packages/com.sonosthesia.instrument/Runtime` | The schema, the mapping and the gesture map, the response, the consumer and its targets |
 | `.../Runtime/Takes` | Takes, their recorder, their player and their builder (§10) |
-| `.../Runtime/Measure` | The offline render and its measures, and the harness (§10) |
+| `.../Runtime/Measure` | The offline render and its measures, the harness (§10) and the target that records, in an assembly of their own, `Sonosthesia.Instrument.Measure`, which only tests refer to: a player does not carry them |
 | `.../PitchLibrary` | The library's data (§13): `Tunings/*.scl`, `Scales/*.scale`, `PitchLibrary.asset` and, in `Presets`, the eight presets. Not `Library`, which `Unity/.gitignore` ignores at any depth |
 | `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold; for Phase 2, `LayoutPlayer`, `LayoutDropper` and `LayoutSwitcher`). It refers to the Input System, for the mouse and keys of the scenes |
 | `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builders (`VirtualInstrumentPhase1Builder`, `VirtualInstrumentPhase2Builder`), which hold the names and numbers the tests read |
@@ -616,7 +617,7 @@ the second checkpoint.
   six live gestures allocate 0 bytes over 200 frames
   (`TheMapAllocatesNothingInSteadyState`,
   `TheConsumerAllocatesNothingInSteadyState`, measured with
-  `ChannelsProbe`). What the synth target does with the events is the
+  `AllocationProbe`). What the synth target does with the events is the
   sound engine's, and not measured here.
 
 ## 11. Decisions and their reasons
@@ -943,7 +944,7 @@ One physics step of a layout of 128 elements with nothing touching,
 measured in Edit Mode on the Mac by ticking the sources by hand (mean
 of 500 steps), `LayoutSpikes.S3_TheCostOfAStepOfALayoutAtRest`, as
 measured again at M13 (allocation read from *GC Allocated In Frame*
-through `LayoutProbe`; the first report read
+through `AllocationProbe`; the first report read
 `GC.GetAllocatedBytesForCurrentThread`, which returns 0 in this
 Editor whatever is allocated):
 

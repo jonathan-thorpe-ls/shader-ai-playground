@@ -24,6 +24,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// </summary>
     [DefaultExecutionOrder(-100)]
     [RequireComponent(typeof(PanelRenderer))]
+    [AddComponentMenu("Sonosthesia/Sound/Synth Layout Chooser")]
     public sealed class SynthLayoutChooser : MonoBehaviour
     {
         public const float CompactBelowCentimetres = 9f;

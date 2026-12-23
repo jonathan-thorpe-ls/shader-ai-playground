@@ -36,6 +36,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// <c>bandButtons</c> slot include. The scene builders write the same list in every scene.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
+    [AddComponentMenu("Sonosthesia/Sound/Scene Menu")]
     public sealed class SceneMenu : MonoBehaviour
     {
         public const string SlotName = "bandButtons";

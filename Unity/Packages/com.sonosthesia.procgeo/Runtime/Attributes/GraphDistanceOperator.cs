@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
-    public sealed class GraphDistanceOperator : IAttributeOperator, IDisposable
+    public sealed class GraphDistanceOperator : IDisposable
     {
         private readonly int[] _sources;
         private readonly int _maximumRounds;
@@ -32,11 +33,7 @@ namespace Sonosthesia.ProcGeo
             if (_sources.Length == 0)
                 throw new ArgumentException("At least one source is required.", nameof(sources));
             _maximumRounds = maximumRounds;
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/GraphDistance")
-                    ?? throw new InvalidOperationException(
-                        "ProcGeo/GraphDistance.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/GraphDistance");
             _initializeKernel = _shader.FindKernel("InitializeDistance");
             _expandKernel = _shader.FindKernel("ExpandDistance");
             _clearMaximumKernel = _shader.FindKernel("ClearMaximum");
@@ -58,9 +55,6 @@ namespace Sonosthesia.ProcGeo
             };
         }
 
-        public string Name => "GraphDistance";
-        public IReadOnlyList<AttributeDependency> Inputs { get; } =
-            Array.Empty<AttributeDependency>();
         public IReadOnlyList<AttributeDescriptor> Outputs { get; }
 
         public void Validate(AttributeSet attributes)
@@ -78,20 +72,20 @@ namespace Sonosthesia.ProcGeo
         public void Record(CommandBuffer command, GeometryResource resource)
         {
             Allocate(resource);
-            int groups = (resource.Layout.VertexCount + 63) / 64;
+            int groups = GeometryCompute.Groups(resource.Layout.VertexCount);
             int rounds = _maximumRounds > 0
                 ? Mathf.Min(resource.Layout.VertexCount - 1, _maximumRounds)
                 : resource.Layout.VertexCount - 1;
             rounds = Mathf.Max(1, rounds);
             command.SetComputeIntParam(
-                _shader, "_VertexCount", resource.Layout.VertexCount);
-            command.SetComputeIntParam(_shader, "_SourceCount", _sources.Length);
+                _shader, GraphDistanceOperatorIds.VertexCount, resource.Layout.VertexCount);
+            command.SetComputeIntParam(_shader, GraphDistanceOperatorIds.SourceCount, _sources.Length);
             command.SetComputeBufferParam(
-                _shader, _initializeKernel, "_DistanceRead", _distanceA);
+                _shader, _initializeKernel, GraphDistanceOperatorIds.DistanceRead, _distanceA);
             command.SetComputeBufferParam(
-                _shader, _initializeKernel, "_DistanceWrite", _distanceA);
+                _shader, _initializeKernel, GraphDistanceOperatorIds.DistanceWrite, _distanceA);
             command.SetComputeBufferParam(
-                _shader, _initializeKernel, "_Sources", _sourcesBuffer);
+                _shader, _initializeKernel, GraphDistanceOperatorIds.Sources, _sourcesBuffer);
             command.DispatchCompute(_shader, _initializeKernel, groups, 1, 1);
 
             GraphicsBuffer read = _distanceA;
@@ -99,34 +93,34 @@ namespace Sonosthesia.ProcGeo
             for (int round = 0; round < rounds; round++)
             {
                 command.SetComputeBufferParam(
-                    _shader, _expandKernel, "_DistanceRead", read);
+                    _shader, _expandKernel, GraphDistanceOperatorIds.DistanceRead, read);
                 command.SetComputeBufferParam(
-                    _shader, _expandKernel, "_DistanceWrite", write);
+                    _shader, _expandKernel, GraphDistanceOperatorIds.DistanceWrite, write);
                 command.SetComputeBufferParam(
-                    _shader, _expandKernel, "_NeighbourOffsets",
+                    _shader, _expandKernel, GraphDistanceOperatorIds.NeighbourOffsets,
                     resource.Topology.NeighbourOffsets);
                 command.SetComputeBufferParam(
-                    _shader, _expandKernel, "_Neighbours",
+                    _shader, _expandKernel, GraphDistanceOperatorIds.Neighbours,
                     resource.Topology.Neighbours);
                 command.DispatchCompute(_shader, _expandKernel, groups, 1, 1);
                 (read, write) = (write, read);
             }
 
             command.SetComputeBufferParam(
-                _shader, _normaliseKernel, "_DistanceRead", read);
+                _shader, _normaliseKernel, GraphDistanceOperatorIds.DistanceRead, read);
             command.SetComputeBufferParam(
-                _shader, _clearMaximumKernel, "_MaximumDistance", _maximum);
+                _shader, _clearMaximumKernel, GraphDistanceOperatorIds.MaximumDistance, _maximum);
             command.SetComputeBufferParam(
-                _shader, _reduceKernel, "_MaximumDistance", _maximum);
+                _shader, _reduceKernel, GraphDistanceOperatorIds.MaximumDistance, _maximum);
             command.SetComputeBufferParam(
-                _shader, _reduceKernel, "_DistanceRead", read);
+                _shader, _reduceKernel, GraphDistanceOperatorIds.DistanceRead, read);
             command.SetComputeBufferParam(
-                _shader, _normaliseKernel, "_MaximumDistance", _maximum);
+                _shader, _normaliseKernel, GraphDistanceOperatorIds.MaximumDistance, _maximum);
             command.SetComputeBufferParam(
-                _shader, _normaliseKernel, "_GraphDistance",
+                _shader, _normaliseKernel, GraphDistanceOperatorIds.GraphDistance,
                 resource.Attributes.Require(AttributeIds.GraphDistance).Buffer);
             command.SetComputeBufferParam(
-                _shader, _normaliseKernel, "_GraphDistance01",
+                _shader, _normaliseKernel, GraphDistanceOperatorIds.GraphDistance01,
                 resource.Attributes.Require(AttributeIds.GraphDistance01).Buffer);
             command.DispatchCompute(_shader, _clearMaximumKernel, 1, 1, 1);
             command.DispatchCompute(_shader, _reduceKernel, groups, 1, 1);
@@ -146,27 +140,19 @@ namespace Sonosthesia.ProcGeo
         {
             if (_distanceA != null)
                 return;
-            _sourcesBuffer = Create(
-                "GraphDistance.Sources", _sources.Length, sizeof(uint));
+            _sourcesBuffer = GpuBuffers.Structured(
+                "GraphDistance.Sources", this, _sources.Length, sizeof(uint));
             uint[] data = Array.ConvertAll(_sources, value => (uint)value);
             _sourcesBuffer.SetData(data);
-            _distanceA = Create(
-                "GraphDistance.PingPongA",
+            _distanceA = GpuBuffers.Structured(
+                "GraphDistance.PingPongA", this,
                 resource.Layout.VertexCount,
                 sizeof(uint));
-            _distanceB = Create(
-                "GraphDistance.PingPongB",
+            _distanceB = GpuBuffers.Structured(
+                "GraphDistance.PingPongB", this,
                 resource.Layout.VertexCount,
                 sizeof(uint));
-            _maximum = Create("GraphDistance.Maximum", 1, sizeof(uint));
-        }
-
-        private GraphicsBuffer Create(string name, int count, int stride)
-        {
-            GraphicsBuffer buffer = new(
-                GraphicsBuffer.Target.Structured, count, stride);
-            GpuBufferRegistry.Register(buffer, name, this);
-            return buffer;
+            _maximum = GpuBuffers.Structured("GraphDistance.Maximum", this, 1, sizeof(uint));
         }
 
         public void Dispose()
@@ -179,5 +165,20 @@ namespace Sonosthesia.ProcGeo
             GpuBufferRegistry.Release(ref _distanceB);
             GpuBufferRegistry.Release(ref _maximum);
         }
+    }
+
+    [NoAutoStaticsCleanup]
+    internal static class GraphDistanceOperatorIds
+    {
+        public static readonly int DistanceRead = Shader.PropertyToID("_DistanceRead");
+        public static readonly int DistanceWrite = Shader.PropertyToID("_DistanceWrite");
+        public static readonly int GraphDistance = Shader.PropertyToID("_GraphDistance");
+        public static readonly int GraphDistance01 = Shader.PropertyToID("_GraphDistance01");
+        public static readonly int MaximumDistance = Shader.PropertyToID("_MaximumDistance");
+        public static readonly int NeighbourOffsets = Shader.PropertyToID("_NeighbourOffsets");
+        public static readonly int Neighbours = Shader.PropertyToID("_Neighbours");
+        public static readonly int SourceCount = Shader.PropertyToID("_SourceCount");
+        public static readonly int Sources = Shader.PropertyToID("_Sources");
+        public static readonly int VertexCount = Shader.PropertyToID("_VertexCount");
     }
 }

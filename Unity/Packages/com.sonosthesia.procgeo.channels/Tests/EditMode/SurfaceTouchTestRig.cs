@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Channels;
-using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
@@ -156,20 +155,4 @@ namespace Sonosthesia.ProcGeo.Channels.Tests
         void IChannelListener.OnStepped(ControlChannel channel) { }
     }
 
-    /// <summary>Managed bytes allocated on any thread, through the profiler counter, as the other sections' probes count them.</summary>
-    internal static class BridgeAllocation
-    {
-        public static long Steady(Action window, int attempts = 3)
-        {
-            long smallest = long.MaxValue;
-            for (int attempt = 0; attempt < attempts && smallest > 0; attempt++)
-            {
-                using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-                long start = recorder.CurrentValue;
-                window();
-                smallest = Math.Min(smallest, recorder.CurrentValue - start);
-            }
-            return smallest;
-        }
-    }
 }

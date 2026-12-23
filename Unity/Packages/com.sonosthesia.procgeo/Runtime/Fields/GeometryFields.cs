@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -90,11 +91,7 @@ namespace Sonosthesia.ProcGeo
             _resource = resource ?? throw new ArgumentNullException(nameof(resource));
             if (fields == null) throw new ArgumentNullException(nameof(fields));
             _fields.AddRange(fields);
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/FieldOps")
-                    ?? throw new InvalidOperationException(
-                        "ProcGeo/FieldOps.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/FieldOps");
             _clearKernel = _shader.FindKernel("ClearForces");
             _addKernel = _shader.FindKernel("AddContribution");
             _contribution = new GraphicsBuffer(
@@ -129,25 +126,25 @@ namespace Sonosthesia.ProcGeo
         public void Record(FieldParameters parameters)
         {
             ThrowIfDisposed();
-            int groups = (_resource.Layout.VertexCount + 63) / 64;
+            int groups = GeometryCompute.Groups(_resource.Layout.VertexCount);
             CommandBuffer command = _scheduler.BeginRecording();
             command.SetComputeIntParam(
-                _shader, "_VertexCount", _resource.Layout.VertexCount);
+                _shader, GeometryFieldsIds.VertexCount, _resource.Layout.VertexCount);
             command.SetComputeBufferParam(
-                _shader, _clearKernel, "_ForceBuffer",
+                _shader, _clearKernel, GeometryFieldsIds.ForceBuffer,
                 _resource.Live.Simulation.ExternalForces);
             command.DispatchCompute(_shader, _clearKernel, groups, 1, 1);
             for (int i = 0; i < _fields.Count; i++)
             {
                 command.BeginSample(_sampleNames[i]);
                 command.SetComputeBufferParam(
-                    _shader, _clearKernel, "_ForceBuffer", _contribution);
+                    _shader, _clearKernel, GeometryFieldsIds.ForceBuffer, _contribution);
                 command.DispatchCompute(_shader, _clearKernel, groups, 1, 1);
                 _fields[i].Record(command, _resource, _contribution, parameters);
                 command.SetComputeBufferParam(
-                    _shader, _addKernel, "_Contribution", _contribution);
+                    _shader, _addKernel, GeometryFieldsIds.Contribution, _contribution);
                 command.SetComputeBufferParam(
-                    _shader, _addKernel, "_Combined",
+                    _shader, _addKernel, GeometryFieldsIds.Combined,
                     _resource.Live.Simulation.ExternalForces);
                 command.DispatchCompute(_shader, _addKernel, groups, 1, 1);
                 command.EndSample(_sampleNames[i]);
@@ -177,11 +174,7 @@ namespace Sonosthesia.ProcGeo
 
         public GraphPulseField(ComputeShader shader = null)
         {
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/FieldOps")
-                    ?? throw new InvalidOperationException(
-                        "ProcGeo/FieldOps.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/FieldOps");
             _kernel = _shader.FindKernel("GraphPulse");
         }
 
@@ -222,25 +215,25 @@ namespace Sonosthesia.ProcGeo
             FieldParameters parameters)
         {
             command.SetComputeIntParam(
-                _shader, "_VertexCount", resource.Layout.VertexCount);
-            command.SetComputeFloatParam(_shader, "_PulsePhase", parameters.phase);
+                _shader, GeometryFieldsIds.VertexCount, resource.Layout.VertexCount);
+            command.SetComputeFloatParam(_shader, GeometryFieldsIds.PulsePhase, parameters.phase);
             command.SetComputeFloatParam(
-                _shader, "_PulseAmplitude", parameters.pulseAmplitude);
+                _shader, GeometryFieldsIds.PulseAmplitude, parameters.pulseAmplitude);
             command.SetComputeFloatParam(
-                _shader, "_PulseWidth", Mathf.Max(parameters.pulseWidth, 0.001f));
+                _shader, GeometryFieldsIds.PulseWidth, Mathf.Max(parameters.pulseWidth, 0.001f));
             command.SetComputeFloatParam(
-                _shader, "_FieldWeight", parameters.pulseWeight);
+                _shader, GeometryFieldsIds.FieldWeight, parameters.pulseWeight);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_GraphDistance01",
+                _shader, _kernel, GeometryFieldsIds.GraphDistance01,
                 resource.Attributes.Require(AttributeIds.GraphDistance01).Buffer);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_RestNormals",
+                _shader, _kernel, GeometryFieldsIds.RestNormals,
                 resource.Attributes.Require(AttributeIds.RestNormal).Buffer);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_ForceBuffer", contribution);
+                _shader, _kernel, GeometryFieldsIds.ForceBuffer, contribution);
             command.DispatchCompute(
                 _shader, _kernel,
-                (resource.Layout.VertexCount + 63) / 64, 1, 1);
+                GeometryCompute.Groups(resource.Layout.VertexCount), 1, 1);
         }
     }
 
@@ -251,11 +244,7 @@ namespace Sonosthesia.ProcGeo
 
         public DirectionalField(ComputeShader shader = null)
         {
-            _shader = shader != null
-                ? shader
-                : Resources.Load<ComputeShader>("ProcGeo/FieldOps")
-                    ?? throw new InvalidOperationException(
-                        "ProcGeo/FieldOps.compute was not found.");
+            _shader = GeometryCompute.Load(shader, "ProcGeo/FieldOps");
             _kernel = _shader.FindKernel("DirectionalForce");
         }
 
@@ -279,17 +268,34 @@ namespace Sonosthesia.ProcGeo
                 ? parameters.direction.normalized
                 : Vector3.up;
             command.SetComputeIntParam(
-                _shader, "_VertexCount", resource.Layout.VertexCount);
+                _shader, GeometryFieldsIds.VertexCount, resource.Layout.VertexCount);
             command.SetComputeFloatParam(
-                _shader, "_DirectionalStrength", parameters.directionalStrength);
+                _shader, GeometryFieldsIds.DirectionalStrength, parameters.directionalStrength);
             command.SetComputeFloatParam(
-                _shader, "_FieldWeight", parameters.directionalWeight);
-            command.SetComputeVectorParam(_shader, "_FieldDirection", direction);
+                _shader, GeometryFieldsIds.FieldWeight, parameters.directionalWeight);
+            command.SetComputeVectorParam(_shader, GeometryFieldsIds.FieldDirection, direction);
             command.SetComputeBufferParam(
-                _shader, _kernel, "_ForceBuffer", contribution);
+                _shader, _kernel, GeometryFieldsIds.ForceBuffer, contribution);
             command.DispatchCompute(
                 _shader, _kernel,
-                (resource.Layout.VertexCount + 63) / 64, 1, 1);
+                GeometryCompute.Groups(resource.Layout.VertexCount), 1, 1);
         }
+    }
+
+    [NoAutoStaticsCleanup]
+    internal static class GeometryFieldsIds
+    {
+        public static readonly int Combined = Shader.PropertyToID("_Combined");
+        public static readonly int Contribution = Shader.PropertyToID("_Contribution");
+        public static readonly int DirectionalStrength = Shader.PropertyToID("_DirectionalStrength");
+        public static readonly int FieldDirection = Shader.PropertyToID("_FieldDirection");
+        public static readonly int FieldWeight = Shader.PropertyToID("_FieldWeight");
+        public static readonly int ForceBuffer = Shader.PropertyToID("_ForceBuffer");
+        public static readonly int GraphDistance01 = Shader.PropertyToID("_GraphDistance01");
+        public static readonly int PulseAmplitude = Shader.PropertyToID("_PulseAmplitude");
+        public static readonly int PulsePhase = Shader.PropertyToID("_PulsePhase");
+        public static readonly int PulseWidth = Shader.PropertyToID("_PulseWidth");
+        public static readonly int RestNormals = Shader.PropertyToID("_RestNormals");
+        public static readonly int VertexCount = Shader.PropertyToID("_VertexCount");
     }
 }

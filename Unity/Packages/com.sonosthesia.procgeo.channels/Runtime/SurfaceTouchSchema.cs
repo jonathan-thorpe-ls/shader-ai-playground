@@ -85,9 +85,7 @@ namespace Sonosthesia.ProcGeo.Channels
         public static string Problem { get; private set; }
 
         /// <summary>
-        /// Registers the schema once. A hub enabled before it was registered (a scene opened as
-        /// the Editor starts) reported its <c>surfaceTouch</c> rows as unknown; each such hub is
-        /// told to build again. Every component of this package calls it when enabled.
+        /// Registers the schema once; the hubs hear of it (<see cref="ChannelSchemas.Version"/>).
         /// </summary>
         public static bool EnsureRegistered()
         {
@@ -100,25 +98,10 @@ namespace Sonosthesia.ProcGeo.Channels
                 return false;
             }
             Problem = null;
-            RebuildHubsThatMissedIt();
             return true;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void RegisterAtStart() => EnsureRegistered();
-
-        private static void RebuildHubsThatMissedIt()
-        {
-            foreach (ControlChannelHub hub in Object.FindObjectsByType<ControlChannelHub>(FindObjectsInactive.Exclude))
-            {
-                foreach (Sonosthesia.Channels.ChannelDeclaration row in hub.Declarations)
-                {
-                    if (row == null || row.schema?.Trim() != Name) continue;
-                    if (hub.TryGetChannel(row.name?.Trim(), out _)) continue;
-                    hub.MarkChanged();
-                    break;
-                }
-            }
-        }
     }
 }

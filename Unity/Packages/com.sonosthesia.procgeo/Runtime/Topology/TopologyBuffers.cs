@@ -19,23 +19,23 @@ namespace Sonosthesia.ProcGeo
         public TopologyBuffers(GeometryLayout layout, object owner)
         {
             Layout = layout;
-            _neighbourOffsets = Create(
+            _neighbourOffsets = GpuBuffers.Structured(
                 $"{layout.Name}.NeighbourOffsets", owner, layout.VertexCount + 1, sizeof(uint));
-            _neighbours = Create(
+            _neighbours = GpuBuffers.Structured(
                 $"{layout.Name}.Neighbours", owner, Math.Max(1, layout.EdgeCapacity * 2), sizeof(uint));
-            _neighbourEdge = Create(
+            _neighbourEdge = GpuBuffers.Structured(
                 $"{layout.Name}.NeighbourEdge", owner, Math.Max(1, layout.EdgeCapacity * 2), sizeof(uint));
-            _edges = Create(
+            _edges = GpuBuffers.Structured(
                 $"{layout.Name}.Edges", owner, Math.Max(1, layout.EdgeCapacity), 2 * sizeof(uint));
-            _edgeRestLength = Create(
+            _edgeRestLength = GpuBuffers.Structured(
                 $"{layout.Name}.EdgeRestLength", owner, Math.Max(1, layout.EdgeCapacity), sizeof(float));
-            _edgeTypes = Create(
+            _edgeTypes = GpuBuffers.Structured(
                 $"{layout.Name}.EdgeTypes", owner, Math.Max(1, layout.EdgeCapacity), sizeof(uint));
-            _vertexFaceOffsets = Create(
+            _vertexFaceOffsets = GpuBuffers.Structured(
                 $"{layout.Name}.VertexFaceOffsets", owner, layout.VertexCount + 1, sizeof(uint));
-            _vertexFaces = Create(
+            _vertexFaces = GpuBuffers.Structured(
                 $"{layout.Name}.VertexFaces", owner, Math.Max(1, layout.CornerCount), sizeof(uint));
-            _edgeFaceCounts = Create(
+            _edgeFaceCounts = GpuBuffers.Structured(
                 $"{layout.Name}.EdgeFaceCounts", owner, Math.Max(1, layout.EdgeCapacity), sizeof(uint));
             Scratch = new TopologyScratchBuffers(layout, owner);
         }
@@ -66,13 +66,6 @@ namespace Sonosthesia.ProcGeo
             Release(ref _vertexFaceOffsets);
             Release(ref _vertexFaces);
             Release(ref _edgeFaceCounts);
-        }
-
-        public static GraphicsBuffer Create(string name, object owner, int count, int stride)
-        {
-            GraphicsBuffer buffer = new(GraphicsBuffer.Target.Structured, count, stride);
-            GpuBufferRegistry.Register(buffer, name, owner);
-            return buffer;
         }
 
         private static void Release(ref GraphicsBuffer buffer)
@@ -108,21 +101,21 @@ namespace Sonosthesia.ProcGeo
                 Math.Max(layout.VertexCount + 1, directedCapacity),
                 Math.Max(1, layout.CornerCount));
 
-            _degrees = Create("Topology.Degrees", owner, layout.VertexCount, sizeof(uint));
-            _faceDegrees = Create("Topology.FaceDegrees", owner, layout.VertexCount, sizeof(uint));
-            _uniqueCounts = Create("Topology.UniqueCounts", owner, layout.VertexCount, sizeof(uint));
-            _provisionalOffsets = Create(
+            _degrees = GpuBuffers.Structured("Topology.Degrees", owner, layout.VertexCount, sizeof(uint));
+            _faceDegrees = GpuBuffers.Structured("Topology.FaceDegrees", owner, layout.VertexCount, sizeof(uint));
+            _uniqueCounts = GpuBuffers.Structured("Topology.UniqueCounts", owner, layout.VertexCount, sizeof(uint));
+            _provisionalOffsets = GpuBuffers.Structured(
                 "Topology.ProvisionalOffsets", owner, layout.VertexCount + 1, sizeof(uint));
-            _cursors = Create("Topology.Cursors", owner, layout.VertexCount, sizeof(uint));
-            _faceCursors = Create("Topology.FaceCursors", owner, layout.VertexCount, sizeof(uint));
-            _provisionalNeighbours = Create(
+            _cursors = GpuBuffers.Structured("Topology.Cursors", owner, layout.VertexCount, sizeof(uint));
+            _faceCursors = GpuBuffers.Structured("Topology.FaceCursors", owner, layout.VertexCount, sizeof(uint));
+            _provisionalNeighbours = GpuBuffers.Structured(
                 "Topology.ProvisionalNeighbours", owner, provisionalCapacity, sizeof(uint));
-            _scanA = Create("Topology.ScanA", owner, scanCapacity, sizeof(uint));
-            _scanB = Create("Topology.ScanB", owner, scanCapacity, sizeof(uint));
-            _directedMarks = Create("Topology.DirectedMarks", owner, directedCapacity, sizeof(uint));
-            _directedSources = Create("Topology.DirectedSources", owner, directedCapacity, sizeof(uint));
-            _edgePositions = Create("Topology.EdgePositions", owner, directedCapacity + 1, sizeof(uint));
-            _failure = Create("Topology.Failure", owner, 1, sizeof(uint));
+            _scanA = GpuBuffers.Structured("Topology.ScanA", owner, scanCapacity, sizeof(uint));
+            _scanB = GpuBuffers.Structured("Topology.ScanB", owner, scanCapacity, sizeof(uint));
+            _directedMarks = GpuBuffers.Structured("Topology.DirectedMarks", owner, directedCapacity, sizeof(uint));
+            _directedSources = GpuBuffers.Structured("Topology.DirectedSources", owner, directedCapacity, sizeof(uint));
+            _edgePositions = GpuBuffers.Structured("Topology.EdgePositions", owner, directedCapacity + 1, sizeof(uint));
+            _failure = GpuBuffers.Structured("Topology.Failure", owner, 1, sizeof(uint));
         }
 
         public GraphicsBuffer Degrees => _degrees;
@@ -157,9 +150,6 @@ namespace Sonosthesia.ProcGeo
             Release(ref _edgePositions);
             Release(ref _failure);
         }
-
-        private static GraphicsBuffer Create(string name, object owner, int count, int stride) =>
-            TopologyBuffers.Create(name, owner, count, stride);
 
         private static void Release(ref GraphicsBuffer buffer)
         {

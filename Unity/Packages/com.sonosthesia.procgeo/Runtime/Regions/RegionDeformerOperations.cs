@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -48,6 +49,7 @@ namespace Sonosthesia.ProcGeo
     /// break in, say), so that moving <see cref="Position"/> sends a wave or a front
     /// across the regions.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class RegionMotionOperation : RegionDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference =

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -7,6 +8,8 @@ namespace Sonosthesia.ProcGeo
     /// transform's space. On branch graphs thick, low-generation branches respond less.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Turbulence Deformer")]
     public sealed class PathTurbulenceDeformer : PathDeformerComponent
     {
         [SerializeField, Range(0f, 1f)] private float amplitude = 0.25f;
@@ -41,7 +44,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             _operation.Direction = HostDirection(host, Controlled(DirectionSlot, localWindDirection), Vector3.right);
             _operation.Amplitude = Mathf.Clamp01(Controlled(AmplitudeSlot, amplitude));

@@ -1,6 +1,9 @@
 using System;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Testing.BufferReads;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -9,6 +12,7 @@ namespace Sonosthesia.ProcGeo.Tests
     /// has four fused orders, chosen by the normal mode and by whether a vertex deformer
     /// runs. Each is compared here with the stage-by-stage order it was made from.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathSurfaceStageTests
     {
         private const float Tolerance = 1e-5f;
@@ -155,7 +159,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     context.Pipeline.Settings = settings;
                     for (int warm = 0; warm < 4; warm++)
                         context.Pipeline.Execute(paths, vertices, 1f / 60f, warm / 60f);
-                    long allocated = PerformanceProbe.SteadyAllocation(() =>
+                    long allocated = AllocationProbe.SteadyAllocation(() =>
                     {
                         for (int update = 0; update < 32; update++)
                             context.Pipeline.Execute(paths, vertices, 1f / 60f, update / 60f);
@@ -228,14 +232,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     settings.vSegments = 10;
                     context.Generator = new ParametricGeometryGenerator(ParametricGeometryType.HelixTube, settings);
                     context.Resource = new GeometryResource(context.Generator.Plan());
-                    using GeometryCommandScheduler scheduler = new("Path Surface Stage Test");
-                    scheduler.Record(command =>
-                    {
-                        context.Generator.Record(command, context.Resource);
-                        new TopologyBuilder().Record(command, context.Resource);
-                        new AttributeProcessor().Record(command, context.Resource);
-                    });
-                    scheduler.ExecuteOnce();
+                    GeometryBuild.Run("Path Surface Stage Test", context.Generator, context.Resource);
                     context.Pipeline = new PathDeformationPipeline(
                         context.Resource, context.Generator.CreatePathGeometryData());
                     return context;
@@ -259,9 +256,9 @@ namespace Sonosthesia.ProcGeo.Tests
                 int count = Resource.Layout.VertexCount;
                 Surface surface = new()
                 {
-                    FinalPositions = Read(Pipeline.Buffers.FinalPositions),
-                    FinalNormals = Read(Pipeline.Buffers.FinalNormals),
-                    BaseNormals = Read(Pipeline.Buffers.BaseNormals),
+                    FinalPositions = Read<Vector3>(Pipeline.Buffers.FinalPositions),
+                    FinalNormals = Read<Vector3>(Pipeline.Buffers.FinalNormals),
+                    BaseNormals = Read<Vector3>(Pipeline.Buffers.BaseNormals),
                     PublishedPositions = new Vector3[count],
                     PublishedNormals = new Vector3[count],
                     PublishedTangents = new Vector3[count]
@@ -280,13 +277,6 @@ namespace Sonosthesia.ProcGeo.Tests
                         new Vector3(fixedStream[at], fixedStream[at + 1], fixedStream[at + 2]);
                 }
                 return surface;
-            }
-
-            private static Vector3[] Read(GraphicsBuffer buffer)
-            {
-                Vector3[] values = new Vector3[buffer.count];
-                buffer.GetData(values);
-                return values;
             }
 
             public void Dispose()

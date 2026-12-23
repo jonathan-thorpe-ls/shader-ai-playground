@@ -60,26 +60,37 @@ namespace Sonosthesia.Sound.Engine
         public static void RenderStereo(SubtractiveSynth* synth, IEnumerable<SynthEvent> events, float* left, float* right, int frames, int hostBlock,
             List<VoiceEvent> voiceEvents = null)
         {
+            Render(synth, (l, r, n) => SubtractiveSynthBurst.RenderStereo(synth, l, r, n), events, left, right, frames, hostBlock, voiceEvents);
+        }
+
+        /// <summary>Takes the engine's complete voice events, as the host does after each block, into <paramref name="list"/> (or nowhere).</summary>
+        public static void TakeVoiceEvents<T>(T* engine, List<VoiceEvent> list) where T : unmanaged, IRenderedEngine
+        {
+            VoiceEventSink* sink = engine->VoiceEvents;
+            int ready = sink->SortReady(engine->Frame);
+            if (list != null)
+                for (int i = 0; i < ready; i++) list.Add((*sink)[i]);
+            sink->Consume(ready);
+        }
+
+        /// <summary>Renders <paramref name="frames"/> with an engine's Burst-compiled block; <c>right</c> is null for a mono one.</summary>
+        delegate void RenderBlock(float* left, float* right, int frames);
+
+        /// <summary>The host's loop, the same for every engine: queue what falls in the block, render it, take its voice events.</summary>
+        static void Render<T>(T* engine, RenderBlock render, IEnumerable<SynthEvent> events, float* left, float* right, int frames,
+            int hostBlock, List<VoiceEvent> voiceEvents) where T : unmanaged, IRenderedEngine
+        {
             if (hostBlock <= 0) throw new ArgumentOutOfRangeException(nameof(hostBlock));
             SynthEvent[] sorted = events.OrderBy(e => e.time).ToArray();
             int next = 0;
             for (int offset = 0; offset < frames; offset += hostBlock)
             {
                 int n = Math.Min(hostBlock, frames - offset);
-                long end = synth->Frame + n;
-                while (next < sorted.Length && sorted[next].time < end) synth->Enqueue(sorted[next++]);
-                SubtractiveSynthBurst.RenderStereo(synth, left + offset, right + offset, n);
-                TakeVoiceEvents(synth, voiceEvents);
+                long end = engine->Frame + n;
+                while (next < sorted.Length && sorted[next].time < end) engine->Enqueue(sorted[next++]);
+                render(left + offset, right == null ? null : right + offset, n);
+                TakeVoiceEvents(engine, voiceEvents);
             }
-        }
-
-        /// <summary>Takes the engine's complete voice events, as the host does after each block, into <paramref name="list"/> (or nowhere).</summary>
-        public static void TakeVoiceEvents(SubtractiveSynth* synth, List<VoiceEvent> list)
-        {
-            int ready = synth->SortReadyVoiceEvents();
-            if (list != null)
-                for (int i = 0; i < ready; i++) list.Add(synth->ReadyVoiceEvent(i));
-            synth->ConsumeVoiceEvents(ready);
         }
 
         /// <summary>Renders the scraped resonator (phase 4, M12), both channels, as a host would.</summary>
@@ -107,20 +118,7 @@ namespace Sonosthesia.Sound.Engine
         public static void RenderStereo(ScrapedResonator* resonator, IEnumerable<SynthEvent> events, float* left, float* right, int frames, int hostBlock,
             List<VoiceEvent> voiceEvents = null)
         {
-            if (hostBlock <= 0) throw new ArgumentOutOfRangeException(nameof(hostBlock));
-            SynthEvent[] sorted = events.OrderBy(e => e.time).ToArray();
-            int next = 0;
-            for (int offset = 0; offset < frames; offset += hostBlock)
-            {
-                int n = Math.Min(hostBlock, frames - offset);
-                long end = resonator->Frame + n;
-                while (next < sorted.Length && sorted[next].time < end) resonator->Enqueue(sorted[next++]);
-                ScrapedResonatorBurst.RenderStereo(resonator, left + offset, right + offset, n);
-                int ready = resonator->SortReadyVoiceEvents();
-                if (voiceEvents != null)
-                    for (int i = 0; i < ready; i++) voiceEvents.Add(resonator->ReadyVoiceEvent(i));
-                resonator->ConsumeVoiceEvents(ready);
-            }
+            Render(resonator, (l, r, n) => ScrapedResonatorBurst.RenderStereo(resonator, l, r, n), events, left, right, frames, hostBlock, voiceEvents);
         }
 
         /// <summary>
@@ -161,37 +159,14 @@ namespace Sonosthesia.Sound.Engine
         public static void RenderStereo(WavetableSynth* synth, IEnumerable<SynthEvent> events, float* left, float* right, int frames, int hostBlock,
             List<VoiceEvent> voiceEvents = null)
         {
-            if (hostBlock <= 0) throw new ArgumentOutOfRangeException(nameof(hostBlock));
-            SynthEvent[] sorted = events.OrderBy(e => e.time).ToArray();
-            int next = 0;
-            for (int offset = 0; offset < frames; offset += hostBlock)
-            {
-                int n = Math.Min(hostBlock, frames - offset);
-                long end = synth->Frame + n;
-                while (next < sorted.Length && sorted[next].time < end) synth->Enqueue(sorted[next++]);
-                WavetableSynthBurst.RenderStereo(synth, left + offset, right + offset, n);
-                int ready = synth->SortReadyVoiceEvents();
-                if (voiceEvents != null)
-                    for (int i = 0; i < ready; i++) voiceEvents.Add(synth->ReadyVoiceEvent(i));
-                synth->ConsumeVoiceEvents(ready);
-            }
+            Render(synth, (l, r, n) => WavetableSynthBurst.RenderStereo(synth, l, r, n), events, left, right, frames, hostBlock, voiceEvents);
         }
 
         /// <summary>Renders the mid signal into <paramref name="output"/> with a synthesizer the caller owns, from its current frame.</summary>
         public static void Render(SubtractiveSynth* synth, IEnumerable<SynthEvent> events, float* output, int frames, int hostBlock,
             List<VoiceEvent> voiceEvents = null)
         {
-            if (hostBlock <= 0) throw new ArgumentOutOfRangeException(nameof(hostBlock));
-            SynthEvent[] sorted = events.OrderBy(e => e.time).ToArray();
-            int next = 0;
-            for (int offset = 0; offset < frames; offset += hostBlock)
-            {
-                int n = Math.Min(hostBlock, frames - offset);
-                long end = synth->Frame + n;
-                while (next < sorted.Length && sorted[next].time < end) synth->Enqueue(sorted[next++]);
-                SubtractiveSynthBurst.Render(synth, output + offset, n);
-                TakeVoiceEvents(synth, voiceEvents);
-            }
+            Render(synth, (l, r, n) => SubtractiveSynthBurst.Render(synth, l, n), events, output, null, frames, hostBlock, voiceEvents);
         }
     }
 }

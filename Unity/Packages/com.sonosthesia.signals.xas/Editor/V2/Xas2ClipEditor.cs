@@ -32,8 +32,6 @@ namespace Sonosthesia.Signals.Xas.Editor
         {
             if (analysis == null)
                 return "No XAS analysis: assign a version 2 .xas file.";
-            if (analysis.IsVersion1)
-                return $"'{analysis.name}' is an XAS version 1 file: play it on an XAS track.";
             if (!analysis.IsValid)
                 return $"'{analysis.name}' cannot be played: {analysis.Error}";
             return string.Empty;

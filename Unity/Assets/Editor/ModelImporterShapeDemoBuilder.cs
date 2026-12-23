@@ -8,12 +8,12 @@ using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
 using Sonosthesia.Signals.Xas;
-using Sonosthesia.Signals.Xas.Editor;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Timeline;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 using static Sonosthesia.Editor.ControlSignalsDemoUtility;
 
 namespace Sonosthesia.ReactiveGeometry.Editor
@@ -25,12 +25,12 @@ namespace Sonosthesia.ReactiveGeometry.Editor
     /// masked by a band over the distance from the root, which a glow shares. The coral's
     /// branch tips open behind a front over the arrival time, and close again.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class ModelImporterShapeDemoBuilder
     {
         public const string ScenePath = ModelImporterDemoBuilder.Folder + "/09_ImportedShapes.unity";
         public const string GraphPath = ModelImporterDemoBuilder.Folder + "/ImportedShapes.controlgraph";
         public const string TimelinePath = ModelImporterDemoBuilder.Folder + "/ImportedShapes.playable";
-        public const string AnalysisPath = ModelImporterDemoBuilder.Folder + "/ImportedShapes-Xas.asset";
         public const string BlobModelPath = "Assets/Models/Blob.rglb";
         public const string TentacleModelPath = "Assets/Models/AnimatedTentacle.rglb";
         public const string CoralModelPath = "Assets/Models/Coral.rglb";
@@ -67,7 +67,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public static void Create()
         {
             EnsureFolder(ModelImporterDemoBuilder.Folder);
-            XasAnalysisAsset analysis = ControlSignalsPhase4DemoBuilder.CreateFixture(AnalysisPath, "Shapes Fixture");
+            Xas2Analysis analysis = XasFixtures.Pulses();
             CompiledControlGraph graph = CreateGraph();
             TimelineAsset timeline = CreateTimeline(analysis);
             CreateScene(graph, timeline);
@@ -79,11 +79,11 @@ namespace Sonosthesia.ReactiveGeometry.Editor
 
             // Four signals of the analysis, one per key. The swell goes below 0 and past 1 at the
             // ends of its range: the deformer's clamp (-1 to 2) holds it, and the bounds follow.
-            Scaled(graph, Add<XasLowsNode>(graph), -47f, -23f, -0.6f, 1.6f, SwellOutput);
-            Scaled(graph, Add<XasHighsNode>(graph), -55f, -35f, 0f, 1f, SpikesOutput);
-            Scaled(graph, Add<XasRmsNode>(graph), -45f, -20f, 0f, 1f, LobesOutput);
+            Scaled(graph, XasValue(graph, XasFixtures.Lows), -47f, -23f, -0.6f, 1.6f, SwellOutput);
+            Scaled(graph, XasValue(graph, XasFixtures.Highs), -55f, -35f, 0f, 1f, SpikesOutput);
+            Scaled(graph, XasValue(graph, XasFixtures.Rms), -45f, -20f, 0f, 1f, LobesOutput);
             // Each peak pinches the waist and lets it go.
-            var peak = Add<XasMainPeakNode>(graph);
+            var peak = XasPeaks(graph);
             var envelope = Add<EnvelopeNode>(graph,
                 "Mode", ControlEnvelopeMode.Adsr,
                 "Overlap", ControlEnvelopeOverlap.Max,
@@ -113,11 +113,11 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             Connect(graph, remap, Output(graph, output), ControlOutputNode.ValuePort);
         }
 
-        private static TimelineAsset CreateTimeline(XasAnalysisAsset analysis)
+        private static TimelineAsset CreateTimeline(Xas2Analysis analysis)
         {
             TimelineAsset timeline = NewTimeline(TimelinePath);
             AddXasClip(timeline, analysis, "Audio Analysis");
-            float loop = (float)analysis.DurationSeconds;
+            float loop = (float)analysis.Duration;
             ControlCurveTrack track = timeline.CreateTrack<ControlCurveTrack>(null, "Shapes");
             TimelineClip clip = AddCurveClip(track, "Curves", 0, loop);
             // The bulge enters at the tip and is swallowed down to the root in six seconds,
@@ -173,7 +173,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             tentacleSettings.staticChannels.Add(new ImportedStaticChannel("DistanceFromRoot", ChannelSlot.TexCoord1, 0));
             tentacleSettings.staticChannels.Add(new ImportedStaticChannel("TipWeight", ChannelSlot.TexCoord1, 1));
             tentacle.SetGeneratorSettings(tentacleSettings);
-            tentacle.SetDynamicChannels(new[] { new ChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3) });
+            tentacle.SetDynamicChannels(new[] { new VertexChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3) });
             tentacle.Material = AssetDatabase.LoadAssetAtPath<Material>(ModelImporterGlowDemoBuilder.MaterialPath);
             PathClipPlayer curl = tentacleObject.AddComponent<PathClipPlayer>();
             curl.Clip = "Curl";

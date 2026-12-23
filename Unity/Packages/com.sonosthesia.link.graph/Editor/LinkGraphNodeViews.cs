@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Sonosthesia.Json;
 using Unity.GraphToolkit.Editor;
 using GtGraph = Unity.GraphToolkit.Editor.Graph;
 using Unity.Scripting.LifecycleManagement;
@@ -19,9 +20,9 @@ namespace Sonosthesia.Link.Graph.Editor
         public static AnimationCurve Curve(string keysJson)
         {
             List<Keyframe> keys = new();
-            if (LinkJson.TryParse(keysJson ?? "", out object v, out _) && v is List<object> list)
+            if (JsonText.TryParse(keysJson ?? "", out object v, out _) && v is List<object> list)
                 foreach (object k in list)
-                    if (k is LinkJsonObject o)
+                    if (k is JsonObject o)
                         keys.Add(new Keyframe(F(o["t"]), F(o["v"]), F(o["in"]), F(o["out"])));
             return new AnimationCurve(keys.ToArray());
         }
@@ -29,29 +30,29 @@ namespace Sonosthesia.Link.Graph.Editor
         /// <summary>The curve's keys as JSON; each key keeps the join (<c>to</c>) the old keys had at its place.</summary>
         public static string Keys(AnimationCurve curve, string oldJson)
         {
-            List<object> old = LinkJson.TryParse(oldJson ?? "", out object v, out _) && v is List<object> l ? l : new List<object>();
+            List<object> old = JsonText.TryParse(oldJson ?? "", out object v, out _) && v is List<object> l ? l : new List<object>();
             List<object> keys = new();
             Keyframe[] frames = curve.keys;
             for (int i = 0; i < frames.Length; i++)
             {
-                string to = i < old.Count && old[i] is LinkJsonObject o && o["to"] is string join ? join : "smooth";
-                keys.Add(new LinkJsonObject
+                string to = i < old.Count && old[i] is JsonObject o && o["to"] is string join ? join : "smooth";
+                keys.Add(new JsonObject
                 {
-                    ["t"] = LinkJson.Decimal(frames[i].time),
-                    ["v"] = LinkJson.Decimal(frames[i].value),
-                    ["in"] = LinkJson.Decimal(Finite(frames[i].inTangent)),
-                    ["out"] = LinkJson.Decimal(Finite(frames[i].outTangent)),
+                    ["t"] = JsonText.Decimal(frames[i].time),
+                    ["v"] = JsonText.Decimal(frames[i].value),
+                    ["in"] = JsonText.Decimal(Finite(frames[i].inTangent)),
+                    ["out"] = JsonText.Decimal(Finite(frames[i].outTangent)),
                     ["to"] = to
                 });
             }
-            return LinkJson.Write(keys);
+            return JsonText.Write(keys);
         }
 
         public static Gradient Gradient(string stopsJson)
         {
             List<GradientColorKey> colours = new();
             List<GradientAlphaKey> alphas = new();
-            if (LinkJson.TryParse(stopsJson ?? "", out object v, out _) && v is List<object> list)
+            if (JsonText.TryParse(stopsJson ?? "", out object v, out _) && v is List<object> list)
                 foreach (object s in list)
                     if (s is List<object> { Count: 5 } stop)
                     {
@@ -75,9 +76,9 @@ namespace Sonosthesia.Link.Graph.Editor
                 if (stops.Count == 8) break;
                 Color c = gradient.Evaluate(t);
                 // A gradient keeps its times in 16 bits (0.5 comes back 0.5000076): four decimals are kept.
-                stops.Add(new List<object> { LinkJson.Decimal(Mathf.Round(t * 10000f) / 10000f), LinkJson.Decimal(c.r), LinkJson.Decimal(c.g), LinkJson.Decimal(c.b), LinkJson.Decimal(c.a) });
+                stops.Add(new List<object> { JsonText.Decimal(Mathf.Round(t * 10000f) / 10000f), JsonText.Decimal(c.r), JsonText.Decimal(c.g), JsonText.Decimal(c.b), JsonText.Decimal(c.a) });
             }
-            return LinkJson.Write(stops);
+            return JsonText.Write(stops);
         }
 
         private static float F(object v) => v is double d ? (float)d : 0f;

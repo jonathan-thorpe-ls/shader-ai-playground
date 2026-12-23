@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -248,14 +249,14 @@ namespace Sonosthesia.Signals.Slots.Tests
             int pulse = Handle(field, ControlForceField.PulseSlot);
             field.Write(strength, 1f);
             field.Step();
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 0; frame < 300; frame++)
             {
                 field.Write(strength, 1f);
                 field.WriteEvent(pulse, 0f, 0.1f);
                 field.Step();
             }
-            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
+            Assert.That(meter.Bytes, Is.EqualTo(0));
         }
 
         // ---- Wind, particles, gravity, cloth --------------------------------
@@ -316,15 +317,15 @@ namespace Sonosthesia.Signals.Slots.Tests
             slot.WriteEvent(burst, 0f, 0.5f);
             Assert.That(system.particleCount, Is.EqualTo(5));
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
             int rate = Handle(slot, ParticleSystemControlSlot.RateSlot);
             int colour = Handle(slot, ParticleSystemControlSlot.ColorSlot);
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 0; frame < 300; frame++)
             {
                 slot.Write(rate, frame / 300f);
                 slot.Write(colour, Color.red);
             }
-            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
+            Assert.That(meter.Bytes, Is.EqualTo(0));
         }
 
         [Test]

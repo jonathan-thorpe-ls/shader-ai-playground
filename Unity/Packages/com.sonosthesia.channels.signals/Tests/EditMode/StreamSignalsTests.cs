@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Signals;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -16,17 +17,14 @@ namespace Sonosthesia.Channels.Signals.Tests
     /// </summary>
     public sealed class StreamSignalsTests : BridgeFixture
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
         private StreamPool _pool;
         private GameObject _template;
 
         [TearDown]
         public void TearDownStreams()
         {
-            foreach (Object made in _owned)
-                if (made != null)
-                    Object.DestroyImmediate(made);
-            _owned.Clear();
+            _owned.DestroyAll();
             _pool = null;
             _template = null;
         }
@@ -259,7 +257,7 @@ namespace Sonosthesia.Channels.Signals.Tests
                     frame();
             };
             window();
-            Assert.That(SteadyAllocation(window), Is.Zero, "bytes over 100 frames, 64 objects");
+            Assert.That(AllocationProbe.SteadyAllocation(window), Is.Zero, "bytes over 100 frames, 64 objects");
         }
 
         [Test]
@@ -300,7 +298,7 @@ namespace Sonosthesia.Channels.Signals.Tests
                     frame();
             };
             window();
-            Assert.That(SteadyAllocation(window), Is.Zero, "a begin and an end every frame, on reused objects kept active");
+            Assert.That(AllocationProbe.SteadyAllocation(window), Is.Zero, "a begin and an end every frame, on reused objects kept active");
         }
 
         [Test]
@@ -321,7 +319,7 @@ namespace Sonosthesia.Channels.Signals.Tests
                 Tick(churn);
             int made = _pool.Made;
             ControlSignalTarget[] all = _pool.GetComponentsInChildren<ControlSignalTarget>(true);
-            long bytes = SteadyAllocation(() =>
+            long bytes = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int f = 0; f < 100; f++)
                 {

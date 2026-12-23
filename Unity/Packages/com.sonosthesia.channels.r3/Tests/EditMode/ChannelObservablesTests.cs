@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using R3;
 using Sonosthesia.Channels.Tests;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Channels.Reactive.Tests
 {
@@ -256,8 +257,8 @@ namespace Sonosthesia.Channels.Reactive.Tests
             for (int i = 0; i < 200; i++) frameWithTurnover();
             long turnoverBytes = 0;
             const int turns = 100;
-            for (int i = 0; i < turns; i++) turnoverBytes += ChannelsProbe.AllocatedBytes(frameWithTurnover);
-            long updateBytes = ChannelsProbe.SteadyAllocation(frameWithUpdates);
+            for (int i = 0; i < turns; i++) turnoverBytes += AllocationProbe.AllocatedBytes(frameWithTurnover);
+            long updateBytes = AllocationProbe.SteadyAllocation(frameWithUpdates);
             ChannelsProbe.Timing turnover = ChannelsProbe.PerCall(frameWithTurnover, 200);
             ChannelsProbe.Timing updates = ChannelsProbe.PerCall(frameWithUpdates, 200);
             ChannelsProbe.Report($"adapter, 8 live streams, 1 subscriber with Updated and Ended per stream: " +

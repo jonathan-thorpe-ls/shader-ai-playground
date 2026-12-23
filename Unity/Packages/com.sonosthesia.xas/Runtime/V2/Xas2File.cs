@@ -107,7 +107,7 @@ namespace Sonosthesia.Xas
             uint magic = U32(data, 0);
             if (magic == MagicFileV1)
                 throw new InvalidDataException(
-                    "This is an XAS version 1 file. The version 2 reader does not read it; use the version 1 reader (XasReader).");
+                    "This is an XAS version 1 file, which is no longer read. Analyse the audio again with the pipeline for a version 2 file.");
             if (magic != MagicFile)
                 throw new InvalidDataException("Not an XAS file: the magic is not 'XAS2'.");
             int major = U16(data, 4);

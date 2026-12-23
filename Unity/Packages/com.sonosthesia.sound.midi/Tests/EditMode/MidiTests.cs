@@ -3,50 +3,11 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using Sonosthesia.Sound.Engine;
+using Sonosthesia.Midi;
+using Sonosthesia.Sound.Unity;
 
 namespace Sonosthesia.Sound.Midi.Tests
 {
-    public class MidiParserTests
-    {
-        static List<string> Parse(params int[] bytes)
-        {
-            var parser = new MidiParser();
-            var result = new List<string>();
-            foreach (int b in bytes)
-                if (parser.Feed((byte)b, out MidiMessage m)) result.Add(m.ToString());
-            return result;
-        }
-
-        static IEnumerable<TestCaseData> Cases()
-        {
-            yield return new TestCaseData(new[] { 0x90, 60, 100 }, new[] { "NoteOn ch0 60 100" }).SetName("NoteOn");
-            yield return new TestCaseData(new[] { 0x80, 60, 64 }, new[] { "NoteOff ch0 60 64" }).SetName("NoteOff");
-            yield return new TestCaseData(new[] { 0x93, 60, 0 }, new[] { "NoteOff ch3 60 0" }).SetName("NoteOnVelocityZeroIsNoteOff");
-            yield return new TestCaseData(new[] { 0x90, 60, 100, 64, 90, 60, 0 },
-                new[] { "NoteOn ch0 60 100", "NoteOn ch0 64 90", "NoteOff ch0 60 0" }).SetName("RunningStatus");
-            yield return new TestCaseData(new[] { 0x91, 60, 100, 0x92, 48, 80, 0x81, 60, 0, 0x82, 48, 0 },
-                new[] { "NoteOn ch1 60 100", "NoteOn ch2 48 80", "NoteOff ch1 60 0", "NoteOff ch2 48 0" }).SetName("InterleavedChannels");
-            yield return new TestCaseData(new[] { 0x90, 60, 0xF8, 100, 62, 0xFE, 90 },
-                new[] { "NoteOn ch0 60 100", "NoteOn ch0 62 90" }).SetName("RealTimeBytesKeepRunningStatus");
-            yield return new TestCaseData(new[] { 0xE0, 0x00, 0x40, 0xE0, 0x00, 0x00, 0xE5, 0x7F, 0x7F },
-                new[] { "PitchBend ch0 0", "PitchBend ch0 -8192", "PitchBend ch5 8191" }).SetName("PitchBend");
-            yield return new TestCaseData(new[] { 0xB0, 1, 64, 74, 127, 0xBF, 123, 0 },
-                new[] { "ControlChange ch0 1 64", "ControlChange ch0 74 127", "ControlChange ch15 123 0" }).SetName("ControlChangeWithRunningStatus");
-            yield return new TestCaseData(new[] { 0xC0, 5, 0xD0, 30, 0x90, 60, 100 }, new[] { "NoteOn ch0 60 100" }).SetName("ProgramChangeAndPressureSkipped");
-            yield return new TestCaseData(new[] { 0x90, 60, 100, 0xF0, 0x7E, 0x01, 0x02, 0xF7, 62, 90, 0x90, 64, 80 },
-                new[] { "NoteOn ch0 60 100", "NoteOn ch0 64 80" }).SetName("SysExCancelsRunningStatus");
-            yield return new TestCaseData(new[] { 60, 100, 0x90, 60, 100 }, new[] { "NoteOn ch0 60 100" }).SetName("DataWithoutStatusIgnored");
-            yield return new TestCaseData(new[] { 0x90, 60, 0x80, 60, 0 }, new[] { "NoteOff ch0 60 0" }).SetName("IncompleteMessageDropped");
-        }
-
-        [TestCaseSource(nameof(Cases))]
-        public void ParsesByteSequences(int[] bytes, string[] expected)
-        {
-            Assert.That(Parse(bytes), Is.EqualTo(expected));
-        }
-    }
-
     public class MidiSynthMapperTests
     {
         sealed class FakeTarget : ISynthTarget
@@ -63,7 +24,7 @@ namespace Sonosthesia.Sound.Midi.Tests
 
             public void NoteOff(int voiceId) => calls.Add($"off {voiceId}");
             public void AllNotesOff() => calls.Add("all off");
-            public void SetParameter(SubtractiveParam parameter, float value) => calls.Add(FormattableString.Invariant($"{parameter} {value:F3}"));
+            public void SetPerformance(PerformanceControl control, float value) => calls.Add(FormattableString.Invariant($"{control} {value:F3}"));
         }
 
         static List<string> Map(params MidiMessage[] messages)
@@ -85,6 +46,18 @@ namespace Sonosthesia.Sound.Midi.Tests
             }));
         }
 
+        /// <summary>Each port of an input that has several is a group: the same key on two of them is two notes.</summary>
+        [Test]
+        public void NotesKeepTheirIdentifierPerGroup()
+        {
+            Assert.That(Map(
+                MidiMessage.NoteOn(0, 60, 127), MidiMessage.NoteOn(0, 60, 127, group: 1), MidiMessage.NoteOff(0, 60, group: 1),
+                MidiMessage.NoteOn(0, 60, 0)), Is.EqualTo(new[]
+            {
+                "on 60 1.000 -> 1", "on 60 1.000 -> 2", "off 2", "off 1",
+            }));
+        }
+
         [Test]
         public void RepeatedNoteOnReleasesThePreviousVoice()
         {
@@ -93,10 +66,10 @@ namespace Sonosthesia.Sound.Midi.Tests
         }
 
         [Test]
-        public void PitchBendUsesTheRange()
+        public void PitchBendReachesBothEndsAndTheCentre()
         {
-            Assert.That(Map(MidiMessage.PitchBend(0, 8191), MidiMessage.PitchBend(0, -8192), MidiMessage.PitchBend(0, 0)),
-                Is.EqualTo(new[] { "PitchBendSemitones 2.000", "PitchBendSemitones -2.000", "PitchBendSemitones 0.000" }));
+            Assert.That(Map(MidiMessage.PitchBendMessage(0, 16383), MidiMessage.PitchBendMessage(0, 0), MidiMessage.PitchBendMessage(0, 8192)),
+                Is.EqualTo(new[] { "Bend 1.000", "Bend -1.000", "Bend 0.000" }));
         }
 
         [Test]
@@ -107,8 +80,8 @@ namespace Sonosthesia.Sound.Midi.Tests
                 MidiMessage.ControlChange(0, 7, 127), MidiMessage.ControlChange(0, 7, 0), MidiMessage.ControlChange(0, 10, 50)),
                 Is.EqualTo(new[]
                 {
-                    "ModWheel 1.000", "CutoffHz 20.000", "CutoffHz 20000.000",
-                    "MasterGainDb -12.000", "MasterGainDb -96.000",
+                    "ModWheel 1.000", "Brightness 20.000", "Brightness 20000.000",
+                    "GainDb -12.000", "GainDb -96.000",
                 }));
         }
 
@@ -150,7 +123,14 @@ namespace Sonosthesia.Sound.Midi.Tests
             public int NoteOn(float pitch, float velocity) { notes++; return ++_next; }
             public void NoteOff(int voiceId) => offs++;
             public void AllNotesOff() => allOff++;
-            public void SetParameter(SubtractiveParam parameter, float value) => parameters++;
+            public void SetPerformance(PerformanceControl control, float value) => parameters++;
+        }
+
+        sealed class MapperSink : IMidiMessageSink
+        {
+            public readonly MidiSynthMapper mapper = new MidiSynthMapper();
+            public ISynthTarget target;
+            public void Write(in MidiMessage message) => mapper.Apply(in message, target);
         }
 
         // Notes on two channels with running status, pitch bend, CC 1, 7, 74, 123, a real-time byte and a short SysEx.
@@ -162,50 +142,21 @@ namespace Sonosthesia.Sound.Midi.Tests
         };
 
         /// <summary>The parser and the mapper run on the MIDI thread for every message: no allocation.</summary>
-        [Test, Category("M8")]
+        [Test] // M8
         public void ParserAndMapperAllocateNothingPerMessage()
         {
-            var parser = new MidiParser();
-            var mapper = new MidiSynthMapper();
+            var parser = new MidiByteParser();
             var target = new CountingTarget();
+            var sink = new MapperSink { target = target };
             void Feed()
             {
                 for (int round = 0; round < 100; round++)
-                    for (int i = 0; i < Stream.Length; i++)
-                        if (parser.Feed(Stream[i], out MidiMessage m)) mapper.Apply(m, target);
+                    parser.Parse(Stream, sink);
             }
             Feed(); // warm up: first calls may JIT
             Assert.That(Feed, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(Is.Not));
             Assert.That(target.notes, Is.EqualTo(800), "four notes per stream, fed twice");
             Assert.That(target.allOff, Is.EqualTo(200));
-        }
-
-        /// <summary>
-        /// The cost of reading RtMidi's port list, which the component does every two seconds on the
-        /// main thread (the plan keeps it there if it costs under 1 ms). Measured, not a budget.
-        /// </summary>
-        [Test, Category("M8")]
-        public void RtMidiPortListCost()
-        {
-            RtMidiPortSource source;
-            try { source = new RtMidiPortSource(); }
-            catch (Exception e) { Assert.Ignore("RtMidi unavailable: " + e.Message); return; }
-            var names = new List<string>();
-            var times = new List<double>();
-            using (source)
-            {
-                for (int i = 0; i < 51; i++)
-                {
-                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
-                    source.ListPorts(names);
-                    times.Add((System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-                }
-            }
-            times.RemoveAt(0);
-            times.Sort();
-            UnityEngine.Debug.Log(FormattableString.Invariant(
-                $"M8 RtMidi port list: {names.Count} port(s); median {times[times.Count / 2]:F3} ms, largest {times[times.Count - 1]:F3} ms over {times.Count} reads"));
-            Assert.That(times[times.Count / 2], Is.LessThan(50.0));
         }
     }
 }

@@ -62,6 +62,9 @@ namespace Sonosthesia.Sound.Engine
         public int Count => count;
         public long Dropped => dropped;
 
+        /// <summary>An event by its place; after <see cref="SortReady"/> the ready ones are first.</summary>
+        public VoiceEvent this[int index] => items[index];
+
         internal void Add(in VoiceEvent e)
         {
             if (count >= Capacity)
@@ -78,7 +81,7 @@ namespace Sonosthesia.Sound.Engine
         /// for one slot and frame, and moves them to the front. Returns how many. Insertion sort: there
         /// are a few per block.
         /// </summary>
-        internal int SortReady(long frame)
+        public int SortReady(long frame)
         {
             int ready = 0;
             // Ready ones first, in their recorded order (stable partition).
@@ -104,7 +107,7 @@ namespace Sonosthesia.Sound.Engine
         }
 
         /// <summary>Removes the first <paramref name="n"/> events.</summary>
-        internal void Consume(int n)
+        public void Consume(int n)
         {
             if (n <= 0) return;
             if (n >= count)

@@ -13,7 +13,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
         public int AskedAtBegin, AskedWhileLive;
 
         /// <summary>The last candidate asked about.</summary>
-        public InteractionCandidate Last;
+        [System.NonSerialized] public InteractionCandidate Last;
 
         public override bool Allows(in InteractionCandidate candidate)
         {

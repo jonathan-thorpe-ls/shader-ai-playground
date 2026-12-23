@@ -7,18 +7,20 @@ using System.Diagnostics;
 using NUnit.Framework;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.Tests
 {
     /// <summary>The output limiter (phase 3 plan §5.5, M10). Offline, through the Burst-compiled renderer.</summary>
+    [NoAutoStaticsCleanup]
     public unsafe class LimiterTests
     {
         const int Sr = 48000;
         static readonly float Ceiling = (float)Math.Pow(10, PeakLimiter.DefaultCeilingDb / 20.0);
 
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
         static SynthEvent Set(P p, float v, long time = 0) => SynthEvent.SetParameter(time, p, v);
 
         /// <summary>
@@ -63,14 +65,7 @@ namespace Sonosthesia.Sound.Tests
             return (peak, over / (double)Sr, longest / (double)Sr);
         }
 
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++)
-                if (BitConverter.SingleToInt32Bits(a[i]) != BitConverter.SingleToInt32Bits(b[i])) return i;
-            return -1;
-        }
-
-        [Test, Category("M10")]
+        [Test] // M10
         public void TheWorstCaseWithoutTheLimiterIsMeasured()
         {
             var (l, r) = OfflineRenderer.RenderStereo(WorstCase(), 10 * Sr);
@@ -79,7 +74,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(peak, Is.GreaterThan(1f), "the worst case was meant to go over full scale");
         }
 
-        [Test, Category("M10")]
+        [Test] // M10
         public void TheWorstCaseStaysUnderTheCeiling()
         {
             var (l, r) = OfflineRenderer.RenderStereo(WorstCase(), 10 * Sr, limiter: true);
@@ -88,7 +83,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(peak, Is.LessThanOrEqualTo(Ceiling * (1f + 1e-6f)));
         }
 
-        [Test, Category("M10")]
+        [Test] // M10
         public void AFullScaleSquareStaysUnderTheCeiling()
         {
             var events = new List<SynthEvent>
@@ -111,7 +106,7 @@ namespace Sonosthesia.Sound.Tests
         /// Under the ceiling the gain stays exactly 1: the phase 1 sequence, 30 dB down (at full gain it
         /// peaks at 4.8), is bit-identical with and without the limiter.
         /// </summary>
-        [Test, Category("M10")]
+        [Test] // M10
         public void UnderTheCeilingTheOutputIsBitIdentical()
         {
             List<SynthEvent> Quiet()
@@ -128,12 +123,12 @@ namespace Sonosthesia.Sound.Tests
             var (l, r) = OfflineRenderer.RenderStereo(Quiet(), 5 * Sr, limiter: true);
             Debug.Log(Inv($"M10 transparency: the quiet sequence peaks at {Over(refL, refR, Ceiling).peak:F3}"));
             Assert.That(Over(refL, refR, Ceiling).peak, Is.LessThanOrEqualTo(Ceiling), "the sequence must stay under the ceiling for this test");
-            Assert.That(FirstDifference(refL, l), Is.EqualTo(-1));
-            Assert.That(FirstDifference(refR, r), Is.EqualTo(-1));
+            Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1));
+            Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1));
         }
 
         /// <summary>The release: after a burst the gain recovers with a 100 ms time constant.</summary>
-        [Test, Category("M10")]
+        [Test] // M10
         public void TheReleaseTakesItsTime()
         {
             var limiter = new PeakLimiter();
@@ -164,20 +159,20 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The limiter works per frame, so the host's block size does not change the output.</summary>
-        [Test, Category("M10")]
+        [Test] // M10
         public void TheLimitedOutputDoesNotDependOnHostBlockSize()
         {
             var (refL, refR) = OfflineRenderer.RenderStereo(WorstCase(), 3 * Sr, 256, limiter: true);
             foreach (int block in new[] { 64, 37, 1024 })
             {
                 var (l, r) = OfflineRenderer.RenderStereo(WorstCase(), 3 * Sr, block, limiter: true);
-                Assert.That(FirstDifference(refL, l), Is.EqualTo(-1), $"left, block {block}");
-                Assert.That(FirstDifference(refR, r), Is.EqualTo(-1), $"right, block {block}");
+                Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1), $"left, block {block}");
+                Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1), $"right, block {block}");
             }
         }
 
         /// <summary>The cost of the limiter, on the speed test's case (eight ladder voices, every effect).</summary>
-        [Test, Category("M10")]
+        [Test] // M10
         public void TheLimiterCostIsMeasured()
         {
             var events = WorstCase();

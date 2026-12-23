@@ -2,6 +2,7 @@
     "name": "Sonosthesia.Midi.RtMidi.Tests.EditMode",
     "rootNamespace": "Sonosthesia.Midi.Ports.Tests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Midi",
         "Sonosthesia.Midi.Unity",
         "Sonosthesia.Midi.RtMidi",

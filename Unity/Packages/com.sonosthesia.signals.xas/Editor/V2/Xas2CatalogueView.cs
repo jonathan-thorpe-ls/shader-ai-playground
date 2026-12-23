@@ -32,11 +32,6 @@ namespace Sonosthesia.Signals.Xas.Editor
                 root.Add(new HelpBox("No analysis was imported from this file.", HelpBoxMessageType.Warning) { name = StatusName });
                 return root;
             }
-            if (analysis.IsVersion1)
-            {
-                root.Add(new HelpBox(analysis.Error, HelpBoxMessageType.Info) { name = StatusName });
-                return root;
-            }
             Xas2File file = analysis.IsValid ? analysis.File : null;
             if (file == null)
             {

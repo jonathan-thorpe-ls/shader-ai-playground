@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -9,6 +10,7 @@ namespace Sonosthesia.ProcGeo
     /// tests use directly. Each computes one scalar per vertex and writes
     /// <see cref="Value"/> times that scalar into the channel's components.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public abstract class ChannelEffectOperation : IChannelEffect
     {
         private static readonly int ValueId = Shader.PropertyToID("_ChannelValue");
@@ -55,6 +57,7 @@ namespace Sonosthesia.ProcGeo
     /// weight and the rim (the edge of a band or front), for a material that lights the
     /// edge of what has been reached.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class AttributeBandChannelOperation : ChannelEffectOperation
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteAttributeBand");
@@ -102,6 +105,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>How far each vertex is from its rest position, times a gain.</summary>
+    [NoAutoStaticsCleanup]
     public sealed class DisplacementChannelOperation : ChannelEffectOperation
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteDisplacement");
@@ -143,6 +147,7 @@ namespace Sonosthesia.ProcGeo
     /// <see cref="SurfaceWaveStage"/>'s value per vertex, times <see cref="ChannelEffectOperation.Value"/>.
     /// Writes nothing while <see cref="Wave"/> is null.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class SurfaceWaveChannelOperation : ChannelEffectOperation
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteSurfaceWave");
@@ -182,6 +187,7 @@ namespace Sonosthesia.ProcGeo
     /// indices and weights, as positions are: a few hundred evaluations instead of one
     /// per vertex. Needs path-bound geometry.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathSampleChannelOperation : ChannelEffectOperation, IDisposable
     {
         private static readonly ComputeKernelReference SampleKernel = new(ShaderPath, "ComputeSampleValues");
@@ -233,7 +239,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeIntParam(shader, SourceId, (int)Source);
             command.SetComputeFloatParam(shader, GainId, Mathf.Max(0f, Gain));
             command.SetComputeFloatParam(shader, MaximumId, Mathf.Max(0f, Maximum));
-            command.DispatchCompute(shader, sampleKernel, (sampleCount + 63) / 64, 1, 1);
+            command.DispatchCompute(shader, sampleKernel, GeometryCompute.Groups(sampleCount), 1, 1);
 
             command.SetComputeBufferParam(shader, kernel, SkinIndicesId, pipeline.Skin.Indices);
             command.SetComputeBufferParam(shader, kernel, SkinWeightsId, pipeline.Skin.Weights);
@@ -249,6 +255,7 @@ namespace Sonosthesia.ProcGeo
     /// vertices of the region: a plate that lifts can glow as it goes. Needs
     /// region-bound geometry.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class RegionActivityChannelOperation : ChannelEffectOperation
     {
         private static readonly ComputeKernelReference KernelReference = new(ShaderPath, "WriteRegionActivity");

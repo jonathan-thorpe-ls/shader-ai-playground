@@ -6,6 +6,7 @@ using Sonosthesia.Xas;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
+using Unity.Scripting.LifecycleManagement;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Signals.Xas.Tests
@@ -37,6 +38,7 @@ namespace Sonosthesia.Signals.Xas.Tests
     /// graph that passes each requested input straight to an output. Tests
     /// step the director and read what arrived.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal sealed class Xas2Rig : IDisposable
     {
         public const string FixturePath = "Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures/conformance.xas";

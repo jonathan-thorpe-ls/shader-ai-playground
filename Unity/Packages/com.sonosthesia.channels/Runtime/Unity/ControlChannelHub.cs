@@ -36,8 +36,13 @@ namespace Sonosthesia.Channels
         private static readonly List<ControlChannelHub> s_buffer = new();
         private static readonly Func<object, bool> s_isGone = IsGone;
 
-        /// <summary>Raised when a hub is enabled, disabled or changed. Components that resolved a name compare it each frame.</summary>
-        public static int Version { get; private set; }
+        /// <summary>
+        /// Raised when a hub is enabled, disabled or changed, and when a schema is registered.
+        /// Components that resolved a name compare it each frame.
+        /// </summary>
+        public static int Version => s_version + ChannelSchemas.Version;
+
+        private static int s_version;
 
         private readonly List<ControlChannel> _channels = new();
         private readonly List<ChannelDeclaration> _built = new();
@@ -46,32 +51,16 @@ namespace Sonosthesia.Channels
         private readonly List<string> _requestProblems = new();
         private readonly HashSet<string> _requestsReported = new(StringComparer.Ordinal);
         private readonly List<string> _problems = new();
-        private bool _problemsDirty = true;
-        private bool _dirty = true;
+        [NonSerialized] private bool _problemsDirty = true;
+        [NonSerialized] private bool _dirty = true;
+        // The registry's version when a row's schema was not found; -1 when every schema was.
+        [NonSerialized] private int _missedSchemaAt = -1;
 
         // The order of the step (Design §6, §9.3): channels and operations, each after what it reads.
-        private readonly struct OrderEntry
-        {
-            public readonly ControlChannel Channel;
-            public readonly ChannelOperation Operation;
-
-            public OrderEntry(ControlChannel channel, ChannelOperation operation)
-            {
-                Channel = channel;
-                Operation = operation;
-            }
-        }
-
-        private readonly List<OrderEntry> _order = new();
-        private readonly List<ChannelOperation> _operations = new();
-        private readonly Dictionary<ControlChannel, ChannelOperation> _writtenBy = new();
-        private readonly List<string> _orderProblems = new();
-        private readonly List<string> _writerProblems = new();
-        private int[] _writerVersions = Array.Empty<int>();
-        private ControlChannel[] _writtenChannels = Array.Empty<ControlChannel>();
-        private int _orderVersion = int.MinValue;
-        private int _lastSteppedFrame = -1;
-        private double _manualTime;
+        private readonly ChannelStepOrder _step = new();
+        [NonSerialized] private int _orderVersion = int.MinValue;
+        [NonSerialized] private int _lastSteppedFrame = -1;
+        [NonSerialized] private double _manualTime;
 
         public IReadOnlyList<ChannelDeclaration> Declarations => channels;
 
@@ -122,8 +111,8 @@ namespace Sonosthesia.Channels
                     _problems.AddRange(_buildProblems);
                     AddSceneDefaultProblem(_problems);
                     _problems.AddRange(_requestProblems);
-                    _problems.AddRange(_orderProblems);
-                    _problems.AddRange(_writerProblems);
+                    _problems.AddRange(_step.OrderProblems);
+                    _problems.AddRange(_step.WriterProblems);
                     _problemsDirty = false;
                 }
                 return _problems;
@@ -175,7 +164,7 @@ namespace Sonosthesia.Channels
         }
 
         /// <summary>An operation was enabled, disabled or changed: hubs order their step again, components resolve again.</summary>
-        internal static void NotifyOperationsChanged() => Version++;
+        internal static void NotifyOperationsChanged() => s_version++;
 
         /// <summary>The operations this hub runs, in the order of its step.</summary>
         public IReadOnlyList<ChannelOperation> Operations
@@ -183,7 +172,7 @@ namespace Sonosthesia.Channels
             get
             {
                 EnsureOrder();
-                return _operations;
+                return _step.Operations;
             }
         }
 
@@ -191,21 +180,14 @@ namespace Sonosthesia.Channels
         public ChannelOperation WriterOf(ControlChannel channel)
         {
             EnsureOrder();
-            return channel != null && _writtenBy.TryGetValue(channel, out ChannelOperation operation) ? operation : null;
+            return _step.WriterOf(channel);
         }
 
         /// <summary>"pad, Map 'to keys', keys": the order of the step, for the Inspector and for tests.</summary>
         public string DescribeOrder()
         {
             EnsureOrder();
-            StringBuilder builder = new();
-            foreach (OrderEntry entry in _order)
-            {
-                if (builder.Length > 0) builder.Append(", ");
-                if (entry.Channel != null) builder.Append(entry.Channel.Name);
-                else builder.Append(entry.Operation.GetType().Name.Replace("Channel", "")).Append(" '").Append(entry.Operation.name).Append('\'');
-            }
-            return builder.ToString();
+            return _step.Describe();
         }
 
         /// <summary>Call after changing <see cref="Declarations"/> in place.</summary>
@@ -213,7 +195,7 @@ namespace Sonosthesia.Channels
         {
             _dirty = true;
             _problemsDirty = true;
-            Version++;
+            s_version++;
         }
 
         // ---------------------------------------------------------------- resolution
@@ -330,10 +312,10 @@ namespace Sonosthesia.Channels
         private void StepAll(double time)
         {
             EnsureOrder();
-            CheckWriters();
-            for (int i = 0; i < _order.Count; i++)
+            if (_step.CheckWriters()) _problemsDirty = true;
+            for (int i = 0; i < _step.Count; i++)
             {
-                OrderEntry entry = _order[i];
+                ChannelStepOrder.Entry entry = _step[i];
                 if (entry.Channel != null)
                 {
                     entry.Channel.EndStreamsOfGoneOwners(s_isGone);
@@ -355,169 +337,13 @@ namespace Sonosthesia.Channels
                 return;
             _orderVersion = Version;
             _problemsDirty = true;
-            _order.Clear();
-            _operations.Clear();
-            _writtenBy.Clear();
-            _orderProblems.Clear();
-
             // Every enabled operation resolves; those whose channels are this hub's run here.
             List<ChannelOperation> enabled = new(ChannelOperation.Enabled);
             foreach (ChannelOperation operation in enabled)
                 if (operation != null) operation.Refresh();
-            foreach (ChannelOperation operation in enabled)
-            {
-                if (operation == null || operation.Hub != this || !operation.IsBound) continue;
-                operation.OrderProblems.Clear();
-                operation.ClosesCycle = false;
-                operation.Runs = true;
-                for (int o = 0; o < operation.OutputCount; o++)
-                {
-                    ControlChannel output = operation.GetOutput(o);
-                    if (_writtenBy.TryGetValue(output, out ChannelOperation first))
-                    {
-                        string problem = $"Channel '{output.Name}' is written by '{first.name}' ({first.GetType().Name}) and by " +
-                                         $"'{operation.name}' ({operation.GetType().Name}); a channel has one operation writing it. " +
-                                         $"'{operation.name}' does not run.";
-                        _orderProblems.Add(problem);
-                        operation.OrderProblems.Add(problem);
-                        operation.Runs = false;
-                    }
-                }
-                if (!operation.Runs) continue;
-                for (int o = 0; o < operation.OutputCount; o++)
-                    _writtenBy[operation.GetOutput(o)] = operation;
-                _operations.Add(operation);
-            }
-
-            // Channels and operations, each after what it depends on; a cycle is broken at the
-            // first operation found on it, which then reads its inputs as they were in the last frame.
-            int channelCount = _channels.Count;
-            int count = channelCount + _operations.Count;
-            bool[] placed = new bool[count];
-            int done = 0;
-            while (done < count)
-            {
-                bool progress = false;
-                for (int c = 0; c < channelCount; c++)
-                {
-                    if (placed[c]) continue;
-                    if (_writtenBy.TryGetValue(_channels[c], out ChannelOperation writer) &&
-                        !placed[channelCount + _operations.IndexOf(writer)])
-                        continue;
-                    placed[c] = true;
-                    done++;
-                    progress = true;
-                    _order.Add(new OrderEntry(_channels[c], null));
-                }
-                for (int k = 0; k < _operations.Count; k++)
-                {
-                    if (placed[channelCount + k]) continue;
-                    ChannelOperation operation = _operations[k];
-                    if (!operation.ClosesCycle && !InputsPlaced(operation, placed)) continue;
-                    placed[channelCount + k] = true;
-                    done++;
-                    progress = true;
-                    _order.Add(new OrderEntry(null, operation));
-                }
-                if (progress) continue;
-                // Stuck: the first operation not placed that lies on a cycle closes it.
-                for (int k = 0; k < _operations.Count; k++)
-                {
-                    if (placed[channelCount + k] || !OnCycle(_operations[k], placed)) continue;
-                    ChannelOperation closing = _operations[k];
-                    closing.ClosesCycle = true;
-                    string problem = $"The operations form a cycle: '{closing.name}' ({closing.GetType().Name}) runs before " +
-                                     "the channels it reads have stepped, and reads them as they were in the last frame.";
-                    _orderProblems.Add(problem);
-                    closing.OrderProblems.Add(problem);
-                    break;
-                }
-            }
-
-            // Who else writes the channels the operations write (D2) is checked each step, cheaply.
-            _writtenChannels = new ControlChannel[_writtenBy.Count];
-            _writtenBy.Keys.CopyTo(_writtenChannels, 0);
-            _writerVersions = new int[_writtenChannels.Length];
-            for (int i = 0; i < _writerVersions.Length; i++)
-                _writerVersions[i] = int.MinValue;
-            _writerProblems.Clear();
-            CheckWriters();
+            enabled.RemoveAll(operation => operation == null || operation.Hub != this || !operation.IsBound);
+            _step.Build(_channels, enabled);
         }
-
-        private bool InputsPlaced(ChannelOperation operation, bool[] placed)
-        {
-            for (int i = 0; i < operation.InputCount; i++)
-            {
-                int c = _channels.IndexOf(operation.GetInput(i));
-                if (c >= 0 && !placed[c]) return false;
-            }
-            return true;
-        }
-
-        // True when the operation can reach itself through channels and operations not placed yet.
-        private bool OnCycle(ChannelOperation start, bool[] placed)
-        {
-            List<ChannelOperation> stack = new() { start };
-            HashSet<ChannelOperation> seen = new();
-            while (stack.Count > 0)
-            {
-                ChannelOperation current = stack[^1];
-                stack.RemoveAt(stack.Count - 1);
-                for (int o = 0; o < current.OutputCount; o++)
-                {
-                    ControlChannel output = current.GetOutput(o);
-                    foreach (ChannelOperation reader in _operations)
-                    {
-                        if (placed[_channels.Count + _operations.IndexOf(reader)] || !Reads(reader, output)) continue;
-                        if (reader == start) return true;
-                        if (seen.Add(reader)) stack.Add(reader);
-                    }
-                }
-            }
-            return false;
-        }
-
-        private static bool Reads(ChannelOperation operation, ControlChannel channel)
-        {
-            for (int i = 0; i < operation.InputCount; i++)
-                if (ReferenceEquals(operation.GetInput(i), channel))
-                    return true;
-            return false;
-        }
-
-        // D2: a channel an operation writes, for which some other owner asked a writer.
-        private void CheckWriters()
-        {
-            bool changed = false;
-            for (int i = 0; i < _writtenChannels.Length; i++)
-            {
-                if (_writtenChannels[i].WriterVersion == _writerVersions[i]) continue;
-                _writerVersions[i] = _writtenChannels[i].WriterVersion;
-                changed = true;
-            }
-            if (!changed) return;
-            _writerProblems.Clear();
-            _problemsDirty = true;
-            foreach (ChannelOperation operation in _operations)
-                operation.OrderProblems.RemoveAll(p => p.Contains(WriterProblemMark));
-            foreach (ControlChannel channel in _writtenChannels)
-            {
-                ChannelOperation operation = _writtenBy[channel];
-                for (int i = 0; i < channel.WriterOwnerCount; i++)
-                {
-                    object owner = channel.GetWriterOwner(i);
-                    if (owner == null || ReferenceEquals(owner, operation) || IsGone(owner)) continue;
-                    string who = owner is Component component ? PathOf(component) : owner.ToString();
-                    string problem = $"Channel '{channel.Name}' is written by the operation '{operation.name}' " +
-                                     $"({operation.GetType().Name}) and {WriterProblemMark} '{who}': a channel has one " +
-                                     "operation writing it, or any number of sources, not both.";
-                    _writerProblems.Add(problem);
-                    operation.OrderProblems.Add(problem);
-                }
-            }
-        }
-
-        private const string WriterProblemMark = "a writer was also asked for by";
 
         /// <summary>Ends every stream of every channel with <paramref name="reason"/> now.</summary>
         public void ClearChannels(StreamEndReason reason = StreamEndReason.Reset)
@@ -532,8 +358,9 @@ namespace Sonosthesia.Channels
 
         private void EnsureBuilt()
         {
-            if (!_dirty) return;
+            if (!_dirty && (_missedSchemaAt < 0 || _missedSchemaAt == ChannelSchemas.Version)) return;
             _dirty = false;
+            _missedSchemaAt = -1;
             _problemsDirty = true;
             _buildProblems.Clear();
             _requestProblems.Clear();
@@ -564,6 +391,7 @@ namespace Sonosthesia.Channels
                 }
                 if (!ChannelSchemas.TryGet(row.schema, out ChannelSchema schema))
                 {
+                    _missedSchemaAt = ChannelSchemas.Version;
                     _buildProblems.Add($"{label}: unknown schema '{row.schema}' (registered: {string.Join(", ", ChannelSchemas.Names())}).");
                     continue;
                 }
@@ -621,7 +449,7 @@ namespace Sonosthesia.Channels
             }
         }
 
-        private static string PathOf(Component component)
+        internal static string PathOf(Component component)
         {
             if (component == null) return "?";
             StringBuilder builder = new(component.name);
@@ -638,7 +466,7 @@ namespace Sonosthesia.Channels
                 s_enabled.Add(this);
             foreach (ControlChannelHub other in s_enabled)
                 other._problemsDirty = true;
-            Version++;
+            s_version++;
             EnsureBuilt();
         }
 
@@ -647,7 +475,7 @@ namespace Sonosthesia.Channels
             s_enabled.Remove(this);
             foreach (ControlChannelHub other in s_enabled)
                 other._problemsDirty = true;
-            Version++;
+            s_version++;
             ClearChannels(StreamEndReason.Reset);
         }
 

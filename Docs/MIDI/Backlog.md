@@ -30,7 +30,7 @@ were written.
 | P1 §7, M6 | Play a keyboard, and an MPE instrument if one is at hand, into [`2 MPE Notes`](Demos.md#3-2-mpe-notes) and [`3 Notes As Streams`](Demos.md#4-3-notes-as-streams): are bend, pressure and slide right? Type the port's name (or `*`) in *MIDI In/Port* |
 | P1 §7, M6 | [`4 Pad To Notes`](Demos.md#5-4-pad-to-notes) into a synth, an MPE one ideally: do the ranges feel right (two octaves across the pad, slide up it, the pressure of a mouse press)? |
 | P1 §7, M5 | Agree the fields of the `note` schema for both sections, and confirm what Control Channels Phase 4 now holds (D9, D10; §2 below) |
-| P1 §7, M9 | Judge the phase: is this the right home for MIDI, and should the synthesizer's input be rebuilt on it (§8)? |
+| P1 §7, M9 | Judge the phase: is this the right home for MIDI? (The synthesizer's input was rebuilt on it on 2026-12-23.) |
 | P1 S3 | Allocation and cost in an IL2CPP player. Every measurement was made in the Editor, Debug code ([Design](Design.md) §8) |
 
 ## 2. Decisions to confirm
@@ -44,6 +44,7 @@ confirmed. The decisions the owner did take on 2026-12-17 are in
 | The thirteen defaults of Phase 1, built as written | [P1](Done/Phase1-NotesAndChannelsBridge.md) §2.2 | Among them: the three packages and their names (D2); UMP words as the message in memory (D3); the sustain pedal left to the consumer (D7); the `note` schema's fields (D9); local ports over RtMidi (D11) |
 | The decisions Phase 1 took on the way | [Design](Design.md) §10.4, [P1](Done/Phase1-NotesAndChannelsBridge.md) §9 | Among them: the bridge's assembly is `Sonosthesia.Midi.Channels`; the schema's field `releaseVelocity`; `pitch` changing and without the bend; the channel field 1 to 16; ports opened in Play Mode only by default |
 | The bridge is named `com.sonosthesia.midi.channels` and belongs to this section | [Design](Design.md) §2, §6 | Control Channels had planned `com.sonosthesia.channels.midi`. Say if the bridge should carry that name or belong to that section |
+| One name for the local ports | [Code health](../CodeHealth.md) X9, 2026-12-23 | Open. The package `com.sonosthesia.midi.rtmidi` has the assembly `Sonosthesia.Midi.RtMidi`, the namespace `Sonosthesia.Midi.Ports` and the display name "Sonosthesia MIDI Ports". Choose *RtMidi* (what it is built on) or *Ports* (what it gives) |
 | The bridge takes the place of part of Control Channels Phase 4 | [Design](Design.md) §6 | The `note` schema and the note sources and outputs are built here. That phase keeps the arpeggio, the instrument mappings and its account of 1.x |
 | The section has no brief | [Done/](Done/) | It was started from two answers of the owner and from what Link had planned. A brief of the owner's would go in `Done/` |
 
@@ -57,7 +58,6 @@ confirmed. The decisions the owner did take on 2026-12-17 are in
 
 | Item | Note | From |
 | --- | --- | --- |
-| **The synthesizer played by notes of this section** | A consumer that takes messages on the receiving thread (`IMidiThreadInput`, built and not used) and gives them to the sound engine. A dependency between areas, for the owner to decide; it also settles who holds a port (§1) | Design §4.1, §7 |
 | **MIDI clock as musical time in Unity** | A follower that reads clock, start, stop and song position from an input. The port input drops timing clock today; it would keep it for this | Design §12 |
 | **An IL2CPP player build of the scenes** | To measure allocation and cost there, and to check S3 | P1 S3 |
 
@@ -122,12 +122,10 @@ are not this section's to change.
   note-off ends the oldest; an MPE output holds 15 streams), with the
   MIDI channel and `releaseVelocity` added ([Design](Design.md) §6.1).
   The two sections have still to agree on them.
-- **Sound.** `com.sonosthesia.sound.midi` reads every local input port
-  for the synthesizer with its own parser. It could read through
-  `com.sonosthesia.midi` now that it exists. Since a port opens for one
-  handle at a time on Windows (S2), a scene of this section and the
-  synthesizer cannot both open the same keyboard. Both are for the
-  owner of Sound to decide.
+- **Sound: MPE.** The synthesizer's MIDI input reads this section's
+  inputs since 2026-12-23, and still bends every voice with any channel's
+  bend. `MidiNoteDecoder` and the engine's per-voice values would give it
+  MPE; the decoder would have to run on the receiving thread.
 - **Link.** Its Unity client can now be built on `com.sonosthesia.midi`
   ([Link Phase 1](../Link/Done/Phase1-HubAndUnityClient.md)); the hand-over
   note for it is in [P1](Done/Phase1-NotesAndChannelsBridge.md) §9.3.

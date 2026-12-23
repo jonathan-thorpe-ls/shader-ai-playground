@@ -63,7 +63,7 @@ namespace Sonosthesia.Channels.Interaction
         [Tooltip("Asked again at every physics step while the stream lives; when it closes, the stream ends (Gated). Otherwise asked at the begin only.")]
         [SerializeField] private bool continuous;
 
-        private InteractionEndpoint _endpoint;
+        [System.NonSerialized] private InteractionEndpoint _endpoint;
 
         protected InteractionGate(bool continuousByDefault = false) => continuous = continuousByDefault;
 

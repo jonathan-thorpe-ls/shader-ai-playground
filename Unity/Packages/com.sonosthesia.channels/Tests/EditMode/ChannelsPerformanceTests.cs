@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -52,7 +53,7 @@ namespace Sonosthesia.Channels.Tests
                 channel.Step(time);
             };
             frame();
-            bytes = ChannelsProbe.SteadyAllocation(frame);
+            bytes = AllocationProbe.SteadyAllocation(frame);
             ChannelsProbe.Timing timing = ChannelsProbe.PerCall(frame, calls: 2000, runs: 7);
             Assert.That(channel.LiveCount, Is.EqualTo(inUse));
             return timing;
@@ -104,7 +105,7 @@ namespace Sonosthesia.Channels.Tests
                 {
                     int target = capacity * 2;
                     Stopwatch watch = Stopwatch.StartNew();
-                    long allocated = ChannelsProbe.AllocatedBytes(() => channel.Reserve(target));
+                    long allocated = AllocationProbe.AllocatedBytes(() => channel.Reserve(target));
                     watch.Stop();
                     Assert.That(channel.Capacity, Is.EqualTo(target));
                     if (!times.TryGetValue(target, out List<double> list)) times[target] = list = new List<double>();
@@ -159,7 +160,7 @@ namespace Sonosthesia.Channels.Tests
                     hub.StepManual(time);
                 };
                 frame();
-                long bytes = ChannelsProbe.SteadyAllocation(frame);
+                long bytes = AllocationProbe.SteadyAllocation(frame);
                 ChannelsProbe.Timing steady = ChannelsProbe.PerCall(frame, calls: 500, runs: 7, warmUp: 50);
 
                 // A turnover: every stream ends and a new one begins on the freed objects.
@@ -175,7 +176,7 @@ namespace Sonosthesia.Channels.Tests
                     hub.StepManual(time);
                 };
                 turnover();
-                long turnoverBytes = ChannelsProbe.SteadyAllocation(turnover);
+                long turnoverBytes = AllocationProbe.SteadyAllocation(turnover);
                 ChannelsProbe.Timing churn = ChannelsProbe.PerCall(turnover, calls: 100, runs: 7, warmUp: 10);
                 Assert.That(pool.Made, Is.LessThanOrEqualTo(streams * 2));
                 ChannelsProbe.Report($"pool, {streams} streams, 2 handlers per object: steady frame {steady}, {bytes} bytes; " +

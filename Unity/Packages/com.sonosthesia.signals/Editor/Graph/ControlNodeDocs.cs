@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals.Editor
 {
@@ -63,6 +64,7 @@ namespace Sonosthesia.Signals.Editor
     /// shared by all nodes. Documentation only: nothing here changes what a
     /// graph compiles to. Keep it in step with <c>Manual.md</c> §4.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class ControlNodeDocs
     {
         public const string TypeOption =

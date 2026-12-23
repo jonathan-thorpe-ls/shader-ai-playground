@@ -11,6 +11,7 @@ using Sonosthesia.Sound.PlayTests;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
@@ -192,7 +193,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// (Tidal) or a note of the scale (Clockwork), a collision moves an impact emitter to the contact
         /// and strikes it at the frame sent, and a dragged attractor takes its bodies with it.
         /// </summary>
-        [UnityTest, Category("P5M18"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 5, M18
         public IEnumerator OrbitsWorks()
         {
             Open("Orbits");
@@ -258,7 +259,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// faster): the bodies stay within the bound and out of the attractors, and collide and pass
         /// close more often at energy 1.
         /// </summary>
-        [UnityTest, Category("P5M18"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 5, M18
         public IEnumerator OrbitsStayBounded()
         {
             Open("Orbits");
@@ -316,7 +317,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// and held to the mood's band (Tidal and Clockwork Flowing, Ember Charged; FactoryPatchTests).
         /// About four minutes; written to <c>Temp/P5M18/orbits-descriptors.txt</c>.
         /// </summary>
-        [UnityTest, Explicit, Category("P5M18"), Timeout(600000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(600000)] // Phase 5, M18
         public IEnumerator OrbitsMoodsHoldTheirBands()
         {
             Open("Orbits");

@@ -1,0 +1,70 @@
+{
+  "about": "What hub/state must say (Channels.md section 4) of one peer that shares two channels, a route between them and a note output. The hub and the Unity client's scripted hub each make the rig and compare every leaf. <peer> is the peer's id; <int> and <text> are any value of that type.",
+  "hub": "Studio Hub",
+  "peer": {
+    "name": "Bars",
+    "application": "tests",
+    "kind": "engine",
+    "about": [["engine", "Unity"], ["scene", "6/Strikes"]]
+  },
+  "channels": [
+    {
+      "name": "strikes", "access": "r", "schema": "strikes",
+      "fields": [["source", "id", "fixed"], ["force", "float", "changing"]]
+    },
+    {
+      "name": "lamps", "access": "rw", "schema": "lights",
+      "fields": [["source", "id", "fixed"], ["level", "float", "changing"]]
+    }
+  ],
+  "route": { "name": "strikes to lamps", "from": "strikes", "to": "lamps" },
+  "noteOutput": { "name": "keys", "port": "Synth", "mode": "mpe" },
+  "leaves": {
+    "hub/name": "Studio Hub",
+    "hub/id": "<text>",
+    "hub/version": "0.3",
+    "hub/address": "<text>",
+    "hub/session": "<text>",
+    "peers/<peer>/name": "Bars",
+    "peers/<peer>/application": "tests",
+    "peers/<peer>/kind": "engine",
+    "peers/<peer>/address": "<text>",
+    "peers/<peer>/since": "<int>",
+    "peers/<peer>/about/engine": "Unity",
+    "peers/<peer>/about/scene": "6/Strikes",
+    "peers/<peer>/channels/strikes/access": "r",
+    "peers/<peer>/channels/strikes/schema": "strikes",
+    "peers/<peer>/channels/strikes/on": true,
+    "peers/<peer>/channels/strikes/wanted": true,
+    "peers/<peer>/channels/strikes/rate": 100,
+    "peers/<peer>/channels/strikes/streams": 0,
+    "peers/<peer>/channels/lamps/access": "rw",
+    "peers/<peer>/channels/lamps/schema": "lights",
+    "peers/<peer>/channels/lamps/on": true,
+    "peers/<peer>/channels/lamps/wanted": false,
+    "peers/<peer>/channels/lamps/rate": 100,
+    "peers/<peer>/channels/lamps/streams": 0,
+    "routes/strikes to lamps/on": true,
+    "routes/strikes to lamps/bound": true,
+    "routes/strikes to lamps/from": "Bars/strikes",
+    "routes/strikes to lamps/to": "Bars/lamps",
+    "routes/strikes to lamps/errors": "",
+    "routes/strikes to lamps/streams": 0,
+    "notes/keys/port": "Synth",
+    "notes/keys/mode": "mpe",
+    "notes/keys/bound": true,
+    "notes/keys/errors": "",
+    "notes/keys/sounding": 0,
+    "notes/keys/keys": "",
+    "notes/keys/delay/count": 0,
+    "notes/keys/delay/median": 0,
+    "notes/keys/delay/p99": 0,
+    "notes/keys/delay/worst": 0
+  },
+  "hubOnly": {
+    "ports/out/Synth/open": false,
+    "channels/notes/access": "<text>",
+    "channels/notes/schema": "note",
+    "channels/notes/streams": 0
+  }
+}

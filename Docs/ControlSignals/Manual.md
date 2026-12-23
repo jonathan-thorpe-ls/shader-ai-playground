@@ -26,7 +26,7 @@ see [Demos](Demos.md).
 
 ```mermaid
 flowchart LR
-    S1[Audio analysis<br/>XAS track] --> T
+    S1[Audio analysis<br/>XAS 2 track] --> T
     S2[Timeline curves<br/>Control Curve track] --> T
     S3[Inspector / code<br/>Control Inputs] --> T
     T[Control Signal Target<br/>runs a Signal Graph] --> R1[Transform]
@@ -34,7 +34,7 @@ flowchart LR
     T --> R3[Procedural mesh]
 ```
 
-- **Sources** provide named signals, such as `xas.rms` or `cube.a`.
+- **Sources** provide named signals, such as `mix.rms` or `cube.a`.
 - A **signal graph** (`.controlgraph`) processes them: remapping, smoothing,
   envelopes, vectors, colours, rotations and events.
 - A **Control Signal Target** component runs the graph and sends each named
@@ -59,8 +59,8 @@ This example makes a cube grow with the loudness of an audio analysis.
 1. **Create a graph.** *Assets > Create > Sonosthesia > Control Signal
    Graph*, name it `Loudness`.
 2. **Edit the graph.** Double-click it, then add:
-   - *XAS > Continuous > RMS*;
-   - *Signals > Math > Remap*: connect RMS to `In`, set `In Min` −45,
+   - *XAS 2 > XAS Value*: leave *Signal* at `mix.loudness`;
+   - *Signals > Math > Remap*: connect `Value` to `In`, set `In Min` −45,
      `In Max` −15, `Out Min` 0.2, `Out Max` 3 on the unconnected ports;
    - *Signals > Outputs > Output*: set *Name* `cube.height`, connect Remap
      to `Value`.
@@ -72,8 +72,8 @@ This example makes a cube grow with the loudness of an audio analysis.
 6. **Add a route.** In the target's *Routes*, add an entry: *Output*
    `cube.height`, *Target* the cube, *Slot* `height`.
 7. **Add a Timeline.** Create a Timeline on a GameObject with a **Playable
-   Director**. Add an **XAS Track**, bind it to the target, and add a clip
-   that uses your XAS analysis asset (see §5.1).
+   Director**. Add an **Xas 2 Track**, bind it to the target, and add a clip
+   that uses your analysis, an imported `.xas` file (see §5.1).
 8. **Play or scrub.** The cube follows the audio in Play Mode and while
    scrubbing in Edit Mode.
 
@@ -85,8 +85,7 @@ The demo builders in §10 generate complete scenes like this one.
 
 - **Input** (*Signals > Sources > Input*): set *Name*, *Kind*, *Type* and
   *Combine*.
-  - The name must match what a source provides, such as `cube.a` or
-    `xas.rms`.
+  - The name must match what a source provides, such as `cube.a`.
   - *Combine* decides what happens when several sources provide the same
     name (§6.2).
   - Several Input nodes with the same name are the same input; they must
@@ -94,9 +93,7 @@ The demo builders in §10 generate complete scenes like this one.
   - *Lanes* (empty by default) makes one Input node stand for several
     inputs on one wire: *Name* `band.{i}` with *Lanes* `0..7` reads
     `band.0` to `band.7` (§3.7).
-- **XAS** nodes (*XAS > Continuous*, *XAS > Peaks*) are ready-made inputs
-  with the right names and types, for XAS version 1 files.
-- **XAS 2** nodes (*XAS 2*) read XAS version 2 files (§5.2). A node can
+- **XAS 2** nodes (*XAS 2*) read audio analysis files (§5.1). A node can
   have several outputs; each output you connect becomes an input, and an
   unconnected output costs nothing. Two nodes with the same settings share
   one input.
@@ -282,7 +279,7 @@ Smoothstep, Invert (1 − x), Abs, Power, Sin, Cos.
 
 These nodes have no memory: the output depends on the inputs of this frame
 alone, so it is the same when playing, scrubbing or after a seek. They turn
-the timing outputs of the XAS 2 nodes (§5.2) into shapes, and work with any
+the timing outputs of the XAS 2 nodes (§5.1) into shapes, and work with any
 other source.
 
 | Node | Ports | Notes |
@@ -373,20 +370,9 @@ the compiled graph.
 
 The last four are limited to 16 lanes, as the N-port nodes are.
 
-### XAS (*XAS > Continuous*, *XAS > Peaks*)
-
-| Node | Signal | Kind |
-| --- | --- | --- |
-| RMS, Lows, Mids, Highs, Centroid | `xas.rms` ... `xas.centroid` | continuous (dB for levels) |
-| Main / Lows / Mids / Highs Peak | `xas.peak.<band>` | event, payload = strength × clip gain |
-| ... Peak Magnitude | `xas.peak.<band>.magnitude` | event, payload = magnitude |
-| ... Peak Active | `xas.peak.<band>.active` | continuous, strength of peaks in progress |
-
-These nodes read XAS version 1 files through the XAS track (§5.1).
-
 ### XAS 2 (*XAS 2*)
 
-These nodes read XAS version 2 files through the XAS 2 track (§5.2). What
+These nodes read `.xas` files through the XAS 2 track (§5.1). What
 a file holds differs per file: its Inspector lists the signals, and each
 row has a **Copy** button for the name.
 
@@ -406,7 +392,7 @@ row has a **Copy** button for the name.
 | XAS Reference | *Analysis*: a `.xas` file | none. The graph is checked against this file when saved; what the file cannot answer is a warning. Other files can still be played |
 
 Every XAS 2 node also has *Source* [`xas`]: the namespace of the track that
-answers it (§5.2).
+answers it (§5.1).
 
 **Lanes.** Every XAS 2 node also has *Lanes*, empty by default. With a
 lane set, `{i}` in any of its text options is replaced by each key, and
@@ -474,69 +460,19 @@ strengths are equal. Otherwise use XAS Envelope.
 
 ## 5. Sources
 
-### 5.1 XAS track (audio analysis, XAS version 1)
+### 5.1 XAS 2 track (audio analysis)
 
-1. Put the `.xas` file under `Assets/StreamingAssets/`.
-2. Create an **XAS Analysis Asset**. Select the `.xas` file and use
-   *Assets > Create > Sonosthesia > XAS Analysis Asset From File*, or use
-   *Assets > Create > Sonosthesia > XAS Analysis Asset* and drag the file
-   onto its *XAS File* field. The path is stored relative to
-   `StreamingAssets`, and you can type a path to a file outside the
-   project.
-3. In a Timeline, add an **XAS Track** and bind it to the Control Signal
-   Target.
-4. Add a clip and assign the analysis asset. Clip settings:
-   - *Gain* multiplies values and peak strengths; the Timeline blend weight
-     only crossfades.
-   - *Source Trim* skips into the analysis.
-   - *Playback Speed* changes the rate.
-   - *Include Events* turns peaks on or off.
-
-**The analysis asset Inspector** reads the file for you:
-
-- *Duration* comes from the file and is read-only. The status line says
-  whether the file was found, and **Rescan** reads it again. The asset
-  rescans by itself when the file's size or date changes.
-- *Summary* lists the file details (format, sample rate, hop, frame count,
-  timeline origin, size). It also gives the min, mean and max of each
-  continuous stream (`rms`, `lows`, `mids`, `highs` in dB, `centroid`),
-  and per peak channel the count, peaks per second, strength range, largest
-  magnitude, first and last peak, and longest duration.
-- *Timeline Preview* sets what XAS clips draw on the Timeline:
-
-  | Setting | Values |
-  | --- | --- |
-  | *Mode* | `Off`, `Rms`, `Peaks`, `RmsAndPeaks` (default), `Bands` (lows, mids and highs in three lanes) |
-  | *Peak Channels* | any of main (default), lows, mids, highs |
-  | *Minimum Peak Strength* | hides weaker peak markers (0-1) |
-
-  A strip under the settings shows the whole file as it will be drawn. Use
-  `Off` for long files when you don't need the preview: nothing is loaded
-  or drawn.
-
-On the Timeline, each XAS clip draws its RMS (or bands) as a filled curve,
-and each peak as a tick whose height follows its strength. Dense passages
-show the strongest peak per pixel. The drawing follows the clip's trim and
-speed. Values are scaled to the file's own range and ignore the clip's
-gain. Peaks are dimmed when *Include Events* is off. Hover a clip for a
-summary; a missing or unreadable file shows as a clip error.
-
-Peaks fire once when playback passes their start, including at the start
-of a clip and right after a seek or loop. They never fire while playing
-backwards.
-
-### 5.2 XAS 2 track (XAS version 2 files)
-
-XAS version 2 files hold a different set of signals per file: stems,
-musical time, drum hits, notes, sections, chords and more. A graph asks
-for what it needs with the XAS 2 nodes (§4), and the track answers from
-whichever file is playing.
+A `.xas` file (format version 2, written by `sonosthesia-audio-pipeline`)
+holds a different set of signals per file: stems, musical time, drum
+hits, notes, sections, chords and more. A graph asks for what it needs
+with the XAS 2 nodes (§4), and the track answers from whichever file is
+playing.
 
 1. **Import the file.** Put the `.xas` file anywhere under `Assets/`
-   except `StreamingAssets`. It imports as an analysis asset, and reimports
-   when the file changes. A broken file shows its error on the asset. A
-   version 1 file imports with a note that points to the XAS track (§5.1);
-   files under `StreamingAssets` are left alone.
+   except `StreamingAssets`, which Unity does not import. It imports as an
+   analysis asset, and reimports when the file changes. A broken file, or
+   one of the older format (version 1, no longer read), shows its error on
+   the asset.
 2. **Look at what it holds.** The asset's Inspector shows:
    - the duration, sample rate, tool, profile, licence mode, stems and
      source file;
@@ -580,7 +516,7 @@ the playhead position alone. They are the same when playing, scrubbing in
 either direction and after a seek, in Play Mode and in Edit Mode.
 
 **Events.** `Trigger`, `Start` and `End` fire when playback passes the
-event, as XAS version 1 peaks do: once, also at the start of a clip and
+event: once, also at the start of a clip and
 right after a seek onto the event, never backwards. With a *Lead* they
 fire that long before the event, so a node with memory (Envelope with a
 50 ms attack, fed a 50 ms lead) peaks on the hit.
@@ -597,9 +533,9 @@ fire that long before the event, so a node with memory (Envelope with a
   for example a song and a separately analysed vocal take.
 
 **Text.** Section names, chords, the key and other names in the file are
-shown by text components that follow the track, not by the graph (§5.6).
+shown by text components that follow the track, not by the graph (§5.5).
 
-### 5.3 Control Curve track (authored curves)
+### 5.2 Control Curve track (authored curves)
 
 A **Control Curve Track** holds clips of named curves, such as `cube.a` or
 `light.colour`. Clips that overlap blend their channels.
@@ -655,7 +591,7 @@ Tips:
   undo. `ControlCurveClipUtility.SetCurve(clip, name, component, curve)`
   writes a curve.
 
-### 5.4 Control Inputs (Inspector and code)
+### 5.3 Control Inputs (Inspector and code)
 
 Add **Control Inputs** to any GameObject and assign the target. Each
 *entry* has a name, kind, type and value:
@@ -665,12 +601,12 @@ Add **Control Inputs** to any GameObject and assign the target. Each
 - **Event entries** show a **Trigger** button in the Inspector; the
   entry's value is the payload. From code, call `Trigger`.
 
-### 5.5 Several sources on one input
+### 5.4 Several sources on one input
 
 Any number of sources can provide the same input name; the input's
 *Combine* rule merges them (§6.2).
 
-### 5.6 Text from an XAS 2 file
+### 5.5 Text from an XAS 2 file
 
 The graph carries numbers; the file also has names: the section's letter,
 the chord, the drum pattern, the key, a line of lyrics. Two components
@@ -680,7 +616,7 @@ XAS 2 track bound to a *Target*, through the track's *Source* namespace
 clip Last takes when two overlap). They scrub in Edit Mode and need no
 graph on the target.
 
-**XAS Label Text** (*Add Component > Sonosthesia > XAS Label Text*) shows
+**XAS Label Text** (*Add Component > Sonosthesia > Signals > XAS Label Text*) shows
 a record of an event stream:
 
 | Field | Meaning |
@@ -900,7 +836,7 @@ Each argument has a *Mode*:
 
 The text is formatted only when what it shows changes: a value moving below
 its *Step* costs nothing. Names from the file (sections, chords) are shown
-by XAS Label Text instead (§5.6).
+by XAS Label Text instead (§5.5).
 
 **Light Control Slot** and **Particle System Control Slot** multiply **rest
 values** captured from the component (context menu *Capture Rest*), so a 0
@@ -958,7 +894,7 @@ Consequences:
   right height wherever you land. Nodes with memory downstream (Smooth,
   Envelope, Counter) still reset as in the table.
 - **Text from the file scrubs too.** XAS Label Text and XAS Metadata Text
-  (§5.6) read the file at the playhead, so a section name or a chord is
+  (§5.5) read the file at the playhead, so a section name or a chord is
   right wherever you land. Text Value (§7) shows what the graph gives it,
   so it scrubs when its inputs do.
 
@@ -1021,7 +957,7 @@ public sealed class MySensor : MonoBehaviour, IControlSource
 
 ```csharp
 if (target.TryGetOutput("cube.height", out float height)) { /* ... */ }
-if (target.TryGetInputValue("xas.rms", out float rms)) { /* ... */ }
+if (target.TryGetInputValue("xas:mix.rms", out float rms)) { /* ... */ }
 ```
 
 ### Configure a target
@@ -1059,12 +995,12 @@ Showcase Scene*.
 | Values jump after scrubbing | expected: filters reset on seeks (§8) |
 | A graph change has no effect | the graph failed to compile; check the Console and the node errors |
 | A new curve channel does nothing | the Curve clip Inspector warns if no graph input has that name or type; add the Input node, or use **Add From Graph** |
-| The Curves view shows `Slot NN`, not channel names | expected (§5.3); the clip Inspector shows which slot belongs to which channel |
-| An XAS clip draws nothing | the analysis asset's *Mode* is `Off`, or its status shows the file is missing |
+| The Curves view shows `Slot NN`, not channel names | expected (§5.2); the clip Inspector shows which slot belongs to which channel |
+| An XAS 2 clip draws nothing | the file's *Timeline Preview > Mode* is `None`, or the clip has no analysis |
 | An XAS 2 input is *unavailable* | select the clip: its *Requests* list says what the file cannot answer (a signal, label, attribute or musical unit it lacks). Check the track's *Signal Namespace* matches the nodes' *Source*, and that a clip covers the time |
-| A `.xas` file shows as a plain file, with no signal list | it is under `StreamingAssets`, which Unity does not import; move version 2 files elsewhere under `Assets/` |
-| An XAS 2 clip says *is an XAS version 1 file* | play version 1 files on an XAS Track (§5.1) |
-| A ramp or `Until` never reaches an event near the end of a clip | requests see only the part of the file the clip plays, and not the next clip (§5.2) |
+| A `.xas` file shows as a plain file, with no signal list | it is under `StreamingAssets`, which Unity does not import; move it elsewhere under `Assets/` |
+| A `.xas` file fails to import with *This is an XAS version 1 file* | the older format is no longer read: analyse the audio again with the pipeline |
+| A ramp or `Until` never reaches an event near the end of a clip | requests see only the part of the file the clip plays, and not the next clip (§5.1) |
 | *... visits up to N records per frame* in Problems | a warning: a long envelope over dense events costs time every frame. Shorten Attack, Hold or Decay, or filter the stream |
 | Grid Trigger fires nothing | it never fires on a seek or backwards, or when one frame crosses more than *Maximum Per Frame* steps |
 | A Phase 9 builder says *Import a demo track first* | run *Phase 9 > Import Demo Track (Anubis)* or *Import Demo Track...* (§10) |

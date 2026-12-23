@@ -12,6 +12,7 @@ using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Sonosthesia.Sound.Editor;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Sound.PlayTests
@@ -61,9 +62,9 @@ namespace Sonosthesia.Sound.PlayTests
         static float[] Targets(SubtractiveSynthGenerator s) =>
             Enumerable.Range(0, SubtractiveParameters.Count).Select(p => s.GetParameterTarget((SubtractiveParam)p)).ToArray();
 
-        static string Asset(string name) => AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Patches/" + name + ".json").text;
+        static string Asset(string name) => AssetDatabase.LoadAssetAtPath<TextAsset>(SoundFolders.Patches + "/" + name + ".json").text;
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void ResonatorPatchRoundTripsThroughTheUserFolder()
         {
             ResonatorGenerator a = Make<ResonatorGenerator>(true);
@@ -90,7 +91,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(presetsB.Modified, Is.True, "a stored parameter's change marks the preset modified");
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void ResonatorUserPatchesHaveTheirOwnFolder()
         {
             ResonatorGenerator r = Make<ResonatorGenerator>(false);
@@ -99,7 +100,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(s.UserPatchFolderName, Is.EqualTo(SynthPresets.UserFolderName));
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void AnOldSubtractivePatchFileLoadsAsBefore()
         {
             // A file written before the instrument field existed: Ladder Bass as committed in phase 2.
@@ -116,7 +117,7 @@ namespace Sonosthesia.Sound.PlayTests
                     Assert.That(s.GetParameterTarget((SubtractiveParam)p), Is.EqualTo(expected[p]), ((SubtractiveParam)p).ToString());
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void TheSynthRefusesAResonatorPatchWithAMessage()
         {
             SubtractiveSynthGenerator s = Make<SubtractiveSynthGenerator>(false);
@@ -126,7 +127,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(Targets(s), Is.EqualTo(before), "nothing changed");
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void TheResonatorRefusesASynthPatchWithAMessage()
         {
             ResonatorGenerator r = Make<ResonatorGenerator>(false);
@@ -136,7 +137,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(Targets(r), Is.EqualTo(before), "nothing changed");
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void PresetsListOnlyTheirInstrumentsFactoryPatches()
         {
             string[] factory = { Asset("Init"), Asset("LadderBass"), Asset("SteelString"), Asset("WoodenBar"), Asset("BronzePlate") };
@@ -153,7 +154,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(r.GetParameterTarget(ResonatorParam.Shape), Is.EqualTo(2f));
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void FactoryResonatorPatchesAreOnePerShapeAndQuiet()
         {
             var shapes = new List<float>();
@@ -170,7 +171,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(shapes, Is.EqualTo(new[] { 0f, 1f, 2f }));
         }
 
-        [Test, Category("P4M13")]
+        [Test] // Phase 4, M13
         public void InitialiseGivesTheResonatorDefaults()
         {
             ResonatorGenerator r = Make<ResonatorGenerator>(true);

@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Json;
+using Sonosthesia.Testing;
 using UnityEngine.TestTools;
 using Sonosthesia.Channels;
 using Unity.GraphToolkit.Editor;
@@ -22,28 +24,25 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
     /// </summary>
     public sealed class LinkGraphEditorTests
     {
-        private const string Parent = "Assets/Tests/Link";
-        private const string FolderName = "GraphEditorTemp";
-        private const string Folder = Parent + "/" + FolderName;
+        private const string Folder = TestAssets.Folder;
 
-        private static string Repository => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+        private static string Repository => RepositoryPaths.Root;
         private static string Templates => Path.Combine(Repository, "Link", "Graphs", "Templates");
         private static string GraphFixtures => Path.Combine(Repository, "Link", "Specs", "Fixtures", "graph");
-        private static string PackageFolder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Packages", "com.sonosthesia.link.graph"));
 
         private GameObject _root;
 
         [SetUp]
         public void SetUp()
         {
-            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder(Parent, FolderName);
+            TestAssets.Begin();
         }
 
         [TearDown]
         public void TearDown()
         {
             if (_root != null) Object.DestroyImmediate(_root);
-            if (AssetDatabase.IsValidFolder(Folder)) AssetDatabase.DeleteAsset(Folder);
+            TestAssets.Clear();
             AssetDatabase.Refresh();
         }
 
@@ -117,8 +116,8 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
             LinkGraphFile file = LinkGraphConvert.ToFile(graph, out _);
             Assert.That(file.Graph.Nodes.Select(n => (n.Id, n.Type)), Is.EqualTo(new[] { ("source", "source"), ("stream", "stream"), ("destination", "destination") }));
             Assert.That(file.Graph.Wires.Select(w => $"{w.From} {w.To}"), Is.EqualTo(new[] { "source.pressure destination.pressure" }), "vector3 to vector2 is not wired");
-            Assert.That(LinkJson.Same(file.From.ToJson(), from.ToJson()), Is.True, "the source's schema, with its range");
-            Assert.That(LinkJson.Same(file.To.ToJson(), to.ToJson()), Is.True);
+            Assert.That(JsonText.Same(file.From.ToJson(), from.ToJson()), Is.True, "the source's schema, with its range");
+            Assert.That(JsonText.Same(file.To.ToJson(), to.ToJson()), Is.True);
             Assert.That(LinkGraphCheck.Of(graph).Messages, Is.Empty);
         }
 
@@ -150,7 +149,7 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
         [TestCaseSource(nameof(FixtureNames))]
         public void AGraphFixtureGoesThroughTheEditorUnchanged(string name)
         {
-            LinkJsonObject fixture = (LinkJsonObject)LinkJson.Parse(File.ReadAllText(Path.Combine(GraphFixtures, name + ".json")));
+            JsonObject fixture = (JsonObject)JsonText.Parse(File.ReadAllText(Path.Combine(GraphFixtures, name + ".json")));
             LinkGraphFile file = new()
             {
                 Name = name,
@@ -165,9 +164,9 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
         {
             LinkMappingGraph graph = LinkGraphConvert.Build(file, PathOf(asset));
             LinkGraphFile back = LinkGraphConvert.ToFile(graph, out _);
-            Assert.That(LinkJson.Write(back.From.ToJson()), Is.EqualTo(LinkJson.Write(file.From.ToJson())), "from");
-            Assert.That(LinkJson.Write(back.To.ToJson()), Is.EqualTo(LinkJson.Write(file.To.ToJson())), "to");
-            Assert.That(LinkJson.Write(Normal(back.Graph), true), Is.EqualTo(LinkJson.Write(Normal(file.Graph), true)));
+            Assert.That(JsonText.Write(back.From.ToJson()), Is.EqualTo(JsonText.Write(file.From.ToJson())), "from");
+            Assert.That(JsonText.Write(back.To.ToJson()), Is.EqualTo(JsonText.Write(file.To.ToJson())), "to");
+            Assert.That(JsonText.Write(Normal(back.Graph), JsonStyle.Indented), Is.EqualTo(JsonText.Write(Normal(file.Graph), JsonStyle.Indented)));
             // Checked as the hub checks it, the graph has the same errors after the editor as before.
             LinkCompiledGraph before = LinkCompiledGraph.Compile(file.Graph, file.From, file.To);
             LinkCompiledGraph after = LinkCompiledGraph.Compile(back.Graph, back.From, back.To);
@@ -181,27 +180,27 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
             AssetDatabase.ImportAsset(copy, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
             LinkMappingGraph reopened = GraphDatabase.LoadGraph<LinkMappingGraph>(copy);
             Assert.That(reopened, Is.Not.Null);
-            Assert.That(LinkJson.Write(Normal(LinkGraphConvert.ToFile(reopened, out _).Graph), true), Is.EqualTo(LinkJson.Write(Normal(file.Graph), true)), "reopened");
+            Assert.That(JsonText.Write(Normal(LinkGraphConvert.ToFile(reopened, out _).Graph), JsonStyle.Indented), Is.EqualTo(JsonText.Write(Normal(file.Graph), JsonStyle.Indented)), "reopened");
         }
 
         /// <summary>A graph as JSON with what a reader may leave out taken out: options and inputs at their defaults, places, numbers to single precision; wires as a sorted set.</summary>
-        private static LinkJsonObject Normal(LinkGraph graph)
+        private static JsonObject Normal(LinkGraph graph)
         {
             LinkGraphCatalogue catalogue = LinkGraphCatalogue.Default;
             List<object> nodes = new();
             foreach (LinkGraphNode n in graph.Nodes.OrderBy(n => n.Id, StringComparer.Ordinal))
             {
                 LinkGraphNodeDef d = catalogue.Node(n.Type);
-                LinkJsonObject o = new() { ["id"] = n.Id, ["type"] = n.Type };
+                JsonObject o = new() { ["id"] = n.Id, ["type"] = n.Type };
                 string typed = d?.IsTyped == true ? n.Options["type"] as string ?? d.TypedDefault : null;
-                LinkJsonObject options = new(), inputs = new();
+                JsonObject options = new(), inputs = new();
                 foreach (string k in n.Options.Keys.OrderBy(k => k, StringComparer.Ordinal))
                 {
                     object v = n.Options[k];
                     if (d != null && k == "type" && v as string == d.TypedDefault) continue;
                     LinkGraphOptionDef od = d?.Option(k);
                     object dflt = od == null ? null : od.Kind == "values" ? LinkGraphValues.Json(LinkGraphValues.DefaultOf(catalogue, typed ?? "float", null)) : od.Default;
-                    if (od != null && dflt != null && LinkJson.Same(Single(v), Single(dflt))) continue;
+                    if (od != null && dflt != null && JsonText.Same(Single(v), Single(dflt))) continue;
                     options[k] = Single(v);
                 }
                 foreach (string k in n.Inputs.Keys.OrderBy(k => k, StringComparer.Ordinal))
@@ -224,22 +223,22 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
             }
             List<object> wires = new();
             foreach (string w in graph.Wires.Select(w => $"{w.From} -> {w.To}").OrderBy(w => w, StringComparer.Ordinal)) wires.Add(w);
-            LinkJsonObject g = new() { ["nodes"] = nodes, ["wires"] = wires };
+            JsonObject g = new() { ["nodes"] = nodes, ["wires"] = wires };
             foreach (string k in graph.Extra.Keys) g[k] = graph.Extra[k];
             return g;
         }
 
         private static object Single(object v) => v switch
         {
-            double d => LinkJson.Decimal((float)d),
+            double d => JsonText.Decimal((float)d),
             List<object> l => l.Select(Single).ToList(),
-            LinkJsonObject o => SingleObject(o),
+            JsonObject o => SingleObject(o),
             _ => v
         };
 
-        private static LinkJsonObject SingleObject(LinkJsonObject o)
+        private static JsonObject SingleObject(JsonObject o)
         {
-            LinkJsonObject r = new();
+            JsonObject r = new();
             foreach (string k in o.Keys) r[k] = Single(o[k]);
             return r;
         }
@@ -255,7 +254,7 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
               ""wires"": [ { ""from"": ""source.x"", ""to"": ""half.a"" }, { ""from"": ""half.value"", ""to"": ""destination.x"" } ] }") };
             LinkGraphFile back = LinkGraphConvert.ToFile(LinkGraphConvert.Build(file, PathOf("places")), out _);
             Assert.That(back.Graph.Nodes.Select(n => $"{n.Id} {n.At[0]} {n.At[1]}"), Is.EqualTo(new[] { "source -400 20", "half 0 60", "destination 360 0" }));
-            Assert.That(LinkJson.Write(back.Graph.Node("half").Inputs), Is.EqualTo(@"{""b"":0.5}"));
+            Assert.That(JsonText.Write(back.Graph.Node("half").Inputs), Is.EqualTo(@"{""b"":0.5}"));
         }
 
         [Test]
@@ -274,7 +273,7 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
             LinkGraphFile back = LinkGraphConvert.ToFile(graph, out _);
             LinkGraphNode w = back.Graph.Node("w");
             Assert.That(w.Type, Is.EqualTo("wobble"));
-            Assert.That(LinkJson.Write(w.Options), Is.EqualTo(@"{""depth"":3}"));
+            Assert.That(JsonText.Write(w.Options), Is.EqualTo(@"{""depth"":3}"));
             Assert.That(w.Extra["colour"], Is.EqualTo("red"));
             Assert.That(back.Graph.Wires.Select(x => $"{x.From} {x.To}"), Is.EquivalentTo(file.Graph.Wires.Select(x => $"{x.From} {x.To}")));
             Assert.That(back.Graph.Extra["layout"], Is.EqualTo("by hand"));
@@ -345,7 +344,7 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
             Assert.That(written.Name, Is.EqualTo("touch to note"));
             LinkMappingGraph again = LinkMappingGraphs.Import(exported, PathOf("again"), out problem);
             Assert.That(again, Is.Not.Null, problem);
-            Assert.That(LinkJson.Write(Normal(LinkGraphConvert.ToFile(again, out _).Graph)), Is.EqualTo(LinkJson.Write(Normal(file.Graph))));
+            Assert.That(JsonText.Write(Normal(LinkGraphConvert.ToFile(again, out _).Graph)), Is.EqualTo(JsonText.Write(Normal(file.Graph))));
             Assert.That(LinkMappingGraphs.Import(Path.Combine(GraphFixtures, "math.json"), PathOf("not a file"), out problem), Is.Null, "a fixture is not a graph file");
             Assert.That(problem, Is.Not.Empty);
         }
@@ -359,11 +358,11 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
             AnimationCurve curve = LinkGraphShapes.Curve(keys);
             Assert.That(curve.length, Is.EqualTo(3));
             string keysBack = LinkGraphShapes.Keys(curve, keys);
-            Assert.That(LinkJson.Same(LinkJson.Parse(keysBack), LinkJson.Parse(keys)), Is.True, $"the joins kept by place: {keysBack}");
+            Assert.That(JsonText.Same(JsonText.Parse(keysBack), JsonText.Parse(keys)), Is.True, $"the joins kept by place: {keysBack}");
             const string stops = "[[0,1,0,0,1],[0.5,0,1,0,0.5],[1,0,0,1,1]]";
             Gradient gradient = LinkGraphShapes.Gradient(stops);
             string stopsBack = LinkGraphShapes.Stops(gradient);
-            Assert.That(LinkJson.Same(Single(LinkJson.Parse(stopsBack)), Single(LinkJson.Parse(stops))), Is.True, stopsBack);
+            Assert.That(JsonText.Same(Single(JsonText.Parse(stopsBack)), Single(JsonText.Parse(stops))), Is.True, stopsBack);
         }
 
         [UnityTest]
@@ -425,25 +424,6 @@ namespace Sonosthesia.Link.Graph.Editor.Tests
                 LinkGraphLiveValues.Clear(graph);
                 window.Close();
             }
-        }
-
-        // ------------------------------------------------------------------ dependencies
-
-        [Serializable]
-        private sealed class AssemblyDefinition
-        {
-            public string[] references = Array.Empty<string>();
-            public string[] includePlatforms = Array.Empty<string>();
-        }
-
-        [Test]
-        public void TheEditorAssemblyRefersToThePackageAndTheChannelsCoreOnly()
-        {
-            AssemblyDefinition d = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(Path.Combine(PackageFolder, "Editor", "Sonosthesia.Link.Graph.Editor.asmdef")));
-            Assert.That(d.references, Is.EquivalentTo(new[] { "Sonosthesia.Link.Graph", "Sonosthesia.Link.Graph.Channels", "Sonosthesia.Channels.Runtime" }));
-            Assert.That(d.includePlatforms, Is.EqualTo(new[] { "Editor" }));
-            string[] referenced = typeof(LinkMappingGraph).Assembly.GetReferencedAssemblies().Select(a => a.Name).Where(n => n.StartsWith("Sonosthesia", StringComparison.Ordinal)).ToArray();
-            Assert.That(referenced, Is.SubsetOf(new[] { "Sonosthesia.Link.Graph", "Sonosthesia.Link.Graph.Channels", "Sonosthesia.Channels.Runtime" }));
         }
     }
 }

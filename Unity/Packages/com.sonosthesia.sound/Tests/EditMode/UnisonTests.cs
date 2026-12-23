@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 using Debug = UnityEngine.Debug;
 
@@ -57,15 +58,6 @@ namespace Sonosthesia.Sound.Tests
             return 4.0 * Math.Sqrt(Math.Max(0, power)) / n; // the Hann window's coherent gain is 0.5
         }
 
-        static double Hz(double pitch, double cents) => 440.0 * Math.Pow(2.0, (pitch - 69.0) / 12.0 + cents / 1200.0);
-
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++)
-                if (BitConverter.SingleToInt32Bits(a[i]) != BitConverter.SingleToInt32Bits(b[i])) return i;
-            return -1;
-        }
-
         static float[] Tap(List<SynthEvent> events, int frames, int slot)
         {
             SubtractiveSynth* synth = SubtractiveSynth.Create(Sr);
@@ -92,10 +84,10 @@ namespace Sonosthesia.Sound.Tests
         [Test]
         public void UnisonFactorsSpreadEvenlyFromMinusOneToOne()
         {
-            Assert.That(SubtractiveVoice.UnisonFactor(0, 1), Is.EqualTo(0f));
-            Assert.That(Enumerable.Range(0, 2).Select(k => SubtractiveVoice.UnisonFactor(k, 2)), Is.EqualTo(new[] { -1f, 1f }));
-            Assert.That(Enumerable.Range(0, 3).Select(k => SubtractiveVoice.UnisonFactor(k, 3)), Is.EqualTo(new[] { -1f, 0f, 1f }));
-            float[] four = Enumerable.Range(0, 4).Select(k => SubtractiveVoice.UnisonFactor(k, 4)).ToArray();
+            Assert.That(EngineMath.UnisonFactor(0, 1), Is.EqualTo(0f));
+            Assert.That(Enumerable.Range(0, 2).Select(k => EngineMath.UnisonFactor(k, 2)), Is.EqualTo(new[] { -1f, 1f }));
+            Assert.That(Enumerable.Range(0, 3).Select(k => EngineMath.UnisonFactor(k, 3)), Is.EqualTo(new[] { -1f, 0f, 1f }));
+            float[] four = Enumerable.Range(0, 4).Select(k => EngineMath.UnisonFactor(k, 4)).ToArray();
             Assert.That(four, Is.EqualTo(new[] { -1f, -1f / 3f, 1f / 3f, 1f }).Within(1e-6f));
         }
 
@@ -108,9 +100,9 @@ namespace Sonosthesia.Sound.Tests
             e.Insert(0, Set(P.UnisonDetuneCents, 50f));
             e.Insert(0, Set(P.UnisonSpread, 1f));
             var (l, r) = OfflineRenderer.RenderStereo(e, 3 * Sr);
-            Assert.That(FirstDifference(refL, l), Is.EqualTo(-1));
-            Assert.That(FirstDifference(refR, r), Is.EqualTo(-1));
-            Assert.That(FirstDifference(l, r), Is.EqualTo(-1), "a centred voice: both channels equal");
+            Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1));
+            Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1));
+            Assert.That(FirstBitDifference(l, r), Is.EqualTo(-1), "a centred voice: both channels equal");
         }
 
         [Test]
@@ -123,14 +115,14 @@ namespace Sonosthesia.Sound.Tests
             var found = new List<string>();
             for (int k = 0; k < n; k++)
             {
-                double cents = detune * SubtractiveVoice.UnisonFactor(k, n);
+                double cents = detune * EngineMath.UnisonFactor(k, n);
                 double a = Amplitude(w, Hz(69, cents));
                 found.Add($"{cents:+0.0;-0.0} ct: {a:F4}");
                 Assert.That(a, Is.EqualTo(expected).Within(0.05 * expected), $"component {k} at {cents} cents");
                 if (k > 0)
                 {
                     // Halfway to the previous component, nothing.
-                    double between = detune * (SubtractiveVoice.UnisonFactor(k, n) + SubtractiveVoice.UnisonFactor(k - 1, n)) / 2;
+                    double between = detune * (EngineMath.UnisonFactor(k, n) + EngineMath.UnisonFactor(k - 1, n)) / 2;
                     Assert.That(Amplitude(w, Hz(69, between)), Is.LessThan(0.05 * expected), $"between components {k - 1} and {k}");
                 }
             }
@@ -177,7 +169,7 @@ namespace Sonosthesia.Sound.Tests
         {
             var (l, r) = Note(Plain((P.UnisonVoices, 4f), (P.UnisonDetuneCents, 30f), (P.UnisonSpread, 0f)), seconds: 1.0);
             Assert.That(SignalAnalysis.Rms(Window(l, 0.2, 0.9)), Is.GreaterThan(0.1));
-            Assert.That(FirstDifference(l, r), Is.EqualTo(-1));
+            Assert.That(FirstBitDifference(l, r), Is.EqualTo(-1));
         }
 
         [Test]
@@ -235,12 +227,12 @@ namespace Sonosthesia.Sound.Tests
                 return e;
             }
             var (refL, refR) = OfflineRenderer.RenderStereo(Events(), 3 * Sr, 256);
-            Assert.That(FirstDifference(refL, refR), Is.Not.EqualTo(-1), "spread makes the channels differ");
+            Assert.That(FirstBitDifference(refL, refR), Is.Not.EqualTo(-1), "spread makes the channels differ");
             foreach (int block in new[] { 37, 64, 1024 })
             {
                 var (l, r) = OfflineRenderer.RenderStereo(Events(), 3 * Sr, block);
-                Assert.That(FirstDifference(refL, l), Is.EqualTo(-1), $"left, host block {block}");
-                Assert.That(FirstDifference(refR, r), Is.EqualTo(-1), $"right, host block {block}");
+                Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1), $"left, host block {block}");
+                Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1), $"right, host block {block}");
             }
         }
 

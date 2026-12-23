@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.Signals.Xas.Editor;
 using Sonosthesia.Xas;
 using UnityEditor;
@@ -21,10 +22,10 @@ namespace Sonosthesia.Signals.Xas.Tests
     /// beside the repository, and logs one line per measurement starting
     /// with "XAS v2 cost:". Run with <c>--include-explicit true</c>.
     /// </summary>
-    [Explicit, Category("Measurement")]
+    [Explicit, Category("SignalsPerformance")]
     public sealed class Xas2CostMeasurements
     {
-        private const string TemporaryAsset = "Assets/Scenes/ControlSignals/Xas2CostMeasurement.xas";
+        private const string TemporaryAsset = TestAssets.Folder + "/Xas2CostMeasurement.xas";
 
         private static string FindLargestFile()
         {
@@ -265,12 +266,12 @@ namespace Sonosthesia.Signals.Xas.Tests
             double sink = 0;
             for (int frame = 0; frame < 120; frame++)
                 sink += EvaluateFrame(samplers, frame * step, step, value);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             var frameWatch = Stopwatch.StartNew();
             for (int frame = 1; frame <= frames; frame++)
                 sink += EvaluateFrame(samplers, frame * step, step, value);
             frameWatch.Stop();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
             double perFrame = frameWatch.Elapsed.TotalMilliseconds / frames;
             Log($"per frame, {set.Count} requests including 4 envelopes and 4 windows: {perFrame * 1000:0.0} us " +
                 $"over {frames} frames at 60 Hz, {allocated} bytes allocated (budget 100 us, 0 bytes).");
@@ -389,6 +390,7 @@ namespace Sonosthesia.Signals.Xas.Tests
             string path = FindLargestFile();
             try
             {
+                TestAssets.Begin();
                 File.Copy(path, TemporaryAsset, true);
                 var watch = Stopwatch.StartNew();
                 AssetDatabase.ImportAsset(TemporaryAsset, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
@@ -406,7 +408,7 @@ namespace Sonosthesia.Signals.Xas.Tests
             }
             finally
             {
-                AssetDatabase.DeleteAsset(TemporaryAsset);
+                TestAssets.Clear();
             }
         }
     }

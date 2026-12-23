@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Sonosthesia.Json;
 
 namespace Sonosthesia.Link.Graph
 {
@@ -8,9 +9,9 @@ namespace Sonosthesia.Link.Graph
         public string Id = "";
         public string Type = "";
         public float[] At;
-        public LinkJsonObject Options = new();
-        public LinkJsonObject Inputs = new();
-        public LinkJsonObject Extra = new();
+        public JsonObject Options = new();
+        public JsonObject Inputs = new();
+        public JsonObject Extra = new();
 
         public LinkGraphNode() { }
 
@@ -37,7 +38,7 @@ namespace Sonosthesia.Link.Graph
     {
         public string From = "";
         public string To = "";
-        public LinkJsonObject Extra = new();
+        public JsonObject Extra = new();
 
         public LinkGraphWire() { }
 
@@ -59,7 +60,7 @@ namespace Sonosthesia.Link.Graph
     {
         public List<LinkGraphNode> Nodes = new();
         public List<LinkGraphWire> Wires = new();
-        public LinkJsonObject Extra = new();
+        public JsonObject Extra = new();
 
         public LinkGraphNode Node(string id) => Nodes.Find(n => n.Id == id);
 
@@ -91,7 +92,7 @@ namespace Sonosthesia.Link.Graph
         /// <summary>A graph from its JSON object; null when it is not one.</summary>
         public static LinkGraph FromJson(object json)
         {
-            if (json is not LinkJsonObject o) return null;
+            if (json is not JsonObject o) return null;
             LinkGraph g = new();
             foreach (string k in o.Keys)
             {
@@ -111,16 +112,16 @@ namespace Sonosthesia.Link.Graph
                         if (v is not List<object> wires) return null;
                         foreach (object w in wires)
                         {
-                            if (w is not LinkJsonObject wo || wo["from"] is not string f || wo["to"] is not string t) return null;
+                            if (w is not JsonObject wo || wo["from"] is not string f || wo["to"] is not string t) return null;
                             LinkGraphWire wire = new(f, t);
                             foreach (string wk in wo.Keys)
                                 if (wk != "from" && wk != "to")
-                                    wire.Extra[wk] = LinkJson.Clone(wo[wk]);
+                                    wire.Extra[wk] = JsonText.Clone(wo[wk]);
                             g.Wires.Add(wire);
                         }
                         break;
                     default:
-                        g.Extra[k] = LinkJson.Clone(v);
+                        g.Extra[k] = JsonText.Clone(v);
                         break;
                 }
             }
@@ -129,7 +130,7 @@ namespace Sonosthesia.Link.Graph
 
         private static LinkGraphNode NodeFromJson(object json)
         {
-            if (json is not LinkJsonObject o || o["id"] is not string id || o["type"] is not string type) return null;
+            if (json is not JsonObject o || o["id"] is not string id || o["type"] is not string type) return null;
             LinkGraphNode n = new() { Id = id, Type = type };
             foreach (string k in o.Keys)
             {
@@ -144,50 +145,50 @@ namespace Sonosthesia.Link.Graph
                         else if (v != null) return null;
                         break;
                     case "options":
-                        if (v is LinkJsonObject opts) n.Options = opts.Clone();
+                        if (v is JsonObject opts) n.Options = opts.Clone();
                         else if (v != null) return null;
                         break;
                     case "inputs":
-                        if (v is LinkJsonObject ins) n.Inputs = ins.Clone();
+                        if (v is JsonObject ins) n.Inputs = ins.Clone();
                         else if (v != null) return null;
                         break;
                     default:
-                        n.Extra[k] = LinkJson.Clone(v);
+                        n.Extra[k] = JsonText.Clone(v);
                         break;
                 }
             }
             return n;
         }
 
-        public static LinkGraph Parse(string text) => FromJson(LinkJson.Parse(text));
+        public static LinkGraph Parse(string text) => FromJson(JsonText.Parse(text));
 
-        public LinkJsonObject ToJson()
+        public JsonObject ToJson()
         {
-            LinkJsonObject o = new();
+            JsonObject o = new();
             List<object> nodes = new();
             foreach (LinkGraphNode n in Nodes)
             {
-                LinkJsonObject no = new() { ["id"] = n.Id, ["type"] = n.Type };
-                if (n.At != null) no["at"] = new List<object> { LinkJson.Decimal(n.At[0]), LinkJson.Decimal(n.At[1]) };
+                JsonObject no = new() { ["id"] = n.Id, ["type"] = n.Type };
+                if (n.At != null) no["at"] = new List<object> { JsonText.Decimal(n.At[0]), JsonText.Decimal(n.At[1]) };
                 if (n.Options.Count > 0) no["options"] = n.Options.Clone();
                 if (n.Inputs.Count > 0) no["inputs"] = n.Inputs.Clone();
-                foreach (string k in n.Extra.Keys) no[k] = LinkJson.Clone(n.Extra[k]);
+                foreach (string k in n.Extra.Keys) no[k] = JsonText.Clone(n.Extra[k]);
                 nodes.Add(no);
             }
             List<object> wires = new();
             foreach (LinkGraphWire w in Wires)
             {
-                LinkJsonObject wo = new() { ["from"] = w.From, ["to"] = w.To };
-                foreach (string k in w.Extra.Keys) wo[k] = LinkJson.Clone(w.Extra[k]);
+                JsonObject wo = new() { ["from"] = w.From, ["to"] = w.To };
+                foreach (string k in w.Extra.Keys) wo[k] = JsonText.Clone(w.Extra[k]);
                 wires.Add(wo);
             }
             o["nodes"] = nodes;
             o["wires"] = wires;
-            foreach (string k in Extra.Keys) o[k] = LinkJson.Clone(Extra[k]);
+            foreach (string k in Extra.Keys) o[k] = JsonText.Clone(Extra[k]);
             return o;
         }
 
-        public string ToText(bool indent = true) => LinkJson.Write(ToJson(), indent);
+        public string ToText(bool indent = true) => JsonText.Write(ToJson(), indent ? JsonStyle.Indented : JsonStyle.Compact);
     }
 
     /// <summary>A graph standing alone, as a <c>.linkgraph.json</c> file (Graphs.md §2).</summary>
@@ -204,13 +205,13 @@ namespace Sonosthesia.Link.Graph
         public static bool TryParse(string text, out LinkGraphFile file, out string problem)
         {
             file = null;
-            if (!LinkJson.TryParse(text, out object json, out problem)) return false;
-            if (json is not LinkJsonObject o || o["format"] as string != Format)
+            if (!JsonText.TryParse(text, out object json, out problem)) return false;
+            if (json is not JsonObject o || o["format"] as string != Format)
             {
                 problem = "not a graph: no format 'sonosthesia-link-graph'";
                 return false;
             }
-            LinkJsonObject rest = new();
+            JsonObject rest = new();
             foreach (string k in o.Keys)
                 if (k != "format" && k != "version" && k != "name" && k != "from" && k != "to")
                     rest[k] = o[k];
@@ -228,10 +229,10 @@ namespace Sonosthesia.Link.Graph
 
         public string ToText()
         {
-            LinkJsonObject o = new() { ["format"] = Format, ["version"] = (double)Version, ["name"] = Name, ["from"] = From.ToJson(), ["to"] = To.ToJson() };
-            LinkJsonObject g = Graph.ToJson();
+            JsonObject o = new() { ["format"] = Format, ["version"] = (double)Version, ["name"] = Name, ["from"] = From.ToJson(), ["to"] = To.ToJson() };
+            JsonObject g = Graph.ToJson();
             foreach (string k in g.Keys) o[k] = g[k];
-            return LinkJson.Write(o, true);
+            return JsonText.Write(o, JsonStyle.Indented);
         }
     }
 }

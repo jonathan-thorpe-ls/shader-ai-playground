@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Unity
 {
@@ -37,6 +38,7 @@ namespace Sonosthesia.Sound.Unity
     /// factory patch's name. User patches live in <see cref="UserFolder"/>. <see cref="Entries"/>
     /// lists the factory patches in the order given, then the user patches by name. Main thread only.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class SynthPresetLibrary
     {
         public const string Extension = ".json";

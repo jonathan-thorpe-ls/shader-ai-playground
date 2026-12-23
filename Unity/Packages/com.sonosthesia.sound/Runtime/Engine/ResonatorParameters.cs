@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Origin: written for this project (phase 4 plan §5.6, M12).
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Engine
 {
@@ -40,6 +41,7 @@ namespace Sonosthesia.Sound.Engine
         Position,
     }
 
+    [NoAutoStaticsCleanup]
     public static class ResonatorParameters
     {
         /// <summary>Number of parameters; a test checks that it equals the number of <see cref="ResonatorParam"/> values.</summary>
@@ -70,8 +72,15 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        /// <summary>Display and storage metadata. Allocates; main thread only.</summary>
-        public static ParamInfo Info(ResonatorParam parameter)
+        static ParamTable s_table;
+
+        /// <summary>Every parameter's description, made at the first use and kept. Control side only.</summary>
+        public static ParamTable Table => s_table ??= new ParamTable(Count, p => Describe((ResonatorParam)p));
+
+        /// <summary>Display and storage metadata, from <see cref="Table"/>. Control side only.</summary>
+        public static ParamInfo Info(ResonatorParam parameter) => Table[(int)parameter];
+
+        static ParamInfo Describe(ResonatorParam parameter)
         {
             ParamInfo Make(string label, ParamGroup group, ParamUnit unit, ParamTaper taper = ParamTaper.Linear) =>
                 new ParamInfo
@@ -105,14 +114,9 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>The parameter whose <see cref="ParamInfo.id"/> is <paramref name="id"/> (ordinal, case-sensitive).</summary>
         public static bool TryParse(string id, out ResonatorParam parameter)
         {
-            for (int p = 0; p < Count; p++)
-            {
-                if (((ResonatorParam)p).ToString() != id) continue;
-                parameter = (ResonatorParam)p;
-                return true;
-            }
-            parameter = default;
-            return false;
+            bool found = Table.TryFind(id, out int p);
+            parameter = found ? (ResonatorParam)p : default;
+            return found;
         }
     }
 }

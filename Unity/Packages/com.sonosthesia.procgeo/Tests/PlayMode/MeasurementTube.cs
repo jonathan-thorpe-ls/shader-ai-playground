@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -10,6 +11,7 @@ namespace Sonosthesia.ProcGeo.Tests
     /// make a path-bound geometry for the host and a skinned Unity mesh whose bones are
     /// the path samples, so the two ways of skinning can be timed on equal work.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal sealed class MeasurementTube
     {
         public const int Samples = 33;

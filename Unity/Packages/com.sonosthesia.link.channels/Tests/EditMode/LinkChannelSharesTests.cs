@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Link.Tests;
 using Sonosthesia.Midi;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -45,7 +44,7 @@ namespace Sonosthesia.Link.Channels.Tests
             });
             Connection = Root.AddComponent<LinkConnection>();
             Connection.LocalClock = Clock;
-            Connection.ScriptedHub = Hub;
+            Connection.PumpedTransports = Hub;
             Connection.ClientName = Client;
             Connection.ConnectInEditMode = true;
             Shares = Root.AddComponent<LinkChannelShares>();
@@ -545,52 +544,11 @@ namespace Sonosthesia.Link.Channels.Tests
                 tap.Last.Inject(incoming[next++]);
             };
             _rig.Frames(Frames, write: write);
-            long bytes = LinkProbe.SteadyAllocation(() => _rig.Frames(Frames / 2, write: write), 2);
+            long bytes = AllocationProbe.SteadyAllocation(() => _rig.Frames(Frames / 2, write: write), 2);
             Assert.That(pad.SetsOut, Is.GreaterThan(Frames));
             Assert.That(guest.BegunIn, Is.GreaterThan(3));
             Assert.That(pad.Feed.Unsent + guest.Feed.Dropped, Is.Zero);
             Assert.That(bytes, Is.EqualTo(0), $"{bytes} bytes over {Frames / 2} frames of {Streams} streams out and one in");
-        }
-    }
-
-    /// <summary>Rule 3: the bridge refers to the Link client and the channels core, and to nothing else of the repository.</summary>
-    public sealed class LinkChannelsDependencyTests
-    {
-        private static string Folder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Packages", "com.sonosthesia.link.channels"));
-
-        [Serializable]
-        private class AssemblyDefinition
-        {
-            public string name;
-            public string[] references;
-        }
-
-        [Test]
-        public void ThePackageListsTheLinkClientItsGraphsTheChannelsCoreAndTheInteractionPackage()
-        {
-            string json = File.ReadAllText(Path.Combine(Folder, "package.json"));
-            Match body = Regex.Match(json, "\"dependencies\"\\s*:\\s*\\{(?<body>[^}]*)\\}");
-            string[] listed = Regex.Matches(body.Groups["body"].Value, "\"(?<name>[^\"]+)\"\\s*:").Cast<Match>().Select(m => m.Groups["name"].Value).ToArray();
-            Assert.That(listed, Is.EquivalentTo(new[] { "com.sonosthesia.link", "com.sonosthesia.link.graph", "com.sonosthesia.channels", "com.sonosthesia.channels.interaction" }));
-        }
-
-        [Test]
-        public void TheRuntimeAssemblyRefersToLinkItsGraphsMidiAndTheChannelsCoreOnly()
-        {
-            AssemblyDefinition d = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(Path.Combine(Folder, "Runtime", "Sonosthesia.Link.Channels.asmdef")));
-            string[] allowed = { "Sonosthesia.Link", "Sonosthesia.Link.Unity", "Sonosthesia.Link.Graph", "Sonosthesia.Midi", "Sonosthesia.Channels.Runtime" };
-            Assert.That(d.references, Is.EquivalentTo(allowed));
-            string[] referenced = typeof(LinkChannelShare).Assembly.GetReferencedAssemblies().Select(a => a.Name).Where(n => n.StartsWith("Sonosthesia", StringComparison.Ordinal)).ToArray();
-            Assert.That(referenced, Is.SubsetOf(allowed));
-        }
-    
-        [Test]
-        public void ThePitchAssemblyRefersToTheChannelsCoreAndTheInteractionPackageOnly()
-        {
-            AssemblyDefinition d = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(Path.Combine(Folder, "Runtime", "Interaction", "Sonosthesia.Link.Channels.Interaction.asmdef")));
-            Assert.That(d.references, Is.EquivalentTo(new[] { "Sonosthesia.Channels.Runtime", "Sonosthesia.Channels.Interaction.Runtime" }));
-            string[] referenced = typeof(LinkPitchOperation).Assembly.GetReferencedAssemblies().Select(a => a.Name).Where(n => n.StartsWith("Sonosthesia", StringComparison.Ordinal)).ToArray();
-            Assert.That(referenced, Is.SubsetOf(new[] { "Sonosthesia.Channels.Runtime", "Sonosthesia.Channels.Interaction.Runtime" }));
         }
     }
 }

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using NUnit.Framework;
+using Sonosthesia.Json;
 
 namespace Sonosthesia.Link.Graph.Tests
 {
@@ -31,11 +32,11 @@ namespace Sonosthesia.Link.Graph.Tests
 
         private static float[] Floats(object j) => ((List<object>)j).Select(x => (float)(double)x).ToArray();
 
-        private static LinkGraphRouteSettings Route(LinkJsonObject j)
+        private static LinkGraphRouteSettings Route(JsonObject j)
         {
             LinkGraphRouteSettings s = new();
-            if (j["route"] is not LinkJsonObject r) return s;
-            if (r["admit"] is LinkJsonObject a)
+            if (j["route"] is not JsonObject r) return s;
+            if (r["admit"] is JsonObject a)
             {
                 s.AdmitField = a["field"] as string;
                 if (a["min"] is double min) s.AdmitMin = (float)min;
@@ -58,7 +59,7 @@ namespace Sonosthesia.Link.Graph.Tests
         }
 
         /// <summary>Runs a fixture's records in, ticks included, as <c>link_channels::fixture::run</c> does.</summary>
-        private static FixtureRun Run(LinkJsonObject j)
+        private static FixtureRun Run(JsonObject j)
         {
             LinkGraphSchema from = LinkGraphSchema.FromJson(j["from"]);
             LinkGraphSchema to = LinkGraphSchema.FromJson(j["to"]);
@@ -73,7 +74,7 @@ namespace Sonosthesia.Link.Graph.Tests
             LinkGraphRecords output = new();
             FixtureRun got = new();
             List<object> ports = j["ports"] as List<object> ?? new List<object>();
-            foreach (LinkJsonObject r in (List<object>)j["in"])
+            foreach (JsonObject r in (List<object>)j["in"])
             {
                 long time = (long)(double)r["time"];
                 output.Clear();
@@ -85,7 +86,7 @@ namespace Sonosthesia.Link.Graph.Tests
                     if (kind == "begin") table[stream] = (float[])defaults.Clone();
                     if (table.TryGetValue(stream, out float[] row))
                     {
-                        if (r["fields"] is LinkJsonObject fields)
+                        if (r["fields"] is JsonObject fields)
                             foreach (string name in fields.Keys)
                             {
                                 LinkGraphField f = from.Field(name);
@@ -127,7 +128,7 @@ namespace Sonosthesia.Link.Graph.Tests
                     x.Fields.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
                     got.Records.Add(x);
                 }
-                foreach (LinkJsonObject p in ports.Cast<LinkJsonObject>().Where(p => p["time"] is double t && (long)t == time))
+                foreach (JsonObject p in ports.Cast<JsonObject>().Where(p => p["time"] is double t && (long)t == time))
                 {
                     string port = p["port"] as string ?? "";
                     uint stream = p["stream"] is double s ? (uint)s : 0;
@@ -142,7 +143,7 @@ namespace Sonosthesia.Link.Graph.Tests
         private static List<Rec> Expected(object j)
         {
             List<Rec> list = new();
-            foreach (LinkJsonObject r in (List<object>)j)
+            foreach (JsonObject r in (List<object>)j)
             {
                 Rec x = new()
                 {
@@ -151,7 +152,7 @@ namespace Sonosthesia.Link.Graph.Tests
                     Time = (long)(double)r["time"],
                     Reason = r["reason"] is double reason ? (int)reason : 0
                 };
-                LinkJsonObject fields = (LinkJsonObject)r["fields"];
+                JsonObject fields = (JsonObject)r["fields"];
                 foreach (string k in fields.Keys) x.Fields.Add((k, Floats(fields[k])));
                 x.Fields.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
                 list.Add(x);
@@ -176,13 +177,13 @@ namespace Sonosthesia.Link.Graph.Tests
         [TestCaseSource(nameof(GraphFixtures))]
         public void TheEngineGivesWhatTheFixtureSays(string name)
         {
-            LinkJsonObject j = LinkGraphTestFiles.Fixture("graph", name);
+            JsonObject j = LinkGraphTestFiles.Fixture("graph", name);
             float tol = j["tolerance"] is double t ? (float)t : 1e-5f;
             FixtureRun got = Run(j);
 
             foreach ((long time, uint stream, string port, float[] have) in got.Ports)
             {
-                LinkJsonObject want = ((List<object>)j["ports"]).Cast<LinkJsonObject>()
+                JsonObject want = ((List<object>)j["ports"]).Cast<JsonObject>()
                     .First(p => (long)(double)p["time"] == time && p["port"] as string == port && (uint)(double)p["stream"] == stream);
                 Assert.That(have, Is.Not.Null, $"{name}: no value at {port} of stream {stream} at {time}");
                 float[] w = Floats(want["value"]);
@@ -193,10 +194,10 @@ namespace Sonosthesia.Link.Graph.Tests
             if (j["errors"] is List<object> errors)
             {
                 List<string> have = got.Errors.Select(e => $"{e.Node}|{e.Port}|{e.Code}").OrderBy(s => s, StringComparer.Ordinal).ToList();
-                List<string> want = errors.Cast<LinkJsonObject>().Select(e => $"{e["node"] as string}|{e["port"] as string}|{e["code"]}").OrderBy(s => s, StringComparer.Ordinal).ToList();
+                List<string> want = errors.Cast<JsonObject>().Select(e => $"{e["node"] as string}|{e["port"] as string}|{e["code"]}").OrderBy(s => s, StringComparer.Ordinal).ToList();
                 Assert.That(have, Is.EqualTo(want), $"{name}: errors {string.Join("; ", got.Errors)}");
             }
-            if (j["counters"] is LinkJsonObject c)
+            if (j["counters"] is JsonObject c)
             {
                 Dictionary<string, ulong> counters = new()
                 {
@@ -228,11 +229,11 @@ namespace Sonosthesia.Link.Graph.Tests
         [TestCaseSource(nameof(GraphFixtures))]
         public void AGraphReadAndWrittenIsTheSame(string name)
         {
-            LinkJsonObject j = LinkGraphTestFiles.Fixture("graph", name);
+            JsonObject j = LinkGraphTestFiles.Fixture("graph", name);
             LinkGraph g = LinkGraph.FromJson(j["graph"]);
-            object back = LinkJson.Parse(g.ToText());
-            Assert.That(LinkJson.Same(back, j["graph"]), Is.True, $"{name}:\n{g.ToText()}");
-            Assert.That(LinkJson.Same(LinkGraph.Parse(g.ToText(false)).ToJson(), j["graph"]), Is.True);
+            object back = JsonText.Parse(g.ToText());
+            Assert.That(JsonText.Same(back, j["graph"]), Is.True, $"{name}:\n{g.ToText()}");
+            Assert.That(JsonText.Same(LinkGraph.Parse(g.ToText(false)).ToJson(), j["graph"]), Is.True);
         }
     }
 }

@@ -2,6 +2,7 @@
     "name": "Sonosthesia.Midi.SceneTests",
     "rootNamespace": "Sonosthesia.Midi.SceneTests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Midi",
         "Sonosthesia.Midi.Unity",
         "Sonosthesia.Midi.Channels",
@@ -11,22 +12,23 @@
         "Sonosthesia.Midi.Tests.EditMode",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
-        "Sonosthesia.Channels.Interaction.Pointer"
+        "Sonosthesia.Channels.Interaction.Pointer",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
     ],
     "includePlatforms": [
         "Editor"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
     "versionDefines": [],
-    "noEngineReferences": false,
-    "optionalUnityReferences": [
-        "TestAssemblies"
-    ]
+    "noEngineReferences": false
 }

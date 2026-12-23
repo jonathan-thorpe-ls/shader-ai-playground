@@ -5,9 +5,11 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using Sonosthesia.Sound.Measure;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Sonosthesia.Sound.Editor;
 
 namespace Sonosthesia.Sound.PlayTests
 {
@@ -27,7 +29,7 @@ namespace Sonosthesia.Sound.PlayTests
 
         static unsafe bool HasCapture(in SynthQuery q) => q.capture != null;
 
-        [UnityTest, Category("M6"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // M6
         public IEnumerator EveryPartCompletesAndThePatchComesBack()
         {
             LiveSynth.OpenEmptyScene();
@@ -86,7 +88,7 @@ namespace Sonosthesia.Sound.PlayTests
         static IEnumerator FiveMinutes(string scene)
         {
             if (scene == null) LiveSynth.OpenEmptyScene();
-            else UnityEditor.SceneManagement.EditorSceneManager.OpenScene($"Assets/Scenes/Sound/{scene}.unity");
+            else UnityEditor.SceneManagement.EditorSceneManager.OpenScene($"{SoundFolders.Scenes}/{scene}.unity");
             yield return new EnterPlayMode();
             GameObject listener = null;
             SubtractiveSynthGenerator synth;
@@ -115,11 +117,11 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>M6, configurations 1 and 2: five minutes on a synth in an empty scene.</summary>
-        [UnityTest, Explicit, Category("M6Long"), Timeout(900000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(900000)] // M6
         public IEnumerator FiveMinutesInAnEmptyScene() => FiveMinutes(null);
 
         /// <summary>M6, configuration 3: five minutes on the synth of SynthPlay, its panel drawn.</summary>
-        [UnityTest, Explicit, Category("M6Long"), Timeout(900000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(900000)] // M6
         public IEnumerator FiveMinutesInSynthPlay() => FiveMinutes("SynthPlay");
     }
 }

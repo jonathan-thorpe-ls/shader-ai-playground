@@ -2,6 +2,7 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Link.UI;
 using Sonosthesia.Midi;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -29,7 +30,7 @@ namespace Sonosthesia.Link.Tests
             _root.SetActive(false);
             _connection = _root.AddComponent<LinkConnection>();
             _connection.LocalClock = _clock;
-            _connection.ScriptedHub = _hub;
+            _connection.PumpedTransports = _hub;
             _connection.ClientName = "Scene";
             _connection.ConnectInEditMode = true;
             _directory = _root.AddComponent<LinkHubDirectory>();
@@ -114,9 +115,9 @@ namespace Sonosthesia.Link.Tests
             Assert.That(panel.Rebuilds, Is.EqualTo(rebuilds), "nothing changed");
             // The scene's side only: the scripted hub makes its whole tree again at each pump, to
             // diff it, and sends nothing when nothing changed.
-            long client = LinkProbe.SteadyAllocation(() => Quiet(null), 5);
+            long client = AllocationProbe.SteadyAllocation(() => Quiet(null), 5);
             System.Action refresh = panel.Refresh; // made once: a method group made a delegate each window
-            long withPanel = LinkProbe.SteadyAllocation(() => Quiet(refresh), 5);
+            long withPanel = AllocationProbe.SteadyAllocation(() => Quiet(refresh), 5);
             Assert.That((client, withPanel), Is.EqualTo((0L, 0L)), "a frame where nothing changes allocates nothing in the scene (client, client and panel)");
             _hub.AddListedPeer("Godot", LinkPeerKind.Engine, "Godot 4");
             Frames(3, panel.Refresh);

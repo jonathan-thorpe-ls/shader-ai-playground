@@ -174,7 +174,7 @@ namespace Sonosthesia.Sound.Probe.Tests
             }
         }
 
-        [Test, Performance, Explicit, Category("M6Perf")]
+        [Test, Performance, Explicit, Category("SoundPerformance")] // M6
         public void Throughput()
         {
             List<NativeKernelLibrary> libraries = LoadLibraries();

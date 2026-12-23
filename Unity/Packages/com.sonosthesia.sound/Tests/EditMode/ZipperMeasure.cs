@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Sonosthesia.Sound.Engine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Tests
 {
@@ -96,6 +97,7 @@ namespace Sonosthesia.Sound.Tests
     /// route's window absorbs what remains (the constant offsets of block rounding, or a route's
     /// own smoothing).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static unsafe class ZipperMeasure
     {
         public const int SampleRate = 48000;

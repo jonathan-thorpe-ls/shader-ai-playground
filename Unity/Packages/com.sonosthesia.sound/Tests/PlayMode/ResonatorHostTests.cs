@@ -11,6 +11,7 @@ using Sonosthesia.Sound.Tests;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Sound.PlayTests
@@ -23,8 +24,6 @@ namespace Sonosthesia.Sound.PlayTests
     /// </summary>
     public unsafe class ResonatorHostTests
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         static (GameObject listener, ResonatorGenerator resonator, ResonatorState state) Create(Action<ResonatorGenerator> configure = null)
         {
             var listener = new GameObject("Listener", typeof(AudioListener));
@@ -68,13 +67,6 @@ namespace Sonosthesia.Sound.PlayTests
             finally { ScrapedResonator.Destroy(offline); }
         }
 
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++)
-                if (a[i] != b[i]) return i;
-            return -1;
-        }
-
         static void Capture(ResonatorGenerator r, float seconds)
         {
             r.captureFrames = (int)(48000 * seconds);
@@ -92,7 +84,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// both channels, and <see cref="ResonatorState"/> raised the contacts' starts and the
         /// strikes at the frames of the offline event list, and showed the contacts and the modes.
         /// </summary>
-        [UnityTest, Category("P4M13")]
+        [UnityTest, Category("SoundLive")] // Phase 4, M13
         public IEnumerator LiveContactsStreamsAndStrikesEqualOffline([Values] SynthInputPath path)
         {
             LiveSynth.OpenEmptyScene();
@@ -188,7 +180,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>A forced non-finite sample (a poisoned body) is caught by the safety stage: the engine resets and plays on.</summary>
-        [UnityTest, Category("P4M13")]
+        [UnityTest, Category("SoundLive")] // Phase 4, M13
         public IEnumerator NonFiniteSampleResetsTheResonator()
         {
             LiveSynth.OpenEmptyScene();
@@ -226,7 +218,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// strike every 50 ms on a long, undamped body at 0 dB (3.8 times full scale offline without
         /// the limiter) stay under −1 dBFS, nothing is clamped, and live equals offline.
         /// </summary>
-        [UnityTest, Category("P4M13")]
+        [UnityTest, Category("SoundLive")] // Phase 4, M13
         public IEnumerator LimiterHoldsALoudResonatorAndLiveEqualsOffline()
         {
             LiveSynth.OpenEmptyScene();
@@ -282,7 +274,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// thread that runs the resonator's <c>Process</c>; and the live block cost from the block
         /// records (Process start to end), logged and bounded at a quarter of a block's duration.
         /// </summary>
-        [UnityTest, Category("P4M13"), Category("P4Cost")]
+        [UnityTest, Category("SoundPerformance")] // Phase 4, M13
         public IEnumerator AudioThreadDoesNotAllocateAndTheBlockCostIsSmall()
         {
             LiveSynth.OpenEmptyScene();

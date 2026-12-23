@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Sonosthesia.Pitch;
 using UnityEngine;
 
 namespace Sonosthesia.Link.Demos
@@ -20,7 +21,6 @@ namespace Sonosthesia.Link.Demos
         [SerializeField] private TextMesh song;
         [SerializeField] private int maxLocators = 6;
 
-        private static readonly string[] Keys = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
         private LinkStateFeed _bound;
         private bool _dirty = true;
         private readonly StringBuilder _text = new();
@@ -103,7 +103,7 @@ namespace Sonosthesia.Link.Demos
             LinkValue root = Value("song/root");
             string scale = Value("song/scale").AsText;
             if (!root.IsNothing)
-                _text.Append("Scale ").Append(Keys[(int)(((root.AsLong % 12) + 12) % 12)]).Append(' ').Append(scale).Append('\n');
+                _text.Append("Scale ").Append(NoteNames.OfPitchClass(root.AsLong)).Append(' ').Append(scale).Append('\n');
             for (int n = 0; n < maxLocators; n++)
             {
                 string l = "song/locators/" + n.ToString(c);

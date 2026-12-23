@@ -2,6 +2,7 @@
     "name": "Sonosthesia.ControlChannels.SceneTests",
     "rootNamespace": "Sonosthesia.ControlChannels.SceneTests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Channels.Interaction.Pointer",
@@ -16,15 +17,19 @@
         "Sonosthesia.Channels.XR",
         "Sonosthesia.ControlChannels.Demos.R3",
         "Sonosthesia.ProcGeo.Runtime",
-        "Sonosthesia.ProcGeo.Runtime.URP"
+        "Sonosthesia.ProcGeo.Runtime.URP",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
     ],
     "includePlatforms": [
         "Editor"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
@@ -36,8 +41,5 @@
             "define": "SONOSTHESIA_R3"
         }
     ],
-    "noEngineReferences": false,
-    "optionalUnityReferences": [
-        "TestAssemblies"
-    ]
+    "noEngineReferences": false
 }

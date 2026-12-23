@@ -11,6 +11,7 @@ using Sonosthesia.Sound.PlayTests;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
@@ -164,7 +165,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// one rod sound live as offline), a lantern's Position offset is the mapping of its height,
         /// strikes land at their physics steps, and the wind strikes the chime at energy 0.8.
         /// </summary>
-        [UnityTest, Category("P5M17"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 5, M17
         public IEnumerator DriftWorks()
         {
             Open("Drift");
@@ -218,7 +219,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// and held to the Calm band (FactoryPatchTests). About four minutes; written to
         /// <c>Temp/P5M17/drift-descriptors.txt</c>.
         /// </summary>
-        [UnityTest, Explicit, Category("P5M17"), Timeout(600000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(600000)] // Phase 5, M17
         public IEnumerator DriftMoodsAreCalm()
         {
             Open("Drift");

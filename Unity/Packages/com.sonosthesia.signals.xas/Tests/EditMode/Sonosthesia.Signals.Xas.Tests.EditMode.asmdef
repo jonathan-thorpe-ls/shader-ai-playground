@@ -1,29 +1,31 @@
 {
-  "name": "Sonosthesia.Signals.Xas.Tests.EditMode",
-  "rootNamespace": "Sonosthesia.Signals.Xas.Tests",
-  "references": [
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.Signals.Editor",
-    "Sonosthesia.Signals.Xas.Runtime",
-    "Sonosthesia.Signals.Xas.Editor",
-    "Sonosthesia.Xas.Runtime",
-    "Unity.Timeline",
-    "Unity.Timeline.Editor"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ],
-  "versionDefines": [],
-  "noEngineReferences": false,
-  "optionalUnityReferences": [
-    "TestAssemblies"
-  ]
+    "name": "Sonosthesia.Signals.Xas.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.Signals.Xas.Tests",
+    "references": [
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Signals.Editor",
+        "Sonosthesia.Signals.Xas.Runtime",
+        "Sonosthesia.Signals.Xas.Editor",
+        "Sonosthesia.Xas.Runtime",
+        "Sonosthesia.Testing",
+        "Unity.Timeline",
+        "Unity.Timeline.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

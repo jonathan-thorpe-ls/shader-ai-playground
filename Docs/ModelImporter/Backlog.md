@@ -270,8 +270,6 @@ a real branch that sways.
 
 | Fix | From |
 | --- | --- |
-| Unity 6.7 analyzer warnings (UAL0010, UAL0013) in the importer package and in the builders under `Unity/Assets/Editor`: mark each type with static fields, as the Reactive Geometry backlog describes for procgeo. Warnings only | Move to Unity 6000.7.0f1, 2026-12-15 (`Unity/AGENTS.md`) |
-| `ImportedPerformanceTests.DemoModelMeetsBudget` and `MovingShell_DoesNotAllocate` measure allocation with `GC.GetAllocatedBytesForCurrentThread`, which returns 0 in this Editor whatever is allocated: they prove nothing about allocation. Use the profiler counter, as `FieldModelMeetsBudget` does (phase 2 M9b) and `ShapedModelMeetsBudget` (M13) do | Phase 2 M9b; Reactive Geometry Design §13.1 |
 | `SkinningCostSpike` uses the obsolete `PlayerSettings.gpuSkinning`; it is listed in the Reactive Geometry backlog and matters for item 3 here | Reactive Geometry backlog §7 |
 | The Console warns at import that some `.rglb.meta` files name ScriptedImporter version 1, below the importer's minimum of 2. The assets import correctly; reimporting the models (or reserializing their `.meta` files) would remove the warning | Seen through phase 2, 2026-12-16 |
 | The table "What is installed (2026-12-08)" in `Blender/README.md` will go stale at the next Blender or add-on update; date it again then | `Blender/README.md` |

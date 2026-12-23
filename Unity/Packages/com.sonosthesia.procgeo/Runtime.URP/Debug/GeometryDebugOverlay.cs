@@ -7,6 +7,7 @@ namespace Sonosthesia.ProcGeo
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(ProceduralMeshRenderer))]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Geometry Debug Overlay")]
     public sealed class GeometryDebugOverlay : MonoBehaviour
     {
         private ProceduralMeshRenderer _geometry;

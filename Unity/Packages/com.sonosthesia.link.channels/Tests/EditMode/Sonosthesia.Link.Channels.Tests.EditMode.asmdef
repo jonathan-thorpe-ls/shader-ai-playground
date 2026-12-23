@@ -2,6 +2,9 @@
     "name": "Sonosthesia.Link.Channels.Tests.EditMode",
     "rootNamespace": "Sonosthesia.Link.Channels.Tests",
     "references": [
+        "Sonosthesia.Link.Tests.Runtime",
+        "Sonosthesia.Link.Channels.Tests.Runtime",
+        "Sonosthesia.Testing",
         "Sonosthesia.Link",
         "Sonosthesia.Link.Unity",
         "Sonosthesia.Link.Channels",
@@ -10,9 +13,7 @@
         "Sonosthesia.Midi",
         "Sonosthesia.Channels.Runtime",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner",
-        "Sonosthesia.Link.Channels.Interaction",
-        "Sonosthesia.Channels.Interaction.Runtime"
+        "UnityEditor.TestRunner"
     ],
     "includePlatforms": [
         "Editor"

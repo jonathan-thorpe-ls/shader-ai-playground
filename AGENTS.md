@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters, and since Reactive Geometry Phase 9 `com.sonosthesia.procgeo.channels`, the bridge that writes the touches of its contact surfaces to Control Channels), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19; since Link Phase 4 M7 `com.sonosthesia.link.graph`, which works mapping graphs) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters, and since Reactive Geometry Phase 9 `com.sonosthesia.procgeo.channels`, the bridge that writes the touches of its contact surfaces to Control Channels), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`, which reads XAS version 2 only since 2026-12-23), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19; since Link Phase 4 M7 `com.sonosthesia.link.graph`, which works mapping graphs), and two small packages with no dependency that the sections share, since 2026-12-23: `com.sonosthesia.json` (reading and writing JSON) and `com.sonosthesia.pitch` (note names, note numbers and frequencies) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for what runs with Live (the mock in `Mock`, the Max for Live device in `Session`, the Remote Script in `Script`, the bench in `Bench`, the spikes of Phase 2 in `Spikes`), and `Link/Specs` for the specification of its protocol, of its channels and of a Live session, with their fixtures. `Link/Sessions` holds hub sessions (one per Link Phase 3 scene, written by its builder), and `Link/hub.sh` builds what is out of date and starts the hub, its window or the mock. Phase 1 built and finished on 2026-12-18, phases 2 and 3 on 2026-12-19 |
 | `Docs/` | Documentation, one folder per section |
@@ -225,10 +225,8 @@ written on 2026-12-19 for Virtual Instrument's Phase 2, was built and
 finished on 2026-12-20 at the owner's request, its defaults taken as
 written and unconfirmed; its plan and log are in
 `Done/Phase7-PitchedContacts.md` (summary at the top of §9, the
-hand-over note for Virtual Instrument in §9.4). Its one change outside
-this section was in Link's bridge: `LinkPitchedSchemas` hands back the
-core's schemas and registers nothing; `LinkPitch` and
-`LinkPitchOperation` are Link's to retire (`Docs/Link/Backlog.md` §4).
+hand-over note for Virtual Instrument in §9.4). Link's bridge had its
+own pitch component and operation before it, retired on 2026-12-23.
 No phase is in progress. Phase 4 (notes) and Phase 5 have no plan
 yet. The study it came from is
 `Docs/ControlChannels/Done/Preliminary.md`; its central proposal,
@@ -303,9 +301,8 @@ notes on a port the user chooses; the hub's window in tabs on Preact
 hub and its peers shown in a scene by the assembly
 `Sonosthesia.Link.UI`; a bridge package of Link's,
 `com.sonosthesia.link.channels`, on the Link client and the channels
-core, whose assembly `Sonosthesia.Link.Channels.Interaction` also
-refers to the interaction package and writes the pitch
-(`LinkPitchOperation`, since the owner did not say who writes it); and
+core (the pitch is written by the contact sources since Control Channels
+Phase 7; the operation Link had for it was retired on 2026-12-23); and
 seven scenes in `Unity/Assets/Scenes/Link/Phase3`, each with its hub
 session in `Link/Sessions` (`Docs/Link/Design.md` §24). It was first numbered
 6; the owner numbered it 3, so sound analysis, a session in space and
@@ -339,12 +336,13 @@ It built:
 - the window's graph view, graph files in `Link/Graphs` and templates
   in `Link/Graphs/Templates`;
 - in Unity, `com.sonosthesia.link.graph`: the core assembly
-  `Sonosthesia.Link.Graph` refers to nothing and ports the hub's
+  `Sonosthesia.Link.Graph` refers to nothing but
+  `Sonosthesia.Json` and ports the hub's
   engine, judged by the same fixtures; `LinkGraphMap` runs a graph in
   a scene with no hub; the editor is on Graph Toolkit (`.linkgraph`
   assets; node classes written from the catalogue by
   `Tools~/write_catalogue.py`);
-- `LinkGraphRoute` in the bridge, which refers to the package;
+- `LinkGraphRoute` in the bridge (since 2026-12-23 in its tests);
 - four scenes in `Unity/Assets/Scenes/Link/Phase4`.
 
 Its first tutorial (rule 9), written on 2026-12-23, is
@@ -446,7 +444,8 @@ top of §9). The owner passed its Checkpoint 2a ("Checked scenes, all
 ok") and asked for the phase to be completed, so Checkpoint 2b and the
 judgement of the phase are owner's checks in
 `Docs/VirtualInstrument/Backlog.md` §1. It built the assemblies
-`Sonosthesia.Instrument.Pitch` (no references, no engine),
+`Sonosthesia.Instrument.Pitch` (no engine; `com.sonosthesia.pitch`
+and `com.sonosthesia.json` only),
 `Sonosthesia.Instrument.Layout` (no sound, Link or MIDI) and
 `Sonosthesia.Instrument.Layout.Editor`; the library and the eight
 presets in the package's `PitchLibrary/`; the Inspector, the Scene

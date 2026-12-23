@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Testing.BufferReads;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -11,21 +14,17 @@ namespace Sonosthesia.ProcGeo.Tests
     /// vertex, the motion deformer's weights, the activity channel and the host's
     /// region stage. The geometry is two separate tetrahedra, one per region.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class RegionDeformationTests
     {
         private const float Tolerance = 1e-4f;
         private static readonly AttributeId Order = new("RegionOrder");
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
+            _owned.DestroyAll();
         }
 
         // --- Binding (CPU) ------------------------------------------------------
@@ -362,7 +361,7 @@ namespace Sonosthesia.ProcGeo.Tests
             };
             for (int i = 0; i < 4; i++)
                 context.Pipeline.Execute(deformers, 1f / 60f, i / 60f);
-            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 4; i < 20; i++)
                 {
@@ -420,7 +419,7 @@ namespace Sonosthesia.ProcGeo.Tests
             GameObject hostObject = new("Region Host");
             _owned.Add(hostObject);
             ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration("Glow", ChannelSlot.Color) });
             host.SetGeneratorSettings(new ShardGeneratorSettings());
 
             Assert.That(host.GenerationError, Is.Null);
@@ -492,7 +491,7 @@ namespace Sonosthesia.ProcGeo.Tests
             GameObject hostObject = new("Unbound Host");
             _owned.Add(hostObject);
             ProceduralMeshRenderer host = hostObject.AddComponent<ProceduralMeshRenderer>();
-            host.SetDynamicChannels(new[] { new ChannelDeclaration("Glow", ChannelSlot.Color) });
+            host.SetDynamicChannels(new[] { new VertexChannelDeclaration("Glow", ChannelSlot.Color) });
             host.SetGeneratorSettings(new ShardGeneratorSettings { regions = false });
             Assert.That(host.RegionDeformation, Is.Null);
             Assert.That(host.Simulation, Is.Not.Null, "Without a region binding the mesh is simulated.");
@@ -527,13 +526,6 @@ namespace Sonosthesia.ProcGeo.Tests
         }
 
         // --- Fixtures -----------------------------------------------------------
-
-        private static T[] Read<T>(GraphicsBuffer buffer) where T : struct
-        {
-            T[] values = new T[buffer.count * buffer.stride / System.Runtime.InteropServices.Marshal.SizeOf<T>()];
-            buffer.GetData(values);
-            return values;
-        }
 
         private static Vector3 Position(float[] live, int vertex) =>
             new(live[vertex * 6], live[vertex * 6 + 1], live[vertex * 6 + 2]);
@@ -599,6 +591,7 @@ namespace Sonosthesia.ProcGeo.Tests
     /// Two separate tetrahedra, one per region: the first centred at x = -2 with its
     /// axis up, the second at x = 2 with its axis along x. RegionOrder is 0 and 1.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal sealed class ShardGenerator : CpuGeometryGenerator
     {
         public const float Size = 0.5f;

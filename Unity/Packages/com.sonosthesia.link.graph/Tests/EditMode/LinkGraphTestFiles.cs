@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Sonosthesia.Json;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.Link.Graph.Tests
@@ -8,7 +10,7 @@ namespace Sonosthesia.Link.Graph.Tests
     /// <summary>The files of <c>Link/</c> the tests read: the specification's fixtures and catalogue, the hub's code, the graphs.</summary>
     public static class LinkGraphTestFiles
     {
-        public static string Repository => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+        public static string Repository => RepositoryPaths.Root;
         public static string Link => Path.Combine(Repository, "Link");
         public static string Fixtures => Path.Combine(Link, "Specs", "Fixtures");
         public static string Catalogue => Path.Combine(Link, "Specs", "GraphNodes.json");
@@ -23,6 +25,6 @@ namespace Sonosthesia.Link.Graph.Tests
             return Directory.GetFiles(dir, "*.json").Select(Path.GetFileNameWithoutExtension).OrderBy(n => n, System.StringComparer.Ordinal);
         }
 
-        public static LinkJsonObject Fixture(string folder, string name) => (LinkJsonObject)LinkJson.Parse(File.ReadAllText(Path.Combine(Fixtures, folder, name + ".json")));
+        public static JsonObject Fixture(string folder, string name) => (JsonObject)JsonText.Parse(File.ReadAllText(Path.Combine(Fixtures, folder, name + ".json")));
     }
 }

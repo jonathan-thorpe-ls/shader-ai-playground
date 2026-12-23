@@ -1,0 +1,8 @@
+{
+  "name": "com.sonosthesia.testing",
+  "displayName": "Sonosthesia Test Support",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "What the tests of every Sonosthesia package share: the allocation meter, the paths of the repository, the table of allowed dependencies. Only test assemblies refer to it, and no package lists it.",
+  "dependencies": {}
+}

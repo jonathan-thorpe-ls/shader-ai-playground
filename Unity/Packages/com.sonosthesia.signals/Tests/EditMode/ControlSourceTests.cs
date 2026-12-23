@@ -1,37 +1,12 @@
 using System;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.Signals.Tests
 {
     public sealed class ControlSourceTests
     {
-        private sealed class TestSource : IControlSource
-        {
-            private readonly ControlInputDescriptor[] _schema;
-            public TestSource(params ControlInputDescriptor[] schema) => _schema = schema;
-            public ReadOnlySpan<ControlInputDescriptor> Schema => _schema;
-        }
-
-        private sealed class FloatSlot : MonoBehaviour, IControlSlotTarget, IControlSlotWriter<float>
-        {
-            public float Value;
-            public int Writes;
-
-            public bool TryGetControlSlot(ControlSignalId id, out int handle, out ControlSlotInfo info)
-            {
-                handle = 0;
-                info = ControlSlotInfo.Continuous<float>();
-                return id == ControlSignalId.FromString("value");
-            }
-
-            public void Write(int handle, in float value)
-            {
-                Value = value;
-                Writes++;
-            }
-        }
-
         private ControlTestGraphs _graphs;
 
         [SetUp]
@@ -205,10 +180,10 @@ namespace Sonosthesia.Signals.Tests
 
             for (int frame = 0; frame < 10; frame++)
                 Frame(frame);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 10; frame < 310; frame++)
                 Frame(frame);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
 
             Assert.That(allocated, Is.EqualTo(0));
             Assert.That(slot.Writes, Is.EqualTo(310));

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -57,48 +58,8 @@ namespace Sonosthesia.ProcGeo
         public Vector2[] CrossSectionPositions { get; }
     }
 
-    /// <summary>
-    /// A compute kernel in a Resources shader, loaded on first use and cached.
-    /// </summary>
-    public sealed class ComputeKernelReference
-    {
-        private readonly string _resourcePath;
-        private readonly string _kernelName;
-        private ComputeShader _shader;
-        private int _kernel = -1;
-
-        public ComputeKernelReference(string resourcePath, string kernelName)
-        {
-            _resourcePath = resourcePath;
-            _kernelName = kernelName;
-        }
-
-        public ComputeShader Shader
-        {
-            get
-            {
-                if (_shader == null)
-                {
-                    _shader = Resources.Load<ComputeShader>(_resourcePath) ??
-                        throw new InvalidOperationException($"{_resourcePath}.compute was not found.");
-                    _kernel = _shader.FindKernel(_kernelName);
-                }
-                return _shader;
-            }
-        }
-
-        public int Kernel
-        {
-            get
-            {
-                if (_shader == null)
-                    _ = Shader;
-                return _kernel;
-            }
-        }
-    }
-
     /// <summary>Binds a <see cref="SpatialSourceParameters"/> to SpatialFalloff.hlsl.</summary>
+    [NoAutoStaticsCleanup]
     public static class SpatialSourceBinding
     {
         private static readonly int SourceCenter = UnityEngine.Shader.PropertyToID("_SourceCenter");
@@ -132,6 +93,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>Shader property IDs shared by the path pipeline and its deformers.</summary>
+    [NoAutoStaticsCleanup]
     public static class PathShaderIds
     {
         public static readonly int PathHeaders = Shader.PropertyToID("_PathHeaders");
@@ -181,7 +143,7 @@ namespace Sonosthesia.ProcGeo
             Buffers = buffers;
             DeltaTime = deltaTime;
             Time = time;
-            SampleThreadGroups = (paths.SampleCount + 63) / 64;
+            SampleThreadGroups = GeometryCompute.Groups(paths.SampleCount);
         }
 
         public PathSetResource Paths { get; }
@@ -260,7 +222,7 @@ namespace Sonosthesia.ProcGeo
             VertexOffsets = vertexOffsets;
             DeltaTime = deltaTime;
             Time = time;
-            VertexThreadGroups = (geometry.Layout.VertexCount + 63) / 64;
+            VertexThreadGroups = GeometryCompute.Groups(geometry.Layout.VertexCount);
         }
 
         public GeometryResource Geometry { get; }
@@ -297,7 +259,7 @@ namespace Sonosthesia.ProcGeo
     /// Adds a bounded contribution to path samples before hierarchy resolution and frame
     /// reconstruction. Works on any path set: single tubes, cables and branch graphs.
     /// </summary>
-    public interface IPathDeformer
+    public interface IPathDeformer : IGeometryHostItem
     {
         bool Enabled { get; }
         /// <summary>True when the deformer writes forces for the dynamic path integrator.</summary>
@@ -306,22 +268,10 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>Adds a bounded offset to vertices after path skinning.</summary>
-    public interface IVertexDeformer
+    public interface IVertexDeformer : IGeometryHostItem
     {
         bool Enabled { get; }
         void Record(CommandBuffer command, in VertexDeformerContext context);
     }
 
-    /// <summary>A component that runs a path pipeline and accepts deformer registrations.</summary>
-    public interface IPathDeformerHost
-    {
-        Transform transform { get; }
-        void RegisterPathDeformer(IPathDeformer deformer);
-        void UnregisterPathDeformer(IPathDeformer deformer);
-        void RegisterVertexDeformer(IVertexDeformer deformer);
-        void UnregisterVertexDeformer(IVertexDeformer deformer);
-        void ResetPathDeformation();
-        /// <summary>Re-registers deformer components found on the host's GameObject.</summary>
-        void RefreshDeformers();
-    }
 }

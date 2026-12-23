@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -306,7 +307,7 @@ namespace Sonosthesia.ProcGeo.Tests
             int perStep = 1 + 2 * ContactStage.ResolvePasses;
             Assert.That(rig.Contact.DispatchCount - before, Is.EqualTo(10 * (2 * perStep + 1)),
                 "advance and the passes of search and resolve a step, one a frame for the sphere mesh");
-            long allocated = PerformanceProbe.SteadyAllocation(() => rig.Run(16));
+            long allocated = AllocationProbe.SteadyAllocation(() => rig.Run(16));
             Assert.That(allocated, Is.Zero, "bytes allocated by 16 frames with contact");
         }
 

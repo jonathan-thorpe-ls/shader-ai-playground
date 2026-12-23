@@ -7,9 +7,11 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Tests;
+using Sonosthesia.Sound.Measure;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 
 namespace Sonosthesia.Sound.PlayTests
 {
@@ -112,13 +114,6 @@ namespace Sonosthesia.Sound.PlayTests
             finally { SubtractiveSynth.Destroy(offline); }
         }
 
-        static int FirstDifference(float[] live, float[] offline)
-        {
-            for (int i = 0; i < live.Length; i++)
-                if (live[i] != offline[i]) return i;
-            return -1;
-        }
-
         [UnityTest]
         public IEnumerator LiveSequenceWithEffectsEqualsOfflineRenderOnBothChannels([Values] SynthInputPath path)
         {
@@ -163,7 +158,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>Live equals offline while the output limiter works (phase 3, M10): a patch far over full scale.</summary>
-        [UnityTest, Category("M10")]
+        [UnityTest, Category("SoundLive")] // M10
         public IEnumerator LiveLoudSequenceEqualsOfflineRenderWithTheLimiterWorking()
         {
             LiveSynth.OpenEmptyScene();
@@ -324,7 +319,7 @@ namespace Sonosthesia.Sound.PlayTests
             yield return new ExitPlayMode();
         }
 
-        [UnityTest, Explicit, Category("M10Long"), Timeout(2400000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(2400000)] // M10
         public IEnumerator FiveMinuteSequenceRun()
         {
             // EnterPlayMode and ExitPlayMode act only when the test's own enumerator yields them,
@@ -498,14 +493,6 @@ namespace Sonosthesia.Sound.PlayTests
             result.report = r;
         }
 
-        /// <summary>Formats each part in the invariant culture and joins them (phase 2 rule: numbers in text are invariant).</summary>
-        public static string Inv(params FormattableString[] parts)
-        {
-            var sb = new System.Text.StringBuilder();
-            foreach (FormattableString p in parts) sb.Append(FormattableString.Invariant(p));
-            return sb.ToString();
-        }
-
         static int SumGc(FrameRecorder frames, int generation)
         {
             int n = 0;
@@ -522,7 +509,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// Editor configurations (headless, windowed and unfocused). Asserts nothing about late
         /// events: it reports them.
         /// </summary>
-        [UnityTest, Explicit, Category("M1Probe"), Timeout(2400000)]
+        [UnityTest, Explicit, Category("SoundPerformance"), Timeout(2400000)] // M1
         public IEnumerator FiveMinuteProbe()
         {
             LiveSynth.OpenEmptyScene();
@@ -539,7 +526,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// source of the late events after main-thread stalls. Reports the stalls and late events;
         /// asserts only that the run completed (<c>ThirtyMinuteSequenceRun</c> keeps its assertions).
         /// </summary>
-        [UnityTest, Explicit, Category("M4Long"), Timeout(2400000 * 2)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(2400000 * 2)] // M4
         public IEnumerator ThirtyMinuteStallRun()
         {
             LiveSynth.OpenEmptyScene();
@@ -556,7 +543,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// display and the system kept on by this process's request for the whole run (run 1's
         /// stalls began when the display went off).
         /// </summary>
-        [UnityTest, Explicit, Category("M4Long"), Timeout(2400000 * 2)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(2400000 * 2)] // M4
         public IEnumerator ThirtyMinuteStallRunDisplayOn()
         {
             LiveSynth.OpenEmptyScene();

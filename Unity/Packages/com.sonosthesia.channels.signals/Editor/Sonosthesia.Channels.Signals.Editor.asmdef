@@ -1,21 +1,21 @@
 {
-  "name": "Sonosthesia.Channels.Signals.Editor",
-  "rootNamespace": "Sonosthesia.Channels.Signals.Editor",
-  "references": [
-    "Sonosthesia.Channels.Runtime",
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.Signals.Editor",
-    "Sonosthesia.Channels.Signals.Runtime"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "Sonosthesia.Channels.Signals.Editor",
+    "rootNamespace": "Sonosthesia.Channels.Signals.Editor",
+    "references": [
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Signals.Editor",
+        "Sonosthesia.Channels.Signals.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

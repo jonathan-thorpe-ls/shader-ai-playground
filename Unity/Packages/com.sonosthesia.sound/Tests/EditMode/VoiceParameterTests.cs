@@ -60,7 +60,7 @@ namespace Sonosthesia.Sound.Tests
 
         // One test per destination, each showing its unit.
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void PitchIsInSemitones()
         {
             float[] s = Mid(Flat(SynthEvent.NoteOn(0, 1, 57f, 1f), Offset(0, 1, D.Pitch, 12f)));
@@ -68,7 +68,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(hz, Is.EqualTo(440.0).Within(440.0 * 0.001), "+12 doubles 220 Hz");
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void Osc2PitchIsInSemitonesAndTheResultIsClamped()
         {
             List<SynthEvent> Osc2(float offset) => Flat(Set(P.Osc1Level, 0f), Set(P.Osc2Level, 1f), Set(P.Osc2Shape, (float)Dsp.OscillatorShape.Sine),
@@ -82,7 +82,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Hz(30f), Is.EqualTo(440.0).Within(0.44), "the result is clamped to the parameter's +24");
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void PulseWidthIsAFractionOfThePeriod()
         {
             float[] withOffset = Mid(Flat(Set(P.Osc1Shape, (float)Dsp.OscillatorShape.Pulse), SynthEvent.NoteOn(0, 1, 48f, 1f), Offset(0, 1, D.PulseWidth, -0.25f)));
@@ -90,7 +90,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(LargestDifference(withOffset, withParameter), Is.LessThan(Rounding), "-0.25 on 0.5 is the width 0.25");
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void OscillatorAndNoiseLevelsAreInTheirOwnUnits([Values(D.Osc1Level, D.Osc2Level, D.NoiseLevel)] D destination)
         {
             P parameter = destination == D.Osc1Level ? P.Osc1Level : destination == D.Osc2Level ? P.Osc2Level : P.NoiseLevel;
@@ -107,7 +107,7 @@ namespace Sonosthesia.Sound.Tests
             return list.ToArray();
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void CutoffIsInOctaves()
         {
             var saw = new[] { Set(P.Osc1Shape, (float)Dsp.OscillatorShape.Saw), Set(P.Resonance, 0.3f) };
@@ -116,7 +116,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(LargestDifference(withOffset, doubled), Is.LessThan(Rounding), "+1 equals the base cutoff doubled");
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void ResonanceIsInItsOwnUnit()
         {
             var saw = new[] { Set(P.Osc1Shape, (float)Dsp.OscillatorShape.Saw), Set(P.CutoffHz, 900f) };
@@ -125,7 +125,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(LargestDifference(withOffset, withParameter), Is.LessThan(Rounding));
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void LevelIsAGainOffset()
         {
             double plain = Rms(Mid(Flat(SynthEvent.NoteOn(0, 1, 60f, 0.5f))));
@@ -135,7 +135,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(20 * Math.Log10(louder / plain), Is.EqualTo(6.0206).Within(0.01), "+1 is twice the gain");
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void PanPlusOneLeavesTheLeftChannelSilent()
         {
             var (l, r) = Render(Flat(SynthEvent.NoteOn(0, 1, 60f, 1f), Offset(0, 1, D.Pan, 1f)));
@@ -146,7 +146,7 @@ namespace Sonosthesia.Sound.Tests
         // The rules.
 
         /// <summary>Two notes of one pitch with different offsets: each slot's own output equals that note rendered alone.</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void TwoNotesOfOnePitchAreIndependent()
         {
             var pair = Flat(Set(P.Osc1Shape, (float)Dsp.OscillatorShape.Saw), Set(P.CutoffHz, 2000f),
@@ -205,7 +205,7 @@ namespace Sonosthesia.Sound.Tests
         /// the control rate (D3). The note starts at frame 5, so its updates fall on 5 + 32 k; an
         /// offset sent at frame 100 over 4 blocks moves at 101, 133, 165 and 197.
         /// </summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void ARampBeginsAtTheNotesFirstUpdateAtOrAfterItsFrame()
         {
             SubtractiveSynth* s = SubtractiveSynth.Create(Sr);
@@ -228,7 +228,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>An offset sent with the note-on, ramp 0, is in force from the note's first sample.</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void AnOffsetWithTheNoteOnIsInForceFromTheFirstSample()
         {
             float[] quiet = Mid(Flat(SynthEvent.NoteOn(0, 1, 60f, 1f), Offset(0, 1, D.Level, -1f)));
@@ -238,7 +238,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Offsets apply during the release: a level of -1 sent before the note-off keeps the release silent.</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void OffsetsApplyDuringTheRelease()
         {
             var events = Flat(Set(P.AmpRelease, 0.3f), SynthEvent.NoteOn(0, 1, 60f, 1f), SynthEvent.NoteOff(4800, 1), Offset(4800, 1, D.Level, -1f, 0));
@@ -249,7 +249,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The next note in the slot starts with every offset at 0.</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void TheNextNoteInTheSlotStartsAtZero()
         {
             SubtractiveSynth* s = SubtractiveSynth.Create(Sr);
@@ -275,7 +275,7 @@ namespace Sonosthesia.Sound.Tests
         /// notes sound; two more start at once: the first takes the spare slot, the second waits for a
         /// steal fade.
         /// </summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void AWaitingNoteKeepsItsOffsets()
         {
             SubtractiveSynth* s = SubtractiveSynth.Create(Sr);
@@ -297,7 +297,7 @@ namespace Sonosthesia.Sound.Tests
             finally { SubtractiveSynth.Destroy(s); }
         }
 
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void AnUnknownIdentifierIsIgnoredAndCounted()
         {
             SubtractiveSynth* s = SubtractiveSynth.Create(Sr);
@@ -314,7 +314,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>An offset and a slot on the same destination add: a slot's +6 semitones and an offset's +6 double the frequency.</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void AnOffsetAndASlotAdd()
         {
             float[] s = Mid(Flat(Set(P.Mod1Source, (float)ModSource.Macro1), Set(P.Mod1Destination, (float)D.Pitch), Set(P.Mod1Amount, 0.25f),
@@ -324,7 +324,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Every offset is clamped at the event to its range, at both ends.</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void OffsetsAreClampedAtBothEnds()
         {
             SubtractiveSynth* s = SubtractiveSynth.Create(Sr);
@@ -353,7 +353,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A note's offsets streamed on every destination, with slots, render the same whatever the host block.</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void StreamedOffsetsAreBlockSizeInvariant([Values(37, 64, 1024)] int hostBlock)
         {
             List<SynthEvent> events = Streamed(3);

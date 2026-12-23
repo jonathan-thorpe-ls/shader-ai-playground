@@ -714,16 +714,15 @@ Not yet opened by a person.
 `Unity/Assets/Scenes/Link/Phase3/5 Touch To MPE.unity`, with its hub
 session `Link/Sessions/5 Touch To MPE.hubsession.json`
 
-A keyboard of eight touch volumes, C major from C4, each with a *Link
-Pitch*, played by three scripted fingers that go down into C4, E4 and
+A keyboard of eight touch volumes, C major from C4, each with a
+*Contact Pitch*, played by three scripted fingers that go down into C4, E4 and
 G4 and back, a little sideways (a bend) and along (a slide). In front
 of it, a row of five pads, C minor pentatonic from C3, each with its
 pitch and its own pointer source, played by the mouse, or by two
 scripted strokes when the mouse is idle (one slides across D♯3 and
-back, one holds G3). Two *Link Pitch Operations* write `keys`
-(`pitchedTouch`) and `pads` (`pitchedPointer`) from the plain
-channels, each stream with the pitch of the target it touches; both
-are shared readable. The scene has no MIDI component. The session holds the hub channel `notes`, the note output `touch mpe`
+back, one holds G3). The sources write `keys` (`pitchedTouch`) and
+`pads` (`pitchedPointer`), each stream with the pitch of the target it
+touches; both are shared readable. The scene has no MIDI component. The session holds the hub channel `notes`, the note output `touch mpe`
 (MPE, lower zone, 15 members, on the port `Link Notes`) and two
 routes, `keys to notes` and `pads to notes`, with the default
 mappings of `Link/Specs/Channels.md` §8.4. A key or a pad lights while
@@ -770,11 +769,11 @@ hub session `Link/Sessions/6 Strikes To Notes.hubsession.json`
 
 Four balls fall in turn on a row of eight bars, C major from C5,
 tilted towards the camera so that a ball bounces off and falls to the
-floor below; each bar carries an endpoint, a *Link Pitch* and a
+floor below; each bar carries an endpoint, a *Contact Pitch* and a
 collision source. The heights the balls fall from go round a fixed
-list, so that their momentum differs. A *Link Pitch Operation* writes
-`strikes` (`pitchedCollision`), each strike with the pitch of the bar
-it struck, shared readable. The session holds the hub
+list, so that their momentum differs. The sources write `strikes`
+(`pitchedCollision`), each strike with the pitch of the bar it struck,
+shared readable. The session holds the hub
 channel `notes`, the note output `bars` (plain MIDI on channel 1, a
 least length of 80 ms, on the port `Link Notes`) and the route
 `strikes to notes` with the default mapping: the momentum, through a

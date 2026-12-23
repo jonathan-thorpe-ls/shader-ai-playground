@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -17,6 +18,7 @@ namespace Sonosthesia.ProcGeo
     /// With no layer the stage dispatches nothing and the pipelines read no offset.
     /// </para>
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class ShapeStage : IDisposable
     {
         private const string ShaderPath = "ProcGeo/Shapes";
@@ -126,7 +128,7 @@ namespace Sonosthesia.ProcGeo
                     $"The shapes have {vertexCount} vertices; the geometry has {geometry.Layout.VertexCount}.");
             ComputeShader shader = Accumulate.Shader;
             int kernel = Accumulate.Kernel;
-            int groups = (vertexCount + 63) / 64;
+            int groups = GeometryCompute.Groups(vertexCount);
             command.BeginSample("ProcGeo.Shapes");
             command.SetComputeIntParam(shader, PathShaderIds.VertexCount, vertexCount);
             command.SetComputeBufferParam(shader, kernel, DeltasId, _deltas);
@@ -164,7 +166,7 @@ namespace Sonosthesia.ProcGeo
     /// Sets the shape layers of a host each update: a shape key deformer, or anything else
     /// that decides which shapes show.
     /// </summary>
-    public interface IShapeDriver
+    public interface IShapeDriver : IGeometryHostItem
     {
         bool Enabled { get; }
         /// <summary>
@@ -174,12 +176,4 @@ namespace Sonosthesia.ProcGeo
         void Drive(ShapeStage shapes, float time);
     }
 
-    /// <summary>A host that runs registered shape drivers when its geometry has shapes.</summary>
-    public interface IShapeHost
-    {
-        void RegisterShapeDriver(IShapeDriver driver);
-        void UnregisterShapeDriver(IShapeDriver driver);
-        /// <summary>The shape pass of the current geometry, or null when it has no shapes or its stage takes none.</summary>
-        ShapeStage Shapes { get; }
-    }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.Signals.Xas.Editor;
 using Sonosthesia.Xas;
 using TMPro;
@@ -169,11 +170,15 @@ namespace Sonosthesia.Signals.Xas.Text.Tests
             double start = view.Start(1) + 0.1, end = view.End(1) - 0.1;
             Step(start, label);
             Step(start + step, label);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (double t = start + 2 * step; t < end; t += step)
-                Step(t, label);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.That(allocated, Is.EqualTo(0));
+            Xas2TextBehaviour[] texts = { label }; // made once: Step takes params, an array a call
+            int frames = 0;
+            long allocated = AllocationProbe.SteadyAllocation(() =>
+            {
+                frames = 0;
+                for (double t = start + 2 * step; t < end; t += step, frames++)
+                    Step(t, texts);
+            });
+            Assert.That(allocated, Is.EqualTo(0), $"over {frames} frames");
         }
 
         [Test]

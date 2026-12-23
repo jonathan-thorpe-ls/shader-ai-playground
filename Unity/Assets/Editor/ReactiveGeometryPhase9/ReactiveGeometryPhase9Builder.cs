@@ -50,6 +50,22 @@ namespace Sonosthesia.ProcGeo.DemoTools
         public const float BenchGlowGain = 160f;
         public const float BenchGlowLimit = 8f;
 
+        /// <summary>
+        /// The frequency of the bench's icospheres and of the chimes' membrane: 10,242 vertices, four
+        /// times those of Phase 8's swarm, so a ripple spans more edges.
+        /// </summary>
+        public const int FineFrequency = 32;
+
+        /// <summary>
+        /// The speed of the dent's wave on a mesh of <see cref="FineFrequency"/>, and on the bench's
+        /// torus: just under what the explicit wave carries there at two sub-steps (1.13). The
+        /// default, 1.2, is above it: the component would warn and slow it.
+        /// </summary>
+        public const float FineSpeed = 1.1f;
+
+        /// <summary>The speed of both waves on the bench's plane, whose edges are shorter (it carries 0.41).</summary>
+        public const float BenchPlaneSpeed = 0.4f;
+
         [MenuItem(Menu + "Create Shading Bench Scene")]
         private static void ShadingBenchMenu() { if (ConfirmReplaceOpenScenes()) BuildShadingBench(); }
 
@@ -95,14 +111,16 @@ namespace Sonosthesia.ProcGeo.DemoTools
                     ProceduralMeshRenderer host = ReactiveGeometryPhase8Builder.Membrane(name, position, BenchGenerator(shape), "Membrane");
                     Object.DestroyImmediate(host.GetComponent<ContactSurface>());
                     SurfaceWave wave = host.GetComponent<SurfaceWave>();
+                    SurfaceWaveSettings settings = wave.Settings;
+                    settings.deformation.speed = shape == "Plane" ? BenchPlaneSpeed : FineSpeed;
+                    if (shape == "Plane") settings.glow.speed = BenchPlaneSpeed;
                     if (!remedied)
                     {
-                        SurfaceWaveSettings settings = wave.Settings;
                         settings.footprintRings = 0;
                         settings.bending = 0f;
-                        wave.Settings = settings;
                         host.Material = phase8;
                     }
+                    wave.Settings = settings;
                     host.gameObject.SetActive(true);
                     if (vertex < 0) vertex = BenchVertex(host, shape);
                     waves.Add(wave);
@@ -124,13 +142,14 @@ namespace Sonosthesia.ProcGeo.DemoTools
         private static GeometryGeneratorSettings BenchGenerator(string shape)
         {
             if (shape == "Icosphere")
-                return new IcosphereGeneratorSettings { frequency = 16, radius = 1f };
+                return new IcosphereGeneratorSettings { frequency = FineFrequency, radius = 1f };
             ParametricGeneratorSettings settings = new()
             {
                 type = shape == "Plane" ? ParametricGeometryType.Plane : ParametricGeometryType.Torus
             };
-            settings.settings.uSegments = shape == "Plane" ? 32 : 72;
-            settings.settings.vSegments = shape == "Plane" ? 32 : 24;
+            // 256 by 128 is the most the generator takes.
+            settings.settings.uSegments = shape == "Plane" ? 200 : 256;
+            settings.settings.vSegments = shape == "Plane" ? 128 : 50;
             return settings;
         }
 

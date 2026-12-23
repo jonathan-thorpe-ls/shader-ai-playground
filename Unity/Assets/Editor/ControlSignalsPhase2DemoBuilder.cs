@@ -1,8 +1,8 @@
+using Sonosthesia.ControlSignals.Demos;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
 using Sonosthesia.Signals.Xas;
-using Sonosthesia.Signals.Xas.Editor;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -22,10 +22,7 @@ namespace Sonosthesia.Editor
         private const string ScenePath = Folder + "/HybridTypedControls.unity";
         private const string GraphPath = Folder + "/HybridTypedControls.controlgraph";
         private const string TimelinePath = Folder + "/HybridTypedControls.playable";
-        private const string AnalysisPath = Folder + "/Synthetic-Xas.asset";
         private const string MaterialPath = Folder + "/HybridLit.mat";
-        private const string StreamingRelativePath = "ControlSignalsPhase1/Synthetic.xas";
-        private const double Duration = 187.0 * 512.0 / 48000.0;
 
         public const string Radius = "manual.radius";
         public const string Angle = "manual.angle";
@@ -37,8 +34,7 @@ namespace Sonosthesia.Editor
         public static void Create()
         {
             EnsureFolder(Folder);
-            MoveIfPresent("Assets/StreamingAssets/Phase7/Synthetic.xas", "Assets/StreamingAssets/" + StreamingRelativePath);
-            XasAnalysisAsset analysis = Analysis(AnalysisPath, StreamingRelativePath, "Synthetic XAS", Duration);
+            Xas2Analysis analysis = XasFixtures.Synthetic();
             CompiledControlGraph graph = CreateGraph();
             TimelineAsset timeline = CreateTimeline(analysis);
             CreateScene(graph, timeline);
@@ -49,7 +45,7 @@ namespace Sonosthesia.Editor
             ControlSignalGraph graph = NewGraph(GraphPath);
 
             // Vector2: (RMS remap + manual radius, manual angle) -> Polar.
-            var rms = Add<XasRmsNode>(graph);
+            var rms = XasValue(graph, XasFixtures.Rms);
             var rmsRemap = Add<RemapNode>(graph);
             SetPort(rmsRemap, "In Min", -45f);
             SetPort(rmsRemap, "In Max", -15f);
@@ -68,7 +64,7 @@ namespace Sonosthesia.Editor
             Connect(graph, polar, position2, ControlOutputNode.ValuePort);
 
             // Vector3: (Lows remap, manual angle3, manual height) -> Cylindrical.
-            var lows = Add<XasLowsNode>(graph);
+            var lows = XasValue(graph, XasFixtures.Lows);
             var lowsRemap = Add<RemapNode>(graph);
             SetPort(lowsRemap, "In Min", -50f);
             SetPort(lowsRemap, "In Max", -15f);
@@ -86,7 +82,7 @@ namespace Sonosthesia.Editor
 
             // Color: (manual hue, Highs remap as value) -> HSV.
             var hue = Input(graph, Hue);
-            var highs = Add<XasHighsNode>(graph);
+            var highs = XasValue(graph, XasFixtures.Highs);
             var highsRemap = Add<RemapNode>(graph);
             SetPort(highsRemap, "In Min", -60f);
             SetPort(highsRemap, "In Max", -25f);
@@ -102,13 +98,13 @@ namespace Sonosthesia.Editor
             return Compile(graph, GraphPath);
         }
 
-        private static TimelineAsset CreateTimeline(XasAnalysisAsset analysis)
+        private static TimelineAsset CreateTimeline(Xas2Analysis analysis)
         {
             TimelineAsset timeline = NewTimeline(TimelinePath);
             AddXasClip(timeline, analysis);
 
             // Two overlapping clips: the overlap (40%..60%) blends the channels.
-            float half = (float)(Duration * 0.6);
+            float half = (float)(analysis.Duration * 0.6);
             ControlCurveTrack track = timeline.CreateTrack<ControlCurveTrack>(null, "Manual Curves");
 
             TimelineClip first = AddCurveClip(track, "Orbit", 0, half);
@@ -118,7 +114,7 @@ namespace Sonosthesia.Editor
             Channel(first, Height, ControlValueTypeOption.Float, Curve(0, 0, half * 0.5f, 1.5f, half, 0));
             Channel(first, Hue, ControlValueTypeOption.Float, Curve(0, 0, half, 0.5f));
 
-            TimelineClip second = AddCurveClip(track, "Spiral", Duration - half, half);
+            TimelineClip second = AddCurveClip(track, "Spiral", analysis.Duration - half, half);
             Channel(second, Radius, ControlValueTypeOption.Float, Curve(0, 1.5f, half, 0.25f));
             Channel(second, Angle, ControlValueTypeOption.Float, Curve(0, 360, half, -360));
             Channel(second, Angle3, ControlValueTypeOption.Float, Curve(0, 180, half, 720));

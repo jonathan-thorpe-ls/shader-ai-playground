@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -42,6 +43,7 @@ namespace Sonosthesia.ProcGeo
     /// one does. The deformers are the path pipeline's (<see cref="IVertexDeformer"/>),
     /// unchanged: their context has no paths.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class SurfaceDeformationPipeline : IDisposable
     {
         private const string ShaderPath = "ProcGeo/SurfacePipeline";
@@ -166,7 +168,7 @@ namespace Sonosthesia.ProcGeo
                 deforming |= deformer != null && deformer.Enabled;
             }
             int vertexCount = _geometry.Layout.VertexCount;
-            int groups = (vertexCount + 63) / 64;
+            int groups = GeometryCompute.Groups(vertexCount);
             bool shaped = Shapes != null && Shapes.Record(command, _geometry);
 
             if (!deforming && !shaped)

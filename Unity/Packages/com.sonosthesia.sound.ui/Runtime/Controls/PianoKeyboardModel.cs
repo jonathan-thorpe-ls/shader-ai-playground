@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Sonosthesia.Pitch;
 using UnityEngine;
 
 namespace Sonosthesia.Sound.UI
@@ -112,12 +113,7 @@ namespace Sonosthesia.Sound.UI
         public IReadOnlyList<NoteInstance> Instances => _instances;
 
         /// <summary>Name of a MIDI note, middle C (60) being C4.</summary>
-        public static string NoteName(int note)
-        {
-            string[] names = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-            int octave = (int)Math.Floor(note / 12.0);
-            return names[note - 12 * octave] + (octave - 1).ToString(CultureInfo.InvariantCulture);
-        }
+        public static string NoteName(int note) => NoteNames.Of(note);
 
         /// <summary>Index of a note's white key counted from MIDI note 0; for a black key, the white key to its left.</summary>
         int AbsoluteWhite(int note)

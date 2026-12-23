@@ -3,6 +3,7 @@ using System.Diagnostics;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Link.Tests;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.Link.Channels.Tests
@@ -93,7 +94,7 @@ namespace Sonosthesia.Link.Channels.Tests
             long bytes = tap.Last.StreamsBytes;
             int sent = tap.Last.StreamsSent;
             // The recorder counts the Editor's own threads too: short windows, the smallest of a few.
-            long allocated = LinkProbe.SteadyAllocation(() => rig.Frames(20, Step, write), 5);
+            long allocated = AllocationProbe.SteadyAllocation(() => rig.Frames(20, Step, write), 5);
             return (watch.Elapsed.TotalSeconds, bytes, sent, share ? allocated : 0);
         }
     }

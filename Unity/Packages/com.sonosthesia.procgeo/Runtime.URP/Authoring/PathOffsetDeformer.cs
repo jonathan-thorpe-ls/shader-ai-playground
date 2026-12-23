@@ -1,9 +1,12 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
     /// <summary>Translates path samples by an offset in the host's local space.</summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Offset Deformer")]
     public sealed class PathOffsetDeformer : PathDeformerComponent
     {
         [SerializeField] private Vector3 offset = Vector3.zero;
@@ -26,7 +29,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host) => _operation.Offset = Controlled(OffsetSlot, offset);
+        protected override void Configure(IGeometryHost host) => _operation.Offset = Controlled(OffsetSlot, offset);
 
         private void OnDrawGizmosSelected() => DrawSpatialGizmos(Color.cyan);
     }

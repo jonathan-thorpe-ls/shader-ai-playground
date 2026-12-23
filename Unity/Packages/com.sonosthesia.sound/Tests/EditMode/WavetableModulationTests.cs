@@ -9,6 +9,8 @@ using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using D = Sonosthesia.Sound.Engine.WavetableDestination;
 using S = Sonosthesia.Sound.Engine.WavetableSource;
@@ -22,12 +24,11 @@ namespace Sonosthesia.Sound.Tests
     /// with their scales, the destinations and their units, per-voice offsets, expressions, the
     /// modulators free and per note, the published position, and Z7 to Z10.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public unsafe class WavetableModulationTests
     {
         const int Sr = 48000;
         const int Block = WavetableSynth.ControlBlockFrames;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         WavetableTestBank _bank;
 
@@ -124,7 +125,7 @@ namespace Sonosthesia.Sound.Tests
         /// Every destination: a route of amount 0.5 from a source at 1 (macro 1) is half the
         /// destination's unit (plan §5.7's table), and no other destination moves.
         /// </summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void EachDestinationTakesItsUnit([ValueSource(nameof(Destinations))] D destination)
         {
             Setup setup = With(Route(0, S.Macro1, destination, 0.5f), (W.Macro1, 1f));
@@ -136,7 +137,7 @@ namespace Sonosthesia.Sound.Tests
                 if (other != destination) Assert.That(v.Modulation(other), Is.EqualTo(0f), other + " stays still");
         }
 
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void TheUnitsAreThePlans()
         {
             Assert.That(WavetableModulation.Unit(D.Pitch), Is.EqualTo(24f));
@@ -150,7 +151,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The published state carries what was modulated: pitch, filter 1's cutoff, level, pan and position.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void TheStateShowsTheModulation()
         {
             var setup = With(new Setup(), (W.Macro1, 1f), (W.Filter1Cutoff, 1000f), (W.Osc1Position, 0.2f));
@@ -180,7 +181,7 @@ namespace Sonosthesia.Sound.Tests
             WavetableSynthTests.Run(bank, setup, new[] { SynthEvent.NoteOn(0, 1, pitch, 0.8f) }, frames).left;
 
         /// <summary>A pitch route of half a unit is the note an octave up, sample for sample.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void APitchRouteIsTheNoteMoved()
         {
             float[] routed = Left(_bank.Bank, With(Route(0, S.Macro1, D.Pitch, 0.5f), (W.Macro1, 1f)), 60f);
@@ -189,7 +190,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The cutoff, level and position routes sound as the parameters moved by the same amount.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void RoutesSoundAsTheParametersMoved()
         {
             void Same(Setup routed, Setup moved, string what, float tolerance)
@@ -212,7 +213,7 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ routes, offsets, clamps
 
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void ARouteAndAnOffsetAdd()
         {
             using var rig = Make(With(Route(0, S.Macro1, D.Pitch, 0.25f), (W.Macro1, 1f)));
@@ -223,7 +224,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A route scaled by a second source: the macro's value multiplies it; none scales by 1.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void ARouteIsScaledByItsSecondSource()
         {
             foreach (var (scale, macro2, expected) in new[] { (S.Macro2, 0.5f, 6f), (S.None, 0.5f, 12f), (S.Macro2, 0f, 0f), (S.Macro2, 1f, 12f) })
@@ -235,7 +236,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Two routes to one destination add; sixteen routes at once all count.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void RoutesToOneDestinationAdd()
         {
             var setup = With(new Setup(), (W.Macro1, 1f));
@@ -246,7 +247,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Offsets are clamped to their limits when sent; the sum is clamped to the parameter's range where it acts.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void ClampsHoldAtBothEnds()
         {
             using (var rig = Make(null))
@@ -283,7 +284,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Phase 4's rules for offsets: kept through the release, zero for the next note, unknown notes counted.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void OffsetsFollowTheNote()
         {
             using var rig = Make(null);
@@ -304,7 +305,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A note waiting for a stolen slot keeps the offsets and expressions sent to it, in force from its start.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void AWaitingNoteKeepsItsOffsets()
         {
             using var rig = Make(With(Route(0, S.NoteY, D.Cutoff, 0.125f), (W.GlideSeconds, 0f)));
@@ -327,7 +328,7 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ sources
 
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void TheNoteSourcesHaveTheirValues()
         {
             float Pitch(S source, float pitch, float velocity, float amount = 1f)
@@ -359,7 +360,7 @@ namespace Sonosthesia.Sound.Tests
             Debug.Log("P5M8 random values: " + string.Join(", ", a.Select(x => x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture))));
         }
 
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void EnvelopesOneToThreeFollowTheNote()
         {
             var setup = new Setup();
@@ -375,7 +376,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(late, Is.LessThan(1f).And.GreaterThanOrEqualTo(0f), "released with the note");
         }
 
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void ExpressionsGlideToTheirValues()
         {
             using var rig = Make(Route(0, S.NoteX, D.Pitch, 0.5f));
@@ -386,7 +387,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(rig.Voice(1).Modulation(D.Pitch), Is.EqualTo(12f), "there after 100 ms (a 20 ms glide)");
         }
 
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void TheModWheelAndTheMacrosAreShared()
         {
             var setup = With(new Setup(), (W.ModWheel, 0.5f), (W.Macro8, 0.25f));
@@ -414,7 +415,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A free modulator has one phase for every note; a note-triggered one restarts with each note.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void AFreeModulatorIsSharedAndANoteModulatorIsNot()
         {
             foreach (ModulatorTrigger trigger in new[] { ModulatorTrigger.Free, ModulatorTrigger.Note })
@@ -454,7 +455,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A modulator's rate route: a unit is 4 octaves, so 0.25 doubles a 1 Hz LFO, free or per note.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void AModulatorsRateCanBeModulated()
         {
             foreach (ModulatorTrigger trigger in new[] { ModulatorTrigger.Free, ModulatorTrigger.Note })
@@ -473,7 +474,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A synced step sequence follows <c>Tempo</c>, also when it moves: a quarter at 120 is two steps a second, at 240 four.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void ASyncedModulatorFollowsTheTempo()
         {
             var setup = new Setup();
@@ -500,7 +501,7 @@ namespace Sonosthesia.Sound.Tests
         // ------------------------------------------------------------------ the bound, the default path
 
         /// <summary>A destination no route reaches and no offset moves has no modulation: the instrument there is as it was.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void UnroutedDestinationsStayStill()
         {
             using var rig = Make(WavetableSynthTests.SequenceSetup());
@@ -519,7 +520,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Every destination at its extremes by route and offset together stays finite and bounded under the limiter.</summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void EveryDestinationAtItsExtremesIsBounded([Values(-1f, 1f)] float sign)
         {
             var setup = With(new Setup(), (W.Macro1, 1f), (W.Osc2Level, 0.5f), (W.Osc3Level, 0.5f), (W.NoiseLevel, 0.2f),
@@ -558,7 +559,7 @@ namespace Sonosthesia.Sound.Tests
         /// the recorded jitter, within 1 dB of the floor (with jitter 1.5 dB, or at most -60 dB added:
         /// corrected at M8), and phase 4's absolute and sideband targets.
         /// </summary>
-        [Test, Category("P5M8")]
+        [Test] // Phase 5, M8
         public void OffsetStreams([ValueSource(nameof(WavetableSignals))] ZipperSignal signal)
         {
             var results = new List<(ZipperResult r, bool jittered)>();
@@ -596,7 +597,7 @@ namespace Sonosthesia.Sound.Tests
         // ------------------------------------------------------------------ cost
 
         /// <summary>Sixteen routes in use, on eight notes of the Plain configuration, against Plain alone (explicit; run unlocked).</summary>
-        [Test, Explicit, Category("P5Cost"), Category("P5M8")]
+        [Test, Explicit, Category("SoundPerformance")] // Phase 5, M8
         public void SixteenRoutesCost()
         {
             Setup plain = WavetableSynthTests.PlainSetup();

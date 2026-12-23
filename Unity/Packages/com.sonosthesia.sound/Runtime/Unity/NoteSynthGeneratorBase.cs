@@ -68,8 +68,9 @@ namespace Sonosthesia.Sound.Unity
         public abstract void VoiceOffsetLimits(int destination, out float min, out float max);
         /// <summary>A note's absolute value of a destination clamped to what it may be, in the unit of the parameter it replaces (sound phase 6, M5).</summary>
         public abstract float ClampVoiceValue(int destination, float value);
-        /// <summary>The instrument's count of global parameters.</summary>
-        public abstract int ParameterCount { get; }
+        /// <summary>The instrument's global parameters: their numbers, which <see cref="SetParameterIndex"/> takes, and their ids.</summary>
+        public abstract ParamTable ParameterTable { get; }
+        public int ParameterCount => ParameterTable.Count;
         /// <summary>The note's release time now, in seconds: how long a released note's streams are remembered.</summary>
         protected abstract float ReleaseSeconds { get; }
         /// <summary>The voice slots the engine has, so a reader can size its array for <see cref="ReadVoices(VoiceState[])"/>.</summary>
@@ -97,6 +98,9 @@ namespace Sonosthesia.Sound.Unity
 
         /// <summary>Sets a global parameter by its index (clamped), as the instrument's typed setter does.</summary>
         public abstract void SetParameterIndex(int parameter, float value);
+
+        /// <summary><see cref="SetParameterIndex"/> at an engine frame; a negative one means now plus the latency.</summary>
+        public abstract void SetParameterIndexAt(int parameter, float value, long engineFrame);
 
         /// <summary>A parameter set by a thread producer, by its index: target, patch and C# events as <see cref="SetParameterIndex"/>, nothing sent.</summary>
         public abstract void NotifyParameterIndexSet(int parameter, float value);

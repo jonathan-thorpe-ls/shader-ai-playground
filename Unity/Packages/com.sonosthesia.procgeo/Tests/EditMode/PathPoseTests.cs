@@ -1,6 +1,9 @@
 using System;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Testing.BufferReads;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -10,6 +13,7 @@ namespace Sonosthesia.ProcGeo.Tests
     /// The path set is a helix with a branch attached half way, so that every test
     /// covers an attached path as well as a root.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathPoseTests
     {
         private const int Turn = 0;
@@ -342,7 +346,7 @@ namespace Sonosthesia.ProcGeo.Tests
             }
             for (int i = 0; i < 4; i++)
                 Update(i / 60f);
-            long allocated = PerformanceProbe.SteadyAllocation(() =>
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 4; i < 20; i++)
                     Update(i / 60f);
@@ -351,13 +355,6 @@ namespace Sonosthesia.ProcGeo.Tests
         }
 
         // --- Fixtures ------------------------------------------------------------
-
-        private static T[] Read<T>(GraphicsBuffer buffer) where T : struct
-        {
-            T[] values = new T[buffer.count];
-            buffer.GetData(values);
-            return values;
-        }
 
         private static void AssertClose(Vector3[] actual, Vector3[] expected, float tolerance, string what)
         {
@@ -457,6 +454,7 @@ namespace Sonosthesia.ProcGeo.Tests
         }
 
         /// <summary>A helix tube bound to <see cref="TestPaths"/>, with <see cref="TestClips"/>.</summary>
+        [NoAutoStaticsCleanup]
         private sealed class PoseContext : IDisposable
         {
             private static readonly IVertexDeformer[] NoVertexDeformers = Array.Empty<IVertexDeformer>();
@@ -482,18 +480,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     settings.vSegments = 8;
                     context._generator = new ParametricGeometryGenerator(ParametricGeometryType.HelixTube, settings);
                     context._resource = new GeometryResource(context._generator.Plan());
-                    TopologyBuilder topology = new();
-                    AttributeProcessor attributes = new();
-                    using (GeometryCommandScheduler scheduler = new("Path Pose Test Generation"))
-                    {
-                        scheduler.Record(command =>
-                        {
-                            context._generator.Record(command, context._resource);
-                            topology.Record(command, context._resource);
-                            attributes.Record(command, context._resource);
-                        });
-                        scheduler.ExecuteOnce();
-                    }
+                    GeometryBuild.Run("Path Pose Test", context._generator, context._resource);
 
                     PathGeometryData tube = context._generator.CreatePathGeometryData();
                     Assert.That(tube.Closed, Is.False);

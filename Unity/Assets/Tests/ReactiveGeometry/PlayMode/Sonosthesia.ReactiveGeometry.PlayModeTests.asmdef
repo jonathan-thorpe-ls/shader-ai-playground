@@ -1,32 +1,33 @@
 {
-  "name": "Sonosthesia.ReactiveGeometry.PlayModeTests",
-  "rootNamespace": "Sonosthesia.ProcGeo.PlayModeTests",
-  "references": [
-    "Sonosthesia.ProcGeo.Runtime",
-    "Sonosthesia.ProcGeo.Generators",
-    "Sonosthesia.ProcGeo.Runtime.URP",
-    "Sonosthesia.ReactiveGeometry.Demos",
-    "Sonosthesia.ReactiveGeometry.Demos.Touch",
-    "Sonosthesia.ProcGeo.Channels",
-    "Sonosthesia.Channels.Runtime",
-    "Sonosthesia.Instrument",
-    "Sonosthesia.Instrument.Pitch",
-    "Sonosthesia.Instrument.Layout",
-    "Sonosthesia.Sound.Engine",
-    "Sonosthesia.Sound.Unity"
-  ],
-  "includePlatforms": [],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ],
-  "versionDefines": [],
-  "noEngineReferences": false,
-  "optionalUnityReferences": [
-    "TestAssemblies"
-  ]
+    "name": "Sonosthesia.ReactiveGeometry.PlayModeTests",
+    "rootNamespace": "Sonosthesia.ProcGeo.PlayModeTests",
+    "references": [
+        "Sonosthesia.ProcGeo.Runtime",
+        "Sonosthesia.ProcGeo.Generators",
+        "Sonosthesia.ProcGeo.Runtime.URP",
+        "Sonosthesia.ReactiveGeometry.Demos",
+        "Sonosthesia.ReactiveGeometry.Demos.Touch",
+        "Sonosthesia.ProcGeo.Channels",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Instrument",
+        "Sonosthesia.Instrument.Pitch",
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

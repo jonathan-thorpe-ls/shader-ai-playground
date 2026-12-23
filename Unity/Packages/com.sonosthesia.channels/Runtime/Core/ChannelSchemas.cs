@@ -247,8 +247,16 @@ namespace Sonosthesia.Channels
         };
 
         /// <summary>
+        /// Raised when a schema is registered. <see cref="ControlChannelHub"/> compares it, so a hub
+        /// that met a name before its schema was registered (a scene opened as the Editor starts)
+        /// builds that channel once the schema is there.
+        /// </summary>
+        public static int Version { get; private set; }
+
+        /// <summary>
         /// Registers a schema under its name. Registering the same schema again is accepted; a
-        /// different schema under a name already taken is refused, with the reason.
+        /// different schema under a name already taken is refused, with the reason. Hubs hear of it
+        /// through <see cref="Version"/>: a package that brings a schema only calls this.
         /// </summary>
         public static bool Register(ChannelSchema schema, out string error)
         {
@@ -257,13 +265,15 @@ namespace Sonosthesia.Channels
                 error = "No schema.";
                 return false;
             }
-            if (Registered.TryGetValue(schema.Name, out ChannelSchema existing) && !ReferenceEquals(existing, schema))
+            error = null;
+            if (Registered.TryGetValue(schema.Name, out ChannelSchema existing))
             {
+                if (ReferenceEquals(existing, schema)) return true;
                 error = $"A different schema is already registered as '{schema.Name}'.";
                 return false;
             }
-            Registered[schema.Name] = schema;
-            error = null;
+            Registered.Add(schema.Name, schema);
+            Version++;
             return true;
         }
 

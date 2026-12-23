@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -8,6 +9,8 @@ namespace Sonosthesia.ProcGeo
     /// speed and seed of a <see cref="VertexAttributeNoiseDeformer"/> it is the same field, so
     /// it is brightest where the deformer pushes furthest out.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Attribute Noise Channel Effect")]
     public sealed class AttributeNoiseChannelEffect : AttributeWeightedChannelEffect
     {
         [SerializeField] private float amplitude = 1f;

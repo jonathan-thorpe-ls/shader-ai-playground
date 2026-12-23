@@ -1020,7 +1020,7 @@ flowchart LR
 | --- | --- | --- |
 | `ShapeSetData` | procgeo `Runtime/Shapes` | The names and the deltas of a set of shapes (model space, one block of points per shape) and the vertex count. Measures each shape's longest delta and the points it moves. Refuses duplicate or empty names, a wrong length and deltas that are not finite |
 | `ShapeStage` | same | The deltas on the GPU and one offsets buffer. Each update its drivers add **layers** (a shape, a weight and an optional mask), and `Record` dispatches `AccumulateShape` (`Shapes.compute`) once per layer: the first writes, the rest add. `Reach` is the farthest the layers can move a point |
-| `IShapeDriver`, `IShapeHost` | same | A driver adds layers in `Drive(stage, time)`, as pose drivers do for clips. The host registers drivers and gives its stage |
+| `IShapeDriver` | same | A driver adds layers in `Drive(stage, time)`, as pose drivers do for clips. It registers with the host as every component does (`IGeometryHost`), which gives its stage (`Shapes`) |
 | `GeometryGeneratorSettings.CreateShapes` | procgeo `Runtime/Generators` | Virtual, null by default. `ImportedModelGeneratorSettings` returns the model's shapes when it is hosted on paths or on the surface stage |
 | **Shape Key Deformer** | procgeo `Runtime.URP/Authoring` | One key by name, a weight, a weight range and a mask (§14). Several on one host add up; each needs its own GameObject under the host, as a scene's other deformers do |
 

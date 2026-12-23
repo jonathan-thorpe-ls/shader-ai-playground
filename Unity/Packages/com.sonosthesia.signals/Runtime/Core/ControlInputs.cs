@@ -10,6 +10,7 @@ namespace Sonosthesia.Signals
     /// Replaces ParameterBank.
     /// </summary>
     [ExecuteAlways]
+    [AddComponentMenu("Sonosthesia/Signals/Control Inputs")]
     public sealed class ControlInputs : MonoBehaviour, IControlFrameContributor
     {
         public const int EventCapacity = 32;

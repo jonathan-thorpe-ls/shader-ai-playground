@@ -40,8 +40,8 @@ namespace Sonosthesia.Channels
         [Tooltip("The same seed gives the same choices for the same begins.")]
         [SerializeField] private int seed = 1;
 
-        private int _fieldOffset = -1;
-        private long _counted;
+        [System.NonSerialized] private int _fieldOffset = -1;
+        [System.NonSerialized] private long _counted;
         private ChannelRandom _random;
 
         public string Input => input;

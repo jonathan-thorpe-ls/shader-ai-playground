@@ -113,7 +113,7 @@ namespace Sonosthesia.Sound.Probe.Tests
             return (count, value);
         }
 
-        [UnityTest, Explicit, Category("M4Long"), Timeout(1800000)]
+        [UnityTest, Explicit, Category("SoundPerformance"), Timeout(1800000)] // M4
         public IEnumerator ManagedAllocation([Values(false, true)] bool events)
         {
             int seconds = Seconds(60);
@@ -195,7 +195,7 @@ namespace Sonosthesia.Sound.Probe.Tests
             Assert.That(delays.Length, Is.EqualTo(events));
         }
 
-        [UnityTest, Explicit, Category("M4Long"), Timeout(1800000)]
+        [UnityTest, Explicit, Category("SoundPerformance"), Timeout(1800000)] // M4
         public IEnumerator BlockTiming([Values(256, 128, 64)] int bufferSize, [Values(false, true)] bool load)
         {
             int seconds = Seconds(300);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -159,7 +160,7 @@ namespace Sonosthesia.Channels.Tests
             load();
             int made = pool.Made;
             Assert.That(made, Is.GreaterThanOrEqualTo(6));
-            long bytes = ChannelsProbe.SteadyAllocation(load);
+            long bytes = AllocationProbe.SteadyAllocation(load);
             Assert.That(pool.Made, Is.EqualTo(made), "The second run makes no instance.");
             Assert.That(bytes, Is.Zero);
         }

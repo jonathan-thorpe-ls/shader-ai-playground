@@ -72,7 +72,7 @@ namespace Sonosthesia.Sound.Tests
         static double Cents(double hz, double target) => 1200 * Math.Log(hz / target, 2);
 
         /// <summary>The first peaks at multiples of the tuned frequency (plan §5.5: within a cent at 440 Hz).</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheCombPeaksAtItsFrequency([Values(20000f, 5000f, 1500f)] float dampHz)
         {
             const double hz = 440;
@@ -92,7 +92,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Sixty seconds of white noise at the largest feedback, both signs, at 440 Hz and at the lowest frequency (plan §5.5).</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheCombIsStableAtFullFeedback([Values(440f, CombFilter.MinHz)] float hz, [Values(1f, -1f)] float feedback)
         {
             using var comb = new Comb();
@@ -119,7 +119,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A tuning that moves within a block glides: no step in the output larger than the input's.</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheCombDelayRampsWithinTheBlock()
         {
             using var comb = new Comb();
@@ -145,7 +145,7 @@ namespace Sonosthesia.Sound.Tests
         // ------------------------------------------------------------------ drive filter
 
         /// <summary>At a small level the drive filter is the linear state variable filter (its magnitude is then the analytic one).</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheDriveFilterIsTheSvfAtSmallLevels([Values(SvfMode.LowPass, SvfMode.BandPass, SvfMode.HighPass)] SvfMode mode)
         {
             var drive = new DriveFilter { mode = mode };
@@ -169,7 +169,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The SVF's own magnitude at the cutoff: the low-pass's gain there is Q (Simper's response).</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheDriveFilterMagnitudeAtItsCutoffIsQ([Values(0.7071f, 2f, 8f)] float q)
         {
             var drive = new DriveFilter { mode = SvfMode.LowPass };
@@ -184,7 +184,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Bounded and finite at every corner of cutoff, resonance and drive, with a full-scale input (plan §5.5).</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheDriveFilterIsBoundedAtEveryCorner()
         {
             float[] cutoffs = { 1f, 20f, 1000f, 23520f };
@@ -244,7 +244,7 @@ namespace Sonosthesia.Sound.Tests
         /// can be seen. Where the plain form does not alias (the folder at drive 8 has harmonics to
         /// about 14 kHz only), there is nothing to gain and nothing is held.
         /// </summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheShapersAliasLessThanTheirPlainForms([Values(ShaperMode.Drive, ShaperMode.Fold)] ShaperMode mode)
         {
             const double hz = 1031;
@@ -273,7 +273,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Drive is tanh and Fold the sine folder, at their antiderivative form's half-sample delay.</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheShapersFollowTheirCurves([Values(ShaperMode.Drive, ShaperMode.Fold)] ShaperMode mode)
         {
             var shaper = new Shaper { mode = mode };
@@ -294,7 +294,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Crush rounds to its bit depth and holds for its share of samples.</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void CrushHoldsAndRounds()
         {
             var shaper = new Shaper { mode = ShaperMode.Crush };
@@ -330,7 +330,7 @@ namespace Sonosthesia.Sound.Tests
         /// none at DC; a shelf has its gain on its side, none on the other, and half its gain in dB at
         /// its frequency (the cookbook's shelves are symmetric in dB about it).
         /// </summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheEqSectionsMeetTheirPrototypes([Values(-12f, 6f)] float gainDb, [Values(30f, 1000f, 10000f)] float hz)
         {
             float[] peak = BiquadImpulse(BiquadMode.Peak, hz, gainDb, 2f);
@@ -359,7 +359,7 @@ namespace Sonosthesia.Sound.Tests
         // ------------------------------------------------------------------ noise colour
 
         /// <summary>The tilt keeps the level at its ends and moves the centroid from dark to bright.</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void TheNoiseColourTiltsAndKeepsItsLevel()
         {
             const int n = 1 << 17;
@@ -405,7 +405,7 @@ namespace Sonosthesia.Sound.Tests
         /// silence through each filter give no subnormal sample, and the last second costs no more than
         /// twice the first.
         /// </summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void DecayingTailsStayOutOfDenormalRange()
         {
             const int frames = 20 * Sr;
@@ -486,7 +486,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Nanoseconds a sample of each primitive through Burst (plan §5.5).</summary>
-        [Test, Category("P5M5")]
+        [Test] // Phase 5, M5
         public void CostPerSampleThroughBurst()
         {
             const int frames = 1 << 16;

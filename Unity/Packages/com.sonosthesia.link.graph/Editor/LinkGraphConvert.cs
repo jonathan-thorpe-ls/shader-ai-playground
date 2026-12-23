@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Json;
 using Unity.GraphToolkit.Editor;
 using GtGraph = Unity.GraphToolkit.Editor.Graph;
 using UnityEngine;
@@ -92,7 +93,7 @@ namespace Sonosthesia.Link.Graph.Editor
                 }
                 if (n is not LinkCatalogueNode c) continue;
                 LinkGraphNode m = new(id, c.NodeType) { At = At(n.Position) };
-                LinkJsonObject k = KeptOf(c);
+                JsonObject k = KeptOf(c);
                 if (c is LinkSchemaNode s)
                 {
                     if (s.TryGetSchema(out LinkGraphSchema schema, out string error))
@@ -103,7 +104,7 @@ namespace Sonosthesia.Link.Graph.Editor
                     else problems?.Add((n, $"invalid: {id}: {error}"));
                     if (!s.IsSource && !string.IsNullOrWhiteSpace(s.ValuesText))
                     {
-                        if (LinkJson.TryParse(s.ValuesText, out object values, out _) && values is LinkJsonObject vo) m.Inputs = vo;
+                        if (JsonText.TryParse(s.ValuesText, out object values, out _) && values is JsonObject vo) m.Inputs = vo;
                         else problems?.Add((n, $"invalid: {id}: its values are not a JSON object"));
                     }
                 }
@@ -112,13 +113,13 @@ namespace Sonosthesia.Link.Graph.Editor
                     WriteOptions(c, m);
                     WriteInputs(c, m);
                 }
-                Merge(m.Options, k[KeptOptions] as LinkJsonObject);
-                Merge(m.Inputs, k[KeptInputs] as LinkJsonObject);
-                if (k[KeptNode] is LinkJsonObject extra) m.Extra = extra.Clone();
-                if (k[KeptGraph] is LinkJsonObject ge) Merge(g.Extra, ge);
+                Merge(m.Options, k[KeptOptions] as JsonObject);
+                Merge(m.Inputs, k[KeptInputs] as JsonObject);
+                if (k[KeptNode] is JsonObject extra) m.Extra = extra.Clone();
+                if (k[KeptGraph] is JsonObject ge) Merge(g.Extra, ge);
                 if (k[KeptWires] is List<object> kw)
                     foreach (object w in kw)
-                        if (w is LinkJsonObject wo && wo["from"] is string from && wo["to"] is string to)
+                        if (w is JsonObject wo && wo["from"] is string from && wo["to"] is string to)
                             kept.Add(new LinkGraphWire(from, to));
                 g.Nodes.Add(m);
             }
@@ -150,21 +151,21 @@ namespace Sonosthesia.Link.Graph.Editor
 
         private static Vector2 PlaceOf(float x, float y) => new(x * ScaleX, y * ScaleY);
 
-        private static void Merge(LinkJsonObject into, LinkJsonObject from)
+        private static void Merge(JsonObject into, JsonObject from)
         {
             if (from == null) return;
             foreach (string key in from.Keys)
-                if (!into.Has(key)) into[key] = LinkJson.Clone(from[key]);
+                if (!into.Has(key)) into[key] = JsonText.Clone(from[key]);
         }
 
-        private static LinkJsonObject KeptOf(LinkCatalogueNode c) =>
-            !string.IsNullOrWhiteSpace(c.Kept) && LinkJson.TryParse(c.Kept, out object v, out _) && v is LinkJsonObject o ? o : new LinkJsonObject();
+        private static JsonObject KeptOf(LinkCatalogueNode c) =>
+            !string.IsNullOrWhiteSpace(c.Kept) && JsonText.TryParse(c.Kept, out object v, out _) && v is JsonObject o ? o : new JsonObject();
 
         private static (LinkGraphNode node, List<LinkGraphWire> wires) UnknownOf(LinkUnknownNode u)
         {
             List<LinkGraphWire> wires = new();
-            if (!LinkJson.TryParse(u.Json, out object v, out _) || v is not LinkJsonObject o) return (null, wires);
-            LinkJsonObject g = new() { ["nodes"] = new List<object> { o[KeptNode] ?? new LinkJsonObject() }, ["wires"] = o[KeptWires] ?? new List<object>() };
+            if (!JsonText.TryParse(u.Json, out object v, out _) || v is not JsonObject o) return (null, wires);
+            JsonObject g = new() { ["nodes"] = new List<object> { o[KeptNode] ?? new JsonObject() }, ["wires"] = o[KeptWires] ?? new List<object>() };
             LinkGraph parsed = LinkGraph.FromJson(g);
             if (parsed == null || parsed.Nodes.Count == 0) return (null, wires);
             return (parsed.Nodes[0], parsed.Wires);
@@ -180,7 +181,7 @@ namespace Sonosthesia.Link.Graph.Editor
             {
                 if (!TryReadOption(c, o, typed, out object value)) continue;
                 object dflt = o.Kind == "values" ? LinkGraphValues.Json(LinkGraphValues.DefaultOf(LinkGraphCatalogue.Default, typed ?? "float", null)) : o.Default;
-                if (dflt != null && LinkJson.Same(value, dflt)) continue;
+                if (dflt != null && JsonText.Same(value, dflt)) continue;
                 m.Options[o.Name] = value;
             }
         }
@@ -194,7 +195,7 @@ namespace Sonosthesia.Link.Graph.Editor
             switch (o.Kind)
             {
                 case "number":
-                    value = raw is float f ? LinkJson.Decimal(f) : null;
+                    value = raw is float f ? JsonText.Decimal(f) : null;
                     break;
                 case "bool":
                     value = raw is bool b ? b : null;
@@ -208,7 +209,7 @@ namespace Sonosthesia.Link.Graph.Editor
                         && dec.TryGetValue(out bool declared) && declared)
                         value = "declared";
                     else if (raw is Vector2 r)
-                        value = new List<object> { LinkJson.Decimal(r.x), LinkJson.Decimal(r.y) };
+                        value = new List<object> { JsonText.Decimal(r.x), JsonText.Decimal(r.y) };
                     break;
                 case "numbers":
                     value = LinkGraphOptionText.TryReadNumbers(raw as string, out List<object> numbers) ? numbers : raw as string;
@@ -224,7 +225,7 @@ namespace Sonosthesia.Link.Graph.Editor
                     break;
                 default:
                     if (raw is string text && text.Trim().Length > 0)
-                        value = LinkJson.TryParse(text, out object parsed, out _) ? parsed : text;
+                        value = JsonText.TryParse(text, out object parsed, out _) ? parsed : text;
                     break;
             }
             return value != null;
@@ -265,7 +266,7 @@ namespace Sonosthesia.Link.Graph.Editor
             LinkGraph g = file.Graph;
             Dictionary<string, Vector2> places = Places(g);
             Dictionary<string, INode> made = new(StringComparer.Ordinal);
-            Dictionary<INode, LinkJsonObject> kept = new();
+            Dictionary<INode, JsonObject> kept = new();
             HashSet<string> unknown = new(StringComparer.Ordinal);
             foreach (LinkGraphNode m in g.Nodes)
                 if (!LinkGraphNodeClasses.ByType.ContainsKey(m.Type)) unknown.Add(m.Id);
@@ -278,12 +279,12 @@ namespace Sonosthesia.Link.Graph.Editor
                 {
                     LinkUnknownNode u = new();
                     graph.AddNode(u);
-                    LinkJsonObject nodeJson = NodeJson(m);
+                    JsonObject nodeJson = NodeJson(m);
                     List<object> wires = new();
                     foreach (LinkGraphWire w in g.Wires)
                         if (NodeOf(w.From) == m.Id || NodeOf(w.To) == m.Id)
-                            wires.Add(new LinkJsonObject { ["from"] = w.From, ["to"] = w.To });
-                    u.GetNodeOptionByName(LinkUnknownNode.JsonOption).TrySetValue(LinkJson.Write(new LinkJsonObject { [KeptNode] = nodeJson, [KeptWires] = wires }));
+                            wires.Add(new JsonObject { ["from"] = w.From, ["to"] = w.To });
+                    u.GetNodeOptionByName(LinkUnknownNode.JsonOption).TrySetValue(JsonText.Write(new JsonObject { [KeptNode] = nodeJson, [KeptWires] = wires }));
                     u.Position = at;
                     made[m.Id] = u;
                     continue;
@@ -291,7 +292,7 @@ namespace Sonosthesia.Link.Graph.Editor
 
                 LinkCatalogueNode c = (LinkCatalogueNode)Activator.CreateInstance(cls);
                 graph.AddNode(c);
-                LinkJsonObject k = new();
+                JsonObject k = new();
                 kept[c] = k;
                 c.GetNodeOptionByName(LinkCatalogueNode.IdOption).TrySetValue(m.Id);
                 if (c is LinkSchemaNode s)
@@ -303,7 +304,7 @@ namespace Sonosthesia.Link.Graph.Editor
                         s.GetNodeOptionByName(LinkSchemaNode.FieldsOption).TrySetValue(LinkSchemaText.Write(schema));
                     }
                     if (!s.IsSource && m.Inputs.Count > 0)
-                        s.GetNodeOptionByName(LinkSchemaNode.ValuesOption).TrySetValue(LinkJson.Write(m.Inputs));
+                        s.GetNodeOptionByName(LinkSchemaNode.ValuesOption).TrySetValue(JsonText.Write(m.Inputs));
                     if (s.IsSource) firstSource ??= s;
                     Copy(m.Options, k, KeptOptions);
                 }
@@ -349,17 +350,17 @@ namespace Sonosthesia.Link.Graph.Editor
                 if (output != null && input != null && TryConnect(graph, output, input)) continue;
                 // A wire the editor cannot draw (a port missing, two types, a second wire into an input) is kept as written.
                 INode holder = from is LinkCatalogueNode ? from : to is LinkCatalogueNode ? to : firstSource;
-                if (holder is LinkCatalogueNode h && kept.TryGetValue(h, out LinkJsonObject hk))
+                if (holder is LinkCatalogueNode h && kept.TryGetValue(h, out JsonObject hk))
                 {
                     if (hk[KeptWires] is not List<object> list) hk[KeptWires] = list = new List<object>();
-                    list.Add(new LinkJsonObject { ["from"] = w.From, ["to"] = w.To });
+                    list.Add(new JsonObject { ["from"] = w.From, ["to"] = w.To });
                 }
             }
-            if (g.Extra.Count > 0 && firstSource != null && kept.TryGetValue(firstSource, out LinkJsonObject sk)) sk[KeptGraph] = g.Extra.Clone();
+            if (g.Extra.Count > 0 && firstSource != null && kept.TryGetValue(firstSource, out JsonObject sk)) sk[KeptGraph] = g.Extra.Clone();
 
-            foreach (KeyValuePair<INode, LinkJsonObject> kv in kept)
+            foreach (KeyValuePair<INode, JsonObject> kv in kept)
                 if (kv.Value.Count > 0)
-                    ((Node)kv.Key).GetNodeOptionByName(LinkCatalogueNode.KeptOption).TrySetValue(LinkJson.Write(kv.Value));
+                    ((Node)kv.Key).GetNodeOptionByName(LinkCatalogueNode.KeptOption).TrySetValue(JsonText.Write(kv.Value));
         }
 
         /// <summary>Joins two ports when Graph Toolkit allows it: it throws on ports of two types rather than refuse.</summary>
@@ -376,22 +377,22 @@ namespace Sonosthesia.Link.Graph.Editor
             }
         }
 
-        private static void Copy(LinkJsonObject from, LinkJsonObject k, string member)
+        private static void Copy(JsonObject from, JsonObject k, string member)
         {
             foreach (string key in from.Keys) Keep(k, member, key, from[key]);
         }
 
-        private static void Keep(LinkJsonObject k, string member, string key, object value)
+        private static void Keep(JsonObject k, string member, string key, object value)
         {
-            if (k[member] is not LinkJsonObject o) k[member] = o = new LinkJsonObject();
-            o[key] = LinkJson.Clone(value);
+            if (k[member] is not JsonObject o) k[member] = o = new JsonObject();
+            o[key] = JsonText.Clone(value);
         }
 
-        private static LinkJsonObject NodeJson(LinkGraphNode m)
+        private static JsonObject NodeJson(LinkGraphNode m)
         {
             LinkGraph one = new();
             one.Nodes.Add(m);
-            return ((List<object>)one.ToJson()["nodes"])[0] as LinkJsonObject;
+            return ((List<object>)one.ToJson()["nodes"])[0] as JsonObject;
         }
 
         private static string NodeOf(string end)
@@ -461,7 +462,7 @@ namespace Sonosthesia.Link.Graph.Editor
                     for (int i = 0; i < 4; i++) x[i] = v.Length == 1 ? (i < LinkGraphCatalogue.Default.Width(c.Typed ?? "float") ? v[0] : x[i]) : i < v.Length ? v[i] : x[i];
                     return option.TrySetValue(x);
                 default:
-                    return option.TrySetValue(LinkJson.Write(value));
+                    return option.TrySetValue(JsonText.Write(value));
             }
         }
 

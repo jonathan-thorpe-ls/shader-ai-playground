@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -10,7 +11,8 @@ namespace Sonosthesia.Signals
     /// </summary>
     [DisallowMultipleComponent]
     [ExecuteAlways]
-    [AddComponentMenu("Sonosthesia/Wind Zone Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Wind Zone Control Slot")]
+    [NoAutoStaticsCleanup]
     public sealed class WindZoneControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
@@ -86,7 +88,7 @@ namespace Sonosthesia.Signals
 
         public void Write(int handle, in Vector3 value)
         {
-            if (handle != DirectionHandle || !float.IsFinite(value.x) || !float.IsFinite(value.y) || !float.IsFinite(value.z)
+            if (handle != DirectionHandle || !ControlFinite.Is(value)
                 || value.sqrMagnitude < 1e-12f)
                 return;
             transform.rotation = Quaternion.LookRotation(value.normalized,

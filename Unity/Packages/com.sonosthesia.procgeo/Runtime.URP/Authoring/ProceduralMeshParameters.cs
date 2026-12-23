@@ -14,6 +14,7 @@ namespace Sonosthesia.ProcGeo
     /// <c>com.sonosthesia.procgeo.signals</c>).
     /// </summary>
     [DisallowMultipleComponent, NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Procedural Mesh Parameters")]
     public sealed class ProceduralMeshParameters : MonoBehaviour, IGeometryParameterTarget
     {
         public const string PulseAmplitude = "procgeo.field.pulseAmplitude";

@@ -1,20 +1,20 @@
 {
-  "name": "Sonosthesia.ProcGeo.Signals.Editor",
-  "rootNamespace": "Sonosthesia.ProcGeo.Signals.Editor",
-  "references": [
-    "Sonosthesia.Signals.Runtime",
-    "Sonosthesia.ProcGeo.Runtime",
-    "Sonosthesia.ProcGeo.Signals"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "Sonosthesia.ProcGeo.Signals.Editor",
+    "rootNamespace": "Sonosthesia.ProcGeo.Signals.Editor",
+    "references": [
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.ProcGeo.Runtime",
+        "Sonosthesia.ProcGeo.Signals"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

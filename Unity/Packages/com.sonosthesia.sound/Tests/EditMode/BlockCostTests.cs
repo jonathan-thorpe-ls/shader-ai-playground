@@ -70,7 +70,7 @@ namespace Sonosthesia.Sound.Tests
             yield return ("8 ladder notes, unison 4", EightLadderNotes(4));
         }
 
-        [Test, Category("P4Cost")]
+        [Test, Category("SoundPerformance")]
         public void EightLadderNotes()
         {
             double blockUs = HostBlock * 1e6 / Sr;
@@ -92,7 +92,7 @@ namespace Sonosthesia.Sound.Tests
         /// What addressing costs (phase 4, M3): eight notes of a busy patch (pulse, ladder, a slot on
         /// the cutoff), without offsets and with all ten offsets moving every 800 frames, interleaved.
         /// </summary>
-        [Test, Category("P4Cost")]
+        [Test, Category("SoundPerformance")]
         public void TenOffsetsMoving()
         {
             double blockUs = HostBlock * 1e6 / Sr;

@@ -7,6 +7,8 @@ using NUnit.Framework;
 using Sonosthesia.Signals.Editor;
 using Unity.GraphToolkit.Editor;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Signals.Tests
 {
@@ -15,10 +17,11 @@ namespace Sonosthesia.Signals.Tests
     /// Input and Output, the lane nodes, ×N on ports, and a graph saved
     /// before lanes existed.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class ControlLaneNodeTests
     {
-        private const string GraphPath = "Assets/Scenes/ControlSignals/LaneNodeFixture.controlgraph";
-        private const string OldGraphPath = "Assets/Scenes/ControlSignals/PrePhase10Fixture.controlgraph";
+        private const string GraphPath = TestAssets.Folder + "/LaneNodeFixture.controlgraph";
+        private const string OldGraphPath = TestAssets.Folder + "/PrePhase10Fixture.controlgraph";
         private const string OldGraphSource = "Packages/com.sonosthesia.signals/Tests/EditMode/Fixtures/PrePhase10Graph.controlgraph.txt";
         private const string OldGraphRebuilt = "Assets/Scenes/ControlSignals/Phase3/CurveCubeHeights.controlgraph";
 
@@ -31,7 +34,7 @@ namespace Sonosthesia.Signals.Tests
         [SetUp]
         public void SetUp()
         {
-            AssetDatabase.DeleteAsset(GraphPath);
+            TestAssets.Begin();
             _graph = GraphDatabase.CreateGraph<ControlSignalGraph>(GraphPath);
             _graphs = new ControlTestGraphs();
         }
@@ -39,8 +42,7 @@ namespace Sonosthesia.Signals.Tests
         [TearDown]
         public void TearDown()
         {
-            AssetDatabase.DeleteAsset(GraphPath);
-            AssetDatabase.DeleteAsset(OldGraphPath);
+            TestAssets.Clear();
             _graphs.Dispose();
         }
 
@@ -347,7 +349,7 @@ namespace Sonosthesia.Signals.Tests
             ControlInputNode input = Input("level");
             var laneSwitch = Add<LaneSwitchNode>(ControlLaneNode.LanesOption, "a, b, c", "Rest", ControlSwitchRest.Default);
             Connect(input, ControlInputNode.ValuePort, laneSwitch, "In");
-            SetPort(laneSwitch, ControlLaneNode.IndexPort, 1f);
+            SetPort(laneSwitch, ControlLanePorts.Index, 1f);
             Output("lamp.{i}", laneSwitch, "Out");
             ControlSignalGraphCompilation compilation = Compiled();
             Assert.That(OutputNames(compilation), Is.EqualTo(new[] { "lamp.a", "lamp.b", "lamp.c" }));
@@ -366,7 +368,7 @@ namespace Sonosthesia.Signals.Tests
             ControlInputNode index = Input("index");
             var select = Add<LaneSelectNode>();
             Connect(input, ControlInputNode.ValuePort, select, "In");
-            Connect(index, ControlInputNode.ValuePort, select, ControlLaneNode.IndexPort);
+            Connect(index, ControlInputNode.ValuePort, select, ControlLanePorts.Index);
             Output("chosen", select, "Out");
             ControlGraphExecutor executor = Executor(Compiled());
             for (int k = 0; k < 4; k++)

@@ -208,6 +208,7 @@ namespace Sonosthesia.ProcGeo
         private static readonly ComputeKernelReference ResolveKernel = new("ProcGeo/Contact", "ContactResolve");
         private static readonly ComputeKernelReference MeshKernel = new("ProcGeo/Contact", "ContactSphereMesh");
 
+        [NoAutoStaticsCleanup]
         private static class Ids
         {
             public static readonly int Properties = Shader.PropertyToID("_Properties");
@@ -505,7 +506,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeIntParam(shader, Ids.Strike, _wave != null ? 1 : 0);
             command.SetComputeIntParam(shader, Ids.UseDeformationWeights, _deformationWeights != null ? 1 : 0);
             _time = context.Time;
-            int sphereGroups = (SphereCount + 63) / 64;
+            int sphereGroups = GeometryCompute.Groups(SphereCount);
 
             command.BeginSample("ProcGeo.Contact");
             int kernel = AdvanceKernel.Kernel;
@@ -537,7 +538,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.Minimum, _minimum);
             command.SetComputeBufferParam(shader, kernel, Ids.Positions, context.Positions);
             command.SetComputeBufferParam(shader, kernel, Ids.Indices, _resource.Indices);
-            command.DispatchCompute(shader, kernel, Math.Max(1, (TriangleCount + 63) / 64), 1, 1);
+            command.DispatchCompute(shader, kernel, Math.Max(1, GeometryCompute.Groups(TriangleCount)), 1, 1);
 
             kernel = ResolveKernel.Kernel;
             BindSpheres(command, shader, kernel);
@@ -602,7 +603,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.Minimum, _minimum);
             command.SetComputeBufferParam(shader, kernel, Ids.Status, _status);
             command.SetComputeBufferParam(shader, kernel, Ids.Touches, _touches);
-            command.DispatchCompute(shader, kernel, Math.Max(1, (count + 63) / 64), 1, 1);
+            command.DispatchCompute(shader, kernel, Math.Max(1, GeometryCompute.Groups(count)), 1, 1);
             DispatchCount++;
         }
 
@@ -618,7 +619,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(shader, kernel, Ids.States, _states);
             command.SetComputeBufferParam(shader, kernel, Ids.Template, _templateBuffer);
             command.SetComputeBufferParam(shader, kernel, Ids.SphereVertices, _meshVertices);
-            command.DispatchCompute(shader, kernel, Math.Max(1, (Capacity * _template.Length + 63) / 64), 1, 1);
+            command.DispatchCompute(shader, kernel, Math.Max(1, GeometryCompute.Groups(Capacity * _template.Length)), 1, 1);
             DispatchCount++;
         }
 

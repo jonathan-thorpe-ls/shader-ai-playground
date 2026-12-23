@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using Sonosthesia.Json;
 
 namespace Sonosthesia.Link.Graph.Tests
 {
@@ -93,38 +94,37 @@ namespace Sonosthesia.Link.Graph.Tests
             }
         }
 
-        /// <summary>The table of ranges is the hub's (<c>known_ranges</c> in <c>link-channels</c>' <c>schema.rs</c>).</summary>
+        /// <summary>The table of ranges is <c>Link/Specs/SchemaRanges.json</c>, which the hub's is held to as well.</summary>
         [Test]
         public void TheRangesAreTheHubs()
         {
-            string rust = File.ReadAllText(Path.Combine(LinkGraphTestFiles.Link, "Hub", "channels", "src", "schema.rs"));
-            int start = rust.IndexOf("fn known_ranges", StringComparison.Ordinal);
-            Assert.That(start, Is.GreaterThanOrEqualTo(0));
-            string body = rust.Substring(start, rust.IndexOf("\n}\n", start, StringComparison.Ordinal) - start);
+            JsonObject table = (JsonObject)JsonText.Parse(File.ReadAllText(Path.Combine(LinkGraphTestFiles.Link, "Specs", "SchemaRanges.json")));
+            static LinkRange Range(object v)
+            {
+                List<object> pair = (List<object>)v;
+                return new LinkRange(Convert.ToSingle(pair[0], CultureInfo.InvariantCulture), Convert.ToSingle(pair[1], CultureInfo.InvariantCulture));
+            }
             int rows = 0;
-            foreach (Match arm in Regex.Matches(body, "\"(?<schema>\\w+)\" => &\\[(?<rows>[^\\]]*)\\]"))
+            JsonObject schemas = (JsonObject)table["schemas"];
+            foreach (string schema in schemas.Keys)
             {
-                string schema = arm.Groups["schema"].Value;
-                foreach (Match row in Regex.Matches(arm.Groups["rows"].Value, "\\(\"(?<field>\\w+)\", (?<a>-?[0-9.]+), (?<b>-?[0-9.]+)\\)"))
+                JsonObject fields = (JsonObject)schemas[schema];
+                bool pitched = schema != "note";
+                string twin = "pitched" + char.ToUpperInvariant(schema[0]) + schema.Substring(1);
+                foreach (string field in fields.Keys)
                 {
-                    float a = float.Parse(row.Groups["a"].Value, CultureInfo.InvariantCulture), b = float.Parse(row.Groups["b"].Value, CultureInfo.InvariantCulture);
-                    string field = row.Groups["field"].Value;
                     Assert.That(LinkSchemaRanges.TryGet(schema, field, out LinkRange r), Is.True, $"{schema}.{field}");
-                    Assert.That(r, Is.EqualTo(new LinkRange(a, b)), $"{schema}.{field}");
+                    Assert.That(r, Is.EqualTo(Range(fields[field])), $"{schema}.{field}");
                     rows++;
-                    if (schema != "note")
-                    {
-                        Assert.That(LinkSchemaRanges.TryGet("pitched" + char.ToUpperInvariant(schema[0]) + schema.Substring(1), field, out LinkRange pr), Is.True);
-                        Assert.That(pr, Is.EqualTo(r));
-                    }
+                    if (!pitched) continue;
+                    Assert.That(LinkSchemaRanges.TryGet(twin, field, out LinkRange pr), Is.True, $"{twin}.{field}");
+                    Assert.That(pr, Is.EqualTo(r));
                 }
+                if (!pitched) continue;
+                Assert.That(LinkSchemaRanges.TryGet(twin, "pitch", out LinkRange p), Is.True, twin);
+                Assert.That(p, Is.EqualTo(Range(table["pitch"])));
             }
-            Assert.That(rows, Is.EqualTo(4 + 21 + 24 + 6));
-            foreach (string pitched in new[] { "pitchedPointer", "pitchedCollision", "pitchedTouch" })
-            {
-                Assert.That(LinkSchemaRanges.TryGet(pitched, "pitch", out LinkRange p), Is.True);
-                Assert.That(p, Is.EqualTo(new LinkRange(0, 127)));
-            }
+            Assert.That(rows, Is.GreaterThan(0));
             Assert.That(LinkSchemaRanges.TryGet("pointer", "pitch", out _), Is.False);
             Assert.That(LinkSchemaRanges.TryGet("collision", "point", out _), Is.False);
         }
@@ -151,6 +151,10 @@ namespace Sonosthesia.Link.Graph.Tests
         public static IEnumerable<string> Templates =>
             Directory.Exists(LinkGraphTestFiles.Templates) ? Directory.GetFiles(LinkGraphTestFiles.Templates, "*.linkgraph.json").Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal) : Enumerable.Empty<string>();
 
+        /// <summary>A missing folder would give no case and no failure.</summary>
+        [Test]
+        public void TheTemplatesAreThere() => Assert.That(Templates.Count(), Is.GreaterThanOrEqualTo(6));
+
         [TestCaseSource(nameof(Templates))]
         public void ATemplateOfTheHubReadsAndChecks(string file)
         {
@@ -161,7 +165,7 @@ namespace Sonosthesia.Link.Graph.Tests
             Assert.That(cg.Errors, Is.Empty, string.Join("; ", cg.Errors));
             Assert.That(cg.Writes.IsEmpty, Is.False);
             // Written and read again, it is the same JSON.
-            Assert.That(LinkJson.Same(LinkJson.Parse(f.ToText()), LinkJson.Parse(text)), Is.True, f.ToText());
+            Assert.That(JsonText.Same(JsonText.Parse(f.ToText()), JsonText.Parse(text)), Is.True, f.ToText());
         }
     }
 }

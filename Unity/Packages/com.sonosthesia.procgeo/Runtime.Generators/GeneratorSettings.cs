@@ -114,16 +114,12 @@ namespace Sonosthesia.ProcGeo
             settings.meshCellSize = settings.meshCellSize > 0f
                 ? Mathf.Max(0.01f, settings.meshCellSize)
                 : defaults.meshCellSize;
-            settings.meshSmoothingRadius = settings.meshSmoothingRadius > 0f
-                ? settings.meshSmoothingRadius
-                : defaults.meshSmoothingRadius;
         }
 
         public override IGeometryGenerator CreateGenerator() =>
             new BranchGeometryGenerator(
                 new TreeBranchGenerator().Plan(settings),
-                settings.meshCellSize,
-                settings.meshSmoothingRadius);
+                settings.meshCellSize);
 
         public override PathSkinningData CreatePathBinding(IGeometryGenerator generator) =>
             ((BranchGeometryGenerator)generator).CreatePathSkinning(

@@ -5,6 +5,7 @@
 // Schafer, "Discrete-Time Signal Processing", 3rd ed., §7.6).
 
 using System;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Tests
 {
@@ -16,7 +17,7 @@ namespace Sonosthesia.Sound.Tests
     /// times at the two rates. Unlike phase 3's measure it does not assume a harmonic sound, so an
     /// inharmonic sound on purpose (phase or ring modulation, a comb) is measured as well.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public static class OversampledAliasing
     {
         public const int Factor = 4;

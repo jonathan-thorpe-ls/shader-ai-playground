@@ -10,6 +10,8 @@ using NUnit.Framework;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Unity.Mathematics;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using Setup = Sonosthesia.Sound.Tests.WavetableSynthTests.Setup;
 using W = Sonosthesia.Sound.Engine.WavetableParam;
@@ -17,11 +19,10 @@ using W = Sonosthesia.Sound.Engine.WavetableParam;
 namespace Sonosthesia.Sound.Tests
 {
     /// <summary>The wavetable voice's audio-rate modulation, feedback and inserts, and the bound (phase 5 plan §5.6, M7).</summary>
+    [NoAutoStaticsCleanup]
     public unsafe class WavetableAudioRateTests
     {
         const int Sr = 48000;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         WavetableTestBank _bank;
 
@@ -86,7 +87,7 @@ namespace Sonosthesia.Sound.Tests
         /// Ring modulation of a sine by a sine at amount a: (1 - a + a sin ωm t) sin ωc t holds the
         /// carrier at 1 - a and the two sidebands at a / 2 of it (the hand value).
         /// </summary>
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void RingModulationGivesTheTwoSidebandsAtTheHandValue([Values(1f, 0.5f)] float amount)
         {
             int frames = Sr * 3 / 2, start = Sr / 2, n = Sr / 2;
@@ -106,7 +107,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Phase modulation at index 1 (amount 1 / 2π: one radian): the sidebands at f ± n f_m are |J_n(1)| of the carrier.</summary>
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void PhaseModulationSidebandsAreTheBesselValues()
         {
             double[] bessel = { 0.7651976866, 0.4400505857, 0.1149034849, 0.0195633540, 0.0024766390 };
@@ -148,7 +149,7 @@ namespace Sonosthesia.Sound.Tests
         /// Each modulation at amount 0, with its target set and another modulation running (so the
         /// modulation oscillator runs), equals the voice without it, sample for sample; at 0.5 it differs.
         /// </summary>
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void ModulationAtZeroEqualsNone([Values(W.RingAmount, W.PhaseAmount, W.PositionAmount, W.FilterFmAmount)] W amount)
         {
             int frames = Sr / 2;
@@ -164,7 +165,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(h.All(float.IsFinite));
         }
 
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void FeedbackAtZeroEqualsNone()
         {
             int frames = Sr / 2;
@@ -176,7 +177,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Each insert, of each type, at each place, at amount 0 equals no insert (with feedback on, so the feedback place is heard); at 0.5 it differs.</summary>
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void InsertAtZeroEqualsNone([Values(0, 1)] int insert, [Values] InsertPlace place, [Values(InsertType.Drive, InsertType.Fold, InsertType.Crush)] InsertType type)
         {
             int frames = Sr / 4;
@@ -193,7 +194,7 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ filter FM
 
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void TheCheapTangentIsCloseToTheTangent()
         {
             double worst131 = 0, worst143 = 0;
@@ -213,7 +214,7 @@ namespace Sonosthesia.Sound.Tests
         /// The modulated filter at a scale s is the filter set to the cutoff times s, within the
         /// cheap tangent's error: per type, on white noise, against the primitive's own coefficients.
         /// </summary>
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void ModulatedFilterIsTheFilterAtTheScaledCutoff([Values(WavetableFilterType.LowPass12, WavetableFilterType.LowPass24, WavetableFilterType.BandPass,
             WavetableFilterType.HighPass, WavetableFilterType.Notch, WavetableFilterType.Drive)] WavetableFilterType type, [Values(2.5f, 25f)] float scale)
         {
@@ -331,7 +332,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The bound, short: each filter type once, one second, with and without the limiter.</summary>
-        [Test, Category("P5M7")]
+        [Test] // Phase 5, M7
         public void TheBoundHoldsForOneSecondInEveryFilterType()
         {
             var withLimiter = new List<Bound>();
@@ -349,7 +350,7 @@ namespace Sonosthesia.Sound.Tests
         /// seconds, with the limiter; without it, each type on one table (the peak is reported).
         /// About 140 renders, run on several threads.
         /// </summary>
-        [Test, Explicit, Category("P5Bound"), Timeout(3600000)]
+        [Test, Explicit, Category("SoundLong"), Timeout(3600000)]
         public void TheBoundHoldsForTenSecondsOnEveryTableInEveryFilterType()
         {
             string[] names = WavetableBuilderTests.FactoryRecipes().Select(r => r.recipe.name).ToArray();
@@ -389,7 +390,7 @@ namespace Sonosthesia.Sound.Tests
         };
 
         /// <summary>The oversampled aliasing measure (§5.1) of Typical, one note held, at notes 48, 72 and 84; reported.</summary>
-        [Test, Explicit, Category("P5M7"), Category("P5Cost"), Timeout(1800000)]
+        [Test, Explicit, Category("SoundPerformance"), Timeout(1800000)] // Phase 5, M7
         public void TypicalAliasing()
         {
             const int start = 9600;
@@ -422,7 +423,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Typical's cost (without effects) and the cost of filter FM, eight notes held, the render calls alone; reported.</summary>
-        [Test, Explicit, Category("P5Cost"), Timeout(1800000)]
+        [Test, Explicit, Category("SoundPerformance"), Timeout(1800000)]
         public void TypicalAndFilterFmCost()
         {
             List<SynthEvent> eight = WavetableSynthTests.EightHeld();

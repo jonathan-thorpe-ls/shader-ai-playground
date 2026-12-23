@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Sonosthesia.Pitch;
 
 namespace Sonosthesia.Link
 {
@@ -118,10 +119,8 @@ namespace Sonosthesia.Link
         /// <summary>Whether it sounds a key now.</summary>
         public bool Sounds(int key) => System.Array.BinarySearch(Keys, key) >= 0;
 
-        private static readonly string[] s_names = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-
         /// <summary>A key's name, middle C (60) being C4.</summary>
-        public static string KeyName(int key) => $"{s_names[((key % 12) + 12) % 12]}{key / 12 - 1}";
+        public static string KeyName(int key) => NoteNames.Of(key);
 
         /// <summary>The keys of <c>notes/&lt;name&gt;/keys</c>: decimal numbers separated by spaces; anything else is skipped.</summary>
         public static int[] ParseKeys(string text)

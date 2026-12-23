@@ -94,10 +94,8 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>log2(25 / 0.70710678): resonance 1 gives Q 25.</summary>
         const float QOctaves = 5.1438562f;
 
-        int _id;
-        bool _active;
-        long _age;
-        float _velocity;
+        /// <summary>Which note is here, sounding, fading or waiting, and what it was sent.</summary>
+        NoteSlot _note;
         LinearSmoother _glide;
 
         // Four parts, laid out one after the other: reached as an array from _part0.
@@ -135,7 +133,6 @@ namespace Sonosthesia.Sound.Engine
 
         /// <summary>The note's own LFO, a modulation source, restarted at note start.</summary>
         Lfo _lfo2;
-        LinearSmoother _expressionX, _expressionY;
 
         // Smooth destinations (phase 3, M16): while a slot moves the pitch or the pulse width, the
         // oscillators' phase increments and pulse width ramp across each control block from the
@@ -152,16 +149,6 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>Set by the synthesizer: destinations step at each control block, as before M16 (tests compare both).</summary>
         internal bool steppedDestinations;
 
-        bool _fading;
-        int _fadeRemaining;
-        int _fadeFrames;
-
-        bool _hasPending;
-        int _pendingId;
-        long _pendingAge;
-        float _pendingPitch, _pendingVelocity, _pendingGlideFrom;
-        float _pendingX, _pendingY;
-
         /// <summary>Destinations a per-voice offset can move: every <see cref="ModDestination"/> but None.</summary>
         public const int OffsetCount = 18;
         /// <summary>The first stage factor's offset (sound phase 6): amp attack, decay, release, peak, then the filter envelope's four.</summary>
@@ -174,19 +161,11 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>LFO 2's last value: a source of the factors, read before it advances.</summary>
         float _lfo2Last;
 
-        // Absolute values (sound phase 6, M5, D9), by destination index: the note's own base, ramped
-        // as an offset is. A note with any on a parameter works from its own copy of the parameters.
+        /// <summary>The indices of <see cref="ModDestination"/>, None included.</summary>
         const int Destinations = OffsetCount + 1;
-        fixed float _absValue[Destinations];
-        fixed float _absTarget[Destinations];
-        fixed float _absStep[Destinations];
-        fixed int _absLeft[Destinations];
-        /// <summary>Bit d is set while destination d has an absolute value.</summary>
-        uint _absMask;
+        /// <summary>A note with an absolute value on a parameter (sound phase 6, M5) works from this copy of the parameters.</summary>
         fixed float _ownValues[SubtractiveParameters.Count];
-        fixed float _pendingAbs[Destinations];
-        uint _pendingAbsMask;
-        const uint FactorBits = ((1u << FactorCount) - 1u) << (int)ModDestination.AmpAttack;
+        const ulong FactorBits = ((1UL << FactorCount) - 1UL) << (int)ModDestination.AmpAttack;
         VoiceOffsets _offsets;
         /// <summary>Set while any offset is non-zero or moving; clear, the voice skips them (phase 4 plan §5.2).</summary>
         bool _offsetsOn;
@@ -194,35 +173,27 @@ namespace Sonosthesia.Sound.Engine
         fixed float _pendingOffsets[OffsetCount];
         bool _pendingHasOffsets;
 
-        // Published state (phase 4, M5): the last update's sounding pitch and cutoff, the frame of the
-        // note's first sample, and the peak of the slot's signal since the host last took it.
+        /// <summary>Published state (phase 4, M5): the last update's sounding pitch and cutoff.</summary>
         float _soundingPitch, _cutoffHz;
-        long _startFrame;
-        float _peak;
-        /// <summary>The engine frame of the first sample of the render in progress.</summary>
-        long _renderFrame;
-        /// <summary>Where the voice records what happens to its notes (phase 4, M6), and its slot; null in a voice made alone.</summary>
-        VoiceEventSink* _sink;
-        int _slot;
 
         /// <summary>Time for a note expression to reach a new value.</summary>
-        public const float ExpressionSeconds = 0.02f;
+        public const float ExpressionSeconds = EngineLimits.ExpressionSeconds;
 
-        public bool IsActive => _active;
+        public bool IsActive => _note.active;
         /// <summary>Identifier of the note in the slot, also while it fades after a steal; -1 when free.</summary>
-        internal int SlotNoteId => _active ? _id : -1;
+        internal int SlotNoteId => _note.NoteId;
         /// <summary>Identifier of the note sounding, -1 when free or stolen.</summary>
-        public int Id => _active && !_fading ? _id : -1;
-        public long Age => _age;
-        public bool IsFading => _fading;
-        public bool HasPending => _hasPending;
-        public int PendingId => _hasPending ? _pendingId : -1;
-        internal long PendingAge => _pendingAge;
+        public int Id => _note.SoundingId;
+        public long Age => _note.age;
+        public bool IsFading => _note.fading;
+        public bool HasPending => _note.hasPending;
+        public int PendingId => _note.PendingId;
+        internal long PendingAge => _note.pendingAge;
         public EnvelopeStage AmpStage => _amp.Stage;
         /// <summary>Released or finished: the first choice when stealing.</summary>
         public bool IsReleased => _amp.Stage == EnvelopeStage.Release || _amp.Stage == EnvelopeStage.Idle;
         /// <summary>Current (smoothed) value of an expression of the note.</summary>
-        public float Expression(NoteExpression expression) => expression == NoteExpression.X ? _expressionX.Value : _expressionY.Value;
+        public float Expression(NoteExpression expression) => expression == NoteExpression.X ? _note.expressionX.Value : _note.expressionY.Value;
         public float Pan => _pan;
         /// <summary>Unison voices of the sounding note.</summary>
         public int Unison => _unison;
@@ -231,16 +202,13 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>Whether any stage factor of the note is not 0 (sound phase 6).</summary>
         public bool HasStageFactors => _factorsOn;
         /// <summary>Whether the note holds any absolute value (sound phase 6, M5).</summary>
-        public bool HasAbsoluteValues => _absMask != 0;
+        public bool HasAbsoluteValues => _note.absolute.mask != 0;
 
         /// <summary>The note's absolute value of a destination (sound phase 6, M5); false when it follows the patch.</summary>
         public bool TryGetAbsolute(ModDestination destination, out float value)
         {
-            int d = (int)destination;
             value = 0f;
-            if (d <= 0 || d >= Destinations || (_absMask & (1u << d)) == 0) return false;
-            value = _absValue[d];
-            return true;
+            return (int)destination < Destinations && _note.absolute.TryGet((int)destination, out value);
         }
 
         /// <summary>The amplitude envelope as the note plays it (sound phase 6; tests and graphs).</summary>
@@ -292,12 +260,6 @@ namespace Sonosthesia.Sound.Engine
             fixed (UnisonPart* parts = &_part0) return parts[part].osc1.phasor.increment;
         }
 
-        /// <summary>
-        /// Where unison voice <paramref name="k"/> of <paramref name="n"/> sits, -1..1: its detune is
-        /// this times the detune setting and its pan offset this times the spread. 0 for one voice.
-        /// </summary>
-        public static float UnisonFactor(int k, int n) => n <= 1 ? 0f : 2f * k / (n - 1) - 1f;
-
         /// <summary>The noise seed of unison voice <paramref name="k"/> of a slot; voice 0 keeps the slot's seed.</summary>
         static uint PartSeed(uint noiseSeed, int k) => k == 0 ? noiseSeed : noiseSeed ^ (0x9E3779B9u * (uint)k);
 
@@ -306,32 +268,26 @@ namespace Sonosthesia.Sound.Engine
         {
             get
             {
-                VoiceFlags flags = VoiceFlags.None;
-                if (_active) flags |= VoiceFlags.Active;
-                if (_active && IsReleased) flags |= VoiceFlags.Released;
-                if (_fading) flags |= VoiceFlags.Stolen;
-                if (_hasPending) flags |= VoiceFlags.Pending;
                 return new VoiceState
                 {
-                    voiceId = _active ? _id : -1,
-                    stage = _active ? _amp.Stage : EnvelopeStage.Idle,
-                    level = _active ? _amp.Value * _velocity : 0f,
+                    voiceId = _note.active ? _note.id : -1,
+                    stage = _note.active ? _amp.Stage : EnvelopeStage.Idle,
+                    level = _note.active ? _amp.Value * _note.velocity : 0f,
                     pitch = _glide.Value,
-                    flags = flags,
+                    flags = _note.Flags(IsReleased),
                     soundingPitch = _soundingPitch,
                     cutoffHz = _cutoffHz,
                     pan = _pan,
-                    velocity = _velocity,
-                    startFrame = _startFrame,
-                    outputPeak = _peak,
+                    velocity = _note.velocity,
+                    startFrame = _note.startFrame,
+                    outputPeak = _note.peak,
                 };
             }
         }
 
         internal void Init(float sampleRate, float updateRate, uint noiseSeed, VoiceEventSink* sink = null, int slot = 0)
         {
-            _sink = sink;
-            _slot = slot;
+            _note.Init(sampleRate, updateRate, sink, slot);
             fixed (UnisonPart* parts = &_part0)
             {
                 for (int k = 0; k < SubtractiveSynth.MaxUnison; k++)
@@ -354,9 +310,6 @@ namespace Sonosthesia.Sound.Engine
             _glide.Init(updateRate, 0f, 60f);
             _lfo2.Init(updateRate);
             _lfo2.shape = LfoShape.Sine;
-            _expressionX.Init(updateRate, ExpressionSeconds, 0f);
-            _expressionY.Init(updateRate, ExpressionSeconds, 0f);
-            _fadeFrames = math.max(1, (int)math.round(SubtractiveSynth.StealFadeSeconds * sampleRate));
             fixed (LinearSmoother* o = &_offsets.o0)
                 for (int k = 0; k < OffsetCount; k++) o[k].Init(updateRate, 0f, 0f);
             Reset();
@@ -379,30 +332,19 @@ namespace Sonosthesia.Sound.Engine
         }
 
         /// <summary>The slot's peak since the last call, which clears it (the host, at the end of each block; phase 4, M5).</summary>
-        internal float TakePeak()
-        {
-            float p = _peak;
-            _peak = 0f;
-            return p;
-        }
+        internal float TakePeak() => _note.TakePeak();
 
         /// <summary>Records a voice event for this slot (phase 4, M6).</summary>
-        internal void Emit(VoiceEventKind kind, long frame, int id, float value0 = 0f, float value1 = 0f, int other = -1)
-        {
-            if (_sink != null) _sink->Add(VoiceEvent.Make(kind, frame, id, _slot, value0, value1, other));
-        }
+        internal void Emit(VoiceEventKind kind, long frame, int id, float value0 = 0f, float value1 = 0f, int other = -1) =>
+            _note.Emit(kind, frame, id, value0, value1, other);
 
         /// <summary>Records the engine frame of the note's first sample (the synthesizer, at a note start; phase 4, M5).</summary>
-        internal void MarkStart(long frame) => _startFrame = frame;
+        internal void MarkStart(long frame) => _note.startFrame = frame;
 
         /// <summary>Silences the voice at once and clears its filter states.</summary>
         internal void Reset()
         {
-            _active = false;
-            _peak = 0f;
-            _fading = false;
-            _hasPending = false;
-            _id = -1;
+            _note.Reset();
             fixed (UnisonPart* parts = &_part0)
             {
                 for (int k = 0; k < SubtractiveSynth.MaxUnison; k++)
@@ -418,8 +360,6 @@ namespace Sonosthesia.Sound.Engine
             _ampFrom = _ampTo = 0f;
             ResetOffsets(null);
             ClearFactors();
-            _absMask = 0;
-            _pendingAbsMask = 0;
         }
 
         void ClearFactors()
@@ -429,20 +369,11 @@ namespace Sonosthesia.Sound.Engine
             _lfo2Last = 0f;
         }
 
-        /// <param name="x">, <paramref name="y"/>: expressions sent while the note waited for a steal fade; the note starts at 0 and moves to them.</param>
-        internal void Start(int id, float pitch, float velocity, long age, float glideFrom, float* values, float updateRate, float x = 0f, float y = 0f)
+        /// <summary>Starts a note in this slot, from silence.</summary>
+        internal void Start(int id, float pitch, float velocity, long age, float glideFrom, float* values, float updateRate)
         {
+            _note.Begin(id, velocity, age);
             _lfo2.Reset();
-            _expressionX.Reset(0f);
-            _expressionY.Reset(0f);
-            if (x != 0f) _expressionX.SetTarget(x);
-            if (y != 0f) _expressionY.SetTarget(y);
-            _active = true;
-            _fading = false;
-            _hasPending = false;
-            _id = id;
-            _age = age;
-            _velocity = math.saturate(velocity);
             // The unison count is read when the note starts; detune and spread follow their parameters.
             _unison = math.clamp((int)math.round(values[(int)SubtractiveParam.UnisonVoices]), 1, SubtractiveSynth.MaxUnison);
             _unisonGain = _unison == 1 ? 1f : math.rsqrt(_unison);
@@ -468,7 +399,6 @@ namespace Sonosthesia.Sound.Engine
             // A note starts with every offset at 0 (phase 4 plan §5.2); a waiting note's are set after.
             ResetOffsets(null);
             ClearFactors();
-            _absMask = 0;
             _rampPitch = _rampWidth = _rampCutoff = false;
             _rampFresh = true;
             float spread = values[(int)SubtractiveParam.UnisonSpread];
@@ -482,7 +412,7 @@ namespace Sonosthesia.Sound.Engine
                     parts[k].osc2.Reset(phase);
                     parts[k].svf.Reset();
                     parts[k].ladder.Reset();
-                    PanGains(_pan + spread * UnisonFactor(k, _unison), out parts[k].leftTo, out parts[k].rightTo);
+                    EngineMath.PanGains(_pan + spread * EngineMath.UnisonFactor(k, _unison), out parts[k].leftTo, out parts[k].rightTo);
                     parts[k].leftFrom = parts[k].leftTo;
                     parts[k].rightFrom = parts[k].rightTo;
                 }
@@ -493,34 +423,18 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>Fades this voice out over <see cref="SubtractiveSynth.StealFadeSeconds"/>, then starts the given note in this slot.</summary>
         internal void Steal(int id, float pitch, float velocity, long age, float glideFrom)
         {
-            if (!_fading)
-            {
-                _fading = true;
-                _fadeRemaining = _fadeFrames;
-            }
+            _note.Fade();
             SetPending(id, pitch, velocity, age, glideFrom);
         }
 
         /// <summary>Fades this voice out over <see cref="SubtractiveSynth.StealFadeSeconds"/>; the slot is free afterwards (phase 3, M11).</summary>
-        internal void Fade()
-        {
-            if (_fading) return;
-            _fading = true;
-            _fadeRemaining = _fadeFrames;
-        }
+        internal void Fade() => _note.Fade();
 
         internal void SetPending(int id, float pitch, float velocity, long age, float glideFrom)
         {
-            _hasPending = true;
-            _pendingId = id;
-            _pendingPitch = pitch;
-            _pendingVelocity = velocity;
-            _pendingAge = age;
-            _pendingGlideFrom = glideFrom;
-            _pendingX = _pendingY = 0f;
+            _note.SetPending(id, pitch, velocity, age, glideFrom);
             for (int k = 0; k < OffsetCount; k++) _pendingOffsets[k] = 0f;
             _pendingHasOffsets = false;
-            _pendingAbsMask = 0;
         }
 
         /// <summary>
@@ -537,13 +451,13 @@ namespace Sonosthesia.Sound.Engine
             OffsetLimits((ModDestination)destination, out float min, out float max);
             value = math.clamp(value, min, max);
             bool matched = false;
-            if (_active && !_fading && _id == id)
+            if (_note.Sounds(id))
             {
                 fixed (LinearSmoother* o = &_offsets.o0) o[k].SetTargetOver(value, updates);
                 _offsetsOn = true;
                 matched = true;
             }
-            if (_hasPending && _pendingId == id)
+            if (_note.Waits(id))
             {
                 _pendingOffsets[k] = value;
                 _pendingHasOffsets = true;
@@ -563,79 +477,26 @@ namespace Sonosthesia.Sound.Engine
         internal bool SetValue(int id, int destination, float value, int updates, float* values)
         {
             if (destination <= 0 || destination >= Destinations) return false;
-            bool clear = math.isnan(value);
             var d = (ModDestination)destination;
-            if (!clear) value = SubtractiveParameters.ClampAbsolute(d, value);
-            uint bit = 1u << destination;
-            bool matched = false;
-            if (_active && !_fading && _id == id)
-            {
-                if (clear) _absMask &= ~bit;
-                else
-                {
-                    if ((_absMask & bit) == 0)
-                        _absValue[destination] = d == ModDestination.Pitch ? _glide.Value
-                            : SubtractiveParameters.BaseParameter(d, out SubtractiveParam p) ? values[(int)p]
-                            : SubtractiveParameters.ConstantBase(d);
-                    int n = math.max(1, updates);
-                    _absTarget[destination] = value;
-                    _absStep[destination] = (value - _absValue[destination]) / n;
-                    _absLeft[destination] = n;
-                    _absMask |= bit;
-                }
-                matched = true;
-            }
-            if (_hasPending && _pendingId == id)
-            {
-                if (clear) _pendingAbsMask &= ~bit;
-                else
-                {
-                    _pendingAbs[destination] = value;
-                    _pendingAbsMask |= bit;
-                }
-                matched = true;
-            }
-            return matched;
+            if (!math.isnan(value)) value = SubtractiveParameters.ClampAbsolute(d, value);
+            float current = d == ModDestination.Pitch ? _glide.Value
+                : SubtractiveParameters.BaseParameter(d, out SubtractiveParam p) ? values[(int)p]
+                : SubtractiveParameters.ConstantBase(d);
+            return _note.SetAbsolute(id, destination, value, updates, current);
         }
 
-        void AdvanceAbsolutes()
-        {
-            if (_absMask == 0) return;
-            for (int d = 1; d < Destinations; d++)
-            {
-                if (_absLeft[d] <= 0) continue;
-                _absValue[d] += _absStep[d];
-                if (--_absLeft[d] == 0) _absValue[d] = _absTarget[d];
-            }
-        }
-
-        bool HasAbsolute(ModDestination d) => (_absMask & (1u << (int)d)) != 0;
+        bool HasAbsolute(ModDestination d) => _note.absolute.Has((int)d);
 
         /// <summary>The value an absolute destination without a parameter adds to the offsets: its value less its constant base.</summary>
-        float AbsoluteDelta(ModDestination d) => HasAbsolute(d) ? _absValue[(int)d] - SubtractiveParameters.ConstantBase(d) : 0f;
+        float AbsoluteDelta(ModDestination d) => HasAbsolute(d) ? _note.absolute.value[(int)d] - SubtractiveParameters.ConstantBase(d) : 0f;
 
         /// <summary>Sets an expression of the note with this identifier, sounding or waiting for a steal fade.</summary>
-        internal void SetExpression(int id, int expression, float value)
-        {
-            value = math.clamp(value, -1f, 1f);
-            if (_active && !_fading && _id == id)
-            {
-                if (expression == (int)NoteExpression.X) _expressionX.SetTarget(value);
-                else if (expression == (int)NoteExpression.Y) _expressionY.SetTarget(value);
-            }
-            if (_hasPending && _pendingId == id)
-            {
-                if (expression == (int)NoteExpression.X) _pendingX = value;
-                else if (expression == (int)NoteExpression.Y) _pendingY = value;
-            }
-        }
+        internal void SetExpression(int id, int expression, float value) => _note.SetExpression(id, expression, value);
 
-        /// <summary>Releases the note with this identifier, or cancels it if it is waiting for a steal fade.</summary>
         /// <summary>Releases the note with this identifier; cancels it if it waits for this slot. True when a sounding note went into release (phase 4, M6).</summary>
         internal bool NoteOff(int id)
         {
-            if (_hasPending && _pendingId == id) _hasPending = false;
-            if (!_active || _fading || _id != id) return false;
+            if (!_note.TakeNoteOff(id)) return false;
             bool released = !IsReleased;
             Release();
             return released;
@@ -644,8 +505,7 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>True when a sounding note went into release (phase 4, M6).</summary>
         internal bool AllNotesOff()
         {
-            _hasPending = false;
-            if (!_active || _fading) return false;
+            if (!_note.TakeAllNotesOff()) return false;
             bool released = !IsReleased;
             Release();
             return released;
@@ -668,19 +528,6 @@ namespace Sonosthesia.Sound.Engine
             _filterEnvelope.sustainLevel = values[(int)SubtractiveParam.FilterSustain];
             _filterEnvelope.releaseSeconds = values[(int)SubtractiveParam.FilterRelease];
         }
-
-        /// <summary>
-        /// Balance law (phase 2 plan §7.7): both gains are 1 at the centre; towards a side, the
-        /// other channel falls linearly to 0 at the far end. <paramref name="pan"/> is clamped to -1..1.
-        /// </summary>
-        public static void PanGains(float pan, out float left, out float right)
-        {
-            pan = math.clamp(pan, -1f, 1f);
-            left = math.min(1f, 1f - pan);
-            right = math.min(1f, 1f + pan);
-        }
-
-        static float MidiToHz(float pitch) => 440f * math.exp2((pitch - 69f) * (1f / 12f));
 
         /// <summary>Sum of the active modulation slots' contributions, per destination, in units of amount.</summary>
         struct ModOffsets
@@ -710,7 +557,7 @@ namespace Sonosthesia.Sound.Engine
         {
             switch (source)
             {
-                case ModSource.Velocity: return _velocity;
+                case ModSource.Velocity: return _note.velocity;
                 case ModSource.Key: return (basePitch - 60f) * (1f / 60f);
                 case ModSource.AmpEnvelope: return ampEnvelope;
                 case ModSource.FilterEnvelope: return filterEnvelope;
@@ -751,7 +598,7 @@ namespace Sonosthesia.Sound.Engine
         {
             // Whether a slot reaches a factor is the patch's: the synth finds it once per control block.
             bool routed = factorSlots;
-            bool offsetted = (_absMask & FactorBits) != 0;
+            bool offsetted = (_note.absolute.mask & FactorBits) != 0;
             if (offsets)
                 fixed (LinearSmoother* o = &_offsets.o0)
                     for (int k = 0; k < FactorCount && !offsetted; k++) offsetted = o[FirstFactorOffset + k].Value != 0f;
@@ -767,13 +614,13 @@ namespace Sonosthesia.Sound.Engine
             fixed (LinearSmoother* o = &_offsets.o0)
                 for (int k = 0; k < FactorCount; k++) _factor[k] = offsets ? o[FirstFactorOffset + k].Value : 0f;
             // An absolute stage factor is the note's base in place of the patch's 0 (phase 6, M5).
-            if ((_absMask & FactorBits) != 0)
+            if ((_note.absolute.mask & FactorBits) != 0)
                 for (int k = 0; k < FactorCount; k++)
-                    if ((_absMask & (1u << ((int)ModDestination.AmpAttack + k))) != 0) _factor[k] += _absValue[(int)ModDestination.AmpAttack + k];
+                    if (_note.absolute.Has((int)ModDestination.AmpAttack + k)) _factor[k] += _note.absolute.value[(int)ModDestination.AmpAttack + k];
             if (routed)
             {
                 float ampEnvelope = _amp.Value, filterEnvelope = _filterEnvelope.Value;
-                float noteX = _expressionX.Value, noteY = _expressionY.Value;
+                float noteX = _note.expressionX.Value, noteY = _note.expressionY.Value;
                 for (int k = 0; k < SubtractiveParameters.ModSlots; k++)
                 {
                     int p = (int)SubtractiveParam.Mod1Source + 3 * k;
@@ -800,8 +647,8 @@ namespace Sonosthesia.Sound.Engine
         /// </summary>
         void Update(float* values, float lfo)
         {
-            AdvanceAbsolutes();
-            if (_absMask == 0)
+            _note.absolute.Advance();
+            if (_note.absolute.mask == 0)
             {
                 UpdateWith(values, lfo);
                 return;
@@ -811,8 +658,8 @@ namespace Sonosthesia.Sound.Engine
                 // The note's own parameters: the patch's, with its absolute values over the ones they replace (phase 6, M5).
                 for (int p = 0; p < SubtractiveParameters.Count; p++) own[p] = values[p];
                 for (int d = 1; d < Destinations; d++)
-                    if ((_absMask & (1u << d)) != 0 && SubtractiveParameters.BaseParameter((ModDestination)d, out SubtractiveParam p))
-                        own[(int)p] = _absValue[d];
+                    if (_note.absolute.Has(d) && SubtractiveParameters.BaseParameter((ModDestination)d, out SubtractiveParam p))
+                        own[(int)p] = _note.absolute.value[d];
                 UpdateWith(own, lfo);
             }
         }
@@ -847,7 +694,7 @@ namespace Sonosthesia.Sound.Engine
 
             float basePitch = _glide.Next();
             // An absolute pitch replaces the note's, glide included (phase 6, M5).
-            if (_absMask != 0 && HasAbsolute(ModDestination.Pitch)) basePitch = _absValue[(int)ModDestination.Pitch];
+            if (_note.absolute.mask != 0 && HasAbsolute(ModDestination.Pitch)) basePitch = _note.absolute.value[(int)ModDestination.Pitch];
             ReadEnvelopeParameters(values);
             UpdateStageFactors(values, basePitch, lfo, offsets);
             _ampFrom = _ampTo;
@@ -858,8 +705,8 @@ namespace Sonosthesia.Sound.Engine
             _lfo2.SetRate(values[(int)SubtractiveParam.Lfo2RateHz]);
             float lfo2 = _lfo2.Next();
             _lfo2Last = lfo2;
-            float noteX = _expressionX.Next();
-            float noteY = _expressionY.Next();
+            float noteX = _note.expressionX.Next();
+            float noteY = _note.expressionY.Next();
 
             ModOffsets mod = default;
             bool modulated = false, pitchRouted = false, widthRouted = false, cutoffRouted = false;
@@ -900,7 +747,7 @@ namespace Sonosthesia.Sound.Engine
             _ampTo = ampEnvelope;
             _pan = 0f;
             // Absolute Level and Pan have no parameter: they move the note's gain and pan from their constant bases (phase 6, M5).
-            bool absConstant = _absMask != 0 && (HasAbsolute(ModDestination.Level) || HasAbsolute(ModDestination.Pan));
+            bool absConstant = _note.absolute.mask != 0 && (HasAbsolute(ModDestination.Level) || HasAbsolute(ModDestination.Pan));
             if (modulated || offsets || absConstant)
             {
                 // The slots' sums scaled to real units; with no offset each is the slots' term alone,
@@ -958,11 +805,11 @@ namespace Sonosthesia.Sound.Engine
                 for (int k = 0; k < _unison; k++)
                 {
                     ref UnisonPart u = ref parts[k];
-                    float factor = UnisonFactor(k, _unison);
+                    float factor = EngineMath.UnisonFactor(k, _unison);
                     // Voice k is detuned by detune x factor cents; at one voice the factor is 0 and the pitch is exact.
                     float partPitch = pitch + 0.01f * detune * factor;
-                    float hz1 = MidiToHz(partPitch);
-                    float hz2 = MidiToHz(partPitch + osc2Semitones + 0.01f * values[(int)SubtractiveParam.Osc2DetuneCents]);
+                    float hz1 = EngineMath.MidiToHz(partPitch);
+                    float hz2 = EngineMath.MidiToHz(partPitch + osc2Semitones + 0.01f * values[(int)SubtractiveParam.Osc2DetuneCents]);
                     if (_lanes)
                     {
                         _osc1x4.SetFrequency(k, hz1);
@@ -981,7 +828,7 @@ namespace Sonosthesia.Sound.Engine
                     }
                     u.leftFrom = u.leftTo;
                     u.rightFrom = u.rightTo;
-                    PanGains(_pan + spread * factor, out u.leftTo, out u.rightTo);
+                    EngineMath.PanGains(_pan + spread * factor, out u.leftTo, out u.rightTo);
                     // An offset in force when the note starts is in force from its first sample (phase 4
                     // plan §5.2): no glide from the centre. Without offsets nothing changes (rule 2).
                     if (fresh && offsets)
@@ -1001,9 +848,9 @@ namespace Sonosthesia.Sound.Engine
             _inc2From = _rampPitch ? previous2 : _inc2To;
             _widthFrom = _rampWidth ? _widthTo : width;
             _widthTo = width;
-            if (!_amp.IsActive && _ampFrom == 0f && !_fading)
+            if (!_amp.IsActive && _ampFrom == 0f && !_note.fading)
             {
-                _active = false;
+                _note.active = false;
                 return;
             }
 
@@ -1083,8 +930,8 @@ namespace Sonosthesia.Sound.Engine
             // Each loop runs until the end, until the note ends, or until a waiting note starts
             // (which may change the path): then the right loop takes over (phase 3, M14).
             int i = 0;
-            _renderFrame = frame;
-            while (i < count && _active)
+            _note.renderFrame = frame;
+            while (i < count && _note.active)
                 i = _lanes ? RenderLanes(left, right, tap, i, count, values, lfo, updateRate)
                            : RenderParts(left, right, tap, i, count, values, lfo, updateRate);
         }
@@ -1101,10 +948,10 @@ namespace Sonosthesia.Sound.Engine
             if (_untilUpdate == 0)
             {
                 Update(values, lfo);
-                if (!_active)
+                if (!_note.active)
                 {
                     // The update found the envelope finished: this frame is the first silent one (phase 4, M6).
-                    Emit(VoiceEventKind.Ended, _renderFrame + i, _id);
+                    _note.Emit(VoiceEventKind.Ended, _note.renderFrame + i, _note.id);
                     return false;
                 }
                 _untilUpdate = SubtractiveSynth.ControlBlockFrames;
@@ -1115,10 +962,10 @@ namespace Sonosthesia.Sound.Engine
             if (_rampPitch | _rampWidth | _rampCutoff) ApplyRamps(ramp);
             // Divided by the square root of the unison count; times 1 exactly at one voice.
             amp = (_ampFrom + (_ampTo - _ampFrom) * ramp) * _unisonGain;
-            if (_fading)
+            if (_note.fading)
             {
-                _fadeRemaining--;
-                fade = _fadeRemaining / (float)_fadeFrames;
+                _note.fadeRemaining--;
+                fade = _note.fadeRemaining / (float)_note.fadeFrames;
             }
             return true;
         }
@@ -1182,43 +1029,28 @@ namespace Sonosthesia.Sound.Engine
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         bool EndSample(float* values, float updateRate, int i)
         {
-            if (!_fading || _fadeRemaining != 0) return false;
-            _fading = false;
-            // The stolen note's fade is over: the next sample is its first silent one (phase 4, M6).
-            Emit(VoiceEventKind.Ended, _renderFrame + i + 1, _id);
-            if (!_hasPending)
-            {
-                _active = false;
-                return false;
-            }
-            Start(_pendingId, _pendingPitch, _pendingVelocity, _pendingAge, _pendingGlideFrom, values, updateRate, _pendingX, _pendingY);
-            // The waiting note's first sample is the next one.
-            _startFrame = _renderFrame + i + 1;
-            Emit(VoiceEventKind.Started, _startFrame, _id, _pendingPitch, _velocity);
+            if (!_note.fading || _note.fadeRemaining != 0) return false;
+            // The stolen note's fade is over: the next sample is its first silent one (phase 4, M6),
+            // and the first of the note that waited.
+            long next = _note.renderFrame + i + 1;
+            if (!_note.EndFade(next)) return false;
+            Start(_note.pendingId, _note.pendingPitch, _note.pendingVelocity, _note.pendingAge, _note.pendingGlideFrom, values, updateRate);
             if (_pendingHasOffsets)
                 fixed (float* pending = _pendingOffsets) ResetOffsets(pending);
             _pendingHasOffsets = false;
-            // Absolute values sent to the waiting note are in force from its first sample (phase 6).
-            _absMask = _pendingAbsMask;
-            for (int d = 1; d < Destinations; d++)
-                if ((_absMask & (1u << d)) != 0)
-                {
-                    _absValue[d] = _absTarget[d] = _pendingAbs[d];
-                    _absLeft[d] = 0;
-                }
-            _pendingAbsMask = 0;
+            _note.BeginPending(next);
             return true;
         }
 
         /// <summary>The parts one by one, each through its own filter. Returns the next frame to render.</summary>
         int RenderParts(float* left, float* right, float* tap, int i, int count, float* values, float lfo, float updateRate)
         {
-            float peak = _peak;
+            float peak = _note.peak;
             fixed (UnisonPart* parts = &_part0)
             {
                 for (; i < count; i++)
                 {
-                    if (!BeginSample(values, lfo, i, out float ramp, out float amp, out float fade)) { _peak = peak; return i; }
+                    if (!BeginSample(values, lfo, i, out float ramp, out float amp, out float fade)) { _note.peak = peak; return i; }
                     float sum = 0f;
                     bool ladder = _filterType == SynthFilterType.LadderLowPass;
                     for (int k = 0; k < _unison; k++)
@@ -1228,31 +1060,31 @@ namespace Sonosthesia.Sound.Engine
                         float gainRight = u.rightFrom + (u.rightTo - u.rightFrom) * ramp;
                         float x = u.osc1.Next() * _level1 + u.osc2.Next() * _level2 + u.noise.Next() * _levelNoise + AntiDenormal;
                         float y = ladder ? u.ladder.Next(x) : u.svf.Next(x);
-                        float s = y * amp * _velocity;
-                        if (_fading) s *= fade;
+                        float s = y * amp * _note.velocity;
+                        if (_note.fading) s *= fade;
                         left[i] += s * gainLeft;
                         right[i] += s * gainRight;
                         sum += s;
                     }
                     if (tap != null) tap[i] = sum;
                     peak = math.max(peak, math.abs(sum));
-                    if (EndSample(values, updateRate, i)) { _peak = peak; return i + 1; }
-                    if (!_active) { _peak = peak; return i + 1; }
+                    if (EndSample(values, updateRate, i)) { _note.peak = peak; return i + 1; }
+                    if (!_note.active) { _note.peak = peak; return i + 1; }
                 }
             }
-            _peak = peak;
+            _note.peak = peak;
             return count;
         }
 
         /// <summary>The parts' inputs in lanes, one filter call for all (phase 3, M14); unused lanes stay 0. Returns the next frame to render.</summary>
         int RenderLanes(float* left, float* right, float* tap, int i, int count, float* values, float lfo, float updateRate)
         {
-            float peak = _peak;
+            float peak = _note.peak;
             fixed (UnisonPart* parts = &_part0)
             {
                 for (; i < count; i++)
                 {
-                    if (!BeginSample(values, lfo, i, out float ramp, out float amp, out float fade)) { _peak = peak; return i; }
+                    if (!BeginSample(values, lfo, i, out float ramp, out float amp, out float fade)) { _note.peak = peak; return i; }
                     bool ladder = _filterType == SynthFilterType.LadderLowPass;
                     float4 noise = float4.zero;
                     for (int k = 0; k < _unison; k++) noise[k] = parts[k].noise.Next();
@@ -1265,19 +1097,19 @@ namespace Sonosthesia.Sound.Engine
                         ref UnisonPart u = ref parts[k];
                         float gainLeft = u.leftFrom + (u.leftTo - u.leftFrom) * ramp;
                         float gainRight = u.rightFrom + (u.rightTo - u.rightFrom) * ramp;
-                        float s = y4[k] * amp * _velocity;
-                        if (_fading) s *= fade;
+                        float s = y4[k] * amp * _note.velocity;
+                        if (_note.fading) s *= fade;
                         left[i] += s * gainLeft;
                         right[i] += s * gainRight;
                         sum += s;
                     }
                     if (tap != null) tap[i] = sum;
                     peak = math.max(peak, math.abs(sum));
-                    if (EndSample(values, updateRate, i)) { _peak = peak; return i + 1; }
-                    if (!_active) { _peak = peak; return i + 1; }
+                    if (EndSample(values, updateRate, i)) { _note.peak = peak; return i + 1; }
+                    if (!_note.active) { _note.peak = peak; return i + 1; }
                 }
             }
-            _peak = peak;
+            _note.peak = peak;
             return count;
         }
     }

@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using NUnit.Framework;
-using Unity.Profiling;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -19,22 +18,6 @@ namespace Sonosthesia.Link.Tests
     {
         public const string Category = "LinkPerformance";
         public const string Folder = "Temp/LinkPerformance";
-
-        public static long AllocatedBytes(Action action)
-        {
-            using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-            long start = recorder.CurrentValue;
-            action();
-            return recorder.CurrentValue - start;
-        }
-
-        public static long SteadyAllocation(Action window, int attempts = 3)
-        {
-            long smallest = long.MaxValue;
-            for (int attempt = 0; attempt < attempts && smallest > 0; attempt++)
-                smallest = Math.Min(smallest, AllocatedBytes(window));
-            return smallest;
-        }
 
         public static string Report(string body)
         {

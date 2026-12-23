@@ -99,15 +99,7 @@ namespace Sonosthesia.Channels.Signals.Editor
             for (int index = 0; index < ports.Count; index++)
             {
                 PortSpec spec = ports[index];
-                var builder = context.AddOutputPort(spec.Name)
-                    .WithDataType(ControlPortTypes.For(spec.Kind, spec.ValueType))
-                    .WithCapacity(PortCapacity.Multi)
-                    .WithTooltip(ControlNodeDocs.Port(spec.Text, spec.Kind, spec.ValueType, input: false));
-                string shown = LaneDisplayName(index, spec.Name);
-                if (shown != null)
-                    builder.WithDisplayName(shown).Build();
-                else
-                    builder.Build();
+                AddOutput(context, index, spec.Name, spec.Text, spec.Kind, spec.ValueType);
             }
         }
 

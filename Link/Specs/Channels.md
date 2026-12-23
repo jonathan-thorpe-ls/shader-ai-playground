@@ -146,7 +146,9 @@ channel may say its strikes reach 4 where the schema below says 2.
 The ranges of the schemas the hub knows, from the default mappings
 (§8.4) and from what the scenes of Phase 3 gave (balls struck at 1.1
 to 5.9 m/s with impulses of 0.14 to 1.95 N·s); the owner has not read
-them yet:
+them yet. The same table for programs is
+[SchemaRanges.json](SchemaRanges.json); the hub and Unity each test
+theirs against it:
 
 | Schema | Ranges |
 | --- | --- |

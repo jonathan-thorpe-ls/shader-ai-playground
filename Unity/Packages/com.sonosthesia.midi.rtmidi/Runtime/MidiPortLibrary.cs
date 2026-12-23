@@ -53,6 +53,7 @@ namespace Sonosthesia.Midi.Ports
     [NoAutoStaticsCleanup]
     public static class MidiPorts
     {
+        // Kept at Play: loading RtMidi once per Editor session is enough, and it holds no open port.
         private static IMidiPortLibrary _library;
         private static string _problem;
 

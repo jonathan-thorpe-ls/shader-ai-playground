@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Sonosthesia.Instrument.Pitch;
+using Sonosthesia.Pitch;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -221,7 +222,7 @@ namespace Sonosthesia.Instrument.Layout.Editor
             AddColumn("Label", 80, () => new Label(), (e, s) => ((Label)e).text = s.Ghost ? $"({s.Label})" : s.Label);
             AddColumn("Pitch", 80, MakePitchCell, BindPitchCell);
             AddColumn("Note", 60, () => new Label(), (e, s) => ((Label)e).text = s.Pitch.ToString("0.00"));
-            AddColumn("Hz", 64, () => new Label(), (e, s) => ((Label)e).text = PitchNotation.FormatFrequency(PitchMath.FrequencyOfNote(s.Pitch)));
+            AddColumn("Hz", 64, () => new Label(), (e, s) => ((Label)e).text = PitchNotation.FormatFrequency(NoteFrequency.OfNote(s.Pitch)));
             AddColumn("±12", 48, () => new Label(), (e, s) =>
             {
                 double cents = PitchNotation.CentsFromEqual(s.Pitch);

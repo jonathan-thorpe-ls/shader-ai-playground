@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Channels.Interaction.Tests
 {
@@ -11,7 +12,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
     /// high, its top at 5 cm above its centre) at known angles and speeds, is pressed to a known
     /// depth, slid, turned and lifted, and every field is checked against its answer.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public sealed class TouchDetailTests
     {
         private const float Radius = 0.02f;

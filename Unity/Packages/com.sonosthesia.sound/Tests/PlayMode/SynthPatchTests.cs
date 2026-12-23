@@ -10,6 +10,7 @@ using Sonosthesia.Sound.Unity;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Sonosthesia.Sound.Editor;
 using Object = UnityEngine.Object;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 
@@ -216,7 +217,7 @@ namespace Sonosthesia.Sound.PlayTests
         [Test]
         public void MigratedSceneRendersAsBefore()
         {
-            EditorSceneManager.OpenScene("Assets/Scenes/Sound/SubtractiveSynth.unity", OpenSceneMode.Single);
+            EditorSceneManager.OpenScene(SoundFolders.Scenes + "/SubtractiveSynth.unity", OpenSceneMode.Single);
             var synth = Object.FindAnyObjectByType<SubtractiveSynthGenerator>();
             var sequence = Object.FindAnyObjectByType<SequenceSynthInput>();
             Assert.That(synth, Is.Not.Null);

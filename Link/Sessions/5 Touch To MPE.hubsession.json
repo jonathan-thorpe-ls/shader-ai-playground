@@ -1,33 +1,507 @@
-{ "format": "sonosthesia-link-hub-session", "version": 1,
+{
+  "format": "sonosthesia-link-hub-session",
+  "version": 1,
   "name": "Touch To MPE",
   "channels": [],
-  "hubChannels": [ { "channel": "notes", "schema": "note", "streams": 64 } ],
-  "noteOutputs": [ { "name": "touch mpe", "channel": "notes", "port": "Link Notes", "on": true,
-      "mode": "mpe", "zone": "lower", "members": 15, "midiChannel": 1, "polyPressure": true, "slideController": 74,
-      "velocity": 0.8, "releaseVelocity": 0.5, "leastLength": 0 } ],
+  "hubChannels": [
+    {
+      "channel": "notes",
+      "schema": "note",
+      "streams": 64
+    }
+  ],
+  "noteOutputs": [
+    {
+      "name": "touch mpe",
+      "channel": "notes",
+      "port": "Link Notes",
+      "on": true,
+      "mode": "mpe",
+      "zone": "lower",
+      "members": 15,
+      "midiChannel": 1,
+      "polyPressure": true,
+      "slideController": 74,
+      "velocity": 0.8,
+      "releaseVelocity": 0.5,
+      "leastLength": 0
+    }
+  ],
   "routes": [
-    { "name": "keys to notes", "on": true,
-      "from": { "owner": "Touch To MPE", "channel": "keys", "schema": { "name": "pitchedTouch", "fields": [ { "name": "source", "type": "id", "mode": "fixed" }, { "name": "actor", "type": "id", "mode": "fixed" }, { "name": "startPosition", "type": "vector3", "mode": "fixed" }, { "name": "position", "type": "vector3", "mode": "changing" }, { "name": "velocity", "type": "vector3", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" }, { "name": "distance", "type": "float", "mode": "changing" }, { "name": "twist", "type": "float", "mode": "changing" }, { "name": "pinch", "type": "float", "mode": "changing" }, { "name": "curl", "type": "float", "mode": "changing" }, { "name": "grip", "type": "float", "mode": "changing" }, { "name": "incidence", "type": "float", "mode": "fixed" }, { "name": "approachSpeed", "type": "float", "mode": "fixed" }, { "name": "grazeSpeed", "type": "float", "mode": "fixed" }, { "name": "mass", "type": "float", "mode": "fixed" }, { "name": "momentum", "type": "float", "mode": "fixed" }, { "name": "sourceSharpness", "type": "float", "mode": "fixed" }, { "name": "sourceHardness", "type": "float", "mode": "fixed" }, { "name": "actorSharpness", "type": "float", "mode": "fixed" }, { "name": "actorHardness", "type": "float", "mode": "fixed" }, { "name": "depth", "type": "float", "mode": "changing" }, { "name": "normal", "type": "vector3", "mode": "changing" }, { "name": "slideSpeed", "type": "float", "mode": "changing" }, { "name": "slide", "type": "float", "mode": "changing" }, { "name": "rotation", "type": "quaternion", "mode": "changing" }, { "name": "twistRate", "type": "float", "mode": "changing" }, { "name": "partSpeed", "type": "float", "mode": "final" }, { "name": "pitch", "type": "float", "mode": "fixed" } ] } },
-      "to": { "owner": "hub", "channel": "notes", "schema": { "name": "note", "fields": [ { "name": "pitch", "type": "float", "mode": "changing" }, { "name": "velocity", "type": "float", "mode": "fixed" }, { "name": "bend", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" }, { "name": "slide", "type": "float", "mode": "changing" }, { "name": "channel", "type": "id", "mode": "fixed" }, { "name": "releaseVelocity", "type": "float", "mode": "final" } ] } },
-      "mapping": { "assignments": [
-        { "to": "pitch", "kind": "copy", "from": "pitch" },
-        { "to": "velocity", "kind": "modulation",
-          "base": { "from": "approachSpeed", "in": [0, 2], "out": [0.2, 1], "curve": { "type": "power", "exponent": 0.5 } },
-          "modulators": [ { "from": "incidence", "in": [0, 1], "out": [0.5, 1], "amount": 1, "op": "multiply" } ] },
-        { "to": "pressure", "kind": "remap", "from": "depth", "in": [0, 0.05], "out": [0, 1] },
-        { "to": "slide", "kind": "remap", "from": "position.z", "in": [-0.5, 0.5], "out": [0, 1] },
-        { "to": "bend", "kind": "modulation", "clamp": false,
-          "base": { "from": "position.x", "in": [-0.5, 0.5], "out": [-12, 12] },
-          "modulators": [ { "from": "startPosition.x", "in": [-0.5, 0.5], "out": [12, -12], "amount": 1, "op": "add" } ] },
-        { "to": "releaseVelocity", "kind": "remap", "from": "partSpeed", "in": [0, 2], "out": [0, 1] } ] } },
-    { "name": "pads to notes", "on": true,
-      "from": { "owner": "Touch To MPE", "channel": "pads", "schema": { "name": "pitchedPointer", "fields": [ { "name": "source", "type": "id", "mode": "fixed" }, { "name": "pointer", "type": "id", "mode": "fixed" }, { "name": "startPosition", "type": "vector2", "mode": "fixed" }, { "name": "startWorld", "type": "vector3", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "world", "type": "vector3", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" }, { "name": "pitch", "type": "float", "mode": "fixed" } ] } },
-      "to": { "owner": "hub", "channel": "notes", "schema": { "name": "note", "fields": [ { "name": "pitch", "type": "float", "mode": "changing" }, { "name": "velocity", "type": "float", "mode": "fixed" }, { "name": "bend", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" }, { "name": "slide", "type": "float", "mode": "changing" }, { "name": "channel", "type": "id", "mode": "fixed" }, { "name": "releaseVelocity", "type": "float", "mode": "final" } ] } },
-      "mapping": { "assignments": [
-        { "to": "pitch", "kind": "copy", "from": "pitch" },
-        { "to": "velocity", "kind": "constant", "value": 0.8 },
-        { "to": "slide", "kind": "remap", "from": "position.y", "in": [0, 1], "out": [0, 1] },
-        { "to": "bend", "kind": "modulation", "clamp": false,
-          "base": { "from": "position.x", "in": [0, 1], "out": [-12, 12] },
-          "modulators": [ { "from": "startPosition.x", "in": [0, 1], "out": [12, -12], "amount": 1, "op": "add" } ] },
-        { "to": "releaseVelocity", "kind": "constant", "value": 0.5 } ] } } ] }
+    {
+      "name": "keys to notes",
+      "on": true,
+      "from": {
+        "owner": "Touch To MPE",
+        "channel": "keys",
+        "schema": {
+          "name": "pitchedTouch",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "actor",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "startPosition",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "position",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "velocity",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "distance",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "twist",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "pinch",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "curl",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "grip",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "incidence",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "approachSpeed",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "grazeSpeed",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "mass",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "momentum",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "sourceSharpness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "sourceHardness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "actorSharpness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "actorHardness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "depth",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "normal",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "slideSpeed",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "slide",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "rotation",
+              "type": "quaternion",
+              "mode": "changing"
+            },
+            {
+              "name": "twistRate",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "partSpeed",
+              "type": "float",
+              "mode": "final"
+            },
+            {
+              "name": "pitch",
+              "type": "float",
+              "mode": "fixed"
+            }
+          ]
+        }
+      },
+      "to": {
+        "owner": "hub",
+        "channel": "notes",
+        "schema": {
+          "name": "note",
+          "fields": [
+            {
+              "name": "pitch",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "velocity",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "bend",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "pressure",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "slide",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "channel",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "releaseVelocity",
+              "type": "float",
+              "mode": "final"
+            }
+          ]
+        }
+      },
+      "mapping": {
+        "assignments": [
+          {
+            "to": "pitch",
+            "kind": "copy",
+            "from": "pitch"
+          },
+          {
+            "to": "velocity",
+            "kind": "modulation",
+            "base": {
+              "from": "approachSpeed",
+              "in": [
+                0,
+                2
+              ],
+              "out": [
+                0.2,
+                1
+              ],
+              "curve": {
+                "type": "power",
+                "exponent": 0.5
+              }
+            },
+            "modulators": [
+              {
+                "from": "incidence",
+                "in": [
+                  0,
+                  1
+                ],
+                "out": [
+                  0.5,
+                  1
+                ],
+                "amount": 1,
+                "op": "multiply"
+              }
+            ]
+          },
+          {
+            "to": "pressure",
+            "kind": "remap",
+            "from": "depth",
+            "in": [
+              0,
+              0.05
+            ],
+            "out": [
+              0,
+              1
+            ]
+          },
+          {
+            "to": "slide",
+            "kind": "remap",
+            "from": "position.z",
+            "in": [
+              -0.5,
+              0.5
+            ],
+            "out": [
+              0,
+              1
+            ]
+          },
+          {
+            "to": "bend",
+            "kind": "modulation",
+            "clamp": false,
+            "base": {
+              "from": "position.x",
+              "in": [
+                -0.5,
+                0.5
+              ],
+              "out": [
+                -12,
+                12
+              ]
+            },
+            "modulators": [
+              {
+                "from": "startPosition.x",
+                "in": [
+                  -0.5,
+                  0.5
+                ],
+                "out": [
+                  12,
+                  -12
+                ],
+                "amount": 1,
+                "op": "add"
+              }
+            ]
+          },
+          {
+            "to": "releaseVelocity",
+            "kind": "remap",
+            "from": "partSpeed",
+            "in": [
+              0,
+              2
+            ],
+            "out": [
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "pads to notes",
+      "on": true,
+      "from": {
+        "owner": "Touch To MPE",
+        "channel": "pads",
+        "schema": {
+          "name": "pitchedPointer",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "pointer",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "startPosition",
+              "type": "vector2",
+              "mode": "fixed"
+            },
+            {
+              "name": "startWorld",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "position",
+              "type": "vector2",
+              "mode": "changing"
+            },
+            {
+              "name": "world",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "pressure",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "pitch",
+              "type": "float",
+              "mode": "fixed"
+            }
+          ]
+        }
+      },
+      "to": {
+        "owner": "hub",
+        "channel": "notes",
+        "schema": {
+          "name": "note",
+          "fields": [
+            {
+              "name": "pitch",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "velocity",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "bend",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "pressure",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "slide",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "channel",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "releaseVelocity",
+              "type": "float",
+              "mode": "final"
+            }
+          ]
+        }
+      },
+      "mapping": {
+        "assignments": [
+          {
+            "to": "pitch",
+            "kind": "copy",
+            "from": "pitch"
+          },
+          {
+            "to": "velocity",
+            "kind": "constant",
+            "value": 0.8
+          },
+          {
+            "to": "slide",
+            "kind": "remap",
+            "from": "position.y",
+            "in": [
+              0,
+              1
+            ],
+            "out": [
+              0,
+              1
+            ]
+          },
+          {
+            "to": "bend",
+            "kind": "modulation",
+            "clamp": false,
+            "base": {
+              "from": "position.x",
+              "in": [
+                0,
+                1
+              ],
+              "out": [
+                -12,
+                12
+              ]
+            },
+            "modulators": [
+              {
+                "from": "startPosition.x",
+                "in": [
+                  0,
+                  1
+                ],
+                "out": [
+                  12,
+                  -12
+                ],
+                "amount": 1,
+                "op": "add"
+              }
+            ]
+          },
+          {
+            "to": "releaseVelocity",
+            "kind": "constant",
+            "value": 0.5
+          }
+        ]
+      }
+    }
+  ]
+}

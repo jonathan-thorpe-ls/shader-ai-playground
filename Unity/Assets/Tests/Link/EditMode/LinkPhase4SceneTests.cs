@@ -5,9 +5,12 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
+using Sonosthesia.Json;
+using Sonosthesia.Link.Channels.Tests;
 using Sonosthesia.Link.Channels;
 using Sonosthesia.Link.Demos;
 using Sonosthesia.Link.Graph;
+using Sonosthesia.Link.Tests;
 using Sonosthesia.Link.UI;
 using Sonosthesia.Midi;
 using UnityEditor;
@@ -91,7 +94,7 @@ namespace Sonosthesia.Link.SceneTests
             foreach (LinkConnection c in _connections)
             {
                 c.LocalClock = _clock;
-                c.ScriptedHub = _hub;
+                c.PumpedTransports = _hub;
                 c.ConnectInEditMode = true;
                 c.Restart();
             }
@@ -162,9 +165,9 @@ namespace Sonosthesia.Link.SceneTests
         {
             string path = Builder.SessionPath(scene);
             Assert.That(File.Exists(path), Is.True, path);
-            LinkJsonObject session = (LinkJsonObject)LinkJson.Parse(File.ReadAllText(path));
-            LinkJsonObject r = ((List<object>)session["routes"]).Cast<LinkJsonObject>().Single(x => (string)x["name"] == route);
-            LinkJsonObject from = (LinkJsonObject)r["from"], to = (LinkJsonObject)r["to"];
+            JsonObject session = (JsonObject)JsonText.Parse(File.ReadAllText(path));
+            JsonObject r = ((List<object>)session["routes"]).Cast<JsonObject>().Single(x => (string)x["name"] == route);
+            JsonObject from = (JsonObject)r["from"], to = (JsonObject)r["to"];
             ScriptedHub.Feed source = _hub.FindChannel((string)from["owner"], (string)from["channel"]);
             ScriptedHub.Feed destination = _hub.FindChannel((string)to["owner"], (string)to["channel"]);
             Assert.That(source != null && destination != null, Is.True, $"{route}: both ends shared");
@@ -228,11 +231,11 @@ namespace Sonosthesia.Link.SceneTests
             };
             foreach ((string scene, string route, string graph) in routes)
             {
-                LinkJsonObject session = (LinkJsonObject)LinkJson.Parse(File.ReadAllText(Builder.SessionPath(scene)));
+                JsonObject session = (JsonObject)JsonText.Parse(File.ReadAllText(Builder.SessionPath(scene)));
                 Assert.That(session["version"], Is.EqualTo(2.0));
-                LinkJsonObject r = ((List<object>)session["routes"]).Cast<LinkJsonObject>().Single(x => (string)x["name"] == route);
+                JsonObject r = ((List<object>)session["routes"]).Cast<JsonObject>().Single(x => (string)x["name"] == route);
                 LinkGraphFile file = Builder.ReadGraphFile(graph);
-                Assert.That(LinkJson.Same(r["graph"], file.Graph.ToJson()), Is.True, $"{scene} / {route}: the graph of {graph}");
+                Assert.That(JsonText.Same(r["graph"], file.Graph.ToJson()), Is.True, $"{scene} / {route}: the graph of {graph}");
                 Assert.That(r["tick"], Is.EqualTo((double)Builder.Tick));
             }
         }

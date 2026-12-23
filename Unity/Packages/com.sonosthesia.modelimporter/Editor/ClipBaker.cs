@@ -53,10 +53,10 @@ namespace Sonosthesia.ModelImporter.Editor
             PathSetData paths = imported.CreatePathSet();
             int sampleCount = paths.SampleCount;
             int jointCount = skin.Joints.Count;
-            int[] order = ParentFirst(skin);
+            int[] order = SkeletonPose.ParentFirst(skin);
 
-            Pose rest = new(jointCount);
-            Compose(skin, order, null, 0f, rest);
+            SkeletonPose rest = new(jointCount);
+            rest.Compose(skin, order, null, 0f);
 
             Vector3[] positions = new Vector3[sampleCount];
             Vector3[] targets = new Vector3[sampleCount];
@@ -65,8 +65,8 @@ namespace Sonosthesia.ModelImporter.Editor
             Vector3[] binormals = new Vector3[sampleCount];
             float[] twists = new float[sampleCount];
 
-            // The path baker and this class each compose the skeleton. If they ever
-            // disagree, a clip at rest would not be the model at rest.
+            // The path baker lays the samples out along the bones; this class puts them back from
+            // the pose. If the two ever disagree, a clip at rest would not be the model at rest.
             Bounds bounds = new(imported.samplePositions[0], Vector3.zero);
             foreach (Vector3 position in imported.samplePositions)
                 bounds.Encapsulate(position);
@@ -83,7 +83,7 @@ namespace Sonosthesia.ModelImporter.Editor
 
             long total = 0;
             ImportedClip[] clips = new ImportedClip[skin.Clips.Count];
-            Pose pose = new(jointCount);
+            SkeletonPose pose = new(jointCount);
             for (int index = 0; index < clips.Length; index++)
             {
                 ModelClip source = skin.Clips[index];
@@ -101,7 +101,7 @@ namespace Sonosthesia.ModelImporter.Editor
                 for (int frame = 0; frame < frameCount; frame++)
                 {
                     float time = source.Start + duration * frame / (frameCount - 1);
-                    Compose(skin, order, source, time, pose);
+                    pose.Compose(skin, order, source, time);
                     Place(skin, baked, rest, pose, imported.sampleNormals, positions, targets);
                     PathFrames.BuildPose(paths, positions, twists, tangents, normals, binormals, targets);
                     int offset = frame * sampleCount;
@@ -139,13 +139,13 @@ namespace Sonosthesia.ModelImporter.Editor
         /// </summary>
         private static void Check(ModelSkin skin, int[] order, ModelClipProbe[] probes, float size)
         {
-            Pose pose = new(skin.Joints.Count);
+            SkeletonPose pose = new(skin.Joints.Count);
             foreach (ModelClipProbe probe in probes)
             {
                 ModelClip clip = skin.Clips.Find(candidate => candidate.Name == probe.Clip)
                     ?? throw new ModelFormatException(
                         $"The manifest records a pose of clip '{probe.Clip}', which the file does not hold.");
-                Compose(skin, order, clip, clip.Start + probe.Time, pose);
+                pose.Compose(skin, order, clip, clip.Start + probe.Time);
                 for (int bone = 0; bone < probe.Bones.Length; bone++)
                 {
                     string name = probe.Bones[bone];
@@ -175,98 +175,12 @@ namespace Sonosthesia.ModelImporter.Editor
             }
         }
 
-        /// <summary>The joints' transforms in the model's space, glTF axes.</summary>
-        private sealed class Pose
-        {
-            public readonly Vector3[] Positions;
-            public readonly Quaternion[] Rotations;
-
-            public Pose(int jointCount)
-            {
-                Positions = new Vector3[jointCount];
-                Rotations = new Quaternion[jointCount];
-            }
-        }
-
-        /// <summary>Joint indices with every parent before its children.</summary>
-        private static int[] ParentFirst(ModelSkin skin)
-        {
-            int jointCount = skin.Joints.Count;
-            int[] order = new int[jointCount];
-            int[] state = new int[jointCount];
-            int filled = 0;
-            for (int joint = 0; joint < jointCount; joint++)
-            {
-                // Walk up to the nearest placed ancestor, then place the way back down.
-                int depth = 0;
-                for (int at = joint; at >= 0 && state[at] == 0; at = skin.Joints[at].Parent)
-                {
-                    if (++depth > jointCount)
-                        throw new ModelFormatException("The joint hierarchy has a cycle.");
-                }
-                int end = filled + depth;
-                int slot = end;
-                for (int at = joint; at >= 0 && state[at] == 0; at = skin.Joints[at].Parent)
-                {
-                    order[--slot] = at;
-                    state[at] = 1;
-                }
-                filled = end;
-            }
-            return order;
-        }
-
-        /// <summary>
-        /// Composes joint transforms in glTF space, where the file's quaternions mean
-        /// what they say. With no clip, the rest pose.
-        /// </summary>
-        private static void Compose(ModelSkin skin, int[] order, ModelClip clip, float time, Pose pose)
-        {
-            float[] translationKey = new float[3];
-            float[] rotationKey = new float[4];
-            foreach (int joint in order)
-            {
-                ModelJoint description = skin.Joints[joint];
-                ModelTrack translationTrack = clip?.Translations[joint];
-                ModelTrack rotationTrack = clip?.Rotations[joint];
-                float[] translationValue = description.Translation;
-                float[] rotationValue = description.Rotation;
-                if (translationTrack != null)
-                {
-                    translationTrack.Evaluate(time, translationKey);
-                    translationValue = translationKey;
-                }
-                if (rotationTrack != null)
-                {
-                    rotationTrack.Evaluate(time, rotationKey);
-                    rotationValue = rotationKey;
-                }
-                Vector3 translation = new(translationValue[0], translationValue[1], translationValue[2]);
-                Quaternion rotation = new(rotationValue[0], rotationValue[1], rotationValue[2], rotationValue[3]);
-                float norm = Mathf.Sqrt(Quaternion.Dot(rotation, rotation));
-                if (!(norm > 1e-6f))
-                    throw new ModelFormatException($"Joint '{description.Name}' has a zero rotation.");
-                rotation = new Quaternion(rotation.x / norm, rotation.y / norm, rotation.z / norm, rotation.w / norm);
-                if (description.Parent < 0)
-                {
-                    pose.Positions[joint] = translation;
-                    pose.Rotations[joint] = rotation;
-                }
-                else
-                {
-                    pose.Positions[joint] = pose.Positions[description.Parent] +
-                                            pose.Rotations[description.Parent] * translation;
-                    pose.Rotations[joint] = pose.Rotations[description.Parent] * rotation;
-                }
-            }
-        }
-
         /// <summary>
         /// Where a pose puts each path sample, and the normal it gives each: the rest
         /// normal turned as the sample's bone has turned since rest. Both in Unity space.
         /// </summary>
         private static void Place(
-            ModelSkin skin, PathBaker.Result baked, Pose rest, Pose pose, Vector3[] restNormals,
+            ModelSkin skin, PathBaker.Result baked, SkeletonPose rest, SkeletonPose pose, Vector3[] restNormals,
             Vector3[] positions, Vector3[] targets)
         {
             for (int sample = 0; sample < positions.Length; sample++)

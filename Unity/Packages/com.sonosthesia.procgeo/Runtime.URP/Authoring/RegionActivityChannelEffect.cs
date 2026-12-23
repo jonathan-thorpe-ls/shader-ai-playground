@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -7,6 +8,8 @@ namespace Sonosthesia.ProcGeo
     /// value for every vertex of the region: a plate that lifts can glow as it goes.
     /// Needs region-bound geometry.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Region Activity Channel Effect")]
     public sealed class RegionActivityChannelEffect : ChannelEffectComponent
     {
         [SerializeField, Min(0f), Tooltip("Channel value per unit of weight.")]

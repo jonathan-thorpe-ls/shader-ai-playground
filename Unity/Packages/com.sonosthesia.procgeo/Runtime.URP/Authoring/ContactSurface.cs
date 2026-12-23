@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -16,10 +17,12 @@ namespace Sonosthesia.ProcGeo
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Contact Surface")]
     public sealed class ContactSurface : HostBoundComponent, ISimulationStageSource, IContactFrameSource
     {
         [SerializeField] private ContactSurfaceSettings settings = ContactSurfaceSettings.Default;
-        [SerializeField, Range(1, ContactStage.MaximumCapacity), Tooltip("Room for spheres and probes (D12): every step tests each against every triangle.")]
+        [SerializeField, Range(1, ContactStage.MaximumCapacity), Tooltip("Room for spheres and probes: every step tests each against every triangle.")]
         private int capacity = ContactStage.DefaultCapacity;
 
         private const int StrikeGainSlot = 0;
@@ -96,10 +99,10 @@ namespace Sonosthesia.ProcGeo
         }
 
         /// <summary>
-        /// The host's rest bounds, in its object space (<see cref="ProceduralMeshRenderer.RestBounds"/>):
+        /// The host's rest bounds, in its object space (<see cref="IGeometryHost.RestBounds"/>):
         /// the rest shape as generated, which a touch's <see cref="ContactTouch.RestPoint"/> lies on.
         /// </summary>
-        public Bounds RestBounds => Target is ProceduralMeshRenderer host ? host.RestBounds : default;
+        public Bounds RestBounds => Target is { } host ? host.RestBounds : default;
 
         /// <summary>The scripts told of touches; they stay registered when the stage is made again.</summary>
         public int TouchListenerCount => _touchListeners.Count;
@@ -141,7 +144,7 @@ namespace Sonosthesia.ProcGeo
         public ContactTouch TouchToWorld(in ContactTouch touch)
         {
             ContactTouch world = touch;
-            if (Target is not ProceduralMeshRenderer host) return world;
+            if (Target is not { } host) return world;
             Transform t = host.transform;
             float scale = Mathf.Abs(t.lossyScale.x);
             world.Point = t.TransformPoint(touch.Point);
@@ -158,7 +161,7 @@ namespace Sonosthesia.ProcGeo
         }
 
         /// <summary>The surface of a host, or null.</summary>
-        public static ContactSurface Find(ProceduralMeshRenderer host)
+        public static ContactSurface Find(IGeometryHost host)
         {
             if (host == null) return null;
             IReadOnlyList<ISimulationStageSource> sources = host.StageSources;
@@ -208,7 +211,7 @@ namespace Sonosthesia.ProcGeo
         public void AttachStages(GeometryResource geometry, NeighbourSimulation simulation)
         {
             DetachStages();
-            ProceduralMeshRenderer host = Target as ProceduralMeshRenderer;
+            IGeometryHost host = Target;
             _problem = ProblemFor(host, geometry);
             if (_problem == null)
             {
@@ -236,22 +239,22 @@ namespace Sonosthesia.ProcGeo
 
         private void Reattach()
         {
-            if (Target is ProceduralMeshRenderer host && host.Simulation != null && isActiveAndEnabled)
+            if (Target is { } host && host.Simulation != null && isActiveAndEnabled)
             {
-                host.UnregisterStageSource(this);
-                host.RegisterStageSource(this);
+                host.Unregister(this);
+                host.Register(this);
             }
         }
 
-        private void GatherSets(ProceduralMeshRenderer host)
+        private void GatherSets(IGeometryHost host)
         {
-            foreach (ContactSphereSet set in host.GetComponentsInChildren<ContactSphereSet>())
+            foreach (ContactSphereSet set in host.transform.GetComponentsInChildren<ContactSphereSet>())
                 if (set.isActiveAndEnabled)
                     RegisterSet(set);
         }
 
         /// <summary>What keeps contact from running on <paramref name="host"/>, or null.</summary>
-        public string ProblemFor(ProceduralMeshRenderer host, GeometryResource geometry)
+        public string ProblemFor(IGeometryHost host, GeometryResource geometry)
         {
             if (host == null)
                 return "No host found. Put the Contact Surface on a Procedural Mesh Renderer or one of its children.";
@@ -263,7 +266,7 @@ namespace Sonosthesia.ProcGeo
                 // Not registered yet: while a scene opens, this component can be enabled before the
                 // wave beside it. An enabled wave registers next, and the host attaches contact
                 // again after it (AttachOrder), which checks again.
-                SurfaceWave waiting = host.GetComponentInChildren<SurfaceWave>();
+                SurfaceWave waiting = host.transform.GetComponentInChildren<SurfaceWave>();
                 return waiting != null && waiting.enabled
                     ? null
                     : "The host has no Surface Wave: a touch strikes the wave. Add one to the host or below it.";
@@ -279,14 +282,14 @@ namespace Sonosthesia.ProcGeo
                 return $"The mesh has {triangles} triangles; contact takes at most {ContactStage.MaximumTriangles}.";
             Vector3 scale = host.transform.lossyScale;
             if (Mathf.Abs(scale.x - scale.y) > 1e-4f * Mathf.Abs(scale.x) || Mathf.Abs(scale.x - scale.z) > 1e-4f * Mathf.Abs(scale.x))
-                return $"The host's scale {scale} is not uniform: spheres live in its object space (D9).";
+                return $"The host's scale {scale} is not uniform: spheres live in its object space.";
             return null;
         }
 
         /// <summary>Rebuilds <see cref="Problem"/>; logged once per change.</summary>
         public void RefreshProblem()
         {
-            ProceduralMeshRenderer host = Target as ProceduralMeshRenderer;
+            IGeometryHost host = Target;
             _problem = ProblemFor(host, host != null && host.IsGenerated ? host.Resource : null);
             if (_problem == null && _droppedSpheres > 0)
                 _problem = $"{_droppedSpheres} spheres do not fit in the capacity of {capacity} and are left out.";
@@ -310,7 +313,7 @@ namespace Sonosthesia.ProcGeo
             // touches carry, is then its place under the host (Phase 9).
             _sets.Sort(HierarchyOrder.Compare);
             _probes.Sort(HierarchyOrder.Compare);
-            Transform host = ((ProceduralMeshRenderer)Target).transform;
+            Transform host = Target.transform;
             _layout ??= new ContactStage.SphereProperties[ContactStage.MaximumCapacity];
             System.Array.Clear(_layout, 0, _layout.Length);
             _groups.Clear();
@@ -319,7 +322,7 @@ namespace Sonosthesia.ProcGeo
             _probeSlots.Clear();
             List<Material> materials = new();
             int next = 0, wanted = 0, setIndex = 0;
-            _staticBounds = ((ProceduralMeshRenderer)Target).Resource.Mesh.bounds;
+            _staticBounds = Target.Resource.Mesh.bounds;
             for (int i = 0; i < _sets.Count; i++)
             {
                 ContactSphereSet set = _sets[i];
@@ -376,7 +379,7 @@ namespace Sonosthesia.ProcGeo
         {
             if (_layoutDirty)
                 Layout();
-            ProceduralMeshRenderer host = (ProceduralMeshRenderer)Target;
+            IGeometryHost host = Target;
             Transform hostTransform = host.transform;
             stage.Surface = CurrentSettings;
             int setIndex = 0;
@@ -399,11 +402,11 @@ namespace Sonosthesia.ProcGeo
             stage.SetMeshBounds(bounds);
         }
 
-        private void CreateDrawer(ProceduralMeshRenderer host)
+        private void CreateDrawer(IGeometryHost host)
         {
             _drawer = new GameObject($"{name} Contact Spheres") { hideFlags = HideFlags.HideAndDontSave };
             _drawer.transform.SetParent(host.transform, false);
-            _drawer.layer = host.gameObject.layer;
+            _drawer.layer = host.transform.gameObject.layer;
             _drawer.AddComponent<MeshFilter>().sharedMesh = _stage.SphereMesh;
             _renderer = _drawer.AddComponent<MeshRenderer>();
             _renderer.shadowCastingMode = ShadowCastingMode.On;
@@ -458,11 +461,5 @@ namespace Sonosthesia.ProcGeo
 #endif
             }
         }
-
-        protected override void RegisterWith(IPathDeformerHost host) =>
-            (host as ISimulationStageHost)?.RegisterStageSource(this);
-
-        protected override void UnregisterWith(IPathDeformerHost host) =>
-            (host as ISimulationStageHost)?.UnregisterStageSource(this);
     }
 }

@@ -9,6 +9,7 @@ using System.Diagnostics;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using R = Sonosthesia.Sound.Engine.ResonatorParam;
 
@@ -23,8 +24,6 @@ namespace Sonosthesia.Sound.Tests
     {
         const int Sr = 48000;
         const int Block = ScrapedResonator.ControlBlockFrames;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         static double MidiHz(double note) => 440.0 * Math.Pow(2.0, (note - 69.0) / 12.0);
 
@@ -111,7 +110,7 @@ namespace Sonosthesia.Sound.Tests
 
         // One test per parameter.
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Tune()
         {
             foreach (float tune in new[] { 45f, 57f, 33.5f })
@@ -126,7 +125,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Shape()
         {
             // Shape 0: whole multiples; 1: the free bar; 2: the plate, sides 1 and 1.3, computed here.
@@ -160,7 +159,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Modes()
         {
             const int n = 1 << 15;
@@ -177,7 +176,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(fifthWith4, Is.LessThan(-80));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void DecaySeconds()
         {
             foreach (float decay in new[] { 1f, 4f })
@@ -190,7 +189,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Damping()
         {
             var setup = new Setup { [R.Tune] = 45, [R.Modes] = 4, [R.Damping] = 0.5f, [R.DecaySeconds] = 3 };
@@ -204,7 +203,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Brightness()
         {
             const int n = 1 << 15;
@@ -227,7 +226,7 @@ namespace Sonosthesia.Sound.Tests
             ResonatorEvents.Contact(t, id, ContactParam.Speed, speed, 0),
         };
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Roughness()
         {
             // Speed 0.25: noise held at 240 Hz. Coarse (1) takes the excitation of the sixth mode (660 Hz) down against the first's.
@@ -251,7 +250,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(coarse, Is.LessThan(smooth - 6));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Hardness()
         {
             const int n = 1 << 15;
@@ -267,7 +266,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(hard - soft, Is.GreaterThan(20));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void Width()
         {
             const int n = 1 << 15;
@@ -286,7 +285,7 @@ namespace Sonosthesia.Sound.Tests
         static double Rms(float[] x, double fromSeconds, double toSeconds) =>
             SignalAnalysis.Rms(new ReadOnlySpan<float>(x, (int)(fromSeconds * Sr), (int)((toSeconds - fromSeconds) * Sr)));
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void ReverbMix()
         {
             Render dry = Run(new Setup { [R.DecaySeconds] = 0.1f, [R.ReverbMix] = 0f }, new[] { Strike(0) }, 2 * Sr);
@@ -297,7 +296,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(wetTail, Is.GreaterThan(1e-6));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void ReverbDecaySeconds()
         {
             double Tail(float seconds) => Rms(Run(new Setup { [R.DecaySeconds] = 0.1f, [R.ReverbMix] = 0.5f, [R.ReverbDecaySeconds] = seconds },
@@ -307,7 +306,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Db(longTail / shortTail), Is.GreaterThan(20));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void MasterGainDb()
         {
             var events = new List<SynthEvent>(Scrape(1, 0.3f, 0.6f)) { Strike(1000) };
@@ -326,7 +325,7 @@ namespace Sonosthesia.Sound.Tests
 
         // Contacts and strikes.
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void ContactAtTheMiddleOfTheStringLeavesTheEvenModesSilent()
         {
             var setup = new Setup { [R.Tune] = 45, [R.Modes] = 8 };
@@ -348,7 +347,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Db(evenHighest / oddLowest), Is.LessThan(-30));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void StrikeStartsOnItsExactFrame([Values(37, 256)] int hostBlock)
         {
             foreach (long frame in new long[] { 1000, 1037, 4099 })
@@ -363,7 +362,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void FourContactsAreIndependent()
         {
             float[] positions = { 0.2f, 0.4f, 0.65f, 0.85f };
@@ -403,7 +402,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(worst, Is.LessThan(1e-5 * peak));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void FifthContactTakesTheOldest()
         {
             var events = new List<SynthEvent>();
@@ -447,7 +446,7 @@ namespace Sonosthesia.Sound.Tests
             return e;
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void OutputIsBoundedAtEveryExtreme()
         {
             int frames = 8 * Sr;
@@ -475,7 +474,7 @@ namespace Sonosthesia.Sound.Tests
 
         // State.
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void StateFollowsTheSettings()
         {
             foreach (float shape in new[] { 0f, 0.5f, 1f, 1.5f, 2f })
@@ -528,7 +527,7 @@ namespace Sonosthesia.Sound.Tests
 
         // Streams: Z5 and Z6 (plan §5.1).
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void ContactStreams([Values(ZipperSignal.Z5Speed, ZipperSignal.Z6Position)] ZipperSignal signal)
         {
             foreach (var (name, sends) in ZipperTests.Schedules())
@@ -543,7 +542,7 @@ namespace Sonosthesia.Sound.Tests
         /// Z6 with the weights stepped at each control block, against the same with the weights
         /// interpolated per sample (the default): what the interpolation removes.
         /// </summary>
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void PositionStepsAgainstInterpolatedWeights()
         {
             const ZipperSignal signal = ZipperSignal.Z6Position;
@@ -581,7 +580,7 @@ namespace Sonosthesia.Sound.Tests
             return e;
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void OutputDoesNotDependOnTheHostBlock()
         {
             int frames = Sr;
@@ -597,7 +596,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(reference.voiceEvents.Count(v => v.kind == VoiceEventKind.Struck), Is.GreaterThan(5));
         }
 
-        [Test, Category("P4M12")]
+        [Test] // Phase 4, M12
         public void RenderDoesNotAllocate()
         {
             ScrapedResonator* s = ScrapedResonator.Create(Sr);
@@ -631,7 +630,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M12"), Category("P4Cost")]
+        [Test, Category("SoundPerformance")] // Phase 4, M12
         public void CostAgainstRealTime()
         {
             int frames = 10 * Sr;

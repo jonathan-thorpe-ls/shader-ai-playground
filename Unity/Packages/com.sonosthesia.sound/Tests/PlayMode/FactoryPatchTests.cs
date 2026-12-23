@@ -12,6 +12,8 @@ using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Object = UnityEngine.Object;
 using W = Sonosthesia.Sound.Engine.WavetableParam;
 
@@ -23,6 +25,7 @@ namespace Sonosthesia.Sound.PlayTests
     /// names at least four macros that each change a descriptor of P5, and is not too near
     /// another. The thresholds below were fixed at M11 on the first eight patches.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public class FactoryPatchTests
     {
         // ---------------------------------------------------------------- thresholds (fixed at M11)
@@ -38,8 +41,6 @@ namespace Sonosthesia.Sound.PlayTests
         /// <summary>The nearest two patches' distance on the normalised descriptors of P1.</summary>
         public const double MinDistance = 0.5;
         public const double MaxDc = 0.01;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         WavetableSet _set;
 
@@ -290,7 +291,7 @@ namespace Sonosthesia.Sound.PlayTests
             return all;
         }
 
-        [Test, Category("P5M11"), Timeout(1800000)]
+        [Test, Timeout(1800000)] // Phase 5, M11
         public void WavetablePatchesMeetTheirWindows()
         {
             List<Measured> all = MeasureAll(out List<string> distanceFailures, out string nearest);
@@ -334,7 +335,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// window; a resonator on its three phrases, its scrape (R2) peaking at
         /// <see cref="MinScrapePeakDb"/> or more.
         /// </summary>
-        [Test, Category("P5M14"), Timeout(1800000)]
+        [Test, Timeout(1800000)] // Phase 5, M14
         public void OtherInstrumentsPatchesMeetHealthAndLevel()
         {
             var lines = new List<string>();
@@ -383,7 +384,7 @@ namespace Sonosthesia.Sound.PlayTests
 
         // ---------------------------------------------------------------- the patch file
 
-        [Test, Category("P5M11")]
+        [Test] // Phase 5, M11
         public void EarlierPatchFilesLoadAsBefore()
         {
             int count = 0;
@@ -414,7 +415,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(count, Is.GreaterThanOrEqualTo(8));
         }
 
-        [Test, Category("P5M11")]
+        [Test] // Phase 5, M11
         public void TextsAndTagsSurviveARoundTrip()
         {
             SynthPatch patch = SynthPatch.CreateWavetableDefault("Round Trip");
@@ -436,7 +437,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(unknown, Is.Null);
         }
 
-        [Test, Category("P5M11")]
+        [Test] // Phase 5, M11
         public void AnUnknownTableNameGivesTheFirstTableAndAWarning()
         {
             var go = new GameObject("Wavetable");
@@ -464,7 +465,7 @@ namespace Sonosthesia.Sound.PlayTests
             }
         }
 
-        [Test, Category("P5M11")]
+        [Test] // Phase 5, M11
         public void AnotherInstrumentsPatchIsRefused()
         {
             var go = new GameObject("Wavetable");
@@ -486,7 +487,7 @@ namespace Sonosthesia.Sound.PlayTests
             }
         }
 
-        [Test, Category("P5M11")]
+        [Test] // Phase 5, M11
         public void TheLibraryFiltersByCategory()
         {
             var json = FactoryWavetables.FactoryPatches(SynthPatch.WavetableInstrument).Select(p => p.patch.ToJson()).ToList();
@@ -515,7 +516,7 @@ namespace Sonosthesia.Sound.PlayTests
             Directory.Delete(folder, true);
         }
 
-        [Test, Category("P5M11")]
+        [Test] // Phase 5, M11
         public void TheAuditionPhraseIsTheCategorysPhrase()
         {
             List<SequenceNote> notes = SynthPresets.SequenceOf(StandardPhrases.ForCategory("Pluck"), out float seconds);
@@ -528,7 +529,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(StandardPhrases.ForCategory("").name, Is.EqualTo("P3"));
         }
 
-        [Test, Category("P5M11"), Timeout(1800000)]
+        [Test, Timeout(1800000)] // Phase 5, M11
         public void TheBounceWritesItsFilesAndDescriptors()
         {
             string root = Path.Combine(Application.temporaryCachePath, "P5M11Bounce");

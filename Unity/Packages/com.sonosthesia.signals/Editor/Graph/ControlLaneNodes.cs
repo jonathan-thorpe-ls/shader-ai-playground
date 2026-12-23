@@ -34,7 +34,6 @@ namespace Sonosthesia.Signals.Editor
         public const string IndexOption = "Index";
         public const string ValueOption = "Value";
         public const string ModeOption = "Mode";
-        public const string IndexPort = "Index";
 
         public const int DefaultCount = 4;
 
@@ -98,35 +97,39 @@ namespace Sonosthesia.Signals.Editor
             return ControlLaneSet.TryParse(text, out keys, out error);
         }
 
-        protected void AddInput(IPortDefinitionContext context, string name, string text, bool required,
-            ControlSignalKind kind, int valueType) =>
-            context.AddInputPort(name)
-                .WithTooltip(ControlNodeDocs.Port(text, kind, valueType, input: true, required: required))
-                .WithDataType(ControlPortTypes.For(kind, valueType))
-                .Build();
+        /// <summary>The tooltip of the input that carries the wire, or of each of them. Null on a node without inputs.</summary>
+        protected abstract string InputText { get; }
+        /// <summary>The tooltip of the output, or of each of them.</summary>
+        protected abstract string OutputText { get; }
+        /// <summary>The tooltip of the port that chooses a lane, on the nodes that have one.</summary>
+        protected virtual string IndexText => null;
 
-        protected void AddIndexInput(IPortDefinitionContext context, string text) =>
-            context.AddInputPort(IndexPort)
-                .WithTooltip(ControlNodeDocs.Port(text, ControlSignalKind.Continuous, ControlValueType.Float, input: true))
-                .WithDataType(typeof(float))
-                .WithDefaultValue(0f)
-                .Build();
-
-        protected void AddOutput(IPortDefinitionContext context, int index, string name, string text,
-            ControlSignalKind kind, int valueType)
+        protected sealed override void OnDefinePorts(IPortDefinitionContext context)
         {
-            var builder = context.AddOutputPort(name)
-                .WithDataType(ControlPortTypes.For(kind, valueType))
-                .WithCapacity(PortCapacity.Multi)
-                .WithTooltip(ControlNodeDocs.Port(text, kind, valueType, input: false));
-            string shown = LaneDisplayName(index, name);
-            if (shown != null)
-                builder.WithDisplayName(shown).Build();
-            else
-                builder.Build();
+            int inputs = ControlLanePorts.InputCount(LaneOp, Count);
+            for (int port = 0; port < inputs; port++)
+            {
+                ControlLanePorts.InputSpec(LaneOp, port, SignalKind, ValueType, out ControlSignalKind kind, out int valueType);
+                string name = ControlLanePorts.InputName(LaneOp, port);
+                if (ControlLanePorts.IsIndex(LaneOp, port))
+                    context.AddInputPort(name)
+                        .WithTooltip(ControlNodeDocs.Port(IndexText, kind, valueType, input: true))
+                        .WithDataType(typeof(float))
+                        .WithDefaultValue(0f)
+                        .Build();
+                else
+                    context.AddInputPort(name)
+                        .WithTooltip(ControlNodeDocs.Port(InputText, kind, valueType, input: true, required: true))
+                        .WithDataType(ControlPortTypes.For(kind, valueType))
+                        .Build();
+            }
+            int outputs = ControlLanePorts.OutputCount(LaneOp, Count);
+            for (int port = 0; port < outputs; port++)
+            {
+                ControlLanePorts.OutputSpec(LaneOp, SignalKind, ValueType, out ControlSignalKind kind, out int valueType);
+                AddOutput(context, port, ControlLanePorts.OutputName(LaneOp, port), OutputText, kind, valueType);
+            }
         }
-
-        protected static string Numbered(string name, int index) => name + " " + index.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>Several single wires into one wire of lanes.</summary>
@@ -153,15 +156,8 @@ namespace Sonosthesia.Signals.Editor
                 .Delayed();
         }
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            ControlSignalKind kind = SignalKind;
-            int type = ValueType;
-            for (int index = 0; index < Count; index++)
-                AddInput(context, Numbered("In", index), "The lane at this position. It must carry one lane.",
-                    required: true, kind, type);
-            AddOutput(context, 0, "Out", "One wire whose lanes are the inputs, in order.", kind, type);
-        }
+        protected override string InputText => "The lane at this position. It must carry one lane.";
+        protected override string OutputText => "One wire whose lanes are the inputs, in order.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -200,14 +196,8 @@ namespace Sonosthesia.Signals.Editor
         protected override void DefineLaneOptions(IOptionDefinitionContext context) =>
             AddCountOption(context, "The number of lanes the input wire carries, and of outputs, 1 to 16.");
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            ControlSignalKind kind = SignalKind;
-            int type = ValueType;
-            AddInput(context, "In", "A wire with Count lanes.", required: true, kind, type);
-            for (int index = 0; index < Count; index++)
-                AddOutput(context, index, Numbered("Out", index), "The lane at this position, on a wire of its own.", kind, type);
-        }
+        protected override string InputText => "A wire with Count lanes.";
+        protected override string OutputText => "The lane at this position, on a wire of its own.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -237,11 +227,8 @@ namespace Sonosthesia.Signals.Editor
                 .WithTooltip("The position of the lane, from 0. It must be less than the number of lanes of the wire.")
                 .Build();
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            AddInput(context, "In", "A wire of lanes.", required: true, SignalKind, ValueType);
-            AddOutput(context, 0, "Out", "The chosen lane, on a wire of its own.", SignalKind, ValueType);
-        }
+        protected override string InputText => "A wire of lanes.";
+        protected override string OutputText => "The chosen lane, on a wire of its own.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -278,8 +265,8 @@ namespace Sonosthesia.Signals.Editor
                 .Build();
         }
 
-        protected override void OnDefinePorts(IPortDefinitionContext context) =>
-            AddOutput(context, 0, "Out", "One number per lane, keyed by Lanes.", ControlSignalKind.Continuous, ControlValueType.Float);
+        protected override string InputText => null;
+        protected override string OutputText => "One number per lane, keyed by Lanes.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -333,12 +320,8 @@ namespace Sonosthesia.Signals.Editor
                              "Mean: added, then divided by the number of lanes.\nMin: the smallest.\nMax: the largest.")
                 .Build();
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            AddInput(context, "In", "A wire of lanes; a single lane passes through.", required: true,
-                ControlSignalKind.Continuous, ValueType);
-            AddOutput(context, 0, "Out", "One value for all the lanes.", ControlSignalKind.Continuous, ValueType);
-        }
+        protected override string InputText => "A wire of lanes; a single lane passes through.";
+        protected override string OutputText => "One value for all the lanes.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -362,9 +345,6 @@ namespace Sonosthesia.Signals.Editor
 
         protected ControlNodeDoc Doc => ControlNodeDocs.For(Opcode);
 
-        /// <summary>Option type for a named parameter of the operation.</summary>
-        protected virtual Type ParameterOptionType(string parameter) => typeof(float);
-
         protected override void DefineLaneOptions(IOptionDefinitionContext context)
         {
             DefineGatheredOptions(context);
@@ -372,16 +352,8 @@ namespace Sonosthesia.Signals.Editor
                     out ControlOpSignature signature, out _))
                 return;
             foreach (ControlParameterSpec parameter in signature.Parameters)
-            {
-                Type type = ParameterOptionType(parameter.Name);
-                object defaultValue =
-                    type == typeof(float) ? parameter.Default :
-                    type == typeof(int) ? (int)parameter.Default :
-                    type.IsEnum ? Enum.ToObject(type, (int)parameter.Default) :
-                    null;
-                context.AddOption(parameter.Name, type).WithDefaultValue(defaultValue)
+                context.AddOption(parameter.Name, parameter.Type).WithDefaultValue(parameter.TypedDefault)
                     .WithTooltip(Doc?.OptionText(parameter.Name) ?? parameter.Name).Build();
-            }
         }
 
         protected virtual void DefineGatheredOptions(IOptionDefinitionContext context)
@@ -412,8 +384,6 @@ namespace Sonosthesia.Signals.Editor
     {
         public override ControlLaneOp LaneOp => ControlLaneOp.Switch;
         protected override ControlOpcode Opcode => ControlOpcode.SwitchN;
-        protected override Type ParameterOptionType(string parameter) =>
-            parameter == "Rest" ? typeof(ControlSwitchRest) : typeof(float);
 
         public override string Description =>
             "Switch N with its outputs on one wire: In goes to the lane chosen by Index, and the other lanes rest. " +
@@ -423,13 +393,9 @@ namespace Sonosthesia.Signals.Editor
         protected override void DefineGatheredOptions(IOptionDefinitionContext context) =>
             AddLanesOption(context, "0..3", "The lanes of the output wire, and their keys. At most 16.");
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            AddInput(context, "In", "The value to send to one lane.", required: true, ControlSignalKind.Continuous, ValueType);
-            AddIndexInput(context, "The lane that receives In: rounded to a whole number and limited to 0 .. lanes − 1.");
-            AddOutput(context, 0, "Out", "One lane per key of Lanes: In on the chosen lane; the others as set by Rest.",
-                ControlSignalKind.Continuous, ValueType);
-        }
+        protected override string InputText => "The value to send to one lane.";
+        protected override string IndexText => "The lane that receives In: rounded to a whole number and limited to 0 .. lanes − 1.";
+        protected override string OutputText => "One lane per key of Lanes: In on the chosen lane; the others as set by Rest.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -455,12 +421,9 @@ namespace Sonosthesia.Signals.Editor
             "Select N with its inputs on one wire: outputs the lane chosen by Index. " +
             "Use it as a lookup table: a section number in, one of a wire of colours out. At most 16 lanes.";
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            AddInput(context, "In", "A wire of lanes to choose from.", required: true, ControlSignalKind.Continuous, ValueType);
-            AddIndexInput(context, "The lane to output: rounded to a whole number and limited to 0 .. lanes − 1.");
-            AddOutput(context, 0, "Out", "The chosen lane. The switch is instant.", ControlSignalKind.Continuous, ValueType);
-        }
+        protected override string InputText => "A wire of lanes to choose from.";
+        protected override string IndexText => "The lane to output: rounded to a whole number and limited to 0 .. lanes − 1.";
+        protected override string OutputText => "The chosen lane. The switch is instant.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -485,11 +448,8 @@ namespace Sonosthesia.Signals.Editor
         public override string Description =>
             "Merge with its inputs on one wire: the events of every lane, in time order, on one event wire. At most 16 lanes.";
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            AddInput(context, "In", "A wire of event lanes.", required: true, ControlSignalKind.Event, ValueType);
-            AddOutput(context, 0, "Out", "The events of every lane, in time order.", ControlSignalKind.Event, ValueType);
-        }
+        protected override string InputText => "A wire of event lanes.";
+        protected override string OutputText => "The events of every lane, in time order.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {
@@ -510,8 +470,6 @@ namespace Sonosthesia.Signals.Editor
         public override ControlLaneOp LaneOp => ControlLaneOp.Dispatch;
         protected override ControlOpcode Opcode => ControlOpcode.Dispatch;
         protected override ControlSignalKind FixedKind => ControlSignalKind.Event;
-        protected override Type ParameterOptionType(string parameter) =>
-            parameter == "Mode" ? typeof(ControlDispatchMode) : typeof(int);
 
         public override string Description =>
             "Dispatch with its outputs on one wire: each event goes to one lane. " +
@@ -520,12 +478,8 @@ namespace Sonosthesia.Signals.Editor
         protected override void DefineGatheredOptions(IOptionDefinitionContext context) =>
             AddLanesOption(context, "0..3", "The lanes of the output wire, and their keys. At most 16.");
 
-        protected override void OnDefinePorts(IPortDefinitionContext context)
-        {
-            AddInput(context, "In", "The events to deal out.", required: true, ControlSignalKind.Event, ValueType);
-            AddOutput(context, 0, "Out", "One lane per key of Lanes, each with the events sent to it.",
-                ControlSignalKind.Event, ValueType);
-        }
+        protected override string InputText => "The events to deal out.";
+        protected override string OutputText => "One lane per key of Lanes, each with the events sent to it.";
 
         public override bool TryDescribe(out int count, out string[] keys, out float[] values, out string error)
         {

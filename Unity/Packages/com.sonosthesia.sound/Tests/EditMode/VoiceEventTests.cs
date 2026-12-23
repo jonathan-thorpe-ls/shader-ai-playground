@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using Unity.Scripting.LifecycleManagement;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 using K = Sonosthesia.Sound.Engine.VoiceEventKind;
 
@@ -15,6 +16,7 @@ namespace Sonosthesia.Sound.Tests
     /// The engine's account of each note (phase 4 plan §5.4, M6): what it records, at which frame,
     /// and that the list is the same for every host block size.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public unsafe class VoiceEventTests
     {
         const int Sr = 48000;
@@ -39,7 +41,7 @@ namespace Sonosthesia.Sound.Tests
             return e;
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void StartedAndReleasedAtTheirFramesThenEnded()
         {
             List<VoiceEvent> list = Events(Patch(SynthEvent.NoteOn(1001, 7, 62f, 0.75f), SynthEvent.NoteOff(5007, 7)), 9600);
@@ -56,7 +58,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>A busy list (overlapping notes, steals, a note waiting, releases) is equal at host blocks of 37, 64, 256 and 1024.</summary>
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void TheListIsTheSameForEveryHostBlock()
         {
             var events = Patch(Set(P.AmpRelease, 0.05f));
@@ -81,7 +83,7 @@ namespace Sonosthesia.Sound.Tests
         /// Nine notes: the ninth takes the spare slot and the oldest is stolen; a tenth during that
         /// fade has no slot free and waits for a second steal's fade.
         /// </summary>
-        [TestCase(256), TestCase(37), Category("P4M6")]
+        [TestCase(256), TestCase(37)] // Phase 4, M6
         public void StealsNameTheNoteThatTookTheSlot(int hostBlock)
         {
             var events = Patch();
@@ -101,7 +103,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(started100.slot, Is.EqualTo(SubtractiveSynth.MaxVoices), "the spare slot");
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void ANoteCancelledWhileWaitingNeverStarts()
         {
             var events = Patch();
@@ -115,7 +117,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(list.Count(e => e.kind == K.Stolen), Is.EqualTo(2), "the second steal still happened");
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void AllNotesOffReleasesOnlyThoseSoundingUnreleased()
         {
             var events = Patch(Set(P.AmpRelease, 1f),
@@ -126,7 +128,7 @@ namespace Sonosthesia.Sound.Tests
                 Is.EqualTo(new[] { (1000L, 2), (2000L, 1), (2000L, 3) }), "a second note-off and the all-off add nothing for note 2");
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void AResetEndsEveryNoteAtItsFrame()
         {
             SubtractiveSynth* synth = SubtractiveSynth.Create(Sr);
@@ -147,7 +149,7 @@ namespace Sonosthesia.Sound.Tests
             finally { SubtractiveSynth.Destroy(synth); }
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void EventsNobodyTakesAreDroppedAndCounted()
         {
             SubtractiveSynth* synth = SubtractiveSynth.Create(Sr);
@@ -174,7 +176,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The ordering of a block's events: by frame, then slot, keeping the recorded order within one; events of the next frame stay.</summary>
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void ReadyEventsAreOrderedByFrameThenSlot()
         {
             var items = new VoiceEvent[VoiceEventSink.Capacity];

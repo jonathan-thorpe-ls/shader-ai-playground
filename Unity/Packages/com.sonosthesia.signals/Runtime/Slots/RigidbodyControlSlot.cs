@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -15,7 +16,8 @@ namespace Sonosthesia.Signals
     /// event slots apply once, at the next physics step. Play Mode only.
     /// </summary>
     [DisallowMultipleComponent]
-    [AddComponentMenu("Sonosthesia/Rigidbody Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Rigidbody Control Slot")]
+    [NoAutoStaticsCleanup]
     public sealed class RigidbodyControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
@@ -152,7 +154,7 @@ namespace Sonosthesia.Signals
             space == ControlSpace.Local ? rigidbody.rotation * value : value;
 
         private static bool Finite(Vector3 value) =>
-            float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
+            ControlFinite.Is(value);
 
         private void OnDisable()
         {

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Unity.Scripting.LifecycleManagement;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.Tests
@@ -59,6 +60,7 @@ namespace Sonosthesia.Sound.Tests
     /// allowed before phase 4, M1), and the phase 4 routes against their targets (M2, M3).
     /// Results are logged as <c>P4 zipper</c> lines.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public class ZipperTests
     {
         public const string EditorJitter = "FrameIntervals-Editor.txt";
@@ -67,7 +69,7 @@ namespace Sonosthesia.Sound.Tests
         static void Log(ZipperResult r) => Debug.Log("P4 zipper: " + r);
 
         /// <summary>A stream sent every control block is the reference itself: the residual is under -100 dB.</summary>
-        [Test, Category("P4M1")]
+        [Test] // Phase 4, M1
         public void StreamEveryBlockIsTheReference()
         {
             ZipperRoute route = ZipperMeasure.Expression(ZipperSignal.Z1Level);
@@ -82,7 +84,7 @@ namespace Sonosthesia.Sound.Tests
         /// the 2 Hz component's images at 60 k ± 2 Hz, weighted by sinc(f / 60); the strongest,
         /// 0.25 sinc(58/60) at 58 Hz, against the carrier's 0.5, is −35.28 dB.
         /// </summary>
-        [Test, Category("P4M1")]
+        [Test] // Phase 4, M1
         public void SidebandsOfAStaircaseMatchTheHandValue()
         {
             int n = ZipperMeasure.TotalFrames;
@@ -101,7 +103,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The baseline: each signal through each route that existed before phase 4, plain and jittered.</summary>
-        [Test, Category("P4M1")]
+        [Test] // Phase 4, M1
         public void Baseline([ValueSource(nameof(SynthSignals))] ZipperSignal signal)
         {
             var routes = new List<ZipperRoute>();
@@ -120,7 +122,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>M2: Z1 and Z3 through <c>RampParameter</c> on their global parameter.</summary>
-        [Test, Category("P4M2")]
+        [Test] // Phase 4, M2
         public void GlobalRampStreams([Values(ZipperSignal.Z1Level, ZipperSignal.Z3Cutoff)] ZipperSignal signal)
         {
             foreach (var (name, sends) in Schedules())
@@ -132,7 +134,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>M3: every signal through the note's own offset (<c>VoiceParameter</c>).</summary>
-        [Test, Category("P4M3")]
+        [Test] // Phase 4, M3
         public void VoiceOffsetStreams([ValueSource(nameof(SynthSignals))] ZipperSignal signal)
         {
             foreach (var (name, sends) in Schedules())

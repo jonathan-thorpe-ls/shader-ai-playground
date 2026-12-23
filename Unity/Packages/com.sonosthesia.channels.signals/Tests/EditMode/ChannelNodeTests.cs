@@ -7,6 +7,7 @@ using Sonosthesia.Signals.Editor;
 using Unity.GraphToolkit.Editor;
 using UnityEditor;
 using UnityEngine;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Channels.Signals.Tests
 {
@@ -17,13 +18,13 @@ namespace Sonosthesia.Channels.Signals.Tests
     /// </summary>
     public sealed class ChannelNodeTests : BridgeFixture
     {
-        private const string FixturePath = "Assets/Scenes/ControlChannels/ChannelNodeFixture.controlgraph";
+        private const string FixturePath = TestAssets.Folder + "/ChannelNodeFixture.controlgraph";
         private ControlSignalGraph _graph;
 
         [SetUp]
         public void SetUp()
         {
-            AssetDatabase.DeleteAsset(FixturePath);
+            TestAssets.Begin();
             _graph = GraphDatabase.CreateGraph<ControlSignalGraph>(FixturePath);
         }
 
@@ -31,7 +32,7 @@ namespace Sonosthesia.Channels.Signals.Tests
         public void TearDown()
         {
             _graph = null;
-            AssetDatabase.DeleteAsset(FixturePath);
+            TestAssets.Clear();
         }
 
         private static void Set<T>(INode node, string option, T value)

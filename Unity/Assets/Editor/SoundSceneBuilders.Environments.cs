@@ -12,6 +12,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+using Sonosthesia.Sound.Editor;
 
 namespace Sonosthesia.Sound.Builds
 {
@@ -25,8 +26,8 @@ namespace Sonosthesia.Sound.Builds
         const string EnvironmentBandUxml = SceneFolder + "Demos/EnvironmentBand.uxml";
         const string EnvironmentBandCompactUxml = SceneFolder + "Demos/EnvironmentBandCompact.uxml";
 
-        static TextAsset WavetablePatch(string name) => Load<TextAsset>("Assets/Patches/Wavetable/" + name + ".json");
-        static TextAsset ResonatorPatch(string name) => Load<TextAsset>("Assets/Patches/" + name + ".json");
+        static TextAsset WavetablePatch(string name) => Load<TextAsset>(SoundFolders.WavetablePatches + "/" + name + ".json");
+        static TextAsset ResonatorPatch(string name) => Load<TextAsset>(SoundFolders.Patches + "/" + name + ".json");
 
         /// <summary>The camera on its rig, with the listener, post-processing on (for the bloom).</summary>
         static ListenerRig EnvironmentRig(Color background, Vector3 centre, Vector2 radii, float height, float lookHeight)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Json;
 
 namespace Sonosthesia.Instrument.Pitch
 {
@@ -97,20 +98,24 @@ namespace Sonosthesia.Instrument.Pitch
         public static bool TryRead(string text, string id, out Scale scale, out string error)
         {
             scale = null;
-            if (!MiniJson.TryParse(text, out object root, out error)) return false;
-            if (root is not Dictionary<string, object> obj)
+            if (!JsonText.TryParse(text, out object root, out error))
+            {
+                error = "not valid JSON: " + error;
+                return false;
+            }
+            if (root is not JsonObject obj)
             {
                 error = "the file is not a JSON object";
                 return false;
             }
             string name = String(obj, "name"), family = String(obj, "family"), description = String(obj, "description");
             string source = String(obj, "source"), defaultTuning = String(obj, "defaultTuning");
-            if (!obj.TryGetValue("tuningSize", out object sizeValue) || sizeValue is not double size || size != Math.Floor(size))
+            if (!obj.TryGet("tuningSize", out object sizeValue) || sizeValue is not double size || size != Math.Floor(size))
             {
                 error = "'tuningSize' must be a whole number";
                 return false;
             }
-            if (!obj.TryGetValue("degrees", out object degreesValue) || degreesValue is not List<object> degreeList)
+            if (!obj.TryGet("degrees", out object degreesValue) || degreesValue is not List<object> degreeList)
             {
                 error = "'degrees' must be a list of whole numbers";
                 return false;
@@ -126,7 +131,7 @@ namespace Sonosthesia.Instrument.Pitch
                 degrees.Add((int)value);
             }
             List<string> names = null;
-            if (obj.TryGetValue("degreeNames", out object namesValue) && namesValue is List<object> nameList)
+            if (obj.TryGet("degreeNames", out object namesValue) && namesValue is List<object> nameList)
             {
                 names = new List<string>();
                 foreach (object n in nameList) names.Add(n as string ?? "");
@@ -135,7 +140,7 @@ namespace Sonosthesia.Instrument.Pitch
             return true;
         }
 
-        private static string String(Dictionary<string, object> obj, string key) =>
-            obj.TryGetValue(key, out object value) ? value as string ?? "" : "";
+        private static string String(JsonObject obj, string key) =>
+            obj.TryGet(key, out object value) ? value as string ?? "" : "";
     }
 }

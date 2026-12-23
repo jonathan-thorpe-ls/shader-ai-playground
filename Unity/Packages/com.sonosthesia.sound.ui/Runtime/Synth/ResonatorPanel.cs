@@ -15,6 +15,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// are made again after a live reload of the UXML.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
+    [AddComponentMenu("Sonosthesia/Sound/Resonator Panel")]
     public sealed class ResonatorPanel : MonoBehaviour
     {
         public const string PanelUssClassName = "resonator-panel";

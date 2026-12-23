@@ -94,7 +94,7 @@ namespace Sonosthesia.Signals.Xas
                     else if (samplers[index].Warning != null)
                         warnings?.Add(samplers[index].Warning);
                 }
-                catch (System.IO.InvalidDataException exception)
+                catch (System.Exception exception) when (exception is System.IO.InvalidDataException || exception is System.IndexOutOfRangeException)
                 {
                     // A stream that cannot be decoded: report it like any other problem.
                     samplers[index] = null;

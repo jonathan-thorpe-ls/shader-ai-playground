@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -7,6 +8,8 @@ namespace Sonosthesia.ProcGeo
     /// vector; otherwise localPivot is in host space and localAxis in this transform's space.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Bend Deformer")]
     public sealed class PathBendDeformer : PathDeformerComponent
     {
         [SerializeField] private Transform pivot;
@@ -36,7 +39,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             Transform hostTransform = host.transform;
             _operation.Pivot = pivot != null

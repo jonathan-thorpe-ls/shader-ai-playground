@@ -10,7 +10,7 @@ namespace Sonosthesia.Signals.Xas
     /// Text from the metadata of the playing file: its key, title, form or
     /// tempo. Constant for a file; set again when another file plays.
     /// </summary>
-    [AddComponentMenu("Sonosthesia/XAS Metadata Text")]
+    [AddComponentMenu("Sonosthesia/Signals/XAS Metadata Text")]
     public sealed class Xas2MetadataText : Xas2TextBehaviour
     {
         [SerializeField, Tooltip("A path in the file's metadata, parts separated by dots: harmony.key, structure.form, metre.tempo. The file's Inspector lists its metadata.")]

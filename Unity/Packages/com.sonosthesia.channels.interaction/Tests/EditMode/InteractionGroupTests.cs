@@ -136,7 +136,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             a.transform.position = new Vector3(0.4f, 0.2f, -0.2f);
             _rig.Frame(0.1);
             Assert.That(_rig.ReasonOf(id), Is.EqualTo(StreamEndReason.Killed));
-            Assert.That((zone.Killed, pad.Killed), Is.EqualTo((1, 1)));
+            Assert.That((zone.Killed, pad.Killed), Is.EqualTo((1L, 1L)));
 
             waits.transform.position = new Vector3(-0.3f, 0.2f, 0.2f);
             a.transform.position = new Vector3(-0.3f, 0.2f, -0.2f);

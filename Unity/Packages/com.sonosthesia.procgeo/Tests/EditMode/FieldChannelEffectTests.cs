@@ -1,5 +1,7 @@
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo.Tests
 {
@@ -8,6 +10,7 @@ namespace Sonosthesia.ProcGeo.Tests
     /// against their CPU twins, the trail over several frames, across a skipped update and
     /// after a new geometry, the order in which reading effects run, and allocation.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class FieldChannelEffectTests
     {
         private static readonly float[] Values = { 0f, 0.3f, 0.6f, 1f };
@@ -229,7 +232,7 @@ namespace Sonosthesia.ProcGeo.Tests
             IChannelEffect[] effects = { wave, noise, trail };
             pipeline.Execute(effects, null, 1f / 60f, 0f);
             float time = 0f;
-            long bytes = PerformanceProbe.SteadyAllocation(() =>
+            long bytes = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int frame = 0; frame < 30; frame++)
                 {

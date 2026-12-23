@@ -22,7 +22,7 @@ namespace Sonosthesia.Sound.Tests
             return e;
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void SegmentTimesAreWithinOneBlock([Values(0f, 0.0004f, 0.013f, 0.25f, 3.7f, 20f)] float seconds, [Values(-1f, 0f, 0.6f)] float curve)
         {
             var e = Envelope((0f, 0f, 0f), (seconds, 1f, curve), (0.1f, 0.3f, 0f));
@@ -39,7 +39,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Math.Abs(updates - seconds * Rate), Is.LessThanOrEqualTo(1.0), $"{updates} updates for {seconds} s");
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void CurvesBendTheSegmentAsDocumented()
         {
             float Mid(float curve)
@@ -55,7 +55,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(Mid(-1f), Is.GreaterThan(0.9f), "fast at first");
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void SustainWaitsAndFollowsItsLevel()
         {
             var e = Envelope((0f, 0f, 0f), (0.01f, 1f, 0f), (0.1f, 0.5f, 0f), (0.2f, 0f, 0f));
@@ -69,7 +69,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>The loop's period is exact over a hundred turns: return over the start's time, then the segments to the end.</summary>
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void LoopPeriodIsExactOverAHundredTurns()
         {
             // Points: 0 start, 1 attack, 2 and 3 the loop, 4 sustain, 5 end.
@@ -95,7 +95,7 @@ namespace Sonosthesia.Sound.Tests
         }
 
         /// <summary>Every release leaves from where it is: no jump, whatever segment the gate falls in.</summary>
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void EveryReleaseIsContinuous([Values(3, 20, 80, 160, 400, 2000)] int releaseAt)
         {
             var e = Envelope((0f, 0f, 0f), (0.02f, 1f, 0.5f), (0.1f, 0.6f, 0f), (0.05f, 0.4f, 0f), (0.25f, 0.1f, -0.5f), (0.2f, 0.7f, 0f));
@@ -115,7 +115,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(e.Value, Is.EqualTo(0f), "the amplitude ends at 0 whatever is stored");
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void AOneShotEndsWhateverTheGate()
         {
             var e = Envelope((0f, 0f, 0f), (0.01f, 1f, 0f), (0.1f, 0.3f, 0f), (0.1f, 0f, 0f));
@@ -128,7 +128,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(n, Is.EqualTo(expected), "the gate off changed nothing");
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void AChangedPointReAimsWithoutAJump()
         {
             var e = Envelope((0f, 0f, 0f), (1f, 1f, 0f), (0.1f, 0f, 0f));
@@ -144,7 +144,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(600 + n, Is.EqualTo(e.Updates(1f)));
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void ASustainAtTheLastPointFadesOnTheGateOff()
         {
             var e = Envelope((0f, 0f, 0f), (0.01f, 1f, 0f), (0.1f, 0.8f, 0f));
@@ -163,7 +163,7 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ the step modulator
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void StepsLandOnTheirTimes([Values(1, 3, 16)] int count, [Values(0.7f, 6f, 23.3f)] float stepsPerSecond)
         {
             var s = new StepModulator();
@@ -184,7 +184,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void GlideMovesInAStraightLineToTheNextStep()
         {
             var s = new StepModulator();
@@ -207,7 +207,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(s.Next(), Is.EqualTo(0f).Within(1e-4f), "a straight line across the whole step");
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void ASyncedRateFollowsTheTempoWhenItMoves()
         {
             var s = new StepModulator();
@@ -224,7 +224,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(s.Position, Is.EqualTo(expectedSteps).Within(1e-6));
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void DivisionsAreTheirBeats()
         {
             Assert.That(SyncDivisions.Hz(SyncDivision.Quarter, 120f), Is.EqualTo(2f));
@@ -248,7 +248,7 @@ namespace Sonosthesia.Sound.Tests
             return output;
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void NewShapesStayInRangeAndKeepTheirRate([Values(LfoShape.RampUp, LfoShape.RampDown, LfoShape.Square)] LfoShape shape)
         {
             float[] v = RenderLfo(shape, 3f, (int)Rate * 20);
@@ -261,7 +261,7 @@ namespace Sonosthesia.Sound.Tests
             if (shape != LfoShape.Square) Assert.That(v[0], Is.EqualTo(0f), "starts at 0");
         }
 
-        [Test, Category("P5M4")]
+        [Test] // Phase 5, M4
         public void RandomShapesAreSeededAndChangeOncePerCycle([Values(LfoShape.SampleAndHold, LfoShape.SmoothRandom)] LfoShape shape)
         {
             float[] a = RenderLfo(shape, 5f, (int)Rate * 4, 7), b = RenderLfo(shape, 5f, (int)Rate * 4, 7), c = RenderLfo(shape, 5f, (int)Rate * 4, 8);

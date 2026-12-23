@@ -6,6 +6,10 @@ namespace Sonosthesia.ProcGeo
 {
     public sealed class GeometryResource : IDisposable
     {
+        /// <summary>Bytes of <c>GeometryHeader</c> and <c>ValidationResult</c> in the shaders.</summary>
+        public const int HeaderStride = 48;
+        public const int ValidationResultStride = 8;
+
         private GraphicsBuffer _header;
         private GraphicsBuffer _indices;
         private GraphicsBuffer _drawArgs;
@@ -18,13 +22,13 @@ namespace Sonosthesia.ProcGeo
             Layout = layout ?? throw new ArgumentNullException(nameof(layout));
             Topology = new TopologyBuffers(layout, this);
             Attributes = new AttributeSet(layout, this);
-            _header = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1, 48);
+            _header = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1, HeaderStride);
             GpuBufferRegistry.Register(_header, $"{layout.Name}.Header", this);
             _drawArgs = new GraphicsBuffer(
                 GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Raw, 1, 20);
             GpuBufferRegistry.Register(_drawArgs, $"{layout.Name}.DrawArgs", this);
             _validationResult = new GraphicsBuffer(
-                GraphicsBuffer.Target.Structured, 1, 8);
+                GraphicsBuffer.Target.Structured, 1, ValidationResultStride);
             GpuBufferRegistry.Register(_validationResult, $"{layout.Name}.ValidationResult", this);
 
             if (layout.UseMeshBacking)

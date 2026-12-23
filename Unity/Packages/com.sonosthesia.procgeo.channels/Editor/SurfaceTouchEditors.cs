@@ -2,6 +2,7 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Sonosthesia.Pitch;
 
 namespace Sonosthesia.ProcGeo.Channels.Editor
 {
@@ -40,7 +41,6 @@ namespace Sonosthesia.ProcGeo.Channels.Editor
     [CustomEditor(typeof(SurfaceTouchPitch))]
     public sealed class SurfaceTouchPitchEditor : UnityEditor.Editor
     {
-        private static readonly string[] Names = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -82,7 +82,7 @@ namespace Sonosthesia.ProcGeo.Channels.Editor
         {
             int key = Mathf.RoundToInt(note);
             int cents = Mathf.RoundToInt((note - key) * 100f);
-            string name = $"{Names[((key % 12) + 12) % 12]}{Mathf.FloorToInt(key / 12f) - 1}";
+            string name = NoteNames.Of(key);
             return cents == 0 ? name : $"{name}{(cents > 0 ? "+" : "")}{cents}¢";
         }
     }

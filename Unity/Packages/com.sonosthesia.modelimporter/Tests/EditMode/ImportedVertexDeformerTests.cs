@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
+using static Sonosthesia.Testing.BufferReads;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.ModelImporter.Tests
@@ -15,25 +17,12 @@ namespace Sonosthesia.ModelImporter.Tests
     /// </summary>
     public sealed class ImportedVertexDeformerTests
     {
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(ImportedModelGeneratorSettings settings)
@@ -56,18 +45,11 @@ namespace Sonosthesia.ModelImporter.Tests
             return positions;
         }
 
-        private static Vector3[] Read(GraphicsBuffer buffer, int count)
-        {
-            Vector3[] values = new Vector3[count];
-            buffer.GetData(values);
-            return values;
-        }
-
         [Test]
         public void Wave_OverSurfaceDistance_HasItsPhaseAtEveryPoint()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset fields = Load(ModelFixtures.FieldsAssetPath);
+            ReactiveModelAsset fields = ModelFixtures.Load(ModelFixtures.FieldsAssetPath);
             ProceduralMeshRenderer host = Host(new ImportedModelGeneratorSettings(fields) { useSurface = true });
             VertexAttributeWaveDeformer wave = host.gameObject.AddComponent<VertexAttributeWaveDeformer>();
             wave.Amplitude = 0.02f;
@@ -94,7 +76,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void DirectionAttribute_TurnsWithAPathSkinnedSurface()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset tentacle = Load(ModelFixtures.TentacleAssetPath);
+            ReactiveModelAsset tentacle = ModelFixtures.Load(ModelFixtures.TentacleAssetPath);
             ProceduralMeshRenderer host = Host(new ImportedModelGeneratorSettings(tentacle));
             Assert.That(host.PathDeformation, Is.Not.Null);
             PathBendDeformer bend = host.gameObject.AddComponent<PathBendDeformer>();
@@ -112,8 +94,8 @@ namespace Sonosthesia.ModelImporter.Tests
                 host.StepPathDeformation(1f / 60f);
 
             int count = host.VertexCount;
-            Vector3[] offsets = Read(host.PathDeformation.Buffers.VertexOffsets, count);
-            Vector3[] baseNormals = Read(host.PathDeformation.Buffers.BaseNormals, count);
+            Vector3[] offsets = Read<Vector3>(host.PathDeformation.Buffers.VertexOffsets, count);
+            Vector3[] baseNormals = Read<Vector3>(host.PathDeformation.Buffers.BaseNormals, count);
             Vector3[] rest = tentacle.Content.positions;
             Vector3[] restNormals = tentacle.Content.normals;
             float turned = 0f;
@@ -133,7 +115,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void SurfaceDistance_IsBoundedByTheFrameworksGraphDistance()
         {
             Assume.That(SystemInfo.supportsComputeShaders, "A graphics compute device is required.");
-            ReactiveModelAsset fields = Load(ModelFixtures.FieldsAssetPath);
+            ReactiveModelAsset fields = ModelFixtures.Load(ModelFixtures.FieldsAssetPath);
             ReactiveModelContent content = fields.Content;
             Assert.That(content.TryFindAttribute("SurfaceDistance", out ImportedAttribute distance), Is.True);
             List<int> sources = new();

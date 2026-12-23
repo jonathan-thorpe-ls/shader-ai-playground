@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -114,7 +114,7 @@ namespace Sonosthesia.ProcGeo.Tests
             $"{(Application.isBatchMode ? "batch mode" : "windowed")}, " +
             $"{(Application.isFocused ? "focused" : "not focused")}, " +
             $"{UnityEditor.Compilation.CompilationPipeline.codeOptimization} code, " +
-            $"commit {Commit()}";
+            $"commit {RepositoryPaths.Commit()}";
 
         /// <summary>
         /// Writes one report line for the current test to the log, the test output and
@@ -139,63 +139,6 @@ namespace Sonosthesia.ProcGeo.Tests
             return line;
         }
 
-        /// <summary>
-        /// Managed bytes allocated while <paramref name="action"/> runs, read from the profiler
-        /// counter <c>GC Allocated In Frame</c> (exact: 4,032 bytes for an <c>int[1000]</c>).
-        /// It counts every thread, so work on other threads (a <c>Parallel.For</c>) is included.
-        /// <c>GC.GetAllocatedBytesForCurrentThread</c> returns 0 in the Editor's Mono (Unity
-        /// 6000.7.0f1), and the <c>GC.Alloc</c> marker records time, not bytes (Phase 7 M4):
-        /// tests that used the first proved nothing. Create the delegate before the call, so its
-        /// own allocation is not counted. <see cref="PerformanceProbeTests"/> checks the counter.
-        /// </summary>
-        public static long AllocatedBytes(Action action)
-        {
-            using AllocationMeter meter = AllocationMeter.Start();
-            action();
-            return meter.Bytes;
-        }
-
-        /// <summary>
-        /// Bytes a steady-state <paramref name="window"/> allocates: the smallest of up to
-        /// <paramref name="attempts"/> runs, stopping at the first that allocates nothing. The
-        /// counter counts every thread, and the Editor allocates on its own threads now and then
-        /// (1 KB once in 240 simulation frames, Phase 7 M4); code that allocates every frame
-        /// shows in every run. The window must be safe to run more than once.
-        /// </summary>
-        public static long SteadyAllocation(Action window, int attempts = 3)
-        {
-            long smallest = long.MaxValue;
-            for (int attempt = 0; attempt < attempts && smallest > 0; attempt++)
-                smallest = Math.Min(smallest, AllocatedBytes(window));
-            return smallest;
-        }
-
-        /// <summary>
-        /// Counts the managed bytes allocated from <see cref="Start"/> on, on any thread, through
-        /// the profiler counter <c>GC Allocated In Frame</c> (see <see cref="AllocatedBytes"/>):
-        /// <c>using var meter = AllocationMeter.Start(); ...; long bytes = meter.Bytes;</c>.
-        /// Valid within one Editor frame, which a test that does not yield stays in.
-        /// </summary>
-        public readonly struct AllocationMeter : IDisposable
-        {
-            private readonly ProfilerRecorder _recorder;
-            private readonly long _start;
-
-            private AllocationMeter(ProfilerRecorder recorder)
-            {
-                _recorder = recorder;
-                _start = recorder.CurrentValue;
-            }
-
-            public static AllocationMeter Start() => new(ProfilerRecorder.StartNew(
-                ProfilerCategory.Memory, "GC Allocated In Frame", 1));
-
-            /// <summary>Bytes allocated since <see cref="Start"/>.</summary>
-            public long Bytes => _recorder.CurrentValue - _start;
-
-            public void Dispose() => _recorder.Dispose();
-        }
-
         /// <summary>Bytes held by the GPU buffers the registry owns.</summary>
         public static long RegisteredBytes() =>
             GpuBufferRegistry.Snapshot.Where(b => b.OwnsBuffer).Sum(b => b.Bytes);
@@ -204,38 +147,6 @@ namespace Sonosthesia.ProcGeo.Tests
         {
             char[] invalid = Path.GetInvalidFileNameChars();
             return new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
-        }
-
-        // The checked-out commit, read from the repository above the project, without git.
-        private static string Commit()
-        {
-            try
-            {
-                string git = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".git"));
-                string head = File.ReadAllText(Path.Combine(git, "HEAD")).Trim();
-                if (!head.StartsWith("ref: "))
-                    return Short(head);
-                string reference = head.Substring(5);
-                string loose = Path.Combine(git, reference);
-                if (File.Exists(loose))
-                    return Short(File.ReadAllText(loose).Trim());
-                string packed = Path.Combine(git, "packed-refs");
-                if (File.Exists(packed))
-                {
-                    foreach (string row in File.ReadAllLines(packed))
-                    {
-                        if (row.EndsWith(" " + reference))
-                            return Short(row.Substring(0, row.IndexOf(' ')));
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                // Unknown below.
-            }
-            return "unknown";
-
-            static string Short(string hash) => hash.Length > 7 ? hash.Substring(0, 7) : hash;
         }
 
         /// <summary>D13: twice the baseline median, rounded up to two significant figures.</summary>
@@ -252,6 +163,7 @@ namespace Sonosthesia.ProcGeo.Tests
 namespace Sonosthesia.ProcGeo.Tests
 {
     /// <summary>The allocation counter counts: without this, a zero-allocation test can pass on a broken counter.</summary>
+    [NoAutoStaticsCleanup]
     public sealed class PerformanceProbeTests
     {
         private static object _kept;
@@ -260,7 +172,7 @@ namespace Sonosthesia.ProcGeo.Tests
         public void AllocatedBytesCountsAnAllocation()
         {
             Action allocate = () => _kept = new int[1000];
-            long bytes = PerformanceProbe.AllocatedBytes(allocate);
+            long bytes = AllocationProbe.AllocatedBytes(allocate);
             Assert.That(bytes, Is.GreaterThanOrEqualTo(4000), "The allocation counter missed a 4 KB array.");
         }
 
@@ -269,7 +181,7 @@ namespace Sonosthesia.ProcGeo.Tests
         {
             int sum = 0;
             Action add = () => { for (int i = 0; i < 1000; i++) sum += i; };
-            Assert.That(PerformanceProbe.AllocatedBytes(add), Is.Zero);
+            Assert.That(AllocationProbe.AllocatedBytes(add), Is.Zero);
             Assert.That(sum, Is.Positive);
         }
     }

@@ -67,8 +67,7 @@ namespace Sonosthesia.Signals.Xas
     /// An imported <c>.xas</c> file of format version 2: the bytes of the
     /// file, a summary for display and the data its clips draw. The importer
     /// validates the file, so problems appear on the asset and not at play
-    /// time. A version 1 file imports as an asset that says so and is
-    /// otherwise inert (use <see cref="XasAnalysisAsset"/> for those).
+    /// time. A version 1 file is one of those problems: it is no longer read.
     /// </summary>
     public sealed class Xas2Analysis : ScriptableObject
     {
@@ -90,9 +89,8 @@ namespace Sonosthesia.Signals.Xas
         [NonSerialized] private bool _opened;
         [NonSerialized] private string _openError;
 
-        /// <summary>2 for a file this package plays, 1 for a version 1 file, 0 for anything else.</summary>
+        /// <summary>2 for a version 2 file, 1 for a version 1 file, which is not read, 0 for anything else.</summary>
         public int FormatVersion => formatVersion;
-        public bool IsVersion1 => formatVersion == 1;
         /// <summary>Why the file cannot be played, or empty.</summary>
         public string Error => !string.IsNullOrEmpty(error) ? error : _openError ?? string.Empty;
         public bool IsValid => formatVersion == 2 && string.IsNullOrEmpty(error) && data != null && data.Length > 0;
@@ -164,7 +162,7 @@ namespace Sonosthesia.Signals.Xas
             if (probe == Xas2Probe.Version1)
             {
                 formatVersion = 1;
-                error = "This is an XAS version 1 file. It plays through an XAS Analysis asset (Create > Sonosthesia > XAS Analysis) on an XAS track, not through the version 2 track.";
+                error = "This is an XAS version 1 file, which is no longer read. Analyse the audio again with the pipeline for a version 2 file.";
                 return;
             }
             if (probe != Xas2Probe.Version2)

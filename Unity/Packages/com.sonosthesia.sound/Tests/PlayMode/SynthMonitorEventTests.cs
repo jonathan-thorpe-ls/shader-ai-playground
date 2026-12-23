@@ -7,7 +7,7 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Sound.PlayTests
 {
@@ -55,16 +55,15 @@ namespace Sonosthesia.Sound.PlayTests
                         if (takeBytes == null)
                         {
                             monitor->EndBlock(0f, 0f, 0, synth);
-                            monitor->TakeEvents(synth);
+                            monitor->TakeEvents(synth->VoiceEvents, synth->Frame);
                         }
                         else
                         {
-                            using (ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+                            using (AllocationMeter meter = AllocationMeter.Start())
                             {
-                                long before = recorder.CurrentValue;
                                 monitor->EndBlock(0f, 0f, 0, synth);
-                                monitor->TakeEvents(synth);
-                                takeBytes.Add(recorder.CurrentValue - before);
+                                monitor->TakeEvents(synth->VoiceEvents, synth->Frame);
+                                takeBytes.Add(meter.Bytes);
                             }
                         }
                         afterBlock((IntPtr)monitor);
@@ -85,7 +84,7 @@ namespace Sonosthesia.Sound.PlayTests
             return list;
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void AReaderEachBlockGetsTheWholeList()
         {
             const int frames = 64 * Block;
@@ -105,7 +104,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(read.Select(e => e.ToString()), Is.EqualTo(offline.Select(e => e.ToString())));
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void AReaderHeldBackPastTheRingGetsTheNumberLost()
         {
             const int frames = 64 * Block;
@@ -134,7 +133,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(buffer.Select(e => e.ToString()), Is.EqualTo(offline.Skip((int)lost).Select(e => e.ToString())), "the latest 256");
         }
 
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void ACursorFromAnotherMonitorStartsAgain()
         {
             SynthMonitor* monitor = SynthMonitor.Create();
@@ -153,7 +152,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// counter counts every thread; one small object per block would show 1.5 KB). The smallest
         /// of three runs.
         /// </summary>
-        [Test, Category("P4M6")]
+        [Test] // Phase 4, M6
         public void WritingAndReadingAllocateNothing()
         {
             List<SynthEvent> events = Busy(120);
@@ -166,12 +165,11 @@ namespace Sonosthesia.Sound.PlayTests
                 long during = 0;
                 Run(events, 64 * Block, m =>
                 {
-                    using (ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1))
+                    using (AllocationMeter meter = AllocationMeter.Start())
                     {
-                        long before = recorder.CurrentValue;
                         var monitor = (SynthMonitor*)m;
                         monitor->ReadEvents(ref cursor, buffer, out _);
-                        during += recorder.CurrentValue - before;
+                        during += meter.Bytes;
                     }
                 }, take);
                 allocated = Math.Min(allocated, during + take.Sum());

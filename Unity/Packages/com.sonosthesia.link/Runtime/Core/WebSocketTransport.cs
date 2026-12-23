@@ -18,6 +18,8 @@ namespace Sonosthesia.Link
     {
         private const string AcceptGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
         private const int MaximumMessage = 16 * 1024 * 1024;
+        /// <summary>Milliseconds a send may wait for a hub that does not read. Every send of the client is on the main thread.</summary>
+        private const int SendTimeout = 250;
         private const byte OpContinuation = 0x0, OpText = 0x1, OpBinary = 0x2, OpClose = 0x8, OpPing = 0x9, OpPong = 0xA;
 
         private readonly LinkHubAddress _address;
@@ -35,6 +37,7 @@ namespace Sonosthesia.Link
         private ILinkTransportHandler _handler;
         private volatile bool _open;
         private volatile bool _closing;
+        private volatile string _sendProblem;
         private int _finished;
 
         public WebSocketTransport(LinkHubAddress address, int connectTimeoutMilliseconds = 3000)
@@ -71,7 +74,7 @@ namespace Sonosthesia.Link
             }
             catch (Exception e)
             {
-                reason = _closing ? "closed" : e.Message;
+                reason = _closing ? "closed" : _sendProblem ?? e.Message;
             }
             finally
             {
@@ -96,7 +99,7 @@ namespace Sonosthesia.Link
                 }
                 ip ??= found.Length > 0 ? found[0] : throw new SocketException((int)SocketError.HostNotFound);
             }
-            Socket socket = new(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            Socket socket = new(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true, SendTimeout = SendTimeout };
             _socket = socket;
             IAsyncResult ar = socket.BeginConnect(new IPEndPoint(ip, _address.Port), null, null);
             if (!ar.AsyncWaitHandle.WaitOne(_connectTimeout))
@@ -193,7 +196,7 @@ namespace Sonosthesia.Link
                 int n = _socket.Receive(_receive, length, _receive.Length - length, SocketFlags.None);
                 if (n <= 0)
                 {
-                    reason = "the hub closed the connection";
+                    reason = _sendProblem ?? "the hub closed the connection";
                     return;
                 }
                 length += n;
@@ -225,7 +228,8 @@ namespace Sonosthesia.Link
                 for (int i = 0; i < 8; i++) len = (len << 8) | _receive[at + 2 + i];
                 header = 10;
             }
-            if (len > MaximumMessage) throw new InvalidOperationException("a frame is too long");
+            // A length with the top bit set is negative here.
+            if (len < 0 || len > MaximumMessage) throw new InvalidOperationException("a frame is too long");
             int maskAt = at + header;
             if (masked) header += 4;
             if (available < header + len)
@@ -292,7 +296,7 @@ namespace Sonosthesia.Link
         private bool SendFrame(byte op, ReadOnlySpan<byte> payload)
         {
             Socket socket = _socket;
-            if (socket == null) return false;
+            if (socket == null || _sendProblem != null) return false;
             lock (_sendLock)
             {
                 int n = payload.Length;
@@ -335,8 +339,14 @@ namespace Sonosthesia.Link
                     SendAll(b, at);
                     return true;
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
+                    // Part of the frame may be on its way: nothing can follow it. Closing the
+                    // socket wakes the receiving thread, which ends the connection.
+                    if (!_closing) _sendProblem = $"the hub does not read what is sent: {e.Message}";
+                    _open = false;
+                    try { socket.Close(); }
+                    catch (Exception) { /* already gone */ }
                     return false;
                 }
             }

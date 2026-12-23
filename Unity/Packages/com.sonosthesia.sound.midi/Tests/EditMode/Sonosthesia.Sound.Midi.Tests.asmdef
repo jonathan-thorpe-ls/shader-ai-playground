@@ -2,7 +2,8 @@
     "name": "Sonosthesia.Sound.Midi.Tests",
     "rootNamespace": "Sonosthesia.Sound.Midi.Tests",
     "references": [
-        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Midi",
+        "Sonosthesia.Sound.Unity",
         "Sonosthesia.Sound.Midi",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

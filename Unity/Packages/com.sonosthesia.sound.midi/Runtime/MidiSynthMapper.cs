@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: MIT
 
 using System;
-using Sonosthesia.Sound.Engine;
+using Sonosthesia.Midi;
+using Sonosthesia.Sound.Unity;
 
 namespace Sonosthesia.Sound.Midi
 {
-    /// <summary>What <see cref="MidiSynthMapper"/> drives: the synthesizer component, or a fake in tests.</summary>
+    /// <summary>What <see cref="MidiSynthMapper"/> drives: an instrument, or a fake in tests.</summary>
     public interface ISynthTarget
     {
         /// <summary>Returns the voice identifier, or -1.</summary>
         int NoteOn(float pitch, float velocity);
         void NoteOff(int voiceId);
         void AllNotesOff();
-        void SetParameter(SubtractiveParam parameter, float value);
+        /// <summary>A performance control, in its own words: a bend from -1 to 1, the wheel from 0 to 1, a gain in dB, a brightness in Hz.</summary>
+        void SetPerformance(PerformanceControl control, float value);
     }
 
     /// <summary>
-    /// Maps MIDI messages to synthesizer calls: notes with voice identifiers kept per channel and
-    /// key; pitch bend to <see cref="SubtractiveParam.PitchBendSemitones"/>; CC 1 (modulation
-    /// wheel) to <see cref="SubtractiveParam.ModWheel"/>, 0..1, a modulation source the patch
-    /// routes (phase 2 plan §7.8; phase 1 sent it to the LFO's pitch depth); CC 74 to
-    /// <see cref="SubtractiveParam.CutoffHz"/> (exponential); CC 7 to
-    /// <see cref="SubtractiveParam.MasterGainDb"/>; CC 123 to all notes off.
+    /// Maps MIDI messages to an instrument's calls: notes with voice identifiers kept per group
+    /// (a port), channel and key; pitch bend to <see cref="PerformanceControl.Bend"/>; CC 1
+    /// (modulation wheel) to <see cref="PerformanceControl.ModWheel"/>, a modulation source the
+    /// patch routes; CC 74 to <see cref="PerformanceControl.Brightness"/> (exponential); CC 7 to
+    /// <see cref="PerformanceControl.GainDb"/>; CC 123 to all notes off.
     /// </summary>
     public sealed class MidiSynthMapper
     {
@@ -29,10 +30,7 @@ namespace Sonosthesia.Sound.Midi
         public const float MaxCutoffHz = 20000f;
         public const float MinGainDb = -96f;
 
-        /// <summary>Semitones at full pitch bend.</summary>
-        public float bendRangeSemitones = 2f;
-
-        readonly int[] _voices = new int[16 * 128];
+        readonly int[] _voices = new int[16 * 16 * 128];
 
         public MidiSynthMapper()
         {
@@ -59,6 +57,9 @@ namespace Sonosthesia.Sound.Midi
         public static float CutoffFromController(int value) =>
             MinCutoffHz * (float)Math.Pow(MaxCutoffHz / MinCutoffHz, value / 127.0);
 
+        /// <summary>A 14-bit bend, centre 8192, as -1 to 1, both ends reached.</summary>
+        public static float BendFromValue(int value) => value >= 8192 ? (value - 8192) / 8191f : (value - 8192) / 8192f;
+
         /// <summary>
         /// Master gain at CC 7 = 127. Kept at the safe default (plan §2, rule 7), so a controller
         /// that sends full volume on connection does not raise the output above -12 dB.
@@ -71,13 +72,14 @@ namespace Sonosthesia.Sound.Midi
 
         public void Apply(in MidiMessage m, ISynthTarget target)
         {
-            int slot = m.channel * 128 + m.data1;
-            switch (m.kind)
+            int slot = (m.Group * 16 + m.Channel) * 128 + m.Data1;
+            switch (m.Kind)
             {
-                case MidiMessageKind.NoteOn:
+                case MidiMessageKind.NoteOn when m.Velocity > 0:
                     if (_voices[slot] >= 0) target.NoteOff(_voices[slot]);
-                    _voices[slot] = target.NoteOn(m.data1, m.data2 / 127f);
+                    _voices[slot] = target.NoteOn(m.Key, m.Velocity / 127f);
                     break;
+                case MidiMessageKind.NoteOn:
                 case MidiMessageKind.NoteOff:
                     if (_voices[slot] >= 0)
                     {
@@ -86,20 +88,19 @@ namespace Sonosthesia.Sound.Midi
                     }
                     break;
                 case MidiMessageKind.PitchBend:
-                    target.SetParameter(SubtractiveParam.PitchBendSemitones,
-                        bendRangeSemitones * (m.bend >= 0 ? m.bend / 8191f : m.bend / 8192f));
+                    target.SetPerformance(PerformanceControl.Bend, BendFromValue(m.PitchBend));
                     break;
                 case MidiMessageKind.ControlChange:
-                    switch (m.data1)
+                    switch (m.Controller)
                     {
                         case 1:
-                            target.SetParameter(SubtractiveParam.ModWheel, m.data2 / 127f);
+                            target.SetPerformance(PerformanceControl.ModWheel, m.Value / 127f);
                             break;
                         case 7:
-                            target.SetParameter(SubtractiveParam.MasterGainDb, GainDbFromController(m.data2));
+                            target.SetPerformance(PerformanceControl.GainDb, GainDbFromController(m.Value));
                             break;
                         case 74:
-                            target.SetParameter(SubtractiveParam.CutoffHz, CutoffFromController(m.data2));
+                            target.SetPerformance(PerformanceControl.Brightness, CutoffFromController(m.Value));
                             break;
                         case 123:
                             target.AllNotesOff();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Signals.Tests
 {
@@ -83,7 +84,7 @@ namespace Sonosthesia.Signals.Tests
         {
             Assert.That(ControlOpSignatures.TryCreate(ControlOpcode.Ease, ControlValueType.Float, 0,
                 new[] { 9f, 0f }, out _, out string error), Is.False);
-            Assert.That(error, Does.Contain("curve"));
+            Assert.That(error, Does.Contain(nameof(ControlEaseCurve)));
             Assert.That(ControlOpSignatures.TryCreate(ControlOpcode.Ease, ControlValueType.Vector3, 0,
                 ReadOnlySpan<float>.Empty, out _, out _), Is.False, "float only");
         }
@@ -454,14 +455,14 @@ namespace Sonosthesia.Signals.Tests
                 executor.Evaluate(frame == 0 ? ControlTestGraphs.Initial() : ControlTestGraphs.Forward(frame * dt, dt));
             }
             int fired = 0;
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 30; frame < 330; frame++)
             {
                 executor.SetInput(0, (float)(frame * dt * 2));
                 executor.Evaluate(ControlTestGraphs.Forward(frame * dt, dt));
                 fired += executor.GetOutputEventCount(0);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = meter.Bytes;
             Assert.That(allocated, Is.EqualTo(0));
             Assert.That(fired, Is.EqualTo(40), "sixteenths of a position moving at 2 per second, for 5 s");
         }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
+using Sonosthesia.Json;
 using Sonosthesia.Link.Channels;
 using Sonosthesia.Link.Graph;
 using Sonosthesia.Link.Graph.Editor;
@@ -325,18 +326,18 @@ namespace Sonosthesia.Link.Demos.Editor
             List<object> list = new();
             foreach (GraphRoute r in routes)
             {
-                list.Add(new LinkJsonObject
+                list.Add(new JsonObject
                 {
                     ["name"] = r.Name,
                     ["on"] = true,
-                    ["from"] = new LinkJsonObject { ["owner"] = r.FromOwner, ["channel"] = r.FromChannel, ["schema"] = LinkGraphChannelSchemas.Of(r.FromSchema).ToJson() },
-                    ["to"] = new LinkJsonObject { ["owner"] = r.ToOwner, ["channel"] = r.ToChannel, ["schema"] = LinkGraphChannelSchemas.Of(r.ToSchema).ToJson() },
+                    ["from"] = new JsonObject { ["owner"] = r.FromOwner, ["channel"] = r.FromChannel, ["schema"] = LinkGraphChannelSchemas.Of(r.FromSchema).ToJson() },
+                    ["to"] = new JsonObject { ["owner"] = r.ToOwner, ["channel"] = r.ToChannel, ["schema"] = LinkGraphChannelSchemas.Of(r.ToSchema).ToJson() },
                     ["graph"] = ReadGraphFile(r.Graph).Graph.ToJson(),
                     ["tick"] = (double)Tick,
                     ["tail"] = (double)Tail
                 });
             }
-            LinkJsonObject session = new()
+            JsonObject session = new()
             {
                 ["format"] = "sonosthesia-link-hub-session",
                 ["version"] = 2.0,
@@ -347,7 +348,7 @@ namespace Sonosthesia.Link.Demos.Editor
                 ["routes"] = list
             };
             System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, LinkJson.Write(session, true) + "\n");
+            File.WriteAllText(path, JsonText.Write(session, JsonStyle.Indented) + "\n");
         }
 
         private static string LoadSession(string name) =>

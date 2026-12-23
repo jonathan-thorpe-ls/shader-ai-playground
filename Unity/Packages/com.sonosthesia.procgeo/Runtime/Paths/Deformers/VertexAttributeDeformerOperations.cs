@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -22,6 +23,7 @@ namespace Sonosthesia.ProcGeo
     /// phase 2, M9a): each binds one <see cref="AttributeWeight"/> over a vertex scalar and
     /// the rest streams, and multiplies its offset by the weight and the spatial falloff.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public abstract class VertexAttributeDeformerOperation : VertexDeformerOperation
     {
         private const string ShaderPath = "ProcGeo/Deformers/VertexAttribute";
@@ -60,6 +62,7 @@ namespace Sonosthesia.ProcGeo
     /// <c>direction × amount × weight</c>: a swelling where a front has passed, a bulge that
     /// slides along the flow. The stage clamps the total to its maximum displacement.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class VertexAttributeOffsetOperation : VertexAttributeDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("AddVertexAttributeOffset");
@@ -126,6 +129,7 @@ namespace Sonosthesia.ProcGeo
     /// attribute mapped to 0 to 1 by its range. Over a surface distance the crests are lines
     /// of equal distance, so the wave follows the surface round a bend.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class VertexAttributeWaveOperation : VertexAttributeDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("AddVertexAttributeWave");
@@ -216,6 +220,7 @@ namespace Sonosthesia.ProcGeo
     /// Smooth noise of the rest position and time along the base normal, scaled by the
     /// weight: with an inverted ramp over thickness, thin parts flutter and thick ones stay.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class VertexAttributeNoiseOperation : VertexAttributeDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("AddVertexAttributeNoise");

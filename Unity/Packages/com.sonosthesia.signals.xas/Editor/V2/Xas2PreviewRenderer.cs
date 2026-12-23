@@ -1,6 +1,7 @@
 using System;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals.Xas.Editor
 {
@@ -11,6 +12,7 @@ namespace Sonosthesia.Signals.Xas.Editor
     /// (<see cref="Xas2PreviewData"/>); drawing reads no stream. Work is
     /// bounded by the rect's pixel width.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class Xas2PreviewRenderer
     {
         /// <summary>Bar lines are drawn when bars are at least this many pixels apart.</summary>

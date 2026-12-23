@@ -27,11 +27,9 @@ namespace Sonosthesia.ProcGeo
 
         /// <param name="plan">Branch graph; children must attach at their parent's last sample.</param>
         /// <param name="meshCellSize">Target edge length around each ring.</param>
-        /// <param name="meshSmoothingRadius">Unused since the ring-hull mesher; kept for settings compatibility.</param>
         public BranchGeometryGenerator(
             BranchGraphPlan plan,
-            float meshCellSize = 0.08f,
-            float meshSmoothingRadius = 0.12f)
+            float meshCellSize = 0.08f)
             : this(plan, BranchMeshSettings.FromEdgeLength(meshCellSize))
         {
         }

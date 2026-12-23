@@ -80,7 +80,7 @@ its close.
 | P4, M11 | **Read the measurements** ([Design](Design.md) §25.14): is a graph cheap enough in a scene to replace a chain of operations. A step of `LinkGraphMap` costs 6 to 15 % more than *Map* doing the same four things; Unity's engine was measured in the Editor's Mono (Debug and Release code), not in a player's IL2CPP |
 | P3, M12 | **Checkpoint 2, not waited for** (the owner asked on 2026-12-19 for the phase to be completed). Load the session of `5 Touch To MPE` in the hub and play the scene into a synth that understands MPE on `Link Notes`, and into an instrument of Live (*MIDI From*: `Link Notes`, MPE on for that input): does a touch feel like a key; do the bend, slide and pressure of a finger sound as meant. Then `6 Strikes To Notes`: does each bar play its pitch, and does the momentum sound right as velocity. Are the default mappings a good start (Channels.md §8.4), and is choosing the port simple. See whether Live lists `Link Notes` when the hub makes it while Live runs (spike S4, not run). Look at the *Notes* tab of the real window (Design §24.7) ([P3](Done/Phase3-ChannelsAndRouting.md) §7, §9.14) |
 | P3, M14 | **The loop through Live, again.** `M15_TheDelaysThroughLive` failed its loop on 2026-12-19: Live passed none of the hub's notes on `Link Hub`. The cause was found on 2026-12-20: the hub's MIDI was stamped 0, which Live drops, with everything after it on that port ([Design](Design.md) §24.9); the hub now stamps with the host time. Run the test again through Live with `LINK_LIVE_HUB` set, or ask an agent to, and play `5 Touch To MPE` into an instrument of Live (*Track* on for `Link Notes`, *MPE* on for an MPE output, off for a plain one) ([P3](Done/Phase3-ChannelsAndRouting.md) §9.16; [Demos](Demos.md) §4) |
-| P3, D32 to D38, O2 | **Say who writes the pitch** of the pitched schemas: Link's bridge does it (`LinkPitchOperation`, a second channel written from a contact one), as the plan said it would while O2 was unanswered; Control Channels Phase 7, built on 2026-12-20, moved it into the sources of that section (§4, *Retire `LinkPitch`*). And confirm or change the defaults D32 to D38 (§2) and the default mappings of contacts to notes (`defaults.rs`, Channels.md §8.4) |
+| P3, D32 to D38, O2 | Confirm or change the defaults D32 to D38 (§2) and the default mappings of contacts to notes (`defaults.rs`, Channels.md §8.4) |
 | P3, M2 | Read the new chapter of `Protocol.md` (§16) and `Link/Specs/Channels.md`: is this what was meant by sharing a channel; are the keys of a description the ones wanted; is the hub session file one you would edit by hand ([P3](Done/Phase3-ChannelsAndRouting.md) §7) |
 | P3, M5 | Open `1 Hub Directory` ([Demos](Demos.md) §5) in Play Mode with the hub, Live and a second client running (the mock, `link-probe` or a build of the scene): is everything that is connected there, with enough said of each; do the panel and the objects read as they should for a headset. Then `2 Shared Channels` with its session loaded (`link-hub --hub-session`): does each stroke come back beside itself |
 | P3, M6 | Start the application (`link-hub-app`, Demos §2) with a peer or two connected: does the window look as the captures of `npm run capture` do (Design §24.7), and do its *Hub* and *Channels* tabs say what you want to know of each channel. The agent could start it here but not capture its window |
@@ -158,7 +158,6 @@ plan.
 
 | Item | Note | From |
 | --- | --- | --- |
-| **Retire `LinkPitch` and `LinkPitchOperation`** (written by Control Channels Phase 7 at its close, 2026-12-20) | Control Channels Phase 7 made the pitched schemas the channels core's (`ChannelSchemas.PitchedPointer`, `PitchedCollision`, `PitchedTouch`, the same names and fields as `Link/Specs/Channels.md` §2), gave a target its pitch with `ContactPitch` (interaction package), and has the pointer, collision and touch sources write `pitch` at each begin on a channel of a pitched schema. In the same change `LinkPitchedSchemas` was made to hand back the core's schemas and register nothing; nothing else of Link's was touched, and `LinkPitch` and `LinkPitchOperation` work as before (the bridge's tests and Link's scene tests pass). To retire them: in scenes 5 to 7 of Phase 3, declare the sources' channels of the pitched schemas, put a `ContactPitch` where each `LinkPitch` is, drop the operation and the plain channel (one channel and a frame less per contact), build the scenes and their hub sessions again, then remove the two classes, and `LinkPitchedSchemas` if nothing needs its names. [Design](Design.md) §24.9 still says the bridge registers the schemas and writes the pitch | [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md) §5.4 |
 | **Notes heard** | Phase 3's notes were checked as bytes on a scripted port and on a virtual one, never played by an instrument (§1, first row). If the defaults sound wrong, the default mappings (`defaults.rs`) and scene 6's least length (80 ms) are where to start | P3 §9.0 |
 | **A bridge to Control Signals**: musical time as a clock for graphs, a state value as a signal | Phase 6 needs it for analysis; musical time could come sooner. Musical time as an input of a mapping graph is left out of Phase 4 (P4 §1) | Brief |
 | **Hub MIDI to the synthesizer** on the audio thread's own path, not once per frame | The client offers events on its receive thread for this ([Design](Design.md) §7). The consumer is the MIDI section's candidate, and the dependency is for the owner to decide. It gives the section a delay that can be heard | Brief; offered for Phase 1 and not chosen |
@@ -194,6 +193,7 @@ plan.
 | The hub's own delay of a note | `notes/<name>/delay` measures from a note-on's record time to its bytes given to the port's writer: it holds the client's clock offset and, in a scene, the wait of a contact in the frame, so the hub showed 7.6 to 8.9 ms where the hub's own part was 0.10 ms in process (Design §24.10). Show the hub's part apart, from the frame's arrival, beside the whole | P3 M13 |
 | The hub reads the ports its note outputs make | A note output that makes a port (`Link Notes`) makes a source that the hub, which opens every input by default, then opens as an input: what it plays comes back as the feed `midi/in/Link Notes`, sent to any client reading `midi/in/*`. Leave out of the inputs the ports the hub made, as it does for its own `Link Hub` | Seen on 2026-12-19 |
 | A route's delay in the window | The plan (§5.7) shows each route's delay in the *Routes* tab; the core measures delays per peer, not per route, so the tab shows none. Measure from a source record's stamp to the destination's frame queued, per route, as the hub delay is measured for MIDI | P3 M8 |
+| Whether a port held by a note output is open | `hub/state` says `ports/out/<port>/open` false for a port that a note output plays on: the hub counts the ports it opened as feeds (`hub_state_fixture.rs` pins it). Channels.md §4 says "whether it is open". Decide which, and write the other to match | Code health L2, 2026-12-23 |
 | Approval of peers | A new peer waits until the user allows it in the hub; remembered per peer. The owner accepted no approval for now | Design §3.6 |
 
 ## 6. P3: later
@@ -201,7 +201,6 @@ plan.
 | Item | Note | From |
 | --- | --- | --- |
 | The panel's letters lost in a long Editor session | During M9 of Phase 3 the panel of every Phase 3 scene was captured in Play Mode with most of its letters missing (four runs of eight, scenes 1 to 4 alike), in the Editor open since the morning that had drawn it whole an hour before; the `TextMesh` captions were whole. Clearing the in-memory dynamic font assets that UI Toolkit makes at run time (`FontAsset.ClearFontAssetData`, those with no asset path) and a domain reload gave the letters back each time ([P3](Done/Phase3-ChannelsAndRouting.md) §9.9). Not seen in a fresh Editor. Watch whether a player build or a fresh Editor ever does it; if so, give the theme a font asset of its own | P3 M9 |
-| Analyzer warnings of the graph core | Unity 6.7 warns (UAL0010, UAL0013) that the static fields of `LinkGraphCatalogue`, `LinkGraphMath` and `LinkSchemaRanges` need an `AutoStaticsCleanup` or `NoAutoStaticsCleanup` attribute. The assembly `Sonosthesia.Link.Graph` has no engine references, so it cannot take the attribute. Warnings, not errors. Either let the core refer to the one assembly that holds the attribute, or keep the statics behind an instance the channels assembly owns ([P4](Done/Phase4-MappingGraphs.md) §9.13) | P4 M12 |
 | The hub speaks RTP-MIDI or Network MIDI 2.0 as a kind of port | An instrument or a workstation on another machine reaches the hub with no software of ours | Design §15.2 |
 | State changes decoded without allocating | The client decodes state frames through objects: about 300 B for each value changed (Design §7.1, M14). Not on a message's path, so rule 9 allows it; a session whose values change many times a second (a mixer's meters published as state) would make garbage. Decode changes into the mirror's nodes directly | P1 M14 |
 | A hub that keeps up with more than 65,000 frames a second to one client | At 100,000 messages a second, one a frame, the hub dropped for a client reading on the same machine (Design §7.1). A MIDI port gives about 11,000; analysis feeds in Phase 6 may give more. Batching several messages in a frame when a queue grows would raise it | P1 M14 |
@@ -322,28 +321,9 @@ phase of wider protocols as 5, and it is now 6.
 Found while building Phase 3, M10 to M15 (2026-12-19). Nothing was
 written in the other sections' documents:
 
-- **Control Channels.** O2 was not answered by M10, so Link's bridge
-  writes the pitch: `LinkPitchOperation`
-  (`Sonosthesia.Link.Channels.Interaction`) follows a `touch`,
-  `collision` or `pointer` channel and writes a pitched one, with the
-  pitch of the target's `LinkPitch` set at the begin (Design §24.9). It
-  adds a channel and a frame per contact. The plan of Control
-  Channels Phase 7 ([Phase7-PitchedContacts](../ControlChannels/Done/Phase7-PitchedContacts.md))
-  puts the pitch component and the pitched schemas in that section and
-  has the sources write `pitch`; when it is built, Link's schemas
-  should be the same as that section's (names and fields) and
-  `LinkPitch` give way to its component. That plan names the one
-  change it makes in Link's bridge.
-- **Virtual Instrument.** `GesturePitch` and `LinkPitch` are two
-  components that say the same thing; Control Channels Phase 7 is
-  where one replaces both.
-
 - **Virtual Instrument.** Its gesture mapping and the hub's
-  modulation have the same form on purpose. Its Phase 1 builds a pitch
-  component of its own, `GesturePitch`, found from a stream's
-  `source`; the pitched schemas need the same thing, and one component
-  should serve both in the end. A default mapping from `gesture` to
-  `note` is planned if the schema is built in time (D25).
+  modulation have the same form on purpose. A default mapping from
+  `gesture` to `note` is planned if the schema is built in time (D25).
 
 Found while planning Phase 4 on 2026-12-22
 ([P4](Done/Phase4-MappingGraphs.md)). Nothing was written in the other
@@ -418,27 +398,10 @@ documents:
     scenes needed `LinkStrokesFollowView` (Design §25.15). A mode in
     world coordinates, through the reference camera, would serve that
     section's scenes too.
-  - *A reload.* The `FollowOperation` error at a domain reload (above)
-    came again at Phase 4's M12, with `LinkGraphMap`s in the open
-    scene.
 - **Virtual Instrument.** A gesture mapping could be a template of a
   mapping graph: its remaps, curves and modulations are nodes of the
   catalogue. Whether the gesture map should become a graph is the
   owner's question (§1).
-
-Found while building Phase 3, M5 (2026-12-19). Not investigated, and
-not this section's to change:
-
-- **Virtual Instrument and Control Channels.** With a Virtual
-  Instrument scene open in the Editor, a domain reload (a recompile)
-  made `GestureMap.OnEnable` throw `IndexOutOfRangeException` in
-  `FollowOperation.EnsureSlots`
-  (`com.sonosthesia.channels/Runtime/Operations/FollowOperation.cs`,
-  line 305, through `ChannelOperation.Bind`), twice that day, before
-  Link's builder replaced the open scene. The same exception came again on
-  2026-12-19 at a recompile with Link's `6 Strikes To Notes` open:
-  its `LinkPitchOperation`, a `FollowOperation`, enabled after the
-  domain reload. So it is the operation's, not Virtual Instrument's.
 
 Found while building Phase 3, M9 (2026-12-19). Not this section's to
 change:

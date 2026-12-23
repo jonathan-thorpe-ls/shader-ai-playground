@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using NUnit.Framework;
+using Sonosthesia.Pitch;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Xas;
 using Sonosthesia.Xas;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ControlSignals.SceneTests
 {
@@ -20,6 +22,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
     /// sizes mirror <c>Phase9DisplayScenes</c> and <c>Phase9DemoKit</c>:
     /// change both together.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class ControlSignalsPhase9SceneTests
     {
         private const string Root = "Assets/Scenes/ControlSignals/Phase9/";
@@ -151,7 +154,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
             {
                 int note = Previous(_bass, t);
                 float pitch = note < 0 ? 0f : _bass.Attribute(note, _bass.Events.Info.AttributeIndex("pitch"));
-                return "bass " + TextValueControlSlot.NoteName(Mathf.FloorToInt(pitch + 0.5f));
+                return "bass " + NoteNames.Of(Mathf.FloorToInt(pitch + 0.5f));
             }
 
             public Color SectionColour(double t)

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -7,6 +8,8 @@ namespace Sonosthesia.ProcGeo
     /// layer into a dynamic channel three wide, or the deformation layer's magnitude into one
     /// one wide, times the effect's value. Writes nothing while the host has no wave.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Surface Wave Channel Effect")]
     public sealed class SurfaceWaveChannelEffect : ChannelEffectComponent
     {
         [SerializeField, Tooltip("Glow: the glow layer as red, green and blue (a channel three wide). Deformation: how far the deformation layer is from zero (one wide).")]
@@ -41,7 +44,7 @@ namespace Sonosthesia.ProcGeo
         {
             _operation.Value *= Mathf.Max(0f, Controlled(GainSlot, gain));
             _operation.Mode = mode;
-            _operation.Wave = SurfaceWave.Find(Target as ProceduralMeshRenderer)?.Stage;
+            _operation.Wave = SurfaceWave.Find(Target)?.Stage;
         }
 
         /// <summary>

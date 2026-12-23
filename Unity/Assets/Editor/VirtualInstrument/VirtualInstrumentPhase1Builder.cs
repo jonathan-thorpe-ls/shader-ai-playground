@@ -5,6 +5,7 @@ using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 using static Sonosthesia.VirtualInstrument.Demos.Editor.VirtualInstrumentDemoUtility;
 
 namespace Sonosthesia.VirtualInstrument.Demos.Editor
@@ -14,6 +15,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
     /// responses of the four patches, the two default mappings, materials. Change the builder, not
     /// the scenes. Holds the names and numbers the scene tests read.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class VirtualInstrumentPhase1Builder
     {
         public const string Contacts = "collision";

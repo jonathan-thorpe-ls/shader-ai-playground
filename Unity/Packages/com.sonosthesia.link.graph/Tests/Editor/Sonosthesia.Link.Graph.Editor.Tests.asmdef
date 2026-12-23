@@ -2,12 +2,14 @@
     "name": "Sonosthesia.Link.Graph.Editor.Tests",
     "rootNamespace": "Sonosthesia.Link.Graph.Editor.Tests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Link.Graph",
         "Sonosthesia.Link.Graph.Channels",
         "Sonosthesia.Link.Graph.Editor",
         "Sonosthesia.Channels.Runtime",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Sonosthesia.Json"
     ],
     "includePlatforms": [
         "Editor"

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Signals;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -75,7 +76,7 @@ namespace Sonosthesia.Channels.Signals.Tests
                 watch.Stop();
             }
             for (int i = 0; i < 200; i++) RunFrame();
-            long bytes = SteadyAllocation(() => { for (int i = 0; i < 100; i++) RunFrame(); });
+            long bytes = AllocationProbe.SteadyAllocation(() => { for (int i = 0; i < 100; i++) RunFrame(); });
             double[] runs = new double[7];
             for (int run = 0; run < runs.Length; run++)
             {

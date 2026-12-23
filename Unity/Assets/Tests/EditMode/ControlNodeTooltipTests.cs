@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Sonosthesia.Signals.Editor;
 using Unity.GraphToolkit.Editor;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ControlSignals.SceneTests
 {
@@ -14,6 +15,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
     /// each port. Nodes with a text option are wide enough to show a signal name (Design.md §15.6).
     /// Node types are found by reflection, so nodes of other packages (XAS) are covered too.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class ControlNodeTooltipTests
     {
         private const string FixturePath = "Assets/Scenes/ControlSignals/TooltipFixture.controlgraph";

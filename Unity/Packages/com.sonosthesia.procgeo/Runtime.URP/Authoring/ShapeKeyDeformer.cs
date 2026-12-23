@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -13,6 +14,8 @@ namespace Sonosthesia.ProcGeo
     /// deformers may blend the same shape with different masks; their offsets add up.
     /// </para>
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Shape Key Deformer")]
     public sealed class ShapeKeyDeformer : HostBoundComponent, IShapeDriver
     {
         [SerializeField, Tooltip("Name of a shape of the host's geometry, as in Blender.")]
@@ -97,7 +100,7 @@ namespace Sonosthesia.ProcGeo
         public string Problem => _problem;
 
         /// <summary>Everything that keeps this deformer from showing on <paramref name="host"/>, or null. For Inspectors.</summary>
-        public string ProblemFor(IShapeHost host, GeometryResource geometry)
+        public string ProblemFor(IGeometryHost host, GeometryResource geometry)
         {
             ShapeStage stage = host?.Shapes;
             if (stage == null)
@@ -153,11 +156,5 @@ namespace Sonosthesia.ProcGeo
                 weightRange = new Vector2(weightRange.y, weightRange.x);
             mask.width = Mathf.Max(0f, mask.width);
         }
-
-        protected override void RegisterWith(IPathDeformerHost host) =>
-            (host as IShapeHost)?.RegisterShapeDriver(this);
-
-        protected override void UnregisterWith(IPathDeformerHost host) =>
-            (host as IShapeHost)?.UnregisterShapeDriver(this);
     }
 }

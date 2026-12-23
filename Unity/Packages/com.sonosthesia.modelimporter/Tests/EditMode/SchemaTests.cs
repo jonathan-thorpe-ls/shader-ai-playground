@@ -7,6 +7,7 @@ using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using Sonosthesia.ModelImporter.Format;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.ModelImporter.Tests
@@ -19,7 +20,7 @@ namespace Sonosthesia.ModelImporter.Tests
     public sealed class SchemaTests
     {
         private static string SchemaPath =>
-            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Blender", "sonosthesia_rgeo", "schema.json"));
+            RepositoryPaths.InRepository("Blender", "sonosthesia_rgeo", "schema.json");
 
         private static JObject LoadSchema()
         {

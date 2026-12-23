@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -10,6 +11,8 @@ namespace Sonosthesia.ProcGeo
     /// of the geometry so that a wave or a front crosses the regions as the position
     /// moves. The spatial falloff, when enabled, limits it to regions near this transform.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Region Motion Deformer")]
     public sealed class RegionMotionDeformer : SpatialDeformerComponent, IRegionDeformer
     {
         [SerializeField] private bool deformationEnabled = true;
@@ -160,7 +163,7 @@ namespace Sonosthesia.ProcGeo
 
         public void Record(CommandBuffer command, in RegionDeformerContext context)
         {
-            IPathDeformerHost host = ResolveTarget();
+            IGeometryHost host = ResolveTarget();
             if (host == null) return;
             // The id is rebuilt only when the name changes, so a frame allocates nothing.
             if (!string.Equals(_attributeName, attribute, System.StringComparison.Ordinal))
@@ -212,12 +215,6 @@ namespace Sonosthesia.ProcGeo
                        "a band or front needs a per-region scalar.";
             return null;
         }
-
-        protected override void RegisterWith(IPathDeformerHost host) =>
-            (host as IRegionDeformerHost)?.RegisterRegionDeformer(this);
-
-        protected override void UnregisterWith(IPathDeformerHost host) =>
-            (host as IRegionDeformerHost)?.UnregisterRegionDeformer(this);
 
         private void OnDrawGizmosSelected() => DrawSpatialGizmos(new Color(1f, 0.6f, 0.2f, 0.9f));
     }

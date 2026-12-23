@@ -51,10 +51,10 @@ namespace Sonosthesia.Channels
         }
 
         private Slot[] _slots = Array.Empty<Slot>();
-        private int[] _freeSlots = Array.Empty<int>();
-        private int _freeCount;
-        private int[] _active = Array.Empty<int>();
-        private int _activeCount;
+        [NonSerialized] private int[] _freeSlots = Array.Empty<int>();
+        [NonSerialized] private int _freeCount;
+        [NonSerialized] private int[] _active = Array.Empty<int>();
+        [NonSerialized] private int _activeCount;
         private int[][] _slotByStrand = Array.Empty<int[]>();
         private Copy[][] _copies = Array.Empty<Copy[]>();
         private bool[][] _excluded = Array.Empty<bool[]>();

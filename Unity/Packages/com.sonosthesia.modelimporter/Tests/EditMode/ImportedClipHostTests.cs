@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Sonosthesia.ModelImporter.Editor;
 using Sonosthesia.ModelImporter.Format;
 using Sonosthesia.ProcGeo;
@@ -15,25 +16,12 @@ namespace Sonosthesia.ModelImporter.Tests
     {
         private const float Frame = 1f / 30f;
 
-        private readonly List<Object> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (Object owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(ReactiveModelAsset asset, bool preserveLength = false)
@@ -90,7 +78,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void AnimatedModel_OffersItsClipsAndRestsUntilOnePlays()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             Assert.That(host.Clips, Is.Not.Null);
             Assert.That(host.Clips.ClipCount, Is.EqualTo(2));
@@ -102,7 +90,7 @@ namespace Sonosthesia.ModelImporter.Tests
                 "Without a player the model is as it was modelled.");
 
             // A model without clips has no pose stage at all.
-            ProceduralMeshRenderer plain = Host(Load(ModelFixtures.TentacleAssetPath));
+            ProceduralMeshRenderer plain = Host(ModelFixtures.Load(ModelFixtures.TentacleAssetPath));
             Assert.That(plain.Clips, Is.Null);
             Assert.That(plain.PathDeformation.Pose, Is.Null);
         }
@@ -110,7 +98,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Player_PutsThePathsWhereBlenderHadTheBones()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ModelDocument document = ModelReader.Read(ModelFixtures.Bytes(ModelFixtures.AnimatedAssetPath));
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Curl");
@@ -146,7 +134,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Player_ClockRunsLoopsHoldsAndReverses()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Curl");
             host.StepPathDeformation(0.5f);
@@ -183,7 +171,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Player_SlotsReplaceTheClockTheWeightAndTheSpeed()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Swirl");
             Vector3[] rest = host.PathData.Positions;
@@ -223,7 +211,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Player_NamesTheClipsWhenItsOwnIsMissing()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Wave");
             host.StepPathDeformation(Frame);
@@ -245,7 +233,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Play_FadesFromTheClipThatShows()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Curl");
             Vector3[] rest = host.PathData.Positions;
@@ -278,7 +266,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Deformers_AddToTheClip()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Curl");
             player.Time = 2.2f;
@@ -307,7 +295,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Bounds_EncloseEveryFrameOfEveryClip()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Curl");
             Bounds rest = asset.Content.bounds;
@@ -340,7 +328,7 @@ namespace Sonosthesia.ModelImporter.Tests
         {
             // The coral has no clips of its own. Give it one that turns and moves the
             // whole path set: branches, junctions and all must come along exactly.
-            ReactiveModelAsset coral = Load(ModelFixtures.CoralAssetPath);
+            ReactiveModelAsset coral = ModelFixtures.Load(ModelFixtures.CoralAssetPath);
             ReactiveModelContent content = JsonUtility.FromJson<ReactiveModelContent>(JsonUtility.ToJson(coral.Content));
             PathSetData paths = content.paths.CreatePathSet();
             Assert.That(paths.PathCount, Is.EqualTo(3));
@@ -400,7 +388,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void PlayingHost_DoesNotAllocate()
         {
-            ReactiveModelAsset asset = Load(ModelFixtures.AnimatedAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.AnimatedAssetPath);
             ProceduralMeshRenderer host = Host(asset);
             PathClipPlayer player = Player(host, "Curl");
             player.Playing = true;
@@ -413,13 +401,14 @@ namespace Sonosthesia.ModelImporter.Tests
 
             for (int i = 0; i < 4; i++)
                 host.StepPathDeformation(Frame);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 16; i++)
+            long allocated = AllocationProbe.SteadyAllocation(() =>
             {
-                player.SetFloat(weight, 0.5f + i * 0.01f);
-                host.StepPathDeformation(Frame);
-            }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                for (int i = 0; i < 16; i++)
+                {
+                    player.SetFloat(weight, 0.5f + i * 0.01f);
+                    host.StepPathDeformation(Frame);
+                }
+            });
             Assert.That(allocated, Is.Zero, "Bytes allocated by 16 updates with a cross-fade and a deformer.");
         }
     }

@@ -3,7 +3,6 @@ using Sonosthesia.ProcGeo.Signals;
 using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Xas;
-using Sonosthesia.Signals.Xas.Editor;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -22,16 +21,12 @@ namespace Sonosthesia.Editor
         private const string ScenePath = Folder + "/XasProceduralMesh.unity";
         private const string GraphPath = Folder + "/XasProceduralMesh.controlgraph";
         private const string TimelinePath = Folder + "/XasProceduralMesh.playable";
-        private const string AnalysisPath = Folder + "/Synthetic-Xas.asset";
-        private const string StreamingRelativePath = "ControlSignalsPhase1/Synthetic.xas";
-        private const double Duration = 187.0 * 512.0 / 48000.0;
 
         [MenuItem(MenuRoot + "Phase 1/Create XAS Procedural Mesh Demo")]
         public static void Create()
         {
             EnsureFolder(Folder);
-            MoveIfPresent("Assets/StreamingAssets/Phase7/Synthetic.xas", "Assets/StreamingAssets/" + StreamingRelativePath);
-            XasAnalysisAsset analysis = Analysis(AnalysisPath, StreamingRelativePath, "Synthetic XAS", Duration);
+            Xas2Analysis analysis = XasFixtures.Synthetic();
             CompiledControlGraph graph = CreateGraph();
             TimelineAsset timeline = NewTimeline(TimelinePath);
             AddXasClip(timeline, analysis);
@@ -43,7 +38,7 @@ namespace Sonosthesia.Editor
         {
             ControlSignalGraph graph = NewGraph(GraphPath);
 
-            var rms = Add<XasRmsNode>(graph);
+            var rms = XasValue(graph, XasFixtures.Rms);
             var rmsRemap = Add<RemapNode>(graph);
             SetPort(rmsRemap, "In Min", -45f);
             SetPort(rmsRemap, "In Max", -15f);
@@ -54,7 +49,7 @@ namespace Sonosthesia.Editor
             Connect(graph, rmsRemap, amplitude, ControlOutputNode.ValuePort);
 
             // The old route gain of 3 now lives in the remap range (40..180 x 3).
-            var lows = Add<XasLowsNode>(graph);
+            var lows = XasValue(graph, XasFixtures.Lows);
             var lowsRemap = Add<RemapNode>(graph);
             SetPort(lowsRemap, "In Min", -50f);
             SetPort(lowsRemap, "In Max", -15f);
@@ -66,7 +61,7 @@ namespace Sonosthesia.Editor
             Connect(graph, lowsRemap, envelope, "In");
             Connect(graph, envelope, stiffness, ControlOutputNode.ValuePort);
 
-            var peak = Add<XasMainPeakNode>(graph);
+            var peak = XasPeaks(graph);
             var impulse = Output(graph, "procgeo.impulse.trigger", ControlSignalKind.Event);
             Connect(graph, peak, impulse, ControlOutputNode.ValuePort);
 

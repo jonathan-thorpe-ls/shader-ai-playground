@@ -11,6 +11,7 @@ using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.PlayTests
@@ -24,8 +25,6 @@ namespace Sonosthesia.Sound.PlayTests
     /// </summary>
     public class StreamCapacityTests
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         /// <summary>Sends <see cref="perFrame"/> per-voice events every frame to the held notes, timing the sends.</summary>
         public sealed class CapacitySender : MonoBehaviour
         {
@@ -121,7 +120,7 @@ namespace Sonosthesia.Sound.PlayTests
         static unsafe int BlocksWritten(in SynthQuery q) => q.capture != null ? System.Threading.Volatile.Read(ref q.capture->blocksWritten) : 0;
 
         /// <summary>The plan's sweep: 16 to 256 a frame for 10 s each. About a minute.</summary>
-        [UnityTest, Explicit, Category("P4Capacity"), Timeout(600000)]
+        [UnityTest, Explicit, Category("SoundPerformance"), Timeout(600000)]
         public IEnumerator Sweep()
         {
             var results = new List<Level>();
@@ -134,7 +133,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>The requirement: 64 per-voice events a frame for 5 s, no refusal, no drop, no late event.</summary>
-        [UnityTest, Category("P4M1"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 4, M1
         public IEnumerator SixtyFourAFrame()
         {
             var results = new List<Level>();
@@ -153,7 +152,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// The same through the generator's streams (phase 4, M4): 64 <c>StreamVoiceParameter</c>
         /// calls a frame, eight notes by the ten destinations, sharing one <c>StreamFrame</c>.
         /// </summary>
-        [UnityTest, Category("P4M4"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 4, M4
         public IEnumerator SixtyFourStreamsAFrame()
         {
             var results = new List<Level>();

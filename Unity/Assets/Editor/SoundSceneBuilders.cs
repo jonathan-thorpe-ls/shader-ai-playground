@@ -12,6 +12,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+using Sonosthesia.Sound.Editor;
 
 namespace Sonosthesia.Sound.Builds
 {
@@ -24,7 +25,7 @@ namespace Sonosthesia.Sound.Builds
     /// </summary>
     public static partial class SoundSceneBuilders
     {
-        public const string SceneFolder = "Assets/Scenes/Sound/";
+        public const string SceneFolder = SoundFolders.Scenes + "/";
         const string ScreenPanelSettings = "Assets/UI/ScreenPanelSettings.asset";
         const string WorldPanelSettings = "Assets/UI/WorldPanelSettings.asset";
         const string CompactPanelSettings = "Assets/UI/CompactPanelSettings.asset";
@@ -233,7 +234,7 @@ namespace Sonosthesia.Sound.Builds
             go.AddComponent<AudioSource>().playOnAwake = false;
             var synth = go.AddComponent<WavetableSynthGenerator>();
             synth.tables = tables;
-            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/Wavetable/" + patch + ".json").text);
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.WavetablePatches + "/" + patch + ".json").text);
             if (inputs)
             {
                 go.AddComponent<KeyboardSynthInput>().synth = synth;
@@ -242,7 +243,7 @@ namespace Sonosthesia.Sound.Builds
             var presets = go.AddComponent<SynthPresets>();
             presets.factoryPatches.Clear();
             foreach (string p in WavetablePatchNames.Split(','))
-                presets.factoryPatches.Add(Load<TextAsset>("Assets/Patches/Wavetable/" + p + ".json"));
+                presets.factoryPatches.Add(Load<TextAsset>(SoundFolders.WavetablePatches + "/" + p + ".json"));
             return synth;
         }
 
@@ -354,10 +355,10 @@ namespace Sonosthesia.Sound.Builds
             Scene scene = NewScene();
             Camera(new Vector3(0f, 0f, -10f), Quaternion.identity, DarkBackground, listener: true);
             SubtractiveSynthGenerator synth = Synth("Synth", presets: true, sequence: false);
-            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + TouchSurfacePatch + ".json").text);
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.Patches + "/" + TouchSurfacePatch + ".json").text);
             // Phase 4, M14 (plan §5.7): the resonator beside the synth; the band's switch gives the pad to one of them.
             ResonatorGenerator resonator = Resonator("Resonator");
-            resonator.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + ResonatorTouchPatch + ".json").text);
+            resonator.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.Patches + "/" + ResonatorTouchPatch + ".json").text);
             GameObject panel = Panel("Touch Surface", ScreenPanelSettings, TouchSurfaceUxml, synth, showKeyboard: false, Vector3.zero, Quaternion.identity, Vector3.one, null);
             panel.GetComponent<SubtractiveSynthPanel>().title = "Touch surface";
             // Phase 5, M15 (plan §5.12): the wavetable instrument too, with no keyboard or MIDI input of its own (the synth has them).
@@ -394,7 +395,7 @@ namespace Sonosthesia.Sound.Builds
             Material ringMaterial = EnsureMaterial("SwarmRing", "Universal Render Pipeline/Particles/Unlit", Color.white, emission: false);
 
             SubtractiveSynthGenerator synth = Synth("Synth", presets: true, sequence: false);
-            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + VoiceSwarmPatch + ".json").text);
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.Patches + "/" + VoiceSwarmPatch + ".json").text);
             var state = synth.gameObject.AddComponent<SynthState>();
             state.bands = true;
             var swarm = synth.gameObject.AddComponent<VoiceSwarm>();
@@ -565,7 +566,7 @@ namespace Sonosthesia.Sound.Builds
             }
 
             ResonatorGenerator resonator = Resonator("Resonator");
-            resonator.initialPatch = SynthPatch.FromJson(Load<TextAsset>("Assets/Patches/" + ScrapeTablePatch + ".json").text);
+            resonator.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.Patches + "/" + ScrapeTablePatch + ".json").text);
             var state = resonator.gameObject.AddComponent<ResonatorState>();
             state.bands = true;
 
@@ -709,7 +710,7 @@ namespace Sonosthesia.Sound.Builds
                 var library = go.AddComponent<SynthPresets>();
                 string[] names = FactoryPatchNames.Split(',');
                 library.factoryPatches.Clear();
-                foreach (string patch in names) library.factoryPatches.Add(Load<TextAsset>("Assets/Patches/" + patch + ".json"));
+                foreach (string patch in names) library.factoryPatches.Add(Load<TextAsset>(SoundFolders.Patches + "/" + patch + ".json"));
             }
             return synth;
         }
@@ -722,7 +723,7 @@ namespace Sonosthesia.Sound.Builds
             var resonator = go.AddComponent<ResonatorGenerator>();
             var library = go.AddComponent<SynthPresets>();
             library.factoryPatches.Clear();
-            foreach (string patch in ResonatorPatchNames.Split(',')) library.factoryPatches.Add(Load<TextAsset>("Assets/Patches/" + patch + ".json"));
+            foreach (string patch in ResonatorPatchNames.Split(',')) library.factoryPatches.Add(Load<TextAsset>(SoundFolders.Patches + "/" + patch + ".json"));
             return resonator;
         }
 

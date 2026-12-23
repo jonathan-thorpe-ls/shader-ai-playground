@@ -1,7 +1,10 @@
 {
     "name": "Sonosthesia.Instrument.Pitch",
     "rootNamespace": "Sonosthesia.Instrument.Pitch",
-    "references": [],
+    "references": [
+        "Sonosthesia.Json",
+        "Sonosthesia.Pitch"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

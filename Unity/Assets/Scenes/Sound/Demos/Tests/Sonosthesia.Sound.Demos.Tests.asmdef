@@ -2,6 +2,9 @@
     "name": "Sonosthesia.Sound.Demos.Tests",
     "rootNamespace": "Sonosthesia.Sound.Demos.Tests",
     "references": [
+        "Sonosthesia.Sound.SceneTests",
+        "Sonosthesia.Sound.Editor",
+        "Sonosthesia.Testing",
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",

@@ -305,8 +305,6 @@ namespace Sonosthesia.Instrument.Layout
         public string touch = "layout-touch";
         [Tooltip("The channel of collision elements: a row of schema pitchedCollision.")]
         public string collision = "layout-strike";
-
-        public string Of(ContactKind kind) => kind == ContactKind.Touch ? touch : collision;
     }
 
     /// <summary>How elements are coloured (plan §5.10, D17): by their place in the period, the root marked.</summary>

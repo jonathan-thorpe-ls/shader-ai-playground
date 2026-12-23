@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -8,6 +9,8 @@ namespace Sonosthesia.ProcGeo
     /// weight's: a band, a front that keeps what it has passed, a ramp or everywhere. On a
     /// two-wide channel it writes the weight and the rim of the band or front.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Attribute Band Channel Effect")]
     public sealed class AttributeBandChannelEffect : ChannelEffectComponent
     {
         [SerializeField, Tooltip("A weight shared with other components on this host. When set, its shape, attribute, " +

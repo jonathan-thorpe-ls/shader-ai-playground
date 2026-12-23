@@ -14,6 +14,8 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using Sonosthesia.Sound.Editor;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
@@ -26,12 +28,9 @@ namespace Sonosthesia.Sound.Demos.Tests
     /// </summary>
     public class EnvironmentKitTests
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-        static double Db(double x) => 20 * Math.Log10(Math.Max(x, 1e-9));
-
-        const string WavetablePatches = "Assets/Patches/Wavetable/";
-        const string Patches = "Assets/Patches/";
-        const string FactoryTables = "Assets/Wavetables/FactoryWavetables.asset";
+        const string WavetablePatches = SoundFolders.WavetablePatches + "/";
+        const string Patches = SoundFolders.Patches + "/";
+        const string FactoryTables = SoundFolders.Wavetables + "/FactoryWavetables.asset";
 
         static T Load<T>(string path) where T : Object
         {
@@ -92,7 +91,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// sides within 0.3 dB; at ±90° the far side more than 40 dB under the near one, and the
         /// near sides of the two within 0.5 dB.
         /// </summary>
-        [UnityTest, Category("P5M16"), Timeout(120000)]
+        [UnityTest, Category("SoundLive"), Timeout(120000)] // Phase 5, M16
         public IEnumerator EmitterRoundTheListenerFollowsSpikeTwo()
         {
             LiveSynth.OpenEmptyScene();
@@ -225,7 +224,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// and 1 give the mood's macro range ends exactly, and a mood range that is not a macro is
         /// reported and left out.
         /// </summary>
-        [UnityTest, Category("P5M16"), Timeout(180000)]
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 5, M16
         public IEnumerator MoodChangeKeepsTheNotesAndEnergyGivesTheMacroEnds()
         {
             LiveSynth.OpenEmptyScene();
@@ -328,7 +327,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// The rig follows its path; a look and a move take it off; it stays off while used and,
         /// after its idle time, eases back: within 2 cm and half a degree of its path's pose.
         /// </summary>
-        [UnityTest, Category("P5M16"), Timeout(60000)]
+        [UnityTest, Category("SoundLive"), Timeout(60000)] // Phase 5, M16
         public IEnumerator RigRejoinsItsPath()
         {
             LiveSynth.OpenEmptyScene();
@@ -389,7 +388,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// stage goes to the scene's touch first, else turns the view, and a second one moves the
         /// rig. Explicit: it needs a windowed Editor with a Game view.
         /// </summary>
-        [UnityTest, Explicit, Category("P5M16"), Timeout(180000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(180000)] // Phase 5, M16
         public IEnumerator BandAtEverySize()
         {
             LiveSynth.OpenEmptyScene();
@@ -421,11 +420,11 @@ namespace Sonosthesia.Sound.Demos.Tests
             bandObject.SetActive(false);
             var renderer = bandObject.AddComponent<PanelRenderer>();
             renderer.panelSettings = Load<PanelSettings>("Assets/UI/ScreenPanelSettings.asset");
-            renderer.visualTreeAsset = Load<VisualTreeAsset>("Assets/Scenes/Sound/Demos/EnvironmentBand.uxml");
+            renderer.visualTreeAsset = Load<VisualTreeAsset>(SoundFolders.Scenes + "/Demos/EnvironmentBand.uxml");
             var chooser = bandObject.AddComponent<SynthLayoutChooser>();
             chooser.fullDocument = renderer.visualTreeAsset;
             chooser.fullSettings = renderer.panelSettings;
-            chooser.compactDocument = Load<VisualTreeAsset>("Assets/Scenes/Sound/Demos/EnvironmentBandCompact.uxml");
+            chooser.compactDocument = Load<VisualTreeAsset>(SoundFolders.Scenes + "/Demos/EnvironmentBandCompact.uxml");
             chooser.compactSettings = Load<PanelSettings>("Assets/UI/CompactPanelSettings.asset");
             var band = bandObject.AddComponent<EnvironmentBand>();
             band.title = "Kit";

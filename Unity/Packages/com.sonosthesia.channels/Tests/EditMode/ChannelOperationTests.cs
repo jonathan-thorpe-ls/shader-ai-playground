@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels.Editor;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -419,7 +420,7 @@ namespace Sonosthesia.Channels.Tests
                 for (int frame = 0; frame < 100; frame++)
                     Step(time += Frame);
             };
-            Assert.That(ChannelsProbe.SteadyAllocation(window), Is.Zero);
+            Assert.That(AllocationProbe.SteadyAllocation(window), Is.Zero);
             Assert.That(Channel("c").Counters.Begun, Is.GreaterThan(30));
         }
     }

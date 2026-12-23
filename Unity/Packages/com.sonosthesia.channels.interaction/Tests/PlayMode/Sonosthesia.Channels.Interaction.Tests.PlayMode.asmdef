@@ -2,6 +2,7 @@
     "name": "Sonosthesia.Channels.Interaction.Tests.PlayMode",
     "rootNamespace": "Sonosthesia.Channels.Interaction.Tests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Channels.Interaction.Tests.Runtime",

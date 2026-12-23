@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -411,10 +411,9 @@ namespace Sonosthesia.Midi.Channels.Tests
             long smallest = long.MaxValue;
             for (int attempt = 0; attempt < 3 && smallest > 0; attempt++)
             {
-                using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-                long start = recorder.CurrentValue;
+                using AllocationMeter meter = AllocationMeter.Start();
                 window();
-                smallest = Math.Min(smallest, recorder.CurrentValue - start);
+                smallest = Math.Min(smallest, meter.Bytes);
             }
             return smallest;
         }

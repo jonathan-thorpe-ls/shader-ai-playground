@@ -13,6 +13,9 @@ using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Unity.Scripting.LifecycleManagement;
+using Sonosthesia.Sound.Editor;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Object = UnityEngine.Object;
 using W = Sonosthesia.Sound.Engine.WavetableParam;
 
@@ -25,22 +28,21 @@ namespace Sonosthesia.Sound.PlayTests
     /// memory, the block cost. Live tests enter Play Mode themselves; run them with the machine
     /// unlocked.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public unsafe class WavetableHostTests
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         /// <summary>The factory tables named, as imported, in a set made in memory.</summary>
-        internal static WavetableSet FactorySet(params string[] names)
+        public static WavetableSet FactorySet(params string[] names)
         {
             var set = ScriptableObject.CreateInstance<WavetableSet>();
-            set.tables = names.Select(n => AssetDatabase.LoadAssetAtPath<WavetableAsset>($"Assets/Wavetables/{n}.wavetable")).ToArray();
+            set.tables = names.Select(n => AssetDatabase.LoadAssetAtPath<WavetableAsset>($"{SoundFolders.Wavetables}/{n}.wavetable")).ToArray();
             foreach (WavetableAsset a in set.tables) Assert.That(a != null && a.IsValid, Is.True, "a factory table is not imported");
             return set;
         }
 
         static readonly string[] Tables = { "Basics", "Vowels", "Bell", "Fold" };
 
-        static (GameObject listener, WavetableSynthGenerator synth, SynthState state) Create(Action<WavetableSynthGenerator> configure = null)
+        public static (GameObject listener, WavetableSynthGenerator synth, SynthState state) Create(Action<WavetableSynthGenerator> configure = null)
         {
             var listener = new GameObject("Listener", typeof(AudioListener));
             var go = new GameObject("Wavetable");
@@ -54,7 +56,7 @@ namespace Sonosthesia.Sound.PlayTests
             return (listener, synth, state);
         }
 
-        static void Destroy(GameObject listener, WavetableSynthGenerator synth)
+        public static void Destroy(GameObject listener, WavetableSynthGenerator synth)
         {
             if (synth != null) Object.Destroy(synth.gameObject);
             if (listener != null) Object.Destroy(listener);
@@ -85,13 +87,6 @@ namespace Sonosthesia.Sound.PlayTests
             }
         }
 
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++)
-                if (a[i] != b[i]) return i;
-            return -1;
-        }
-
         static void Capture(WavetableSynthGenerator s, float seconds)
         {
             s.captureFrames = (int)(48000 * seconds);
@@ -103,7 +98,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>A patch with two oscillators, a filter, an LFO on the position and some reverb: enough to hear every path.</summary>
-        static void Configure(WavetableSynthGenerator s)
+        public static void Configure(WavetableSynthGenerator s)
         {
             SynthPatch p = s.initialPatch;
             void Set(W parameter, float value) => p.SetEntry(parameter.ToString(), WavetableParameters.Spec(parameter).Clamp(value));
@@ -125,7 +120,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// output equals the offline render of the recorded events on both channels, on both input
         /// paths, and <see cref="SynthState"/> saw the notes.
         /// </summary>
-        [UnityTest, Category("P5M10")]
+        [UnityTest, Category("SoundLive")] // Phase 5, M10
         public IEnumerator LiveNotesStreamsAndParametersEqualOffline([Values] SynthInputPath path)
         {
             LiveSynth.OpenEmptyScene();
@@ -202,8 +197,44 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(maxVoices, Is.GreaterThanOrEqualTo(2));
         }
 
+        /// <summary>
+        /// A sequence's parameter changes reach the wavetable synth by the id its patches use; an id it
+        /// does not have is reported once, and a change that names a subtractive parameter is left out.
+        /// </summary>
+        [UnityTest, Category("SoundLive")]
+        public IEnumerator ASequenceSetsTheParametersItNamesById()
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            var (listener, synth, _) = Create(Configure);
+            float gain = synth.GetParameterTarget(W.MasterGainDb);
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("no parameter \"CutoffHz\""));
+            var sequence = synth.gameObject.AddComponent<SequenceSynthInput>();
+            sequence.loop = false;
+            sequence.notes = new List<SequenceNote>();
+            sequence.parameters = new List<SequenceParameter>
+            {
+                new SequenceParameter(0f, "Filter1Cutoff", 900f),
+                new SequenceParameter(0f, "CutoffHz", 500f),
+                new SequenceParameter(0f, "CutoffHz", 600f),
+                new SequenceParameter(0f, SubtractiveParam.MasterGainDb, gain - 20f),
+            };
+            sequence.synth = synth;
+            float start = Time.realtimeSinceStartup;
+            while (!sequence.Finished && Time.realtimeSinceStartup - start < 3f) yield return null;
+            bool finished = sequence.Finished;
+            float cutoff = synth.GetParameterTarget(W.Filter1Cutoff), gainAfter = synth.GetParameterTarget(W.MasterGainDb);
+            Destroy(listener, synth);
+            yield return new ExitPlayMode();
+
+            Assert.That(finished, Is.True);
+            Assert.That(cutoff, Is.EqualTo(900f));
+            Assert.That(gainAfter, Is.EqualTo(gain));
+        }
+
         /// <summary>A forced non-finite sample (a poisoned limiter) is caught by the safety stage: the engine resets and plays on.</summary>
-        [UnityTest, Category("P5M10")]
+        [UnityTest, Category("SoundLive")] // Phase 5, M10
         public IEnumerator NonFiniteSampleResetsTheWavetableSynth()
         {
             LiveSynth.OpenEmptyScene();
@@ -241,7 +272,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// through <c>AudioSettings.Reset</c> are played again on the new instance, and its tables
         /// are in the new bank; the old bank's tables are released once the old instance let go.
         /// </summary>
-        [UnityTest, Category("P5M10")]
+        [UnityTest, Category("SoundLive")] // Phase 5, M10
         public IEnumerator HeldNotesAndTablesSurviveAnAudioReset()
         {
             LiveSynth.OpenEmptyScene();
@@ -289,7 +320,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// that runs the wavetable synth's <c>Process</c>; and the live block cost from the block
         /// records (Process start to end), logged and bounded at a quarter of a block's duration.
         /// </summary>
-        [UnityTest, Category("P5M10"), Category("P5Cost")]
+        [UnityTest, Category("SoundPerformance")] // Phase 5, M10
         public IEnumerator AudioThreadDoesNotAllocateAndTheBlockCostIsSmall()
         {
             LiveSynth.OpenEmptyScene();
@@ -344,68 +375,8 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(p99, Is.LessThan(blockMicroseconds / 4), "the synth takes more than a quarter of a block");
         }
 
-        /// <summary>
-        /// Each input plays the new instrument (phase 5, M10): a sequence and the MIDI input start
-        /// notes on it, and the MIDI input's bend, wheel and volume reach its parameters.
-        /// </summary>
-        [UnityTest, Category("P5M10")]
-        public IEnumerator SequenceAndMidiPlayTheWavetableSynth()
-        {
-            LiveSynth.OpenEmptyScene();
-            yield return new EnterPlayMode();
-            var fake = new FakeMidiPortSource();
-            fake.Add("Fake");
-            SequenceSynthInput sequence = null;
-            Sonosthesia.Sound.Midi.MidiSynthInput midi = null;
-            int started = 0;
-            var (listener, synth, _) = Create(s =>
-            {
-                Configure(s);
-                sequence = s.gameObject.AddComponent<SequenceSynthInput>();
-                sequence.synth = s;
-                midi = s.gameObject.AddComponent<Sonosthesia.Sound.Midi.MidiSynthInput>();
-                midi.PortSource = fake;
-                midi.synth = s;
-                s.NoteStarted += (_, _, _) => started++;
-            });
-            yield return LiveSynth.WaitRealtime(1.2f);
-            int fromSequence = started;
-            sequence.enabled = false;
-            yield return LiveSynth.WaitRealtime(0.3f);
-            float waited = 0f;
-            while (!(midi.ThreadInput != null && midi.ThreadInput.IsLive && fake.IsOpen("Fake")) && waited < 5f)
-            {
-                yield return null;
-                waited += Time.unscaledDeltaTime;
-            }
-            started = 0;
-            fake.Send("Fake", new byte[] { 0x90, 60, 100 });
-            fake.Send("Fake", new byte[] { 0xE0, 0x7F, 0x7F });
-            fake.Send("Fake", new byte[] { 0xB0, 1, 127 });
-            fake.Send("Fake", new byte[] { 0xB0, 7, 127 });
-            yield return LiveSynth.WaitRealtime(0.3f);
-            int fromMidi = started;
-            float bend = synth.GetParameterTarget(W.PitchBend);
-            float wheel = synth.GetParameterTarget(W.ModWheel);
-            float gain = synth.GetParameterTarget(W.MasterGainDb);
-            fake.Send("Fake", new byte[] { 0x80, 60, 0 });
-            yield return LiveSynth.WaitRealtime(0.2f);
-            int held = synth.HeldNoteCount;
-            Object.Destroy(midi);
-            Destroy(listener, synth);
-            yield return new ExitPlayMode();
-
-            Debug.Log(Inv($"P5M10 inputs: the sequence started {fromSequence} notes in 1.2 s; MIDI started {fromMidi}; bend {bend:F4}, wheel {wheel:F4}, gain {gain:F2} dB; held after the note-off {held}"));
-            Assert.That(fromSequence, Is.GreaterThan(5));
-            Assert.That(fromMidi, Is.EqualTo(1));
-            Assert.That(bend, Is.EqualTo(1f).Within(1e-4f), "full bend is the patch's range");
-            Assert.That(wheel, Is.EqualTo(1f));
-            Assert.That(gain, Is.EqualTo(-12f).Within(1e-4f));
-            Assert.That(held, Is.EqualTo(0));
-        }
-
         /// <summary>The patch interface: the default patch is the wavetable synth's, a subtractive one is refused, capture and apply round trip.</summary>
-        [Test, Category("P5M10")]
+        [Test] // Phase 5, M10
         public void PatchesAreTheWavetableSynths()
         {
             var go = new GameObject("Wavetable");
@@ -434,7 +405,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>The performance controls on the note base map to each instrument's parameters.</summary>
-        [Test, Category("P5M10")]
+        [Test] // Phase 5, M10
         public void PerformanceControlsMapToEachInstrument()
         {
             var go = new GameObject("Both");
@@ -475,7 +446,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>A text field with the keyboard focus stops the computer keyboard from playing (phase 5, M10; Backlog §7).</summary>
-        [Test, Category("P5M10")]
+        [Test] // Phase 5, M10
         public void TextInputsAreRecognised()
         {
             var field = new UnityEngine.UIElements.TextField();

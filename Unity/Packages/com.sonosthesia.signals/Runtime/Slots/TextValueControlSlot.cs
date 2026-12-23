@@ -1,7 +1,9 @@
 using System;
 using System.Globalization;
+using Sonosthesia.Pitch;
 using TMPro;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Signals
 {
@@ -43,7 +45,8 @@ namespace Sonosthesia.Signals
     [DisallowMultipleComponent]
     [ExecuteAlways]
     [DefaultExecutionOrder(1100)]
-    [AddComponentMenu("Sonosthesia/Text Value Control Slot")]
+    [AddComponentMenu("Sonosthesia/Signals/Text Value Control Slot")]
+    [NoAutoStaticsCleanup]
     public sealed class TextValueControlSlot :
         MonoBehaviour,
         IControlSlotTarget,
@@ -71,9 +74,6 @@ namespace Sonosthesia.Signals
             new(ColorSlot, ControlSlotInfo.Continuous<Color>()),
             new(AlphaSlot, ControlSlotInfo.Continuous<float>())
         };
-
-        private static readonly string[] PitchClasses = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-        private static string[] _noteNames;
 
         [SerializeField, Tooltip("Where the text goes. Default: the TextMesh Pro text on this GameObject.")]
         private TMP_Text text;
@@ -164,8 +164,7 @@ namespace Sonosthesia.Signals
 
         public void Write(int handle, in Color value)
         {
-            if (handle != ColorHandle || !float.IsFinite(value.r) || !float.IsFinite(value.g)
-                || !float.IsFinite(value.b) || !float.IsFinite(value.a))
+            if (handle != ColorHandle || !ControlFinite.Is(value))
                 return;
             TMP_Text target = Text;
             if (target != null && target.color != value)
@@ -202,9 +201,9 @@ namespace Sonosthesia.Signals
                 case TextValueMode.Integer:
                     return key;
                 case TextValueMode.NoteName:
-                    return NoteName(key);
+                    return NoteNames.Of(key);
                 case TextValueMode.PitchClass:
-                    return key < 0 ? "–" : PitchClasses[(int)key];
+                    return key < 0 ? "–" : NoteNames.OfPitchClass(key);
                 case TextValueMode.Time:
                 {
                     long seconds = Math.Max(0, key);
@@ -216,22 +215,6 @@ namespace Sonosthesia.Signals
                         ? Math.Round(key * (double)argument.step, 6)
                         : BitConverter.Int64BitsToDouble(key);
             }
-        }
-
-        /// <summary>A MIDI note number as a name: 60 is C4, 61 C#4.</summary>
-        public static string NoteName(long note)
-        {
-            if (_noteNames == null)
-            {
-                _noteNames = new string[128];
-                for (int index = 0; index < 128; index++)
-                    _noteNames[index] = PitchClasses[index % 12] + (index / 12 - 1).ToString(CultureInfo.InvariantCulture);
-            }
-            if (note >= 0 && note < 128)
-                return _noteNames[note];
-            long octave = (long)Math.Floor(note / 12.0) - 1;
-            int pitch = (int)(((note % 12) + 12) % 12);
-            return PitchClasses[pitch] + octave.ToString(CultureInfo.InvariantCulture);
         }
 
         private void EnsureArguments()

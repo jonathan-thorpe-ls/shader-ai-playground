@@ -61,7 +61,6 @@ the other.
 | Source | What it provides |
 | --- | --- |
 | XAS 2 track | An analysis file written by `sonosthesia-audio-pipeline`: named streams that differ per file (stems, drums, harmony, structure, spectrum, notes, mood). The graph asks for what it needs by name |
-| XAS track (version 1) | The older fixed set: RMS, bands and peaks |
 | Control Curve track | Named, typed channels drawn as Timeline curves, blended across clips |
 | Control Inputs | Values and events set from the Inspector or from code |
 | A custom source | Anything that implements the source contract |
@@ -125,7 +124,6 @@ them. See [Demos](Demos.md).
 flowchart LR
     subgraph Sources
         X2[XAS 2 track]
-        X1[XAS track v1]
         CC[Control Curve track]
         CI[Control Inputs / code]
     end
@@ -134,7 +132,6 @@ flowchart LR
     end
     G[(Signal graph<br/>.controlgraph)] -. compiled on save .-> E
     X2 --> A
-    X1 --> A
     CC --> A
     CI --> A
     R --> S1[Transform, material, light, text]
@@ -180,7 +177,7 @@ Ten phases are finished. What Phase 8 added was removed again on
 
 | Phase | Finished | What it added |
 | --- | --- | --- |
-| [1](Done/Phase1-AudioTimelineControlSignals.md) | before 2026-12-06 | XAS version 1 on a Timeline track, a float and pulse graph, routes and slots, a procedural mesh driven by audio |
+| [1](Done/Phase1-AudioTimelineControlSignals.md) | before 2026-12-06 | XAS version 1 (retired on 2026-12-23) on a Timeline track, a float and pulse graph, routes and slots, a procedural mesh driven by audio |
 | [2](Done/Phase2-HybridTimelineVectorColorControls.md) | before 2026-12-06 | Vector and colour values, several sources combined on one target |
 | [3](Done/Phase3-TimelineControlCurveAuthoring.md) | before 2026-12-06 | Authored curves on the Timeline (a parameter bank, replaced in Phase 5) |
 | [4](Done/Phase4-PulseTriggeredEnvelopes.md) | before 2026-12-06 | Envelopes triggered by pulses |
@@ -220,8 +217,6 @@ Directions, roughly in order of how soon they matter:
    contract (owned by [XR Interaction](../XRInteraction/Overview.md));
    live audio; the sound engine's state, if the owner reopens the bridge
    described in the Sound [Design](../Sound/Design.md).
-5. **One file format.** Present version 1 files through the version 2
-   track and retire the version 1 path.
 
 ## 7. Scope
 

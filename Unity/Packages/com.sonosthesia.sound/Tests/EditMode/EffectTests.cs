@@ -6,12 +6,15 @@ using System.Diagnostics;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Sound.Engine;
+using Unity.Scripting.LifecycleManagement;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.Tests
 {
     /// <summary>Effects in the synth (phase 2 plan M10, M11). Offline, through the Burst-compiled renderer.</summary>
+    [NoAutoStaticsCleanup]
     public unsafe class EffectTests
     {
         const int Sr = 48000;
@@ -48,13 +51,6 @@ namespace Sonosthesia.Sound.Tests
             int i0 = (int)(from * Sr), i1 = (int)(to * Sr);
             for (int i = i0; i < i1; i++) sum += (a[i] - b[i]) * (double)(a[i] - b[i]);
             return Math.Sqrt(sum / (i1 - i0));
-        }
-
-        static int FirstDifference(float[] a, float[] b)
-        {
-            for (int i = 0; i < a.Length; i++)
-                if (BitConverter.SingleToInt32Bits(a[i]) != BitConverter.SingleToInt32Bits(b[i])) return i;
-            return -1;
         }
 
         /// <summary>Frequency of each cycle (between rising zero crossings) and its time, in a window.</summary>
@@ -128,8 +124,8 @@ namespace Sonosthesia.Sound.Tests
                 events.Add(Set(mix, 0f));
                 events.Add(Set(on, 1f, Sr / 10));
                 var (l, r) = OfflineRenderer.RenderStereo(events, 3 * Sr);
-                Assert.That(FirstDifference(refL, l), Is.EqualTo(-1), $"{on} at mix 0: left differs");
-                Assert.That(FirstDifference(refR, r), Is.EqualTo(-1), $"{on} at mix 0: right differs");
+                Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1), $"{on} at mix 0: left differs");
+                Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1), $"{on} at mix 0: right differs");
             }
         }
 
@@ -147,12 +143,12 @@ namespace Sonosthesia.Sound.Tests
             }
             var (refL, refR) = OfflineRenderer.RenderStereo(Events(), 5 * Sr, 256);
             Assert.That(SignalAnalysis.Rms(refL), Is.GreaterThan(0.01));
-            Assert.That(FirstDifference(refL, refR), Is.Not.EqualTo(-1), "the effects give two different channels");
+            Assert.That(FirstBitDifference(refL, refR), Is.Not.EqualTo(-1), "the effects give two different channels");
             foreach (int block in new[] { 37, 64, 1024 })
             {
                 var (l, r) = OfflineRenderer.RenderStereo(Events(), 5 * Sr, block);
-                Assert.That(FirstDifference(refL, l), Is.EqualTo(-1), $"host block {block}: left");
-                Assert.That(FirstDifference(refR, r), Is.EqualTo(-1), $"host block {block}: right");
+                Assert.That(FirstBitDifference(refL, l), Is.EqualTo(-1), $"host block {block}: left");
+                Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1), $"host block {block}: right");
             }
         }
 

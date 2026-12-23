@@ -37,7 +37,7 @@ namespace Sonosthesia.Sound.UI.Tests
         }
     }
 
-    [Category("P5M12")]
+    // Phase 5, M12
     public class WavetableViewTests
     {
         // Three frames of eight samples: a ramp, silence and its negative.
@@ -156,7 +156,7 @@ namespace Sonosthesia.Sound.UI.Tests
         }
     }
 
-    [Category("P5M12")]
+    // Phase 5, M12
     public class BreakpointEditorTests
     {
         static BreakpointEditorModel Model()
@@ -376,7 +376,7 @@ namespace Sonosthesia.Sound.UI.Tests
             System.FormattableString.Invariant($"{c} {v:F2}");
     }
 
-    [Category("P5M12")]
+    // Phase 5, M12
     public class StepEditorTests
     {
         static StepEditorModel Model()

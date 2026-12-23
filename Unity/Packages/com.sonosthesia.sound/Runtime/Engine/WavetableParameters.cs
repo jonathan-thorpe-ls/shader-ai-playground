@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using Sonosthesia.Sound.Dsp;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Engine
 {
@@ -295,6 +296,7 @@ namespace Sonosthesia.Sound.Engine
             new SynthEvent { time = time, kind = SynthEventKind.VoiceParameter, voiceId = voiceId, parameter = (int)destination, value0 = value, value1 = rampFrames };
     }
 
+    [NoAutoStaticsCleanup]
     public static class WavetableParameters
     {
         /// <summary>Number of parameters; a test checks that it equals the number of <see cref="WavetableParam"/> values.</summary>
@@ -575,8 +577,15 @@ namespace Sonosthesia.Sound.Engine
             return s;
         }
 
-        /// <summary>Display and storage metadata. Allocates; main thread only.</summary>
-        public static ParamInfo Info(WavetableParam parameter)
+        static ParamTable s_table;
+
+        /// <summary>Every parameter's description, made at the first use and kept. Control side only.</summary>
+        public static ParamTable Table => s_table ??= new ParamTable(Count, p => Describe((WavetableParam)p));
+
+        /// <summary>Display and storage metadata, from <see cref="Table"/>. Control side only.</summary>
+        public static ParamInfo Info(WavetableParam parameter) => Table[(int)parameter];
+
+        static ParamInfo Describe(WavetableParam parameter)
         {
             ParamInfo Make(string label, ParamGroup group, ParamUnit unit, ParamTaper taper = ParamTaper.Linear) =>
                 new ParamInfo
@@ -761,14 +770,9 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>The parameter whose <see cref="ParamInfo.id"/> is <paramref name="id"/> (ordinal, case-sensitive).</summary>
         public static bool TryParse(string id, out WavetableParam parameter)
         {
-            for (int p = 0; p < Count; p++)
-            {
-                if (((WavetableParam)p).ToString() != id) continue;
-                parameter = (WavetableParam)p;
-                return true;
-            }
-            parameter = default;
-            return false;
+            bool found = Table.TryFind(id, out int p);
+            parameter = found ? (WavetableParam)p : default;
+            return found;
         }
     }
 }

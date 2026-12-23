@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.ProcGeo.Channels.Editor;
+using Sonosthesia.Testing;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -105,11 +106,11 @@ namespace Sonosthesia.ProcGeo.Channels.Tests
             float[] minor = { 60f, 62f, 63f, 65f, 67f, 68f, 70f };
             Assert.That(pitch.TryPitch(0, default, out _), Is.True);
             int last = pitch.LastIndex;
-            long allocated = BridgeAllocation.Steady(() => pitch.SetScale(minor));
+            long allocated = AllocationProbe.SteadyAllocation(() => pitch.SetScale(minor));
             Assert.That(allocated, Is.Zero, "the same length");
             Assert.That(pitch.TryPitch(0, default, out float note), Is.True);
             Assert.That(note, Is.EqualTo(minor[last + 1]));
-            allocated = BridgeAllocation.Steady(() => pitch.TryPitch(0, default, out _));
+            allocated = AllocationProbe.SteadyAllocation(() => pitch.TryPitch(0, default, out _));
             Assert.That(allocated, Is.Zero);
         }
 
@@ -152,7 +153,7 @@ namespace Sonosthesia.ProcGeo.Channels.Tests
 
         [TestCase(60f, "C4")]
         [TestCase(69f, "A4")]
-        [TestCase(61f, "C♯4")]
+        [TestCase(61f, "C#4")]
         [TestCase(48f, "C3")]
         [TestCase(60.25f, "C4+25¢")]
         [TestCase(71.7f, "C5-30¢")]

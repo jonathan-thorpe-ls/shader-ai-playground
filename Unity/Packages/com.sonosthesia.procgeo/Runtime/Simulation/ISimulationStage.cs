@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -103,7 +104,7 @@ namespace Sonosthesia.ProcGeo
     /// A component (or test rig) that owns stages and adds them to a simulation when its host has
     /// one: when the host generates, and when the component is enabled after that.
     /// </summary>
-    public interface ISimulationStageSource
+    public interface ISimulationStageSource : IGeometryHostItem
     {
         /// <summary>
         /// Sources attach in this order, lowest first: a source whose stages need another's attaches
@@ -118,6 +119,7 @@ namespace Sonosthesia.ProcGeo
         void DetachStages();
     }
 
+    [NoAutoStaticsCleanup]
     internal static class SimulationStageIds
     {
         public static readonly int StageForces = Shader.PropertyToID("_StageForces");

@@ -38,17 +38,8 @@ namespace Sonosthesia.ProcGeo.Tests
 
         public override CpuGeometryData Geometry { get; }
 
-        public static void Upload(IGeometryGenerator generator, GeometryResource resource)
-        {
-            using GeometryCommandScheduler scheduler = new("Test Tetrahedron Upload");
-            scheduler.Record(command =>
-            {
-                generator.Record(command, resource);
-                new TopologyBuilder().Record(command, resource);
-                new AttributeProcessor().Record(command, resource);
-            });
-            scheduler.ExecuteOnce();
-        }
+        public static void Upload(IGeometryGenerator generator, GeometryResource resource) =>
+            GeometryBuild.Run("Test Tetrahedron Upload", generator, resource);
 
         /// <summary>Positions and normals of the dynamic stream, as the mesh draws them.</summary>
         public static void ReadLive(GeometryResource resource, out Vector3[] positions, out Vector3[] normals)

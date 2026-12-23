@@ -2,10 +2,12 @@
     "name": "Sonosthesia.Sound.UI.Tests",
     "rootNamespace": "Sonosthesia.Sound.UI.Tests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.Sound.UI",
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Measure",
         "Sonosthesia.Sound.UI.Synth",
         "Sonosthesia.Sound.UI.Editor",
         "Sonosthesia.Sound.Editor",

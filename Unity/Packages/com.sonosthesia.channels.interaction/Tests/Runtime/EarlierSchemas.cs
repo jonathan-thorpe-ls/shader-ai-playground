@@ -1,3 +1,5 @@
+using Unity.Scripting.LifecycleManagement;
+
 namespace Sonosthesia.Channels.Interaction.Tests
 {
     /// <summary>
@@ -5,7 +7,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
     /// it, registered under names of their own, for the tests and measurements of Phase 6 that
     /// compare with them. One instance each, since the registry keeps a schema for the session.
     /// </summary>
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    [NoAutoStaticsCleanup]
     public static class EarlierSchemas
     {
         public static readonly ChannelSchema Collision = ChannelSchema.Create("collision-phase1",

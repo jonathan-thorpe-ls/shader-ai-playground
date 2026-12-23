@@ -5,6 +5,8 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using Sonosthesia.Json;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.Link.Tests
@@ -15,7 +17,7 @@ namespace Sonosthesia.Link.Tests
     /// </summary>
     public static class LinkFixtures
     {
-        public static string Folder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Link", "Specs", "Fixtures"));
+        public static string Folder => RepositoryPaths.InRepository("Link", "Specs", "Fixtures");
 
         /// <summary>Every fixture, as <c>folder/name</c>.</summary>
         public static IEnumerable<string> Names()
@@ -51,15 +53,15 @@ namespace Sonosthesia.Link.Tests
             return bytes;
         }
 
-        public static LinkFrame Frame(string name) => FromJson((Dictionary<string, object>)MiniJson.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json"))));
+        public static LinkFrame Frame(string name) => FromJson((JsonObject)JsonText.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json"))));
 
-        public static LinkFrame FromJson(Dictionary<string, object> j)
+        public static LinkFrame FromJson(JsonObject j)
         {
             byte kind = LinkKind.FromName((string)j["kind"]);
-            Dictionary<string, object> b = (Dictionary<string, object>)j["body"];
+            JsonObject b = (JsonObject)j["body"];
             object body = kind switch
             {
-                LinkKind.Hello => new LinkHello { Major = U16(b, "major"), Minor = U16(b, "minor"), Role = U8(b, "role"), Name = S(b, "name"), Application = S(b, "application"), PeerKind = b.ContainsKey("peerKind") ? (int)L(b, "peerKind") : -1 },
+                LinkKind.Hello => new LinkHello { Major = U16(b, "major"), Minor = U16(b, "minor"), Role = U8(b, "role"), Name = S(b, "name"), Application = S(b, "application"), PeerKind = b.Has("peerKind") ? (int)L(b, "peerKind") : -1 },
                 LinkKind.Describe => Describe(b),
                 LinkKind.Withdraw => new LinkWithdraw(),
                 LinkKind.Demand => new LinkDemand { Wanted = L(b, "wanted") != 0, Rate = U8(b, "rate"), Mask = ((List<object>)b["mask"]).ConvertAll(x => (byte)Convert.ToInt64(x)).ToArray() },
@@ -70,7 +72,7 @@ namespace Sonosthesia.Link.Tests
                 LinkKind.Pong => new LinkPong { PeerTime = L(b, "peerTime"), HubTime = L(b, "hubTime") },
                 LinkKind.ClientStatistics => new LinkClientStatistics { Offset = L(b, "offset"), Gaps = U32(b, "gaps"), RoundTrip = Measure(b, "roundTrip"), Arrival = Measure(b, "arrival"), Application = Measure(b, "application") },
                 LinkKind.FeedList => FeedList(b),
-                LinkKind.Declare => new LinkDeclare { Kind = (LinkFeedKind)U8(b, "kind"), Flags = U8(b, "flags"), Name = S(b, "name"), Channel = b.ContainsKey("channel") ? Channel((Dictionary<string, object>)b["channel"]) : null },
+                LinkKind.Declare => new LinkDeclare { Kind = (LinkFeedKind)U8(b, "kind"), Flags = U8(b, "flags"), Name = S(b, "name"), Channel = b.Has("channel") ? Channel((JsonObject)b["channel"]) : null },
                 LinkKind.Subscribe => Subscribe(b),
                 LinkKind.Unsubscribe => new LinkUnsubscribe { Pattern = S(b, "pattern") },
                 LinkKind.FeedSwitched => new LinkFeedSwitched { Flags = U8(b, "flags") },
@@ -85,15 +87,15 @@ namespace Sonosthesia.Link.Tests
             return new LinkFrame(kind, body, (ushort)L(j, "feed"), (uint)L(j, "sequence"), (byte)L(j, "flags"));
         }
 
-        private static LinkFeedList FeedList(Dictionary<string, object> b)
+        private static LinkFeedList FeedList(JsonObject b)
         {
             LinkFeedList l = new() { Mode = U8(b, "mode") };
-            foreach (Dictionary<string, object> e in List(b, "entries"))
+            foreach (JsonObject e in List(b, "entries"))
                 l.Entries.Add(new LinkFeedEntry { Id = U16(e, "id"), Kind = (LinkFeedKind)U8(e, "kind"), Flags = U8(e, "flags"), Publisher = U32(e, "publisher"), Name = S(e, "name") });
             return l;
         }
 
-        private static LinkDescribe Describe(Dictionary<string, object> b)
+        private static LinkDescribe Describe(JsonObject b)
         {
             LinkDescribe d = new();
             foreach (object o in (List<object>)b["pairs"])
@@ -104,47 +106,47 @@ namespace Sonosthesia.Link.Tests
             return d;
         }
 
-        public static LinkChannelDescription Channel(Dictionary<string, object> c)
+        public static LinkChannelDescription Channel(JsonObject c)
         {
             LinkChannelDescription d = new() { Access = U8(c, "access"), Streams = U16(c, "streams"), Schema = S(c, "schema") };
-            foreach (Dictionary<string, object> f in List(c, "fields"))
+            foreach (JsonObject f in List(c, "fields"))
                 d.Fields.Add(new LinkChannelField(S(f, "name"), (LinkFieldType)U8(f, "type"), (LinkFieldMode)U8(f, "mode")));
-            if (c.ContainsKey("ranges"))
-                foreach (Dictionary<string, object> r in List(c, "ranges"))
+            if (c.Has("ranges"))
+                foreach (JsonObject r in List(c, "ranges"))
                     d.Ranges.Add(new LinkFieldRange(U8(r, "index"), Convert.ToSingle(r["least"], CultureInfo.InvariantCulture), Convert.ToSingle(r["most"], CultureInfo.InvariantCulture)));
             return d;
         }
 
-        private static LinkStreams Streams(Dictionary<string, object> b)
+        private static LinkStreams Streams(JsonObject b)
         {
             LinkStreams st = new() { BaseTime = L(b, "baseTime") };
-            foreach (Dictionary<string, object> r in List(b, "records"))
+            foreach (JsonObject r in List(b, "records"))
             {
                 LinkStreamRecord rec = new()
                 {
                     Kind = S(r, "record") switch { "begin" => LinkStreamKind.Begin, "set" => LinkStreamKind.Set, _ => LinkStreamKind.End },
                     Stream = U32(r, "stream"),
                     Offset = U32(r, "offset"),
-                    Reason = r.ContainsKey("reason") ? U8(r, "reason") : (byte)0
+                    Reason = r.Has("reason") ? U8(r, "reason") : (byte)0
                 };
-                foreach (Dictionary<string, object> f in List(r, "fields"))
+                foreach (JsonObject f in List(r, "fields"))
                     rec.Fields.Add(new LinkStreamField { Index = U8(f, "index"), Values = ((List<object>)f["values"]).ConvertAll(x => (float)Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray() });
                 st.Records.Add(rec);
             }
             return st;
         }
 
-        private static LinkSubscribe Subscribe(Dictionary<string, object> b)
+        private static LinkSubscribe Subscribe(JsonObject b)
         {
             LinkSubscribe s = new() { Pattern = S(b, "pattern") };
             foreach (object p in (List<object>)b["paths"]) s.Paths.Add((string)p);
             return s;
         }
 
-        private static LinkEvents Events(Dictionary<string, object> b)
+        private static LinkEvents Events(JsonObject b)
         {
             LinkEvents e = new() { BaseTime = L(b, "baseTime") };
-            foreach (Dictionary<string, object> r in List(b, "records"))
+            foreach (JsonObject r in List(b, "records"))
             {
                 List<object> words = (List<object>)r["words"];
                 uint W(int i) => i < words.Count ? uint.Parse((string)words[i], NumberStyles.HexNumber) : 0;
@@ -153,24 +155,24 @@ namespace Sonosthesia.Link.Tests
             return e;
         }
 
-        private static LinkTimeFrame Time(Dictionary<string, object> b)
+        private static LinkTimeFrame Time(JsonObject b)
         {
             LinkTimeFrame t = new();
-            foreach (Dictionary<string, object> s in List(b, "segments"))
+            foreach (JsonObject s in List(b, "segments"))
                 t.Segments.Add(new LinkSegment(L(s, "time"), D(s, "beat"), D(s, "tempo"), D(s, "barOrigin"), U8(s, "numerator"), U8(s, "denominator"), U8(s, "flags")));
             return t;
         }
 
-        private static LinkStateFrame State(Dictionary<string, object> b)
+        private static LinkStateFrame State(JsonObject b)
         {
             LinkStateFrame s = new() { Revision = (ulong)L(b, "revision") };
-            foreach (Dictionary<string, object> r in List(b, "records"))
+            foreach (JsonObject r in List(b, "records"))
             {
                 uint id = U32(r, "id");
                 s.Records.Add(S(r, "record") switch
                 {
                     "declare" => LinkRecord.Declare(id, U32(r, "parent"), S(r, "name")),
-                    "set" => LinkRecord.Set(id, Value((Dictionary<string, object>)r["value"])),
+                    "set" => LinkRecord.Set(id, Value((JsonObject)r["value"])),
                     "remove" => LinkRecord.Remove(id),
                     "actions" => LinkRecord.ActionsOf(id, ((List<object>)r["actions"]).ConvertAll(x => (string)x).ToArray()),
                     _ => throw new ArgumentException("unknown record")
@@ -179,23 +181,23 @@ namespace Sonosthesia.Link.Tests
             return s;
         }
 
-        private static LinkCommand Command(Dictionary<string, object> b)
+        private static LinkCommand Command(JsonObject b)
         {
             LinkCommand c = new() { Number = U32(b, "number"), Node = U32(b, "node") };
             if (S(b, "op") == "set")
             {
-                c.Value = Value((Dictionary<string, object>)b["value"]);
+                c.Value = Value((JsonObject)b["value"]);
             }
             else
             {
                 c.IsCall = true;
                 c.Action = S(b, "action");
-                foreach (Dictionary<string, object> a in List(b, "arguments")) c.Arguments.Add(Value(a));
+                foreach (JsonObject a in List(b, "arguments")) c.Arguments.Add(Value(a));
             }
             return c;
         }
 
-        public static LinkValue Value(Dictionary<string, object> v)
+        public static LinkValue Value(JsonObject v)
         {
             switch (S(v, "type"))
             {
@@ -213,19 +215,21 @@ namespace Sonosthesia.Link.Tests
             }
         }
 
-        private static List<Dictionary<string, object>> List(Dictionary<string, object> b, string key) => ((List<object>)b[key]).ConvertAll(x => (Dictionary<string, object>)x);
-        private static LinkMeasure Measure(Dictionary<string, object> b, string key)
+        /// <summary>A member a fixture must have.</summary>
+        private static object Member(JsonObject b, string key) => b.TryGet(key, out object v) ? v : throw new KeyNotFoundException($"the fixture has no '{key}'");
+        private static List<JsonObject> List(JsonObject b, string key) => ((List<object>)Member(b, key)).ConvertAll(x => (JsonObject)x);
+        private static LinkMeasure Measure(JsonObject b, string key)
         {
-            Dictionary<string, object> m = (Dictionary<string, object>)b[key];
+            JsonObject m = (JsonObject)Member(b, key);
             return new LinkMeasure { Count = U32(m, "count"), Median = (int)L(m, "median"), P99 = (int)L(m, "p99"), Worst = (int)L(m, "worst") };
         }
 
-        private static string S(Dictionary<string, object> b, string key) => (string)b[key];
-        private static long L(Dictionary<string, object> b, string key) => Convert.ToInt64(b[key], CultureInfo.InvariantCulture);
-        private static double D(Dictionary<string, object> b, string key) => Convert.ToDouble(b[key], CultureInfo.InvariantCulture);
-        private static byte U8(Dictionary<string, object> b, string key) => (byte)L(b, key);
-        private static ushort U16(Dictionary<string, object> b, string key) => (ushort)L(b, key);
-        private static uint U32(Dictionary<string, object> b, string key) => (uint)L(b, key);
+        private static string S(JsonObject b, string key) => (string)Member(b, key);
+        private static long L(JsonObject b, string key) => Convert.ToInt64(Member(b, key), CultureInfo.InvariantCulture);
+        private static double D(JsonObject b, string key) => Convert.ToDouble(Member(b, key), CultureInfo.InvariantCulture);
+        private static byte U8(JsonObject b, string key) => (byte)L(b, key);
+        private static ushort U16(JsonObject b, string key) => (ushort)L(b, key);
+        private static uint U32(JsonObject b, string key) => (uint)L(b, key);
 
         /// <summary>A frame as text with every field, so that two frames compare by content.</summary>
         public static string Describe(LinkFrame f)
@@ -287,140 +291,6 @@ namespace Sonosthesia.Link.Tests
                 Dump(fi.GetValue(o), sb);
             }
             sb.Append('}');
-        }
-    }
-
-    /// <summary>A JSON reader for the fixtures: objects, arrays, text, numbers (long when whole, else double), booleans, null.</summary>
-    public static class MiniJson
-    {
-        public static object Parse(string text)
-        {
-            int at = 0;
-            object v = Value(text, ref at);
-            Skip(text, ref at);
-            if (at != text.Length) throw new FormatException("text after the value at " + at);
-            return v;
-        }
-
-        private static void Skip(string s, ref int at)
-        {
-            while (at < s.Length && char.IsWhiteSpace(s[at])) at++;
-        }
-
-        private static object Value(string s, ref int at)
-        {
-            Skip(s, ref at);
-            if (at >= s.Length) throw new FormatException("unexpected end");
-            char c = s[at];
-            switch (c)
-            {
-                case '{':
-                {
-                    at++;
-                    Dictionary<string, object> o = new();
-                    Skip(s, ref at);
-                    if (s[at] == '}')
-                    {
-                        at++;
-                        return o;
-                    }
-                    while (true)
-                    {
-                        Skip(s, ref at);
-                        string key = Text(s, ref at);
-                        Skip(s, ref at);
-                        Expect(s, ref at, ':');
-                        o[key] = Value(s, ref at);
-                        Skip(s, ref at);
-                        if (s[at] == ',')
-                        {
-                            at++;
-                            continue;
-                        }
-                        Expect(s, ref at, '}');
-                        return o;
-                    }
-                }
-                case '[':
-                {
-                    at++;
-                    List<object> a = new();
-                    Skip(s, ref at);
-                    if (s[at] == ']')
-                    {
-                        at++;
-                        return a;
-                    }
-                    while (true)
-                    {
-                        a.Add(Value(s, ref at));
-                        Skip(s, ref at);
-                        if (s[at] == ',')
-                        {
-                            at++;
-                            continue;
-                        }
-                        Expect(s, ref at, ']');
-                        return a;
-                    }
-                }
-                case '"':
-                    return Text(s, ref at);
-                case 't':
-                    at += 4;
-                    return true;
-                case 'f':
-                    at += 5;
-                    return false;
-                case 'n':
-                    at += 4;
-                    return null;
-                default:
-                {
-                    int start = at;
-                    while (at < s.Length && "+-0123456789.eE".IndexOf(s[at]) >= 0) at++;
-                    string n = s.Substring(start, at - start);
-                    if (n.IndexOfAny(new[] { '.', 'e', 'E' }) < 0 && long.TryParse(n, NumberStyles.Integer, CultureInfo.InvariantCulture, out long l)) return l;
-                    return double.Parse(n, NumberStyles.Float, CultureInfo.InvariantCulture);
-                }
-            }
-        }
-
-        private static void Expect(string s, ref int at, char c)
-        {
-            if (at >= s.Length || s[at] != c) throw new FormatException($"expected '{c}' at {at}");
-            at++;
-        }
-
-        private static string Text(string s, ref int at)
-        {
-            Expect(s, ref at, '"');
-            StringBuilder sb = new();
-            while (s[at] != '"')
-            {
-                char c = s[at++];
-                if (c != '\\')
-                {
-                    sb.Append(c);
-                    continue;
-                }
-                char e = s[at++];
-                switch (e)
-                {
-                    case 'n': sb.Append('\n'); break;
-                    case 't': sb.Append('\t'); break;
-                    case 'r': sb.Append('\r'); break;
-                    case 'b': sb.Append('\b'); break;
-                    case 'f': sb.Append('\f'); break;
-                    case 'u':
-                        sb.Append((char)int.Parse(s.Substring(at, 4), NumberStyles.HexNumber));
-                        at += 4;
-                        break;
-                    default: sb.Append(e); break;
-                }
-            }
-            at++;
-            return sb.ToString();
         }
     }
 }

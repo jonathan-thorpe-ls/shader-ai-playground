@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using UnityEngine;
 
 namespace Sonosthesia.ProcGeo.Tests
@@ -194,7 +195,7 @@ namespace Sonosthesia.ProcGeo.Tests
                     rig.Update(i);
                 rig.Synchronise();
 
-                long allocated = PerformanceProbe.SteadyAllocation(() =>
+                long allocated = AllocationProbe.SteadyAllocation(() =>
                 {
                     for (int i = 0; i < PerformanceProbe.DefaultUpdates; i++)
                         rig.Update(10 + i);
@@ -257,22 +258,7 @@ namespace Sonosthesia.ProcGeo.Tests
                 try
                 {
                     Resource = new GeometryResource(_generator.Plan());
-                    using GeometryCommandScheduler scheduler = new($"Parametric Performance {type}");
-                    scheduler.Record(command =>
-                    {
-                        _generator.Record(command, Resource);
-                        new TopologyBuilder().Record(command, Resource);
-                        new AttributeProcessor().Record(command, Resource);
-                        new GeometryValidator().Record(command, Resource);
-                    });
-                    scheduler.ExecuteOnce();
-                    uint[] failure = new uint[1];
-                    Resource.Topology.Scratch.Failure.GetData(failure);
-                    if (failure[0] != 0)
-                        throw new GeometryGenerationException($"The topology builder failed for {type}.");
-                    ValidationResult[] validation = new ValidationResult[1];
-                    Resource.ValidationResult.GetData(validation);
-                    Validation = validation[0];
+                    Validation = GeometryBuild.Run($"Parametric Performance {type}", _generator, Resource);
                 }
                 catch
                 {

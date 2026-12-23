@@ -3,7 +3,8 @@
     "rootNamespace": "Sonosthesia.Link.Graph",
     "references": [
         "Sonosthesia.Link.Graph",
-        "Sonosthesia.Channels.Runtime"
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Json"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -10,7 +10,7 @@ using Sonosthesia.Link.Channels;
 using Sonosthesia.Link.Demos;
 using Sonosthesia.Link.Tests;
 using Sonosthesia.Link.UI;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -61,7 +61,7 @@ namespace Sonosthesia.Link.SceneTests
         {
             LinkConnection connection = Object.FindAnyObjectByType<LinkConnection>();
             ScriptedHub hub = new(null, "Studio Hub") { PublishesHubState = true, SessionName = session };
-            connection.ScriptedHub = hub;
+            connection.PumpedTransports = hub;
             connection.Restart();
             return hub;
         }
@@ -201,7 +201,7 @@ namespace Sonosthesia.Link.SceneTests
         /// <summary>The keys a pitched channel sounds now, as a hub playing it would: the pitches of its streams, rounded.</summary>
         private static void Mirror(ControlChannel pitched, System.Collections.Generic.List<int> keys)
         {
-            ChannelFieldHandle h = pitched.Schema.GetHandle(LinkPitchedSchemas.Pitch);
+            ChannelFieldHandle h = pitched.Schema.GetHandle(ChannelSchemas.PitchedFields.Pitch);
             foreach (int s in pitched.ActiveStrands.ToArray())
             {
                 int k = Mathf.RoundToInt(pitched.View(s).GetFloat(h));
@@ -249,11 +249,11 @@ namespace Sonosthesia.Link.SceneTests
             if (!captured) yield return Capture("Phase3 6 Strikes To Notes (play)");
 
             // What the hub received: each begin's pitch and momentum.
-            ChannelSchema schema = LinkPitchedSchemas.PitchedCollision;
+            ChannelSchema schema = ChannelSchemas.PitchedCollision;
             int pitchIndex = -1, momentumIndex = -1;
             for (int i = 0; i < schema.FieldCount; i++)
             {
-                if (schema.Fields[i].Name == LinkPitchedSchemas.Pitch) pitchIndex = i;
+                if (schema.Fields[i].Name == ChannelSchemas.PitchedFields.Pitch) pitchIndex = i;
                 if (schema.Fields[i].Name == ChannelSchemas.CollisionFields.Momentum) momentumIndex = i;
             }
             var pitches = new System.Collections.Generic.List<float>();
@@ -272,7 +272,7 @@ namespace Sonosthesia.Link.SceneTests
                 }
             }
             LinkBallDrop drop = Object.FindAnyObjectByType<LinkBallDrop>();
-            long defaulted = Object.FindObjectsByType<LinkPitchOperation>().Sum(o => o.Defaulted);
+            long defaulted = Object.FindObjectsByType<CollisionChannelSource>().Sum(o => o.Defaulted);
             CultureInfo c = CultureInfo.InvariantCulture;
             string report = string.Format(c,
                 "Scene 6 in Play Mode, 10 s: {0} balls dropped, {1} strikes sent, on {2} bars ({3}); momentum {4:0.00} to {5:0.00} kg·m/s (median {6:0.00}); " +
@@ -364,7 +364,7 @@ namespace Sonosthesia.Link.SceneTests
             connections = Object.FindObjectsByType<LinkConnection>(FindObjectsInactive.Exclude);
             foreach (LinkConnection c in connections)
             {
-                c.ScriptedHub = hub;
+                c.PumpedTransports = hub;
                 c.Restart();
             }
             yield return Frames(20);
@@ -486,7 +486,7 @@ namespace Sonosthesia.Link.SceneTests
         private static string Measure(LinkHubPanel panel, LinkPeerObjects objects, ScriptedHub hub)
         {
             // The panel and the objects alone, with nothing changed: 200 refreshes.
-            long quiet = LinkProbe.SteadyAllocation(() =>
+            long quiet = AllocationProbe.SteadyAllocation(() =>
             {
                 for (int i = 0; i < 200; i++)
                 {
@@ -502,10 +502,10 @@ namespace Sonosthesia.Link.SceneTests
             int revision = directory.Revision;
             for (int i = 0; i < 6 && directory.Revision == revision; i++) connection.Tick();
             Stopwatch watch = Stopwatch.StartNew();
-            long bytes = LinkProbe.AllocatedBytes(() => panel.Bind(panel.Root));
+            long bytes = AllocationProbe.AllocatedBytes(() => panel.Bind(panel.Root));
             double panelMs = watch.Elapsed.TotalMilliseconds;
             watch.Restart();
-            long objectBytes = LinkProbe.AllocatedBytes(() => objects.Refresh());
+            long objectBytes = AllocationProbe.AllocatedBytes(() => objects.Refresh());
             double objectMs = watch.Elapsed.TotalMilliseconds;
             CultureInfo c = CultureInfo.InvariantCulture;
             return string.Format(c,

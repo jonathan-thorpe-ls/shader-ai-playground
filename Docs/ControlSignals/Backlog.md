@@ -50,7 +50,7 @@ confirmed by the owner, except where noted.
 
 | Phase | Decisions | Where |
 | --- | --- | --- |
-| 7 | Seven: lookahead computed by the source; `.xas` as an imported asset; version 1 untouched, then retired; both source responses and shaping nodes; no clip gain on version 2 clips; a request sees only its clip's range; whole-stream decoding | P7 §21 |
+| 7 | Seven: lookahead computed by the source; `.xas` as an imported asset; version 1 untouched, then retired (done on 2026-12-23, at the owner's word); both source responses and shaping nodes; no clip gain on version 2 clips; a request sees only its clip's range; whole-stream decoding | P7 §21 |
 | 9 | Nine: real track out of git; Anubis as the default; text outside the graph; package dependencies on ugui and the physics modules; Unity-only requests; text may allocate on change; rest-value scaling; one shared Timeline; the *Previous Value* tooltip (acted on). Preset nodes were left out by the owner | P9 §16 |
 | 10 | Nine defaults: `{i}` as the placeholder; at most 64 lanes and no nesting; D0 out of the master scene; a player build is not a gate; a route group with empty *Lanes* takes every matching output; seeds differ per lane; directors do not play on awake; showcase code in `Assets/Showcase`; lists as text and ports only | P10 §15 |
 
@@ -81,7 +81,6 @@ Work that makes authoring quicker or removes a limit people will meet.
 | 8 | **A slot that takes every lane of an output as one buffer**, then a request that fills a buffer directly for signals wider than 64 (`mix.spectrum`, `harmony.chroma` in full) as a texture or a buffer | Lanes stop at 64 separate signals. This is where lanes and wide values join | P7 §19, P10 §12 |
 | 9 | **Lookahead across clips on one track.** A request sees only the part of the file its clip plays, so near the end of a song `until` reports the track length | | P7 §8.7 |
 | 10 | **Pre-roll for stateful nodes after a seek.** Delay and filters restart on a seek; a bounded replay before the seek time would warm them | Not specific to XAS. Envelopes of the source are already exact | P1 §10, P5 §22, P7 §19 |
-| 11 | **Retire XAS version 1**, by presenting version 1 files through the version 2 track | Removes a second track, mixer, preview and node set. The core scenes of Phases 1, 2, 4 and 5 use version 1 and would be rebuilt | P7 §21 row 3 |
 | 12 | **Timeline markers generated from sections and cues**, and aligning an XAS clip with its audio clip | | P1 §1, P7 §19 |
 | 14 | **Showcase extras:** D0 in the list (by pausing the music while it shows), a cross-dissolve between views, thumbnails, a transport (pause, seek) in the panel | | P10 §12 |
 | 15 | **Faster change into *7 Spectrum*.** 1.07 s against a one-second target; the fades take 0.6 s of it | Every other change meets the target | P10 §16.4 |
@@ -97,7 +96,7 @@ Worth doing when something needs it.
 | A run-time loop over lanes: one operation over N adjacent registers, instead of N copies | Measure first: the largest Phase 9 graph costs well under a millisecond. The builder knows the lanes, so no graph changes | P10 §12 |
 | Nested lanes (stems × pitch classes on one wire) | *8 Notes* uses one wire per stem | P10 §12 |
 | More than 16 lanes on Lane Switch, Lane Select, Lane Merge and Lane Dispatch, by raising `MaximumPortCount` | | P10 §12 |
-| Lanes on the XAS version 1 nodes and on Control Curve channels | A curve channel can already be read with an Input node and a lane set. Moot for version 1 if item 11 is done | P10 §12 |
+| Lanes on Control Curve channels | A curve channel can already be read with an Input node and a lane set | P10 §12 |
 | Lane sets as editable lists in the node | Needs a Graph Toolkit list option whose items survive save and reload (spike G1 could not be checked from the command line) | P10 §5.2, §16.1 |
 
 ### Consumers and text
@@ -119,9 +118,6 @@ Worth doing when something needs it.
 | A node created from a baked stream's recipe | | P7 §19 |
 | `glide`, `span` and `map.*` in the pipeline's specification, with conformance cases | Only if a second reader needs them | P9 §15, §16 row 5 |
 | Readers for other engines, checked with the same fixtures | | P7 §19 |
-| Event durations in the version 1 `Envelope` | Durations show only through `.active`. Moot if item 11 is done | P5 §10.3 |
-| XAS version 1 clip preview cost: about 0.26 ms with dense peaks, above the 0.2 ms target | Release optimisation was not measured | P6 §14.3 |
-| A progress bar for long version 1 scans | Not needed at current fixture sizes | P6 §14.2 |
 
 ### Authoring
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
@@ -200,12 +201,12 @@ namespace Sonosthesia.ControlChannels.PlayModeTests
                         hub.StepManual(time);
                     }
                 };
-                Assert.That(Allocated(() => s_kept = new int[1000]), Is.GreaterThanOrEqualTo(4000), "the meter counts");
+                Assert.That(AllocationProbe.AllocatedBytes(() => s_kept = new int[1000]), Is.GreaterThanOrEqualTo(4000), "the meter counts");
                 steps(); // warm-up
-                int begunBefore = source.StreamsBegun;
+                long begunBefore = source.StreamsBegun;
                 long bytes = long.MaxValue;
                 for (int attempt = 0; attempt < 3 && bytes > 0; attempt++)
-                    bytes = System.Math.Min(bytes, Allocated(steps));
+                    bytes = System.Math.Min(bytes, AllocationProbe.AllocatedBytes(steps));
                 Assert.That(source.StreamsBegun, Is.GreaterThan(begunBefore + 20), "contacts kept coming");
                 Directory.CreateDirectory(ResultFolder);
                 File.AppendAllText($"{ResultFolder}/playmode.txt",
@@ -220,15 +221,6 @@ namespace Sonosthesia.ControlChannels.PlayModeTests
         }
 
         private static object s_kept;
-
-        private static long Allocated(System.Action action)
-        {
-            using Unity.Profiling.ProfilerRecorder recorder = Unity.Profiling.ProfilerRecorder.StartNew(
-                Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-            long start = recorder.CurrentValue;
-            action();
-            return recorder.CurrentValue - start;
-        }
 
         private static void Capture(Camera camera, string path)
         {

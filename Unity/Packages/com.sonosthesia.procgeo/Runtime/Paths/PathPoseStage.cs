@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -14,6 +15,7 @@ namespace Sonosthesia.ProcGeo
     /// Drivers set the layers each update (<see cref="ClearLayers"/>, then
     /// <see cref="AddLayer"/>); the path pipeline records the stage before its deformers.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathPoseStage : IDisposable
     {
         public const int LayerCount = 2;
@@ -58,8 +60,7 @@ namespace Sonosthesia.ProcGeo
                 throw new ArgumentException(
                     $"The clips have {clips.SampleCount} samples per frame; the path set has {paths.SampleCount}.",
                     nameof(clips));
-            _shader = Resources.Load<ComputeShader>("ProcGeo/PathPose")
-                ?? throw new InvalidOperationException("ProcGeo/PathPose.compute was not found.");
+            _shader = GeometryCompute.Load(null, "ProcGeo/PathPose");
             _blendKernel = _shader.FindKernel("BlendPose");
             _framesKernel = _shader.FindKernel("BuildPoseFrames");
 
@@ -150,7 +151,7 @@ namespace Sonosthesia.ProcGeo
             command.SetComputeBufferParam(_shader, blend, ClipFramesId, _frames);
             command.SetComputeBufferParam(_shader, blend, PosePositionsId, _paths.PosePositions);
             command.SetComputeBufferParam(_shader, blend, PoseTwistsId, _paths.PoseTwists);
-            command.DispatchCompute(_shader, blend, (_paths.SampleCount + 63) / 64, 1, 1);
+            command.DispatchCompute(_shader, blend, GeometryCompute.Groups(_paths.SampleCount), 1, 1);
 
             int frames = _framesKernel;
             command.SetComputeBufferParam(_shader, frames, PathShaderIds.PathHeaders, _paths.Headers);
@@ -170,7 +171,7 @@ namespace Sonosthesia.ProcGeo
                     continue;
                 command.SetComputeIntParam(_shader, PathRangeStartId, range.Start);
                 command.SetComputeIntParam(_shader, PathRangeCountId, range.Count);
-                command.DispatchCompute(_shader, frames, (range.Count + 63) / 64, 1, 1);
+                command.DispatchCompute(_shader, frames, GeometryCompute.Groups(range.Count), 1, 1);
             }
             command.EndSample("ProcGeo.Paths.Pose");
             _paths.PoseActive = true;
@@ -195,17 +196,11 @@ namespace Sonosthesia.ProcGeo
     /// Sets the pose layers of a path-bound host each update: a clip player, or
     /// anything else that decides which clips show.
     /// </summary>
-    public interface IPathPoseDriver
+    public interface IPathPoseDriver : IGeometryHostItem
     {
         bool Enabled { get; }
         /// <summary>Called once per update, before the path pipeline runs, with the layers cleared.</summary>
         void Drive(PathPoseStage pose, float deltaTime);
     }
 
-    /// <summary>A host that runs registered pose drivers when its geometry has clips.</summary>
-    public interface IPathPoseHost
-    {
-        void RegisterPoseDriver(IPathPoseDriver driver);
-        void UnregisterPoseDriver(IPathPoseDriver driver);
-    }
 }

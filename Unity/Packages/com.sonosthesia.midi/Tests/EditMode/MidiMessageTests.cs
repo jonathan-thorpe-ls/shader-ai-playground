@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Midi.Tests
 {
@@ -273,7 +274,7 @@ namespace Sonosthesia.Midi.Tests
                 for (int i = 0; i < 100; i++) parser.Parse(bytes, sink);
             };
             parse();
-            Assert.That(MidiProbe.SteadyAllocation(parse), Is.Zero);
+            Assert.That(AllocationProbe.SteadyAllocation(parse), Is.Zero);
             Assert.That(sink.Count, Is.GreaterThan(0));
         }
 

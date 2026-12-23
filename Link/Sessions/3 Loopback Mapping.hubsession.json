@@ -1,19 +1,263 @@
-{ "format": "sonosthesia-link-hub-session", "version": 1,
+{
+  "format": "sonosthesia-link-hub-session",
+  "version": 1,
   "name": "Loopback Mapping",
   "channels": [],
   "hubChannels": [],
   "noteOutputs": [],
   "routes": [
-    { "name": "strike to glow", "on": true,
-      "from": { "owner": "Loopback Mapping", "channel": "strike", "schema": { "name": "collision", "fields": [ { "name": "source", "type": "id", "mode": "fixed" }, { "name": "actor", "type": "id", "mode": "fixed" }, { "name": "point", "type": "vector3", "mode": "fixed" }, { "name": "normal", "type": "vector3", "mode": "fixed" }, { "name": "impulse", "type": "float", "mode": "fixed" }, { "name": "speed", "type": "float", "mode": "fixed" }, { "name": "relativeVelocity", "type": "vector3", "mode": "changing" }, { "name": "force", "type": "float", "mode": "changing" }, { "name": "incidence", "type": "float", "mode": "fixed" }, { "name": "approachSpeed", "type": "float", "mode": "fixed" }, { "name": "grazeSpeed", "type": "float", "mode": "fixed" }, { "name": "tangent", "type": "vector3", "mode": "fixed" }, { "name": "mass", "type": "float", "mode": "fixed" }, { "name": "momentum", "type": "float", "mode": "fixed" }, { "name": "sourceSharpness", "type": "float", "mode": "fixed" }, { "name": "sourceHardness", "type": "float", "mode": "fixed" }, { "name": "actorSharpness", "type": "float", "mode": "fixed" }, { "name": "actorHardness", "type": "float", "mode": "fixed" }, { "name": "contacts", "type": "float", "mode": "changing" }, { "name": "slideSpeed", "type": "float", "mode": "changing" }, { "name": "slide", "type": "float", "mode": "changing" }, { "name": "twistRate", "type": "float", "mode": "changing" }, { "name": "twist", "type": "float", "mode": "changing" }, { "name": "partSpeed", "type": "float", "mode": "final" } ] } },
-      "to": { "owner": "Loopback Mapping", "channel": "glow", "schema": { "name": "glow", "fields": [ { "name": "where", "type": "vector3", "mode": "changing" }, { "name": "tint", "type": "colour", "mode": "changing" }, { "name": "level", "type": "float", "mode": "changing" }, { "name": "size", "type": "float", "mode": "changing" } ] } },
-      "mapping": { "assignments": [
-        { "to": "where", "kind": "copy", "from": "point" },
-        { "to": "size", "kind": "modulation",
-          "base": { "from": "approachSpeed", "in": [0, 6], "out": [0.08, 0.8] },
-          "modulators": [ { "from": "age", "in": [0, 1.5], "out": [1, 0.25], "op": "multiply" } ] },
-        { "to": "level", "kind": "curve", "from": "impulse", "in": [0, 2], "out": [0.15, 1], "curve": { "type": "power", "exponent": 0.5 } },
-        { "to": "tint.r", "kind": "remap", "from": "approachSpeed", "in": [0, 6], "out": [0.25, 1] },
-        { "to": "tint.g", "kind": "constant", "value": 0.55 },
-        { "to": "tint.b", "kind": "remap", "from": "approachSpeed", "in": [0, 6], "out": [1, 0.25] },
-        { "to": "tint.a", "kind": "constant", "value": 1 } ] } } ] }
+    {
+      "name": "strike to glow",
+      "on": true,
+      "from": {
+        "owner": "Loopback Mapping",
+        "channel": "strike",
+        "schema": {
+          "name": "collision",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "actor",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "point",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "normal",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "impulse",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "relativeVelocity",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "force",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "incidence",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "approachSpeed",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "grazeSpeed",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "tangent",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "mass",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "momentum",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "sourceSharpness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "sourceHardness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "actorSharpness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "actorHardness",
+              "type": "float",
+              "mode": "fixed"
+            },
+            {
+              "name": "contacts",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "slideSpeed",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "slide",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "twistRate",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "twist",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "partSpeed",
+              "type": "float",
+              "mode": "final"
+            }
+          ]
+        }
+      },
+      "to": {
+        "owner": "Loopback Mapping",
+        "channel": "glow",
+        "schema": {
+          "name": "glow",
+          "fields": [
+            {
+              "name": "where",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "tint",
+              "type": "colour",
+              "mode": "changing"
+            },
+            {
+              "name": "level",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "size",
+              "type": "float",
+              "mode": "changing"
+            }
+          ]
+        }
+      },
+      "mapping": {
+        "assignments": [
+          {
+            "to": "where",
+            "kind": "copy",
+            "from": "point"
+          },
+          {
+            "to": "size",
+            "kind": "modulation",
+            "base": {
+              "from": "approachSpeed",
+              "in": [
+                0,
+                6
+              ],
+              "out": [
+                0.08,
+                0.8
+              ]
+            },
+            "modulators": [
+              {
+                "from": "age",
+                "in": [
+                  0,
+                  1.5
+                ],
+                "out": [
+                  1,
+                  0.25
+                ],
+                "op": "multiply"
+              }
+            ]
+          },
+          {
+            "to": "level",
+            "kind": "curve",
+            "from": "impulse",
+            "in": [
+              0,
+              2
+            ],
+            "out": [
+              0.15,
+              1
+            ],
+            "curve": {
+              "type": "power",
+              "exponent": 0.5
+            }
+          },
+          {
+            "to": "tint.r",
+            "kind": "remap",
+            "from": "approachSpeed",
+            "in": [
+              0,
+              6
+            ],
+            "out": [
+              0.25,
+              1
+            ]
+          },
+          {
+            "to": "tint.g",
+            "kind": "constant",
+            "value": 0.55
+          },
+          {
+            "to": "tint.b",
+            "kind": "remap",
+            "from": "approachSpeed",
+            "in": [
+              0,
+              6
+            ],
+            "out": [
+              1,
+              0.25
+            ]
+          },
+          {
+            "to": "tint.a",
+            "kind": "constant",
+            "value": 1
+          }
+        ]
+      }
+    }
+  ]
+}

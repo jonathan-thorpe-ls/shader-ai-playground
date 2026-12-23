@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -6,6 +7,8 @@ namespace Sonosthesia.ProcGeo
     /// Measures each path sample and carries the result to the vertices through the
     /// skin, as positions are carried. Needs path-bound geometry.
     /// </summary>
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Path Sample Channel Effect")]
     public sealed class PathSampleChannelEffect : ChannelEffectComponent
     {
         [SerializeField] private PathSampleSource source = PathSampleSource.Displacement;

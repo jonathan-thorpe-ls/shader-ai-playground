@@ -61,7 +61,7 @@ namespace Sonosthesia.Sound.Unity
             *m = default;
             m->_ring = (float*)Alloc(sizeof(float) * RingLength);
             m->_blockPeaks = (float*)Alloc(sizeof(float) * BlockRingLength * MaxChannels);
-            m->_slots = (VoiceState*)Alloc(sizeof(VoiceState) * SubtractiveSynth.SlotCount);
+            m->_slots = (VoiceState*)Alloc(sizeof(VoiceState) * EngineLimits.SlotCount);
             m->_events = (VoiceEvent*)Alloc(sizeof(VoiceEvent) * EventRingLength);
             m->_bands = (float*)Alloc(sizeof(float) * Dsp.BandEnergyMeter.Bands);
             m->_bandsBlock = -1;
@@ -69,7 +69,7 @@ namespace Sonosthesia.Sound.Unity
             m->_modeLevels = (float*)Alloc(sizeof(float) * MaxModes);
             m->_modeFrequencies = (float*)Alloc(sizeof(float) * MaxModes);
             for (int c = 0; c < ContactSlots; c++) m->_contacts[c] = new ContactState { contactId = -1 };
-            for (int v = 0; v < SubtractiveSynth.SlotCount; v++) m->_slots[v] = new VoiceState { voiceId = -1 };
+            for (int v = 0; v < EngineLimits.SlotCount; v++) m->_slots[v] = new VoiceState { voiceId = -1 };
             return m;
         }
 
@@ -131,7 +131,7 @@ namespace Sonosthesia.Sound.Unity
         public void WriteSlots(SubtractiveSynth* synth)
         {
             Interlocked.Increment(ref _slotsVersion);
-            for (int v = 0; v < SubtractiveSynth.SlotCount; v++) _slots[v] = synth->TakeVoiceState(v);
+            for (int v = 0; v < EngineLimits.SlotCount; v++) _slots[v] = synth->TakeVoiceState(v);
             _slotsFrame = synth->Frame;
             Interlocked.Increment(ref _slotsVersion);
         }
@@ -140,7 +140,7 @@ namespace Sonosthesia.Sound.Unity
         public void WriteSlots(WavetableSynth* synth)
         {
             Interlocked.Increment(ref _slotsVersion);
-            for (int v = 0; v < WavetableSynth.SlotCount; v++) _slots[v] = synth->TakeVoiceState(v);
+            for (int v = 0; v < EngineLimits.SlotCount; v++) _slots[v] = synth->TakeVoiceState(v);
             _slotsFrame = synth->Frame;
             Interlocked.Increment(ref _slotsVersion);
         }
@@ -171,30 +171,15 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>
-        /// Moves the engine's complete voice events into the ring (phase 4, M6), oldest first. Each
-        /// entry is written before the count that publishes it; the oldest are overwritten.
+        /// Moves an engine's complete voice events (those before <paramref name="frame"/>, its next
+        /// one) into the ring (phase 4, M6), oldest first. Each entry is written before the count
+        /// that publishes it; the oldest are overwritten.
         /// </summary>
-        public void TakeEvents(SubtractiveSynth* synth)
+        public void TakeEvents(VoiceEventSink* sink, long frame)
         {
-            int ready = synth->SortReadyVoiceEvents();
-            for (int i = 0; i < ready; i++) AddEvent(synth->ReadyVoiceEvent(i));
-            synth->ConsumeVoiceEvents(ready);
-        }
-
-        /// <summary>The wavetable synth's complete events (phase 5, M10).</summary>
-        public void TakeEvents(WavetableSynth* synth)
-        {
-            int ready = synth->SortReadyVoiceEvents();
-            for (int i = 0; i < ready; i++) AddEvent(synth->ReadyVoiceEvent(i));
-            synth->ConsumeVoiceEvents(ready);
-        }
-
-        /// <summary>The resonator's complete events (contacts and strikes), as <see cref="TakeEvents(SubtractiveSynth*)"/>.</summary>
-        public void TakeEvents(ScrapedResonator* resonator)
-        {
-            int ready = resonator->SortReadyVoiceEvents();
-            for (int i = 0; i < ready; i++) AddEvent(resonator->ReadyVoiceEvent(i));
-            resonator->ConsumeVoiceEvents(ready);
+            int ready = sink->SortReady(frame);
+            for (int i = 0; i < ready; i++) AddEvent((*sink)[i]);
+            sink->Consume(ready);
         }
 
         /// <summary>
@@ -357,7 +342,7 @@ namespace Sonosthesia.Sound.Unity
             cursor = written;
         }
 
-        /// <summary>Copies the state of each note slot (up to <see cref="SubtractiveSynth.SlotCount"/>); returns the count.</summary>
+        /// <summary>Copies the state of each note slot (up to <see cref="EngineLimits.SlotCount"/>); returns the count.</summary>
         public int CopySlots(Span<VoiceState> destination) => CopySlots(destination, out _);
 
         /// <summary>
@@ -367,7 +352,7 @@ namespace Sonosthesia.Sound.Unity
         /// </summary>
         public int CopySlots(Span<VoiceState> destination, out long engineFrame)
         {
-            int n = math.min(destination.Length, SubtractiveSynth.SlotCount);
+            int n = math.min(destination.Length, EngineLimits.SlotCount);
             engineFrame = 0;
             for (int attempt = 0; attempt < 8; attempt++)
             {

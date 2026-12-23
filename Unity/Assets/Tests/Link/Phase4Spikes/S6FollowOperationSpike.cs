@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using Sonosthesia.Channels;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -150,7 +150,7 @@ namespace Sonosthesia.Link.Phase4.Spikes
             List<long> runs = new();
             for (int attempt = 0; attempt < 3 && smallest > 0; attempt++)
             {
-                long bytes = AllocatedBytes(window);
+                long bytes = AllocationProbe.AllocatedBytes(window);
                 runs.Add(bytes);
                 smallest = Math.Min(smallest, bytes);
             }
@@ -166,17 +166,8 @@ namespace Sonosthesia.Link.Phase4.Spikes
         {
             object kept = null;
             Action allocate = () => kept = new int[1000];
-            Assert.That(AllocatedBytes(allocate), Is.GreaterThanOrEqualTo(4000));
+            Assert.That(AllocationProbe.AllocatedBytes(allocate), Is.GreaterThanOrEqualTo(4000));
             Assert.That(kept, Is.Not.Null);
-        }
-
-        /// <summary>Bytes allocated on any thread while the action runs, from <c>GC Allocated In Frame</c> (the method of <c>ChannelsProbe</c>, copied).</summary>
-        private static long AllocatedBytes(Action action)
-        {
-            using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-            long start = recorder.CurrentValue;
-            action();
-            return recorder.CurrentValue - start;
         }
 
         // ------------------------------------------------------------------ the domain reload

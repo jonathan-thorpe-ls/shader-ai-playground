@@ -70,6 +70,52 @@ namespace Sonosthesia.Channels
             return false;
         }
 
+        /// <summary>The handle of a field of that name and type, or an invalid handle, on which a set does nothing.</summary>
+        public ChannelFieldHandle GetHandle(string fieldName, ChannelFieldType type) =>
+            TryGetHandle(fieldName, type, out ChannelFieldHandle handle) ? handle : default;
+
+        /// <summary>The handle of a field of one component that holds a number (a float or an identifier), or an invalid handle.</summary>
+        public ChannelFieldHandle GetNumberHandle(string fieldName) =>
+            TryGetHandle(fieldName, out ChannelFieldHandle handle) &&
+            handle.Type is ChannelFieldType.Float or ChannelFieldType.Id
+                ? handle
+                : default;
+
+        /// <summary>
+        /// Splits <c>position.x</c> into a field's name and a component's index: x, y, z, w or r,
+        /// g, b, a, whatever the case. <paramref name="component"/> is -1 when none is named. False
+        /// when what follows the dot, given in <paramref name="part"/>, names no component; whether
+        /// the field is wide enough is the caller's to check.
+        /// </summary>
+        public static bool TryParseComponent(string text, out string field, out string part, out int component)
+        {
+            field = text?.Trim() ?? "";
+            part = null;
+            component = -1;
+            int dot = field.IndexOf('.');
+            if (dot < 0) return true;
+            part = field.Substring(dot + 1);
+            field = field.Substring(0, dot);
+            component = part.ToLowerInvariant() switch
+            {
+                "x" or "r" => 0,
+                "y" or "g" => 1,
+                "z" or "b" => 2,
+                "w" or "a" => 3,
+                _ => -1,
+            };
+            return component >= 0;
+        }
+
+        /// <summary>"point, normal, speed", or "none": the names of the fields, for a problem's message.</summary>
+        public string FieldNames()
+        {
+            if (_fields.Length == 0) return "none";
+            string[] names = new string[_fields.Length];
+            for (int i = 0; i < names.Length; i++) names[i] = _fields[i].Name;
+            return string.Join(", ", names);
+        }
+
         public bool HasField(string fieldName) => fieldName != null && _byName.ContainsKey(fieldName);
 
         /// <summary>The field a handle names; false if the handle does not belong to this schema.</summary>

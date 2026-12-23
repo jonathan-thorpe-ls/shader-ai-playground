@@ -1,10 +1,115 @@
-{ "format": "sonosthesia-link-hub-session", "version": 1,
+{
+  "format": "sonosthesia-link-hub-session",
+  "version": 1,
   "name": "Shared Channels",
   "channels": [],
   "hubChannels": [],
   "noteOutputs": [],
   "routes": [
-    { "name": "pad back", "on": true,
-      "from": { "owner": "Shared Channels", "channel": "pad", "schema": { "name": "pointer", "fields": [ { "name": "source", "type": "id", "mode": "fixed" }, { "name": "pointer", "type": "id", "mode": "fixed" }, { "name": "startPosition", "type": "vector2", "mode": "fixed" }, { "name": "startWorld", "type": "vector3", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "world", "type": "vector3", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" } ] } },
-      "to": { "owner": "Shared Channels", "channel": "guest", "schema": { "name": "pointer", "fields": [ { "name": "source", "type": "id", "mode": "fixed" }, { "name": "pointer", "type": "id", "mode": "fixed" }, { "name": "startPosition", "type": "vector2", "mode": "fixed" }, { "name": "startWorld", "type": "vector3", "mode": "fixed" }, { "name": "position", "type": "vector2", "mode": "changing" }, { "name": "world", "type": "vector3", "mode": "changing" }, { "name": "speed", "type": "float", "mode": "changing" }, { "name": "pressure", "type": "float", "mode": "changing" } ] } },
-      "mapping": { "assignments": [] } } ] }
+    {
+      "name": "pad back",
+      "on": true,
+      "from": {
+        "owner": "Shared Channels",
+        "channel": "pad",
+        "schema": {
+          "name": "pointer",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "pointer",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "startPosition",
+              "type": "vector2",
+              "mode": "fixed"
+            },
+            {
+              "name": "startWorld",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "position",
+              "type": "vector2",
+              "mode": "changing"
+            },
+            {
+              "name": "world",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "pressure",
+              "type": "float",
+              "mode": "changing"
+            }
+          ]
+        }
+      },
+      "to": {
+        "owner": "Shared Channels",
+        "channel": "guest",
+        "schema": {
+          "name": "pointer",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "pointer",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "startPosition",
+              "type": "vector2",
+              "mode": "fixed"
+            },
+            {
+              "name": "startWorld",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "position",
+              "type": "vector2",
+              "mode": "changing"
+            },
+            {
+              "name": "world",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "pressure",
+              "type": "float",
+              "mode": "changing"
+            }
+          ]
+        }
+      },
+      "mapping": {
+        "assignments": []
+      }
+    }
+  ]
+}

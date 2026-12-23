@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Signals;
@@ -19,13 +18,30 @@ namespace Sonosthesia.ControlSignals.SceneTests
     {
         private const string Root = "Assets/Scenes/ControlSignals/";
 
-        private static XasPeakEvent[] MainPeaks(string streamingRelativePath, double from, double to)
+        private readonly struct Peak
         {
-            using var reader = new XasReader(Path.Combine(Application.streamingAssetsPath, streamingRelativePath));
-            var buffer = new XasPeakEvent[256];
-            int count = reader.GetEventsOverlapping(from, to, buffer);
-            return buffer.Take(count)
-                .Where(peak => peak.Channel == XasPeakChannel.Main && peak.StartSeconds >= from && peak.StartSeconds <= to)
+            public readonly double Time;
+            public readonly float Strength, Magnitude;
+
+            public Peak(double time, float strength, float magnitude)
+            {
+                Time = time;
+                Strength = strength;
+                Magnitude = magnitude;
+            }
+        }
+
+        /// <summary>The peaks of the main channel of a scene's analysis that start from one time to another.</summary>
+        private static Peak[] MainPeaks(string analysisPath, double from, double to)
+        {
+            Xas2File file = XasFixtureTests.Load(analysisPath);
+            Xas2EventStreamInfo info = file.GetEvents("mix.peaks").Info;
+            Assert.That(Xas2EventFilter.TryCreate(info, new[] { "main" }, null, null, out Xas2EventFilter filter, out string error), Is.True, error);
+            Xas2EventView view = file.GetView("mix.peaks", filter);
+            int strength = info.AttributeIndex("strength"), magnitude = info.AttributeIndex("magnitude");
+            return Enumerable.Range(0, view.Count)
+                .Select(index => new Peak(view.Start(index), view.Attribute(index, strength), view.Attribute(index, magnitude)))
+                .Where(peak => peak.Time >= from && peak.Time <= to)
                 .ToArray();
         }
 
@@ -53,9 +69,9 @@ namespace Sonosthesia.ControlSignals.SceneTests
                 stiffness.Add(scene.Float("procgeo.simulation.stiffness"));
             });
 
-            XasPeakEvent[] peaks = MainPeaks("ControlSignalsPhase1/Synthetic.xas", 0, 1.45);
+            Peak[] peaks = MainPeaks(XasFixtureTests.SyntheticPath, 0, 1.45);
             Assert.That(fired, Is.EqualTo(peaks.Length), () =>
-                $"peaks at {string.Join(", ", peaks.Select(peak => peak.StartSeconds.ToString("0.000")))}; fired at {string.Join(", ", firedAt)}");
+                $"peaks at {string.Join(", ", peaks.Select(peak => peak.Time.ToString("0.000")))}; fired at {string.Join(", ", firedAt)}");
             Assert.That(stiffness.Max() - stiffness.Min(), Is.GreaterThan(1f), "stiffness follows the lows");
 
             int reverse = 0;
@@ -100,7 +116,7 @@ namespace Sonosthesia.ControlSignals.SceneTests
                 scene.Seek(overlap);
                 scene.Seek(overlap + ControlSignalsSceneDriver.FrameTime);
                 Assert.That(scene.InputAvailable(radius), Is.False, "a muted curve track leaves its inputs unavailable");
-                Assert.That(scene.InputAvailable("xas.rms"), Is.True);
+                Assert.That(scene.InputAvailable("xas:mix.rms"), Is.True);
             }
             finally
             {
@@ -150,15 +166,15 @@ namespace Sonosthesia.ControlSignals.SceneTests
         {
             using var scene = new ControlSignalsSceneDriver(Root + "Phase4/PulseEnvelopeCube.unity");
             var shape = AssetDatabase.LoadAssetAtPath<PulseEnvelopeShape>(Root + "Phase4/PulseEnvelopeShape.asset");
-            XasPeakEvent[] peaks = MainPeaks("ControlSignalsPhase4/PulseEnvelopes.xas", 0, 8);
+            Peak[] peaks = MainPeaks(XasFixtureTests.PulsePath, 0, 8);
             Assert.That(peaks.Length, Is.EqualTo(12));
 
             float Reference(double time, bool add, bool magnitude)
             {
                 float value = 0f;
-                foreach (XasPeakEvent peak in peaks)
+                foreach (Peak peak in peaks)
                 {
-                    double elapsed = time - peak.StartSeconds;
+                    double elapsed = time - peak.Time;
                     if (elapsed < 0 || elapsed >= 0.8)
                         continue;
                     float voice = shape.Curve.Evaluate((float)(elapsed / 0.8)) * (magnitude ? peak.Magnitude : peak.Strength);

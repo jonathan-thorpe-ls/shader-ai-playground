@@ -2,27 +2,29 @@
     "name": "Sonosthesia.ProcGeo.Channels.Tests.EditMode",
     "rootNamespace": "Sonosthesia.ProcGeo.Channels.Tests",
     "references": [
+        "Sonosthesia.Testing",
         "Sonosthesia.ProcGeo.Channels",
         "Sonosthesia.ProcGeo.Channels.Editor",
         "Sonosthesia.ProcGeo.Runtime",
         "Sonosthesia.ProcGeo.Generators",
         "Sonosthesia.ProcGeo.Runtime.URP",
-        "Sonosthesia.Channels.Runtime"
+        "Sonosthesia.Channels.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
     ],
     "includePlatforms": [
         "Editor"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
     "versionDefines": [],
-    "noEngineReferences": false,
-    "optionalUnityReferences": [
-        "TestAssemblies"
-    ]
+    "noEngineReferences": false
 }

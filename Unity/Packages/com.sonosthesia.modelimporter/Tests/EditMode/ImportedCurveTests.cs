@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Sonosthesia.ModelImporter.Editor;
 using Sonosthesia.ModelImporter.Format;
 using Sonosthesia.ProcGeo;
+using Sonosthesia.Testing;
 using UnityEditor;
 using UnityEngine;
 
@@ -18,25 +19,12 @@ namespace Sonosthesia.ModelImporter.Tests
     {
         private const float Step = 1f / 60f;
 
-        private readonly List<GameObject> _owned = new();
+        private readonly OwnedObjects _owned = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (GameObject owned in _owned)
-            {
-                if (owned != null)
-                    Object.DestroyImmediate(owned);
-            }
-            _owned.Clear();
-        }
-
-        private static ReactiveModelAsset Load(string path)
-        {
-            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
-            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
-            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
-            return asset;
+            _owned.DestroyAll();
         }
 
         private ProceduralMeshRenderer Host(string name, GeometryGeneratorSettings settings)
@@ -69,7 +57,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void Fixtures_ImportTheirPathsFromCurves()
         {
-            ReactiveModelContent tube = Load(ModelFixtures.CurveTubeAssetPath).Content;
+            ReactiveModelContent tube = ModelFixtures.Load(ModelFixtures.CurveTubeAssetPath).Content;
             Assert.That(tube.report.profile, Is.EqualTo(ModelReader.CurvesProfile));
             Assert.That(tube.report.curvePaths, Is.True);
             Assert.That(tube.report.joints, Is.Zero);
@@ -83,7 +71,7 @@ namespace Sonosthesia.ModelImporter.Tests
             Assert.That(tube.attributes.Any(attribute => attribute.id == "PathId" || attribute.id == "PathParameter"),
                 Is.False, "The binding is consumed, not passed on as an extra attribute.");
 
-            ReactiveModelContent ring = Load(ModelFixtures.RingAssetPath).Content;
+            ReactiveModelContent ring = ModelFixtures.Load(ModelFixtures.RingAssetPath).Content;
             Assert.That(ring.paths.PathCount, Is.EqualTo(1));
             Assert.That(ring.paths.SampleCount, Is.EqualTo(16));
             Assert.That(ring.paths.IsClosed(0), Is.True);
@@ -91,7 +79,7 @@ namespace Sonosthesia.ModelImporter.Tests
             // A circle of radius 1 through 16 samples: the rest length closes the loop.
             Assert.That(ring.paths.pathRestLengths[0], Is.EqualTo(32f * Mathf.Sin(Mathf.PI / 16f)).Within(1e-4f));
 
-            ImportedPathSet branch = Load(ModelFixtures.CurveBranchAssetPath).Content.paths;
+            ImportedPathSet branch = ModelFixtures.Load(ModelFixtures.CurveBranchAssetPath).Content.paths;
             Assert.That(branch.PathCount, Is.EqualTo(3));
             Assert.That(branch.pathSampleCounts, Is.EqualTo(new[] { 9, 5, 5 }));
             Assert.That(branch.pathParents, Is.EqualTo(new[] { -1, 0, 0 }));
@@ -109,7 +97,7 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void EveryPointOfARing_IsBoundToItsSample()
         {
-            ReactiveModelContent tube = Load(ModelFixtures.CurveTubeAssetPath).Content;
+            ReactiveModelContent tube = ModelFixtures.Load(ModelFixtures.CurveTubeAssetPath).Content;
             ImportedPathSet paths = tube.paths;
             for (int point = 0; point < tube.positions.Length; point++)
             {
@@ -177,11 +165,11 @@ namespace Sonosthesia.ModelImporter.Tests
         [Test]
         public void ClosedPath_IsNeverInextensible()
         {
-            ImportedPathSet ring = Load(ModelFixtures.RingAssetPath).Content.paths;
+            ImportedPathSet ring = ModelFixtures.Load(ModelFixtures.RingAssetPath).Content.paths;
             PathSetData set = ring.CreatePathSet(PathFlags.Inextensible);
             Assert.That(set.Paths[0].Closed, Is.True);
             Assert.That(set.Paths[0].Inextensible, Is.False);
-            PathSetData tube = Load(ModelFixtures.CurveTubeAssetPath).Content.paths.CreatePathSet(PathFlags.Inextensible);
+            PathSetData tube = ModelFixtures.Load(ModelFixtures.CurveTubeAssetPath).Content.paths.CreatePathSet(PathFlags.Inextensible);
             Assert.That(tube.Paths[0].Closed, Is.False);
             Assert.That(tube.Paths[0].Inextensible, Is.True);
         }
@@ -233,7 +221,7 @@ namespace Sonosthesia.ModelImporter.Tests
             foreach (string path in new[]
                      { ModelFixtures.CurveTubeAssetPath, ModelFixtures.RingAssetPath, ModelFixtures.CurveBranchAssetPath })
             {
-                ReactiveModelAsset asset = Load(path);
+                ReactiveModelAsset asset = ModelFixtures.Load(path);
                 foreach (bool preserveLength in new[] { false, true })
                 {
                     ImportedModelGeneratorSettings settings = new(asset, preserveLength: preserveLength);
@@ -260,7 +248,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void ClosedRing_HasNoSeam_WhenAWaveRunsRoundIt()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.RingAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.RingAssetPath);
             ProceduralMeshRenderer host = Host("Imported Ring", new ImportedModelGeneratorSettings(asset));
             Assert.That(host.PathData.Paths[0].Closed, Is.True);
             PathWaveDeformer wave = host.gameObject.AddComponent<PathWaveDeformer>();
@@ -309,7 +297,7 @@ namespace Sonosthesia.ModelImporter.Tests
         public void Branches_StayOnTheirTrunk_WhenItBends()
         {
             Assume.That(SystemInfo.supportsComputeShaders);
-            ReactiveModelAsset asset = Load(ModelFixtures.CurveBranchAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.CurveBranchAssetPath);
             ProceduralMeshRenderer host = Host("Imported Branch", new ImportedModelGeneratorSettings(asset));
             Assert.That(host.PathCount, Is.EqualTo(3));
             Assert.That(host.PathData.MaximumDepth, Is.EqualTo(1));
@@ -344,7 +332,7 @@ namespace Sonosthesia.ModelImporter.Tests
             tube.tubeRadius = 0.3f;
             ProceduralMeshRenderer procedural = Host(
                 "Procedural Tube", new ParametricGeneratorSettings(ParametricGeometryType.LineTube, tube));
-            ReactiveModelAsset asset = Load(ModelFixtures.CurveTubeAssetPath);
+            ReactiveModelAsset asset = ModelFixtures.Load(ModelFixtures.CurveTubeAssetPath);
             ProceduralMeshRenderer imported = Host(
                 "Curve Tube", new ImportedModelGeneratorSettings(asset, preserveLength: false));
 

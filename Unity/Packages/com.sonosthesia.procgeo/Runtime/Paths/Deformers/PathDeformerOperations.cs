@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -40,6 +41,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>Translates samples by a constant offset.</summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathOffsetOperation : PathDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("PathOffset", "AddPathOffset");
@@ -55,6 +57,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>Rotates samples about a pivot and axis, masked along each path.</summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathBendOperation : PathDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("PathBend", "AddPathBend");
@@ -86,6 +89,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>Twists frames about the tangent, masked along each path.</summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathTwistOperation : PathDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("PathTwist", "AddPathTwist");
@@ -113,6 +117,7 @@ namespace Sonosthesia.ProcGeo
     /// Longitudinal sine wave. Direct mode adds positions; dynamic mode adds forces
     /// for the bounded path integrator.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathWaveOperation : PathDeformerOperation
     {
         private static readonly ComputeKernelReference DirectKernel = Load("PathWave", "AddPathWave");
@@ -150,6 +155,7 @@ namespace Sonosthesia.ProcGeo
     /// Periodic value-noise fBM along each path, applied along a basis expressed in the
     /// rest frame (tangent, normal, binormal). Closed paths wrap seamlessly.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathNoiseOperation : PathDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("PathNoise", "AddPathNoise");
@@ -194,6 +200,7 @@ namespace Sonosthesia.ProcGeo
     /// Wind-like turbulence: noise along each path, pushed along a fixed direction
     /// projected perpendicular to the rest tangent. Each path gets its own phase.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathTurbulenceOperation : PathDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("PathTurbulence", "AddPathTurbulence");
@@ -240,6 +247,7 @@ namespace Sonosthesia.ProcGeo
     /// displacement in local units, raised towards full strength as a sample gets closer
     /// to the target than its path start is; the pipeline bounds and attaches the result.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class PathAttractorOperation : PathDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference = Load("PathAttractor", "AddPathAttractor");
@@ -290,6 +298,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>Offsets vertices along the path-skinned base normal with a travelling sine.</summary>
+    [NoAutoStaticsCleanup]
     public sealed class VertexNormalOffsetOperation : VertexDeformerOperation
     {
         private static readonly ComputeKernelReference KernelReference =

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Json;
 
+// Kept at Play. The attribute that says so is Unity's, and this assembly has no engine references.
+#pragma warning disable UAL0010, UAL0013
 namespace Sonosthesia.Link.Graph
 {
     public sealed class LinkGraphTypeDef
@@ -34,7 +37,7 @@ namespace Sonosthesia.Link.Graph
         public string[] Values;
         public bool Declared;
         /// <summary>The values of other options for which this one shows; null when it always shows.</summary>
-        public LinkJsonObject When;
+        public JsonObject When;
     }
 
     public sealed class LinkGraphNodeDef
@@ -97,13 +100,13 @@ namespace Sonosthesia.Link.Graph
 
         public static LinkGraphCatalogue Parse(string text)
         {
-            LinkJsonObject o = LinkJson.Parse(text) as LinkJsonObject ?? throw new FormatException("the catalogue is not an object");
+            JsonObject o = JsonText.Parse(text) as JsonObject ?? throw new FormatException("the catalogue is not an object");
             if (o["format"] as string != "sonosthesia-link-graph-nodes") throw new FormatException($"not a catalogue: '{o["format"]}'");
             List<LinkGraphTypeDef> types = new();
-            foreach (LinkJsonObject t in Objects(o["types"]))
+            foreach (JsonObject t in Objects(o["types"]))
                 types.Add(new LinkGraphTypeDef { Name = (string)t["name"], Width = (int)(double)t["width"], Colour = t["colour"] as string, Default = Floats(t["default"]) });
             List<LinkGraphNodeDef> nodes = new();
-            foreach (LinkJsonObject n in Objects(o["nodes"]))
+            foreach (JsonObject n in Objects(o["nodes"]))
             {
                 LinkGraphNodeDef d = new()
                 {
@@ -117,7 +120,7 @@ namespace Sonosthesia.Link.Graph
                     Options = Options(n["options"]),
                     Holds = n["holds"] is true
                 };
-                if (n["typed"] is LinkJsonObject typed)
+                if (n["typed"] is JsonObject typed)
                 {
                     d.TypedTypes = Strings(typed["types"]);
                     d.TypedDefault = typed["default"] as string;
@@ -139,11 +142,11 @@ namespace Sonosthesia.Link.Graph
             return c;
         }
 
-        private static IEnumerable<LinkJsonObject> Objects(object v)
+        private static IEnumerable<JsonObject> Objects(object v)
         {
             if (v is List<object> a)
                 foreach (object x in a)
-                    if (x is LinkJsonObject o)
+                    if (x is JsonObject o)
                         yield return o;
         }
 
@@ -154,7 +157,7 @@ namespace Sonosthesia.Link.Graph
         private static LinkGraphPortDef[] Ports(object v)
         {
             List<LinkGraphPortDef> list = new();
-            foreach (LinkJsonObject p in Objects(v))
+            foreach (JsonObject p in Objects(v))
                 list.Add(new LinkGraphPortDef { Name = (string)p["name"], Type = (string)p["type"], Default = p["default"], Range = p["range"], Types = p["types"] is List<object> ? Strings(p["types"]) : null });
             return list.ToArray();
         }
@@ -162,8 +165,8 @@ namespace Sonosthesia.Link.Graph
         private static LinkGraphOptionDef[] Options(object v)
         {
             List<LinkGraphOptionDef> list = new();
-            foreach (LinkJsonObject p in Objects(v))
-                list.Add(new LinkGraphOptionDef { Name = (string)p["name"], Kind = p["kind"] as string, Default = p["default"], Values = p["values"] is List<object> ? Strings(p["values"]) : null, Declared = p["declared"] is true, When = p["when"] as LinkJsonObject });
+            foreach (JsonObject p in Objects(v))
+                list.Add(new LinkGraphOptionDef { Name = (string)p["name"], Kind = p["kind"] as string, Default = p["default"], Values = p["values"] is List<object> ? Strings(p["values"]) : null, Declared = p["declared"] is true, When = p["when"] as JsonObject });
             return list.ToArray();
         }
     }

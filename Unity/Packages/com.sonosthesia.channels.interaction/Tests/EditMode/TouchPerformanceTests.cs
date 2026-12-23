@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Channels.Tests;
+using Sonosthesia.Testing;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
@@ -84,7 +85,7 @@ namespace Sonosthesia.Channels.Interaction.Tests
             long begunBeforeBytes = touch.Counters.Begun;
             long bytes = 0;
             int allocating = 0;
-            ChannelsProbe.AllocationMeter meter = ChannelsProbe.AllocationMeter.Start();
+            AllocationMeter meter = AllocationMeter.Start();
             long last = meter.Bytes;
             for (int i = 0; i < 500; i++)
             {

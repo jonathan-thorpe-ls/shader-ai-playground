@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
-using Unity.Profiling;
+using Sonosthesia.Testing;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -339,10 +339,9 @@ namespace Sonosthesia.Link.Graph.Tests
             long bytes = long.MaxValue;
             for (int attempt = 0; attempt < 3 && bytes > 0; attempt++)
             {
-                using ProfilerRecorder recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
-                long start = recorder.CurrentValue;
+                using AllocationMeter meter = AllocationMeter.Start();
                 Frames(100);
-                bytes = Math.Min(bytes, recorder.CurrentValue - start);
+                bytes = Math.Min(bytes, meter.Bytes);
             }
             Assert.That(bytes, Is.EqualTo(0), "bytes allocated by 100 frames of streams begun, set, ended and held");
         }

@@ -3,13 +3,13 @@
     "rootNamespace": "Sonosthesia.Instrument.Tests",
     "references": [
         "Sonosthesia.Instrument",
+        "Sonosthesia.Instrument.Measure",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
         "Sonosthesia.Channels.Tests.EditMode",
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
-        "Unity.Mathematics",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

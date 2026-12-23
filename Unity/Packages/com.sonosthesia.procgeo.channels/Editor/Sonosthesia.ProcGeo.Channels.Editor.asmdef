@@ -5,7 +5,8 @@
         "Sonosthesia.ProcGeo.Channels",
         "Sonosthesia.ProcGeo.Runtime",
         "Sonosthesia.ProcGeo.Runtime.URP",
-        "Sonosthesia.Channels.Runtime"
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Pitch"
     ],
     "includePlatforms": [
         "Editor"

@@ -2,7 +2,8 @@
     "name": "Sonosthesia.Link",
     "rootNamespace": "Sonosthesia.Link",
     "references": [
-        "Sonosthesia.Midi"
+        "Sonosthesia.Midi",
+        "Sonosthesia.Pitch"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

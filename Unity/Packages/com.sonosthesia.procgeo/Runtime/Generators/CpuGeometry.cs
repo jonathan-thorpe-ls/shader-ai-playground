@@ -105,7 +105,7 @@ namespace Sonosthesia.ProcGeo
         /// (<see cref="ChannelSlot"/>). <paramref name="values"/> holds the channel's
         /// components vertex by vertex, <c>width</c> floats each.
         /// </summary>
-        public CpuGeometryData AddStaticChannel(ChannelDeclaration declaration, float[] values)
+        public CpuGeometryData AddStaticChannel(VertexChannelDeclaration declaration, float[] values)
         {
             if (values == null) throw new ArgumentNullException(nameof(values));
             ChannelDescriptor descriptor = declaration.ToDescriptor(ChannelRate.Static);

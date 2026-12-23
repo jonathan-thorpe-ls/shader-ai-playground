@@ -14,11 +14,13 @@ using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 using UnityEngine.Timeline;
+using Unity.Scripting.LifecycleManagement;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Editor
 {
     /// <summary>Shared helpers for the Control Signals demo scene builders.</summary>
+    [NoAutoStaticsCleanup]
     internal static class ControlSignalsDemoUtility
     {
         public const string SceneRoot = "Assets/Scenes/ControlSignals";
@@ -55,16 +57,6 @@ namespace Sonosthesia.Editor
             return asset;
         }
 
-        public static XasAnalysisAsset Analysis(string path, string streamingRelativePath, string displayName, double duration)
-        {
-            XasAnalysisAsset analysis = LoadOrCreate<XasAnalysisAsset>(path);
-            analysis.Configure(streamingRelativePath, displayName, duration);
-            // Fills the Inspector summary and the Timeline preview; the duration comes from the file.
-            XasAnalysisScanner.Scan(analysis);
-            EditorUtility.SetDirty(analysis);
-            return analysis;
-        }
-
         /// <summary>The conformance fixture, copied so that it is an imported asset of the project (Phases 7 and 9).</summary>
         public const string FixtureAnalysisPath = SceneRoot + "/Phase7/Conformance.xas";
         public const string FixtureSource = "Packages/com.sonosthesia.xas/Tests/EditMode/Fixtures/conformance.xas";
@@ -74,10 +66,16 @@ namespace Sonosthesia.Editor
         {
             EnsureFolder(FixtureAnalysisPath.Substring(0, FixtureAnalysisPath.LastIndexOf('/')));
             System.IO.File.Copy(System.IO.Path.GetFullPath(FixtureSource), System.IO.Path.GetFullPath(FixtureAnalysisPath), true);
-            AssetDatabase.ImportAsset(FixtureAnalysisPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
-            var analysis = AssetDatabase.LoadAssetAtPath<Xas2Analysis>(FixtureAnalysisPath);
+            return ImportAnalysis(FixtureAnalysisPath);
+        }
+
+        /// <summary>Imports the <c>.xas</c> file at an asset path, and throws when it cannot be played.</summary>
+        public static Xas2Analysis ImportAnalysis(string path)
+        {
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            var analysis = AssetDatabase.LoadAssetAtPath<Xas2Analysis>(path);
             if (analysis == null || !analysis.IsValid)
-                throw new InvalidOperationException($"{FixtureAnalysisPath} did not import as an XAS version 2 analysis: {(analysis != null ? analysis.Error : "no asset")}");
+                throw new InvalidOperationException($"{path} did not import as an XAS analysis: {(analysis != null ? analysis.Error : "no asset")}");
             return analysis;
         }
 
@@ -111,6 +109,17 @@ namespace Sonosthesia.Editor
                 node.DefineNode();
             return node;
         }
+
+        /// <summary>An XAS Value node that reads a signal of the analysis in its own unit.</summary>
+        public static Xas2ValueNode XasValue(ControlSignalGraph graph, string signal) =>
+            Add<Xas2ValueNode>(graph, Xas2ValueNode.SignalOption, signal);
+
+        /// <summary>An XAS Events node on the main peaks of a fixture; its Trigger carries the attribute named.</summary>
+        public static Xas2EventsNode XasPeaks(ControlSignalGraph graph, string attribute = XasFixtures.Strength) =>
+            Add<Xas2EventsNode>(graph,
+                Xas2EventNode.StreamOption, XasFixtures.Peaks,
+                Xas2EventNode.ChannelOption, XasFixtures.Main,
+                Xas2EventsNode.ValueOption, attribute);
 
         public static ControlInputNode Input(
             ControlSignalGraph graph, string name,
@@ -207,14 +216,15 @@ namespace Sonosthesia.Editor
             return timeline;
         }
 
-        public static TimelineClip AddXasClip(TimelineAsset timeline, XasAnalysisAsset analysis, string trackName = "XAS")
+        /// <summary>An XAS 2 track with one clip that plays the whole analysis.</summary>
+        public static TimelineClip AddXasClip(TimelineAsset timeline, Xas2Analysis analysis, string trackName = "XAS 2")
         {
-            XasTrack track = timeline.CreateTrack<XasTrack>(null, trackName);
-            TimelineClip clip = track.CreateClip<XasPlayableAsset>();
+            Xas2Track track = timeline.CreateTrack<Xas2Track>(null, trackName);
+            TimelineClip clip = track.CreateClip<Xas2Clip>();
+            ((Xas2Clip)clip.asset).Analysis = analysis;
             clip.start = 0;
-            clip.duration = analysis.DurationSeconds;
+            clip.duration = analysis.Duration;
             clip.displayName = analysis.name;
-            ((XasPlayableAsset)clip.asset).Configure(analysis);
             return clip;
         }
 

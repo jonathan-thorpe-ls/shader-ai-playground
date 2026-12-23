@@ -6,10 +6,11 @@ and run it, what it shows, what it needs and how it was last checked.
 **Status on 2026-12-20: the five scenes of Phase 1 (§5), the seven of
 Phase 2 (§6), the seven of Phase 3 (§7), the two of Phase 6 (§8,
 finished on 2026-12-19) and the one of Phase 7 (§9, finished on
-2026-12-20) exist and pass their tests**, but for Phase 3's `5 Deform`,
-whose Play Mode test fails on the Mac on procgeo's Metal shader
-warnings, as before Phase 6 ([Backlog](Backlog.md) §8). §3 says how to set up an operation, and §4 how to read a
-channel in a signal graph through the bridge. The Phase 1 scenes,
+2026-12-20) exist and pass their tests**, last run on the Mac on
+2026-12-23; until that day Phase 3's `5 Deform` failed its Play Mode
+test there on procgeo's Metal shader warnings. §3 says how to set up an
+operation, and §4 how to read a channel in a signal graph through the
+bridge. The Phase 1 scenes,
 Phase 2's scenes 1 to 4 and Phase 3's scenes 1 to 3, 6 and 7 use the
 channels packages alone, and a test checks it; Phase 2's scenes 5 to 7
 and Phase 3's scenes 4 and 5 need the bridge to Control Signals.

@@ -42,8 +42,8 @@ namespace Sonosthesia.Channels
         [Tooltip("By Field: one range per output, lowest and highest included; the first that holds the value wins.")]
         [SerializeField] private List<Vector2> ranges = new() { new Vector2(0f, 59f), new Vector2(60f, 127f) };
 
-        private int _fieldOffset = -1;
-        private int _turn;
+        [NonSerialized] private int _fieldOffset = -1;
+        [NonSerialized] private int _turn;
         private ChannelRandom _random;
 
         public string Input => input;

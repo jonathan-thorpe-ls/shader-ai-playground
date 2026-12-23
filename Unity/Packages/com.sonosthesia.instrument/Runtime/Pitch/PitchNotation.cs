@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Sonosthesia.Pitch;
 
 namespace Sonosthesia.Instrument.Pitch
 {
@@ -43,10 +44,10 @@ namespace Sonosthesia.Instrument.Pitch
         public PitchSet Set;
         public NameTable Table;
 
-        public static PitchContext Default => new() { MiddleCOctave = 4, ReferenceA4 = PitchMath.StandardA4, Table = NameTable.GeneralMidiPercussion() };
+        public static PitchContext Default => new() { MiddleCOctave = 4, ReferenceA4 = NoteFrequency.StandardA4, Table = NameTable.GeneralMidiPercussion() };
 
         /// <summary>A context for pitches relative to a pitch set: its root, the set, and the defaults.</summary>
-        public static PitchContext Of(PitchSet set, int middleCOctave = 4, double referenceA4 = PitchMath.StandardA4) => new()
+        public static PitchContext Of(PitchSet set, int middleCOctave = 4, double referenceA4 = NoteFrequency.StandardA4) => new()
         {
             MiddleCOctave = middleCOctave,
             ReferenceA4 = referenceA4,
@@ -57,7 +58,7 @@ namespace Sonosthesia.Instrument.Pitch
         };
 
         public int Octave => MiddleCOctave == 0 ? 4 : MiddleCOctave;
-        public double Reference => ReferenceA4 > 0.0 ? ReferenceA4 : PitchMath.StandardA4;
+        public double Reference => ReferenceA4 > 0.0 ? ReferenceA4 : NoteFrequency.StandardA4;
     }
 
     /// <summary>A text read as a pitch: its note number and form, or a problem.</summary>
@@ -107,7 +108,6 @@ namespace Sonosthesia.Instrument.Pitch
         private static readonly Regex NameForm = new(@"^([A-Ga-g])((?:#|♯|b|♭|x|𝄪)*)(-?\d+)(?:\s*([+-]\d+(?:\.\d+)?)\s*c)?$", RegexOptions.CultureInvariant);
 
         private static readonly int[] PitchClasses = { 9, 11, 0, 2, 4, 5, 7 }; // A B C D E F G
-        private static readonly string[] SharpNames = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
         /// <summary>The order in which forms are tried; for the Inspector's help and the tests.</summary>
         public static readonly PitchForm[] Order =
@@ -132,7 +132,7 @@ namespace Sonosthesia.Instrument.Pitch
             {
                 double hertz = Number(m.Groups[1].Value);
                 if (hertz <= 0.0) return ResolvedPitch.Fail($"'{t}': a frequency must be above 0 Hz");
-                return Checked(PitchMath.NoteOfFrequency(hertz), PitchForm.Frequency, 0, t);
+                return Checked(NoteFrequency.NoteOf(hertz), PitchForm.Frequency, 0, t);
             }
             if ((m = CentsForm.Match(t)).Success)
             {
@@ -199,21 +199,21 @@ namespace Sonosthesia.Instrument.Pitch
         /// 0 to a tenth: "C#4", "A4 +14c", "Bb" is written "A#". The reference for A4 moves the
         /// names, as it moves the names typed.
         /// </summary>
-        public static string NoteName(double note, int middleCOctave = 4, double referenceA4 = PitchMath.StandardA4, bool withCents = true)
+        public static string NoteName(double note, int middleCOctave = 4, double referenceA4 = NoteFrequency.StandardA4, bool withCents = true)
         {
             double shifted = note - PitchMath.ReferenceShift(referenceA4);
             int nearest = (int)Math.Round(shifted);
             double cents = (shifted - nearest) * 100.0;
             int octave = PitchMath.FloorDiv(nearest - 60, 12) + (middleCOctave == 0 ? 4 : middleCOctave);
-            string name = SharpNames[PitchMath.Mod(nearest, 12)] + octave.ToString(CultureInfo.InvariantCulture);
+            string name = NoteNames.OfPitchClass(nearest) + octave.ToString(CultureInfo.InvariantCulture);
             if (!withCents || Math.Abs(cents) < 0.05) return name;
             return name + " " + (cents >= 0 ? "+" : "") + cents.ToString("0.#", CultureInfo.InvariantCulture) + "c";
         }
 
         /// <summary>The second line of a pitch field: "61.50 · C#4 +50c · 284.4 Hz".</summary>
-        public static string Describe(double note, int middleCOctave = 4, double referenceA4 = PitchMath.StandardA4) =>
+        public static string Describe(double note, int middleCOctave = 4, double referenceA4 = NoteFrequency.StandardA4) =>
             note.ToString("0.00", CultureInfo.InvariantCulture) + " · " + NoteName(note, middleCOctave, referenceA4) + " · " +
-            FormatFrequency(PitchMath.FrequencyOfNote(note));
+            FormatFrequency(NoteFrequency.OfNote(note));
 
         public static string FormatFrequency(double hertz) =>
             hertz.ToString(hertz < 100 ? "0.00" : "0.0", CultureInfo.InvariantCulture) + " Hz";

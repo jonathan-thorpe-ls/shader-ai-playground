@@ -12,6 +12,7 @@ using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 
 namespace Sonosthesia.Sound.PlayTests
@@ -51,8 +52,6 @@ namespace Sonosthesia.Sound.PlayTests
     /// <summary>The direct path (phase 3 plan §5.4, M7): the shared clock, the rings, and their safety.</summary>
     public class DirectPathTests
     {
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
-
         /// <summary>Nearest-rank percentile of a histogram whose bin i stands for <paramref name="low"/> + i.</summary>
         public static double HistogramPercentile(int[] bins, int low, double p)
         {
@@ -157,17 +156,17 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(late, Is.EqualTo(0));
         }
 
-        [UnityTest, Category("M7"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // M7
         public IEnumerator ClockIsMonotonic() => ClockRun(20f, "M7 clock");
 
-        [UnityTest, Explicit, Category("M7Long"), Timeout(900000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(900000)] // M7
         public IEnumerator ClockOverFiveMinutes() => ClockRun(300f, "M7 clock, five minutes");
 
         /// <summary>
         /// Arrival margins of live notes and the send-to-apply delay of stamps, through the pipe
         /// and through the ring, in the same session and configuration, sent from <c>Update</c>.
         /// </summary>
-        [UnityTest, Category("M7"), Timeout(600000)]
+        [UnityTest, Category("SoundLive"), Timeout(600000)] // M7
         public IEnumerator MarginsAndDelayOnBothPaths()
         {
             LiveSynth.OpenEmptyScene();
@@ -320,10 +319,10 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(counter.OnSynthThread, Is.EqualTo(0), "managed allocation on the synth's audio thread");
         }
 
-        [UnityTest, Category("M7"), Timeout(300000)]
+        [UnityTest, Category("SoundLive"), Timeout(300000)] // M7
         public IEnumerator ThreadProducerSurvivesInstanceChurn() => Churn(12f, "M7 churn");
 
-        [UnityTest, Explicit, Category("M7Long"), Timeout(900000)]
+        [UnityTest, Explicit, Category("SoundLong"), Timeout(900000)] // M7
         public IEnumerator ThreadProducerSurvivesTwoMinutesOfChurn() => Churn(120f, "M7 churn, two minutes");
     }
 }

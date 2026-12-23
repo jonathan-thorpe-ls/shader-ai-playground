@@ -120,7 +120,7 @@ namespace Sonosthesia.Sound.Unity
             {
                 core.WriteBands();
                 core.monitor->EndBlock(peakLeft, peakRight, core.clamped, synth);
-                core.monitor->TakeEvents(synth);
+                core.monitor->TakeEvents(synth->VoiceEvents, synth->Frame);
             }
             else
             {
@@ -216,6 +216,7 @@ namespace Sonosthesia.Sound.Unity
     /// before the parameter that chooses it is sent; its memory is released once every instance
     /// that was given it has been disposed. The limiter is always on.
     /// </summary>
+    [AddComponentMenu("Sonosthesia/Sound/Wavetable Synth Generator")]
     public sealed class WavetableSynthGenerator : NoteSynthGeneratorBase
     {
         [Tooltip("The tables the oscillators may choose, by index (Osc1Table to Osc3Table). At most sixteen.")]
@@ -223,11 +224,7 @@ namespace Sonosthesia.Sound.Unity
         [Tooltip("Parameter values the synthesizer starts with. SetParameter and ApplyPatch write it.")]
         public SynthPatch initialPatch = SynthPatch.CreateWavetableDefault();
 
-        readonly float[] _targets = new float[WavetableParameters.Count];
-        readonly bool[] _persist = new bool[WavetableParameters.Count];
-        readonly float[] _initial = new float[WavetableParameters.Count];
-        readonly string[] _ids = new string[WavetableParameters.Count];
-        bool _targetsReady;
+        readonly ParameterTargets _targets = new ParameterTargets(WavetableParameters.Table);
 
         /// <summary>A bank and the tables written into it.</summary>
         sealed unsafe class BankHold
@@ -244,7 +241,7 @@ namespace Sonosthesia.Sound.Unity
         public event Action<WavetableParam, float> ParameterChanged;
 
         /// <summary>Parameter values the current instance was created with.</summary>
-        public IReadOnlyList<float> InitialValues => _initial;
+        public IReadOnlyList<float> InitialValues => _targets.Initial;
 
         /// <summary>For tests of the safety stage: the next instance starts with a non-finite gain, which the safety stage must reset.</summary>
         public bool PoisonNextInstance { get; set; }
@@ -264,7 +261,7 @@ namespace Sonosthesia.Sound.Unity
             WavetableModulation.OffsetLimits((WavetableDestination)destination, out min, out max);
         public override float ClampVoiceValue(int destination, float value) =>
             WavetableModulation.ClampAbsolute((WavetableDestination)destination, value);
-        public override int ParameterCount => WavetableParameters.Count;
+        public override ParamTable ParameterTable => WavetableParameters.Table;
         public override int SlotCount => WavetableSynth.SlotCount;
 
         /// <summary>The release of envelope 4 (the amplitude): the times of its points, an upper bound.</summary>
@@ -340,12 +337,15 @@ namespace Sonosthesia.Sound.Unity
 
         public override void SetParameterIndex(int parameter, float value) => SetParameter((WavetableParam)parameter, value);
 
+        public override void SetParameterIndexAt(int parameter, float value, long engineFrame) =>
+            SetParameterAt((WavetableParam)parameter, value, engineFrame);
+
         public override void NotifyParameterIndexSet(int parameter, float value) => NotifyParameterSet((WavetableParam)parameter, value);
 
         void Changed(WavetableParam parameter, float v)
         {
             ParameterChanged?.Invoke(parameter, v);
-            if (_persist[(int)parameter]) RaiseStoredParameterChanged();
+            if (_targets.Persists((int)parameter)) RaiseStoredParameterChanged();
             switch (parameter)
             {
                 case WavetableParam.PitchBend: RaisePerformanceChanged(PerformanceControl.Bend); break;
@@ -357,25 +357,14 @@ namespace Sonosthesia.Sound.Unity
 
         void EnsureTargets()
         {
-            if (_targetsReady) return;
-            _targetsReady = true;
-            for (int p = 0; p < WavetableParameters.Count; p++)
-            {
-                ParamInfo info = WavetableParameters.Info((WavetableParam)p);
-                _persist[p] = info.persist;
-                _ids[p] = info.id;
-                _targets[p] = WavetableParameters.Spec((WavetableParam)p).defaultValue;
-            }
-            SyncPersistedTargets();
+            if (_targets.TryBegin()) SyncPersistedTargets();
         }
 
         /// <summary>Persisted parameters' targets take the initial patch's values, which a script may have written directly.</summary>
         void SyncPersistedTargets()
         {
             if (initialPatch == null || !initialPatch.IsWavetable) initialPatch = SynthPatch.CreateWavetableDefault();
-            float[] values = initialPatch.ResolveWavetable(tables, out _, out _);
-            for (int p = 0; p < WavetableParameters.Count; p++)
-                if (_persist[p]) _targets[p] = values[p];
+            _targets.Load(initialPatch.ResolveWavetable(tables, out _, out _));
         }
 
         // Tables and banks.
@@ -440,12 +429,7 @@ namespace Sonosthesia.Sound.Unity
             PoisonNextInstance = false;
             WavetableBank.AddRef(_current.bank);
             control.bank = _current.bank;
-            for (int p = 0; p < WavetableParameters.Count; p++)
-            {
-                float v = _targets[p];
-                control.initial[p] = v;
-                _initial[p] = v;
-            }
+            _targets.BeginInstance(control.initial);
             BeginNoteInstance();
             return context.AllocateGenerator(new WavetableSynthRealtime(), control, nestedFormat, creationParameters);
         }
@@ -484,15 +468,15 @@ namespace Sonosthesia.Sound.Unity
 
         void OnValidate()
         {
-            if (!_targetsReady)
+            if (!_targets.Ready)
             {
                 EnsureTargets();
                 return;
             }
             if (initialPatch == null || !initialPatch.IsWavetable) return;
             float[] values = initialPatch.ResolveWavetable(tables, out _, out _);
-            for (int p = 0; p < WavetableParameters.Count; p++)
-                if (_persist[p] && values[p] != _targets[p]) SetParameter((WavetableParam)p, values[p]);
+            for (int p = 0; p < values.Length; p++)
+                if (_targets.Differs(p, values)) SetParameter((WavetableParam)p, values[p]);
         }
 
         /// <summary>Every persisted parameter to the patch's value (its default where the patch has none). Another instrument's patch is refused with a warning: false.</summary>
@@ -506,7 +490,7 @@ namespace Sonosthesia.Sound.Unity
             initialPatch.texts = patch.texts != null ? new List<PatchText>(patch.texts) : new List<PatchText>();
             initialPatch.tags = patch.tags != null ? new List<string>(patch.tags) : new List<string>();
             for (int p = 0; p < WavetableParameters.Count; p++)
-                if (_persist[p]) SetParameter((WavetableParam)p, values[p]);
+                if (_targets.Persists(p)) SetParameter((WavetableParam)p, values[p]);
             initialPatch.name = patchName;
             return true;
         }
@@ -524,13 +508,11 @@ namespace Sonosthesia.Sound.Unity
         public override SynthPatch CapturePatch(string patchName)
         {
             EnsureTargets();
-            var patch = new SynthPatch { name = patchName, instrument = SynthPatch.WavetableInstrument };
-            for (int p = 0; p < WavetableParameters.Count; p++)
-                if (_persist[p]) patch.entries.Add(new PatchEntry(_ids[p], _targets[p]));
+            SynthPatch patch = _targets.Capture(patchName, PatchInstrument);
             for (int j = 0; j < WavetableParameters.Oscillators; j++)
             {
                 WavetableParam t = WavetableParameters.Osc(j, WavetableParam.Osc1Table);
-                patch.SetText(_ids[(int)t], TableName((int)_targets[(int)t]));
+                patch.SetText(WavetableParameters.Table[(int)t].id, TableName((int)_targets[(int)t]));
             }
             for (int m = 0; m < WavetableParameters.Macros; m++) patch.SetText(SynthPatch.MacroNameId(m), initialPatch.MacroName(m));
             if (initialPatch.tags != null) patch.tags.AddRange(initialPatch.tags);
@@ -604,12 +586,10 @@ namespace Sonosthesia.Sound.Unity
         float Target(WavetableParam parameter, float value)
         {
             EnsureTargets();
-            float v = WavetableParameters.Spec(parameter).Clamp(value);
-            _targets[(int)parameter] = v;
-            if (_persist[(int)parameter]) initialPatch.SetEntry(_ids[(int)parameter], v);
+            float v = _targets.Set(initialPatch, (int)parameter, value);
             // A table chosen by index renames it in the patch, which would otherwise choose the old name again (M11).
             // With no set the name is kept: there is nothing to resolve it against.
-            if (IsTableParameter(parameter) && tables != null) initialPatch.SetText(_ids[(int)parameter], TableName((int)v));
+            if (IsTableParameter(parameter) && tables != null) initialPatch.SetText(WavetableParameters.Table[(int)parameter].id, TableName((int)v));
             return v;
         }
 
@@ -618,7 +598,7 @@ namespace Sonosthesia.Sound.Unity
             int p = (int)parameter;
             if (p < 0 || p >= WavetableParameters.Count) return -1f;
             EnsureTargets();
-            if (_persist[p] && !HasInstance) SyncPersistedTargets();
+            if (_targets.Persists(p) && !HasInstance) SyncPersistedTargets();
             return _targets[p];
         }
 

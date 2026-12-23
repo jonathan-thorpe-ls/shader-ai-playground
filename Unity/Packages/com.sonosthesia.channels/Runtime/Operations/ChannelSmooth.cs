@@ -63,10 +63,10 @@ namespace Sonosthesia.Channels
         [Min(0f)] [SerializeField] private float timeConstant = 0.1f;
 
         private Filtered[] _filtered = Array.Empty<Filtered>();
-        private int _stateWidth;     // components filtered per stream
-        private float[] _value = Array.Empty<float>();
-        private float[] _speed = Array.Empty<float>();
-        private double[] _last = Array.Empty<double>();
+        [NonSerialized] private int _stateWidth;     // components filtered per stream
+        [NonSerialized] private float[] _value = Array.Empty<float>();
+        [NonSerialized] private float[] _speed = Array.Empty<float>();
+        [NonSerialized] private double[] _last = Array.Empty<double>();
 
         public string Input => input;
         public string Output => output;

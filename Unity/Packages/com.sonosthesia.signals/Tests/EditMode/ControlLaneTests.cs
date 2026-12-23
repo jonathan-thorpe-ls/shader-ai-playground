@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using Sonosthesia.Testing;
 
 namespace Sonosthesia.Signals.Tests
 {
@@ -755,10 +756,10 @@ namespace Sonosthesia.Signals.Tests
             }
             for (int frame = 0; frame < 10; frame++)
                 Frame(frame);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            using AllocationMeter meter = AllocationMeter.Start();
             for (int frame = 10; frame < 310; frame++)
                 Frame(frame);
-            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0));
+            Assert.That(meter.Bytes, Is.EqualTo(0));
         }
     }
 }

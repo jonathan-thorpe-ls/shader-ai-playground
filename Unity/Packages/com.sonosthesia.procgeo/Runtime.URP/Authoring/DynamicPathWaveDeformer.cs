@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.ProcGeo
 {
@@ -7,6 +8,8 @@ namespace Sonosthesia.ProcGeo
     /// inertia, restoring and damping set on the host.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
+    [AddComponentMenu("Sonosthesia/Reactive Geometry/Dynamic Path Wave Deformer")]
     public sealed class DynamicPathWaveDeformer : PathDeformerComponent
     {
         [SerializeField, Min(0f)] private float forceAmplitude = 2f;
@@ -39,7 +42,7 @@ namespace Sonosthesia.ProcGeo
 
         protected override PathDeformerOperation Operation => _operation;
 
-        protected override void Configure(IPathDeformerHost host)
+        protected override void Configure(IGeometryHost host)
         {
             _operation.Dynamic = true;
             _operation.Direction = Controlled(DirectionSlot, localDirection);

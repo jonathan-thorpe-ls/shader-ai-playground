@@ -15,6 +15,7 @@
 //   - two outputs from orthogonal sign patterns over the lines, one per channel.
 
 using Unity.Mathematics;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Dsp
 {
@@ -24,6 +25,7 @@ namespace Sonosthesia.Sound.Dsp
     /// <see cref="RequiredFloats"/> floats. A constant of 1e-18 enters the loop with the input so
     /// the decaying state never reaches denormal range (phase 1, M4).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public unsafe struct FdnReverb
     {
         public const int Lines = 8;

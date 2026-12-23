@@ -7,7 +7,6 @@ using Sonosthesia.Signals;
 using Sonosthesia.Signals.Editor;
 using Sonosthesia.Signals.Timeline;
 using Sonosthesia.Signals.Xas;
-using Sonosthesia.Signals.Xas.Editor;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -30,7 +29,6 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public const string ScenePath = ModelImporterDemoBuilder.Folder + "/03_ImportedGlow.unity";
         public const string GraphPath = ModelImporterDemoBuilder.Folder + "/ImportedGlow.controlgraph";
         public const string TimelinePath = ModelImporterDemoBuilder.Folder + "/ImportedGlow.playable";
-        public const string AnalysisPath = ModelImporterDemoBuilder.Folder + "/ImportedGlow-Xas.asset";
         public const string ShaderGraphPath = ModelImporterDemoBuilder.Folder + "/ChannelGlow.shadergraph";
         public const string MaterialPath = ModelImporterDemoBuilder.Folder + "/ChannelGlow.mat";
         private const string PanelSettingsPath = "Assets/Scenes/ReactiveGeometry/TestScenePanelSettings.asset";
@@ -49,7 +47,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
         public static void Create()
         {
             EnsureFolder(ModelImporterDemoBuilder.Folder);
-            XasAnalysisAsset analysis = ControlSignalsPhase4DemoBuilder.CreateFixture(AnalysisPath, "Glow Fixture");
+            Xas2Analysis analysis = XasFixtures.Pulses();
             CompiledControlGraph graph = CreateGraph();
             TimelineAsset timeline = CreateTimeline(analysis);
             CreateShaderGraph();
@@ -111,7 +109,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             Scaled(graph, Input(graph, WaveChannel), 0f, 1f, 0f, 0.04f, WaveOutput);
 
             // Each audio peak starts an envelope that sets how bright the travelling band is.
-            var peak = Add<XasMainPeakNode>(graph);
+            var peak = XasPeaks(graph);
             var envelope = Add<EnvelopeNode>(graph,
                 "Mode", ControlEnvelopeMode.Adsr,
                 "Overlap", ControlEnvelopeOverlap.Max,
@@ -124,7 +122,7 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             Scaled(graph, envelope, 0f, 1f, 0.08f, 1.6f, PulseOutput);
 
             // Loudness, in decibels, lights the tips.
-            Scaled(graph, Add<XasRmsNode>(graph), -45f, -20f, 0f, 0.9f, TipsOutput);
+            Scaled(graph, XasValue(graph, XasFixtures.Rms), -45f, -20f, 0f, 0.9f, TipsOutput);
 
             return Compile(graph, GraphPath);
         }
@@ -142,11 +140,11 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             Connect(graph, remap, Output(graph, output), ControlOutputNode.ValuePort);
         }
 
-        private static TimelineAsset CreateTimeline(XasAnalysisAsset analysis)
+        private static TimelineAsset CreateTimeline(Xas2Analysis analysis)
         {
             TimelineAsset timeline = NewTimeline(TimelinePath);
             AddXasClip(timeline, analysis, "Audio Analysis");
-            float loop = (float)analysis.DurationSeconds;
+            float loop = (float)analysis.Duration;
             ControlCurveTrack track = timeline.CreateTrack<ControlCurveTrack>(null, "Motion");
             TimelineClip clip = AddCurveClip(track, "Sway", 0, loop);
             // Each curve ends where it starts, so the loop has no seam.
@@ -210,8 +208,8 @@ namespace Sonosthesia.ReactiveGeometry.Editor
             // Dynamic channels are declared on the host and written by the effects below.
             coral.SetDynamicChannels(new[]
             {
-                new ChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3),
-                new ChannelDeclaration(MotionChannel, ChannelSlot.Color, 3, 1),
+                new VertexChannelDeclaration(GlowChannel, ChannelSlot.Color, 0, 3),
+                new VertexChannelDeclaration(MotionChannel, ChannelSlot.Color, 3, 1),
             });
             coral.Material = material;
 

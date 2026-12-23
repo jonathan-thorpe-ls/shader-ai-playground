@@ -5,6 +5,8 @@ using System.Text;
 using Newtonsoft.Json.Linq;
 using Sonosthesia.ModelImporter.Format;
 using UnityEngine;
+using NUnit.Framework;
+using UnityEditor;
 
 namespace Sonosthesia.ModelImporter.Tests
 {
@@ -240,5 +242,14 @@ namespace Sonosthesia.ModelImporter.Tests
 
         public static ModelAttribute Attribute(ModelDocument document, string fileName) =>
             document.Attributes.Find(attribute => attribute.FileName == fileName);
+
+        /// <summary>The asset the importer made of a fixture; fails the test if there is none or it is not valid.</summary>
+        public static ReactiveModelAsset Load(string path)
+        {
+            ReactiveModelAsset asset = AssetDatabase.LoadAssetAtPath<ReactiveModelAsset>(path);
+            Assert.That(asset, Is.Not.Null, $"The .rglb importer did not produce an asset for {path}.");
+            Assert.That(asset.IsValid, Is.True, string.Join("; ", asset.Report.errors));
+            return asset;
+        }
     }
 }

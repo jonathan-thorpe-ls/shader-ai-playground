@@ -9,6 +9,7 @@ using NUnit.Framework;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Unity.Mathematics;
+using static Sonosthesia.Sound.Tests.SoundChecks;
 using Debug = UnityEngine.Debug;
 using P = Sonosthesia.Sound.Engine.SubtractiveParam;
 
@@ -22,8 +23,6 @@ namespace Sonosthesia.Sound.Tests
     {
         const int Sr = 48000;
         const int Block = 32;
-
-        static string Inv(FormattableString s) => FormattableString.Invariant(s);
 
         sealed class Bank : IDisposable
         {
@@ -87,7 +86,7 @@ namespace Sonosthesia.Sound.Tests
 
         static double Rms(float[] x, int start, int count) => SignalAnalysis.Rms(new ReadOnlySpan<float>(x, start, count));
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void EachModeRingsAtItsFrequencyAndFallsSixtyDecibelsInItsDecayTime()
         {
             var lines = new List<string>();
@@ -112,7 +111,7 @@ namespace Sonosthesia.Sound.Tests
             Debug.Log("P4M11 modes: " + string.Join("; ", lines));
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void AnImpulseGivesTheModesGainAsItsPeak()
         {
             using var b = new Bank(3, 1);
@@ -140,7 +139,7 @@ namespace Sonosthesia.Sound.Tests
             ((float)(60 * Math.Pow(2, rng.NextDouble() * 8)), (float)(0.1 + rng.NextDouble() * 4), (float)(0.2 + rng.NextDouble()),
              (float)(rng.NextDouble() * 2 - 1), (float)rng.NextDouble(), (float)rng.NextDouble());
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void ThirtyTwoModesSumToTheThirtyTwoSingleModeRenders()
         {
             var rng = new System.Random(11);
@@ -178,7 +177,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(worst, Is.LessThan(1e-5 * peak), "the bank is the sum of its modes, within rounding");
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void SweepingTheLowestModeTwoOctavesWhileItRingsStaysBounded()
         {
             // The swept mode alone (the others silent), so the peaks measured are its own.
@@ -215,7 +214,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(sweptFrequency, Is.EqualTo(440.0).Within(0.44));
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void AModeAtOrAboveFortyFivePercentOfTheSampleRateIsSilent()
         {
             int frames = Sr / 10;
@@ -235,7 +234,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(SignalAnalysis.Peak(below.Render(input, frames).left), Is.GreaterThan(0.1f), "just below the limit it rings");
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void ATailFallingToSilenceDoesNotSlowDown()
         {
             using var b = new Bank(32, 1);
@@ -310,7 +309,7 @@ namespace Sonosthesia.Sound.Tests
             }
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void TheExciterIsExactlyZeroAtSpeedZero()
         {
             using var e = new Exciter(1);
@@ -325,7 +324,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(light.Skip(Block).All(v => v == 0f), Is.True, "pressure 0");
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void TheExcitersLevelFollowsPressure()
         {
             var lines = new List<string>();
@@ -343,7 +342,7 @@ namespace Sonosthesia.Sound.Tests
             Debug.Log("P4M11 exciter level: " + string.Join("; ", lines));
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void TheExcitersCentroidRisesWithSpeed()
         {
             var centroids = new List<double>();
@@ -357,7 +356,7 @@ namespace Sonosthesia.Sound.Tests
             for (int i = 1; i < centroids.Count; i++) Assert.That(centroids[i], Is.GreaterThan(centroids[i - 1]), $"speed step {i}");
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void TheExcitersGainHasNoStepAtABlockBoundary()
         {
             var rng = new System.Random(4);
@@ -388,7 +387,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(worstRatio, Is.LessThanOrEqualTo(1.0), "a change between samples beyond what the ramp allows");
         }
 
-        [Test, Category("P4M11")]
+        [Test] // Phase 4, M11
         public void TheExciterIsTheSameForTheSameSeed()
         {
             Func<int, (float, float, float)> targets = b => (0.5f + 0.4f * MathF.Sin(b * 0.05f), 0.7f, 0.6f);
@@ -446,7 +445,7 @@ namespace Sonosthesia.Sound.Tests
             return best * 1e6 / (frames / (double)host);
         }
 
-        [Test, Category("P4M11"), Category("P4Cost")]
+        [Test, Category("SoundPerformance")] // Phase 4, M11
         public void ThirtyTwoModesWithFourContactsCostAgainstEightStateVariableNotes()
         {
             double blockUs = 256 * 1e6 / Sr;

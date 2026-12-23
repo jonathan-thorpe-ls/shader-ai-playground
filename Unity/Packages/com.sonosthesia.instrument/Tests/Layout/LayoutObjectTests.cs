@@ -7,6 +7,7 @@ using Sonosthesia.Instrument.Layout.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Sonosthesia.Testing;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Instrument.Layout.Tests
@@ -273,10 +274,11 @@ namespace Sonosthesia.Instrument.Layout.Tests
         [Test]
         public void APrefabTemplateStaysLinkedToItsPrefab()
         {
-            const string path = "Assets/Tests/VirtualInstrument/LayoutTestPrefab.prefab";
+            const string path = TestAssets.Folder + "/LayoutTestPrefab.prefab";
             GameObject source = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             source.AddComponent<InteractionEndpoint>();
             source.AddComponent<CollisionChannelSource>();
+            TestAssets.Begin();
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(source, path);
             Object.DestroyImmediate(source);
             try
@@ -294,7 +296,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
             }
             finally
             {
-                AssetDatabase.DeleteAsset(path);
+                TestAssets.Clear();
             }
         }
     }
