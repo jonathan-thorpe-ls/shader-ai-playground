@@ -61,7 +61,7 @@ pub struct AssignmentError {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Source {
+pub enum Source {
     /// A field's float: its offset in the row.
     Float(usize),
     Age,
@@ -74,6 +74,56 @@ pub enum Curve {
     Smooth,
     Steps(f32),
     Points(Vec<(f32, f32)>),
+    /// Keys of a graph's curve (Graphs.md §8.1).
+    Keys(Vec<Key>),
+}
+
+/// How a key of a curve joins the next (Graphs.md §8.1).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub enum Interp {
+    Linear,
+    Step,
+    Smooth,
+}
+
+/// One key of a curve of keys (Graphs.md §8.1).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Key {
+    pub t: f32,
+    pub v: f32,
+    pub slope_in: f32,
+    pub slope_out: f32,
+    pub to: Interp,
+}
+
+/// `keys(t)` (Graphs.md §8.1); the keys are one or more, in rising `t`.
+pub fn keys_at(k: &[Key], t: f32) -> f32 {
+    let n = k.len();
+    if n == 0 {
+        return 0.0;
+    }
+    if t <= k[0].t {
+        return k[0].v;
+    }
+    if t >= k[n - 1].t {
+        return k[n - 1].v;
+    }
+    for i in 0..n - 1 {
+        let (a, b) = (&k[i], &k[i + 1]);
+        if t < b.t {
+            let h = b.t - a.t;
+            let u = (t - a.t) / h;
+            return match a.to {
+                Interp::Linear => a.v + u * (b.v - a.v),
+                Interp::Step => a.v,
+                Interp::Smooth => {
+                    let (u2, u3) = (u * u, u * u * u);
+                    (2.0 * u3 - 3.0 * u2 + 1.0) * a.v + (u3 - 2.0 * u2 + u) * h * a.slope_out + (-2.0 * u3 + 3.0 * u2) * b.v + (u3 - u2) * h * b.slope_in
+                }
+            };
+        }
+    }
+    k[n - 1].v
 }
 
 impl Curve {
@@ -101,18 +151,19 @@ impl Curve {
                 }
                 p[p.len() - 1].1
             }
+            Curve::Keys(k) => keys_at(k, t),
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct Shape {
-    from: Source,
-    from_index: Option<usize>,
-    in_: (f32, f32),
-    out: (f32, f32),
-    clamp: bool,
-    curve: Curve,
+pub struct Shape {
+    pub from: Source,
+    pub from_index: Option<usize>,
+    pub in_: (f32, f32),
+    pub out: (f32, f32),
+    pub clamp: bool,
+    pub curve: Curve,
 }
 
 impl Shape {
@@ -132,7 +183,7 @@ impl Shape {
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
-enum Op {
+pub enum Op {
     Multiply,
     Add,
     Max,
@@ -140,7 +191,7 @@ enum Op {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Kind {
+pub enum Kind {
     Constant(Vec<f32>),
     /// Copy floats from these offsets of the source row.
     Copy(Vec<usize>),
@@ -149,14 +200,45 @@ enum Kind {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Step {
+pub enum Step {
     None,
     Size(f32),
     Scale { root: f32, degrees: Vec<f32> },
 }
 
+impl Op {
+    /// A modulator applied to a result (Channels.md §5, Graphs.md §7.3).
+    pub fn apply(self, r: f32, amount: f32, m: f32) -> f32 {
+        match self {
+            Op::Multiply => r * (1.0 - amount + amount * m),
+            Op::Add => r + amount * m,
+            Op::Max => r.max(amount * m),
+            Op::Min => r.min(amount * m),
+        }
+    }
+
+    pub fn from_name(s: &str) -> Option<Op> {
+        Some(match s {
+            "multiply" => Op::Multiply,
+            "add" => Op::Add,
+            "max" => Op::Max,
+            "min" => Op::Min,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Op::Multiply => "multiply",
+            Op::Add => "add",
+            Op::Max => "max",
+            Op::Min => "min",
+        }
+    }
+}
+
 impl Step {
-    fn apply(&self, v: f32) -> f32 {
+    pub fn apply(&self, v: f32) -> f32 {
         match self {
             Step::None => v,
             Step::Size(s) => {
@@ -196,10 +278,10 @@ pub struct Compiled {
     /// The destination field's index.
     pub to: usize,
     /// The floats of the destination row it writes.
-    offset: usize,
-    width: usize,
-    kind: Kind,
-    step: Step,
+    pub offset: usize,
+    pub width: usize,
+    pub kind: Kind,
+    pub step: Step,
     pub at_begin_only: bool,
     pub mode: u8,
     /// The source fields it reads.

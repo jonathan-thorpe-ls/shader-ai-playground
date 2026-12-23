@@ -9,7 +9,10 @@
         "Sonosthesia.Midi",
         "Sonosthesia.Midi.Unity",
         "Sonosthesia.Channels.Runtime",
-        "Unity.InputSystem"
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Unity.InputSystem",
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Link.Graph.Channels"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

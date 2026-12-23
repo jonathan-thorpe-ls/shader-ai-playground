@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
+using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Link.Channels;
 using Sonosthesia.Link.Demos;
 using Sonosthesia.Link.Tests;
@@ -530,8 +531,17 @@ namespace Sonosthesia.Link.SceneTests
             ControlChannelHub channels = Object.FindAnyObjectByType<ControlChannelHub>();
             Assert.That(channels.TryGetChannel(Builder.GuestChannel, out ControlChannel guest), Is.True);
             float start = Time.realtimeSinceStartup;
-            while (guest.LiveCount < 2 && Time.realtimeSinceStartup - start < 4f) yield return null;
-            Assert.That(guest.LiveCount, Is.EqualTo(2), "both strokes came back");
+            Assert.That(channels.TryGetChannel(Builder.PadChannel, out ControlChannel pad), Is.True);
+            int mostPad = 0, mostGuest = 0;
+            while (guest.LiveCount < 2 && Time.realtimeSinceStartup - start < 4f)
+            {
+                yield return null;
+                mostPad = Mathf.Max(mostPad, pad.LiveCount);
+                mostGuest = Mathf.Max(mostGuest, guest.LiveCount);
+            }
+            ScriptedPointerProvider provider = Object.FindAnyObjectByType<ScriptedPointerProvider>();
+            Assert.That(guest.LiveCount, Is.EqualTo(2),
+                $"both strokes came back (at most {mostPad} on the pad and {mostGuest} back at once; the provider {(provider != null && provider.UsingLive ? "followed a live pointer" : "played its script")})");
             yield return Frames(20);
             LinkHubPanel panel = Object.FindAnyObjectByType<LinkHubPanel>();
             Assert.That(panel.Root, Is.Not.Null);

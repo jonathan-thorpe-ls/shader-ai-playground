@@ -81,6 +81,16 @@ fn watch_channel(state: State<Arc<HubState>>, id: Option<u16>) -> Result<(), Str
 }
 
 #[tauri::command]
+fn route_graph(state: State<Arc<HubState>>, name: String) -> Result<Option<link_hub_core::channels::RouteGraph>, String> {
+    state.with(|h| h.route_graph(&name))
+}
+
+#[tauri::command]
+fn watch_graph(state: State<Arc<HubState>>, route: Option<String>, stream: Option<u32>) -> Result<(), String> {
+    state.with(|h| h.watch_graph(route, stream))
+}
+
+#[tauri::command]
 fn set_route(state: State<Arc<HubState>>, route: link_hub_core::link_channels::RouteJson) -> Result<(), String> {
     state.with(|h| h.set_route(route))?
 }
@@ -156,6 +166,55 @@ async fn save_hub_session_dialog(app: tauri::AppHandle, state: State<'_, Arc<Hub
     }
     let saved = state.with(|h| h.save_hub_session(Some(&path)))??;
     Ok(Some(saved.display().to_string()))
+}
+
+/// The templates a route can start from: the six of notes and the files in the graphs
+/// folder's `Templates` (Graphs.md §10).
+#[tauri::command]
+fn graph_templates() -> Vec<link_hub_core::link_channels::GraphFile> {
+    Hub::graph_templates(HubSettings::graphs_dir().map(|d| d.join("Templates")).as_deref())
+}
+
+/// The graphs folder, made if it is missing, for a dialog to start in.
+fn graphs_folder() -> Option<std::path::PathBuf> {
+    let d = HubSettings::graphs_dir()?;
+    std::fs::create_dir_all(&d).ok()?;
+    Some(d)
+}
+
+/// Asks for a graph file with the system's dialog, in the graphs folder, and gives it to the
+/// window, which puts its graph in the route it shows. None when the dialog is cancelled.
+#[tauri::command]
+async fn import_graph_dialog(app: tauri::AppHandle) -> Result<Option<link_hub_core::link_channels::GraphFile>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut d = app.dialog().file().set_title("Import a graph").add_filter("Graph", &["json"]);
+    if let Some(dir) = graphs_folder() {
+        d = d.set_directory(dir);
+    }
+    let Some(picked) = d.blocking_pick_file() else { return Ok(None) };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    link_hub_core::link_channels::GraphFile::parse(&text).map(Some).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Asks where to write a route's graph with the system's dialog, in the graphs folder, named
+/// after the route; the name ends `.linkgraph.json` whatever was typed. None when cancelled.
+#[tauri::command]
+async fn export_graph_dialog(app: tauri::AppHandle, state: State<'_, Arc<HubState>>, route: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let file = state.with(|h| h.graph_file(&route))?.ok_or_else(|| format!("no route '{route}'"))?;
+    let mut d = app.dialog().file().set_title("Export the graph").add_filter("Graph", &["json"]).set_file_name(link_hub_core::link_channels::templates::file_name(&route));
+    if let Some(dir) = graphs_folder() {
+        d = d.set_directory(dir);
+    }
+    let Some(picked) = d.blocking_save_file() else { return Ok(None) };
+    let mut path = picked.into_path().map_err(|e| e.to_string())?;
+    let name = path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+    if !name.ends_with(".linkgraph.json") {
+        path.set_file_name(format!("{}.linkgraph.json", name.trim_end_matches(".json")));
+    }
+    std::fs::write(&path, file.to_text()).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Some(path.display().to_string()))
 }
 
 #[tauri::command]
@@ -286,6 +345,11 @@ fn main() {
             save_settings,
             set_channel_rate,
             watch_channel,
+            route_graph,
+            graph_templates,
+            import_graph_dialog,
+            export_graph_dialog,
+            watch_graph,
             set_route,
             remove_route,
             rename_route,

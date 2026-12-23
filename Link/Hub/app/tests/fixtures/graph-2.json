@@ -1,0 +1,625 @@
+{
+  "name": "Studio Hub",
+  "id": "0000000000005eed",
+  "address": "127.0.0.1:58113",
+  "port": 58113,
+  "local_only": true,
+  "discovery": false,
+  "now": 331011,
+  "backend": "scripted",
+  "test_pattern": false,
+  "ports": [],
+  "feeds": [
+    {
+      "id": 1,
+      "name": "hub/state",
+      "kind": "state",
+      "publisher": 0,
+      "on": true,
+      "takes_commands": false,
+      "commands_on": true,
+      "writable": false,
+      "subscribers": [],
+      "frames": 0,
+      "messages": 98,
+      "dropped": 0,
+      "commands": 0,
+      "nodes": 55,
+      "revision": 2,
+      "tempo": null
+    },
+    {
+      "id": 2,
+      "name": "channel/Left/pad",
+      "kind": "channel",
+      "publisher": 1,
+      "on": true,
+      "takes_commands": false,
+      "commands_on": true,
+      "writable": false,
+      "subscribers": [],
+      "frames": 0,
+      "messages": 0,
+      "dropped": 0,
+      "commands": 0,
+      "nodes": 0,
+      "revision": 0,
+      "tempo": null
+    },
+    {
+      "id": 3,
+      "name": "channel/Right/lights",
+      "kind": "channel",
+      "publisher": 2,
+      "on": true,
+      "takes_commands": false,
+      "commands_on": true,
+      "writable": false,
+      "subscribers": [],
+      "frames": 0,
+      "messages": 0,
+      "dropped": 0,
+      "commands": 0,
+      "nodes": 0,
+      "revision": 0,
+      "tempo": null
+    }
+  ],
+  "peers": [
+    {
+      "id": 1,
+      "name": "Left",
+      "application": "Pad Scene",
+      "role": 1,
+      "address": "127.0.0.1:58114",
+      "kind": "engine",
+      "about": [
+        [
+          "engine",
+          "Unity"
+        ],
+        [
+          "scene",
+          "3 Loopback Mapping"
+        ]
+      ],
+      "connected_for": 0.328145,
+      "frames_in": 1,
+      "frames_out": 10,
+      "dropped": 0,
+      "queued": 0,
+      "subscriptions": [],
+      "hub_delay": {
+        "count": 0,
+        "median": 0,
+        "p99": 0,
+        "worst": 0
+      },
+      "round_trip": null,
+      "arrival": null,
+      "application_age": null,
+      "offset": null,
+      "gaps": null,
+      "statistics_age": null
+    },
+    {
+      "id": 2,
+      "name": "Right",
+      "application": "link-probe 0.3",
+      "role": 1,
+      "address": "127.0.0.1:58115",
+      "kind": "tool",
+      "about": [
+        [
+          "product",
+          "link-probe"
+        ]
+      ],
+      "connected_for": 0.327263,
+      "frames_in": 1,
+      "frames_out": 31,
+      "dropped": 0,
+      "queued": 0,
+      "subscriptions": [],
+      "hub_delay": {
+        "count": 27,
+        "median": 200,
+        "p99": 292,
+        "worst": 292
+      },
+      "round_trip": null,
+      "arrival": null,
+      "application_age": null,
+      "offset": null,
+      "gaps": null,
+      "statistics_age": null
+    }
+  ],
+  "monitor": [],
+  "commands": [],
+  "live": null,
+  "channels": {
+    "channels": [
+      {
+        "id": 2,
+        "owner": 1,
+        "ownerName": "Left",
+        "channel": "pad",
+        "access": "r",
+        "schema": "pad",
+        "fields": [
+          {
+            "name": "source",
+            "type": "id",
+            "mode": "fixed"
+          },
+          {
+            "name": "position",
+            "type": "vector2",
+            "mode": "changing",
+            "range": [
+              -0.5,
+              0.5
+            ]
+          },
+          {
+            "name": "pressure",
+            "type": "float",
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "speed",
+            "type": "float",
+            "mode": "changing",
+            "range": [
+              0.0,
+              2.0
+            ]
+          },
+          {
+            "name": "partSpeed",
+            "type": "float",
+            "mode": "final"
+          }
+        ],
+        "mostStreams": 32,
+        "on": true,
+        "rate": 100,
+        "wanted": true,
+        "demanded": [
+          "source",
+          "position",
+          "pressure",
+          "speed",
+          "partSpeed"
+        ],
+        "streams": 2,
+        "counters": {
+          "framesIn": 2,
+          "begun": 2,
+          "ended": 0,
+          "sets": 1,
+          "unknown": 0,
+          "gaps": 0,
+          "notWanted": 0,
+          "framesOut": 0,
+          "dropped": 0
+        },
+        "readBy": [
+          "pad to lights"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": 3,
+        "owner": 2,
+        "ownerName": "Right",
+        "channel": "lights",
+        "access": "w",
+        "schema": "lights",
+        "fields": [
+          {
+            "name": "key",
+            "type": "id",
+            "mode": "fixed"
+          },
+          {
+            "name": "level",
+            "type": "float",
+            "mode": "changing"
+          },
+          {
+            "name": "tint",
+            "type": "colour",
+            "mode": "changing"
+          },
+          {
+            "name": "fade",
+            "type": "float",
+            "mode": "final"
+          }
+        ],
+        "mostStreams": 16,
+        "on": true,
+        "rate": 100,
+        "wanted": true,
+        "demanded": [
+          "key",
+          "level",
+          "tint",
+          "fade"
+        ],
+        "streams": 0,
+        "counters": {
+          "framesIn": 0,
+          "begun": 0,
+          "ended": 0,
+          "sets": 0,
+          "unknown": 0,
+          "gaps": 0,
+          "notWanted": 0,
+          "framesOut": 27,
+          "dropped": 0
+        },
+        "readBy": [],
+        "writtenBy": [
+          "pad to lights"
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "route": {
+          "name": "pad to lights",
+          "on": true,
+          "from": {
+            "owner": "Left",
+            "channel": "pad",
+            "schema": {
+              "name": "pad",
+              "fields": [
+                {
+                  "name": "source",
+                  "type": "id",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "position",
+                  "type": "vector2",
+                  "mode": "changing",
+                  "range": [
+                    -0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "name": "pressure",
+                  "type": "float",
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "name": "speed",
+                  "type": "float",
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    2.0
+                  ]
+                },
+                {
+                  "name": "partSpeed",
+                  "type": "float",
+                  "mode": "final"
+                }
+              ]
+            }
+          },
+          "to": {
+            "owner": "Right",
+            "channel": "lights",
+            "schema": {
+              "name": "lights",
+              "fields": [
+                {
+                  "name": "key",
+                  "type": "id",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "level",
+                  "type": "float",
+                  "mode": "changing"
+                },
+                {
+                  "name": "tint",
+                  "type": "colour",
+                  "mode": "changing"
+                },
+                {
+                  "name": "fade",
+                  "type": "float",
+                  "mode": "final"
+                }
+              ]
+            }
+          },
+          "streams": 64,
+          "whenFull": "refuse",
+          "rate": 0,
+          "tick": 100,
+          "tail": 10.0
+        },
+        "revision": 1,
+        "form": "graph",
+        "bound": true,
+        "errors": [],
+        "pairs": [
+          [
+            2,
+            3
+          ]
+        ],
+        "streams": 2,
+        "inTail": 0,
+        "counters": {
+          "begun": 2,
+          "ended": 0,
+          "refused": 0,
+          "stolen": 0,
+          "notAdmitted": 0,
+          "held": 0,
+          "sets": 51,
+          "tailCut": 0
+        }
+      },
+      {
+        "route": {
+          "name": "pad to the studio",
+          "on": true,
+          "from": {
+            "owner": "Left",
+            "channel": "pad",
+            "schema": {
+              "name": "pad",
+              "fields": [
+                {
+                  "name": "source",
+                  "type": "id",
+                  "mode": "fixed"
+                },
+                {
+                  "name": "position",
+                  "type": "vector2",
+                  "mode": "changing",
+                  "range": [
+                    -0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "name": "pressure",
+                  "type": "float",
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "name": "speed",
+                  "type": "float",
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    2.0
+                  ]
+                },
+                {
+                  "name": "partSpeed",
+                  "type": "float",
+                  "mode": "final"
+                }
+              ]
+            }
+          },
+          "to": {
+            "owner": "Studio",
+            "channel": "lights",
+            "schema": {
+              "name": "",
+              "fields": []
+            }
+          },
+          "streams": 64,
+          "whenFull": "refuse",
+          "rate": 0,
+          "tick": 100,
+          "tail": 10.0
+        },
+        "revision": 2,
+        "form": "mapping",
+        "bound": false,
+        "errors": [
+          {
+            "code": "missing-client",
+            "text": "no peer named 'Studio' is connected"
+          }
+        ],
+        "pairs": [],
+        "streams": 0,
+        "inTail": 0,
+        "counters": {
+          "begun": 0,
+          "ended": 0,
+          "refused": 0,
+          "stolen": 0,
+          "notAdmitted": 0,
+          "held": 0,
+          "sets": 0,
+          "tailCut": 0
+        }
+      }
+    ],
+    "watched": {
+      "feed": 2,
+      "streams": [
+        {
+          "stream": 1,
+          "age": 0.286101,
+          "values": [
+            [
+              "source",
+              [
+                1.0
+              ]
+            ],
+            [
+              "position",
+              [
+                0.25,
+                0.5
+              ]
+            ],
+            [
+              "pressure",
+              [
+                0.8
+              ]
+            ],
+            [
+              "speed",
+              [
+                0.1
+              ]
+            ],
+            [
+              "partSpeed",
+              [
+                0.0
+              ]
+            ]
+          ]
+        },
+        {
+          "stream": 2,
+          "age": 0.286101,
+          "values": [
+            [
+              "source",
+              [
+                2.0
+              ]
+            ],
+            [
+              "position",
+              [
+                0.15,
+                -0.1
+              ]
+            ],
+            [
+              "pressure",
+              [
+                0.55
+              ]
+            ],
+            [
+              "speed",
+              [
+                0.6
+              ]
+            ],
+            [
+              "partSpeed",
+              [
+                0.0
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    "graphProbe": {
+      "route": "pad to lights",
+      "revision": 1,
+      "stream": 2,
+      "age": 0.276021,
+      "ended": false,
+      "values": [
+        [
+          "source.source",
+          [
+            2.0
+          ]
+        ],
+        [
+          "source.position",
+          [
+            0.15,
+            -0.1
+          ]
+        ],
+        [
+          "source.pressure",
+          [
+            0.55
+          ]
+        ],
+        [
+          "source.speed",
+          [
+            0.6
+          ]
+        ],
+        [
+          "source.partSpeed",
+          [
+            0.0
+          ]
+        ],
+        [
+          "curve.value",
+          [
+            7.4415517
+          ]
+        ],
+        [
+          "env.value",
+          [
+            0.18
+          ]
+        ],
+        [
+          "env.weight",
+          [
+            0.6
+          ]
+        ],
+        [
+          "glow.value",
+          [
+            1.0,
+            0.52000004,
+            0.24000004,
+            1.0
+          ]
+        ]
+      ]
+    },
+    "session": {
+      "name": "Graphs",
+      "file": null,
+      "errors": 1
+    },
+    "hubChannels": [],
+    "noteOutputs": []
+  }
+}

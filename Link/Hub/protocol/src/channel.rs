@@ -121,14 +121,25 @@ impl FieldDescription {
     }
 }
 
+/// The range a field's values are expected in (Protocol §16.1, since 0.3).
+#[derive(Copy, Clone, Debug, PartialEq, Default)]
+pub struct FieldRange {
+    /// The field's index.
+    pub index: u8,
+    pub least: f32,
+    pub most: f32,
+}
+
 /// What a declare of a channel feed carries after the name (Protocol §16.1).
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct ChannelDescription {
     pub access: u8,
     /// The most streams the owner holds for streams the hub writes; 0 when it does not say.
     pub streams: u16,
     pub schema: String,
     pub fields: Vec<FieldDescription>,
+    /// The ranges of its fields that have one (since 0.3); sent only when there is one.
+    pub ranges: Vec<FieldRange>,
 }
 
 impl ChannelDescription {
@@ -161,6 +172,12 @@ impl ChannelDescription {
         self.fields.iter().enumerate().find(|(_, f)| f.name == name)
     }
 
+    /// The range of a field, when the description gives one that can be read: its index is a
+    /// field, its least is not above its most, and no earlier range named the same field.
+    pub fn range_of(&self, index: usize) -> Option<(f32, f32)> {
+        self.ranges.iter().find(|r| r.index as usize == index).filter(|r| index < self.fields.len() && r.least <= r.most).map(|r| (r.least, r.most))
+    }
+
     pub(crate) fn encode(&self, out: &mut Vec<u8>) {
         out.push(self.access);
         put_u16(out, self.streams);
@@ -171,6 +188,17 @@ impl ChannelDescription {
             put_str8(out, &f.name);
             out.push(f.ty);
             out.push(f.mode);
+        }
+        // Since 0.3: the ranges, only when there is one, so that a description with none is
+        // the same bytes as in 0.2.
+        let m = self.ranges.len().min(255);
+        if m > 0 {
+            out.push(m as u8);
+            for r in &self.ranges[..m] {
+                out.push(r.index);
+                out.extend_from_slice(&r.least.to_le_bytes());
+                out.extend_from_slice(&r.most.to_le_bytes());
+            }
         }
     }
 
@@ -183,7 +211,24 @@ impl ChannelDescription {
         for _ in 0..n {
             fields.push(FieldDescription { name: r.str8()?, ty: r.u8()?, mode: r.u8()? });
         }
-        Ok(ChannelDescription { access, streams, schema, fields })
+        // Since 0.3. A block cut short is read as far as it goes: what follows the fields is
+        // what an older reader would ignore (Protocol §5).
+        let mut ranges = Vec::new();
+        if r.remaining() > 0 {
+            let m = r.u8()?;
+            for _ in 0..m {
+                if r.remaining() < 9 {
+                    break;
+                }
+                let index = r.u8()?;
+                let least = f32::from_le_bytes(r.take(4)?.try_into().unwrap());
+                let most = f32::from_le_bytes(r.take(4)?.try_into().unwrap());
+                if !ranges.iter().any(|x: &FieldRange| x.index == index) {
+                    ranges.push(FieldRange { index, least, most });
+                }
+            }
+        }
+        Ok(ChannelDescription { access, streams, schema, fields, ranges })
     }
 }
 

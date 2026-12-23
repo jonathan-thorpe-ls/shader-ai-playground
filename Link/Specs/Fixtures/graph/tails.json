@@ -1,0 +1,218 @@
+{
+ "about": "Tails (Graphs.md \u00a76.4): an envelope that holds for 100 s, a route's tail of 0.1 s and room for two streams, stealing the oldest. A stream in its tail is stolen before an older one whose source lives; a source stream number used again ends the stream of its earlier use (reset); a tail reaches its bound and ends with the source's reason, counted.",
+ "from": {
+  "name": "one",
+  "fields": [
+   {
+    "name": "x",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "to": {
+  "name": "level",
+  "fields": [
+   {
+    "name": "level",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     600,
+     0
+    ]
+   },
+   {
+    "id": "env",
+    "type": "envelope",
+    "at": [
+     300,
+     0
+    ],
+    "options": {
+     "attack": 0,
+     "decay": 0,
+     "sustain": 1,
+     "hold": 100,
+     "release": 0
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "env.value",
+    "to": "destination.level"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 0.1,
+  "streams": 2,
+  "whenFull": "stealOldest"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {}
+  },
+  {
+   "record": "begin",
+   "stream": 2,
+   "time": 5000,
+   "fields": {}
+  },
+  {
+   "record": "end",
+   "stream": 2,
+   "time": 10000,
+   "reason": 1,
+   "fields": {}
+  },
+  {
+   "record": "begin",
+   "stream": 3,
+   "time": 30000,
+   "fields": {}
+  },
+  {
+   "record": "tick",
+   "time": 40000
+  },
+  {
+   "record": "end",
+   "stream": 3,
+   "time": 50000,
+   "reason": 1,
+   "fields": {}
+  },
+  {
+   "record": "begin",
+   "stream": 3,
+   "time": 60000,
+   "fields": {}
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 70000,
+   "reason": 2,
+   "fields": {}
+  },
+  {
+   "record": "tick",
+   "time": 170000
+  },
+  {
+   "record": "end",
+   "stream": 3,
+   "time": 180000,
+   "reason": 1,
+   "fields": {}
+  },
+  {
+   "record": "tick",
+   "time": 250000
+  },
+  {
+   "record": "tick",
+   "time": 280000
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "level": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "begin",
+   "stream": 2,
+   "time": 5000,
+   "fields": {
+    "level": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 2,
+   "time": 30000,
+   "reason": 5,
+   "fields": {}
+  },
+  {
+   "record": "begin",
+   "stream": 3,
+   "time": 30000,
+   "fields": {
+    "level": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 3,
+   "time": 60000,
+   "reason": 7,
+   "fields": {}
+  },
+  {
+   "record": "begin",
+   "stream": 4,
+   "time": 60000,
+   "fields": {
+    "level": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 170000,
+   "reason": 2,
+   "fields": {}
+  },
+  {
+   "record": "end",
+   "stream": 4,
+   "time": 280000,
+   "reason": 1,
+   "fields": {}
+  }
+ ],
+ "errors": [],
+ "ports": [],
+ "counters": {
+  "begun": 4,
+  "ended": 4,
+  "stolen": 1,
+  "tailCut": 2
+ }
+}

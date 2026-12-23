@@ -1,11 +1,11 @@
 {
   "name": "Studio Hub",
   "id": "0000000000005eed",
-  "address": "127.0.0.1:55390",
-  "port": 55390,
+  "address": "127.0.0.1:57404",
+  "port": 57404,
   "local_only": true,
   "discovery": false,
-  "now": 220039,
+  "now": 219434,
   "backend": "scripted",
   "test_pattern": false,
   "ports": [
@@ -30,10 +30,10 @@
       "writable": false,
       "subscribers": [],
       "frames": 0,
-      "messages": 125,
+      "messages": 129,
       "dropped": 0,
       "commands": 0,
-      "nodes": 72,
+      "nodes": 74,
       "revision": 2,
       "tempo": null
     },
@@ -98,7 +98,7 @@
       "name": "Strikes To Notes",
       "application": "Strikes Scene",
       "role": 1,
-      "address": "127.0.0.1:55392",
+      "address": "127.0.0.1:57406",
       "kind": "engine",
       "about": [
         [
@@ -114,7 +114,7 @@
           "6 Strikes To Notes"
         ]
       ],
-      "connected_for": 0.216495,
+      "connected_for": 0.215172,
       "frames_in": 1,
       "frames_out": 8,
       "dropped": 0,
@@ -165,112 +165,200 @@
           {
             "name": "normal",
             "type": "vector3",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              -1.0,
+              1.0
+            ]
           },
           {
             "name": "impulse",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "speed",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "relativeVelocity",
             "type": "vector3",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -6.0,
+              6.0
+            ]
           },
           {
             "name": "force",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              20.0
+            ]
           },
           {
             "name": "incidence",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "approachSpeed",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "grazeSpeed",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "tangent",
             "type": "vector3",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              -1.0,
+              1.0
+            ]
           },
           {
             "name": "mass",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "momentum",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.5
+            ]
           },
           {
             "name": "sourceSharpness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "sourceHardness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "actorSharpness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "actorHardness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "contacts",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              8.0
+            ]
           },
           {
             "name": "slideSpeed",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "slide",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "twistRate",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -360.0,
+              360.0
+            ]
           },
           {
             "name": "twist",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -90.0,
+              90.0
+            ]
           },
           {
             "name": "partSpeed",
             "type": "float",
-            "mode": "final"
+            "mode": "final",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "pitch",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              127.0
+            ]
           }
         ],
         "mostStreams": 16,
@@ -324,112 +412,200 @@
           {
             "name": "startPosition",
             "type": "vector3",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              -0.5,
+              0.5
+            ]
           },
           {
             "name": "position",
             "type": "vector3",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -0.5,
+              0.5
+            ]
           },
           {
             "name": "velocity",
             "type": "vector3",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -2.0,
+              2.0
+            ]
           },
           {
             "name": "speed",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "distance",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "twist",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -90.0,
+              90.0
+            ]
           },
           {
             "name": "pinch",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "curl",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "grip",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "incidence",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "approachSpeed",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "grazeSpeed",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "mass",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "momentum",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.5
+            ]
           },
           {
             "name": "sourceSharpness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "sourceHardness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "actorSharpness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "actorHardness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "depth",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              0.05
+            ]
           },
           {
             "name": "normal",
             "type": "vector3",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -1.0,
+              1.0
+            ]
           },
           {
             "name": "slideSpeed",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "slide",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "rotation",
@@ -439,17 +615,29 @@
           {
             "name": "twistRate",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -360.0,
+              360.0
+            ]
           },
           {
             "name": "partSpeed",
             "type": "float",
-            "mode": "final"
+            "mode": "final",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "pitch",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              127.0
+            ]
           }
         ],
         "mostStreams": 16,
@@ -483,27 +671,47 @@
           {
             "name": "pitch",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              127.0
+            ]
           },
           {
             "name": "velocity",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "bend",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -48.0,
+              48.0
+            ]
           },
           {
             "name": "pressure",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "slide",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "channel",
@@ -513,7 +721,11 @@
           {
             "name": "releaseVelocity",
             "type": "float",
-            "mode": "final"
+            "mode": "final",
+            "range": [
+              0.0,
+              1.0
+            ]
           }
         ],
         "mostStreams": 64,
@@ -576,112 +788,200 @@
                 {
                   "name": "normal",
                   "type": "vector3",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    -1.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "impulse",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    2.0
+                  ]
                 },
                 {
                   "name": "speed",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    6.0
+                  ]
                 },
                 {
                   "name": "relativeVelocity",
                   "type": "vector3",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    -6.0,
+                    6.0
+                  ]
                 },
                 {
                   "name": "force",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    20.0
+                  ]
                 },
                 {
                   "name": "incidence",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "approachSpeed",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    6.0
+                  ]
                 },
                 {
                   "name": "grazeSpeed",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    6.0
+                  ]
                 },
                 {
                   "name": "tangent",
                   "type": "vector3",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    -1.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "mass",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    2.0
+                  ]
                 },
                 {
                   "name": "momentum",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    1.5
+                  ]
                 },
                 {
                   "name": "sourceSharpness",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "sourceHardness",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "actorSharpness",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "actorHardness",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "contacts",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    8.0
+                  ]
                 },
                 {
                   "name": "slideSpeed",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "slide",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "twistRate",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    -360.0,
+                    360.0
+                  ]
                 },
                 {
                   "name": "twist",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    -90.0,
+                    90.0
+                  ]
                 },
                 {
                   "name": "partSpeed",
                   "type": "float",
-                  "mode": "final"
+                  "mode": "final",
+                  "range": [
+                    0.0,
+                    2.0
+                  ]
                 },
                 {
                   "name": "pitch",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    127.0
+                  ]
                 }
               ]
             }
@@ -695,27 +995,47 @@
                 {
                   "name": "pitch",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    127.0
+                  ]
                 },
                 {
                   "name": "velocity",
                   "type": "float",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "bend",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    -48.0,
+                    48.0
+                  ]
                 },
                 {
                   "name": "pressure",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "slide",
                   "type": "float",
-                  "mode": "changing"
+                  "mode": "changing",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 },
                 {
                   "name": "channel",
@@ -725,110 +1045,23 @@
                 {
                   "name": "releaseVelocity",
                   "type": "float",
-                  "mode": "final"
+                  "mode": "final",
+                  "range": [
+                    0.0,
+                    1.0
+                  ]
                 }
               ]
             }
           },
-          "mapping": {
-            "assignments": [
-              {
-                "from": "pitch",
-                "kind": "copy",
-                "to": "pitch"
-              },
-              {
-                "base": {
-                  "curve": {
-                    "exponent": 0.5,
-                    "type": "power"
-                  },
-                  "from": "momentum",
-                  "in": [
-                    0.0,
-                    1.5
-                  ],
-                  "out": [
-                    0.15000000596046448,
-                    1
-                  ]
-                },
-                "kind": "modulation",
-                "modulators": [
-                  {
-                    "amount": 1,
-                    "from": "incidence",
-                    "in": [
-                      0,
-                      1
-                    ],
-                    "op": "multiply",
-                    "out": [
-                      0.5,
-                      1
-                    ]
-                  }
-                ],
-                "to": "velocity"
-              },
-              {
-                "from": "force",
-                "in": [
-                  0.0,
-                  20.0
-                ],
-                "kind": "remap",
-                "out": [
-                  0.0,
-                  1.0
-                ],
-                "to": "pressure"
-              },
-              {
-                "from": "slideSpeed",
-                "in": [
-                  0.0,
-                  1.0
-                ],
-                "kind": "remap",
-                "out": [
-                  0.0,
-                  1.0
-                ],
-                "to": "slide"
-              },
-              {
-                "from": "twist",
-                "in": [
-                  -90.0,
-                  90.0
-                ],
-                "kind": "remap",
-                "out": [
-                  -2.0,
-                  2.0
-                ],
-                "to": "bend"
-              },
-              {
-                "from": "partSpeed",
-                "in": [
-                  0.0,
-                  2.0
-                ],
-                "kind": "remap",
-                "out": [
-                  0.0,
-                  1.0
-                ],
-                "to": "releaseVelocity"
-              }
-            ]
-          },
           "streams": 64,
           "whenFull": "refuse",
-          "rate": 0
+          "rate": 0,
+          "tick": 100,
+          "tail": 10.0
         },
+        "revision": 1,
+        "form": "mapping",
         "bound": true,
         "errors": [],
         "pairs": [
@@ -838,6 +1071,7 @@
           ]
         ],
         "streams": 2,
+        "inTail": 0,
         "counters": {
           "begun": 2,
           "ended": 0,
@@ -845,11 +1079,13 @@
           "stolen": 0,
           "notAdmitted": 0,
           "held": 0,
-          "sets": 0
+          "sets": 0,
+          "tailCut": 0
         }
       }
     ],
     "watched": null,
+    "graphProbe": null,
     "session": {
       "name": "Strikes To Notes",
       "file": null,
@@ -915,9 +1151,9 @@
         },
         "delay": {
           "count": 2,
-          "median": 142,
-          "p99": 142,
-          "worst": 142
+          "median": 245,
+          "p99": 245,
+          "worst": 245
         },
         "routes": [
           "strikes to notes"

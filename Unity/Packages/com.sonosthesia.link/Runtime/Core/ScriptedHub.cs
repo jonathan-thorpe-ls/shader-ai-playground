@@ -60,13 +60,18 @@ namespace Sonosthesia.Link
             public readonly List<int> Keys = new();
         }
 
-        /// <summary>A route as a function (plan §5.8): each record of <see cref="From"/> mapped, or dropped when it gives null, into <see cref="To"/>.</summary>
+        /// <summary>
+        /// A route as a function (plan §5.8): each record of <see cref="From"/> mapped, or dropped
+        /// when it gives null, into <see cref="To"/>; or, since Link Phase 4 M8, worked by a
+        /// <see cref="ILinkRouteWork"/> (a mapping graph), which numbers its own streams.
+        /// </summary>
         public sealed class Route
         {
             public string Name = string.Empty;
             public bool On = true;
             public Feed From, To;
             public Func<LinkStreamRecord, LinkStreamRecord> Map;
+            public ILinkRouteWork Work;
             internal readonly Dictionary<uint, uint> Numbers = new();
         }
 
@@ -389,9 +394,47 @@ namespace Sonosthesia.Link
             return r;
         }
 
+        /// <summary>
+        /// Routes the streams of one channel feed into another through a work of its own, a
+        /// mapping graph for one (Link Phase 4 M8): it is given each body of streams, and ticked
+        /// at each <see cref="Pump"/> on the hub's clock.
+        /// </summary>
+        public Route AddRoute(Feed from, Feed to, ILinkRouteWork work, string name = null)
+        {
+            Route r = new() { From = from, To = to, Work = work, Name = name ?? $"route {_routes.Count + 1}" };
+            _routes.Add(r);
+            DemandAll(from);
+            return r;
+        }
+
+        /// <summary>Ticks every route worked by an <see cref="ILinkRouteWork"/> at the hub clock's time; <see cref="Pump"/> does it first.</summary>
+        public void TickRoutes()
+        {
+            long now = Clock.Now;
+            foreach (Route r in _routes)
+            {
+                if (r.Work == null || !r.On) continue;
+                LinkStreams o = new() { BaseTime = now };
+                r.Work.OnTick(now, o);
+                if (o.Records.Count > 0) SendStreams(r.To, o);
+            }
+        }
+
+        private void EndWork(Route r, byte reason)
+        {
+            LinkStreams o = new() { BaseTime = Clock.Now };
+            r.Work.EndAll(Clock.Now, reason, o);
+            if (o.Records.Count > 0) SendStreams(r.To, o);
+        }
+
         public void RemoveRoute(Route r)
         {
             if (!_routes.Remove(r)) return;
+            if (r.Work != null)
+            {
+                EndWork(r, LinkEndReason.Reset);
+                return;
+            }
             // Its streams end with reset.
             LinkStreams s = new() { BaseTime = Clock.Now };
             foreach (uint n in r.Numbers.Values) s.Records.Add(new LinkStreamRecord { Kind = LinkStreamKind.End, Stream = n, Reason = LinkEndReason.Reset });
@@ -423,6 +466,14 @@ namespace Sonosthesia.Link
             foreach (Route r in _routes)
             {
                 if (r.From != f) continue;
+                if (r.Work != null)
+                {
+                    if (gap) EndWork(r, LinkEndReason.SourceLost);
+                    LinkStreams w = new() { BaseTime = st.BaseTime };
+                    r.Work.OnStreams(st, w);
+                    if (w.Records.Count > 0) SendStreams(r.To, w);
+                    continue;
+                }
                 LinkStreams o = new() { BaseTime = st.BaseTime };
                 if (gap)
                 {
@@ -453,6 +504,11 @@ namespace Sonosthesia.Link
             {
                 foreach (Route r in _routes)
                 {
+                    if (r.From == f && r.Work != null)
+                    {
+                        EndWork(r, LinkEndReason.SourceLost);
+                        continue;
+                    }
                     if (r.From != f || r.Numbers.Count == 0) continue;
                     LinkStreams s = new() { BaseTime = Clock.Now };
                     foreach (uint n in r.Numbers.Values) s.Records.Add(new LinkStreamRecord { Kind = LinkStreamKind.End, Stream = n, Reason = LinkEndReason.SourceLost });
@@ -663,6 +719,7 @@ namespace Sonosthesia.Link
         public void Pump()
         {
             if (HubState != null) PublishHubState();
+            TickRoutes();
             for (int round = 0; round < 64; round++)
             {
                 bool worked = false;
@@ -957,5 +1014,22 @@ namespace Sonosthesia.Link
         internal void MarkClosed() => _open = false;
 
         public void Dispose() => Close();
+    }
+
+    /// <summary>
+    /// The work of a route of the scripted hub that is not a function of each record: a mapping
+    /// graph (Link Phase 4 M8), which keeps streams of its own, numbers them and lets them outlive
+    /// their source. Times are microseconds on the hub's clock.
+    /// </summary>
+    public interface ILinkRouteWork
+    {
+        /// <summary>A body of streams of the source feed; the records it gives go into <paramref name="output"/>.</summary>
+        void OnStreams(LinkStreams input, LinkStreams output);
+
+        /// <summary>Time passed: a graph of time is worked out, when its tick is due.</summary>
+        void OnTick(long now, LinkStreams output);
+
+        /// <summary>Every stream ends, with this reason: the route was removed, or its source lost.</summary>
+        void EndAll(long now, byte reason, LinkStreams output);
     }
 }

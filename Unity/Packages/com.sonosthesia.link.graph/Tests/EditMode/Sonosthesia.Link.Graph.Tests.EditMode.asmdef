@@ -1,0 +1,26 @@
+{
+    "name": "Sonosthesia.Link.Graph.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.Link.Graph.Tests",
+    "references": [
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Link.Graph.Channels",
+        "Sonosthesia.Channels.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,110 @@
+{
+ "about": "A graph that holds on a route whose tick is 0 (Graphs.md \u00a76.4): the error invalid, of the route, and the destination ends with its source.",
+ "from": {
+  "name": "one",
+  "fields": [
+   {
+    "name": "x",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "to": {
+  "name": "level",
+  "fields": [
+   {
+    "name": "level",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "env",
+    "type": "envelope",
+    "at": [
+     300,
+     0
+    ],
+    "options": {
+     "attack": 0,
+     "decay": 0,
+     "sustain": 1,
+     "hold": 1,
+     "release": 1
+    }
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     600,
+     0
+    ]
+   }
+  ],
+  "wires": [
+   {
+    "from": "env.value",
+    "to": "destination.level"
+   }
+  ]
+ },
+ "route": {
+  "tick": 0,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {}
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 10000,
+   "reason": 1,
+   "fields": {}
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "level": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 10000,
+   "reason": 1,
+   "fields": {}
+  }
+ ],
+ "errors": [
+  {
+   "code": "invalid"
+  }
+ ],
+ "ports": []
+}

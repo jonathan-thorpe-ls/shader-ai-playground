@@ -105,98 +105,146 @@ const steps = {
     await p.close();
   },
 
-  // S6: does an assignment editor keep what is being edited while summaries arrive?
-  async "editor holds"(step) {
-    const p = await page(step, "view=editor");
-    await shot(p, "4 editor curve");
-    await p.locator("select.kind").selectOption("remap");
-    await p.waitForTimeout(1000);
-    check(step, (await p.locator("select.kind").inputValue()) === "remap", "a kind changed holds over ten summaries that still say curve");
-    check(step, (await p.locator("svg.curve").count()) === 0, "a remap has no curve");
-    await p.locator("select.kind").selectOption("curve");
-    await p.locator("select.curve-type").selectOption("points");
-    await p.waitForTimeout(300);
-    const handle = p.locator("svg.curve circle.handle").nth(1);
-    const box = await handle.boundingBox();
-    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await p.mouse.down();
-    for (let i = 1; i <= 10; i++) {
-      await p.mouse.move(box.x + box.width / 2 - 3 * i, box.y + box.height / 2 - 6 * i);
-      await p.waitForTimeout(40);
+  // The graph view (Phase 4, M5 and M6) on summaries and graphs recorded from the hub.
+  async "graph view"(step) {
+    for (const scheme of ["light", "dark"]) {
+      const p = await page(step, "harness=graph-1,graph-2&graphs=graph-routes&tab=routes&route=pad%20to%20lights", scheme);
+      check(step, (await p.locator(".gnode").count()) === 7, `${scheme}: seven nodes`);
+      check(step, (await p.locator("path.wire").count()) === 8, `${scheme}: eight wires`);
+      check(step, (await p.locator('[data-node="curve"] .live-value').count()) === 1, `${scheme}: the curve shows its value from the probe`);
+      check(step, (await p.locator('[data-node="glow"] .swatch').count()) === 1, `${scheme}: the gradient shows its colour`);
+      check(step, (await p.locator('[data-node="calm"]').getAttribute("class")).includes("idle"), `${scheme}: a node that reaches nothing is drawn idle`);
+      const sent = await commands(p);
+      check(step, sent.some((c) => c.command === "watch_graph" && c.args.route === "pad to lights"), `${scheme}: opening the graph probes it`);
+      await shot(p, `4 graph view (${scheme})`);
+      await p.close();
     }
-    const during = (await commands(p)).length;
-    await p.mouse.up();
-    await p.waitForTimeout(500);
-    const sent = await commands(p);
-    check(step, sent.length === during + 1, "a drag sends one route, when the point is let go");
-    const last = sent.at(-1);
-    const level = last?.command === "set_route" ? last.args.route.mapping.assignments.find((a) => a.to === "level") : null;
-    const moved = level?.curve?.points?.[1];
-    check(step, level?.kind === "curve" && level.curve.type === "points" && moved && moved[1] > 0.4, `the route sent carries the moved point (${JSON.stringify(moved)})`);
-    check(step, last?.args.route.mapping.assignments.length === 4, "and the route's other assignments as they were");
-    check(step, (await p.locator("select.curve-type").inputValue()) === "points", "the curve type holds");
-    check(step, sent.filter((c) => c.command === "set_route").length === 4, "one route for each change: remap, curve, points, the drag");
-    await shot(p, "5 editor points dragged");
-    await p.close();
   },
 
-  async "routes tab"(step) {
-    const p = await page(step, "tab=routes&route=pad%20to%20lights");
-    check(step, (await p.locator("tr[data-route]").count()) === 2, "two routes");
-    check(step, (await p.locator(".route-editor .assignment").count()) === 4, "the editor shows four assignments");
-    check(step, (await p.locator(".route-editor .source").innerText()).includes("0.30 0.55"), "the source's present values");
-    await shot(p, "6 routes tab");
-    await p.close();
-    const q = await page(step, "tab=routes&route=pad%20to%20the%20studio");
-    check(step, (await q.locator(".route-editor").innerText()).includes("Its client is not connected"), "an absent client is said");
-    await q.locator(".free-to input").fill("level");
-    await q.locator(".free-to button").click();
-    await q.waitForTimeout(200);
-    const last = (await commands(q)).filter((c) => c.command === "set_route").at(-1)?.args.route;
-    check(step, last?.name === "pad to the studio" && last.mapping.assignments[0]?.to === "level", "a field named by hand is assigned while the destination is absent");
-    check(step, (await q.locator(".route-editor .assignment").count()) === 1, "and its editor shows");
-    await shot(q, "7 routes absent client");
-    await q.close();
-  },
-
-  async "routes edits"(step) {
-    const p = await page(step, "tab=routes&route=pad%20to%20lights");
-    const routeSent = async () => (await commands(p)).filter((c) => c.command === "set_route").at(-1)?.args.route;
-    const level = p.locator('.dest-field[data-field="level"] .assignment');
-    await level.locator("select.kind").selectOption("remap");
-    let r = await routeSent();
-    check(step, r?.mapping.assignments.find((a) => a.to === "level")?.kind === "remap" && r.mapping.assignments.length === 4, "a kind changed sends the route with its four assignments");
-    await level.locator("select.step-kind").selectOption("scale");
-    r = await routeSent();
-    check(step, r?.mapping.assignments.find((a) => a.to === "level")?.step?.scale?.root === 60, "a step to a scale");
-    await p.locator('.dest-field[data-field="key"] .assignment select.kind').selectOption("modulation");
-    await p.locator('.dest-field[data-field="key"] button.add-modulator').click();
-    r = await routeSent();
-    const key = r?.mapping.assignments.find((a) => a.to === "key");
-    check(step, key?.kind === "modulation" && key.modulators.length === 1 && key.base, "a modulation with a modulator");
-    await p.locator('.dest-field[data-field="fade"] button.remove-assignment').click();
-    r = await routeSent();
-    check(step, r?.mapping.assignments.length === 3 && !r.mapping.assignments.some((a) => a.to === "fade"), "an assignment removed");
-    check(step, (await p.locator('.dest-field[data-field="fade"]').innerText()).includes("not written"), "its field then says it is not written");
-    await p.locator('.dest-field[data-field="fade"] button.add-assignment').click();
-    r = await routeSent();
-    check(step, r?.mapping.assignments.some((a) => a.to === "fade" && a.kind === "copy"), "an assignment added");
-    await p.locator("input.route-rate").fill("30");
-    await p.locator("input.route-rate").press("Tab");
-    await p.locator("select.admit-field").selectOption("pressure");
-    r = await routeSent();
-    check(step, r?.rate === 30 && r.admit?.field === "pressure", "the rate and the admission");
+  async "graph edits"(step) {
+    const p = await page(step, "harness=graph-1,graph-2&graphs=graph-routes&tab=routes&route=pad%20to%20lights");
+    const routes = async () => (await commands(p)).filter((c) => c.command === "set_route").map((c) => c.args.route);
+    const centre = async (selector) => {
+      const b = await p.locator(selector).first().boundingBox();
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    };
+    const drag = async (from, to, steps = 8) => {
+      await p.mouse.move(from[0], from[1]);
+      await p.mouse.down();
+      for (let i = 1; i <= steps; i++) {
+        await p.mouse.move(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+        await p.waitForTimeout(30);
+      }
+      await p.mouse.up();
+      await p.waitForTimeout(150);
+    };
+    // A node dragged by its title: one route sent, when it is let go.
+    const head = await centre('[data-node="calm"] .gnode-head');
+    const before = (await routes()).length;
+    await drag(head, [head[0] + 300, head[1] + 110]);
+    let sent = await routes();
+    const calm = sent.at(-1)?.graph?.nodes.find((n) => n.id === "calm");
+    check(step, sent.length === before + 1 && calm && calm.at[0] > 300, `a node dragged sends one route with its place (${JSON.stringify(calm?.at)})`);
+    // A wire dragged onto an input that has one replaces it.
+    await drag(await centre('[data-port="source.speed"][data-input="0"]'), await centre('[data-port="destination.level"][data-input="1"]'));
+    sent = await routes();
+    let wires = sent.at(-1)?.graph?.wires ?? [];
+    check(step, wires.some((w) => w.from === "source.speed" && w.to === "destination.level") && !wires.some((w) => w.from === "curve.value" && w.to === "destination.level"), "a wire dropped on an input replaces its wire");
+    await p.getByRole("button", { name: "Undo" }).click();
+    sent = await routes();
+    wires = sent.at(-1)?.graph?.wires ?? [];
+    check(step, wires.some((w) => w.from === "curve.value" && w.to === "destination.level"), "undo puts the wire back");
+    // A wire of another type is refused.
+    await drag(await centre('[data-port="glow.value"][data-input="0"]'), await centre('[data-port="destination.fade"][data-input="1"]'));
+    check(step, (await routes()).length === sent.length, "a colour wire is not joined to a float port");
+    check(step, (await p.locator(".graph-view").innerText()).includes("joins only a colour port"), "and the view says why");
+    // The menu, from a right click: searched, Enter picks.
+    const empty = await centre('[data-node="stream"]');
+    await p.mouse.click(empty[0], empty[1] + 140, { button: "right" });
+    check(step, (await p.locator(".gmenu").count()) === 1, "a right click opens the menu of nodes");
+    await shot(p, "5 graph menu");
+    await p.locator(".gmenu-search").fill("track");
+    await p.locator(".gmenu-search").press("Enter");
+    sent = await routes();
+    check(step, sent.at(-1)?.graph?.nodes.some((n) => n.type === "trackedEnvelope"), "Enter adds the first node found");
+    // A wire dropped on nothing: the menu offers the nodes that take it, and joins the one picked.
+    const out = await centre('[data-port="env.value"][data-input="0"]');
+    await drag(out, [out[0] + 40, out[1] + 60]);
+    check(step, (await p.locator(".gmenu-search").getAttribute("placeholder")).includes("takes float"), "a wire dropped on nothing opens the menu for its type");
+    await p.locator('.gmenu-node[data-node-type="smooth"]').click();
+    sent = await routes();
+    const g = sent.at(-1)?.graph;
+    check(step, g?.wires.some((w) => w.from === "env.value" && w.to === "smooth.value"), "and the node picked is joined to it");
+    // The draft holds over ten summaries that do not have it.
     await p.waitForTimeout(1000);
-    check(step, (await level.locator("select.kind").inputValue()) === "remap" && (await p.locator("input.route-rate").inputValue()) === "30", "the edits hold over ten summaries that do not have them");
-    await shot(p, "8 route edited");
-    await p.getByRole("button", { name: "Copy" }).click();
-    r = await routeSent();
-    check(step, r?.name === "pad to lights copy" && r.mapping.assignments.length === 4, "Copy sends the route under a new name");
-    await p.locator("input.route-name").fill("pads");
-    await p.locator("input.route-name").press("Enter");
+    check(step, (await p.locator(".gnode").count()) === 9, "the draft holds while summaries arrive");
+    // A curve's keys, dragged in the panel.
+    await p.locator('[data-node="curve"] .gnode-head').click();
+    check(step, (await p.locator(".graph-panel svg.keys circle.handle").count()) === 3, "the curve's three keys in the panel");
+    const k = await centre(".graph-panel svg.keys circle.handle >> nth=1");
+    const n0 = (await routes()).length;
+    await drag(k, [k[0] - 20, k[1] + 30]);
+    sent = await routes();
+    const keys = sent.at(-1)?.graph?.nodes.find((n) => n.id === "curve")?.options?.keys;
+    check(step, sent.length === n0 + 1 && keys && keys[1].v < 0.8, `a key dragged sends one route (${JSON.stringify(keys?.[1])})`);
+    await shot(p, "6 graph curve keys");
+    // An envelope's shape in the panel; then the node removed with its wires.
+    await p.locator('[data-node="env"] .gnode-head').click();
+    check(step, (await p.locator(".graph-panel svg.envelope").count()) === 1, "an envelope's shape is drawn");
+    await shot(p, "7 graph envelope");
+    await p.locator(".graph-canvas").focus();
+    await p.keyboard.press("Backspace");
+    sent = await routes();
+    check(step, !sent.at(-1)?.graph?.nodes.some((n) => n.id === "env") && !sent.at(-1)?.graph?.wires.some((w) => w.to.startsWith("env.")), "⌫ removes the node and its wires");
+    // The route's tick, from the panel with no node selected.
+    await p.keyboard.press("Escape");
+    await p.locator("input.route-tick").fill("50");
+    await p.locator("input.route-tick").press("Tab");
+    sent = await routes();
+    check(step, sent.at(-1)?.tick === 50 && sent.at(-1)?.graph?.nodes.length === 8, "the tick is sent with the draft graph");
+    await p.close();
+  },
+
+  async "graph files"(step) {
+    const p = await page(step, "harness=graph-1,graph-2&graphs=graph-routes&templates=graph-templates&tab=routes&route=pad%20to%20lights");
+    const routes = async () => (await commands(p)).filter((c) => c.command === "set_route").map((c) => c.args.route);
+    const options = await p.locator("select.templates option").allInnerTexts();
+    check(step, options.length === 2 && options[1] === "pad glow", `the templates that fit are offered (${options.join(", ")})`);
+    await p.locator('[data-node="calm"] .gnode-head').click();
+    await p.keyboard.press("Backspace");
+    await p.locator("select.templates").selectOption("pad glow");
+    let sent = await routes();
+    check(step, sent.at(-1)?.graph?.nodes.some((n) => n.id === "calm") && !("format" in sent.at(-1).graph), "a template replaces the graph, sent without its file's members");
+    check(step, (await p.locator(".graph-note").innerText()).includes("From the template 'pad glow'"), "and says so");
+    await p.getByRole("button", { name: "Export…" }).click();
+    await p.waitForTimeout(150);
+    check(step, (await commands(p)).some((c) => c.command === "export_graph_dialog" && c.args.route === "pad to lights"), "Export… asks the hub for its dialog");
+    check(step, (await p.locator(".graph-note").innerText()).includes("Written to"), "and says where it wrote");
+    await p.getByRole("button", { name: "Import…" }).click();
+    await p.waitForTimeout(150);
+    check(step, (await commands(p)).some((c) => c.command === "import_graph_dialog"), "Import… asks the hub for its dialog");
+    await p.getByRole("button", { name: "Undo" }).click();
+    await p.getByRole("button", { name: "Undo" }).click();
+    sent = await routes();
+    check(step, !sent.at(-1)?.graph?.nodes.some((n) => n.id === "calm"), "Undo takes a template back");
+    await p.locator("input.new-from").fill("Left/pad");
+    await p.locator("input.new-to").fill("Right/lights");
+    const made = await p.locator("select.new-template option").allInnerTexts();
+    check(step, made.join(",") === "a new graph,pad glow", `a new route offers the templates that fit its channels (${made.join(", ")})`);
+    await p.locator("select.new-template").selectOption("pad glow");
+    await shot(p, "9 graph templates");
+    await p.getByRole("button", { name: "Make" }).click();
     await p.waitForTimeout(200);
-    const sent = await commands(p);
-    check(step, sent.some((c) => c.command === "rename_route" && c.args.from === "pad to lights" && c.args.to === "pads"), "a name changed sends rename_route");
+    sent = await routes();
+    check(step, sent.at(-1)?.name === "pad to lights 2" && sent.at(-1)?.graph?.nodes.length === 7, "and is made from the one chosen");
+    await p.close();
+  },
+
+  async "graph earlier form"(step) {
+    const p = await page(step, "harness=graph-1,graph-2&graphs=graph-routes&tab=routes&route=pad%20to%20the%20studio");
+    check(step, (await p.locator(".graph-view").innerText()).includes("is edited once both are known"), "a route of the earlier form not yet known is shown, not edited");
+    check(step, await p.locator("button.add-node").isDisabled(), "its graph takes no node");
+    await shot(p, "8 graph earlier form");
     await p.close();
   },
 
@@ -211,7 +259,7 @@ const steps = {
     await p.waitForTimeout(200);
     sent = await commands(p);
     const made = sent.find((c) => c.command === "set_route" && c.args.route.name === "echo to lights");
-    check(step, !!made && made.args.route.from.owner === "Left" && made.args.route.mapping.assignments.length === 0, "a route made, named after its channels");
+    check(step, !!made && made.args.route.from.owner === "Left" && made.args.route.graph?.wires.length === 4 && !made.args.route.mapping, "a route made, named after its channels, with a new graph");
     await p.locator("input.new-from").fill("echo");
     await p.getByRole("button", { name: "Make" }).click();
     check(step, (await p.locator(".new-route .problem").innerText()).includes("owner/channel"), "an end that is not owner/channel is refused");
@@ -225,7 +273,9 @@ const steps = {
     await p.waitForTimeout(300);
     sent = await commands(p);
     check(step, sent.some((c) => c.command === "remove_route" && c.args.name === "pad to lights"), "then removes");
-    check(step, sent.at(-1)?.command === "watch_channel" && sent.at(-1).args.id === null, "and closing the editor stops the watch it started");
+    const after = sent.slice(sent.findIndex((c) => c.command === "remove_route"));
+    check(step, after.some((c) => c.command === "watch_channel" && c.args.id === null), "and closing the editor stops the watch it started");
+    check(step, after.some((c) => c.command === "watch_graph" && c.args.route === null), "and its probe");
     await p.close();
   },
 

@@ -1,0 +1,10 @@
+{
+  "name": "com.sonosthesia.link.graph",
+  "displayName": "Sonosthesia Link Graph",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "Mapping graphs of Link (Link/Specs/Graphs.md) in Unity: the model of a graph and its JSON, the catalogue of node types, the check that compiles a graph against two schemas, and the engine that works it out stream by stream, as the hub's engine does, held to the same fixtures; the ranges of the known schemas. Its core assembly, Sonosthesia.Link.Graph, refers to nothing. Since Link Phase 4 M8, Sonosthesia.Link.Graph.Channels runs a graph between two channels of a scene (LinkGraphMap, on the channels core, with no Link client). Since M9, Sonosthesia.Link.Graph.Editor edits graphs in Graph Toolkit (.linkgraph assets, imported as LinkGraphAsset), exports and imports graph files, and shows live values.",
+  "dependencies": {
+    "com.sonosthesia.channels": "2.0.0"
+  }
+}

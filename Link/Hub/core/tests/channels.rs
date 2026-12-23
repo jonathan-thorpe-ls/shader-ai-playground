@@ -27,6 +27,7 @@ fn pad() -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access: access::READABLE,
         streams: 16,
         schema: "pad".into(),
@@ -38,6 +39,7 @@ fn lights(access: u8) -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access,
         streams: 16,
         schema: "lights".into(),
@@ -154,7 +156,7 @@ fn hub_state_tells_the_hub_its_peers_and_their_channels_and_takes_no_command() {
     assert_eq!(value(&format!("peers/{id}/kind")), Some(Value::Text("engine".into())));
     assert_eq!(value(&format!("peers/{id}/channels/pad/access")), Some(Value::Text("r".into())));
     assert_eq!(value(&format!("peers/{id}/channels/pad/wanted")), Some(Value::Bool(false)));
-    assert_eq!(value("hub/version"), Some(Value::Text("0.2".into())));
+    assert_eq!(value("hub/version"), Some(Value::Text("0.3".into())));
     // Read-only.
     let node = store.find("hub/name").unwrap();
     watcher.send_on(state, Body::Command(Command { number: 5, node, op: CommandOp::Set(Value::Text("x".into())) })).unwrap();
@@ -416,13 +418,16 @@ fn a_session_is_saved_and_loaded_and_binds_a_client_that_connects_later() {
     assert_eq!(d.rate, 30);
     send(&left, pad_id, vec![rec(record_kind::BEGIN, 1, 0, 0, &[(2, &[0.5])])]);
     assert_eq!(streams(&right, lights_id).records[0].kind, record_kind::BEGIN);
-    // A channel whose field changed: incompatible, said field by field.
+    // The session was saved in the later form (Graphs.md §9): a channel whose field changed
+    // gives an error on the wire from that field (Graphs.md §5).
+    assert_eq!(s.version, 2);
+    assert!(s.routes[0].graph.is_some() && s.routes[0].mapping.is_none());
     left.send_on(pad_id, Body::Withdraw).unwrap();
     let mut changed = pad();
     changed.fields[2].ty = field_type::VECTOR2;
     declare(&left, "Left", "pad", changed);
     let r = &hub.summary().channels.routes[0];
-    assert!(r.errors.iter().any(|e| e.code == "incompatible" && e.text.contains("'pressure' changed")), "{:?}", r.errors);
+    assert!(r.errors.iter().any(|e| e.code == "type-mismatch" && e.text.contains("'source.pressure'")), "{:?}", r.errors);
     // Loading another session ends what this one carried.
     hub.new_hub_session();
     assert!(hub.summary().channels.routes.is_empty());
@@ -454,4 +459,141 @@ fn the_test_pattern_plays_strokes_on_a_touch_channel_of_the_hubs_own() {
     assert_eq!((begin.stream, end.reason), (end.stream, end_reason::RELEASED));
     hub.set_test_pattern(false);
     assert!(wait_until(|| hub.summary().channels.channels.iter().all(|c| c.owner != 0)));
+}
+
+/// Phase 4 (Graphs.md §6.3, §6.4; plan §5.8): a route whose graph is of time and holds is
+/// ticked by the hub; its destination stream lives on in its tail after the source ends and
+/// ends when the release is over. Its graph is asked for by revision, and the probe shows the
+/// values at its ports.
+#[test]
+fn a_graph_of_time_is_ticked_holds_its_stream_and_is_probed() {
+    let hub = start(|_| {});
+    let left = connect(&hub, "Left");
+    let right = connect(&hub, "Right");
+    left.synchronise(3);
+    let pad_id = declare(&left, "Left", "pad", pad());
+    let lights_id = declare(&right, "Right", "lights", lights(access::WRITABLE));
+    assert!(!demand(&left, pad_id).wanted);
+    let mut r = RouteJson::new("glow", EndJson { owner: "Left".into(), channel: "pad".into(), ..Default::default() }, EndJson { owner: "Right".into(), channel: "lights".into(), ..Default::default() });
+    r.tick = 100;
+    r.graph = Some(
+        serde_json::from_value(serde_json::json!({ "nodes": [
+            { "id": "source", "type": "source" }, { "id": "destination", "type": "destination" },
+            { "id": "env", "type": "envelope", "options": { "attack": 0.05, "decay": 0, "sustain": 1, "hold": 0, "release": 0.1, "releaseEase": "linear" } } ],
+          "wires": [ { "from": "source.pressure", "to": "env.amplitude" }, { "from": "env.value", "to": "destination.level" } ] }))
+        .unwrap(),
+    );
+    hub.set_route(r).unwrap();
+    let d = demand(&left, pad_id);
+    assert_eq!((d.asks(0), d.asks(1), d.asks(2), d.asks(3)), (false, false, true, false), "only what the graph reads");
+    let s = hub.summary();
+    let summary = &s.channels.routes[0];
+    assert!(summary.bound, "{:?}", summary.errors);
+    assert_eq!(summary.form, "graph");
+    assert!(summary.route.graph.is_none(), "the summary carries no graph");
+    let g = hub.route_graph("glow").unwrap();
+    assert_eq!(g.revision, summary.revision);
+    assert!(g.live && g.time && g.holds && g.errors.is_empty(), "{:?}", g.errors);
+    assert_eq!(g.writes, vec!["level".to_string()]);
+    assert!(g.ports.iter().any(|p| p.port == "env.weight" && p.range == Some([0.0, 1.0])));
+    hub.watch_graph(Some("glow".into()), None);
+    // A stroke of 30 ms: the attack rises by ticks, the release falls after the end.
+    let start_at = Instant::now();
+    send(&left, pad_id, vec![rec(record_kind::BEGIN, 1, 0, 0, &[(2, &[1.0])])]);
+    let mut levels: Vec<(u8, f32)> = Vec::new();
+    let mut probed = None;
+    let mut ended = false;
+    let mut sent_end = false;
+    while start_at.elapsed() < Duration::from_secs(2) && !ended {
+        if !sent_end && start_at.elapsed() >= Duration::from_millis(30) {
+            send(&left, pad_id, vec![rec(record_kind::END, 1, 0, end_reason::RELEASED, &[])]);
+            sent_end = true;
+        }
+        if probed.is_none() {
+            probed = hub.summary().channels.graph_probe.filter(|p| p.stream.is_some());
+        }
+        if let Some(f) = right.wait_for(Duration::from_millis(20), |f| match &f.body {
+            Body::Streams(s) if f.feed == lights_id => Some(s.clone()),
+            _ => None,
+        }) {
+            for r in f.records {
+                ended |= r.kind == record_kind::END;
+                levels.push((r.kind, field(&r, 1).map(|v| v[0]).unwrap_or(f32::NAN)));
+            }
+        }
+    }
+    assert!(ended, "the destination stream ends after its release: {levels:?}");
+    let sets: Vec<f32> = levels.iter().filter(|(k, _)| *k == record_kind::SET).map(|(_, v)| *v).collect();
+    assert_eq!(levels[0], (record_kind::BEGIN, 0.0), "the attack starts at 0");
+    assert!(sets.len() >= 4, "ticks send the envelope as it moves: {levels:?}");
+    let peak = sets.iter().cloned().fold(0.0f32, f32::max);
+    assert!(peak > 0.3 && peak <= 1.0, "{levels:?}");
+    assert!(sets.last().unwrap() < &peak, "the release falls: {levels:?}");
+    let p = probed.expect("the probe shows the stream");
+    assert_eq!(p.route, "glow");
+    assert!(p.values.iter().any(|(port, v)| port == "env.weight" && v.len() == 1), "{:?}", p.values);
+    let s = hub.summary();
+    assert_eq!((s.channels.routes[0].counters.begun, s.channels.routes[0].counters.ended, s.channels.routes[0].counters.tail_cut), (1, 1, 0));
+    assert_eq!(s.channels.routes[0].streams, 0);
+    // A change of the graph gives a new revision; the probe follows the route.
+    let before = s.channels.routes[0].revision;
+    let mut r = hub.hub_session().routes[0].clone();
+    r.tail = 5.0;
+    hub.set_route(r).unwrap();
+    assert!(hub.summary().channels.routes[0].revision > before);
+    hub.watch_graph(None, None);
+    assert!(hub.summary().channels.graph_probe.is_none());
+}
+
+/// The templates a route can start from (Graphs.md §10): the six of notes compiled in, and the
+/// files of a folder, a file replacing a template of its name; one that cannot be read is left
+/// out.
+#[test]
+fn templates_come_from_the_hub_and_from_a_folder() {
+    use link_channels::templates::{built_in, file_name};
+    let dir = std::env::temp_dir().join(format!("link-templates-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    assert_eq!(Hub::graph_templates(None).len(), 6);
+    let mut mine = built_in().into_iter().find(|f| f.name == "touch to note").unwrap();
+    mine.graph.nodes.retain(|n| n.ty != "remap");
+    std::fs::write(dir.join(file_name("touch to note")), mine.to_text()).unwrap();
+    let mut other = mine.clone();
+    other.name = String::new();
+    std::fs::write(dir.join(file_name("strokes")), other.to_text()).unwrap();
+    std::fs::write(dir.join(file_name("broken")), "{ not json").unwrap();
+    std::fs::write(dir.join("notes.txt"), "not a graph").unwrap();
+    let all = Hub::graph_templates(Some(&dir));
+    let names: Vec<&str> = all.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["collision to note", "pitched collision to note", "pitched pointer to note", "pitched touch to note", "pointer to note", "strokes", "touch to note"]);
+    assert_eq!(all.iter().find(|f| f.name == "touch to note").unwrap().graph, mine.graph, "the folder's file replaces the one compiled in");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Every route of every scene session of Phase 3 (`Link/Sessions`, still of the earlier form)
+/// has a graph the window can draw (Graphs.md §9), before any client connects: the hub turns
+/// it from the schemas the session kept, with no error, and does not let it be edited where a
+/// schema was not kept.
+#[test]
+fn every_scene_session_route_has_a_graph_to_draw() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Sessions");
+    let mut seen = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        if !path.to_string_lossy().ends_with(".hubsession.json") {
+            continue;
+        }
+        let hub = start(|_| {});
+        hub.open_hub_session(&path).unwrap();
+        for r in hub.hub_session().routes {
+            let g = hub.route_graph(&r.name).unwrap_or_else(|| panic!("{}: '{}' has no graph", path.display(), r.name));
+            assert!(g.graph.nodes.iter().any(|n| n.ty == "destination"), "{}: '{}'", path.display(), r.name);
+            if g.known {
+                assert!(g.errors.is_empty(), "{}: '{}': {:?}", path.display(), r.name, g.errors);
+                assert!(!g.writes.is_empty() || r.mapping.as_ref().map_or(true, |m| m.assignments.is_empty()), "{}: '{}' writes nothing", path.display(), r.name);
+            }
+            seen += 1;
+        }
+        hub.stop();
+    }
+    assert!(seen >= 7, "{seen} routes");
 }

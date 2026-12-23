@@ -2,7 +2,7 @@
 // tests (plan §5.7, D27), a stand-in that plays summaries recorded from the real hub and
 // records the commands it is sent. The window never speaks the Link protocol.
 
-import type { HubSettings, HubSummary } from "./types";
+import type { GraphFile, HubSettings, HubSummary, RouteGraph } from "./types";
 
 export interface Backend {
   /** Sends a command to the core; resolves with its answer. */
@@ -47,7 +47,7 @@ const SETTINGS: HubSettings = {
  * A command answers what the hub would where the window reads the answer (the summary, the
  * settings, the session's file); the others answer nothing.
  */
-export function standInBackend(summaries: HubSummary[], interval = 100, recorded: RecordedCommand[] = []): Backend & { recorded: RecordedCommand[]; next(): HubSummary } {
+export function standInBackend(summaries: HubSummary[], interval = 100, recorded: RecordedCommand[] = [], graphs: Record<string, RouteGraph> = {}, templates: GraphFile[] = []): Backend & { recorded: RecordedCommand[]; next(): HubSummary } {
   let at = 0;
   const callbacks: ((s: HubSummary) => void)[] = [];
   const next = () => {
@@ -73,6 +73,15 @@ export function standInBackend(summaries: HubSummary[], interval = 100, recorded
           return null as T;
         case "save_hub_session_dialog":
           return "Window.hubsession.json" as T;
+        case "route_graph":
+          return (graphs[String(args.name)] ?? null) as T;
+        case "graph_templates":
+          return templates as T;
+        case "import_graph_dialog":
+          // The last template stands for the file picked.
+          return (templates.at(-1) ?? null) as T;
+        case "export_graph_dialog":
+          return `Graphs/${String(args.route)}.linkgraph.json` as T;
         case "note_ports":
           return { ports: ["IAC Driver Bus 1", "Link Hub", "Prophet Rev2"], canMake: true } as T;
         default:
@@ -100,7 +109,13 @@ export async function harnessFromAddress(search: string): Promise<(Backend & { r
     summaries.push(s);
   }
   const interval = Number(new URLSearchParams(search).get("interval") ?? "100");
-  const backend = standInBackend(summaries, interval);
+  // `&graphs=graph-routes`: what `route_graph` answers, by route, recorded from the hub.
+  const graphsName = new URLSearchParams(search).get("graphs");
+  const graphs = graphsName ? ((await (await fetch(`/tests/fixtures/${encodeURIComponent(graphsName)}.json`)).json()) as Record<string, RouteGraph>) : {};
+  // `&templates=graph-templates`: what `graph_templates` answers, recorded from the hub.
+  const templatesName = new URLSearchParams(search).get("templates");
+  const templates = templatesName ? ((await (await fetch(`/tests/fixtures/${encodeURIComponent(templatesName)}.json`)).json()) as GraphFile[]) : [];
+  const backend = standInBackend(summaries, interval, [], graphs, templates);
   (globalThis as unknown as { __linkCommands: RecordedCommand[] }).__linkCommands = backend.recorded;
   return backend;
 }

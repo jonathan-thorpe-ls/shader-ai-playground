@@ -1,11 +1,11 @@
 {
   "name": "Studio Hub",
   "id": "0000000000005eed",
-  "address": "127.0.0.1:55391",
-  "port": 55391,
+  "address": "127.0.0.1:57403",
+  "port": 57403,
   "local_only": true,
   "discovery": false,
-  "now": 516223,
+  "now": 511952,
   "backend": "scripted",
   "test_pattern": true,
   "ports": [],
@@ -143,7 +143,7 @@
       "name": "Left",
       "application": "Pad Scene",
       "role": 1,
-      "address": "127.0.0.1:55393",
+      "address": "127.0.0.1:57407",
       "kind": "engine",
       "about": [
         [
@@ -171,7 +171,7 @@
           "2 Shared Channels"
         ]
       ],
-      "connected_for": 0.5126,
+      "connected_for": 0.506425,
       "frames_in": 1,
       "frames_out": 13,
       "dropped": 0,
@@ -195,7 +195,7 @@
       "name": "Right",
       "application": "link-probe 0.2",
       "role": 1,
-      "address": "127.0.0.1:55394",
+      "address": "127.0.0.1:57409",
       "kind": "tool",
       "about": [
         [
@@ -207,7 +207,7 @@
           "0.2"
         ]
       ],
-      "connected_for": 0.511883,
+      "connected_for": 0.505623,
       "frames_in": 1,
       "frames_out": 8,
       "dropped": 0,
@@ -215,9 +215,9 @@
       "subscriptions": [],
       "hub_delay": {
         "count": 2,
-        "median": 113,
-        "p99": 147,
-        "worst": 147
+        "median": 98,
+        "p99": 187,
+        "worst": 187
       },
       "round_trip": null,
       "arrival": null,
@@ -231,7 +231,7 @@
       "name": "Live",
       "application": "Ableton Live 11.3",
       "role": 1,
-      "address": "127.0.0.1:55395",
+      "address": "127.0.0.1:57410",
       "kind": "workstation",
       "about": [
         [
@@ -247,7 +247,7 @@
           "macOS"
         ]
       ],
-      "connected_for": 0.51094,
+      "connected_for": 0.504942,
       "frames_in": 1,
       "frames_out": 7,
       "dropped": 0,
@@ -269,37 +269,37 @@
   ],
   "monitor": [
     {
-      "time": 512147,
+      "time": 508898,
       "feed": 3,
       "outgoing": false,
       "text": "note on  ch1 64 76"
     },
     {
-      "time": 512147,
+      "time": 508898,
       "feed": 3,
       "outgoing": false,
       "text": "note off ch1 60 0"
     },
     {
-      "time": 257290,
+      "time": 258605,
       "feed": 3,
       "outgoing": false,
       "text": "note on  ch1 60 68"
     },
     {
-      "time": 257290,
+      "time": 258605,
       "feed": 3,
       "outgoing": false,
       "text": "note off ch1 57 0"
     },
     {
-      "time": 2997,
+      "time": 4722,
       "feed": 3,
       "outgoing": false,
       "text": "note on  ch1 57 60"
     },
     {
-      "time": 2997,
+      "time": 4722,
       "feed": 3,
       "outgoing": false,
       "text": "bend ch1 0"
@@ -330,112 +330,200 @@
           {
             "name": "startPosition",
             "type": "vector3",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              -0.5,
+              0.5
+            ]
           },
           {
             "name": "position",
             "type": "vector3",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -0.5,
+              0.5
+            ]
           },
           {
             "name": "velocity",
             "type": "vector3",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -2.0,
+              2.0
+            ]
           },
           {
             "name": "speed",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "distance",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "twist",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -90.0,
+              90.0
+            ]
           },
           {
             "name": "pinch",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "curl",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "grip",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "incidence",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "approachSpeed",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "grazeSpeed",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "mass",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              2.0
+            ]
           },
           {
             "name": "momentum",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.5
+            ]
           },
           {
             "name": "sourceSharpness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "sourceHardness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "actorSharpness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "actorHardness",
             "type": "float",
-            "mode": "fixed"
+            "mode": "fixed",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "depth",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              0.05
+            ]
           },
           {
             "name": "normal",
             "type": "vector3",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -1.0,
+              1.0
+            ]
           },
           {
             "name": "slideSpeed",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "slide",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              0.0,
+              1.0
+            ]
           },
           {
             "name": "rotation",
@@ -445,12 +533,20 @@
           {
             "name": "twistRate",
             "type": "float",
-            "mode": "changing"
+            "mode": "changing",
+            "range": [
+              -360.0,
+              360.0
+            ]
           },
           {
             "name": "partSpeed",
             "type": "float",
-            "mode": "final"
+            "mode": "final",
+            "range": [
+              0.0,
+              2.0
+            ]
           }
         ],
         "mostStreams": 0,
@@ -786,51 +882,14 @@
               ]
             }
           },
-          "mapping": {
-            "assignments": [
-              {
-                "curve": {
-                  "exponent": 2,
-                  "type": "power"
-                },
-                "from": "pressure",
-                "in": [
-                  0,
-                  1
-                ],
-                "kind": "curve",
-                "out": [
-                  0,
-                  10
-                ],
-                "to": "level"
-              },
-              {
-                "from": "source",
-                "kind": "copy",
-                "to": "key"
-              },
-              {
-                "kind": "constant",
-                "to": "tint",
-                "value": [
-                  1,
-                  0.5,
-                  0.2,
-                  1
-                ]
-              },
-              {
-                "from": "partSpeed",
-                "kind": "copy",
-                "to": "fade"
-              }
-            ]
-          },
           "streams": 64,
           "whenFull": "refuse",
-          "rate": 0
+          "rate": 0,
+          "tick": 100,
+          "tail": 10.0
         },
+        "revision": 1,
+        "form": "mapping",
         "bound": true,
         "errors": [],
         "pairs": [
@@ -840,6 +899,7 @@
           ]
         ],
         "streams": 2,
+        "inTail": 0,
         "counters": {
           "begun": 2,
           "ended": 0,
@@ -847,7 +907,8 @@
           "stolen": 0,
           "notAdmitted": 0,
           "held": 0,
-          "sets": 2
+          "sets": 2,
+          "tailCut": 0
         }
       },
       {
@@ -896,13 +957,14 @@
               "fields": []
             }
           },
-          "mapping": {
-            "assignments": []
-          },
           "streams": 64,
           "whenFull": "refuse",
-          "rate": 0
+          "rate": 0,
+          "tick": 100,
+          "tail": 10.0
         },
+        "revision": 2,
+        "form": "mapping",
         "bound": false,
         "errors": [
           {
@@ -912,6 +974,7 @@
         ],
         "pairs": [],
         "streams": 0,
+        "inTail": 0,
         "counters": {
           "begun": 0,
           "ended": 0,
@@ -919,7 +982,8 @@
           "stolen": 0,
           "notAdmitted": 0,
           "held": 0,
-          "sets": 0
+          "sets": 0,
+          "tailCut": 0
         }
       }
     ],
@@ -928,7 +992,7 @@
       "streams": [
         {
           "stream": 1,
-          "age": 0.47084,
+          "age": 0.466916,
           "values": [
             [
               "source",
@@ -965,7 +1029,7 @@
         },
         {
           "stream": 2,
-          "age": 0.47084,
+          "age": 0.466916,
           "values": [
             [
               "source",
@@ -1002,6 +1066,7 @@
         }
       ]
     },
+    "graphProbe": null,
     "session": {
       "name": "Window",
       "file": null,

@@ -85,6 +85,22 @@ namespace Sonosthesia.Link
         public int Width => LinkChannelDescription.WidthOf(Type);
     }
 
+    /// <summary>The range a field's values are expected in (Protocol §16.1, since 0.3): expected, never enforced.</summary>
+    public struct LinkFieldRange
+    {
+        /// <summary>The field's index in the description.</summary>
+        public byte Index;
+        public float Least;
+        public float Most;
+
+        public LinkFieldRange(byte index, float least, float most)
+        {
+            Index = index;
+            Least = least;
+            Most = most;
+        }
+    }
+
     /// <summary>What a declare of a channel feed carries after the name (Protocol §16.1).</summary>
     public sealed class LinkChannelDescription
     {
@@ -92,6 +108,8 @@ namespace Sonosthesia.Link
         public ushort Streams;
         public string Schema = "";
         public List<LinkChannelField> Fields = new();
+        /// <summary>The ranges of the fields that have one (since 0.3). Written after the fields only when there is one, so a description with none is the same bytes as in 0.2.</summary>
+        public List<LinkFieldRange> Ranges = new();
 
         public bool Readable => (Access & LinkAccess.Readable) != 0;
         public bool Writable => (Access & LinkAccess.Writable) != 0;
@@ -131,6 +149,15 @@ namespace Sonosthesia.Link
                 w.U8((byte)Fields[i].Type);
                 w.U8((byte)Fields[i].Mode);
             }
+            int m = Math.Min(255, Ranges.Count);
+            if (m == 0) return;
+            w.U8((byte)m);
+            for (int i = 0; i < m; i++)
+            {
+                w.U8(Ranges[i].Index);
+                w.F32(Ranges[i].Least);
+                w.F32(Ranges[i].Most);
+            }
         }
 
         public static LinkChannelDescription Read(ref LinkReader r)
@@ -138,7 +165,52 @@ namespace Sonosthesia.Link
             LinkChannelDescription d = new() { Access = r.U8(), Streams = r.U16(), Schema = r.Str8() };
             int n = r.U8();
             for (int i = 0; i < n && r.Ok; i++) d.Fields.Add(new LinkChannelField(r.Str8(), (LinkFieldType)r.U8(), (LinkFieldMode)r.U8()));
+            // Since 0.3: the ranges. A block cut short is read as far as it goes; a second range
+            // of one field is ignored (as link-protocol reads it).
+            if (r.Ok && r.Remaining > 0)
+            {
+                int m = r.U8();
+                for (int i = 0; i < m && r.Ok && r.Remaining >= 9; i++)
+                {
+                    LinkFieldRange range = new(r.U8(), r.F32(), r.F32());
+                    if (d.RangeIndex(range.Index) < 0) d.Ranges.Add(range);
+                }
+            }
             return d;
+        }
+
+        private int RangeIndex(int field)
+        {
+            for (int i = 0; i < Ranges.Count; i++)
+                if (Ranges[i].Index == field)
+                    return i;
+            return -1;
+        }
+
+        /// <summary>The range of a field when the description gives one that can be read: its index is a field and its least is not above its most.</summary>
+        public bool TryGetRange(int field, out float least, out float most)
+        {
+            int i = RangeIndex(field);
+            if (i >= 0 && field < Fields.Count && Ranges[i].Least <= Ranges[i].Most)
+            {
+                least = Ranges[i].Least;
+                most = Ranges[i].Most;
+                return true;
+            }
+            least = most = 0;
+            return false;
+        }
+
+        /// <summary>Sets a field's range by its name; false when there is no such field.</summary>
+        public bool SetRange(string field, float least, float most)
+        {
+            int f = IndexOf(field);
+            if (f < 0 || f > 255) return false;
+            int i = RangeIndex(f);
+            LinkFieldRange range = new((byte)f, least, most);
+            if (i >= 0) Ranges[i] = range;
+            else Ranges.Add(range);
+            return true;
         }
 
         public int IndexOf(string name)
@@ -154,6 +226,10 @@ namespace Sonosthesia.Link
             if (o == null || o.Access != Access || o.Streams != Streams || o.Schema != Schema || o.Fields.Count != Fields.Count) return false;
             for (int i = 0; i < Fields.Count; i++)
                 if (o.Fields[i].Name != Fields[i].Name || o.Fields[i].Type != Fields[i].Type || o.Fields[i].Mode != Fields[i].Mode)
+                    return false;
+            if (o.Ranges.Count != Ranges.Count) return false;
+            for (int i = 0; i < Ranges.Count; i++)
+                if (!o.TryGetRange(Ranges[i].Index, out float a, out float b) || a != Ranges[i].Least || b != Ranges[i].Most)
                     return false;
             return true;
         }

@@ -13,7 +13,10 @@
         "Sonosthesia.Midi.Channels",
         "Sonosthesia.Channels.Runtime",
         "Sonosthesia.Channels.Interaction.Runtime",
-        "Sonosthesia.Channels.Interaction.Pointer"
+        "Sonosthesia.Channels.Interaction.Pointer",
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Link.Graph.Channels",
+        "Sonosthesia.Link.Graph.Editor"
     ],
     "includePlatforms": [
         "Editor"

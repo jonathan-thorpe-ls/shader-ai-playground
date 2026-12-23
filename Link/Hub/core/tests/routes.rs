@@ -27,6 +27,7 @@ fn pad() -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access: access::READABLE,
         streams: 16,
         schema: "pad".into(),
@@ -38,6 +39,7 @@ fn lights() -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access: access::WRITABLE,
         streams: 16,
         schema: "lights".into(),

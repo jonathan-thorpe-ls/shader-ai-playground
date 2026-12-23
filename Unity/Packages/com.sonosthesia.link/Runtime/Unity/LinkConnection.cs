@@ -71,8 +71,27 @@ namespace Sonosthesia.Link
             }
         }
 
-        /// <summary>The clock the client reads; the system's when null. For tests, set before the client's first use.</summary>
-        public Sonosthesia.Midi.IMidiClock LocalClock { get; set; }
+        /// <summary>
+        /// The clock the client reads; the system's when null. For tests. A client made before it
+        /// was given (a scene's components ask for the client as the scene opens) is disconnected
+        /// and reads it from its next connection on (<see cref="Restart"/>): else the hub times
+        /// it stamps would follow the system's clock while the hub follows the test's (Link
+        /// Phase 4 M10). The client stays the same object, so what holds it keeps it.
+        /// </summary>
+        public Sonosthesia.Midi.IMidiClock LocalClock
+        {
+            get => _localClock;
+            set
+            {
+                if (ReferenceEquals(_localClock, value)) return;
+                _localClock = value;
+                if (_client == null) return;
+                _client.Disconnect();
+                _client.UseLocalClock(value);
+            }
+        }
+
+        private Sonosthesia.Midi.IMidiClock _localClock;
 
         /// <summary>The name the hub shows for this client; the product name when empty. Read when the client is made, at its first use.</summary>
         public string ClientName

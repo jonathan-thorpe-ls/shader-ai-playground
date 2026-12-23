@@ -16,7 +16,7 @@ pub use frame::*;
 /// The protocol's major version (Protocol §5).
 pub const MAJOR: u16 = 0;
 /// The protocol's minor version (Protocol §5).
-pub const MINOR: u16 = 2;
+pub const MINOR: u16 = 3;
 /// The protocol's name at the head of hello (Protocol §6).
 pub const MAGIC: [u8; 4] = *b"SNLK";
 /// The WebSocket request path (Protocol §2).

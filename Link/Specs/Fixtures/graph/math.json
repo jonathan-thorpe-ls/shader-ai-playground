@@ -1,0 +1,564 @@
+{
+ "about": "Every node of Math (Graphs.md \u00a77.2), a typed node and a Constant of vector3: a division by 0, a negative base, a set that changes some results and not others.",
+ "from": {
+  "name": "pair",
+  "fields": [
+   {
+    "name": "a",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "b",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "v",
+    "type": "vector3",
+    "mode": "changing"
+   }
+  ]
+ },
+ "to": {
+  "name": "results",
+  "fields": [
+   {
+    "name": "add",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "sub",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "mul",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "div",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "min",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "max",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "neg",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "abs",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "pow",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "clamp",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "mix",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "sel",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "scaled",
+    "type": "vector3",
+    "mode": "changing"
+   },
+   {
+    "name": "sum3",
+    "type": "vector3",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     900,
+     0
+    ]
+   },
+   {
+    "id": "add",
+    "type": "add",
+    "at": [
+     300,
+     0
+    ]
+   },
+   {
+    "id": "sub",
+    "type": "subtract",
+    "at": [
+     300,
+     120
+    ]
+   },
+   {
+    "id": "mul",
+    "type": "multiply",
+    "at": [
+     300,
+     240
+    ]
+   },
+   {
+    "id": "div",
+    "type": "divide",
+    "at": [
+     300,
+     360
+    ]
+   },
+   {
+    "id": "min",
+    "type": "min",
+    "at": [
+     300,
+     480
+    ]
+   },
+   {
+    "id": "max",
+    "type": "max",
+    "at": [
+     300,
+     600
+    ]
+   },
+   {
+    "id": "neg",
+    "type": "negate",
+    "at": [
+     300,
+     720
+    ]
+   },
+   {
+    "id": "abs",
+    "type": "abs",
+    "at": [
+     500,
+     720
+    ]
+   },
+   {
+    "id": "pow",
+    "type": "power",
+    "at": [
+     300,
+     840
+    ]
+   },
+   {
+    "id": "clamp",
+    "type": "clamp",
+    "at": [
+     300,
+     960
+    ]
+   },
+   {
+    "id": "mix",
+    "type": "mix",
+    "at": [
+     300,
+     1080
+    ],
+    "inputs": {
+     "t": 0.25
+    }
+   },
+   {
+    "id": "sel",
+    "type": "select",
+    "at": [
+     300,
+     1200
+    ],
+    "inputs": {
+     "a": 10,
+     "b": 20
+    }
+   },
+   {
+    "id": "scale",
+    "type": "scale",
+    "at": [
+     300,
+     1320
+    ],
+    "options": {
+     "type": "vector3"
+    }
+   },
+   {
+    "id": "k",
+    "type": "constant",
+    "at": [
+     0,
+     1440
+    ],
+    "options": {
+     "type": "vector3",
+     "value": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "id": "sum3",
+    "type": "add",
+    "at": [
+     300,
+     1440
+    ],
+    "options": {
+     "type": "vector3"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.a",
+    "to": "add.a"
+   },
+   {
+    "from": "source.b",
+    "to": "add.b"
+   },
+   {
+    "from": "add.value",
+    "to": "destination.add"
+   },
+   {
+    "from": "source.a",
+    "to": "sub.a"
+   },
+   {
+    "from": "source.b",
+    "to": "sub.b"
+   },
+   {
+    "from": "sub.value",
+    "to": "destination.sub"
+   },
+   {
+    "from": "source.a",
+    "to": "mul.a"
+   },
+   {
+    "from": "source.b",
+    "to": "mul.b"
+   },
+   {
+    "from": "mul.value",
+    "to": "destination.mul"
+   },
+   {
+    "from": "source.a",
+    "to": "div.a"
+   },
+   {
+    "from": "source.b",
+    "to": "div.b"
+   },
+   {
+    "from": "div.value",
+    "to": "destination.div"
+   },
+   {
+    "from": "source.a",
+    "to": "min.a"
+   },
+   {
+    "from": "source.b",
+    "to": "min.b"
+   },
+   {
+    "from": "min.value",
+    "to": "destination.min"
+   },
+   {
+    "from": "source.a",
+    "to": "max.a"
+   },
+   {
+    "from": "source.b",
+    "to": "max.b"
+   },
+   {
+    "from": "max.value",
+    "to": "destination.max"
+   },
+   {
+    "from": "source.a",
+    "to": "neg.value"
+   },
+   {
+    "from": "neg.value",
+    "to": "abs.value"
+   },
+   {
+    "from": "neg.value",
+    "to": "destination.neg"
+   },
+   {
+    "from": "abs.value",
+    "to": "destination.abs"
+   },
+   {
+    "from": "source.a",
+    "to": "pow.value"
+   },
+   {
+    "from": "pow.value",
+    "to": "destination.pow"
+   },
+   {
+    "from": "source.a",
+    "to": "clamp.value"
+   },
+   {
+    "from": "clamp.value",
+    "to": "destination.clamp"
+   },
+   {
+    "from": "source.a",
+    "to": "mix.a"
+   },
+   {
+    "from": "source.b",
+    "to": "mix.b"
+   },
+   {
+    "from": "mix.value",
+    "to": "destination.mix"
+   },
+   {
+    "from": "source.a",
+    "to": "sel.value"
+   },
+   {
+    "from": "sel.value",
+    "to": "destination.sel"
+   },
+   {
+    "from": "source.v",
+    "to": "scale.value"
+   },
+   {
+    "from": "source.a",
+    "to": "scale.by"
+   },
+   {
+    "from": "scale.value",
+    "to": "destination.scaled"
+   },
+   {
+    "from": "source.v",
+    "to": "sum3.a"
+   },
+   {
+    "from": "k.value",
+    "to": "sum3.b"
+   },
+   {
+    "from": "sum3.value",
+    "to": "destination.sum3"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "a": [
+     2
+    ],
+    "b": [
+     0.5
+    ],
+    "v": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "a": [
+     -3
+    ],
+    "b": [
+     0
+    ]
+   }
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "add": [
+     2.5
+    ],
+    "sub": [
+     1.5
+    ],
+    "mul": [
+     1
+    ],
+    "div": [
+     4
+    ],
+    "min": [
+     0.5
+    ],
+    "max": [
+     2
+    ],
+    "neg": [
+     -2
+    ],
+    "abs": [
+     2
+    ],
+    "pow": [
+     4
+    ],
+    "clamp": [
+     1
+    ],
+    "mix": [
+     1.625
+    ],
+    "sel": [
+     10
+    ],
+    "scaled": [
+     2,
+     4,
+     6
+    ],
+    "sum3": [
+     2,
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "add": [
+     -3
+    ],
+    "sub": [
+     -3
+    ],
+    "mul": [
+     0
+    ],
+    "div": [
+     0
+    ],
+    "min": [
+     -3
+    ],
+    "max": [
+     0
+    ],
+    "neg": [
+     3
+    ],
+    "abs": [
+     3
+    ],
+    "pow": [
+     0
+    ],
+    "clamp": [
+     0
+    ],
+    "mix": [
+     -2.25
+    ],
+    "sel": [
+     20
+    ],
+    "scaled": [
+     -3,
+     -6,
+     -9
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "ports": [
+  {
+   "time": 1000,
+   "stream": 1,
+   "port": "k.value",
+   "value": [
+    1,
+    2,
+    3
+   ]
+  }
+ ]
+}

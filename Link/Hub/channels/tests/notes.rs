@@ -147,7 +147,7 @@ fn a_strike_through_the_default_mapping_gives_the_note_of_its_target() {
     let from = Schema::known("pitchedCollision").unwrap();
     let note = Schema::known("note").unwrap();
     let mut r = RouteJson::new("strikes", EndJson { owner: "A".into(), channel: "strikes".into(), schema: Default::default() }, EndJson { owner: "hub".into(), channel: "notes".into(), schema: Default::default() });
-    r.mapping = note_mapping(&from).unwrap();
+    r.mapping = Some(note_mapping(&from).unwrap());
     let mut run = RouteRun::new(&r, from.clone(), note.clone());
     let mut row = vec![0.0; from.width];
     from.write_defaults(&mut row);
@@ -170,4 +170,68 @@ fn a_strike_through_the_default_mapping_gives_the_note_of_its_target() {
     }
     assert_eq!(got["pitch"], 64.0);
     assert!((got["velocity"] - 1.0).abs() < 1e-5, "{got:?}");
+}
+
+/// The six templates of notes (plan D19) are the default mappings turned into graphs: the files
+/// in `Link/Graphs/Templates` are what `link-graph templates` writes, each checks clean against
+/// its schemas, fits its own schema and the pitched form of a plain one, and a route made from
+/// one gives what the default mapping gave.
+#[test]
+fn the_templates_of_notes_are_the_default_mappings() {
+    use link_channels::templates::{built_in, file_fits, note_template, note_templates_from_defaults};
+    use link_channels::CompiledGraph;
+    let note = Schema::known("note").unwrap();
+    let files = built_in();
+    assert_eq!(files.len(), 6);
+    for (file, made) in files.iter().zip(note_templates_from_defaults()) {
+        // The places of nodes may be moved by hand; the rest is the default mapping's.
+        let strip = |g: &link_channels::GraphJson| {
+            let mut g = g.clone();
+            for n in &mut g.nodes {
+                n.at = None;
+            }
+            g
+        };
+        assert_eq!(strip(&file.graph), strip(&made.graph), "{}: run `link-graph templates Graphs/Templates` from Link", file.name);
+        let from = Schema::from_json(&file.from).unwrap();
+        let c = CompiledGraph::compile(&file.graph, &from, &note);
+        assert!(c.errors.is_empty(), "{}: {:?}", file.name, c.errors);
+        assert!(file_fits(file, &from, &note), "{}", file.name);
+        assert_eq!(note_template(&from).unwrap().name, file.name);
+    }
+    let touch = note_template(&Schema::known("touch").unwrap()).unwrap();
+    assert!(file_fits(&touch, &Schema::known("pitchedTouch").unwrap(), &note), "a plain template fits the pitched schema");
+    let pitched = note_template(&Schema::known("pitchedTouch").unwrap()).unwrap();
+    assert!(!file_fits(&pitched, &Schema::known("touch").unwrap(), &note), "a pitched template needs its pitch");
+    assert!(!file_fits(&touch, &Schema::known("collision").unwrap(), &note));
+    assert!(note_template(&note).is_none());
+}
+
+#[test]
+fn a_strike_through_the_template_gives_what_the_default_mapping_gave() {
+    use link_channels::route::EndJson;
+    use link_channels::{OutFrame, RouteJson, RouteRun};
+    let note = Schema::known("note").unwrap();
+    for name in ["pointer", "collision", "touch", "pitchedPointer", "pitchedCollision", "pitchedTouch"] {
+        let from = Schema::known(name).unwrap();
+        let end = |c: &str| EndJson { owner: "A".into(), channel: c.into(), schema: Default::default() };
+        let mut by_mapping = RouteJson::new("m", end("a"), end("b"));
+        by_mapping.mapping = Some(note_mapping(&from).unwrap());
+        by_mapping.graph = None;
+        let mut by_template = RouteJson::new("t", end("a"), end("b"));
+        by_template.graph = Some(link_channels::templates::note_template(&from).unwrap().graph);
+        let mut row = vec![0.0; from.width];
+        from.write_defaults(&mut row);
+        for (i, v) in row.iter_mut().enumerate() {
+            *v += 0.137 * (i as f32 + 1.0) % 1.0;
+        }
+        let records = |r: &RouteJson| {
+            let mut run = RouteRun::new(r, from.clone(), note.clone());
+            let mut out = OutFrame::new();
+            let mut next = 1;
+            run.on_begin(1, 0, &row, &mut next, &mut out);
+            out.bytes().unwrap().to_vec()
+        };
+        assert_eq!(records(&by_mapping), records(&by_template), "{name}");
+    }
 }

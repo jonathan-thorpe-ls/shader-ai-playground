@@ -1,0 +1,409 @@
+{
+ "about": "Every node of Vectors (Graphs.md \u00a77.4): split and combine of a vector3, a colour, a quaternion and a vector2; a length; a colour by hue, its hue wrapped; an id as a float and back. A Combine input with no wire takes its default (alpha 1).",
+ "from": {
+  "name": "things",
+  "fields": [
+   {
+    "name": "pos",
+    "type": "vector3",
+    "mode": "changing",
+    "range": [
+     -1,
+     1
+    ]
+   },
+   {
+    "name": "col",
+    "type": "colour",
+    "mode": "changing"
+   },
+   {
+    "name": "q",
+    "type": "quaternion",
+    "mode": "changing"
+   },
+   {
+    "name": "key",
+    "type": "id",
+    "mode": "fixed"
+   },
+   {
+    "name": "h",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "to": {
+  "name": "parts",
+  "fields": [
+   {
+    "name": "px",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "len",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "recol",
+    "type": "colour",
+    "mode": "changing"
+   },
+   {
+    "name": "hsvc",
+    "type": "colour",
+    "mode": "changing"
+   },
+   {
+    "name": "keyf",
+    "type": "float",
+    "mode": "fixed"
+   },
+   {
+    "name": "keyback",
+    "type": "id",
+    "mode": "fixed"
+   },
+   {
+    "name": "qw",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "v2",
+    "type": "vector2",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     900,
+     0
+    ]
+   },
+   {
+    "id": "sp",
+    "type": "split",
+    "at": [
+     300,
+     0
+    ],
+    "options": {
+     "type": "vector3"
+    }
+   },
+   {
+    "id": "len",
+    "type": "length",
+    "at": [
+     300,
+     120
+    ],
+    "options": {
+     "type": "vector3"
+    }
+   },
+   {
+    "id": "sc",
+    "type": "split",
+    "at": [
+     300,
+     240
+    ],
+    "options": {
+     "type": "colour"
+    }
+   },
+   {
+    "id": "cc",
+    "type": "combine",
+    "at": [
+     600,
+     240
+    ],
+    "options": {
+     "type": "colour"
+    }
+   },
+   {
+    "id": "hsv",
+    "type": "hsv",
+    "at": [
+     300,
+     360
+    ]
+   },
+   {
+    "id": "tf",
+    "type": "toFloat",
+    "at": [
+     300,
+     480
+    ]
+   },
+   {
+    "id": "ti",
+    "type": "toId",
+    "at": [
+     600,
+     480
+    ]
+   },
+   {
+    "id": "sq",
+    "type": "split",
+    "at": [
+     300,
+     600
+    ],
+    "options": {
+     "type": "quaternion"
+    }
+   },
+   {
+    "id": "c2",
+    "type": "combine",
+    "at": [
+     600,
+     0
+    ],
+    "options": {
+     "type": "vector2"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.pos",
+    "to": "sp.value"
+   },
+   {
+    "from": "sp.x",
+    "to": "destination.px"
+   },
+   {
+    "from": "source.pos",
+    "to": "len.value"
+   },
+   {
+    "from": "len.value",
+    "to": "destination.len"
+   },
+   {
+    "from": "source.col",
+    "to": "sc.value"
+   },
+   {
+    "from": "sc.g",
+    "to": "cc.r"
+   },
+   {
+    "from": "sc.r",
+    "to": "cc.g"
+   },
+   {
+    "from": "sp.z",
+    "to": "cc.b"
+   },
+   {
+    "from": "cc.value",
+    "to": "destination.recol"
+   },
+   {
+    "from": "source.h",
+    "to": "hsv.h"
+   },
+   {
+    "from": "hsv.value",
+    "to": "destination.hsvc"
+   },
+   {
+    "from": "source.key",
+    "to": "tf.value"
+   },
+   {
+    "from": "tf.value",
+    "to": "destination.keyf"
+   },
+   {
+    "from": "tf.value",
+    "to": "ti.value"
+   },
+   {
+    "from": "ti.value",
+    "to": "destination.keyback"
+   },
+   {
+    "from": "source.q",
+    "to": "sq.value"
+   },
+   {
+    "from": "sq.w",
+    "to": "destination.qw"
+   },
+   {
+    "from": "sp.x",
+    "to": "c2.x"
+   },
+   {
+    "from": "sp.y",
+    "to": "c2.y"
+   },
+   {
+    "from": "c2.value",
+    "to": "destination.v2"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "pos": [
+     0.6,
+     0.8,
+     0
+    ],
+    "col": [
+     0.1,
+     0.2,
+     0.3,
+     0.4
+    ],
+    "q": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "key": [
+     7
+    ],
+    "h": [
+     0.25
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "h": [
+     0.75
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 2000,
+   "fields": {
+    "h": [
+     1.25
+    ]
+   }
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "px": [
+     0.6
+    ],
+    "len": [
+     1
+    ],
+    "recol": [
+     0.2,
+     0.1,
+     0,
+     1
+    ],
+    "hsvc": [
+     0.5,
+     1,
+     0,
+     1
+    ],
+    "keyf": [
+     7
+    ],
+    "keyback": [
+     7
+    ],
+    "qw": [
+     1
+    ],
+    "v2": [
+     0.6,
+     0.8
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "hsvc": [
+     0.5,
+     0,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 2000,
+   "fields": {
+    "hsvc": [
+     0.5,
+     1,
+     0,
+     1
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "ports": [
+  {
+   "time": 0,
+   "stream": 1,
+   "port": "sc.a",
+   "value": [
+    0.4
+   ]
+  }
+ ]
+}

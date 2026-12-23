@@ -17,6 +17,8 @@ namespace Sonosthesia.Link.Demos
         [SerializeField] private float lift = 0.003f;
         [SerializeField] private float thickness = 0.004f;
         [SerializeField] private Color dark = new(0.05f, 0.05f, 0.06f);
+        [Tooltip("Dims the disc through its stream's tail. Off where the level itself falls through the tail, as when a graph map holds the stream (Link Phase 4).")]
+        [SerializeField] private bool fadeInTail = true;
 
         private ChannelFieldHandle _where, _tint, _level, _size;
         private MaterialPropertyBlock _block;
@@ -29,9 +31,10 @@ namespace Sonosthesia.Link.Demos
 
         private void OnEnable() => LinkGlowSchema.EnsureRegistered();
 
-        public void Configure(Renderer renderer, float liftAbove = 0.003f, float discThickness = 0.004f)
+        public void Configure(Renderer renderer, float liftAbove = 0.003f, float discThickness = 0.004f, bool dimInTail = true)
         {
             body = renderer;
+            fadeInTail = dimInTail;
             lift = liftAbove;
             thickness = discThickness;
         }
@@ -64,7 +67,7 @@ namespace Sonosthesia.Link.Demos
             transform.position = Where + new Vector3(0f, lift, 0f);
             float d = Mathf.Max(0.001f, Size);
             transform.localScale = new Vector3(d, thickness, d);
-            float fade = stream.IsReleased ? 1f - stream.TailProgress : 1f;
+            float fade = fadeInTail && stream.IsReleased ? 1f - stream.TailProgress : 1f;
             _block ??= new MaterialPropertyBlock();
             LinkDemoGlow.Set(body, _block, dark, Tint, Level * fade, 2f);
         }

@@ -1,219 +1,164 @@
-// Curves and assignments as Channels.md §5 defines them, for the editor's drawing and its
-// defaults. Pure functions; the hub's engine (link-channels) is what applies a mapping.
+// The shapes the graph view draws (Phase 4, plan §5.9): keys, eases, envelopes and gradients
+// as Link/Specs/Graphs.md §7.7 and §8 define them. Pure functions, for drawing and for the
+// marks of a watched stream; the hub's engine is what works a graph out, and the window's tests
+// check these against the engine's fixtures.
 
-import type { Assignment, Curve } from "./types";
+export interface Key {
+  t: number;
+  v: number;
+  in?: number;
+  out?: number;
+  to?: "smooth" | "linear" | "step" | string;
+}
 
-export const KINDS = ["copy", "constant", "remap", "curve", "modulation"] as const;
-export const CURVE_TYPES = ["linear", "power", "smoothstep", "steps", "points"] as const;
-
-/** A curve's value at `t` in 0..1 (Channels.md §5, *Curves*). */
-export function curveAt(c: Curve | undefined, t: number): number {
-  const x = Math.min(1, Math.max(0, t));
-  switch (c?.type ?? "linear") {
-    case "power":
-      return Math.pow(x, c?.exponent && c.exponent > 0 ? c.exponent : 1);
-    case "smoothstep":
-      return x * x * (3 - 2 * x);
-    case "steps": {
-      const n = Math.max(1, Math.round(c?.count ?? 4));
-      return x >= 1 ? 1 : Math.floor(x * n) / n;
-    }
-    case "points": {
-      const p = c?.points ?? [];
-      if (p.length === 0) return x;
-      if (x <= p[0][0]) return p[0][1];
-      for (let i = 1; i < p.length; i++) {
-        if (x <= p[i][0]) {
-          const [x0, y0] = p[i - 1];
-          const [x1, y1] = p[i];
-          return x1 === x0 ? y1 : y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+/** A curve of keys at `t` (Graphs.md §8.1): Hermite between smooth keys, as Unity's curves. */
+export function keysAt(keys: Key[], t: number): number {
+  if (keys.length === 0) return 0;
+  if (t <= keys[0].t) return keys[0].v;
+  const last = keys[keys.length - 1];
+  if (t >= last.t) return last.v;
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i];
+    const b = keys[i + 1];
+    if (t >= a.t && t < b.t) {
+      const h = b.t - a.t;
+      const u = (t - a.t) / h;
+      switch (a.to ?? "smooth") {
+        case "linear":
+          return a.v + u * (b.v - a.v);
+        case "step":
+          return a.v;
+        default: {
+          const u2 = u * u;
+          const u3 = u2 * u;
+          return (2 * u3 - 3 * u2 + 1) * a.v + (u3 - 2 * u2 + u) * h * (a.out ?? 0) + (-2 * u3 + 3 * u2) * b.v + (u3 - u2) * h * (b.in ?? 0);
         }
       }
-      return p[p.length - 1][1];
     }
+  }
+  return last.v;
+}
+
+export const EASES = ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic"] as const;
+
+/** An ease at `u`, clamped to 0..1 (Graphs.md §8.2). */
+export function ease(name: string, u: number): number {
+  const x = Math.min(1, Math.max(0, u));
+  switch (name) {
+    case "inQuad":
+      return x * x;
+    case "outQuad":
+      return 1 - (1 - x) * (1 - x);
+    case "inOutQuad":
+      return x < 0.5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2;
+    case "inCubic":
+      return x * x * x;
+    case "outCubic":
+      return 1 - (1 - x) ** 3;
+    case "inOutCubic":
+      return x < 0.5 ? 4 * x * x * x : 1 - (2 - 2 * x) ** 3 / 2;
     default:
       return x;
   }
 }
 
-/** A remap or a curve of one value; `evaluate` gives every kind. */
-export function mapValue(a: Assignment, v: number): number {
-  const [i0, i1] = a.in ?? [0, 1];
-  const [o0, o1] = a.out ?? [0, 1];
-  let t = i1 === i0 ? 0 : (v - i0) / (i1 - i0);
-  if (a.clamp !== false) t = Math.min(1, Math.max(0, t));
-  if (a.kind === "curve") t = curveAt(a.curve, t);
-  return o0 + t * (o1 - o0);
+/** Stage times below this are no time (Graphs.md §7.7). */
+const NO_TIME = 0.001;
+const stage = (t: number) => (t < NO_TIME ? 0 : t);
+
+export interface Stages {
+  attack: number;
+  attackEase: string;
+  decay: number;
+  decayEase: string;
+  sustain: number;
+  hold: number;
+  release: number;
+  releaseEase: string;
 }
 
-/** The same assignment as another kind, keeping what the two have in common. */
-export function changeKind(a: Assignment, kind: string): Assignment {
-  const next: Assignment = { to: a.to, kind };
-  if (a.when) next.when = a.when;
-  switch (kind) {
-    case "constant":
-      next.value = typeof a.value === "number" || Array.isArray(a.value) ? a.value : 0;
-      break;
-    case "copy":
-      next.from = a.from ?? "";
-      break;
-    case "remap":
-    case "curve":
-      next.from = a.from ?? "";
-      next.in = a.in ?? [0, 1];
-      next.out = a.out ?? [0, 1];
-      if (a.clamp === false) next.clamp = false;
-      if (kind === "curve") next.curve = a.curve ?? { type: "power", exponent: 2 };
-      break;
-    case "modulation":
-      next.base = { from: a.from ?? "", in: a.in ?? [0, 1], out: a.out ?? [0, 1] };
-      next.modulators = [];
-      break;
-  }
-  return next;
+/** Attack, decay and sustain at an age. */
+export function ads(s: Stages, age: number): number {
+  const a = stage(s.attack);
+  const d = stage(s.decay);
+  if (age < a) return ease(s.attackEase, age / a);
+  if (age < a + d) return 1 + (s.sustain - 1) * ease(s.decayEase, (age - a) / d);
+  return s.sustain;
 }
 
-/** A curve as another type, with that type's defaults. */
-export function changeCurveType(c: Curve | undefined, type: string): Curve {
-  switch (type) {
-    case "power":
-      return { type, exponent: c?.exponent ?? 2 };
-    case "steps":
-      return { type, count: c?.count ?? 4 };
-    case "points":
-      return { type, points: c?.points ?? [[0, 0], [0.5, 0.2], [1, 1]] };
-    default:
-      return { type };
-  }
+/** An Envelope's weight at an age (Graphs.md §7.7), and its whole length. */
+export function pulseAt(s: Stages, age: number): number {
+  const [a, d, h, r] = [stage(s.attack), stage(s.decay), stage(s.hold), stage(s.release)];
+  if (age < a + d) return ads(s, age);
+  if (age < a + d + h) return s.sustain;
+  if (age < a + d + h + r) return s.sustain * (1 - ease(s.releaseEase, (age - a - d - h) / r));
+  return 0;
 }
 
-/** A point of a `points` curve moved, kept between its neighbours so that `x` rises. */
-export function movePoint(c: Curve, index: number, x: number, y: number): Curve {
-  const points = (c.points ?? []).map((p) => [p[0], p[1]] as [number, number]);
-  const lo = index > 0 ? points[index - 1][0] : 0;
-  const hi = index < points.length - 1 ? points[index + 1][0] : 1;
-  points[index] = [Math.min(hi, Math.max(lo, x)), y];
-  return { ...c, points };
+export function pulseLength(s: Stages): number {
+  return stage(s.attack) + stage(s.decay) + stage(s.hold) + stage(s.release);
 }
 
-export type Step = { size?: number; scale?: { root: number; degrees: number[] } };
-
-/** A step (Channels.md §5, *Steps*): the nearest multiple of a size, or the nearest note of a scale, the lower of two at equal distance. */
-export function applyStep(step: Step | undefined, v: number): number {
-  if (!step) return v;
-  if (step.size && step.size > 0) return Math.round(v / step.size) * step.size;
-  const sc = step.scale;
-  if (sc && sc.degrees.length > 0) {
-    const octave = Math.floor((v - sc.root) / 12);
-    let best = v;
-    let distance = Infinity;
-    for (let o = octave - 1; o <= octave + 1; o++)
-      for (const d of [...sc.degrees].sort((a, b) => a - b)) {
-        const note = sc.root + 12 * o + d;
-        const away = Math.abs(note - v);
-        if (away < distance - 1e-9 || (Math.abs(away - distance) <= 1e-9 && note < best)) {
-          best = note;
-          distance = away;
-        }
-      }
-    return best;
-  }
-  return v;
+/** A Tracked Envelope released at `endAge`: its weight `since` seconds after the release. */
+export function trackedRelease(s: Stages, endAge: number, since: number): number {
+  const level = ads(s, endAge);
+  const r = stage(s.release);
+  return since >= r ? 0 : level * (1 - ease(s.releaseEase, since / r));
 }
 
-export const SCALES: Record<string, number[]> = {
-  major: [0, 2, 4, 5, 7, 9, 11],
-  minor: [0, 2, 3, 5, 7, 8, 10],
-  pentatonic: [0, 2, 4, 7, 9],
-  chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-};
-
-export const OPS = ["multiply", "add", "max", "min"] as const;
-
-export interface Ranged {
-  from?: string;
-  in?: [number, number];
-  out?: [number, number];
-  curve?: Curve;
-  amount?: number;
-  op?: string;
-}
-
-/** A value read by its source's name: a field, a component (`position.y`) or `age`. */
-export type Reader = (from: string) => number | undefined;
-
-function ranged(r: Ranged, read: Reader, clamp = true): number | undefined {
-  const v = r.from ? read(r.from) : undefined;
-  if (v === undefined) return undefined;
-  const [i0, i1] = r.in ?? [0, 1];
-  const [o0, o1] = r.out ?? [0, 1];
-  let t = i1 === i0 ? 0 : (v - i0) / (i1 - i0);
-  if (clamp) t = Math.min(1, Math.max(0, t));
-  if (r.curve) t = curveAt(r.curve, t);
-  return o0 + t * (o1 - o0);
-}
-
-/** What an assignment gives for its first component, from the values `read` gives; undefined when a source has no value. */
-export function evaluate(a: Assignment, read: Reader): number | undefined {
-  let v: number | undefined;
-  switch (a.kind) {
-    case "constant":
-      v = Array.isArray(a.value) ? a.value[0] : typeof a.value === "number" ? a.value : undefined;
-      break;
-    case "copy":
-      v = a.from ? read(a.from) : undefined;
-      break;
-    case "remap":
-      v = ranged({ from: a.from, in: a.in, out: a.out }, read, a.clamp !== false);
-      break;
-    case "curve":
-      v = ranged({ from: a.from, in: a.in, out: a.out, curve: a.curve }, read, a.clamp !== false);
-      break;
-    case "modulation": {
-      const base = a.base as Ranged | undefined;
-      if (!base) return undefined;
-      let r = ranged(base, read);
-      if (r === undefined) return undefined;
-      for (const m of (a.modulators as Ranged[] | undefined) ?? []) {
-        const mv = ranged(m, read);
-        if (mv === undefined) return undefined;
-        const amount = m.amount ?? 1;
-        switch (m.op ?? "multiply") {
-          case "add":
-            r = r + amount * mv;
-            break;
-          case "max":
-            r = Math.max(r, amount * mv);
-            break;
-          case "min":
-            r = Math.min(r, amount * mv);
-            break;
-          default:
-            r = r * (1 - amount + amount * mv);
-        }
-      }
-      r = applyStep(a.step as Step | undefined, r);
-      if (a.clamp !== false) {
-        const [o0, o1] = base.out ?? [0, 1];
-        r = Math.min(Math.max(o0, o1), Math.max(Math.min(o0, o1), r));
-      }
-      return r;
+/** A gradient's colour at `t` (Graphs.md §7.3): stops of [t, r, g, b, a] in rising `t`. */
+export function gradientAt(stops: number[][], t: number): [number, number, number, number] {
+  if (stops.length === 0) return [0, 0, 0, 1];
+  const c = (s: number[]): [number, number, number, number] => [s[1], s[2], s[3], s[4]];
+  if (t <= stops[0][0]) return c(stops[0]);
+  const last = stops[stops.length - 1];
+  if (t >= last[0]) return c(last);
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (t < b[0]) {
+      const u = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 1;
+      return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u, a[4] + (b[4] - a[4]) * u];
     }
-    default:
-      return undefined;
   }
-  return v === undefined ? undefined : applyStep(a.step as Step | undefined, v);
+  return c(last);
 }
 
-/** A reader over one stream's values (`[name, components]`) and its age. */
-export function readerOf(values: [string, number[]][] | Record<string, number[]>, age?: number): Reader {
-  const map: Record<string, number[]> = Array.isArray(values) ? Object.fromEntries(values) : values;
-  const letters: Record<string, number> = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
-  return (from) => {
-    if (from === "age") return age;
-    const [name, part] = from.split(".");
-    const v = map[name];
-    if (!v) return undefined;
-    return v[part !== undefined ? letters[part] ?? 0 : 0];
-  };
+/** A colour as CSS. */
+export function css(c: number[]): string {
+  const b = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 255);
+  return `rgba(${b(c[0])}, ${b(c[1])}, ${b(c[2])}, ${Math.min(1, Math.max(0, c[3] ?? 1)).toFixed(2)})`;
+}
+
+/** An SVG path through `f` over 0..1, in a box, values from `lo` to `hi` upwards. */
+export function plot(f: (t: number) => number, w: number, h: number, lo = 0, hi = 1, steps = 64): string {
+  const span = hi - lo || 1;
+  const pts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const v = f(t);
+    pts.push(`${(t * w).toFixed(1)},${(h - ((v - lo) / span) * h).toFixed(1)}`);
+  }
+  return `M ${pts.join(" L ")}`;
+}
+
+/** The slope a smooth key is given when it is made between two others: the line through them. */
+export function slopeBetween(a: Key, b: Key): number {
+  return b.t > a.t ? (b.v - a.v) / (b.t - a.t) : 0;
+}
+
+/** A key added at `t`, on the curve, with the slope there; keys stay in rising time. */
+export function addKey(keys: Key[], t: number): Key[] {
+  const v = keysAt(keys, t);
+  const e = 1e-3;
+  const slope = (keysAt(keys, Math.min(1, t + e)) - keysAt(keys, Math.max(0, t - e))) / (Math.min(1, t + e) - Math.max(0, t - e));
+  const k: Key = { t, v, in: slope, out: slope, to: "smooth" };
+  return [...keys, k].sort((a, b) => a.t - b.t);
+}
+
+/** A key moved, kept between its neighbours. */
+export function moveKey(keys: Key[], i: number, t: number, v: number): Key[] {
+  const lo = i > 0 ? keys[i - 1].t : -Infinity;
+  const hi = i < keys.length - 1 ? keys[i + 1].t : Infinity;
+  return keys.map((k, j) => (j === i ? { ...k, t: Math.min(hi, Math.max(lo, t)), v } : k));
 }

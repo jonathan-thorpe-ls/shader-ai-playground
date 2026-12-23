@@ -1,0 +1,307 @@
+{
+ "about": "Every error of a graph (Graphs.md \u00a75), each on its node or port: a node of an unknown type, a wire between two types, a loop, a port that is not there, a second wire into one input (the first works), an option that cannot be read, a declared range where there is none. A Destination field whose way back passes an error is not written; one with a value in inputs is.",
+ "from": {
+  "name": "in",
+  "fields": [
+   {
+    "name": "x",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "v",
+    "type": "vector3",
+    "mode": "changing"
+   }
+  ]
+ },
+ "to": {
+  "name": "out",
+  "fields": [
+   {
+    "name": "a",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "b",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "c",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "d",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "e",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "f",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "h",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "g",
+    "type": "vector2",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     900,
+     0
+    ],
+    "inputs": {
+     "g": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "n1",
+    "type": "wobble",
+    "at": [
+     300,
+     0
+    ],
+    "options": {
+     "depth": 3
+    }
+   },
+   {
+    "id": "n2",
+    "type": "add",
+    "at": [
+     300,
+     120
+    ]
+   },
+   {
+    "id": "n3",
+    "type": "add",
+    "at": [
+     500,
+     120
+    ]
+   },
+   {
+    "id": "n4",
+    "type": "negate",
+    "at": [
+     300,
+     240
+    ]
+   },
+   {
+    "id": "n5",
+    "type": "remap",
+    "at": [
+     300,
+     360
+    ],
+    "options": {
+     "in": [
+      0
+     ],
+     "out": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "n6",
+    "type": "remap",
+    "at": [
+     300,
+     480
+    ],
+    "options": {
+     "in": "declared"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.x",
+    "to": "n1.value"
+   },
+   {
+    "from": "n1.value",
+    "to": "destination.a"
+   },
+   {
+    "from": "source.v",
+    "to": "destination.b"
+   },
+   {
+    "from": "n2.value",
+    "to": "n3.a"
+   },
+   {
+    "from": "n3.value",
+    "to": "n2.a"
+   },
+   {
+    "from": "n3.value",
+    "to": "destination.c"
+   },
+   {
+    "from": "source.gone",
+    "to": "destination.d"
+   },
+   {
+    "from": "source.x",
+    "to": "destination.e"
+   },
+   {
+    "from": "source.x",
+    "to": "n4.value"
+   },
+   {
+    "from": "n4.value",
+    "to": "destination.e"
+   },
+   {
+    "from": "source.x",
+    "to": "n5.value"
+   },
+   {
+    "from": "n5.value",
+    "to": "destination.f"
+   },
+   {
+    "from": "source.x",
+    "to": "n6.value"
+   },
+   {
+    "from": "n6.value",
+    "to": "destination.h"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "x": [
+     1
+    ],
+    "v": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "x": [
+     2
+    ]
+   }
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "e": [
+     1
+    ],
+    "g": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "e": [
+     2
+    ]
+   }
+  }
+ ],
+ "errors": [
+  {
+   "node": "n1",
+   "code": "unknown-node"
+  },
+  {
+   "node": "destination",
+   "port": "b",
+   "code": "type-mismatch"
+  },
+  {
+   "node": "n2",
+   "code": "cycle"
+  },
+  {
+   "node": "n3",
+   "code": "cycle"
+  },
+  {
+   "node": "source",
+   "port": "gone",
+   "code": "missing-port"
+  },
+  {
+   "node": "destination",
+   "port": "e",
+   "code": "invalid"
+  },
+  {
+   "node": "n5",
+   "code": "invalid"
+  },
+  {
+   "node": "n6",
+   "code": "no-range"
+  }
+ ],
+ "ports": []
+}

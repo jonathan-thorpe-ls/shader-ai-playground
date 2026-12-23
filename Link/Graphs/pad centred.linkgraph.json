@@ -1,0 +1,278 @@
+{
+  "format": "sonosthesia-link-graph",
+  "version": 1,
+  "name": "pad centred",
+  "from": {
+    "name": "pointer",
+    "fields": [
+      {
+        "name": "source",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "pointer",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "startPosition",
+        "type": "vector2",
+        "mode": "fixed",
+        "range": [
+          0,
+          1
+        ]
+      },
+      {
+        "name": "startWorld",
+        "type": "vector3",
+        "mode": "fixed"
+      },
+      {
+        "name": "position",
+        "type": "vector2",
+        "mode": "changing",
+        "range": [
+          0,
+          1
+        ]
+      },
+      {
+        "name": "world",
+        "type": "vector3",
+        "mode": "changing"
+      },
+      {
+        "name": "speed",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0,
+          4
+        ]
+      },
+      {
+        "name": "pressure",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "to": {
+    "name": "centredPointer",
+    "fields": [
+      {
+        "name": "source",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "pointer",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "startPosition",
+        "type": "vector2",
+        "mode": "fixed",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "name": "startWorld",
+        "type": "vector3",
+        "mode": "fixed"
+      },
+      {
+        "name": "position",
+        "type": "vector2",
+        "mode": "changing",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "name": "world",
+        "type": "vector3",
+        "mode": "changing"
+      },
+      {
+        "name": "speed",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "pressure",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "source",
+      "type": "source",
+      "at": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "startTwice",
+      "type": "multiply",
+      "at": [
+        280,
+        0
+      ],
+      "options": {
+        "type": "vector2"
+      },
+      "inputs": {
+        "b": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "id": "start",
+      "type": "add",
+      "at": [
+        560,
+        0
+      ],
+      "options": {
+        "type": "vector2"
+      },
+      "inputs": {
+        "b": [
+          -1,
+          -1
+        ]
+      }
+    },
+    {
+      "id": "positionTwice",
+      "type": "multiply",
+      "at": [
+        280,
+        160
+      ],
+      "options": {
+        "type": "vector2"
+      },
+      "inputs": {
+        "b": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "id": "position",
+      "type": "add",
+      "at": [
+        560,
+        160
+      ],
+      "options": {
+        "type": "vector2"
+      },
+      "inputs": {
+        "b": [
+          -1,
+          -1
+        ]
+      }
+    },
+    {
+      "id": "speed",
+      "type": "multiply",
+      "at": [
+        280,
+        320
+      ],
+      "inputs": {
+        "b": 2
+      }
+    },
+    {
+      "id": "destination",
+      "type": "destination",
+      "at": [
+        840,
+        0
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "from": "source.startPosition",
+      "to": "startTwice.a"
+    },
+    {
+      "from": "startTwice.value",
+      "to": "start.a"
+    },
+    {
+      "from": "source.position",
+      "to": "positionTwice.a"
+    },
+    {
+      "from": "positionTwice.value",
+      "to": "position.a"
+    },
+    {
+      "from": "source.speed",
+      "to": "speed.a"
+    },
+    {
+      "from": "source.source",
+      "to": "destination.source"
+    },
+    {
+      "from": "source.pointer",
+      "to": "destination.pointer"
+    },
+    {
+      "from": "start.value",
+      "to": "destination.startPosition"
+    },
+    {
+      "from": "source.startWorld",
+      "to": "destination.startWorld"
+    },
+    {
+      "from": "position.value",
+      "to": "destination.position"
+    },
+    {
+      "from": "source.world",
+      "to": "destination.world"
+    },
+    {
+      "from": "speed.value",
+      "to": "destination.speed"
+    },
+    {
+      "from": "source.pressure",
+      "to": "destination.pressure"
+    }
+  ]
+}

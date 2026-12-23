@@ -107,3 +107,4 @@ MonoBehaviour:
   lift: 0.003
   thickness: 0.004
   dark: {r: 0.05, g: 0.05, b: 0.06, a: 1}
+  fadeInTail: 1

@@ -484,6 +484,46 @@ impl Hub {
         self.shared.channels.lock().unwrap().watch(id);
     }
 
+    /// A route's graph as the window draws it (plan §5.8): asked for when its revision is new.
+    pub fn route_graph(&self, name: &str) -> Option<crate::channels::RouteGraph> {
+        self.shared.channels.lock().unwrap().route_graph(name)
+    }
+
+    /// A route's graph as a file (Graphs.md §10), with the schemas it is checked against: what
+    /// the window's Export… writes. None when there is no such route.
+    pub fn graph_file(&self, name: &str) -> Option<link_channels::GraphFile> {
+        let g = self.route_graph(name)?;
+        Some(link_channels::GraphFile { format: link_channels::graph::FILE_FORMAT.into(), version: 1, name: g.name, from: g.from, to: g.to, graph: g.graph })
+    }
+
+    /// The templates a route can start from (Graphs.md §10): those compiled in (the six of
+    /// notes), and every graph file in `folder` (`Templates` in [`crate::settings::HubSettings::graphs_dir`]);
+    /// a file replaces a template of its name. By name. A file that cannot be read is left out.
+    pub fn graph_templates(folder: Option<&std::path::Path>) -> Vec<link_channels::GraphFile> {
+        let mut all = link_channels::templates::built_in();
+        let files = folder.and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten();
+        for entry in files {
+            let path = entry.path();
+            if !path.to_string_lossy().ends_with(".linkgraph.json") {
+                continue;
+            }
+            let Some(mut f) = std::fs::read_to_string(&path).ok().and_then(|t| link_channels::GraphFile::parse(&t).ok()) else { continue };
+            if f.name.trim().is_empty() {
+                f.name = path.file_name().map(|n| n.to_string_lossy().trim_end_matches(".linkgraph.json").to_string()).unwrap_or_default();
+            }
+            all.retain(|t| t.name != f.name);
+            all.push(f);
+        }
+        all.sort_by(|a, b| a.name.cmp(&b.name));
+        all
+    }
+
+    /// Probes a route's graph: the values at its ports for one stream (the newest when none is
+    /// named) in the summary, about ten times a second; or none.
+    pub fn watch_graph(&self, route: Option<String>, stream: Option<u32>) {
+        self.shared.channels.lock().unwrap().watch_graph(route, stream);
+    }
+
     /// Makes a route, or changes the one of its name (Channels.md §6).
     pub fn set_route(&self, route: link_channels::RouteJson) -> Result<(), String> {
         let now = self.shared.now();
@@ -580,16 +620,17 @@ impl Hub {
     }
 
     /// A route from a contact channel into a hub channel of the `note` schema, with the
-    /// default mapping of its schema (Channels.md §8.4), made and returned.
+    /// template of notes of its schema (the default mapping of Channels.md §8.4 as a graph,
+    /// `link_channels::templates`), made and returned.
     pub fn make_note_route(&self, name: &str, from_owner: &str, from_channel: &str, to_channel: &str) -> Result<link_channels::RouteJson, String> {
         use link_channels::route::EndJson;
         let route = {
             let ch = self.shared.channels.lock().unwrap();
             let from = ch.feeds.values().find(|f| f.owner_name == from_owner && f.channel == from_channel).map(|f| f.schema.clone()).ok_or_else(|| format!("'{from_owner}' shares no channel '{from_channel}'"))?;
             let to = ch.hub_feeds.get(to_channel).and_then(|id| ch.feeds.get(id)).map(|f| f.schema.clone()).ok_or_else(|| format!("no hub channel '{to_channel}'"))?;
-            let mapping = link_channels::defaults::note_mapping(&from).ok_or_else(|| format!("'{}' is no contact schema", from.name))?;
+            let template = link_channels::templates::note_template(&from).ok_or_else(|| format!("'{}' is no contact schema", from.name))?;
             let mut r = link_channels::RouteJson::new(name, EndJson { owner: from_owner.into(), channel: from_channel.into(), schema: from.to_json() }, EndJson { owner: "hub".into(), channel: to_channel.into(), schema: to.to_json() });
-            r.mapping = mapping;
+            r.graph = Some(template.graph);
             r
         };
         self.set_route(route.clone())?;

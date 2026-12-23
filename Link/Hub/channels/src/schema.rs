@@ -1,10 +1,10 @@
 //! Schemas (Channels.md §2): a channel's fields with their places in a row of floats, from a
 //! declaration or from JSON, and the schemas the hub knows by name.
 
-use link_protocol::channel::{field_mode as mode, field_type as ty, ChannelDescription, FieldDescription};
+use link_protocol::channel::{field_mode as mode, field_type as ty, ChannelDescription, FieldDescription, FieldRange};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Field {
     pub name: String,
     pub ty: u8,
@@ -12,10 +12,12 @@ pub struct Field {
     /// The field's first float in a stream's row.
     pub offset: usize,
     pub width: usize,
+    /// The range its values are expected in (Channels.md §2.1).
+    pub range: Option<(f32, f32)>,
 }
 
 /// A schema: its name, and its fields in the order of their indices.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Schema {
     pub name: String,
     pub fields: Vec<Field>,
@@ -33,14 +35,28 @@ impl Schema {
         let mut offset = 0;
         for f in fields {
             let width = f.width();
-            out.push(Field { name: f.name, ty: f.ty, mode: f.mode, offset, width });
+            out.push(Field { name: f.name, ty: f.ty, mode: f.mode, offset, width, range: None });
             offset += width;
         }
         Schema { name: name.into(), fields: out, width: offset }
     }
 
     pub fn from_description(d: &ChannelDescription) -> Schema {
-        Schema::from_fields(&d.schema, d.fields.iter().cloned())
+        let mut s = Schema::from_fields(&d.schema, d.fields.iter().cloned());
+        for (i, f) in s.fields.iter_mut().enumerate() {
+            f.range = d.range_of(i);
+        }
+        s
+    }
+
+    /// The same schema with these ranges, by field name (Channels.md §2.1).
+    pub fn with_ranges(mut self, ranges: &[(&str, f32, f32)]) -> Schema {
+        for (name, lo, hi) in ranges {
+            if let Some(f) = self.fields.iter_mut().find(|f| f.name == *name) {
+                f.range = Some((*lo, *hi));
+            }
+        }
+        self
     }
 
     pub fn to_description(&self, access: u8, streams: u16) -> ChannelDescription {
@@ -49,6 +65,7 @@ impl Schema {
             streams,
             schema: self.name.clone(),
             fields: self.fields.iter().map(|f| FieldDescription::new(&f.name, f.ty, f.mode)).collect(),
+            ranges: self.fields.iter().enumerate().filter_map(|(i, f)| f.range.map(|(least, most)| FieldRange { index: i as u8, least, most })).collect(),
         }
     }
 
@@ -73,7 +90,7 @@ impl Schema {
     pub fn to_json(&self) -> SchemaJson {
         SchemaJson {
             name: self.name.clone(),
-            fields: self.fields.iter().map(|f| FieldJson { name: f.name.clone(), ty: ty::name(f.ty).into(), mode: mode::name(f.mode).into() }).collect(),
+            fields: self.fields.iter().map(|f| FieldJson { name: f.name.clone(), ty: ty::name(f.ty).into(), mode: mode::name(f.mode).into(), range: f.range.map(|(a, b)| [a, b]) }).collect(),
         }
     }
 
@@ -83,11 +100,30 @@ impl Schema {
         for f in &j.fields {
             fields.push(FieldDescription::new(&f.name, ty::from_name(&f.ty)?, mode::from_name(&f.mode)?));
         }
-        Some(Schema::from_fields(&j.name, fields))
+        let mut s = Schema::from_fields(&j.name, fields);
+        for (f, fj) in s.fields.iter_mut().zip(&j.fields) {
+            f.range = fj.range.filter(|r| r[0] <= r[1]).map(|r| (r[0], r[1]));
+        }
+        Some(s)
     }
 
-    /// The schemas the hub knows by name (Channels.md §2).
+    /// The schemas the hub knows by name (Channels.md §2), with their ranges (§2.1).
     pub fn known(name: &str) -> Option<Schema> {
+        let s = Schema::known_fields(name)?;
+        let plain = match name {
+            "pitchedPointer" => "pointer",
+            "pitchedCollision" => "collision",
+            "pitchedTouch" => "touch",
+            n => n,
+        };
+        let mut r: Vec<(&str, f32, f32)> = known_ranges(plain).to_vec();
+        if plain != name {
+            r.push(("pitch", 0.0, 127.0));
+        }
+        Some(s.with_ranges(&r))
+    }
+
+    fn known_fields(name: &str) -> Option<Schema> {
         // A pitched schema: the plain one with `pitch`, fixed, last (Channels.md §2).
         if let Some(base) = name.strip_prefix("pitched") {
             let mut chars = base.chars();
@@ -95,7 +131,7 @@ impl Schema {
             if !matches!(plain.as_str(), "pointer" | "collision" | "touch") {
                 return None;
             }
-            let s = Schema::known(&plain)?;
+            let s = Schema::known_fields(&plain)?;
             let mut fields: Vec<FieldDescription> = s.fields.iter().map(|f| FieldDescription::new(&f.name, f.ty, f.mode)).collect();
             fields.push(FieldDescription::new("pitch", ty::FLOAT, mode::FIXED));
             return Some(Schema::from_fields(name, fields));
@@ -188,17 +224,77 @@ pub fn component_index(letter: &str) -> Option<usize> {
     })
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct SchemaJson {
     pub name: String,
     #[serde(default)]
     pub fields: Vec<FieldJson>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldJson {
     pub name: String,
     #[serde(rename = "type")]
     pub ty: String,
     pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<[f32; 2]>,
+}
+
+/// The ranges of the schemas the hub knows (Channels.md §2.1), by field name.
+fn known_ranges(name: &str) -> &'static [(&'static str, f32, f32)] {
+    match name {
+        "pointer" => &[("startPosition", 0.0, 1.0), ("position", 0.0, 1.0), ("speed", 0.0, 4.0), ("pressure", 0.0, 1.0)],
+        "collision" => &[
+            ("normal", -1.0, 1.0),
+            ("tangent", -1.0, 1.0),
+            ("impulse", 0.0, 2.0),
+            ("speed", 0.0, 6.0),
+            ("approachSpeed", 0.0, 6.0),
+            ("grazeSpeed", 0.0, 6.0),
+            ("relativeVelocity", -6.0, 6.0),
+            ("force", 0.0, 20.0),
+            ("incidence", 0.0, 1.0),
+            ("mass", 0.0, 2.0),
+            ("momentum", 0.0, 1.5),
+            ("sourceSharpness", 0.0, 1.0),
+            ("sourceHardness", 0.0, 1.0),
+            ("actorSharpness", 0.0, 1.0),
+            ("actorHardness", 0.0, 1.0),
+            ("contacts", 0.0, 8.0),
+            ("slideSpeed", 0.0, 1.0),
+            ("slide", 0.0, 1.0),
+            ("twistRate", -360.0, 360.0),
+            ("twist", -90.0, 90.0),
+            ("partSpeed", 0.0, 2.0),
+        ],
+        "touch" => &[
+            ("startPosition", -0.5, 0.5),
+            ("position", -0.5, 0.5),
+            ("velocity", -2.0, 2.0),
+            ("speed", 0.0, 2.0),
+            ("distance", 0.0, 1.0),
+            ("twist", -90.0, 90.0),
+            ("pinch", 0.0, 1.0),
+            ("curl", 0.0, 1.0),
+            ("grip", 0.0, 1.0),
+            ("incidence", 0.0, 1.0),
+            ("approachSpeed", 0.0, 2.0),
+            ("grazeSpeed", 0.0, 2.0),
+            ("mass", 0.0, 2.0),
+            ("momentum", 0.0, 1.5),
+            ("sourceSharpness", 0.0, 1.0),
+            ("sourceHardness", 0.0, 1.0),
+            ("actorSharpness", 0.0, 1.0),
+            ("actorHardness", 0.0, 1.0),
+            ("depth", 0.0, 0.05),
+            ("normal", -1.0, 1.0),
+            ("slideSpeed", 0.0, 1.0),
+            ("slide", 0.0, 1.0),
+            ("twistRate", -360.0, 360.0),
+            ("partSpeed", 0.0, 2.0),
+        ],
+        "note" => &[("pitch", 0.0, 127.0), ("velocity", 0.0, 1.0), ("bend", -48.0, 48.0), ("pressure", 0.0, 1.0), ("slide", 0.0, 1.0), ("releaseVelocity", 0.0, 1.0)],
+        _ => &[],
+    }
 }

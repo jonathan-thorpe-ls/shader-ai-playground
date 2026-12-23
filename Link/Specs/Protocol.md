@@ -8,8 +8,8 @@ fixtures (§14).
 
 | | |
 | --- | --- |
-| Protocol version | **0.2** (major 0, minor 2) |
-| State | Version 0.1 was complete for Phase 1 of the section, written on 2026-12-17. Version 0.2 (Phase 3, M2, 2026-12-19) adds a peer's kind and description (§6), a fourth kind of feed that carries a control channel (§8, §16), the withdrawal of a feed (§8), and the hub's own state feed (§16.6). Everything 0.2 adds can be skipped by a receiver of 0.1 (§5), so the fixtures of 0.1 are unchanged |
+| Protocol version | **0.3** (major 0, minor 3) |
+| State | Version 0.1 was complete for Phase 1 of the section, written on 2026-12-17. Version 0.2 (Phase 3, M2, 2026-12-19) adds a peer's kind and description (§6), a fourth kind of feed that carries a control channel (§8, §16), the withdrawal of a feed (§8), and the hub's own state feed (§16.6). Everything 0.2 adds can be skipped by a receiver of 0.1 (§5), so the fixtures of 0.1 are unchanged. Version 0.3 (Phase 4, M2, 2026-12-22) adds the ranges of a channel's fields after its description (§16.1), which a receiver of 0.2 ignores; the fixtures of 0.2 are unchanged |
 | Companion | [Channels.md](Channels.md): what is a contract but not a frame. The schemas that travel, the words of a description, the tree of `hub/state`, mappings, routes and the hub session file |
 | Reasons | Not here. [Docs/Link/Design.md](../../Docs/Link/Design.md) explains why the protocol is as it is |
 | Words | Hub, peer, source, client, port and feed are defined in [Design](../../Docs/Link/Design.md) §1 |
@@ -668,6 +668,22 @@ What a declare of kind 4 carries after the name:
 | `u8` | Type: 0 float, 1 vector2, 2 vector3, 3 quaternion, 4 colour, 5 identifier. Its width in floats is 1, 2, 3, 4, 4, 1 |
 | `u8` | Mode: 0 fixed (set at the begin), 1 changing, 2 final (set at the end) |
 
+Since 0.3, the fields may be followed by their **ranges**
+([Channels.md](Channels.md) §2.1), only when at least one field has
+one:
+
+| Type | Field |
+| --- | --- |
+| `u8` | Number of ranges, 1 to 255 |
+| per range: `u8` | The index of the field |
+| `f32` | The least its values are expected to take |
+| `f32` | The most |
+
+- A writer sends the block only when a field has a range, so a
+  description with none is the same bytes in 0.2 and 0.3. A receiver of
+  0.2 ignores the block (§5).
+- A range for an index that is no field, or a second range for one
+  field, is ignored; so is a range whose least is above its most.
 - Fields are numbered in the order of the description, from 0: the
   **index** that demands and records use.
 - A description the hub cannot read (an unknown type or mode, no

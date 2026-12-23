@@ -4,6 +4,7 @@
     "references": [
         "Sonosthesia.Link",
         "Sonosthesia.Link.Unity",
+        "Sonosthesia.Link.Graph",
         "Sonosthesia.Midi",
         "Sonosthesia.Channels.Runtime"
     ],

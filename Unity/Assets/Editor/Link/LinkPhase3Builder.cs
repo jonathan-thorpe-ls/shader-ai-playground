@@ -333,7 +333,7 @@ namespace Sonosthesia.Link.Demos.Editor
             GameObject source = new("Pointer Source");
             InputSystemPointerProvider live = source.AddComponent<InputSystemPointerProvider>();
             ScriptedPointerProvider script = source.AddComponent<ScriptedPointerProvider>();
-            script.Configure(Strokes(camera), PadLoop, true, camera, live, 2f);
+            ScriptOnPad(script, camera, () => Strokes(camera), PadLoop, live);
             source.AddComponent<PointerChannelSource>().ConfigureCollider(PadChannel, pad.GetComponent<Collider>(), camera, script, PointerLeaveMode.End);
 
             GameObject padDot = Dot(folder, "Pad Dot", dotMaterial, new Color(0.85f, 0.9f, 1f), ChannelSchemas.PointerFields.World, false, new Vector3(0f, 0.08f, 0f), false);
@@ -610,7 +610,7 @@ namespace Sonosthesia.Link.Demos.Editor
             source.transform.SetParent(root.transform, false);
             InputSystemPointerProvider live = source.AddComponent<InputSystemPointerProvider>();
             ScriptedPointerProvider script = source.AddComponent<ScriptedPointerProvider>();
-            script.Configure(Strokes(camera, padCentre, TwoPadSize, mirror, idShift), PadLoop, true, camera, live, 2f);
+            ScriptOnPad(script, camera, () => Strokes(camera, padCentre, TwoPadSize, mirror, idShift), PadLoop, live);
             source.AddComponent<PointerChannelSource>().ConfigureCollider(PadChannel, pad.GetComponent<Collider>(), camera, script, PointerLeaveMode.End);
 
             GameObject padDot = Dot(folder, $"{client} Pad Dot", dotMaterial, padColour, ChannelSchemas.PointerFields.World, false, new Vector3(0f, 0.08f, 0f), false);
@@ -679,10 +679,37 @@ namespace Sonosthesia.Link.Demos.Editor
         /// </summary>
         public static Vector2 Viewport(Camera camera, Vector3 world)
         {
+            _strokeWorlds?.Add(world);
             camera.aspect = StrokeAspect;
             Vector3 v = camera.WorldToViewportPoint(world);
             camera.ResetAspect();
             return new Vector2(v.x, v.y);
+        }
+
+        private static List<Vector3> _strokeWorlds;
+
+        /// <summary>
+        /// Gives the provider its script, made by <paramref name="strokes"/> through
+        /// <see cref="Viewport"/>, and a <see cref="LinkStrokesFollowView"/> that holds the points of
+        /// the world those were made from, so that in Play Mode the strokes stay on their pad
+        /// whatever the shape of the Game view.
+        /// </summary>
+        public static void ScriptOnPad(ScriptedPointerProvider script, Camera camera, System.Func<ScriptedStroke[]> strokes, float loop, MonoBehaviour live)
+        {
+            _strokeWorlds = new List<Vector3>();
+            ScriptedStroke[] made;
+            Vector3[] worlds;
+            try
+            {
+                made = strokes();
+                worlds = _strokeWorlds.ToArray();
+            }
+            finally
+            {
+                _strokeWorlds = null;
+            }
+            script.Configure(made, loop, true, camera, live, 2f);
+            script.gameObject.AddComponent<LinkStrokesFollowView>().Configure(script, camera, worlds);
         }
 
         /// <summary>The scripted strokes, from points of the pad to the camera's viewport.</summary>
@@ -902,7 +929,7 @@ namespace Sonosthesia.Link.Demos.Editor
             GameObject pointers = new("Pointers");
             InputSystemPointerProvider live = pointers.AddComponent<InputSystemPointerProvider>();
             ScriptedPointerProvider script = pointers.AddComponent<ScriptedPointerProvider>();
-            script.Configure(PadStrokesOnRow(camera), PadsLoop, true, camera, live, 2f);
+            ScriptOnPad(script, camera, () => PadStrokesOnRow(camera), PadsLoop, live);
             GameObject pads = new("Pads");
             Renderer[] padBodies = new Renderer[PadPitches.Length];
             for (int i = 0; i < PadPitches.Length; i++)
@@ -1231,7 +1258,7 @@ namespace Sonosthesia.Link.Demos.Editor
             GameObject source = new("Pointer Source");
             InputSystemPointerProvider live = source.AddComponent<InputSystemPointerProvider>();
             ScriptedPointerProvider script = source.AddComponent<ScriptedPointerProvider>();
-            script.Configure(Strokes(camera, LatencyPadCentre, LatencyPadSize, 1f, 4000), PadLoop, true, camera, live, 2f);
+            ScriptOnPad(script, camera, () => Strokes(camera, LatencyPadCentre, LatencyPadSize, 1f, 4000), PadLoop, live);
             source.AddComponent<PointerChannelSource>().ConfigureCollider(PadChannel, pad.GetComponent<Collider>(), camera, script, PointerLeaveMode.End);
 
             GameObject padDot = Dot(folder, "Latency Pad Dot", dotMaterial, new Color(0.85f, 0.9f, 1f), ChannelSchemas.PointerFields.World, false, new Vector3(0f, 0.06f, 0f), false);

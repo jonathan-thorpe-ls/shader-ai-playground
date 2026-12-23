@@ -1,0 +1,322 @@
+{
+  "format": "sonosthesia-link-graph",
+  "version": 1,
+  "name": "pad glow",
+  "from": {
+    "name": "pointer",
+    "fields": [
+      {
+        "name": "source",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "pointer",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "startPosition",
+        "type": "vector2",
+        "mode": "fixed",
+        "range": [
+          0,
+          1
+        ]
+      },
+      {
+        "name": "startWorld",
+        "type": "vector3",
+        "mode": "fixed"
+      },
+      {
+        "name": "position",
+        "type": "vector2",
+        "mode": "changing",
+        "range": [
+          0,
+          1
+        ]
+      },
+      {
+        "name": "world",
+        "type": "vector3",
+        "mode": "changing"
+      },
+      {
+        "name": "speed",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0,
+          4
+        ]
+      },
+      {
+        "name": "pressure",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "to": {
+    "name": "glow",
+    "fields": [
+      {
+        "name": "where",
+        "type": "vector3",
+        "mode": "changing"
+      },
+      {
+        "name": "tint",
+        "type": "colour",
+        "mode": "changing"
+      },
+      {
+        "name": "level",
+        "type": "float",
+        "mode": "changing"
+      },
+      {
+        "name": "size",
+        "type": "float",
+        "mode": "changing"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "source",
+      "type": "source",
+      "at": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "position",
+      "type": "split",
+      "at": [
+        280,
+        0
+      ],
+      "options": {
+        "type": "vector2"
+      }
+    },
+    {
+      "id": "across",
+      "type": "remap",
+      "at": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "size",
+      "type": "curve",
+      "at": [
+        840,
+        0
+      ],
+      "options": {
+        "in": [
+          0,
+          1
+        ],
+        "out": [
+          0.08,
+          0.45
+        ],
+        "keys": [
+          {
+            "t": 0,
+            "v": 0,
+            "to": "smooth"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "to": "smooth"
+          },
+          {
+            "t": 1,
+            "v": 0.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "along",
+      "type": "remap",
+      "at": [
+        560,
+        160
+      ]
+    },
+    {
+      "id": "tint",
+      "type": "gradient",
+      "at": [
+        840,
+        160
+      ],
+      "options": {
+        "stops": [
+          [
+            0,
+            0.2,
+            0.5,
+            1,
+            1
+          ],
+          [
+            0.5,
+            0.75,
+            0.35,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            0.6,
+            0.25,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "speed",
+      "type": "remap",
+      "at": [
+        280,
+        160
+      ],
+      "options": {
+        "out": [
+          0.3,
+          1
+        ]
+      }
+    },
+    {
+      "id": "level",
+      "type": "oneEuro",
+      "at": [
+        560,
+        320
+      ],
+      "options": {
+        "minCutoff": 1.5,
+        "beta": 0.3
+      }
+    },
+    {
+      "id": "world",
+      "type": "split",
+      "at": [
+        280,
+        320
+      ]
+    },
+    {
+      "id": "lift",
+      "type": "add",
+      "at": [
+        560,
+        480
+      ],
+      "inputs": {
+        "b": 0.03
+      }
+    },
+    {
+      "id": "where",
+      "type": "combine",
+      "at": [
+        840,
+        320
+      ]
+    },
+    {
+      "id": "destination",
+      "type": "destination",
+      "at": [
+        1120,
+        0
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "from": "source.position",
+      "to": "position.value"
+    },
+    {
+      "from": "position.x",
+      "to": "across.value"
+    },
+    {
+      "from": "across.value",
+      "to": "size.value"
+    },
+    {
+      "from": "position.y",
+      "to": "along.value"
+    },
+    {
+      "from": "along.value",
+      "to": "tint.value"
+    },
+    {
+      "from": "source.speed",
+      "to": "speed.value"
+    },
+    {
+      "from": "speed.value",
+      "to": "level.value"
+    },
+    {
+      "from": "source.world",
+      "to": "world.value"
+    },
+    {
+      "from": "world.y",
+      "to": "lift.a"
+    },
+    {
+      "from": "world.x",
+      "to": "where.x"
+    },
+    {
+      "from": "lift.value",
+      "to": "where.y"
+    },
+    {
+      "from": "world.z",
+      "to": "where.z"
+    },
+    {
+      "from": "where.value",
+      "to": "destination.where"
+    },
+    {
+      "from": "tint.value",
+      "to": "destination.tint"
+    },
+    {
+      "from": "level.value",
+      "to": "destination.level"
+    },
+    {
+      "from": "size.value",
+      "to": "destination.size"
+    }
+  ]
+}

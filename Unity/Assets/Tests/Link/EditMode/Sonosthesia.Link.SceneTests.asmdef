@@ -14,7 +14,9 @@
         "Sonosthesia.Midi.Unity",
         "Sonosthesia.Midi.Channels",
         "Sonosthesia.Channels.Runtime",
-        "Sonosthesia.Channels.Interaction.Runtime"
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Link.Graph.Channels"
     ],
     "includePlatforms": [
         "Editor"

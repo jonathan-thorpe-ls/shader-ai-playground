@@ -1,0 +1,240 @@
+{
+ "about": "A new graph (Graphs.md \u00a74): Source, Stream, Destination, a wire for each field of one name and type. A Destination port with a value in inputs is written; one with neither is not. A graph not of time is not ticked; a set that changes nothing sends nothing.",
+ "from": {
+  "name": "touchy",
+  "fields": [
+   {
+    "name": "source",
+    "type": "id",
+    "mode": "fixed"
+   },
+   {
+    "name": "speed",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "position",
+    "type": "vector2",
+    "mode": "changing"
+   },
+   {
+    "name": "partSpeed",
+    "type": "float",
+    "mode": "final"
+   },
+   {
+    "name": "depth",
+    "type": "float",
+    "mode": "changing",
+    "range": [
+     0,
+     0.05
+    ]
+   }
+  ]
+ },
+ "to": {
+  "name": "lighty",
+  "fields": [
+   {
+    "name": "source",
+    "type": "id",
+    "mode": "fixed"
+   },
+   {
+    "name": "speed",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "position",
+    "type": "vector2",
+    "mode": "changing"
+   },
+   {
+    "name": "partSpeed",
+    "type": "float",
+    "mode": "final"
+   },
+   {
+    "name": "level",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "tint",
+    "type": "colour",
+    "mode": "fixed"
+   },
+   {
+    "name": "key",
+    "type": "id",
+    "mode": "fixed"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "stream",
+    "type": "stream",
+    "at": [
+     0,
+     300
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     480,
+     0
+    ],
+    "inputs": {
+     "key": 60
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.source",
+    "to": "destination.source"
+   },
+   {
+    "from": "source.speed",
+    "to": "destination.speed"
+   },
+   {
+    "from": "source.position",
+    "to": "destination.position"
+   },
+   {
+    "from": "source.partSpeed",
+    "to": "destination.partSpeed"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "source": [
+     3
+    ],
+    "speed": [
+     1
+    ],
+    "position": [
+     0.25,
+     0.5
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 10000,
+   "fields": {
+    "speed": [
+     2
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 15000
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 20000,
+   "fields": {
+    "speed": [
+     2
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 30000,
+   "reason": 1,
+   "fields": {
+    "partSpeed": [
+     0.75
+    ]
+   }
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "source": [
+     3
+    ],
+    "speed": [
+     1
+    ],
+    "position": [
+     0.25,
+     0.5
+    ],
+    "key": [
+     60
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 10000,
+   "fields": {
+    "speed": [
+     2
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 30000,
+   "reason": 1,
+   "fields": {
+    "partSpeed": [
+     0.75
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "ports": [
+  {
+   "time": 10000,
+   "stream": 1,
+   "port": "source.speed",
+   "value": [
+    2
+   ]
+  }
+ ]
+}

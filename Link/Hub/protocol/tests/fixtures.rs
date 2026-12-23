@@ -194,6 +194,9 @@ pub fn frame_to_json(f: &Frame) -> J {
             if let Some(c) = &d.channel {
                 j["channel"] = json!({ "access": c.access, "streams": c.streams, "schema": c.schema,
                     "fields": c.fields.iter().map(|f| json!({ "name": f.name, "type": f.ty, "mode": f.mode })).collect::<Vec<_>>() });
+                if !c.ranges.is_empty() {
+                    j["channel"]["ranges"] = json!(c.ranges.iter().map(|r| json!({ "index": r.index, "least": r.least, "most": r.most })).collect::<Vec<_>>());
+                }
             }
             j
         }
@@ -285,6 +288,11 @@ pub fn frame_from_json(j: &J) -> Frame {
                 streams: u(&c["streams"]) as u16,
                 schema: s(&c["schema"]),
                 fields: c["fields"].as_array().unwrap().iter().map(|f| FieldDescription { name: s(&f["name"]), ty: u(&f["type"]) as u8, mode: u(&f["mode"]) as u8 }).collect(),
+                ranges: c
+                    .get("ranges")
+                    .and_then(|r| r.as_array())
+                    .map(|a| a.iter().map(|r| FieldRange { index: u(&r["index"]) as u8, least: r["least"].as_f64().unwrap() as f32, most: r["most"].as_f64().unwrap() as f32 }).collect())
+                    .unwrap_or_default(),
             }),
         }),
         "subscribe" => Body::Subscribe(Subscribe { pattern: s(&b["pattern"]), paths: b["paths"].as_array().unwrap().iter().map(s).collect() }),

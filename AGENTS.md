@@ -13,7 +13,7 @@ Unity project.
 
 | Folder | Contents |
 | --- | --- |
-| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters, and since Reactive Geometry Phase 9 `com.sonosthesia.procgeo.channels`, the bridge that writes the touches of its contact surfaces to Control Channels), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19) |
+| `Unity/` | The one Unity project (Unity 6000.7.0f1, URP) for every development area. Each area is a set of embedded packages under `Unity/Packages/`: procedural geometry (`com.sonosthesia.procgeo`, `com.sonosthesia.procgeo.signals`, the bridge that makes Control Signals slots of its parameters, and since Reactive Geometry Phase 9 `com.sonosthesia.procgeo.channels`, the bridge that writes the touches of its contact surfaces to Control Channels), Control Signals (`com.sonosthesia.signals*`, `com.sonosthesia.xas`), the model importer (`com.sonosthesia.modelimporter`), the sound synthesis engine (`com.sonosthesia.sound*`) and Control Channels (`com.sonosthesia.channels`, `com.sonosthesia.channels.interaction`, `com.sonosthesia.channels.xr`, the optional R3 adapter `com.sonosthesia.channels.r3`, and `com.sonosthesia.channels.signals`, the bridge that feeds a channel to Control Signals; phases 1 and 2 built on 2026-12-16, Phase 3 on 2026-12-17) and MIDI (`com.sonosthesia.midi`, the bridge to Control Channels `com.sonosthesia.midi.channels`, and local ports in `com.sonosthesia.midi.rtmidi`; Phase 1 built on 2026-12-17) and the Unity client of Link (`com.sonosthesia.link`, on the MIDI core package only, and its bridge to Control Channels `com.sonosthesia.link.channels`; Phase 1 built on 2026-12-18, phases 2 and 3 on 2026-12-19; since Link Phase 4 M7 `com.sonosthesia.link.graph`, which works mapping graphs) |
 | `Blender/` | The Blender add-on and build script for imported models |
 | `Link/` | The code of the Link section that is not Unity's: `Link/Hub` for the hub (Rust crates of one Cargo workspace, `Link/Cargo.toml`), `Link/Live` for what runs with Live (the mock in `Mock`, the Max for Live device in `Session`, the Remote Script in `Script`, the bench in `Bench`, the spikes of Phase 2 in `Spikes`), and `Link/Specs` for the specification of its protocol, of its channels and of a Live session, with their fixtures. `Link/Sessions` holds hub sessions (one per Link Phase 3 scene, written by its builder), and `Link/hub.sh` builds what is out of date and starts the hub, its window or the mock. Phase 1 built and finished on 2026-12-18, phases 2 and 3 on 2026-12-19 |
 | `Docs/` | Documentation, one folder per section |
@@ -271,14 +271,46 @@ refers to the interaction package and writes the pitch
 seven scenes in `Unity/Assets/Scenes/Link/Phase3`, each with its hub
 session in `Link/Sessions` (`Docs/Link/Design.md` §24). It was first numbered
 6; the owner numbered it 3, so sound analysis, a session in space and
-wider protocols, proposed as phases 3 to 5 until then, are now 4 to 6,
-with no plan, and the documents in `Docs/Link/Done` keep the earlier
-numbers. The owner passed its checkpoint 1 (routes and mappings in the
+wider protocols, proposed as phases 3 to 5 until then, became 4 to 6
+and, since the plan of Phase 4 was written (below), are 5 to 7, with
+no plan; the documents in `Docs/Link/Done` keep the earlier numbers. The owner passed its checkpoint 1 (routes and mappings in the
 window, "functional, we'll refine it later") and asked for the phase
 to be completed without waiting at its checkpoint 2: whether its notes
 sound right, and the loop through Live that failed at its close, are
 the owner's checks in `Docs/Link/Backlog.md` §1. Its defaults (D32 to
-D38) are unconfirmed. No Link phase is in progress. Rust is built
+D38) are unconfirmed. Phase 4, Mapping Graphs
+(`Docs/Link/Done/Phase4-MappingGraphs.md`, summary at the top of its
+§9), was written on 2026-12-22 at the owner's request and built and
+finished on 2026-12-22 and 23: a route's mapping drawn as a graph of
+nodes with typed ports, in the style of Graph Toolkit, with filters,
+envelopes and the tracked envelope of 1.x, and schemas that declare
+the ranges of their values (`Docs/Link/Design.md` §25). The owner
+passed its two checkpoints and asked for no change. Its open
+questions O2 to O5 were not answered and their defaults were taken,
+unconfirmed:
+- ranges in Unity come from a table of Link's, `LinkSchemaRanges`;
+- the package `com.sonosthesia.link.graph` runs graphs in Unity and
+  depends on the channels core;
+- the assignment editor left the window.
+
+It built:
+- `Link/Specs/Graphs.md` and its catalogue `GraphNodes.json`;
+- protocol 0.3 with ranges;
+- the engine in `link-channels`, with the tool `link-graph`;
+- the window's graph view, graph files in `Link/Graphs` and templates
+  in `Link/Graphs/Templates`;
+- in Unity, `com.sonosthesia.link.graph`: the core assembly
+  `Sonosthesia.Link.Graph` refers to nothing and ports the hub's
+  engine, judged by the same fixtures; `LinkGraphMap` runs a graph in
+  a scene with no hub; the editor is on Graph Toolkit (`.linkgraph`
+  assets; node classes written from the catalogue by
+  `Tools~/write_catalogue.py`);
+- `LinkGraphRoute` in the bridge, which refers to the package;
+- four scenes in `Unity/Assets/Scenes/Link/Phase4`.
+
+What it measured, and the eighteen earlier scenes checked against the
+release hub of 0.3, are in §25.14 and §25.15. What it left, and the
+judgement of the phase, are in `Docs/Link/Backlog.md`. Rust is built
 with `cargo` from `Link/`. `Link/hub.sh` builds and starts the hub (`--help`); on the Mac `Link/hub` would be the folder `Link/Hub`. Phase 1 was built on Windows (rustup,
 installed through `winget` on 2026-12-17; in Git Bash put
 `~/.cargo/bin` on the `PATH`). Since 2026-12-18 the development

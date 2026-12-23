@@ -109,6 +109,9 @@ namespace Sonosthesia.Link.Tests
             LinkChannelDescription d = new() { Access = U8(c, "access"), Streams = U16(c, "streams"), Schema = S(c, "schema") };
             foreach (Dictionary<string, object> f in List(c, "fields"))
                 d.Fields.Add(new LinkChannelField(S(f, "name"), (LinkFieldType)U8(f, "type"), (LinkFieldMode)U8(f, "mode")));
+            if (c.ContainsKey("ranges"))
+                foreach (Dictionary<string, object> r in List(c, "ranges"))
+                    d.Ranges.Add(new LinkFieldRange(U8(r, "index"), Convert.ToSingle(r["least"], CultureInfo.InvariantCulture), Convert.ToSingle(r["most"], CultureInfo.InvariantCulture)));
             return d;
         }
 

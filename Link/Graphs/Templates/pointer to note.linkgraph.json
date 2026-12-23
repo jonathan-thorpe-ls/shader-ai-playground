@@ -1,0 +1,345 @@
+{
+  "format": "sonosthesia-link-graph",
+  "version": 1,
+  "name": "pointer to note",
+  "from": {
+    "name": "pointer",
+    "fields": [
+      {
+        "name": "source",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "pointer",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "startPosition",
+        "type": "vector2",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "startWorld",
+        "type": "vector3",
+        "mode": "fixed"
+      },
+      {
+        "name": "position",
+        "type": "vector2",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "world",
+        "type": "vector3",
+        "mode": "changing"
+      },
+      {
+        "name": "speed",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          4.0
+        ]
+      },
+      {
+        "name": "pressure",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      }
+    ]
+  },
+  "to": {
+    "name": "note",
+    "fields": [
+      {
+        "name": "pitch",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          127.0
+        ]
+      },
+      {
+        "name": "velocity",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "bend",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          -48.0,
+          48.0
+        ]
+      },
+      {
+        "name": "pressure",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "slide",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "channel",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "releaseVelocity",
+        "type": "float",
+        "mode": "final",
+        "range": [
+          0.0,
+          1.0
+        ]
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "source",
+      "type": "source",
+      "at": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "stream",
+      "type": "stream",
+      "at": [
+        0.0,
+        242.0
+      ]
+    },
+    {
+      "id": "n1",
+      "type": "split",
+      "at": [
+        260.0,
+        0.0
+      ],
+      "options": {
+        "type": "vector2"
+      }
+    },
+    {
+      "id": "n2",
+      "type": "remap",
+      "at": [
+        520.0,
+        0.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          0.0,
+          1.0
+        ],
+        "out": [
+          48.0,
+          72.0
+        ]
+      }
+    },
+    {
+      "id": "n3",
+      "type": "quantise",
+      "at": [
+        780.0,
+        0.0
+      ],
+      "options": {
+        "degrees": [
+          0.0,
+          2.0,
+          4.0,
+          5.0,
+          7.0,
+          9.0,
+          11.0
+        ],
+        "mode": "scale",
+        "root": 60.0
+      }
+    },
+    {
+      "id": "n4",
+      "type": "split",
+      "at": [
+        260.0,
+        266.0
+      ],
+      "options": {
+        "type": "vector2"
+      }
+    },
+    {
+      "id": "n5",
+      "type": "remap",
+      "at": [
+        520.0,
+        160.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          0.0,
+          1.0
+        ],
+        "out": [
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "n6",
+      "type": "remap",
+      "at": [
+        520.0,
+        320.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          0.0,
+          1.0
+        ],
+        "out": [
+          -12.0,
+          12.0
+        ]
+      }
+    },
+    {
+      "id": "n7",
+      "type": "remap",
+      "at": [
+        520.0,
+        480.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          0.0,
+          1.0
+        ],
+        "out": [
+          12.0,
+          -12.0
+        ]
+      }
+    },
+    {
+      "id": "n8",
+      "type": "modulate",
+      "at": [
+        780.0,
+        184.0
+      ],
+      "options": {
+        "amount": 1.0,
+        "op": "add"
+      }
+    },
+    {
+      "id": "destination",
+      "type": "destination",
+      "at": [
+        1300.0,
+        0.0
+      ],
+      "inputs": {
+        "releaseVelocity": 0.5,
+        "velocity": 0.800000011920929
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "source.startPosition",
+      "to": "n1.value"
+    },
+    {
+      "from": "n1.x",
+      "to": "n2.value"
+    },
+    {
+      "from": "n2.value",
+      "to": "n3.value"
+    },
+    {
+      "from": "source.position",
+      "to": "n4.value"
+    },
+    {
+      "from": "n4.y",
+      "to": "n5.value"
+    },
+    {
+      "from": "n4.x",
+      "to": "n6.value"
+    },
+    {
+      "from": "n1.x",
+      "to": "n7.value"
+    },
+    {
+      "from": "n6.value",
+      "to": "n8.base"
+    },
+    {
+      "from": "n7.value",
+      "to": "n8.modulator"
+    },
+    {
+      "from": "n3.value",
+      "to": "destination.pitch"
+    },
+    {
+      "from": "n8.value",
+      "to": "destination.bend"
+    },
+    {
+      "from": "source.pressure",
+      "to": "destination.pressure"
+    },
+    {
+      "from": "n5.value",
+      "to": "destination.slide"
+    }
+  ]
+}

@@ -155,7 +155,19 @@ namespace Sonosthesia.Link
 
         /// <summary>Makes the transport of each connection attempt; a change holds from the next attempt.</summary>
         public ILinkTransportFactory Transports { get; set; }
-        public IMidiClock LocalClock { get; }
+        public IMidiClock LocalClock { get; private set; }
+
+        /// <summary>
+        /// For tests: the clock read from the next connection on (the system's when null). Only
+        /// while idle: call <see cref="Disconnect"/> first. A connection's offset to the hub is
+        /// measured again at each connection, so nothing measured with the earlier clock is kept.
+        /// </summary>
+        public void UseLocalClock(IMidiClock clock)
+        {
+            if (_state != LinkConnectionState.Idle)
+                throw new InvalidOperationException("the clock of a client changes only while it is idle");
+            LocalClock = clock ?? new StopwatchMidiClock();
+        }
         public IMidiClock HubClock { get; }
 
         /// <summary>This machine's clock minus the hub's, in microseconds (Protocol §7).</summary>

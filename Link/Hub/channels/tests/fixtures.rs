@@ -123,7 +123,7 @@ fn every_mapping_fixture_gives_its_records() {
         }
         let want = expected(&j["out"]);
         assert!(same(&got, &want), "{}\n got  {got:?}\n want {want:?}", path.display());
-        let errors: Vec<(String, &str)> = run.mapping.errors.iter().map(|e| (e.to.clone(), e.code)).collect();
+        let errors: Vec<(String, &str)> = run.conversion_errors.iter().map(|e| (e.to.clone(), e.code)).collect();
         let want_errors: Vec<(String, &str)> = j["errors"].as_array().unwrap().iter().map(|e| (e["to"].as_str().unwrap().to_string(), e["code"].as_str().unwrap())).collect();
         assert_eq!(errors, want_errors, "{}", path.display());
         if let Some(c) = j.get("counts") {

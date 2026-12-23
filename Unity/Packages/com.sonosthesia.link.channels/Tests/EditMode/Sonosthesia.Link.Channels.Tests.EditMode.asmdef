@@ -5,6 +5,7 @@
         "Sonosthesia.Link",
         "Sonosthesia.Link.Unity",
         "Sonosthesia.Link.Channels",
+        "Sonosthesia.Link.Graph",
         "Sonosthesia.Link.Tests.EditMode",
         "Sonosthesia.Midi",
         "Sonosthesia.Channels.Runtime",

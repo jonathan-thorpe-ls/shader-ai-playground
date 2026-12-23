@@ -51,7 +51,7 @@ confirmed. The decisions the owner did take on 2026-12-17 are in
 
 | # | Item | State |
 | --- | --- | --- |
-| 2 | **Phase 2: MIDI 2.0.** No plan. The two-word channel voice messages read and written; a note's values at full resolution; per-note controllers and per-note pitch on the note; the encoder writing MIDI 2.0 when its output takes it | Phase 1 left room for it ([Design](Design.md) §9). It needs something that delivers MIDI 2.0: the Link hub (its Phase 6), or a local port through a library that speaks it; RtMidi's C# wrapper 2.2.0 gives bytes only (read on 2026-12-17) |
+| 2 | **Phase 2: MIDI 2.0.** No plan. The two-word channel voice messages read and written; a note's values at full resolution; per-note controllers and per-note pitch on the note; the encoder writing MIDI 2.0 when its output takes it | Phase 1 left room for it ([Design](Design.md) §9). It needs something that delivers MIDI 2.0: the Link hub (its Phase 7), or a local port through a library that speaks it; RtMidi's C# wrapper 2.2.0 gives bytes only (read on 2026-12-17) |
 
 ## 4. P1: next
 

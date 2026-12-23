@@ -119,13 +119,65 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1001 &264308683
+--- !u!1 &346226083
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 346226085}
+  - component: {fileID: 346226084}
+  m_Layer: 0
+  m_Name: Link
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &346226084
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 346226083}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf8538465ed2d6348a45fcad6a5e4bdc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Link.Unity::Sonosthesia.Link.LinkConnection
+  hub: 0
+  hubName: 
+  address: 127.0.0.1:47400
+  clientName: Hub Directory
+  connectInEditMode: 0
+  about: []
+--- !u!4 &346226085
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 346226083}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1509841046}
+  - {fileID: 1551755855}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &371278330
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 1181821969}
+    m_TransformParent: {fileID: 1773033343}
     m_Modifications:
     - target: {fileID: 2651657895581693868, guid: 8a81c9a19a36a4c04834893c575305f8, type: 3}
       propertyPath: m_LocalPosition.x
@@ -176,15 +228,15 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 8a81c9a19a36a4c04834893c575305f8, type: 3}
---- !u!4 &264308684 stripped
+--- !u!4 &371278331 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2651657895581693868, guid: 8a81c9a19a36a4c04834893c575305f8, type: 3}
-  m_PrefabInstance: {fileID: 264308683}
+  m_PrefabInstance: {fileID: 371278330}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &264308685 stripped
+--- !u!114 &371278332 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5993039099082863741, guid: 8a81c9a19a36a4c04834893c575305f8, type: 3}
-  m_PrefabInstance: {fileID: 264308683}
+  m_PrefabInstance: {fileID: 371278330}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -192,7 +244,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 500df872f742a4bc091cfaf818897ade, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Link.UI::Sonosthesia.Link.UI.LinkPeerMarker
---- !u!1 &378950885
+--- !u!1 &1271246026
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -200,55 +252,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 378950886}
-  - component: {fileID: 378950887}
-  m_Layer: 0
-  m_Name: Hub Directory
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &378950886
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 378950885}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 847238333}
-  - {fileID: 1181821969}
-  m_Father: {fileID: 514677498}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &378950887
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 378950885}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 09ebe8f65b1324c758791aadf661360b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Link.Unity::Sonosthesia.Link.LinkHubDirectory
-  connection: {fileID: 514677497}
---- !u!1 &456607422
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 456607424}
-  - component: {fileID: 456607423}
+  - component: {fileID: 1271246028}
+  - component: {fileID: 1271246027}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -256,13 +261,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &456607423
+--- !u!108 &1271246027
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 456607422}
+  m_GameObject: {fileID: 1271246026}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -321,13 +326,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &456607424
+--- !u!4 &1271246028
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 456607422}
+  m_GameObject: {fileID: 1271246026}
   serializedVersion: 2
   m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -336,7 +341,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &514677496
+--- !u!1 &1347094379
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -344,51 +349,139 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 514677498}
-  - component: {fileID: 514677497}
+  - component: {fileID: 1347094380}
+  - component: {fileID: 1347094382}
+  - component: {fileID: 1347094381}
   m_Layer: 0
-  m_Name: Link
-  m_TagString: Untagged
+  m_Name: Main Camera
+  m_TagString: MainCamera
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &514677497
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 514677496}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cf8538465ed2d6348a45fcad6a5e4bdc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Link.Unity::Sonosthesia.Link.LinkConnection
-  hub: 0
-  hubName: 
-  address: 127.0.0.1:47400
-  clientName: Hub Directory
-  connectInEditMode: 0
-  about: []
---- !u!4 &514677498
+--- !u!4 &1347094380
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 514677496}
+  m_GameObject: {fileID: 1347094379}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.104528464, y: 0, z: 0, w: 0.9945219}
+  m_LocalPosition: {x: 0, y: 1.75, z: -2.4}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1973221033}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!81 &1347094381
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1347094379}
+  m_Enabled: 1
+--- !u!20 &1347094382
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1347094379}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.03, g: 0.035, b: 0.05, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.1
+  far clip plane: 100
+  field of view: 60
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!1 &1509841045
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1509841046}
+  - component: {fileID: 1509841047}
+  m_Layer: 0
+  m_Name: Hub Directory
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1509841046
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509841045}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 378950886}
-  - {fileID: 970175438}
-  m_Father: {fileID: 0}
+  - {fileID: 1784864782}
+  - {fileID: 1773033343}
+  m_Father: {fileID: 346226085}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &847238332
+--- !u!114 &1509841047
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509841045}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09ebe8f65b1324c758791aadf661360b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Link.Unity::Sonosthesia.Link.LinkHubDirectory
+  connection: {fileID: 346226084}
+--- !u!1 &1551755854
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -396,9 +489,122 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 847238333}
-  - component: {fileID: 847238335}
-  - component: {fileID: 847238334}
+  - component: {fileID: 1551755855}
+  - component: {fileID: 1551755856}
+  m_Layer: 0
+  m_Name: Status
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1551755855
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1551755854}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 346226085}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1551755856
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1551755854}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dca6b2d494223c24d8dfb913f85bac36, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Link.Demos::Sonosthesia.Link.Demos.LinkSceneStatus
+  caption: '1 Hub Directory: the hub and everything connected to it, read from hub/state. Left, the panel in the world, as
+
+    a headset would see it at arm''s length: each peer with its kind, what it runs on and its channels (r readable,
+
+    w writable, wanted at the rate the hub asks), the routes with their errors. Right, an object for each peer
+
+    around the hub: blue an engine, orange a workstation, green a tool, this scene on a blue disc, a cube for each
+
+    channel, a line for each bound route. Start link-mock, Live or link-probe beside it to see a workstation or a
+
+    tool appear. No hub session needed.'
+  text: {fileID: 1973221031}
+  connection: {fileID: 346226084}
+  keys: {fileID: 0}
+  output: {fileID: 0}
+  interval: 0.5
+--- !u!1 &1773033342
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1773033343}
+  - component: {fileID: 1773033344}
+  m_Layer: 0
+  m_Name: Peer Objects
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1773033343
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1773033342}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.75, y: 1.05, z: 1.1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 371278331}
+  m_Father: {fileID: 1509841046}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1773033344
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1773033342}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff1ff0727f9e14aa39dca559479cc84b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Link.UI::Sonosthesia.Link.UI.LinkPeerObjects
+  directory: {fileID: 1509841047}
+  peerPrefab: {fileID: 5993039099082863741, guid: 8a81c9a19a36a4c04834893c575305f8, type: 3}
+  hubMarker: {fileID: 371278332}
+  layout: 1
+  spacing: 1.3
+  arc: 150
+  lineMaterial: {fileID: 2100000, guid: 031fe6405068c49c29037a2f4f39c89c, type: 2}
+  lineWidth: 0.03
+--- !u!1 &1784864781
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1784864782}
+  - component: {fileID: 1784864784}
+  - component: {fileID: 1784864783}
   m_Layer: 0
   m_Name: Hub Panel (world)
   m_TagString: Untagged
@@ -406,41 +612,41 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &847238333
+--- !u!4 &1784864782
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 847238332}
+  m_GameObject: {fileID: 1784864781}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0.2419219, z: -0, w: 0.9702957}
   m_LocalPosition: {x: -1.25, y: 1.45, z: 0.4}
   m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 378950886}
+  m_Father: {fileID: 1509841046}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &847238334
+--- !u!114 &1784864783
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 847238332}
+  m_GameObject: {fileID: 1784864781}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 250f3aeaab62c4a4ba6c8f16841d4148, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Link.UI::Sonosthesia.Link.UI.LinkHubPanel
-  directory: {fileID: 378950887}
---- !u!1931382934 &847238335
+  directory: {fileID: 1509841047}
+--- !u!1931382934 &1784864784
 PanelRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 847238332}
+  m_GameObject: {fileID: 1784864781}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 0
@@ -496,7 +702,7 @@ PanelRenderer:
   m_TrackScreenSpacePosition: 0
   m_ScreenSpaceOffsetX: 0
   m_ScreenSpaceOffsetY: 0
---- !u!1 &970175437
+--- !u!1 &1973221030
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -504,69 +710,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 970175438}
-  - component: {fileID: 970175439}
-  m_Layer: 0
-  m_Name: Status
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &970175438
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 970175437}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 514677498}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &970175439
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 970175437}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dca6b2d494223c24d8dfb913f85bac36, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Link.Demos::Sonosthesia.Link.Demos.LinkSceneStatus
-  caption: '1 Hub Directory: the hub and everything connected to it, read from hub/state. Left, the panel in the world, as
-
-    a headset would see it at arm''s length: each peer with its kind, what it runs on and its channels (r readable,
-
-    w writable, wanted at the rate the hub asks), the routes with their errors. Right, an object for each peer
-
-    around the hub: blue an engine, orange a workstation, green a tool, this scene on a blue disc, a cube for each
-
-    channel, a line for each bound route. Start link-mock, Live or link-probe beside it to see a workstation or a
-
-    tool appear. No hub session needed.'
-  text: {fileID: 1099535542}
-  connection: {fileID: 514677497}
-  keys: {fileID: 0}
-  output: {fileID: 0}
-  interval: 0.5
---- !u!1 &1099535541
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1099535544}
-  - component: {fileID: 1099535543}
-  - component: {fileID: 1099535542}
+  - component: {fileID: 1973221033}
+  - component: {fileID: 1973221032}
+  - component: {fileID: 1973221031}
   m_Layer: 0
   m_Name: Status Text
   m_TagString: Untagged
@@ -574,14 +720,14 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!102 &1099535542
+--- !u!102 &1973221031
 TextMesh:
   serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099535541}
+  m_GameObject: {fileID: 1973221030}
   m_Text: '1 Hub Directory: the hub and everything connected to it, read from hub/state. Left, the panel in the world, as
 
     a headset would see it at arm''s length: each peer with its kind, what it runs on and its channels (r readable,
@@ -606,13 +752,13 @@ TextMesh:
   m_Color:
     serializedVersion: 2
     rgba: 4293320409
---- !u!23 &1099535543
+--- !u!23 &1973221032
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099535541}
+  m_GameObject: {fileID: 1973221030}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -655,171 +801,25 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!4 &1099535544
+--- !u!4 &1973221033
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099535541}
+  m_GameObject: {fileID: 1973221030}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -1.9706888, y: 1.0969654, z: 2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1416226917}
+  m_Father: {fileID: 1347094380}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1181821968
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1181821969}
-  - component: {fileID: 1181821970}
-  m_Layer: 0
-  m_Name: Peer Objects
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1181821969
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1181821968}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.75, y: 1.05, z: 1.1}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 264308684}
-  m_Father: {fileID: 378950886}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1181821970
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1181821968}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff1ff0727f9e14aa39dca559479cc84b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Link.UI::Sonosthesia.Link.UI.LinkPeerObjects
-  directory: {fileID: 378950887}
-  peerPrefab: {fileID: 5993039099082863741, guid: 8a81c9a19a36a4c04834893c575305f8, type: 3}
-  hubMarker: {fileID: 264308685}
-  layout: 1
-  spacing: 1.3
-  arc: 150
-  lineMaterial: {fileID: 2100000, guid: 031fe6405068c49c29037a2f4f39c89c, type: 2}
-  lineWidth: 0.03
---- !u!1 &1416226916
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1416226917}
-  - component: {fileID: 1416226919}
-  - component: {fileID: 1416226918}
-  m_Layer: 0
-  m_Name: Main Camera
-  m_TagString: MainCamera
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1416226917
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1416226916}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.104528464, y: 0, z: 0, w: 0.9945219}
-  m_LocalPosition: {x: 0, y: 1.75, z: -2.4}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1099535544}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!81 &1416226918
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1416226916}
-  m_Enabled: 1
---- !u!20 &1416226919
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1416226916}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.03, g: 0.035, b: 0.05, a: 1}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 2
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.1
-  far clip plane: 100
-  field of view: 60
-  orthographic: 0
-  orthographic size: 5
-  m_Depth: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 1
-  m_AllowMSAA: 1
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1416226917}
-  - {fileID: 456607424}
-  - {fileID: 514677498}
+  - {fileID: 1347094380}
+  - {fileID: 1271246028}
+  - {fileID: 346226085}

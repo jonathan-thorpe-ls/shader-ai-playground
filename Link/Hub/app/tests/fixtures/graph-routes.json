@@ -1,0 +1,438 @@
+{
+  "pad to lights": {
+    "earlier": false,
+    "errors": [],
+    "from": {
+      "fields": [
+        {
+          "mode": "fixed",
+          "name": "source",
+          "type": "id"
+        },
+        {
+          "mode": "changing",
+          "name": "position",
+          "range": [
+            -0.5,
+            0.5
+          ],
+          "type": "vector2"
+        },
+        {
+          "mode": "changing",
+          "name": "pressure",
+          "range": [
+            0.0,
+            1.0
+          ],
+          "type": "float"
+        },
+        {
+          "mode": "changing",
+          "name": "speed",
+          "range": [
+            0.0,
+            2.0
+          ],
+          "type": "float"
+        },
+        {
+          "mode": "final",
+          "name": "partSpeed",
+          "type": "float"
+        }
+      ],
+      "name": "pad"
+    },
+    "graph": {
+      "nodes": [
+        {
+          "at": [
+            0.0,
+            0.0
+          ],
+          "id": "source",
+          "type": "source"
+        },
+        {
+          "at": [
+            0.0,
+            220.0
+          ],
+          "id": "stream",
+          "type": "stream"
+        },
+        {
+          "at": [
+            300.0,
+            0.0
+          ],
+          "id": "curve",
+          "options": {
+            "in": "declared",
+            "keys": [
+              {
+                "out": 0.5,
+                "t": 0,
+                "v": 0
+              },
+              {
+                "in": 1,
+                "out": 1,
+                "t": 0.6,
+                "v": 0.8
+              },
+              {
+                "in": 0,
+                "t": 1,
+                "v": 1
+              }
+            ],
+            "out": [
+              0,
+              10
+            ]
+          },
+          "type": "curve"
+        },
+        {
+          "at": [
+            300.0,
+            200.0
+          ],
+          "id": "env",
+          "options": {
+            "attack": 0.05,
+            "decay": 0.2,
+            "hold": 0.1,
+            "release": 0.5,
+            "sustain": 0.6
+          },
+          "type": "envelope"
+        },
+        {
+          "at": [
+            560.0,
+            200.0
+          ],
+          "id": "glow",
+          "options": {
+            "stops": [
+              [
+                0,
+                0.1,
+                0.1,
+                0.3,
+                1
+              ],
+              [
+                0.5,
+                1,
+                0.4,
+                0.1,
+                1
+              ],
+              [
+                1,
+                1,
+                1,
+                0.8,
+                1
+              ]
+            ]
+          },
+          "type": "gradient"
+        },
+        {
+          "at": [
+            560.0,
+            330.0
+          ],
+          "id": "calm",
+          "options": {
+            "fall": 0.4,
+            "rise": 0.1
+          },
+          "type": "smooth"
+        },
+        {
+          "at": [
+            820.0,
+            0.0
+          ],
+          "id": "destination",
+          "type": "destination"
+        }
+      ],
+      "wires": [
+        {
+          "from": "source.pressure",
+          "to": "curve.value"
+        },
+        {
+          "from": "curve.value",
+          "to": "destination.level"
+        },
+        {
+          "from": "source.pressure",
+          "to": "env.amplitude"
+        },
+        {
+          "from": "env.weight",
+          "to": "glow.value"
+        },
+        {
+          "from": "glow.value",
+          "to": "destination.tint"
+        },
+        {
+          "from": "source.source",
+          "to": "destination.key"
+        },
+        {
+          "from": "source.partSpeed",
+          "to": "destination.fade"
+        },
+        {
+          "from": "source.speed",
+          "to": "calm.value"
+        }
+      ]
+    },
+    "holds": true,
+    "known": true,
+    "live": true,
+    "name": "pad to lights",
+    "order": [
+      "curve",
+      "env",
+      "glow"
+    ],
+    "ports": [
+      {
+        "port": "source.source",
+        "type": "id"
+      },
+      {
+        "port": "source.position",
+        "range": [
+          -0.5,
+          0.5
+        ],
+        "type": "vector2"
+      },
+      {
+        "port": "source.pressure",
+        "range": [
+          0.0,
+          1.0
+        ],
+        "type": "float"
+      },
+      {
+        "port": "source.speed",
+        "range": [
+          0.0,
+          2.0
+        ],
+        "type": "float"
+      },
+      {
+        "port": "source.partSpeed",
+        "type": "float"
+      },
+      {
+        "port": "curve.value",
+        "range": [
+          0.0,
+          10.0
+        ],
+        "type": "float"
+      },
+      {
+        "port": "env.value",
+        "range": [
+          0.0,
+          1.0
+        ],
+        "type": "float"
+      },
+      {
+        "port": "env.weight",
+        "range": [
+          0.0,
+          1.0
+        ],
+        "type": "float"
+      },
+      {
+        "port": "glow.value",
+        "range": [
+          0.0,
+          1.0
+        ],
+        "type": "colour"
+      }
+    ],
+    "reads": [
+      "source",
+      "pressure",
+      "partSpeed"
+    ],
+    "revision": 1,
+    "time": true,
+    "to": {
+      "fields": [
+        {
+          "mode": "fixed",
+          "name": "key",
+          "type": "id"
+        },
+        {
+          "mode": "changing",
+          "name": "level",
+          "type": "float"
+        },
+        {
+          "mode": "changing",
+          "name": "tint",
+          "type": "colour"
+        },
+        {
+          "mode": "final",
+          "name": "fade",
+          "type": "float"
+        }
+      ],
+      "name": "lights"
+    },
+    "writes": [
+      "key",
+      "level",
+      "tint",
+      "fade"
+    ]
+  },
+  "pad to the studio": {
+    "earlier": true,
+    "errors": [],
+    "from": {
+      "fields": [
+        {
+          "mode": "fixed",
+          "name": "source",
+          "type": "id"
+        },
+        {
+          "mode": "changing",
+          "name": "position",
+          "range": [
+            -0.5,
+            0.5
+          ],
+          "type": "vector2"
+        },
+        {
+          "mode": "changing",
+          "name": "pressure",
+          "range": [
+            0.0,
+            1.0
+          ],
+          "type": "float"
+        },
+        {
+          "mode": "changing",
+          "name": "speed",
+          "range": [
+            0.0,
+            2.0
+          ],
+          "type": "float"
+        },
+        {
+          "mode": "final",
+          "name": "partSpeed",
+          "type": "float"
+        }
+      ],
+      "name": "pad"
+    },
+    "graph": {
+      "nodes": [
+        {
+          "at": [
+            0.0,
+            0.0
+          ],
+          "id": "source",
+          "type": "source"
+        },
+        {
+          "at": [
+            0.0,
+            176.0
+          ],
+          "id": "stream",
+          "type": "stream"
+        },
+        {
+          "at": [
+            260.0,
+            0.0
+          ],
+          "id": "destination",
+          "type": "destination"
+        }
+      ],
+      "wires": []
+    },
+    "holds": false,
+    "known": false,
+    "live": false,
+    "name": "pad to the studio",
+    "order": [],
+    "ports": [
+      {
+        "port": "source.source",
+        "type": "id"
+      },
+      {
+        "port": "source.position",
+        "range": [
+          -0.5,
+          0.5
+        ],
+        "type": "vector2"
+      },
+      {
+        "port": "source.pressure",
+        "range": [
+          0.0,
+          1.0
+        ],
+        "type": "float"
+      },
+      {
+        "port": "source.speed",
+        "range": [
+          0.0,
+          2.0
+        ],
+        "type": "float"
+      },
+      {
+        "port": "source.partSpeed",
+        "type": "float"
+      }
+    ],
+    "reads": [],
+    "revision": 2,
+    "time": false,
+    "to": {
+      "fields": [],
+      "name": ""
+    },
+    "writes": []
+  }
+}

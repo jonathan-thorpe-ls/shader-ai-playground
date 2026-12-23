@@ -1,0 +1,361 @@
+{
+ "about": "An Envelope of stages (Graphs.md \u00a77.7) on a strike whose source ends after 20 ms: amplitude from a remap of a declared range, time from the mass, the shape played whole, the destination outliving its source until the shape is finished. A Latch at the end; the gate falling at the source's end; the evaluation that ends the stream sends no set.",
+ "from": {
+  "name": "strike",
+  "fields": [
+   {
+    "name": "impulse",
+    "type": "float",
+    "mode": "fixed",
+    "range": [
+     0,
+     2
+    ]
+   },
+   {
+    "name": "mass",
+    "type": "float",
+    "mode": "fixed"
+   }
+  ]
+ },
+ "to": {
+  "name": "glow",
+  "fields": [
+   {
+    "name": "level",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "weight",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "endedAt",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "gate",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "stream",
+    "type": "stream",
+    "at": [
+     0,
+     240
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     900,
+     0
+    ]
+   },
+   {
+    "id": "amp",
+    "type": "remap",
+    "at": [
+     250,
+     0
+    ],
+    "options": {
+     "in": "declared",
+     "out": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "env",
+    "type": "envelope",
+    "at": [
+     550,
+     0
+    ],
+    "options": {
+     "attack": 0.1,
+     "decay": 0.1,
+     "sustain": 0.5,
+     "hold": 0.1,
+     "release": 0.2,
+     "releaseEase": "linear"
+    }
+   },
+   {
+    "id": "ended",
+    "type": "latch",
+    "at": [
+     550,
+     300
+    ],
+    "options": {
+     "at": "end"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.impulse",
+    "to": "amp.value"
+   },
+   {
+    "from": "amp.value",
+    "to": "env.amplitude"
+   },
+   {
+    "from": "source.mass",
+    "to": "env.time"
+   },
+   {
+    "from": "env.value",
+    "to": "destination.level"
+   },
+   {
+    "from": "env.weight",
+    "to": "destination.weight"
+   },
+   {
+    "from": "stream.age",
+    "to": "ended.value"
+   },
+   {
+    "from": "ended.value",
+    "to": "destination.endedAt"
+   },
+   {
+    "from": "stream.gate",
+    "to": "destination.gate"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "impulse": [
+     1
+    ],
+    "mass": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 20000,
+   "reason": 1,
+   "fields": {}
+  },
+  {
+   "record": "tick",
+   "time": 50000
+  },
+  {
+   "record": "tick",
+   "time": 100000
+  },
+  {
+   "record": "tick",
+   "time": 150000
+  },
+  {
+   "record": "tick",
+   "time": 250000
+  },
+  {
+   "record": "tick",
+   "time": 400000
+  },
+  {
+   "record": "tick",
+   "time": 450000
+  },
+  {
+   "record": "tick",
+   "time": 500000
+  },
+  {
+   "record": "tick",
+   "time": 600000
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "level": [
+     0.0
+    ],
+    "weight": [
+     0.0
+    ],
+    "endedAt": [
+     0.0
+    ],
+    "gate": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 20000,
+   "fields": {
+    "level": [
+     0.1
+    ],
+    "weight": [
+     0.2
+    ],
+    "endedAt": [
+     0.02
+    ],
+    "gate": [
+     0
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 50000,
+   "fields": {
+    "level": [
+     0.25
+    ],
+    "weight": [
+     0.5
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 100000,
+   "fields": {
+    "level": [
+     0.5
+    ],
+    "weight": [
+     1.0
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 150000,
+   "fields": {
+    "level": [
+     0.375
+    ],
+    "weight": [
+     0.75
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 250000,
+   "fields": {
+    "level": [
+     0.25
+    ],
+    "weight": [
+     0.5
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 400000,
+   "fields": {
+    "level": [
+     0.125
+    ],
+    "weight": [
+     0.25
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 450000,
+   "fields": {
+    "level": [
+     0.0625
+    ],
+    "weight": [
+     0.125
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 500000,
+   "reason": 1,
+   "fields": {}
+  }
+ ],
+ "errors": [],
+ "ports": [
+  {
+   "time": 250000,
+   "stream": 1,
+   "port": "stream.release",
+   "value": [
+    0.23
+   ]
+  },
+  {
+   "time": 150000,
+   "stream": 1,
+   "port": "env.weight",
+   "value": [
+    0.75
+   ]
+  }
+ ],
+ "counters": {
+  "begun": 1,
+  "ended": 1,
+  "stolen": 0,
+  "tailCut": 0
+ }
+}

@@ -91,7 +91,7 @@ fn six_field_route(rate: u32) -> (RouteRun, Schema) {
     )
     .unwrap();
     let run = RouteRun::new(&r, from.clone(), to);
-    assert!(run.mapping.errors.is_empty(), "{:?}", run.mapping.errors);
+    assert!(run.conversion_errors.is_empty(), "{:?}", run.conversion_errors);
     (run, from)
 }
 
@@ -276,4 +276,115 @@ fn the_note_encoder_allocates_nothing_once_warm() {
         let (_, count) = counted(|| play(&mut enc, &mut out, 3));
         assert_eq!(count, 0, "{mode}: {count} allocations in a warm round of 16 notes");
     }
+}
+
+/// A graph of time that holds (Phase 4 rule 13): a tracked envelope, filters, keys and a
+/// gradient, ticked at 100 a second, its streams living on in their tails. Once warm, records,
+/// ticks and the ends of tails allocate nothing.
+fn graph_route() -> (RouteRun, Schema) {
+    let from = Schema::known("pitchedTouch").unwrap();
+    let to = Schema::from_json(
+        &serde_json::from_str(
+            r#"{ "name": "lights", "fields": [
+            { "name": "level", "type": "float", "mode": "changing" },
+            { "name": "glow", "type": "float", "mode": "changing" },
+            { "name": "tint", "type": "colour", "mode": "changing" },
+            { "name": "where", "type": "vector3", "mode": "changing" } ] }"#,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let mut r = RouteJson::new("graph", EndJson::default(), EndJson::default());
+    r.tail = 0.2;
+    r.graph = Some(
+        serde_json::from_str(
+            r#"{ "nodes": [
+            { "id": "source", "type": "source" }, { "id": "stream", "type": "stream" }, { "id": "destination", "type": "destination" },
+            { "id": "env", "type": "trackedEnvelope", "options": { "attack": 0.02, "decay": 0.05, "sustain": 0.6, "release": 0.1, "track": true } },
+            { "id": "sm", "type": "smooth" },
+            { "id": "eu", "type": "oneEuro", "options": { "type": "vector3" } },
+            { "id": "cv", "type": "curve", "options": { "in": [0, 1], "out": [0, 1] } },
+            { "id": "gr", "type": "gradient" },
+            { "id": "sp", "type": "speed" } ],
+          "wires": [
+            { "from": "source.distance", "to": "env.amplitude" },
+            { "from": "env.value", "to": "destination.level" },
+            { "from": "source.distance", "to": "sm.value" },
+            { "from": "sm.value", "to": "cv.value" },
+            { "from": "cv.value", "to": "destination.glow" },
+            { "from": "env.weight", "to": "gr.value" },
+            { "from": "gr.value", "to": "destination.tint" },
+            { "from": "source.position", "to": "eu.value" },
+            { "from": "eu.value", "to": "destination.where" },
+            { "from": "source.distance", "to": "sp.value" },
+            { "from": "sp.value", "to": "env.modulation" } ] }"#,
+        )
+        .unwrap(),
+    );
+    let run = RouteRun::new(&r, from.clone(), to);
+    assert!(run.errors().is_empty(), "{:?}", run.errors());
+    assert!(run.graph.time && run.graph.holds);
+    (run, from)
+}
+
+#[test]
+fn a_graph_route_of_time_allocates_nothing_once_warm() {
+    let (mut run, from) = graph_route();
+    let mut defaults = vec![0.0; from.width];
+    from.write_defaults(&mut defaults);
+    let mut table = StreamTable::new(defaults, 16);
+    let mut out = OutFrame::new();
+    let mut next = 1u32;
+    let pressure = from.field("distance").unwrap().offset;
+    let position = from.field("position").unwrap().offset;
+    let mut changed = FieldSet::default();
+    changed.insert(from.index("distance").unwrap());
+    changed.insert(from.index("position").unwrap());
+    let cycle = |run: &mut RouteRun, table: &mut StreamTable, out: &mut OutFrame, next: &mut u32, t0: i64| -> i64 {
+        let mut t = t0;
+        for s in 1..=16u32 {
+            let slot = table.begin(s, t);
+            table.slot_mut(slot).values[pressure] = 0.5;
+            run.on_begin(s, t, &table.slot(slot).values, next, out);
+        }
+        for k in 0..30 {
+            t += 5_000;
+            for s in 1..=16u32 {
+                let slot = table.get(s).unwrap();
+                let x = (k as f32 * 0.03 + s as f32 * 0.07).fract();
+                table.slot_mut(slot).values[pressure] = x;
+                table.slot_mut(slot).values[position] = x;
+                run.on_set(s, t, &table.slot(slot).values, &changed, out);
+            }
+            if k % 2 == 1 && run.tick_due(t) {
+                run.on_tick(t, out);
+            }
+            out.clear();
+        }
+        for s in 1..=16u32 {
+            let slot = table.get(s).unwrap();
+            run.on_end(s, t, &table.slot(slot).values, 1, out);
+            table.end(s);
+        }
+        // The tails: ticks until every stream has ended.
+        while run.in_flight() > 0 {
+            t += 10_000;
+            run.on_tick(t, out);
+            out.clear();
+        }
+        t + 10_000
+    };
+    let mut t = 0;
+    for _ in 0..3 {
+        t = cycle(&mut run, &mut table, &mut out, &mut next, t);
+    }
+    let ended = run.counters.ended;
+    let (_, n) = counted(|| {
+        for _ in 0..10 {
+            t = cycle(&mut run, &mut table, &mut out, &mut next, t);
+        }
+    });
+    assert_eq!(run.counters.ended - ended, 160);
+    assert_eq!(run.counters.tail_cut, 0, "the release ends before the tail");
+    assert_eq!(n, 0, "{n} allocations in ten warm rounds of a graph of time");
 }

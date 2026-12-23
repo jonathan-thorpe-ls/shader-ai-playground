@@ -1,0 +1,231 @@
+{
+ "about": "Latch at the begin and Change by difference and by ratio (Graphs.md \u00a77.5); a ratio to a first value of 0 gives 0. A fixed Destination field is written at the begin only.",
+ "from": {
+  "name": "one",
+  "fields": [
+   {
+    "name": "x",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "y",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "to": {
+  "name": "held",
+  "fields": [
+   {
+    "name": "lb",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "d",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "r",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "z",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "fixedx",
+    "type": "float",
+    "mode": "fixed"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     600,
+     0
+    ]
+   },
+   {
+    "id": "lb",
+    "type": "latch",
+    "at": [
+     300,
+     0
+    ]
+   },
+   {
+    "id": "d",
+    "type": "change",
+    "at": [
+     300,
+     120
+    ]
+   },
+   {
+    "id": "r",
+    "type": "change",
+    "at": [
+     300,
+     240
+    ],
+    "options": {
+     "mode": "ratio"
+    }
+   },
+   {
+    "id": "z",
+    "type": "change",
+    "at": [
+     300,
+     360
+    ],
+    "options": {
+     "mode": "ratio"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.x",
+    "to": "lb.value"
+   },
+   {
+    "from": "lb.value",
+    "to": "destination.lb"
+   },
+   {
+    "from": "source.x",
+    "to": "d.value"
+   },
+   {
+    "from": "d.value",
+    "to": "destination.d"
+   },
+   {
+    "from": "source.x",
+    "to": "r.value"
+   },
+   {
+    "from": "r.value",
+    "to": "destination.r"
+   },
+   {
+    "from": "source.y",
+    "to": "z.value"
+   },
+   {
+    "from": "z.value",
+    "to": "destination.z"
+   },
+   {
+    "from": "source.x",
+    "to": "destination.fixedx"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "x": [
+     2
+    ],
+    "y": [
+     0
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "x": [
+     5
+    ],
+    "y": [
+     3
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 2000,
+   "reason": 1,
+   "fields": {}
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "lb": [
+     2
+    ],
+    "d": [
+     0
+    ],
+    "r": [
+     1
+    ],
+    "z": [
+     0
+    ],
+    "fixedx": [
+     2
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 1000,
+   "fields": {
+    "d": [
+     3
+    ],
+    "r": [
+     2.5
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 2000,
+   "reason": 1,
+   "fields": {}
+  }
+ ],
+ "errors": [],
+ "ports": []
+}

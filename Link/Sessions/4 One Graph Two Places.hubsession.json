@@ -1,0 +1,260 @@
+{
+  "format": "sonosthesia-link-hub-session",
+  "version": 2,
+  "name": "One Graph Two Places",
+  "channels": [],
+  "hubChannels": [],
+  "noteOutputs": [],
+  "routes": [
+    {
+      "name": "pad echo",
+      "on": true,
+      "from": {
+        "owner": "One Graph Two Places",
+        "channel": "pad",
+        "schema": {
+          "name": "pointer",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "pointer",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "startPosition",
+              "type": "vector2",
+              "mode": "fixed",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "startWorld",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "position",
+              "type": "vector2",
+              "mode": "changing",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "world",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                4
+              ]
+            },
+            {
+              "name": "pressure",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "to": {
+        "owner": "One Graph Two Places",
+        "channel": "hub-echo",
+        "schema": {
+          "name": "pointer",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "pointer",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "startPosition",
+              "type": "vector2",
+              "mode": "fixed",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "startWorld",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "position",
+              "type": "vector2",
+              "mode": "changing",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "world",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                4
+              ]
+            },
+            {
+              "name": "pressure",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "graph": {
+        "nodes": [
+          {
+            "id": "source",
+            "type": "source",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "speed",
+            "type": "smooth",
+            "at": [
+              280,
+              0
+            ],
+            "options": {
+              "fall": 0.3
+            }
+          },
+          {
+            "id": "modulation",
+            "type": "remap",
+            "at": [
+              560,
+              0
+            ],
+            "options": {
+              "in": [
+                0,
+                4
+              ],
+              "out": [
+                0.7,
+                1.3
+              ]
+            }
+          },
+          {
+            "id": "pressure",
+            "type": "trackedEnvelope",
+            "at": [
+              840,
+              0
+            ],
+            "options": {
+              "attack": 0.15,
+              "decay": 0.3,
+              "sustain": 0.6,
+              "release": 0.8,
+              "track": true
+            }
+          },
+          {
+            "id": "destination",
+            "type": "destination",
+            "at": [
+              1120,
+              0
+            ]
+          }
+        ],
+        "wires": [
+          {
+            "from": "source.speed",
+            "to": "speed.value"
+          },
+          {
+            "from": "speed.value",
+            "to": "modulation.value"
+          },
+          {
+            "from": "source.pressure",
+            "to": "pressure.amplitude"
+          },
+          {
+            "from": "modulation.value",
+            "to": "pressure.modulation"
+          },
+          {
+            "from": "source.source",
+            "to": "destination.source"
+          },
+          {
+            "from": "source.pointer",
+            "to": "destination.pointer"
+          },
+          {
+            "from": "source.startPosition",
+            "to": "destination.startPosition"
+          },
+          {
+            "from": "source.startWorld",
+            "to": "destination.startWorld"
+          },
+          {
+            "from": "source.position",
+            "to": "destination.position"
+          },
+          {
+            "from": "source.world",
+            "to": "destination.world"
+          },
+          {
+            "from": "speed.value",
+            "to": "destination.speed"
+          },
+          {
+            "from": "pressure.value",
+            "to": "destination.pressure"
+          }
+        ]
+      },
+      "tick": 100,
+      "tail": 10
+    }
+  ]
+}

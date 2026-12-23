@@ -30,6 +30,7 @@ fn touchlike() -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access: access::READABLE,
         streams: 128,
         schema: "touch".into(),
@@ -48,6 +49,7 @@ fn lights() -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access: access::WRITABLE,
         streams: 128,
         schema: "lights".into(),

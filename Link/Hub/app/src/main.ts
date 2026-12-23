@@ -13,6 +13,6 @@ const address = new URLSearchParams(location.search);
 const backend = (await harnessFromAddress(location.search)) ?? (await tauriBackend());
 const asked = address.get("tab") as Tab | null;
 render(
-  html`<${App} backend=${backend} initialTab=${asked && TABS.includes(asked) ? asked : "hub"} view=${address.get("view") ?? undefined} route=${address.get("route")} />`,
+  html`<${App} backend=${backend} initialTab=${asked && TABS.includes(asked) ? asked : "hub"} route=${address.get("route")} />`,
   document.getElementById("app")!,
 );

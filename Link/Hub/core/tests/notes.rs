@@ -61,8 +61,10 @@ fn rig(backend: &ScriptedBackend) -> (Hub, Peer, u16) {
     let feed = declare(&p, "Bars", "strikes", strikes_schema().to_description(access::READABLE, 16));
     hub.set_hub_channel(HubChannelJson::new("notes", "note")).unwrap();
     hub.set_note_output(NoteOutputJson::new("keys", "notes", "Synth")).unwrap();
-    hub.make_note_route("strikes to notes", "Bars", "strikes", "notes").unwrap();
-    // The demand: what the default mapping reads.
+    let made = hub.make_note_route("strikes to notes", "Bars", "strikes", "notes").unwrap();
+    assert_eq!(made.graph.as_ref().map(|g| g.nodes.len()), link_channels::templates::note_template(&strikes_schema()).map(|t| t.graph.nodes.len()), "the route is made from the template of its schema");
+    assert!(!hub.route_graph("strikes to notes").unwrap().earlier);
+    // The demand: what the template reads.
     p.wait_for(T, |f| match &f.body {
         Body::Demand(d) if f.feed == feed && d.wanted => Some(()),
         _ => None,

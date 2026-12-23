@@ -1,0 +1,365 @@
+{
+ "about": "A Tracked Envelope (Graphs.md \u00a77.7): amplitude from the approach, time 2 on its port, the release scaled by the final partSpeed, modulated by the depth while the stream lives and in its tail. Stream 1 ends in its decay, stream 2 in its attack: each releases from the level it reached, with no jump.",
+ "from": {
+  "name": "touch",
+  "fields": [
+   {
+    "name": "approachSpeed",
+    "type": "float",
+    "mode": "fixed",
+    "range": [
+     0,
+     2
+    ]
+   },
+   {
+    "name": "depth",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "partSpeed",
+    "type": "float",
+    "mode": "final"
+   }
+  ]
+ },
+ "to": {
+  "name": "level",
+  "fields": [
+   {
+    "name": "level",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "weight",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     900,
+     0
+    ]
+   },
+   {
+    "id": "amp",
+    "type": "remap",
+    "at": [
+     250,
+     0
+    ],
+    "options": {
+     "in": "declared",
+     "out": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "env",
+    "type": "trackedEnvelope",
+    "at": [
+     550,
+     0
+    ],
+    "options": {
+     "attack": 0.1,
+     "decay": 0.1,
+     "sustain": 0.6,
+     "release": 0.4,
+     "releaseEase": "outQuad",
+     "op": "multiply",
+     "amount": 0.5
+    },
+    "inputs": {
+     "time": 2
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.approachSpeed",
+    "to": "amp.value"
+   },
+   {
+    "from": "amp.value",
+    "to": "env.amplitude"
+   },
+   {
+    "from": "source.partSpeed",
+    "to": "env.releaseTime"
+   },
+   {
+    "from": "source.depth",
+    "to": "env.modulation"
+   },
+   {
+    "from": "env.value",
+    "to": "destination.level"
+   },
+   {
+    "from": "env.weight",
+    "to": "destination.weight"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "approachSpeed": [
+     1
+    ],
+    "depth": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 100000
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 150000,
+   "fields": {
+    "depth": [
+     0
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 300000
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 350000,
+   "reason": 1,
+   "fields": {
+    "partSpeed": [
+     0.5
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 450000
+  },
+  {
+   "record": "tick",
+   "time": 550000
+  },
+  {
+   "record": "begin",
+   "stream": 2,
+   "time": 600000,
+   "fields": {
+    "approachSpeed": [
+     2
+    ],
+    "depth": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 2,
+   "time": 650000,
+   "reason": 1,
+   "fields": {
+    "partSpeed": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 750000
+  },
+  {
+   "record": "tick",
+   "time": 1050000
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "level": [
+     0.0
+    ],
+    "weight": [
+     0.0
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 100000,
+   "fields": {
+    "level": [
+     0.25
+    ],
+    "weight": [
+     0.5
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 150000,
+   "fields": {
+    "level": [
+     0.1875
+    ],
+    "weight": [
+     0.75
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 300000,
+   "fields": {
+    "level": [
+     0.2
+    ],
+    "weight": [
+     0.8
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 350000,
+   "fields": {
+    "level": [
+     0.175
+    ],
+    "weight": [
+     0.7
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 450000,
+   "fields": {
+    "level": [
+     0.04375
+    ],
+    "weight": [
+     0.175
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 1,
+   "time": 550000,
+   "reason": 1,
+   "fields": {}
+  },
+  {
+   "record": "begin",
+   "stream": 2,
+   "time": 600000,
+   "fields": {
+    "level": [
+     0.0
+    ],
+    "weight": [
+     0.0
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 2,
+   "time": 650000,
+   "fields": {
+    "level": [
+     0.25
+    ],
+    "weight": [
+     0.25
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 2,
+   "time": 750000,
+   "fields": {
+    "level": [
+     0.140625
+    ],
+    "weight": [
+     0.140625
+    ]
+   }
+  },
+  {
+   "record": "end",
+   "stream": 2,
+   "time": 1050000,
+   "reason": 1,
+   "fields": {}
+  }
+ ],
+ "errors": [],
+ "ports": [
+  {
+   "time": 350000,
+   "stream": 1,
+   "port": "env.weight",
+   "value": [
+    0.7
+   ]
+  },
+  {
+   "time": 750000,
+   "stream": 2,
+   "port": "env.weight",
+   "value": [
+    0.140625
+   ]
+  }
+ ]
+}

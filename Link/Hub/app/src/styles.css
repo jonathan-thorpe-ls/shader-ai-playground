@@ -227,23 +227,6 @@ table.channels tr.group th {
   font-variant-numeric: tabular-nums;
 }
 
-.assignment {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px 8px;
-  margin: 6px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.assignment .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
 .num-input input {
   width: 60px;
 }
@@ -251,23 +234,6 @@ table.channels tr.group th {
 .live {
   color: var(--on);
   font-variant-numeric: tabular-nums;
-}
-
-svg.curve .frame {
-  fill: color-mix(in srgb, currentColor 4%, transparent);
-  stroke: var(--line);
-}
-
-svg.curve .line {
-  fill: none;
-  stroke: var(--on);
-  stroke-width: 2;
-}
-
-svg.curve .handle {
-  fill: var(--on);
-  stroke: white;
-  cursor: grab;
 }
 
 button.errors {
@@ -306,16 +272,11 @@ table.routes tr.selected {
   margin-top: 12px;
 }
 
-.route-editor .row,
-.assignment .row {
+.route-editor .row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-}
-
-.route-editor .limits {
-  margin: 8px 0;
 }
 
 .spacer {
@@ -333,15 +294,6 @@ table.routes tr.selected {
   margin: 8px 0 4px;
 }
 
-.dest-field {
-  border-top: 1px solid var(--line);
-  padding: 4px 0;
-}
-
-.modulation .modulator {
-  padding-left: 16px;
-}
-
 .route-errors {
   margin: 4px 0;
   padding-left: 18px;
@@ -351,27 +303,6 @@ button.danger {
   border: 1px solid var(--problem);
   color: var(--problem);
   background: transparent;
-}
-
-.ranged {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
-.num-input input.value {
-  width: 150px;
-}
-
-.free-to input {
-  width: 140px;
-}
-
-.step {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
 }
 
 /* The Notes tab (M11). */
@@ -473,4 +404,481 @@ button.danger {
 
 .counts {
   margin: 2px 0;
+}
+
+/* The graph view (Phase 4, plan §5.9), in the manner of Graph Toolkit. */
+.graph-view {
+  margin-top: 8px;
+  --canvas: color-mix(in srgb, currentColor 5%, Canvas);
+  --node: color-mix(in srgb, currentColor 9%, Canvas);
+  --node-head: color-mix(in srgb, currentColor 16%, Canvas);
+}
+
+.graph-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.graph-body {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 10px;
+}
+
+.graph-canvas {
+  position: relative;
+  overflow: hidden;
+  height: 600px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, color-mix(in srgb, currentColor 22%, transparent) 1px, transparent 1px);
+  cursor: default;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.graph-canvas:focus-visible {
+  border-color: var(--on);
+}
+
+.graph-canvas.panning {
+  cursor: grabbing;
+}
+
+.graph-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+svg.wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+path.wire {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+path.wire.idle {
+  opacity: 0.45;
+  stroke-dasharray: 6 4;
+}
+
+path.wire.error {
+  stroke: var(--problem) !important;
+  stroke-dasharray: 3 3;
+}
+
+path.wire.pending {
+  stroke-dasharray: 5 4;
+}
+
+.gnode {
+  position: absolute;
+  box-sizing: border-box;
+  background: var(--node);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  font-size: 11px;
+  overflow: visible;
+}
+
+.gnode.selected {
+  border-color: #4a9df0;
+  box-shadow: 0 0 0 2px #4a9df0;
+}
+
+.gnode.has-error,
+.gnode.unknown {
+  border-color: var(--problem);
+}
+
+/* A node that reaches nothing: dimmed, but opaque, so that nothing behind it shows through. */
+.gnode.idle > * {
+  opacity: 0.6;
+}
+
+.gnode-head {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--node-head);
+  border-top: 3px solid #888;
+  border-radius: 6px 6px 0 0;
+  cursor: grab;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.gnode-head .title {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.gnode-head .id {
+  color: var(--dim);
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.error-badge {
+  margin-left: auto;
+  color: white;
+  background: var(--problem);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.gnode-options .opt {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.opt-name {
+  color: var(--dim);
+  min-width: 52px;
+}
+
+.gnode input,
+.gnode select {
+  font-size: 11px;
+  padding: 0 2px;
+  height: 18px;
+  box-sizing: border-box;
+  max-width: 96px;
+}
+
+.gnode input.num-field {
+  width: 52px;
+}
+
+.range-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gnode .range-edit input.num-field {
+  width: 44px;
+}
+
+.gnode input.text-field {
+  width: 120px;
+}
+
+.gnode .declared {
+  white-space: nowrap;
+}
+
+.port-row {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+}
+
+.port {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.port.in {
+  padding-left: 10px;
+}
+
+.port.out {
+  padding-right: 10px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.port .mode {
+  color: var(--dim);
+  font-size: 9px;
+}
+
+.dot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  background: var(--node);
+  cursor: crosshair;
+  top: 50%;
+  margin-top: -5.5px;
+}
+
+.port.in .dot {
+  left: -6px;
+}
+
+.port.out .dot {
+  right: -6px;
+}
+
+.dot.wired {
+  background: var(--c);
+}
+
+.dot.error {
+  box-shadow: 0 0 0 2px var(--problem);
+}
+
+.dot.can-take {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 60%, transparent);
+  transform: scale(1.3);
+}
+
+input.in-value {
+  width: 46px;
+}
+
+.fixed-value {
+  color: var(--dim);
+}
+
+.live-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--on);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+}
+
+.live-value .bar {
+  display: inline-block;
+  width: 28px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 2px;
+}
+
+.live-value .bar span {
+  display: block;
+  height: 100%;
+  background: var(--on);
+  border-radius: 2px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+}
+
+svg.keys-thumb path {
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 1.5;
+}
+
+.gradient-bar {
+  height: 14px;
+  width: 120px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+
+.select-box {
+  position: absolute;
+  border: 1px solid #4a9df0;
+  background: color-mix(in srgb, #4a9df0 12%, transparent);
+}
+
+/* What the last change did or why it was refused: plain text, beside the dimmed facts. */
+.graph-note {
+  font-style: italic;
+}
+
+.gmenu {
+  position: absolute;
+  z-index: 5;
+  width: 230px;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  background: Canvas;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.gmenu-search {
+  margin: 6px;
+}
+
+.gmenu-list {
+  overflow: auto;
+  padding: 0 6px 6px;
+}
+
+.gmenu-category {
+  font-weight: 600;
+  color: var(--dim);
+  border-left: 3px solid #888;
+  padding-left: 5px;
+  margin: 6px 0 2px;
+}
+
+button.gmenu-node {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 2px 10px;
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+}
+
+button.gmenu-node:hover {
+  background: color-mix(in srgb, var(--on) 18%, transparent);
+}
+
+.graph-panel {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  max-height: 600px;
+  overflow: auto;
+}
+
+.graph-panel h3 {
+  font-size: 13px;
+  margin: 4px 0 8px;
+}
+
+.graph-panel label,
+.opt-full {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  flex-wrap: wrap;
+}
+
+.graph-panel input.num-field {
+  width: 64px;
+}
+
+.opt-full.opt-keys,
+.opt-full.opt-stops {
+  display: block;
+}
+
+svg.keys .frame,
+svg.envelope {
+  fill: color-mix(in srgb, currentColor 4%, transparent);
+  stroke: var(--line);
+}
+
+svg.keys .curve,
+svg.envelope .curve {
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 2;
+}
+
+svg.keys .handle {
+  fill: var(--on);
+  stroke: white;
+  cursor: grab;
+}
+
+svg.keys .handle.picked {
+  fill: #4a9df0;
+}
+
+svg .mark {
+  stroke: #4a9df0;
+  stroke-width: 1.5;
+}
+
+svg .release-at {
+  stroke: var(--dim);
+  stroke-dasharray: 3 3;
+}
+
+svg.envelope text {
+  font-size: 10px;
+  fill: var(--dim);
+  stroke: none;
+}
+
+.key-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.key-fields input.num-field {
+  width: 56px;
+}
+
+.stops-track {
+  position: relative;
+  height: 26px;
+  margin: 4px 0 8px;
+}
+
+.stops-track .gradient-bar {
+  width: 100%;
+}
+
+.stop {
+  position: absolute;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  cursor: grab;
+}
+
+.trace svg path {
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 1.5;
+}
+
+.trace svg {
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  border: 1px solid var(--line);
+}
+
+.help {
+  font-size: 11px;
 }

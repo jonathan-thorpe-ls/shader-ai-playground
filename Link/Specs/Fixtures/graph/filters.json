@@ -1,0 +1,313 @@
+{
+ "about": "The four filters (Graphs.md \u00a77.6) through a step up and a step down, worked out at sets and at ticks. A tick that changes nothing sends nothing.",
+ "from": {
+  "name": "one",
+  "fields": [
+   {
+    "name": "x",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "to": {
+  "name": "filtered",
+  "fields": [
+   {
+    "name": "sm",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "oe",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "sl",
+    "type": "float",
+    "mode": "changing"
+   },
+   {
+    "name": "sp",
+    "type": "float",
+    "mode": "changing"
+   }
+  ]
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "source",
+    "type": "source",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "destination",
+    "type": "destination",
+    "at": [
+     600,
+     0
+    ]
+   },
+   {
+    "id": "sm",
+    "type": "smooth",
+    "at": [
+     300,
+     0
+    ],
+    "options": {
+     "rise": 0.05,
+     "fall": 0.2
+    }
+   },
+   {
+    "id": "oe",
+    "type": "oneEuro",
+    "at": [
+     300,
+     120
+    ],
+    "options": {
+     "minCutoff": 1,
+     "beta": 0.5,
+     "dCutoff": 1
+    }
+   },
+   {
+    "id": "sl",
+    "type": "slew",
+    "at": [
+     300,
+     240
+    ],
+    "options": {
+     "rise": 10,
+     "fall": 5
+    }
+   },
+   {
+    "id": "sp",
+    "type": "speed",
+    "at": [
+     300,
+     360
+    ],
+    "options": {
+     "smooth": 0.02
+    }
+   }
+  ],
+  "wires": [
+   {
+    "from": "source.x",
+    "to": "sm.value"
+   },
+   {
+    "from": "sm.value",
+    "to": "destination.sm"
+   },
+   {
+    "from": "source.x",
+    "to": "oe.value"
+   },
+   {
+    "from": "oe.value",
+    "to": "destination.oe"
+   },
+   {
+    "from": "source.x",
+    "to": "sl.value"
+   },
+   {
+    "from": "sl.value",
+    "to": "destination.sl"
+   },
+   {
+    "from": "source.x",
+    "to": "sp.value"
+   },
+   {
+    "from": "sp.value",
+    "to": "destination.sp"
+   }
+  ]
+ },
+ "route": {
+  "tick": 100,
+  "tail": 10,
+  "streams": 64,
+  "whenFull": "refuse"
+ },
+ "in": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "x": [
+     0
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 10000
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 20000,
+   "fields": {
+    "x": [
+     1
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 30000
+  },
+  {
+   "record": "tick",
+   "time": 40000
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 50000,
+   "fields": {
+    "x": [
+     0
+    ]
+   }
+  },
+  {
+   "record": "tick",
+   "time": 60000
+  }
+ ],
+ "out": [
+  {
+   "record": "begin",
+   "stream": 1,
+   "time": 0,
+   "fields": {
+    "sm": [
+     0
+    ],
+    "oe": [
+     0
+    ],
+    "sl": [
+     0
+    ],
+    "sp": [
+     0.0
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 20000,
+   "fields": {
+    "sm": [
+     0.1812692
+    ],
+    "oe": [
+     0.1990739
+    ],
+    "sl": [
+     0.1
+    ],
+    "sp": [
+     39.346934
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 30000,
+   "fields": {
+    "sm": [
+     0.32968
+    ],
+    "oe": [
+     0.4222669
+    ],
+    "sl": [
+     0.2
+    ],
+    "sp": [
+     23.8651219
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 40000,
+   "fields": {
+    "sm": [
+     0.4511884
+    ],
+    "oe": [
+     0.6081836
+    ],
+    "sl": [
+     0.3
+    ],
+    "sp": [
+     14.4749281
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 50000,
+   "fields": {
+    "sm": [
+     0.4291836
+    ],
+    "oe": [
+     0.4548156
+    ],
+    "sl": [
+     0.25
+    ],
+    "sp": [
+     -30.5674463
+    ]
+   }
+  },
+  {
+   "record": "set",
+   "stream": 1,
+   "time": 60000,
+   "fields": {
+    "sm": [
+     0.4082521
+    ],
+    "oe": [
+     0.3678193
+    ],
+    "sl": [
+     0.2
+    ],
+    "sp": [
+     -18.5400934
+    ]
+   }
+  }
+ ],
+ "errors": [],
+ "ports": [],
+ "tolerance": 2e-05
+}

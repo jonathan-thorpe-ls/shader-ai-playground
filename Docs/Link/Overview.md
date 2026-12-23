@@ -40,7 +40,21 @@ scene**; and the hub's window in tabs ([Design](Design.md) §24). The
 hub's part of a contact to its note is a tenth of a millisecond; a
 scene's frame is the delay ([Design](Design.md) §24.10). The notes
 have not yet been heard through an instrument: that is the owner's
-check ([Backlog](Backlog.md) §1). No phase is in progress.
+check ([Backlog](Backlog.md) §1).
+**[Phase 4](Done/Phase4-MappingGraphs.md), mapping graphs, was
+built and finished** on 2026-12-22 and 23: a route's mapping drawn as a graph of
+nodes, edited in the hub's window and in Unity, with envelopes and
+filters, and schemas that declare the ranges of their values. The hub
+works graphs, and its window draws and edits them, with live values
+and templates; the owner passed its first checkpoint. In Unity, a
+scene's channels declare their ranges and a package of its own works
+graphs as the hub does, held to the same fixtures. A scene runs a
+graph with no hub, Graph Toolkit draws and edits it, and one file goes
+between Unity and the hub. Four scenes show envelopes that outlive a
+strike, the tracked envelope of 1.x on a touch, curves and declared
+ranges, and one graph worked in the scene and in the hub side by side.
+The owner passed the second checkpoint, and the costs are measured:
+a graph in a scene costs about what a *Map* operation does.
 
 Sonosthesia 1.x explored some of these ideas. This section is not a
 port of it: the owner said that 1.x is a source of ideas and not a
@@ -54,10 +68,10 @@ always call by its full name.
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
 | [Design](Design.md) | The architecture and the reasons for the decisions taken so far. What is not built yet is marked **Not built** |
-| [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.2, with its fixtures. It is in `Link/Specs`, beside the code, with [Channels.md](../../Link/Specs/Channels.md) for what channels carry and what the hub does with them |
+| [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.3, with its fixtures. It is in `Link/Specs`, beside the code, with [Channels.md](../../Link/Specs/Channels.md) for what channels carry and what the hub does with them, and [Graphs.md](../../Link/Specs/Graphs.md) for mapping graphs |
 | [Demos](Demos.md) | The demo scenes built so far, and how to start the hub they connect to |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
-| [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 to 3. A log, not a description of the current state |
+| [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 to 4. A log, not a description of the current state |
 
 Neighbouring sections:
 [MIDI](../MIDI/Overview.md) owns MIDI inside Unity: messages, MPE,
@@ -180,15 +194,18 @@ flowchart LR
 | [1: Hub, mock and Unity client](Done/Phase1-HubAndUnityClient.md) | The protocol specified; the hub with MIDI ports, discovery and its monitor; a mock of Live that takes commands; the Unity client with MIDI feeds, musical time, state and commands; demo scenes and latency on record | No workstation. The core package of the [MIDI](../MIDI/Overview.md) section for its Unity client | **Finished** on 2026-12-18 |
 | [2: Ableton Live](Done/Phase2-AbletonLive.md) | An investigation. The hub and the Unity client on the Mac. How an agent writes for Live and works with it. Several ways of publishing a session and taking commands, built small and measured against each other: Max for Live with scripts, with a compiled external, a MIDI Remote Script, existing tools. Then the chosen one built: the session's state, musical time with lookahead, musical data, commands carried out in Live. The mock is corrected against Live | Live and Max for Live (Live 11.3.22 is on the Mac, with Unity 6000.7.0f1); the Rust toolchain installed there | **Finished** on 2026-12-19. The source is a device with a Remote Script beside it |
 | [3: Channels and routing](Done/Phase3-ChannelsAndRouting.md) | Control channels shared between clients and the hub, each readable, writable or both, and sent only as the hub demands; what each peer says of itself; the hub's window in tabs, with every peer's channels; routes that map streams between channels of different schemas, between clients or back to the same one, kept in hub sessions that are saved and loaded; touches, collisions and pointers mapped to notes, with the pitch of their target, and played as MIDI or MPE on a port the user chooses; the hub and its peers shown in a scene, made to serve in XR | Phase 1. A bridge package between the Link client and [Control Channels](../ControlChannels/Overview.md). Contact schemas that carry a pitch, whose writer is for the owner to decide | **Finished** on 2026-12-19. The owner passed checkpoint 1 and asked for the phase to be completed without stopping at checkpoint 2; the notes are not yet heard through an instrument. The bridge's operation writes the pitch (the owner did not choose a writer) |
-| 4: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
-| 5: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
-| 6: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |
+| [4: Mapping graphs](Done/Phase4-MappingGraphs.md) | A route's mapping as a graph of nodes with typed ports, in the style of Graph Toolkit: input, output and processing nodes; arithmetic, remap, curves, filters, envelopes and the tracked envelope of 1.x; streams that outlive their source while an envelope releases; ranges declared by schemas; an editor in the hub's window and one in Unity on Graph Toolkit, with one file between them; a component that runs a graph in a scene | Phase 3. A new Unity package on the channels core. Ranges on the schemas of [Control Channels](../ControlChannels/Overview.md), whose writer is for the owner to decide | **Finished** on 2026-12-23. The owner passed both checkpoints and asked for no change. Ranges are declared by a table of Link's in Unity (O2's default); its defaults are unconfirmed |
+| 5: Sound analysis | Per-track analysis in Live published as feeds; a bridge to Control Signals for reactive visuals | Phase 2 | No plan |
+| 6: A session in space | An immersive, interactive view of the session that sends commands as a hardware controller would | Phase 2 | No plan |
+| 7: Wider protocols | MIDI 2.0, OSC, a UDP lane if measurements call for one | Phase 1 | No plan |
 | Later | Clients for Unreal and Godot, aligned on the Unity packages | | No plan |
 
 The cut into phases after the first is the planner's and not confirmed
 ([Backlog](Backlog.md) §2). Phase 3 was asked for by the owner, who
-gave it that number on 2026-12-19. Phases 4 to 6 were proposed as 3 to
-5 until then, and the documents in [Done](Done/) still call them so.
+gave it that number on 2026-12-19, and asked for mapping graphs as
+Phase 4 on 2026-12-22. Phases 5 to 7 were proposed as 3 to 5 at first
+and were 4 to 6 between those two days; the documents in
+[Done](Done/) keep the numbers of their day.
 
 ## 5. Vision and direction
 

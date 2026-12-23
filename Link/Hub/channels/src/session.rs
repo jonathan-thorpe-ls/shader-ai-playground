@@ -1,7 +1,8 @@
 //! Hub sessions (Channels.md §7): the file, and the binding of each route to the channels the
 //! peers share now, with the errors of what cannot be bound.
 
-use crate::mapping::CompiledMapping;
+use crate::graph::CompiledGraph;
+use crate::mapping::{CompiledMapping, MappingJson};
 use crate::notes::{HubChannelJson, NoteOutputJson};
 use crate::route::RouteJson;
 use crate::schema::Schema;
@@ -9,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as J};
 
 pub const FORMAT: &str = "sonosthesia-link-hub-session";
+
+/// The error of a route whose graph holds and that has no tick (Graphs.md §6.4).
+pub const HOLDS_WITHOUT_TICK: &str = "the graph holds its streams and the route has no tick";
 
 fn one_hundred() -> u8 {
     100
@@ -139,7 +143,7 @@ fn changed_fields(saved: &Schema, live: &Schema, used: impl Iterator<Item = Stri
 fn used_names(r: &RouteJson, saved_from: &Schema, saved_to: &Schema) -> (Vec<String>, Vec<String>) {
     let mut reads = Vec::new();
     let mut writes = Vec::new();
-    let m = CompiledMapping::compile(&r.mapping, saved_from, saved_to);
+    let m = CompiledMapping::compile(r.mapping.as_ref().unwrap_or(&MappingJson::default()), saved_from, saved_to);
     for i in m.reads.iter() {
         if let Some(f) = saved_from.fields.get(i) {
             reads.push(f.name.clone());
@@ -205,22 +209,31 @@ pub fn bind(r: &RouteJson, shared: &[SharedChannel]) -> Binding {
         push(&mut b.errors, "missing-channel", format!("no peer shares both '{}' and '{}'", r.from.channel, r.to.channel));
         return b;
     }
-    // Fields the mapping uses that changed since the route was made, and assignments that do
-    // not fit the live schemas.
+    // A route of the earlier form: the fields its mapping uses that changed since the route was
+    // made, and assignments that do not fit the live schemas. A graph: its errors (Graphs.md §5).
     let saved_from = Schema::from_json(&r.from.schema).filter(|s| !s.fields.is_empty());
     let saved_to = Schema::from_json(&r.to.schema).filter(|s| !s.fields.is_empty());
     for (s, d) in &candidates {
-        if let (Some(sf), Some(st)) = (&saved_from, &saved_to) {
-            let (reads, writes) = used_names(r, sf, st);
-            let mut changed = changed_fields(sf, &s.schema, reads.into_iter());
-            changed.extend(changed_fields(st, &d.schema, writes.into_iter()));
-            if !changed.is_empty() {
-                push(&mut b.errors, "incompatible", format!("{}/{} to {}/{}: {}", s.owner, s.channel, d.owner, d.channel, changed.join(", ")));
+        if r.earlier_form() {
+            if let (Some(sf), Some(st)) = (&saved_from, &saved_to) {
+                let (reads, writes) = used_names(r, sf, st);
+                let mut changed = changed_fields(sf, &s.schema, reads.into_iter());
+                changed.extend(changed_fields(st, &d.schema, writes.into_iter()));
+                if !changed.is_empty() {
+                    push(&mut b.errors, "incompatible", format!("{}/{} to {}/{}: {}", s.owner, s.channel, d.owner, d.channel, changed.join(", ")));
+                }
             }
         }
-        let m = CompiledMapping::compile(&r.mapping, &s.schema, &d.schema);
-        for e in &m.errors {
+        let (g, conversion) = r.graph_for(&s.schema, &d.schema);
+        for e in &conversion {
             push(&mut b.errors, e.code, format!("'{}': {}", e.to, e.text));
+        }
+        let cg = CompiledGraph::compile(&g, &s.schema, &d.schema);
+        for e in &cg.errors {
+            push(&mut b.errors, e.code, e.line());
+        }
+        if cg.holds && r.effective_tick() == 0 {
+            push(&mut b.errors, "invalid", HOLDS_WITHOUT_TICK.into());
         }
         b.pairs.push((s.feed, d.feed));
     }

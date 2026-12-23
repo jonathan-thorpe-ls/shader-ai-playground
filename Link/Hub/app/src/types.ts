@@ -103,6 +103,8 @@ export interface FieldSummary {
   name: string;
   type: string;
   mode: string;
+  /** Its declared range (Channels.md §2.1), where it has one. */
+  range?: [number, number];
 }
 
 export interface ChannelCounters {
@@ -168,11 +170,90 @@ export interface RouteJson {
   on: boolean;
   from: EndJson;
   to: EndJson;
-  mapping: { assignments: Assignment[] };
+  /** The mapping as a graph (Graphs.md). The summary leaves it out: `route_graph` gives it. */
+  graph?: GraphJson;
+  /** A mapping of the earlier form (Channels.md §5). The summary leaves it out too. */
+  mapping?: { assignments: Assignment[] };
   admit?: { field: string; min?: number; max?: number };
   streams: number;
   whenFull: string;
   rate: number;
+  /** Evaluations a second of a graph of time when no record comes; 0 for none. */
+  tick?: number;
+  /** The most seconds a destination stream outlives its source. */
+  tail?: number;
+  [other: string]: unknown;
+}
+
+/** A node of a graph (Graphs.md §2). */
+export interface NodeJson {
+  id: string;
+  type: string;
+  at?: [number, number];
+  options?: Record<string, unknown>;
+  inputs?: Record<string, unknown>;
+  [other: string]: unknown;
+}
+
+export interface WireJson {
+  from: string;
+  to: string;
+  [other: string]: unknown;
+}
+
+export interface GraphJson {
+  nodes: NodeJson[];
+  wires: WireJson[];
+  [other: string]: unknown;
+}
+
+/**
+ * A graph as a file (`<name>.linkgraph.json`, Graphs.md §10): the graph, its name and the
+ * schemas it was made for. Templates are such files; Import… reads one and Export… writes one.
+ */
+export interface GraphFile extends GraphJson {
+  format: string;
+  version: number;
+  name: string;
+  from: { name: string; fields: FieldSummary[] };
+  to: { name: string; fields: FieldSummary[] };
+}
+
+/** An error of a graph, on its node or its node and port (Graphs.md §5). */
+export interface GraphError {
+  node?: string;
+  port?: string;
+  code: string;
+  text: string;
+}
+
+/** What `route_graph` answers: the graph a route works, checked. */
+export interface RouteGraph {
+  name: string;
+  revision: number;
+  graph: GraphJson;
+  earlier: boolean;
+  from: { name: string; fields: FieldSummary[] };
+  to: { name: string; fields: FieldSummary[] };
+  live: boolean;
+  known: boolean;
+  errors: GraphError[];
+  ports: { port: string; type: string; range?: [number, number] }[];
+  order: string[];
+  time: boolean;
+  holds: boolean;
+  reads: string[];
+  writes: string[];
+}
+
+/** The probe of a route's graph (`watch_graph`). */
+export interface GraphProbe {
+  route: string;
+  revision: number;
+  stream: number | null;
+  age: number;
+  ended: boolean;
+  values: [string, number[]][];
 }
 
 export interface RouteError {
@@ -182,11 +263,16 @@ export interface RouteError {
 
 export interface RouteSummary {
   route: RouteJson;
+  /** Changes whenever the route or its binding does: the window asks for its graph then. */
+  revision?: number;
+  /** `graph`, or `mapping` for a route of the earlier form. */
+  form?: string;
   bound: boolean;
   errors: RouteError[];
   pairs: [number, number][];
   streams: number;
-  counters: { begun: number; ended: number; refused: number; stolen: number; notAdmitted: number; held: number; sets: number };
+  inTail?: number;
+  counters: { begun: number; ended: number; refused: number; stolen: number; notAdmitted: number; held: number; sets: number; tailCut?: number };
 }
 
 export interface WatchedStream {
@@ -199,6 +285,8 @@ export interface ChannelsSummary {
   channels: ChannelSummary[];
   routes: RouteSummary[];
   watched: { feed: number; streams: WatchedStream[] } | null;
+  /** The route whose graph is probed (Phase 4). */
+  graphProbe?: GraphProbe | null;
   session: { name: string; file: string | null; errors: number } | null;
   /** The session's hub channels (Channels.md §8.1). */
   hubChannels?: HubChannelSummary[];

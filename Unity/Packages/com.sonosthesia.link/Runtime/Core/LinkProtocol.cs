@@ -1,14 +1,14 @@
 namespace Sonosthesia.Link
 {
     /// <summary>
-    /// The constants of the Link protocol, version 0.2 (<c>Link/Specs/Protocol.md</c>). The
+    /// The constants of the Link protocol, version 0.3 (<c>Link/Specs/Protocol.md</c>). The
     /// specification is the contract; this file and the Rust protocol crate are its two
     /// implementations, held together by the fixtures of <c>Link/Specs/Fixtures</c>.
     /// </summary>
     public static class LinkProtocol
     {
         public const ushort Major = 0;
-        public const ushort Minor = 2;
+        public const ushort Minor = 3;
         public const string WebSocketPath = "/link";
         public const string Subprotocol = "sonosthesia-link";
         public const int DefaultPort = 47400;

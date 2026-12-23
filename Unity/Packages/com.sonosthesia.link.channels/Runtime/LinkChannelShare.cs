@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sonosthesia.Channels;
+using Sonosthesia.Link.Graph;
 
 namespace Sonosthesia.Link.Channels
 {
@@ -143,7 +144,12 @@ namespace Sonosthesia.Link.Channels
         /// </summary>
         public LinkDelaySamples ApplicationAges { get; } = new(1024);
 
-        /// <summary>The description of a channel as it travels: its schema's fields, types and modes, its access and capacity.</summary>
+        /// <summary>
+        /// The description of a channel as it travels: its schema's fields, types and modes, its
+        /// access and capacity, and since protocol 0.3 the ranges of its fields that the table of
+        /// Link's known schemas gives (<see cref="LinkSchemaRanges"/>, Channels.md §2.1), a scene's
+        /// own registered there included.
+        /// </summary>
         public static LinkChannelDescription DescriptionOf(ControlChannel channel, LinkShareAccess access)
         {
             LinkChannelDescription d = new()
@@ -153,7 +159,11 @@ namespace Sonosthesia.Link.Channels
                 Schema = channel.Schema.Name ?? string.Empty
             };
             foreach (ChannelField f in channel.Schema.Fields)
+            {
+                if (d.Fields.Count < 256 && LinkSchemaRanges.TryGet(d.Schema, f.Name, out LinkRange r))
+                    d.Ranges.Add(new LinkFieldRange((byte)d.Fields.Count, r.Least, r.Most));
                 d.Fields.Add(new LinkChannelField(f.Name, (LinkFieldType)(byte)f.Type, (LinkFieldMode)(byte)f.Mode));
+            }
             return d;
         }
 

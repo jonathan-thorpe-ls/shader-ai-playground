@@ -1,0 +1,17 @@
+{
+    "name": "Sonosthesia.Link.Graph.Channels",
+    "rootNamespace": "Sonosthesia.Link.Graph",
+    "references": [
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

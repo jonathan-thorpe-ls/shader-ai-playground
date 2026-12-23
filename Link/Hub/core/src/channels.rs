@@ -11,7 +11,8 @@ use crate::stats::{SampleRing, Summary};
 use crate::ws;
 use crossbeam_channel::{Sender, TrySendError};
 use link_channels::session::{ChannelSettingJson, SessionJson};
-use link_channels::{bind, Binding, FieldSet, HubChannelJson, MidiOut, NoteCounters, NoteEncoder, NoteFields, NoteOutputJson, NoteValues, OutFrame, RouteCounters, RouteError, RouteJson, RouteRun, Schema, SharedChannel, SoundingNote, StreamTable};
+use link_channels::graph::GraphError;
+use link_channels::{bind, Binding, CompiledGraph, FieldSet, GraphJson, HubChannelJson, MidiOut, NoteCounters, NoteEncoder, NoteFields, NoteOutputJson, NoteValues, OutFrame, RouteCounters, RouteError, RouteJson, RouteRun, Schema, SchemaJson, SharedChannel, SoundingNote, StreamTable};
 use link_protocol::channel::{end_reason, field_mode, field_type, record_kind, ChannelDescription, Demand, StreamsReader, MAX_RATE};
 use link_protocol::{ump, Body, Frame, HEADER_SIZE};
 use serde::Serialize;
@@ -101,6 +102,9 @@ struct RouteState {
     runs: Vec<Run>,
     /// The counts of the runs it had and no longer has, so that its counters never go back.
     retired: RouteCounters,
+    /// Changes whenever its JSON or its binding changes: the window asks for its graph when
+    /// it sees a revision it has not (plan §5.8).
+    revision: u64,
 }
 
 /// Where a note output's messages go: the writer of an output port, as UMP words (rule 6: a
@@ -278,17 +282,81 @@ pub struct FieldSummary {
     #[serde(rename = "type")]
     pub ty: &'static str,
     pub mode: &'static str,
+    /// Its declared range, where it has one (Channels.md §2.1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<[f32; 2]>,
 }
 
+/// What the summary carries of a route, ten times a second: not its graph, which the window
+/// asks for by `route_graph` when the revision is new (plan §5.8).
 #[derive(Clone, Debug, Serialize)]
 pub struct RouteSummary {
+    /// The route with its graph and its mapping left out.
     pub route: RouteJson,
+    pub revision: u64,
+    /// `graph`, or `mapping` for a route of the earlier form.
+    pub form: &'static str,
     pub bound: bool,
     pub errors: Vec<RouteError>,
     /// Pairs of feed ids (source, destination) it works between.
     pub pairs: Vec<(u16, u16)>,
     pub streams: usize,
+    /// Of its streams, those in their tail.
+    #[serde(rename = "inTail")]
+    pub in_tail: usize,
     pub counters: RouteCounters,
+}
+
+/// A port of a route's graph as checked: its type and the range it carries (Graphs.md §3.3).
+#[derive(Clone, Debug, Serialize)]
+pub struct GraphPortSummary {
+    pub port: String,
+    #[serde(rename = "type")]
+    pub ty: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<[f32; 2]>,
+}
+
+/// A route's graph, as the window draws it (`route_graph`): the graph it works (its own, or its
+/// mapping turned), the schemas it was checked against, and what checking gave.
+#[derive(Clone, Debug, Serialize)]
+pub struct RouteGraph {
+    pub name: String,
+    pub revision: u64,
+    pub graph: GraphJson,
+    /// The route is of the earlier form: the graph is its mapping turned.
+    pub earlier: bool,
+    pub from: SchemaJson,
+    pub to: SchemaJson,
+    /// Whether the schemas are those of the channels bound now, or those the route was saved
+    /// with.
+    pub live: bool,
+    /// Both schemas are known. A route of the earlier form whose schemas are not is shown and
+    /// not edited: its graph would lose what cannot be turned yet.
+    pub known: bool,
+    pub errors: Vec<GraphError>,
+    pub ports: Vec<GraphPortSummary>,
+    /// The nodes worked out, in order.
+    pub order: Vec<String>,
+    pub time: bool,
+    pub holds: bool,
+    /// Source fields read and destination fields written, by name.
+    pub reads: Vec<String>,
+    pub writes: Vec<String>,
+}
+
+/// The probe of a route's graph (`watch_graph`): the value at every output port of one stream's
+/// row, taken from the row as it is; nothing is worked out for it.
+#[derive(Clone, Debug, Serialize)]
+pub struct GraphProbe {
+    pub route: String,
+    pub revision: u64,
+    /// The destination stream shown; None when the route has none in flight.
+    pub stream: Option<u32>,
+    pub age: f32,
+    /// Its source has ended: it is in its tail.
+    pub ended: bool,
+    pub values: Vec<(String, Vec<f32>)>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -317,6 +385,8 @@ pub struct ChannelsSummary {
     pub channels: Vec<ChannelSummary>,
     pub routes: Vec<RouteSummary>,
     pub watched: Option<WatchSummary>,
+    #[serde(rename = "graphProbe")]
+    pub graph_probe: Option<GraphProbe>,
     pub session: Option<SessionSummary>,
     #[serde(rename = "hubChannels")]
     pub hub_channels: Vec<HubChannelSummary>,
@@ -334,6 +404,10 @@ pub(crate) struct ChannelHub {
     /// The present session changed and is not yet written (the state thread writes it).
     pub dirty: bool,
     watched: Option<u16>,
+    /// The route whose graph is probed, and the destination stream asked for (the newest when
+    /// none).
+    watched_graph: Option<(String, Option<u32>)>,
+    next_revision: u64,
     next_stream: u32,
     /// Reused for each record's fields.
     changed: FieldSet,
@@ -384,6 +458,8 @@ impl ChannelHub {
             session_file: None,
             dirty: false,
             watched: None,
+            watched_graph: None,
+            next_revision: 1,
             next_stream: 1,
             changed: FieldSet::default(),
             outputs: Vec::new(),
@@ -737,22 +813,26 @@ impl ChannelHub {
         }
     }
 
-    /// Sends the sets that routes held back for their rate, when their interval has passed.
-    /// True when some still wait.
+    /// Ticks the routes whose graph is of time and that have streams in flight, at each one's
+    /// tick, and sends the sets that routes held back for their rate when their interval has
+    /// passed. True when some still wait or tick.
     pub fn flush_due(&mut self, now: i64) -> bool {
         let mut waiting = false;
         {
             let ChannelHub { feeds, routes, pending, spare, outputs, .. } = self;
             for r in routes.iter_mut() {
                 for run in r.runs.iter_mut() {
-                    if !run.run.has_held() {
-                        continue;
+                    // A graph of time with streams in flight, at its tick (Graphs.md §6.3).
+                    if run.run.tick_due(now) {
+                        run.run.on_tick(now, &mut run.out);
                     }
-                    run.run.flush_due(now, &mut run.out);
+                    if run.run.has_held() {
+                        run.run.flush_due(now, &mut run.out);
+                    }
                     if !run.out.is_empty() {
                         deliver(feeds, pending, spare, run.to, &mut run.out, now);
                     }
-                    waiting |= run.run.has_held();
+                    waiting |= run.run.has_held() || run.run.ticking();
                 }
             }
             // Note-offs held back by a least length.
@@ -972,6 +1052,7 @@ impl ChannelHub {
             // errors of a changed channel are told against it.
             // Each end on its own, so that a route whose other end is missing shows the
             // schema of the end that is there.
+            let mut filled = false;
             for end in [&mut r.json.from, &mut r.json.to] {
                 if !(end.schema.name.is_empty() && end.schema.fields.is_empty()) {
                     continue;
@@ -980,10 +1061,19 @@ impl ChannelHub {
                 if let Some(c) = found {
                     end.schema = c.schema.to_json();
                     *dirty = true;
+                    filled = true;
                 }
             }
             r.runs = kept;
+            if r.binding.pairs != b.pairs || r.binding.errors != b.errors || filled {
+                // Seen anew: given a new revision below.
+                r.revision = 0;
+            }
             r.binding = b;
+        }
+        for r in self.routes.iter_mut().filter(|r| r.revision == 0) {
+            r.revision = self.next_revision;
+            self.next_revision += 1;
         }
         self.update_demands();
         self.bind_outputs(now);
@@ -1015,9 +1105,16 @@ impl ChannelHub {
                 return Err(format!("cycle: the route would close a cycle of hub channels: {path}"));
             }
         }
+        let mut json = json;
         match self.routes.iter().position(|r| r.json.name == json.name) {
             Some(i) => {
                 let old = &self.routes[i].json;
+                // A route sent with neither a graph nor a mapping keeps those it has: the summary
+                // carries neither, and a switch or a setting is sent from it (plan §5.8).
+                if json.graph.is_none() && json.mapping.is_none() {
+                    json.graph = old.graph.clone();
+                    json.mapping = old.mapping.clone();
+                }
                 let same_ends = old.on == json.on && old.from.owner == json.from.owner && old.from.channel == json.from.channel && old.to.owner == json.to.owner && old.to.channel == json.to.channel;
                 if same_ends {
                     for run in self.routes[i].runs.iter_mut() {
@@ -1027,8 +1124,9 @@ impl ChannelHub {
                     self.end_route(i, end_reason::RESET, now);
                 }
                 self.routes[i].json = json;
+                self.routes[i].revision = 0;
             }
-            None => self.routes.push(RouteState { json, binding: Binding::default(), runs: Vec::new(), retired: RouteCounters::default() }),
+            None => self.routes.push(RouteState { json, binding: Binding::default(), runs: Vec::new(), retired: RouteCounters::default(), revision: 0 }),
         }
         self.dirty = true;
         self.rebind(now);
@@ -1051,6 +1149,11 @@ impl ChannelHub {
         }
         let Some(r) = self.routes.iter_mut().find(|r| r.json.name == from) else { return Err(format!("no route named '{from}'")) };
         r.json.name = to.into();
+        r.revision = self.next_revision;
+        self.next_revision += 1;
+        if let Some((w, _)) = self.watched_graph.as_mut().filter(|(w, _)| w == from) {
+            *w = to.into();
+        }
         self.dirty = true;
         Ok(())
     }
@@ -1058,9 +1161,12 @@ impl ChannelHub {
     // ------------------------------------------------------------------ the session
 
     /// The present session as a file holds it.
+    /// Routes are written in the later form where their schemas are known (Graphs.md §9), so
+    /// the file is of version 2.
     pub fn session(&self) -> SessionJson {
         let mut s = self.session.clone();
-        s.routes = self.routes.iter().map(|r| r.json.clone()).collect();
+        s.routes = self.routes.iter().map(|r| r.json.in_later_form()).collect();
+        s.version = 2;
         s.note_outputs = self.outputs.iter().map(|o| o.json.clone()).collect();
         s
     }
@@ -1081,7 +1187,7 @@ impl ChannelHub {
                 seen.push(r.name.clone());
                 fresh
             })
-            .map(|json| RouteState { json, binding: Binding::default(), runs: Vec::new(), retired: RouteCounters::default() })
+            .map(|json| RouteState { json, binding: Binding::default(), runs: Vec::new(), retired: RouteCounters::default(), revision: 0 })
             .collect();
         // What the outputs of the old session sounded ends (rule 8).
         for o in self.outputs.iter_mut() {
@@ -1122,6 +1228,71 @@ impl ChannelHub {
         self.feeds.values().map(|f| (f.id, f.on)).collect()
     }
 
+    // ------------------------------------------------------------------ graphs
+
+    /// A route's graph as the window draws it: checked against the channels it is bound to
+    /// now, or the schemas it was saved with while it is not bound.
+    pub fn route_graph(&self, name: &str) -> Option<RouteGraph> {
+        let r = self.routes.iter().find(|r| r.json.name == name)?;
+        let live = r.runs.first().map(|x| (x.run.from.clone(), x.run.to.clone()));
+        let (from, to, live) = match live {
+            Some((f, t)) => (f, t, true),
+            None => {
+                let saved = |j: &SchemaJson| Schema::from_json(j).unwrap_or_else(|| Schema::new("", &[]));
+                (saved(&r.json.from.schema), saved(&r.json.to.schema), false)
+            }
+        };
+        let (graph, conversion) = r.json.graph_for(&from, &to);
+        let c = CompiledGraph::compile(&graph, &from, &to);
+        let mut errors = c.errors.clone();
+        for e in conversion {
+            errors.push(GraphError { node: Some("destination".into()), port: Some(e.to.clone()), code: e.code, text: e.text.clone() });
+        }
+        if c.holds && r.json.effective_tick() == 0 {
+            errors.push(GraphError { node: None, port: None, code: "invalid", text: link_channels::session::HOLDS_WITHOUT_TICK.into() });
+        }
+        // An end whose schema is not known yet tells nothing: what is checked against it waits.
+        let unknown = |ty: &str, schema: &Schema| schema.fields.is_empty() && graph.nodes.iter().any(|n| n.ty == ty);
+        let (from_unknown, to_unknown) = (unknown("source", &from), unknown("destination", &to));
+        let ends: Vec<String> = graph.nodes.iter().filter(|n| (from_unknown && n.ty == "source") || (to_unknown && n.ty == "destination")).map(|n| n.id.clone()).collect();
+        if !live && (from_unknown || to_unknown) {
+            errors.retain(|e| e.node.as_ref().map(|n| !ends.contains(n)).unwrap_or(true));
+        }
+        Some(RouteGraph {
+            known: !(from_unknown || to_unknown),
+            name: r.json.name.clone(),
+            revision: r.revision,
+            earlier: r.json.earlier_form(),
+            from: from.to_json(),
+            to: to.to_json(),
+            live,
+            errors,
+            ports: c.ports.iter().map(|p| GraphPortSummary { port: p.name.clone(), ty: p.ty.clone(), range: p.range.map(|(a, b)| [a, b]) }).collect(),
+            order: c.order.clone(),
+            time: c.time,
+            holds: c.holds,
+            reads: c.reads.iter().filter_map(|i| from.fields.get(i)).map(|f| f.name.clone()).collect(),
+            writes: c.writes.iter().filter_map(|i| to.fields.get(i)).map(|f| f.name.clone()).collect(),
+            graph,
+        })
+    }
+
+    /// Probes a route's graph, one stream of it (the newest when none is named), or none.
+    pub fn watch_graph(&mut self, route: Option<String>, stream: Option<u32>) {
+        self.watched_graph = route.map(|r| (r, stream));
+    }
+
+    fn graph_probe(&self) -> Option<GraphProbe> {
+        let (name, stream) = self.watched_graph.as_ref()?;
+        let r = self.routes.iter().find(|r| &r.json.name == name)?;
+        let found = r.runs.iter().find_map(|x| x.run.probe(*stream).map(|p| (x, p)));
+        let Some((run, (dest, age, ended, row))) = found else {
+            return Some(GraphProbe { route: name.clone(), revision: r.revision, stream: None, age: 0.0, ended: false, values: Vec::new() });
+        };
+        let values = run.run.graph.ports.iter().map(|p| (p.name.clone(), row[p.offset..p.offset + p.width].to_vec())).collect();
+        Some(GraphProbe { route: name.clone(), revision: r.revision, stream: Some(dest), age, ended, values })
+    }
+
     // ------------------------------------------------------------------ what is shown
 
     pub fn summary(&self, now: i64) -> ChannelsSummary {
@@ -1135,7 +1306,7 @@ impl ChannelHub {
                 channel: f.channel.clone(),
                 access: access_text(&f.description).into(),
                 schema: f.schema.name.clone(),
-                fields: f.schema.fields.iter().map(|x| FieldSummary { name: x.name.clone(), ty: field_type::name(x.ty), mode: field_mode::name(x.mode) }).collect(),
+                fields: f.schema.fields.iter().map(|x| FieldSummary { name: x.name.clone(), ty: field_type::name(x.ty), mode: field_mode::name(x.mode), range: x.range.map(|(a, b)| [a, b]) }).collect(),
                 most_streams: f.description.streams,
                 on: f.on,
                 rate: f.rate,
@@ -1155,7 +1326,20 @@ impl ChannelHub {
                 for x in &r.runs {
                     c.add(&x.run.counters);
                 }
-                RouteSummary { route: r.json.clone(), bound: r.binding.bound(), errors: r.binding.errors.clone(), pairs: r.binding.pairs.clone(), streams: r.runs.iter().map(|x| x.run.in_flight()).sum(), counters: c }
+                let mut route = r.json.clone();
+                route.graph = None;
+                route.mapping = None;
+                RouteSummary {
+                    route,
+                    revision: r.revision,
+                    form: if r.json.earlier_form() { "mapping" } else { "graph" },
+                    bound: r.binding.bound(),
+                    errors: r.binding.errors.clone(),
+                    pairs: r.binding.pairs.clone(),
+                    streams: r.runs.iter().map(|x| x.run.in_flight()).sum(),
+                    in_tail: r.runs.iter().map(|x| x.run.in_tail()).sum(),
+                    counters: c,
+                }
             })
             .collect();
         let watched = self.watched.and_then(|id| self.feeds.get(&id)).map(|f| {
@@ -1198,10 +1382,12 @@ impl ChannelHub {
                 }
             })
             .collect();
+        let graph_probe = self.graph_probe();
         ChannelsSummary {
             channels,
             routes,
             watched,
+            graph_probe,
             session: Some(SessionSummary { name: self.session.name.clone(), file: self.session_file.as_ref().map(|p| p.display().to_string()), errors }),
             hub_channels,
             note_outputs,

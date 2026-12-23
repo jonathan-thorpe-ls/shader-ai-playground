@@ -9,18 +9,21 @@ finished on 2026-12-18, and the four of
 show a set open in Live and run on the mock too, and the seven of
 [Phase 3](Done/Phase3-ChannelsAndRouting.md), finished on 2026-12-19:
 the hub seen from a scene, control channels shared with it, routes
-between them, contacts played as notes, and their delays. Each says
-below how it was last checked. None is obsolete.
+between them, contacts played as notes, and their delays. And the four
+of [Phase 4](Done/Phase4-MappingGraphs.md), finished on 2026-12-23: mapping graphs worked in a scene with no hub, and by
+the hub from the same file. Each says below how it was last checked.
+None is obsolete.
 
 ## 1. Where the scenes are and how they are made
 
 | What | Where |
 | --- | --- |
-| Scenes | `Unity/Assets/Scenes/Link/Phase1`, `Phase2` and `Phase3`, each with its `Materials/` and `Prefabs/`; `Phase3` also holds the panel settings of its panels (`Link Panel World.asset`, `Link Panel Screen.asset`) |
-| Hub sessions | `Link/Sessions` at the root of the repository: one per Phase 3 scene, `<scene>.hubsession.json`, written there by `LinkPhase3Builder`. The hub's window opens and saves sessions there, and `--hub-session` takes a session's name and finds it there |
-| Builders | `Unity/Assets/Editor/Link/LinkPhase1Builder.cs`, `LinkPhase2Builder.cs` and `LinkPhase3Builder.cs`, menus *Sonosthesia > Link > Phase 1 > Create All*, *Phase 2 > Create All* and *Phase 3 > Create All* (one entry per scene too). Change the builder, not the scene. The folder constant is `LinkDemoUtility.SceneRoot`. Without an Editor open, a batch Editor runs a builder: `Unity -batchmode -quit -projectPath Unity -executeMethod Sonosthesia.Link.Demos.Editor.LinkPhase2Builder.CreateAll` |
-| Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4); for Phase 3, `LinkStreamDot` (a stream's dot, with its age when it came back), `LinkActorMover` (a touch actor on a Lissajous figure), `LinkShareStatus` (what the hub asks of each shared channel), `LinkGlowSchema` and `LinkGlowDot` (scene 3's own schema and its dots), `LinkBallDrop` (balls dropped in turn, scenes 3, 6 and 7), `LinkSoundingKeys` (targets lit while the hub sounds their key, scenes 5 to 7) and `LinkChannelLatencyView` (scene 7's rows). The panel and the objects of the hub are in the package (`Sonosthesia.Link.UI`). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
-| Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2, `LinkPhase3SceneTests` and `LinkPhase3PlayTests` for Phase 3; the latter enter Play Mode themselves, where UI Toolkit draws the panels, and leave the scene unsaved and an empty scene open). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
+| Scenes | `Unity/Assets/Scenes/Link/Phase1`, `Phase2`, `Phase3` and `Phase4`, each with its `Materials/` and `Prefabs/`; `Phase3` also holds the panel settings of its panels (`Link Panel World.asset`, `Link Panel Screen.asset`), which the Phase 4 scenes use too; `Phase4/Graphs` holds the `.linkgraph` assets the Phase 4 scenes work |
+| Hub sessions | `Link/Sessions` at the root of the repository: one per Phase 3 and Phase 4 scene, `<scene>.hubsession.json`, written there by `LinkPhase3Builder` and `LinkPhase4Builder` (those of Phase 4 are of version 2: their routes hold graphs). The hub's window opens and saves sessions there, and `--hub-session` takes a session's name and finds it there |
+| Graph files | `Link/Graphs` at the root of the repository (since Phase 4): graphs exported from the window or from Unity, and in `Templates` the templates the window offers, the six of notes among them (written by `link-graph templates`, Design §25.9). The five graphs of the Phase 4 scenes (`strike glow`, `touch level`, `pad glow`, `pad centred`, `pad echo`) are written there by `LinkPhase4Builder`, as Unity's editor exports their assets |
+| Builders | `Unity/Assets/Editor/Link/LinkPhase1Builder.cs`, `LinkPhase2Builder.cs`, `LinkPhase3Builder.cs` and `LinkPhase4Builder.cs`, menus *Sonosthesia > Link > Phase 1 > Create All*, *Phase 2 > Create All*, *Phase 3 > Create All* and *Phase 4 > Create All* (one entry per scene too). Change the builder, not the scene. The folder constant is `LinkDemoUtility.SceneRoot`. Without an Editor open, a batch Editor runs a builder: `Unity -batchmode -quit -projectPath Unity -executeMethod Sonosthesia.Link.Demos.Editor.LinkPhase2Builder.CreateAll` |
+| Scene scripts | `Unity/Assets/Scenes/Link/Demos` (`Sonosthesia.Link.Demos`): `LinkKeysDisplay`, `LinkSceneStatus`, `LinkDemoGlow`, `LinkNoteView` (a note's object), `LinkPointerDot` (a touch's dot), `LinkConnectionView` (scene 1), `LinkBeatDisplay` (scene 5), `LinkSessionGrid` (scene 6 and Phase 2 scene 1), `LinkLoopProbe` and `LinkLatencyView` (scene 7 and Phase 2 scene 4); for Phase 2, `LinkSourceView` (scene 2), `LinkClipNotes` (scene 3) and `LinkEffectProbe` (scene 4); for Phase 3, `LinkStreamDot` (a stream's dot, with its age when it came back), `LinkActorMover` (a touch actor on a Lissajous figure), `LinkShareStatus` (what the hub asks of each shared channel), `LinkGlowSchema` and `LinkGlowDot` (scene 3's own schema and its dots), `LinkBallDrop` (balls dropped in turn, scenes 3, 6 and 7), `LinkSoundingKeys` (targets lit while the hub sounds their key, scenes 5 to 7) and `LinkChannelLatencyView` (scene 7's rows); `LinkStrokesFollowView` (since Phase 4 M12: keeps a pad's scripted strokes on the pad whatever the Game view's shape, for the Phase 3 and Phase 4 pads); for Phase 4, `LinkGraphHandOver` (the scene's map switched off while a route of the hub reads its source), `LinkLevelTrace` (a level's last seconds drawn as a line), `LinkCentredPointerSchema` (scene 3's schema of other ranges, registered with Link's table of ranges too), `LinkEchoDot` and `LinkEchoDifference` (scene 4's echoes and their difference). The assembly refers to `Sonosthesia.Link.Graph` and `Sonosthesia.Link.Graph.Channels` since Phase 4, and to the interaction package (`Sonosthesia.Channels.Interaction.Runtime`, for the scripted provider) since its M12. The panel and the objects of the hub are in the package (`Sonosthesia.Link.UI`). Copies, not references, of the MIDI and Control Channels sections' demo scripts: sections stay apart. The assembly refers to the Input System for the grid's clicks |
+| Scene tests | `Unity/Assets/Tests/Link/EditMode` (`Sonosthesia.Link.SceneTests`: `LinkSceneTests` for Phase 1, `LinkPhase2SceneTests` for Phase 2, `LinkPhase3SceneTests` and `LinkPhase3PlayTests` for Phase 3, `LinkPhase4SceneTests` and `LinkPhase4PlayTests` for Phase 4, and `LinkEarlierScenesTests` (explicit), the scenes of phases 1 to 3 against the release hub; the Play Mode ones enter Play Mode themselves, where UI Toolkit draws the panels, and leave the scene unsaved and an empty scene open). Each scene is driven against a hub in memory (`ScriptedHub`); a scene open in the Editor is skipped, so open an empty scene after running the builder. Explicit tests (category `LinkPerformance`) start the real hub |
 
 ## 2. Starting the hub
 
@@ -108,19 +111,24 @@ and the commands; its settings (name, port, this machine only,
 announced or not) apply at the next start. *Channels* shows every
 channel shared, by owner, with its demand, streams and counters; it
 switches one, sets its rate, and watches one to see its streams as
-bars. *Routes* shows the routes and edits one: its admission and
-limits, and an assignment for each destination field, with the
-present values of its source. [Design](Design.md) §3.2 and §24.7
-describe it.
+bars. *Routes* shows the routes and opens one as its graph: nodes
+and wires drawn and edited, the value at each port from the hub, the
+route's settings, templates that fit it, *Import…* and *Export…* of
+graph files in `Link/Graphs`. A route saved by Phase 3 as assignments
+opens as the graph the hub turned it into. [Design](Design.md) §3.2,
+§24.7 and §25.8 describe it.
 
 Without a hub, the window can be seen in a browser on summaries the
 real hub recorded: in `Link/Hub/app`, `npm run dev`, then open
 `http://127.0.0.1:1420/?harness=channels-1,channels-2&tab=channels`
-(`tab=hub`, `tab=routes&route=pad%20to%20lights`, or `view=editor`
-for one assignment editor alone; `&watch=none` plays them with no
-channel watched). `npm run capture` does the same in a headless
-browser, checks the commands each control sends and writes captures
-to `captures/`; last run on 2026-12-19 at M8 of Phase 3, 47 checks
+(`tab=hub`, `tab=routes`; `&watch=none` plays them with no channel
+watched). For the graph view, open
+`?harness=graph-1,graph-2&graphs=graph-routes&templates=graph-templates&tab=routes&route=pad%20to%20lights`:
+a route with a curve, an envelope through a gradient and a smoother,
+probed on two strokes, beside one of the earlier form whose client is
+missing. `npm run capture` does the same in a headless browser,
+checks the commands each control sends and writes captures to
+`captures/`; last run on 2026-12-22 at M6 of Phase 4, 89 checks
 passed, its captures looked at.
 
 A scene's `Link` object holds its `LinkConnection`: by default it
@@ -142,6 +150,31 @@ pass against the scripted hub, which speaks 0.2, and the explicit
 and (Phase 2) `M14_ClipNotesLightTheChordTheMockStarts` pass against
 the release hub and mock of Phase 3. Each scene's own line below gives
 how it was checked before.
+
+**Checked again against a hub of version 0.3** (Phase 4 M12,
+2026-12-23), for every scene of phases 1 to 3 (this section, §4 and
+§5):
+- Their scene tests pass against the scripted hub.
+- The explicit `LinkEarlierScenesTests` played each in Play Mode for
+  4 s against the release hub of 0.3: Phase 1's with the test pattern
+  (and the mock for `6 Mock Session`), Phase 2's with the mock, and
+  Phase 3's with their hub sessions as Phase 3 wrote them (version 1,
+  routes of assignments, which the hub reads as graphs).
+- Every connection connected with no problem, and every mirror was
+  current against the mock. The six Phase 3 sessions loaded with no
+  error, and their nine routes, all of the earlier form, were bound.
+- The explicit `M5_TheTestPatternLightsTheMonitor`,
+  `M13_TheSessionSceneDrivesTheMock`,
+  `M14_ClipNotesLightTheChordTheMockStarts`,
+  `M9_TheDelayOfARouteThroughTheReleaseHub` and
+  `M13_TheChannelLatencySceneThroughTheReleaseHub` passed against that
+  hub and mock.
+- Every scene of Phase 3 whose pad a script strokes was built again
+  the same day, with `LinkStrokesFollowView`: `2 Shared Channels`,
+  `4 Two Clients`, `5 Touch To MPE` and `7 Channel Latency`, and of
+  Phase 4 `3 Curves And Ranges` and `4 One Graph Two Places`. Their
+  strokes now stay on their pad whatever the Game view's shape
+  (Design §25.15); their sessions and graph files came out the same.
 
 ### 1 Connection
 
@@ -610,7 +643,10 @@ whose mapping has a copy, two remaps, a curve and a modulation:
 | `tint.g`, `tint.a` | constant | 0.55 and 1 |
 
 Edit the route in the window's *Routes* tab while the balls fall, and
-the discs change at the next strike. The balls' speeds and impulses
+the discs change at the next strike. Since Phase 4 the route opens as
+a graph, the mapping turned (Design §25.4), and the first change saves
+it as a graph; *Save* then writes the session as version 2 over the
+one the builder wrote, so use *Save as…* to keep both. The balls' speeds and impulses
 fall inside the mapping's ranges (1.1 to 5.9 m/s and 0.14 to 1.95 N·s
 over 9 s in the Play Mode test). The hub's panel is on the screen, at
 the right. The client says hello as `Loopback Mapping`.
@@ -633,6 +669,11 @@ size shrinking with the age included), and was loaded by the real hub
 with `link-probe` in the scene's place sharing only `strike`: the
 route said `'Loopback Mapping' shares no channel 'glow'`. Not yet
 opened by a person with the real hub (Backlog §1, checkpoint 1).
+On 2026-12-22 (Phase 4, M6) the session was loaded by the hub of
+graphs: its route gives a graph with no error, as every route of every
+scene session does (`every_scene_session_route_has_a_graph_to_draw`),
+and the real window started with it and ran with no error. Not yet
+edited as a graph by a person (Phase 4, Checkpoint 1).
 
 ### 4 Two Clients
 
@@ -804,3 +845,154 @@ played it 20 s in Play Mode against the release hub with its session
 bound and the note output. Captures looked at, at 16:9 and in Play
 Mode's 4:3 view, where the panel covers the right of the bars and the
 pad on the left is cut at its edge. Not opened by a person.
+
+## 6. The scenes of Phase 4
+
+Under `Unity/Assets/Scenes/Link/Phase4`, made by `LinkPhase4Builder`
+(*Sonosthesia > Link > Phase 4 > Create All*), with their graphs in
+`Phase4/Graphs` and their hub sessions in `Link/Sessions`. The builder
+writes each graph as a graph file, imports it into a `.linkgraph`
+asset with the editor of M9 (which lays it out), and writes what the
+asset holds, as the editor exports it, to `Link/Graphs`: the scene and
+the hub work the same file. Run the builder again after changing a
+graph there; it replaces the assets and the files.
+
+Each scene **plays by itself when opened**: its `LinkGraphMap`s work
+its graphs in the scene, with no hub. Each also shares its channels
+with the hub, and its caption names the session to load
+(`Link/hub.sh --session "<scene>"`, or *Open…* in the window): the
+session's route holds the same graph. In scenes 1 to 3, once a route
+of the hub reads a map's source, `LinkGraphHandOver` switches the map
+off and the hub writes the destination, shared writable; a line on the
+floor says which of the two works the graph. Scene 4 works its graph
+in both places at once.
+
+In a scene, a stream that a graph holds (an envelope releasing) is
+ended when its source is and kept in its tail, lengthened step by step
+while the graph holds it (Design §25.11): the glows of these scenes
+are drawn at their level through the tail and not dimmed by it
+(`LinkGlowDot`'s *Fade In Tail* off). Captures of the tests are in
+`Unity/Temp/LinkScenes`, named `Phase4 …`.
+
+### 1 Strike Envelopes
+
+`Unity/Assets/Scenes/Link/Phase4/1 Strike Envelopes.unity`, with its
+graph `strike glow` and its hub session
+`Link/Sessions/1 Strike Envelopes.hubsession.json`
+
+Five balls of 0.2, 0.6, 1, 1.5 and 2 kg fall in turn on a floor whose
+contacts are streams of `strike` (`collision`), each lasting a step or
+two. The graph draws each as a disc of `glow`: where it struck; an
+*Envelope* of stages whose amplitude is the impulse (0 to 8) and whose
+time is the mass by its declared range (0 to 2 kg, times 0.5 to 2.5),
+so a light ball's glow lasts about 1.1 s and a heavy one's about
+4.1 s; tinted by the impulse through a gradient (cool to warm); as
+wide as the mass. The glow outlives its strike: the destination
+stream is held while the envelope releases.
+
+Needs: nothing. With the hub: its session, `strike glow` reading
+`strike` into `glow`.
+
+Last checked 2026-12-22 (M10): built by the builder; its scene tests
+pass with no hub (three strikes written by hand, each a step long:
+the glows of 0.2 kg last 1.14 s and that of 2 kg 4.08 s, as the
+envelope's stages say; a soft strike dimmer) and with the scripted
+hub working the session's route (the map off, the hub's glow sized by
+the declared range of mass). Its Play Mode test let the balls fall 7 s
+with no hub: 20 strikes (the balls bounce), up to 10 glows at once
+while one strike at most was live. Captures looked at. Not opened by
+a person.
+
+### 2 Tracked Touch
+
+`Unity/Assets/Scenes/Link/Phase4/2 Tracked Touch.unity`, with its
+graph `touch level` and its hub session
+`Link/Sessions/2 Tracked Touch.hubsession.json`
+
+Two scripted fingers (touch actors moved by `LinkActorMover`) dip into
+a touch volume, one quick and deep, one slow. The graph turns each
+touch into a level with a *Tracked Envelope*, the tracked envelope of
+1.x: it rises at the touch to a height set by the approach speed;
+while the finger stays, its sustain is modulated by the depth; when it
+parts, it falls over a release long for a slow parting and short for
+a quick one (the final field `partSpeed` feeds `releaseTime`). The
+level lights a disc on the volume's floor under the finger (vectors
+multiplied and added: the position flattened, the floor's place added),
+tinted through a gradient and sized by the level; the loudest touch's
+level of the last four seconds is drawn on the board behind
+(`LinkLevelTrace`). The mouse does not touch the volume: only the
+scripted fingers do.
+
+Needs: nothing. With the hub: its session, `touch level` reading
+`touch` into `glow`.
+
+Last checked 2026-12-22 (M10): its scene tests pass: two touches
+written by hand reach the level the graph gives (sustain 0.65 x the
+amplitude of the approach x the modulation of the depth, to 10⁻³),
+follow a change of depth at the next step, and part in 0.46 s and
+2.29 s, as the release over the parting speed says; the scripted
+fingers touch and the trace rises. Its Play Mode test played it 10 s.
+Captures looked at. Not opened by a person.
+
+### 3 Curves And Ranges
+
+`Unity/Assets/Scenes/Link/Phase4/3 Curves And Ranges.unity`, with its
+graphs `pad glow` and `pad centred` and its hub session
+`Link/Sessions/3 Curves And Ranges.hubsession.json`
+
+Two pointer pads, played by the same three scripted fingers (or the
+mouse). The graph `pad glow` draws each finger as a glow: its position
+split; across through a *Curve* of keys (a bump at the middle) into a
+size; along through a *Gradient* into a tint; its speed through a
+*One Euro* filter into a level; its world split and joined again a
+little above the pad. Each remap takes its range from the schema
+(`in` is `declared`). The left pad is `pad` (`pointer`: positions 0 to
+1, speed 0 to 4). The right pad goes first through `pad centred` into
+`centred`, of the schema `centredPointer` that the scene registers,
+which declares positions from -1 to 1 and speeds to 8 (in Link's table
+of ranges too, so that the hub reads them in the description); the
+same graph `pad glow` reads it and draws the same picture.
+
+Needs: nothing. With the hub: its session, `pad glow` reading `pad`
+into `glow` and `centred glow` reading `centred` into `glow-b`, both
+with the graph `pad glow`; `pad centred` stays in the scene.
+
+Last checked 2026-12-22 (M10): its scene tests pass: the same stroke
+written into both pads gives both glows the same size (0.265, the
+curve's keys at 0.25), tint and level to 10⁻⁴, and to 5·10⁻³ for the
+level after a change (the right pad's stream passes one map more and
+may be a step behind, its filter with it); the scripted strokes begin
+as many streams on both. Captures looked at. Not opened by a person.
+
+### 4 One Graph Two Places
+
+`Unity/Assets/Scenes/Link/Phase4/4 One Graph Two Places.unity`, with
+its graph `pad echo` and its hub session
+`Link/Sessions/4 One Graph Two Places.hubsession.json`
+
+One graph file, `pad echo`, worked twice. A pointer pad on the left,
+played by the scripted fingers or the mouse; in the middle,
+`scene-echo`, which the scene's map writes; on the right, `hub-echo`,
+shared writable, which the hub writes through the session's route. The
+graph copies the pointer's fields, smooths its speed, and gives its
+pressure a *Tracked Envelope* (tracking the pressure, modulated by the
+smoothed speed), so that each echo outlives its stroke by its release.
+The boards below draw the pressure of each echo and their difference,
+the streams paired by their `pointer` (the newest of each, since the
+scripted fingers come back while their last echo releases), with the
+difference now and at most in the label.
+
+Needs: the hub with its session to see the right side:
+`Link/hub.sh --session "4 One Graph Two Places"`. Without, the label
+says the hub writes nothing.
+
+Last checked 2026-12-22 (M10): its scene test passes against the
+scripted hub working the session's graph with the hub's engine ported
+(`LinkGraphRoute`): every stroke in both places, two at once; the
+difference of pressure has a median of 0.0001 and a peak of 0.08, one
+frame of the attack, since the hub's echo comes a frame later (series
+in `Unity/Temp/LinkScenes/phase4_difference.tsv`). Its Play Mode test,
+on the system's clock: a median of 0.0005 and a peak of 0.39 over
+6.5 s, the frames of the Editor being uneven. Captures looked at. Not
+run against the real hub; not opened by a person.
+

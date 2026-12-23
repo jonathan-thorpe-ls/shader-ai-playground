@@ -22,11 +22,17 @@ the hub; hub channels and note outputs that play contacts as notes;
 the hub's own state feed, shown in a scene; the window in tabs; and
 what all of it costs (§24). What comes after is not built: a chapter
 or paragraph that describes something not built says so with
-**Not built**. No phase is in progress. **Phase
-numbers:** the owner gave that phase the number 3 on 2026-12-19.
-Sound analysis, a session in space and wider protocols, proposed as
-phases 3 to 5 until then, are 4 to 6 on this page; the documents in
-[Done](Done/) keep the earlier numbers. The owner's decisions are in §15.1; the planner's
+**Not built**. **Phase 4, mapping graphs, was built and finished on 2026-12-23**
+([plan and log](Done/Phase4-MappingGraphs.md)): a route's mapping as
+a graph of nodes, worked by the hub and by a scene, edited in the
+hub's window and in Graph Toolkit, with ranges declared by schemas
+(§25).
+**Phase
+numbers:** the owner gave Phase 3 its number on 2026-12-19 and asked
+for mapping graphs as Phase 4 on 2026-12-22. Sound analysis, a
+session in space and wider protocols, proposed as phases 3 to 5 at
+first and numbered 4 to 6 between those two days, are 5 to 7 on this
+page; the documents in [Done](Done/) keep the earlier numbers. The owner's decisions are in §15.1; the planner's
 defaults, accepted by the owner when the phase started, in
 [Phase 1](Done/Phase1-HubAndUnityClient.md) §2.2; what the work changed, in
 §15.3.
@@ -66,6 +72,7 @@ them (§3.4, §11, §13.3); the others still carry the mark.
 22. [A clip's notes (M13)](#22-a-clips-notes-m13)
 23. [The delays through Live (M15)](#23-the-delays-through-live-m15)
 24. [Control channels through the hub (Phase 3)](#24-control-channels-through-the-hub-phase-3)
+25. [Mapping graphs (Phase 4)](#25-mapping-graphs-phase-4)
 
 ## 1. Vocabulary
 
@@ -1710,7 +1717,7 @@ it ahead of the tracks (`receive_midi`, used for the wake), and a call
 on Live's display tick.
 
 **For a device only:** its place on a track, where it hears and plays
-that track's MIDI and audio (Phase 4's analysis); Max's scheduler and
+that track's MIDI and audio (Phase 5's analysis); Max's scheduler and
 audio threads (`plugsync~`, §18.4); and the LOM's `ControlSurface`
 class. Through that class a device can take a control of a running
 control surface script (`grab_control`, `release_control`), have the
@@ -1724,7 +1731,7 @@ boxes can be read and answered.
 **Not reached by either:** the Arrangement's automation (§18.6) and
 the interface's selection beyond `Song.View`.
 
-For Phase 5 (controllers), the list is:
+For Phase 6 (controllers), the list is:
 - the session highlight and MIDI mapped ahead of the tracks, which
   only a script has;
 - taking a running script's controls, which only a device has;
@@ -1775,7 +1782,7 @@ of §18. One row per candidate. Delays are median / p99 for a command
 to its change told, at 512 samples and then 64. "Told" means the
 candidate's own push, unless it has none.
 
-| Candidate | Delay, 512 | Delay, 64 | Rate (burst of 200 sets) | Time (best pairs, p99) | Reach | Cost to Live | Phase 4 |
+| Candidate | Delay, 512 | Delay, 64 | Rate (burst of 200 sets) | Time (best pairs, p99) | Reach | Cost to Live | Phase 5 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **A**: device, `js` and Node | 4.2 / 12.5 ms | 2.1 / 3.1 ms | 2,989 a second; every change told | The Live API's: 9.5 ms (512), 1.6 ms (64) | The LOM (§18.8) | Walk and observers on Live's main thread: 0.93 s and 8.2 s on 64 × 32, the interface frozen; observers outlive `forget` | On a track, where the audio is |
 | **A2**: device, `js` and `udpsend` | **4.1 / 5.5 ms** | **1.7 / 2.8 ms** | 3,035 a second; every change told | As A | As A | As A; no Node process | As A |
@@ -1836,7 +1843,7 @@ with no compiled external and no Node.** The device is the only form
 that does all three of these things:
 - carries commands in 2–4 ms;
 - gives exact musical time;
-- can grow into Phase 4's analysis.
+- can grow into Phase 5's analysis.
 
 It would:
 - answer commands and push changes through the Live API in `js`;
@@ -1860,7 +1867,7 @@ M9's budget follows from §18.7.
 script reaches (undo steps around commands, data kept in the set, the
 browser, a controller's session highlight), and as a faster first
 walk of a large set. It is not needed for Phase 2's own goals, and
-each user would have to install it. It fits Phase 5 (controllers).
+each user would have to install it. It fits Phase 6 (controllers).
 
 **Alternatives for the owner's choice:**
 
@@ -1874,7 +1881,7 @@ each user would have to install it. It fits Phase 5 (controllers).
    matters more than one build per system. B2's rare late packet
    (13.6 ms once) is the case for it.
 4. **A Remote Script alone (C):** state with the most reach, but
-   commands at 13 to 100 ms, no exact time and no Phase 4. Not
+   commands at 13 to 100 ms, no exact time and no Phase 5. Not
    recommended.
 
 **Open before building** (they do not change the order of the
@@ -3020,7 +3027,9 @@ one whose client is missing). Every view stays a function of a
 summary: an editor holds its own draft, so that a summary arriving ten
 times a second re-renders it without losing what is typed.
 
-**The assignment editor**, `AssignmentEditor`: the kind of an
+**The assignment editor** of Phase 3 left the window in Phase 4: a
+route is edited as a graph (§25.8). What it was, as Phase 3 built it:
+`AssignmentEditor`: the kind of an
 assignment (copy, constant, remap, curve, modulation) chooses its
 form; changing kind keeps what the two share (the source, the
 ranges). A source is a field, one of its components or `age`. A curve
@@ -3046,7 +3055,7 @@ state to `captures/` (ignored by Git). The component tests
 (`tests/app.test.ts`) render the same states to text with
 `preact-render-to-string`.
 
-**What S6 asked**, whether the harness shows a tab as the Tauri window
+**What S6 asked** (of Phase 3), whether the harness shows a tab as the Tauri window
 does, and whether one editor holds its state while summaries arrive:
 the editor holds. A kind changed to remap held over ten summaries that
 still said curve; a drag of a curve's point sent one route, when the
@@ -3373,3 +3382,894 @@ Ranges are two runs. What the figures say:
 Not measured: delays from a player build and across a network
 (Backlog, "The delays from a player build, and across a network"),
 and a contact to its sound through a synth (checkpoint 2, Backlog §1).
+
+## 25. Mapping graphs (Phase 4)
+
+Phase 4 ([plan](Done/Phase4-MappingGraphs.md)) replaces a route's list of
+assignments by a graph of nodes with typed ports, in the manner of
+Graph Toolkit. What a graph is, how it is checked and how each node
+works out its value is specified in
+[`Link/Specs/Graphs.md`](../../Link/Specs/Graphs.md); the nodes are
+listed once, in [`Link/Specs/GraphNodes.json`](../../Link/Specs/GraphNodes.json),
+which the engine and the window read. This chapter gives the reasons,
+what the spikes found, how the hub works graphs, how the window edits
+them (§25.8), graph files and templates (§25.9), the engine in
+Unity (§25.10), a graph run in a scene (§25.11), the editor in
+Unity (§25.12), the scenes that show it all (§25.13), what it
+costs (§25.14) and the earlier scenes against the hub of 0.3 (§25.15).
+
+### 25.1 What the spikes found (M1)
+
+**S1, the front end of the graph view.** React Flow 13.1, the library
+most graph editors on the web use, was tried through Preact's
+`compat`. Rendered to a string, as the window's tests render, it drew
+no node and no wire: it measures each node in the DOM before it draws
+the wires, so it needs a live DOM, which the tests do not have. It
+added 277,522 bytes minified (97 KB gzipped) to a window whose
+`index.js` is 71 KB (24 KB gzipped). Rete.js and LiteGraph were not
+tried: both bring a renderer of their own, which the window would
+have to style to look like Graph Toolkit anyway. **The window draws
+its own graph view, in Preact and SVG** (D23 of the plan stands): it
+renders in tests and adds a few kilobytes.
+
+**S2, graphs made by script in Graph Toolkit (6000.7).** Everything
+the importer needs works by script: `GraphDatabase.CreateGraph`, a
+node whose ports come from a schema written in its options, options
+set, ports joined, nodes placed, the asset saved and the places of the
+nodes read back for an export. `OnGraphChanged` is not called for
+edits made by script, so an importer must not count on it.
+
+**S3, a node's own view.** `AnimationCurve` and `Gradient` options
+still do not persist in 6000.7 (`TrySetValue` gives false, as Control
+Signals found): a curve's keys are kept as a text option in the file's
+form (Graphs.md §8.1) and shown by a `NodeView<T>` with a curve field.
+Undo needs `Undo.undoRedoPerformed` and `SetValueWithoutNotify`. Live
+values can be shown by polling and by the port previews of
+`GraphVisualization.Registry` (`PortReference.SetPreview`). A capture
+is `Unity/Temp/LinkPhase4Spikes/s3_node_view.png` (not kept).
+
+**S4, ticks and the MIDI path.** First with a stand-in of twenty nodes
+(M1): with no tick, a note's hub delay was a median of 8 to 9 µs and a
+p99 of 13 to 15; with a hundred streams ticked at 100 Hz, 8 to 9 and
+14 to 41 (noise of one run). Then with the engine (M4,
+`Link/Hub/core/tests/s4_ticks.rs`, release, this Mac): a peer shares a
+hundred streams, a route works a graph of twenty nodes of time on
+them, and the hub's own `link-routes` ticks it at 100 Hz and sends
+9,400 sets a second to a second peer, while a note a millisecond is
+played:
+
+| Run | Median | p99 | Worst |
+| --- | --- | --- | --- |
+| No route | 14 to 15 µs | 16 µs | 26 to 27 µs |
+| 100 streams ticked | 14 µs | 19 to 21 µs | 76 to 95 µs |
+
+A tick of the hundred streams costs 46 µs, encoding included (0.46 µs
+a stream of twenty nodes). Ticks share `link-routes` and the channels'
+lock with the sets held back by a rate; the MIDI path never takes that
+lock (Phase 3, rule 6), and no thread of their own is needed.
+
+**S5, Rust and C# agree.** A filter and an envelope over a thousand
+evaluations, in Rust and in C# (`dotnet`):
+with `MathF`, 998 of 1,000 rows were identical and the worst
+difference 5·10⁻⁹; with `Math` and casts to `float`, 938 and 3·10⁻⁷.
+Both are within the fixtures' 10⁻⁵, so no formula was changed for C#.
+The Unity engine (M7) is to use `MathF`. The filters' fixture allows
+2·10⁻⁵, for the exponentials of a hundred steps in a row.
+
+**S6, an operation outside Control Channels.** A `FollowOperation`
+subclass in a Link assembly keeps a row of state for each stream,
+writes through a tail and lengthens it (`KeepUntil`,
+`writer.ExtendTail`), with no allocation, through the public
+interface. Missing: a way to shorten a tail, and a callback when a
+slot drops. The error of `FollowOperation.EnsureSlots` at a domain
+reload meets subclasses too (after a reload `_slots` is empty and
+`_freeSlots` 16: an `IndexOutOfRange` at `FollowOperation.cs:305`). It
+is Control Channels' to fix (`[NonSerialized]` on the slots), in
+[Backlog](Backlog.md) §8.
+
+**S7, ranges and the clients of 0.2.** The decoder of 0.2, in Rust
+(`Link/Hub/protocol/tests/s7_ranges.rs`) and in the Unity client,
+reads a description with a block of ranges after its fields and
+ignores the block. So ranges travel in the description itself
+(Protocol §16.1), written only when there are ranges, and the bytes of
+0.2 are unchanged.
+
+### 25.2 The graph and its check
+
+A graph is nodes (an id, a type from the catalogue, a place, options,
+values for unwired inputs) and wires from an output port to an input
+port, named `node.port`. Members a reader does not know are kept and
+written back, as everywhere in Link's files.
+
+`CompiledGraph::compile` (`link-channels`, `graph.rs`) checks a graph
+against the schemas of the two channels it works between, every time
+its route binds and every time the graph changes. It gives:
+
+- **the order** of the nodes that reach the *Destination*, each after
+  the nodes that feed it (Kahn's order). Nodes that reach nothing are
+  checked and shown, never worked out;
+- **errors**, each on its node or its node and port (Graphs.md §5). A
+  node in error is not worked out, nor anything fed by it, so **only
+  the destination fields whose way back passes a node in error go
+  unwritten**; the rest of the route works. This is Phase 3's rule
+  ("an error on that assignment alone") carried to graphs;
+- **the values row**: the source's fields first (so a stream's row in
+  the feed's table is copied in as it is), then the *Stream* node's
+  `gate`, `age` and `release`, then each constant and each output.
+  *Split*, *To Float*, *To Id* and *Constant* have no work of their
+  own: their outputs are places in the row of what feeds them;
+- **the state row** of the nodes that remember (latch, change,
+  filters, envelopes), each with a flag of its first evaluation, so a
+  new stream starts with zeros;
+- **what it reads and writes**: the source fields on a path to a
+  written destination field (the demand made of the source's owner)
+  and the destination fields written;
+- **whether it is of time** and **whether it holds**, from the
+  catalogue's `time` and `holds`.
+
+The program is a flat list of operations on offsets into the two rows.
+An evaluation is a pass over that list: no allocation, no lookup by
+name, no node object.
+
+### 25.3 Time, ticks and tails
+
+A graph of time changes when no record comes: an envelope's attack, a
+smoother catching up. The hub evaluates such a graph at the route's
+`tick` (100 a second by default) for every stream in flight. **No node
+reads a clock**: a node sees only the age and the step of the
+evaluation, so the same records and ticks give the same values in the
+hub, in Unity and in a fixture, at any rate of ticks. The fixtures give
+their ticks as records for that reason.
+
+An *Envelope* or *Tracked Envelope* **holds** its stream after the
+source ends, until its release is over. The destination stream then
+lives on in its **tail**, sending its changing fields as they move, and
+ends with the source's reason when nothing holds it, or when the
+route's `tail` (10 s by default) is reached, which is counted as
+`tailCut`. A stream in its tail counts against the route's most
+streams, and *steal oldest* takes the oldest stream in its tail before
+any whose source lives: a fading glow is the cheapest thing to lose. A
+graph that holds needs ticks, so a route whose graph holds with `tick`
+0 is in error.
+
+The evaluation that ends a destination stream sends no set: its end
+carries the final fields alone, as in Phase 3.
+
+### 25.4 The earlier form, kept working
+
+A route may still hold a `mapping` of Phase 3. It is not run by an
+engine of its own: `convert.rs` turns it into a graph when the route
+binds, against the live schemas. The conversion compiles the mapping
+as Phase 3 did (`CompiledMapping`) and turns what that resolved into
+nodes, so the two forms read the same offsets, curves and steps. Its
+errors keep Phase 3's codes (`unknown-kind`, `incompatible`,
+`invalid`), and a route of the earlier form keeps Phase 3's check of
+fields changed since the route was saved. It works at tick 0, so it
+sends exactly what it sent.
+
+Every test of Phase 3 passes with every route run this way: its four
+mapping fixtures, its two hub session fixtures, the six sessions of
+its scenes and its allocation test. Three of the four mapping fixtures
+were also written in the later form and give the same records (the
+fourth holds an unknown kind, and stays in the earlier form).
+
+**Saving** writes the later form (hub session version 2): each route
+whose two schemas were saved is written as its graph, at tick 0. A
+route whose schemas were never saved, or that holds an assignment that
+cannot be turned, is written as it was. A session of version 2 read
+again checks its graph against the live channels, so a field retyped
+since it was saved gives `type-mismatch` on the wire from it, not
+Phase 3's `incompatible`.
+
+### 25.5 In the hub
+
+- **Ticks.** `link-routes` (`flush_due`) ticks each route whose graph
+  is of time, or holds, and that has streams in flight, when its tick
+  is due, under the channels' lock, and delivers what changed as it
+  delivers held sets. It sleeps a millisecond while a route ticks and
+  four otherwise.
+- **The summary** carries a route without its graph or mapping, with a
+  `revision` that changes whenever the route or its binding changes,
+  its `form` and the streams `inTail`. The window asks for a route's
+  graph (`route_graph`) when it sees a new revision: the graph worked,
+  the schemas it was checked against (live or saved), its errors by
+  node and port, its ports with types and ranges, and what it reads and
+  writes. Ten summaries a second no longer carry every graph whole.
+- **The probe.** `watch_graph(route, stream)` puts the value at every
+  port of one stream (the newest by default) in the summary's
+  `graphProbe`. Nothing is worked out for it: the row is the one the
+  route keeps. It costs nothing while nothing is watched.
+- **Ranges** (Channels.md §2.1) come from a channel's description,
+  from the table of the known schemas when a schema is known by name,
+  and are shown on each field of the summary. A *Remap* or *Curve*
+  whose `in` is `declared` takes the range of what feeds it; whose
+  `out` is `declared`, the range of the destination field it is wired
+  to.
+- **`set_route`** of a route that exists, sent with neither a graph
+  nor a mapping, keeps the one the route has: a change of a route's
+  settings alone need not carry its graph. A new route sent so has an
+  empty mapping.
+- **`make_note_route`** gives the route the template of notes of its
+  source's schema (§25.9), a graph, where Phase 3 gave the default
+  mapping.
+
+### 25.6 Allocation and cost
+
+A counting allocator (`channels/tests/allocation.rs`) finds no
+allocation in ten warm rounds of sixteen streams through a graph of a
+tracked envelope, a smoother, a One Euro filter, a curve of keys, a
+gradient and a speed: begun, set thirty times, ticked, ended, and
+ticked through their tails until each ended. A tick of a hundred
+streams through twenty nodes costs 46 µs with the records encoded
+(§25.1, S4).
+
+### 25.7 `link-graph`
+
+A binary of `link-channels`: `check <file>…` reads a graph file
+(`.linkgraph.json`), a graph fixture or a hub session and prints each
+graph's errors (exit 1 if any); `run <fixture>` prints the records a
+fixture gives, its errors, its ports and its counts; `convert <session>
+[-o <file>]` writes a session of Phase 3 in the later form;
+`templates <folder>` writes the six templates of notes from the
+default mappings (§25.9). Build and run it from `Link/` with
+`cargo run -p link-channels --bin link-graph --`.
+
+### 25.8 The graph view in the window (M5, M6)
+
+The *Routes* tab opens a route as its graph. The view is the window's
+own, in Preact and SVG (S1, D23): `graph.ts` is the model (the
+catalogue, read from `Link/Specs/GraphNodes.json` as the engine reads
+it; a node's ports, worked out from its type option and the two
+schemas; where each port sits; the edits; the menu; undo), `curve.ts`
+draws the shapes with the formulas of Graphs.md §7 and §8 (keys,
+eases, envelopes, gradients), and `graphview.ts` is the view.
+
+```mermaid
+flowchart LR
+  S[summary, 10 a second] -->|revision changed| F[route_graph]
+  F --> D[the view's draft]
+  D -->|edits| H[undo history]
+  D -->|a change finished| R[set_route: the route, its graph, no mapping]
+  R --> HUB[hub] --> S
+  P[watch_graph] --> HUB
+  S -->|graphProbe| V[values at the ports]
+```
+
+- **The canvas.** Nodes are boxes laid over an SVG of wires, both in
+  one layer moved and scaled by the view: a drag on the canvas selects
+  in a box, with ⌥, the middle or the right button it pans, ⌘ and the
+  wheel or a pinch zoom, F frames all. Selected nodes are moved,
+  duplicated (⌘D), copied and pasted (⌘C, ⌘V, between routes too),
+  removed (⌫); ⌘Z and ⇧⌘Z undo and redo the draft.
+- **Wires** are dragged from a port. While one is dragged, the ports
+  it can join light up: of its type, on the other side, of another
+  node. Dropped on an input that has a wire, it replaces it; taken
+  from an input, the wire comes away from its output; dropped on a
+  port of another type, it is refused and the view says why; dropped
+  on nothing, it opens the menu of nodes with only those that take it,
+  and joins the one picked. A wire is coloured by its type
+  (`GraphNodes.json`), and drawn faint when what it feeds reaches no
+  destination field.
+- **Nodes** are drawn from the catalogue. An input with no wire shows
+  its value, to be typed; *Source* and *Destination* show each field's
+  mode and range. Options are edited in the node, and in full in the
+  panel beside the canvas when the node is selected. A node that
+  reaches nothing is not worked out by the hub (it is not in the
+  graph's order) and is drawn dimmed. Errors (Graphs.md §5) sit on
+  their node or port, with their code and words.
+- **The panel** shows a curve's keys, dragged, with double-click to add
+  one and fields for a key's time, value, slopes and the
+  interpolation to the next; a gradient's stops; an envelope's shape,
+  with a mark where the probed stream is in it. With no node selected
+  it holds the route's settings: what it admits, its streams, what it
+  does when full, its rate, its ticks a second and its tail.
+- **Live values** come from the probe (§25.5), which the view starts
+  when it opens and stops when it closes: at each port a number and a
+  bar scaled by its range (the declared range of a field, or the range
+  a *Remap* or *Curve* gives), a swatch for a colour, and the last
+  seconds of a selected port as a trace.
+- **The draft.** The view holds its own copy of the graph; a summary
+  ten times a second does not touch it. It asks the hub for the graph
+  again (`route_graph`) when the route's revision changes, and takes
+  what comes back only when it is not one of the graphs it sent
+  lately: an echo of its own change in flight is not taken for a
+  change made elsewhere. A change is sent when it is finished (a node
+  let go, a wire dropped, a field left, a key let go) as one
+  `set_route` of the whole route, with its graph and no mapping.
+- **A route of the earlier form** is shown as the graph the hub turned
+  it into, and the first change saves it as a graph. If that graph is
+  of time (it reads the stream's age) it keeps tick 0, so that it
+  works as it did. A filter, a speed or an envelope put in a route at
+  tick 0 sets its tick to 100, and the view says so: an envelope that
+  holds its stream at tick 0 would be an error.
+  When one of its schemas has never been seen, the view shows it and
+  does not edit it: what cannot be turned yet would be lost.
+
+The assignment editor left (D21, O4 by default). Tested by 56
+component tests (`npx vitest run`: the model against the catalogue,
+the shapes against the engine's fixtures, the tab rendered from
+summaries and graphs the hub recorded, `graph-*.json`) and by the
+capture harness (`npm run capture`), which drives the page in
+Chromium: a node dragged, a wire replaced and undone, a wire of
+another type refused, the menu from a right click and from a wire
+dropped on nothing, ten summaries passing over a draft, a curve's key
+dragged, an envelope drawn, a node removed, the tick sent with the
+draft, templates, import and export, and a route of the earlier form
+not edited. The real window, started with `3 Loopback Mapping`, ran
+with no error; how it looks on the Mac is the owner's check.
+
+### 25.9 Graph files and templates (M6)
+
+A **graph file**, `<name>.linkgraph.json` (Graphs.md §10), is a graph
+with its name and the two schemas it was made for. The folder of
+graphs is `Link/Graphs`, found as the folder of sessions is
+(`LINK_GRAPHS` if set, the repository's when the hub runs from it,
+else `Graphs` beside the hub's settings). *Export…* writes a route's
+graph with the schemas it is checked against. *Import…* puts a file's
+graph in the route shown, as one change that Undo takes back; made
+for other channels, it is bound as a session is, its missing ports
+shown.
+
+A **template** is a graph file in `Link/Graphs/Templates`. It fits a
+route when every field it wires or sets at its *Source* or
+*Destination* exists there, and every field of the schemas it was made
+for that exists there has the same type (`templates::file_fits`, and
+`templateFits` in the window). The view offers those that fit; the
+form that makes a route offers them once both its channels are known.
+The six default mappings of contacts to notes (Channels.md §8.4) are
+six templates, compiled into `link-channels`, so that a hub has them
+wherever it runs, and a file of the same name in the folder replaces
+one. `link-graph templates` writes them again from the mappings; a
+test holds the files to the mappings turned (save where the nodes
+sit), and a strike through each gives the records its mapping gave.
+`make_note_route` applies the one of its source's schema, so a route
+to notes is a graph from the start.
+
+When a mapping is turned into a graph its nodes are laid out by depth,
+each column spaced by the height the window draws each node at, so
+that a converted curve of keys does not sit over its neighbour.
+
+### 25.10 Graphs in Unity: protocol 0.3, ranges and the engine (M7)
+
+The Unity client speaks **0.3**: a channel's description carries the
+ranges of its fields after them (Protocol §16.1), written only when
+there is one, so that a hub of 0.2 reads it as before. The ranges a
+scene declares come from a **table**, `LinkSchemaRanges`, of the
+schemas Link knows, by schema and field name: the hub's own table
+(Channels.md §2.1), which a test reads from `schema.rs`, with the
+pitched three, and those a scene registers for a schema of its own.
+The plan offered ranges carried by the channels core's schemas
+instead; that would change a package of Control Channels, and O2's
+default, a table of Link's, was taken. A channel may still declare
+other ranges than the table's (the description has `SetRange`).
+
+The engine is the package **`com.sonosthesia.link.graph`**. Its core
+assembly, `Sonosthesia.Link.Graph`, refers to nothing, not even a Unity
+type: it reads and writes a graph's JSON keeping what it does not know,
+holds a copy of the catalogue, checks a graph against two schemas and
+runs it stream by stream. It is a port, line for line, of
+`link-channels`' `graph.rs` and `route.rs`, and the graph fixtures are
+its judge as they are the hub's: the same records, errors, values at
+ports and counts, within the fixtures' tolerance. A port rather than a
+shared native library: a Rust library in Unity would need building for
+every platform the scenes run on (Android among them), and the
+fixtures keep two engines in step as they keep two codecs of the
+protocol.
+
+```mermaid
+classDiagram
+    class LinkGraph {
+        Nodes
+        Wires
+        Extra
+        Parse(text)
+        ToJson()
+    }
+    class LinkGraphSchema {
+        Name
+        Fields
+        Width
+    }
+    class LinkCompiledGraph {
+        Template
+        StateWidth
+        Dest
+        Errors
+        Ports
+        Compile(graph, from, to)$
+        Evaluate(row, state, context) bool
+        CarryState(old, oldState, newState)
+    }
+    class LinkGraphRun {
+        Counters
+        OnBegin(src, time, row, records)
+        OnSet(src, time, row, records)
+        OnEnd(src, time, row, reason, records)
+        OnTick(now, records)
+        SetGraph(graph, settings)
+    }
+    class LinkGraphRecords {
+        Records
+        Fields
+        Values
+    }
+    class LinkGraphCatalogue
+    class LinkSchemaRanges
+    LinkGraphRun --> LinkCompiledGraph
+    LinkCompiledGraph ..> LinkGraph : compiled from
+    LinkCompiledGraph ..> LinkGraphCatalogue
+    LinkCompiledGraph --> LinkGraphSchema : from, to
+    LinkGraphRun ..> LinkGraphRecords : writes
+    LinkSchemaRanges ..> LinkGraphSchema : ranges of
+```
+
+Three things the port found:
+
+- **Single precision is not given.** The Editor's Mono works out sums
+  of floats in double. An envelope whose stages add up to 0.5 s in
+  single precision added up to 0.50000001, so at 0.5 s its release was
+  not yet over and the stream stayed in its tail one tick longer than
+  in the hub. Every sum that meets a threshold (the stages, steps,
+  scales) is cast to `float`, which the runtime must honour. Spike S5
+  had found `MathF` enough for values within 10⁻⁵; a threshold is not
+  a tolerance.
+- **No allocation in steady state** is held by a test that begins,
+  sets, ends and holds streams for 200 frames once warm. It found a
+  `foreach` over an `IReadOnlyList` at every begin: its enumerator is
+  boxed.
+- **Records come out in a buffer**, `LinkGraphRecords`, the frame the
+  hub would write, cleared by whoever reads it and kept from one frame
+  to the next.
+
+The catalogue's copy is a C# string written from `GraphNodes.json` by
+the package's `Tools~/write_catalogue.py`; a test fails until it is
+run after the catalogue changes.
+
+### 25.11 A graph run in a scene (M8)
+
+A scene runs a graph with no hub through **`LinkGraphMap`**, a
+`FollowOperation` of Control Channels between two channels of a
+channel hub, in the assembly `Sonosthesia.Link.Graph.Channels` of the
+graph package. That assembly refers to the core and to the channels
+core only, not to the Link client: a scene with no hub uses it, and
+the package now depends on `com.sonosthesia.channels`. It takes its
+graph from a `LinkGraphAsset` (the text of a graph or of a graph file;
+M9's importer makes one from a `.linkgraph`), from a `.linkgraph.json`
+file as a text asset, or from a graph given by script, which comes
+first.
+
+```mermaid
+sequenceDiagram
+    participant In as input channel
+    participant Map as LinkGraphMap
+    participant G as LinkCompiledGraph
+    participant Out as output channel
+    In->>Map: begin (step t0)
+    Map->>G: Evaluate(row, state, age 0)
+    Map->>Out: begin, fixed and changing fields
+    loop each step
+        In->>Map: values at the step
+        Map->>G: Evaluate(age, dt)
+        Map->>Out: the changing fields that changed
+    end
+    In->>Map: end
+    Map->>G: Evaluate(at the end)
+    Map->>Out: end, finals; tail of one margin if the graph holds
+    loop while the graph holds
+        Map->>G: Evaluate(since the end)
+        Map->>Out: ExtendTail(since + margin), changing fields
+    end
+    Note over Map,Out: the graph lets go: the tail lapses within a margin
+```
+
+**The moments are the channel hub's.** The input's begin is the
+engine's begin (age 0); each step of the channel hub is both a set
+and a tick, so a graph of time moves at the frame rate; the input's
+end is the end. In the hub the moments come from records and from
+the route's ticks; here the step is the tick. A test drives both with
+the same values at the same times, on 64 steps a second, and the
+output channel holds what the hub's engine sends at every step,
+through the release, within 10⁻⁵.
+
+**Tails are Control Channels' own** (plan D29). The output stream ends
+with its input. When the graph holds it (an envelope releasing), the
+operation keeps it with `ExtendTail`, one margin (0.05 s by default)
+past each step, until the graph lets go or the bound `tail` (10 s, as
+a route's) is reached, as that section's *Envelope* does. A tail
+cannot be shortened, so an output outlives the graph letting go by at
+most a margin; in the test, the map's output was freed within that of
+the hub's end. The final fields are written at the input's end, from
+the evaluation at the end; the hub writes them when the tail is over.
+A scene reading a final field reads it earlier than a client of the
+hub would, with the same value unless a node changes it in the
+release.
+
+**Errors** are the compiler's, in `GraphErrors`, and one line in the
+operation's `Problems`; the rest of the graph runs, as in the hub. No
+graph at all is a problem too, and the output streams begin with
+their defaults. **A graph changed while streams pass** applies at the
+next step, and the nodes it keeps keep their state
+(`LinkCompiledGraph.CarryState`); the values row is filled again at
+that step's evaluation, so a port read between the change and the
+step reads the template. **Nothing is allocated** while 64 streams
+begin, are set, end and are held (a test over 100 frames once warm).
+The probe (`TryGetPort`, `TryGetNewest`) reads the newest stream's
+values, for M9's live values.
+
+**The scripted hub takes a graph.** `ScriptedHub`, the hub in memory
+of the client's tests and scenes, takes a route whose work is an
+`ILinkRouteWork`: it is given the source's frames, ticked at each
+`Pump`, and told to end what it wrote when the route is removed or
+its source goes. The client's core still refers to the MIDI core
+alone; the work that runs a graph, `LinkGraphRoute`, is in the bridge
+`com.sonosthesia.link.channels`, which refers to the graph package.
+It wraps `LinkGraphRun`, the port of the hub's route, so a scene
+tested without the hub sees what a graph in the hub would send, ticks
+and tails included: an envelope's stream outlives its source by its
+release on the hub's ticks.
+
+### 25.12 The editor in Unity (M9)
+
+A mapping graph in Unity is a Graph Toolkit graph, `LinkMappingGraph`,
+kept as a `.linkgraph` asset, in the assembly
+`Sonosthesia.Link.Graph.Editor` (on the package's two assemblies and
+the channels core). It is the same graph as a graph file: one
+conversion, `LinkGraphConvert`, turns it into a `LinkGraphFile` and
+back, and everything else reads that conversion. The importer makes a
+`LinkGraphAsset` of the file, the errors on nodes are the compiler's
+on the file, an export writes the file, an import builds the asset from
+one, and live values are looked up by the file's ids.
+
+```mermaid
+classDiagram
+    class LinkMappingGraph {
+        .linkgraph
+        OnGraphChanged(logger)
+    }
+    class LinkCatalogueNode {
+        NodeType
+        ports and options from the catalogue
+        id, kept
+    }
+    class LinkSchemaNode {
+        schema, fields
+    }
+    class LinkGraphConvert {
+        ToFile(graph) LinkGraphFile
+        Build(file, path) LinkMappingGraph
+    }
+    class LinkGraphCheck {
+        Messages: text, node or port
+    }
+    class LinkMappingGraphImporter
+    class LinkGraphLiveValues
+    LinkCatalogueNode <|-- LinkSchemaNode
+    LinkMappingGraph o-- LinkCatalogueNode
+    LinkGraphCheck ..> LinkGraphConvert
+    LinkMappingGraph ..> LinkGraphCheck : errors on nodes
+    LinkMappingGraphImporter ..> LinkGraphCheck : makes LinkGraphAsset
+    LinkGraphLiveValues ..> LinkGraphMap : TryGetPort
+```
+
+**The catalogue stays the one list of nodes.** Graph Toolkit lists a
+node in its menu only when it has a class with a `[Node]` attribute, so
+`Tools~/write_catalogue.py` writes a class for each type, a few lines
+each, and an enum for each choice, ease and typed node's types,
+beside the catalogue's text. A class holds only the type's name: its
+ports and options are built from the catalogue when the node is
+defined, through Graph Toolkit's untyped `AddOption(name, type)` and
+`WithDataType(type)`. A test fails when a type has no class, a port or
+an option differs from the catalogue, or an enum's names are not the
+catalogue's values. Ports are of the CLR types Graph Toolkit already
+colours (float, `Vector2`, `Vector3`, `Color`, `Quaternion`) and an
+id of the package's own (`LinkGraphId`).
+
+**Options as Graph Toolkit holds them.** A number is a float, a bool a
+bool, a choice or an ease an enum. A range is two numbers, with a
+toggle *declared* where the catalogue allows it. The numbers of a scale
+are text between commas, and a constant's value is a `Vector4` cut to
+its type's width. Keys and stops are the file's own JSON in a text
+option, because curves and gradients do not persist as options (spike
+S3). The node's own view (`NodeView<T>`) shows them as the Editor's
+curve or gradient field, which writes that text inside one undo record
+of the graph. A gradient keeps its times in 16 bits, so a stop's time
+is written to four decimals.
+
+**A file goes through the editor unchanged.** What a file left at its
+default stays out of the export: an option or an input equal to the
+catalogue's default is not written. What the editor cannot show is
+kept in the node, in an option seen only in the Inspector, and written
+back:
+
+- a member it does not know;
+- an option or an input it cannot hold;
+- a wire Graph Toolkit will not draw: a missing port, ports of two
+  types (it throws rather than refuses, so the converter asks
+  `IsConnectionAllowed` first);
+- the graph's own members, on the Source.
+
+A node of an unknown type is a node with no ports that holds its JSON
+and its wires. Each node keeps its id in the file. A test takes each
+template and each graph fixture through the editor and back, and
+again after the asset is reopened from its file. Each comes back as
+the same graph (options and inputs at their defaults left out,
+numbers in single precision) with the same errors.
+
+**Places.** A file's `at` is in the units of the hub's window, where a
+node is 210 wide and its options take a row each. Graph Toolkit's
+nodes are as wide but about twice as tall. Its places are the file's
+with the heights doubled, and an export halves them, so a graph laid
+out in the window does not overlap in Unity and comes back to the
+window where it was. A file with no places is laid out by depth.
+
+**Errors on nodes.** `OnGraphChanged` checks the graph as the hub does,
+against the schemas its Source and Destination hold (their fields as
+text, one a line, `name:type:mode` and a range `least..most`, so a
+graph opens where its schemas are not registered). Each error goes on
+the node or port Graphs.md §5 puts it on. The importer makes the asset
+even when there are errors; their text goes on the asset (`Errors`)
+and the import gives warnings.
+
+**Live values** are Graph Toolkit's port previews (spike S3). In Play
+Mode, ten times a second, every open mapping graph shows at each output
+port the value it has for the newest stream of the `LinkGraphMap` that
+runs it: the selected one, else the first found. A preview is drawn
+only while the graph is open in its window.
+
+**A new graph** is made from two schemas registered with Control
+Channels: from *Assets > Create > Sonosthesia > Link > Mapping Graph*,
+which asks for them in a small window of its own, or from the
+Inspector of a `LinkGraphMap`, for its two channels. It is the graph
+`LinkGraph.NewFor` gives, as in the hub. *Assets > Sonosthesia > Link >
+Export Mapping Graph* writes a `.linkgraph.json` file (to `Link/Graphs`
+by default), and *Import Mapping Graph* makes an asset from one. The
+Inspector of `LinkGraphMap` shows the graph's errors against the two
+channels, what the map counted, and, in Play Mode, the newest stream's
+values.
+
+### 25.13 The scenes (M10)
+
+Four scenes in `Unity/Assets/Scenes/Link/Phase4` show graphs worked
+in a scene and by the hub ([Demos](Demos.md) §6). `LinkPhase4Builder`
+makes them, and their five graphs go one way only. Each is written as
+a graph file and imported into a `.linkgraph` asset by the editor of
+§25.12, which lays it out. What the asset then holds, as the editor
+exports it, is written to `Link/Graphs` and into the routes of the
+scenes' hub sessions (version 2). So the scene, the window and the hub
+work the same text. The Rust test `scene_sessions` checks each session
+against its file, and the scene tests check each file against its
+asset.
+
+**Who works a graph.** A scene works its graphs with `LinkGraphMap`
+and needs no hub. With the hub and the scene's session, the route
+reads the same source. Writing the destination twice would draw each
+stream twice, so `LinkGraphHandOver` switches the map off while the
+hub demands the source (`LinkChannelShare.Wanted`: Protocol.md §16.2),
+and the hub writes the destination, shared writable. When the hub
+goes, the map takes the graph back. Scene 4 works one graph in both
+places at once, into two channels, and draws the difference.
+
+**The difference between the two places.** Against the scripted hub,
+whose route works the graph with the engine of §25.10, the echoes'
+pressure differs by a median of 0.0001 and a peak of 0.08. The hub's
+echo comes one frame after the scene's, and the peak is that frame
+on the attack. In Play Mode on the system's clock, the median was
+0.0005 and the peak 0.39 over 6.5 s, the Editor's frames being uneven.
+Pairing needed care. The scripted fingers reuse their pointer ids,
+and a finger comes back while its last echo still releases, so each
+side's newest stream of a pointer is paired. Pairing the first found
+gave peaks of 0.74 that were not the graph's.
+
+**Held streams in Unity.** A graph that holds (an envelope releasing)
+keeps a destination stream after its source ends. In the hub the
+stream stays live until the graph lets it go. In a scene, the map
+ends it with its source and lengthens its tail step by step (§25.11).
+So a held glow is a released stream there, and Phase 3's `LinkGlowDot`
+dimmed it by its tail's progress: the glow faded twice, once by the
+envelope and once by the tail. It has a switch, *Fade In Tail*, on
+for Phase 3 and off for Phase 4's scenes. A glow there is drawn at the
+level the graph gives until it is freed. The scene tests count a glow
+as gone when it is freed, not when it is released.
+
+**Declared ranges in a scene.** Scene 3 registers a schema of its own,
+`centredPointer`: the fields of a pointer with positions from -1 to 1
+and speeds to 8. It registers it with Control Channels and with Link's
+table of ranges (§25.10), so its description gives the hub the ranges
+too. The graph `pad glow`, whose remaps take `declared` ranges, draws
+the same picture from `pad` and from `centred`: the same size to
+10⁻⁴, the same tint, and the same level to 5·10⁻³ after a change,
+since the right pad's stream passes one map more and its filter may be
+a step behind. Phase 3's `glow` schema still declares no ranges, so a
+remap into it is given its output range in the graph.
+
+**The client's local clock.** `LinkConnection.LocalClock` was read only
+when the client was made, which a scene's connection does as it
+opens, before a test can give it a manual clock. In scene 4, the
+client's hub clock then followed wall time while everything else
+followed the manual clock. Records lagged 1.38 s and crept by half a
+millisecond a frame, and the hub's echo differed by a median of 0.16.
+Making a new client when the clock changes broke twelve Phase 3 tests,
+because the directory, the status and the shares keep the client they
+were first given. Now `LinkClient.UseLocalClock` changes the clock of
+an idle client, and the connection's setter disconnects the client and
+gives it the clock. The client is the same object, so what holds it
+keeps it, and it connects again at the next step.
+
+**Quiet empty graphs.** Graph Toolkit saves a graph while it is being
+made, before it has nodes, and the importer warned then that it had no
+Source or Destination. It now warns only of a graph with nodes.
+
+### 25.14 What a graph costs (M11)
+
+The plan's budgets (D32) were:
+- no allocation on a stream's path;
+- a record through a graph that does what Phase 3's six assignments
+  did costs at most twice what it cost then;
+- the hub delay of a MIDI message unchanged while a hundred streams
+  tick.
+
+All three hold. Measured on this Mac (Apple silicon), the hub in
+release and Unity's Editor in its usual Debug code. Unity's engine was
+also measured with the Editor switched to Release code, as a player
+runs it, then switched back. A player's IL2CPP was not measured.
+
+**An evaluation by graph size.** Both engines time the same graphs,
+made by the same rule:
+- `math n`: a float through `n` nodes, multiply and add in turn;
+- `time n`: a float through `n` *Smooth* nodes;
+- the five graphs of the scenes, read from `Link/Graphs`.
+
+Each test evaluates a hundred streams 2,000 times, their source fields
+changed at each step. The hub's numbers come from
+`channels/tests/m11_cost.rs`, Unity's from `LinkGraphCostTests` (the
+graph package, explicit, category `LinkPerformance`; reports in
+`Unity/Temp/LinkPerformance`). Nanoseconds for one evaluation of one
+stream:
+
+| Graph | Nodes | Hub (Rust, release) | Unity (Editor, Release code) | Unity (Editor, Debug code) |
+| --- | --- | --- | --- | --- |
+| math 1 | 4 | 4.6 | 25 | 66 |
+| math 16 | 19 | 31 | 94 | 245 |
+| math 64 | 67 | 115 | 276 | 808 |
+| math 256 | 259 | 440 | 1,128 | 3,083 |
+| time 1 | 4 | 8.5 | 44 | 120 |
+| time 16 | 19 | 221 | 370 | 652 |
+| time 64 | 67 | 997 | 1,239 | 2,345 |
+| time 256 | 259 | 4,551 | 4,615 | 9,211 |
+| strike glow | 9 | 28 | 135 | 303 |
+| touch level | 12 | 43 | 144 | 340 |
+| pad glow | 12 | 37 | 225 | 378 |
+| pad centred | 7 | 22 | 51 | 140 |
+| pad echo | 5 | 20 | 103 | 186 |
+
+What the table shows:
+- The cost grows with the nodes and nothing else.
+- A node of arithmetic costs 1.7 ns in the hub, 4.3 in Unity's
+  Release code and 12 in its Debug code.
+- A *Smooth* node computes an exponential at each evaluation. It costs
+  16 to 18 ns in the hub and in Unity's Release code, and 36 in Debug.
+- The graphs of the scenes cost 20 to 43 ns an evaluation in the hub,
+  and 51 to 225 ns in Unity's Release code. At a hundred streams and
+  60 frames a second that is at most 1.4 ms a second.
+- In the first run, the hub's smallest graphs were not yet warm (17 ns
+  for `math 1`); the second run is the one given.
+
+**Phase 3's mapping, converted.** A route of Phase 3's form is
+converted to a graph when it binds (§25.4). Through it, Phase 3's
+six-field route (`s3_the_cost_of_a_record_through_six_fields`,
+release, encoding included) costs what it did as assignments. The
+budget was twice.
+
+| Streams in a frame | Phase 3, assignments | Phase 4, the converted graph | Bytes a record |
+| --- | --- | --- | --- |
+| 100 | 0.26 µs | 0.27 µs | 22.5 |
+| 16 | 0.45 µs | 0.41 µs | 36.1 |
+| 1 | 0.62 µs | 0.40 µs | 51.1 |
+
+**The hub delay of MIDI while routes run.** S4's run on the engine
+(`core/tests/s4_ticks.rs`, release) and Phase 3's S3 run
+(`s3_routes.rs`, whose routes are now graphs) were each run twice:
+- With routes, the median was 11 to 12 µs and the p99 16 to 17 µs
+  (once 26). With no route: 13 to 15 µs and 17 to 21.
+- A tick of a hundred streams through twenty nodes costs 40 to 46 µs,
+  encoding included.
+- The worst single note of 3,000 reached 1 to 2.4 ms in some runs,
+  with routes and without them alike. It is the machine's, as in
+  Phase 3 (§24.3).
+
+**A step of `LinkGraphMap` beside *Map*.** The test is
+`M11_AStepOfAGraphMapBesideAMap`. On a channel hub of a manual clock,
+a hundred streams each have three fields set a frame. *Map* of
+Control Channels and `LinkGraphMap` do the same four things (two
+remaps, a curve of the default keys, a constant), and their outputs
+agree. Each rig is timed against a rig with no operation, best of five
+runs of 600 frames:
+
+| Code | No operation | *Map*, over it | `LinkGraphMap`, over it |
+| --- | --- | --- | --- |
+| Debug | 28.8 µs a frame | 759 ns a stream | 805 ns a stream |
+| Release | 12.3 µs a frame | 343 ns a stream | 393 ns a stream |
+
+A graph in a scene costs what *Map* costs, 6 to 15 % more. Most of a
+step is the operation's work on the channels, which both share
+(`FollowOperation`), not the evaluation. Neither allocates.
+
+**The difference between the two places in scene 4, with the real
+hub.** `M11_OneGraphTwoPlacesThroughTheReleaseHub`
+(`LinkPhase4PlayTests`, explicit) plays scene 4 in Play Mode for 20 s
+at 60 frames a second. The release hub has the scene's session loaded,
+so the route works the same file as the scene. Four runs:
+- Paired frames: about 1,094 of 1,172.
+- Difference of the echoes' pressure: a median of 0.0004 to 0.0006,
+  a 90th percentile of 0.008 to 0.010, a 99th of 0.034 to 0.056, and a
+  peak of 0.08 to 0.30. The peak falls on an attack, where the hub's
+  echo is a frame late.
+- The hub's echo comes back to the client a median of 0.22 to 0.26 ms
+  after the pad's stroke.
+- The share begins it a median of 16 to 17 ms after, at the next
+  frame. The p99 was 21 to 87 ms when an Editor frame was slow.
+
+So the hub works a graph as the scene does, and the difference is the
+frame the trip costs. The scripted hub's figures (§25.13) are the same
+graph without the trip.
+
+**Allocation.**
+- The hub's engine allocates nothing once warm
+  (`a_graph_route_of_time_allocates_nothing_once_warm`, §25.6), nor
+  does a converted mapping (`a_bound_route_allocates_nothing_per_record`).
+- In Unity, `LinkGraphMap` allocates nothing while streams pass:
+  `NothingIsAllocatedWhileStreamsPass` (§25.11), and 0 bytes in each
+  run above.
+- Scene 4 in Play Mode with the release hub allocated a median of
+  12,371 B a frame on every thread (*GC Allocated In Frame*). In the
+  same Play Mode, with the scene's objects inactive, the Editor alone
+  allocated 13,287 B a frame. So the scene, its shares, its map and
+  its labels add nothing that can be told from the Editor's own.
+
+### 25.15 The earlier scenes against the hub of 0.3 (M12)
+
+The eighteen scenes of phases 1 to 3 were played in Play Mode against
+the release hub of 0.3 (`LinkEarlierScenesTests`, explicit, 4 s a
+scene). Each connected with no problem. Phase 3's six hub sessions are
+of version 1, routes of assignments. The hub converts each mapping to
+a graph when it binds (§25.4) and keeps the route of the earlier form
+(Channels.md §7). Each session loaded with no error, and its routes,
+nine in all, were bound. The deeper explicit tests of those phases,
+against the release hub and the mock, passed too.
+
+**Delays through the hub are Phase 3's.** Phase 3's
+`core/tests/m13.rs` was run again in release:
+- a loop back to a peer: a median of 229 to 238 µs;
+- a pitched strike to its note-on: 120 to 145 µs.
+
+Phase 3's table (§24.10) says 192 and 101 to 103. To tell the graphs
+from the day, the hub as committed at the end of Phase 3 was built
+from a scratch worktree, and the two run in turn three times:
+
+| Hub | A strike to its note-on (median) | A loop back to a peer (median) |
+| --- | --- | --- |
+| Phase 3 | 124–141 µs | 207–234 µs |
+| Phase 4 | 128–145 µs | 229–236 µs |
+
+The two are alike. The machine was slower that day than on Phase 3's,
+and a converted route costs what an assignment did (§25.14). Through
+scene 7 the figures are Phase 3's too:
+- round trip 0.18 ms;
+- a stroke back at arrival 0.43 ms, begun 16.5 ms;
+- the hub's own strike to bytes 9.0 ms.
+
+**Scripted strokes follow the view.** A scripted pointer provider (of
+Control Channels) reads strokes in viewport coordinates. The builders
+of phases 3 and 4 wrote them from points of a pad seen at 16:9
+(`LinkPhase3Builder.StrokeAspect`), once. In a Game view of another
+shape, the same viewport point is elsewhere in the world. In a nearly
+square view (1482×1179), the second stroke of `2 Shared Channels`
+missed its pad, and that scene's play test failed; at 16:9 it passed.
+
+`LinkStrokesFollowView` (demo scripts) now holds the point of the
+world behind each point of each stroke. When the camera's pixel size
+changes, it projects them again, writing the strokes' points in place:
+the script is not restarted and nothing is allocated. The builders
+give it to every pad they script (`LinkPhase3Builder.ScriptOnPad`,
+which records the points as the strokes are made). The interaction
+package is not changed.

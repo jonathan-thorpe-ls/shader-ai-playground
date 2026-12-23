@@ -144,6 +144,31 @@ namespace Sonosthesia.Link.Channels.Tests
                 ("partSpeed", LinkFieldType.Float, LinkFieldMode.Final)
             }));
             Assert.That(rig.Hub.DescriptionOf(ShareRig.Client).Any(p => p.Key == "engine" && p.Value == "Unity"), Is.True, "the connection describes itself");
+            Assert.That(f.Channel.Ranges, Is.Empty, "a schema Link does not know declares no range");
+        }
+
+        [Test]
+        public void AChannelOfAKnownSchemaIsDeclaredWithItsRanges()
+        {
+            _rig = new ShareRig(new[]
+            {
+                new ChannelDeclaration("touches", ChannelSchemas.PitchedTouchName, "", 8, 64)
+            }, Row("touches", LinkShareAccess.Readable));
+            _rig.Frames(3);
+            LinkChannelDescription d = _rig.Feed("touches").Channel;
+            Assert.That(d.Schema, Is.EqualTo(ChannelSchemas.PitchedTouchName));
+            Assert.That(d.Ranges, Is.Not.Empty);
+            foreach (LinkFieldRange r in d.Ranges)
+            {
+                string field = d.Fields[r.Index].Name;
+                Assert.That(Sonosthesia.Link.Graph.LinkSchemaRanges.TryGet(d.Schema, field, out Sonosthesia.Link.Graph.LinkRange want), Is.True, field);
+                Assert.That((r.Least, r.Most), Is.EqualTo((want.Least, want.Most)), field);
+            }
+            Assert.That(d.TryGetRange(d.IndexOf("pitch"), out float least, out float most), Is.True);
+            Assert.That((least, most), Is.EqualTo((0f, 127f)));
+            Assert.That(d.TryGetRange(d.IndexOf("speed"), out least, out most), Is.True);
+            Assert.That((least, most), Is.EqualTo((0f, 2f)));
+            Assert.That(d.TryGetRange(d.IndexOf("source"), out _, out _), Is.False, "an id declares none");
         }
 
         [Test]
@@ -541,21 +566,22 @@ namespace Sonosthesia.Link.Channels.Tests
         }
 
         [Test]
-        public void ThePackageListsTheLinkClientTheChannelsCoreAndTheInteractionPackage()
+        public void ThePackageListsTheLinkClientItsGraphsTheChannelsCoreAndTheInteractionPackage()
         {
             string json = File.ReadAllText(Path.Combine(Folder, "package.json"));
             Match body = Regex.Match(json, "\"dependencies\"\\s*:\\s*\\{(?<body>[^}]*)\\}");
             string[] listed = Regex.Matches(body.Groups["body"].Value, "\"(?<name>[^\"]+)\"\\s*:").Cast<Match>().Select(m => m.Groups["name"].Value).ToArray();
-            Assert.That(listed, Is.EquivalentTo(new[] { "com.sonosthesia.link", "com.sonosthesia.channels", "com.sonosthesia.channels.interaction" }));
+            Assert.That(listed, Is.EquivalentTo(new[] { "com.sonosthesia.link", "com.sonosthesia.link.graph", "com.sonosthesia.channels", "com.sonosthesia.channels.interaction" }));
         }
 
         [Test]
-        public void TheRuntimeAssemblyRefersToLinkMidiAndTheChannelsCoreOnly()
+        public void TheRuntimeAssemblyRefersToLinkItsGraphsMidiAndTheChannelsCoreOnly()
         {
             AssemblyDefinition d = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(Path.Combine(Folder, "Runtime", "Sonosthesia.Link.Channels.asmdef")));
-            Assert.That(d.references, Is.EquivalentTo(new[] { "Sonosthesia.Link", "Sonosthesia.Link.Unity", "Sonosthesia.Midi", "Sonosthesia.Channels.Runtime" }));
+            string[] allowed = { "Sonosthesia.Link", "Sonosthesia.Link.Unity", "Sonosthesia.Link.Graph", "Sonosthesia.Midi", "Sonosthesia.Channels.Runtime" };
+            Assert.That(d.references, Is.EquivalentTo(allowed));
             string[] referenced = typeof(LinkChannelShare).Assembly.GetReferencedAssemblies().Select(a => a.Name).Where(n => n.StartsWith("Sonosthesia", StringComparison.Ordinal)).ToArray();
-            Assert.That(referenced, Is.SubsetOf(new[] { "Sonosthesia.Link", "Sonosthesia.Link.Unity", "Sonosthesia.Midi", "Sonosthesia.Channels.Runtime" }));
+            Assert.That(referenced, Is.SubsetOf(allowed));
         }
     
         [Test]

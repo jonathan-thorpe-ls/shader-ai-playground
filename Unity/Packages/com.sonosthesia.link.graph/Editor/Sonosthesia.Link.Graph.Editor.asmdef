@@ -1,0 +1,20 @@
+{
+    "name": "Sonosthesia.Link.Graph.Editor",
+    "rootNamespace": "Sonosthesia.Link.Graph.Editor",
+    "references": [
+        "Sonosthesia.Link.Graph",
+        "Sonosthesia.Link.Graph.Channels",
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -31,7 +31,7 @@ fields of `body`, by kind:
 | `pong` | `peerTime`, `hubTime` |
 | `client-statistics` | `offset`, `gaps`, and `roundTrip`, `arrival`, `application`, each `{ "count", "median", "p99", "worst" }` |
 | `feed-list` | `mode`, `entries`: each `{ "id", "kind", "flags", "publisher", "name" }` |
-| `declare` | `kind`, `flags`, `name`, and for a channel feed (0.2) `channel`: `{ "access", "streams", "schema", "fields" }`, each field `{ "name", "type", "mode" }` as their numbers |
+| `declare` | `kind`, `flags`, `name`, and for a channel feed (0.2) `channel`: `{ "access", "streams", "schema", "fields" }`, each field `{ "name", "type", "mode" }` as their numbers; since 0.3 `ranges` when the declaration has them, each `{ "index", "least", "most" }` |
 | `withdraw` (0.2) | nothing |
 | `subscribe` | `pattern`, `paths` (an array of text) |
 | `unsubscribe` | `pattern` |
@@ -63,6 +63,8 @@ numbers that both formats hold exactly.
 | `commands` | `command-set`, `command-call`, `command-result` |
 | `connection` (0.2) | `hello-kind` (a hello of 0.2 with its kind), `describe` |
 | `feeds` (0.2) | `declare-channel` (a channel readable and writable, with a field of each mode), `feed-list-channel` (a channel feed and `hub/state`), `withdraw` |
+| `feeds` (0.3) | `declare-channel-ranges`: `declare-channel` with the ranges of two of its fields |
+| `graph` (0.3) | Not frames: mapping graphs with the records that go in, those that must come out, their errors and the values at some ports ([Graphs.md](../Graphs.md) §10) |
 | `channels` (0.2) | `demand`; `streams-begin`, `streams-sets` (two streams), `streams-end` (with a final field), `streams-all` (a begin, a set and an end with no field, in one frame) |
 | `mapping` (0.2) | Not frames: mappings with the records that go in and those that must come out ([Channels.md](../Channels.md) §9) |
 | `hubsession` (0.2) | Not frames: hub session files, the peers present, and what must be bound and what must show an error ([Channels.md](../Channels.md) §9) |

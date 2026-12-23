@@ -53,7 +53,7 @@ namespace Sonosthesia.Link.Tests
             Connect();
             Assert.That(_view.IsCurrent, Is.True);
             Assert.That(_view.HubName, Is.EqualTo("Studio Hub"));
-            Assert.That(_view.Version, Is.EqualTo("0.2"));
+            Assert.That(_view.Version, Is.EqualTo("0.3"));
             Assert.That(_view.Session, Is.EqualTo("Evening"));
             LinkPeerInfo self = _view.Self;
             Assert.That(self, Is.Not.Null);

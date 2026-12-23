@@ -1,0 +1,615 @@
+{
+  "format": "sonosthesia-link-graph",
+  "version": 1,
+  "name": "pitched touch to note",
+  "from": {
+    "name": "pitchedTouch",
+    "fields": [
+      {
+        "name": "source",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "actor",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "startPosition",
+        "type": "vector3",
+        "mode": "fixed",
+        "range": [
+          -0.5,
+          0.5
+        ]
+      },
+      {
+        "name": "position",
+        "type": "vector3",
+        "mode": "changing",
+        "range": [
+          -0.5,
+          0.5
+        ]
+      },
+      {
+        "name": "velocity",
+        "type": "vector3",
+        "mode": "changing",
+        "range": [
+          -2.0,
+          2.0
+        ]
+      },
+      {
+        "name": "speed",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          2.0
+        ]
+      },
+      {
+        "name": "distance",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "twist",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          -90.0,
+          90.0
+        ]
+      },
+      {
+        "name": "pinch",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "curl",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "grip",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "incidence",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "approachSpeed",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          2.0
+        ]
+      },
+      {
+        "name": "grazeSpeed",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          2.0
+        ]
+      },
+      {
+        "name": "mass",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          2.0
+        ]
+      },
+      {
+        "name": "momentum",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.5
+        ]
+      },
+      {
+        "name": "sourceSharpness",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "sourceHardness",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "actorSharpness",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "actorHardness",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "depth",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          0.05
+        ]
+      },
+      {
+        "name": "normal",
+        "type": "vector3",
+        "mode": "changing",
+        "range": [
+          -1.0,
+          1.0
+        ]
+      },
+      {
+        "name": "slideSpeed",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "slide",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "rotation",
+        "type": "quaternion",
+        "mode": "changing"
+      },
+      {
+        "name": "twistRate",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          -360.0,
+          360.0
+        ]
+      },
+      {
+        "name": "partSpeed",
+        "type": "float",
+        "mode": "final",
+        "range": [
+          0.0,
+          2.0
+        ]
+      },
+      {
+        "name": "pitch",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          127.0
+        ]
+      }
+    ]
+  },
+  "to": {
+    "name": "note",
+    "fields": [
+      {
+        "name": "pitch",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          127.0
+        ]
+      },
+      {
+        "name": "velocity",
+        "type": "float",
+        "mode": "fixed",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "bend",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          -48.0,
+          48.0
+        ]
+      },
+      {
+        "name": "pressure",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "slide",
+        "type": "float",
+        "mode": "changing",
+        "range": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "name": "channel",
+        "type": "id",
+        "mode": "fixed"
+      },
+      {
+        "name": "releaseVelocity",
+        "type": "float",
+        "mode": "final",
+        "range": [
+          0.0,
+          1.0
+        ]
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "source",
+      "type": "source",
+      "at": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "stream",
+      "type": "stream",
+      "at": [
+        0.0,
+        682.0
+      ]
+    },
+    {
+      "id": "n1",
+      "type": "curve",
+      "at": [
+        260.0,
+        0.0
+      ],
+      "options": {
+        "clamp": true,
+        "exponent": 0.5,
+        "in": [
+          0.0,
+          2.0
+        ],
+        "out": [
+          0.20000000298023224,
+          1.0
+        ],
+        "shape": "power"
+      }
+    },
+    {
+      "id": "n2",
+      "type": "remap",
+      "at": [
+        260.0,
+        280.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          0.0,
+          1.0
+        ],
+        "out": [
+          0.5,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "n3",
+      "type": "modulate",
+      "at": [
+        520.0,
+        0.0
+      ],
+      "options": {
+        "amount": 1.0,
+        "op": "multiply"
+      }
+    },
+    {
+      "id": "n4",
+      "type": "clamp",
+      "at": [
+        780.0,
+        0.0
+      ],
+      "inputs": {
+        "max": 1.0,
+        "min": 0.20000000298023224
+      }
+    },
+    {
+      "id": "n5",
+      "type": "remap",
+      "at": [
+        260.0,
+        440.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          0.0,
+          0.05000000074505806
+        ],
+        "out": [
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "n6",
+      "type": "split",
+      "at": [
+        260.0,
+        600.0
+      ],
+      "options": {
+        "type": "vector3"
+      }
+    },
+    {
+      "id": "n7",
+      "type": "remap",
+      "at": [
+        520.0,
+        158.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          -0.5,
+          0.5
+        ],
+        "out": [
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "n8",
+      "type": "remap",
+      "at": [
+        520.0,
+        318.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          -0.5,
+          0.5
+        ],
+        "out": [
+          -12.0,
+          12.0
+        ]
+      }
+    },
+    {
+      "id": "n9",
+      "type": "split",
+      "at": [
+        260.0,
+        866.0
+      ],
+      "options": {
+        "type": "vector3"
+      }
+    },
+    {
+      "id": "n10",
+      "type": "remap",
+      "at": [
+        520.0,
+        478.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          -0.5,
+          0.5
+        ],
+        "out": [
+          12.0,
+          -12.0
+        ]
+      }
+    },
+    {
+      "id": "n11",
+      "type": "modulate",
+      "at": [
+        780.0,
+        132.0
+      ],
+      "options": {
+        "amount": 1.0,
+        "op": "add"
+      }
+    },
+    {
+      "id": "n12",
+      "type": "remap",
+      "at": [
+        260.0,
+        1132.0
+      ],
+      "options": {
+        "clamp": true,
+        "in": [
+          0.0,
+          2.0
+        ],
+        "out": [
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "destination",
+      "type": "destination",
+      "at": [
+        1300.0,
+        0.0
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "from": "source.approachSpeed",
+      "to": "n1.value"
+    },
+    {
+      "from": "source.incidence",
+      "to": "n2.value"
+    },
+    {
+      "from": "n1.value",
+      "to": "n3.base"
+    },
+    {
+      "from": "n2.value",
+      "to": "n3.modulator"
+    },
+    {
+      "from": "n3.value",
+      "to": "n4.value"
+    },
+    {
+      "from": "source.depth",
+      "to": "n5.value"
+    },
+    {
+      "from": "source.position",
+      "to": "n6.value"
+    },
+    {
+      "from": "n6.z",
+      "to": "n7.value"
+    },
+    {
+      "from": "n6.x",
+      "to": "n8.value"
+    },
+    {
+      "from": "source.startPosition",
+      "to": "n9.value"
+    },
+    {
+      "from": "n9.x",
+      "to": "n10.value"
+    },
+    {
+      "from": "n8.value",
+      "to": "n11.base"
+    },
+    {
+      "from": "n10.value",
+      "to": "n11.modulator"
+    },
+    {
+      "from": "source.partSpeed",
+      "to": "n12.value"
+    },
+    {
+      "from": "source.pitch",
+      "to": "destination.pitch"
+    },
+    {
+      "from": "n4.value",
+      "to": "destination.velocity"
+    },
+    {
+      "from": "n11.value",
+      "to": "destination.bend"
+    },
+    {
+      "from": "n5.value",
+      "to": "destination.pressure"
+    },
+    {
+      "from": "n7.value",
+      "to": "destination.slide"
+    },
+    {
+      "from": "n12.value",
+      "to": "destination.releaseVelocity"
+    }
+  ]
+}

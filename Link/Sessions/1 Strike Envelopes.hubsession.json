@@ -1,0 +1,440 @@
+{
+  "format": "sonosthesia-link-hub-session",
+  "version": 2,
+  "name": "Strike Envelopes",
+  "channels": [],
+  "hubChannels": [],
+  "noteOutputs": [],
+  "routes": [
+    {
+      "name": "strike glow",
+      "on": true,
+      "from": {
+        "owner": "Strike Envelopes",
+        "channel": "strike",
+        "schema": {
+          "name": "collision",
+          "fields": [
+            {
+              "name": "source",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "actor",
+              "type": "id",
+              "mode": "fixed"
+            },
+            {
+              "name": "point",
+              "type": "vector3",
+              "mode": "fixed"
+            },
+            {
+              "name": "normal",
+              "type": "vector3",
+              "mode": "fixed",
+              "range": [
+                -1,
+                1
+              ]
+            },
+            {
+              "name": "impulse",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                2
+              ]
+            },
+            {
+              "name": "speed",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                6
+              ]
+            },
+            {
+              "name": "relativeVelocity",
+              "type": "vector3",
+              "mode": "changing",
+              "range": [
+                -6,
+                6
+              ]
+            },
+            {
+              "name": "force",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                20
+              ]
+            },
+            {
+              "name": "incidence",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "approachSpeed",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                6
+              ]
+            },
+            {
+              "name": "grazeSpeed",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                6
+              ]
+            },
+            {
+              "name": "tangent",
+              "type": "vector3",
+              "mode": "fixed",
+              "range": [
+                -1,
+                1
+              ]
+            },
+            {
+              "name": "mass",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                2
+              ]
+            },
+            {
+              "name": "momentum",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                1.5
+              ]
+            },
+            {
+              "name": "sourceSharpness",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "sourceHardness",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "actorSharpness",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "actorHardness",
+              "type": "float",
+              "mode": "fixed",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "contacts",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                8
+              ]
+            },
+            {
+              "name": "slideSpeed",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "slide",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                0,
+                1
+              ]
+            },
+            {
+              "name": "twistRate",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                -360,
+                360
+              ]
+            },
+            {
+              "name": "twist",
+              "type": "float",
+              "mode": "changing",
+              "range": [
+                -90,
+                90
+              ]
+            },
+            {
+              "name": "partSpeed",
+              "type": "float",
+              "mode": "final",
+              "range": [
+                0,
+                2
+              ]
+            }
+          ]
+        }
+      },
+      "to": {
+        "owner": "Strike Envelopes",
+        "channel": "glow",
+        "schema": {
+          "name": "glow",
+          "fields": [
+            {
+              "name": "where",
+              "type": "vector3",
+              "mode": "changing"
+            },
+            {
+              "name": "tint",
+              "type": "colour",
+              "mode": "changing"
+            },
+            {
+              "name": "level",
+              "type": "float",
+              "mode": "changing"
+            },
+            {
+              "name": "size",
+              "type": "float",
+              "mode": "changing"
+            }
+          ]
+        }
+      },
+      "graph": {
+        "nodes": [
+          {
+            "id": "source",
+            "type": "source",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "stream",
+            "type": "stream",
+            "at": [
+              0,
+              160
+            ]
+          },
+          {
+            "id": "impulse",
+            "type": "remap",
+            "at": [
+              280,
+              0
+            ],
+            "options": {
+              "in": [
+                0,
+                8
+              ]
+            }
+          },
+          {
+            "id": "tint",
+            "type": "gradient",
+            "at": [
+              560,
+              0
+            ],
+            "options": {
+              "stops": [
+                [
+                  0,
+                  0.25,
+                  0.45,
+                  1,
+                  1
+                ],
+                [
+                  0.5,
+                  0.85,
+                  0.45,
+                  0.95,
+                  1
+                ],
+                [
+                  1,
+                  1,
+                  0.8,
+                  0.35,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "id": "amplitude",
+            "type": "remap",
+            "at": [
+              280,
+              160
+            ],
+            "options": {
+              "in": [
+                0,
+                8
+              ],
+              "out": [
+                0.35,
+                1
+              ]
+            }
+          },
+          {
+            "id": "time",
+            "type": "remap",
+            "at": [
+              280,
+              320
+            ],
+            "options": {
+              "out": [
+                0.5,
+                2.5
+              ]
+            }
+          },
+          {
+            "id": "envelope",
+            "type": "envelope",
+            "at": [
+              560,
+              160
+            ],
+            "options": {
+              "attack": 0.03,
+              "decay": 0.25,
+              "sustain": 0.45,
+              "hold": 0.15,
+              "release": 1.2
+            }
+          },
+          {
+            "id": "size",
+            "type": "remap",
+            "at": [
+              280,
+              480
+            ],
+            "options": {
+              "out": [
+                0.25,
+                0.7
+              ]
+            }
+          },
+          {
+            "id": "destination",
+            "type": "destination",
+            "at": [
+              840,
+              0
+            ]
+          }
+        ],
+        "wires": [
+          {
+            "from": "source.impulse",
+            "to": "impulse.value"
+          },
+          {
+            "from": "impulse.value",
+            "to": "tint.value"
+          },
+          {
+            "from": "source.impulse",
+            "to": "amplitude.value"
+          },
+          {
+            "from": "source.mass",
+            "to": "time.value"
+          },
+          {
+            "from": "amplitude.value",
+            "to": "envelope.amplitude"
+          },
+          {
+            "from": "time.value",
+            "to": "envelope.time"
+          },
+          {
+            "from": "source.mass",
+            "to": "size.value"
+          },
+          {
+            "from": "source.point",
+            "to": "destination.where"
+          },
+          {
+            "from": "tint.value",
+            "to": "destination.tint"
+          },
+          {
+            "from": "envelope.value",
+            "to": "destination.level"
+          },
+          {
+            "from": "size.value",
+            "to": "destination.size"
+          }
+        ]
+      },
+      "tick": 100,
+      "tail": 10
+    }
+  ]
+}

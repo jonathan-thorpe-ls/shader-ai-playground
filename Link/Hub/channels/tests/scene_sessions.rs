@@ -5,8 +5,11 @@
 //! `5 Touch To MPE` and `6 Strikes To Notes` carry the default mappings of Channels.md §8.4 into
 //! a hub channel that a note output plays.
 //!
-//! The files are written there by `LinkPhase3Builder` in the Unity project; build them again
-//! after changing the builder.
+//! The sessions of the scenes of Link Phase 4 (plan §5.12) hold graphs: each route's graph is the
+//! file of `Link/Graphs` the scene's map works, and binds with no error.
+//!
+//! The files are written there by `LinkPhase3Builder` and `LinkPhase4Builder` in the Unity
+//! project; build them again after changing a builder.
 
 use link_channels::*;
 use link_protocol::channel::{record_kind, StreamsReader};
@@ -19,7 +22,7 @@ fn scenes() -> PathBuf {
 
 fn session(name: &str) -> SessionJson {
     let path = scenes().join(format!("{name}.hubsession.json"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}: build it with Sonosthesia/Link/Phase 3/Create All", path.display()));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}: build it with Sonosthesia/Link/Phase 3 (or 4)/Create All", path.display()));
     SessionJson::parse(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
@@ -64,7 +67,7 @@ fn every_scene_session_binds_with_its_clients_there() {
             let b = bind(r, &channels);
             assert!(b.bound() && b.errors.is_empty(), "{name} / {}: {:?}", r.name, b.errors);
             let run = RouteRun::new(r, Schema::from_json(&r.from.schema).unwrap(), Schema::from_json(&r.to.schema).unwrap());
-            assert!(run.mapping.errors.is_empty(), "{name} / {}: {:?}", r.name, run.mapping.errors);
+            assert!(run.conversion_errors.is_empty(), "{name} / {}: {:?}", r.name, run.conversion_errors);
         }
         let again = SessionJson::parse(&s.to_text()).unwrap();
         assert_eq!(again, s, "{name}: written back as read");
@@ -194,9 +197,40 @@ fn the_note_scenes_carry_the_default_mappings_into_a_played_hub_channel() {
             let from = Schema::from_json(&r.from.schema).unwrap();
             assert!(from.name.starts_with("pitched"), "{name} / {}: {}", r.name, from.name);
             let want = defaults::note_mapping(&from).unwrap();
-            let have = serde_json::to_value(&r.mapping.assignments).unwrap();
+            let have = serde_json::to_value(&r.mapping.as_ref().unwrap().assignments).unwrap();
             let want = serde_json::to_value(&want.assignments).unwrap();
             assert!(alike(&have, &want), "{name} / {}: the builder's mapping is not the default\n{have}\n{want}", r.name);
         }
+    }
+}
+
+/// The sessions of the scenes of Phase 4, each route with the file of `Link/Graphs` it holds.
+const PHASE4: [(&str, &[(&str, &str)]); 4] = [
+    ("1 Strike Envelopes", &[("strike glow", "strike glow")]),
+    ("2 Tracked Touch", &[("touch level", "touch level")]),
+    ("3 Curves And Ranges", &[("pad glow", "pad glow"), ("centred glow", "pad glow")]),
+    ("4 One Graph Two Places", &[("pad echo", "pad echo")]),
+];
+
+#[test]
+fn every_phase4_session_holds_the_graph_file_its_scene_works_and_binds() {
+    let graphs = scenes().join("../Graphs");
+    for (name, routes) in PHASE4 {
+        let s = session(name);
+        assert_eq!(s.version, 2, "{name}: a session of graphs");
+        let channels = shared(&s, None);
+        for (route, file) in routes {
+            let r = s.routes.iter().find(|r| r.name == *route).unwrap_or_else(|| panic!("{name}: no route '{route}'"));
+            let path = graphs.join(format!("{file}.linkgraph.json"));
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let f = GraphFile::parse(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let held = serde_json::to_value(r.graph.as_ref().unwrap_or_else(|| panic!("{name} / {route}: no graph"))).unwrap();
+            assert!(alike(&held, &serde_json::to_value(&f.graph).unwrap()), "{name} / {route}: the graph of '{file}'");
+            assert!(r.tick > 0, "{name} / {route}: a graph of time is ticked");
+            let b = bind(r, &channels);
+            assert!(b.bound() && b.errors.is_empty(), "{name} / {route}: {:?}", b.errors);
+        }
+        let again = SessionJson::parse(&s.to_text()).unwrap();
+        assert_eq!(again, s, "{name}: written back as read");
     }
 }

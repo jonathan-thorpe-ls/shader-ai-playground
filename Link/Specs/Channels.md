@@ -12,9 +12,9 @@ on 2026-12-19. Reasons are not here: they are in
 
 | | |
 | --- | --- |
-| Version | 1, with protocol 0.2 |
-| State | Schemas, descriptions, `hub/state`, mappings, routes and hub sessions specified at M2. The note output and the pitched schemas (§8) are written at M10 |
-| Fixtures | [`Fixtures/mapping`](Fixtures/mapping) and [`Fixtures/hubsession`](Fixtures/hubsession) (§9) |
+| Version | 2, with protocol 0.3 (version 1 went with protocol 0.2) |
+| State | Schemas, descriptions, `hub/state`, mappings, routes and hub sessions specified at M2 of Phase 3; the note output and the pitched schemas (§8) at its M10. Version 2, at M2 of Phase 4 (2026-12-22): ranges of fields (§2.1), a route's mapping as a graph ([Graphs.md](Graphs.md)) with its `tick` and `tail` (§6), the errors of a graph (§7), hub sessions of version 2 |
+| Fixtures | [`Fixtures/mapping`](Fixtures/mapping) and [`Fixtures/hubsession`](Fixtures/hubsession) (§9); [`Fixtures/graph`](Fixtures/graph) ([Graphs.md](Graphs.md) §10) |
 
 ## Contents
 
@@ -36,7 +36,8 @@ on 2026-12-19. Reasons are not here: they are in
 | **Owner** | The peer that declared a channel feed, or the hub |
 | **Readable**, **writable** | Said from outside the owner: the owner sends a readable channel's streams; it takes a writable one's from the hub |
 | **Route** | A rule of the hub: the streams of one channel, through a mapping, into another |
-| **Mapping** | How each field of a route's destination is worked out from a source stream |
+| **Mapping** | How each field of a route's destination is worked out from a source stream: a graph ([Graphs.md](Graphs.md)), or assignments of the earlier form (§5) |
+| **Range** | The least and the most a field's values are expected to take (§2.1) |
 | **Hub channel** | A channel the hub owns, declared in its hub session (§8) |
 | **Hub session** | Everything the hub is set to do with channels, kept as one file (§7) |
 
@@ -132,6 +133,31 @@ contact anywhere on one plays the note of what it met. The Unity
 client writes the field from a component on the target, with a
 default for a target that has none ([Link Design](../../Docs/Link/Design.md) §24.9).
 
+### 2.1 Ranges
+
+Since version 2, a field may declare a **range**: the least and the
+most its values are expected to take, one pair for every component,
+written `"range": [least, most]` in JSON and sent in a channel's
+declaration (Protocol §16.1). A range is expected, never enforced:
+nothing clamps a value to it. Ids, quaternions and positions in the
+world declare none. A declaration's ranges are the channel's own: one
+channel may say its strikes reach 4 where the schema below says 2.
+
+The ranges of the schemas the hub knows, from the default mappings
+(§8.4) and from what the scenes of Phase 3 gave (balls struck at 1.1
+to 5.9 m/s with impulses of 0.14 to 1.95 N·s); the owner has not read
+them yet:
+
+| Schema | Ranges |
+| --- | --- |
+| `pointer` | `startPosition`, `position` 0..1; `speed` 0..4; `pressure` 0..1 |
+| `collision` | `normal`, `tangent` −1..1; `impulse` 0..2; `speed`, `approachSpeed`, `grazeSpeed` 0..6; `relativeVelocity` −6..6; `force` 0..20; `incidence` 0..1; `mass` 0..2; `momentum` 0..1.5; the four of sharpness and hardness 0..1; `contacts` 0..8; `slideSpeed` 0..1; `slide` 0..1; `twistRate` −360..360; `twist` −90..90; `partSpeed` 0..2 |
+| `touch` | `startPosition`, `position` −0.5..0.5; `velocity` −2..2; `speed` 0..2; `distance` 0..1; `twist` −90..90; `pinch`, `curl`, `grip` 0..1; `incidence` 0..1; `approachSpeed`, `grazeSpeed` 0..2; `mass` 0..2; `momentum` 0..1.5; the four of sharpness and hardness 0..1; `depth` 0..0.05; `normal` −1..1; `slideSpeed` 0..1; `slide` 0..1; `twistRate` −360..360; `partSpeed` 0..2 |
+| `note` | `pitch` 0..127; `velocity` 0..1; `bend` −48..48; `pressure`, `slide`, `releaseVelocity` 0..1 |
+| The pitched three | Those of the plain schema, and `pitch` 0..127 |
+
+### 2.2 Components
+
 A field's **component** is written after a dot: `x`, `y`, `z`, `w` for
 vectors and quaternions, `r`, `g`, `b`, `a` for a colour.
 
@@ -168,7 +194,7 @@ channel is one segment (each `/` replaced by `-`).
 
 | Path | Value |
 | --- | --- |
-| `hub/name`, `hub/id`, `hub/version`, `hub/address` | Text: the hub's name, its id (16 hexadecimal digits), the protocol version (`0.2`) and the address it listens on |
+| `hub/name`, `hub/id`, `hub/version`, `hub/address` | Text: the hub's name, its id (16 hexadecimal digits), the protocol version (`0.3`) and the address it listens on |
 | `hub/session` | Text: the name of the hub session |
 | `ports/in/<port>/open`, `ports/out/<port>/open` | Boolean: each MIDI port the hub knows and whether it is open |
 | `peers/<id>/name`, `peers/<id>/application` | Text: from the peer's hello |
@@ -202,8 +228,14 @@ channel is one segment (each `/` replaced by `-`).
 
 ## 5. Mappings
 
-A mapping is JSON: one assignment for each destination field, or
-component of one, that it writes.
+Since version 2 a route's mapping is a graph, its member `graph`
+([Graphs.md](Graphs.md)). This section is the **earlier form**, the
+assignments of version 1, which the hub still reads and turns into a
+graph as Graphs.md §9 says. A route holds one or the other: a `graph`
+when it has one, else its `mapping`.
+
+A mapping of the earlier form is JSON: one assignment for each
+destination field, or component of one, that it writes.
 
 ```json
 { "assignments": [
@@ -283,18 +315,28 @@ and works the others.
 { "name": "pad to lights", "on": true,
   "from": { "owner": "Left", "channel": "pad", "schema": { } },
   "to": { "owner": "Right", "channel": "lights", "schema": { } },
-  "mapping": { "assignments": [ ] },
+  "graph": { "nodes": [ ], "wires": [ ] },
   "admit": { "field": "speed", "min": 0.1 },
-  "streams": 64, "whenFull": "refuse", "rate": 0 }
+  "streams": 64, "whenFull": "refuse", "rate": 0, "tick": 100, "tail": 10 }
 ```
+
+- **`graph`**: the route's mapping ([Graphs.md](Graphs.md)). A route
+  of the earlier form has `mapping` instead (§5). A route made by
+  command with neither has a new graph (Graphs.md §4) once both its
+  schemas are known; until then it writes nothing.
+- **`tick`**: the most evaluations a second of each stream of a graph
+  of time when no record comes (Graphs.md §6.3); 100 by default, 0 for
+  none. 0 for a route of the earlier form.
+- **`tail`**: the most seconds a destination stream outlives its source
+  while a node of the graph holds it (Graphs.md §6.4); 10 by default.
 
 - **`from`, `to`**: an owner's name and a channel's name. The owner is a
   peer's name as its hello gave it, `hub` for a hub channel, or `*` for
   every peer that shares a channel of that name. With `*` at both ends,
   each stream goes back to a channel of the peer it came from.
 - **`schema`**: the schema each end was made for, as `{ "name",
-  "fields": [ { "name", "type", "mode" } ] }`, with the type and mode
-  as their words. Kept so that a route whose peer is absent can still
+  "fields": [ { "name", "type", "mode", "range" } ] }`, with the type and mode
+  as their words and the range when the field has one (§2.1). Kept so that a route whose peer is absent can still
   be read and edited, and so that a channel that changed is told field
   by field.
 - **`admit`**: a stream is admitted when, at its begin, the field's
@@ -305,21 +347,23 @@ and works the others.
   flight; at the most, a begin is refused (`refuse`) or ends the
   oldest of the route's streams with the reason *stolen*
   (`stealOldest`). Refused and stolen streams are counted. 64 and
-  `refuse` by default.
+  `refuse` by default. A stream in its tail is in flight, and is stolen
+  before any whose source lives.
 - **`rate`**: the most frames of sets a second the route writes to its
   destination, 0 for no limit. A set held back waits, with the latest
   value of each field, for the interval to pass; a begin or an end
   goes at once, after the waiting sets of its stream.
 - **Bound.** A route is bound while each end exists, the source is
-  readable, the destination writable, and the mapping fits both
-  schemas. An assignment that does not fit is an error of the route,
-  and the others work. A route that is off is not bound and shows no
+  readable and the destination writable. What of its graph does not
+  fit the schemas is an error of the route (Graphs.md §5), and the
+  rest works; so is an assignment of the earlier form that does not
+  fit. A route that is off is not bound and shows no
   error.
 - **Loops.** A route from a hub channel into a hub channel that would
   close a cycle of hub channels is refused when it is made.
 - **Demand.** What the hub asks of the owner of a readable channel
   (Protocol §16.2) is the union of the fields the bound routes reading
-  it read, every field while the window watches it, and the lowest
+  it read (Graphs.md §5) and those their admissions read, every field while the window watches it, and the lowest
   rate that the hub is set to for that channel (100 by default).
 
 ## 7. Hub sessions
@@ -327,7 +371,7 @@ and works the others.
 A hub session is one JSON file, `<name>.hubsession.json`:
 
 ```json
-{ "format": "sonosthesia-link-hub-session", "version": 1,
+{ "format": "sonosthesia-link-hub-session", "version": 2,
   "name": "Loopback Mapping",
   "channels": [ { "owner": "Left", "channel": "pad", "on": true, "rate": 100 } ],
   "hubChannels": [ ],
@@ -335,6 +379,9 @@ A hub session is one JSON file, `<name>.hubsession.json`:
   "noteOutputs": [ ] }
 ```
 
+- **`version`**: 2 since routes hold graphs. A reader reads version 1
+  too: its routes are of the earlier form (§5). The hub writes version
+  2, each route that it can turn (its two schemas known) as a graph.
 - **`channels`**: the switch and the rate of each peer's channel, by
   its owner's name and its own. A channel not listed is on, at 100.
 - **`hubChannels`** and **`noteOutputs`**: §8.
@@ -364,8 +411,12 @@ carries its errors, each saying what and why:
 | Missing hub channel | `missing-hub-channel` | A hub channel a route or an output names is not in the session |
 | Missing port | `missing-port` | An output's port does not exist and cannot be made |
 | Unknown kind | `unknown-kind` | An assignment of a kind, curve or `op` the hub does not know |
-| Invalid assignment | `invalid` | An assignment that cannot be read: no `to`, no `from`, `in` or `out` that are not two numbers, a curve's points out of order |
-| Cycle | `cycle` | The route closes a cycle of hub channels |
+| Invalid | `invalid` | An assignment that cannot be read: no `to`, no `from`, `in` or `out` that are not two numbers, a curve's points out of order. In a graph: an option that cannot be read, two wires into one input, no *Source* or no *Destination*; a graph that holds with `tick` 0 |
+| Cycle | `cycle` | The route closes a cycle of hub channels; or a wire of its graph closes a loop (Graphs.md §5) |
+| Unknown node | `unknown-node` | A node of a type the catalogue does not have (Graphs.md §5) |
+| Type mismatch | `type-mismatch` | A wire between ports of two types |
+| Missing port | `missing-port` | A wire to a port its node does not have: a field gone from a schema |
+| No range | `no-range` | A remap or curve set to a declared range where there is none |
 
 - An error clears when its cause does: a client that connects later
   binds its routes.
@@ -474,7 +525,10 @@ as a person reads them; on the wire they are 0 to 15.
 ### 8.4 Default mappings
 
 The window starts a route from a contact channel into a hub channel of
-the `note` schema with the assignments below, as a start to edit. A
+the `note` schema with the mapping below, as a start to edit. Since
+version 2 each is a template graph (`Link/Graphs/Templates`,
+`<schema> to note.linkgraph.json`), worked out as the assignments below
+are. A
 pitched schema copies `pitch`; a plain one maps a position onto two
 octaves from C3 (48) on the major scale of C. Units are those of §2.
 

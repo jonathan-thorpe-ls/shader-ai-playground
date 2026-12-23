@@ -75,6 +75,21 @@ impl HubSettings {
         Self::path().and_then(|p| p.parent().map(|d| d.join("Sessions")))
     }
 
+    /// The folder of graph files (Graphs.md §10), where the window's Import… and Export…
+    /// open and its templates are looked for in `Templates`: `LINK_GRAPHS` if set, else the
+    /// repository's `Link/Graphs` when the hub runs from the repository it was built in, else
+    /// `Graphs` beside this file. Found as [`Self::sessions_dir`] is.
+    pub fn graphs_dir() -> Option<PathBuf> {
+        if let Some(d) = std::env::var_os("LINK_GRAPHS").filter(|d| !d.is_empty()) {
+            return Some(PathBuf::from(d));
+        }
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Graphs");
+        if repo.is_dir() {
+            return Some(repo.canonicalize().unwrap_or(repo));
+        }
+        Self::path().and_then(|p| p.parent().map(|d| d.join("Graphs")))
+    }
+
     /// A hub session named on a command line: a path to a file as it is, or, when no such
     /// file exists, a name in [`Self::sessions_dir`], with `.hubsession.json` added if missing
     /// (`--hub-session "6 Strikes To Notes"`).

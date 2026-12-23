@@ -30,6 +30,7 @@ fn touch_like() -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access: access::READABLE,
         streams: 32,
         schema: "pad".into(),
@@ -47,6 +48,7 @@ fn lights(access: u8) -> ChannelDescription {
     use field_mode::*;
     use field_type::*;
     ChannelDescription {
+        ranges: Vec::new(),
         access,
         streams: 16,
         schema: "lights".into(),
@@ -195,5 +197,75 @@ fn record_the_notes_summaries() {
     ]);
     std::thread::sleep(Duration::from_millis(150));
     write("notes-2.json", &hub);
+    hub.stop();
+}
+
+/// The graph view's summaries (Phase 4, M5): the pad declares ranges; "pad to lights" is a
+/// graph (a curve of keys, an envelope through a gradient, a smoother that reaches nothing),
+/// probed on two strokes; "pad to the studio" is of the earlier form, its client missing.
+/// Writes `graph-1.json` and `graph-2.json`, `graph-routes.json` (what `route_graph` answers
+/// for each route, by name) and `graph-templates.json` (what `graph_templates` answers).
+#[test]
+#[ignore]
+fn record_the_graph_summaries() {
+    let config = HubConfig { name: "Studio Hub".into(), hub_id: 0x5EED, port: 0, discovery: false, local_only: true, open_inputs: vec![], open_outputs: vec![], session_dir: None, ..Default::default() };
+    let hub = Hub::start(config, Arc::new(ScriptedBackend::new())).unwrap();
+    hub.set_hub_session_name("Graphs");
+    let left = connect(&hub, "Left", "Pad Scene", peer_kind::ENGINE, &[("engine", "Unity"), ("scene", "3 Loopback Mapping")]);
+    let right = connect(&hub, "Right", "link-probe 0.3", peer_kind::TOOL, &[("product", "link-probe")]);
+    left.synchronise(3);
+    let mut d = touch_like();
+    d.ranges = vec![FieldRange { index: 1, least: -0.5, most: 0.5 }, FieldRange { index: 2, least: 0.0, most: 1.0 }, FieldRange { index: 3, least: 0.0, most: 2.0 }];
+    let pad = declare(&left, "Left", "pad", d);
+    let _lights = declare(&right, "Right", "lights", lights(access::WRITABLE));
+    let mut r = RouteJson::new("pad to lights", EndJson { owner: "Left".into(), channel: "pad".into(), ..Default::default() }, EndJson { owner: "Right".into(), channel: "lights".into(), ..Default::default() });
+    r.graph = Some(
+        serde_json::from_value(serde_json::json!({
+            "nodes": [
+                { "id": "source", "type": "source", "at": [0, 0] },
+                { "id": "stream", "type": "stream", "at": [0, 220] },
+                { "id": "curve", "type": "curve", "at": [300, 0], "options": { "in": "declared", "out": [0, 10], "keys": [
+                    { "t": 0, "v": 0, "out": 0.5 }, { "t": 0.6, "v": 0.8, "in": 1, "out": 1 }, { "t": 1, "v": 1, "in": 0 } ] } },
+                { "id": "env", "type": "envelope", "at": [300, 200], "options": { "attack": 0.05, "decay": 0.2, "sustain": 0.6, "hold": 0.1, "release": 0.5 } },
+                { "id": "glow", "type": "gradient", "at": [560, 200], "options": { "stops": [[0, 0.1, 0.1, 0.3, 1], [0.5, 1, 0.4, 0.1, 1], [1, 1, 1, 0.8, 1]] } },
+                { "id": "calm", "type": "smooth", "at": [560, 330], "options": { "rise": 0.1, "fall": 0.4 } },
+                { "id": "destination", "type": "destination", "at": [820, 0] } ],
+            "wires": [
+                { "from": "source.pressure", "to": "curve.value" },
+                { "from": "curve.value", "to": "destination.level" },
+                { "from": "source.pressure", "to": "env.amplitude" },
+                { "from": "env.weight", "to": "glow.value" },
+                { "from": "glow.value", "to": "destination.tint" },
+                { "from": "source.source", "to": "destination.key" },
+                { "from": "source.partSpeed", "to": "destination.fade" },
+                { "from": "source.speed", "to": "calm.value" } ] }))
+        .unwrap(),
+    );
+    hub.set_route(r).unwrap();
+    hub.set_route(route("pad to the studio", ("Left", "pad"), ("Studio", "lights"), serde_json::json!({ "assignments": [
+        { "to": "level", "kind": "remap", "from": "speed", "in": [0, 2], "out": [0, 1] } ] })))
+    .unwrap();
+    hub.watch_channel(Some(pad));
+    hub.watch_graph(Some("pad to lights".into()), None);
+    send(&left, pad, vec![
+        rec(record_kind::BEGIN, 1, &[(0, &[1.0]), (1, &[0.25, 0.5]), (2, &[0.8]), (3, &[0.1])]),
+        rec(record_kind::BEGIN, 2, &[(0, &[2.0]), (1, &[0.1, -0.2]), (2, &[0.3]), (3, &[0.4])]),
+    ]);
+    assert!(wait_until(|| hub.summary().channels.graph_probe.map(|p| p.stream.is_some()).unwrap_or(false)));
+    std::thread::sleep(Duration::from_millis(120));
+    write("graph-1.json", &hub);
+    send(&left, pad, vec![rec(record_kind::SET, 2, &[(1, &[0.15, -0.1]), (2, &[0.55]), (3, &[0.6])])]);
+    std::thread::sleep(Duration::from_millis(150));
+    write("graph-2.json", &hub);
+    let graphs: serde_json::Map<String, serde_json::Value> = ["pad to lights", "pad to the studio"].iter().map(|n| (n.to_string(), serde_json::to_value(hub.route_graph(n).unwrap()).unwrap())).collect();
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app/tests/fixtures");
+    std::fs::write(dir.join("graph-routes.json"), serde_json::to_string_pretty(&graphs).unwrap() + "\n").unwrap();
+    // What `graph_templates` answers: the six of notes, and one file made from "pad to lights",
+    // the only one that fits a route from the pad to lights.
+    let mut glow = hub.graph_file("pad to lights").unwrap();
+    glow.name = "pad glow".into();
+    let mut templates = Hub::graph_templates(None);
+    templates.push(glow);
+    std::fs::write(dir.join("graph-templates.json"), serde_json::to_string_pretty(&templates).unwrap() + "\n").unwrap();
     hub.stop();
 }
