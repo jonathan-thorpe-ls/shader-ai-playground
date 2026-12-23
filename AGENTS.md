@@ -476,7 +476,13 @@ dependencies inside `com.sonosthesia.instrument`, and that the
 layout's assembly does not refer to the sound engine. What it found
 for Control Channels (a speculative contact that begins a collision
 stream with no impulse, the touch step measured) is in that section's
-backlog. No Virtual Instrument phase is in progress. Hands and
+backlog. No Virtual Instrument phase is in progress. The plan of Phase
+3, Shaping Layouts (`Docs/VirtualInstrument/Phase3-ShapingLayouts.md`:
+a layout that follows its properties in Edit Mode and Play Mode,
+handles for the size and shape of its objects, no z-fighting, and
+arrangements along one Bézier curve or between two), was written on
+2026-12-23 at the owner's request and is **not started**: it waits for
+the owner's word. Hands and
 controllers on a PC VR headset run from a Windows machine, first
 chosen as Phase 2, is postponed and has no number or plan.
 
