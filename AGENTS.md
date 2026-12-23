@@ -62,8 +62,9 @@ The owner set this structure on 2026-12-12 for `Docs/ReactiveGeometry`,
 brought to it on 2026-12-15. Keep to it.
 
 Each section holds four documents that describe **the section as it is
-now**, one folder that is a **log**, and, while a phase is being built,
-the plan of that phase:
+now**, one folder that is a **log**, while a phase is being built the
+plan of that phase, and, once it has one, a folder of **tutorials**
+(rule 9):
 
 | File | Holds | Does not hold |
 | --- | --- | --- |
@@ -73,6 +74,7 @@ the plan of that phase:
 | `Backlog.md` | Candidate future tasks, sorted by priority, each with enough context to start from | Finished work |
 | `PhaseN-Name.md` (only while a phase is in progress) | The plan of the phase being built, its log and its hand-over notes (rule 6) | Finished phases |
 | `Done/` | The plans and logs of finished phases, reviews and reworks, as they were written | Anything a reader needs in order to know the current state |
+| `Tutorials/` (rule 9) | Instructions for using the section's tools from scratch, one task per file: starting a tool with its options, setting things up by hand in a Unity scene, setting the same things up in code. Its pictures are in `Tutorials/Images/` | The reasons for a design (`Design.md`), a tour of the built demo scenes (`Demos.md`), reference tables that a specification or a manual already holds |
 
 Rules:
 
@@ -128,12 +130,48 @@ Rules:
      says when to update it. This exception was added during the
      restructure of 2026-12-13 and the owner has not confirmed it.
    - `Images/`, which holds the pictures the documents show.
+   - `Tutorials/`, with its own `Images/` (rule 9).
 
    Ask the owner before adding another.
 7. **Diagrams** use Mermaid, as the existing ones do.
 8. **Links** between documents are relative. After moving or renaming a
    document, search the repository for its old path (documents, code
    comments, `AGENTS.md`, package READMEs) and fix every reference.
+9. **Tutorials.** A section may hold a folder `Tutorials/`: Markdown
+   files with instructions on how to use the tools of the section. The
+   owner set this on 2026-12-23. A tutorial is there to **learn** the
+   tools and to **evaluate how easy they are to use**; write it for
+   both.
+   - **From scratch.** The reader does every step and ends with
+     something that works: starting a tool with its options, setting
+     things up by hand in a Unity scene (the Hierarchy, the Inspector,
+     the Scene view), setting the same things up in code. A tutorial
+     does not open a scene that a builder made; `Demos.md` covers
+     those. Give whole commands, whole scripts and the exact names of
+     menus, fields and buttons.
+   - **One task per file**, named after the task
+     (`ChannelsAndMappings.md`). Pictures go in `Tutorials/Images/`,
+     named after the tutorial, and are linked relatively. A section
+     gets the folder with its first tutorial; `Overview.md` links to
+     it.
+   - **Do the steps before writing them**, with the real tools, and
+     write the steps a user must take, the awkward ones included. Do
+     not smooth a step over or work around it silently.
+   - **Record the friction.** Each tutorial ends with a section on ease
+     of use: what was slow, surprising, easy to get wrong or needed
+     code that the tools could have spared. What deserves work also
+     goes into the section's `Backlog.md`, naming the tutorial as its
+     source (what belongs to another section goes where that backlog
+     lists items for other sections).
+   - **Current state, kept working**, as demo scenes are (rule 4). A
+     tutorial states how it was last checked: the date, which steps
+     were run and how, and which were not (for example a step an agent
+     cannot click through). A phase that changes what a tutorial uses
+     runs it again and updates it, or flags it **Obsolete** with the
+     reason.
+   - **What the reader makes is not committed.** A tutorial says where
+     to put its scripts, scenes and files, and that they stay out of
+     git.
 
 `Docs/ModelImporter` was converted to this structure on 2026-12-15, at
 the owner's request. Its two plans (phases 2 and 3) were left at the
@@ -307,6 +345,11 @@ It built:
   `Tools~/write_catalogue.py`);
 - `LinkGraphRoute` in the bridge, which refers to the package;
 - four scenes in `Unity/Assets/Scenes/Link/Phase4`.
+
+Its first tutorial (rule 9), written on 2026-12-23, is
+`Docs/Link/Tutorials/ChannelsAndMappings.md`: channels in a scene,
+shared with the hub, mapped by a route there and by a graph in the
+scene.
 
 What it measured, and the eighteen earlier scenes checked against the
 release hub of 0.3, are in §25.14 and §25.15. What it left, and the

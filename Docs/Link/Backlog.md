@@ -20,7 +20,8 @@ contacts), and on 2026-12-22, when the plan of
 [Phase 4](Done/Phase4-MappingGraphs.md) (mapping graphs) was written at the
 owner's request, and started the same day at the owner's word, and
 on 2026-12-23, when Phase 4 finished (mapping graphs in the hub, its
-window and Unity). The owner passed Phase 3's
+window and Unity), and the same day with what the first
+[tutorial](Tutorials/ChannelsAndMappings.md) found (§1, §2, §5, §8). The owner passed Phase 3's
 checkpoint 1 and asked for the phase to be completed without waiting
 at its checkpoint 2, whose checks are the first row of §1. The owner
 numbered that phase 3, so the phases this file called 3 to 5 until
@@ -64,6 +65,7 @@ its close.
 
 | From | Check |
 | --- | --- |
+| Tutorial, 2026-12-23 | **Follow the first tutorial by hand** ([Channels, the hub and mappings](Tutorials/ChannelsAndMappings.md)): an agent cannot click the hub's window or Unity's Inspectors, so its §5 to §7 (the window: *New*, *Watch*, making a route, a Remap and a Gradient, *Save as…*, *Export…*) were written from the window's source and checked through a session file, and its Inspector steps through serialized fields (its §11). Correct what differs, and say whether its §12 names the frictions that matter |
 | P4, M13 | **Judge the phase**: is the graph the right place for mappings, in the hub and in a scene; should the gesture map of Virtual Instrument and *Map* of Control Channels become graphs; should the channels graph of Control Channels (its Design §14) be planned on this ([P4](Done/Phase4-MappingGraphs.md) §7, §9.0) |
 | P4, M11 | **Read the measurements** ([Design](Design.md) §25.14): is a graph cheap enough in a scene to replace a chain of operations. A step of `LinkGraphMap` costs 6 to 15 % more than *Map* doing the same four things; Unity's engine was measured in the Editor's Mono (Debug and Release code), not in a player's IL2CPP |
 | P3, M12 | **Checkpoint 2, not waited for** (the owner asked on 2026-12-19 for the phase to be completed). Load the session of `5 Touch To MPE` in the hub and play the scene into a synth that understands MPE on `Link Notes`, and into an instrument of Live (*MIDI From*: `Link Notes`, MPE on for that input): does a touch feel like a key; do the bend, slide and pressure of a finger sound as meant. Then `6 Strikes To Notes`: does each bar play its pitch, and does the momentum sound right as velocity. Are the default mappings a good start (Channels.md §8.4), and is choosing the port simple. See whether Live lists `Link Notes` when the hub makes it while Live runs (spike S4, not run). Look at the *Notes* tab of the real window (Design §24.7) ([P3](Done/Phase3-ChannelsAndRouting.md) §7, §9.14) |
@@ -104,6 +106,7 @@ decisions the owner did take on 2026-12-17 are in
 
 | What | Where | Note |
 | --- | --- | --- |
+| Where a reader of a tutorial puts what it makes | [Tutorial](Tutorials/ChannelsAndMappings.md) §2 | The first tutorial uses `Unity/Assets/Scratch/LinkTutorial`, `Link/Sessions` and `Link/Graphs`, and asks the reader to delete the files afterwards: nothing there is ignored by git. A folder such as `Unity/Assets/Scratch/` in `.gitignore` would spare that; it is a rule for every section, so the owner's |
 | The defaults of the plan of Phase 4, D2 to D32, and its open questions O2 to O5: what a graph is and what a wire carries, the node types, the tick and the tail, the form of a range, a new document `Link/Specs/Graphs.md` with a catalogue file, the file `*.linkgraph.json` and the folder `Link/Graphs`, the assignment editor leaving the window, the window's own graph view, **a new package `com.sonosthesia.link.graph` on the channels core** (a dependency between areas), and who declares ranges in Unity | [P4](Done/Phase4-MappingGraphs.md) §2.2, §2.4 | The planner's, written on 2026-12-22. The owner fixed what its §2.1 lists, and answered O1 by starting the phase ("Implement Docs/Link/Phase4-MappingGraphs.md"). O2 to O5 were not answered, so their defaults were taken as written: ranges in Unity from a table of Link's (M7), the package `com.sonosthesia.link.graph` with Unity running graphs, the assignment editor gone from the window (done at M5), the other defaults standing. The phase was built on them ([P4](Done/Phase4-MappingGraphs.md) §9.0) |
 | The defaults of Phase 3 that its answers called for, D32 to D38: the names of the pitched schemas (`pitchedTouch`, `pitchedCollision`, `pitchedPointer`), where their pitch is written, the keys of a peer's description, the rates, what a demand holds, the word "hub session" and its file, where the scene's elements live. D1 to D31 were accepted "as recommended" on 2026-12-19, with the owner's changes | [P3](Done/Phase3-ChannelsAndRouting.md) §2.2, §2.4 | The planner's, written on 2026-12-19 after the owner's answers. Among what the owner accepted: a new package `com.sonosthesia.link.channels`, **a dependency between areas** (Link and Control Channels); a second new document of the specification, `Link/Specs/Channels.md`; Preact in the hub's window, left to the planner |
 | The defaults of Phase 2, D1 to D25 (D24, the device's way to the hub through a Live bridge in the hub, and D25, the device on the master track, were added at M5). The phase was started and finished at the owner's word, which the planner took as acceptance, as for Phase 1 | [P2](Done/Phase2-AbletonLive.md) §2.2 | The planner's, written on 2026-12-18. The owner fixed only what its §2.1 lists |
@@ -157,6 +160,11 @@ its summary at the top of its §9. Phases 5 to 7 have no plan.
 | `glow` declares no ranges | Phase 3's scene schema `glow` (`LinkGlowSchema`) registers no ranges in `LinkSchemaRanges`, so a remap into it takes its output range in the graph. Phase 4's `centredPointer` shows how | P4 M7 |
 | **A graph's schemas told against the registered ones** | A `.linkgraph` holds its Source's and Destination's schemas as text and is checked against them; a schema registered later with other fields is not told field by field in the editor (a `LinkGraphMap` tells it against its channels, in `GraphErrors`). A check against the registered schema of the same name, with the fields that differ, was planned (§5.10 of the plan) and not built | Phase 4 M9 |
 | **Options shown by `when`** | The editor shows every option of a node; the catalogue's `when` names the option that makes one matter (a curve's exponent with the shape `power`). Graph Toolkit redefines a node's options when one changes, so hiding them is possible | Phase 4 M9 |
+| **A first Remap that works on a simple channel** | A Remap or a Curve takes its input range as *declared* by default, and a channel made of `empty` and added fields declares none: the first node a newcomer adds reports `no-range` until *declared* is unticked. Fall back to 0 to 1 (with a warning, not an error) when the field declares nothing, or make a new node's `in` typed when what feeds it has no range; and consider ranges on a channel hub's row, which is Control Channels' (§8) | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
+| A route's graph sent to a scene, and back | The same graph is made twice, in the window and in Unity, or carried through *Export…* and *Import Mapping Graph…* by hand. The two editors also label the same option differently (`in` with *declared*; *In Declared* and *In*) | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
+| Routes without the window | A headless hub takes no command that adds or changes a route: it comes from the window or from a session file written by hand, whose ends must spell their schemas field by field before `link-graph check` will check it. A `link-graph` command that writes a route for two named schemas (as `LinkGraph.NewFor` does), or a check that takes known schemas by name, would do | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
+| The small frictions of a first share | A new row of *Link Channel Shares* has no access chosen (an error until it is); a hub started with `--local-only` is not advertised, so the connection's default *First Found* never finds it; the window opens its last session, whose routes show errors against another scene | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
+| `hub.sh build` and the tools | It builds the window, the headless hub and the mock, not `link-probe` or `link-graph`. A `link-probe` built before protocol 0.3 connected and shared a `pointer` channel with no ranges, and nothing said it was old. Build the tools too, and have a peer's protocol version shown in the *Hub* tab. The probe's scripted `position.x` also runs from -0.5 to 0.5, outside the 0 to 1 that `pointer` declares | [Tutorial](Tutorials/ChannelsAndMappings.md) §12 |
 | A UDP lane for events | If the measurements show WebSocket stalling on Wi-Fi. Notes must not be lost: it needs its own repeat or acknowledgement for note-offs | Owner's decision on transport |
 | Ableton Link as a source of musical time | The hub joins an Ableton Link session and publishes its tempo and beat. The library is C++ under the GPL or a paid licence **[memory]**, so the licence is the owner's question before any code | Design §8 |
 | OSC ports | Offered for Phase 1 and not chosen. Needed for workstations and tools that speak OSC and not Max for Live | Brief |
@@ -254,6 +262,22 @@ section's to change.
 - **Control Channels and Sound**: what this section first noted for
   them is now in the [MIDI Backlog](../MIDI/Backlog.md) §8, since it
   concerns notes and local ports.
+
+Found while writing the first tutorial on 2026-12-23
+([Tutorial](Tutorials/ChannelsAndMappings.md) §12), for **Control
+Channels**; nothing was written in that section's documents:
+
+- A first channel needs two scripts before anything is seen: the
+  packages hold no ready component that draws a stream, and the demo
+  scenes' handlers are in `Assets`.
+- The first row added to a *Control Channel Hub* is blank (no name, no
+  schema, 0 strands) and shows an error until filled; a row's defaults
+  apply only from code.
+- A *Stream Pool*'s default channel name leaves a warning on the hub
+  in Edit Mode after the name is corrected, until a row changes or
+  Play Mode starts.
+- A hub's row cannot declare the range of an added field, and the
+  same added fields are typed again for each channel of one shape.
 
 Found while planning Phase 3 on 2026-12-19
 ([P3](Done/Phase3-ChannelsAndRouting.md)). Nothing was written in the other

@@ -71,6 +71,7 @@ always call by its full name.
 | [The protocol](../../Link/Specs/Protocol.md) | What a hub and its peers send each other, version 0.3, with its fixtures. It is in `Link/Specs`, beside the code, with [Channels.md](../../Link/Specs/Channels.md) for what channels carry and what the hub does with them, and [Graphs.md](../../Link/Specs/Graphs.md) for mapping graphs |
 | [Demos](Demos.md) | The demo scenes built so far, and how to start the hub they connect to |
 | [Backlog](Backlog.md) | The phases proposed, candidate work, and what the owner has still to confirm |
+| [Tutorials](Tutorials/) | How to use the tools from scratch, step by step, and what each tutorial found about their ease of use. The first: [channels, the hub and mappings](Tutorials/ChannelsAndMappings.md) |
 | [Done](Done/) | The owner's brief, and the plans and logs of Phases 1 to 4. A log, not a description of the current state |
 
 Neighbouring sections:
