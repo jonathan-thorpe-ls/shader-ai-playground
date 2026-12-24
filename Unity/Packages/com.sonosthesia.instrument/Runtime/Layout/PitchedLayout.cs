@@ -5,6 +5,7 @@ using Sonosthesia.Channels;
 using Sonosthesia.Instrument.Pitch;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Instrument.Layout
 {
@@ -14,11 +15,11 @@ namespace Sonosthesia.Instrument.Layout
     /// overrides), solves it into slots and makes the scene match: an object is found again by its
     /// identifier, moved and retuned, never destroyed and made again unless its template changed.
     /// <para>
-    /// The objects are real objects of the scene, saved in it (D13). In Edit Mode the layout is
-    /// made again when its definition changes (the Inspector, a handle, an undo); in a player when
-    /// <see cref="Rebuild"/> is called, and never by itself when a scene starts. Selecting it,
-    /// opening its scene or reloading scripts changes nothing (rule 6). It has no Update, so it
-    /// costs nothing in a frame in which it does not change (rule 9).
+    /// The objects are real objects of the scene, saved in it (D13). In the Editor the layout is
+    /// made again when its definition changes (the Inspector, a handle, an undo), in Edit Mode and
+    /// in Play Mode; a script calls <see cref="Change"/>. It is never made again by itself when a
+    /// scene starts. Selecting it, opening its scene or reloading scripts changes nothing (rule
+    /// 6). It has no Update, so it costs nothing in a frame in which it does not change (rule 9).
     /// </para>
     /// </summary>
     [NoAutoStaticsCleanup]
@@ -34,6 +35,22 @@ namespace Sonosthesia.Instrument.Layout
         [SerializeField] private PitchLibrary library;
         /// <summary>The definition as it was last made into objects, as a hash, so that only a change makes them again.</summary>
         [SerializeField] [HideInInspector] private uint builtHash;
+        /// <summary>The rule <see cref="builtHash"/> was made by; 0 for a layout saved before there was one.</summary>
+        [SerializeField] [HideInInspector] private int builtRule;
+        /// <summary>The library, prefabs and materials the objects were last made from: the hash cannot hold them.</summary>
+        [SerializeField] [HideInInspector] private List<Object> builtAssets = new();
+
+        /// <summary>
+        /// The rule by which <see cref="Hash"/> reads a definition. <b>Raise it when a field that
+        /// the hash covers is added</b>: a layout saved under another rule is then taken as it was
+        /// made, where its hash would otherwise differ and its scene be changed by being opened.
+        /// </summary>
+        public const int HashRule = 1;
+
+        // A layout saved under another rule: its definition as it was found, compared in memory only.
+        [NonSerialized] private bool _adopted;
+        [NonSerialized] private uint _adoptedHash;
+        [NonSerialized] private List<Object> _adoptedAssets;
 
         private readonly List<LayoutSlot> _slots = new();
         private readonly List<string> _problems = new();
@@ -44,7 +61,7 @@ namespace Sonosthesia.Instrument.Layout
         /// <summary>The factory the Editor gives: it keeps prefabs linked and records for undo. Null in a player.</summary>
         public static IElementFactory EditorFactory;
 
-        /// <summary>Set by the Editor: schedules a rebuild of a layout whose definition changed outside the Inspector (an undo, a paste).</summary>
+        /// <summary>Set by the Editor: schedules a rebuild of a layout whose definition changed (a field of the Inspector, an undo, a paste).</summary>
         public static Action<PitchedLayout> EditorRebuildRequest;
 
         /// <summary>Raised after the layout was made again.</summary>
@@ -67,7 +84,52 @@ namespace Sonosthesia.Instrument.Layout
         /// <summary>Raised by one at each rebuild.</summary>
         public int Version { get; private set; }
 
-        public bool NeedsRebuild => Hash(definition) != builtHash;
+        /// <summary>Whether the part of the definition in use, or an asset it names, is another than the objects were last made from.</summary>
+        public bool NeedsRebuild
+        {
+            get
+            {
+                Adopt();
+                return Hash(definition) != (IsAdopted ? _adoptedHash : builtHash) || !SameAssets(IsAdopted ? _adoptedAssets : builtAssets);
+            }
+        }
+
+        private bool IsAdopted => _adopted && builtRule != HashRule;
+
+        /// <summary>A layout saved under another rule of the hash is taken as it was made: compared from here on, and written nowhere.</summary>
+        private void Adopt()
+        {
+            if (_adopted || builtRule == HashRule || builtHash == 0) return;
+            _adopted = true;
+            _adoptedHash = Hash(definition);
+            _adoptedAssets = new List<Object>();
+            CollectAssets(_adoptedAssets);
+        }
+
+        private void CollectAssets(List<Object> assets)
+        {
+            assets.Clear();
+            assets.Add(library);
+            foreach (ElementTemplate template in definition.templates)
+            {
+                assets.Add(template?.prefab);
+                assets.Add(template?.material);
+            }
+        }
+
+        private bool SameAssets(List<Object> assets)
+        {
+            if (assets == null || assets.Count != 1 + 2 * definition.templates.Count || assets[0] != library) return false;
+            for (int i = 0; i < definition.templates.Count; i++)
+            {
+                ElementTemplate template = definition.templates[i];
+                if (assets[1 + 2 * i] != template?.prefab || assets[2 + 2 * i] != template?.material) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Whether an asset is one the objects were last made from.</summary>
+        internal bool WasMadeWith(Object asset) => asset != null && (IsAdopted ? _adoptedAssets : builtAssets).Contains(asset);
 
         /// <summary>For builders and tests: a definition (kept, not copied) and a library. Call <see cref="Rebuild"/> after.</summary>
         public void Configure(LayoutDefinition layoutDefinition, PitchLibrary pitchLibrary)
@@ -101,7 +163,7 @@ namespace Sonosthesia.Instrument.Layout
                 if (_byId.TryGetValue(slot.Id, out PitchedElement element))
                 {
                     _byId.Remove(slot.Id);
-                    if ((element.Template != (slot.Template ?? "") && element.Template.Length > 0) || element.MadeFrom != ElementBuilder.MadeFrom(template))
+                    if ((element.Template != (slot.Template ?? "") && element.Template.Length > 0) || !ElementBuilder.IsMadeFrom(element, template))
                     {
                         factory.Destroy(element.gameObject);
                         element = null;
@@ -113,10 +175,12 @@ namespace Sonosthesia.Instrument.Layout
             foreach (PitchedElement orphan in _byId.Values) factory.Destroy(orphan.gameObject);
             _byId.Clear();
             uint hash = Hash(definition);
-            if (hash != builtHash)
+            if (hash != builtHash || builtRule != HashRule || !SameAssets(builtAssets))
             {
                 factory.Record(this);
                 builtHash = hash;
+                builtRule = HashRule;
+                CollectAssets(builtAssets);
             }
             Version++;
             Rebuilt?.Invoke(this);
@@ -138,6 +202,28 @@ namespace Sonosthesia.Instrument.Layout
         {
             definition = replacement ?? new LayoutDefinition();
             Rebuild(factory);
+        }
+
+        /// <summary>
+        /// How many slots have an object that is not what the layout would make now, after a
+        /// solve: the library, or the layout's own rules, changed since. With
+        /// <paramref name="pitchesOnly"/>, those whose pitch, step or label differ. Writes nothing.
+        /// </summary>
+        public int CountBehind(bool pitchesOnly = false)
+        {
+            Solve();
+            GetElements(_elements);
+            Dictionary<int, PitchedElement> found = new();
+            foreach (PitchedElement element in _elements)
+                if (element.gameObject.activeSelf) found[element.Id] = element;
+            int behind = 0;
+            foreach (LayoutSlot slot in _slots)
+            {
+                bool same = found.Remove(slot.Id, out PitchedElement element) &&
+                            (pitchesOnly ? !element.DiffersInPitch(slot) : ElementBuilder.Matches(element, definition.Template(slot.Template), slot, LayoutSolver.ColorOf(slot, definition.colors)));
+                if (!same) behind++;
+            }
+            return behind + found.Count;
         }
 
         /// <summary>The objects of the layout: its children with a <see cref="PitchedElement"/>.</summary>
@@ -297,22 +383,54 @@ namespace Sonosthesia.Instrument.Layout
 
         // ------------------------------------------------------------------ editing
 
-        /// <summary>A hash of the definition's JSON without the instance identifiers of the assets it names, which change between sessions.</summary>
+        /// <summary>What every arrangement uses of a definition; the hash reads this and the block in use.</summary>
+        [Serializable]
+        private sealed class SharedSettings
+        {
+            public PitchSetDefinition pitches;
+            public ArrangementKind arrangement;
+            public OrderSettings order;
+            public SizeByPitch sizeByPitch;
+            public List<ElementTemplate> templates;
+            public string defaultTemplate;
+            public List<ClassTemplate> classTemplates;
+            public LayoutChannels channels;
+            public LayoutColors colors;
+            public List<SlotOverride> overrides;
+        }
+
+        /// <summary>
+        /// A hash of the part of the definition in use (the shared settings and the block of its
+        /// arrangement), as JSON without the instance identifiers of the assets it names, which
+        /// change between sessions: those are compared by reference. See <see cref="HashRule"/>.
+        /// </summary>
         public static uint Hash(LayoutDefinition d)
         {
-            string json = InstanceIds.Replace(JsonUtility.ToJson(d), "");
             uint hash = 2166136261u;
-            foreach (char c in json)
+            Add(ref hash, JsonUtility.ToJson(new SharedSettings
+            {
+                pitches = d.pitches, arrangement = d.arrangement, order = d.order, sizeByPitch = d.sizeByPitch, templates = d.templates,
+                defaultTemplate = d.defaultTemplate, classTemplates = d.classTemplates, channels = d.channels, colors = d.colors, overrides = d.overrides,
+            }));
+            Add(ref hash, JsonUtility.ToJson(d.BlockInUse));
+            return hash;
+        }
+
+        private static void Add(ref uint hash, string json)
+        {
+            foreach (char c in InstanceIds.Replace(json, ""))
             {
                 hash ^= c;
                 hash *= 16777619u;
             }
-            return hash;
         }
 
+        private void OnEnable() => Adopt();
+
+        /// <summary>Called when the layout is loaded and whenever a field changes, in Edit Mode and in Play Mode.</summary>
         private void OnValidate()
         {
-            if (!Application.isPlaying && NeedsRebuild) EditorRebuildRequest?.Invoke(this);
+            if (NeedsRebuild) EditorRebuildRequest?.Invoke(this);
         }
 
         /// <summary>What the definition gives, as text: for the Inspector's pitch table and the logs.</summary>

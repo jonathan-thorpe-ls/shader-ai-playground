@@ -6,12 +6,12 @@ using UnityEngine;
 namespace Sonosthesia.Instrument.Layout
 {
     /// <summary>
-    /// The seven arrangements (plan §5.7): pure functions from their parameters and the steps of
+    /// The arrangements (plan §5.7; those on curves in Arrangements.Curves.cs): pure functions from their parameters and the steps of
     /// the range to slots. They make no object and read no scene, so they run the same in the
     /// Editor and in a player and are tested without one. They also list their control points
     /// and apply a moved point to their parameters.
     /// </summary>
-    public static class Arrangements
+    public static partial class Arrangements
     {
         private const float GoldenAngle = 2.39996323f; // π (3 − √5)
 
@@ -36,10 +36,21 @@ namespace Sonosthesia.Instrument.Layout
 
         public static void Line(LineParameters p, in Input input, List<LayoutSlot> slots)
         {
+            if (input.Ordered.Count == 0) return;
+            float[] t = Places(p.spacing, input);
+            for (int i = 0; i < t.Length; i++)
+            {
+                LinePose(p, t[i], out Vector3 position, out Quaternion rotation);
+                slots.Add(new LayoutSlot { Id = input.Ordered[i], HasStep = true, Step = input.Ordered[i], Place = t[i], Position = position, Rotation = rotation });
+            }
+        }
+
+        /// <summary>The places of the ordered steps along a line or a curve, from 0 to 1: even, or in proportion to the intervals.</summary>
+        private static float[] Places(LineSpacing spacing, in Input input)
+        {
             int n = input.Ordered.Count;
-            if (n == 0) return;
             float[] t = new float[n];
-            if (p.spacing == LineSpacing.ByInterval && n > 1)
+            if (spacing == LineSpacing.ByInterval && n > 1)
             {
                 double low = double.MaxValue, high = double.MinValue;
                 foreach (int s in input.Ordered)
@@ -59,11 +70,7 @@ namespace Sonosthesia.Instrument.Layout
             {
                 for (int i = 0; i < n; i++) t[i] = n == 1 ? 0.5f : i / (float)(n - 1);
             }
-            for (int i = 0; i < n; i++)
-            {
-                LinePose(p, t[i], out Vector3 position, out Quaternion rotation);
-                slots.Add(new LayoutSlot { Id = input.Ordered[i], HasStep = true, Step = input.Ordered[i], Position = position, Rotation = rotation });
-            }
+            return t;
         }
 
         /// <summary>A point of the line or arc at t from 0 (start) to 1 (end), and the frame there.</summary>
@@ -383,15 +390,18 @@ namespace Sonosthesia.Instrument.Layout
         /// <summary>The length a pitch gives (plan §5.7), within the least and greatest; NaN for none.</summary>
         public static float LengthOf(SizeByPitch s, float pitch, float lowest, float highest)
         {
-            float length = s.mode switch
-            {
-                SizeMode.String => s.lengthAtLowest * Mathf.Pow(2f, (lowest - pitch) / 12f),
-                SizeMode.Bar => s.lengthAtLowest * Mathf.Pow(2f, (lowest - pitch) / 24f),
-                SizeMode.Curve => s.lengthAtLowest * (s.curve != null ? s.curve.Evaluate(highest > lowest ? (pitch - lowest) / (highest - lowest) : 0f) : 1f),
-                _ => float.NaN,
-            };
+            float length = s.lengthAtLowest * LengthFactor(s, pitch, lowest, highest);
             return float.IsNaN(length) ? length : Mathf.Clamp(length, Mathf.Min(s.least, s.greatest), Mathf.Max(s.least, s.greatest));
         }
+
+        /// <summary>The length a pitch gives as a part of the lowest pitch's; NaN for none.</summary>
+        public static float LengthFactor(SizeByPitch s, float pitch, float lowest, float highest) => s.mode switch
+        {
+            SizeMode.String => Mathf.Pow(2f, (lowest - pitch) / 12f),
+            SizeMode.Bar => Mathf.Pow(2f, (lowest - pitch) / 24f),
+            SizeMode.Curve => s.curve != null ? s.curve.Evaluate(highest > lowest ? (pitch - lowest) / (highest - lowest) : 0f) : 1f,
+            _ => float.NaN,
+        };
 
         // ------------------------------------------------------------------ control points
 
@@ -406,12 +416,12 @@ namespace Sonosthesia.Instrument.Layout
                     points.Add(new ControlPoint("line.start", "start", ControlKind.Move, d.line.start, Vector3.zero));
                     points.Add(new ControlPoint("line.end", "end", ControlKind.Move, d.line.end, Vector3.zero));
                     LinePose(d.line, 0.5f, out Vector3 middle, out Quaternion frame);
-                    points.Add(new ControlPoint("line.bend", "bend", ControlKind.Angle, middle, frame * Vector3.forward));
+                    points.Add(new ControlPoint("line.bend", "bend", ControlKind.Angle, middle, frame * Vector3.forward, (d.line.start + d.line.end) * 0.5f));
                     break;
                 }
                 case ArrangementKind.Keyboard:
                     // A lever ten key widths long, in front of the keys.
-                    points.Add(new ControlPoint("keyboard.key", "key width (×10)", ControlKind.Radius, new Vector3(d.keyboard.keySize.x * 10f, 0f, -d.keyboard.keySize.z * 0.5f - 0.03f), Vector3.right));
+                    points.Add(new ControlPoint("keyboard.key", "key width (×10)", ControlKind.Radius, new Vector3(d.keyboard.keySize.x * 10f, 0f, -d.keyboard.keySize.z * 0.5f - 0.03f), Vector3.right, new Vector3(0f, 0f, -d.keyboard.keySize.z * 0.5f - 0.03f)));
                     break;
                 case ArrangementKind.Grid:
                 {
@@ -420,38 +430,80 @@ namespace Sonosthesia.Instrument.Layout
                     float width = (g.columns - 1) * g.cell.x, depth = (g.rows - 1) * rowSpacing;
                     // The cell at the far corner; the counts on the front and left edges.
                     points.Add(new ControlPoint("grid.cell", "cell", ControlKind.Move, new Vector3(width * 0.5f, 0f, depth * 0.5f), Vector3.zero));
-                    points.Add(new ControlPoint("grid.columns", "columns", ControlKind.Count, new Vector3(g.columns * g.cell.x * 0.5f, 0f, -depth * 0.5f - rowSpacing), Vector3.right));
-                    points.Add(new ControlPoint("grid.rows", "rows", ControlKind.Count, new Vector3(-width * 0.5f - g.cell.x, 0f, g.rows * rowSpacing * 0.5f), Vector3.forward));
+                    points.Add(new ControlPoint("grid.columns", "columns", ControlKind.Count, new Vector3(g.columns * g.cell.x * 0.5f, 0f, -depth * 0.5f - rowSpacing), Vector3.right, new Vector3(0f, 0f, -depth * 0.5f - rowSpacing)));
+                    points.Add(new ControlPoint("grid.rows", "rows", ControlKind.Count, new Vector3(-width * 0.5f - g.cell.x, 0f, g.rows * rowSpacing * 0.5f), Vector3.forward, new Vector3(-width * 0.5f - g.cell.x, 0f, 0f)));
                     break;
                 }
                 case ArrangementKind.Ring:
-                    points.Add(new ControlPoint("ring.radius", "radius", ControlKind.Radius, Vector3.right * d.ring.radius, Vector3.right));
+                    points.Add(new ControlPoint("ring.radius", "radius", ControlKind.Radius, Vector3.right * d.ring.radius, Vector3.right, Vector3.zero));
                     break;
                 case ArrangementKind.Spiral:
-                    points.Add(new ControlPoint("spiral.radius", "radius", ControlKind.Radius, Vector3.back * d.spiral.radius, Vector3.back));
-                    points.Add(new ControlPoint("spiral.growth", "growth per period", ControlKind.Radius, Vector3.back * (d.spiral.radius + d.spiral.growthPerPeriod), Vector3.back));
-                    points.Add(new ControlPoint("spiral.rise", "rise per period", ControlKind.Radius, Vector3.back * (d.spiral.radius + d.spiral.growthPerPeriod) + Vector3.up * d.spiral.risePerPeriod, Vector3.up));
+                    points.Add(new ControlPoint("spiral.radius", "radius", ControlKind.Radius, Vector3.back * d.spiral.radius, Vector3.back, Vector3.zero));
+                    points.Add(new ControlPoint("spiral.growth", "growth per period", ControlKind.Radius, Vector3.back * (d.spiral.radius + d.spiral.growthPerPeriod), Vector3.back, Vector3.back * d.spiral.radius));
+                    // At the middle: over the growth it would hide it, or be hidden, at no rise.
+                    points.Add(new ControlPoint("spiral.rise", "rise per period", ControlKind.Radius, Vector3.up * d.spiral.risePerPeriod, Vector3.up, Vector3.zero));
                     break;
                 case ArrangementKind.Dome:
                 {
                     Quaternion frame = DomeFrame(d.dome);
                     Vector3 axis = frame * Vector3.forward;
-                    points.Add(new ControlPoint("dome.radius", "radius", ControlKind.Radius, axis * d.dome.radius, axis));
+                    points.Add(new ControlPoint("dome.radius", "radius", ControlKind.Radius, axis * d.dome.radius, axis, Vector3.zero));
                     float half = Mathf.Clamp(d.dome.capAngle, 1f, 360f) * 0.5f * Mathf.Deg2Rad;
                     Vector3 edge = frame * new Vector3(0f, Mathf.Sin(half), Mathf.Cos(half));
-                    points.Add(new ControlPoint("dome.cap", "cap", ControlKind.Angle, edge * d.dome.radius, frame * Vector3.up));
+                    points.Add(new ControlPoint("dome.cap", "cap", ControlKind.Angle, edge * d.dome.radius,
+                        // Along the sphere at the edge, so that the cap opens past a half sphere in one drag.
+                        frame * new Vector3(0f, Mathf.Cos(half), -Mathf.Sin(half)), Vector3.zero));
                     break;
                 }
                 case ArrangementKind.Free:
                     foreach (FreeSlot slot in d.free.slots)
                         if (slot != null) points.Add(new ControlPoint("free." + slot.id, slot.name, ControlKind.Move, slot.position, Vector3.zero));
                     break;
+                case ArrangementKind.Curve:
+                case ArrangementKind.TwoCurves:
+                    CurveControlPoints(d, points);
+                    break;
             }
         }
+
+        /// <summary>The value a control point stands for, as it is shown while the point is dragged: "bend 70°", "radius 250 mm".</summary>
+        public static string DescribeControlPoint(LayoutDefinition d, string id)
+        {
+            if (TryCurve(d, id, out CurveShape curve, out string point)) return DescribeCurvePoint(d, id, curve, point);
+            switch (id)
+            {
+                case "line.start": return "start " + Metres(d.line.start);
+                case "line.end": return "end " + Metres(d.line.end);
+                case "line.bend": return $"bend {d.line.bend:0}°";
+                case "keyboard.key": return "key width " + Millimetres(d.keyboard.keySize.x);
+                case "grid.cell": return $"cell {Millimetres(d.grid.cell.x)} × {Millimetres(d.grid.cell.y)}";
+                case "grid.columns": return $"{d.grid.columns} columns";
+                case "grid.rows": return $"{d.grid.rows} rows";
+                case "ring.radius": return "radius " + Millimetres(d.ring.radius);
+                case "spiral.radius": return "radius " + Millimetres(d.spiral.radius);
+                case "spiral.growth": return $"growth {Millimetres(d.spiral.growthPerPeriod)} per period";
+                case "spiral.rise": return $"rise {Millimetres(d.spiral.risePerPeriod)} per period";
+                case "dome.radius": return "radius " + Millimetres(d.dome.radius);
+                case "dome.cap": return $"cap {d.dome.capAngle:0}°";
+            }
+            if (id != null && id.StartsWith("free.", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out int slotId))
+                foreach (FreeSlot slot in d.free.slots)
+                    if (slot != null && slot.id == slotId)
+                        return $"{slot.name} {Metres(slot.position)}";
+            return "";
+        }
+
+        private static string Metres(Vector3 p) => $"{p.x:0.000}, {p.y:0.000}, {p.z:0.000} m";
+
+        /// <summary>A length in metres written in millimetres, with a tenth below 10 mm.</summary>
+        public static string Millimetres(float metres) => Mathf.Abs(metres) < 0.00995f
+            ? (metres * 1000f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " mm"
+            : (metres * 1000f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " mm";
 
         /// <summary>Applies a control point moved to a position (in the layout's frame); false if nothing changed.</summary>
         public static bool ApplyControlPoint(LayoutDefinition d, string id, Vector3 position)
         {
+            if (TryCurve(d, id, out CurveShape curve, out string point)) return ApplyCurvePoint(curve, point, position);
             switch (id)
             {
                 case "line.start": return Set(ref d.line.start, position);
@@ -516,6 +568,106 @@ namespace Sonosthesia.Instrument.Layout
                     if (slot != null && slot.id == slotId)
                         return Set(ref slot.position, position);
             return false;
+        }
+
+        /// <summary>
+        /// Moves an arrangement by one of its objects, taken to a position in the layout's frame:
+        /// an end of a line or of a curve moves that end and an object between them bends it, one
+        /// between two curves does so to both by the same distance, one of a ring, a
+        /// spiral or a dome changes its radius, one of a grid its cells. The object goes as near
+        /// the position as the arrangement can bring it, and the others go with it; one of a free
+        /// arrangement moves alone. False when no parameter follows from the object (a key, the
+        /// middle of a ring): it can only be pinned.
+        /// </summary>
+        public static bool MoveSlot(LayoutDefinition d, in LayoutSlot slot, Vector3 position)
+        {
+            Vector3 from = slot.Position;
+            float reach = new Vector2(position.x, position.z).magnitude, reached = new Vector2(from.x, from.z).magnitude;
+            switch (d.arrangement)
+            {
+                case ArrangementKind.Line:
+                    if ((from - d.line.start).sqrMagnitude < 1e-8f) d.line.start = position;
+                    else if ((from - d.line.end).sqrMagnitude < 1e-8f) d.line.end = position;
+                    else d.line.bend = BendThrough(d.line, from, position);
+                    return true;
+                case ArrangementKind.Curve:
+                    Reshape(d.curve, slot.Place, position);
+                    return true;
+                case ArrangementKind.TwoCurves:
+                    foreach (CurveShape c in new[] { d.twoCurves.a, d.twoCurves.b })
+                        Reshape(c, slot.Place, new CurvePath(c).At(slot.Place) + position - from);
+                    return true;
+                case ArrangementKind.Ring:
+                    if (reached < 1e-4f) return false;
+                    d.ring.radius = reach;
+                    return true;
+                case ArrangementKind.Spiral:
+                    d.spiral.radius = Mathf.Max(0f, d.spiral.radius + reach - reached);
+                    return true;
+                case ArrangementKind.Dome:
+                    d.dome.radius = Mathf.Max(0.01f, position.magnitude);
+                    return true;
+                case ArrangementKind.Grid:
+                {
+                    Vector2 cell = d.grid.cell;
+                    if (Mathf.Abs(from.x) > 1e-4f) cell.x = Mathf.Clamp(cell.x * position.x / from.x, 0.005f, 1f);
+                    if (Mathf.Abs(from.z) > 1e-4f) cell.y = Mathf.Clamp(cell.y * position.z / from.z, 0.005f, 1f);
+                    d.grid.cell = cell;
+                    return true;
+                }
+                case ArrangementKind.Free:
+                    foreach (FreeSlot own in d.free.slots)
+                        if (own != null && own.id == slot.Id)
+                        {
+                            own.position = position;
+                            return true;
+                        }
+                    return false;
+            }
+            return false;
+        }
+
+        /// <summary>The bend that brings the place of a line now at <paramref name="from"/> nearest to a position, seen from above.</summary>
+        private static float BendThrough(LineParameters p, Vector3 from, Vector3 position)
+        {
+            Vector3 chord = p.end - p.start;
+            Vector3 along = new(chord.x, 0f, chord.z);
+            float length = along.magnitude;
+            if (length < 1e-4f) return p.bend;
+            along /= length;
+            Vector3 away = Vector3.Cross(along, Vector3.up), middle = (p.start + p.end) * 0.5f;
+            float bend = Mathf.Clamp(p.bend, 0f, 359f) * Mathf.Deg2Rad;
+            float t;
+            if (bend < 1e-4f) t = Vector3.Dot(from - p.start, along) / length;
+            else
+            {
+                Vector3 radial = from - (middle - away * (length * 0.5f / Mathf.Tan(bend * 0.5f)));
+                t = Mathf.Atan2(Vector3.Dot(radial, along), Vector3.Dot(radial, away)) / bend + 0.5f;
+            }
+            LineParameters tried = new() { start = p.start, end = p.end };
+            float Away(float degrees)
+            {
+                tried.bend = degrees;
+                LinePose(tried, t, out Vector3 at, out _);
+                at.y = position.y;
+                return (at - position).sqrMagnitude;
+            }
+            float best = 0f, least = float.MaxValue;
+            for (float degrees = 0f; degrees <= 300f; degrees += 2f)
+            {
+                float distance = Away(degrees);
+                if (distance >= least) continue;
+                least = distance;
+                best = degrees;
+            }
+            float low = Mathf.Max(0f, best - 2f), high = Mathf.Min(300f, best + 2f);
+            for (int i = 0; i < 24; i++)
+            {
+                float a = Mathf.Lerp(low, high, 1f / 3f), b = Mathf.Lerp(low, high, 2f / 3f);
+                if (Away(a) <= Away(b)) high = b;
+                else low = a;
+            }
+            return (low + high) * 0.5f;
         }
 
         private static bool Set<T>(ref T field, T value)

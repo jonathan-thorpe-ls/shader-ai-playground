@@ -91,7 +91,7 @@ namespace Sonosthesia.Instrument.Layout
             List<int> steps = new(), ordered = new();
             if (d.arrangement != ArrangementKind.Free && d.arrangement != ArrangementKind.Grid)
                 RangeSteps(d.pitches, set, steps, problems);
-            if (d.arrangement is ArrangementKind.Line or ArrangementKind.Ring or ArrangementKind.Dome)
+            if (d.arrangement is ArrangementKind.Line or ArrangementKind.Ring or ArrangementKind.Dome or ArrangementKind.Curve or ArrangementKind.TwoCurves)
                 Arrangements.Order(d.order, steps, ordered, problems);
             else
                 ordered.AddRange(steps);
@@ -125,6 +125,8 @@ namespace Sonosthesia.Instrument.Layout
                 case ArrangementKind.Spiral: Arrangements.Spiral(d.spiral, input, slots); break;
                 case ArrangementKind.Dome: Arrangements.Dome(d.dome, input, slots); break;
                 case ArrangementKind.Free: Arrangements.Free(d.free, slots); break;
+                case ArrangementKind.Curve: Arrangements.Curve(d.curve, input, slots, problems); break;
+                case ArrangementKind.TwoCurves: Arrangements.TwoCurves(d.twoCurves, input, slots, problems); break;
             }
 
             // Pitches, labels, templates and base sizes.
@@ -165,12 +167,28 @@ namespace Sonosthesia.Instrument.Layout
                 }
                 ElementTemplate template = d.TemplateOf(slot.Class, slot.Template);
                 slot.Template = template?.name ?? "";
-                if (slot.Size == Vector3.zero) slot.Size = template?.size ?? Vector3.one * 0.05f;
+                Vector3 made = template?.size ?? Vector3.one * 0.05f;
+                if (slot.Size == Vector3.zero) slot.Size = made;
+                else if (d.arrangement == ArrangementKind.TwoCurves)
+                    // The curves give a length, and with Fill a width; the template the rest.
+                    for (int a = 0; a < 3; a++)
+                        if (slot.Size[a] == 0f) slot.Size[a] = made[a];
                 slots[i] = slot;
             }
 
             // Size by pitch, across the range.
-            if (d.sizeByPitch.mode != SizeMode.None && slots.Count > 0)
+            bool byPitch = d.sizeByPitch.mode != SizeMode.None && slots.Count > 0;
+            if (byPitch && d.arrangement == ArrangementKind.TwoCurves)
+            {
+                if (ElementSizes.IsByCurves(d, (int)d.sizeByPitch.axis))
+                {
+                    byPitch = false;
+                    problems?.Add($"Size By Pitch is on {d.sizeByPitch.axis}, the axis whose length the two curves decide: it is set aside. Give it another axis, or none.");
+                }
+                else if (d.twoCurves.width == SpanWidth.Fill && (int)d.sizeByPitch.axis == Arrangements.WidthAxis(d.twoCurves.longAxis))
+                    problems?.Add("Size By Pitch gives the objects their width, and Fill is set aside.");
+            }
+            if (byPitch)
             {
                 float lowest = float.MaxValue, highest = float.MinValue;
                 foreach (LayoutSlot slot in slots)
@@ -185,6 +203,7 @@ namespace Sonosthesia.Instrument.Layout
                     float length = Arrangements.LengthOf(d.sizeByPitch, slot.Pitch, lowest, highest);
                     if (float.IsNaN(length)) continue;
                     slot.Size[axis] = length;
+                    slot.LengthFactor = Arrangements.LengthFactor(d.sizeByPitch, slot.Pitch, lowest, highest);
                     slots[i] = slot;
                 }
             }
@@ -203,7 +222,13 @@ namespace Sonosthesia.Instrument.Layout
                         slot.Rotation = entry.rotation;
                         slot.Pinned = true;
                     }
-                    if (entry.Has(OverrideParts.Size)) slot.Size = entry.size;
+                    if (entry.Has(OverrideParts.Size))
+                    {
+                        Vector3 size = entry.size;
+                        // Between two curves the length stays the curves', which would else leave it behind.
+                        if (d.arrangement == ArrangementKind.TwoCurves && !slot.Pinned) size[(int)d.twoCurves.longAxis] = slot.Size[(int)d.twoCurves.longAxis];
+                        slot.Size = size;
+                    }
                     if (entry.Has(OverrideParts.Pitch))
                     {
                         string problem = entry.pitch.Resolve(context, out PitchForm form);
@@ -226,6 +251,8 @@ namespace Sonosthesia.Instrument.Layout
                 if (!PitchMath.InRange(slot.Pitch)) problems?.Add($"Slot {slot.Id} is at note {slot.Pitch:0.##}, outside 0 to 127: its contacts carry it clamped.");
                 slots[i] = slot;
             }
+            ElementSizes.CheckShapes(d, slots, problems);
+            FaceFighting.Settle(d, slots, problems);
             return set;
         }
 

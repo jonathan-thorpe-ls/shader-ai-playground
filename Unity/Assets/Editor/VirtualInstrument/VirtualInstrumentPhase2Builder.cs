@@ -91,7 +91,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             return layout;
         }
 
-        private static Transform Finger(Transform parent, string name, Material material)
+        internal static Transform Finger(Transform parent, string name, Material material)
         {
             GameObject finger = Shape(PrimitiveType.Sphere, name, material, parent);
             finger.transform.localScale = Vector3.one * (2f * FingerRadius);
@@ -103,7 +103,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             return finger.transform;
         }
 
-        private static (GestureVoices voices, SynthState state) Voices(Transform root, GestureResponse response)
+        internal static (GestureVoices voices, SynthState state) Voices(Transform root, GestureResponse response)
         {
             GameObject made = new("Wavetable Synth");
             made.transform.SetParent(root, false);
@@ -120,21 +120,21 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             return (voices, state);
         }
 
-        private static ControlChannelHub GestureHub(Transform root)
+        internal static ControlChannelHub GestureHub(Transform root)
         {
             // Only the gesture channel: the layouts add theirs, as the Inspector's button does.
             ControlChannelHub hub = Hub(root, new ChannelDeclaration(Gestures, GestureSchema.Name, "", P1.GestureStreams, P1.GestureStreams, ChannelFullPolicy.StealOldest));
             return hub;
         }
 
-        private static void Map(ControlChannelHub hub)
+        internal static void Map(ControlChannelHub hub)
         {
             GameObject mapObject = new("Gesture Map");
             mapObject.transform.SetParent(hub.transform, false);
             mapObject.AddComponent<GestureMap>().Configure(Touches, Gestures, AssetDatabase.LoadAssetAtPath<GestureMapping>(P1.TouchMappingPath), 60f);
         }
 
-        private static void Floor(Transform root, float y, bool collider = false)
+        internal static void Floor(Transform root, float y, bool collider = false)
         {
             GameObject ground = Shape(PrimitiveType.Cube, "Floor", Lit(MaterialFolder, "Floor", new Color(0.18f, 0.18f, 0.2f)), root, collider);
             ground.transform.localPosition = new Vector3(0f, y - 0.01f, 0.2f);
@@ -271,6 +271,31 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             AssetDatabase.SaveAssets();
         }
     
+        /// <summary>The mallets a dropper lets fall: spheres of a mallet's mass, sharpness and bounce, still until they are dropped.</summary>
+        internal static Rigidbody[] MakeMallets(Transform root, Material head, PhysicsMaterial bouncy)
+        {
+            Rigidbody[] bodies = new Rigidbody[Mallets];
+            for (int i = 0; i < Mallets; i++)
+            {
+                GameObject mallet = Shape(PrimitiveType.Sphere, $"Mallet {i + 1}", head, root, collider: true);
+                mallet.transform.localScale = Vector3.one * MalletSize;
+                mallet.transform.localPosition = new Vector3(0.2f * i, -2f, 0f);
+                mallet.GetComponent<SphereCollider>().sharedMaterial = bouncy;
+                Rigidbody body = mallet.AddComponent<Rigidbody>();
+                body.mass = MalletMass;
+                body.isKinematic = true;
+                body.useGravity = false;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                // Swept, not speculative: a speculative contact with the bar beside the one struck
+                // (1 cm apart) begins a collision stream there too, with no impulse.
+                body.collisionDetectionMode = CollisionDetectionMode.Continuous;
+                mallet.AddComponent<InteractionEndpoint>();
+                mallet.AddComponent<ContactProfile>().Configure(MalletSharpness, MalletHardness, MalletMass);
+                bodies[i] = body;
+            }
+            return bodies;
+        }
+
         // ------------------------------------------------------------------ 3 Kit And Bars
 
         [MenuItem("Sonosthesia/Virtual Instrument/Phase 2/3 Kit And Bars", priority = 42)]
@@ -303,25 +328,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             mapObject.AddComponent<GestureMap>().Configure(Strikes, Gestures, mapping, 60f);
             var (voices, state) = Voices(root.transform, bar);
 
-            Rigidbody[] bodies = new Rigidbody[Mallets];
-            for (int i = 0; i < Mallets; i++)
-            {
-                GameObject mallet = Shape(PrimitiveType.Sphere, $"Mallet {i + 1}", head, root.transform, collider: true);
-                mallet.transform.localScale = Vector3.one * MalletSize;
-                mallet.transform.localPosition = new Vector3(0.2f * i, -2f, 0f);
-                mallet.GetComponent<SphereCollider>().sharedMaterial = bouncy;
-                Rigidbody body = mallet.AddComponent<Rigidbody>();
-                body.mass = MalletMass;
-                body.isKinematic = true;
-                body.useGravity = false;
-                body.interpolation = RigidbodyInterpolation.Interpolate;
-                // Swept, not speculative: a speculative contact with the bar beside the one struck
-                // (1 cm apart) begins a collision stream there too, with no impulse.
-                body.collisionDetectionMode = CollisionDetectionMode.Continuous;
-                mallet.AddComponent<InteractionEndpoint>();
-                mallet.AddComponent<ContactProfile>().Configure(MalletSharpness, MalletHardness, MalletMass);
-                bodies[i] = body;
-            }
+            Rigidbody[] bodies = MakeMallets(root.transform, head, bouncy);
 
             GameObject dropperObject = new("Layout Dropper");
             dropperObject.transform.SetParent(root.transform, false);

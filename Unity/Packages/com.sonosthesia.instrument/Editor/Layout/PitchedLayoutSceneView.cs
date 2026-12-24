@@ -87,10 +87,13 @@ namespace Sonosthesia.Instrument.Layout.Editor
 
         private static void Draw(SceneView view)
         {
-            if (Event.current.type != EventType.Repaint) return;
             PitchedLayout layout = Selected();
-            if (layout == null || layout.Definition == null) return;
+            if (layout == null || layout.Definition == null || EditorUtility.IsPersistent(layout)) return;
             Watch.Restart();
+            PitchedLayoutHandles.FollowMoveTool(layout);
+            // The layout's tool draws them itself, for each layout selected.
+            if (PitchedLayoutHandles.Shown && ToolManager.activeToolType != typeof(PitchedLayoutTool)) PitchedLayoutHandles.Draw(layout);
+            if (Event.current.type != EventType.Repaint) return;
             _style ??= new GUIStyle(EditorStyles.boldLabel)
             {
                 alignment = TextAnchor.LowerCenter,
@@ -134,8 +137,9 @@ namespace Sonosthesia.Instrument.Layout.Editor
                 string text = LabelOf(e, p, mode);
                 if (string.IsNullOrEmpty(text)) continue;
                 _style.normal.textColor = e.Ghost || e.Muted ? new Color(0.65f, 0.65f, 0.68f) : e.IsRoot ? RootColor : Color.white;
-                // At the element's top front edge, so that neighbours in two rows (a keyboard) do not share a place.
-                Handles.Label(t.TransformPoint(new Vector3(0f, 0.5f, -0.5f)) + camera.transform.up * size * 0.05f, text, _style);
+                // At the element's top front edge, so that neighbours in two rows (a keyboard) do not share a place; at its middle
+                // between two curves, which may bring the front edges together.
+                Handles.Label(t.TransformPoint(new Vector3(0f, 0.5f, layout.Definition.arrangement == ArrangementKind.TwoCurves ? 0f : -0.5f)) + camera.transform.up * size * 0.05f, text, _style);
             }
             Watch.Stop();
             DrawMilliseconds += Watch.Elapsed.TotalMilliseconds;
@@ -144,52 +148,22 @@ namespace Sonosthesia.Instrument.Layout.Editor
     }
 
     /// <summary>
-    /// The Editor tool of a layout (plan §5.10, §5.11): a handle at each control point of its
-    /// arrangement. Dragging one changes the definition and makes the layout again; the whole
-    /// drag is one undo step.
+    /// The Editor tool of a layout (plan §5.10, §5.11): its handles
+    /// (<see cref="PitchedLayoutHandles"/>), which a selected layout shows with any tool, here
+    /// without Unity's own gizmo.
     /// </summary>
     [EditorTool("Pitched Layout", typeof(PitchedLayout))]
     public sealed class PitchedLayoutTool : EditorTool
     {
-        private static readonly Color HandleColor = new(0.35f, 0.9f, 1f, 1f);
-        private readonly List<ControlPoint> _points = new();
         private GUIContent _icon;
 
-        public override GUIContent toolbarIcon => _icon ??= new GUIContent(EditorGUIUtility.IconContent("AvatarPivot").image, "Pitched Layout: the arrangement's handles");
+        public override GUIContent toolbarIcon => _icon ??= new GUIContent(EditorGUIUtility.IconContent("AvatarPivot").image, "Pitched Layout: the arrangement's handles, without Unity's gizmo");
 
         public override void OnToolGUI(EditorWindow window)
         {
             foreach (Object chosen in targets)
                 if (chosen is PitchedLayout layout)
-                    DrawControlPoints(layout, _points);
-        }
-
-        /// <summary>The handles of a layout's control points; a handle moved changes the definition and makes the layout again.</summary>
-        public static void DrawControlPoints(PitchedLayout layout, List<ControlPoint> points)
-        {
-            if (layout == null || layout.Definition == null) return;
-            Arrangements.ControlPoints(layout.Definition, points);
-            Transform frame = layout.transform;
-            foreach (ControlPoint point in points)
-            {
-                Vector3 world = frame.TransformPoint(point.Position);
-                float size = HandleUtility.GetHandleSize(world);
-                Handles.color = HandleColor;
-                // A piece placed by hand already shows its name as its element's label.
-                if (!point.Id.StartsWith("free.", System.StringComparison.Ordinal))
-                    Handles.Label(world + Vector3.up * size * 0.2f, point.Label, EditorStyles.miniBoldLabel);
-                EditorGUI.BeginChangeCheck();
-                Vector3 moved;
-                if (point.Kind == ControlKind.Move)
-                    moved = Handles.PositionHandle(world, frame.rotation);
-                else
-                    moved = Handles.Slider(world, frame.TransformDirection(point.Axis.sqrMagnitude > 0f ? point.Axis : Vector3.right),
-                        size * 0.12f, Handles.SphereHandleCap, 0f);
-                if (!EditorGUI.EndChangeCheck()) continue;
-                Vector3 local = frame.InverseTransformPoint(moved);
-                string id = point.Id;
-                LayoutEditorHooks.Change(layout, $"Move {point.Label}", d => Arrangements.ApplyControlPoint(d, id, local), newGroup: false);
-            }
+                    PitchedLayoutHandles.Draw(layout);
         }
     }
 
@@ -235,6 +209,8 @@ namespace Sonosthesia.Instrument.Layout.Editor
         private DropdownField _scale;
         private TextField _root;
         private Label _rootReading;
+        private VisualElement _shapes;
+        private Toggle _thisOnly;
 
         public bool visible => PitchedLayoutSceneView.Selected() != null;
 
@@ -246,6 +222,28 @@ namespace Sonosthesia.Instrument.Layout.Editor
             EnumField mode = new("Labels", PitchedLayoutSceneView.Mode);
             mode.RegisterValueChangedCallback(e => PitchedLayoutSceneView.Mode = (LayoutLabelMode)e.newValue);
             root.Add(mode);
+            Toggle handles = new("Handles")
+            {
+                value = PitchedLayoutHandles.Shown,
+                tooltip = "Show the handles of the arrangement and of the objects' size while a layout is selected. The Pitched Layout tool shows them in any case.",
+            };
+            handles.RegisterValueChangedCallback(e => PitchedLayoutHandles.Shown = e.newValue);
+            root.Add(handles);
+            _shapes = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+            foreach (TemplateShape shape in System.Enum.GetValues(typeof(TemplateShape)))
+            {
+                Button choose = new(() => SetShape(shape)) { text = shape.ToString(), userData = shape, name = "shape-" + shape, style = { flexGrow = 1 } };
+                _shapes.Add(choose);
+            }
+            root.Add(_shapes);
+            _thisOnly = new Toggle("This One Only")
+            {
+                name = "this-one-only",
+                value = PitchedLayoutHandles.ThisOneOnly,
+                tooltip = "A size dragged or a shape chosen changes only the object that shows the handles, as an override. Off: every object of its template.",
+            };
+            _thisOnly.RegisterValueChangedCallback(e => PitchedLayoutHandles.ThisOneOnly = e.newValue);
+            root.Add(_thisOnly);
             _scale = new DropdownField("Scale");
             _scale.RegisterValueChangedCallback(e =>
             {
@@ -299,11 +297,22 @@ namespace Sonosthesia.Instrument.Layout.Editor
             return root;
         }
 
+        private void SetShape(TemplateShape shape)
+        {
+            if (_layout == null) return;
+            PitchedLayoutHandles.SetShape(_layout, shape);
+            Refresh();
+        }
+
         private void Refresh()
         {
             _layout = PitchedLayoutSceneView.Selected();
             if (_layout == null || _title == null) return;
             PitchSet set = _layout.PitchSet ?? _layout.Solve();
+            ElementTemplate shown = PitchedLayoutHandles.TryShown(_layout, out LayoutSlot slot) ? _layout.Definition.Template(slot.Template) : null;
+            _shapes.style.display = shown != null && !shown.IsPrefab ? DisplayStyle.Flex : DisplayStyle.None;
+            foreach (VisualElement choose in _shapes.Children())
+                choose.style.unityFontStyleAndWeight = shown != null && (TemplateShape)choose.userData == shown.shape ? FontStyle.Bold : FontStyle.Normal;
             _title.text = $"{_layout.name}: {set.Tuning.Name}";
             _scaleIds.Clear();
             List<string> names = new();

@@ -16,7 +16,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
     /// fall onto the elements of struck layouts, one every period, from a height. Each layout in
     /// turn plays a run: the elements named in its pattern by their label (a groove on a drum kit),
     /// or every element in rising pitch and back (a marimba). The elements are read from the
-    /// layouts when a run starts, so a layout changed in the Inspector is played as it is. What a
+    /// layouts as they are at each drop, so a layout changed while it plays is played as it is. What a
     /// mallet does after its strike is physics. A click on an element drops a mallet on it; 1 and
     /// 2 change the patch; R starts the runs again.
     /// </summary>
@@ -49,6 +49,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
 
         private readonly List<PitchedElement> _elements = new();
         private readonly List<PitchedElement> _targets = new();
+        /// <summary>The identifiers of the targets: an element made again (another shape) is found by it.</summary>
+        private readonly List<int> _targetIds = new();
         private float[] _droppedAt = Array.Empty<float>();
         private float _time;
         private float _clock;
@@ -61,6 +63,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public int Drops { get; private set; }
         public int Runs { get; private set; }
         public PitchedElement Last => _last;
+        /// <summary>True between the last drop of a run and the start of the next.</summary>
+        public bool Resting => _run >= 0 && _clock >= _targets.Count * period;
         public float Period => period;
 
         public void Configure(Run[] played, Rigidbody[] bodies, GestureVoices consumer, GestureResponse[] patches, Camera camera, float seconds = 0.4f)
@@ -124,6 +128,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
             if (index == _index || index >= _targets.Count) return;
             _index = index;
             PitchedElement target = _targets[index];
+            if (target == null && runs[_run].layout != null) target = _targets[index] = runs[_run].layout.ElementOf(_targetIds[index]);
             if (target == null || !target.isActiveAndEnabled) return;
             DropOn(target);
         }
@@ -134,6 +139,13 @@ namespace Sonosthesia.VirtualInstrument.Demos
             _clock = 0f;
             _index = -1;
             Runs++;
+            CollectTargets();
+            _targetIds.Clear();
+            foreach (PitchedElement e in _targets) _targetIds.Add(e.Id);
+        }
+
+        private void CollectTargets()
+        {
             _targets.Clear();
             Run run = runs[_run];
             if (run?.layout == null) return;

@@ -17,6 +17,10 @@
         "Sonosthesia.Sound.Dsp",
         "Sonosthesia.Sound.Engine",
         "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Instrument.Layout.Splines",
+        "Sonosthesia.Instrument.Layout.Splines.Editor",
+        "Unity.Splines",
+        "Unity.Splines.Editor",
         "Unity.Mathematics",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

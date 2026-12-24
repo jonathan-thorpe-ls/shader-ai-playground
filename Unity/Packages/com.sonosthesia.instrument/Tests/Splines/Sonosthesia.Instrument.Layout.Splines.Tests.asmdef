@@ -1,0 +1,40 @@
+{
+    "name": "Sonosthesia.Instrument.Layout.Splines.Tests",
+    "rootNamespace": "Sonosthesia.Instrument.Layout.Splines.Tests",
+    "references": [
+        "Sonosthesia.Testing",
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Instrument.Layout.Editor",
+        "Sonosthesia.Instrument.Layout.Tests",
+        "Sonosthesia.Instrument.Layout.Splines",
+        "Sonosthesia.Instrument.Layout.Splines.Editor",
+        "Sonosthesia.Instrument.Pitch",
+        "Unity.Splines",
+        "Unity.Splines.Editor",
+        "Unity.Mathematics",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "SONOSTHESIA_SPLINES",
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.splines",
+            "expression": "2.0.0",
+            "define": "SONOSTHESIA_SPLINES"
+        }
+    ],
+    "noEngineReferences": false
+}

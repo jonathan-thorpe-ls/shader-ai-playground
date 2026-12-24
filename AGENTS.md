@@ -476,13 +476,21 @@ dependencies inside `com.sonosthesia.instrument`, and that the
 layout's assembly does not refer to the sound engine. What it found
 for Control Channels (a speculative contact that begins a collision
 stream with no impulse, the touch step measured) is in that section's
-backlog. No Virtual Instrument phase is in progress. The plan of Phase
-3, Shaping Layouts (`Docs/VirtualInstrument/Phase3-ShapingLayouts.md`:
-a layout that follows its properties in Edit Mode and Play Mode,
-handles for the size and shape of its objects, no z-fighting, and
-arrangements along one Bézier curve or between two), was written on
-2026-12-23 at the owner's request and is **not started**: it waits for
-the owner's word. Hands and
+backlog. Its Phase 3, Shaping Layouts
+(`Docs/VirtualInstrument/Phase3-ShapingLayouts.md`: a layout that
+follows its properties in Edit Mode and Play Mode, handles for the
+size and shape of its objects, no z-fighting, and arrangements along
+one Bézier curve or between two), was written on 2026-12-23 and is
+**in progress** since that day, at the owner's request, its defaults
+taken as written and unconfirmed. Its milestones M0 to M9 are built
+(all but its measurements and its close;
+`Docs/VirtualInstrument/Design.md` §13.8 to §13.14; since 2026-12-24,
+at the owner's request, a layout's curves can be splines of Unity's
+Splines package, `com.unity.splines`), with three scenes in
+`Unity/Assets/Scenes/VirtualInstrument/Phase3`. The owner passed its
+Checkpoint 3a, and it waits at its Checkpoint 3b. A field added to
+`LayoutDefinition` raises `PitchedLayout.HashRule`, unless it is the
+block of a new arrangement. Hands and
 controllers on a PC VR headset run from a Windows machine, first
 chosen as Phase 2, is postponed and has no number or plan.
 

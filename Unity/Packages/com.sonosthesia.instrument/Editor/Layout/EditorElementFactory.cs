@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
@@ -28,12 +30,13 @@ namespace Sonosthesia.Instrument.Layout.Editor
         /// <summary>
         /// Removes an object, or, for one that belongs to the prefab of a prefab instance (which
         /// cannot be removed from the instance), deactivates it: the layout turns it on again
-        /// when its slot comes back.
+        /// when its slot comes back. An element that is itself an instance of a prefab (made from a
+        /// prefab template) is removed as any other.
         /// </summary>
         public void Destroy(GameObject target)
         {
             if (target == null) return;
-            if (PrefabUtility.IsPartOfPrefabInstance(target) && !PrefabUtility.IsAddedGameObjectOverride(target))
+            if (PrefabUtility.IsPartOfPrefabInstance(target) && !PrefabUtility.IsOutermostPrefabInstanceRoot(target) && !PrefabUtility.IsAddedGameObjectOverride(target))
             {
                 if (!target.activeSelf) return;
                 Undo.RecordObject(target, UndoName);
@@ -46,9 +49,12 @@ namespace Sonosthesia.Instrument.Layout.Editor
 
     /// <summary>
     /// Gives the runtime its Editor factory, and makes a layout again when its definition changed
-    /// outside the Inspector's own calls (a field bound in the Inspector, a paste, a reset),
-    /// folded into the undo group of that change, so that it is one undo step (plan §5.13).
+    /// outside the calls below (a field bound in the Inspector, a paste, a reset), in the next
+    /// Editor update. In Edit Mode it is folded into the undo group of that change, so that it is
+    /// one undo step; in Play Mode it is made as a player would, with no undo. The requests of a
+    /// layout between two updates are one rebuild.
     /// </summary>
+    [NoAutoStaticsCleanup]
     [InitializeOnLoad]
     public static class LayoutEditorHooks
     {
@@ -60,16 +66,32 @@ namespace Sonosthesia.Instrument.Layout.Editor
             PitchedLayout.EditorRebuildRequest = Request;
         }
 
-        private static void Request(PitchedLayout layout)
+        /// <summary>The layouts that wait for the next Editor update: the undo group of their last change, and whether they are made again even if nothing of theirs changed.</summary>
+        private static readonly Dictionary<PitchedLayout, (int group, bool force)> Pending = new();
+
+        private static void Request(PitchedLayout layout) => Request(layout, false);
+
+        /// <summary>Asks for a layout to be made again in the next Editor update; with <paramref name="force"/> also when its definition did not change (its library did).</summary>
+        public static void Request(PitchedLayout layout, bool force)
         {
-            int group = Undo.GetCurrentGroup();
-            EditorApplication.delayCall += () => RebuildNow(layout, group);
+            if (Pending.Count == 0) EditorApplication.delayCall += Flush;
+            Pending[layout] = (Undo.GetCurrentGroup(), force || Pending.TryGetValue(layout, out var asked) && asked.force);
         }
 
-        /// <summary>Makes a layout again if its definition changed since it was last made, in an undo group.</summary>
-        public static void RebuildNow(PitchedLayout layout, int group = -1)
+        /// <summary>Makes the layouts that wait again now, each once: what the next Editor update does.</summary>
+        public static void Flush()
         {
-            if (layout == null || !layout.NeedsRebuild) return;
+            if (Pending.Count == 0) return;
+            KeyValuePair<PitchedLayout, (int group, bool force)>[] asked = new KeyValuePair<PitchedLayout, (int, bool)>[Pending.Count];
+            ((ICollection<KeyValuePair<PitchedLayout, (int, bool)>>)Pending).CopyTo(asked, 0);
+            Pending.Clear();
+            foreach (var one in asked) RebuildNow(one.Key, one.Value.group, one.Value.force);
+        }
+
+        /// <summary>Makes a layout again if its definition changed since it was last made, or if told to, in an undo group.</summary>
+        public static void RebuildNow(PitchedLayout layout, int group = -1, bool force = false)
+        {
+            if (layout == null || !force && !layout.NeedsRebuild) return;
             if (PrefabUtility.IsPartOfPrefabAsset(layout)) return;
             if (EditorApplication.isPlaying)
             {
@@ -101,6 +123,21 @@ namespace Sonosthesia.Instrument.Layout.Editor
             Undo.CollapseUndoOperations(group);
         }
 
+        /// <summary>Makes a layout again as its library and its own rules now give it (the Inspector's button): one undo step.</summary>
+        public static void Rebuild(PitchedLayout layout) => Change(layout, "Rebuild Pitched Layout", _ => { });
+
+        /// <summary>
+        /// Asks for the layouts of the open scenes whose pitches are not what the library gives
+        /// now to be made again. One whose pitches did not change is left alone, whatever was
+        /// imported, so that importing the project again changes no scene.
+        /// </summary>
+        public static void RequestLayoutsBehindTheirLibrary()
+        {
+            foreach (PitchedLayout layout in Resources.FindObjectsOfTypeAll<PitchedLayout>())
+                if (!EditorUtility.IsPersistent(layout) && layout.gameObject.scene.isLoaded && layout.CountBehind(pitchesOnly: true) > 0)
+                    Request(layout, force: true);
+        }
+
         /// <summary>Pins a slot at a pose in the layout's frame (a move handle on an element).</summary>
         public static void SetPose(PitchedLayout layout, int id, Vector3 localPosition, Quaternion localRotation, bool newGroup = true) =>
             Change(layout, "Pin Pitched Element", d =>
@@ -110,6 +147,46 @@ namespace Sonosthesia.Instrument.Layout.Editor
                 entry.position = localPosition;
                 entry.rotation = localRotation;
             }, newGroup);
+
+        /// <summary>
+        /// An element moved by Unity's own Move tool, to where it now is: the arrangement goes with
+        /// it. It moves alone, pinned, when asked to, when it is pinned already, and when no
+        /// parameter of the arrangement follows from it (a key of a keyboard).
+        /// </summary>
+        public static void MoveElement(PitchedLayout layout, PitchedElement element, bool thisOnly)
+        {
+            Vector3 position = element.transform.localPosition;
+            if (layout.Slots.Count == 0) layout.Solve();
+            foreach (LayoutSlot slot in layout.Slots)
+            {
+                if (slot.Id != element.Id) continue;
+                bool moved = false;
+                if (!thisOnly && !slot.Pinned)
+                    Change(layout, "Move Pitched Layout", d =>
+                    {
+                        moved = Arrangements.MoveSlot(d, slot, position);
+                        // A curve taken from a spline is that spline: the pull goes into it, and what it made of it comes back.
+                        if (!moved || !layout.TryGetComponent(out LayoutCurveSource source) || !source.isActiveAndEnabled) return;
+                        source.Write(d, o => Undo.RecordObject(o, "Move Pitched Layout"));
+                        source.Read(d);
+                    }, newGroup: false);
+                if (!moved) SetPose(layout, slot.Id, position, slot.Rotation, newGroup: false);
+                return;
+            }
+        }
+
+        /// <summary>Runs curve b the other way: the curve itself, or how the layout takes it from its source.</summary>
+        public static void ReverseCurveB(PitchedLayout layout) => Change(layout, "Reverse Curve B", d =>
+        {
+            if (layout.TryGetComponent(out LayoutCurveSource source) && source.Gives(1))
+            {
+                Undo.RecordObject(source, "Reverse Curve B");
+                source.Reverse(1);
+                EditorUtility.SetDirty(source);
+                source.Read(d);
+            }
+            else d.twoCurves.b.Reverse();
+        });
 
         /// <summary>Clears the overrides of some slots, or of all.</summary>
         public static void ClearOverrides(PitchedLayout layout, System.Collections.Generic.IEnumerable<int> ids = null) =>

@@ -182,6 +182,8 @@ namespace Sonosthesia.Instrument.Layout.Tests
         [TestCase(ArrangementKind.Ring)]
         [TestCase(ArrangementKind.Spiral)]
         [TestCase(ArrangementKind.Dome)]
+        [TestCase(ArrangementKind.Curve)]
+        [TestCase(ArrangementKind.TwoCurves)]
         public void AWiderRangeKeepsTheIdentifiersAndPitchesOfTheSlotsItHad(ArrangementKind kind)
         {
             LayoutDefinition d = Definition(kind, count: 8);

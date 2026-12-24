@@ -111,6 +111,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
         {
             [LayoutPresets.Keyboard] = 25, [LayoutPresets.Marimba] = 15, [LayoutPresets.Harp] = 15, [LayoutPresets.Handpan] = 9,
             [LayoutPresets.GridInFourths] = 32, [LayoutPresets.Spiral] = 37, [LayoutPresets.Dome] = 15, [LayoutPresets.DrumKit] = 8,
+            [LayoutPresets.CurvedBars] = 15, [LayoutPresets.CurvedHarp] = 15,
         };
 
         [Test]
@@ -151,7 +152,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
         {
             List<LayoutPreset> found = LayoutPresetWriter.FindAll();
             Assert.That(found.Take(LayoutPresets.Ids.Length).Select(p => p.name), Is.EqualTo(LayoutPresets.Ids),
-                "the package's eight first, in order (Sonosthesia > Virtual Instrument > Pitched Layouts > Write Presets writes them)");
+                "the package's own first, in order (Sonosthesia > Virtual Instrument > Pitched Layouts > Write Presets writes them)");
             foreach (string id in LayoutPresets.Ids)
             {
                 LayoutPreset preset = AssetDatabase.LoadAssetAtPath<LayoutPreset>(LayoutPresetWriter.PathOf(id));

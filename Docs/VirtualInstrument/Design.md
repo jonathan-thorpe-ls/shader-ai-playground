@@ -68,9 +68,11 @@ One package, `com.sonosthesia.instrument` (2.0.0). Its assemblies:
 | `Sonosthesia.Instrument` | `Runtime` | Gestures (Phase 1): the schema, the mapping, the gesture map, the response, the consumer, takes, the harness | The channels core, the interaction package, the sound engine |
 | `Sonosthesia.Instrument.Editor` | `Editor` | The Inspector of a mapping (§6) | The above |
 | `Sonosthesia.Instrument.Pitch` | `Runtime/Pitch` | Plain C#, no engine: notations, tunings, scales, pitch sets, the readers, the melakarta (§13) | Nothing |
-| `Sonosthesia.Instrument.Layout` | `Runtime/Layout` | The library's assets, the arrangements, the solver, the layout and its elements, the five templates, the eight presets and the preset asset (§13) | The pitch assembly, the channels core, the interaction package |
+| `Sonosthesia.Instrument.Layout` | `Runtime/Layout` | The library's assets, the arrangements, the solver, the layout and its elements, the five templates, the ten presets and the preset asset (§13) | The pitch assembly, the channels core, the interaction package |
 | `Sonosthesia.Instrument.Layout.Editor` | `Editor/Layout` | The importers of `.scl` and `.scale`, the Editor's factory and undo, the Inspector, the pitch field, the Scene view, its tools and overlay, the window *Pitched Layouts*, the writers of the library and the presets (§13) | The layout and pitch assemblies, the channels core and interaction package |
-| Tests | `Tests/EditMode`, `Tests/Pitch`, `Tests/Layout` | Edit Mode tests, one assembly each | |
+| `Sonosthesia.Instrument.Layout.Splines` | `Runtime/Splines` | `LayoutSplines`: a layout on Unity's splines (§13.14). Compiled only with `com.unity.splines` | The layout assembly, Unity's splines |
+| `Sonosthesia.Instrument.Layout.Splines.Editor` | `Editor/Splines` | Its Inspector, the button that makes splines of a layout's curves, the menu that makes a layout on splines | The layout's two assemblies, the above, Unity's splines |
+| Tests | `Tests/EditMode`, `Tests/Pitch`, `Tests/Layout`, `Tests/Splines` | Edit Mode tests, one assembly each | |
 
 The gestures and the layout do not refer to each other, and no layout
 or pitch assembly refers to the sound engine, Link or MIDI: a layout
@@ -114,9 +116,9 @@ refers to this package.
 | `Unity/Packages/com.sonosthesia.instrument/Runtime` | The schema, the mapping and the gesture map, the response, the consumer and its targets |
 | `.../Runtime/Takes` | Takes, their recorder, their player and their builder (§10) |
 | `.../Runtime/Measure` | The offline render and its measures, the harness (§10) and the target that records, in an assembly of their own, `Sonosthesia.Instrument.Measure`, which only tests refer to: a player does not carry them |
-| `.../PitchLibrary` | The library's data (§13): `Tunings/*.scl`, `Scales/*.scale`, `PitchLibrary.asset` and, in `Presets`, the eight presets. Not `Library`, which `Unity/.gitignore` ignores at any depth |
-| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold; for Phase 2, `LayoutPlayer`, `LayoutDropper` and `LayoutSwitcher`). It refers to the Input System, for the mouse and keys of the scenes |
-| `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builders (`VirtualInstrumentPhase1Builder`, `VirtualInstrumentPhase2Builder`), which hold the names and numbers the tests read |
+| `.../PitchLibrary` | The library's data (§13): `Tunings/*.scl`, `Scales/*.scale`, `PitchLibrary.asset` and, in `Presets`, the ten presets. Not `Library`, which `Unity/.gitignore` ignores at any depth |
+| `Unity/Assets/Scenes/VirtualInstrument` | The scenes, one subfolder per phase, with their patches, responses, mappings, materials and, in `Phase1/Takes`, the take scene 4 plays (recorded from scene 1 by its test); `Demos` holds the scenes' scripts (`Sonosthesia.VirtualInstrument.Demos`: the strike bench, the hold bench, the striker dropper, the mapping comparison, the flash, the overlay and `IDemoStatus`, through which a scene's script gives the overlay its lines, the scene's bounce threshold; for Phase 2, `LayoutPlayer`, `LayoutDropper` and `LayoutSwitcher`; for Phase 3, `LayoutShaper`). It refers to the Input System, for the mouse and keys of the scenes |
+| `Unity/Assets/Editor/VirtualInstrument` | `Sonosthesia.VirtualInstrument.Demos.Editor`: the folder constants and helpers (`VirtualInstrumentDemoUtility`), the responses of the four patches (`VirtualInstrumentPhase1Patches`) and the builders (`VirtualInstrumentPhase1Builder`, `VirtualInstrumentPhase2Builder`, `VirtualInstrumentPhase3Builder`), which hold the names and numbers the tests read |
 | `Unity/Assets/Tests/VirtualInstrument` | `Sonosthesia.VirtualInstrument.SceneTests`: the patches' tests and the scenes' |
 
 This is a dependency between areas. The owner decided it on
@@ -739,6 +741,15 @@ tests and measurements. **Not built**: the Inspector does not list
 what reads a layout's channels (the hub lists channels, not their
 readers; [Backlog](Backlog.md) §5).
 
+[Phase 3](Phase3-ShapingLayouts.md), in progress, has added since
+2026-12-23: a layout that follows every change of its properties
+(§13.8), its handles in plain sight (§13.9), the size and shape of its
+objects by hand (§13.10), no faces that flicker (§13.11), and
+arrangements along one Bézier curve and between two (§13.12, §13.13),
+on the layout's own curves or on Unity's splines (§13.14), with two
+presets and three scenes ([Demos](Demos.md) §10 to §12). What the
+curves cost has not been measured.
+
 ### 13.1 Pitch
 
 A pitch is typed as text and kept as text with the note number it
@@ -794,9 +805,9 @@ flowchart LR
 
 A `PitchedLayout` holds a `LayoutDefinition`: a pitch set (tuning,
 scale, root, reference, octave of middle C, and a range as steps or
-between two pitches), one of seven arrangements with a block of
+between two pitches), one of nine arrangements with a block of
 parameters each (line or arc, keyboard, grid, ring, spiral, dome,
-free), an order (rising, alternating from the middle, by a generator,
+free, along a curve, between two curves), an order (rising, alternating from the middle, by a generator,
 by hand), size by pitch (a string's 1/f, a bar's 1/√f, or a curve),
 templates (a primitive with its contact and profile, or a prefab),
 templates by class, the two channel names, colours, and the overrides
@@ -804,7 +815,7 @@ of single slots (pose, size, pitch, template, muted).
 
 The solver is pure: from the definition and the library to a list of
 slots and problems. **A slot's identifier is stable**: the step for
-a line, ring, spiral and dome, the index in the tuning for a keyboard,
+a line, ring, spiral, dome and the curves, the index in the tuning for a keyboard,
 the place for a grid, the slot's own for the free arrangement; so a
 wider range keeps the objects it had, and an override stays with its
 slot when the scale changes. A keyboard has a key for every index of
@@ -815,7 +826,9 @@ grey and writing nothing (or left out).
 `Rebuild` matches children to slots by identifier, makes what is
 missing, writes only what differs, and removes what has no slot (and
 a second object of one slot). It makes an object again when its
-template's prefab, shape or kind of contact changed. A rebuild with
+template's prefab, shape or kind of contact changed. An object is made
+smaller than its slot by a fraction of a millimetre where its faces
+would flicker (§13.11). A rebuild with
 nothing changed writes nothing (tested by counting). Every write goes
 through an `IElementFactory`: plain calls in a player; in the Editor,
 `EditorElementFactory`, which keeps a prefab linked and records each
@@ -823,7 +836,8 @@ step for undo, and `LayoutEditorHooks.Change`, which makes a change and
 its rebuild one undo step (tested: undo removes the objects made and
 moves the others back). A change made outside that call (a field of
 the Inspector, a paste) is seen by `OnValidate`, and the layout is made
-again in the next Editor update, folded into the change's undo group.
+again in the next Editor update, folded into the change's undo group
+(§13.8).
 
 The layout checks that its channels are declared on its hub (the one
 above it, or the scene's default) with a schema that has a float
@@ -873,15 +887,15 @@ on each root; a dot on each pinned element. Decimal cents in a
 tuning's text are shown without their trailing zeros (`100.00000` as
 `100`).
 
-**Two Editor tools**: *Pitched Layout*, for a selected layout, puts a
-handle on each control point of its arrangement (the ends and the bend
-of a line, the cell of a grid, the radius and cap of a dome: a slider
-along its axis, or a move handle); dragging one changes the definition
-and the layout follows, one undo step per drag. *Pin Pitched Element*,
-for a selected element, is a move and turn handle that sets the slot's
-pose. **The overlay** *Pitched Layout* shows while a layout or element
-is selected: the label mode, a quick choice of scale among those of
-the tuning's size, the root, *Clear Overrides* and *Detach*.
+**The handles** of the arrangement and of the objects' size show
+whenever a layout is selected (§13.9, §13.10). **Two Editor tools**:
+*Pitched Layout*, for a selected layout, shows the same handles
+without Unity's own gizmo. *Pin Pitched Element*, for a selected
+element, is a move and turn handle that sets the slot's pose. **The
+overlay** *Pitched Layout* shows while a layout or element is selected:
+the label mode, *Handles* (on or off), the shape of the objects and
+*This One Only*, a quick choice of scale among those of the tuning's
+size, the root, *Clear Overrides* and *Detach*.
 
 **The window** *Pitched Layouts* (menu *Sonosthesia > Virtual
 Instrument > Pitched Layouts > Window*) has two pages. *Library*: the
@@ -892,7 +906,7 @@ grey (the 12 equal steps of an octave), the tuning's degrees in blue
 and the scale's in orange, each with its name, its cents and its
 distance from the nearest equal step; *Use On The Selected Layout*
 gives the tuning and scale to the layout selected, in one undo step.
-*Presets*: the presets of the project, the package's eight first, each
+*Presets*: the presets of the project, the package's ten first, each
 with what its solve gives (arrangement, number of elements, tuning,
 scale, templates); *Make In The Open Scene* (under the selection, at
 the Scene view's pivot, its channels added to the hub above it, one
@@ -977,7 +991,8 @@ scene; every touch carries the pitch of an element as the layout then
 was. In Play Mode an element removed leaves the layout at once (it is
 switched off and unparented) and is destroyed at the end of the frame,
 so a script reading the layout in the same frame does not find it.
-`LayoutPlayer` starts its run again on the layout's `Rebuilt` event.
+`LayoutPlayer` starts its run again when the layout's objects or their
+order changed, and otherwise follows them to their new places.
 An element made in Play Mode is made inactive and switched on last,
 once its source has the layout's channel: a source binds when it is
 enabled, and an element switched on first bound to its source's
@@ -1019,3 +1034,342 @@ milliseconds. A retuning touches no transform and costs under 1 ms
 either way. Every rebuild allocates at least 120 KB, 77 KB of it in
 the solver: nothing for a change made by hand, but a handle dragged in
 VR would rebuild every frame ([Backlog](Backlog.md) §5).
+
+These figures are Phase 2's. Its 182 ms are for a dome and a grid,
+whose slots have other identifiers: the objects were made and
+destroyed, not moved. Moving them is cheap (spike S1, §13.8).
+
+### 13.8 A layout that follows its properties (Phase 3)
+
+```mermaid
+flowchart LR
+    I["Inspector, paste, undo"] --> V["OnValidate"]
+    H["Handle, overlay, pitch table"] --> C["LayoutEditorHooks.Change"]
+    A["Library or tuning file<br/>imported again"] --> Q
+    V --> N{"Changed since<br/>last made?"}
+    N -- yes --> Q["One pending rebuild<br/>per layout"]
+    Q --> E["Edit Mode: Editor factory,<br/>in the change's undo step"]
+    Q --> P["Play Mode: run-time factory,<br/>no undo"]
+    C --> E
+    C --> P
+```
+
+- **What is compared.** A hash of the definition's shared settings and
+  of the block of the arrangement in use, and beside it the library,
+  prefabs and materials the layout was last made from, by reference: a
+  hash cannot hold them, because Unity's identifiers for assets change
+  between sessions. A change in the block of another arrangement
+  makes nothing again. An element also remembers its prefab by
+  reference, so that another prefab of the same name is seen.
+- **Play Mode.** A field changed in the Inspector is followed in the
+  next update, with the run-time factory and no undo. An object is
+  moved, resized and retuned in place, and made again only for another
+  shape, contact or prefab. The change is lost when Play Mode stops, as
+  everywhere in Unity; the window's *Save The Selected Layout As A
+  Preset…* keeps one.
+- **Many changes, one rebuild.** Requests are gathered per layout until
+  the next Editor update (`LayoutEditorHooks.Request`, `Flush`).
+- **Imports.** A `.scl`, a `.scale` or a library imported again makes
+  the layouts of the open scenes again, only those whose pitches are
+  no longer what the library gives. A closed scene is not touched:
+  when it is opened and its layout selected, the Inspector says how
+  many objects are not as the layout would make them now, with a
+  *Rebuild* button.
+- **A material taken away.** An element whose template no longer has a
+  material takes its primitive's own, when the one it has was the
+  layout's; one given by hand stays.
+- **Older layouts stay as they were saved.** A layout saves the version
+  of the rule its hash was made with (`PitchedLayout.HashRule`). One
+  of an older version takes its present state as its own, in memory
+  only, and changes at its next change or by *Rebuild*. So a field
+  added to the definition does not mark every scene changed. A test
+  holds the list of the fields the hash covers, and fails when one is
+  added without raising the version. **Spike S4**: a scene saved by
+  Phase 2, kept as a fixture (`Tests/Layout/Fixtures`), stays clean
+  when opened, selected and after an import; then follows a change, and
+  is as it was found after one undo.
+
+**Spike S1**: with undo recorded, a step of a drag that moves every
+object, and the whole Editor frame with the Scene view and the
+Inspector drawn (median of 40 steps, the Mac; the objects overlap their
+neighbours, so the pass of §13.11 is at its dearest; before that pass
+the steps took 0.6 and 1.2 ms):
+
+| Objects | Step, ms | Whole frame, ms |
+| --- | --- | --- |
+| 32 | 0.9 | 13.2 |
+| 128 | 6.3 | 10.5 |
+
+So no second path without undo was built for slow drags, and there is
+no switch to turn the following off.
+
+### 13.9 The arrangement's handles
+
+`Arrangements.ControlPoints` lists the points, each with its kind, its
+axis and the start of its line; `ApplyControlPoint` writes one moved,
+and `DescribeControlPoint` gives its value as text. All three are in
+the runtime, for a VR tool to use as well. `PitchedLayoutHandles`, in
+the Editor, draws and drags them:
+
+- A point moved anywhere is a square dot, dragged in the plane of the
+  layout; the one last clicked also shows its three axes. A point tied
+  to an axis is a ball that slides along it, with a line from the
+  centre it is measured from.
+- The value shows beside a handle while it is dragged (`bend 70°`).
+- The whole drag is one undo step.
+
+**Unity's own Move tool on an object of the layout** moves the
+arrangement, and every object goes with it (`Arrangements.MoveSlot`,
+`LayoutEditorHooks.MoveElement`). The owner asked for it at Checkpoint
+3a: clicking a string and pulling it is the first thing tried, and it
+moved that string alone, off its arc.
+
+| Object moved | What follows |
+| --- | --- |
+| The first or last of a line | That end of the line |
+| Any between them | The bend, so that the arc passes as near as it can; a move along the arc or upwards does nothing |
+| The first or last along a curve | That end of the curve, with its handle |
+| Any between them | The curve's two handles, so that it passes where the object is taken; a move along the curve does nothing |
+| One between two curves | Both curves, by the same distance: their ends, or their handles |
+| One of a ring, a spiral or a dome | The radius |
+| One of a grid | The size of the cells |
+| One of a free arrangement | Its own place, alone |
+| A key of a keyboard, the centre of a ring | It is pinned where it is put: no parameter follows from it |
+
+It moves alone, pinned, with *This One Only* on, with the *Pin Pitched
+Element* tool, or when it is pinned already; *Clear Overrides* gives it
+back to the arrangement. Only one object selected counts, moved in the
+Scene view; a place typed in its Transform moves it alone, until the
+layout is next made again. Unity's Rotate and Scale tools do the same.
+
+The arrangement's points also show while one of its objects is
+selected, except one under the gizmo.
+
+Drawn beside Unity's Move gizmo, three things needed care:
+
+- **Spike S3**: a press on a dot is the dot's and a press on an arm is
+  the gizmo's, when they are apart. Where an arm passed behind a dot,
+  the gizmo won, and the drag moved the whole layout; a handle under
+  the mouse now always wins.
+- A point on the middle of the gizmo is drawn beside it, joined by a
+  dotted line. With *Center* chosen in Unity's toolbar, that middle is
+  the middle of the objects, not the layout's origin.
+- The controls of every handle are reserved before any is drawn.
+  Otherwise the axes, which move to the point just clicked, change the
+  others' numbers in the middle of a press, and the drag is lost.
+
+The spiral's *rise* is at its middle: over the *growth*, where it was,
+each hid the other at no rise.
+
+### 13.10 The size and shape of the objects
+
+`ElementSizes`, in the runtime, gives the faces of a slot that can be
+dragged and applies one dragged. The object that shows them is the
+element selected; with the layout selected, the element selected last,
+or the middle one of the range (the next, when a point of the
+arrangement lies on it). A face changes the size on both sides, because
+the arrangement decides the centre. It writes:
+
+| Case | Written |
+| --- | --- |
+| Most arrangements | The template's `size` |
+| Keyboard, lower key | `keySize` |
+| Keyboard, upper key | Width and length: `upperScale`; its far end stays. Height: `keySize` |
+| The axis of *Size By Pitch* | `lengthAtLowest`, so that the others keep their law. The handle stops at the least and the greatest, and says so |
+| *This One Only*, or a slot with a size or a template of its own | The size override of that slot |
+
+A drag is counted from the slot as it was at the press. On a keyboard a
+wider key moves every key after it, and a width counted from the key's
+new place would run away.
+
+**Shape.** The overlay's row *Cube*, *Cylinder*, *Sphere*, *Capsule*
+changes the shape of the shown object's template; with *This One Only*
+the slot gets a template of its own, copied from the one it had. A
+prefab has no such row.
+
+**What contact can follow.** Unity scales a sphere's collider by its
+largest side and a capsule's radius by the larger of its two. So a
+sphere has one size and a capsule two, whichever face is dragged, and a
+template typed with others in the Inspector gets a problem.
+
+Beside Unity's gizmo, only the faces away from its arms are shown; the
+two faces of an axis do the same. A small object has its dots around
+it, joined by lines.
+
+### 13.11 No faces that flicker
+
+Two faces fight when they lie in one plane, face the same way and
+overlap. `FaceFighting`, the solver's last pass, finds such pairs among
+the objects that meet, as boxes, and gives each object a **layer**: the
+lowest that leaves it clear of the objects before it, in the order of
+their identifiers. An object of layer *k* is made smaller by *k* times
+0.25 mm on every side, about its centre. Nothing is moved, and the slot
+keeps its true size (`Size`, with `Inset` and `MadeSize` beside it),
+which the handles, the Inspector and the overrides show.
+
+**Spike S2** (a box and the same box moved sideways by 20 mm, 16 views,
+3 to 80 degrees up, at 0.3 to 5 m, near planes of 3, 20 and 300 mm):
+with no inset, 40,000 to 97,000 pixels were drawn in the wrong colour;
+with 0.01 mm and more, none. 0.25 mm leaves room for a coarser depth
+buffer than the Editor's.
+
+| Layout | Pairs that fought | Layers |
+| --- | --- | --- |
+| Keyboard preset (the far ends of its keys) | 20 | 1 |
+| The other nine presets | 0 | 0 |
+| 15 bars 50 mm wide, 40 mm apart | 14 | 1 |
+| The same on an arc of 120°, 55 mm apart | 14 | 1 |
+| A ring of 9 pads 80 mm wide, radius 80 mm | 12 | 1 |
+| 15 bars fanned by 4° each | 27 | 2 |
+| 15 bars 50 mm wide, 10 mm apart | 50 | 4 |
+
+None fights after the pass, by a checker written apart from it. An
+object is never made smaller by more than a tenth of its thinnest side
+on a side. Where more objects lie over one place than that leaves
+layers for, a problem names the slots: in a sweep of 120 layouts, 41
+said so, each packed closer than its thickness allows. An object 2 mm
+thin has no layer to give.
+
+A sphere or a capsule has no flat face and is left alone. A cylinder is
+judged by its box, which may inset one for nothing and never misses
+one; a prefab by its slot's box, which misses faces inside it.
+
+**Overlaps.** Objects may overlap. The Inspector says how many pairs of
+those that play do, since one finger there plays two notes. The two
+rows of a keyboard are not counted.
+
+Solving 128 bars that each overlap their nine nearest took 7 ms (median
+of 20); the pass is most of it.
+
+### 13.12 Along a curve
+
+`ArrangementKind.Curve` lays the objects out along one cubic Bézier
+curve (`CurveShape`: two ends, and a tangent handle at each, kept as an
+offset from its end, so that an end moved takes its handle along).
+`CurvePath` is its mathematics, in the runtime: a solve makes one and
+drops it.
+
+- **Places are parts of the curve's length**, even or by interval, as
+  on a line, read from a table of 128 straight steps. The curve's own
+  parameter runs slowly near a short handle, and objects spread by it
+  would bunch there. A straight curve gives the line's places to a
+  tenth of a millimetre, whatever its handles.
+- ***Follow*** (the default): an object's x is the curve's direction,
+  and its up is carried along the curve with the least turning, so it
+  never flips where the curve climbs steeply or bends back. That
+  leaves one angle free for the whole curve, and it is chosen so that
+  the ups, taken together, are nearest to upright. A curve on a table
+  has every up exactly up; one that only climbs has them towards the
+  player.
+- ***Level***: the objects stay level and turn with the curve as seen
+  from above, as the line's do.
+- ***Roll*** turns every object about the curve's direction.
+- **A place with no direction** (a handle of no length, a cusp) takes
+  that of the nearest place that has one. A curve of no length is a
+  problem, and its objects are all in one place.
+
+*Order* and *Size By Pitch* work as on a line.
+
+### 13.13 Between two curves
+
+`ArrangementKind.TwoCurves` fits each object between two curves, *a*
+and *b*: from its place on *a* to the same place on *b*, both as parts
+of the curve's length. The curves decide the length and the turn.
+
+- **The attach points** are the centres of the object's two end faces,
+  across its *Long Axis* (Z for a bar, Y for a string). They lie on the
+  curves to a tenth of a millimetre. An object made smaller against
+  flicker (§13.11) stops short by its inset, a fraction of a
+  millimetre. *Margin A* and *Margin B* hold an end back from its curve,
+  or below 0 let it reach past.
+- **Up** is the normal of the surface between the curves, on the same
+  side of it for every object. Objects that lie have the upper side up;
+  strings have their x along the curves.
+- ***Fill*** gives each object the room to its nearer neighbour, at the
+  narrower end, less a gap. Neighbours never overlap then, and gaps
+  open at the wide end, because a primitive does not taper. The width
+  handle writes the gap. The default is the template's width.
+- **Set aside, with a problem**: *Size By Pitch* on the long axis. On
+  the width it takes the place of *Fill*.
+- **Spans shorter than 5 mm** are held at 5 mm, and named.
+- **Curves that run in opposite directions** give objects that cross.
+  They are found by the lengths of the spans, which would be shorter
+  with one curve reversed, and not by the curves' directions alone,
+  which do not tell for curves that bend round. The Inspector then
+  offers *Reverse Curve B*.
+- **A size of its own** (*This One Only*) keeps the curves' length,
+  unless the object is pinned: it would stay behind when a curve moves.
+
+**The handles.** Each curve is drawn, *a* in blue and *b* in pink, with
+its two ends and its two handles as dots, each handle joined to its
+end. Between two curves each also has a dot at its middle, *curve a*
+and *curve b*, which moves the whole curve; the distance between the
+two shows while it is dragged. Curves that stand (a harp) have their
+dots dragged in the upright plane they stand in, the others in the
+layout's. A click on a dot shows its three axes, as elsewhere. The
+length has no size handle.
+
+An object pulled across its curve by Unity's Move tool bends it there:
+the two handles change, each by its share at that place, and the ends
+stay. A handle grows to one and a half times the distance between the
+ends at most. The first version followed a pull *along* the curve too,
+which its ends and its spacing do not allow, and folded the curve to
+do it.
+
+### 13.14 On Unity's splines
+
+A curve of a layout can be a spline of the scene, drawn and shaped with
+the spline tool of Unity's Splines package, with as many knots as
+wanted, open or closed. The owner asked for it on 2026-12-24, the
+layout's own curves kept.
+
+```mermaid
+flowchart LR
+    T[Unity's spline tool] --> S[SplineContainer]
+    S -- "read, when it moved" --> L["LayoutSplines<br/>(a LayoutCurveSource)"]
+    L -- "segments, in the layout's frame" --> D[LayoutDefinition]
+    D --> R[solve and rebuild]
+    M[Unity's Move tool on an object] --> D
+    D -- "written back" --> L --> S
+```
+
+- **The definition keeps a copy**, a list of cubic segments in each
+  `CurveShape`. A spline is a chain of such segments, so the copy is
+  exact. The solver reads only that: it stays pure, a preset saved from
+  such a layout has the curves, and so has a project without the
+  package. `CurvePath` measures the chain as it does one segment.
+- **The assemblies.** `LayoutCurveSource`, in the layout's assembly,
+  knows no spline. `LayoutSplines` is in
+  `Sonosthesia.Instrument.Layout.Splines`, with an Editor assembly
+  beside it; both are compiled only when `com.unity.splines` is
+  installed (`SONOSTHESIA_SPLINES`), and the package does not require it.
+- **Following.** In the Editor, `LayoutCurveFollower` compares each
+  layout's copy with its splines in every update and makes the layout
+  again when a point moved by more than 0.01 mm. It looks, and does not
+  wait for an event, so that an undo, a move of either object and any
+  tool are followed alike. When all move together, nothing is made
+  again. In a player there is no such look: a script that moves a
+  spline calls `Follow`.
+- **Undo.** Following is not recorded. The spline's own undo brings the
+  layout back, in one step.
+- **An object pulled** changes the segments, and they are written to the
+  splines: an end moves the end knot, another place moves the two knots
+  beside it, each by its share. Knots keep their tangent mode. A spline
+  of two knots is bent by its handles, and those then become free
+  (*Broken*).
+- **The dots of the layout** are not shown for such a curve: its knots
+  are the handles.
+- **A closed spline** leaves one step between the last object and the
+  first.
+- **Not read**: a knot's rotation. How the objects turn is the
+  arrangement's (§13.12, §13.13).
+- ***Reversed*** takes a spline from its end; the spline is not changed.
+  *Reverse Curve B* sets it, and the menu does when two selected splines
+  run in opposite directions.
+- **A spline taken away** (the field emptied, the object deleted) leaves
+  a curve of the layout's own, of one segment, with the same ends. When
+  the component is removed the curves stay as they were, and *Take The
+  Curves Back* gives them handles again.
+
+The spline's own curves are drawn by Unity, whichever object is
+selected; the layout draws its copy over them when it is selected.

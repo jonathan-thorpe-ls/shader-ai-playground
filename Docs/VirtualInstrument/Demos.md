@@ -12,6 +12,11 @@ scene) and opened by tests in `Unity/Assets/Tests/VirtualInstrument`.
 Their scripts are in `Unity/Assets/Scenes/VirtualInstrument/Demos`
 (`Sonosthesia.VirtualInstrument.Demos`).
 
+[Phase 3](Phase3-ShapingLayouts.md), in progress, has three scenes, of
+layouts on curves (§10 to §12). Its other tools are tried on the four
+scenes of Phase 2, which were built again for it on 2026-12-23: what to
+try is in its §9.6.
+
 ## Contents
 
 1. [Building the scenes](#1-building-the-scenes)
@@ -23,7 +28,10 @@ Their scripts are in `Unity/Assets/Scenes/VirtualInstrument/Demos`
 7. [Phase 2: 2 Raga Harp](#7-phase-2-2-raga-harp)
 8. [Phase 2: 3 Kit And Bars](#8-phase-2-3-kit-and-bars)
 9. [Phase 2: 4 Dome And Grid](#9-phase-2-4-dome-and-grid)
-10. [Scenes of other sections](#10-scenes-of-other-sections)
+10. [Phase 3: 1 Bars On A Curve](#10-phase-3-1-bars-on-a-curve)
+11. [Phase 3: 2 Between Two Curves](#11-phase-3-2-between-two-curves)
+12. [Phase 3: 3 Between Two Unity Splines](#12-phase-3-3-between-two-unity-splines)
+13. [Scenes of other sections](#13-scenes-of-other-sections)
 
 ## 1. Building the scenes
 
@@ -55,6 +63,13 @@ definition, one rebuild, and its channels added to the hub; scenes 3
 and 4 start from the presets as they ship. *Sonosthesia > Virtual
 Instrument > Pitched Layouts > Window* opens the window (the library,
 the presets) with which a layout is made by hand in any scene.
+
+*Sonosthesia > Virtual Instrument > Phase 3 > Create All* writes
+`1 Bars On A Curve.unity`, `2 Between Two Curves.unity` and
+`3 Between Two Unity Splines.unity` in
+`Unity/Assets/Scenes/VirtualInstrument/Phase3`. They use the responses
+and mappings of Phase 1 and the materials, mallets and fingers of
+Phase 2, and start from the package's two presets on curves.
 
 Every scene plays the wavetable instrument of the sound engine, with
 its hearing safety (it has no switch), at the level of the patch. It
@@ -382,9 +397,9 @@ to the script.
 select *Keyboard* (under the hub). The Inspector shows its pitch set,
 its arrangement, its elements, its channels and the pitch table;
 the Scene view shows the labels, the line through the keys, the
-roots, the handle that sets the width of a key, and the overlay
-*Pitched Layout* (label mode, scale, root, *Clear Overrides*,
-*Detach*). Try: a pitch in every notation in a row of the table
+roots, the handle that sets the width of a key, the orange dots that
+size a key, and the overlay *Pitched Layout* (label mode, handles,
+shape, *This One Only*, scale, root, *Clear Overrides*, *Detach*). Try: a pitch in every notation in a row of the table
 (`3/2`, `+702c`, `440Hz`, `61.5`, `Bb4 -14c`, `@3`, `Mi'`); another
 tuning, scale (a mode, a raga), root or range; drag the handle; select
 a key and move it, which pins it; then change the scale again. Every
@@ -411,7 +426,9 @@ and the Scene view capture (the labels at each key's front edge, the
 roots ringed, the width handle). The scene stayed clean when opened,
 with the layout selected, and through a script reload. Tried by the
 owner at Checkpoint 2a on 2026-12-20: "all ok". The mouse is not
-driven by any test.
+driven by any test. Built again on 2026-12-23 for Phase 3, its black
+keys 0.25 mm smaller on each side so that their far ends do not
+flicker: the tests passed, and the Scene view captures were looked at.
 
 ## 7. Phase 2: 2 Raga Harp
 
@@ -458,7 +475,9 @@ cents, 490.5 Hz), and the Scene view
 capture (the degree names, the line, the ends and bend of the line as
 handles). Built again at Phase 2's M10, when a cylinder's collider
 became its mesh (§8); the tests passed again at the close. Heard by
-the owner at Checkpoint 2a on 2026-12-20: "all ok".
+the owner at Checkpoint 2a on 2026-12-20: "all ok". Built again on
+2026-12-23 for Phase 3: the tests passed, and the Scene view capture
+with its handles was looked at.
 
 ## 8. Phase 2: 3 Kit And Bars
 
@@ -506,7 +525,7 @@ strikes, the last still falling, 25 notes). The game view capture and
 the Scene view capture were looked at. The mallets' collision is
 swept: with speculative detection, a mallet began strikes on the bars
 beside the one it hit ([Design](Design.md) §13.6). Not yet heard by
-the owner.
+the owner. Built again on 2026-12-23 for Phase 3: the tests passed.
 
 ## 9. Phase 2: 4 Dome And Grid
 
@@ -545,9 +564,110 @@ against the Editor alone ([Design](Design.md) §13.6); two captures
 Editor: the tests passed (41 pads pressed through the ten changes, 41
 touches, 42 notes, none unplayed). The captures were looked at. Not
 yet heard by the owner; the changes by themselves (A) are not driven
-by a test, only the switcher's calls.
+by a test, only the switcher's calls. Built again on 2026-12-23 for
+Phase 3: the tests passed, and the Scene view capture was looked at.
 
-## 10. Scenes of other sections
+## 10. Phase 3: 1 Bars On A Curve
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase3/1 Bars On A Curve.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 3 > 1 Bars On A
+Curve* (or *Create All*). Open it and press Play: it plays by itself.
+
+**What it shows.** The preset *Bars on a curve*: fifteen bars of C
+major from C4 along an S, their lengths by a bar's law. Mallets fall on
+them in rising pitch and back, on the **struck bar** (2: the plucked
+string). When a run ends, the curve bends into the next: a stair that
+climbs, an arc around the player, the S again. It glides there in 0.7 s,
+the layout made again at every step, through the call a run-time tool
+would make (`PitchedLayout.Change`).
+
+**Keys**: Space bends the curve into the next, C changes the bars' shape
+(cube, cylinder), W their width; A stops or restarts the changes by
+themselves. A click drops a mallet on a bar; 1 and 2 choose the patch; R
+starts the run again. A cylinder's round faces are its top and bottom,
+so the bars become flat oval plates and not rods.
+
+**In the Scene view**, select *Bars*: the curve is drawn with its two
+ends and its two handles.
+
+**Tests** (`CurveSceneTests`): the scene as the builder makes it, with
+no two bars overlapping on any of the three curves at any of the three
+widths; and played, the curve, the width and the shape changed in the
+middle of a run and the curve by itself at its end: the run goes on, and
+every mallet dropped is heard.
+
+**Last checked** 2026-12-24, on the Mac in the shared windowed Editor:
+the tests passed (30 drops, 30 notes), and the captures of the three
+curves and of the Scene view were looked at. The keys were not pressed
+by a test, only the calls they make. Not yet heard by the owner.
+
+## 11. Phase 3: 2 Between Two Curves
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase3/2 Between Two Curves.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 3 > 2 Between Two
+Curves* (or *Create All*). Open it and press Play: it plays by itself.
+
+**What it shows.** Two layouts between two curves, swept in turn by a
+plectrum on the **plucked string** (2: the struck bar):
+
+- *Harp*, the preset *Harp between two curves*: fifteen upright strings
+  of C major from C3, from a level curve to one that rises towards the
+  low strings. The curves alone decide the lengths.
+- *Fan*: thirteen flat bars of the major pentatonic from C4, from a
+  short arc to a wide one. They lie over each other at the narrow end,
+  all at one height: this is where faces would flicker (§13.11 of
+  [Design](Design.md)). Move the view close to look.
+
+**Keys**, for the fan: F fills the room between the bars, or gives them
+the template's width again; W changes that width and C the shape. The
+mouse plays a string or a bar; 1 and 2 choose the patch; R gives the
+plectrum back to the script.
+
+**Tests** (`CurveSceneTests`): the scene as the builder makes it, the end
+faces of every string and bar on the two curves, read from the objects;
+stepped on the manual clock, every string and then every bar once, in
+rising pitch; played for twelve seconds, the fan filled on the way: no
+bar overlaps another then, and every note is heard.
+
+**Last checked** 2026-12-24, as the scene before it: the tests passed
+(45 swept, 45 notes), and the captures of the Game view, before and
+after filling, and of both layouts in the Scene view were looked at. Not
+yet heard by the owner.
+
+## 12. Phase 3: 3 Between Two Unity Splines
+
+`Unity/Assets/Scenes/VirtualInstrument/Phase3/3 Between Two Unity Splines.unity`;
+built by *Sonosthesia > Virtual Instrument > Phase 3 > 3 Between Two
+Unity Splines* (or *Create All*). It needs the package
+`com.unity.splines`. Open it and press Play: it plays by itself.
+
+**What it shows.** *Wave Harp*: twenty-two strings of C major from C3,
+from one spline of the scene (*Low Spline*, four knots) to another
+(*High Spline*, five), swept by a plectrum on the **plucked string** (2:
+the struck bar). The splines wave more than one Bézier segment can.
+
+**In the Scene view**, select *Low Spline* or *High Spline* under the
+harp, or press *Edit Spline A* or *B* on the harp's *Layout Splines*.
+Move, add and remove knots with Unity's spline tool, in Edit Mode or
+while it plays: the strings follow. Click a string and pull it with the
+Move tool: the splines follow. What is changed in Play Mode is lost when
+it stops.
+
+**Keys**: the mouse plays a string; 1 and 2 choose the patch; R gives the
+plectrum back to the script.
+
+**Tests** (`CurveSceneTests`): the scene as the builder makes it, still
+clean once followed, every string swept once in rising pitch on the
+manual clock; and played, a knot moved for 60 frames while the plectrum
+runs. The splines themselves are tested in the package
+(`LayoutSplinesTests`).
+
+**Last checked** 2026-12-24, on the Mac in the shared windowed Editor:
+the tests passed (27 strings swept, 27 notes; made again 60 times in
+those 60 frames), and the captures of the Game view were looked at. Not
+yet heard by the owner.
+
+## 13. Scenes of other sections
 
 Two scenes of other sections show the two ends of what this section
 joins:

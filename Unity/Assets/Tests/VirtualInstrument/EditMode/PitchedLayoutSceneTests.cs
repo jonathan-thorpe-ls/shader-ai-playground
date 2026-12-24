@@ -170,6 +170,40 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Assert.That(gestures.Take(expected.Length), Is.EqualTo(expected));
         }
 
+        /// <summary>A layout changed at each step, as a handle dragged while the scene plays: the run goes on through its objects where they are now, and begins again only for other objects (Phase 3 §5.1).</summary>
+        [Test]
+        public void TheRunFollowsALayoutThatMovesAndBeginsAgainForAnother([Values(B.KeyboardScene, B.HarpScene)] string scene)
+        {
+            Scene opened = OpenSingle(B.ScenePath(scene));
+            LayoutPlayer player = All<LayoutPlayer>(opened).Single();
+            PitchedLayout layout = Layout(opened, scene == B.KeyboardScene ? B.KeyboardLayout : B.ShrutiHarp);
+            List<PitchedElement> reached = new();
+            // OnEnable is not called in Edit Mode: the event is given by hand.
+            System.Reflection.MethodInfo rebuilt = typeof(LayoutPlayer).GetMethod("OnRebuilt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            void Change(System.Action<LayoutDefinition> change)
+            {
+                layout.Change(change, LayoutEditorHooks.Factory);
+                rebuilt.Invoke(player, new object[] { layout });
+            }
+            for (int i = 0; i < 400 && reached.Count < 8; i++)
+            {
+                Change(d =>
+                {
+                    d.line.bend += 0.05f;
+                    d.keyboard.keySize.x += 0.00002f;
+                });
+                player.Step(0.02f);
+                if (player.Current != null && (reached.Count == 0 || reached[^1] != player.Current)) reached.Add(player.Current);
+            }
+            Assert.That(reached.Count, Is.EqualTo(8), "it does not stay at its first note");
+            Assert.That(reached.Select(e => e.Pitch), Is.Ordered, "each in turn");
+            int runs = player.Runs;
+            Change(d => d.pitches.stepCount -= 1);
+            player.Step(0.02f);
+            Assert.That(player.Runs, Is.EqualTo(runs + 1), "other objects: from the first again");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        }
+
         // ------------------------------------------------------------------ played
 
         private static IEnumerator Play(string scene, float seconds, float captureAt, string fields, System.Action<string> report)
@@ -254,12 +288,11 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
         internal static IEnumerator CaptureSceneView(SceneView view, PitchedLayout layout, string path)
         {
             Texture2D gui = null;
-            List<ControlPoint> points = new();
             void Grab(SceneView sv)
             {
                 if (sv != view || Event.current.type != EventType.Repaint || gui != null) return;
                 // The tool draws its handles after this point of the repaint: drawn here too, by the same code, to be in the capture.
-                PitchedLayoutTool.DrawControlPoints(layout, points);
+                if (ToolManager.activeToolType == typeof(PitchedLayoutTool)) PitchedLayoutHandles.Draw(layout);
                 RenderTexture target = RenderTexture.active;
                 if (target == null) return;
                 gui = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
@@ -339,6 +372,41 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Selection.activeObject = null;
             ToolManager.RestorePreviousPersistentTool();
             PitchedLayoutSceneView.Mode = LayoutLabelMode.Degree;
+        }
+
+        /// <summary>
+        /// The handles of a selected layout beside Unity's Move tool, and those of one of its
+        /// objects, in the four scenes, captured (Phase 3 M3, M4). Selecting leaves each clean,
+        /// whether it was saved before Phase 3 or since.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheHandlesBesideUnitysMoveToolAreCaptured()
+        {
+            SceneView view = SceneView.lastActiveSceneView;
+            if (view == null) Assert.Ignore("No Scene view is open.");
+            Directory.CreateDirectory(Folder);
+            foreach ((string scene, string layout) in new[]
+                     {
+                         (B.KeyboardScene, B.KeyboardLayout), (B.HarpScene, B.ShrutiHarp),
+                         (B.KitAndBarsScene, B.KitLayout), (B.DomeAndGridScene, B.DomeLayout),
+                     })
+            {
+                Scene opened = OpenSingle(B.ScenePath(scene));
+                PitchedLayout chosen = Layout(opened, layout);
+                Selection.activeGameObject = chosen.gameObject;
+                Tools.current = Tool.Move;
+                view.Focus();
+                FrameNow(view, chosen.gameObject);
+                yield return Repaint(view, 10);
+                yield return CaptureSceneView(view, chosen, $"{Folder}/P3 {scene} - layout.png");
+                PitchedElement element = chosen.ElementOf(chosen.Slots[chosen.Slots.Count / 3].Id);
+                Selection.activeGameObject = element.gameObject;
+                view.LookAt(element.transform.position, view.rotation, 0.25f, false, true);
+                yield return Repaint(view, 10);
+                yield return CaptureSceneView(view, chosen, $"{Folder}/P3 {scene} - element.png");
+                Assert.That(opened.isDirty, Is.False, $"{scene}: selecting leaves it clean");
+            }
+            Selection.activeObject = null;
         }
 
         /// <summary>Spike S4: the time the Scene view spends drawing a layout of 128 elements with labels.</summary>

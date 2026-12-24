@@ -1,0 +1,26 @@
+{
+    "name": "Sonosthesia.Instrument.Layout.Splines",
+    "rootNamespace": "Sonosthesia.Instrument.Layout.Splines",
+    "references": [
+        "Sonosthesia.Instrument.Layout",
+        "Unity.Splines",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "SONOSTHESIA_SPLINES"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.splines",
+            "expression": "2.0.0",
+            "define": "SONOSTHESIA_SPLINES"
+        }
+    ],
+    "noEngineReferences": false
+}

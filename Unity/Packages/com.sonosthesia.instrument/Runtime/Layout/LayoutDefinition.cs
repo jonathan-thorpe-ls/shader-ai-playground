@@ -73,8 +73,8 @@ namespace Sonosthesia.Instrument.Layout
         public TypedPitch highest = new("C5", 72f);
     }
 
-    /// <summary>The seven arrangements of plan §5.7 (D12).</summary>
-    public enum ArrangementKind { Line, Keyboard, Grid, Ring, Spiral, Dome, Free }
+    /// <summary>The arrangements (plan §5.7, D12; the two on curves since Phase 3). Saved by number: a new one goes at the end.</summary>
+    public enum ArrangementKind { Line, Keyboard, Grid, Ring, Spiral, Dome, Free, Curve, TwoCurves }
 
     public enum LineSpacing
     {
@@ -207,6 +207,144 @@ namespace Sonosthesia.Instrument.Layout
             foreach (FreeSlot slot in slots) next = Math.Max(next, slot.id + 1);
             return next;
         }
+    }
+
+    /// <summary>
+    /// A cubic Bézier curve (Phase 3 §5.5): two ends, and a tangent handle at each, kept as an
+    /// offset from its end so that moving the end takes the handle along.
+    /// </summary>
+    [Serializable]
+    public class CurveShape
+    {
+        public Vector3 start = new(-0.5f, 0f, 0f);
+        public Vector3 end = new(0.5f, 0f, 0f);
+        [Tooltip("From the start: the way the curve leaves it, and how far it goes on that way.")]
+        public Vector3 startHandle = new(0.25f, 0f, 0.25f);
+        [Tooltip("From the end: the way back along the curve, and how far it goes on that way.")]
+        public Vector3 endHandle = new(-0.25f, 0f, 0.25f);
+
+        public CurveShape() { }
+
+        public CurveShape(Vector3 start, Vector3 startHandle, Vector3 end, Vector3 endHandle)
+        {
+            this.start = start;
+            this.startHandle = startHandle;
+            this.end = end;
+            this.endHandle = endHandle;
+        }
+
+        /// <summary>
+        /// A curve of several segments, taken from elsewhere (a spline of the scene, by a
+        /// <see cref="LayoutCurveSource"/>). When there are any they are the curve, and the ends and
+        /// handles above are not read.
+        /// </summary>
+        [HideInInspector] public List<CurveSegment> segments = new();
+        /// <summary>Whether the last segment ends where the first begins, so that the last object must not fall on the first.</summary>
+        [HideInInspector] public bool closed;
+
+        public bool HasSegments => segments != null && segments.Count > 0;
+
+        /// <summary>Makes a curve of several segments one of the layout's own: the same ends and directions there, as one segment.</summary>
+        public void Simplify()
+        {
+            if (!HasSegments) return;
+            CurveSegment first = segments[0], last = segments[segments.Count - 1];
+            float third = new CurvePath(this).Length / 3f;
+            start = first.p0;
+            end = last.p3;
+            startHandle = segments.Count == 1 ? first.p1 - first.p0 : (first.p1 - first.p0).normalized * third;
+            endHandle = segments.Count == 1 ? last.p2 - last.p3 : (last.p2 - last.p3).normalized * third;
+            segments.Clear();
+            closed = false;
+        }
+
+        /// <summary>The same curve, run the other way.</summary>
+        public void Reverse()
+        {
+            if (HasSegments)
+            {
+                segments.Reverse();
+                for (int i = 0; i < segments.Count; i++)
+                {
+                    CurveSegment s = segments[i];
+                    segments[i] = new CurveSegment(s.p3, s.p2, s.p1, s.p0);
+                }
+            }
+            (start, end) = (end, start);
+            (startHandle, endHandle) = (endHandle, startHandle);
+        }
+    }
+
+    /// <summary>One cubic Bézier segment of a longer curve: its ends, and the two points that bend it.</summary>
+    [Serializable]
+    public struct CurveSegment
+    {
+        public Vector3 p0, p1, p2, p3;
+
+        public CurveSegment(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+        {
+            this.p0 = p0;
+            this.p1 = p1;
+            this.p2 = p2;
+            this.p3 = p3;
+        }
+
+        /// <summary>Whether every point is within a distance of another segment's.</summary>
+        public bool IsNear(in CurveSegment other, float distance)
+        {
+            float most = distance * distance;
+            return (p0 - other.p0).sqrMagnitude <= most && (p1 - other.p1).sqrMagnitude <= most && (p2 - other.p2).sqrMagnitude <= most && (p3 - other.p3).sqrMagnitude <= most;
+        }
+    }
+
+    public enum CurveTurn
+    {
+        /// <summary>The objects follow the curve's direction, up and down too, as upright as it lets them be.</summary>
+        Follow,
+        /// <summary>They stay level, and turn with the curve as it is seen from above.</summary>
+        Level,
+    }
+
+    /// <summary>Objects along a curve (Phase 3 §5.5), at distances measured along it.</summary>
+    [Serializable]
+    public class CurveParameters : CurveShape
+    {
+        public LineSpacing spacing = LineSpacing.Even;
+        public CurveTurn turn = CurveTurn.Follow;
+        [Tooltip("Degrees about the curve's direction, for every object.")]
+        public float roll;
+    }
+
+    public enum SpanWidth
+    {
+        /// <summary>The template's width.</summary>
+        Template,
+        /// <summary>The room between neighbours at the narrower end, less a gap.</summary>
+        Fill,
+    }
+
+    /// <summary>
+    /// Objects between two curves (Phase 3 §5.6): each reaches from its place on curve a to the
+    /// same place on curve b, so that the curves decide its length.
+    /// </summary>
+    [Serializable]
+    public class TwoCurvesParameters
+    {
+        public CurveShape a = new(new Vector3(-0.4f, 0f, -0.12f), new Vector3(0.2f, 0f, 0f), new Vector3(0.4f, 0f, -0.12f), new Vector3(-0.2f, 0f, 0f));
+        public CurveShape b = new(new Vector3(-0.4f, 0f, 0.2f), new Vector3(0.2f, 0f, 0f), new Vector3(0.4f, 0f, 0.08f), new Vector3(-0.2f, 0f, 0f));
+        public LineSpacing spacing = LineSpacing.Even;
+        [Tooltip("The object's axis that runs from curve a to curve b: Z for a bar, Y for a string.")]
+        public LayoutAxis longAxis = LayoutAxis.Z;
+        [Tooltip("How far each object stays back from curve a, in metres. Below 0 it reaches past it.")]
+        public float marginA;
+        [Tooltip("How far each object stays back from curve b, in metres. Below 0 it reaches past it.")]
+        public float marginB;
+        [Tooltip("Template: the template's width. Fill: the room between neighbours at the narrower end.")]
+        public SpanWidth width = SpanWidth.Template;
+        [Tooltip("With Fill, the part of the room between neighbours that is left empty.")]
+        [Range(0f, Arrangements.MostGap)] public float fillGap = 0.1f;
+        [Tooltip("Degrees about the line from curve a to curve b, for every object.")]
+        public float roll;
     }
 
     public enum OrderMode
@@ -376,6 +514,8 @@ namespace Sonosthesia.Instrument.Layout
         public SpiralParameters spiral = new();
         public DomeParameters dome = new();
         public FreeParameters free = new();
+        public CurveParameters curve = new();
+        public TwoCurvesParameters twoCurves = new();
         public OrderSettings order = new();
         public SizeByPitch sizeByPitch = new();
         public List<ElementTemplate> templates = new() { new ElementTemplate() };
@@ -385,6 +525,20 @@ namespace Sonosthesia.Instrument.Layout
         public LayoutChannels channels = new();
         public LayoutColors colors = new();
         public List<SlotOverride> overrides = new();
+
+        /// <summary>The parameters of the arrangement in use; the other blocks change nothing until the kind changes.</summary>
+        public object BlockInUse => arrangement switch
+        {
+            ArrangementKind.Line => line,
+            ArrangementKind.Keyboard => keyboard,
+            ArrangementKind.Grid => grid,
+            ArrangementKind.Ring => ring,
+            ArrangementKind.Spiral => spiral,
+            ArrangementKind.Dome => dome,
+            ArrangementKind.Curve => curve,
+            ArrangementKind.TwoCurves => twoCurves,
+            _ => free,
+        };
 
         public string ToJson(bool pretty = true) => JsonUtility.ToJson(this, pretty);
 

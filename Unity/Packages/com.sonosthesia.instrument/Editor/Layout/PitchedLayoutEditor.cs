@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Sonosthesia.Instrument.Pitch;
 using Sonosthesia.Pitch;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -13,8 +14,10 @@ namespace Sonosthesia.Instrument.Layout.Editor
     /// The Inspector of a <see cref="PitchedLayout"/> (plan §5.10), in UI Toolkit: the sections
     /// Pitches, Arrangement, Elements and Channels; a pitch table with a row per slot, whose
     /// pitch field writes an override; and the problems. Every field writes the definition, and
-    /// the layout is made again in the next Editor update, in the same undo step.
+    /// the layout is made again in the next Editor update, in the same undo step, or in Play Mode
+    /// with no undo. A layout made before its library changed says so, and is made again by a button.
     /// </summary>
+    [NoAutoStaticsCleanup]
     [CustomEditor(typeof(PitchedLayout))]
     public sealed class PitchedLayoutEditor : UnityEditor.Editor
     {
@@ -22,16 +25,20 @@ namespace Sonosthesia.Instrument.Layout.Editor
         private static readonly string[] BlockOf =
         {
             "definition.line", "definition.keyboard", "definition.grid", "definition.ring",
-            "definition.spiral", "definition.dome", "definition.free",
+            "definition.spiral", "definition.dome", "definition.free", "definition.curve", "definition.twoCurves",
         };
 
         private PitchedLayout Layout => (PitchedLayout)target;
 
         private readonly List<LayoutSlot> _rows = new();
         private readonly List<LibraryEntry> _entries = new();
-        private Button _tuningButton, _scaleButton, _addChannels;
+        private Button _tuningButton, _scaleButton, _addChannels, _reverse;
         private Label _summary, _overrides;
-        private HelpBox _problems, _channelProblems;
+        private HelpBox _problems, _channelProblems, _behind, _overlaps;
+        private Button _rebuild;
+        private VisualElement _curves;
+        private HelpBox _curvesNote;
+        private Button _useSplines, _keepCurves;
         private VisualElement _block, _byStep, _byPitch;
         private MultiColumnListView _table;
         private ArrangementKind _shownKind = (ArrangementKind)(-1);
@@ -39,6 +46,10 @@ namespace Sonosthesia.Instrument.Layout.Editor
         public override VisualElement CreateInspectorGUI()
         {
             VisualElement root = new();
+            _behind = new HelpBox("", HelpBoxMessageType.Info);
+            _rebuild = new Button(() => LayoutEditorHooks.Rebuild(Layout)) { text = "Rebuild", tooltip = "Make the objects as the library and the layout's rules give them now" };
+            root.Add(_behind);
+            root.Add(_rebuild);
             root.Add(Field("library"));
 
             // ---------------------------------------------------------------- pitches
@@ -68,6 +79,26 @@ namespace Sonosthesia.Instrument.Layout.Editor
             arrangement.Add(Field("definition.arrangement", "Kind"));
             _block = new VisualElement { style = { marginLeft = 8 } };
             arrangement.Add(_block);
+            _curves = new VisualElement { style = { marginLeft = 8, marginTop = 2, marginBottom = 2 } };
+            _curvesNote = new HelpBox("", HelpBoxMessageType.Info);
+            _useSplines = new Button(() => MakeSplines?.Invoke(Layout))
+            {
+                text = "Use Unity Splines", name = "use-splines",
+                tooltip = "Make the curves splines of the scene, to draw and shape with Unity's own spline tool, with as many knots as wanted",
+            };
+            _keepCurves = new Button(() => LayoutEditorHooks.Change(Layout, "Take The Curves Back", TakeBack))
+            {
+                text = "Take The Curves Back", name = "take-curves-back", tooltip = "Make each a curve of the layout's own again, of one segment, with its handles",
+            };
+            _curves.Add(_curvesNote);
+            _curves.Add(_useSplines);
+            _curves.Add(_keepCurves);
+            arrangement.Add(_curves);
+            _reverse = new Button(() => LayoutEditorHooks.ReverseCurveB(Layout))
+            {
+                text = "Reverse Curve B", name = "reverse-curve-b", tooltip = "The two curves run in opposite directions, and the objects between them cross: run curve b the other way",
+            };
+            arrangement.Add(_reverse);
             arrangement.Add(Field("definition.order"));
             arrangement.Add(Field("definition.sizeByPitch", "Size By Pitch"));
 
@@ -110,6 +141,8 @@ namespace Sonosthesia.Instrument.Layout.Editor
             // ---------------------------------------------------------------- problems
             _problems = new HelpBox("", HelpBoxMessageType.Warning) { style = { marginTop = 6 } };
             root.Add(_problems);
+            _overlaps = new HelpBox("", HelpBoxMessageType.Info);
+            root.Add(_overlaps);
 
             root.TrackSerializedObjectValue(serializedObject, _ => Refresh());
             root.RegisterCallback<AttachToPanelEvent>(_ =>
@@ -125,6 +158,47 @@ namespace Sonosthesia.Instrument.Layout.Editor
         }
 
         private void OnRebuilt(PitchedLayout _) => Refresh();
+
+        // ------------------------------------------------------------------ curves from elsewhere
+
+        /// <summary>Makes a layout's curves splines of the scene: set by the assembly that knows Unity's splines, null without their package.</summary>
+        public static System.Action<PitchedLayout> MakeSplines;
+
+        private static void TakeBack(LayoutDefinition d)
+        {
+            List<CurveShape> curves = new();
+            Arrangements.Curves(d, curves);
+            foreach (CurveShape curve in curves) curve.Simplify();
+        }
+
+        /// <summary>Says where the curves come from, and offers what can be done about it. The fields of a curve taken from a spline are hidden: they are not read.</summary>
+        private void RefreshCurves(PitchedLayout layout)
+        {
+            LayoutDefinition d = layout.Definition;
+            List<CurveShape> curves = new();
+            Arrangements.Curves(d, curves);
+            LayoutCurveSource source = layout.GetComponent<LayoutCurveSource>();
+            bool given = curves.Any(c => c.HasSegments), linked = source != null && source.enabled;
+            _curves.style.display = curves.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _useSplines.style.display = MakeSplines != null && source == null && !given ? DisplayStyle.Flex : DisplayStyle.None;
+            _keepCurves.style.display = given && !linked ? DisplayStyle.Flex : DisplayStyle.None;
+            _curvesNote.style.display = given ? DisplayStyle.Flex : DisplayStyle.None;
+            _curvesNote.text = linked
+                ? $"The layout follows splines of the scene: shape them with Unity's spline tool. {ObjectNames.NicifyVariableName(source.GetType().Name)}, below, says which."
+                : "These curves were taken from splines the layout no longer follows.";
+            if (curves.Count == 0) return;
+            foreach (PropertyField field in _block.Query<PropertyField>().ToList())
+            {
+                CurveShape shown = field.bindingPath switch
+                {
+                    "definition.twoCurves.a" => d.twoCurves.a,
+                    "definition.twoCurves.b" => d.twoCurves.b,
+                    "definition.curve.start" or "definition.curve.end" or "definition.curve.startHandle" or "definition.curve.endHandle" => d.curve,
+                    _ => null,
+                };
+                if (shown != null) field.style.display = shown.HasSegments ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+        }
 
         // ------------------------------------------------------------------ building blocks
 
@@ -316,8 +390,11 @@ namespace Sonosthesia.Instrument.Layout.Editor
             if (target == null || _table == null) return;
             PitchedLayout layout = Layout;
             serializedObject.Update();
+            int behind = layout.NeedsRebuild ? 0 : layout.CountBehind();
             PitchSet set = layout.Solve();
             LayoutDefinition d = layout.Definition;
+            _behind.text = $"{behind} object{(behind == 1 ? " is" : "s are")} not as the layout would make {(behind == 1 ? "it" : "them")} now: moved by hand, or made before the library or the layout's rules changed. The next change, or Rebuild, makes them again.";
+            _behind.style.display = _rebuild.style.display = behind > 0 ? DisplayStyle.Flex : DisplayStyle.None;
 
             _tuningButton.text = $"{set.Tuning.Name}  ({set.Tuning.Id}: {set.Tuning.Size} in {set.Tuning.PeriodText})";
             _scaleButton.text = set.Scale != null ? $"{set.Scale.Name}  ({set.Scale.Id}: {set.Scale.Count} degrees)" : "None: every degree of the tuning";
@@ -350,6 +427,9 @@ namespace Sonosthesia.Instrument.Layout.Editor
                 }
             }
 
+            RefreshCurves(layout);
+            _reverse.style.display = d.arrangement == ArrangementKind.TwoCurves && Arrangements.Opposed(d.twoCurves) ? DisplayStyle.Flex : DisplayStyle.None;
+
             List<string> channelProblems = new();
             layout.CheckChannels(layout.FindHub(), channelProblems);
             _channelProblems.text = string.Join("\n", channelProblems);
@@ -359,6 +439,10 @@ namespace Sonosthesia.Instrument.Layout.Editor
             IReadOnlyList<string> problems = layout.Problems;
             _problems.text = problems.Count == 0 ? "" : string.Join("\n", problems);
             _problems.style.display = problems.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+
+            int overlaps = FaceFighting.CountOverlaps(d, layout.Slots);
+            _overlaps.text = $"{overlaps} pair{(overlaps == 1 ? "" : "s")} of objects overlap: one finger there plays two notes.";
+            _overlaps.style.display = overlaps > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private string Describe(LayoutSlot slot) =>

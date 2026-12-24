@@ -8,10 +8,9 @@ Written on 2026-12-19, when the section was started. Phase 1 was
 built and finished the same day; what it left open is below (source
 "P1"). [Phase 2: Pitched Layouts](Done/Phase2-PitchedLayouts.md),
 written on 2026-12-19, was built and finished on 2026-12-20 at the
-owner's request; what it left open is below (source "P2"). **No
-phase is in progress.** The next,
-[Phase 3: Shaping Layouts](Phase3-ShapingLayouts.md), was written on
-2026-12-23 and waits for the owner's word (§1, §3).
+owner's request; what it left open is below (source "P2").
+**[Phase 3: Shaping Layouts](Phase3-ShapingLayouts.md) is in
+progress** since 2026-12-23 and waits at its Checkpoint 3b (§1, §3).
 Sources: "Brief" is the owner's brief ([Done/Ideas.md](Done/Ideas.md));
 "Answers" are the owner's answers of 2026-12-19
 ([Design](Design.md) §11.1); "Design" is [Design.md](Design.md); "P1"
@@ -34,13 +33,19 @@ the [Phase 3 plan](Phase3-ShapingLayouts.md).
 
 | From | Check |
 | --- | --- |
-| P3 §2.4 | **Say whether Phase 3 may start**, and answer its open questions: what "shape" of an object means (O2), whether a curve of one cubic segment is enough (O3), which width objects take between two curves (O4). Confirm or change its eighteen defaults ([plan](Phase3-ShapingLayouts.md) §2.2) |
+| P3 M9 | **Checkpoint 3b.** What to open and try is in the [plan](Phase3-ShapingLayouts.md) §9.10 and §9.11: from an empty scene, a harp between two curves made by hand, on Unity's splines and on the layout's own curves, then bars along one; then the three scenes, played and listened to. The owner asked for Unity's splines at this checkpoint ("That's nice, keep it. But I was thinking two bezier curves using unity's bezier curves tool"): say whether they are what was meant. Say whether the attach points are where they were meant to be, and whether *Fill* should be the default. The measurements and the close (M10, M11) wait for it |
+| P3 §2.4 | Answer the open questions of Phase 3: what "shape" of an object means (O2; taken as the choice of a primitive), which width objects take between two curves (O4; taken as the template's). Confirm or change its eighteen defaults ([plan](Phase3-ShapingLayouts.md) §2.2) |
 | P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2). The phase started on 2026-12-19 at the owner's request with them as written; D3 and D5 were corrected while building (P1 §9.1, §9.4) |
 | P2 §7 | Confirm or change the twenty-four defaults of the Phase 2 plan (§2.2). The owner asked for the phase on 2026-12-20; its defaults were taken as written. Two were changed at its M0 and are in its §9.1: the library's folder is `PitchLibrary/`, and the octave of middle C is set per layout, not for the project |
 | P2 M1, M13 | Read what the measurements found ([Design](Design.md) §13.5 to §13.7): 128 touch volumes under 10 actors cost 0.9 ms of each physics step, so a practical touch layout is about 100 elements for two hands, and collision sources cost nothing at rest; making 128 elements again costs under 1 ms when only pitches change, 5 ms for a new arrangement in a player and 180 ms with the Editor's undo, and allocates at least 120 KB |
 | P2 M11 | **Checkpoint 2b** (not held: the owner asked on 2026-12-20 for the phase to be completed; [P2](Done/Phase2-PitchedLayouts.md) §9.11). Starting from an empty scene and the window (*Sonosthesia > Virtual Instrument > Pitched Layouts > Window*), make a harp and a drum kit by hand: from a preset, then changed, or from nothing with the Inspector and the five templates. Play `3 Kit And Bars` and `4 Dome And Grid` in `Unity/Assets/Scenes/VirtualInstrument/Phase2`, and listen. Say where the tools were in the way, and which arrangement or preset is missing |
 | P2 M14 | Judge the phase: are these the tools to build an instrument with, and what should be edited in VR first |
 | P1 M10 | Read the measurements of delay and cost ([Design](Design.md) §9, §10): the delay after the physics step was the same for every strike to 1 to 2.6 ms; the path costs about 2 µs a stream a frame |
+
+Checkpoint 3a (a layout that follows its properties, the handles, the
+shapes, no flicker) was passed on 2026-12-23: "the scaling is good", and,
+once an object moved by Unity's Move tool took its arc along, "The arc
+moves as expected now, go on to the curves" (P3 §9.6).
 
 Checkpoint 2a (`1 Keyboard` and `2 Raga Harp`: the pitch field, the
 Inspector, the Scene view, the raga heard on the shruti and on 12
@@ -81,7 +86,7 @@ The documents were written with these. None is confirmed.
 | --- | --- | --- |
 | 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | **Finished** on 2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md), its summary at the top of §9). Its defaults are unconfirmed (§2), and the owner's checks of M9 to M11 are in §1 |
 | 2 | **Phase 2: Pitched Layouts.** Tools in the Editor that make and arrange many objects playing one instrument, each with a pitch. Three assemblies in the package: pitch (the notations of a pitch, tunings, scales, pitch sets, a library of data files), layout (seven arrangements, the layout component, elements, overrides, templates, presets, control points) and the layout's Editor (an Inspector, Scene view tools, a window with the library and the presets). Four scenes | **Finished** on 2026-12-20 ([plan and log](Done/Phase2-PitchedLayouts.md), its summary at the top of §9). Its defaults (D1 to D24) are unconfirmed (§2); Checkpoint 2a was passed, Checkpoint 2b and the judgement of the phase are the owner's (§1). Built on [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md); `GesturePitch` was removed for that phase's component |
-| 3 | **Phase 3: Shaping Layouts.** A layout that follows every change of its properties, in Edit Mode and Play Mode; Scene view handles for the size and shape of the objects; no z-fighting; objects laid out along a Bézier curve, or fitted between two. Two presets, two scenes | **Written** on 2026-12-23 at the owner's request, **not started** ([plan](Phase3-ShapingLayouts.md)). It waits for the owner's word (§1) |
+| 3 | **Phase 3: Shaping Layouts.** A layout that follows every change of its properties, in Edit Mode and Play Mode; Scene view handles for the size and shape of the objects; no z-fighting; objects laid out along a Bézier curve, or fitted between two. Two presets, two scenes | **In progress** since 2026-12-23 at the owner's request ([plan and log](Phase3-ShapingLayouts.md)). M0 to M9 are built: following, handles, sizes and shapes, no flicker, the two arrangements on curves, the layout's own or Unity's splines, with their presets and scenes. The measurements and the close (M10, M11) wait for Checkpoint 3b (§1) |
 | No number | **Hands and controllers in VR.** No plan. Postponed by the owner on 2026-12-19, when Pitched Layouts took the number 2. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | The owner judged Phase 1 not quite ready for a hand: the hand's pose in the touch channel comes first (§4). A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
 
 ## 4. P1: next
@@ -114,6 +119,8 @@ The documents were written with these. None is confirmed.
 
 | Item | Note | From |
 | --- | --- | --- |
+| A layout added by hand finds the pitch library | *Add Component* leaves *Library* empty, and the layout says that it has only the 12 equal steps. The window's presets come with the library. The component could take the package's own when it is added | P3 M9 |
+| Objects that taper between two curves | *Fill* leaves gaps at the wide end, because a primitive has one width. A tapered mesh would close them | P3 M7 |
 | Voice from a microphone as a source of gestures | Level, pitch and brightness of the voice as energy, pressure and brightness. No design yet. It needs audio input and analysis at a low delay | Brief |
 | Facial expressions as a source of gestures | No design yet. It needs a headset or a camera that gives them | Brief |
 | Control Signals: visuals that follow a note, through the bridge of Control Channels | The gesture channel can already feed `com.sonosthesia.channels.signals` with no change. The owner kept Control Signals out of Phase 1 | Answers |
@@ -121,7 +128,8 @@ The documents were written with these. None is confirmed.
 | Sharpness measured from the contact patch | From the depth and the contact points that physics reports, for any collider. Noisy and hard to test | Answers |
 | **A rise of 705 ms on one struck bar note** | In scene 4's offline report, strike 11 of the take (0.58 of energy, a middle striker) rises in 705 ms on the struck bar, in lanes 1 and 2, where its neighbours rise in 6 to 13 ms; its onset (1.6 ms) is like theirs. Likely the harness's 90 % point found on a later swell of the note's level, as the onset note of [Design](Design.md) §10 says of the breath. Look at the note's level curve before trusting rise times above 50 ms | P1 M9 |
 | Haptics from the gesture channel | A controller that answers the strike it made. Haptics belong to XR Interaction | Design §1 |
-| An arrangement along a curve of several segments, and on the points of a mesh | [Phase 3](Phase3-ShapingLayouts.md) plans one cubic segment, and two curves of one segment each. A longer curve needs a chain of them; Unity's Splines package is not installed. The points of a mesh could come from procedural geometry, which is another area | P2 D12; P3 D11 |
+| An arrangement on the points of a mesh | They could come from procedural geometry, which is another area | P2 D12 |
+| How a knot's rotation turns the objects | A Unity spline carries an up at each knot, which a layout along one does not read ([Design](Design.md) §13.14) | P3 §9.11 |
 | Labels in the Game view | Phase 2 draws an element's label in the Scene view only. A player in VR needs to read it too | P2 D17 |
 | A scale that rises and falls differently, and the modes of a scale by rotation | A raga's ascent and descent can differ; Phase 2's scale is one list of degrees. Starting a scale from another of its degrees is one more setting of a pitch set | P2 §5.4 |
 | Retuning a MIDI device | A pitch between two keys reaches a MIDI instrument only through MPE bend. The MIDI Tuning Standard would retune the device itself. It belongs to MIDI or to Link's hub | P2 §4 |

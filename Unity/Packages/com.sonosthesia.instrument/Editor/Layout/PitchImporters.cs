@@ -1,4 +1,7 @@
+using System;
 using System.IO;
+using System.Linq;
+using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
 
@@ -36,5 +39,20 @@ namespace Sonosthesia.Instrument.Layout.Editor
             ctx.AddObjectToAsset("scale", asset);
             ctx.SetMainObject(asset);
         }
+    }
+
+    /// <summary>A tuning, a scale or a library that was imported, moved or deleted: the layouts of the open scenes that sound another way with it are made again.</summary>
+    internal sealed class PitchLibraryWatch : AssetPostprocessor
+    {
+        private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+        {
+            if (!imported.Concat(deleted).Concat(moved).Any(IsOfALibrary)) return;
+            // Once the import is over: the assets are read again then.
+            EditorApplication.delayCall += LayoutEditorHooks.RequestLayoutsBehindTheirLibrary;
+        }
+
+        private static bool IsOfALibrary(string path) =>
+            path.EndsWith(".scl", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".scale", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) && AssetDatabase.GetMainAssetTypeAtPath(path) == typeof(PitchLibrary);
     }
 }

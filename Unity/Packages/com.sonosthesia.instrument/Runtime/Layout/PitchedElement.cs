@@ -34,6 +34,7 @@ namespace Sonosthesia.Instrument.Layout
         [SerializeField] private bool pinned;
         [SerializeField] private string template = "";
         [SerializeField] private string madeFrom = "";
+        [SerializeField] private GameObject madeFromPrefab;
         [SerializeField] private Color color = Color.white;
 
         public int Id => id;
@@ -50,6 +51,8 @@ namespace Sonosthesia.Instrument.Layout
         public string Template => template;
         /// <summary>What the object was made from: the prefab's name, or the template's shape and contact. Another means the object is made again.</summary>
         public string MadeFrom => madeFrom;
+        /// <summary>The prefab the object was made from, which is compared by reference; none on an object made before Phase 3.</summary>
+        public GameObject MadeFromPrefab => madeFromPrefab;
         public Color Color => color;
         public bool IsRoot => Mathf.Abs(placeInPeriod) < 1e-4f;
         public bool WritesChannel => !ghost && !muted;
@@ -65,6 +68,10 @@ namespace Sonosthesia.Instrument.Layout
             id != slot.Id || hasStep != slot.HasStep || step != slot.Step || pitch != slot.Pitch || pitchText != (slot.PitchText ?? "") ||
             label != (slot.Label ?? "") || placeInPeriod != slot.PlaceInPeriod || classIndex != slot.Class || ghost != slot.Ghost ||
             muted != slot.Muted || pinned != slot.Pinned || template != (slot.Template ?? "") || color != slotColor;
+
+        /// <summary>True when what a contact plays, or what is read of it, is not the slot's.</summary>
+        public bool DiffersInPitch(in LayoutSlot slot) =>
+            hasStep != slot.HasStep || step != slot.Step || pitch != slot.Pitch || label != (slot.Label ?? "") || placeInPeriod != slot.PlaceInPeriod;
 
         /// <summary>Takes a slot's values; the layout records the element for undo first.</summary>
         public void Assign(in LayoutSlot slot, Color slotColor)
@@ -86,8 +93,12 @@ namespace Sonosthesia.Instrument.Layout
             Changed?.Invoke(this);
         }
 
-        /// <summary>Set once, by <see cref="ElementBuilder.Make"/>, on an element just made.</summary>
-        internal void SetMadeFrom(string value) => madeFrom = value ?? "";
+        /// <summary>Set by <see cref="ElementBuilder"/> on an element just made, or made before prefabs were kept by reference.</summary>
+        internal void SetMadeFrom(string value, GameObject prefab)
+        {
+            madeFrom = value ?? "";
+            madeFromPrefab = prefab;
+        }
 
         private void OnEnable() => ApplyColor();
 

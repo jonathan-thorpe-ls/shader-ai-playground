@@ -52,7 +52,7 @@ namespace Sonosthesia.Instrument.Layout
                 else factory.AddComponent<CollisionChannelSource>(made);
             }
             PitchedElement element = factory.AddComponent<PitchedElement>(made);
-            element.SetMadeFrom(MadeFrom(template));
+            element.SetMadeFrom(MadeFrom(template), template?.prefab);
             return element;
         }
 
@@ -74,6 +74,45 @@ namespace Sonosthesia.Instrument.Layout
         public static string MadeFrom(ElementTemplate template) =>
             template == null ? "" : template.IsPrefab ? "prefab:" + template.prefab.name
                 : template.shape == TemplateShape.Cylinder ? $"{template.shape}:{template.contact}:mesh" : $"{template.shape}:{template.contact}";
+
+        /// <summary>Whether an element was made from what a template describes now: a prefab by reference, or by name for an element saved before the reference was kept.</summary>
+        public static bool IsMadeFrom(PitchedElement element, ElementTemplate template) =>
+            template != null && template.IsPrefab && element.MadeFromPrefab != null
+                ? element.MadeFromPrefab == template.prefab
+                : element.MadeFrom == MadeFrom(template);
+
+        /// <summary>The scale that gives an element the size its slot is made at, from the size of what it was made of.</summary>
+        public static Vector3 ScaleOf(ElementTemplate template, in LayoutSlot slot)
+        {
+            Vector3 natural = template == null ? Vector3.one : template.IsPrefab ? template.prefabSize : NaturalSize(template.shape);
+            Vector3 size = slot.MadeSize;
+            return new Vector3(Divide(size.x, natural.x), Divide(size.y, natural.y), Divide(size.z, natural.z));
+        }
+
+        /// <summary>Whether an element is as its slot and template would make it: nothing for <see cref="Apply"/> to move, size, retune or colour.</summary>
+        public static bool Matches(PitchedElement element, ElementTemplate template, in LayoutSlot slot, Color color)
+        {
+            Transform t = element.transform;
+            return IsMadeFrom(element, template) && !element.Differs(slot, color) && IsPlaced(t, slot, ScaleOf(template, slot));
+        }
+
+        private static bool IsPlaced(Transform t, in LayoutSlot slot, Vector3 scale) =>
+            Near(t.localPosition, slot.Position) && Near(t.localRotation, slot.Rotation) && Near(t.localScale, scale);
+
+        /// <summary>The material a primitive is made with, for a template whose own was taken away.</summary>
+        private static Material PlainMaterial()
+        {
+            GameObject made = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            made.hideFlags = HideFlags.HideAndDontSave;
+            Material plain = made.GetComponent<Renderer>().sharedMaterial;
+            if (Application.isPlaying)
+            {
+                made.SetActive(false);
+                Object.Destroy(made);
+            }
+            else Object.DestroyImmediate(made);
+            return plain;
+        }
 
         public static string NameOf(ElementTemplate template, in LayoutSlot slot) =>
             $"{(template != null ? template.name : "element")} {slot.Id} ({slot.Label})";
@@ -97,13 +136,19 @@ namespace Sonosthesia.Instrument.Layout
                 changed = true;
             }
 
-            Vector3 natural = template == null ? Vector3.one : template.IsPrefab ? template.prefabSize : NaturalSize(template.shape);
-            Vector3 scale = new(Divide(slot.Size.x, natural.x), Divide(slot.Size.y, natural.y), Divide(slot.Size.z, natural.z));
-            if (!Near(t.localPosition, slot.Position) || !Near(t.localRotation, slot.Rotation) || !Near(t.localScale, scale))
+            Vector3 scale = ScaleOf(template, slot);
+            if (!IsPlaced(t, slot, scale))
             {
                 factory.Record(t);
                 t.SetLocalPositionAndRotation(slot.Position, slot.Rotation);
                 t.localScale = scale;
+                changed = true;
+            }
+
+            if (template != null && template.IsPrefab && element.MadeFromPrefab != template.prefab)
+            {
+                factory.Record(element);
+                element.SetMadeFrom(MadeFrom(template), template.prefab);
                 changed = true;
             }
 
@@ -129,11 +174,16 @@ namespace Sonosthesia.Instrument.Layout
                     profile.Configure(template.sharpness, template.hardness, profile.Mass);
                     changed = true;
                 }
-                if (template.material != null && target.TryGetComponent(out Renderer renderer) && renderer.sharedMaterial != template.material)
+                if (target.TryGetComponent(out Renderer renderer) && renderer.sharedMaterial != template.material)
                 {
-                    factory.Record(renderer);
-                    renderer.sharedMaterial = template.material;
-                    changed = true;
+                    // With no material in the template, an object keeps the one it has, unless the layout gave it that one.
+                    Material material = template.material != null ? template.material : layout.WasMadeWith(renderer.sharedMaterial) ? PlainMaterial() : null;
+                    if (material != null)
+                    {
+                        factory.Record(renderer);
+                        renderer.sharedMaterial = material;
+                        changed = true;
+                    }
                 }
             }
 

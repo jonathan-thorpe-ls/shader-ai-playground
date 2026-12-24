@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Sonosthesia.Instrument.Layout.Editor
 {
     /// <summary>
-    /// Writes the eight presets of <see cref="LayoutPresets"/> as assets in the package's
+    /// Writes the ten presets of <see cref="LayoutPresets"/> as assets in the package's
     /// <c>PitchLibrary/Presets</c> (plan D20), and makes and saves layouts from and as presets:
     /// what the window's buttons call, each one undo step.
     /// </summary>
@@ -32,7 +32,7 @@ namespace Sonosthesia.Instrument.Layout.Editor
 
         public static string PathOf(string id) => $"{PitchLibraryWriter.PresetFolder}/{id}.asset";
 
-        /// <summary>Every preset in the project: the package's eight in their order, then the others by title.</summary>
+        /// <summary>Every preset in the project: the package's own in their order, then the others by title.</summary>
         public static List<LayoutPreset> FindAll()
         {
             List<LayoutPreset> found = AssetDatabase.FindAssets("t:" + nameof(LayoutPreset))

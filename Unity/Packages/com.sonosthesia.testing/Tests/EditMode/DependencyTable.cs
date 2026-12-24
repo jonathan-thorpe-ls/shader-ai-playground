@@ -180,10 +180,12 @@ namespace Sonosthesia.Testing.Tests
             Package("instrument", Uses("channels", "channels.interaction", "sound", "json", "pitch"), "Channels.Tests.EditMode")
                 .Runtime("Instrument.Pitch", "Json", "Pitch").WithoutEngine()
                 .Runtime("Instrument.Layout", "Instrument.Pitch", "Channels.Runtime", "Channels.Interaction.Runtime")
+                .Runtime("Instrument.Layout.Splines", "Instrument.Layout")
                 .Runtime("Instrument", "Channels.Runtime", "Channels.Interaction.Runtime", "Sound.Engine", "Sound.Unity")
                 .Runtime("Instrument.Measure", "Instrument", "Channels.Runtime", "Sound.Dsp", "Sound.Engine", "Sound.Unity")
                 .Editor("Instrument.Editor", "Instrument", "Channels.Runtime")
-                .Editor("Instrument.Layout.Editor", "Instrument.Layout", "Instrument.Pitch", "Pitch", "Channels.Runtime", "Channels.Interaction.Runtime"),
+                .Editor("Instrument.Layout.Editor", "Instrument.Layout", "Instrument.Pitch", "Pitch", "Channels.Runtime", "Channels.Interaction.Runtime")
+                .Editor("Instrument.Layout.Splines.Editor", "Instrument.Layout", "Instrument.Layout.Editor", "Instrument.Layout.Splines"),
         };
 
         // ------------------------------------------------------------------ how a row is written

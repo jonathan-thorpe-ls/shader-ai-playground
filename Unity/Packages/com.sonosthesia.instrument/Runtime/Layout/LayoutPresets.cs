@@ -5,16 +5,17 @@ using UnityEngine;
 namespace Sonosthesia.Instrument.Layout
 {
     /// <summary>
-    /// The eight presets that ship (plan §5.10, D20), as definitions made in code: the Editor
+    /// The ten presets that ship (plan §5.10, D20; the two on curves since Phase 3), as definitions made in code: the Editor
     /// writes them as <see cref="LayoutPreset"/> assets, and a run-time tool can make them
     /// directly. Each is a starting point, at the scale of a hand (metres).
     /// </summary>
     public static class LayoutPresets
     {
         public const string Keyboard = "keyboard", Marimba = "marimba", Harp = "harp", Handpan = "handpan",
-            GridInFourths = "grid-in-fourths", Spiral = "spiral", Dome = "dome", DrumKit = "drum-kit";
+            GridInFourths = "grid-in-fourths", Spiral = "spiral", Dome = "dome", DrumKit = "drum-kit",
+            CurvedBars = "curved-bars", CurvedHarp = "curved-harp";
 
-        public static readonly string[] Ids = { Keyboard, Marimba, Harp, Handpan, GridInFourths, Spiral, Dome, DrumKit };
+        public static readonly string[] Ids = { Keyboard, Marimba, Harp, Handpan, GridInFourths, Spiral, Dome, DrumKit, CurvedBars, CurvedHarp };
 
         public static string Title(string id) => id switch
         {
@@ -26,6 +27,8 @@ namespace Sonosthesia.Instrument.Layout
             Spiral => "Spiral",
             Dome => "Dome",
             DrumKit => "Drum kit",
+            CurvedBars => "Bars on a curve",
+            CurvedHarp => "Harp between two curves",
             _ => id,
         };
 
@@ -39,6 +42,8 @@ namespace Sonosthesia.Instrument.Layout
             Spiral => "Three octaves of semitones from C3 on a spiral: the same note name lies on the same spoke.",
             Dome => "Slendro (a gamelan's tuning, five notes) on a dome around the player, three periods from below the root, touched.",
             DrumKit => "A kit placed by hand, each piece's pitch its General MIDI drum name: struck.",
+            CurvedBars => "Fifteen bars of C major from C4 along an S, struck: each bar's length follows a bar's law (1/√f). Drag the curve's ends and handles to give it another shape.",
+            CurvedHarp => "Fifteen upright strings of C major from C3 between a level curve and one that rises towards the low strings, touched: the curves decide the lengths, and the scale the pitches.",
             _ => "",
         };
 
@@ -124,6 +129,27 @@ namespace Sonosthesia.Instrument.Layout
                     Free(d, "Floor Tom", "drum", new Vector3(0.45f, 0.42f, -0.02f), 0);
                     Free(d, "Crash", "cymbal", new Vector3(-0.4f, 0.85f, 0.42f), 1);
                     Free(d, "Ride", "cymbal", new Vector3(0.62f, 0.78f, 0.3f), 1);
+                    return d;
+                }
+                case CurvedBars:
+                {
+                    LayoutDefinition d = New(ArrangementKind.Curve, "12-edo", "ionian", "C4", 60f, 0, 15, ElementTemplates.Bar);
+                    // Narrow and short enough for the bends: no bar lies in the next.
+                    d.templates[0].size.x = 0.04f;
+                    d.curve.start = new Vector3(-0.5f, 0f, 0f);
+                    d.curve.startHandle = new Vector3(0.4f, 0f, 0.5f);
+                    d.curve.end = new Vector3(0.5f, 0f, 0f);
+                    d.curve.endHandle = new Vector3(-0.4f, 0f, -0.5f);
+                    d.sizeByPitch = new SizeByPitch { mode = SizeMode.Bar, lengthAtLowest = 0.24f, least = 0.05f, greatest = 1f, axis = LayoutAxis.Z };
+                    return d;
+                }
+                case CurvedHarp:
+                {
+                    LayoutDefinition d = New(ArrangementKind.TwoCurves, "12-edo", "ionian", "C3", 48f, 0, 15, ElementTemplates.String);
+                    // Both bow away from the player, as the arc of the other harp does.
+                    d.twoCurves.a = new CurveShape(new Vector3(-0.3f, 0f, 0f), new Vector3(0.2f, 0f, 0.13f), new Vector3(0.3f, 0f, 0f), new Vector3(-0.2f, 0f, 0.13f));
+                    d.twoCurves.b = new CurveShape(new Vector3(-0.3f, 0.62f, 0f), new Vector3(0.15f, 0.04f, 0.1f), new Vector3(0.3f, 0.2f, 0f), new Vector3(-0.25f, -0.02f, 0.16f));
+                    d.twoCurves.longAxis = LayoutAxis.Y;
                     return d;
                 }
                 default: return null;

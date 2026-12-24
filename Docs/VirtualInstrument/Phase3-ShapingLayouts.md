@@ -8,10 +8,11 @@ handles in the Scene view. Its surfaces never flicker against each
 other. And its objects can be laid out along a Bézier curve, or fitted
 between two.
 
-**Status: written on 2026-12-23, not started.** The owner asked for
-the plan that day. Nothing of it is built, and it waits for the
-owner's word (O1). Its defaults (§2.2) are the planner's and are not
-confirmed.
+**Status: in progress since 2026-12-23**, at the owner's request
+(O1). M0 to M9 are built, and layouts on Unity's splines (§5.10). The owner passed Checkpoint 3a the same day,
+and it waits at **Checkpoint 3b** (§9.10, §9.11). O2
+and O4 were not answered: their defaults, and those of §2.2, are taken
+as written and are not confirmed. The log is in §9.
 
 **The number.** Phase 3 is the next free number. Hands and controllers
 in VR, postponed by the owner on 2026-12-19, still has none.
@@ -78,9 +79,8 @@ implementation. Read these first:
    owner said is acted on or in the backlog.
 
 **Not in phase 3**, and not to be started: editing in VR and the
-allocation of a rebuild that it needs first; a curve of several
-segments, or Unity's Splines package; objects that bend along a curve
-or taper between two; fighting between a layout and the rest of the
+allocation of a rebuild that it needs first; objects that bend along a
+curve or taper between two; fighting between a layout and the rest of the
 scene; new contact fields; any change to a package of another section.
 
 ## 2. Decisions
@@ -114,7 +114,7 @@ z fight in layout"):
 | D8 | What a size handle changes | All the objects of the template. The overlay's *This One Only* writes an override on the selected object instead | §5.3 |
 | D9 | How fighting is removed | Each object that fights is made smaller by a fraction of a millimetre on every side, about its own centre. Nothing is moved | §5.4 |
 | D10 | Overlapping objects | Allowed. The Inspector says how many pairs overlap, since one finger would then play two notes. A keyboard's rows, which overlap by design, are not counted | §5.4 |
-| D11 | What a curve is | One cubic Bézier: two ends and two tangent handles. Evaluated by this package's own code, with no new dependency (O3) | §5.5 |
+| D11 | What a curve is | One cubic Bézier: two ends and two tangent handles. Evaluated by this package's own code, with no new dependency (O3). **Extended by the owner on 2026-12-24**: this is kept, and a curve can also be a spline of Unity's Splines package | §5.5, §5.10 |
 | D12 | Spacing on a curve | By distance along the curve, not by its parameter. Even, or by interval, as the line has | §5.5 |
 | D13 | How objects turn on one curve | They follow the curve's direction and stay as upright as it allows. A setting keeps them level | §5.5 |
 | D14 | The two curves' attach points | The centres of the object's two end faces. A margin, 0 by default, holds them back from the curves | §5.6 |
@@ -136,9 +136,9 @@ z fight in layout"):
 
 | # | Question | Until answered |
 | --- | --- | --- |
-| O1 | May the phase start | It does not |
+| O1 | May the phase start | Answered on 2026-12-23: the owner asked for it to be implemented |
 | O2 | **What "shape" means (D7).** The primitive and its proportions, or also something finer: rounded edges, a taper, a mesh of the owner's | The primitive and its proportions. A mesh is already possible through a prefab template |
-| O3 | **Is one cubic segment enough (D11)?** It draws an arc, an S or a loop, and not a longer wave | One segment. A chain of segments goes to the backlog |
+| O3 | **Is one cubic segment enough (D11)?** It draws an arc, an S or a loop, and not a longer wave | Answered by §5.10: the layout's own curves stay at one segment, and a longer one is a Unity spline |
 | O4 | **Width between two curves (D15).** Keep the template's, or fill the space by default | The template's. *Fill* is one choice away |
 
 ## 3. Rules
@@ -187,7 +187,7 @@ that day, in memory and with no scene changed.
 | Adding a field to the definition | Changes the hash of every saved layout, so each scene with a layout would be rebuilt, and marked changed, when it is opened. This phase adds fields: see §5.1 | read |
 | Handles | The arc's bend, the ends of a line and the other control points have handles, but only while the *Pitched Layout* tool is chosen in the toolbar. No handle changes an object's size, except the keyboard's key width | read |
 | Size | Comes from the template, except on a keyboard (`keySize`) and on the axis that *Size By Pitch* sets | read |
-| Cost | Moving a layout of 128 objects to another arrangement took 182 ms with the Editor's undo and 5 ms without; a change of pitches only, 1 ms (Design §13.7) | Phase 2 M13 |
+| Cost | Moving a layout of 128 objects to another arrangement took 182 ms with the Editor's undo and 5 ms without; a change of pitches only, 1 ms (Design §13.7). *Corrected at M1*: those objects were made and destroyed, since a dome and a grid have other identifiers; moving 128 takes about 1 ms (§9.2) | Phase 2 M13 |
 | `LayoutPlayer` (the demo scenes) | Starts its run again at every rebuild. With updates in Play Mode, a drag would keep it at its first note | read |
 | Tests | `Instrument.Pitch` 90, `Instrument.Layout` 57, `Instrument` 37, `VirtualInstrument.SceneTests` 43 (`Unity/AGENTS.md`, 2026-12-23) | not run again |
 
@@ -458,6 +458,25 @@ pass of §5.4 is in, and their tests run and captures looked at.
 | S3 | Can the control points be drawn and dragged with Unity's Move tool active, neither stealing the other's click? | The handles come with the *Pitched Layout* tool, which a layout then activates when it is selected |
 | S4 | Does a Phase 2 scene stay clean through the change of hash (D3)? | Stop and find another way before any field is added |
 
+### 5.10 On Unity's splines (added on 2026-12-24)
+
+At Checkpoint 3b the owner asked for two curves drawn with Unity's own
+tool, the layout's own curves kept: "That's nice, keep it. But I was
+thinking two bezier curves using unity's bezier curves tool". Taken as
+the Splines package (`com.unity.splines`), whose splines are chains of
+cubic Bézier segments.
+
+- A component beside the layout, *Layout Splines*, names a spline for
+  curve *a* and one for curve *b*. It is in an assembly of its own,
+  compiled only with the package.
+- The definition keeps a copy of the segments, so the solver, the
+  presets and a player need no spline.
+- The layout follows its splines in Edit Mode and Play Mode. Undoing a
+  change of a spline is one step.
+- An object pulled with Unity's Move tool pulls its splines.
+- Splines already drawn and selected become a layout from a menu, and a
+  layout's own curves become splines by a button.
+
 ## 6. Milestones
 
 M0 details each one.
@@ -504,4 +523,244 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 
 ## 9. Implementation log
 
-Nothing yet.
+What was built is described in [Design](Design.md) §13.8 to §13.13.
+Here: what was run, what differed from the plan, and why.
+
+### 9.1 M0 (2026-12-23)
+
+Before any change, on the Mac in the shared windowed Editor:
+`Instrument.Layout` 57, `Instrument.Pitch` 90, `Instrument` 37,
+`Testing` 126 and `VirtualInstrument.SceneTests` 43 passed. The *read*
+rows of §4 agree with the code; they were read again, not tried in the
+Editor. The owner has not been asked yet which property did not update
+in Edit Mode: it is part of the checkpoint.
+
+Three layouts (a keyboard, a marimba with a material, a ring of
+prefabs with a pitch typed) were saved by Phase 2's code before it
+changed, as the fixture of S4.
+
+### 9.2 M1: the spikes (2026-12-23)
+
+| # | Result |
+| --- | --- |
+| S1 | Yes: 0.6 ms a step for 32 objects and 1.2 ms for 128, the worst 1.4; with the pass of M5, 0.9 and 6.3 ms, the worst 6.7. The slow drag of §5.1 and the switch of D1 are not built |
+| S2 | No flicker from 0.01 mm up. 0.25 mm is kept, for a coarser depth buffer |
+| S3 | Yes, when dot and arm are apart. Where they cross, see §9.4 |
+| S4 | Yes (tested with M2, on the fixture, and on the four Phase 2 scenes before they were built again) |
+
+### 9.3 M2: following (2026-12-23)
+
+As §5.1, less the slow drag. Three things were found on the way:
+
+- A material taken away from a template left its objects with it. They
+  now get their primitive's own.
+- An object made from a prefab and no longer wanted was switched off
+  and kept, because the factory took it for a part of a prefab. It is
+  removed.
+- The test of every property walks the definition, alters each in
+  turn, and compares the objects with a layout made afresh, for each
+  of the seven arrangements.
+
+### 9.4 M3 and M4: the handles (2026-12-23)
+
+As §5.2 and §5.3, tested by dragging every point of every arrangement
+with a mouse's events in the Scene view, beside Unity's Move gizmo.
+Those drags found what reading had not:
+
+- a dot crossed by an arm of the gizmo lost the press to it, and the
+  whole layout moved;
+- the second point dragged lost its drag, because the axes moved to it
+  at the press;
+- the spiral's *rise* and *growth* were in one place at no rise.
+
+Differences from the plan:
+
+- Beside the gizmo, only the faces away from its arms show a handle.
+- When a point of the arrangement lies on the middle object, the next
+  one shows the size handles.
+- A slot with a template of its own is always sized by its override,
+  since that template gives it its shape and not its size.
+- The panels over the Scene view take the presses on what is under
+  them, as they do for Unity's own gizmos.
+
+### 9.5 M5: no flicker (2026-12-23)
+
+As §5.4, with one difference: there are no rounds. The pass compares
+faces that are up to a few layers apart as well as those in one plane,
+so the layer it chooses already takes account of the faces it would
+bring together. The counts of fighting pairs differ from §4's for the
+ring (12, not 18) and the fan (27, not 33, and not the same fan); the
+keyboard's 20 and the two rows of bars' 14 are as written.
+
+The four Phase 2 scenes were built again by their builder.
+
+Tests after M5, in the same Editor: `Instrument.Layout` 154 passed (138 before
+the change of §9.6), with the three explicit spikes; `Instrument.Pitch` 90; `Instrument` 37;
+`Testing` 126; `VirtualInstrument.SceneTests` 46. The captures of the
+handles in the Scene view were looked at. They do not show Unity's own
+gizmo, which is drawn after them, nor the overlay's panel: how the two
+sit together was checked by drags, not by eye. The overlay's buttons
+call the code that is tested, and were not themselves pressed.
+
+### 9.6 Hand-over, and Checkpoint 3a
+
+**The owner's first answer** (2026-12-23): "the scaling is good", but
+moving an end or the middle of the arc moved one object alone and broke
+the arc. The handles did move the whole arc; the owner had clicked a
+string and pulled it with Unity's Move tool, and had pinned the two
+ends with *Pin Pitched Element*. The handles were hidden while a string
+was selected, so nothing showed the other way. Changed the same day:
+Unity's Move tool on an object moves the arrangement, for each kind
+where a parameter follows from it, and the arrangement's points stay in
+sight ([Design](Design.md) §13.9). This was not in §5.2, whose "Unity's
+own Move gizmo still moves the whole layout" speaks of the layout
+selected.
+
+**Passed** the same day: "The arc moves as expected now, go on to the
+curves". O2 to O4 were not answered with it.
+
+**What exists.** A layout follows any change, in Edit Mode and while
+playing. Its handles show whenever it is selected. Its objects are
+sized by dragging a face and shaped from the overlay. Faces do not
+flicker, and the Inspector counts the objects that overlap. The curves
+(M6 to M11) were not begun then.
+
+**To open and try**, in `Unity/Assets/Scenes/VirtualInstrument/Phase2`:
+
+1. `2 Raga Harp`: select a harp. Drag the ball named *bend*, then the
+   dots *start* and *end*. Click a string and move it with Unity's Move
+   tool: an end string takes its end of the arc along, another bends
+   it. Drag an orange dot beside a string to make
+   the strings thicker, and the one at a string's end to make them
+   longer.
+2. In the overlay *Pitched Layout*, choose another shape. Turn on
+   *This One Only*, select one string, and give it a size and a shape
+   of its own. Undo each.
+3. `1 Keyboard`: drag the front face of a white key, then of a black
+   one. Change any field in the Inspector: the scale, the gap, a
+   colour, the material of the template.
+4. Press Play in either scene and change the same things while it
+   plays. They are lost when it stops.
+5. `3 Kit And Bars`: select the marimba and bring its two ends together
+   until the bars overlap. Move the view around them and look for
+   flicker. The Inspector says how many overlap.
+
+**To say.** Which handle is missing or in the way. Whether anything
+flickers. Whether a property still does not update in Edit Mode (which
+one?). And the answers to O2 to O4 (§2.4), since O3 and O4 shape the
+curves that come next.
+
+### 9.7 M6: one curve (2026-12-24)
+
+As §5.5. What the plan left open, and was decided:
+
+- *Follow* carries the up along the curve, which leaves one angle free
+  for the whole curve. It is the one that brings all the ups together
+  nearest to upright, and not that of the first object: a curve that
+  starts straight up would have had no good first.
+- What §9.6 taught is applied to the curves: Unity's Move tool on an
+  object bends the curve. The first version, tried on every object,
+  folded the curve to follow a pull along it; only the part of a pull
+  across the curve counts now.
+- The dots of a curve that stands are dragged in its upright plane.
+
+### 9.8 M7: two curves (2026-12-24)
+
+As §5.6. Differences and additions:
+
+- Two curves count as opposed by the lengths of the spans, not by their
+  directions alone: two arcs bent round a player passed that first test
+  when drawn in opposite directions.
+- With *Fill*, the width handle writes the gap; the plan gave it nothing
+  to write. *Size By Pitch* on the width takes the place of *Fill*, and
+  a problem says so.
+- An object with a size of its own keeps the curves' length.
+- The labels of the notes are at the middle of the objects, since the
+  front ends of a fan come together.
+
+### 9.9 M8 and M9: presets and scenes (2026-12-24)
+
+As §5.7. *Write Presets* also wrote the eight older presets again, which
+gained the two new blocks at their defaults and changed in nothing else.
+The bars of the preset are narrower and shorter than a marimba's
+(40 mm, and 240 mm at the lowest), or they would meet in the bends of
+the S. The harp's upper curve rises towards the low strings, which are
+then the long ones. `LayoutDropper` finds its bars again when a change of
+shape makes them anew.
+
+The builder left the scene marked as changed just after it was saved,
+because undo records were closed after the save. The Phase 3 builder
+closes them first. The Phase 2 builder was not looked at for it.
+
+**Tests**, in the running Editor on the Mac: `Instrument.Layout` 402
+passed (`CurveTests` 222 of them), `Instrument.Pitch` 90, `Instrument`
+37, `Testing` 126, `VirtualInstrument.SceneTests` 52. The captures of the
+two scenes, in the Game view and the Scene view, were looked at.
+
+**Not checked**: the overlay's buttons and the scenes' keys are not
+pressed by a test; the sound of the two scenes is for the owner to
+judge; the costs are M10's.
+
+### 9.10 Hand-over, and Checkpoint 3b
+
+**What exists.** Two arrangements at the end of the list, *Curve* and
+*Two Curves*, with their handles, problems and presets, and two scenes.
+
+**To open and try:**
+
+1. In an empty scene: *Sonosthesia > Virtual Instrument > Pitched
+   Layouts > Window*, *Presets*, *Harp between two curves*, *Make In The
+   Open Scene*. Drag the dot *curve b*, then the ends and the handles.
+   Click a string and pull it with Unity's Move tool.
+2. The same by hand: an empty object with the component *Pitched
+   Layout*. Its *Library* is empty, which leaves the 12 equal steps:
+   choose the asset `PitchLibrary` for the scales. Under *Elements*,
+   press *string*, and write `string` in *Default Template*. Under
+   *Arrangement*, choose *Two Curves*, and Y for *Long Axis*. The two
+   curves lie flat at first, and so do the strings: click the dot
+   *curve b* and pull it up by its green axis. These changes were made
+   from code in an empty scene, not clicked.
+3. Bars along one curve: the preset *Bars on a curve*, or *Curve* as the
+   kind of a new layout.
+4. Play `1 Bars On A Curve` and `2 Between Two Curves` in
+   `Unity/Assets/Scenes/VirtualInstrument/Phase3`, and listen. In the
+   second, press F to fill the fan, and look closely at its narrow end.
+
+**To say.** Whether the attach points are where they were meant to be.
+Whether *Fill* should be the default (O4). Whether anything flickers at the fan's narrow end.
+
+### 9.11 On Unity's splines, and what to try (2026-12-24)
+
+**The owner's first answer at Checkpoint 3b** is quoted in §5.10. Built
+the same day, as described in [Design](Design.md) §13.14. `com.unity.splines`
+2.9.2 was added to `Unity/Packages/manifest.json`. What was found on the
+way:
+
+- Following a spline is not recorded for undo. Recorded, it could come
+  after the change of the spline as a step of its own, and undoing it
+  would do nothing, since the layout would follow again at once.
+- Unity offers its spline tool only once the Inspector has made an
+  editor for the spline. *Edit Spline A* waits for that, up to 60
+  updates; with a locked Inspector the spline is only selected.
+
+**Tests**, in the running Editor on the Mac: `Instrument.Layout.Splines` 69
+passed, `Instrument.Layout` 402, `Instrument.Pitch` 90, `Instrument` 37,
+`Testing` 127, `VirtualInstrument.SceneTests` 55. One of the first drags a knot with the mouse and Unity's own tool. The
+captures of the third scene in the Game view were looked at; those of
+the Scene view do not show what Unity's tool draws.
+
+**To open and try:**
+
+1. In a scene, *GameObject > Spline > Draw Splines Tool*: draw two
+   splines. Select both, then *Sonosthesia > Virtual Instrument >
+   Pitched Layouts > Make On The Selected Splines*: strings reach from
+   one to the other. Move and add knots.
+2. A layout made before: select it, and under *Arrangement* press *Use
+   Unity Splines*. *Edit Spline A* and *Edit Spline B*, on the component
+   *Layout Splines*, take up Unity's tool.
+3. `3 Between Two Unity Splines` in
+   `Unity/Assets/Scenes/VirtualInstrument/Phase3`, and shape a spline
+   while it plays.
+
+**To say.** Whether this is the tool that was meant. Whether a layout
+between two curves should begin on splines rather than on its own.

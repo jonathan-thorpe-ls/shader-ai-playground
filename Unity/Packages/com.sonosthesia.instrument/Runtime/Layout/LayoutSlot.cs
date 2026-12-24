@@ -25,6 +25,16 @@ namespace Sonosthesia.Instrument.Layout
         public Vector3 Position;
         public Quaternion Rotation;
         public Vector3 Size;
+        /// <summary>How much smaller its object is made on every side, so that no two show faces in one plane (<see cref="FaceFighting"/>): a fraction of a millimetre, or 0.</summary>
+        public float Inset;
+        /// <summary>The size its object is made at.</summary>
+        public Vector3 MadeSize => Size - Vector3.one * (2f * Inset);
+        /// <summary>With size by pitch: the length its pitch gives for a length of 1 at the lowest, before the least and greatest; else 0.</summary>
+        public float LengthFactor;
+        /// <summary>How far along a line or a curve its place is, from 0 to 1.</summary>
+        public float Place;
+        /// <summary>Between two curves with <see cref="SpanWidth.Fill"/>: the room to its nearer neighbour at the narrower end, of which it leaves a part empty; else 0.</summary>
+        public float Room;
         public int Class;
         /// <summary>A degree of the tuning the scale leaves out: made, and writes no channel.</summary>
         public bool Ghost;
@@ -62,15 +72,24 @@ namespace Sonosthesia.Instrument.Layout
         public readonly string Label;
         public readonly ControlKind Kind;
         public readonly Vector3 Position;
+        /// <summary>The axis a point tied to one slides along; for a point moved anywhere, the normal of the plane it is dragged in, or zero for the layout's own (y up).</summary>
         public readonly Vector3 Axis;
+        /// <summary>Where the line drawn to the point starts, when <see cref="HasLine"/>: the centre a radius is counted from.</summary>
+        public readonly Vector3 From;
+        public readonly bool HasLine;
+        /// <summary>Which of the arrangement's curves it belongs to, by <see cref="Arrangements.Curves"/>; 0 for any other.</summary>
+        public readonly int Group;
 
-        public ControlPoint(string id, string label, ControlKind kind, Vector3 position, Vector3 axis)
+        public ControlPoint(string id, string label, ControlKind kind, Vector3 position, Vector3 axis, Vector3? from = null, int group = 0)
         {
+            Group = group;
             Id = id;
             Label = label;
             Kind = kind;
             Position = position;
             Axis = axis;
+            From = from ?? position;
+            HasLine = from.HasValue;
         }
     }
 }

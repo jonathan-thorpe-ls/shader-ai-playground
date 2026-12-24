@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Sonosthesia.Instrument;
 using Sonosthesia.Instrument.Layout;
@@ -15,7 +16,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
     /// presses each element that plays, in rising pitch, up and down again: a keyboard.
     /// <see cref="Gesture.Sweep"/> draws the finger through every element of a layout at a steady
     /// speed, then the next layout's: a harp. The elements are read from the layouts as they are
-    /// when the scene plays, so a layout changed in the Inspector is played as it is. The
+    /// when the scene plays: a layout changed while it plays is followed where it goes, and its run
+    /// starts again only when its objects or their order changed. The
     /// keys 1 and 2 change the patch; R gives the finger back to the script after the mouse.
     /// </summary>
     public sealed class LayoutPlayer : MonoBehaviour, IDemoStatus
@@ -49,6 +51,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
 
         private readonly List<PitchedElement> _elements = new();
         private readonly List<PitchedElement> _run = new();
+        /// <summary>The elements that play, in rising pitch: the run is made of them.</summary>
+        private readonly List<PitchedElement> _order = new(), _newOrder = new();
         private readonly List<Vector3> _path = new();
         private float _clock;
         private int _layout = -1;
@@ -95,7 +99,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
                 if (layout != null) layout.Rebuilt -= OnRebuilt;
         }
 
-        /// <summary>A layout was made again while it played (plan §5.11): the run starts again on what it is now.</summary>
+        /// <summary>A layout was made again while it played: the run follows its objects, or starts again when they are others or in another order.</summary>
         private void OnRebuilt(PitchedLayout layout) => _rebuilt = true;
 
         private void FixedUpdate() => Step(Time.fixedDeltaTime);
@@ -112,11 +116,16 @@ namespace Sonosthesia.VirtualInstrument.Demos
             }
             if (_rebuilt && _layout >= 0)
             {
-                // The same layout's run again, from its first element.
                 _rebuilt = false;
-                _layout--;
-                _current = null;
-                NextRun();
+                CollectOrder(layouts[_layout], _newOrder);
+                if (_newOrder.SequenceEqual(_order)) Follow();
+                else
+                {
+                    // The same layout's run again, from its first element.
+                    _layout--;
+                    _current = null;
+                    NextRun();
+                }
                 if (_run.Count == 0) return;
             }
             if (_layout < 0 || _clock >= _runLength + pause)
@@ -136,32 +145,75 @@ namespace Sonosthesia.VirtualInstrument.Demos
             Runs++;
             _run.Clear();
             _path.Clear();
-            PitchedLayout layout = layouts[_layout];
-            if (layout == null) return;
-            layout.GetElements(_elements);
-            foreach (PitchedElement e in _elements)
-                if (e.gameObject.activeInHierarchy && e.WritesChannel)
-                    _run.Add(e);
-            _run.Sort((a, b) => a.Pitch.CompareTo(b.Pitch));
+            CollectOrder(layouts[_layout], _order);
+            _run.AddRange(_order);
             if (gesture == Gesture.Press)
             {
                 // Up the scale and down again, the top note once.
                 for (int i = _run.Count - 2; i >= 0; i--) _run.Add(_run[i]);
                 _runLength = _run.Count * (Descend + hold + Rise + gap);
             }
-            else
+            else MakePath();
+        }
+
+        private void CollectOrder(PitchedLayout layout, List<PitchedElement> order)
+        {
+            order.Clear();
+            if (layout == null) return;
+            layout.GetElements(_elements);
+            foreach (PitchedElement e in _elements)
+                if (e.gameObject.activeInHierarchy && e.WritesChannel)
+                    order.Add(e);
+            order.Sort((a, b) => a.Pitch.CompareTo(b.Pitch));
+        }
+
+        /// <summary>The way of a sweep, through the elements as they stand now.</summary>
+        private void MakePath()
+        {
+            _path.Clear();
+            if (_run.Count == 0) return;
+            Vector3 first = Centre(_run[0]), last = Centre(_run[^1]);
+            Vector3 inward = _run.Count > 1 ? (Centre(_run[1]) - first).normalized : Vector3.right;
+            Vector3 outward = _run.Count > 1 ? (last - Centre(_run[^2])).normalized : Vector3.right;
+            _path.Add(first - inward * 0.05f);
+            foreach (PitchedElement e in _run) _path.Add(Centre(e));
+            _path.Add(last + outward * 0.05f);
+            _runLength = 0f;
+            for (int i = 1; i < _path.Count; i++) _runLength += Vector3.Distance(_path[i - 1], _path[i]);
+            _runLength /= speed;
+        }
+
+        /// <summary>
+        /// The same objects, moved or sized or tuned: a press reads them where they are at each
+        /// step; a sweep takes its new way at the same place between the same two of them.
+        /// </summary>
+        private void Follow()
+        {
+            if (gesture == Gesture.Press) return;
+            float rest = _clock - _runLength;
+            float distance = _clock * speed;
+            int at = 1;
+            float along = 0f;
+            for (; at < _path.Count; at++)
             {
-                if (_run.Count == 0) return;
-                Vector3 first = Centre(_run[0]), last = Centre(_run[^1]);
-                Vector3 inward = _run.Count > 1 ? (Centre(_run[1]) - first).normalized : Vector3.right;
-                Vector3 outward = _run.Count > 1 ? (last - Centre(_run[^2])).normalized : Vector3.right;
-                _path.Add(first - inward * 0.05f);
-                foreach (PitchedElement e in _run) _path.Add(Centre(e));
-                _path.Add(last + outward * 0.05f);
-                _runLength = 0f;
-                for (int i = 1; i < _path.Count; i++) _runLength += Vector3.Distance(_path[i - 1], _path[i]);
-                _runLength /= speed;
+                float segment = Vector3.Distance(_path[at - 1], _path[at]);
+                if (distance <= segment)
+                {
+                    along = segment > 0f ? distance / segment : 1f;
+                    break;
+                }
+                distance -= segment;
             }
+            bool swept = at >= _path.Count;
+            MakePath();
+            if (swept)
+            {
+                _clock = _runLength + Mathf.Max(0f, rest);
+                return;
+            }
+            float before = 0f;
+            for (int i = 1; i < at; i++) before += Vector3.Distance(_path[i - 1], _path[i]);
+            _clock = (before + along * Vector3.Distance(_path[at - 1], _path[at])) / speed;
         }
 
         private static Vector3 Centre(PitchedElement e) =>
