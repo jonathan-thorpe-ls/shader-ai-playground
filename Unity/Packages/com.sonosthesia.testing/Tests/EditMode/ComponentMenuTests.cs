@@ -23,7 +23,8 @@ namespace Sonosthesia.Testing.Tests
             ["procgeo"] = "Reactive Geometry",
             ["signals"] = "Signals",
             ["sound"] = "Sound",
-            ["visuals"] = "Visuals"
+            ["visuals"] = "Visuals",
+            ["xr"] = "XR"
         };
 
         [Test]

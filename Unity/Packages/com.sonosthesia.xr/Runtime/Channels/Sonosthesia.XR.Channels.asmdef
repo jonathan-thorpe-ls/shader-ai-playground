@@ -1,0 +1,20 @@
+{
+    "name": "Sonosthesia.XR.Channels",
+    "rootNamespace": "Sonosthesia.XR.Channels",
+    "references": [
+        "Sonosthesia.XR",
+        "Sonosthesia.XR.Toolkit",
+        "Sonosthesia.Channels.XR",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Unity.XR.CoreUtils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

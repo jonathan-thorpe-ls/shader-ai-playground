@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.XR.Toolkit",
+    "rootNamespace": "Sonosthesia.XR.Toolkit",
+    "references": [
+        "Sonosthesia.XR",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.CoreUtils",
+        "Unity.InputSystem",
+        "Unity.XR.Management",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

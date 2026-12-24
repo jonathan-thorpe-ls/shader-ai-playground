@@ -1,0 +1,19 @@
+{
+    "name": "Sonosthesia.XR.Simulation",
+    "rootNamespace": "Sonosthesia.XR.Simulation",
+    "references": [
+        "Sonosthesia.XR",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.CoreUtils",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -63,6 +63,8 @@ namespace Sonosthesia.Testing.Tests
             ("Instrument.Pitch", "*", "", "Pitch theory refers to no section (owner, 2026-12-19)."),
             ("Instrument.Layout*", "*", "Instrument.Layout*|Instrument.Pitch|Channels*", "A layout knows no sound, no Link and no MIDI, nor the gestures (owner, 2026-12-19)."),
             ("*", "Instrument*", "Instrument*", "Nothing is built on Virtual Instrument."),
+            ("*", "XR*", "XR*", "Nothing is built on XR Interaction (its Phase 1, Design §4)."),
+            ("XR*", "*", "XR*|Channels.XR|Channels.Interaction.Runtime|Channels.Runtime", "A rig knows the channels a hand touches; what knows an instrument is in a package of its own."),
             ("*", "Testing", "", "Only tests refer to the test support."),
             ("Json", "*", "", "A leaf refers to nothing."),
             ("Pitch", "*", "", "A leaf refers to nothing."),
@@ -76,6 +78,7 @@ namespace Sonosthesia.Testing.Tests
             ("Midi.Channels*", "Channels.Runtime"),
             ("ProcGeo.Channels*", "Channels.Runtime"),
             ("ProcGeo.Signals*", "Signals.Runtime"),
+            ("XR.Instrument*", "Instrument*"),
         };
 
         internal static readonly PackageRule[] Packages =
@@ -193,6 +196,16 @@ namespace Sonosthesia.Testing.Tests
                 .Runtime("Visuals.Signals", "Visuals", "Signals.Runtime")
                 .Runtime("Visuals.Channels", "Visuals", "Channels.Runtime")
                 .Editor("Visuals.Editor", "Visuals", "Visuals.Signals", "Visuals.Channels", "Signals.Runtime", "Channels.Runtime"),
+
+            // XR Interaction
+            Package("xr", Uses("channels.interaction", "channels.xr"), "Channels.Runtime")
+                .Runtime("XR")
+                .Runtime("XR.Toolkit", "XR")
+                .Runtime("XR.UI", "XR", "XR.Toolkit")
+                .Runtime("XR.Simulation", "XR")
+                .Runtime("XR.Channels", "XR", "XR.Toolkit", "Channels.XR", "Channels.Interaction.Runtime"),
+            Package("xr.instrument", Uses("xr", "instrument", "pitch"), "XR.Tests.PlayMode", "XR.Simulation", "Channels.Runtime", "Channels.Interaction.Runtime")
+                .Runtime("XR.Instrument", "XR", "XR.Toolkit", "XR.UI", "Instrument.Layout", "Instrument.Pitch", "Pitch"),
         };
 
         // ------------------------------------------------------------------ how a row is written

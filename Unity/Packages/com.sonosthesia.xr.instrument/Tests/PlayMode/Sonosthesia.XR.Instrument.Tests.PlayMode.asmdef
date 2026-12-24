@@ -1,0 +1,29 @@
+{
+    "name": "Sonosthesia.XR.Instrument.Tests.PlayMode",
+    "rootNamespace": "Sonosthesia.XR.Instrument.Tests",
+    "references": [
+        "Sonosthesia.XR",
+        "Sonosthesia.XR.Toolkit",
+        "Sonosthesia.XR.Instrument",
+        "Sonosthesia.XR.Simulation",
+        "Sonosthesia.XR.Tests.PlayMode",
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Instrument.Pitch",
+        "Unity.XR.Interaction.Toolkit",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,26 @@
+{
+    "name": "Sonosthesia.XR.Tests.EditMode",
+    "rootNamespace": "Sonosthesia.XR.Tests",
+    "references": [
+        "Sonosthesia.XR",
+        "Sonosthesia.XR.UI",
+        "Sonosthesia.Testing",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

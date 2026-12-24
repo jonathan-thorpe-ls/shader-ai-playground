@@ -261,6 +261,34 @@
         "com.sonosthesia.json": "2.0.0"
       }
     },
+    "com.sonosthesia.xr": {
+      "version": "file:com.sonosthesia.xr",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.channels.interaction": "2.0.0",
+        "com.sonosthesia.channels.xr": "2.0.0",
+        "com.unity.inputsystem": "6.7.0",
+        "com.unity.xr.core-utils": "6.0.0",
+        "com.unity.xr.interaction.toolkit": "3.7.0",
+        "com.unity.xr.management": "6.0.0",
+        "com.unity.modules.physics": "1.0.0",
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.xr": "1.0.0",
+        "com.unity.ugui": "2.7.0"
+      }
+    },
+    "com.sonosthesia.xr.instrument": {
+      "version": "file:com.sonosthesia.xr.instrument",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.xr": "2.0.0",
+        "com.sonosthesia.instrument": "2.0.0",
+        "com.sonosthesia.pitch": "2.0.0",
+        "com.unity.xr.interaction.toolkit": "3.7.0"
+      }
+    },
     "com.unity.burst": {
       "version": "2.0.0",
       "depth": 0,
@@ -490,6 +518,22 @@
         "com.unity.mathematics": "1.2.6",
         "com.unity.xr.core-utils": "2.2.0",
         "com.unity.xr.management": "4.0.1"
+      },
+      "url": "https://packages.unity.com"
+    },
+    "com.unity.xr.interaction.toolkit": {
+      "version": "3.7.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.ugui": "2.0.0",
+        "com.unity.modules.xr": "1.0.0",
+        "com.unity.inputsystem": "1.8.1",
+        "com.unity.mathematics": "1.2.6",
+        "com.unity.modules.audio": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0",
+        "com.unity.xr.core-utils": "2.4.0",
+        "com.unity.modules.physics": "1.0.0"
       },
       "url": "https://packages.unity.com"
     },

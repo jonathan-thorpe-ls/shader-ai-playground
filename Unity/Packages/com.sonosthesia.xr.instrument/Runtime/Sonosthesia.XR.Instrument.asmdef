@@ -1,0 +1,22 @@
+{
+    "name": "Sonosthesia.XR.Instrument",
+    "rootNamespace": "Sonosthesia.XR.Instrument",
+    "references": [
+        "Sonosthesia.XR",
+        "Sonosthesia.XR.Toolkit",
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Instrument.Pitch",
+        "Unity.XR.Interaction.Toolkit",
+        "Sonosthesia.XR.UI",
+        "Sonosthesia.Pitch"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

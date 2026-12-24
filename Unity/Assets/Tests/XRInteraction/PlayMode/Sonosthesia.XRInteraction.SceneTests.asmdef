@@ -1,0 +1,37 @@
+{
+    "name": "Sonosthesia.XRInteraction.SceneTests",
+    "rootNamespace": "Sonosthesia.XRInteraction.SceneTests",
+    "references": [
+        "Sonosthesia.Testing",
+        "Sonosthesia.XR",
+        "Sonosthesia.XR.Toolkit",
+        "Sonosthesia.XR.UI",
+        "Sonosthesia.XR.Tests.PlayMode",
+        "Sonosthesia.XR.Simulation",
+        "Sonosthesia.XRInteraction.Demos",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.CoreUtils",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Sonosthesia.XR.Instrument",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Instrument",
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Instrument.Pitch"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

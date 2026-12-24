@@ -544,19 +544,28 @@ at the owner's request (the brief is in its `Done/Ideas.md`; its earlier
 single page, which planned hands as a source of Control Signals, is
 `Done/Preliminary.md`): interacting through touch channels, grabbing and
 arranging objects and instrument layouts, a selected object, and a UI
-Toolkit panel in the world. Nothing of it is built. Its Phase 1, Handles
-and Layouts (`Docs/XRInteraction/Phase1-HandlesAndLayouts.md`: the XR
-Interaction Toolkit installed, whether an agent can work without a
-headset, basic handles, an edit mode for layouts, a panel for scale and
-tuning), is **planned and ready to start**; its defaults D1 to D18 are
-unconfirmed. The owner decided the same day that the Toolkit's simulator
-is the main way of working and the only simulator used, with a Quest 2 or
-3 over Quest Link (Meta's, not this repository's Link) as the headset for
-now; that the system stays compatible with any headset as far as OpenXR
-and the Toolkit allow, so no maker's SDK; and that creating, editing and
-saving environments comes later. It plans two packages,
-`com.sonosthesia.xr` and `com.sonosthesia.xr.instrument`; no other
-package refers to them, and XR still never starts by itself.
+Toolkit panel in the world. Its Phase 1, Handles and Layouts
+(`Docs/XRInteraction/Phase1-HandlesAndLayouts.md`: the XR Interaction
+Toolkit installed, whether an agent can work without a headset, basic
+handles, an edit mode for layouts, a panel for scale and tuning), is
+**in progress** since that day, at the owner's request; its defaults D1
+to D18 are unconfirmed. Its stages A to D are built (M0 to M8: the
+Toolkit 3.7.0, the rig, two modes, selection, undo, movable objects,
+instruments moved and reshaped by their handles, a panel in the world
+with an instrument's tuning, scale, root and range, and three scenes in
+`Unity/Assets/Scenes/XRInteraction/Phase1`). The owner passed its
+Checkpoints 1a and 1b. **M9, a headset on the Windows machine, is made
+ready and not run** (the plan's §10.6); M10 and M11 (the measurements,
+the close) follow. An agent can work on it without a headset, by a script that moves simulated controllers
+(`Docs/XRInteraction/Design.md` §9); a press on a panel needs Unity to
+have the focus. The owner decided the same day that the Toolkit's
+simulator is the main way of working and the only simulator used, with a
+Quest 2 or 3 over Quest Link (Meta's, not this repository's Link) as the
+headset for now; that the system stays compatible with any headset as
+far as OpenXR and the Toolkit allow, so no maker's SDK; and that
+creating, editing and saving environments comes later. It has two
+packages, `com.sonosthesia.xr` and `com.sonosthesia.xr.instrument`; no
+other package refers to them, and XR still never starts by itself.
 
 `Docs/Stubs` holds the original briefs and is not maintained.
 

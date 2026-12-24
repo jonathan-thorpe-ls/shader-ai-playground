@@ -7,10 +7,10 @@ and sees what it is, how it is set and what it is connected to.
 The section was started again on 2026-12-24 from the owner's brief
 ([Done/Ideas.md](Done/Ideas.md)). It had one page before that, written
 before Control Channels existed, which planned hands as a source of
-Control Signals ([Done/Preliminary.md](Done/Preliminary.md)). **Nothing of
-the section is built yet.** Its first phase,
-[Handles and Layouts](Phase1-HandlesAndLayouts.md), is planned and ready
-to start.
+Control Signals ([Done/Preliminary.md](Done/Preliminary.md)). Its
+first phase, [Handles and Layouts](Phase1-HandlesAndLayouts.md), is in
+progress: objects and instruments can be held, moved, reshaped and tuned
+(§4).
 
 The brief says that the specifications are vague and will be refined over
 several iterations. These documents therefore separate what the owner
@@ -21,7 +21,7 @@ confirmation in the [Backlog](Backlog.md) §2.
 | --- | --- |
 | Overview (this page) | What the section is for, its ideas, and where it is going |
 | [Design](Design.md) | What exists to build on, the intended architecture, and the reasons for it |
-| [Demos](Demos.md) | The demo scenes. None yet |
+| [Demos](Demos.md) | The demo scenes, and three ways to play them |
 | [Backlog](Backlog.md) | What comes next, and what the owner has to decide |
 | [Phase 1](Phase1-HandlesAndLayouts.md) | The plan of the first phase |
 | [Done](Done/) | The brief and the earlier page. A log, not the current state |
@@ -90,9 +90,12 @@ Most of the work is done by agents and on a Mac, where no headset can be
 connected. The headset for now is a Quest 2 or 3, joined to a Windows PC by
 Meta's Quest Link (which is not this repository's Link), and nothing is
 made for it alone. Unity's XR Interaction Toolkit can simulate a headset and its
-controllers. How much of the section can be built and tested that way is
-the first question of Phase 1, and its answer decides how every later
-phase is worked.
+controllers. How much of the section can be built and tested that way was
+the first question of Phase 1. The answer: nearly all of it. A script moves
+simulated controllers that hold, point and touch as real ones do, on any
+machine and with nobody there; a person can do the same with a mouse and
+keys. What needs more is a press on the panel, which Unity takes only while
+it has the focus, and everything about comfort, which needs a headset.
 
 ## 3. How the parts fit
 
@@ -114,7 +117,7 @@ flowchart LR
 
 | Phase | Builds | State |
 | --- | --- | --- |
-| [1: Handles and layouts](Phase1-HandlesAndLayouts.md) | The Toolkit installed, and an answer to whether an agent can work without a headset. Objects grabbed and arranged. The two modes, selection, an instrument reshaped by its handles, and a first panel for its scale and tuning | **Ready to start** |
+| [1: Handles and layouts](Phase1-HandlesAndLayouts.md) | The Toolkit installed, and an answer to whether an agent can work without a headset. Objects grabbed and arranged. The two modes, selection, an instrument reshaped by its handles, and a first panel for its scale and tuning | **In progress**: the answer is yes, by a script that moves simulated controllers; objects are grabbed and arranged in a first scene, in a second three instruments are played, moved and reshaped by their handles; and in a third a harp and a keyboard are tuned from the panel. The owner passed its Checkpoints 1a and 1b on 2026-12-24. The headset and the measurements are to come |
 | 2: The explorer | The panel shows the properties of any selected object, the channels and what they carry, the routes, and the Link connection | No plan |
 | 3: Hands that play | The rig on a headset, tuned for playing: contact profiles for fingertips and palms, the hand's pose, haptics | No plan. Virtual Instrument has a postponed phase, *hands and controllers in VR*, that covers part of it: which section does what is to be decided |
 | Later: environments | Creating, editing and saving a whole environment from inside | No plan. The owner placed it after Phase 1 |

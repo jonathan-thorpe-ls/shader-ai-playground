@@ -125,6 +125,12 @@ namespace Sonosthesia.Testing.Tests
         [TestCase("Channels.Runtime", "Pitch", true)]
         [TestCase("Json", "Pitch", false)]
         [TestCase("Pitch", "Midi", false)]
+        [TestCase("XR.Instrument", "Instrument.Layout", true)]
+        [TestCase("XR.Toolkit", "Instrument.Layout", false)]
+        [TestCase("XR.Channels", "Channels.XR", true)]
+        [TestCase("XR.Channels", "Link.Channels", false)]
+        [TestCase("Instrument.Layout", "XR", false)]
+        [TestCase("Channels.XR", "XR.Toolkit", false)]
         public void TheCheckRefusesWhatItShould(string from, string to, bool allowed) =>
             Assert.That(WhyApart(from, to), allowed ? Is.Null : Is.Not.Null);
 

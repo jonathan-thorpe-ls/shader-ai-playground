@@ -1,0 +1,20 @@
+{
+    "name": "Sonosthesia.XR.UI",
+    "rootNamespace": "Sonosthesia.XR.UI",
+    "references": [
+        "Sonosthesia.XR",
+        "Sonosthesia.XR.Toolkit",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.CoreUtils",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

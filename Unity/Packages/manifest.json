@@ -17,6 +17,7 @@
     "com.unity.ugui": "2.7.0",
     "com.unity.visualeffectgraph": "17.7.0",
     "com.unity.xr.hands": "1.10.0",
+    "com.unity.xr.interaction.toolkit": "3.7.0",
     "com.unity.xr.management": "6.0.0",
     "com.unity.xr.openxr": "1.19.0",
     "jp.keijiro.rtmidi": "2.2.0",

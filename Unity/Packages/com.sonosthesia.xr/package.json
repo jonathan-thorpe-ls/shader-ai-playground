@@ -1,0 +1,19 @@
+{
+  "name": "com.sonosthesia.xr",
+  "displayName": "Sonosthesia XR",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "A tracked person in a scene, on Unity's XR Interaction Toolkit: two modes (Perform and Edit), a selected object, a history, handles and movable objects, a panel in the world made of pages, the rig as touch actors of Control Channels, and simulated devices moved by a script. Nothing here starts XR by itself.",
+  "dependencies": {
+    "com.sonosthesia.channels.interaction": "2.0.0",
+    "com.sonosthesia.channels.xr": "2.0.0",
+    "com.unity.inputsystem": "6.7.0",
+    "com.unity.xr.core-utils": "6.0.0",
+    "com.unity.xr.interaction.toolkit": "3.7.0",
+    "com.unity.xr.management": "6.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.modules.xr": "1.0.0",
+    "com.unity.ugui": "2.7.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "com.sonosthesia.xr.instrument",
+  "displayName": "Sonosthesia XR Instrument",
+  "version": "2.0.0",
+  "unity": "6000.7",
+  "description": "What a tracked person does to an instrument of Virtual Instrument: moves it whole by its grip, and reshapes it by the points of its arrangement or by any of its objects; and a page of the panel for its tuning, scale, root and range.",
+  "dependencies": {
+    "com.sonosthesia.xr": "2.0.0",
+    "com.sonosthesia.instrument": "2.0.0",
+    "com.sonosthesia.pitch": "2.0.0",
+    "com.unity.xr.interaction.toolkit": "3.7.0"
+  }
+}

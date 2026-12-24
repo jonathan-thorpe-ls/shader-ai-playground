@@ -1,0 +1,14 @@
+{
+    "name": "Sonosthesia.XR",
+    "rootNamespace": "Sonosthesia.XR",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

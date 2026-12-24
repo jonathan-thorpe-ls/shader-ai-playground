@@ -1,0 +1,36 @@
+{
+    "name": "Sonosthesia.XRInteraction.Demos.Editor",
+    "rootNamespace": "Sonosthesia.XRInteraction.Demos.Editor",
+    "references": [
+        "Sonosthesia.XR",
+        "Sonosthesia.XR.Toolkit",
+        "Sonosthesia.XR.UI",
+        "Sonosthesia.XR.Simulation",
+        "Sonosthesia.XR.Channels",
+        "Sonosthesia.XRInteraction.Demos",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.CoreUtils",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "Sonosthesia.XR.Instrument",
+        "Sonosthesia.Instrument",
+        "Sonosthesia.Instrument.Layout",
+        "Sonosthesia.Instrument.Pitch",
+        "Sonosthesia.VirtualInstrument.Demos.Editor",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
