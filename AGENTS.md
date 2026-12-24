@@ -50,10 +50,10 @@ the sound scenes `Assets/Scenes/<name>.unity` as
 - **Scenes by section.** Each section's demo scenes are under
   `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
   (`ControlChannels`, `ControlSignals`, `Link`, `MIDI`, `ModelImporter`,
-  `ReactiveGeometry`, `Sound`, `VirtualInstrument`, `Visuals`), in
-  subfolders as the section needs (for example one per phase). The
-  owner set this on 2026-12-15. Builders and tests name a section's
-  folder in one constant; a new scene or builder follows the same rule.
+  `ReactiveGeometry`, `Sound`, `VirtualInstrument`, `Visuals`,
+  `XRInteraction`), in subfolders as the section needs (for example one
+  per phase). The owner set this on 2026-12-15. Builders and tests name
+  a section's folder in one constant; a new scene or builder follows the same rule.
 - **Music for every section.** `Unity/Assets/Music` holds three tracks
   with their stems and XAS version 2 analyses, committed through Git LFS
   at the owner's decision of 2026-12-24. Its `README.md` has their
@@ -539,9 +539,26 @@ sample is Unity's, by test. The owner's judgement of the phase, with the
 sound on, is in `Docs/Visuals/Backlog.md` §1. No Visuals phase is in
 progress.
 
-`Docs/XRInteraction` has not been converted to this structure. Ask the
-owner before converting it. `Docs/Stubs` holds the original briefs and
-is not maintained.
+`Docs/XRInteraction` was started again in this structure on 2026-12-24,
+at the owner's request (the brief is in its `Done/Ideas.md`; its earlier
+single page, which planned hands as a source of Control Signals, is
+`Done/Preliminary.md`): interacting through touch channels, grabbing and
+arranging objects and instrument layouts, a selected object, and a UI
+Toolkit panel in the world. Nothing of it is built. Its Phase 1, Handles
+and Layouts (`Docs/XRInteraction/Phase1-HandlesAndLayouts.md`: the XR
+Interaction Toolkit installed, whether an agent can work without a
+headset, basic handles, an edit mode for layouts, a panel for scale and
+tuning), is **planned and ready to start**; its defaults D1 to D18 are
+unconfirmed. The owner decided the same day that the Toolkit's simulator
+is the main way of working and the only simulator used, with a Quest 2 or
+3 over Quest Link (Meta's, not this repository's Link) as the headset for
+now; that the system stays compatible with any headset as far as OpenXR
+and the Toolkit allow, so no maker's SDK; and that creating, editing and
+saving environments comes later. It plans two packages,
+`com.sonosthesia.xr` and `com.sonosthesia.xr.instrument`; no other
+package refers to them, and XR still never starts by itself.
+
+`Docs/Stubs` holds the original briefs and is not maintained.
 
 Every section's code is in the one Unity project, `Unity/`, except the
 parts of Link that are not Unity's, which are under `Link/`. Say which
