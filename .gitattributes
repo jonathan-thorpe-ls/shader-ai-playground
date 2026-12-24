@@ -32,3 +32,6 @@
 
 # Models (reactive geometry, built by Blender/build.py)
 *.rglb filter=lfs diff=lfs merge=lfs -text
+
+# Analyses of the shared music tracks (the small .xas fixtures elsewhere stay in git as they are)
+Unity/Assets/Music/**/*.xas filter=lfs diff=lfs merge=lfs -text
