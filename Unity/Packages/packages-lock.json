@@ -243,6 +243,16 @@
       "source": "embedded",
       "dependencies": {}
     },
+    "com.sonosthesia.visuals": {
+      "version": "file:com.sonosthesia.visuals",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.channels": "2.0.0",
+        "com.sonosthesia.signals": "2.0.0",
+        "com.unity.visualeffectgraph": "17.7.0"
+      }
+    },
     "com.sonosthesia.xas": {
       "version": "file:com.sonosthesia.xas",
       "depth": 0,
@@ -450,6 +460,15 @@
       "dependencies": {
         "com.unity.modules.ui": "1.0.0",
         "com.unity.modules.imgui": "1.0.0"
+      }
+    },
+    "com.unity.visualeffectgraph": {
+      "version": "17.7.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {
+        "com.unity.shadergraph": "17.7.0",
+        "com.unity.render-pipelines.core": "17.7.0"
       }
     },
     "com.unity.xr.core-utils": {

@@ -66,10 +66,10 @@ Work that makes what exists trustworthy and usable on another machine.
 | # | Item | Why now | From |
 | --- | --- | --- | --- |
 | 1 | **A player build of the showcase.** The loading code has a player path (`SceneManager`, the scenes from *Add Showcase Scenes To Build Settings*) that has never run. Check build size and whether a `.xas` file is included twice (spike S4) | Nothing in the section has ever run outside the Editor | P7 §20.7, P10 §12, §16.6 |
-| 2 | **A committed analysis of a demo track** (the full `.xas`, no audio), so that the fifteen track scenes build and their tests run on any machine. Measure its size first: a track's analysis is 0.6 to 8 MB, and Anubis, the Phase 9 demo track, measured 4.72 MB (P8 §11.3). It changes the rule that real tracks stay out of git: the owner's call. A smaller synthetic or short track is the other way | Today a clean clone can build one scene of sixteen, and a green test run there covers little | P9 §16 row 1; was a committed subset of the track (about 0.5 MB) until subsets were removed on 2026-12-14 |
+| 2 | **A committed analysis of a demo track** (the full `.xas`, no audio), so that the fifteen track scenes build and their tests run on any machine. Measure its size first: a track's analysis is 0.6 to 8 MB, and Anubis, the Phase 9 demo track, measured 4.72 MB (P8 §11.3). It changes the rule that real tracks stay out of git: the owner's call. A smaller synthetic or short track is the other way. **Possible since 2026-12-24**: the owner had Anubis, Kepler and Wrenched committed to `Unity/Assets/Music`, audio, stems and analyses, for the [Visuals](../Visuals/Overview.md) section. What is left is to point `Phase9DemoTrack` and its fixed GUIDs at that folder and rebuild the scenes | Today a clean clone can build one scene of sixteen, and a green test run there covers little | P9 §16 row 1; was a committed subset of the track (about 0.5 MB) until subsets were removed on 2026-12-14 |
 | 4 | **Measure the performance budgets of Phase 5** (milestone M7, never done): per-evaluation CPU time (mean and 99th percentile), curve-track mixer cost per channel, compiled asset size, register, state and event bytes, at 120 Hz on the Phase 5 showcase and the Phase 2 scene; allocation over 1000 warmed frames with each source type, a trigger-heavy fixture with overflow and voice stealing, reset frames, and the curve mixer while scrubbing | The section claims real-time cost with only partial numbers (per-scene evaluation costs exist for Phase 9 and 10) | P5 §18, §19 |
 | 5 | **Measure sound against signals.** The directors use the DSP clock and play without resets, but the offset between what is heard and what the signals show was never measured | A reactive scene that is late by a frame or two looks wrong | P9 §17.1 (K3) |
-| 6 | **Import a second track** and build the scenes on it | Only Anubis was ever tried; the builders' handling of missing signals is untested on real data | P9 §17.6 |
+| 6 | **Import a second track** and build the scenes on it. Kepler and Wrenched are in `Unity/Assets/Music` since 2026-12-24 | Only Anubis was ever tried; the builders' handling of missing signals is untested on real data | P9 §17.6 |
 
 ## 4. P2: soon
 
@@ -105,7 +105,7 @@ Worth doing when something needs it.
 | --- | --- | --- |
 | Word-by-word lyrics: highlighting `vocals.words` inside a line | Lines of lyrics work through XAS Label Text, but no demo track has lyrics | P7 §19, P9 §12 |
 | A text type in the graph, so that names can be routed and combined | Would change the value types, the compiled format and the executor | P9 §3, §12 |
-| Visual Effect Graph, 2D physics and joints (a motor or a spring target) as slots | Add when a scene needs one | P9 §12 |
+| Visual Effect Graph, 2D physics and joints (a motor or a spring target) as slots | Add when a scene needs one. Visual Effect Graph is planned as slots in the package of the [Visuals](../Visuals/Overview.md) section (its Phase 1), not here | P9 §12 |
 | Impulses at their time within the frame | Physics slots apply events at the next physics step | P9 §12 |
 | Force and impulse slots in Edit Mode | Physics does not simulate there | P9 §12 |
 

@@ -1,0 +1,17 @@
+{
+    "name": "Sonosthesia.Visuals.Channels",
+    "rootNamespace": "Sonosthesia.Visuals.Channels",
+    "references": [
+        "Sonosthesia.Visuals",
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

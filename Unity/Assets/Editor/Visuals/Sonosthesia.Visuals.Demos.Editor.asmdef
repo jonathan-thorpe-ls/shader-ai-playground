@@ -1,0 +1,35 @@
+{
+    "name": "Sonosthesia.Visuals.Demos.Editor",
+    "rootNamespace": "Sonosthesia.Visuals.Demos.Editor",
+    "references": [
+        "Unity.Testing.VisualEffectGraph.Editor",
+        "Unity.ShaderGraph.Editor.GraphicsTests",
+        "Unity.VisualEffectGraph.Runtime",
+        "Sonosthesia.Visuals",
+        "Sonosthesia.Visuals.Signals",
+        "Sonosthesia.Visuals.Channels",
+        "Sonosthesia.Visuals.Demos",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Signals.Editor",
+        "Sonosthesia.Signals.Xas.Runtime",
+        "Sonosthesia.Signals.Xas.Editor",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Sonosthesia.Channels.Interaction.Pointer",
+        "Unity.GraphToolkit.Editor",
+        "Unity.Timeline",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,22 @@
+{
+    "name": "Sonosthesia.Visuals.Editor",
+    "rootNamespace": "Sonosthesia.Visuals.Editor",
+    "references": [
+        "Sonosthesia.Visuals",
+        "Sonosthesia.Visuals.Signals",
+        "Sonosthesia.Visuals.Channels",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Channels.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

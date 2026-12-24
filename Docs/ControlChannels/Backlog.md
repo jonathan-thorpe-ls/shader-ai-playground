@@ -136,7 +136,7 @@ The documents were written with these defaults. None is confirmed.
 | *Channel Envelope*'s scale that follows its field | The scale field is read at the begin. Scene `1 Map` wanted the envelope times a brightness that changes, and multiplies them in its handler (`StreamGlow`) instead. A scale read every frame is an option to add | P2 M12 |
 | A schema authored as an asset | Schemas are made in code; a hub row can add fields as text | P1 D9 |
 | Quantising streams to a beat | Needs musical time, which an XAS 2 file provides | Study §10.1 |
-| A burst per stream in Visual Effect Graph | A handler, or a slot through the bridge; Control Signals has no such slot yet. Particle systems are used meanwhile | Design §18 |
+| A burst per stream in Visual Effect Graph | A handler, or a slot through the bridge; Control Signals has no such slot yet. Particle systems are used meanwhile. Planned in the package of the [Visuals](../Visuals/Overview.md) section (its Phase 1), not here | Design §18 |
 | Gestures written on the R3 adapter: sequences, two-hand shapes | The recognition belongs to XR Interaction; the adapter is what they would be written on | Design §13 |
 
 ## 6. P3: later

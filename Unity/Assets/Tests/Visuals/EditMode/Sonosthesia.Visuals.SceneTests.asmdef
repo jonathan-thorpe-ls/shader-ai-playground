@@ -1,0 +1,35 @@
+{
+    "name": "Sonosthesia.Visuals.SceneTests",
+    "rootNamespace": "Sonosthesia.Visuals.SceneTests",
+    "references": [
+        "Sonosthesia.Visuals",
+        "Sonosthesia.Visuals.Signals",
+        "Sonosthesia.Visuals.Channels",
+        "Sonosthesia.Visuals.Demos",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Unity.Timeline",
+        "Unity.VisualEffectGraph.Runtime",
+        "Sonosthesia.Signals.Xas.Runtime",
+        "Sonosthesia.Visuals.Demos.Editor",
+        "Unity.Testing.VisualEffectGraph.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

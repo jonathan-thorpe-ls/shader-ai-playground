@@ -50,10 +50,15 @@ the sound scenes `Assets/Scenes/<name>.unity` as
 - **Scenes by section.** Each section's demo scenes are under
   `Unity/Assets/Scenes/<Section>`, named as its folder in `Docs/`
   (`ControlChannels`, `ControlSignals`, `Link`, `MIDI`, `ModelImporter`,
-  `ReactiveGeometry`, `Sound`, `VirtualInstrument`), in
+  `ReactiveGeometry`, `Sound`, `VirtualInstrument`, `Visuals`), in
   subfolders as the section needs (for example one per phase). The
   owner set this on 2026-12-15. Builders and tests name a section's
   folder in one constant; a new scene or builder follows the same rule.
+- **Music for every section.** `Unity/Assets/Music` holds three tracks
+  with their stems and XAS version 2 analyses, committed through Git LFS
+  at the owner's decision of 2026-12-24. Its `README.md` has their
+  source and rights. Any section may play them; none changes them
+  without the owner's word.
 
 ## Documentation structure
 
@@ -513,6 +518,26 @@ packages; the scale adapter from a Virtual Instrument pitch set is in
 its scenes' assembly, and whether it belongs in a package is the
 owner's decision (`Docs/ReactiveGeometry/Backlog.md` §2). No Reactive
 Geometry phase is in progress.
+
+`Docs/Visuals` was started in this structure on 2026-12-24, at the
+owner's request: effects made with Unity's Visual Effect Graph and
+Shader Graph, driven by signals and by touch, pointer and collision
+channels, with an aesthetic aim. Its package is
+`com.sonosthesia.visuals`, one package with an assembly for signals and
+one for channels that do not refer to each other; this dependency on two
+other areas is the owner's decision. Its Phase 1, Driven Samples
+(fifteen of Unity's examples given controls, events and points and
+otherwise as shipped, a scene each), was built and finished the same day
+at the owner's request, its defaults taken as written and unconfirmed;
+its plan and log are in `Docs/Visuals/Done/Phase1-DrivenSamples.md`
+(summary at the top of §9). The owner answered its checkpoint: drums
+reach the light of an effect through triggered envelopes over a dark
+floor, so that silence is seen (`Docs/Visuals/Design.md` §13). It built
+the package, the tool that copies and opens Unity's samples, and fifteen
+scenes in `Unity/Assets/Scenes/Visuals/Phase1`; at rest each opened
+sample is Unity's, by test. The owner's judgement of the phase, with the
+sound on, is in `Docs/Visuals/Backlog.md` §1. No Visuals phase is in
+progress.
 
 `Docs/XRInteraction` has not been converted to this structure. Ask the
 owner before converting it. `Docs/Stubs` holds the original briefs and

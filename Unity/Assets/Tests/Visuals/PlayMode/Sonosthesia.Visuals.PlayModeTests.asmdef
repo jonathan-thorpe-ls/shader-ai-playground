@@ -1,0 +1,30 @@
+{
+    "name": "Sonosthesia.Visuals.PlayModeTests",
+    "rootNamespace": "Sonosthesia.Visuals.PlayModeTests",
+    "references": [
+        "Sonosthesia.Visuals",
+        "Sonosthesia.Visuals.Signals",
+        "Sonosthesia.Visuals.Channels",
+        "Sonosthesia.Visuals.Demos",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Unity.Timeline",
+        "Unity.VisualEffectGraph.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

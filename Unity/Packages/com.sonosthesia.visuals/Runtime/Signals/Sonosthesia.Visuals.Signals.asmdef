@@ -1,0 +1,17 @@
+{
+    "name": "Sonosthesia.Visuals.Signals",
+    "rootNamespace": "Sonosthesia.Visuals.Signals",
+    "references": [
+        "Sonosthesia.Visuals",
+        "Sonosthesia.Signals.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

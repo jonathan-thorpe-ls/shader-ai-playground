@@ -22,7 +22,8 @@ namespace Sonosthesia.Testing.Tests
             ["midi"] = "MIDI",
             ["procgeo"] = "Reactive Geometry",
             ["signals"] = "Signals",
-            ["sound"] = "Sound"
+            ["sound"] = "Sound",
+            ["visuals"] = "Visuals"
         };
 
         [Test]

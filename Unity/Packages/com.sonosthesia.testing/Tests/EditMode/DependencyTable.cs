@@ -186,6 +186,13 @@ namespace Sonosthesia.Testing.Tests
                 .Editor("Instrument.Editor", "Instrument", "Channels.Runtime")
                 .Editor("Instrument.Layout.Editor", "Instrument.Layout", "Instrument.Pitch", "Pitch", "Channels.Runtime", "Channels.Interaction.Runtime")
                 .Editor("Instrument.Layout.Splines.Editor", "Instrument.Layout", "Instrument.Layout.Editor", "Instrument.Layout.Splines"),
+
+            // Visuals
+            Package("visuals", Uses("signals", "channels"))
+                .Runtime("Visuals")
+                .Runtime("Visuals.Signals", "Visuals", "Signals.Runtime")
+                .Runtime("Visuals.Channels", "Visuals", "Channels.Runtime")
+                .Editor("Visuals.Editor", "Visuals", "Visuals.Signals", "Visuals.Channels", "Signals.Runtime", "Channels.Runtime"),
         };
 
         // ------------------------------------------------------------------ how a row is written

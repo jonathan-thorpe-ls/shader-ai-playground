@@ -1,0 +1,23 @@
+{
+    "name": "Sonosthesia.Visuals.Demos",
+    "rootNamespace": "Sonosthesia.Visuals.Demos",
+    "references": [
+        "Sonosthesia.Visuals",
+        "Sonosthesia.Visuals.Signals",
+        "Sonosthesia.Visuals.Channels",
+        "Sonosthesia.Signals.Runtime",
+        "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Channels.Interaction.Runtime",
+        "Unity.Timeline",
+        "Unity.VisualEffectGraph.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
