@@ -47,25 +47,29 @@ latency to the ear, and the pressure of a pen or a screen.
 
 | Decision | Context | From |
 | --- | --- | --- |
+| The defaults of phase 8, D1 to D14 (D10 is decided) | [Phase 8](Phase8-ModulesEffectsAndSemiModular.md) §2.2. D1 (effects and fixed slots before the graph), D8 (short samples) and D9 (the shared reverb) change the most work | Planner, 2026-12-25 |
+| The defaults of phase 9, D1 to D11 | [Phase 9](Phase9-ModularGraphInstrument.md) §2.2. Best read after phase 8 closes | Planner, 2026-12-25 |
 | The licence of every package (a question for all sections) | The three sound packages ship `LICENSE.md` and say MIT in `package.json`; no other `com.sonosthesia.*` package names a licence, nor does the repository's root. One choice for all | [Code health](../General/CodeHealth.md) X9, 2026-12-23 |
 
 ## 3. P1: in progress and next
 
-No phase is in progress. What comes next is item 33, a semi-modular
-instrument, which has no plan yet.
+No phase is in progress. Two are planned, written on 2026-12-25 at the
+owner's request and not started:
 
-Phase 7, a consolidation, was built and finished on 2026-12-24; its plan
-and log are in [Done](Done/Phase7-Consolidation.md). It settled every
-known issue of this page: items 18 to 37 but 33, and the small fixes of
-§7. Its §11 says how each ended, its §11.9 is the hand-over note for item
-33, and what was accepted is in
+| Order | Plan | What it takes from this page |
+| --- | --- | --- |
+| 1 | [Phase 8: modules, effects and a semi-modular instrument](Phase8-ModulesEffectsAndSemiModular.md) | Item 33, the semi-modular instrument; the rest of the effects and hosts (a compressor, a plate, an effect host, a reverb shared by emitters); the instrument in the manner of ABSYNTH |
+| 2 | [Phase 9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | The graph-defined instrument |
+
+Effects and fixed slots come first because the graph is then built on
+modules that are already tested (phase 8, D1). What waits for the owner is
+in [§2](#2-decisions-to-take).
+
+Phase 7, a consolidation, was finished on 2026-12-25; its plan and log are
+in [Done](Done/Phase7-Consolidation.md). What it accepted is in
 [Design §11](Design.md#11-known-limitations). An accepted limitation
 comes back here only when a patch needs it, it is heard, or the platform
 changes.
-
-| # | Item | Note | From |
-| --- | --- | --- | --- |
-| 33 | **A semi-modular instrument**, in the manner of ABSYNTH (owner, 2026-12-17: the phase after phase 5; Phase 6 came before it, by its plan's default D1, confirmed on 2026-12-19, and phase 7, a consolidation, by the owner's request of 2026-12-24, which names modular instruments, graphs and an ABSYNTH-like synth as what follows). No plan yet. **Start from the [hand-over note](Done/Phase7-Consolidation.md) of phase 7 (§11.9)** and the cost card ([Design §10.27](Design.md#1027-what-each-block-costs-phase-7-m8)) | Its blocks are in [§6](#6-p4-ideas). What phase 5's summary asks its plan to reconsider: what it can take from the wavetable instrument as it is (the breakpoint envelopes, step modulators, combs, shapers, drive filters, inserts, routes with a scaling source and per-voice offsets, the generated panel, the descriptors and the bounce); whether its semi-modular patch needs a DSP graph (the graph-defined instrument of §5) or fixed slots with selectable modules; a reverb shared by an environment's emitters (each emitter has its own effects today; a root output host or an effect bus, §5); the bridges to Control Channels and Control Signals, left out of phase 5 by the owner (§2) | Owner, 2026-12-17; P5, M21 |
 
 ## 4. P2: soon
 
@@ -74,9 +78,9 @@ their plans and logs are in [Done](Done/).
 
 ## 5. P3: later
 
-Each is a phase of its own. The graph-defined instrument was proof of
-concept 5 in the original research. Proof of concept 3, "Fine-grained control"
-(per-voice parameters and streams, an instrument with no note model,
+Proof of concept 5 of the original research, the graph-defined instrument,
+is now the plan of [phase 9](Phase9-ModularGraphInstrument.md).
+Proof of concept 3, "Fine-grained control" (per-voice parameters and streams, an instrument with no note model,
 the synth's state published to the scene), moved into
 [phase 4](Done/Phase4-FineGrainedControl.md) on 2026-12-15 and was built
 there on 2026-12-16. The owner did
@@ -90,39 +94,24 @@ and was built there on 2026-12-18; its three criteria are that plan's
 machine, a cost per voice (its budgets corrected in phase 7) and 32 patches
 over eight categories.
 
-### A graph-defined instrument
+### What phases 8 and 9 leave out
 
-Can instruments be described as data without losing the speed of
-hand-written ones? A compiled DSP graph format (an operation list over
-block buffers, in the manner of the Control Signals executor), a small
-operation set drawn from the primitives, and Graph Toolkit authoring.
-
-Done when: a graph-defined copy of the subtractive synth costs within a
-factor of 1.5 of the hand-written one and renders the same offline
-within tolerance.
-
-### The rest of the effects and hosts
-
-- From the original second proof of concept, left out of phase 2: a
-  compressor, a plate reverb beside the FDN. (The shaper with
-  anti-aliasing was built in phase 5, M5.)
 - **The wavetable comb's damping is fixed** (P5, M6). The voice's comb
-  filter is damped at 12 kHz whatever the patch: the filter has only a
-  cutoff (the comb's pitch), a resonance (its feedback) and a key
-  tracking. A parameter for it would be appended; wait for a patch that
-  needs a darker comb.
-- An effect host: any effect primitive as an `IAudioEffect` component
-  beside an `AudioSource` (possible since Unity 6.7).
-- A root output host, for a global effect bus and for rendering voices
-  on several cores. Since phase 5 (P5, M21) it is also how an
-  environment's emitters could share one reverb: each emitter now runs
-  its own effects, so a scene of ten emitters runs up to ten reverbs,
-  and their tails do not meet in one space.
+  filter is damped at 12 kHz whatever the patch. A parameter for it would be
+  appended; wait for a patch that needs a darker comb. The comb of the
+  semi-modular instrument has one by plan.
+- **Voices rendered on several cores**, through a root output. The heaviest
+  factory patch takes a thirteenth of a core, so nothing needs it yet.
+- **Mono and legato modes, and breakpoint envelopes, for the subtractive
+  synth.** The wavetable instrument has them.
 - More filters, noise colours and interpolators from the catalogue
-  (Design §8), beyond the comb, the drive filter and the noise tilt
-  that phase 5 built; mono and legato modes, and breakpoint envelopes,
-  for the subtractive synth (phase 5 built them for the wavetable
-  instrument only).
+  (Design §8), when a patch wants one.
+- **Drawing a wave or its spectrum** in the Editor, as a recipe of a
+  wavetable. ABSYNTH's wave page is the model.
+- **Live audio as a source** (a microphone or an interface), and
+  multichannel output.
+- **C# generated from a finished sound graph**, if interpreting one proves
+  too slow ([phase 9](Phase9-ModularGraphInstrument.md), D5).
 
 ### Control beyond phase 4
 
@@ -189,35 +178,23 @@ source. What is left of the table:
 | Block | What the engine needs |
 | --- | --- |
 | Drag-and-drop routing (a source dragged onto a knob) | A gesture in the generated panel that adds a route; today routes are set in the Routes page |
-| Two master effects chosen from many (the original has dozens) | More effect primitives: the compressor and plate reverb of §5, a phaser, a flanger; the wavetable instrument has a chorus, a delay, a reverb and a three-band EQ |
+| Two master effects chosen from many (the original has dozens) | [Phase 8](Phase8-ModulesEffectsAndSemiModular.md) puts a chain of effects after any instrument. Inside the wavetable instrument's own patch there would still be a chorus, a delay, a reverb and a three-band EQ |
 | Envelope loops and delays synced to tempo | A tempo source for envelopes and the delay (the step modulators already follow `Tempo`) |
 
-**ABSYNTH (Native Instruments, from 2000)**, the phase after phase 5
-(owner, 2026-12-17). It was placed after the graph-defined instrument;
-whether its semi-modular patch needs a DSP graph or fixed slots with
-selectable modules is a question for that phase's plan. It is to reuse
-the breakpoint envelopes, combs, shapers and generated panel of
-phase 5:
-
-| Block | What the engine needs |
-| --- | --- |
-| A semi-modular patch: three channels, each an oscillator followed by two module slots, then a master channel with three slots | A graph-defined instrument |
-| Oscillator modes: single, double, FM, ring modulation, fractalize, sync granular, sample, granular, audio input | Several generator primitives behind one slot |
-| Slot modules: filters, modulators (ring modulation, frequency shift), waveshapers | Primitives as graph operations |
-| Drawable waves and spectra, wave morphing | Wavetable tooling |
-| Envelopes with up to 68 breakpoints, looping, tempo sync and modulation per breakpoint | The breakpoint envelope, fully featured |
-| Effects: Pipe, Multicomb, Multitap, Echoes, Resonators, Aetherizer | Waveguide, comb-bank, resonator and granular processors |
-| Microtuning; surround output | Tuning tables; multichannel generators |
+**ABSYNTH (Native Instruments, from 2000)** is the model of the
+semi-modular instrument of [phase 8](Phase8-ModulesEffectsAndSemiModular.md),
+whose §4.3 lists its blocks, checked against the public user guide, and what
+is left out.
 
 ### Other directions
 
-- The unusual processors of Design §8.7: spectral processing, granular
-  clouds, resonator banks, waveguide effects, a vocoder, physical
-  models, feedback networks. Each needs a design note first.
+- The unusual processors of Design §8.7 that phase 8 does not plan:
+  spectral processing, a vocoder, further physical models. Each needs a
+  design note first. (Phase 8 plans a granular delay, comb and mode
+  banks and a waveguide; phase 9 plans feedback networks.)
 - Scriptable Audio Mixer effects, when Unity ships them.
 - Timeline clips that carry events and parameter curves, with
   deterministic scrubbing.
-- A patch editor beyond the panel.
 - An offline bounce of a performance to a file.
 - Physical models driven by Reactive Geometry's simulation state;
   scanned and wave-terrain synthesis driven by its geometry.

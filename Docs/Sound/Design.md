@@ -7,7 +7,9 @@ phase 5 (finished 2026-12-18).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md). No phase is in progress. What
+planned, the [Backlog](Backlog.md) and the plans of
+[phase 8](Phase8-ModulesEffectsAndSemiModular.md) and
+[phase 9](Phase9-ModularGraphInstrument.md). No phase is in progress. What
 phase 5 (a wavetable instrument and environments, 2026-12-18) built is
 marked "phase 5" with its milestone; its
 [plan and log](Done/Phase5-WavetableInstrumentAndEnvironments.md) has
@@ -3725,7 +3727,7 @@ Unreal's MetaSounds is the closest shipped analogue of the goal: a sound
 source defined as a node graph, rendered in the audio engine, with
 sample-accurate triggers and audio-rate inputs on many nodes **[web]**.
 Unity has no equivalent; the scriptable pipeline is the substrate on which
-one could be built; a graph-defined instrument ([Backlog](Backlog.md)) would be
+one could be built; a graph-defined instrument ([phase 9](Phase9-ModularGraphInstrument.md), planned) would be
 the first step in that direction.
 
 ## 6. Open source references
@@ -3997,7 +3999,7 @@ host.
   control block; selected destinations (oscillator phase and frequency,
   filter cutoff) accept audio-rate modulation.
 - Fixed instruments declare their parameters and routes in code. A
-  graph-defined instrument ([Backlog](Backlog.md)) declares them in
+  graph-defined instrument ([phase 9](Phase9-ModularGraphInstrument.md), planned) declares them in
   data.
 
 **Built:** the flat table with range, taper and smoothing time
@@ -6396,8 +6398,8 @@ in the [Backlog](Backlog.md).
 1. **The licence of every package**, one question for all sections
    ([Backlog](Backlog.md) §2).
 2. **Whether and how a Control Signals bridge is added.** Deferred by the
-   owner, and since 2026-12-24 a question for the plan of the modular
-   instrument. Since 2026-12-15, `com.sonosthesia.signals` and the sound
+   owner. The plans of phases 8 and 9 leave it out (phase 8, §2.3): it
+   stays a package of its own, when the owner wants it. Since 2026-12-15, `com.sonosthesia.signals` and the sound
    packages are embedded in the same project, so a bridge can be a small
    package of its own that depends on both.
 
@@ -6618,6 +6620,19 @@ section. MPE was not added: a channel's bend still bends every voice.
 | How hard the environments may strike a resonator in step with a mode | The strict bound stays: a strike times min(1, 1.2 s / decay) | [§10.24](#1024-the-resonators-periodic-bound-phase-5-m16) |
 | `SampleScene.unity` | Unity's template scene, not Sound's | It stays last and disabled in the Build Settings |
 | The sounds phase 7 changed beyond rounding: the shapers of the inserts at twice the rate, `Sync` capped | "All three sound good, keep Fold at twice the rate" | The wavetable instrument's golden hash recorded once. Fold runs at twice the rate though it costs more than the plan's rule allowed |
+
+### 13.12 Taken by the owner on 2026-12-25, for phases 8 and 9
+
+The owner asked for the next two phases to be planned, on four subjects:
+semi-modular instruments, more effects and hosts, ABSYNTH-like instruments,
+and a fully modular instrument based on Graph Toolkit. The order was left to
+the planner, who put the first three in
+[phase 8](Phase8-ModulesEffectsAndSemiModular.md) and the graph in
+[phase 9](Phase9-ModularGraphInstrument.md). The owner also decided that
+`Drift`, `Orbits` and `Storm` are updated if they use obsolete components,
+and may sound slightly different: phase 8 moves them from a reverb per
+source to a shared one. Nothing of either is built, and
+the other defaults of their §2.2 are not confirmed.
 
 ## 14. Sources
 

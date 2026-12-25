@@ -121,7 +121,7 @@ filters in series or parallel (with comb and drive types), two inserts,
 four looping breakpoint envelopes, four step or LFO modulators, eight
 macros, sixteen routes, effects and an EQ, and 32 factory patches in
 eight categories, each checked by sound descriptors and bounced to a
-file. A semi-modular instrument follows, after phase 6 (§5).
+file. A semi-modular instrument and one drawn as a graph are planned (§5).
 
 ### 2.5 A licence position
 
@@ -253,6 +253,8 @@ speaker has not been measured.
 | [5: a wavetable instrument and environments](Done/Phase5-WavetableInstrumentAndEnvironments.md) | 2026-12-18 | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters, feedback, inserts, looping breakpoint envelopes, step modulators, eight macros), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, and three environments, from soothing to electrifying, played by physics from positioned sources | Finished. By machine: sweeps free of aliasing up to note 84, the architecture whole, 32 patches in their windows, three environments within their cost and live equal to offline; the voice's cost budgets missed, and `Drift` outside the Calm band. Nobody has listened to it or played it, the APK of eight scenes has not been run, and the plan's defaults are not confirmed |
 | [6: per-note shape and direct control](Done/Phase6-PerNoteShapeAndDirectControl.md) | Finished 2026-12-19 | A note that carries the shape of its own envelopes (stage factors on every envelope of the wavetable instrument and the subtractive synth), absolute per-voice values, streams without their interval of delay, one scene | Built and finished on 2026-12-19 at the owner's request, its defaults confirmed at its play checkpoint; the scene is `ShapePlay`. A prerequisite of [Virtual Instrument](../VirtualInstrument/Overview.md) Phase 1 |
 | [7: consolidation](Done/Phase7-Consolidation.md) | 2026-12-25 | No instrument and no scene: every known issue investigated, improved within a reasonable effort and settled, the targets that were wrong corrected, and a hand-over note for the modular phase | Finished. The owner confirmed its defaults and passed its play checkpoint ("all three sound good, keep Fold at twice the rate") |
+| [8: modules, effects and a semi-modular instrument](Phase8-ModulesEffectsAndSemiModular.md) | Written 2026-12-25 | Interchangeable modules; nine new effects; a chain of effects beside any `AudioSource` and a reverb that sources share; a semi-modular instrument in the manner of ABSYNTH, with long envelopes, samples and grains | Planned, not started. Its defaults are not confirmed |
+| [9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | Written 2026-12-25 | Instruments, drones and effects drawn in Graph Toolkit, compiled to a program and run on the modules of phase 8, with edits heard while playing | Planned, not started; after phase 8 |
 
 What exists today is three instruments. The first is a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
@@ -321,17 +323,18 @@ In order:
 6. **Consolidation**: [phase 7](Done/Phase7-Consolidation.md),
    finished on 2026-12-25. It settled the known issues, so that what
    follows starts from an engine whose limits are known numbers.
-7. **A semi-modular instrument**, in the manner of ABSYNTH, with
-   modular instruments and graphs: what the owner named on 2026-12-17
-   and again on 2026-12-24 as the phase to come, after phase 7. Not
-   planned yet; phase 7 left it a hand-over note and the cost of each
-   block. It reuses phase 5's envelopes, combs, shapers and
-   generated panel.
-8. **Instruments described as data**: a compiled DSP graph in the manner
-   of the Control Signals executor, authored in Graph Toolkit, without
-   losing the speed of hand-written code. Whether item 7 needs it, or
-   fixed slots with selectable modules are enough, is a question for
-   that phase's plan.
+7. **Modules, effects and a semi-modular instrument**:
+   [phase 8](Phase8-ModulesEffectsAndSemiModular.md), planned on
+   2026-12-25. The primitives become modules that do not know where they
+   run. They serve a chain of effects beside any source, a reverb shared
+   by a scene, and an instrument in the manner of ABSYNTH: three channels
+   whose slots take any module, and envelopes that last minutes. Fixed
+   slots are enough for it, so it does not wait for a graph.
+8. **Instruments described as data**:
+   [phase 9](Phase9-ModularGraphInstrument.md), planned the same day. A
+   graph drawn in Graph Toolkit is compiled to a program, in the manner of
+   the Control Signals executor, and run on the same modules. Its test is
+   to stay within 1.5 times the cost of hand-written code.
 
 Beside that path: the bridge to Control Signals (deferred by the owner,
 and kept out of phase 5, whose scenes are sound only),
