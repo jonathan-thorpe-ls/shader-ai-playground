@@ -25,7 +25,8 @@ its properties, its objects are sized and shaped with handles, their
 faces do not flicker, and they can be laid out along a Bézier curve or
 fitted between two, the layout's own or splines drawn with Unity's
 tool. The owner passed its first checkpoint; it waits at the second, for
-the curves.
+the curves. Its fourth, [Sound As Channels](Phase4-SoundAsChannels.md),
+was written on 2026-12-25 and is not started.
 Phase 1 is built on two phases of other sections finished
 the same day:
 [Sound Phase 6](../Sound/Done/Phase6-PerNoteShapeAndDirectControl.md)
@@ -40,6 +41,7 @@ the same day:
 | [Demos](Demos.md) | The demo scenes: four of Phase 1, four of Phase 2 |
 | [Backlog](Backlog.md) | The next phase, candidate work after it, and what the owner has still to check and confirm |
 | [Phase 3](Phase3-ShapingLayouts.md) | The plan and log of the phase in progress |
+| [Phase 4](Phase4-SoundAsChannels.md) | The plan of the next phase, not started |
 | [Done](Done/) | The owner's brief and the plans and logs of phases 1 and 2. A log, not a description of the current state |
 
 Neighbouring sections:
@@ -166,6 +168,7 @@ flowchart LR
 | [1: Contacts to notes](Done/Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **Finished** on 2026-12-19, its defaults unconfirmed. The owner passed both checkpoints, and after playing with the scenes judged the phase "a good first step, not quite ready for VR hand": before a hand, the touch channel must describe the hand's pose: spread, tension, grasp ([Backlog](Backlog.md) §4) |
 | [2: Pitched layouts](Done/Phase2-PitchedLayouts.md) | Tools in the Editor that make and arrange many objects playing one instrument, each with a pitch: a pitch written as a note number, a note name, a frequency, a ratio or a degree of a scale; tunings and scales of several traditions as data; arrangements as a keyboard, a harp, a grid, a ring, a spiral, a dome or by hand; an Inspector, Scene view tools and a window; built so that a layout can later be edited in VR | **Finished** on 2026-12-20, at the owner's request, its defaults unconfirmed. Built on [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md) (the pitch component and the pitched schemas, finished 2026-12-20). The owner passed its first checkpoint ("all ok"); the second (a harp and a drum kit made by hand from the window) and the judgement of the phase are in [Backlog](Backlog.md) §1 |
 | [3: Shaping layouts](Phase3-ShapingLayouts.md) | A layout that follows every change of its properties, in Edit Mode and Play Mode; handles for the size and shape of its objects; no z-fighting; objects along a Bézier curve, or fitted between two | **In progress** since 2026-12-23. All of it is built but its measurements and its close. The owner passed Checkpoint 3a; Checkpoint 3b, the curves, is the owner's |
+| [4: Sound as channels](Phase4-SoundAsChannels.md) | Two control channels for every synthesizer: one whose streams are its voices, one whose streams pull together on what all voices share, around a rest value they return to. A common vocabulary of seven words (brightness, grit, motion, air, body, ring, space), so that one mapping plays every instrument | **Planned** on 2026-12-25 at the owner's request, not started. Its defaults are unconfirmed. It changes the sound engine's hosts, macros and factory patches, and waits for the owner's word because Sound Phase 9 is in progress |
 | Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan and no number. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine, and postponed it the same day for Pitched Layouts |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 
