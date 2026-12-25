@@ -99,7 +99,7 @@ From the request for this phase and the discussion before the plan:
 | Common ground | As much as possible between synths, with fields that apply to all where possible. Names that belong to one synth are used where they really make sense |
 | The vocabulary | Macro names align as much as possible. The common words are `brightness`, `grit`, `motion`, `air`, `body`, `space`, and `ring` as a seventh |
 | How shared streams collaborate | Many streams combine on one parameter, and can neutralise each other when they pull in different directions |
-| Rest | A target parameter has a rest value and returns to it when no contributor is present |
+| Rest | A target parameter has a rest value and returns to it when no contributor is present. **The rest values are the patch's, not the synth's**: two patches of one synth rest at different values |
 | Signed macros | −1 to 1 around the patch's own sound, which stays at 0 |
 | Renaming | Evocative macro names (*Dawn*, *Moon*, *Rust*) give way wherever a common word fits |
 | Levels of control | Higher-level channels map onto the detailed ones, to give easier or more advanced ways to play |
@@ -168,8 +168,10 @@ effects and the scene's bus, and that the code is a new package,
 5. **Silence of the feature is exact.** With no contribution and no
    voice macro, an engine renders bit for bit as before, at the cost it
    had.
-6. **The rest value is the patch's.** Nothing a channel does is stored
-   in a patch, shown as the patch's value, or kept after its stream.
+6. **The rest value is the patch's, never the synth's.** No table of
+   rest values exists per instrument, in the engine or in the bridge.
+   Nothing a channel does is stored in a patch, shown as the patch's
+   value, or kept after its stream.
 7. **A neutral gesture plays the patch as it is**, as in Phase 1.
 8. **New values of an enum go at its end.** Patches and responses store
    some of them by number.
@@ -240,20 +242,30 @@ change.
 
 ### 5.2 What Sound gains (stage B)
 
-**A rest value under every shared parameter.** Each host keeps, beside
-a parameter's target, a contribution of 0 by default. What the engine is
-sent is
+**A rest value under every shared parameter.** The rest value is the
+loaded patch's value for that parameter. A host keeps, beside it, a
+contribution of 0 by default. What the engine is sent is
 
 `sent = clamp(rest + contribution)`
 
-- The rest is what `SetParameter`, `StreamParameter`, a patch or a panel
-  sets, exactly as today, and is the only thing a patch stores.
-  `GetParameterTarget` and `CapturePatch` return it.
+- Loading a patch sets every stored parameter's rest. `SetParameter`,
+  `StreamParameter` and a panel edit the loaded patch, as today, and so
+  move its rest. The rest is the only thing a patch stores, and what
+  `GetParameterTarget` and `CapturePatch` return.
+- A patch with no entry for a parameter rests at the parameter's
+  default, as it already plays there today. This is the one place where
+  a synth's own value is used, and saving the patch writes it in.
+- What no patch stores has no rest in the patch: pitch bend and the
+  modulation wheel, and the tempo of the effect hosts. Their rest is
+  what the player last set, 0 for the bend unless a wheel is held. The
+  shared channel's `bend` adds to that.
 - `StreamContribution(parameter, amount)` sets the contribution and
   sends the result, ramped as a stream is. It raises no
   `ParameterChanged`, so that a panel does not write it back.
 - Turning a knob under a contribution moves the rest, and the
-  contribution rides on it. A new patch does the same. Where a slot of
+  contribution rides on it. A new patch does the same: contributions
+  still held move to the new patch's rest values, and when they end the
+  parameters settle there, not at the old patch's. Where a slot of
   effects takes another module, the contributions to its cells are
   dropped, as they meant something else.
 - The amount is in the macro's unit for a macro, in decibels for a
@@ -325,7 +337,9 @@ default, and its routes read `clamp(shared + its own)`.
 ### 5.4 Synths without named macros
 
 A table per host says which parameter stands for a word, used when the
-patch has no macro of that name. It is code in the bridge.
+patch has no macro of that name. It is code in the bridge. It says which
+parameter and how far a word moves it, and no rest value: that is still
+the patch's.
 
 | Host | Words | On a voice |
 | --- | --- | --- |
@@ -466,7 +480,7 @@ documentation rule 9).
 
 | Subject | Tests |
 | --- | --- |
-| Rest | A contribution, then none: the engine is sent exactly the rest. A patch captured under a contribution equals one captured without. The knob, a patch change, a module change and an audio reset under a contribution. Every persisted continuous parameter of every host in turn, found by walking the tables |
+| Rest | A contribution, then none: the engine is sent exactly the rest. A patch captured under a contribution equals one captured without. The knob, a patch change, a module change and an audio reset under a contribution. Every persisted continuous parameter of every host in turn, found by walking the tables. Two patches of one synth with different values: the same contribution on each returns to each one's own, and a change of patch in the middle of it returns to the second's. A patch with a missing entry, and the bend over a held wheel |
 | Signed macros | Golden renders unchanged. Each factory patch at −1 on each macro: health and level. A scale macro below 0 equals one at 0 |
 | Voice macros | Two notes with opposite amounts equal two renders of one note each with the shared macro there. At the note-on, streamed, through a steal and in the release. No amount: bit for bit as before |
 | Words | §5.3's directions, on all 64 patches. No name twice |
