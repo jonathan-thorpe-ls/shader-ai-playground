@@ -97,7 +97,8 @@ confirmed. C1 to C6 are for soon; C7 to C10 are in [§5](#c7-to-c10-later-candid
 | C5 | [A voice with a loop in it](#c5-a-voice-with-a-loop-in-it) | Kontour | Expressive leads, bowed and blown tones | One module | M |
 | C6 | [Mono leads](#c6-mono-leads) | Monark | Leads | None: patches | S |
 | C7 | [A moving place in a sample](#c7-a-moving-place-in-a-sample) | FORM, Skanner XT | Pads, effects | Little | S to M |
-| C8 | [Additive voice](#c8-additive-voice) | Razor | Pads, leads | A new kind of source | L |
+| C8a | [Additive voice: the cost test](#c8a-the-cost-test) | Razor | Decides C8, and the later steps of C10 | A bank of sines, not an instrument | S |
+| C8 | [Additive voice](#c8-additive-voice) | Razor | Pads, leads | A new kind of source, after C8a | L |
 | C9 | [FM with more operators](#c9-fm-with-more-operators) | FM8 | Plucks, bells, keys | Depends on phase 9 | M or L |
 | C10 | [A voice with a mouth](#c10-a-voice-with-a-mouth) | FM8's *Talk Wah*, Massive X and XL, Razor, FORM | Sung pads and leads, later a face | None at first, then one module | S, then S to M |
 
@@ -115,7 +116,8 @@ listening stops.
 
 **If they become phases**: C1 and C2 make one of percussion (M to L); C3, C4
 and C6 one of leads and pads (M). C5 can join either. The cheapest things to
-hear first are C6, the first step of C2 and C3, which need no new DSP.
+hear first are C6, the first step of C2 and C3, which need no new DSP. C8a can be
+done at any time, as nothing else waits for it but C8 and the `Vowel` insert of C10.
 
 **What we start from.** Of the 64 patches of the wavetable and semi-modular
 instruments, eight are leads, eight pads, eight percussion and eight plucks.
@@ -338,7 +340,8 @@ their makers and reviewers.
   [Prism](https://www.manualslib.com/manual/540820/Native-Instruments-Reaktor-Prism.html?page=35) (four pages only).
 - Product pages: [Razor](https://www.native-instruments.com/en/products/komplete/synths/razor/),
   [Kontour](https://www.native-instruments.com/en/products/komplete/synths/kontour/),
-  [FORM](https://www.native-instruments.com/en/products/komplete/synths/form/),
+  [FORM](https://www.native-instruments.com/en/products/komplete/synths/form/)
+  (and its [manual](https://www.native-instruments.com/fileadmin/ni_media/downloads/manuals/FORM_Manual_English.pdf)),
   [Skanner XT](https://www.native-instruments.com/en/products/komplete/synths/skanner-xt/),
   [Rounds](https://www.native-instruments.com/en/products/komplete/synths/rounds/),
   [TRK-01](https://www.native-instruments.com/en/products/komplete/synths/trk-01/),
@@ -391,7 +394,7 @@ already shake the place read in another's `Sample`.
 need, a source `Scan` that reads a stretch of a sample at a place with no playback
 of its own, moved at audio rate (S to M). It comes later because the eight factory
 samples are synthetic: it needs better recordings, whose rights are the owner's
-decision.
+decision. An additive engine ([C8](#c8-additive-voice)) is not needed for any of this.
 
 #### C8: Additive voice
 
@@ -409,9 +412,31 @@ and not built. The rotation in `ModalBank` is a good model for a bank of sines.
 **Work (L).** A bank of sines with smooth levels, four to a lane; a spectrum
 shaped at the control rate (tilt, comb, formants, ripple, stretch, gather); and a
 stereo output, which sources do not have, so it is an instrument of its own
-rather than a module. Going by the 32 modes of C1, 64 partials would cost
-eight notes about 8 % of a core and 320 about 40 %, so 64 to 128 is realistic.
-A spike on that cost decides whether to go on.
+rather than a module. It starts only if the cost test says so.
+
+**Who else would use it.** It is a prerequisite of no other candidate. The bodies
+of C1 are resonators that something strikes, which `ModalBank` has. C7 would gain
+a cleaner way to separate a recording's pitch, speed and formants, but the analysis
+of the recording is the hard part and is not in C8. C10 could gain the most: with
+sines a formant is a curve over their levels, so jaw and lips could move apart,
+for each note.
+
+##### C8a: The cost test
+
+**Work (S).** A bare bank of sines in the engine's tests, with no instrument, module
+or scene:
+- eight notes of 64, 128 and 320 partials, their levels and pitches moving, measured
+  as a share of a block beside `ModalBank`;
+- one curve of formants over the levels, moved by two values (openness and spread),
+  rendered to a file for the owner to hear.
+
+**What we expect.** Going by the 32 modes of C1, 64 partials would cost eight notes
+about 8 % of a core and 320 about 40 %, so 64 to 128 is realistic. This is a guess
+from another kind of bank, which is why the test comes first.
+
+**What it decides.** If it is cheap enough and the vowels sound good, C8 moves up,
+and what follows the first step of C10 is built on it and not on the `Vowel` insert.
+If not, C8 stays here and C10 goes on with the insert.
 
 #### C9: FM with more operators
 
@@ -435,14 +460,31 @@ with its own panel (L).
 Added when the owner asked which synthesizers have vocal controls that facial
 expressions could drive later.
 
-**The model.** Four of the products surveyed have such controls:
+**The model.** A vowel is a buzz with a few loud bands, its formants, which stay in
+place while the pitch moves. The lowest follows mostly the jaw, the second the
+tongue and lips. Four of the products surveyed have controls for them:
 
-| Product | Control |
-| --- | --- |
-| FM8 | An effect, *Talk Wah*: one knob, *Mouth*, goes from "oooo" through "aah" to "eee", and *Size* sets how large the mouth is |
-| Massive X and XL | A formant mode of the wavetable oscillator: formants stay in place while the pitch moves, or are shifted on their own. Its *Formant* tables imitate the voice |
-| Razor | Formants as an oscillator and as a filter, whose peaks can be shifted, and a vocoder of 34 bands |
-| FORM | The formants of a sample shifted apart from its pitch, or made to follow it |
+- **FM8**: an effect, *Talk Wah*, on the finished sound. *Mouth* goes from "oooo"
+  through "aah" to "eee", *Size* from a small mouth to a giant's, *Bright* adds
+  treble. All notes share one mouth, so a chord sings one vowel. Its manual also sets the
+  two filters of the filter operator to band-pass, a little apart, for two formants.
+- **Massive X and XL**: the fullest set, inside each note.
+  - *Formant* tables that imitate the voice, some made from recordings. The place in
+    the table is the vowel.
+  - A formant mode that keeps a table's formants still as the pitch moves, by one
+    window a cycle, and a knob that shifts them.
+  - Filters: one with a nasal mode (*Nosy*) and a vocal one (*Euer*), and a pair whose
+    two peaks add formants and leave the rest of the sound.
+- **Razor**: formants are louder groups among its 320 sines. *Formant* is a setting of
+  the oscillators and of filter 1, with 32 shapes that slide across the spectrum. Its
+  "pseudo pitchbend" leaves partials out, so that a melody is heard in a held note, as in
+  overtone singing. It has a vocoder of 34 bands.
+- **FORM**: analyses a sample and makes it again, with pitch and formants apart from
+  the speed. *Formant* shifts them, *Formant Track* ties them to the note, *Flatten
+  Pitch* holds a sung sample on the key. The vowels are those of the recording.
+
+None clearly gives the jaw and the lips a control each, which is what a face or two
+fingers would need.
 
 **Why.** Everybody knows what a mouth does to a sound, so few controls say a lot.
 It suits a hand now and a face later.
@@ -452,12 +494,36 @@ open mouth and wide lips cannot move apart. `CycleGrains` keeps one formant in
 place while the pitch moves, and that formant is a cell a hand can move.
 
 **Work.**
-- First (S), patches only: a `CycleGrains` in each of the three channels, for a voice
-  of three formants.
-- Then (S to M) an insert, `Vowel`: a few band-passes side by side. Movable:
+- First (S), two or three patches on **one `CycleGrains` that reads the `Vowels` table**,
+  its formant at 110 Hz, the pitch that the table's vowels were made for, and not
+  following the note. The vowels should then stay still across the keyboard, and the
+  place in the table is the vowel, a cell that a hand can move for each note. This is
+  close to Massive's formant mode. Not tried: below 110 Hz the table's own pitch may
+  be heard. The owner listens before anything else is built.
+- If one line of vowels is too little: a `CycleGrains` in each of the three channels,
+  a formant each. Still no code.
+- Then, before any module, the [cost test of C8](#c8a-the-cost-test) (S): it says whether
+  the vowels are better made of sines.
+- If they are not (S to M), an insert, `Vowel`: a few band-passes side by side. Movable:
   openness, spread (from "oo" to "ee"), size of the mouth. Fixed: voice type,
   sharpness of the peaks, how much passes unfiltered.
-- A vocoder is a separate idea ([§6](#other-directions)).
+- A vocoder is a separate idea ([§6](#other-directions)). It needs speech to work from: a
+  recording, as there is no microphone input.
+
+**How near we can come.** The planner's judgement, not measured. "Near" is that it
+answers in the same way and is good to play, not that it passes for the original.
+
+| Capability | Confidence | Why |
+| --- | --- | --- |
+| FM8's mouth | About 90 % | A few moving band-passes, which we have |
+| Massive's formant mode and vowels | About 80 % | `CycleGrains` does the main part. The vocal filters would be of our own design |
+| Razor's vocoder | About 75 % | A standard design, but see above |
+| Razor's formants | About 70 % | Simple in an additive engine ([C8](#c8-additive-voice)), less exact as a filter |
+| FORM's shifts of a recording | About 55 % | The sample's pitch must be found and the grains locked to it. Steady singing is likely, speech is hard |
+
+The risk is a sound that is clear and lifeless. Breath, small movements of the pitch,
+a good buzz and natural glides between vowels matter as much as the formants. Expect a
+synthesizer that sings, not a singer or words, and two or three rounds of listening.
 
 **Patches (about 6).** Sung pad, choir that opens, talking lead, breath with vowels,
 throat drone, robot voice.
