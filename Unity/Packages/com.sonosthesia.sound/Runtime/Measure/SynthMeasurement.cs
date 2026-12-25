@@ -548,7 +548,8 @@ namespace Sonosthesia.Sound.Measure
             {
                 string folder = Path.Combine(Application.persistentDataPath, "Measurements");
                 Directory.CreateDirectory(folder);
-                string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                // Local time, as the log and whoever looks for the file; the result holds the UTC time (phase 7, F23).
+                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
                 string path = Path.Combine(folder, $"{r.label}-{stamp}.json");
                 r.jsonPath = path;
                 if (frameMilliseconds != null && frameMilliseconds.Length > 0)

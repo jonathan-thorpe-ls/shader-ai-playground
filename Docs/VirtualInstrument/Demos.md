@@ -74,7 +74,7 @@ Phase 2, and start from the package's two presets on curves.
 Every scene plays the wavetable instrument of the sound engine, with
 its hearing safety (it has no switch), at the level of the patch. It
 needs an audio output and the factory wavetables
-(`Unity/Assets/Wavetables/FactoryWavetables.asset`, written by the
+(`Unity/Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset`, written by the
 sound section's `WavetablePlay` builder).
 
 ## 2. 1 Strike Bench

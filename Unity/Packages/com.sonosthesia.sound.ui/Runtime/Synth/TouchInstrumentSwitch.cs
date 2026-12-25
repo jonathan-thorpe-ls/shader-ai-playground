@@ -20,7 +20,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// <summary>
     /// The touch surface's choice between the synth, the resonator (phase 4 plan §5.7, M14) and,
     /// where there is one, the wavetable instrument (phase 5 plan §5.12, M15): the band's
-    /// <c>#instrumentSwitch</c> chooses; the pad is given to a <see cref="SynthTouchSurface"/>, a
+    /// <c>#instrumentSwitch</c> chooses; the pad is given to a <see cref="SubtractiveTouchSurface"/>, a
     /// <see cref="ResonatorTouchSurface"/> or a <see cref="WavetableTouchSurface"/>, one at a time.
     /// Switching lifts every touch first, so the instrument left ends its notes or contacts and
     /// rings out; both generators keep running. The band shows the chosen instrument's group
@@ -53,7 +53,7 @@ namespace Sonosthesia.Sound.UI.Synth
         readonly ResonatorBinding _bandBinding, _overlayBinding;
         readonly SynthPresetBar _resonatorPresets;
         readonly List<Action> _unregister = new List<Action>();
-        SynthTouchSurface _synthSurface;
+        SubtractiveTouchSurface _synthSurface;
         ResonatorTouchSurface _resonatorSurface;
         WavetableTouchSurface _wavetableSurface;
         SynthTouchMapping _synthMapping;
@@ -67,7 +67,7 @@ namespace Sonosthesia.Sound.UI.Synth
         public bool OverlayOpen => _overlay != null && !_overlay.ClassListContains(HiddenUssClassName);
         public TouchPad Pad => _pad;
         /// <summary>The synth's surface, while the synth is chosen.</summary>
-        public SynthTouchSurface SynthSurface => _synthSurface;
+        public SubtractiveTouchSurface SynthSurface => _synthSurface;
         /// <summary>The resonator's surface, while the resonator is chosen.</summary>
         public ResonatorTouchSurface ResonatorSurface => _resonatorSurface;
         /// <summary>The band's resonator group (lamps, meter).</summary>
@@ -213,7 +213,7 @@ namespace Sonosthesia.Sound.UI.Synth
             _wavetableSurface?.Dispose();
             _wavetableSurface = null;
             Current = instrument;
-            if (instrument == TouchInstrument.Synth) _synthSurface = new SynthTouchSurface(_synth, _pad, _synthMapping);
+            if (instrument == TouchInstrument.Synth) _synthSurface = new SubtractiveTouchSurface(_synth, _pad, _synthMapping);
             else if (instrument == TouchInstrument.Resonator) _resonatorSurface = new ResonatorTouchSurface(_resonator, _pad, _resonatorMapping);
             else _wavetableSurface = new WavetableTouchSurface(_wavetable, _pad, _wavetableMapping);
             _synthGroup?.EnableInClassList(HiddenUssClassName, instrument != TouchInstrument.Synth);

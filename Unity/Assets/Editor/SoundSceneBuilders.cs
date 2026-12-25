@@ -39,8 +39,8 @@ namespace Sonosthesia.Sound.Builds
         const string MaterialFolder = SceneFolder + "Materials/";
         /// <summary>The starting patch of the VoiceSwarm scene (phase 4, M8).</summary>
         public const string VoiceSwarmPatch = "SlowPad";
-        const string TouchSurfaceUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthTouchSurface.uxml";
-        const string TouchSurfaceCompactUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthTouchSurfaceCompact.uxml";
+        const string TouchSurfaceUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SubtractiveTouchSurface.uxml";
+        const string TouchSurfaceCompactUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SubtractiveTouchSurfaceCompact.uxml";
         /// <summary>The starting patch of the TouchSurface scene (phase 4, M10).</summary>
         public const string TouchSurfacePatch = "TouchLead";
         /// <summary>The resonator's factory patches, one per body (phase 4, M13) and six more (phase 5, M14), and its starting patch in the TouchSurface scene (M14).</summary>
@@ -99,6 +99,8 @@ namespace Sonosthesia.Sound.Builds
             new SceneMenuEntry("Drift", "Drift", "Lanterns on a slow swell and a wind chime, soothing. Tap the water or a rod; slide the energy."),
             new SceneMenuEntry("Orbits", "Orbits", "Bodies circling two moving suns, each a voice; collisions ring plates. Drag a sun; slide the energy."),
             new SceneMenuEntry("Storm", "Storm", "Electrodes arcing, a hum, debris on plates, electrifying. Hold an electrode, let go; slide the energy."),
+            // Phase 7 (F5).
+            new SceneMenuEntry("ShapePlay", "Shape play", "A note with envelopes of its own: a touch's height is its attack, the speed of the lift its release. Play the sweep."),
         };
 
         /// <summary>The template scene: kept in the Build Settings, last and disabled, in no build (D15).</summary>
@@ -237,7 +239,7 @@ namespace Sonosthesia.Sound.Builds
             synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.WavetablePatches + "/" + patch + ".json").text);
             if (inputs)
             {
-                go.AddComponent<KeyboardSynthInput>().synth = synth;
+                go.AddComponent<ComputerKeyboardInput>().synth = synth;
                 go.AddComponent<MidiSynthInput>().synth = synth;
             }
             var presets = go.AddComponent<SynthPresets>();
@@ -283,6 +285,7 @@ namespace Sonosthesia.Sound.Builds
             renderer.panelSettings = Load<PanelSettings>(ScreenPanelSettings);
             renderer.visualTreeAsset = Load<VisualTreeAsset>(ShapePlayUxml);
             panel.AddComponent<Sonosthesia.Sound.Demos.ShapePlay>().synth = synth;
+            AddSceneMenu(panel);
             Save(scene, "ShapePlay");
         }
 
@@ -396,7 +399,7 @@ namespace Sonosthesia.Sound.Builds
 
             SubtractiveSynthGenerator synth = Synth("Synth", presets: true, sequence: false);
             synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.Patches + "/" + VoiceSwarmPatch + ".json").text);
-            var state = synth.gameObject.AddComponent<SynthState>();
+            var state = synth.gameObject.AddComponent<NoteSynthState>();
             state.bands = true;
             var swarm = synth.gameObject.AddComponent<VoiceSwarm>();
             swarm.synth = synth;
@@ -703,7 +706,7 @@ namespace Sonosthesia.Sound.Builds
             source.playOnAwake = false;
             var synth = go.AddComponent<SubtractiveSynthGenerator>();
             if (sequence) go.AddComponent<SequenceSynthInput>().synth = synth;
-            go.AddComponent<KeyboardSynthInput>().synth = synth;
+            go.AddComponent<ComputerKeyboardInput>().synth = synth;
             go.AddComponent<MidiSynthInput>().synth = synth;
             if (presets)
             {

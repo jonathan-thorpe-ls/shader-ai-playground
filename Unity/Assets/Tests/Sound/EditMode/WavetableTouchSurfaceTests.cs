@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Origin: written for this project (phase 5 plan §5.12, M15), on the pattern of SynthTouchSurfaceTests.cs.
+// Origin: written for this project (phase 5 plan §5.12, M15), on the pattern of SubtractiveTouchSurfaceTests.cs.
 
 using System;
 using System.Collections;

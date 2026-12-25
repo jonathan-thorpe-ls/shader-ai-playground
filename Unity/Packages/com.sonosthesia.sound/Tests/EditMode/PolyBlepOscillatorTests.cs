@@ -99,6 +99,21 @@ namespace Sonosthesia.Sound.Tests
             return (n, 20 * Math.Log10(Peak(n * fundamental) / Peak(fundamental) * n));
         }
 
+        /// <summary>The triangle's aliasing (phase 7, M6): under -80 dB below 10 kHz up to note 108, where the two-sample correction reached -79.</summary>
+        [Test]
+        public void TheTriangleMeetsTheAliasingTarget()
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (float note in new[] { 48f, 60f, 72f, 84f, 96f, 108f })
+            {
+                float hz = MidiToHz(note);
+                var (anywhere, below, _) = Spectrum.Aliasing(Render(OscillatorShape.Triangle, hz, Spectrum.AliasingFftSize), hz, SampleRate);
+                lines.Add(FormattableString.Invariant($"note {note}: {below:F1} dB below 10 kHz, {anywhere:F1} anywhere"));
+                Assert.That(below, Is.LessThan(-80), "note " + note);
+            }
+            Debug.Log("P7M6 triangle: " + string.Join("; ", lines));
+        }
+
         /// <summary>
         /// The four-sample PolyBLEP against the two-sample one (phase 3, M13): aliasing below
         /// 10 kHz under -60 dB up to note 84 (the phase 1 target), and the cost in the top

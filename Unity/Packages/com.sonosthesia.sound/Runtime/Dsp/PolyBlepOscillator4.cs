@@ -84,6 +84,21 @@ namespace Sonosthesia.Sound.Dsp
             return math.select(math.select(float4.zero, before, t > 1f - dt), after, t < dt);
         }
 
+        /// <summary><see cref="PolyBlepOscillator.PolyBlamp4"/> per lane; zero at once when no lane is within two samples of a corner.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static float4 PolyBlamp4(float4 t, float4 dt)
+        {
+            float4 x = math.min(t, 1f - t) / dt;
+            bool4 fallback = dt >= 0.25f;
+            if (!math.any(x < 2f | fallback)) return float4.zero;
+            float4 u = 2f - x, u2 = u * u;
+            float4 v = 1f - x, v2 = v * v;
+            float4 r = u2 * u2 * u;
+            r = math.select(r, r - 4f * v2 * v2 * v, x < 1f) * (1f / 120f);
+            r = math.select(r, float4.zero, x >= 2f);
+            return math.any(fallback) ? math.select(r, PolyBlamp(t, dt), fallback) : r;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float4 Next()
         {
@@ -109,7 +124,7 @@ namespace Sonosthesia.Sound.Dsp
                     float4 naive = 1f - 4f * math.abs(t - 0.5f);
                     float4 peak = t - 0.5f;
                     peak -= math.floor(peak);
-                    return naive + 8f * dt * (PolyBlamp(t, dt) - PolyBlamp(peak, dt));
+                    return naive + 8f * dt * (PolyBlamp4(t, dt) - PolyBlamp4(peak, dt));
                 }
                 default:
                     // Burst's vector sine differs from its scalar one by up to 7.2e-7 in the voice's

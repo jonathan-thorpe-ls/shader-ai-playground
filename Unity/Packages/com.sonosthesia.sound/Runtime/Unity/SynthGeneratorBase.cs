@@ -39,7 +39,7 @@ namespace Sonosthesia.Sound.Unity
         public long voiceEventsDropped;
     }
 
-    /// <summary>Carries its send time (Stopwatch ticks); the delay to the next block start is captured (measurement only).</summary>
+    /// <summary>Carries its send time (a Profiler timestamp, the clock <c>Process</c> reads); the delay to the next block start is captured (measurement only).</summary>
     public struct SynthStamp { public long ticks; }
 
     /// <summary>Asks the real-time part to measure band energies, or to stop (phase 4, M7).</summary>
@@ -485,15 +485,22 @@ namespace Sonosthesia.Sound.Unity
         /// The schedule frame of this rendered frame: worked out at its first use in a frame (the
         /// shared clock on the direct path, otherwise <see cref="EstimatedEngineFrame"/>, plus the
         /// latency) and reused until the next, so every stream of a frame shares one time and the
-        /// ramps of successive frames join end to end. Never goes backwards. -1 without an instance
-        /// or before its first report.
+        /// ramps of successive frames join end to end. On the direct path it moves on when a quarter of
+        /// the lead (2 ms by default) has passed since it was worked out: blocks leave as little as
+        /// 2.7 ms, so an event sent after a pause within the frame would arrive late at the first time.
+        /// Never goes backwards. -1 without an instance or before its first report.
         /// </summary>
         public long StreamFrame
         {
             get
             {
                 int count = Time.frameCount;
-                if (count == _streamFrameCount && _streamFrame >= 0) return _streamFrame;
+                if (count == _streamFrameCount && _streamFrame >= 0)
+                {
+                    if (DirectActive && TryDirectFrame(0, out long now) && now - _streamFrame > directLatencyFrames / 4)
+                        _streamFrame = now;
+                    return _streamFrame;
+                }
                 long frame = NextScheduleFrame;
                 if (frame < 0) return -1;
                 int rate = SampleRate;

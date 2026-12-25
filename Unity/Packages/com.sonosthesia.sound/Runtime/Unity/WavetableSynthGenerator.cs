@@ -150,7 +150,7 @@ namespace Sonosthesia.Sound.Unity
 
         void DrainRing(int ring, long start)
         {
-            int n = core.Drain(ring, start);
+            int n = core.Drain(ring, start, EventQueue.Capacity - synth->QueuedEvents);
             for (int i = 0; i < n; i++)
             {
                 SynthEvent e = core.drain[i].e;

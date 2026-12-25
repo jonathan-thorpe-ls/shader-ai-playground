@@ -27,7 +27,7 @@ namespace Sonosthesia.Sound.Dsp
 
     /// <summary>
     /// Saw, pulse, triangle and sine oscillator. Saw and pulse are band-limited with the
-    /// four-sample PolyBLEP (<see cref="PolyBlep4"/>), triangle with the two-sample PolyBLAMP; sine needs no correction. Output in about [-1, 1]. Positive
+    /// four-sample PolyBLEP (<see cref="PolyBlep4"/>), triangle with its integral (<see cref="PolyBlamp4"/>, phase 7); sine needs no correction. Output in about [-1, 1]. Positive
     /// frequencies only.
     /// </summary>
     /// <remarks>
@@ -145,6 +145,29 @@ namespace Sonosthesia.Sound.Dsp
             return 0f;
         }
 
+        /// <summary>
+        /// The four-sample form of <see cref="PolyBlamp"/> (phase 7, M6): the integral of half of
+        /// <see cref="PolyBlep4"/>, which for x the time from the corner in samples is
+        /// (2 - |x|)^5 / 120, less 4 (1 - |x|)^5 / 120 within a sample of it. The two-sample form left
+        /// -79 dB of aliasing below 10 kHz at note 96, this one -107. Needs <paramref name="dt"/>
+        /// under 0.25, as <see cref="PolyBlep4"/>.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float PolyBlamp4(float t, float dt)
+        {
+            if (dt >= 0.25f) return PolyBlamp(t, dt);
+            float x = math.min(t, 1f - t) / dt;
+            if (x >= 2f) return 0f;
+            float u = 2f - x, u2 = u * u;
+            float r = u2 * u2 * u;
+            if (x < 1f)
+            {
+                float v = 1f - x, v2 = v * v;
+                r -= 4f * v2 * v2 * v;
+            }
+            return r * (1f / 120f);
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float Next()
         {
@@ -169,7 +192,7 @@ namespace Sonosthesia.Sound.Dsp
                     float naive = 1f - 4f * math.abs(t - 0.5f);
                     float peak = t - 0.5f;
                     peak -= math.floor(peak);
-                    return naive + 8f * dt * (PolyBlamp(t, dt) - PolyBlamp(peak, dt));
+                    return naive + 8f * dt * (PolyBlamp4(t, dt) - PolyBlamp4(peak, dt));
                 }
                 default:
                     return math.sin(2f * math.PI * t);

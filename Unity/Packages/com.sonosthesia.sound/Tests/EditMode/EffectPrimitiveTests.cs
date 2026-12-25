@@ -257,17 +257,14 @@ namespace Sonosthesia.Sound.Tests
             reverb.SetDecay(0.3f);
             reverb.SetDamping(0.5f);
             const int chunk = 12000;
+            // Through Burst since phase 7 (M3): the managed loop was stopped by the collector now and then.
             var times = new List<double>();
             var watch = new Stopwatch();
             float sink = 0f;
             for (int c = 0; c < 120; c++)   // 30 s: the state would pass through denormal range without the guard
             {
                 watch.Restart();
-                for (int i = 0; i < chunk; i++)
-                {
-                    reverb.Next(c == 0 && i == 0 ? 1f : 0f, out float a, out float b);
-                    sink += a + b;
-                }
+                sink += FdnReverbBurst.Run(&reverb, c == 0 ? 1f : 0f, chunk);
                 times.Add(watch.Elapsed.TotalMilliseconds);
             }
             var sorted = new List<double>(times);

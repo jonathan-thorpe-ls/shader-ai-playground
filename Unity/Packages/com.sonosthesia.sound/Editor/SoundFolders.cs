@@ -11,8 +11,8 @@ namespace Sonosthesia.Sound.Editor
     public static class SoundFolders
     {
         public const string Scenes = "Assets/Scenes/Sound";
-        public const string Patches = "Assets/Patches";
+        public const string Patches = "Packages/com.sonosthesia.sound/Factory/Patches";
         public const string WavetablePatches = Patches + "/Wavetable";
-        public const string Wavetables = "Assets/Wavetables";
+        public const string Wavetables = "Packages/com.sonosthesia.sound/Factory/Wavetables";
     }
 }

@@ -57,6 +57,12 @@ namespace Sonosthesia.Sound.Tests
         }
 
         [BurstCompile(CompileSynchronously = true)]
+        public static void ProcessShaperTwice(Shaper* shaper, float* io, int frames, float drive, float wet)
+        {
+            for (int i = 0; i < frames; i++) io[i] = shaper->NextTwice(io[i], drive, wet);
+        }
+
+        [BurstCompile(CompileSynchronously = true)]
         public static void ProcessBiquad(Biquad* biquad, float* io, int frames)
         {
             for (int i = 0; i < frames; i++) io[i] = biquad->Next(io[i]);

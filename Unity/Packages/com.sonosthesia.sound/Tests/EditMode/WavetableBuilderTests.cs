@@ -13,7 +13,7 @@ namespace Sonosthesia.Sound.Tests
     /// <summary>The wavetable builder and the sixteen factory recipes (phase 5 plan §5.2, M2).</summary>
     public class WavetableBuilderTests
     {
-        public const string RecipeFolder = "Assets/Wavetables";
+        public const string RecipeFolder = "Packages/com.sonosthesia.sound/Factory/Wavetables";
         const int N = WavetableBuilder.FrameSize;
 
         /// <summary>The factory recipes, read from their files (the project's working folder is the project root).</summary>

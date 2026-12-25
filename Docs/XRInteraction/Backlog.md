@@ -66,6 +66,7 @@ progress: its Checkpoints 1a and 1b are passed, and it is at M9, a headset
 | --- | --- | --- |
 | Gestures | A shape or a movement of the hand that acts: a pinch in the air, two hands that part. The R3 adapter of Control Channels is one way to write them | Earlier page §4 |
 | Handles for other sections' objects | A surface pressed or pulled, an effect's emitter moved. Each through its own section's controls | Earlier page §5 |
+| A player starts to look for a headset | The Windows player's log shows OpenXR asking for one (`xrGetSystem: XR_ERROR_FORM_FACTOR_UNAVAILABLE`) although *Initialize XR on Startup* is off. The sound is not affected. The build also rewrites `Assets/XR/Settings/OpenXR Editor Settings.asset`. Seen on 2026-12-18; look again when a player is built | [Sound](../Sound/Done/Phase5-WavetableInstrumentAndEnvironments.md), M20 |
 | Moving through the scene | Teleporting or grabbing the world, for scenes larger than a room | Design §4 |
 | A standalone headset | Android has no loader by rule, and sound there is unmeasured | [Control Channels](../ControlChannels/Design.md) §20.17 |
 | Mixed reality: instruments on a real table | Needs a headset that sees the room | |

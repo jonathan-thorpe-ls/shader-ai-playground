@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Sonosthesia.Sound.Measure;
 using Sonosthesia.Sound.Unity;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor.Profiling;
 using UnityEditorInternal;
 using UnityEngine;
@@ -14,6 +15,7 @@ using Object = UnityEngine.Object;
 namespace Sonosthesia.Sound.PlayTests
 {
     /// <summary>Helpers for live synthesizer tests (Play Mode entered from an EditMode test).</summary>
+    [NoAutoStaticsCleanup]
     public static class LiveSynth
     {
         public static void OpenEmptyScene() =>
@@ -49,8 +51,31 @@ namespace Sonosthesia.Sound.PlayTests
 
         public static IEnumerator WaitRealtime(float seconds)
         {
-            float start = Time.realtimeSinceStartup;
-            while (Time.realtimeSinceStartup - start < seconds) yield return null;
+            float start = Time.realtimeSinceStartup, last = start;
+            while (Time.realtimeSinceStartup - start < seconds)
+            {
+                yield return null;
+                float now = Time.realtimeSinceStartup;
+                LongestFrameMs = Mathf.Max(LongestFrameMs, (now - last) * 1000f);
+                last = now;
+            }
+        }
+
+        /// <summary>
+        /// The longest main-thread frame seen while waiting since a test set this to 0 (phase 7, M3):
+        /// an event is late when a frame outlasts the margin, so a failure names it.
+        /// </summary>
+        public static float LongestFrameMs { get; set; }
+
+        /// <summary>
+        /// Twice the default margin on every path, for a live test that is not about the margin
+        /// (phase 7, M3): the Editor makes a long frame now and then, whatever the scene does.
+        /// Calling it again changes nothing.
+        /// </summary>
+        public static void WideMargin(SynthGeneratorBase g)
+        {
+            g.latencyFrames = Math.Max(g.latencyFrames, 2 * 1056);
+            g.directLatencyFrames = Math.Max(g.directLatencyFrames, 2 * 384);
         }
 
         public static unsafe float[] ReadSamples(in SynthQuery q)

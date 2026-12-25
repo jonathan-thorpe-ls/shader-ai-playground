@@ -284,7 +284,10 @@ namespace Sonosthesia.Sound.Tests
 
         /// <summary>
         /// The three budgets of plan §5.6 in one session (explicit; run with the machine unlocked):
-        /// eight notes held, the Burst render calls alone, best of three 5 s runs.
+        /// eight notes held, the Burst render calls alone, best of three 5 s runs. Corrected on the Mac
+        /// in phase 7 (M5): Typical from 15 to 10 (it measures 12.4), and Worst, which no patch comes
+        /// near, no budget but real time (2.3; it was 3). What a patch may cost is
+        /// <c>PatchCostTests</c>' to hold.
         /// </summary>
         [Test, Explicit, Category("SoundPerformance"), Timeout(1800000)] // Phase 5, M9
         public void ThreeBudgets()
@@ -293,10 +296,10 @@ namespace Sonosthesia.Sound.Tests
             var rows = new List<(string name, Setup setup, double budget)>
             {
                 ("Plain", WavetableSynthTests.PlainSetup(), 25),
-                ("Typical", TypicalSetup(), 15),
-                ("Typical without its effects", WavetableAudioRateTests.TypicalSetup(), 15),
-                ("Worst", WorstSetup(), 3),
-                ("Worst without its effects and EQ", NoEffects(WorstSetup()), 3),
+                ("Typical", TypicalSetup(), 10),
+                ("Typical without its effects", WavetableAudioRateTests.TypicalSetup(), 10),
+                ("Worst", WorstSetup(), 1),
+                ("Worst without its effects and EQ", NoEffects(WorstSetup()), 1),
                 ("Plain with every effect and the EQ", EveryEffect(WavetableSynthTests.PlainSetup()), 25),
             };
             // The first configuration timed in a run comes out slower (warm-up): one is timed and dropped.
@@ -337,6 +340,69 @@ namespace Sonosthesia.Sound.Tests
                 lines.Add(Inv($"{name}: {perSecond * 1e9 / Sr / 8:F1} ns per note-sample, {1 / perSecond:F2} times real time"));
             }
             Debug.Log("P5M9 Worst profile (eight notes held, offline, Editor, render calls alone, best of three 5 s runs):\n" + string.Join("\n", lines));
+        }
+
+        /// <summary>
+        /// The cost card (phase 7, M8), for whoever plans an instrument of modules: what each block adds,
+        /// in ns per note-sample, to eight held notes of one plain oscillator with no filter. Each case is
+        /// the best of three interleaved rounds. An effect is shared by the voices, so its figure is
+        /// also given per stereo sample.
+        /// </summary>
+        [Test, Explicit, Category("SoundPerformance"), Timeout(600000)]
+        public void CostCard()
+        {
+            Setup Base() => new Setup
+            {
+                [W.Osc1Table] = 1, [W.Osc1Position] = 0.4f, [W.Filter1Type] = (int)WavetableFilterType.Off, [W.Filter2Type] = (int)WavetableFilterType.Off,
+            };
+            Setup Routed(int count, S source, Action<Setup> more = null)
+            {
+                Setup s = Base();
+                for (int r = 0; r < count; r++) WavetableModulationTests.Route(r, source, r % 2 == 0 ? D.Pan : D.Level, 0.05f, S.None, s);
+                more?.Invoke(s);
+                return s;
+            }
+            (W, float) Filter(WavetableFilterType t) => (W.Filter1Type, (int)t);
+            var rows = new List<(string name, Setup setup, string against, bool shared)>
+            {
+                ("the whole voice, one oscillator", Base(), null, false),
+                ("no oscillator (the voice's loop)", With(Base(), (W.Osc1Level, 0f)), null, false),
+                ("noise", With(Base(), (W.NoiseLevel, 0.3f)), "", false),
+                ("a second oscillator", With(Base(), (W.Osc2Level, 0.7f), (W.Osc2Table, 2f)), "", false),
+                ("the modulation oscillator, as ring", With(Base(), (W.RingAmount, 0.3f)), "", false),
+                ("the same, as phase", With(Base(), (W.PhaseAmount, 0.1f)), "", false),
+                ("filter LP 12", With(Base(), Filter(WavetableFilterType.LowPass12)), "", false),
+                ("filter LP 24, the ladder", With(Base(), Filter(WavetableFilterType.LowPass24)), "", false),
+                ("filter Comb", With(Base(), Filter(WavetableFilterType.Comb)), "", false),
+                ("filter Drive", With(Base(), Filter(WavetableFilterType.Drive)), "", false),
+                ("filter LP 12 with filter FM", With(Base(), Filter(WavetableFilterType.LowPass12), (W.FilterFmAmount, 0.3f)), "", false),
+                ("insert Drive, after the filters", With(Base(), (W.Insert1Type, (int)InsertType.Drive), (W.Insert1Place, (int)InsertPlace.AfterFilters), (W.Insert1Amount, 0.4f)), "", false),
+                ("insert Fold, after the filters", With(Base(), (W.Insert1Type, (int)InsertType.Fold), (W.Insert1Place, (int)InsertPlace.AfterFilters), (W.Insert1Amount, 0.4f)), "", false),
+                ("insert Crush, after the filters", With(Base(), (W.Insert1Type, (int)InsertType.Crush), (W.Insert1Place, (int)InsertPlace.AfterFilters), (W.Insert1Amount, 0.4f)), "", false),
+                ("feedback", With(Base(), (W.FeedbackAmount, 0.3f)), "", false),
+                ("unison of 4", With(Base(), (W.UnisonVoices, 4f)), "", false),
+                ("one route, from the velocity", Routed(1, S.Velocity), "", false),
+                ("eight routes, from the velocity", Routed(8, S.Velocity), "", false),
+                ("one route, from envelope 1", Routed(1, S.Envelope1), "", false),
+                ("one route, from an LFO of the note", Routed(1, S.Modulator1, s => s[W.Modulator1Trigger] = (int)ModulatorTrigger.Note), "", false),
+                ("one route, from steps of the note", Routed(1, S.Modulator1, s => { s[W.Modulator1Trigger] = (int)ModulatorTrigger.Note; s[W.Modulator1Kind] = (int)ModulatorKind.Steps; }), "", false),
+                ("chorus", With(EveryEffect(Base()), (W.DelayOn, 0f), (W.ReverbOn, 0f), (W.EqOn, 0f)), "", true),
+                ("delay", With(EveryEffect(Base()), (W.ChorusOn, 0f), (W.ReverbOn, 0f), (W.EqOn, 0f)), "", true),
+                ("reverb", With(EveryEffect(Base()), (W.ChorusOn, 0f), (W.DelayOn, 0f), (W.EqOn, 0f)), "", true),
+                ("equaliser", With(EveryEffect(Base()), (W.ChorusOn, 0f), (W.DelayOn, 0f), (W.ReverbOn, 0f)), "", true),
+            };
+            List<SynthEvent> eight = WavetableSynthTests.EightHeld();
+            WavetableSynthTests.EngineSecondsPerSecond(_bank.Bank, Base(), eight, 2);
+            double[] ns = rows.Select(_ => double.MaxValue).ToArray();
+            for (int round = 0; round < 3; round++)
+                for (int i = 0; i < rows.Count; i++)
+                    ns[i] = Math.Min(ns[i], WavetableSynthTests.EngineSecondsPerSecond(_bank.Bank, rows[i].setup, eight, 3) * 1e9 / Sr / 8);
+            var lines = new List<string>();
+            for (int i = 0; i < rows.Count; i++)
+                lines.Add(rows[i].against == null ? Inv($"{rows[i].name}: {ns[i]:F1} ns")
+                    : Inv($"{rows[i].name}: +{ns[i] - ns[0]:F1} ns") + (rows[i].shared ? Inv($" ({8 * (ns[i] - ns[0]):F1} per stereo sample)") : ""));
+            Debug.Log("P7M8 cost card (ns per note-sample, eight notes held, render calls alone):\n" + string.Join("\n", lines));
+            Assert.That(ns.All(v => v > 0 && v < 1000));
         }
 
         static Setup NoRoutes(Setup s)

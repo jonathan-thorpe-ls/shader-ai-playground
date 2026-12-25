@@ -237,6 +237,12 @@ namespace Sonosthesia.Sound.Engine
         public const float PositionModDepth = 0.5f;
         /// <summary>An insert fades in over its first tenth of amount, so amount 0 is no insert, sample for sample (as the warps, M3).</summary>
         public const float InsertFadeIn = 0.1f;
+        /// <summary>
+        /// Phase 7, M6: a Drive or Fold insert at twice the rate delays the whole signal by about two
+        /// samples, dry part included. It is faded in against the undelayed signal while its share rises
+        /// from 0 to 1 / this, so that share 0 is still no insert, and only a share below 2 % has the two mixed.
+        /// </summary>
+        const float InsertEngage = 50f;
         /// <summary>Drive and Fold inserts: the shaper's drive is 2^(this × amount), 1 to 32.</summary>
         public const float InsertDriveOctaves = 5f;
         /// <summary>A Crush insert at amount 1 keeps one sample in 2^this and 16 - <see cref="CrushBitsRange"/> bits.</summary>
@@ -320,6 +326,8 @@ namespace Sonosthesia.Sound.Engine
         int _ringTarget, _phaseTarget, _positionTarget, _fmTarget;
         InsertType _insert1Type, _insert2Type;
         InsertPlace _insert1Place, _insert2Place;
+        /// <summary>Phase 7, M6: the insert runs its shaper at twice the rate (<see cref="AtTwiceTheRate"/>).</summary>
+        bool _insert1Twice, _insert2Twice;
         bool _fresh;
         int _untilUpdate;
         uint _random;
@@ -416,8 +424,17 @@ namespace Sonosthesia.Sound.Engine
                     startFrame = _note.startFrame,
                     outputPeak = _note.peak,
                     position = _note.active ? _position : 0f,
+                    envelopes = _note.active ? new float4(_env1.Value, _env2.Value, _env3.Value, _env4.Value) : 0f,
+                    steps = -1,
                 };
             }
+        }
+
+        /// <summary>The step modulator <paramref name="k"/> of this note plays; -1 for an LFO or a free note.</summary>
+        internal int PlayingStep(int k)
+        {
+            if (!_note.active) return -1;
+            fixed (WavetableModulator* m = &_modulator0) return m[k].PlayingStep(_shared->values, k);
         }
 
         static uint PartSeed(uint seed, int k) => k == 0 ? seed : seed ^ (0x9E3779B9u * (uint)k);
@@ -1018,11 +1035,15 @@ namespace Sonosthesia.Sound.Engine
             _positionTarget = Target(values, WavetableParam.PositionTarget, 3);
             _fmTarget = Target(values, WavetableParam.FilterFmTarget, 2);
             // A changed insert type clears that insert's shapers, as a filter's type does.
-            bool clear1 = fresh || insert1Type != _insert1Type, clear2 = fresh || insert2Type != _insert2Type;
-            _insert1Type = insert1Type;
-            _insert2Type = insert2Type;
             _insert1Place = (InsertPlace)Target(values, WavetableParam.Insert1Place, 4);
             _insert2Place = (InsertPlace)Target(values, WavetableParam.Insert2Place, 4);
+            bool twice1 = AtTwiceTheRate(insert1Type, _insert1Place), twice2 = AtTwiceTheRate(insert2Type, _insert2Place);
+            bool clear1 = fresh || insert1Type != _insert1Type || twice1 != _insert1Twice;
+            bool clear2 = fresh || insert2Type != _insert2Type || twice2 != _insert2Twice;
+            _insert1Type = insert1Type;
+            _insert2Type = insert2Type;
+            _insert1Twice = twice1;
+            _insert2Twice = twice2;
             _insert1On = insert1Type != InsertType.Off && On(MixInsert1 + InsertWet);
             _insert2On = insert2Type != InsertType.Off && On(MixInsert2 + InsertWet);
 
@@ -1110,6 +1131,15 @@ namespace Sonosthesia.Sound.Engine
 
         static int Target(float* values, WavetableParam p, int count) => math.clamp((int)values[(int)p], 0, count - 1);
 
+        /// <summary>
+        /// Phase 7, M6: Drive and Fold run at twice the rate where the whole signal passes them. After
+        /// filter 1 the path beside it would be left two samples ahead, and what returns in the feedback
+        /// path is saturated again at the plain rate, so there they keep it too. With feedback on, an
+        /// insert at twice the rate makes the loop about two samples longer.
+        /// </summary>
+        static bool AtTwiceTheRate(InsertType type, InsertPlace place) =>
+            (type == InsertType.Drive || type == InsertType.Fold) && (place == InsertPlace.BeforeFilters || place == InsertPlace.AfterFilters);
+
         static ShaperMode ModeOf(InsertType type) =>
             type == InsertType.Fold ? ShaperMode.Fold : type == InsertType.Crush ? ShaperMode.Crush : ShaperMode.Drive;
 
@@ -1125,7 +1155,8 @@ namespace Sonosthesia.Sound.Engine
             float wet = values[(int)WavetableParameters.Insert(i, WavetableParam.Insert1Mix)] * math.min(1f, amount * (1f / InsertFadeIn));
             _mixTo[mix + InsertDrive] = math.exp2(InsertDriveOctaves * amount);
             _mixTo[mix + InsertWet] = type == InsertType.Off ? 0f : wet;
-            _mixTo[mix + InsertHold] = math.exp2(-CrushHoldOctaves * amount);
+            // Drive and Fold do not hold samples: at twice the rate the slot carries how far the insert is engaged.
+            _mixTo[mix + InsertHold] = type == InsertType.Crush ? math.exp2(-CrushHoldOctaves * amount) : math.min(1f, InsertEngage * wet);
             _mixTo[mix + InsertBits] = 16f - CrushBitsRange * amount;
             return type;
         }
@@ -1222,7 +1253,7 @@ namespace Sonosthesia.Sound.Engine
 
         /// <summary>
         /// An insert (M7): the shaper's output mixed with its input by <paramref name="wet"/>. Drive
-        /// and Fold delay their output by half a sample (their anti-aliasing), which the dry part
+        /// and Fold at the plain rate delay their output by half a sample (their anti-aliasing), which the dry part
         /// does not: a mix of the two dips by up to 2 dB at 20 kHz.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1231,6 +1262,11 @@ namespace Sonosthesia.Sound.Engine
             float y = shaper.Next(x, drive, hold, bits);
             return x + wet * (y - x);
         }
+
+        /// <summary>An insert where the whole signal passes: with <paramref name="twice"/> (phase 7, M6) the shaper runs at twice the rate and mixes its own dry part, and <paramref name="hold"/> is how far it is engaged.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static float Insert(ref Shaper shaper, float x, float drive, float wet, float hold, float bits, bool twice) =>
+            twice ? x + hold * (shaper.NextTwice(x, drive, wet) - x) : Insert(ref shaper, x, drive, wet, hold, bits);
 
         /// <summary>After a steal fade's last sample <paramref name="i"/>: frees the slot or starts the waiting note. True when a note started.</summary>
         bool EndFade(int i)
@@ -1318,6 +1354,7 @@ namespace Sonosthesia.Sound.Engine
                     // Each insert: where it acts (or nowhere), and its four ramps.
                     InsertPlace place1 = _insert1On ? _insert1Place : (InsertPlace)(-1);
                     InsertPlace place2 = _insert2On ? _insert2Place : (InsertPlace)(-1);
+                    bool twice1 = _insert1Twice, twice2 = _insert2Twice;
                     float id1 = _mixFrom[MixInsert1 + InsertDrive], did1 = _mixTo[MixInsert1 + InsertDrive] - id1;
                     float iw1 = _mixFrom[MixInsert1 + InsertWet], diw1 = _mixTo[MixInsert1 + InsertWet] - iw1;
                     float ih1 = _mixFrom[MixInsert1 + InsertHold], dih1 = _mixTo[MixInsert1 + InsertHold] - ih1;
@@ -1396,14 +1433,14 @@ namespace Sonosthesia.Sound.Engine
                             if (place1 == InsertPlace.BeforeFilters)
                             {
                                 float d = id1 + did1 * ramp, w = iw1 + diw1 * ramp, h = ih1 + dih1 * ramp, b = ib1 + dib1 * ramp;
-                                in1 = Insert(ref u.insert1a, in1, d, w, h, b);
-                                in2 = Insert(ref u.insert1b, in2, d, w, h, b);
+                                in1 = Insert(ref u.insert1a, in1, d, w, h, b, twice1);
+                                in2 = Insert(ref u.insert1b, in2, d, w, h, b, twice1);
                             }
                             if (place2 == InsertPlace.BeforeFilters)
                             {
                                 float d = id2 + did2 * ramp, w = iw2 + diw2 * ramp, h = ih2 + dih2 * ramp, b = ib2 + dib2 * ramp;
-                                in1 = Insert(ref u.insert2a, in1, d, w, h, b);
-                                in2 = Insert(ref u.insert2b, in2, d, w, h, b);
+                                in1 = Insert(ref u.insert2a, in1, d, w, h, b, twice2);
+                                in2 = Insert(ref u.insert2b, in2, d, w, h, b, twice2);
                             }
                             float serial = se + dse * ramp, mix = mx + dmx * ramp;
                             // FilterMix: both filters at full level in the middle, one alone at each end;
@@ -1420,8 +1457,8 @@ namespace Sonosthesia.Sound.Engine
                             float x2 = in2 + serial * y1;
                             float y2 = (fm2 ? u.filter2.NextModulated(ref f2, x2, ramp, fmScale, piOverRate) : u.filter2.Next(ref f2, x2, ramp)) * (fl2 + dfl2 * ramp);
                             float filtered = g1 * y1 + g2 * y2;
-                            if (place1 == InsertPlace.AfterFilters) filtered = Insert(ref u.insert1a, filtered, id1 + did1 * ramp, iw1 + diw1 * ramp, ih1 + dih1 * ramp, ib1 + dib1 * ramp);
-                            if (place2 == InsertPlace.AfterFilters) filtered = Insert(ref u.insert2a, filtered, id2 + did2 * ramp, iw2 + diw2 * ramp, ih2 + dih2 * ramp, ib2 + dib2 * ramp);
+                            if (place1 == InsertPlace.AfterFilters) filtered = Insert(ref u.insert1a, filtered, id1 + did1 * ramp, iw1 + diw1 * ramp, ih1 + dih1 * ramp, ib1 + dib1 * ramp, twice1);
+                            if (place2 == InsertPlace.AfterFilters) filtered = Insert(ref u.insert2a, filtered, id2 + did2 * ramp, iw2 + diw2 * ramp, ih2 + dih2 * ramp, ib2 + dib2 * ramp, twice2);
                             u.feedback = filtered;
                             float y = filtered * amp;
                             float gainLeft = u.leftFrom + (u.leftTo - u.leftFrom) * ramp;

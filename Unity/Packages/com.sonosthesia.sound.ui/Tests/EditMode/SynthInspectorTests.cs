@@ -76,6 +76,50 @@ namespace Sonosthesia.Sound.UI.Tests
             }
         }
 
+        /// <summary>The resonator's Inspector (phase 7, item 27): its twelve parameters bound, an edit stored, marked dirty and undone.</summary>
+        [Test]
+        public void TheResonatorsInspectorEditsItsPatchAndCanBeUndone()
+        {
+            using var panel = new TestPanel();
+            var go = new GameObject("Resonator");
+            go.SetActive(false);
+            go.AddComponent<AudioSource>().playOnAwake = false;
+            var resonator = go.AddComponent<ResonatorGenerator>();
+            resonator.playOnEnable = false;
+            go.SetActive(true);
+            UnityEditor.Editor editor = null;
+            try
+            {
+                editor = UnityEditor.Editor.CreateEditor(resonator);
+                Assert.That(editor, Is.TypeOf<ResonatorGeneratorEditor>());
+                VisualElement root = editor.CreateInspectorGUI();
+                panel.Root.Add(root);
+                ResonatorBinding binding = ((ResonatorGeneratorEditor)editor).Binding;
+                Assert.That(binding.UnknownNames, Is.Empty);
+                Assert.That(binding.BoundParameters.Distinct().Count(), Is.EqualTo(ResonatorParameters.Count));
+                Assert.That(binding.BoundParameters.Count, Is.EqualTo(ResonatorParameters.Count));
+
+                var knob = root.Q<Knob>(nameof(ResonatorParam.Damping));
+                float before = resonator.GetParameterTarget(ResonatorParam.Damping), beforeKnob = knob.value;
+                EditorUtility.ClearDirty(resonator);
+                Undo.IncrementCurrentGroup();
+                knob.value = 0.9f;
+                float expected = ResonatorParameters.Info(ResonatorParam.Damping).FromNormalised(0.9f);
+                Assert.That(expected, Is.Not.EqualTo(before));
+                Assert.That(resonator.GetParameterTarget(ResonatorParam.Damping), Is.EqualTo(expected));
+                Assert.That(EditorUtility.IsDirty(resonator), Is.True, "marked dirty");
+
+                Undo.PerformUndo();
+                Assert.That(resonator.GetParameterTarget(ResonatorParam.Damping), Is.EqualTo(before), "target restored");
+                Assert.That(knob.value, Is.EqualTo(beforeKnob).Within(1e-6f), "the knob follows the undo");
+            }
+            finally
+            {
+                if (editor != null) Object.DestroyImmediate(editor);
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [Test]
         public void AnInspectorEditOfAPrefabInstanceIsAnOverride()
         {

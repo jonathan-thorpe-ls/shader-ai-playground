@@ -223,7 +223,9 @@ namespace Sonosthesia.Sound.Demos.Tests
                 if (r.offset <= 0 || r.offset > Time.maximumDeltaTime) outside++;
                 if (!storm.plates[r.source].StruckAt(r.frame)) missed++;
             }
-            Debug.Log(Inv($"P5M19 Storm debris, 20 s at energy 1: {storm.ArcsStarted - arcsAtStart} arcs, {sent} strikes sent ({hanging} on the hanging plates), {storm.Strikes.Dropped - droppedBefore} dropped, {storm.ContactsStarted - contactsBefore} floor contacts started; {checkedStrikes} checked, {missed} not struck at their frame, {outside} offsets outside the frame (largest {maxOffset * 1000:F1} ms)"));
+            long late = storm.plates.Sum(p => p.Resonator.TryQuery(out SynthQuery q) ? q.latest.eventsLate : 0);
+            Debug.Log(Inv($"P5M19 Storm debris, 20 s at energy 1: {storm.ArcsStarted - arcsAtStart} arcs, {sent} strikes sent ({hanging} on the hanging plates), {storm.Strikes.Dropped - droppedBefore} dropped, {storm.ContactsStarted - contactsBefore} floor contacts started; {checkedStrikes} checked, {missed} not struck at their frame, {outside} offsets outside the frame (largest {maxOffset * 1000:F1} ms); late on the plates {late}"));
+            Assert.That(late, Is.EqualTo(0), "events late on the plates");
             Assert.That(sent, Is.GreaterThan(20), "the debris barely struck in 20 s at energy 1");
             Assert.That(hanging, Is.GreaterThan(0), "the balls never struck a hanging plate");
             Assert.That(storm.ContactsStarted - contactsBefore, Is.GreaterThan(0), "no ball scraped the floor");

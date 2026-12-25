@@ -64,29 +64,29 @@ namespace Sonosthesia.Sound.Dsp
             return n;
         }
 
-        ref DelayLine Line(int j)
+        static ref DelayLine Line(ref FdnReverb r, int j)
         {
             switch (j)
             {
-                case 0: return ref _l0;
-                case 1: return ref _l1;
-                case 2: return ref _l2;
-                case 3: return ref _l3;
-                case 4: return ref _l4;
-                case 5: return ref _l5;
-                case 6: return ref _l6;
-                default: return ref _l7;
+                case 0: return ref r._l0;
+                case 1: return ref r._l1;
+                case 2: return ref r._l2;
+                case 3: return ref r._l3;
+                case 4: return ref r._l4;
+                case 5: return ref r._l5;
+                case 6: return ref r._l6;
+                default: return ref r._l7;
             }
         }
 
-        ref DelayLine Diffuser(int d)
+        static ref DelayLine Diffuser(ref FdnReverb r, int d)
         {
             switch (d)
             {
-                case 0: return ref _d0;
-                case 1: return ref _d1;
-                case 2: return ref _d2;
-                default: return ref _d3;
+                case 0: return ref r._d0;
+                case 1: return ref r._d1;
+                case 2: return ref r._d2;
+                default: return ref r._d3;
             }
         }
 
@@ -98,14 +98,14 @@ namespace Sonosthesia.Sound.Dsp
             for (int j = 0; j < Lines; j++)
             {
                 int length = LineLength(j, sampleRate);
-                Line(j).Init(p, length);
+                Line(ref this, j).Init(p, length);
                 p += length;
                 _length[j] = Scaled(LineSamples48k[j], sampleRate);
             }
             for (int d = 0; d < Diffusers; d++)
             {
                 int length = DiffuserLength(d, sampleRate);
-                Diffuser(d).Init(p, length);
+                Diffuser(ref this, d).Init(p, length);
                 p += length;
                 _diffuserLength[d] = math.max(2, (int)math.round(DiffuserSamplesDattorro[d] * sampleRate / DattorroRate));
                 _diffuserGain[d] = DiffuserGains[d];
@@ -119,10 +119,10 @@ namespace Sonosthesia.Sound.Dsp
         {
             for (int j = 0; j < Lines; j++)
             {
-                Line(j).Clear();
+                Line(ref this, j).Clear();
                 _damp[j] = 0f;
             }
-            for (int d = 0; d < Diffusers; d++) Diffuser(d).Clear();
+            for (int d = 0; d < Diffusers; d++) Diffuser(ref this, d).Clear();
         }
 
         /// <summary>Time for the network to fall by 60 dB, in seconds.</summary>
@@ -156,7 +156,7 @@ namespace Sonosthesia.Sound.Dsp
             float x = input;
             for (int d = 0; d < Diffusers; d++)
             {
-                ref DelayLine line = ref Diffuser(d);
+                ref DelayLine line = ref Diffuser(ref this, d);
                 float g = _diffuserGain[d];
                 float delayed = line.Tap(_diffuserLength[d] - 1);
                 float v = x + g * delayed;
@@ -167,7 +167,7 @@ namespace Sonosthesia.Sound.Dsp
             float* y = stackalloc float[Lines];
             for (int j = 0; j < Lines; j++)
             {
-                float s = Line(j).Tap(_length[j] - 1) * _gain[j];
+                float s = Line(ref this, j).Tap(_length[j] - 1) * _gain[j];
                 _damp[j] += _dampCoefficient * (s - _damp[j]);
                 y[j] = _damp[j];
             }
@@ -178,14 +178,14 @@ namespace Sonosthesia.Sound.Dsp
             float b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3;
             float b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
             float in8 = x * InvSqrt8 + AntiDenormal;
-            Line(0).Write((b0 + b4) * InvSqrt8 + in8);
-            Line(1).Write((b1 + b5) * InvSqrt8 - in8);
-            Line(2).Write((b2 + b6) * InvSqrt8 + in8);
-            Line(3).Write((b3 + b7) * InvSqrt8 - in8);
-            Line(4).Write((b0 - b4) * InvSqrt8 + in8);
-            Line(5).Write((b1 - b5) * InvSqrt8 - in8);
-            Line(6).Write((b2 - b6) * InvSqrt8 + in8);
-            Line(7).Write((b3 - b7) * InvSqrt8 - in8);
+            Line(ref this, 0).Write((b0 + b4) * InvSqrt8 + in8);
+            Line(ref this, 1).Write((b1 + b5) * InvSqrt8 - in8);
+            Line(ref this, 2).Write((b2 + b6) * InvSqrt8 + in8);
+            Line(ref this, 3).Write((b3 + b7) * InvSqrt8 - in8);
+            Line(ref this, 4).Write((b0 - b4) * InvSqrt8 + in8);
+            Line(ref this, 5).Write((b1 - b5) * InvSqrt8 - in8);
+            Line(ref this, 6).Write((b2 - b6) * InvSqrt8 + in8);
+            Line(ref this, 7).Write((b3 - b7) * InvSqrt8 - in8);
 
             // Two orthogonal sign patterns over the lines' outputs.
             left = (y[0] + y[1] + y[2] + y[3] + y[4] + y[5] + y[6] + y[7]) * InvSqrt8;

@@ -500,7 +500,7 @@ patches with no sustain and a ring of 0.4 s or less): *Membrane Chime*
 Mapping*; *Create Sound Scenes* writes them and the three scenes). The
 camera has the scene's one `AudioListener`. They need the sound
 engine, the instrument package and the factory wavetables
-(`Unity/Assets/Wavetables/FactoryWavetables.asset`); no collider and
+(`Unity/Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset`); no collider and
 no rigidbody. Each has an overlay (`TouchSceneOverlay`) that gives the
 keys, the pitch rule and the last note, the time rule, the age of the
 last touch when it was read and the delay from its strike to its note,

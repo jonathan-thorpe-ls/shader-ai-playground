@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Origin: written for this project (phase 4 plan §5.3, M4). Counts per instrument: phase 5, M10.
 
+using System;
 using System.Collections.Generic;
 using Sonosthesia.Sound.Engine;
 using Unity.Mathematics;
@@ -241,23 +242,52 @@ namespace Sonosthesia.Sound.Unity
             return ramp;
         }
 
+        /// <summary>Forgets every note not in <paramref name="held"/> (a new instance: the notes released on the last one ended with it).</summary>
+        public void ForgetAllBut(ICollection<int> held)
+        {
+            _remove.Clear();
+            foreach (Note n in _notes.Values)
+                if (!held.Contains(n.id)) _remove.Add(n.id);
+            foreach (int id in _remove) Forget(id);
+        }
+
+        /// <summary>Whether a note was released more than <paramref name="releaseFrames"/> before <paramref name="frame"/>: the only case where <see cref="Sweep"/> needs the voices.</summary>
+        public bool AnyReleaseDue(long frame, long releaseFrames)
+        {
+            foreach (Note n in _notes.Values)
+                if (n.releasedFrame >= 0 && frame - n.releasedFrame > releaseFrames) return true;
+            return false;
+        }
+
         /// <summary>
-        /// Forgets the notes whose release has had time to end (released more than
-        /// <paramref name="releaseFrames"/> before <paramref name="frame"/>), and the notes not held
-        /// that have been idle for <see cref="IdleSeconds"/>.
+        /// Forgets the notes whose release has ended, and the notes not held that have been idle for
+        /// <see cref="IdleSeconds"/>. A release has ended when the patch's release has had time to end
+        /// (<paramref name="releaseFrames"/>) and no slot of <paramref name="voices"/>, the state the
+        /// engine published at <paramref name="voicesFrame"/>, still carries the note: a stage factor,
+        /// a route or an absolute value may make a note's release longer than the patch's (phase 7).
+        /// Without voices the time decides alone.
         /// </summary>
-        public void Sweep(long frame, long releaseFrames, int sampleRate, ICollection<int> held)
+        public void Sweep(long frame, long releaseFrames, int sampleRate, ICollection<int> held,
+            ReadOnlySpan<VoiceState> voices = default, long voicesFrame = -1)
         {
             if (_notes.Count == 0 || frame < 0) return;
             long idle = (long)(IdleSeconds * sampleRate);
             _remove.Clear();
             foreach (Note n in _notes.Values)
             {
-                bool released = n.releasedFrame >= 0 && frame - n.releasedFrame > releaseFrames;
+                bool released = n.releasedFrame >= 0 && frame - n.releasedFrame > releaseFrames &&
+                                (voices.Length == 0 || voicesFrame > n.releasedFrame && !Sounds(n.id, voices));
                 bool stale = n.releasedFrame < 0 && !held.Contains(n.id) && n.lastActivity >= 0 && frame - n.lastActivity > idle;
                 if (released || stale) _remove.Add(n.id);
             }
             foreach (int id in _remove) Forget(id);
+        }
+
+        static bool Sounds(int id, ReadOnlySpan<VoiceState> voices)
+        {
+            for (int v = 0; v < voices.Length; v++)
+                if (voices[v].voiceId == id) return true;
+            return false;
         }
     }
 }

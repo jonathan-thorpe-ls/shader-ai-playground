@@ -109,10 +109,10 @@ namespace Sonosthesia.Sound.Demos.Tests
             var swarm = Object.FindAnyObjectByType<VoiceSwarm>();
             Assert.That(swarm, Is.Not.Null, "no VoiceSwarm");
             SubtractiveSynthGenerator synth = swarm.synth;
-            SynthState state = swarm.state;
+            NoteSynthState state = swarm.state;
             Assert.That(synth, Is.Not.Null, "the swarm has no synth");
-            Assert.That(state, Is.Not.Null, "the swarm has no SynthState");
-            Assert.That(state.bands, Is.True, "the scene's SynthState asks for band energies");
+            Assert.That(state, Is.Not.Null, "the swarm has no NoteSynthState");
+            Assert.That(state.bands, Is.True, "the scene's NoteSynthState asks for band energies");
             yield return WaitForSwarm(swarm);
             yield return LiveSynth.WaitRealtime(1f);
 
@@ -603,8 +603,8 @@ namespace Sonosthesia.Sound.Demos.Tests
 
         static IEnumerator CheckSceneMenu()
         {
-            // Phase 5 (M20, plan §5.15): the eight play scenes in the menu's order, and back to the first.
-            string[] scenes = { "SynthPlay", "WavetablePlay", "TouchSurface", "VoiceSwarm", "ScrapeTable", "Drift", "Orbits", "Storm" };
+            // Phase 5 (M20, plan §5.15): the play scenes in the menu's order, and back to the first.
+            string[] scenes = { "SynthPlay", "WavetablePlay", "TouchSurface", "VoiceSwarm", "ScrapeTable", "Drift", "Orbits", "Storm", "ShapePlay" };
             string[] order = scenes.Concat(new[] { "SynthPlay" }).ToArray();
             var report = new List<string>();
             var generators = new List<SynthGeneratorBase>();
@@ -726,7 +726,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// Phase 4, M16: from SynthPlay, each play scene is loaded through the scene menu, its
         /// generators report blocks, the scene left has no generator left, the list opens over the
         /// document with a row per scene, the current one marked, and Back closes it; and the way back.
-        /// Since phase 5 (M20) round the eight play scenes.
+        /// Since phase 5 (M20) round every play scene; nine since phase 7.
         /// </summary>
         [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 4, M16; phase 5, M20
         public IEnumerator SceneMenuSwitches()

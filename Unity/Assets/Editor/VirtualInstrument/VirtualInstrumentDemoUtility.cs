@@ -15,7 +15,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         public const string Phase1Root = SceneRoot + "/Phase1";
         public const string Phase2Root = SceneRoot + "/Phase2";
         public const string Phase3Root = SceneRoot + "/Phase3";
-        public const string FactoryTables = "Assets/Wavetables/FactoryWavetables.asset";
+        public const string FactoryTables = "Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset";
 
         /// <summary>Makes the folders of a path that do not exist.</summary>
         public static void EnsureFolder(string path)

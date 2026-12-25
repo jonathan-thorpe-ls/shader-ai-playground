@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 
-using System.Globalization;
-
 namespace Sonosthesia.Sound.Engine
 {
     /// <summary>Display text of the modulation matrix (phase 2 plan §7.8). Managed; main thread only.</summary>
     public static class ModulationText
     {
+        /// <summary>The amount's text for a slot that goes nowhere.</summary>
+        public const string NoDestination = "-";
+
         /// <summary>Labels of <see cref="ModSource"/>, in its order.</summary>
         public static string[] SourceLabels() => new[]
         {
@@ -23,12 +24,12 @@ namespace Sonosthesia.Sound.Engine
 
         /// <summary>
         /// A slot's amount as text in its destination's unit: "+12.0 st" for half of the pitch
-        /// range, "-2.0 oct", "50 %", "+0.50" for pan; the bare amount when there is no destination.
+        /// range, "-2.0 oct", "50 %", "+0.50" for pan; a dash when there is no destination, where the amount does nothing.
         /// </summary>
         public static string FormatAmount(ModDestination destination, float amount)
         {
             float scale = SubtractiveParameters.DestinationScale(destination, out ParamUnit unit);
-            if (scale == 0f) return amount.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
+            if (scale == 0f) return NoDestination;
             var info = new ParamInfo { unit = unit, kind = ParamKind.Continuous, spec = new ParamSpec(-scale, scale, 0f, 0f) };
             return info.Format(amount * scale);
         }

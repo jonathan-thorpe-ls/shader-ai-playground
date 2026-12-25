@@ -21,8 +21,8 @@ namespace Sonosthesia.Sound.Unity
     /// instance kept.
     /// </summary>
     [DefaultExecutionOrder(-100)]
-    [AddComponentMenu("Sonosthesia/Sound/Synth State")]
-    public class SynthState : SynthStateBase
+    [AddComponentMenu("Sonosthesia/Sound/Note Synth State")]
+    public class NoteSynthState : SynthStateBase
     {
         [Tooltip("The synthesizer to read; empty: the one on this object.")]
         [SerializeField] NoteSynthGeneratorBase generator;

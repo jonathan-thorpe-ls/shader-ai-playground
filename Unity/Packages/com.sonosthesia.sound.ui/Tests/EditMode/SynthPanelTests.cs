@@ -310,7 +310,7 @@ namespace Sonosthesia.Sound.UI.Tests
             panel.Root.Add(keyboard);
             panel.Root.Add(pitch);
             panel.Root.Add(mod);
-            var input = new SynthKeyboardInput(synth, keyboard, pitch, mod);
+            var input = new PianoKeyboardInput(synth, keyboard, pitch, mod);
             int wheelEvents = 0;
             pitch.RegisterValueChangedCallback(_ => wheelEvents++);
 
@@ -368,7 +368,7 @@ namespace Sonosthesia.Sound.UI.Tests
             var mod = new Wheel();
             panel.Root.Add(keyboard);
             panel.Root.Add(mod);
-            var input = new SynthKeyboardInput(synth, keyboard, null, mod);
+            var input = new PianoKeyboardInput(synth, keyboard, null, mod);
             var wheelLog = new List<string>();
             synth.ParameterChanged += (p, v) => wheelLog.Add(FormattableString.Invariant($"{p} {v}"));
 

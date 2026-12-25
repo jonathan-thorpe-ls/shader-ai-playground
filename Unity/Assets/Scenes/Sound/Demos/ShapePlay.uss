@@ -10,7 +10,19 @@
     background-color: var(--sound-background);
 }
 
+.shape-play__content {
+    flex-grow: 1;
+}
+
+.shape-play__scenes {
+    position: absolute;
+    top: 22px;
+    right: 16px;
+}
+
 .shape-play__bar {
+    /* Room for the Scenes button at the right. */
+    margin-right: 110px;
     flex-direction: row;
     align-items: center;
     height: 48px;

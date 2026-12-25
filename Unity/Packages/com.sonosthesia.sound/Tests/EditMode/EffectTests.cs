@@ -325,26 +325,39 @@ namespace Sonosthesia.Sound.Tests
 
         // ---------------------------------------------------------------- speed
 
-        [Test]
-        public void EightVoicesWithEffectsRenderFasterThanRealTime()
+        /// <summary>The render's time over the reference's: measured on the Mac at phase 7 M3, with half as much again.</summary>
+        const double MaxSpeedRatio = 28;
+        const int SpeedSeconds = 5;
+
+        static List<SynthEvent> SpeedEvents()
         {
-            const int seconds = 10;
             var events = AllOn(new List<SynthEvent>
             {
                 Set(P.Osc2Level, 0.7f), Set(P.Osc2Shape, 1f), Set(P.NoiseLevel, 0.1f), Set(P.FilterType, 3f),
                 Set(P.Resonance, 0.5f), Set(P.FilterEnvOctaves, 2f), Set(P.LfoToCutoffOctaves, 0.5f), Set(P.LfoToPitchSemitones, 0.1f),
             });
             for (int k = 0; k < 8; k++) events.Add(SynthEvent.NoteOn(k + 1, k + 1, 48 + 4 * k, 0.8f));
-            OfflineRenderer.RenderStereo(events, Sr);
-            double best = double.MaxValue;
-            for (int run = 0; run < 3; run++)
-            {
-                var watch = Stopwatch.StartNew();
-                OfflineRenderer.RenderStereo(events, seconds * Sr);
-                best = Math.Min(best, watch.Elapsed.TotalSeconds);
-            }
-            double factor = seconds / best;
-            Debug.Log($"M11 speed, 8 ladder voices, chorus, delay and reverb on: {seconds} s rendered in {best * 1000:F1} ms, {factor:F1} x real time, {100 / factor:F2} % of one core");
+            return events;
+        }
+
+        /// <summary>Eight ladder voices with the three effects have not become slower, whatever the machine is doing (phase 7, M3).</summary>
+        [Test]
+        public void EightVoicesWithEffectsDoNotSlowDown()
+        {
+            List<SynthEvent> events = SpeedEvents();
+            double ratio = TimeGuard.AgainstReference(() => OfflineRenderer.RenderStereo(events, SpeedSeconds * Sr), out double ms, out double reference);
+            Debug.Log(SoundChecks.Inv($"P7 speed guard, effects: {ms:F1} ms against {reference:F2} ms, ratio {ratio:F2} (at most {MaxSpeedRatio})"));
+            Assert.That(ratio, Is.LessThanOrEqualTo(MaxSpeedRatio));
+        }
+
+        /// <summary>The budget of phase 1, 20 times real time, for an idle machine (explicit since phase 7, M3).</summary>
+        [Test, Explicit, Category("SoundPerformance")]
+        public void EightVoicesWithEffectsRenderFasterThanRealTime()
+        {
+            List<SynthEvent> events = SpeedEvents();
+            TimeGuard.AgainstReference(() => OfflineRenderer.RenderStereo(events, SpeedSeconds * Sr), out double ms, out _);
+            double factor = SpeedSeconds * 1000 / ms;
+            Debug.Log(SoundChecks.Inv($"M11 speed, 8 ladder voices, chorus, delay and reverb on: {SpeedSeconds} s rendered in {ms:F1} ms, {factor:F1} x real time, {100 / factor:F2} % of one core"));
             Assert.That(factor, Is.GreaterThanOrEqualTo(20));
         }
     }

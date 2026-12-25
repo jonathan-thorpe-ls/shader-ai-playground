@@ -16,18 +16,18 @@ using static Sonosthesia.Sound.Tests.SoundChecks;
 
 namespace Sonosthesia.Sound.PlayTests
 {
-    /// <summary><see cref="SynthState"/> on a live synthesizer (phase 4 plan §5.4, M5). Run with the machine unlocked.</summary>
+    /// <summary><see cref="NoteSynthState"/> on a live synthesizer (phase 4 plan §5.4, M5). Run with the machine unlocked.</summary>
     public unsafe class SynthStateTests
     {
-        static (GameObject listener, SubtractiveSynthGenerator synth, SynthState state) Create()
+        static (GameObject listener, SubtractiveSynthGenerator synth, NoteSynthState state) Create()
         {
-            SynthState state = null;
+            NoteSynthState state = null;
             var (listener, synth, _) = LiveSynth.Create(false, s =>
             {
                 s.initialPatch.Set(SubtractiveParam.Osc1Shape, (float)OscillatorShape.Sine);
                 s.initialPatch.Set(SubtractiveParam.CutoffHz, 20000f);
                 s.initialPatch.Set(SubtractiveParam.AmpRelease, 0.1f);
-                state = s.gameObject.AddComponent<SynthState>();
+                state = s.gameObject.AddComponent<NoteSynthState>();
             });
             return (listener, synth, state);
         }
@@ -90,7 +90,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>
-        /// The voice events <see cref="SynthState"/> raises over the sequence (6 s, direct path) equal,
+        /// The voice events <see cref="NoteSynthState"/> raises over the sequence (6 s, direct path) equal,
         /// in order and none lost, those of the recorded events rendered offline with the instance's
         /// initial values, over the frames both cover (phase 4, M6).
         /// </summary>
@@ -100,11 +100,11 @@ namespace Sonosthesia.Sound.PlayTests
             LiveSynth.OpenEmptyScene();
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
-            SynthState state = null;
+            NoteSynthState state = null;
             var (listener, synth, sequence) = LiveSynth.Create(true, s =>
             {
                 s.recordEvents = true;
-                state = s.gameObject.AddComponent<SynthState>();
+                state = s.gameObject.AddComponent<NoteSynthState>();
             });
             var live = new List<VoiceEvent>();
             void Add(VoiceEvent e) => live.Add(e);
@@ -140,7 +140,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>
-        /// Band energies live (phase 4, M7): not measured while <see cref="SynthState.bands"/> is off
+        /// Band energies live (phase 4, M7): not measured while <see cref="NoteSynthState.bands"/> is off
         /// (the block number stays), measured while on (it advances, a 1 kHz sine puts the fifth band
         /// on top), and stopped again; the block cost with and without the meter, from the capture.
         /// </summary>
@@ -150,13 +150,13 @@ namespace Sonosthesia.Sound.PlayTests
             LiveSynth.OpenEmptyScene();
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
-            SynthState state = null;
+            NoteSynthState state = null;
             var (listener, synth, _) = LiveSynth.Create(false, s =>
             {
                 s.initialPatch.Set(SubtractiveParam.Osc1Shape, (float)OscillatorShape.Sine);
                 s.initialPatch.Set(SubtractiveParam.CutoffHz, 20000f);
                 s.captureBlocks = 4096;
-                state = s.gameObject.AddComponent<SynthState>();
+                state = s.gameObject.AddComponent<NoteSynthState>();
             });
             var values = new float[BandEnergyMeter.Bands];
             yield return LiveSynth.WaitRealtime(0.3f);
@@ -234,7 +234,7 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>
-        /// <see cref="SynthState.Refresh"/> (its <c>Update</c>) and the reads allocate nothing: 100 frames
+        /// <see cref="NoteSynthState.Refresh"/> (its <c>Update</c>) and the reads allocate nothing: 100 frames
         /// with a note sounding, then bursts of 1000 refreshes and reads in one frame. The counter counts
         /// every thread, and the Editor allocates on its own now and then; one small object per call
         /// would show 24 KB in a burst. The smallest of three bursts.

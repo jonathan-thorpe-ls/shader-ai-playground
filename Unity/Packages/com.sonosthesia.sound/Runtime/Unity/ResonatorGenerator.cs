@@ -111,7 +111,7 @@ namespace Sonosthesia.Sound.Unity
 
         void DrainRing(int ring, long start)
         {
-            int n = core.Drain(ring, start);
+            int n = core.Drain(ring, start, EventQueue.Capacity - resonator->QueuedEvents);
             for (int i = 0; i < n; i++)
             {
                 SynthEvent e = core.drain[i].e;
@@ -171,9 +171,9 @@ namespace Sonosthesia.Sound.Unity
     /// <see cref="initialPatch"/> (a patch whose instrument is
     /// <see cref="SynthPatch.ResonatorInstrument"/>) holds the parameter values an instance starts
     /// with; <see cref="SetParameter"/> and <see cref="ApplyPatch"/> write it. The output limiter is
-    /// always on, as in the synth's generator. Contacts are not played again after an audio reset
-    /// (the synth's held notes are): a contact that was touching then is gone, and its later events
-    /// are counted as unmatched.
+    /// always on, as in the synth's generator. Contacts touching at an audio reset are begun again on
+    /// the new instance, with their identifiers and latest values, as the synth's held notes are
+    /// (phase 7); disabling the component ends them.
     /// </summary>
     [AddComponentMenu("Sonosthesia/Sound/Resonator Generator")]
     public sealed class ResonatorGenerator : SynthGeneratorBase
@@ -194,12 +194,16 @@ namespace Sonosthesia.Sound.Unity
         sealed class Contact
         {
             public long startFrame;
+            /// <summary>The instance (link generation) the contact was last begun on.</summary>
+            public int generation;
             public readonly long[] lastSend = new long[ResonatorParameters.ContactParamCount];
             public readonly float[] values = new float[ResonatorParameters.ContactParamCount];
         }
 
         readonly Dictionary<int, Contact> _contacts = new Dictionary<int, Contact>(8);
         readonly Stack<Contact> _spare = new Stack<Contact>();
+        readonly List<int> _restartIds = new List<int>(8);
+        [NonSerialized] bool _restartPending;
 
         /// <summary>A contact began: identifier, position, pressure.</summary>
         public event Action<int, float, float> ContactStarted;
@@ -252,8 +256,8 @@ namespace Sonosthesia.Sound.Unity
             for (int p = 0; p < _globalSends.Length; p++) _globalSends[p] = -1;
             control.poison = PoisonNextInstance;
             PoisonNextInstance = false;
-            // The contacts of an earlier instance are gone with it.
-            ForgetContacts();
+            // The contacts of an earlier instance begin again once this one's frame is known.
+            _restartPending = _contacts.Count > 0;
             return context.AllocateGenerator(new ResonatorRealtime(), control, nestedFormat, creationParameters);
         }
 
@@ -267,7 +271,45 @@ namespace Sonosthesia.Sound.Unity
         {
             foreach (Contact c in _contacts.Values) _spare.Push(c);
             _contacts.Clear();
+            _restartPending = false;
         }
+
+        /// <summary>Contacts begun again after a new instance started, since the component was created.</summary>
+        public long RestartedContacts { get; private set; }
+
+        void Update()
+        {
+            if (_restartPending && HasInstance) RestartContacts();
+        }
+
+        /// <summary>
+        /// Begins each contact of an earlier instance again on the current one, with its identifier
+        /// and its latest position, pressure and speed, at one frame, oldest first.
+        /// <see cref="ContactStarted"/> is not raised, since they never ended.
+        /// </summary>
+        void RestartContacts()
+        {
+            long frame = NextScheduleFrame;
+            if (frame < 0) return;
+            _restartPending = false;
+            _restartIds.Clear();
+            foreach (KeyValuePair<int, Contact> pair in _contacts)
+                if (pair.Value.generation != InstanceGeneration) _restartIds.Add(pair.Key);
+            _restartIds.Sort();
+            foreach (int id in _restartIds)
+            {
+                Contact c = _contacts[id];
+                if (!Send(ResonatorEvents.ContactOn(frame, id, c.values[(int)ContactParam.Position], c.values[(int)ContactParam.Pressure]))) continue;
+                Send(ResonatorEvents.Contact(frame, id, ContactParam.Speed, c.values[(int)ContactParam.Speed], 0));
+                c.startFrame = frame;
+                c.generation = InstanceGeneration;
+                for (int k = 0; k < ResonatorParameters.ContactParamCount; k++) c.lastSend[k] = frame;
+                RestartedContacts++;
+            }
+        }
+
+        /// <summary>Whether the contact was begun on the current instance; one that waits to begin again only records its values.</summary>
+        bool OnThisInstance(Contact c) => c.generation == InstanceGeneration;
 
         void OnValidate()
         {
@@ -379,6 +421,7 @@ namespace Sonosthesia.Sound.Unity
             if (!Send(ResonatorEvents.ContactOn(engineFrame, id, position, pressure))) return -1;
             Contact c = _spare.Count > 0 ? _spare.Pop() : new Contact();
             c.startFrame = engineFrame;
+            c.generation = InstanceGeneration;
             for (int k = 0; k < ResonatorParameters.ContactParamCount; k++) c.lastSend[k] = -1;
             c.values[(int)ContactParam.Speed] = 0f;
             c.values[(int)ContactParam.Pressure] = pressure;
@@ -391,13 +434,14 @@ namespace Sonosthesia.Sound.Unity
         public void ContactOff(int contactId, long arrivalTicks = 0)
         {
             if (HasInstance) ContactOffAt(contactId, ScheduleFrame(arrivalTicks));
-            else Forget(contactId);
+            else if (Forget(contactId)) ContactEnded?.Invoke(contactId);
         }
 
         public void ContactOffAt(int contactId, long engineFrame)
         {
+            bool waiting = _contacts.TryGetValue(contactId, out Contact c) && !OnThisInstance(c);
             bool known = Forget(contactId);
-            if (Send(ResonatorEvents.ContactOff(engineFrame, contactId)) || known) ContactEnded?.Invoke(contactId);
+            if (!waiting && Send(ResonatorEvents.ContactOff(engineFrame, contactId)) || known) ContactEnded?.Invoke(contactId);
         }
 
         bool Forget(int contactId)
@@ -425,11 +469,12 @@ namespace Sonosthesia.Sound.Unity
             value = math.saturate(value);
             int k = (int)parameter;
             if (k < 0 || k >= ResonatorParameters.ContactParamCount) return;
+            if (!_contacts.TryGetValue(contactId, out Contact c)) return;
+            c.values[k] = value;
             long frame = StreamFrame;
-            if (frame < 0 || !_contacts.TryGetValue(contactId, out Contact c)) return;
+            if (frame < 0 || !OnThisInstance(c)) return;
             int ramp = StreamRamp(c.lastSend[k], frame, c.startFrame == frame);
             c.lastSend[k] = frame;
-            c.values[k] = value;
             Send(ResonatorEvents.Contact(frame, contactId, parameter, value, ramp));
         }
 
@@ -442,6 +487,7 @@ namespace Sonosthesia.Sound.Unity
             if (_contacts.TryGetValue(contactId, out Contact c))
             {
                 c.values[k] = value;
+                if (!OnThisInstance(c)) return;
                 c.lastSend[k] = engineFrame;
             }
             if (HasInstance) Send(ResonatorEvents.Contact(engineFrame, contactId, parameter, value, math.max(0, rampFrames)));
@@ -450,7 +496,12 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Moves a contact's value now (plus the latency) over 10 ms.</summary>
         public void SetContact(int contactId, ContactParam parameter, float value)
         {
-            if (!HasInstance) return;
+            if (!HasInstance)
+            {
+                if ((int)parameter >= 0 && (int)parameter < ResonatorParameters.ContactParamCount && _contacts.TryGetValue(contactId, out Contact c))
+                    c.values[(int)parameter] = math.saturate(value);
+                return;
+            }
             int rate = StreamSampleRate > 0 ? StreamSampleRate : SampleRate;
             SetContactAt(contactId, parameter, value, ScheduleFrame(), (int)math.round(DefaultContactRampSeconds * math.max(rate, 0)));
         }

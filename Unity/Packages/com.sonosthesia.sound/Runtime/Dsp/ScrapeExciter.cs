@@ -2,7 +2,8 @@
 // Origin: written for this project (phase 4 plan §5.6, M11), derived here rather than from a
 // source. The idea that a scraped surface is a rough profile read at the contact's speed, so that
 // its grain and brightness rise with speed, is the one of K. van den Doel, P. Kry and D. Pai,
-// "FoleyAutomatic" (SIGGRAPH 2001), named by the plan; that paper was not read for this file, and
+// "FoleyAutomatic" (SIGGRAPH 2001), named by the plan; that paper was read after this file was
+// written (Docs/Sound/Design.md says what differs), and
 // the profile here is not theirs: white noise (WhiteNoise.cs) held for 1 / rate seconds, with a
 // rate that rises with speed, crossfaded with the raw noise, then the one-pole low-pass of this
 // package (OnePoleLowPass.cs: Zavalishin's trapezoidal one-pole) with a cutoff that rises with

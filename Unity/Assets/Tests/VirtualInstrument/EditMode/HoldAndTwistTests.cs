@@ -180,7 +180,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             ControlChannelHub hub = Object.FindAnyObjectByType<ControlChannelHub>();
             GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
-            SynthState state = Object.FindAnyObjectByType<SynthState>();
+            NoteSynthState state = Object.FindAnyObjectByType<NoteSynthState>();
             TouchSource source = Object.FindAnyObjectByType<TouchSource>();
             Assert.That(hub.TryGetChannel(B.Gestures, out ControlChannel gestures), Is.True);
             Gatherer gatherer = new() { Bench = bench };

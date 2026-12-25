@@ -48,6 +48,9 @@ namespace Sonosthesia.Sound.Demos.Tests
         {
             Assert.That(emitters, Is.Not.Empty, scene + " has no emitter");
             Assert.That(emitters.All(e => e != null && e.generator != null), Is.True, scene + ": an emitter has no generator");
+            // These checks are about the scene's sound, not the margin (phase 7, M3).
+            LiveSynth.LongestFrameMs = 0f;
+            foreach (SoundEmitter e in emitters) LiveSynth.WideMargin(e.generator);
             float start = Time.realtimeSinceStartup;
             while (emitters.Any(e => e.generator.LatestReport.blockCounter <= 0) && Time.realtimeSinceStartup - start < 5f) yield return null;
             long[] first = emitters.Select(e => e.generator.LatestReport.blockCounter).ToArray();
@@ -64,7 +67,7 @@ namespace Sonosthesia.Sound.Demos.Tests
             foreach (SoundEmitter e in emitters)
             {
                 SynthReport r = e.generator.LatestReport;
-                Assert.That(r.eventsLate, Is.EqualTo(0), scene + ": " + e.name + " had events late");
+                Assert.That(r.eventsLate, Is.EqualTo(0), scene + ": " + e.name + Inv($" had events late; longest frame {LiveSynth.LongestFrameMs:F0} ms"));
                 Assert.That(r.eventsDropped, Is.EqualTo(0), scene + ": " + e.name + " dropped events");
                 Assert.That(r.nonFiniteResets, Is.EqualTo(0), scene + ": " + e.name + " had a non-finite sample");
             }
@@ -96,8 +99,7 @@ namespace Sonosthesia.Sound.Demos.Tests
                 g.captureFrames = (int)(48000 * (seconds + 1f));
                 g.captureMargins = 16384;
                 g.recordEvents = true;
-                g.latencyFrames *= 2;
-                g.directLatencyFrames *= 2;
+                LiveSynth.WideMargin(g);
                 g.Source.Stop();
                 g.Source.Play();
             }

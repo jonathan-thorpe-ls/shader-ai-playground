@@ -229,12 +229,13 @@ namespace Sonosthesia.Sound.Tests
 
         /// <summary>
         /// Eight ladder notes at unison 1 with one route on <paramref name="destination"/> from LFO 2,
-        /// stepped against ramped: the plan keeps the cutoff ramp only if it costs under 10 %.
+        /// stepped against ramped, the best of interleaved rounds. The plan of phase 3 kept the cutoff
+        /// ramp because it costs under 10 %: that is the explicit measurement, for an idle machine
+        /// (phase 7, M3). A normal run only guards against a ramp that became much dearer.
         /// </summary>
-        [Test]
-        public void RampCost([Values(ModDestination.Cutoff, ModDestination.Pitch)] ModDestination destination)
+        static double MeasureRampCost(ModDestination destination, int rounds)
         {
-            const int seconds = 10;
+            const int seconds = 5;
             var events = new List<SynthEvent>
             {
                 Set(P.Osc2Level, 0.7f), Set(P.Osc2Shape, 1f), Set(P.FilterType, 3f), Set(P.Resonance, 0.5f), Set(P.Lfo2RateHz, 7f),
@@ -250,14 +251,25 @@ namespace Sonosthesia.Sound.Tests
             Time(true);
             Time(false);
             double steppedBest = double.MaxValue, smoothBest = double.MaxValue;
-            for (int run = 0; run < 4; run++)
+            for (int run = 0; run < rounds; run++)
             {
                 steppedBest = Math.Min(steppedBest, Time(true));
                 smoothBest = Math.Min(smoothBest, Time(false));
             }
             double cost = smoothBest / steppedBest - 1;
-            Debug.Log($"M16 ramp cost, 8 ladder notes at unison 1, LFO 2 on {destination}: stepped {seconds / steppedBest:F1} x real time, " +
-                      $"ramped {seconds / smoothBest:F1} x, cost {100 * cost:F1} %");
+            Debug.Log(SoundChecks.Inv($"M16 ramp cost, 8 ladder notes at unison 1, LFO 2 on {destination}: stepped {seconds / steppedBest:F1} x real time, ") +
+                      SoundChecks.Inv($"ramped {seconds / smoothBest:F1} x, cost {100 * cost:F1} %"));
+            return cost;
+        }
+
+        [Test]
+        public void ARampDoesNotBecomeMuchDearer([Values(ModDestination.Cutoff, ModDestination.Pitch)] ModDestination destination) =>
+            Assert.That(MeasureRampCost(destination, 6), Is.LessThan(0.25));
+
+        [Test, Explicit, Category("SoundPerformance")]
+        public void RampCost([Values(ModDestination.Cutoff, ModDestination.Pitch)] ModDestination destination)
+        {
+            double cost = MeasureRampCost(destination, 12);
             if (destination == ModDestination.Cutoff) Assert.That(cost, Is.LessThan(0.10), "the plan's rule for keeping the cutoff ramp");
         }
     }

@@ -373,6 +373,7 @@ namespace Sonosthesia.Sound.PlayTests
         [UnityTest, Category("SoundLive")] // Phase 4, M10; phase 4, M14; phase 5, M15
         public IEnumerator TouchSurfaceWorks()
         {
+            NeedsAGameView();
             Open("TouchSurface");
             yield return new EnterPlayMode();
             yield return Check(CheckTouchSurface);
@@ -503,12 +504,38 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(problems, Is.Empty, FormattableString.Invariant($"{scene} at {Screen.width} x {Screen.height}"));
         }
 
+        /// <summary>A headless Editor has no Game view: the panels are laid out for no size, so these checks cannot pass there (phase 7, F4).</summary>
+        static void NeedsAGameView()
+        {
+            if (Application.isBatchMode) Assert.Ignore("needs a windowed Editor: a headless one lays the panel out for no Game view");
+        }
+
+        /// <summary>
+        /// Runs a check with the Game view at 1920 x 1080, then puts its size back (phase 7, F1): the
+        /// full panel is laid out for a landscape window, and in a nearly square one its rows meet.
+        /// </summary>
+        static IEnumerator AtDesktopSize(Func<IEnumerator> check)
+        {
+            UnityEditor.PlayModeWindow.GetRenderingResolution(out uint oldWidth, out uint oldHeight);
+            try
+            {
+                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "Sound scene check");
+                for (int i = 0; i < 10 && (Screen.width != 1920 || Screen.height != 1080); i++) yield return null;
+                yield return check();
+            }
+            finally
+            {
+                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(oldWidth, oldHeight, "Sound scene check");
+            }
+        }
+
         [UnityTest, Category("SoundLive")] // Phase 5, M13
         public IEnumerator WavetablePlayWorks()
         {
+            NeedsAGameView();
             Open("WavetablePlay");
             yield return new EnterPlayMode();
-            yield return Check(() => CheckWavetablePlay("WavetablePlay", false));
+            yield return Check(() => AtDesktopSize(() => CheckWavetablePlay("WavetablePlay", false)));
             yield return new ExitPlayMode();
             Close("WavetablePlay");
         }
@@ -529,6 +556,7 @@ namespace Sonosthesia.Sound.PlayTests
         [UnityTest, Category("SoundLive")] // Phase 5, M13
         public IEnumerator WavetablePlayCompactWorks()
         {
+            NeedsAGameView();
             Open("WavetablePlay");
             yield return new EnterPlayMode();
             yield return Check(CheckWavetablePlayCompact);

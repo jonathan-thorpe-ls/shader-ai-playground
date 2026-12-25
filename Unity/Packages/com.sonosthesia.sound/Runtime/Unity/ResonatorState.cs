@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Origin: written for this project (phase 4 plan §5.4 and §5.6, M13): the resonator's counterpart of SynthState.
+// Origin: written for this project (phase 4 plan §5.4 and §5.6, M13): the resonator's counterpart of NoteSynthState.
 
 using System;
 using System.Collections.Generic;

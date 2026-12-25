@@ -48,7 +48,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
         [SerializeField] private TakePlayer player;
         [SerializeField] private GestureMap map;
         [SerializeField] private GestureVoices voices;
-        [SerializeField] private SynthState synthState;
+        [SerializeField] private NoteSynthState synthState;
         [SerializeField] private string gestureChannel = "gestures";
         [SerializeField] private ComparisonLane[] lanes = Array.Empty<ComparisonLane>();
 
@@ -68,7 +68,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public int Pass => _pass;
         public NoteReading Reading(int lane, int note) => _readings[lane][note];
 
-        public void Configure(TakePlayer takePlayer, GestureMap gestureMap, GestureVoices consumer, SynthState state, string gestures, ComparisonLane[] played)
+        public void Configure(TakePlayer takePlayer, GestureMap gestureMap, GestureVoices consumer, NoteSynthState state, string gestures, ComparisonLane[] played)
         {
             player = takePlayer;
             map = gestureMap;

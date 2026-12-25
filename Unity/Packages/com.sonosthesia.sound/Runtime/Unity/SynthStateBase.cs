@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Origin: drawn from SynthState and ResonatorState (phase 4), which held it twice.
+// Origin: drawn from NoteSynthState and ResonatorState (phase 4), which held it twice.
 
 using System;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Sonosthesia.Sound.Unity
 {
     /// <summary>
-    /// What <see cref="SynthState"/> and <see cref="ResonatorState"/> share: a snapshot of the
+    /// What <see cref="NoteSynthState"/> and <see cref="ResonatorState"/> share: a snapshot of the
     /// generator taken once a frame, early, so every reader of a frame sees the same block; the
     /// engine's events raised in order; and the output's band energies while they are asked for.
     /// Read from the generator's monitor without a lock; allocates nothing per frame.

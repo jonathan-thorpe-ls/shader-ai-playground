@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Origin: drawn from SynthTouchSurface (phase 4, M10) and WavetableTouchSurface (phase 5, M15), which held it twice.
+// Origin: drawn from SubtractiveTouchSurface (phase 4, M10) and WavetableTouchSurface (phase 5, M15), which held it twice.
 
 using System;
 using System.Collections.Generic;

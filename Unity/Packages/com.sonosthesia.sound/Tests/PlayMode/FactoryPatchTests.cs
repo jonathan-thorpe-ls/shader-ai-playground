@@ -318,9 +318,9 @@ namespace Sonosthesia.Sound.PlayTests
         public const double MinScrapePeakDb = -18;
 
         /// <summary>
-        /// The factory patches of phases 2 to 4. M14 measures them and reports their level, but holds
-        /// only the six new patches of each instrument to the level window: the earlier ones are not
-        /// changed by this phase (plan §5.10 names the windows for the new ones).
+        /// The factory patches of phases 2 to 4, whose files have no texts and no tags. Since phase 7
+        /// they are held to the level windows as the others are, except where
+        /// <see cref="WindowOf"/> gives one its own.
         /// </summary>
         static readonly HashSet<string> EarlierPatches = new HashSet<string>
         {
@@ -328,12 +328,22 @@ namespace Sonosthesia.Sound.PlayTests
             "Steel String", "Wooden Bar", "Bronze Plate",
         };
 
+        /// <summary>A patch's level windows: its lowest and highest held RMS, its largest DC and, for a resonator, its lowest scrape peak.</summary>
+        static (double minRmsDb, double maxRmsDb, double maxDc, double minScrapePeakDb) WindowOf(string patch) => patch switch
+        {
+            // Made before the windows, and kept as they sound at the owner's word (phase 7, D9).
+            "Noise Pluck" => (-40, MaxRmsDb, MaxDc, MinScrapePeakDb),
+            "Pulse Lead" => (MinRmsDb, -17, 0.035, MinScrapePeakDb),
+            "Bronze Plate" => (MinRmsDb, MaxRmsDb, MaxDc, -24),
+            _ => (MinRmsDb, MaxRmsDb, MaxDc, MinScrapePeakDb),
+        };
+
         /// <summary>
-        /// The subtractive and resonator factory patches (M14): every render finite; the new ones
+        /// The subtractive and resonator factory patches (M14): every render finite,
         /// with no DC above <see cref="MaxDc"/> and every peak at most -6 dBFS with the limiter idle. A
         /// subtractive patch is measured on its category's phrase (P3 with none), its held RMS in the
         /// window; a resonator on its three phrases, its scrape (R2) peaking at
-        /// <see cref="MinScrapePeakDb"/> or more.
+        /// <see cref="MinScrapePeakDb"/> or more (<see cref="WindowOf"/>).
         /// </summary>
         [Test, Timeout(1800000)] // Phase 5, M14
         public void OtherInstrumentsPatchesMeetHealthAndLevel()
@@ -349,7 +359,7 @@ namespace Sonosthesia.Sound.PlayTests
                 PatchRender r = PatchRenderer.Subtractive(patch, phrase);
                 SoundDescription d = r.description;
                 lines.Add(Inv($"Subtractive {patch.name} [{(patch.Category == "" ? "none" : patch.Category)}{(isNew ? "" : ", earlier")}] {phrase.name}: {d}"));
-                CheckHealthAndLevel(patch.name, phrase.name, d, isNew, d.rmsDb, failures);
+                CheckHealthAndLevel(patch.name, phrase.name, d, d.rmsDb, failures);
             }
             foreach (var (_, patch) in FactoryWavetables.FactoryPatches(SynthPatch.ResonatorInstrument))
             {
@@ -361,10 +371,11 @@ namespace Sonosthesia.Sound.PlayTests
                 {
                     SoundDescription d = renders[k].description;
                     lines.Add(Inv($"Resonator {patch.name}{(isNew ? "" : " [earlier]")} {phrases[k].name}: {d}"));
-                    CheckHealthAndLevel(patch.name, phrases[k].name, d, isNew, null, failures);
+                    CheckHealthAndLevel(patch.name, phrases[k].name, d, null, failures);
                     // A struck body's level is its scrape's peak: R2 is its loudest phrase and the one a
                     // touch plays; strikes sound 15 to 20 dB under it, and an RMS over a decay says little.
-                    if (isNew && k == 1 && d.peakDb < MinScrapePeakDb) failures.Add(Inv($"{patch.name} R2: peak {d.peakDb:F1} dB, under {MinScrapePeakDb} dB"));
+                    double lowest = WindowOf(patch.name).minScrapePeakDb;
+                    if (k == 1 && d.peakDb < lowest) failures.Add(Inv($"{patch.name} R2: peak {d.peakDb:F1} dB, under {lowest} dB"));
                 }
             }
             Debug.Log("P5M14 other instruments:\n" + string.Join("\n", lines));
@@ -373,12 +384,12 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(newResonator, Is.GreaterThanOrEqualTo(6), "new resonator patches");
         }
 
-        static void CheckHealthAndLevel(string name, string phrase, SoundDescription d, bool isNew, double? rmsDb, List<string> failures)
+        static void CheckHealthAndLevel(string name, string phrase, SoundDescription d, double? rmsDb, List<string> failures)
         {
             if (d.nonFinite > 0) failures.Add(Inv($"{name} {phrase}: {d.nonFinite} non-finite"));
-            if (!isNew) return;
-            if (Math.Abs(d.dc) > MaxDc) failures.Add(Inv($"{name} {phrase}: dc {d.dc:E1}"));
-            if (rmsDb.HasValue && (rmsDb < MinRmsDb || rmsDb > MaxRmsDb)) failures.Add(Inv($"{name} {phrase}: RMS {rmsDb:F1} dB"));
+            var (minRmsDb, maxRmsDb, maxDc, _) = WindowOf(name);
+            if (Math.Abs(d.dc) > maxDc) failures.Add(Inv($"{name} {phrase}: dc {d.dc:E1}"));
+            if (rmsDb.HasValue && (rmsDb < minRmsDb || rmsDb > maxRmsDb)) failures.Add(Inv($"{name} {phrase}: RMS {rmsDb:F1} dB"));
             if (d.peakDb > MaxPeakDb || d.limitedFrames > 0) failures.Add(Inv($"{name} {phrase}: peak {d.peakDb:F1} dB, limited {d.limitedFrames}"));
         }
 

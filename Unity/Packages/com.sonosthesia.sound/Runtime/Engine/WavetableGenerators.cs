@@ -341,7 +341,7 @@ namespace Sonosthesia.Sound.Engine
             return Additive(a);
         }
 
-        /// <summary>The recipe text of a factory table (what the files in <c>Assets/Wavetables</c> hold).</summary>
+        /// <summary>The recipe text of a factory table (what the files in <c>Packages/com.sonosthesia.sound/Factory/Wavetables</c> hold).</summary>
         public static string RecipeJson(string name, string generator, int frames = 32, int seed = 1, params (string key, float value)[] values)
         {
             var parts = new List<string>();

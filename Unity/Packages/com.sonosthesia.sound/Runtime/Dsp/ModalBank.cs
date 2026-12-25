@@ -5,7 +5,7 @@
 // frequency change moves the phase without touching the amplitude (unlike the direct form
 // y[n] = 2 r cos w y[n-1] - r^2 y[n-2] + x[n], whose stored samples imply an amplitude for the
 // old w). This is the "coupled form" / complex one-pole resonator the plan names (Mathews and
-// Smith, 2003); that paper was not read for this file. r = 10^(-3 / (T60 fs)) gives a fall of
+// Smith, 2003); that paper was read after this file was written: same rotation, heard as Im z. r = 10^(-3 / (T60 fs)) gives a fall of
 // 60 dB in T60. An impulse of 1 gives y[0] = g and |y[n]| = g r^n |cos(w n)| after, so the
 // peak is g. Modal synthesis as a method: J.-M. Adrien (1991), P. Cook, "Real Sound Synthesis
 // for Interactive Applications" (2002); neither was followed for code.

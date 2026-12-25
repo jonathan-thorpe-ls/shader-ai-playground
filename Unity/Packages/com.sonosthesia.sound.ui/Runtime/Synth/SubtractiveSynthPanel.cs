@@ -13,7 +13,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// phone layout, phase 3 plan §5.3; <see cref="SynthLayoutChooser"/> picks between the two),
     /// or <c>SynthKeyboard.uxml</c> for a keyboard on a panel of its own. Binds the parameter
     /// controls and the monitors to <see cref="synth"/> (<see cref="SubtractiveSynthBinding"/>)
-    /// and the keyboard and wheels (<see cref="SynthKeyboardInput"/>), and every frame polls the
+    /// and the keyboard and wheels (<see cref="PianoKeyboardInput"/>), and every frame polls the
     /// monitors and sends the expressions of dragged notes. The compact layout gets its band and
     /// overlay from <see cref="SynthCompactLayout"/>; Android Back (Escape) closes the overlay.
     /// The bindings are made again after a live reload of the UXML, or a change of layout.
@@ -52,10 +52,10 @@ namespace Sonosthesia.Sound.UI.Synth
 
         PanelRenderer _renderer;
         SubtractiveSynthBinding _binding;
-        SynthKeyboardInput _keyboard;
+        PianoKeyboardInput _keyboard;
         SynthPresetBar _presetBar;
         SynthCompactLayout _compact;
-        SynthTouchSurface _touch;
+        SubtractiveTouchSurface _touch;
         TouchInstrumentSwitch _switch;
         TouchInstrument _instrument = TouchInstrument.Synth;
 
@@ -64,9 +64,9 @@ namespace Sonosthesia.Sound.UI.Synth
         public SynthCompactLayout Compact => _compact;
         /// <summary>The preset bar, when the synth has a <see cref="SynthPresets"/> and the layout a bar.</summary>
         public SynthPresetBar PresetBar => _presetBar;
-        public SynthKeyboardInput KeyboardInput => _keyboard;
+        public PianoKeyboardInput KeyboardInput => _keyboard;
         /// <summary>The pad's synth binding, while the layout has a pad named <c>pad</c> and the synth plays it.</summary>
-        public SynthTouchSurface TouchSurface => _switch != null ? _switch.SynthSurface : _touch;
+        public SubtractiveTouchSurface TouchSurface => _switch != null ? _switch.SynthSurface : _touch;
         /// <summary>The choice of instrument, when there is a resonator and the layout a switch (phase 4, M14).</summary>
         public TouchInstrumentSwitch InstrumentSwitch => _switch;
         public VisualElement Root { get; private set; }
@@ -115,7 +115,7 @@ namespace Sonosthesia.Sound.UI.Synth
             // The compact layout always has its keyboard: it is the phone's play view.
             if (showKeyboard || compact)
             {
-                _keyboard = new SynthKeyboardInput(synth, root.Q<PianoKeyboard>("keyboard"), root.Q<Wheel>("pitchWheel"), root.Q<Wheel>("modWheel"))
+                _keyboard = new PianoKeyboardInput(synth, root.Q<PianoKeyboard>("keyboard"), root.Q<Wheel>("pitchWheel"), root.Q<Wheel>("modWheel"))
                 {
                     BendRangeSemitones = bendRangeSemitones,
                 };
@@ -136,7 +136,7 @@ namespace Sonosthesia.Sound.UI.Synth
                 _switch = new TouchInstrumentSwitch(root, pad, synth, touchMapping, resonator, resonatorMapping, _instrument, wavetable, wavetableMapping);
             else
             {
-                if (pad != null) _touch = new SynthTouchSurface(synth, pad, touchMapping);
+                if (pad != null) _touch = new SubtractiveTouchSurface(synth, pad, touchMapping);
                 // No resonator: the switch and the resonator's parts go.
                 foreach (string name in new[] { "instrumentSwitch", "resonatorGroup", "resonatorOverlay", "wavetableGroup" })
                 {

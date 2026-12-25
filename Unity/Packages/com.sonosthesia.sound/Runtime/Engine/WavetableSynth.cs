@@ -119,11 +119,21 @@ namespace Sonosthesia.Sound.Engine
         }
 
         public WavetableVoice Voice(int slot) => _voices[slot];
-        public VoiceState VoiceStateAt(int slot) => _voices[slot].State;
+        public VoiceState VoiceStateAt(int slot)
+        {
+            VoiceState s = _voices[slot].State;
+            if (s.voiceId < 0) return s;
+            // A free modulator is the engine's, one for every note; the others are the note's own.
+            float* values = _shared->values;
+            fixed (WavetableModulator* free = &_free0)
+                for (int k = 0; k < WavetableParameters.Modulators; k++)
+                    s.steps[k] = WavetableModulator.Trigger(values, k) == ModulatorTrigger.Free ? free[k].PlayingStep(values, k) : _voices[slot].PlayingStep(k);
+            return s;
+        }
 
         public VoiceState TakeVoiceState(int slot)
         {
-            VoiceState s = _voices[slot].State;
+            VoiceState s = VoiceStateAt(slot);
             _voices[slot].TakePeak();
             return s;
         }

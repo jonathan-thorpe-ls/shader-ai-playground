@@ -83,7 +83,14 @@ namespace Sonosthesia.Sound.PlayTests
             LiveSynth.OpenEmptyScene();
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
-            var (listener, synth, _) = LiveSynth.Create(true, s => s.inputPath = SynthInputPath.Direct);
+            var (listener, synth, _) = LiveSynth.Create(true, s =>
+            {
+                s.inputPath = SynthInputPath.Direct;
+                // This test is about the clock, not the margin (phase 7, M3).
+                LiveSynth.WideMargin(s);
+            });
+            LiveSynth.LongestFrameMs = 0f;
+            float lastFrame = 0f;
             yield return LiveSynth.WaitRealtime(1f);
             synth.ClearClockHistograms();
 
@@ -118,7 +125,9 @@ namespace Sonosthesia.Sound.PlayTests
             float start = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - start < seconds)
             {
+                lastFrame = Time.realtimeSinceStartup;
                 yield return null;
+                LiveSynth.LongestFrameMs = Mathf.Max(LiveSynth.LongestFrameMs, (Time.realtimeSinceStartup - lastFrame) * 1000f);
                 if (!synth.TryReadClock(SynthArrival.Now, out long frame, out _, out _)) continue;
                 mainReads++;
                 if (frame < mainPrevious)
@@ -147,13 +156,13 @@ namespace Sonosthesia.Sound.PlayTests
                       Inv($"second thread {threadReads}, back {threadBack} (largest {threadLargestBack}); offset change per block (frames) min {changeMin} ") +
                       Inv($"p50 {HistogramPercentile(change, c, 50)} p99 {HistogramPercentile(change, c, 99)} p99.9 {HistogramPercentile(change, c, 99.9)} max {changeMax}, largest rise {largestRise:F2}; ") +
                       Inv($"block frame minus the clock's prediction: min {residualMin} p1 {HistogramPercentile(residual, r, 1)} p50 {HistogramPercentile(residual, r, 50)} ") +
-                      Inv($"p99 {HistogramPercentile(residual, r, 99)} max {residualMax}; sequence late {late}"));
+                      Inv($"p99 {HistogramPercentile(residual, r, 99)} max {residualMax}; sequence late {late}, longest frame {LiveSynth.LongestFrameMs:F0} ms"));
             Assert.That(blocks, Is.GreaterThan(seconds * 100));
             Assert.That(mainReads, Is.GreaterThan(seconds * 30));
             Assert.That(threadReads, Is.GreaterThan(seconds * 100));
             // The offset falls by at most 1000 ppm between blocks; a raw reading may round one frame back.
             Assert.That(Math.Max(mainLargestBack, threadLargestBack), Is.LessThanOrEqualTo(1), "the clock went back");
-            Assert.That(late, Is.EqualTo(0));
+            Assert.That(late, Is.EqualTo(0), Inv($"late events; longest frame {LiveSynth.LongestFrameMs:F0} ms"));
         }
 
         [UnityTest, Category("SoundLive"), Timeout(300000)] // M7
@@ -215,6 +224,8 @@ namespace Sonosthesia.Sound.PlayTests
         /// enabled, reset by <c>AudioSettings.Reset</c>, stopped and started, and finally while
         /// Play Mode exits: no crash, every event accounted for, no allocation on the audio thread.
         /// </summary>
+        const double MinGapAtFullMs = 500;
+
         static IEnumerator Churn(float seconds, string label)
         {
             LiveSynth.OpenEmptyScene();
@@ -232,6 +243,7 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(synth.CreateThreadInput(), Is.Null, "a second producer for the thread ring");
 
             long attempts = 0, accepted = 0;
+            double longestGapMs = 0, shortestGapAtFullMs = double.MaxValue;
             bool stop = false;
             Exception threadError = null;
             var thread = new Thread(() =>
@@ -242,6 +254,7 @@ namespace Sonosthesia.Sound.PlayTests
                     double periodTicks = Stopwatch.Frequency / 1000.0;
                     long next = 0;
                     int held = -1, k = 0;
+                    long drained = -1, lastDrain = 0, fullBefore = 0;
                     while (!Volatile.Read(ref stop))
                     {
                         while (watch.ElapsedTicks < next) Thread.SpinWait(50);
@@ -256,6 +269,20 @@ namespace Sonosthesia.Sound.PlayTests
                         {
                             if (input.NoteOff(held)) accepted++;
                             held = -1;
+                        }
+                        // The time since the audio thread last took anything from the ring (phase 7, M2).
+                        SynthRingCounters now = input.Counters;
+                        double gapMs = (watch.ElapsedTicks - lastDrain) * 1000.0 / Stopwatch.Frequency;
+                        longestGapMs = Math.Max(longestGapMs, gapMs);
+                        if (now.full > fullBefore)
+                        {
+                            fullBefore = now.full;
+                            shortestGapAtFullMs = Math.Min(shortestGapAtFullMs, gapMs);
+                        }
+                        if (now.applied + now.stale != drained)
+                        {
+                            drained = now.applied + now.stale;
+                            lastDrain = watch.ElapsedTicks;
                         }
                     }
                 }
@@ -309,10 +336,13 @@ namespace Sonosthesia.Sound.PlayTests
             Debug.Log(Inv($"{label}: {seconds:F0} s at 1 kHz; {disables} disables, {resets} audio resets, {restarts} stops; ") +
                       Inv($"attempts {attempts}, accepted {accepted}; ring: written {c.written}, full {c.full}, no instance {c.noInstance}, ") +
                       Inv($"applied {c.applied}, stale (written for an instance that ended first) {c.stale}, left in the ring at the end {undrained}; ") +
+                      Inv($"longest gap between drains {longestGapMs:F0} ms, shortest at a full ring {(c.full > 0 ? shortestGapAtFullMs : 0):F0} ms; ") +
                       Inv($"GC.Alloc on the synth thread ({counter.SynthThread}) {counter.OnSynthThread} over {counter.FramesWithSynth} Profiler frames with the synth"));
             Assert.That(threadError, Is.Null);
             Assert.That(c.written + c.full + c.noInstance, Is.EqualTo(attempts), "every attempt is counted once");
-            Assert.That(c.full, Is.EqualTo(0));
+            // The ring holds a second of this producer's events. An audio reset may keep the audio thread
+            // away longer, and then refusing an event is right; at any other time the ring is never full.
+            if (c.full > 0) Assert.That(shortestGapAtFullMs, Is.GreaterThan(MinGapAtFullMs), "the ring was full although the audio thread was reading it");
             Assert.That(undrained, Is.InRange(0, SynthDirectLink.RingCapacity));
             Assert.That(c.applied, Is.GreaterThan(attempts / 2), "most events were applied");
             Assert.That(counter.FramesWithSynth, Is.GreaterThan(0));

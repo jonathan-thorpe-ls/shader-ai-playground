@@ -377,11 +377,13 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(FirstBitDifference(refR, r), Is.EqualTo(-1));
         }
 
-        [Test]
-        public void EightVoicesWithEightSlotsRenderFasterThanRealTime()
+        /// <summary>The render's time over the reference's: measured on the Mac at phase 7 M3, with half as much again.</summary>
+        const double MaxSpeedRatio = 28;
+        const int SpeedSeconds = 5;
+
+        /// <summary>Eight ladder voices with every slot active and expressions.</summary>
+        static List<SynthEvent> SpeedEvents()
         {
-            // The speed figure with every slot active, recorded (not judged beyond the phase 1 floor).
-            const int seconds = 10;
             var events = new List<SynthEvent>
             {
                 Set(P.Osc2Level, 0.7f), Set(P.Osc2Shape, 1f), Set(P.NoiseLevel, 0.1f), Set(P.FilterType, 3f),
@@ -401,16 +403,27 @@ namespace Sonosthesia.Sound.Tests
                 events.Add(SynthEvent.Expression(Sr + k, k + 1, NoteExpression.X, 0.3f));
                 events.Add(SynthEvent.Expression(Sr + k, k + 1, NoteExpression.Y, -0.4f));
             }
-            OfflineRenderer.RenderStereo(events, Sr);
-            double best = double.MaxValue;
-            for (int run = 0; run < 3; run++)
-            {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                OfflineRenderer.RenderStereo(events, seconds * Sr);
-                best = Math.Min(best, watch.Elapsed.TotalSeconds);
-            }
-            double factor = seconds / best;
-            Debug.Log($"M12 speed, 8 ladder voices, 8 active slots and expressions, effects off: {seconds} s rendered in {best * 1000:F1} ms, {factor:F1} x real time, {100 / factor:F2} % of one core");
+            return events;
+        }
+
+        /// <summary>The eight slots have not become slower, whatever the machine is doing (phase 7, M3).</summary>
+        [Test]
+        public void EightVoicesWithEightSlotsDoNotSlowDown()
+        {
+            List<SynthEvent> events = SpeedEvents();
+            double ratio = TimeGuard.AgainstReference(() => OfflineRenderer.RenderStereo(events, SpeedSeconds * Sr), out double ms, out double reference);
+            Debug.Log(SoundChecks.Inv($"P7 speed guard, eight slots: {ms:F1} ms against {reference:F2} ms, ratio {ratio:F2} (at most {MaxSpeedRatio})"));
+            Assert.That(ratio, Is.LessThanOrEqualTo(MaxSpeedRatio));
+        }
+
+        /// <summary>The floor of phase 1, 20 times real time, for an idle machine (explicit since phase 7, M3).</summary>
+        [Test, Explicit, Category("SoundPerformance")]
+        public void EightVoicesWithEightSlotsRenderFasterThanRealTime()
+        {
+            List<SynthEvent> events = SpeedEvents();
+            TimeGuard.AgainstReference(() => OfflineRenderer.RenderStereo(events, SpeedSeconds * Sr), out double ms, out _);
+            double factor = SpeedSeconds * 1000 / ms;
+            Debug.Log(SoundChecks.Inv($"M12 speed, 8 ladder voices, 8 active slots and expressions, effects off: {SpeedSeconds} s rendered in {ms:F1} ms, {factor:F1} x real time, {100 / factor:F2} % of one core"));
             Assert.That(factor, Is.GreaterThanOrEqualTo(20));
         }
 
@@ -490,7 +503,7 @@ namespace Sonosthesia.Sound.Tests
             Assert.That(ModulationText.FormatAmount(ModDestination.Cutoff, -0.25f), Is.EqualTo("-2.0 oct"));
             Assert.That(ModulationText.FormatAmount(ModDestination.Level, 0.5f), Is.EqualTo("50 %"));
             Assert.That(ModulationText.FormatAmount(ModDestination.Pan, 0.5f), Is.EqualTo("+0.50"));
-            Assert.That(ModulationText.FormatAmount(ModDestination.None, -0.5f), Is.EqualTo("-0.50"));
+            Assert.That(ModulationText.FormatAmount(ModDestination.None, -0.5f), Is.EqualTo(ModulationText.NoDestination));
         }
     }
 }

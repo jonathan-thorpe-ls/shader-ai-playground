@@ -74,7 +74,7 @@ namespace Sonosthesia.Sound.Editor
             return set;
         }
 
-        /// <summary>The factory patch files of an instrument: <c>Assets/Patches/Wavetable</c> for the wavetable synth, otherwise the files of <c>Assets/Patches</c> whose instrument matches.</summary>
+        /// <summary>The factory patch files of an instrument: <c>Packages/com.sonosthesia.sound/Factory/Patches/Wavetable</c> for the wavetable synth, otherwise the files of <c>Packages/com.sonosthesia.sound/Factory/Patches</c> whose instrument matches.</summary>
         public static List<(string path, SynthPatch patch)> FactoryPatches(string instrument)
         {
             var list = new List<(string, SynthPatch)>();

@@ -225,14 +225,17 @@ namespace Sonosthesia.Sound.Tests
 
         // ------------------------------------------------------------------ shapers
 
-        static float[] ShapedSine(ShaperMode mode, bool plain, double hz, int sampleRate, int frames, float drive)
+        static float[] ShapedSine(ShaperMode mode, bool plain, double hz, int sampleRate, int frames, float drive, bool twice = false)
         {
             var shaper = new Shaper { mode = mode, plain = plain };
             shaper.Reset();
             var y = new float[frames];
             for (int i = 0; i < frames; i++) y[i] = (float)Math.Sin(2 * Math.PI * hz * i / sampleRate);
             fixed (float* p = y)
-                WavetablePrimitivesBurst.ProcessShaper(&shaper, p, frames, drive, 1f, 16f);
+            {
+                if (twice) WavetablePrimitivesBurst.ProcessShaperTwice(&shaper, p, frames, drive, 1f);
+                else WavetablePrimitivesBurst.ProcessShaper(&shaper, p, frames, drive, 1f, 16f);
+            }
             return y;
         }
 
@@ -270,6 +273,58 @@ namespace Sonosthesia.Sound.Tests
                 if (plain.below10kDb > nothing) Assert.That(below, Is.GreaterThan(0), $"drive {drive}: anti-aliasing must help below 10 kHz");
             }
             Debug.Log($"P5M5 shaper aliasing, {mode}, a {F(hz, "F0")} Hz sine at full scale: " + string.Join(" | ", parts));
+        }
+
+        /// <summary>
+        /// At twice the rate (<see cref="Shaper.NextTwice"/>) the shapers alias at least 20 dB less below
+        /// 10 kHz than at the plain rate, or less than -100 dB (plan of phase 7, §7.5).
+        /// </summary>
+        [Test] // Phase 7, M6
+        public void TheShapersAtTwiceTheRateAliasMuchLess([Values(ShaperMode.Drive, ShaperMode.Fold)] ShaperMode mode)
+        {
+            const double hz = 1031;
+            const int start = 4096;
+            int end = start + Spectrum.AliasingFftSize;
+            var parts = new List<string>();
+            foreach (float drive in new[] { 2f, 8f, 16f, 32f })
+            {
+                float[] reference = ShapedSine(mode, true, hz, 4 * Sr, OversampledAliasing.ReferenceFrames(end), drive);
+                var once = OversampledAliasing.Measure(ShapedSine(mode, false, hz, Sr, end, drive), reference, start, hz);
+                var twice = OversampledAliasing.Measure(ShapedSine(mode, false, hz, Sr, end, drive, true), reference, start, hz);
+                parts.Add($"drive {F(drive, "F0")}: {once}; at twice the rate {twice}");
+                Assert.That(twice.below10kDb, Is.LessThan(Math.Max(once.below10kDb - 20, -100)), $"drive {drive}");
+            }
+            Debug.Log($"P7M6 shaper aliasing, {mode}, a {F(hz, "F0")} Hz sine at full scale: " + string.Join(" | ", parts));
+        }
+
+        /// <summary>At twice the rate a slow sine still follows the curve, silence stays silent, and a share of 0 is the input about two samples late, at its level to 15 kHz.</summary>
+        [Test] // Phase 7, M6
+        public void AtTwiceTheRateTheCurveAndTheDryPartHold([Values(ShaperMode.Drive, ShaperMode.Fold)] ShaperMode mode)
+        {
+            var shaper = new Shaper { mode = mode };
+            shaper.Reset();
+            for (int i = 0; i < 64; i++) Assert.That(Math.Abs(shaper.NextTwice(0f, 8f, 1f)), Is.LessThan(1e-6), "silence, from the first sample");
+            double peak = 0;
+            for (int i = 0; i < 9600; i++)
+            {
+                float y = shaper.NextTwice((float)Math.Sin(2 * Math.PI * 50 * i / Sr), 0.8f, 1f);
+                if (i > 4800) peak = Math.Max(peak, Math.Abs(y));
+            }
+            // The drive is held at 1 or more.
+            Assert.That(peak, Is.EqualTo(mode == ShaperMode.Drive ? Math.Tanh(1) : 1).Within(1e-3));
+            foreach (double hz in new[] { 100.0, 5000.0, 15000.0 })
+            {
+                shaper.Reset();
+                double input = 0, output = 0;
+                for (int i = 0; i < 9600; i++)
+                {
+                    float x = (float)Math.Sin(2 * Math.PI * hz * i / Sr), y = shaper.NextTwice(x, 8f, 0f);
+                    if (i < 4800) continue;
+                    input += x * x;
+                    output += y * y;
+                }
+                Assert.That(10 * Math.Log10(output / input), Is.EqualTo(0).Within(0.05), $"the dry part at {hz} Hz");
+            }
         }
 
         /// <summary>Drive is tanh and Fold the sine folder, at their antiderivative form's half-sample delay.</summary>
@@ -502,13 +557,15 @@ namespace Sonosthesia.Sound.Tests
             drive[0].Init(Sr);
             drive[0].SetCoefficients(800f, 4f);
             drive[0].SetDrive(6f);
-            // Drive, Drive plain, Fold, Crush.
-            var shapers = new Shaper[4];
+            // Drive, Drive plain, Fold, Crush, then Drive and Fold at twice the rate.
+            var shapers = new Shaper[6];
             shapers[0].mode = ShaperMode.Drive;
             shapers[1].mode = ShaperMode.Drive;
             shapers[1].plain = true;
             shapers[2].mode = ShaperMode.Fold;
             shapers[3].mode = ShaperMode.Crush;
+            shapers[4].mode = ShaperMode.Drive;
+            shapers[5].mode = ShaperMode.Fold;
             for (int i = 0; i < shapers.Length; i++) shapers[i].Reset();
             var eq = new Biquad[1];
             eq[0].Set(BiquadMode.Peak, Sr, 1000f, 6f, 1f);
@@ -530,6 +587,8 @@ namespace Sonosthesia.Sound.Tests
                 parts.Add("Drive " + F(Best(() => { Copy(); WavetablePrimitivesBurst.ProcessShaper(sh, dst, frames, 8f, 1f, 16f); }, frames)));
                 parts.Add("Drive plain " + F(Best(() => { Copy(); WavetablePrimitivesBurst.ProcessShaper(sh + 1, dst, frames, 8f, 1f, 16f); }, frames)));
                 parts.Add("Fold " + F(Best(() => { Copy(); WavetablePrimitivesBurst.ProcessShaper(sh + 2, dst, frames, 8f, 1f, 16f); }, frames)));
+                parts.Add("Drive at twice the rate " + F(Best(() => { Copy(); WavetablePrimitivesBurst.ProcessShaperTwice(sh + 4, dst, frames, 8f, 1f); }, frames)));
+                parts.Add("Fold at twice the rate " + F(Best(() => { Copy(); WavetablePrimitivesBurst.ProcessShaperTwice(sh + 5, dst, frames, 8f, 1f); }, frames)));
                 parts.Add("Crush " + F(Best(() => { Copy(); WavetablePrimitivesBurst.ProcessShaper(sh + 3, dst, frames, 1f, 0.3f, 6f); }, frames)));
                 parts.Add("EQ section " + F(Best(() => { Copy(); WavetablePrimitivesBurst.ProcessBiquad(q, dst, frames); }, frames)));
                 parts.Add("noise colour " + F(Best(() => WavetablePrimitivesBurst.ProcessNoiseColour(nc, dst, frames, -0.4f), frames)));

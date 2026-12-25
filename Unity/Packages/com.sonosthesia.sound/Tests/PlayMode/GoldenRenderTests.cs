@@ -15,8 +15,8 @@ namespace Sonosthesia.Sound.PlayTests
     /// <summary>
     /// Phase 2 rule 1 (plan §3, M10): with every new feature at its neutral setting the output is
     /// bit-identical to phase 1. The hashes were recorded from the phase 1 engine on 2026-12-13,
-    /// before any stage C change. They are tied to this machine's floating point and this Burst
-    /// version: if a Burst or Unity upgrade changes them while every other test passes, record
+    /// before any stage C change, on x64 Windows; they pass on arm64 macOS too (phase 7). They are tied
+    /// to the Burst version: if a Burst or Unity upgrade changes them while every other test passes, record
     /// them again from the commit before the change, not from the changed engine.
     /// </summary>
     [NoAutoStaticsCleanup]
@@ -221,24 +221,28 @@ namespace Sonosthesia.Sound.PlayTests
         // sequence offsets, an expression, a macro ramp and the mod wheel, so the hash changed; M7's held
         // with the M8 code in (no route, no offset). M8's values: left 0x084A1B6D3EC2F096UL, right 0x91E9696FF5C1440CUL.
         // M9 (2026-12-18): the setup gained every effect and the EQ, so the hash changed; M8's still holds
-        // with them off (WavetableWithoutEffectsMatchesM8). M9's values: left 0xC0EEA057D45431E1UL,
+        // with them off (WavetableWithoutEffectsMatchesItsGolden). M9's values: left 0xC0EEA057D45431E1UL,
         // right 0xC333A526D829A893UL. **Frozen from M9 (plan D13): a change that needs a new hash stops and
         // asks the owner.**
-        const ulong WavetableHash = 0xC0EEA057D45431E1UL;
-        static readonly (int, float)[] WavetableProbes = { (1000, -0.176628739f), (30017, 1.77600336f), (61111, 0.183242857f) };
+        // Phase 7, M7 (2026-12-24), on the owner's word after hearing the pairs: Drive and Fold inserts run at twice the
+        // rate and Sync is capped (M6), recorded on arm64 macOS. 47 of the 53 factory patches, which use neither nor the
+        // triangle, rendered the same to the bit before and after. Right 0x46F0DB1AE8032174UL.
+        const ulong WavetableHash = 0xB917648774699046UL;
+        static readonly (int, float)[] WavetableProbes = { (1000, -0.170422167f), (30017, 1.85836411f), (61111, 0.185087129f) };
 
         /// <summary>
-        /// The same render with chorus, delay, reverb and the EQ switched off is M8's golden, bit for bit
-        /// (M9): everything before the effects is unchanged by them.
+        /// The same render with chorus, delay, reverb and the EQ switched off has a golden of its own (M8's
+        /// until phase 7): a change here is in the voice, one in the other alone is in the effects.
         /// </summary>
         [Test]
-        public void WavetableWithoutEffectsMatchesM8()
+        public void WavetableWithoutEffectsMatchesItsGolden()
         {
             using (var bank = new WavetableTestBank("Basics", "Vowels", "Harmonic Sweep"))
             {
                 WavetableSynthTests.Render r = WavetableSynthTests.Run(bank.Bank, WavetableEffectTests.NoEffects(WavetableSynthTests.SequenceSetup()),
                     WavetableSynthTests.Sequence(Sr), 2 * Sr);
-                AssertGolden("wavetable without effects", r.left, 0x084A1B6D3EC2F096UL, new[] { (1000, -0.236231759f), (30017, 0.419793963f) });
+                Debug.Log("Golden wavetable without effects: left " + Describe(r.left));
+                AssertGolden("wavetable without effects", r.left, 0xFCE265227EE0B15CUL, new[] { (1000, -0.234546944f), (30017, 0.5746607f) });
             }
         }
 

@@ -23,7 +23,11 @@ namespace Sonosthesia.Sound.Unity
     internal unsafe struct SynthRealtimeCore
     {
         public const int ScratchFrames = 1024;
-        public const int DrainCapacity = 256;
+        /// <summary>
+        /// All that a ring can hold: a wavetable patch is some 370 events of one moment, and with 256 a
+        /// block (until phase 7) the rest waited for the next block and could be late.
+        /// </summary>
+        public const int DrainCapacity = SynthDirectLink.RingCapacity;
         const int MaxPendingStamps = 64;
 
         internal float* scratch;
@@ -83,11 +87,13 @@ namespace Sonosthesia.Sound.Unity
 
         /// <summary>
         /// Takes a ring's entries into <see cref="drain"/>, writing the delay of each stamp and
-        /// keeping only the events, in order. Returns how many events are in <see cref="drain"/>.
+        /// keeping only the events, in order. Returns how many events are in <see cref="drain"/>: at most
+        /// <paramref name="room"/>, what the engine's queue can still take, so that it drops none; what
+        /// does not fit stays in the ring.
         /// </summary>
-        public int Drain(int ring, long start)
+        public int Drain(int ring, long start, int room)
         {
-            int n = link->Drain(ring, generation, drain, DrainCapacity);
+            int n = link->Drain(ring, generation, drain, math.clamp(room, 0, DrainCapacity));
             int events = 0;
             for (int i = 0; i < n; i++)
             {

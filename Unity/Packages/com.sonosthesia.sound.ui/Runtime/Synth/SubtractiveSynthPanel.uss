@@ -333,6 +333,8 @@
     flex-direction: row;
     flex-grow: 1;
     min-height: 200px;
+    /* A tall window gives its room to the pages, not to keys a hand and a half long. */
+    max-height: 420px;
 }
 
 .synth-panel__keyboard-row > .sound-wheel {

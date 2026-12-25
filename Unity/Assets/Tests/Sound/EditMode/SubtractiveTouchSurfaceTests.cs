@@ -19,13 +19,13 @@ using Debug = UnityEngine.Debug;
 namespace Sonosthesia.Sound.PlayTests
 {
     /// <summary>
-    /// <see cref="SynthTouchSurface"/> and its mapping (phase 4, M10): the mapping offline, then
+    /// <see cref="SubtractiveTouchSurface"/> and its mapping (phase 4, M10): the mapping offline, then
     /// touches made on a pad (through its model's entry points, as its pointer handlers call them)
     /// playing a live synth, read back from the voices' state; and five seconds of three moving
     /// touches live against offline. The pointer route itself is checked by the UI tests
     /// (<c>TouchPadTests</c>) and the scene test. Run the live ones with the machine unlocked.
     /// </summary>
-    public class SynthTouchSurfaceTests
+    public class SubtractiveTouchSurfaceTests
     {
         const float PadWidth = 800f, PadHeight = 400f;
         static Vector2 Local(float x, float y) => new Vector2(x * PadWidth, (1f - y) * PadHeight);
@@ -62,7 +62,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// <summary>Calls the surface's update once per frame, after an optional step of the test's own.</summary>
         sealed class SurfaceDriver : MonoBehaviour
         {
-            [System.NonSerialized] public SynthTouchSurface surface;
+            [System.NonSerialized] public SubtractiveTouchSurface surface;
             public Action beforeUpdate;
 
             void Update()
@@ -82,13 +82,13 @@ namespace Sonosthesia.Sound.PlayTests
             s.initialPatch.Set(SubtractiveParam.MasterGainDb, -24f);
         }
 
-        static (SynthTouchSurface surface, TouchPad pad, SurfaceDriver driver) MakeSurface(SubtractiveSynthGenerator synth)
+        static (SubtractiveTouchSurface surface, TouchPad pad, SurfaceDriver driver) MakeSurface(SubtractiveSynthGenerator synth)
         {
             var pad = new TouchPad();
             // Not in a panel: the size is given here, as the pad's layout would.
             pad.Model.Width = PadWidth;
             pad.Model.Height = PadHeight;
-            var surface = new SynthTouchSurface(synth, pad, SynthTouchMapping.Default);
+            var surface = new SubtractiveTouchSurface(synth, pad, SynthTouchMapping.Default);
             var driver = synth.gameObject.AddComponent<SurfaceDriver>();
             driver.surface = surface;
             return (surface, pad, driver);

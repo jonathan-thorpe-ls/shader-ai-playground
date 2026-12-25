@@ -66,7 +66,7 @@ namespace Sonosthesia.Sound.Demos
     /// where the height of the touch on a key sets the note's attack and the speed at which the
     /// key is left sets its release; a sweep that plays one note eleven times with one stage factor
     /// moving; and envelope 4 of the patch beside the last note's, on one time axis. The keyboard
-    /// and MIDI inputs play the patch's route from velocity to the attack. Not in the scene menu.
+    /// and MIDI inputs play the patch's route from velocity to the attack. In the scene menu since phase 7.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class ShapePlay : MonoBehaviour

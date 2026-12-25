@@ -3,10 +3,16 @@
         SPDX-License-Identifier: MIT
         Origin: written for this project (sound phase 6 plan D11, M8).
         The ShapePlay scene's panel: the theme and the envelope graph's style; ShapePlay builds
-        the bar, the two graphs and the keys inside the element named shapePlay.
+        the bar, the two graphs and the keys inside the element named shapePlay, and the scene
+        menu puts its button in bandButtons.
     -->
     <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Controls/Theme.uss" />
     <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Controls/WavetableControls.uss" />
+    <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Synth/SceneMenu.uss" />
     <ui:Style src="ShapePlay.uss" />
-    <ui:VisualElement name="shapePlay" class="sound-ui shape-play" />
+    <ui:VisualElement name="shapePlayPanel" class="sound-ui shape-play">
+        <ui:VisualElement name="shapePlay" class="shape-play__content" />
+        <!-- The scene menu's button goes here (outside what ShapePlay builds, so in any order). -->
+        <ui:VisualElement name="bandButtons" class="shape-play__scenes" />
+    </ui:VisualElement>
 </ui:UXML>

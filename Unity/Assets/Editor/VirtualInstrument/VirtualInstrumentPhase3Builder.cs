@@ -223,7 +223,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             return made.AddComponent<LayoutShaper>();
         }
 
-        private static void Overlay(Transform root, string title, string contacts, SynthState state, MonoBehaviour status, string[] fields)
+        private static void Overlay(Transform root, string title, string contacts, NoteSynthState state, MonoBehaviour status, string[] fields)
         {
             GameObject made = new("Overlay");
             made.transform.SetParent(root, false);

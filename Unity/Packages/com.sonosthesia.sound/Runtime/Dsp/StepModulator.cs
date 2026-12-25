@@ -73,6 +73,9 @@ namespace Sonosthesia.Sound.Dsp
         /// <summary>Steps played since the reset, with the fraction of the current one.</summary>
         public double Position => _base + _updates * _increment;
 
+        /// <summary>The step whose value <see cref="Next"/> returned last, from 0 (phase 7, for a display).</summary>
+        public int Playing => (int)(math.floor(_base + math.max(_updates - 1, 0L) * _increment) % _count);
+
         public void Init(float updateRate)
         {
             _updateRate = updateRate;

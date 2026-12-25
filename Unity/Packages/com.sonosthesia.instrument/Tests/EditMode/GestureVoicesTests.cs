@@ -19,8 +19,8 @@ namespace Sonosthesia.Instrument.Tests
     /// </summary>
     public sealed class GestureVoicesTests : GestureFixture
     {
-        public const string ReedLead = "Assets/Patches/Wavetable/ReedLead.json";
-        public const string FactoryTables = "Assets/Wavetables/FactoryWavetables.asset";
+        public const string ReedLead = "Packages/com.sonosthesia.sound/Factory/Patches/Wavetable/ReedLead.json";
+        public const string FactoryTables = "Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset";
 
         private RecordingVoiceTarget _target;
         private GestureVoices _voices;

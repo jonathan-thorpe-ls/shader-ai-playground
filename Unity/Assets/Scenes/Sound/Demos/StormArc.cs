@@ -60,7 +60,7 @@ namespace Sonosthesia.Sound.Demos
         readonly Published[] _started = new Published[PublishedHeld], _released = new Published[PublishedHeld];
         public int StartedCount { get; private set; }
         public int ReleasedCount { get; private set; }
-        SynthState _state;
+        NoteSynthState _state;
 
         /// <summary>The engine frame at which the instrument published the start (or the release) of <paramref name="voiceId"/>, if among the last held.</summary>
         public bool TryPublished(int voiceId, bool release, out long frame)
@@ -77,7 +77,7 @@ namespace Sonosthesia.Sound.Demos
             return false;
         }
 
-        void Awake() => _state = GetComponent<SynthState>();
+        void Awake() => _state = GetComponent<NoteSynthState>();
 
         void OnEnable()
         {

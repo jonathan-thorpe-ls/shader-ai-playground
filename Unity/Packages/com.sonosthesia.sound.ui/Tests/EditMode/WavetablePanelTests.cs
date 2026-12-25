@@ -253,6 +253,31 @@ namespace Sonosthesia.Sound.UI.Tests
             finally { Object.DestroyImmediate(synth.gameObject); }
         }
 
+        /// <summary>
+        /// The editors show nothing live without a note (phase 7, item 31), also after one was shown:
+        /// a Poll without an instance clears what an earlier note left.
+        /// </summary>
+        [Test]
+        public void ThePanelShowsNoLiveLevelOrStepWithoutANote()
+        {
+            using var panel = new TestPanel(1920f, 1080f);
+            VisualElement root = Load(panel, PanelUxml);
+            WavetableSynthGenerator synth = CreateSynth(null);
+            try
+            {
+                WavetablePanelLayout.Populate(root);
+                using var binding = new WavetableBinding(root, synth);
+                var editor = root.Q<BreakpointEditor>(WavetablePanelLayout.EnvelopeName(3));
+                var pattern = root.Q<StepEditor>(WavetablePanelLayout.PatternName(0));
+                editor.liveLevel = 0.5f;
+                pattern.playingStep = 2;
+                binding.Poll(0.016f);
+                Assert.That(float.IsNaN(editor.liveLevel), Is.True, "no level");
+                Assert.That(pattern.playingStep, Is.EqualTo(-1), "no step");
+            }
+            finally { Object.DestroyImmediate(synth.gameObject); }
+        }
+
         [Test]
         public void TheMacroKnobsAreNamedByThePatch()
         {

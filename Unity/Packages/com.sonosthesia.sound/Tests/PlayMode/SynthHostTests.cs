@@ -472,6 +472,8 @@ namespace Sonosthesia.Sound.PlayTests
             }
 
             int gaps = LiveSynth.DspGaps(blocks);
+            // Logged as soon as it is known: a run once lost its last line, and with it the result (phase 7, F25).
+            Debug.Log(Inv($"{label}: dropped {r.eventsDropped}, late {r.eventsLate}, clamped {r.clampedSamples}, resets {r.nonFiniteResets}, dspTime gaps {gaps}"));
             double wall = LiveSynth.TicksToMicroseconds(blocks[blocks.Length - 1].startTicks - blocks[0].startTicks) * 1e-6;
             double framesPerSecond = (blocks[blocks.Length - 1].engineFrame - blocks[0].engineFrame) / wall;
             var durations = blocks.Select(b => LiveSynth.TicksToMicroseconds(b.endTicks - b.startTicks)).ToList();

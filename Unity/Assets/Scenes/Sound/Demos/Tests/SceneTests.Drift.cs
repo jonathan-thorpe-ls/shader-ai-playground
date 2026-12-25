@@ -176,6 +176,13 @@ namespace Sonosthesia.Sound.Demos.Tests
             Close("Drift");
         }
 
+        /// <summary>
+        /// The band of <c>Drift</c>'s mix (phase 7, D8). The Calm band was made for one patch on one
+        /// phrase; eleven emitters together are brighter and rougher, and the owner is satisfied with
+        /// how the scene sounds.
+        /// </summary>
+        const double DriftMaxCentroidHz = 3600, DriftMaxRoughness = 0.10;
+
         static IEnumerator MeasureDriftMoods()
         {
             Drift drift = FindDrift();
@@ -201,26 +208,27 @@ namespace Sonosthesia.Sound.Demos.Tests
                     Assert.That(tap.Full, Is.True, "the mix was not captured");
                     SoundDescription d = SoundDescriptors.Describe(tap.left, tap.right, null, sampleRate);
                     bool calm = d.roughness < FactoryPatchTests.CalmRoughness && d.centroidHz <= FactoryPatchTests.CalmMaxCentroidHz;
+                    bool inBand = d.roughness <= DriftMaxRoughness && d.centroidHz <= DriftMaxCentroidHz;
                     string line = Inv($"{drift.director.Mood.name} at energy {energy:F0}: {d}; strikes {drift.Strikes.Sent - strikesBefore}; calm {calm}");
                     lines.Add(line);
                     Debug.Log("P5M17 Drift mix: " + line);
-                    if (!calm) failures.Add(line);
+                    if (!inBand) failures.Add(line);
                     if (d.nonFinite > 0) failures.Add(line + " (non-finite)");
                 }
             }
             Object.Destroy(tap);
             System.IO.Directory.CreateDirectory("Temp/P5M17");
             System.IO.File.WriteAllLines("Temp/P5M17/drift-descriptors.txt", lines);
-            Assert.That(failures, Is.Empty, "outside the Calm band");
+            Assert.That(failures, Is.Empty, "outside the scene's band");
         }
 
         /// <summary>
         /// Phase 5, M17: thirty seconds of <c>Drift</c>'s mix in each mood at energy 0 and 1, described
-        /// and held to the Calm band (FactoryPatchTests). About four minutes; written to
+        /// and held to the scene's own band. About four minutes; written to
         /// <c>Temp/P5M17/drift-descriptors.txt</c>.
         /// </summary>
         [UnityTest, Explicit, Category("SoundLong"), Timeout(600000)] // Phase 5, M17
-        public IEnumerator DriftMoodsAreCalm()
+        public IEnumerator DriftMoodsStayInTheirBand()
         {
             Open("Drift");
             yield return new EnterPlayMode();

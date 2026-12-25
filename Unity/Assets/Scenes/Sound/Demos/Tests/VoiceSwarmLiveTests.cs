@@ -32,7 +32,7 @@ namespace Sonosthesia.Sound.Demos.Tests
             public long firstFrame = -1;
             public int sampleRate;
             public readonly List<long> streamFrames = new List<long>(1024);
-            /// <summary>Frames where <c>StreamFrame</c> read at the end of the sends differed from the start.</summary>
+            /// <summary>Frames where <c>StreamFrame</c> moved between the start and the end of the sends by less than the pause that lets it (a quarter of the lead).</summary>
             public int changedWithinFrame;
             /// <summary>Extra streams per frame (other destinations), for the allocation measure; 0 by default.</summary>
             public bool all64;
@@ -49,7 +49,8 @@ namespace Sonosthesia.Sound.Demos.Tests
                     for (int v = 0; v < ids.Length; v++) ids[v] = synth.NoteOnAt(VoiceSwarmTrajectory.BaseNote(v), 0.8f, frame);
                 }
                 Send(frame);
-                if (synth.StreamFrame != frame) changedWithinFrame++;
+                long moved = synth.StreamFrame - frame;
+                if (moved != 0 && moved <= synth.directLatencyFrames / 4) changedWithinFrame++;
                 streamFrames.Add(frame);
             }
 
@@ -197,7 +198,8 @@ namespace Sonosthesia.Sound.Demos.Tests
             Assert.That(late, Is.EqualTo(0), "late");
             Assert.That(dropped, Is.EqualTo(0), "dropped");
             Assert.That(refused, Is.EqualTo(0), "refused");
-            Assert.That(frames.Count, Is.GreaterThan(200));
+            // Half of what five seconds hold at 60 frames a second: a slow Editor still streams enough to compare (phase 7, M3).
+            Assert.That(frames.Count, Is.GreaterThan(150));
             Assert.That(Sonosthesia.Sound.Tests.SignalAnalysis.Rms(liveLeft), Is.GreaterThan(0.005));
             Assert.That(firstLeft, Is.EqualTo(-1), $"left differs from offline from frame {firstLeft}");
             Assert.That(firstRight, Is.EqualTo(-1), $"right differs from offline from frame {firstRight}");

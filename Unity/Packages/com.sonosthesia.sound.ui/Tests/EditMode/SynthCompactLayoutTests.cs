@@ -147,7 +147,7 @@ namespace Sonosthesia.Sound.UI.Tests
             var panel = new TestPanel(600f, 260f);
             VisualElement root = LoadCompact(panel);
             var keyboard = root.Q<PianoKeyboard>("keyboard");
-            var input = new SynthKeyboardInput(synth, keyboard, null, root.Q<Wheel>("modWheel"));
+            var input = new PianoKeyboardInput(synth, keyboard, null, root.Q<Wheel>("modWheel"));
             var compact = new SynthCompactLayout(root, synth);
             for (int i = 0; i < 5; i++) yield return null; // layout
 

@@ -14,7 +14,7 @@ namespace Sonosthesia.Sound.Demos
     /// <see cref="VoiceSwarmTrajectory"/>, each holding one voice of an open chord, and every frame
     /// stream four offsets from their transforms through <see cref="mapping"/>. Every few seconds
     /// one body's voice is released and started again a moment later. Back from the synth through
-    /// <see cref="SynthState"/>: a body's scale follows its voice's output peak, its colour the
+    /// <see cref="NoteSynthState"/>: a body's scale follows its voice's output peak, its colour the
     /// envelope stage, its brightness the cutoff; the bars follow the band energies; a ring flashes
     /// on a body when its voice starts. Time is the engine's: positions are a function of the
     /// stream frame, so the motion and the sound share one clock.
@@ -25,7 +25,7 @@ namespace Sonosthesia.Sound.Demos
         static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         public SubtractiveSynthGenerator synth;
-        public SynthState state;
+        public NoteSynthState state;
         [Tooltip("The six bodies, in voice order.")]
         public Transform[] bodies = new Transform[VoiceSwarmTrajectory.Voices];
         [Tooltip("One ring per body, flashed when the body's voice starts.")]
@@ -117,7 +117,7 @@ namespace Sonosthesia.Sound.Demos
             _barLevels = new float[BandEnergyMeter.Bands];
             _block = new MaterialPropertyBlock();
             if (synth == null) synth = GetComponent<SubtractiveSynthGenerator>();
-            if (state == null) state = GetComponent<SynthState>();
+            if (state == null) state = GetComponent<NoteSynthState>();
             for (int i = 0; i < n; i++) Place(i, 0.0);
             // The bars from warm (low bands) to cool (high bands).
             for (int b = 0; b < bars.Length; b++)

@@ -15,7 +15,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// between the two). On each load of the document it builds the pages and the macro strip
     /// (<see cref="WavetablePanelLayout.Populate"/>), binds them to <see cref="synth"/>
     /// (<see cref="WavetableBinding"/>), the keyboard and wheels
-    /// (<see cref="SynthKeyboardInput"/>), the preset bar (<see cref="SynthPresetBar"/>, when the
+    /// (<see cref="PianoKeyboardInput"/>), the preset bar (<see cref="SynthPresetBar"/>, when the
     /// synth has <see cref="SynthPresets"/>) and, on the phone, the band and overlay
     /// (<see cref="SynthCompactLayout"/>). Every frame it polls the monitors and sends the
     /// expressions of dragged notes; Android Back (Escape) closes the overlay.
@@ -30,7 +30,7 @@ namespace Sonosthesia.Sound.UI.Synth
 
         PanelRenderer _renderer;
         WavetableBinding _binding;
-        SynthKeyboardInput _keyboard;
+        PianoKeyboardInput _keyboard;
         SynthPresetBar _presetBar;
         SynthCompactLayout _compact;
 
@@ -39,7 +39,7 @@ namespace Sonosthesia.Sound.UI.Synth
         public ParamPanel Pages { get; private set; }
         public SynthCompactLayout Compact => _compact;
         public SynthPresetBar PresetBar => _presetBar;
-        public SynthKeyboardInput KeyboardInput => _keyboard;
+        public PianoKeyboardInput KeyboardInput => _keyboard;
         public VisualElement Root { get; private set; }
 
         void Awake()
@@ -75,7 +75,7 @@ namespace Sonosthesia.Sound.UI.Synth
             Pages = WavetablePanelLayout.Populate(root);
             if (synth == null) return;
             _binding = new WavetableBinding(root, synth);
-            _keyboard = new SynthKeyboardInput(synth, root.Q<PianoKeyboard>("keyboard"), root.Q<Wheel>("pitchWheel"), root.Q<Wheel>("modWheel"))
+            _keyboard = new PianoKeyboardInput(synth, root.Q<PianoKeyboard>("keyboard"), root.Q<Wheel>("pitchWheel"), root.Q<Wheel>("modWheel"))
             {
                 BendRangeSemitones = bendRangeSemitones,
             };

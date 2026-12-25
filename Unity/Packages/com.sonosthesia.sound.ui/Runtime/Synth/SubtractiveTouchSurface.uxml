@@ -4,7 +4,7 @@
         Origin: written for this project (phase 4 plan §5.5, M10; the resonator, §5.7, M14; the wavetable instrument, phase 5 plan §5.12, M15).
         The touch surface on a desktop screen (1920 x 1080 reference): the band of the demo scenes
         and a pad filling the rest. SubtractiveSynthPanel binds the band and gives the pad, named
-        "pad", to a SynthTouchSurface. SynthTouchSurfaceCompact.uxml is the same at phone size.
+        "pad", to a SubtractiveTouchSurface. SubtractiveTouchSurfaceCompact.uxml is the same at phone size.
         The band holds the instrument switch (Synth, Resonator, Wavetable) and one group per
         instrument: the synth's preset walker, voice lamps and meter, bound by SubtractiveSynthPanel;
         the resonator's walker, parameters button, contact lamps and meter, and the wavetable
@@ -14,7 +14,7 @@
     -->
     <ui:Style src="SubtractiveSynthPanel.uss" />
     <ui:Style src="SynthBand.uss" />
-    <ui:Style src="SynthTouchSurface.uss" />
+    <ui:Style src="SubtractiveTouchSurface.uss" />
     <ui:Style src="SceneMenu.uss" />
     <ui:VisualElement name="synthTouch" class="sound-ui synth-touch">
         <ui:VisualElement name="band" class="synth-band__bar">

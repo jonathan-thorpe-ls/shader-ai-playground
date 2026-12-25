@@ -106,7 +106,7 @@ namespace Sonosthesia.Instrument.Tests
                     new ChannelDeclaration("contacts", ChannelSchemas.CollisionName, "", 8, 16),
                     new ChannelDeclaration("gestures", GestureSchema.Name, "", 8, 16));
 
-                TextAsset patchFile = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Patches/Wavetable/WoodKnock.json");
+                TextAsset patchFile = AssetDatabase.LoadAssetAtPath<TextAsset>("Packages/com.sonosthesia.sound/Factory/Patches/Wavetable/WoodKnock.json");
                 GestureResponse response = ScriptableObject.CreateInstance<GestureResponse>();
                 made.Add(response);
                 response.Configure(patchFile, "S1", new Vector2(0.4f, 1f));

@@ -626,7 +626,7 @@ namespace Sonosthesia.Sound.Builds
                 line.receiveShadows = false;
                 line.enabled = false;
                 SoundEmitter emitter = AddEmitter<WavetableSynthGenerator>(go, StormArcRole, SynthPatch.FromJson(first.PatchFor(StormArcRole).text));
-                go.AddComponent<SynthState>();
+                go.AddComponent<NoteSynthState>();
                 var arc = go.AddComponent<StormArc>();
                 arc.emitter = emitter;
                 arc.line = line;
@@ -638,7 +638,7 @@ namespace Sonosthesia.Sound.Builds
             var humObject = new GameObject("Hum");
             humObject.transform.position = new Vector3(0f, 0.6f, 0f);
             SoundEmitter hum = AddEmitter<WavetableSynthGenerator>(humObject, StormHumRole, SynthPatch.FromJson(first.PatchFor(StormHumRole).text));
-            var humState = humObject.AddComponent<SynthState>();
+            var humState = humObject.AddComponent<NoteSynthState>();
             humState.bands = true;
             storm.hum = hum;
             storm.humState = humState;

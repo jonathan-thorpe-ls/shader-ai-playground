@@ -42,7 +42,7 @@ namespace Sonosthesia.Sound.PlayTests
 
         static readonly string[] Tables = { "Basics", "Vowels", "Bell", "Fold" };
 
-        public static (GameObject listener, WavetableSynthGenerator synth, SynthState state) Create(Action<WavetableSynthGenerator> configure = null)
+        public static (GameObject listener, WavetableSynthGenerator synth, NoteSynthState state) Create(Action<WavetableSynthGenerator> configure = null)
         {
             var listener = new GameObject("Listener", typeof(AudioListener));
             var go = new GameObject("Wavetable");
@@ -50,7 +50,7 @@ namespace Sonosthesia.Sound.PlayTests
             go.AddComponent<AudioSource>().playOnAwake = false;
             var synth = go.AddComponent<WavetableSynthGenerator>();
             synth.tables = FactorySet(Tables);
-            var state = go.AddComponent<SynthState>();
+            var state = go.AddComponent<NoteSynthState>();
             configure?.Invoke(synth);
             go.SetActive(true);
             return (listener, synth, state);
@@ -118,7 +118,7 @@ namespace Sonosthesia.Sound.PlayTests
         /// Notes, expressions, a stream of one note's position, a stream of a macro, parameter
         /// moves and a table chosen while notes sound (from a table not chosen before): the live
         /// output equals the offline render of the recorded events on both channels, on both input
-        /// paths, and <see cref="SynthState"/> saw the notes.
+        /// paths, and <see cref="NoteSynthState"/> saw the notes.
         /// </summary>
         [UnityTest, Category("SoundLive")] // Phase 5, M10
         public IEnumerator LiveNotesStreamsAndParametersEqualOffline([Values] SynthInputPath path)
@@ -451,12 +451,12 @@ namespace Sonosthesia.Sound.PlayTests
         {
             var field = new UnityEngine.UIElements.TextField();
             var inner = UnityEngine.UIElements.UQueryExtensions.Q(field, className: UnityEngine.UIElements.TextField.inputUssClassName);
-            Assert.That(KeyboardSynthInput.IsTextInput(field), Is.True);
+            Assert.That(ComputerKeyboardInput.IsTextInput(field), Is.True);
             Assert.That(inner, Is.Not.Null);
-            Assert.That(KeyboardSynthInput.IsTextInput(inner), Is.True, "the element inside the field that takes the focus");
-            Assert.That(KeyboardSynthInput.IsTextInput(new UnityEngine.UIElements.FloatField()), Is.True);
-            Assert.That(KeyboardSynthInput.IsTextInput(new UnityEngine.UIElements.Button()), Is.False);
-            Assert.That(KeyboardSynthInput.IsTextInput(null), Is.False);
+            Assert.That(ComputerKeyboardInput.IsTextInput(inner), Is.True, "the element inside the field that takes the focus");
+            Assert.That(ComputerKeyboardInput.IsTextInput(new UnityEngine.UIElements.FloatField()), Is.True);
+            Assert.That(ComputerKeyboardInput.IsTextInput(new UnityEngine.UIElements.Button()), Is.False);
+            Assert.That(ComputerKeyboardInput.IsTextInput(null), Is.False);
         }
     }
 }

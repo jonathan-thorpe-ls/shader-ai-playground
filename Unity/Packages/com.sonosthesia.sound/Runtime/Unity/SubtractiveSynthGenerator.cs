@@ -113,7 +113,7 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Takes a ring's events into the engine's queue, as <see cref="Update"/> does for the pipe's.</summary>
         void DrainRing(int ring, long start)
         {
-            int n = core.Drain(ring, start);
+            int n = core.Drain(ring, start, EventQueue.Capacity - synth->QueuedEvents);
             for (int i = 0; i < n; i++)
             {
                 SynthEvent e = core.drain[i].e;

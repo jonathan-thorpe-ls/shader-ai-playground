@@ -211,7 +211,7 @@ namespace Sonosthesia.Sound.PlayTests
             var (resonatorListener, resonator) = CreateResonator();
             Object.Destroy(resonatorListener);
             yield return LiveSynth.WaitRealtime(0.5f);
-            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthTouchSurface.uxml");
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Packages/com.sonosthesia.sound.ui/Runtime/Synth/SubtractiveTouchSurface.uxml");
             VisualElement root = tree.Instantiate();
             var pad = root.Q<TouchPad>("pad");
             pad.Model.Width = PadWidth;

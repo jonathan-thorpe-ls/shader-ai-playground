@@ -103,7 +103,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             return finger.transform;
         }
 
-        internal static (GestureVoices voices, SynthState state) Voices(Transform root, GestureResponse response)
+        internal static (GestureVoices voices, NoteSynthState state) Voices(Transform root, GestureResponse response)
         {
             GameObject made = new("Wavetable Synth");
             made.transform.SetParent(root, false);
@@ -111,7 +111,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             WavetableSynthGenerator synth = made.AddComponent<WavetableSynthGenerator>();
             synth.tables = AssetDatabase.LoadAssetAtPath<WavetableSet>(FactoryTables);
             synth.initialPatch = response.Patch.Clone();
-            SynthState state = made.AddComponent<SynthState>();
+            NoteSynthState state = made.AddComponent<NoteSynthState>();
             state.Generator = synth;
             GameObject voicesObject = new("Gesture Voices");
             voicesObject.transform.SetParent(root, false);

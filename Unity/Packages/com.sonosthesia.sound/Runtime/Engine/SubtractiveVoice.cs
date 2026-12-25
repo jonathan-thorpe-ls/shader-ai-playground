@@ -48,6 +48,10 @@ namespace Sonosthesia.Sound.Engine
         public float outputPeak;
         /// <summary>The wavetable synthesizer's oscillator 1 table position after modulation, 0..1 (phase 5, M8); 0 for the other instruments.</summary>
         public float position;
+        /// <summary>The wavetable synthesizer's four envelopes' levels, 0..1 (phase 7, item 31); 0 for the other instruments.</summary>
+        public float4 envelopes;
+        /// <summary>The step each of its modulators plays, from 0; -1 for one that plays no steps (phase 7, item 31).</summary>
+        public int4 steps;
     }
 
     /// <summary>
@@ -281,6 +285,7 @@ namespace Sonosthesia.Sound.Engine
                     velocity = _note.velocity,
                     startFrame = _note.startFrame,
                     outputPeak = _note.peak,
+                    steps = -1,
                 };
             }
         }

@@ -28,7 +28,7 @@ namespace Sonosthesia.Sound.Demos
         public StormElectrode[] electrodes = new StormElectrode[0];
         public List<StormArc> arcs = new List<StormArc>();
         public SoundEmitter hum;
-        public SynthState humState;
+        public NoteSynthState humState;
         public List<StormPlate> plates = new List<StormPlate>();
         public List<StormBall> balls = new List<StormBall>();
         public StormMapping mapping = StormMapping.Default;

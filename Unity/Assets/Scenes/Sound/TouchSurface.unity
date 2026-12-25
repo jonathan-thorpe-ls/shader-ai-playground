@@ -268,6 +268,9 @@ MonoBehaviour:
   - scene: Storm
     title: Storm
     description: Electrodes arcing, a hum, debris on plates, electrifying. Hold an electrode, let go; slide the energy.
+  - scene: ShapePlay
+    title: Shape play
+    description: 'A note with envelopes of its own: a touch''s height is its attack, the speed of the lift its release. Play the sweep.'
   backOpens: 0
 --- !u!114 &655449984
 MonoBehaviour:
@@ -835,8 +838,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Midi::Sonosthesia.Sound.Midi.MidiSynthInput
   synth: {fileID: 2067651601}
+  input: {fileID: 0}
   bendRangeSemitones: 2
-  rescanSeconds: 2
 --- !u!114 &2067651604
 MonoBehaviour:
   m_ObjectHideFlags: 0

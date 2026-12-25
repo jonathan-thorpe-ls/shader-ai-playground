@@ -224,6 +224,21 @@ namespace Sonosthesia.Sound.UI.Synth
             }
         }
 
+        /// <summary>
+        /// The newest note's envelope levels on the envelope editors, and the step each of its
+        /// modulators plays on the step editors (phase 7, item 31); none without a note.
+        /// </summary>
+        void ShowLive(int count)
+        {
+            int newest = -1;
+            for (int v = 0; v < count; v++)
+                if (_voices[v].voiceId >= 0 && (newest < 0 || _voices[v].startFrame >= _voices[newest].startFrame)) newest = v;
+            for (int e = 0; e < _envelopes.Length; e++)
+                if (_envelopes[e] != null) _envelopes[e].liveLevel = newest >= 0 ? _voices[newest].envelopes[e] : float.NaN;
+            for (int m = 0; m < _patterns.Length; m++)
+                if (_patterns[m] != null) _patterns[m].playingStep = newest >= 0 ? _voices[newest].steps[m] : -1;
+        }
+
         static bool IsPointIndex(BreakpointField field) =>
             field == BreakpointField.Sustain || field == BreakpointField.LoopStart || field == BreakpointField.LoopEnd;
 
@@ -411,12 +426,14 @@ namespace Sonosthesia.Sound.UI.Synth
                 else
                     _meter.Feed(0f, 0f, 0, seconds);
             }
+            bool live = Array.Exists(_envelopes, e => e != null) || Array.Exists(_patterns, s => s != null);
+            int voices = _lamps != null || live ? _synth.ReadVoices(_voices) : 0;
+            if (live) ShowLive(voices);
             if (_lamps != null)
             {
-                int n = _synth.ReadVoices(_voices);
                 for (int v = 0; v < WavetableSynth.SlotCount; v++)
                 {
-                    if (v >= n)
+                    if (v >= voices)
                     {
                         _lamps.SetLamp(v, VoiceLampState.Free, 0f);
                         continue;

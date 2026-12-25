@@ -38,8 +38,18 @@ namespace Sonosthesia.Sound.Unity
         bool _applying;
         bool _subscribed;
 
-        /// <summary>The current entry, its name, or whether it was changed: any of them changed.</summary>
-        public event Action Changed;
+        Action _changed;
+
+        /// <summary>
+        /// The current entry, its name, or whether it was changed: any of them changed. Listening
+        /// also starts following the generator, which outside Play Mode nothing else does before
+        /// <see cref="Library"/> is read (phase 7).
+        /// </summary>
+        public event Action Changed
+        {
+            add { _changed += value; Subscribe(); }
+            remove => _changed -= value;
+        }
 
         /// <summary>The instrument's generator on this object.</summary>
         public SynthGeneratorBase Generator => _generator != null ? _generator : _generator = GetComponent<SynthGeneratorBase>();
@@ -99,7 +109,7 @@ namespace Sonosthesia.Sound.Unity
         {
             if (_applying || Modified) return;
             Modified = true;
-            Changed?.Invoke();
+            _changed?.Invoke();
         }
 
         bool Apply(SynthPatch patch, int index)
@@ -111,7 +121,7 @@ namespace Sonosthesia.Sound.Unity
             if (!applied) return false;
             CurrentIndex = index;
             Modified = false;
-            Changed?.Invoke();
+            _changed?.Invoke();
             return true;
         }
 
@@ -134,7 +144,7 @@ namespace Sonosthesia.Sound.Unity
                 string c = value ?? "";
                 if (c == _category) return;
                 _category = c;
-                Changed?.Invoke();
+                _changed?.Invoke();
             }
         }
 
@@ -221,7 +231,7 @@ namespace Sonosthesia.Sound.Unity
             if (Generator.CurrentPatch != null) Generator.CurrentPatch.name = Library.Entries[index].name;
             CurrentIndex = index;
             Modified = false;
-            Changed?.Invoke();
+            _changed?.Invoke();
             return true;
         }
 
@@ -231,7 +241,7 @@ namespace Sonosthesia.Sound.Unity
             string current = CurrentIndex >= 0 ? Library.Entries[CurrentIndex].name : null;
             Library.Refresh();
             CurrentIndex = current != null ? Library.IndexOf(current) : -1;
-            Changed?.Invoke();
+            _changed?.Invoke();
         }
     }
 }

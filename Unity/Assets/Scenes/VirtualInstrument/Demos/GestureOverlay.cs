@@ -23,7 +23,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
         [SerializeField] private string contactChannel = "collision";
         [SerializeField] private string gestureChannel = "gestures";
         [SerializeField] private string[] contactFields = { "incidence", "momentum", "mass", "sourceHardness", "actorSharpness", "actorHardness", "force", "grazeSpeed", "partSpeed" };
-        [SerializeField] private SynthState synthState;
+        [SerializeField] private NoteSynthState synthState;
         [Tooltip("A component of the scene that implements IDemoStatus: its lines are shown under the title.")]
         [SerializeField] private MonoBehaviour status;
 
@@ -37,7 +37,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
         private GUIStyle _style;
         private float _height = 560f;
 
-        public void Configure(string heading, string contacts, string gestures, SynthState state, MonoBehaviour statusSource = null,
+        public void Configure(string heading, string contacts, string gestures, NoteSynthState state, MonoBehaviour statusSource = null,
             string[] fields = null)
         {
             title = heading;

@@ -24,7 +24,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// ±<see cref="BendRangeSemitones"/>), the modulation wheel its wheel, as the MIDI input maps
     /// them; both follow those controls when another input changes them.
     /// </summary>
-    public sealed class SynthKeyboardInput : IDisposable
+    public sealed class PianoKeyboardInput : IDisposable
     {
         sealed class Held
         {
@@ -50,7 +50,7 @@ namespace Sonosthesia.Sound.UI.Synth
         /// <summary>Voice identifiers of the instances held on the keyboard.</summary>
         public IReadOnlyDictionary<NoteInstance, int> VoiceIds => _voiceIds;
 
-        public SynthKeyboardInput(NoteSynthGeneratorBase synth, PianoKeyboard keyboard, Wheel pitchWheel = null, Wheel modWheel = null)
+        public PianoKeyboardInput(NoteSynthGeneratorBase synth, PianoKeyboard keyboard, Wheel pitchWheel = null, Wheel modWheel = null)
         {
             _synth = synth ?? throw new ArgumentNullException(nameof(synth));
             _keyboard = keyboard;

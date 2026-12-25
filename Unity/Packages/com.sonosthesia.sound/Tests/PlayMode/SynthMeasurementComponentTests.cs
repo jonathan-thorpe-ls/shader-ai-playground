@@ -69,7 +69,10 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(result.stamps, Is.EqualTo(50));
             Assert.That(result.unison1Active, Is.EqualTo(8));
             Assert.That(result.unison4Active, Is.EqualTo(8));
-            Assert.That(result.unison4MedianUs, Is.GreaterThan(result.unison1MedianUs), "four unison parts cost more than one");
+            // The two are not compared (phase 7, M3): macOS clocks a lightly loaded audio thread down, and
+            // one part measured longer than four, 334 and 331 us against 316. NoteCostTests compares costs, offline.
+            Assert.That(result.unison1MedianUs, Is.GreaterThan(0));
+            Assert.That(result.unison4MedianUs, Is.GreaterThan(0));
             Assert.That(result.sampleRate, Is.EqualTo(AudioSettings.outputSampleRate));
             Assert.That(result.measuredFramesPerSecond, Is.EqualTo(result.sampleRate).Within(2).Percent);
             Assert.That(result.jsonPath, Is.Not.Null.And.Not.Empty);

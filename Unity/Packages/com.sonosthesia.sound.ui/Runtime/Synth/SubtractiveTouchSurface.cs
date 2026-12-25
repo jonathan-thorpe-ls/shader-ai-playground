@@ -13,7 +13,7 @@ namespace Sonosthesia.Sound.UI.Synth
     /// the middle of the pad is the patch's cutoff. <see cref="SubtractiveSynthPanel"/> makes one when
     /// its document has a pad named <c>pad</c>.
     /// </summary>
-    public sealed class SynthTouchSurface : NoteTouchSurface
+    public sealed class SubtractiveTouchSurface : NoteTouchSurface
     {
         readonly NoteSynthGeneratorBase _synth;
         /// <summary>The instrument's destinations; 0 where it has none, which is not sent.</summary>
@@ -21,7 +21,7 @@ namespace Sonosthesia.Sound.UI.Synth
 
         public SynthTouchMapping Mapping { get; set; }
 
-        public SynthTouchSurface(NoteSynthGeneratorBase synth, TouchPad pad, SynthTouchMapping mapping) : base(synth, pad)
+        public SubtractiveTouchSurface(NoteSynthGeneratorBase synth, TouchPad pad, SynthTouchMapping mapping) : base(synth, pad)
         {
             _synth = synth;
             _pitch = synth.VoiceDestination(ModDestination.Pitch);

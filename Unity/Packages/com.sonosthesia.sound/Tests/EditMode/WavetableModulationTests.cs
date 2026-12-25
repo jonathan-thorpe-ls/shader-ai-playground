@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Unity.Mathematics;
 using Sonosthesia.Sound.Dsp;
 using Sonosthesia.Sound.Engine;
 using Unity.Collections;
@@ -496,6 +497,39 @@ namespace Sonosthesia.Sound.Tests
             Debug.Log(Inv($"P5M8 synced steps: {at120} changes in 4 s at 120, {at240} at 240"));
             Assert.That(at120, Is.InRange(7, 9));
             Assert.That(at240, Is.InRange(15, 17));
+        }
+
+        /// <summary>
+        /// What a display reads (phase 7, item 31): the published state carries the four envelopes'
+        /// levels and the step each modulator plays, a free one's from the engine and a
+        /// note-triggered one's from the note; -1 for an LFO and for a slot that is free.
+        /// </summary>
+        [Test]
+        public void TheVoiceStateCarriesEnvelopesAndSteps()
+        {
+            var setup = new Setup();
+            for (int m = 0; m < 2; m++)
+            {
+                var b = WavetableParameters.ModulatorBase(m);
+                setup[b] = (int)ModulatorKind.Steps;
+                setup[b + 2] = 4f;
+                setup[b + 5] = (int)(m == 0 ? ModulatorTrigger.Note : ModulatorTrigger.Free);
+                setup[b + 6] = 8f;
+            }
+            using var rig = Make(setup);
+            // Half a step past the note's third step; the free modulator started a second earlier.
+            rig.To(Sr + Sr * 5 / 8, SynthEvent.NoteOn(Sr, 1, 60f, 0.8f));
+            VoiceState state = rig.State(1);
+            WavetableVoice voice = rig.Voice(1);
+            for (int e = 0; e < WavetableParameters.Envelopes; e++)
+                Assert.That(state.envelopes[e], Is.EqualTo(voice.EnvelopeOf(e).Value), "envelope " + e);
+            Assert.That(state.envelopes[3], Is.GreaterThan(0f), "the amplitude envelope sounds");
+            Assert.That(state.steps[0], Is.EqualTo(2), "from the note's start");
+            Assert.That(state.steps[1], Is.EqualTo(6), "from the engine's start");
+            Assert.That(state.steps[2], Is.EqualTo(-1), "an LFO");
+            for (int v = 0; v < WavetableSynth.SlotCount; v++)
+                if (rig.s->VoiceStateAt(v).voiceId < 0)
+                    Assert.That(math.all(rig.s->VoiceStateAt(v).steps == -1) && math.all(rig.s->VoiceStateAt(v).envelopes == 0f), "free slot " + v);
         }
 
         // ------------------------------------------------------------------ the bound, the default path

@@ -39,6 +39,9 @@ namespace Sonosthesia.Sound.Engine
         public static ModulatorKind Kind(float* values, int k) => (ModulatorKind)(int)values[(int)WavetableParameters.ModulatorBase(k)];
         public static ModulatorTrigger Trigger(float* values, int k) => (ModulatorTrigger)(int)values[(int)WavetableParameters.ModulatorBase(k) + 5];
 
+        /// <summary>The step playing, from 0, or -1 for an LFO (phase 7, for a display).</summary>
+        public int PlayingStep(float* values, int k) => Kind(values, k) == ModulatorKind.Steps ? steps.Playing : -1;
+
         /// <summary>Cycles (an LFO) or steps (a sequence) a second: <c>Rate</c>, or with <c>Sync</c> one division of <c>Tempo</c>; times 2^<paramref name="octaves"/>.</summary>
         public static float Hz(float* values, int k, float octaves)
         {

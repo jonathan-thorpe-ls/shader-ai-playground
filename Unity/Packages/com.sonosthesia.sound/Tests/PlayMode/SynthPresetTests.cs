@@ -231,6 +231,21 @@ namespace Sonosthesia.Sound.PlayTests
             Assert.That(presets.Synth.GetParameterTarget(P.CutoffHz), Is.EqualTo(4000f));
         }
 
+        /// <summary>
+        /// Outside Play Mode a panel or an Inspector that listens sees a parameter change made
+        /// before anything has read the library (phase 7, F33).
+        /// </summary>
+        [Test]
+        public void ListeningIsEnoughToSeeAChangeInEditMode()
+        {
+            SynthPresets presets = MakePresets(true);
+            int changed = 0;
+            presets.Changed += () => changed++;
+            presets.Synth.SetParameter(P.CutoffHz, 700f);
+            Assert.That(presets.Modified, Is.True);
+            Assert.That(changed, Is.EqualTo(1));
+        }
+
         [Test]
         public void FactoryPatchFilesAreValid()
         {

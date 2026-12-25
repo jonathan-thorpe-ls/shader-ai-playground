@@ -64,6 +64,13 @@ namespace Sonosthesia.Sound.Dsp
         /// <summary>The shortest Squeeze read, in samples: shorter, no level can band-limit it (M3: 4.6 samples at note 84 aliased at -13 dB).</summary>
         public const float SqueezeMinSamples = 8f;
 
+        /// <summary>
+        /// The fastest Sync read, as a share of the sample rate: high notes sync less, as they squeeze
+        /// less. At the whole amount it acts from 1.8 kHz up; without it the read's own fundamental
+        /// passed the limit and folded at full level (note 108, phase 7, M6).
+        /// </summary>
+        public const float SyncTopShare = 0.3f;
+
         public WarpMode warp;
         /// <summary>Linear instead of Hermite interpolation on the Hermite levels (M3 compares them).</summary>
         public bool linear;
@@ -146,6 +153,9 @@ namespace Sonosthesia.Sound.Dsp
         {
             float inc = frequencyHz / _sampleRate;
             float amount = warp == WarpMode.Bend ? math.clamp(warpAmount, -1f, 1f) : math.saturate(warpAmount);
+            // Once a block is enough: a note moves little within one, and a division a sample costs Sync 2.7 ns.
+            if (warp == WarpMode.Sync)
+                amount = math.min(amount, math.max(0f, SyncTopShare / math.max(math.abs(inc), 1e-9f) - 1f) / (SyncMaxRatio - 1f));
             float extra = extraLevels + (warp == WarpMode.Spectrum ? SpectrumLevels * amount : 0f);
             float level = LevelFor(frequencyHz, extra);
             float p = math.saturate(position);

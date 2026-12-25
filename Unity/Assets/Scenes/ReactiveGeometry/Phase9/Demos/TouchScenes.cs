@@ -22,7 +22,7 @@ namespace Sonosthesia.ProcGeo
         public const int TouchStreams = 32;
         /// <summary>The wavetable instrument plays eight notes: the gesture channel gives up the oldest at the same point (§5.7).</summary>
         public const int GestureStreams = 8;
-        public const string FactoryTables = "Assets/Wavetables/FactoryWavetables.asset";
+        public const string FactoryTables = "Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset";
 
         public const string Tuning = "12-edo";
         public const string Pentatonic = "major-pentatonic";

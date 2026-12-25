@@ -67,15 +67,14 @@ its page and no overlap, and was captured on every page, full and
 phone. `SceneTests` passed on every scene again (9, the phone layout of
 `SynthPlay` included), because the phone layout's code is now shared
 by both instruments; `Demos.Tests` 17 passed. It is not in the scene
-menu's list yet (phase 5, M20). Nobody has played it
-([Backlog](Backlog.md) §1, check 5b).
+menu's list yet (phase 5, M20).
 Earlier that day (phase 5, M12): `ControlGallery` gained the wavetable
 instrument's three controls ([§5](#5-controlgallery)).
 Earlier that day (phase 5, M10, windowed Editor, the run
 started with the machine locked and ended with it unlocked): the
-inputs every scene uses (`SynthKeyboardInput`, `KeyboardSynthInput`,
-`MidiSynthInput`, `SequenceSynthInput`, `SynthTouchSurface`,
-`SynthState`) now take the note base shared by the subtractive synth
+inputs every scene uses (`PianoKeyboardInput`, `ComputerKeyboardInput`,
+`MidiSynthInput`, `SequenceSynthInput`, `SubtractiveTouchSurface`,
+`NoteSynthState`) now take the note base shared by the subtractive synth
 and the wavetable instrument ([Design](Design.md) §2.8); no scene was
 rebuilt or changed (a serialized reference to a subtractive generator
 still resolves). Every scene test passed: `SceneTests` within
@@ -86,9 +85,7 @@ Editor, machine unlocked): every current scene passed its scene tests
 the six scenes of the packages and `SynthPlay`'s phone layout,
 `Demos.Tests` 17 for `VoiceSwarm`, `ScrapeTable` and the scene menu
 across the four play scenes; no scene changed after M16. The APK of
-the four play scenes (51.4 MB, M16) has not been run on a device. Nobody
-has listened to or played any phase 4 scene ([Backlog](Backlog.md) §1,
-checks 4a to 4f).
+the four play scenes (51.4 MB, M16) has not been run on a device.
 Earlier that day (phase 4, M16, headless Editor): the four play scenes
 gained the Scenes button and the list of scenes
 ([§2](#moving-between-the-play-scenes)), were rebuilt by their builders
@@ -98,12 +95,10 @@ and its full panel at 1920 × 1080 and 1280 × 720, with the button, and
 captured; the Windows player and the APK now hold the four scenes
 ([§3](#3-synthplay)): the player measured 0 late events in 60 s, the APK
 (51.4 MB) was not run (no device attached). With the machine unlocked,
-`Demos.Tests` passed whole (17). Nobody has used the menu on a device
-([Backlog](Backlog.md) §1, check 4f).
+`Demos.Tests` passed whole (17).
 Earlier that day (phase 4, M15, headless Editor, machine locked):
 `ScrapeTable` was added ([§10](#10-scrapetable)), built by its builder,
-passed its three scene tests and was captured at 1920 × 1080. Nobody
-has played or heard it ([Backlog](Backlog.md) §1, check 4e).
+passed its three scene tests and was captured at 1920 × 1080.
 Earlier that day (phase 4, M14, headless Editor, machine locked):
 `TouchSurface` gained the resonator ([§9](#9-touchsurface)), was rebuilt
 by its builder, passed its extended scene test, was laid out on both
@@ -114,8 +109,7 @@ Earlier that day (phase 4, M10, windowed Editor, machine unlocked):
 builder, passed its scene test, laid out and captured at 1920 × 1080 and
 at three phone sizes with three touches held. `SceneTests` passed on
 every scene again (7 of 7), since the synth panel can now make a touch
-surface. Nobody has played it with fingers ([Backlog](Backlog.md) §1,
-check 4b).
+surface.
 Earlier that day (phase 4, M9, windowed Editor) `ControlGallery` gained
 two touch pads, was rebuilt, captured and passed its scene test
 ([§5](#5-controlgallery)).
@@ -126,8 +120,7 @@ builder, passed its two scene tests in Play Mode
 twice at 1920 × 1080. The earlier scenes were not rebuilt (their
 builders did not change); `SceneTests` passed on them again
 (`Sonosthesia.Sound.PlayTests`), and the synth panel's new `title`
-field leaves them as they were. Nobody has listened to `VoiceSwarm`
-([Backlog](Backlog.md) §1, check 4a).
+field leaves them as they were.
 Before that, on 2026-12-16, at the close of phase 3 (M17, windowed
 Editor, machine locked): all five current scenes and `SynthPlay`'s phone
 layout passed `SceneTests` (6 of 6), which opens each in Play Mode;
@@ -136,7 +129,7 @@ the Windows player of `SynthPlay` was rebuilt and measured
 no device was attached ([§3](#on-an-android-device)).
 No scene's picture changed in phase 3 except those of M16 and M5
 below. The live audio tests were not run (they fail while the machine is
-locked; [Backlog](Backlog.md) item 22).
+locked).
 On 2026-12-16 (phase 3, M16, windowed Editor, machine locked)
 `SynthPlay`'s Modulation page, full and phone, was laid out, checked
 and captured with the new scale column ([§3](#on-an-android-device));
@@ -174,8 +167,9 @@ that no longer exists. `SubtractiveSynth` was not played: its
 sequence, rendered offline, still equals phase 1 bit for bit
 (`GoldenRenderTests`). The other scenes were last captured on
 2026-12-12. Live audio tests passed on 2026-12-13.
-Nobody has yet listened to or played these scenes: those checks are the
-owner's ([Backlog](Backlog.md) §1).
+The owner has played the scenes, on the desktop, on a phone and from a
+MIDI keyboard, and is satisfied (2026-12-24); what was never checked is
+in [Design](Design.md#11-known-limitations) §11.
 
 ## Contents
 
@@ -206,14 +200,13 @@ owner's ([Backlog](Backlog.md) §1).
   since phase 3 (M10), a limiter holds the output under -1 dBFS (a clamp
   stays behind it). That still lets a loud patch (delay feedback near
   95 % with the reverb on) play steadily at -1 dBFS, which is loud in
-  headphones, and nobody has listened yet.
+  headphones.
 - **A MIDI device is optional.** Every scene with the synth opens all
   MIDI input ports when it starts; having none is not an error. Since
   phase 3 (M8) the port list is read again every 2 s: a device plugged
   in after the scene starts is opened, and one unplugged is closed with
   its held notes released. MIDI is read on its own thread, so notes keep
-  their time while the Editor is busy. Not yet tried with a real device
-  (owner check, [Backlog](Backlog.md) §1).
+  their time while the Editor is busy.
 - **The Editor need not have focus.** An unfocused windowed Editor
   keeps time (measured in phase 3, M1). Set **Preferences > General >
   Interaction Mode** to **No Throttling** (recommended; Default was
@@ -235,8 +228,7 @@ owner's ([Backlog](Backlog.md) §1).
   two-second scrape at rising speed, five strikes along the body).
   The phrases are described in [Design](Design.md) §2.9. On
   2026-12-18 (phase 5, M14) it wrote 331 files (48 subtractive, 256
-  wavetable, 27 resonator: the 12, 32 and 9 factory patches); nobody
-  has listened to them yet (owner check 5c).
+  wavetable, 27 resonator: the 12, 32 and 9 factory patches).
 
 ## 2. All scenes
 
@@ -258,7 +250,7 @@ Status values: **Current** (works and shows the present state),
 | `Drift.unity` | The first environment, soothing: five lanterns on a swelling pool at night, each holding a long wavetable note shaped by its height, speed and neighbours; a wind chime of six resonator rods struck by its clapper in the wind; three moods and an energy control ([§12.1](#121-drift)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a tap on the water sends a ring, a tap on a rod strikes it; a drag turns and moves the view | Phase 5, M17 | Current. In the scene menu and the builds since phase 5, M20 |
 | `Orbits.unity` | The second environment, flowing: eight bodies circling two slowly moving attractors in a plane, each holding a wavetable note shaped by its distance, speed, acceleration and neighbours; two plate resonators that go to each collision and are struck; three moods and an energy control ([§12.2](#122-orbits)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a press near an attractor takes it and a drag moves it, its bodies following; a drag elsewhere turns and moves the view | Phase 5, M18 | Current. In the scene menu and the builds since phase 5, M20 |
 | `Storm.unity` | The third environment, electrifying: six electrodes whose discharges are arcs played by a pool of four wavetable emitters, a hum that opens with the charge, steel balls thrown onto three hanging plates and the floor (four resonators); three moods and an energy control ([§12.3](#123-storm)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a press on an electrode's tip charges it, and letting go discharges it; a drag elsewhere turns and moves the view | Phase 5, M19 | Current. In the scene menu and the builds since phase 5, M20 |
-| `ShapePlay.unity` | A note with envelopes of its own (phase 6): the wavetable instrument on keys where the height of a touch sets the attack and the speed of the lift the release; a sweep that plays one note eleven times with one stage factor moving; the patch's amplitude envelope beside the last note's, on one time axis ([§13](#13-shapeplay)) | Mouse or touch on its keys (drag sideways to bend), **Play sweep**, **Predict streams**; the computer keyboard and MIDI (velocity shortens the attack) | Phase 6, M8 | Current. Not in the scene menu or the builds (phase 6 plan D11) |
+| `ShapePlay.unity` | A note with envelopes of its own (phase 6): the wavetable instrument on keys where the height of a touch sets the attack and the speed of the lift the release; a sweep that plays one note eleven times with one stage factor moving; the patch's amplitude envelope beside the last note's, on one time axis ([§13](#13-shapeplay)) | Mouse or touch on its keys (drag sideways to bend), **Play sweep**, **Predict streams**; the computer keyboard and MIDI (velocity shortens the attack) | Phase 6, M8 | Current. In the scene menu and the builds since phase 7 |
 | `SampleScene.unity` | Nothing: the URP template scene | | Project creation | Not a demo. Since phase 4 (M16) it is the last of five scenes in the Build Settings, disabled, in no build; a candidate for removal, on the owner's word |
 
 **Every scene except `SampleScene` is built by code** (phase 3, M2):
@@ -276,10 +268,11 @@ are the same.
 The play scenes each have a **Scenes** button: four since phase 4
 (M16), `SynthPlay`, `TouchSurface`, `VoiceSwarm` and `ScrapeTable`, and
 eight since phase 5 (M20), with `WavetablePlay` second and the three
-environments, `Drift`, `Orbits` and `Storm`, last. The button is at the
+environments, `Drift`, `Orbits` and `Storm`, after them. Since phase 7
+`ShapePlay` is the ninth. The button is at the
 left of the full panel's header in `SynthPlay` and `WavetablePlay`,
 after ☰ in `SynthPlay`'s phone layout, and at the left of the band
-in the others. It opens a list of the eight, the current one outlined;
+in the others. It opens a list of the nine, the current one outlined;
 choosing a row loads that scene (its sound stops, the new scene's
 starts), and **Close**, Escape or Android's Back key closes the list.
 Since phase 5 (M16) every band has a phone layout, so Back no longer
@@ -294,9 +287,9 @@ opens the list in `VoiceSwarm` and `ScrapeTable`.
 The list is written by the scene builders, the same in every scene
 (`SoundSceneBuilders.MenuEntries`: title and one line for each). A
 scene loads only if it is in the Build Settings: **Sonosthesia > Sound >
-Scenes > Set Build Settings** writes them (the eight play scenes, then
+Scenes > Set Build Settings** writes them (the nine play scenes, then
 `SampleScene`, disabled). The Android and Windows builds hold the same
-eight scenes and start in `SynthPlay` ([§3](#3-synthplay)). The
+nine scenes and start in `SynthPlay` ([§3](#3-synthplay)). The
 pictures above are phase 4's, with four rows.
 
 ## 3. SynthPlay
@@ -378,7 +371,7 @@ tried ([below](#on-an-android-device)). The dropdown lists of the table
 were not captured open.
 
 Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
-`SynthPresets`, `KeyboardSynthInput`, `MidiSynthInput`) and `Synth Panel` (a
+`SynthPresets`, `ComputerKeyboardInput`, `MidiSynthInput`) and `Synth Panel` (a
 `PanelRenderer` with the package's UXML, `SubtractiveSynthPanel`, and
 `SynthLayoutChooser`, which picks the full panel or the phone layout,
 [below](#on-an-android-device)).
@@ -388,8 +381,8 @@ Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
 **Sonosthesia > Sound > Build the Demo Scenes for Windows
 (development)** writes `Unity/Builds/Windows/SynthPlay.exe` (not in
 git; 235.2 MB on 2026-12-18, 470 s from a cold start and 39 s again; discard the settings
-files the build reserialises, as for Android below). Since phase 5
-(M20) the player holds the eight play scenes and starts in `SynthPlay`;
+files the build reserialises, as for Android below). The player
+holds the nine play scenes (eight until phase 7) and starts in `SynthPlay`;
 the Scenes button moves between them. Run it as it is to play the
 scenes outside the Editor, or from a terminal in `Unity/`:
 
@@ -450,7 +443,8 @@ A wavetable emitter holding its note takes about 100 to 120 µs a
 block, a resonator 20 to 140 µs. `Drift` and `Orbits` at energy 1 are
 within 1.2 points of the 20 % budget. The player log also shows OpenXR
 looking for a headset at start (`XR_ERROR_FORM_FACTOR_UNAVAILABLE`);
-the sound is not affected ([Backlog](Backlog.md) §7).
+the sound is not affected (the XR settings are XR Interaction's, whose
+[backlog](../XRInteraction/Backlog.md) §5 has it).
 
 ### On an Android device
 
@@ -460,9 +454,8 @@ also holds the other play scenes, reached by the Scenes button
 ([§2](#moving-between-the-play-scenes)): since phase 5 (M20) all eight,
 `WavetablePlay` and the three environments included; it starts in
 `SynthPlay`. Built on 2026-12-18 (phase 5, M20): 86.1 MB, 760 s; no
-device was attached (`adb devices` empty). **Not yet run on a device:**
-whether it installs, sounds and tracks several fingers is the owner's
-check ([Backlog](Backlog.md) §1). The pictures are the Editor at a
+device was attached (`adb devices` empty). The owner has played it on a phone
+(2026-12-24). The pictures are the Editor at a
 phone's or a tablet's shape, not a device.
 
 **The phone layout** (phase 3, M5). On a screen whose shorter side is
@@ -693,7 +686,7 @@ share one time. Every 3 s (the first after 3 s) one body releases its
 note, stays silent for 1.2 s and starts it again, so that envelope
 stages and voice events show; the bodies take turns.
 
-What comes back from the synth, through `SynthState`:
+What comes back from the synth, through `NoteSynthState`:
 
 - **Scale** follows the voice's output peak, falling back over 50 ms.
 - **Colour** is the envelope stage: orange attack, yellow decay, teal
@@ -749,7 +742,7 @@ bodies in sustain, decay or attack colours, at sizes that differ by
 voice, the bars rising from low to middle bands and falling towards the
 top band, and the band with the name, Slow Pad and seven or six lamps
 lit (six held notes, and one releasing in the first). A ring flash was
-not caught. Nobody has listened ([Backlog](Backlog.md) §1, check 4a).
+not caught.
 Running the builder twice was not compared.
 
 On 2026-12-18 (phase 5, M16, windowed Editor, the machine locked) the
@@ -896,9 +889,9 @@ them.
 **How it is made.** **Sonosthesia > Sound > Scenes > TouchSurface**
 (`BuildTouchSurface` in `Assets/Editor/SoundSceneBuilders.cs`). Any
 panel whose document has a `TouchPad` named `pad` makes a
-`SynthTouchSurface` (in `Sonosthesia.Sound.UI.Synth`) for it; the
-documents are `SynthTouchSurface.uxml` and, on a phone,
-`SynthTouchSurfaceCompact.uxml`, chosen by a `SynthLayoutChooser`.
+`SubtractiveTouchSurface` (in `Sonosthesia.Sound.UI.Synth`) for it; the
+documents are `SubtractiveTouchSurface.uxml` and, on a phone,
+`SubtractiveTouchSurfaceCompact.uxml`, chosen by a `SynthLayoutChooser`.
 With a `resonator` set, the panel also makes a `TouchInstrumentSwitch`
 and, on the resonator, a `ResonatorTouchSurface` ([Design](Design.md)
 §2.8); with a `wavetable` set too, the switch offers it and makes a
@@ -907,7 +900,7 @@ and, on the resonator, a `ResonatorTouchSurface` ([Design](Design.md)
 **How it was checked** (2026-12-16, phase 4, M10, windowed Editor,
 machine unlocked before and after). `SceneTests.TouchSurfaceWorks`
 passed ([§15](#15-tests-that-keep-the-scenes-working)), and the four
-`SynthTouchSurfaceTests` of `PlayTests` with it (`Sonosthesia.Sound.PlayTests`:
+`SubtractiveTouchSurfaceTests` of `PlayTests` with it (`Sonosthesia.Sound.PlayTests`:
 the mapping, three touches read back from the voices, and five seconds
 of three moving touches live equal to offline). The layout was read in
 Play Mode at 1920 × 1080 (full) and, forced to Compact with a simulated
@@ -919,8 +912,7 @@ the desktop and 84.4 to 84.8 % on the phones. The captures above were
 taken with three touches held through the pad's entry points (the
 mouse and fingers were not used) and looked at: three blue sustain
 marks of different sizes, a trail on the one that moved, three lamps
-lit, the meter up, the C4 line at the centre. Nobody has played it or
-listened ([Backlog](Backlog.md) §1, check 4b).
+lit, the meter up, the C4 line at the centre.
 
 **The resonator, how it was checked** (2026-12-16, phase 4, M14,
 headless Editor, machine locked; the scene rebuilt by its builder).
@@ -941,8 +933,7 @@ two captures above were taken then (two touches moved by script, one
 strike) and looked at: on the desktop, the switch on Resonator, Steel
 String, two of four lamps lit, two orange marks with their trails, and
 the wave largest near the strike at the left; on the phone, the
-overlay with Body and Excitation, Close and the scroll bar. Nobody has
-played or heard it ([Backlog](Backlog.md) §1, checks 4c and 4d).
+overlay with Body and Excitation, Close and the scroll bar.
 
 **The wavetable instrument, how it was checked** (2026-12-18, phase 5,
 M15, windowed Editor; the scene rebuilt by its builder; the first runs
@@ -962,7 +953,7 @@ passed: on each instrument at 1920 × 1080 and 1280 × 720, and forced
 to Compact at 2400 × 1080 (405 dpi), 2340 × 1080 (396) and 1600 × 720
 (270), no element outside the panel, none overlapping, and on the
 phones every target at least 9 mm. The regression of the switch's
-other two instruments (`SynthTouchSurfaceTests`,
+other two instruments (`SubtractiveTouchSurfaceTests`,
 `ResonatorTouchSurfaceTests`), the UI and Demos assemblies passed. The
 two captures above were taken with three touches held through the
 pad's entry points, and looked at: on the desktop the switch on
@@ -972,12 +963,11 @@ on the phone the same without the macros. Captures of the synth and
 the resonator on the phone, and of all three at 1600 × 720, were
 looked at too: "Steel String" shown whole after the switch's third
 label became "Wave" (it was squeezed to "Steel …" when it read
-"Wavetable"). Nobody has played or heard it ([Backlog](Backlog.md) §1,
-check 5d).
+"Wavetable").
 
 **Limits.** On a phone, 24 semitones across the pad are 6.2 mm each,
 narrower than a fingertip: aiming at a note is hard, sliding is not
-(owner check 4b). The marks are drawn at the frame rate from the state
+(it is an instrument to slide on). The marks are drawn at the frame rate from the state
 of the last block. A touch that leaves the pad is held at its edge
 until it lifts. On the resonator, a contact begins only when the touch
 can no longer be a tap (0.12 s, or 2 % of the width moved), so the
@@ -1080,8 +1070,7 @@ now sends every contact end from its own `Update`,
 captured with three marbles dropped every 1.2 s and a pointer moved by
 script, and looked at: marbles landing, rolling and falling off the
 end, one flashing, the pointer's mark, a wave with its largest swing
-left of centre, the band energies. Nobody has played it or heard it
-([Backlog](Backlog.md) §1, check 4e).
+left of centre, the band energies.
 
 On 2026-12-18 (phase 5, M16, windowed Editor, the machine locked) the
 scene was rebuilt with its phone band, and `ScrapeTableBandAtEverySize`
@@ -1160,14 +1149,14 @@ panel only.
 ![The Routes page on that phone](Images/phase5-wavetableplay-phone-routes.png)
 
 The scene holds a `WavetableSynthGenerator` with the factory wavetable
-set (`Assets/Wavetables/FactoryWavetables.asset`, written by the
-builder from the sixteen recipes), `KeyboardSynthInput`,
+set (`Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset`, written by the
+builder from the sixteen recipes), `ComputerKeyboardInput`,
 `MidiSynthInput` and `SynthPresets` with the 32 patches of
-`Assets/Patches/Wavetable`; and a panel object with
+`Packages/com.sonosthesia.sound/Factory/Patches/Wavetable`; and a panel object with
 `WavetableSynthPanel`, `SynthLayoutChooser` (full or phone layout,
 Auto) and the scene menu. Built by **Sonosthesia > Sound > Scenes >
 WavetablePlay** (`SoundSceneBuilders.BuildWavetablePlay`). The Scenes
-button opens the list of the eight play scenes; since M20
+button opens the list of the play scenes; since M20
 `WavetablePlay` is in the list, the Build Settings and the builds.
 
 Last checked on 2026-12-18 (phase 5, M13, windowed Editor, machine
@@ -1185,8 +1174,7 @@ held notes because Glass Lead is legato. The captures led to fixes
 (the envelope readout cut, toggle labels far from their boxes, the
 second route table misaligned and untitled, a cut insert place, a
 scroll bar, row drop-downs on the phone without their arrows, the
-category chooser over the voice lamps' label). Nobody has played it or
-listened to it ([Backlog](Backlog.md) §1, check 5b).
+category chooser over the voice lamps' label).
 
 ## 12. The environments
 
@@ -1297,8 +1285,8 @@ eased down from the scene's starting energy, then none. Captures in
 each mood at energy 0 and 1 were opened and looked at (three above):
 the lanterns glow in the mood's colours and dim between notes; at 0 the
 rods hang straight, at 1 they lean in the wind. **Outside the Calm band
-by machine** (`SceneTests.DriftMoodsAreCalm`, explicit, failed twice at
-the close, M21, 23:01 locked and 23:37 locked again after an unlocked
+by machine** (`SceneTests.DriftMoodsAreCalm`, explicit, now
+`DriftMoodsStayInTheirBand`; as it was, it failed twice at the close, M21, 23:01 locked and 23:37 locked again after an unlocked
 spell, with the same picture): thirty seconds of the mix per mood at
 energy 0 and 1, against the Calm band of the patches (roughness under
 0.01, centroid at most 1500 Hz). Dusk: centroid 2356 and 3270 Hz,
@@ -1308,16 +1296,15 @@ lanterns play an octave or two above the chord their pads were
 measured on (A3 to A4 and E4 to E5 against C3 to B3). Deep is too
 rough: five bass notes within an octave, each started with Deep Growl's
 6 ms attack, re-struck every few seconds. At energy 1 the beating of
-lanterns that drift together adds roughness by design. The remedies are
-[Backlog](Backlog.md) item 35; whether Drift soothes is the owner's
-check 5e. Its cost in the Windows player is in [§3](#as-a-windows-player) (M20:
-within the budget at energy 1). Nobody has watched or heard it
-([Backlog](Backlog.md) §1, check 5e).
+lanterns that drift together adds roughness by design. The owner is
+satisfied with it, and the scene has a band of its own since phase 7
+([Design](Design.md) §2.16). Its cost in the Windows player is in [§3](#as-a-windows-player) (M20:
+within the budget at energy 1).
 
 **Limits.** The water is a flat plane drawn under the lanterns, not a
 surface that moves with the swell, and barely shows at night. The
-mappings' ranges, the wind and the moods are first values for the
-owner to tune ([Backlog](Backlog.md) §1). Since M20 it is in the scene menu and the builds.
+mappings' ranges, the wind and the moods are first values; the owner
+is satisfied with them. Since M20 it is in the scene menu and the builds.
 
 ### 12.2 Orbits
 
@@ -1411,14 +1398,13 @@ and 1699 Hz, roughness 0.022 and 0.016 at energy 0 and 1; Clockwork:
 865 and 1296 Hz, 0.037 and 0.031, motion 1.7 to 1.9 octaves (its
 steps); Ember: 273 and 269 Hz, roughness 0.088 and 0.086 (Charged at
 both). The mix at most -23.2 dBFS. Its cost in the Windows player is in [§3](#as-a-windows-player) (M20:
-within the budget at energy 1). Nobody has watched or heard it ([Backlog](Backlog.md)
-§1, check 5f).
+within the budget at energy 1).
 
 **Limits.** The bodies' motion is not free gravity: a ring spring and a
 speed governor hold each to an orbit round its home attractor (free
 orbits collapsed onto the attractors or parked in their cores, [Design](Design.md)
-§2.16). The mappings' ranges and the moods are first values for the
-owner to tune ([Backlog](Backlog.md) §1). Since M20 it is in the scene menu and the builds.
+§2.16). The mappings' ranges and the moods are first values; the owner
+is satisfied with them. Since M20 it is in the scene menu and the builds.
 
 ### 12.3 Storm
 
@@ -1535,15 +1521,14 @@ brightness (6632 Hz). Static's patches are Flowing, but the scene they
 make at full energy is charged; the first run, which expected Static
 Flowing, failed on that, and the test now holds every mood to Charged,
 as M19's check reads. Its cost in the Windows player is in [§3](#as-a-windows-player) (M20:
-within the budget at energy 1). Nobody has watched or
-heard it ([Backlog](Backlog.md) §1, check 5g).
+within the budget at energy 1).
 
 **Limits.** **The hanging plates are faint.** A strike's strength is cut by the resonators' periodic bound ([Design](Design.md) §2.15) to 1.2 s over the plate's decay, so a long-ringing plate struck rarely is quiet: one strike at full strength on Bronze Plate (8 s) peaks at 0.045 before the bound and about 0.007 after it, against the arcs' 0.2 to 0.3 and the floor, whose scrapes and many strikes build up. The plates are struck as planned but barely heard; the balance is the owner's to decide ([Backlog](Backlog.md) §1, check 5g; §2, the strike decision). The hanging plates are fixed: struck, they do not swing.
 Most of the strikes are on the floor (the balls land and bounce many
 times for each hit on a hanging plate). Static's plates are Small Glass,
 a shape between bar and plate, for its glassy ticks. The mappings'
-ranges, the throw and the moods are first values for the owner to tune
-([Backlog](Backlog.md) §1). Since M20 it is in the scene menu and the builds.
+ranges, the throw and the moods are first values; the owner is
+satisfied with them. Since M20 it is in the scene menu and the builds.
 
 ## 13. ShapePlay
 
@@ -1584,7 +1569,8 @@ octaves).
   velocities, through its route to the attack.
 
 What it needs: nothing beyond the project; the factory tables are
-imported. Built by **Sonosthesia > Sound > Scenes > ShapePlay**
+imported. The Scenes button opens the list of the play scenes (phase 7).
+Built by **Sonosthesia > Sound > Scenes > ShapePlay**
 (`SoundSceneBuilders.BuildShapePlay`); its script is
 `Assets/Scenes/Sound/Demos/ShapePlay.cs`, its panel `ShapePlay.uxml`
 and `ShapePlay.uss` there.
@@ -1631,20 +1617,28 @@ Run from `Unity/` with the Unity command line (`Unity/AGENTS.md`), as the
 the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
 
+At the close of phase 7 (2026-12-24, the running windowed Editor on the
+Mac, machine unlocked): three whole runs in a row with no
+failure. In each: `Sonosthesia.Sound.Tests` 896, `PlayTests` 103 (the
+eight golden renders and every live test among them), UI 115, MIDI 9,
+`Midi.PlayTests` 6, `SceneTests` 20, `Demos.Tests` 27 and Probe 12
+passed, 3 skipped (no native DLLs). So every current scene opened, played
+and passed its checks. Explicit, passed: `FiveMinutesInSynthPlay`,
+`DriftMoodsStayInTheirBand` and `StormMoodsHoldTheirBands`. The nine play
+scenes were built into a Mac player, which was not opened.
+
 On 2026-12-15, after the merge into `Unity/` (windowed Editor, machine
 unlocked): `Sonosthesia.Sound.PlayTests` 36 passed, so every scene of
 `SceneTests` still opens, plays and binds; UI 68, MIDI 19 and Probe 15
 passed; `Sonosthesia.Sound.Tests` 295 of 297, the two failures being
 the speed budgets (16 to 20 times real time against 20; a copy of the
-project from before the merge gave the same figures that day, see the
-[Backlog](Backlog.md)). The scenes were not rebuilt, opened by hand or
+project from before the merge gave the same figures that day; corrected in phase 7). The scenes were not rebuilt, opened by hand or
 listened to.
 
 On 2026-12-16, at the close of phase 3 (windowed Editor, machine
 locked): core 355, UI 68, MIDI 21 and Probe 15 passed; of
 `PlayTests`, `SceneTests` (6) and the golden renders (3) passed, and
-the live tests were not run (they need the machine unlocked;
-[Backlog](Backlog.md) item 22).
+the live tests were not run (they need the machine unlocked).
 
 At the close of phase 4 (M17, 2026-12-16, headless Editor, machine
 unlocked, `LogonUI` absent before and after): core 491, `PlayTests` 81
@@ -1670,14 +1664,14 @@ unlocked: no `LogonUI` at 14:59, 15:08, 15:40 or 15:47): UI 114 (83,
 the 21 controls of M12 and the 10 `WavetablePanelTests`), the
 package's `SceneTests` 9 (with `WavetablePlayWorks` and
 `WavetablePlayCompactWorks`) and the explicit layout test passed;
-`PlayTests` 107 of 108, the one failure the churn test of
-[Backlog](Backlog.md) §7, and `Demos.Tests` 17. At M14 (16:33 to 16:57, unlocked, after every scene was
+`PlayTests` 107 of 108, the one failure the churn test,
+corrected in phase 7, and `Demos.Tests` 17. At M14 (16:33 to 16:57, unlocked, after every scene was
 rebuilt): core 778, UI 114, MIDI 21, `Demos.Tests` 17 passed;
 `PlayTests` 109 of 111, the churn test again and
 `EarlierPatchFilesLoadAsBefore`, which expected no tags on M14's
 subtractive patches (fixed; it passed alone after). At M15 (17:18 to
 17:28, unlocked): UI 114, `Demos.Tests` 17, the package's `SceneTests`
-9, `SynthTouchSurfaceTests` 4, `ResonatorTouchSurfaceTests` 4, and the
+9, `SubtractiveTouchSurfaceTests` 4, `ResonatorTouchSurfaceTests` 4, and the
 category `P5M15` with the explicit tests (4: the two
 `WavetableTouchSurfaceTests`, `TouchSurfaceWorks` and
 `TouchSurfaceLayoutAtEverySize`) passed.
@@ -1707,10 +1701,9 @@ late but 184 to 200 rendered frames where it asks for more than 200
 paths), `ResonatorPatchTests` 8, UI 83 (`ResonatorPanelTests` 5), MIDI
 21, core 491, and, after the extraction of the shared host with no test
 changed, `PlayTests` 62 of 64 (the other two live timing tests, locked),
-UI 78, MIDI 21, `Demos.Tests` 9; at M12 (headless Editor): the 25 tests of the category `P4M12` (`ScrapedResonatorTests`: the resonator offline, with signals Z5 and Z6 of the zipper measure), `P4M11` again, and core 491; at M11: `P4M11` 12 and core 466; at M10: the five tests of the category `P4M10` (the four `SynthTouchSurfaceTests` and `SceneTests.TouchSurfaceWorks`), UI 78 and `SceneTests` 7 of 7; at M9: UI 78 (the touch pad's ten tests) and `SceneTests.ControlGalleryWorks`; at M8: `Sonosthesia.Sound.Demos.Tests` 9 passed (the
-scene tests of `VoiceSwarm` among them), UI 68, and `PlayTests` 58 of 59 (`SceneTests` all passed; `DirectPathTests.ThreadProducerSurvivesInstanceChurn` failed twice after an Editor restart, though no runtime code had changed since it passed at M7: [Backlog](Backlog.md) §7);
-at M7, core 452 (and the two timing tests that fail now and then,
-[Backlog](Backlog.md) §7) and MIDI 21. The table gives the counts of the
+UI 78, MIDI 21, `Demos.Tests` 9; at M12 (headless Editor): the 25 tests of the category `P4M12` (`ScrapedResonatorTests`: the resonator offline, with signals Z5 and Z6 of the zipper measure), `P4M11` again, and core 491; at M11: `P4M11` 12 and core 466; at M10: the five tests of the category `P4M10` (the four `SubtractiveTouchSurfaceTests` and `SceneTests.TouchSurfaceWorks`), UI 78 and `SceneTests` 7 of 7; at M9: UI 78 (the touch pad's ten tests) and `SceneTests.ControlGalleryWorks`; at M8: `Sonosthesia.Sound.Demos.Tests` 9 passed (the
+scene tests of `VoiceSwarm` among them), UI 68, and `PlayTests` 58 of 59 (`SceneTests` all passed; `DirectPathTests.ThreadProducerSurvivesInstanceChurn` failed twice after an Editor restart, though no runtime code had changed since it passed at M7; corrected in phase 7);
+at M7, core 452 (and the two timing tests that failed now and then until phase 7) and MIDI 21. The table gives the counts of the
 close of phase 5.
 
 Categories, since 2026-12-23, say what a test needs: `SoundLive` (it
@@ -1724,13 +1717,13 @@ comment beside it; the reports above name the categories of their time
 | Assembly | Count on 2026-12-18 (close of phase 5) | What it covers |
 | --- | --- | --- |
 | `Sonosthesia.Sound.Tests` | 778 passed | Primitives, effects, modulation and expressions (with the scale sources and the smooth destinations of phase 3, M16), unison and its SIMD lanes, the limiter, the spare slot, aliasing, and the engine, offline; since phase 4, ramp events, per-voice offsets, the zipper measure (Z1 to Z6), voice state and events, band energies, the modal bank, the exciter and the scraped resonator; since phase 5, the descriptors and the aliasing measure, wavetables and their builder, the wavetable oscillator and its warps, breakpoint envelopes, step modulators, the comb, drive filter, shapers and EQ, and the wavetable voice with its audio-rate modulation, routes, offsets, effects and costs (the budgets are explicit, category `P5Cost`) |
-| `Sonosthesia.Sound.PlayTests` | 113: 112 passed unlocked, the known churn test failing ([Backlog](Backlog.md) §7); with the machine locked 98, the 15 failures all live timing ([Design](Design.md) §10.8) | The live generator: live equal to offline (also with all effects on, and with modulation slots and expressions sent every frame, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders (Edit Mode); the direct path and MIDI on its own thread (phase 3, M7, M8); notes across an audio reset (M12); since phase 4, streams and their capacity, `SynthState`, the resonator's host and patches, the touch surface; the scenes (`SceneTests`, below). The live ones enter Play Mode themselves, in an empty scene or the scene under test. They pass in a headless Editor and in a windowed one with or without focus (phase 3, M1, M3); with the machine locked, the Editor stalls and some of them fail on late events (phase 3, M6; [Design](Design.md) §10.8; fifteen at the close of phase 5). Since phase 5: the wavetable importer and assets, the wavetable instrument's host, patches and the factory sets' windows (`FactoryPatchTests`), the bounce, `WavetablePlay` in `SceneTests`, the touch surface on the wavetable instrument; the spikes of M1 are explicit (category `P5M1Spike`) |
+| `Sonosthesia.Sound.PlayTests` | 113: 112 passed unlocked, the churn test failing (corrected in phase 7); with the machine locked 98, the 15 failures all live timing ([Design](Design.md) §10.8) | The live generator: live equal to offline (also with all effects on, and with modulation slots and expressions sent every frame, both channels), no allocation on the audio thread, the monitor; patches and presets; the golden renders (Edit Mode); the direct path and MIDI on its own thread (phase 3, M7, M8); notes across an audio reset (M12); since phase 4, streams and their capacity, `NoteSynthState`, the resonator's host and patches, the touch surface; the scenes (`SceneTests`, below). The live ones enter Play Mode themselves, in an empty scene or the scene under test. They pass in a headless Editor and in a windowed one with or without focus (phase 3, M1, M3); with the machine locked, the Editor stalls and some of them fail on late events (phase 3, M6; [Design](Design.md) §10.8; fifteen at the close of phase 5). Since phase 5: the wavetable importer and assets, the wavetable instrument's host, patches and the factory sets' windows (`FactoryPatchTests`), the bounce, `WavetablePlay` in `SceneTests`, the touch surface on the wavetable instrument; the spikes of M1 are explicit (category `P5M1Spike`) |
 | `Sonosthesia.Sound.SceneTests` (`Assets/Tests/Sound/EditMode`, since 2026-12-23) | the counts of 2026-12-18 are in `PlayTests` | The tests that need the scenes, the panels or several packages: `SceneTests`, the three touch surfaces' tests, `NotesAcrossResetTests` |
 | `Sonosthesia.Sound.Midi.PlayTests` (`com.sonosthesia.sound.midi/Tests/PlayMode`, since 2026-12-23) | the counts of 2026-12-18 are in `PlayTests` | The MIDI input live, on a fake port: `MidiThreadTests`, `WavetableMidiTests` |
 | `Sonosthesia.Sound.UI.Tests` | 114 passed | The controls' models, the binding (knobs, choices, toggles, dropdowns, sliders, envelopes), the modulation table, expression from keyboard drags, the preset bar, the assembly boundaries; the phone layout (keyboard ranges that are not whole octaves, the key count, the layout chooser, the compact binding, the overlay over held notes); since phase 4, the touch pad, the touch surface's mappings, the resonator's panel and binding; since phase 5, the wavetable view, the breakpoint and step editors, the generated panel and its layout at every size (`WavetablePanelTests`, `PanelLayoutChecks`) |
 | `Sonosthesia.Sound.Midi.Tests` | 21 passed | The MIDI parser and mapper; since M8, that they allocate nothing per message, and the cost of reading RtMidi's port list |
 | `Sonosthesia.Sound.Probe.Tests` | 15 passed | The probe and the comparison kernels (ignored when the native DLLs are absent) |
-| `Sonosthesia.Sound.Demos.Tests` (`Assets/Scenes/Sound/Demos/Tests`, since phase 4) | 25: 24 passed, the machine unlocked at the start and locked by the end, `SixVoicesStreamedLiveEqualOffline` short of frames; locked, 23 (`VoiceSwarmWorks` found body 0 resting, which it does from 3 s, and passed alone after; `SixVoicesStreamedLiveEqualOffline` rendered 190 frames where it asks for more than 200, as in phase 4's locked runs) | The demo scenes of phases 4 and 5 and their scripts: the swarm's streams offline and live (phase 4, M4), the scrape table's mappings and strike timing offline (M15), `SceneTests` for `VoiceSwarm` and `ScrapeTable`, and the scene menu (M16, since phase 5 M20 across the eight play scenes); since phase 5, the environment kit (`EnvironmentKitTests`), the resonators' periodic bound (`ResonatorPeriodicBoundTests`), and `SceneTests` for `Drift`, `Orbits` (with `OrbitsStayBounded`) and `Storm`; explicit: `StormAtFullEnergyStaysFinite` (rule 6, about sixteen minutes) and the three mood descriptor tests (`DriftMoodsAreCalm`, `OrbitsMoodsHoldTheirBands`, `StormMoodsHoldTheirBands`, about four minutes each) (below). The live ones enter Play Mode themselves; run them with the machine unlocked |
+| `Sonosthesia.Sound.Demos.Tests` (`Assets/Scenes/Sound/Demos/Tests`, since phase 4) | 25: 24 passed, the machine unlocked at the start and locked by the end, `SixVoicesStreamedLiveEqualOffline` short of frames; locked, 23 (`VoiceSwarmWorks` found body 0 resting, which it does from 3 s, and passed alone after; `SixVoicesStreamedLiveEqualOffline` rendered 190 frames where it asks for more than 200, as in phase 4's locked runs) | The demo scenes of phases 4 and 5 and their scripts: the swarm's streams offline and live (phase 4, M4), the scrape table's mappings and strike timing offline (M15), `SceneTests` for `VoiceSwarm` and `ScrapeTable`, and the scene menu (M16, since phase 5 M20 across the play scenes, nine since phase 7); since phase 5, the environment kit (`EnvironmentKitTests`), the resonators' periodic bound (`ResonatorPeriodicBoundTests`), and `SceneTests` for `Drift`, `Orbits` (with `OrbitsStayBounded`) and `Storm`; explicit: `StormAtFullEnergyStaysFinite` (rule 6, about sixteen minutes) and the three mood descriptor tests (`DriftMoodsStayInTheirBand`, `OrbitsMoodsHoldTheirBands`, `StormMoodsHoldTheirBands`, about four minutes each) (below). The live ones enter Play Mode themselves; run them with the machine unlocked |
 
 **`SceneTests`** (in `Sonosthesia.Sound.SceneTests`, `Assets/Tests/Sound/EditMode`, since 2026-12-23; in `PlayTests` before)
 has one test per current scene: `SynthPlayWorks`,
@@ -1780,7 +1773,7 @@ in an empty scene:
 | `BandAtEverySize` (explicit) | The band at the five sizes with four emitters and a scene menu: the layout checks and the text check above; a lamp per emitter; the mood's name; the slider sets the energy; a pointer the scene's touch handler takes goes to it alone, the first other turns the view (15° for 100 units) and a second moves the rig (1 m for 50 units) |
 | `ResonatorPeriodicBoundTests` (Edit Mode, offline) | The resonator struck in step with each of its first eight modes for ten seconds, at the extremes of phase 4's rule 8, stays under 0.9 with `ResonatorStrikeBound.Scale` applied ([Design](Design.md) §10.24) |
 | `SceneTests.DriftWorks` (phase 5, M17, about 80 s) | `Drift` played: five lanterns and six rods; the kit's checks with a pressed rod; every lantern's `Position` offset equal to the mapping of its height for 4 s; two strikes stamped at known steps landing their spacing apart, at the frames the rod publishes; at least one wind strike in a minute at energy 0.8 (0.5 until M18, when a minute there gave none), each at the frame sent and inside its frame |
-| `SceneTests.DriftMoodsAreCalm` (explicit, about 4 min) | Thirty seconds of the mix, read at the listener, in each mood at energy 0 and 1: its descriptors, written to `Temp/P5M17/drift-descriptors.txt`, inside the Calm band (roughness under 0.01, centroid at most 1500 Hz) and finite |
+| `SceneTests.DriftMoodsStayInTheirBand` (explicit, about 4 min; `DriftMoodsAreCalm` until phase 7) | Thirty seconds of the mix, read at the listener, in each mood at energy 0 and 1: its descriptors, written to `Temp/P5M17/drift-descriptors.txt`, inside the scene's own band (centroid at most 3,600 Hz, roughness at most 0.10) and finite |
 | `SceneTests.OrbitsWorks` (phase 5, M18, about 45 s) | `Orbits` played: eight bodies and two impact resonators; the kit's checks with an impact struck directly; in Tidal every body's `Pitch` offset equal to the mapping of its distance for 4 s; in Clockwork every body's note on the scale for 3 s and its step modulator at the mood's tempo; two bodies thrown together: an impact resonator moved to the contact and struck at the frame sent; a dragged attractor takes its bodies along and returns to its path when let go |
 | `SceneTests.OrbitsStayBounded` (phase 5, M18, about 90 s) | Five minutes of `Orbits` at energy 0 and five at energy 1, time eight times faster: every body within the bound and more than 0.3 m from an attractor; more collisions, and more time with a body within 0.8 m of an attractor, at 1 than at 0 |
 | `SceneTests.OrbitsMoodsHoldTheirBands` (explicit, about 4 min) | Thirty seconds of the mix in each mood at energy 0 and 1: its descriptors, written to `Temp/P5M18/orbits-descriptors.txt`, in the mood's band (Tidal and Clockwork Flowing: neither Calm nor Charged; Ember Charged: roughness at least 0.04 or centroid at least 3000 Hz) and finite |

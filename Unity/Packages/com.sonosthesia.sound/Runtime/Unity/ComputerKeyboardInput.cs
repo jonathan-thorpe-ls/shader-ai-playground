@@ -14,8 +14,8 @@ namespace Sonosthesia.Sound.Unity
     /// (a patch name, a macro name) starts no note; a key released still ends its note (phase 5,
     /// M10).
     /// </summary>
-    [AddComponentMenu("Sonosthesia/Sound/Keyboard Synth Input")]
-    public sealed class KeyboardSynthInput : MonoBehaviour
+    [AddComponentMenu("Sonosthesia/Sound/Computer Keyboard Input")]
+    public sealed class ComputerKeyboardInput : MonoBehaviour
     {
         [Tooltip("The note instrument played: the subtractive or the wavetable synthesizer (phase 5, M10).")]
         public NoteSynthGeneratorBase synth;

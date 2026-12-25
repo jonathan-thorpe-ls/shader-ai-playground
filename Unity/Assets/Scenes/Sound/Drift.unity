@@ -172,8 +172,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b62fc2db14224848a088ee8d64a3941, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.ResonatorState
-  generator: {fileID: 0}
   bands: 0
+  generator: {fileID: 0}
 --- !u!114 &12115035
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1063,8 +1063,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b62fc2db14224848a088ee8d64a3941, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.ResonatorState
-  generator: {fileID: 0}
   bands: 0
+  generator: {fileID: 0}
 --- !u!114 &186105836
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1716,8 +1716,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b62fc2db14224848a088ee8d64a3941, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.ResonatorState
-  generator: {fileID: 0}
   bands: 0
+  generator: {fileID: 0}
 --- !u!114 &392665094
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3994,8 +3994,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b62fc2db14224848a088ee8d64a3941, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.ResonatorState
-  generator: {fileID: 0}
   bands: 0
+  generator: {fileID: 0}
 --- !u!114 &1267938039
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4533,8 +4533,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b62fc2db14224848a088ee8d64a3941, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.ResonatorState
-  generator: {fileID: 0}
   bands: 0
+  generator: {fileID: 0}
 --- !u!114 &1300347058
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5683,8 +5683,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b62fc2db14224848a088ee8d64a3941, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.Sound.Unity::Sonosthesia.Sound.Unity.ResonatorState
-  generator: {fileID: 0}
   bands: 0
+  generator: {fileID: 0}
 --- !u!114 &1621035367
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6842,6 +6842,9 @@ MonoBehaviour:
   - scene: Storm
     title: Storm
     description: Electrodes arcing, a hum, debris on plates, electrifying. Hold an electrode, let go; slide the energy.
+  - scene: ShapePlay
+    title: Shape play
+    description: 'A note with envelopes of its own: a touch''s height is its attack, the speed of the lift its release. Play the sweep.'
   backOpens: 0
 --- !u!114 &2001240554
 MonoBehaviour:

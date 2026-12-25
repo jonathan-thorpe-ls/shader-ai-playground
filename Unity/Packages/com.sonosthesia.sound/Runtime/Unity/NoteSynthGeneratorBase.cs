@@ -29,7 +29,7 @@ namespace Sonosthesia.Sound.Unity
     /// offsets and their streams by destination index, the notes held and their resend after a
     /// reset, <see cref="ReadVoices(VoiceState[])"/>, the note events, and the performance
     /// controls (bend, wheel, gain, brightness) mapped to the instrument's parameters. The inputs
-    /// (keyboards, sequences, MIDI, the touch surface, <see cref="SynthState"/>) take this type, so
+    /// (keyboards, sequences, MIDI, the touch surface, <see cref="NoteSynthState"/>) take this type, so
     /// they play either instrument. An instrument names its destinations' count and limits, its
     /// release time and its parameters. Every method is safe to call without a generator instance.
     /// </summary>
@@ -50,6 +50,7 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>Notes played again on the current instance; a thread producer's note-off for one is sent again from here.</summary>
         readonly HashSet<int> _restarted = new HashSet<int>();
         bool _restartPending;
+        VoiceState[] _sweepVoices;
 
         /// <summary>A note was started: voice identifier, pitch, velocity.</summary>
         public event Action<int, float, float> NoteStarted;
@@ -71,7 +72,7 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>The instrument's global parameters: their numbers, which <see cref="SetParameterIndex"/> takes, and their ids.</summary>
         public abstract ParamTable ParameterTable { get; }
         public int ParameterCount => ParameterTable.Count;
-        /// <summary>The note's release time now, in seconds: how long a released note's streams are remembered.</summary>
+        /// <summary>The patch's release time now, in seconds: a released note's streams are remembered at least that long, and until its voice ends.</summary>
         protected abstract float ReleaseSeconds { get; }
         /// <summary>The voice slots the engine has, so a reader can size its array for <see cref="ReadVoices(VoiceState[])"/>.</summary>
         public abstract int SlotCount { get; }
@@ -121,6 +122,7 @@ namespace Sonosthesia.Sound.Unity
         protected void BeginNoteInstance()
         {
             Streams.ForgetGlobalSends();
+            Streams.ForgetAllBut(_held.Keys);
             _restarted.Clear();
             _restartPending = _held.Count > 0;
         }
@@ -136,7 +138,8 @@ namespace Sonosthesia.Sound.Unity
 
         /// <summary>
         /// After a new instance starts, plays the held notes again once its schedule frame is known
-        /// (M12). Forgets the streams of notes whose release has had time to end (phase 4, M4).
+        /// (M12). Forgets the streams of notes whose release has ended (phase 4, M4): the voices are
+        /// read only when a note was released longer ago than the patch's release (phase 7).
         /// </summary>
         protected virtual void Update()
         {
@@ -147,7 +150,11 @@ namespace Sonosthesia.Sound.Unity
                 if (frame >= 0)
                 {
                     long releaseFrames = (long)math.ceil((ReleaseSeconds + 0.1f) * StreamSampleRate);
-                    Streams.Sweep(frame, releaseFrames, StreamSampleRate, _held.Keys);
+                    int voices = 0;
+                    long voicesFrame = -1;
+                    if (Streams.AnyReleaseDue(frame, releaseFrames))
+                        voices = ReadVoices(_sweepVoices ??= new VoiceState[SlotCount], out voicesFrame);
+                    Streams.Sweep(frame, releaseFrames, StreamSampleRate, _held.Keys, new ReadOnlySpan<VoiceState>(_sweepVoices, 0, voices), voicesFrame);
                 }
             }
         }
