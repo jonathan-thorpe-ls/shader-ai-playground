@@ -1,0 +1,7 @@
+{
+  "name": "Struck Bell",
+  "generator": "StruckBell",
+  "seed": 12,
+  "seconds": 6,
+  "root": 60
+}

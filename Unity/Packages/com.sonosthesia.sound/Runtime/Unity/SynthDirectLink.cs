@@ -68,6 +68,13 @@ namespace Sonosthesia.Sound.Unity
         /// burst of blocks raises it at once.
         /// </summary>
         public const double OffsetDecay = 1e-3;
+        /// <summary>
+        /// An engine this far behind its clock has stood still and is not merely late: some blocks'
+        /// worth, and never under 50 ms, since the blocks of one mix come up to 13 ms apart.
+        /// </summary>
+        public const int StandstillBlocks = 4, MinStandstillFrames = 2400;
+        /// <summary>Until a second block has told how long a block is.</summary>
+        const int FirstStandstillFrames = 16384;
 
         long _refs;
         int _generationCounter;
@@ -83,6 +90,7 @@ namespace Sonosthesia.Sound.Unity
         double _offset;
         long _lastTicks;
         long _lastFrame;
+        long _standstill;
         long _clockBlocks;
         double _largestRise;
 
@@ -172,6 +180,11 @@ namespace Sonosthesia.Sound.Unity
         /// the block. The mapping is the upper envelope of (frame − ticks × rate) over the blocks:
         /// a block raises it at once, and it falls by at most <see cref="OffsetDecay"/>. A new
         /// generation starts a new mapping.
+        /// <para>
+        /// An engine that stood still (its source or the listener was paused) is behind the mapping by
+        /// as long as it stood. The mapping then starts again from the block, or what is played after
+        /// a pause would sound that much later until the slow fall had made it up (phase 8).
+        /// </para>
         /// </summary>
         public void Publish(int generation, long engineFrame, long ticks, double framesPerTick)
         {
@@ -184,13 +197,15 @@ namespace Sonosthesia.Sound.Unity
                 _clockValid = 1;
                 _clockBlocks = 0;
                 _largestRise = 0;
+                _standstill = FirstStandstillFrames;
             }
             else
             {
                 double predicted = ticks * _framesPerTick + _offset;
                 double observed = engineFrame - ticks * _framesPerTick;
                 double decayed = _offset - OffsetDecay * math.max(0L, ticks - _lastTicks) * _framesPerTick;
-                double next = math.max(observed, decayed);
+                _standstill = math.max(MinStandstillFrames, StandstillBlocks * (engineFrame - _lastFrame));
+                double next = observed < decayed - _standstill ? observed : math.max(observed, decayed);
                 double change = next - _offset;
                 if (change > _largestRise) _largestRise = change;
                 Count(_changeHistogram, (int)math.round(change) - ChangeHistogramLow);
@@ -221,7 +236,8 @@ namespace Sonosthesia.Sound.Unity
         /// <summary>
         /// The engine frame the clock maps <paramref name="ticks"/> to, and the generation it
         /// belongs to. False before the live instance's first block. Any thread; never blocks the
-        /// writer (it retries a read that overlapped a write).
+        /// writer (it retries a read that overlapped a write). While no block comes it stops a few
+        /// blocks after the last one, so that what is sent during a pause is played when it ends.
         /// </summary>
         public bool TryFrameAt(long ticks, out long frame, out int generation)
         {
@@ -232,9 +248,10 @@ namespace Sonosthesia.Sound.Unity
                 int valid = _clockValid;
                 int g = _clockGeneration;
                 double offset = _offset, rate = _framesPerTick;
+                long furthest = _lastFrame + _standstill;
                 Interlocked.MemoryBarrier();
                 if (Interlocked.Read(ref _seq) != before) continue;
-                frame = (long)math.floor(ticks * rate + offset);
+                frame = math.min((long)math.floor(ticks * rate + offset), furthest);
                 generation = g;
                 return valid != 0 && g == LiveGeneration;
             }

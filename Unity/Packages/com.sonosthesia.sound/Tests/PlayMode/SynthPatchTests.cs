@@ -217,7 +217,7 @@ namespace Sonosthesia.Sound.PlayTests
         [Test]
         public void MigratedSceneRendersAsBefore()
         {
-            EditorSceneManager.OpenScene(SoundFolders.Scenes + "/SubtractiveSynth.unity", OpenSceneMode.Single);
+            EditorSceneManager.OpenScene(SoundFolders.Scene("SubtractiveSynth"), OpenSceneMode.Single);
             var synth = Object.FindAnyObjectByType<SubtractiveSynthGenerator>();
             var sequence = Object.FindAnyObjectByType<SequenceSynthInput>();
             Assert.That(synth, Is.Not.Null);

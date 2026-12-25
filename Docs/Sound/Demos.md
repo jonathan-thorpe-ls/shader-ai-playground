@@ -9,7 +9,18 @@ with the other sections' project, and the scenes were then sorted into
 one folder per section. The checks below that predate the merge were
 made there. For how the synth works, see [Design](Design.md) §2.
 
-**Status of this page:** 14 scenes: 13 current, 1 that is not a demo.
+**One folder a phase**, since 2026-12-25 at the owner's request: a scene is
+in `PhaseN`, where N is the phase that made it, with the materials it uses in
+`PhaseN/Materials`. The scripts of every scene stay in `Demos`. Code takes a
+scene's path from `SoundFolders.Scene(name)`, where a new scene is one line.
+
+**Status of this page:** 16 scenes: 15 current, 1 that is not a demo.
+Last checked as a whole at the close of phase 8 (2026-12-25, the running
+windowed Editor on the Mac, unlocked): every scene's test passed in three
+whole runs in a row ([§16](#16-tests-that-keep-the-scenes-working)), and a Mac
+player of the ten play scenes was built and measured in `Drift`, `Orbits`,
+`Storm` and `SemiModularPlay`. The rest of this section is the record of
+earlier checks.
 On 2026-12-19, during phase 6 (M8, a headless Editor on the Mac):
 `ShapePlay` was added ([§13](#13-shapeplay)), built by its builder and
 passed its two tests, its live output equal to its offline render;
@@ -17,10 +28,10 @@ the owner played it at the phase's checkpoint (M8). The other scenes were not re
 package's `SceneTests` gave the same results as at the start of the
 phase on this Mac (`TouchSurfaceWorks`, `WavetablePlayWorks` and
 `WavetablePlayCompactWorks` fail headless here: sizes and a chooser
-of the windowed layout; [§15](#15-tests-that-keep-the-scenes-working)).
+of the windowed layout; [§16](#16-tests-that-keep-the-scenes-working)).
 Last checked as a whole on 2026-12-18 at the close of phase 5 (M21, windowed
 Editor, 22:29 to 23:41, the machine locked but for 23:16 to about
-23:30): every sound test assembly run ([§15](#15-tests-that-keep-the-scenes-working));
+23:30): every sound test assembly run ([§16](#16-tests-that-keep-the-scenes-working));
 every current scene's test passed; the mood descriptors measured:
 `Orbits` and `Storm` hold their bands, **`Drift` is outside the Calm
 band** ([§12.1](#121-drift)). At M20 (windowed Editor and Windows
@@ -81,7 +92,7 @@ still resolves). Every scene test passed: `SceneTests` within
 `PlayTests` and `Demos.Tests` 17. No scene of phase 5 exists yet.
 Before that, on 2026-12-16, at the close of phase 4 (M17, headless
 Editor, machine unlocked): every current scene passed its scene tests
-([§15](#15-tests-that-keep-the-scenes-working)): `SceneTests` 7 of 7 for
+([§16](#16-tests-that-keep-the-scenes-working)): `SceneTests` 7 of 7 for
 the six scenes of the packages and `SynthPlay`'s phone layout,
 `Demos.Tests` 17 for `VoiceSwarm`, `ScrapeTable` and the scene menu
 across the four play scenes; no scene changed after M16. The APK of
@@ -116,7 +127,7 @@ two touch pads, was rebuilt, captured and passed its scene test
 Earlier that day (phase 4, M8, windowed Editor, machine
 unlocked): `VoiceSwarm` was added ([§8](#8-voiceswarm)), built by its
 builder, passed its two scene tests in Play Mode
-([§15](#15-tests-that-keep-the-scenes-working)) and was captured
+([§16](#16-tests-that-keep-the-scenes-working)) and was captured
 twice at 1920 × 1080. The earlier scenes were not rebuilt (their
 builders did not change); `SceneTests` passed on them again
 (`Sonosthesia.Sound.PlayTests`), and the synth panel's new `title`
@@ -149,7 +160,7 @@ Before that, on 2026-12-14 (phase 3, M2 and M3): the five current
 scenes were rebuilt by their builders and compared with the phase 2
 scenes ([§2](#2-all-scenes)); `SynthPlay`, `SynthWorldSpace` and
 `ControlGallery` were captured at 1920 × 1080 in a windowed Editor and
-look as on 2026-12-13; all five pass `SceneTests` ([§15](#15-tests-that-keep-the-scenes-working))
+look as on 2026-12-13; all five pass `SceneTests` ([§16](#16-tests-that-keep-the-scenes-working))
 in a headless Editor and in a windowed one without focus.
 Before that, on 2026-12-13 (end of phase 2): `SynthPlay` was opened
 in Play Mode in a windowed Editor, laid out at 1920 × 1080 and
@@ -186,9 +197,10 @@ in [Design](Design.md#11-known-limitations) §11.
 11. [WavetablePlay](#11-wavetableplay)
 12. [The environments](#12-the-environments)
 13. [ShapePlay](#13-shapeplay)
-14. [The Inspector](#14-the-inspector)
-15. [Tests that keep the scenes working](#15-tests-that-keep-the-scenes-working)
-16. [Keeping this page current](#16-keeping-this-page-current)
+14. [Effects on any sound](#14-effects-on-any-sound)
+15. [The Inspector](#15-the-inspector)
+16. [Tests that keep the scenes working](#16-tests-that-keep-the-scenes-working)
+17. [Keeping this page current](#17-keeping-this-page-current)
 
 ## 1. Before you open a scene
 
@@ -238,19 +250,21 @@ Status values: **Current** (works and shows the present state),
 
 | Scene | Shows | Play it with | Made in | Status |
 | --- | --- | --- | --- | --- |
-| `SynthPlay.unity` | The synth with its full panel on screen, or the phone layout on a phone (phase 3, M5) | Mouse or touch, computer keyboard, MIDI | Phase 2, M7 | Current. **The main demo** |
-| `SynthWorldSpace.unity` | The same synth with two panels in a 3D scene | Mouse on the panels, computer keyboard, MIDI | Phase 2, M8 | Current |
-| `ControlGallery.unity` | Every UI control in each of its states; no sound | Mouse | Phase 2, M3 to M6 | Current |
-| `SubtractiveSynth.unity` | The synth with no panel, playing a built-in sequence | Computer keyboard and MIDI, over the sequence | Phase 1, M10 | Current. For playing, open `SynthPlay` instead; this scene is kept for its sequence |
-| `Probe.unity` | The smallest possible generator: a 440 Hz sine | Two fields in the Inspector | Phase 1, M2 | Current. A measurement rig, not the synth |
-| `VoiceSwarm.unity` | Six moving bodies, each holding a voice it shapes every frame from its place and speed, and drawn back from what the synth reports: scale from the voice's peak, colour from its envelope stage, bars from band energies (phase 4) | Nothing to do: watch and listen. The preset walker, the computer keyboard and MIDI also work | Phase 4, M8 | Current |
-| `TouchSurface.unity` | A pad filling the screen where every touch is a voice: its start sets the note, sliding bends it, height opens the filter, speed raises the level; each mark is drawn from its voice's peak and envelope stage (phase 4). Since M14 a switch gives the pad to a scraped resonator instead: a drag scrapes the body, a tap strikes it, and the standing wave of its modes is drawn. Since phase 5, M15, a third choice gives it to the wavetable instrument: height is the table position, and a cycle of the table is drawn at each touch | Fingers on a touch screen (several at once), or the mouse (one touch) | Phase 4, M10, M14; phase 5, M15 | Current |
-| `ScrapeTable.unity` | Objects in a scene play the scraped resonator: a pointer dragged on a wooden bar scrapes it, marbles dropped on it strike it where they land, timed from their physics step, and scrape it as they roll; the standing wave, the band energies and a flash at each strike are drawn back from the resonator (phase 4) | Mouse or touch on the bar, **Drop** and **Clear** | Phase 4, M15 | Current |
-| `WavetablePlay.unity` | The wavetable instrument with its panel made from its parameters: seven pages (oscillators, filters, envelopes, modulators, routes, effects, voice), eight macros named by the patch, 32 factory patches in eight categories (phase 5, M14); the phone layout on a phone (phase 5) | Mouse or touch, computer keyboard, MIDI | Phase 5, M13 | Current. In the scene menu and the builds since phase 5, M20 |
-| `Drift.unity` | The first environment, soothing: five lanterns on a swelling pool at night, each holding a long wavetable note shaped by its height, speed and neighbours; a wind chime of six resonator rods struck by its clapper in the wind; three moods and an energy control ([§12.1](#121-drift)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a tap on the water sends a ring, a tap on a rod strikes it; a drag turns and moves the view | Phase 5, M17 | Current. In the scene menu and the builds since phase 5, M20 |
-| `Orbits.unity` | The second environment, flowing: eight bodies circling two slowly moving attractors in a plane, each holding a wavetable note shaped by its distance, speed, acceleration and neighbours; two plate resonators that go to each collision and are struck; three moods and an energy control ([§12.2](#122-orbits)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a press near an attractor takes it and a drag moves it, its bodies following; a drag elsewhere turns and moves the view | Phase 5, M18 | Current. In the scene menu and the builds since phase 5, M20 |
-| `Storm.unity` | The third environment, electrifying: six electrodes whose discharges are arcs played by a pool of four wavetable emitters, a hum that opens with the charge, steel balls thrown onto three hanging plates and the floor (four resonators); three moods and an energy control ([§12.3](#123-storm)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a press on an electrode's tip charges it, and letting go discharges it; a drag elsewhere turns and moves the view | Phase 5, M19 | Current. In the scene menu and the builds since phase 5, M20 |
-| `ShapePlay.unity` | A note with envelopes of its own (phase 6): the wavetable instrument on keys where the height of a touch sets the attack and the speed of the lift the release; a sweep that plays one note eleven times with one stage factor moving; the patch's amplitude envelope beside the last note's, on one time axis ([§13](#13-shapeplay)) | Mouse or touch on its keys (drag sideways to bend), **Play sweep**, **Predict streams**; the computer keyboard and MIDI (velocity shortens the attack) | Phase 6, M8 | Current. In the scene menu and the builds since phase 7 |
+| `Phase2/SynthPlay.unity` | The synth with its full panel on screen, or the phone layout on a phone (phase 3, M5) | Mouse or touch, computer keyboard, MIDI | Phase 2, M7 | Current. **The main demo** |
+| `Phase2/SynthWorldSpace.unity` | The same synth with two panels in a 3D scene | Mouse on the panels, computer keyboard, MIDI | Phase 2, M8 | Current |
+| `Phase2/ControlGallery.unity` | Every UI control in each of its states; no sound | Mouse | Phase 2, M3 to M6 | Current |
+| `Phase1/SubtractiveSynth.unity` | The synth with no panel, playing a built-in sequence | Computer keyboard and MIDI, over the sequence | Phase 1, M10 | Current. For playing, open `SynthPlay` instead; this scene is kept for its sequence |
+| `Phase1/Probe.unity` | The smallest possible generator: a 440 Hz sine | Two fields in the Inspector | Phase 1, M2 | Current. A measurement rig, not the synth |
+| `Phase4/VoiceSwarm.unity` | Six moving bodies, each holding a voice it shapes every frame from its place and speed, and drawn back from what the synth reports: scale from the voice's peak, colour from its envelope stage, bars from band energies (phase 4) | Nothing to do: watch and listen. The preset walker, the computer keyboard and MIDI also work | Phase 4, M8 | Current |
+| `Phase4/TouchSurface.unity` | A pad filling the screen where every touch is a voice: its start sets the note, sliding bends it, height opens the filter, speed raises the level; each mark is drawn from its voice's peak and envelope stage (phase 4). Since M14 a switch gives the pad to a scraped resonator instead: a drag scrapes the body, a tap strikes it, and the standing wave of its modes is drawn. Since phase 5, M15, a third choice gives it to the wavetable instrument: height is the table position, and a cycle of the table is drawn at each touch | Fingers on a touch screen (several at once), or the mouse (one touch) | Phase 4, M10, M14; phase 5, M15 | Current |
+| `Phase4/ScrapeTable.unity` | Objects in a scene play the scraped resonator: a pointer dragged on a wooden bar scrapes it, marbles dropped on it strike it where they land, timed from their physics step, and scrape it as they roll; the standing wave, the band energies and a flash at each strike are drawn back from the resonator (phase 4) | Mouse or touch on the bar, **Drop** and **Clear** | Phase 4, M15 | Current |
+| `Phase5/WavetablePlay.unity` | The wavetable instrument with its panel made from its parameters: seven pages (oscillators, filters, envelopes, modulators, routes, effects, voice), eight macros named by the patch, 32 factory patches in eight categories (phase 5, M14); the phone layout on a phone (phase 5) | Mouse or touch, computer keyboard, MIDI | Phase 5, M13 | Current. In the scene menu and the builds since phase 5, M20 |
+| `Phase5/Drift.unity` | The first environment, soothing: five lanterns on a swelling pool at night, each holding a long wavetable note shaped by its height, speed and neighbours; a wind chime of six resonator rods struck by its clapper in the wind; three moods and an energy control ([§12.1](#121-drift)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a tap on the water sends a ring, a tap on a rod strikes it; a drag turns and moves the view | Phase 5, M17 | Current. In the scene menu and the builds since phase 5, M20 |
+| `Phase5/Orbits.unity` | The second environment, flowing: eight bodies circling two slowly moving attractors in a plane, each holding a wavetable note shaped by its distance, speed, acceleration and neighbours; two plate resonators that go to each collision and are struck; three moods and an energy control ([§12.2](#122-orbits)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a press near an attractor takes it and a drag moves it, its bodies following; a drag elsewhere turns and moves the view | Phase 5, M18 | Current. In the scene menu and the builds since phase 5, M20 |
+| `Phase5/Storm.unity` | The third environment, electrifying: six electrodes whose discharges are arcs played by a pool of four wavetable emitters, a hum that opens with the charge, steel balls thrown onto three hanging plates and the floor (four resonators); three moods and an energy control ([§12.3](#123-storm)) | Nothing to do: watch and listen. The band's mood arrows and energy slider; a press on an electrode's tip charges it, and letting go discharges it; a drag elsewhere turns and moves the view | Phase 5, M19 | Current. In the scene menu and the builds since phase 5, M20 |
+| `Phase6/ShapePlay.unity` | A note with envelopes of its own (phase 6): the wavetable instrument on keys where the height of a touch sets the attack and the speed of the lift the release; a sweep that plays one note eleven times with one stage factor moving; the patch's amplitude envelope beside the last note's, on one time axis ([§13](#13-shapeplay)) | Mouse or touch on its keys (drag sideways to bend), **Play sweep**, **Predict streams**; the computer keyboard and MIDI (velocity shortens the attack) | Phase 6, M8 | Current. In the scene menu and the builds since phase 7 |
+| `Phase8/EffectBench.unity` | The effects that go beside any `AudioSource` (phase 8): a track, its drums or its melody, or an instrument, through four slots of thirteen effects, with twelve factory patches and a bypass ([§14](#14-effects-on-any-sound)) | Mouse: what plays, the patches, the slots; **Bypass** to compare | Phase 8, M7 | Current. Not in the scene menu or the builds: its music is not free to pass on |
+| `Phase8/SemiModularPlay.unity` | The semi-modular instrument (phase 8): its patch drawn as a diagram, whose boxes are changed and opened; envelopes of up to 64 points, modulators, 24 routes; 32 factory patches in eight categories, fifteen of which go on changing after ten seconds ([§14.1](#141-semimodularplay)) | Mouse, computer keyboard, MIDI | Phase 8, M16 | Current. In the scene menu and the builds since phase 8, M17. It has no phone layout |
 | `SampleScene.unity` | Nothing: the URP template scene | | Project creation | Not a demo. Since phase 4 (M16) it is the last of five scenes in the Build Settings, disabled, in no build; a candidate for removal, on the owner's word |
 
 **Every scene except `SampleScene` is built by code** (phase 3, M2):
@@ -269,10 +283,10 @@ The play scenes each have a **Scenes** button: four since phase 4
 (M16), `SynthPlay`, `TouchSurface`, `VoiceSwarm` and `ScrapeTable`, and
 eight since phase 5 (M20), with `WavetablePlay` second and the three
 environments, `Drift`, `Orbits` and `Storm`, after them. Since phase 7
-`ShapePlay` is the ninth. The button is at the
+`ShapePlay` is the ninth, and since phase 8 `SemiModularPlay` the tenth. The button is at the
 left of the full panel's header in `SynthPlay` and `WavetablePlay`,
 after ☰ in `SynthPlay`'s phone layout, and at the left of the band
-in the others. It opens a list of the nine, the current one outlined;
+in the others. It opens a list of the ten, the current one outlined;
 choosing a row loads that scene (its sound stops, the new scene's
 starts), and **Close**, Escape or Android's Back key closes the list.
 Since phase 5 (M16) every band has a phone layout, so Back no longer
@@ -287,9 +301,9 @@ opens the list in `VoiceSwarm` and `ScrapeTable`.
 The list is written by the scene builders, the same in every scene
 (`SoundSceneBuilders.MenuEntries`: title and one line for each). A
 scene loads only if it is in the Build Settings: **Sonosthesia > Sound >
-Scenes > Set Build Settings** writes them (the nine play scenes, then
+Scenes > Set Build Settings** writes them (the ten play scenes, then
 `SampleScene`, disabled). The Android and Windows builds hold the same
-nine scenes and start in `SynthPlay` ([§3](#3-synthplay)). The
+ten scenes and start in `SynthPlay` ([§3](#3-synthplay)). The
 pictures above are phase 4's, with four rows.
 
 ## 3. SynthPlay
@@ -382,7 +396,7 @@ Objects: `Synth` (the `AudioSource`, `SubtractiveSynthGenerator`,
 (development)** writes `Unity/Builds/Windows/SynthPlay.exe` (not in
 git; 235.2 MB on 2026-12-18, 470 s from a cold start and 39 s again; discard the settings
 files the build reserialises, as for Android below). The player
-holds the nine play scenes (eight until phase 7) and starts in `SynthPlay`;
+holds the ten play scenes (eight until phase 7, nine until phase 8) and starts in `SynthPlay`;
 the Scenes button moves between them. Run it as it is to play the
 scenes outside the Editor, or from a terminal in `Unity/`:
 
@@ -559,7 +573,7 @@ the screen or overlapping, the band 9.0 mm tall, the keyboard 84 % of
 the height, sixteen white keys of 9.2 to 9.3 mm (seventeen would be
 8.7 mm), every touch target at least 9 mm. The full panel at
 1920 × 1080 and 1280 × 720 looks as before. `SceneTests` plays the
-phone layout in Play Mode ([§15](#15-tests-that-keep-the-scenes-working)).
+phone layout in Play Mode ([§16](#16-tests-that-keep-the-scenes-working)).
 On 2026-12-16 (phase 3, M16, windowed Editor, machine locked), after
 the scale column was added: the Modulation page at 1920 × 1080 and
 1280 × 720 and the phone's Modulation tab at 2400 × 1080 (405 DPI):
@@ -646,7 +660,7 @@ of five notes that forces a voice steal, changes of cutoff and
 resonance, and a brief switch to the ladder filter.
 
 Play over it with the computer keyboard or MIDI. Select the object to
-shape the sound in the Inspector ([§14](#14-the-inspector)).
+shape the sound in the Inspector ([§15](#15-the-inspector)).
 
 It is kept because the sequence exercises everything phase 1 built in
 four seconds, and because the phase 1 listening checks name this scene:
@@ -724,14 +738,14 @@ builder to keep them.
 scene's scripts, `VoiceSwarm`, `SwarmMapping` and
 `VoiceSwarmTrajectory`, are in `Assets/Scenes/Sound/Demos`
 (`Sonosthesia.Sound.Demos`); the builder writes the scene's three
-materials into `Assets/Scenes/Sound/Materials` and uses the band
+materials into `Assets/Scenes/Sound/Phase4/Materials` and uses the band
 `SynthBand.uxml` of `Sonosthesia.Sound.UI.Synth` on a desktop and
 `Demos/VoiceSwarmBandCompact.uxml` on a phone (a `SynthLayoutChooser`
 on the band).
 
 **How it was checked** (2026-12-16, phase 4, M8, windowed Editor,
 machine unlocked). `VoiceSwarmWorks` and `VoiceSwarmLiveEqualsOffline`
-passed ([§15](#15-tests-that-keep-the-scenes-working)): six active
+passed ([§16](#16-tests-that-keep-the-scenes-working)): six active
 voices, each with an output peak; the offsets at the engine those of
 the bodies through the mapping; scale against peak correlated at 0.953
 over 5 s; ten seconds captured live equal to the offline render of the
@@ -899,7 +913,7 @@ and, on the resonator, a `ResonatorTouchSurface` ([Design](Design.md)
 
 **How it was checked** (2026-12-16, phase 4, M10, windowed Editor,
 machine unlocked before and after). `SceneTests.TouchSurfaceWorks`
-passed ([§15](#15-tests-that-keep-the-scenes-working)), and the four
+passed ([§16](#16-tests-that-keep-the-scenes-working)), and the four
 `SubtractiveTouchSurfaceTests` of `PlayTests` with it (`Sonosthesia.Sound.PlayTests`:
 the mapping, three touches read back from the voices, and five seconds
 of three moving touches live equal to offline). The layout was read in
@@ -1051,7 +1065,7 @@ are timed is in [Design](Design.md) §9.4.
 **How it was checked** (2026-12-16, phase 4, M15, headless Editor,
 machine locked before and after). The scene was built by its builder.
 The three `SceneTests` of `Sonosthesia.Sound.Demos.Tests` passed
-([§15](#15-tests-that-keep-the-scenes-working)), and the four
+([§16](#16-tests-that-keep-the-scenes-working)), and the four
 `ScrapeTableOfflineTests` (the three mappings, and that physics steps
 timed from the previous frame keep their spacing). In the last run: a
 touch dragged along the bar through the band's stage was a contact from
@@ -1099,7 +1113,7 @@ excitation does ([Design](Design.md) §2.13).
 
 The wavetable instrument of phase 5 with a panel made from its
 parameters ([Design](Design.md) §2.7, "The generated panel"). Open
-`Assets/Scenes/Sound/WavetablePlay.unity` and enter Play Mode; it
+`Assets/Scenes/Sound/Phase5/WavetablePlay.unity` and enter Play Mode; it
 starts on **Glass Lead**. Play it as `SynthPlay`: the on-screen keys
 (with the pitch and mod wheels and the octave buttons), the computer
 keyboard (the same keys as `SynthPlay`, [§3](#3-synthplay)) or MIDI.
@@ -1162,7 +1176,7 @@ button opens the list of the play scenes; since M20
 Last checked on 2026-12-18 (phase 5, M13, windowed Editor, machine
 unlocked): built by its builder; `SceneTests.WavetablePlayWorks` and
 `WavetablePlayCompactWorks` passed
-([§15](#15-tests-that-keep-the-scenes-working)), and the explicit
+([§16](#16-tests-that-keep-the-scenes-working)), and the explicit
 `WavetablePlayLayoutAtEverySize` passed: every page laid out at
 1920 × 1080, 1280 × 720, and in the phone layout at 2400 × 1080 (405
 DPI), 2340 × 1080 (396) and 1600 × 720 (270), with no control outside
@@ -1190,13 +1204,18 @@ and a lamp per source. On a phone it is the compact form, one row 34
 units high. A drag on the view turns it (one finger) or moves it (two);
 what a tap does is the scene's.
 
+Since phase 8 (M17) the sources of each scene share **one reverb**, on a
+`SoundBus` in the object *Reverb*, where each patch had one of its own: they
+stand in one room, whose size changes with the mood ([Design](Design.md)
+§2.15). To hear the sources without it, switch that object off.
+
 Energy raises how much happens, never how loud it is: it moves the
 scene's values and a macro within the mood's range, and a patch's level
 is never one of them.
 
 ### 12.1 Drift
 
-`Assets/Scenes/Sound/Drift.unity`: a pool at night, soothing.
+`Assets/Scenes/Sound/Phase5/Drift.unity`: a pool at night, soothing.
 
 ![Drift in the Dusk mood at energy 1](Images/phase5-drift-dusk.png)
 
@@ -1253,7 +1272,7 @@ or moves the view.
 The scripts are `Drift`, `DriftLantern`, `ChimeRod`, `DriftMapping` and
 `StepStrikes` in `Assets/Scenes/Sound/Demos`. Its materials, physics
 material and bloom profile are written to
-`Assets/Scenes/Sound/Materials` (`Drift*`).
+`Assets/Scenes/Sound/Phase5/Materials` (`Drift*`).
 
 **How it was checked.** On 2026-12-18 (phase 5, M17, windowed Editor,
 the machine unlocked from 18:35), `SceneTests.DriftWorks` passed (about
@@ -1308,7 +1327,7 @@ is satisfied with them. Since M20 it is in the scene menu and the builds.
 
 ### 12.2 Orbits
 
-`Assets/Scenes/Sound/Orbits.unity`: bodies round two suns, flowing.
+`Assets/Scenes/Sound/Phase5/Orbits.unity`: bodies round two suns, flowing.
 
 ![Orbits in the Tidal mood at energy 0](Images/phase5-orbits-tidal.png)
 
@@ -1364,7 +1383,7 @@ to its path in a few seconds. A drag elsewhere turns or moves the view.
 The scripts are `Orbits`, `OrbitBody`, `OrbitImpact` and
 `OrbitsMapping` in `Assets/Scenes/Sound/Demos`, with `StepStrikes` from
 `Drift`. Its materials, physics material and bloom profile are written
-to `Assets/Scenes/Sound/Materials` (`Orbits*`).
+to `Assets/Scenes/Sound/Phase5/Materials` (`Orbits*`).
 
 **How it was checked.** On 2026-12-18 (phase 5, M18, windowed Editor,
 the machine locked; the live checks passed all the same),
@@ -1408,7 +1427,7 @@ is satisfied with them. Since M20 it is in the scene menu and the builds.
 
 ### 12.3 Storm
 
-`Assets/Scenes/Sound/Storm.unity`: a ring of electrodes, electrifying.
+`Assets/Scenes/Sound/Phase5/Storm.unity`: a ring of electrodes, electrifying.
 
 ![Storm in the Static mood at energy 0.6](Images/phase5-storm-static.png)
 
@@ -1479,7 +1498,7 @@ A drag elsewhere turns or moves the view.
 The scripts are `Storm`, `StormElectrode`, `StormArc`, `StormPlate`,
 `StormBall` and `StormMapping` in `Assets/Scenes/Sound/Demos`, with
 `StepStrikes` from `Drift`. Its materials, physics materials and bloom
-profile are written to `Assets/Scenes/Sound/Materials` (`Storm*`).
+profile are written to `Assets/Scenes/Sound/Phase5/Materials` (`Storm*`).
 
 **How it was checked.** On 2026-12-18 (phase 5, M19, windowed Editor,
 the machine locked; the live checks passed all the same),
@@ -1534,7 +1553,7 @@ satisfied with them. Since M20 it is in the scene menu and the builds.
 
 A note that carries the shape of its own envelopes
 ([Design](Design.md) §2.17). Open
-`Assets/Scenes/Sound/ShapePlay.unity` and enter Play Mode. The patch
+`Assets/Scenes/Sound/Phase6/ShapePlay.unity` and enter Play Mode. The patch
 is a copy of **Sync Lead** kept in the scene (no factory patch is
 changed), polyphonic, with a quick attack and release, so that a
 factor is heard both ways; the copy adds a route from velocity to
@@ -1585,7 +1604,85 @@ checks good: the range of the attack, the release reshaped at the
 lift, velocity to the attack, the other factors and their graph, and
 predicted against ramped streams on a dragged key.
 
-## 14. The Inspector
+## 14. Effects on any sound
+
+`EffectBench`, of phase 8 ([Design](Design.md) §2.19). Open
+`Assets/Scenes/Sound/Phase8/EffectBench.unity` and enter Play Mode. A track
+plays through one plate reverb.
+
+![The scene with the lead through Frozen Cloud: a grain delay, a chorus and a plate, the fourth slot empty](Images/phase8-effectbench.png)
+
+- **Playing**, at the foot, chooses the sound: *Track* (a whole mix),
+  *Drums* and *Melody* (stems of two other tracks), and three patches of
+  the wavetable instrument playing a phrase: *Pluck*, *Lead* and *Pad*.
+  They all go through the same component, `SoundEffects`, beside one
+  `AudioSource`: it does not matter to it what the source plays.
+- **The patch walker**, at the head, goes through the twelve factory
+  patches: Soft Glue, Wide Chorus, Slow Phase, Metal Sweep, Dotted
+  Echoes, Bright Plate, Deep Hall, Sung Chord, Long Pipe, Struck Metal,
+  High Halo and Frozen Cloud. A change of patch, of module or of a value
+  makes no click.
+- **The four slots** run in order, from the first to the last. The menu
+  of each chooses its effect, or none, and the knobs below are that
+  effect's. **Mix** goes from the sound as it came to the effect alone.
+- **Bypass** switches the component off: the sound as it came.
+
+Things to try: *Drums* through Struck Metal, then its **Shape**; *Melody*
+through Sung Chord, then its **Tune**; *Lead* through High Halo; *Track*
+through Soft Glue with **Bypass** on and off.
+
+What it needs: `Assets/Music` from Git LFS, and the factory tables. Built
+by **Sonosthesia > Sound > Scenes > EffectBench**
+(`SoundSceneBuilders.BuildEffectBench`); its script is
+`Assets/Scenes/Sound/Demos/EffectBench.cs`, its panel `EffectBench.uxml`
+and `.uss` there, over the package's `EffectsPanel`. It is neither in the
+list of the **Scenes** button nor in the builds, because the tracks may
+not be passed on (`Assets/Music/README.md`).
+
+**How it was checked**: built by its builder on 2026-12-25 (M7), looked at in
+Play Mode at 1784 × 847, and played by its test
+(`SceneTests.EffectBenchWorks`, about 30 s: each source is heard after the
+effects, each factory patch is chosen and heard while the track plays, no two
+controls overlap in any of them, the bypass). What the effects themselves do is
+measured without the scene ([§16](#16-tests-that-keep-the-scenes-working)).
+The owner listened to it the same day and passed it (phase 8's Checkpoint
+8a): "effects sound good".
+
+### 14.1 SemiModularPlay
+
+The fourth instrument ([Design](Design.md) §2.20). Open
+`Assets/Scenes/Sound/Phase8/SemiModularPlay.unity` and enter Play Mode.
+
+![The panel on Far Harbour: the diagram at the left with what moves each box in orange, and the controls of source A at the right](Images/phase8-semimodularplay.png)
+
+- **The patch** is the diagram at the left. A sound starts in A, B and C,
+  goes down through two inserts each, then through the two slots of the note
+  (N1, N2) and the three that all notes share (O1 to O3). Under the name of a
+  module, in orange, is what moves it.
+- **A click on a box** opens it at the right: the list changes its module,
+  the knobs are the module's, and the orange lines name each route that
+  reaches it.
+- **Envelopes**: the first three are the levels of A, B and C. Click twice to
+  add or remove a point, and click once to choose one, then set the macro its
+  time or its level follows. The wheel zooms.
+- **Modulators**, **Routes** (24) and **Voice and output** are the other pages.
+- **Macros**: the first four are named by the patch.
+
+Things to try: hold one note of Far Harbour, Long Evening or Rising Swarm for
+half a minute; on Clockwork Rain turn **Gate**; on Wire And Water change A
+from *Sample* to *Grains*; on any patch set O1 to *Bodies*. Drag sideways or
+up on a key for the note's own X and Y, which every patch uses.
+
+What it needs: the factory tables and samples. Built by **Sonosthesia >
+Sound > Scenes > SemiModularPlay** (`SoundSceneBuilders.BuildSemiModularPlay`).
+
+**How it was checked** (2026-12-25): built by its builder, its five pages
+looked at in Play Mode at 1784 × 847, and played by its test
+(`SceneTests.SemiModularPlayWorks`). The patches are checked without the
+scene (`FactoryPatchTests`). The owner listened to them at phase 8's
+Checkpoint 8b: "patches sound good".
+
+## 15. The Inspector
 
 ![The generator's Inspector in Play Mode](Images/phase2-inspector.png)
 
@@ -1610,12 +1707,31 @@ values in Play Mode, as the synth's does. Like it, it has not been
 seen on screen; `WavetablePanelTests` builds it from code and finds
 every stored parameter bound once, with no error.
 
-## 15. Tests that keep the scenes working
+## 16. Tests that keep the scenes working
 
 Run from `Unity/` with the Unity command line (`Unity/AGENTS.md`), as the
 [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) §10 and
 the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
+
+At the close of phase 8 (M19, 2026-12-25, the running windowed Editor on the
+Mac, unlocked), three whole runs in a row:
+`Sound.Tests` 1213 passed, 2 skipped; `PlayTests` 177; `UI.Tests` 132;
+`Midi.Tests` 9; `Midi.PlayTests` 6; `SceneTests` 21; `Demos.Tests` 40;
+`Probe.Tests` 12, 3 skipped (no native DLLs); beside them
+`Testing.Tests.EditMode` 148, `Instrument.Tests.EditMode` 37 and
+`VirtualInstrument.SceneTests` 55. No failure in any run.
+
+During phase 8, at the end of its M16 (2026-12-25, the same Editor):
+`Sonosthesia.Sound.Tests` 1213 passed, 2 skipped; `PlayTests` 177, UI 132,
+MIDI 9, `Midi.PlayTests` 6, `SceneTests` 21, `Demos.Tests` 28 and Probe 12
+passed, 3 skipped (one test of `PlayTests` corrected after the run and run
+again with its class).
+
+At the end of its M7 (2026-12-25, the running windowed
+Editor on the Mac), with no failure: `Sonosthesia.Sound.Tests` 1007,
+`PlayTests` 144, UI 119, MIDI 9, `Midi.PlayTests` 6, `SceneTests` 20,
+`Demos.Tests` 28 and Probe 12 passed, 3 skipped.
 
 At the close of phase 7 (2026-12-24, the running windowed Editor on the
 Mac, machine unlocked): three whole runs in a row with no
@@ -1782,11 +1898,24 @@ in an empty scene:
 | `SceneTests.StormMoodsHoldTheirBands` (explicit, about 4 min) | Thirty seconds of the mix in each mood at energy 0 and 1: its descriptors, written to `Temp/P5M19/storm-descriptors.txt`; at energy 1 Charged in every mood, and finite |
 | `SceneTests.ShapePlayMappings` (phase 6, M8, Edit Mode) | `ShapePlay`'s mappings: a key's top and foot give an attack of −3 and +3 octaves, a still and a fast lift a release of +1 and −3; the sweep's values; the stages of an envelope as the engine cuts them |
 | `SceneTests.ShapePlayWorks` (phase 6, M8, about 30 s) | `ShapePlay` played: its two graphs and thirteen keys; the scene's copy of Sync Lead routes velocity to envelope 4's attack; a sweep of the release (eleven notes, each with its release shape sent with its note-off) whose live output equals the offline render of the events it sent, on both channels, nothing late or dropped; the last note's graph shows a release eight times the patch's |
+| `SceneTests.EffectBenchWorks` (phase 8, M7, about 30 s) | `EffectBench` played: its six sources and twelve patches heard after the effects, its layout in each patch, the list of scenes closed, the bypass |
+| `ModuleTests`, `ModuleBehaviourTests` (phase 8, M2 to M4, in `Sound.Tests`) | What every effect must pass (live values against offline, any host block, no click at any change, every corner of its cells, silence, allocation), and what each of the nine new ones must do |
+| `SceneTests.SemiModularPlayWorks` (phase 8, M15) | `SemiModularPlay` played: each patch chosen and heard, every slot opened, no two controls overlap |
+| `FactoryPatchTests.SemiModularPatchesMeetTheirWindows`, `SampleGeneratorTests` (phase 8, M15 and M16, in `PlayTests`) | The 32 patches of the semi-modular instrument: level, category, energy, macros, distance, and what a note held for 24 s becomes. The eight samples: the same each time, in tune, no step at a loop. The report of the first is `Temp/SoundPatches/SemiModular.txt` |
+| `PatchCostTests.EightNotesOfEverySemiModularPatch` (explicit, `SoundPerformance`) | What each of them costs: at least 4 times real time |
+| `CompiledEngineTests` (phase 8, M12, in `Sound.Tests`) | That Burst compiles the entry point of every engine: refused, it runs as managed code, twenty times slower and with the right sound |
+| `SourceTests`, `InsertTests`, `SampleTests` (phase 8, M8 and M9, in `Sound.Tests`) | The sources and inserts of the semi-modular instrument: aliasing, tuning, live values, every corner, silence, no click |
+| `SemiModularTests`, `SemiModularModulationTests`, `SemiModularLimitsTests` (phase 8, M10 to M12, in `Sound.Tests`) | The instrument: channels, cross connections, slots, stealing, routes, envelopes, macros, stage factors, every extreme, its golden render; explicit, its cost card |
+| `SemiModularHostTests`, `SemiModularPatchTests`, `SampleAssetTests` (phase 8, M9 and M13, in `PlayTests`) | Live against offline on both input paths, resets, patches by name, the import of samples |
+| `SemiModularPanelTests`, `DetailedBreakpointEditorTests` (phase 8, M14, in `Sound.UI.Tests`) | The diagram, the slots' controls, the routes, and the editor of envelopes of up to 64 points |
+| `EnvironmentReverbTests` (phase 8, M17, in `Demos.Tests`) | The shared reverb of `Drift`, `Orbits` and `Storm`: a patch without its reverb and the bus add up to the patch as it was; each placed patch keeps its level within 1 dB; each saved scene has one bus, and every emitter sends to it |
+| `SceneTests.TheSharedReverbAndEachItsOwn`, `TheSharedReverbKeepsTheLevel`, `EnvironmentBaseline` (phase 8, M17, explicit) | The same live: what the bus costs against a reverb per source, exchanged in turns under sounding notes; the level of the mix; thirty seconds of each mood recorded, with its descriptors and cost |
+| `SoundEffectsTests`, `SoundBusTests`, `EffectPatchFactoryTests` (phase 8, M5 to M7, in `PlayTests`) | The effects beside a source and in a bus, live against offline; what of a bus is heard, in the final mix; senders that come, go and change bus; the twelve patches' loudness, peak and decay |
 
 The tests do not look at the picture or listen to the sound: whether a
 scene draws and sounds right is still checked by opening it (§16).
 
-## 16. Keeping this page current
+## 17. Keeping this page current
 
 When a phase or a stage changes the synth, the controls or the panel:
 

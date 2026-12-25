@@ -1,0 +1,688 @@
+{
+ "name": "Machine Song",
+ "formatVersion": 1,
+ "entries": [
+  {
+   "id": "A.Index",
+   "value": 2.0
+  },
+  {
+   "id": "A.Ratio",
+   "value": 1.5
+  },
+  {
+   "id": "A.Position",
+   "value": 0.66
+  },
+  {
+   "id": "A.ModulatorPosition",
+   "value": 0.3
+  },
+  {
+   "id": "A.Table",
+   "value": 0.0
+  },
+  {
+   "id": "A.ModulatorTable",
+   "value": 0.0
+  },
+  {
+   "id": "B.Position",
+   "value": 0.4
+  },
+  {
+   "id": "B.Warp",
+   "value": 0.5
+  },
+  {
+   "id": "B.Table",
+   "value": 11.0
+  },
+  {
+   "id": "B.WarpMode",
+   "value": 2.0
+  },
+  {
+   "id": "C.Colour",
+   "value": 0.6
+  },
+  {
+   "id": "C.Density",
+   "value": 3000.0
+  },
+  {
+   "id": "C.Kind",
+   "value": 0.0
+  },
+  {
+   "id": "A1.Cutoff",
+   "value": 1500.0
+  },
+  {
+   "id": "A1.Resonance",
+   "value": 0.5
+  },
+  {
+   "id": "A1.Drive",
+   "value": 12.0
+  },
+  {
+   "id": "A1.Response",
+   "value": 0.0
+  },
+  {
+   "id": "B1.Drive",
+   "value": 8.0
+  },
+  {
+   "id": "B1.Rate",
+   "value": 0.5
+  },
+  {
+   "id": "B1.Bits",
+   "value": 8.0
+  },
+  {
+   "id": "B1.Mode",
+   "value": 2.0
+  },
+  {
+   "id": "B2.Cutoff",
+   "value": 1800.0
+  },
+  {
+   "id": "B2.Resonance",
+   "value": 0.4
+  },
+  {
+   "id": "B2.Response",
+   "value": 2.0
+  },
+  {
+   "id": "C1.Cutoff",
+   "value": 4000.0
+  },
+  {
+   "id": "C1.Resonance",
+   "value": 0.4
+  },
+  {
+   "id": "C1.Response",
+   "value": 3.0
+  },
+  {
+   "id": "O1.Delay",
+   "value": 0.003
+  },
+  {
+   "id": "O1.Feedback",
+   "value": 0.4
+  },
+  {
+   "id": "O1.Depth",
+   "value": 0.4
+  },
+  {
+   "id": "O1.Rate",
+   "value": 0.1
+  },
+  {
+   "id": "O1.Mix",
+   "value": 0.2
+  },
+  {
+   "id": "O2.Decay",
+   "value": 1.0
+  },
+  {
+   "id": "O2.Damping",
+   "value": 0.3
+  },
+  {
+   "id": "O2.Mix",
+   "value": 0.1
+  },
+  {
+   "id": "LevelA",
+   "value": 0.8
+  },
+  {
+   "id": "LevelB",
+   "value": 0.6
+  },
+  {
+   "id": "LevelC",
+   "value": 0.3
+  },
+  {
+   "id": "Modulator1Kind",
+   "value": 1.0
+  },
+  {
+   "id": "Modulator1Steps",
+   "value": 8.0
+  },
+  {
+   "id": "Modulator1Step1",
+   "value": 1.0
+  },
+  {
+   "id": "Modulator1Step2",
+   "value": -0.4
+  },
+  {
+   "id": "Modulator1Step3",
+   "value": 0.2
+  },
+  {
+   "id": "Modulator1Step4",
+   "value": -1.0
+  },
+  {
+   "id": "Modulator1Step5",
+   "value": 0.6
+  },
+  {
+   "id": "Modulator1Step6",
+   "value": -0.7
+  },
+  {
+   "id": "Modulator1Step7",
+   "value": 0.9
+  },
+  {
+   "id": "Modulator1Step8",
+   "value": -0.2
+  },
+  {
+   "id": "Modulator1Sync",
+   "value": 1.0
+  },
+  {
+   "id": "Modulator1Division",
+   "value": 6.0
+  },
+  {
+   "id": "Modulator1Glide",
+   "value": 0.05
+  },
+  {
+   "id": "Modulator2Kind",
+   "value": 1.0
+  },
+  {
+   "id": "Modulator2Steps",
+   "value": 6.0
+  },
+  {
+   "id": "Modulator2Step1",
+   "value": -0.5
+  },
+  {
+   "id": "Modulator2Step2",
+   "value": 0.8
+  },
+  {
+   "id": "Modulator2Step3",
+   "value": -1.0
+  },
+  {
+   "id": "Modulator2Step4",
+   "value": 0.3
+  },
+  {
+   "id": "Modulator2Step5",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator2Step6",
+   "value": 0.6
+  },
+  {
+   "id": "Modulator2Sync",
+   "value": 1.0
+  },
+  {
+   "id": "Modulator2Division",
+   "value": 5.0
+  },
+  {
+   "id": "Modulator2Glide",
+   "value": 0.05
+  },
+  {
+   "id": "Modulator3Kind",
+   "value": 1.0
+  },
+  {
+   "id": "Modulator3Steps",
+   "value": 12.0
+  },
+  {
+   "id": "Modulator3Step1",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator3Step2",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator3Step3",
+   "value": -1.0
+  },
+  {
+   "id": "Modulator3Step4",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator3Step5",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator3Step6",
+   "value": -1.0
+  },
+  {
+   "id": "Modulator3Step7",
+   "value": -1.0
+  },
+  {
+   "id": "Modulator3Step8",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator3Step9",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator3Step10",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator3Step11",
+   "value": -1.0
+  },
+  {
+   "id": "Modulator3Step12",
+   "value": -1.0
+  },
+  {
+   "id": "Modulator3Sync",
+   "value": 1.0
+  },
+  {
+   "id": "Modulator3Division",
+   "value": 6.0
+  },
+  {
+   "id": "Modulator3Glide",
+   "value": 0.02
+  },
+  {
+   "id": "Route1Source",
+   "value": 12.0
+  },
+  {
+   "id": "Route1Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route1Amount",
+   "value": 0.25
+  },
+  {
+   "id": "Route2Source",
+   "value": 12.0
+  },
+  {
+   "id": "Route2Destination",
+   "value": 14.0
+  },
+  {
+   "id": "Route2Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route3Source",
+   "value": 13.0
+  },
+  {
+   "id": "Route3Destination",
+   "value": 35.0
+  },
+  {
+   "id": "Route3Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route4Source",
+   "value": 13.0
+  },
+  {
+   "id": "Route4Destination",
+   "value": 18.0
+  },
+  {
+   "id": "Route4Amount",
+   "value": 0.4
+  },
+  {
+   "id": "Route5Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route5Destination",
+   "value": 15.0
+  },
+  {
+   "id": "Route5Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route6Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route6Destination",
+   "value": 19.0
+  },
+  {
+   "id": "Route6Amount",
+   "value": 0.3
+  },
+  {
+   "id": "Route7Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route7Destination",
+   "value": 28.0
+  },
+  {
+   "id": "Route7Amount",
+   "value": 0.45
+  },
+  {
+   "id": "Route8Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route8Destination",
+   "value": 34.0
+  },
+  {
+   "id": "Route8Amount",
+   "value": -0.3
+  },
+  {
+   "id": "Route9Source",
+   "value": 14.0
+  },
+  {
+   "id": "Route9Scale",
+   "value": 21.0
+  },
+  {
+   "id": "Route9Destination",
+   "value": 6.0
+  },
+  {
+   "id": "Route9Amount",
+   "value": 0.6
+  },
+  {
+   "id": "Route10Source",
+   "value": 22.0
+  },
+  {
+   "id": "Route10Destination",
+   "value": 8.0
+  },
+  {
+   "id": "Route10Amount",
+   "value": 0.45
+  },
+  {
+   "id": "Route11Source",
+   "value": 16.0
+  },
+  {
+   "id": "Route11Destination",
+   "value": 35.0
+  },
+  {
+   "id": "Route11Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route12Source",
+   "value": 17.0
+  },
+  {
+   "id": "Route12Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route12Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route13Source",
+   "value": 13.0
+  },
+  {
+   "id": "Route13Destination",
+   "value": 10.0
+  },
+  {
+   "id": "Route13Amount",
+   "value": 0.5
+  },
+  {
+   "id": "Route14Source",
+   "value": 12.0
+  },
+  {
+   "id": "Route14Destination",
+   "value": 11.0
+  },
+  {
+   "id": "Route14Amount",
+   "value": 0.5
+  },
+  {
+   "id": "MasterGainDb",
+   "value": -9.6
+  }
+ ],
+ "instrument": "SemiModular",
+ "texts": [
+  {
+   "id": "A",
+   "text": "Fm"
+  },
+  {
+   "id": "A.Table",
+   "text": "Basics"
+  },
+  {
+   "id": "A.ModulatorTable",
+   "text": "Basics"
+  },
+  {
+   "id": "B",
+   "text": "Wave"
+  },
+  {
+   "id": "B.Table",
+   "text": "Growl"
+  },
+  {
+   "id": "C",
+   "text": "Noise"
+  },
+  {
+   "id": "A1",
+   "text": "Drive"
+  },
+  {
+   "id": "B1",
+   "text": "Shaper"
+  },
+  {
+   "id": "B2",
+   "text": "Filter"
+  },
+  {
+   "id": "C1",
+   "text": "Filter"
+  },
+  {
+   "id": "O1",
+   "text": "Flanger"
+  },
+  {
+   "id": "O2",
+   "text": "Reverb"
+  },
+  {
+   "id": "Macro1Name",
+   "text": "Gear"
+  },
+  {
+   "id": "Macro2Name",
+   "text": "Grit"
+  },
+  {
+   "id": "Macro3Name",
+   "text": "Stutter"
+  },
+  {
+   "id": "Macro4Name",
+   "text": "Steam"
+  }
+ ],
+ "tags": [
+  "Motion",
+  "Charged"
+ ],
+ "envelopes": [
+  {
+   "sustain": 2,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.004,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.2,
+     "level": 0.85,
+     "curve": -0.6,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.15,
+     "level": 0,
+     "curve": -0.6,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": -1,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.5,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.002,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.16,
+     "level": 0,
+     "curve": -0.6,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": -1,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.25,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.002,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.06,
+     "level": 0,
+     "curve": -0.7,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,110 @@
+{
+    "name": "High Halo",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.4
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Rate",
+            "value": 22
+        },
+        {
+            "id": "Slot1.Length",
+            "value": 0.16
+        },
+        {
+            "id": "Slot1.Transpose",
+            "value": 12
+        },
+        {
+            "id": "Slot1.Feedback",
+            "value": 0.5
+        },
+        {
+            "id": "Slot1.Delay",
+            "value": 0.22
+        },
+        {
+            "id": "Slot1.Jitter",
+            "value": 0.35
+        },
+        {
+            "id": "Slot1.Tone",
+            "value": 7000
+        },
+        {
+            "id": "Slot1.Spread",
+            "value": 0.8
+        },
+        {
+            "id": "Slot2.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Mix",
+            "value": 0.4
+        },
+        {
+            "id": "Slot2.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot2.Decay",
+            "value": 6
+        },
+        {
+            "id": "Slot2.Damping",
+            "value": 0.25
+        },
+        {
+            "id": "Slot2.Size",
+            "value": 1.3
+        },
+        {
+            "id": "Slot2.Predelay",
+            "value": 0.03
+        },
+        {
+            "id": "Slot2.Diffusion",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Bandwidth",
+            "value": 10000.0
+        },
+        {
+            "id": "Slot2.Modulation",
+            "value": 0.5
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 4
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "GrainDelay"
+        },
+        {
+            "id": "Slot2",
+            "text": "Plate"
+        }
+    ],
+    "tags": []
+}

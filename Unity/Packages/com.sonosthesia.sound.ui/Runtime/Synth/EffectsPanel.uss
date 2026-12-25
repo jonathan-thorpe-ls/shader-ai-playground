@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 8 plan §5.6, M7): the four columns of a chain of effects. */
+
+.effects-panel__output {
+    flex-direction: row;
+    align-items: flex-start;
+    margin: 0 16px 0 16px;
+}
+
+.effects-panel__slots {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+}
+
+.effect-slot {
+    flex-grow: 1;
+    flex-basis: 380px;
+    min-width: 300px;
+    margin: 0 10px 10px 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.015);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.effect-slot--empty {
+    background-color: rgba(255, 255, 255, 0.004);
+}
+
+.effect-slot--off .effect-slot__cells,
+.effect-slot--off .effect-slot__out {
+    opacity: 0.4;
+}
+
+.effect-slot__head {
+    flex-direction: row;
+    align-items: center;
+    height: 36px;
+}
+
+.effect-slot__number {
+    width: 22px;
+    font-size: 15px;
+    color: var(--sound-text-dim);
+}
+
+.effect-slot__module {
+    flex-grow: 1;
+    margin: 0 10px 0 0;
+}
+
+.effect-slot__summary {
+    height: 40px;
+    margin: 6px 0 8px 0;
+    font-size: 13px;
+    white-space: normal;
+    color: var(--sound-text-dim);
+}
+
+.effect-slot__cells {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    flex-grow: 1;
+}
+
+.effect-slot__cells > .sound-knob,
+.effect-slot__out > .sound-knob {
+    margin: 2px;
+}
+
+.effect-slot__cells > .param-dropdown {
+    margin: 4px 14px 6px 4px;
+    width: 130px;
+    flex-shrink: 0;
+}
+
+.effect-slot__out {
+    flex-direction: row;
+    margin: 8px 0 0 0;
+    padding: 8px 0 0 0;
+    border-top-width: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* In the Inspector: one under the other. */
+.effects-panel--inspector .effects-panel__slots {
+    flex-direction: column;
+}
+
+.effects-panel--inspector .effect-slot {
+    flex-basis: auto;
+    min-width: 0;
+    margin: 0 0 6px 0;
+    padding: 6px 8px;
+}
+
+.effects-panel--inspector .effect-slot__summary {
+    height: auto;
+    margin: 2px 0 4px 0;
+}
+
+.effects-panel--inspector .effects-panel__output {
+    margin: 0 0 6px 0;
+}

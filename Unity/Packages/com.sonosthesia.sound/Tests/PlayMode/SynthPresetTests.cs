@@ -263,6 +263,10 @@ namespace Sonosthesia.Sound.PlayTests
                 // Since phase 5 (M11) its Wavetable folder holds the wavetable synth's, resolved against its own.
                 if (patch.IsResonator) patch.ResolveResonator(out unknown);
                 else if (patch.IsWavetable) patch.ResolveWavetable(out unknown);
+                // Since phase 8 (M7) its Effects folder holds the chain of effects'.
+                else if (patch.IsEffects) EffectPatches.Resolve(patch, out unknown);
+                // And its SemiModular folder (M15) the semi-modular instrument's.
+                else if (patch.IsSemiModular) SemiModularPatches.Resolve(patch, null, null, out _, out unknown, out _);
                 else patch.Resolve(out unknown);
                 Assert.That(unknown, Is.EqualTo(0), $"{path} names unknown parameters");
                 names.Add(patch.name);

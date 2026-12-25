@@ -91,7 +91,7 @@ namespace Sonosthesia.Sound.PlayTests
         static IEnumerator FiveMinutes(string scene)
         {
             if (scene == null) LiveSynth.OpenEmptyScene();
-            else UnityEditor.SceneManagement.EditorSceneManager.OpenScene($"{SoundFolders.Scenes}/{scene}.unity");
+            else UnityEditor.SceneManagement.EditorSceneManager.OpenScene(SoundFolders.Scene(scene));
             yield return new EnterPlayMode();
             GameObject listener = null;
             SubtractiveSynthGenerator synth;

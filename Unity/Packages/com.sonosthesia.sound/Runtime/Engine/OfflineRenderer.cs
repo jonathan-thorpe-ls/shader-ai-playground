@@ -162,6 +162,13 @@ namespace Sonosthesia.Sound.Engine
             Render(synth, (l, r, n) => WavetableSynthBurst.RenderStereo(synth, l, r, n), events, left, right, frames, hostBlock, voiceEvents);
         }
 
+        /// <summary>Renders both channels with a semi-modular instrument the caller owns, from its current frame (phase 8, M15).</summary>
+        public static void RenderStereo(SemiModularSynth* synth, IEnumerable<SynthEvent> events, float* left, float* right, int frames, int hostBlock,
+            List<VoiceEvent> voiceEvents = null)
+        {
+            Render(synth, (l, r, n) => SemiModularSynthBurst.RenderStereo(synth, l, r, n), events, left, right, frames, hostBlock, voiceEvents);
+        }
+
         /// <summary>Renders the mid signal into <paramref name="output"/> with a synthesizer the caller owns, from its current frame.</summary>
         public static void Render(SubtractiveSynth* synth, IEnumerable<SynthEvent> events, float* output, int frames, int hostBlock,
             List<VoiceEvent> voiceEvents = null)

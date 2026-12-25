@@ -27,7 +27,8 @@ electrifying, played by physics from positioned sources.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Done](Done/) | The plans and logs of phases 1 to 7. A log, not a description of the current state |
+| [Tutorials](Tutorials/) | Doing it yourself from an empty scene: [an effect on a sound, and one reverb for several](Tutorials/EffectsAndSharedReverb.md) |
+| [Done](Done/) | The plans and logs of phases 1 to 8. A log, not a description of the current state |
 
 Neighbouring sections:
 [Control Signals](../ControlSignals/Overview.md) owns signal
@@ -121,7 +122,11 @@ filters in series or parallel (with comb and drive types), two inserts,
 four looping breakpoint envelopes, four step or LFO modulators, eight
 macros, sixteen routes, effects and an EQ, and 32 factory patches in
 eight categories, each checked by sound descriptors and bounced to a
-file. A semi-modular instrument and one drawn as a graph are planned (§5).
+file. The second, built in phase 8, is semi-modular: three channels of
+sources and effects whose places are fixed and whose contents are chosen,
+envelopes of up to 64 points, samples and grains, and 32 patches, fifteen
+of which go on changing after ten seconds of one note. An instrument drawn
+as a graph is planned (§5).
 
 ### 2.5 A licence position
 
@@ -236,6 +241,9 @@ lamps.
    block. The three environments, nine to eleven generators each, take
    16 to 19 % of a core at full energy in a Windows player, inside their
    budget, with no late event.
+9. **One reverb serves a scene.** A bus that nine to eleven sources send to
+   costs less than two of the reverbs it replaces, and its tail outlasts its
+   sources. The level of each environment stayed within about 1 dB.
 
 Every result above is by machine. On 2026-12-24 the owner said that the
 current synth is tested and that its results are satisfying. That
@@ -253,10 +261,10 @@ speaker has not been measured.
 | [5: a wavetable instrument and environments](Done/Phase5-WavetableInstrumentAndEnvironments.md) | 2026-12-18 | A third instrument with the architecture of a modern wavetable synthesizer (three wavetable oscillators with warps, a modulation oscillator, two filters, feedback, inserts, looping breakpoint envelopes, step modulators, eight macros), a panel generated from the parameter metadata, 44 new factory patches checked by descriptors and bounced to files, and three environments, from soothing to electrifying, played by physics from positioned sources | Finished. By machine: sweeps free of aliasing up to note 84, the architecture whole, 32 patches in their windows, three environments within their cost and live equal to offline; the voice's cost budgets missed, and `Drift` outside the Calm band. Nobody has listened to it or played it, the APK of eight scenes has not been run, and the plan's defaults are not confirmed |
 | [6: per-note shape and direct control](Done/Phase6-PerNoteShapeAndDirectControl.md) | Finished 2026-12-19 | A note that carries the shape of its own envelopes (stage factors on every envelope of the wavetable instrument and the subtractive synth), absolute per-voice values, streams without their interval of delay, one scene | Built and finished on 2026-12-19 at the owner's request, its defaults confirmed at its play checkpoint; the scene is `ShapePlay`. A prerequisite of [Virtual Instrument](../VirtualInstrument/Overview.md) Phase 1 |
 | [7: consolidation](Done/Phase7-Consolidation.md) | 2026-12-25 | No instrument and no scene: every known issue investigated, improved within a reasonable effort and settled, the targets that were wrong corrected, and a hand-over note for the modular phase | Finished. The owner confirmed its defaults and passed its play checkpoint ("all three sound good, keep Fold at twice the rate") |
-| [8: modules, effects and a semi-modular instrument](Phase8-ModulesEffectsAndSemiModular.md) | Written 2026-12-25 | Interchangeable modules; nine new effects; a chain of effects beside any `AudioSource` and a reverb that sources share; a semi-modular instrument in the manner of ABSYNTH, with long envelopes, samples and grains | Planned, not started. Its defaults are not confirmed |
-| [9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | Written 2026-12-25 | Instruments, drones and effects drawn in Graph Toolkit, compiled to a program and run on the modules of phase 8, with edits heard while playing | Planned, not started; after phase 8 |
+| [8: modules, effects and a semi-modular instrument](Done/Phase8-ModulesEffectsAndSemiModular.md) | 2026-12-25 | Interchangeable modules; nine new effects; a chain of effects beside any `AudioSource` and a reverb that sources share; a semi-modular instrument in the manner of ABSYNTH, with long envelopes, samples and grains, and 32 patches; a tutorial | Finished. The owner passed its two listening checkpoints ("effects sound good", "patches sound good"); the three environments on their shared reverb are still to be played, and most of its defaults are not confirmed |
+| [9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | Written 2026-12-25 | Instruments, drones and effects drawn in Graph Toolkit, compiled to a program and run on the modules of phase 8, with edits heard while playing | Planned, not started. It is next |
 
-What exists today is three instruments. The first is a subtractive synthesizer with two
+What exists today is four instruments. The first is a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
 a global LFO and one per note, glide, eight voices of up to four
 detuned unison voices each, stereo output
@@ -268,10 +276,13 @@ saved as files; a script can shape each of its voices every frame. The
 second is a scraped modal resonator of up to 32 modes, with three
 bodies, four contacts, strikes and nine factory patches. The third is a
 wavetable instrument of eight voices (§2.4) with 32 factory patches,
-played by the same inputs from a generated panel. Nine play scenes
+played by the same inputs from a generated panel. The fourth is
+semi-modular, eight voices whose slots take any of nineteen sources and
+inserts, with 32 factory patches. Thirteen effects run beside any
+`AudioSource`, or on a bus that sources share. Ten play scenes
 play them through the keys, a script, a touch surface and physics
 objects, three of them environments with moods and an energy control;
-one Android build and one Windows player hold the nine play scenes,
+one Android build and one Windows player hold the ten play scenes,
 with a menu to move between them; a phone gets layouts of its own. Live input reaches the
 engine 8 ms after it arrives, a limiter holds the output under -1 dBFS,
 and every scene is built by code and opened by a test.
@@ -324,12 +335,14 @@ In order:
    finished on 2026-12-25. It settled the known issues, so that what
    follows starts from an engine whose limits are known numbers.
 7. **Modules, effects and a semi-modular instrument**:
-   [phase 8](Phase8-ModulesEffectsAndSemiModular.md), planned on
-   2026-12-25. The primitives become modules that do not know where they
-   run. They serve a chain of effects beside any source, a reverb shared
+   [phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md),
+   finished on 2026-12-25. The primitives became modules that do not know
+   where they run. They serve a chain of effects beside any source, a reverb shared
    by a scene, and an instrument in the manner of ABSYNTH: three channels
    whose slots take any module, and envelopes that last minutes. Fixed
-   slots are enough for it, so it does not wait for a graph.
+   slots are enough for it, so it does not wait for a graph. A voice made of
+   modules turned out cheaper than the hand-written one (0.81 times), which is
+   what the next phase rests on.
 8. **Instruments described as data**:
    [phase 9](Phase9-ModularGraphInstrument.md), planned the same day. A
    graph drawn in Graph Toolkit is compiled to a program, in the manner of

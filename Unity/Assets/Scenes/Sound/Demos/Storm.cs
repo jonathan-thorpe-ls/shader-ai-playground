@@ -607,7 +607,7 @@ namespace Sonosthesia.Sound.Demos
             ball.lastStrike = Time.fixedTimeAsDouble;
             ResonatorGenerator resonator = plate.Resonator;
             if (resonator == null) return;
-            strength *= ResonatorStrikeBound.Scale(resonator.GetParameterTarget(ResonatorParam.DecaySeconds), resonator.GetParameterTarget(ResonatorParam.MasterGainDb));
+            strength *= plate.emitter.StrikeScale;
             _strikes.Add(resonator, plate.index, PlaceOn(plate, c.GetContact(0).point), strength, impulse);
             plate.Strikes++;
             ball.Hits++;

@@ -29,6 +29,7 @@ namespace Sonosthesia.Sound.Demos.Tests
             public float[] left = new float[0], right = new float[0];
             volatile int _written;
             volatile bool _recording;
+            double _firstTime;
 
             public int Written => _written;
             public bool Full => _written >= left.Length;
@@ -46,6 +47,7 @@ namespace Sonosthesia.Sound.Demos.Tests
             {
                 if (!_recording || channels <= 0) return;
                 int frames = data.Length / channels, w = _written;
+                if (w == 0) _firstTime = AudioSettings.dspTime;
                 int n = Math.Min(frames, left.Length - w);
                 for (int i = 0; i < n; i++)
                 {
@@ -54,6 +56,58 @@ namespace Sonosthesia.Sound.Demos.Tests
                 }
                 _written = w + n;
                 if (_written >= left.Length) _recording = false;
+            }
+
+            /// <summary>
+            /// Adds what the scene's bus gave over the same time (phase 8, M17). A bus is a root output:
+            /// nothing on the listener hears it, so it records itself (<see cref="CaptureBuses"/>).
+            /// </summary>
+            public void AddBuses()
+            {
+                foreach (SoundBus bus in Object.FindObjectsByType<SoundBus>())
+                {
+                    long offset = BlockClockOffset(bus);
+                    Assert.That(bus.TryQuery(out SynthQuery q), Is.True, "the bus has no instance");
+                    var (l, r) = LiveSynth.ReadStereo(q);
+                    long from = (long)Math.Round(_firstTime * AudioSettings.outputSampleRate) + offset - (long)LiveSynth.ReadBlocks(q)[0].dspTime;
+                    Assert.That(from >= 0 && from + left.Length <= l.Length, Is.True, "the bus's recording does not hold the tap's");
+                    for (int i = 0; i < left.Length; i++)
+                    {
+                        left[i] += l[from + i];
+                        right[i] += r[from + i];
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The frames from <c>AudioSettings.dspTime</c> to the time a block carries. They are two
+        /// clocks: the same rate, and apart by a constant that differs from one Play to the next
+        /// (4.85 s once; found at phase 8, M17). To a block, which is as finely as it can be read from here.
+        /// </summary>
+        static unsafe long BlockClockOffset(SynthHostBase host)
+        {
+            long least = long.MaxValue;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < 25)
+            {
+                Assert.That(host.TryQuery(out SynthQuery q) && q.capture != null, Is.True, host.name + " records no blocks");
+                int n = System.Threading.Volatile.Read(ref q.capture->blocksWritten);
+                if (n == 0) continue;
+                long now = (long)Math.Round(AudioSettings.dspTime * AudioSettings.outputSampleRate);
+                least = Math.Min(least, (long)q.capture->blocks[n - 1].dspTime - now);
+            }
+            Assert.That(least, Is.Not.EqualTo(long.MaxValue), host.name + " rendered no block");
+            return least;
+        }
+
+        /// <summary>Has the open scene's buses record themselves for the six windows of a mood measurement. The scene is not saved.</summary>
+        static void CaptureBuses()
+        {
+            foreach (SoundBus bus in Object.FindObjectsByType<SoundBus>())
+            {
+                bus.captureFrames = 48000 * 330;
+                bus.captureBlocks = 100000;
             }
         }
 
@@ -140,9 +194,11 @@ namespace Sonosthesia.Sound.Demos.Tests
             yield return LiveSynth.WaitRealtime(60f);
             long natural = drift.Strikes.Sent - naturalBefore;
             yield return LiveSynth.WaitRealtime(0.5f);
+            // Those sent during the wait may not have sounded yet: only the minute's are checked.
+            int since = (int)(drift.Strikes.Sent - naturalBefore - natural);
             int checkedStrikes = 0, missed = 0, outside = 0;
             double maxOffset = 0;
-            for (int back = 0; back < Math.Min(natural, StepStrikes.RecordCount); back++)
+            for (int back = since; back < Math.Min(since + natural, StepStrikes.RecordCount); back++)
             {
                 StepStrikes.Record r = drift.Strikes.Latest(back);
                 if (r.frame < 0) continue;
@@ -206,6 +262,7 @@ namespace Sonosthesia.Sound.Demos.Tests
                     float start = Time.realtimeSinceStartup;
                     while (!tap.Full && Time.realtimeSinceStartup - start < Seconds + 5f) yield return null;
                     Assert.That(tap.Full, Is.True, "the mix was not captured");
+                    tap.AddBuses();
                     SoundDescription d = SoundDescriptors.Describe(tap.left, tap.right, null, sampleRate);
                     bool calm = d.roughness < FactoryPatchTests.CalmRoughness && d.centroidHz <= FactoryPatchTests.CalmMaxCentroidHz;
                     bool inBand = d.roughness <= DriftMaxRoughness && d.centroidHz <= DriftMaxCentroidHz;
@@ -231,6 +288,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         public IEnumerator DriftMoodsStayInTheirBand()
         {
             Open("Drift");
+            CaptureBuses();
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
             yield return Check(MeasureDriftMoods);

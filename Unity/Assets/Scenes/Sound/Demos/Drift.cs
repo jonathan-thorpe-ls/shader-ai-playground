@@ -261,7 +261,7 @@ namespace Sonosthesia.Sound.Demos
             if (strength <= 0f) return;
             var resonator = rod.emitter != null ? rod.emitter.generator as ResonatorGenerator : null;
             if (resonator == null) return;
-            strength *= ResonatorStrikeBound.Scale(resonator.GetParameterTarget(ResonatorParam.DecaySeconds), resonator.GetParameterTarget(ResonatorParam.MasterGainDb));
+            strength *= rod.emitter.StrikeScale;
             _strikes.Add(resonator, rod.index, along, strength, impulse);
         }
 
@@ -409,7 +409,7 @@ namespace Sonosthesia.Sound.Demos
             if (resonator == null) return false;
             long frame = resonator.StreamFrame;
             if (frame < 0) return false;
-            float strength = pressStrike * ResonatorStrikeBound.Scale(resonator.GetParameterTarget(ResonatorParam.DecaySeconds), resonator.GetParameterTarget(ResonatorParam.MasterGainDb));
+            float strength = pressStrike * rod.emitter.StrikeScale;
             resonator.StrikeAt(along, strength, frame);
             PressStrikes++;
             return true;

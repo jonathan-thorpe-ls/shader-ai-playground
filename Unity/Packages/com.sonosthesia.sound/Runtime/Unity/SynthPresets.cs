@@ -14,14 +14,14 @@ namespace Sonosthesia.Sound.Unity
     /// 4, M13, the <see cref="SubtractiveSynthGenerator"/> or the <see cref="ResonatorGenerator"/>):
     /// factory patches from <see cref="factoryPatches"/>, user patches in
     /// <c>Application.persistentDataPath/</c> plus the generator's
-    /// <see cref="SynthGeneratorBase.UserPatchFolderName"/> (<c>Patches</c> for the synth,
+    /// <see cref="SynthHostBase.UserPatchFolderName"/> (<c>Patches</c> for the synth,
     /// <c>ResonatorPatches</c> for the resonator). Only the generator's own instrument's patches are
     /// listed and loaded. Loading a patch applies it through
-    /// <see cref="SynthGeneratorBase.ApplyPatch"/>: smoothed parameters ramp and notes or contacts
+    /// <see cref="SynthHostBase.ApplyPatch"/>: smoothed parameters ramp and notes or contacts
     /// keep sounding. <see cref="Modified"/> is set when a stored parameter changes after a load or
     /// a save. Main thread only.
     /// </summary>
-    [RequireComponent(typeof(SynthGeneratorBase))]
+    [RequireComponent(typeof(SynthHostBase))]
     [AddComponentMenu("Sonosthesia/Sound/Synth Presets")]
     public sealed class SynthPresets : MonoBehaviour
     {
@@ -32,8 +32,10 @@ namespace Sonosthesia.Sound.Unity
         public List<TextAsset> factoryPatches = new List<TextAsset>();
         [Tooltip("Folder for user patches. Empty: Application.persistentDataPath/Patches for the synth, /ResonatorPatches for the resonator.")]
         public string userFolderOverride = "";
+        [Tooltip("What the presets are for, when the object has both a generator and effects. Empty: the generator, or the effects when there is none.")]
+        public SynthHostBase host;
 
-        SynthGeneratorBase _generator;
+        SynthHostBase _generator;
         SynthPresetLibrary _library;
         bool _applying;
         bool _subscribed;
@@ -51,8 +53,17 @@ namespace Sonosthesia.Sound.Unity
             remove => _changed -= value;
         }
 
-        /// <summary>The instrument's generator on this object.</summary>
-        public SynthGeneratorBase Generator => _generator != null ? _generator : _generator = GetComponent<SynthGeneratorBase>();
+        /// <summary>What the presets are for: <see cref="host"/>, or the generator on this object, or what else is there (since phase 8, M5, an effect).</summary>
+        public SynthHostBase Generator
+        {
+            get
+            {
+                if (_generator != null) return _generator;
+                if (host != null) return _generator = host;
+                _generator = GetComponent<SynthGeneratorBase>();
+                return _generator != null ? _generator : _generator = GetComponent<SynthHostBase>();
+            }
+        }
 
         /// <summary>The subtractive synthesizer, or null when the generator is another instrument's.</summary>
         public SubtractiveSynthGenerator Synth => Generator as SubtractiveSynthGenerator;

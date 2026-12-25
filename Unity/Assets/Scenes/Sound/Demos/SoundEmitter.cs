@@ -16,7 +16,9 @@ namespace Sonosthesia.Sound.Demos
     /// <see cref="minDistance"/>, the balance follows the azimuth, and a stereo generator is summed
     /// to mono. Each frame it reads the generator's output peaks, for the visuals and the band.
     /// Its <see cref="role"/> names its part in the scene's moods (<see cref="EnvironmentDirector"/>).
-    /// It also streams a parameter named by its id to whichever instrument it holds.
+    /// It also streams a parameter named by its id to whichever instrument it holds. Its
+    /// <see cref="Send"/>, when it has one, takes the place of its patches' own reverbs
+    /// (<see cref="EnvironmentReverb"/>).
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class SoundEmitter : MonoBehaviour
@@ -41,11 +43,16 @@ namespace Sonosthesia.Sound.Demos
         public float FramePeakRight { get; private set; }
         /// <summary>The samples the host clamped since the instance started.</summary>
         public long ClampedSamples { get; private set; }
+        /// <summary>The send to the reverb the scene shares; null where each patch keeps its own.</summary>
+        public SoundSend Send { get; private set; }
+        /// <summary>What the director took from the patch's master gain with its reverb, in decibels (0 or less).</summary>
+        public float ReverbTrimDb { get; internal set; }
         public AudioSource Source => generator != null ? generator.Source : GetComponent<AudioSource>();
 
         void Awake()
         {
             if (generator == null) generator = GetComponent<SynthGeneratorBase>();
+            Send = GetComponent<SoundSend>();
             Configure();
         }
 
@@ -72,6 +79,15 @@ namespace Sonosthesia.Sound.Demos
             float fall = peakRelease > 0f ? Mathf.Exp(-Time.unscaledDeltaTime / peakRelease) : 0f;
             _peak = Mathf.Max(Mathf.Max(left, right), _peak * fall);
         }
+
+        /// <summary>
+        /// The factor for a strike on the emitter's resonator (<see cref="ResonatorStrikeBound"/>), 1 for
+        /// another instrument. The master gain is the one its patch asks for: what was taken from it
+        /// with the reverb lowers the strike's sound and must not raise its strength.
+        /// </summary>
+        public float StrikeScale => generator is ResonatorGenerator r
+            ? ResonatorStrikeBound.Scale(r.GetParameterTarget(ResonatorParam.DecaySeconds), r.GetParameterTarget(ResonatorParam.MasterGainDb) - ReverbTrimDb)
+            : 1f;
 
         // ---- Parameters by id, whatever the instrument ----
 

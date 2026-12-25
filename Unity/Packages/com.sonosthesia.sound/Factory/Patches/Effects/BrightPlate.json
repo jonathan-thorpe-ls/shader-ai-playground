@@ -1,0 +1,62 @@
+{
+    "name": "Bright Plate",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.34
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Decay",
+            "value": 2.6
+        },
+        {
+            "id": "Slot1.Damping",
+            "value": 0.15
+        },
+        {
+            "id": "Slot1.Size",
+            "value": 1.1
+        },
+        {
+            "id": "Slot1.Predelay",
+            "value": 0.02
+        },
+        {
+            "id": "Slot1.Diffusion",
+            "value": 1
+        },
+        {
+            "id": "Slot1.Bandwidth",
+            "value": 16000
+        },
+        {
+            "id": "Slot1.Modulation",
+            "value": 0.35
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 0.0
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "Plate"
+        }
+    ],
+    "tags": []
+}

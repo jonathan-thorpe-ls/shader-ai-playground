@@ -84,8 +84,11 @@ namespace Sonosthesia.Sound.Editor
     /// <summary>Reads the first channel of a WAV file's samples, in -1..1.</summary>
     public static class WavReader
     {
-        public static float[] ReadMono(byte[] bytes)
+        public static float[] ReadMono(byte[] bytes) => ReadMono(bytes, out _);
+
+        public static float[] ReadMono(byte[] bytes, out int sampleRate)
         {
+            sampleRate = 0;
             using var reader = new BinaryReader(new MemoryStream(bytes));
             if (new string(reader.ReadChars(4)) != "RIFF") throw new InvalidDataException("not a RIFF file");
             reader.ReadInt32();
@@ -100,7 +103,7 @@ namespace Sonosthesia.Sound.Editor
                 {
                     format = reader.ReadInt16();
                     channels = reader.ReadInt16();
-                    reader.ReadInt32();
+                    sampleRate = reader.ReadInt32();
                     reader.ReadInt32();
                     reader.ReadInt16();
                     bits = reader.ReadInt16();

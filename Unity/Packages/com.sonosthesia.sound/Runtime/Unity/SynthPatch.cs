@@ -64,6 +64,8 @@ namespace Sonosthesia.Sound.Unity
         public List<PatchText> texts = new List<PatchText>();
         /// <summary>Tags (phase 5, M11): one of <see cref="Categories"/> and one of <see cref="Energies"/>.</summary>
         public List<string> tags = new List<string>();
+        /// <summary>The semi-modular instrument's envelopes (phase 8, M13); empty for the others, and in every earlier file.</summary>
+        public List<PatchEnvelope> envelopes = new List<PatchEnvelope>();
 
         /// <summary>The categories of the factory patches (phase 5 plan §5.10, D12).</summary>
         public static readonly string[] Categories = { "Bass", "Lead", "Pad", "Pluck", "Motion", "Drone", "Percussion", "Effect" };
@@ -155,9 +157,20 @@ namespace Sonosthesia.Sound.Unity
 
         public bool IsWavetable => instrument == WavetableInstrument;
 
+        /// <summary>A chain of effects (phase 8, M5): <see cref="EffectPatches"/> says how it is stored.</summary>
+        public const string EffectsInstrument = "Effects";
+
+        public bool IsEffects => instrument == EffectsInstrument;
+
+        /// <summary>The semi-modular instrument (phase 8, M13): <see cref="SemiModularPatches"/> says how it is stored.</summary>
+        public const string SemiModularInstrument = "SemiModular";
+
+        public bool IsSemiModular => instrument == SemiModularInstrument;
+
         /// <summary>The instrument's name for a message: "subtractive synth" or "resonator".</summary>
         public static string InstrumentLabel(string instrument) =>
-            instrument == ResonatorInstrument ? "resonator" : instrument == WavetableInstrument ? "wavetable synth" : "subtractive synth";
+            instrument == ResonatorInstrument ? "resonator" : instrument == WavetableInstrument ? "wavetable synth" :
+            instrument == EffectsInstrument ? "effects" : instrument == SemiModularInstrument ? "semi-modular synth" : "subtractive synth";
 
         /// <summary>A wavetable patch holding every persisted parameter at its default (phase 5, M10).</summary>
         public static SynthPatch CreateWavetableDefault(string name = "Init") => CreateDefault(WavetableParameters.Table, WavetableInstrument, name);
@@ -196,6 +209,7 @@ namespace Sonosthesia.Sound.Unity
                 name = name, formatVersion = formatVersion, entries = new List<PatchEntry>(entries), instrument = instrument,
                 texts = texts != null ? new List<PatchText>(texts) : new List<PatchText>(),
                 tags = tags != null ? new List<string>(tags) : new List<string>(),
+                envelopes = envelopes != null ? envelopes.ConvertAll(e => e?.Clone()) : new List<PatchEnvelope>(),
             };
 
         int IndexOf(string id)

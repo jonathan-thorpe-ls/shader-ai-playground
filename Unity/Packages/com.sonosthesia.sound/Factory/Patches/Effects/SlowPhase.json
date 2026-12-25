@@ -1,0 +1,58 @@
+{
+    "name": "Slow Phase",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.5
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Centre",
+            "value": 700
+        },
+        {
+            "id": "Slot1.Feedback",
+            "value": 0.45
+        },
+        {
+            "id": "Slot1.Depth",
+            "value": 0.65
+        },
+        {
+            "id": "Slot1.Rate",
+            "value": 0.09
+        },
+        {
+            "id": "Slot1.Stages",
+            "value": 2
+        },
+        {
+            "id": "Slot1.Spread",
+            "value": 0.6
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 1.5
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "Phaser"
+        }
+    ],
+    "tags": []
+}

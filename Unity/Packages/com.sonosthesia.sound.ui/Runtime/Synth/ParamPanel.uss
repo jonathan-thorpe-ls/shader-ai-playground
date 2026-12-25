@@ -159,5 +159,7 @@
 /* A toggle's label sits beside its box, not 150 units off as a field's would. */
 .param-toggle > .unity-label {
     min-width: 0;
+    align-self: center;
+    padding-top: 0;
     margin-right: 8px;
 }

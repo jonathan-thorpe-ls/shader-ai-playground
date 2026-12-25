@@ -71,6 +71,9 @@ namespace Sonosthesia.Sound.Engine
             return p;
         }
 
+        /// <summary>P6: P1 held for 24 seconds, for what a sound becomes after ten (phase 8, M15).</summary>
+        public static Phrase Long() => Held("P6", 48f, 24 * Sr);
+
         /// <summary>P2: a chord, 48, 52, 55, 59, two seconds.</summary>
         public static Phrase P2()
         {

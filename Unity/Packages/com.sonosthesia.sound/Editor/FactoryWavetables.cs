@@ -74,11 +74,11 @@ namespace Sonosthesia.Sound.Editor
             return set;
         }
 
-        /// <summary>The factory patch files of an instrument: <c>Packages/com.sonosthesia.sound/Factory/Patches/Wavetable</c> for the wavetable synth, otherwise the files of <c>Packages/com.sonosthesia.sound/Factory/Patches</c> whose instrument matches.</summary>
+        /// <summary>The factory patch files of an instrument: <c>Packages/com.sonosthesia.sound/Factory/Patches/Wavetable</c> for the wavetable synth, <c>SemiModular</c> beside it for the semi-modular one, otherwise the files of <c>Packages/com.sonosthesia.sound/Factory/Patches</c> whose instrument matches.</summary>
         public static List<(string path, SynthPatch patch)> FactoryPatches(string instrument)
         {
             var list = new List<(string, SynthPatch)>();
-            string folder = instrument == SynthPatch.WavetableInstrument ? PatchFolder + "/Wavetable" : PatchFolder;
+            string folder = instrument == SynthPatch.WavetableInstrument ? SoundFolders.WavetablePatches : instrument == SynthPatch.SemiModularInstrument ? SoundFolders.SemiModularPatches : PatchFolder;
             if (!Directory.Exists(folder)) return list;
             var files = new List<string>(Directory.GetFiles(folder, "*.json"));
             files.Sort(System.StringComparer.Ordinal);

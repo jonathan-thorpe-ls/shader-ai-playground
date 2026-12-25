@@ -35,6 +35,11 @@ namespace Sonosthesia.Sound.Engine
         /// Routes and offsets still add to it.
         /// </summary>
         VoiceValue,
+        /// <summary>
+        /// The semi-modular instrument (phase 8, M11): envelope <c>parameter</c> takes the shape in
+        /// cell <c>value0</c> of the instrument's bank.
+        /// </summary>
+        EnvelopeShape,
     }
 
     public struct SynthEvent

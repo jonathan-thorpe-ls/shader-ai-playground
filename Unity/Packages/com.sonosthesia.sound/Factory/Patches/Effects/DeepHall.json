@@ -1,0 +1,118 @@
+{
+    "name": "Deep Hall",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 1
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Low",
+            "value": -3
+        },
+        {
+            "id": "Slot1.MidFrequency",
+            "value": 2500
+        },
+        {
+            "id": "Slot1.Mid",
+            "value": -2
+        },
+        {
+            "id": "Slot1.High",
+            "value": -3
+        },
+        {
+            "id": "Slot2.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Mix",
+            "value": 0.42
+        },
+        {
+            "id": "Slot2.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot2.Decay",
+            "value": 7
+        },
+        {
+            "id": "Slot2.Damping",
+            "value": 0.45
+        },
+        {
+            "id": "Slot3.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot3.Mix",
+            "value": 0.2
+        },
+        {
+            "id": "Slot3.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot3.Decay",
+            "value": 6
+        },
+        {
+            "id": "Slot3.Damping",
+            "value": 0.6
+        },
+        {
+            "id": "Slot3.Size",
+            "value": 1.5
+        },
+        {
+            "id": "Slot3.Predelay",
+            "value": 0.06
+        },
+        {
+            "id": "Slot3.Diffusion",
+            "value": 1.0
+        },
+        {
+            "id": "Slot3.Bandwidth",
+            "value": 5000
+        },
+        {
+            "id": "Slot3.Modulation",
+            "value": 0.3
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 4.5
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "Equaliser"
+        },
+        {
+            "id": "Slot2",
+            "text": "Reverb"
+        },
+        {
+            "id": "Slot3",
+            "text": "Plate"
+        }
+    ],
+    "tags": []
+}

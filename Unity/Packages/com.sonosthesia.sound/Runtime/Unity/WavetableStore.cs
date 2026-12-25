@@ -3,9 +3,6 @@
 
 using System.Collections.Generic;
 using Sonosthesia.Sound.Dsp;
-using Unity.Collections;
-using Unity.Collections.LowLevel.Unsafe;
-using UnityEngine;
 using Unity.Scripting.LifecycleManagement;
 
 namespace Sonosthesia.Sound.Unity
@@ -19,15 +16,7 @@ namespace Sonosthesia.Sound.Unity
     [NoAutoStaticsCleanup]
     public static unsafe class WavetableStore
     {
-        sealed class Entry
-        {
-            public float* samples;
-            public int frameCount;
-            public long bytes;
-            public int references;
-        }
-
-        static readonly Dictionary<WavetableAsset, Entry> Entries = new Dictionary<WavetableAsset, Entry>();
+        static readonly NativeCopies<WavetableAsset> Copies = new NativeCopies<WavetableAsset>();
 
         /// <summary>A bank whose generator went while an instance still held it, and the tables written into it.</summary>
         sealed class PendingBank
@@ -42,24 +31,16 @@ namespace Sonosthesia.Sound.Unity
 #endif
 
         /// <summary>Tables with a native copy now.</summary>
-        public static int Count => Entries.Count;
+        public static int Count => Copies.Count;
 
         /// <summary>The bytes of every native copy.</summary>
-        public static long NativeBytes
-        {
-            get
-            {
-                long b = 0;
-                foreach (Entry e in Entries.Values) b += e.bytes;
-                return b;
-            }
-        }
+        public static long NativeBytes => Copies.Bytes;
 
         /// <summary>The holders of a table's copy; 0 when it has none.</summary>
         public static int References(WavetableAsset asset)
         {
             Settle();
-            return asset != null && Entries.TryGetValue(asset, out Entry e) ? e.references : 0;
+            return Copies.References(asset);
         }
 
         /// <summary>Banks handed over by <see cref="ReleaseWhenFree"/> that an instance still holds.</summary>
@@ -101,55 +82,26 @@ namespace Sonosthesia.Sound.Unity
         {
             descriptor = default;
             if (asset == null || !asset.IsValid) return false;
-            Hook();
             Settle();
-            if (!Entries.TryGetValue(asset, out Entry e))
-            {
-                long bytes = asset.Bytes;
-                e = new Entry
-                {
-                    samples = (float*)UnsafeUtility.Malloc(bytes, 64, Allocator.Persistent),
-                    frameCount = asset.frameCount,
-                    bytes = bytes,
-                };
-                fixed (float* source = asset.samples) UnsafeUtility.MemCpy(e.samples, source, bytes);
-                Entries[asset] = e;
-            }
-            e.references++;
-            descriptor = new WavetableDescriptor { samples = e.samples, frameCount = e.frameCount };
+            descriptor = new WavetableDescriptor { samples = Copies.Acquire(asset, asset.samples), frameCount = asset.frameCount };
             return true;
         }
 
         /// <summary>One holder lets go; the copy is freed after the last.</summary>
-        public static void Release(WavetableAsset asset)
-        {
-            if (asset is null || !Entries.TryGetValue(asset, out Entry e)) return;
-            if (--e.references > 0) return;
-            UnsafeUtility.Free(e.samples, Allocator.Persistent);
-            Entries.Remove(asset);
-        }
+        public static void Release(WavetableAsset asset) => Copies.Release(asset);
 
         static void Hook()
         {
 #if UNITY_EDITOR
             if (_hooked) return;
             _hooked = true;
-            // A domain reload loses the dictionary: free the copies before it, as the instances holding them are disposed with it.
-            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += FreeAll;
+            // The instances holding these banks are disposed with the domain; the banks themselves are small and left to them.
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Pending.Clear;
             UnityEditor.EditorApplication.update += () =>
             {
                 if (Pending.Count > 0) Settle();
             };
 #endif
-        }
-
-        static void FreeAll()
-        {
-            foreach (Entry e in Entries.Values)
-                if (e.samples != null) UnsafeUtility.Free(e.samples, Allocator.Persistent);
-            Entries.Clear();
-            // The instances holding these banks are disposed with the domain; the banks themselves are small and left to them.
-            Pending.Clear();
         }
     }
 }

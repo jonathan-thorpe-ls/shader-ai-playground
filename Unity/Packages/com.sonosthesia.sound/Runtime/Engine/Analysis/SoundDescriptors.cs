@@ -275,6 +275,93 @@ namespace Sonosthesia.Sound.Engine
             return track;
         }
 
+        /// <summary>The bands of <see cref="Colours"/>: half octaves from 40 Hz.</summary>
+        public const int ColourBands = 18;
+        const double LowestBandHz = 40;
+        /// <summary>A band this far under the whole counts as absent.</summary>
+        const double ColourFloorDb = -50;
+
+        /// <summary>
+        /// The colour of each second of a render from <paramref name="from"/> to <paramref name="to"/>
+        /// (phase 8, M15): the level of each band against the whole, in dB, so that a sound which only
+        /// grows louder keeps its colour. A second that is silent gives null.
+        /// </summary>
+        public static double[][] Colours(float[] left, float[] right, long from, long to, double sampleRate)
+        {
+            const int fft = 4096;
+            int second = (int)sampleRate, count = (int)Math.Max(0, (Math.Min(left.Length, to) - from) / second);
+            var colours = new double[count][];
+            var re = new double[fft];
+            var im = new double[fft];
+            for (int s = 0; s < count; s++)
+            {
+                var power = new double[ColourBands];
+                double whole = 0;
+                for (long at = from + (long)s * second; at + fft <= from + (s + 1L) * second; at += fft / 2)
+                {
+                    for (int i = 0; i < fft; i++)
+                    {
+                        float l = left[at + i], r = right[at + i];
+                        double x = float.IsFinite(l) && float.IsFinite(r) ? 0.5 * (l + r) : 0;
+                        re[i] = x * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (fft - 1)));
+                        im[i] = 0;
+                    }
+                    Fft(re, im);
+                    for (int k = 1; k <= fft / 2; k++)
+                    {
+                        int band = (int)Math.Floor(2 * Math.Log(k * sampleRate / fft / LowestBandHz, 2));
+                        if (band < 0 || band >= ColourBands) continue;
+                        double p = re[k] * re[k] + im[k] * im[k];
+                        power[band] += p;
+                        whole += p;
+                    }
+                }
+                // A full sine gives some 1e7 here.
+                if (whole < 1e-2) continue;
+                colours[s] = new double[ColourBands];
+                for (int b = 0; b < ColourBands; b++) colours[s][b] = Math.Max(ColourFloorDb, 10 * Math.Log10(power[b] / whole + 1e-12));
+            }
+            return colours;
+        }
+
+        /// <summary>How far two colours are apart: the root mean square of their bands' differences, in dB; 0 for a silence.</summary>
+        public static double ColourDistance(double[] a, double[] b)
+        {
+            if (a == null || b == null) return 0;
+            double sum = 0;
+            for (int i = 0; i < a.Length; i++) sum += (a[i] - b[i]) * (a[i] - b[i]);
+            return Math.Sqrt(sum / a.Length);
+        }
+
+        /// <summary>
+        /// Whether a held sound goes on becoming something else (phase 8, M15): of the seconds from
+        /// <paramref name="after"/> on, the one whose colour is the farthest from every colour heard
+        /// before <paramref name="after"/>, and how far that is, in dB. A sound that repeats, however
+        /// lively, comes near 0.
+        /// </summary>
+        public static double NewColour(double[][] colours, int after)
+        {
+            double farthest = 0;
+            for (int s = after; s < colours.Length; s++)
+            {
+                if (colours[s] == null) continue;
+                double nearest = double.MaxValue;
+                for (int e = 0; e < after && e < colours.Length; e++)
+                    if (colours[e] != null) nearest = Math.Min(nearest, ColourDistance(colours[s], colours[e]));
+                if (nearest < double.MaxValue) farthest = Math.Max(farthest, nearest);
+            }
+            return farthest;
+        }
+
+        /// <summary>The farthest two colours of a held sound are apart, in dB (phase 8, M15).</summary>
+        public static double ColourTravel(double[][] colours)
+        {
+            double farthest = 0;
+            for (int i = 0; i < colours.Length; i++)
+                for (int j = i + 1; j < colours.Length; j++) farthest = Math.Max(farthest, ColourDistance(colours[i], colours[j]));
+            return farthest;
+        }
+
         /// <summary>
         /// The 10 ms RMS of <paramref name="x"/> under a Hann weighting, one value per millisecond
         /// (<paramref name="hop"/> frames), each for the window that starts there. A plain mean

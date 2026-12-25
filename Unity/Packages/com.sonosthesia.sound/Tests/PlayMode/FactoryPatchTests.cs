@@ -42,15 +42,28 @@ namespace Sonosthesia.Sound.PlayTests
         public const double MinDistance = 0.5;
         public const double MaxDc = 0.01;
 
+        /// <summary>
+        /// A note held 24 s must, after ten, come to a colour this far (dB) from any it had before, to
+        /// count as evolving; and at least this many of the 32 semi-modular patches do (phase 8 plan §5.7).
+        /// </summary>
+        public const double NewColourDb = 3;
+        public const int MinEvolving = 10;
+
         WavetableSet _set;
+        SampleSet _samples;
 
         [OneTimeSetUp]
-        public void LoadSet() => _set = FactoryWavetables.CreateInMemory();
+        public void LoadSet()
+        {
+            _set = FactoryWavetables.CreateInMemory();
+            _samples = FactorySamples.CreateInMemory();
+        }
 
         [OneTimeTearDown]
         public void FreeSet()
         {
             if (_set != null) Object.DestroyImmediate(_set);
+            if (_samples != null) Object.DestroyImmediate(_samples);
         }
 
         // ---------------------------------------------------------------- measuring
@@ -64,21 +77,11 @@ namespace Sonosthesia.Sound.PlayTests
             public readonly List<string> macros = new List<string>();
             public double[] vector;
             public string window;
+            public string evolution = "";
+            public bool evolves;
 
-            public string Line() => Inv($"{name} [{category}, {energy}, measured {measuredEnergy}]: own phrase {own}; P1 {p1}; window {window}; macros {string.Join(", ", macros)}") +
+            public string Line() => Inv($"{name} [{category}, {energy}, measured {measuredEnergy}]: own phrase {own}; P1 {p1}; window {window};{evolution} macros {string.Join(", ", macros)}") +
                                     (failures.Count > 0 ? " FAILS: " + string.Join("; ", failures) : "");
-        }
-
-        static bool Routes(float[] v, Func<int, bool> source, Func<int, bool> destination)
-        {
-            for (int r = 0; r < WavetableParameters.Routes; r++)
-            {
-                int s = (int)v[(int)WavetableParameters.RouteSource(r)];
-                int c = (int)v[(int)WavetableParameters.RouteScale(r)];
-                int d = (int)v[(int)WavetableParameters.RouteDestination(r)];
-                if (d != 0 && v[(int)WavetableParameters.RouteAmount(r)] != 0f && (source(s) || source(c)) && destination(d)) return true;
-            }
-            return false;
         }
 
         static Phrase Spaced(string name, float[] pitches, int spacing, int hold)
@@ -119,26 +122,27 @@ namespace Sonosthesia.Sound.PlayTests
             return "Flowing";
         }
 
+        PatchPlayer Player(SynthPatch patch) => patch.IsSemiModular ? new SemiModularPatchPlayer(patch, _set, _samples) : new WavetablePatchPlayer(patch, _set);
+
         Measured Measure(SynthPatch patch)
         {
+            PatchPlayer player = Player(patch);
             var m = new Measured { name = patch.name, category = patch.Category, energy = patch.Energy };
-            float[] v = patch.ResolveWavetable(_set, out int unknown, out string unknownTable);
-            if (unknown > 0) m.failures.Add(Inv($"{unknown} unknown entries"));
-            if (unknownTable != null) m.failures.Add("unknown table " + unknownTable);
+            m.failures.AddRange(player.problems);
             if (m.category == "") m.failures.Add("no category tag");
             if (m.energy == "") m.failures.Add("no energy tag");
 
             // Playable in real time: note X and Y routed, at least four named macros, each routed.
-            if (!Routes(v, s => s == (int)WavetableSource.NoteX, _ => true)) m.failures.Add("note X not routed");
-            if (!Routes(v, s => s == (int)WavetableSource.NoteY, _ => true)) m.failures.Add("note Y not routed");
+            if (!player.NoteXMoves) m.failures.Add("note X not routed");
+            if (!player.NoteYMoves) m.failures.Add("note Y not routed");
             var named = new List<int>();
-            for (int k = 0; k < WavetableParameters.Macros; k++)
+            for (int k = 0; k < PatchPlayer.Macros; k++)
                 if (patch.MacroName(k) != null) named.Add(k);
             if (named.Count < 4) m.failures.Add(Inv($"{named.Count} named macros"));
 
             Phrase own = StandardPhrases.ForCategory(m.category);
-            PatchRender ownRender = PatchRenderer.Wavetable(patch, _set, own);
-            PatchRender p1 = own.name == "P1" ? ownRender : PatchRenderer.Wavetable(patch, _set, StandardPhrases.P1());
+            PatchRender ownRender = player.Render(own);
+            PatchRender p1 = own.name == "P1" ? ownRender : player.Render(StandardPhrases.P1());
             m.own = ownRender.description;
             m.p1 = p1.description;
             // Energy on P1, a held note, except for percussion: its hit is over long before P1's
@@ -161,14 +165,13 @@ namespace Sonosthesia.Sound.PlayTests
             {
                 case "Bass":
                 {
-                    int mode = (int)v[(int)W.VoiceMode];
-                    m.window = Inv($"low share {d.lowShare:F2}, attack {d.attackMs:F1} ms, mode {mode}");
-                    if (d.lowShare < 0.5 || d.attackMs < 0 || d.attackMs > 30 || mode == (int)WavetableVoiceMode.Poly) m.failures.Add("outside the Bass window");
+                    m.window = Inv($"low share {d.lowShare:F2}, attack {d.attackMs:F1} ms, {(player.IsPoly ? "poly" : "one note at a time")}");
+                    if (d.lowShare < 0.5 || d.attackMs < 0 || d.attackMs > 30 || player.IsPoly) m.failures.Add("outside the Bass window");
                     break;
                 }
                 case "Lead":
                 {
-                    bool bends = Routes(v, s => s == (int)WavetableSource.NoteX, dst => dst >= (int)WavetableDestination.Pitch && dst <= (int)WavetableDestination.Osc3Pitch);
+                    bool bends = player.NoteXBends;
                     m.window = Inv($"attack {d.attackMs:F1} ms, centroid {d.centroidHz:F0} Hz, note X bends {bends}");
                     if (d.attackMs < 0 || d.attackMs > 30 || d.centroidHz < 1000 || !bends) m.failures.Add("outside the Lead window");
                     break;
@@ -181,7 +184,7 @@ namespace Sonosthesia.Sound.PlayTests
                 {
                     // Held or not: the line with each note held up to the next, and with the notes short.
                     Phrase held = Spaced("P3 held", LinePitches, StandardPhrases.Sr / 2, StandardPhrases.Sr / 2 - 1);
-                    double[] dropsHeld = DropsAfter(PatchRenderer.Wavetable(patch, _set, held), held, 480);
+                    double[] dropsHeld = DropsAfter(player.Render(held), held, 480);
                     double[] dropsShort = DropsAfter(ownRender, own, 480);
                     double least = Math.Min(dropsHeld.Min(), dropsShort.Min());
                     m.window = Inv($"attack {d.attackMs:F1} ms, least drop at 480 ms {least:F1} dB (held {dropsHeld.Min():F1}, short {dropsShort.Min():F1})");
@@ -190,10 +193,7 @@ namespace Sonosthesia.Sound.PlayTests
                 }
                 case "Motion":
                 {
-                    bool source = Routes(v, s => s >= (int)WavetableSource.Modulator1 && s <= (int)WavetableSource.Modulator4
-                                                && (int)v[(int)WavetableParameters.ModulatorBase(s - (int)WavetableSource.Modulator1)] == (int)ModulatorKind.Steps, _ => true)
-                                  || Routes(v, s => s >= (int)WavetableSource.Envelope1 && s <= (int)WavetableSource.Envelope3
-                                                && v[(int)WavetableParameters.EnvelopeBase(s - (int)WavetableSource.Envelope1) + 3] > 0, _ => true);
+                    bool source = player.HasRhythm;
                     m.window = Inv($"motion {m.p1.motion:F3} oct, from steps or a looping envelope {source}");
                     if (m.p1.motion < 0.4 || !source) m.failures.Add("outside the Motion window");
                     break;
@@ -201,7 +201,7 @@ namespace Sonosthesia.Sound.PlayTests
                 case "Drone":
                 {
                     Phrase long20 = StandardPhrases.Held("P1 20 s", 48f, 20 * StandardPhrases.Sr);
-                    PatchRender r = PatchRenderer.Wavetable(patch, _set, long20);
+                    PatchRender r = player.Render(long20);
                     long end = long20.notes[0].end;
                     double[] track = SoundDescriptors.CentroidTrack(r.left, r.right, end - 5 * StandardPhrases.Sr, end, PatchRenderer.SampleRate);
                     double[] oct = track.Where(c => !double.IsNaN(c)).Select(c => Math.Log(c, 2)).ToArray();
@@ -218,7 +218,7 @@ namespace Sonosthesia.Sound.PlayTests
                 case "Percussion":
                 {
                     Phrase hits = Spaced("P3 spaced", LinePitches, StandardPhrases.Sr, StandardPhrases.Sr / 4);
-                    double[] drops = DropsAfter(PatchRenderer.Wavetable(patch, _set, hits), hits, 600);
+                    double[] drops = DropsAfter(player.Render(hits), hits, 600);
                     m.window = Inv($"least drop at 600 ms {drops.Min():F1} dB");
                     if (drops.Min() < 40) m.failures.Add("outside the Percussion window");
                     break;
@@ -233,9 +233,9 @@ namespace Sonosthesia.Sound.PlayTests
             // macro moves); P5 itself must stay under its peak with the limiter idle.
             foreach (int k in named)
             {
-                if (!Routes(v, s => s == (int)WavetableSource.Macro1 + k, _ => true)) m.failures.Add($"macro {k + 1} not routed");
-                PatchRender swept = PatchRenderer.Wavetable(patch, _set, StandardPhrases.P5(k));
-                SoundDescription a = AtMacro(patch, own, k, 0f), b = AtMacro(patch, own, k, 1f), s5 = swept.description;
+                if (!player.MacroMoves(k)) m.failures.Add($"macro {k + 1} not routed");
+                PatchRender swept = player.Render(StandardPhrases.P5(k));
+                SoundDescription a = player.Render(own, k, 0f).description, b = player.Render(own, k, 1f).description, s5 = swept.description;
                 double dc = Math.Abs(Math.Log(Math.Max(b.centroidHz, 1) / Math.Max(a.centroidHz, 1), 2));
                 double dm = Math.Abs(b.motion - a.motion), dr = Math.Abs(b.rmsDb - a.rmsDb), dw = Math.Abs(b.width - a.width);
                 double dq = Math.Abs(b.roughness - a.roughness), dl = Math.Abs(b.lowShare - a.lowShare);
@@ -245,16 +245,19 @@ namespace Sonosthesia.Sound.PlayTests
                 if (s5.peakDb > MaxSweepPeakDb || s5.limitedFrames > 0) m.failures.Add(Inv($"P5.{k + 1} peak {s5.peakDb:F1} dB, limited {s5.limitedFrames}"));
             }
 
+            // What a held note becomes: what this instrument is for (phase 8 plan §5.7).
+            if (patch.IsSemiModular)
+            {
+                Phrase held = StandardPhrases.Long();
+                PatchRender r = player.Render(held);
+                double[][] colours = SoundDescriptors.Colours(r.left, r.right, held.notes[0].start, held.notes[0].end, PatchRenderer.SampleRate);
+                double fresh = SoundDescriptors.NewColour(colours, 10);
+                m.evolves = fresh >= NewColourDb;
+                m.evolution = Inv($" held 24 s: colour travels {SoundDescriptors.ColourTravel(colours):F1} dB, new after ten seconds {fresh:F1} dB;");
+            }
+
             m.vector = Vector(m.p1);
             return m;
-        }
-
-        /// <summary>The descriptors of <paramref name="phrase"/> with macro <paramref name="macro"/> held at <paramref name="value"/> from the start.</summary>
-        SoundDescription AtMacro(SynthPatch patch, Phrase phrase, int macro, float value)
-        {
-            List<SynthEvent> events = phrase.Events();
-            events.Insert(0, WavetableEvents.Set(0, W.Macro1 + macro, value));
-            return PatchRenderer.Wavetable(patch, _set, phrase.name, events, phrase.frames, phrase.notes).description;
         }
 
         /// <summary>The normalised descriptors of P1 (plan §5.10): centroid in octaves, attack and release in log time, motion, width, roughness.</summary>
@@ -270,10 +273,10 @@ namespace Sonosthesia.Sound.PlayTests
 
         static double Distance(double[] a, double[] b) => Math.Sqrt(a.Zip(b, (x, y) => (x - y) * (x - y)).Sum());
 
-        List<Measured> MeasureAll(out List<string> distanceFailures, out string nearest)
+        List<Measured> MeasureAll(string instrument, out List<string> distanceFailures, out string nearest)
         {
             var all = new List<Measured>();
-            foreach (var (_, patch) in FactoryWavetables.FactoryPatches(SynthPatch.WavetableInstrument)) all.Add(Measure(patch));
+            foreach (var (_, patch) in FactoryWavetables.FactoryPatches(instrument)) all.Add(Measure(patch));
             distanceFailures = new List<string>();
             nearest = "none";
             double best = double.MaxValue;
@@ -291,14 +294,28 @@ namespace Sonosthesia.Sound.PlayTests
             return all;
         }
 
-        [Test, Timeout(1800000)] // Phase 5, M11
-        public void WavetablePatchesMeetTheirWindows()
+        /// <summary>The semi-modular instrument's patches, held to the same windows, and to going on for longer than ten seconds.</summary>
+        [Test, Timeout(1800000)] // Phase 8, M15
+        public void SemiModularPatchesMeetTheirWindows()
         {
-            List<Measured> all = MeasureAll(out List<string> distanceFailures, out string nearest);
-            Assert.That(all.Count, Is.GreaterThanOrEqualTo(8), "the factory wavetable patches");
+            List<Measured> all = CheckPatches(SynthPatch.SemiModularInstrument, "P8M15");
+            int evolving = all.Count(m => m.evolves);
+            Debug.Log(Inv($"P8M15 evolving after ten seconds: {evolving} of {all.Count}: {string.Join(", ", all.Where(m => m.evolves).Select(m => m.name))}"));
+            if (all.Count >= 32) Assert.That(evolving, Is.GreaterThanOrEqualTo(MinEvolving), "patches that evolve for longer than ten seconds");
+        }
+
+        [Test, Timeout(1800000)] // Phase 5, M11
+        public void WavetablePatchesMeetTheirWindows() => CheckPatches(SynthPatch.WavetableInstrument, "P5M11");
+
+        List<Measured> CheckPatches(string instrument, string label)
+        {
+            List<Measured> all = MeasureAll(instrument, out List<string> distanceFailures, out string nearest);
+            Assert.That(all.Count, Is.GreaterThanOrEqualTo(8), "the factory patches of " + instrument);
             var lines = all.Select(m => m.Line()).ToList();
             lines.Add("nearest pair: " + nearest);
-            Debug.Log("P5M11 factory patches:\n" + string.Join("\n", lines));
+            Debug.Log(label + " factory patches:\n" + string.Join("\n", lines));
+            Directory.CreateDirectory("Temp/SoundPatches");
+            File.WriteAllLines("Temp/SoundPatches/" + instrument + ".txt", lines);
             var failures = all.SelectMany(m => m.failures.Select(f => m.name + ": " + f)).Concat(distanceFailures).ToList();
             Assert.That(failures, Is.Empty, string.Join("\n", failures));
             foreach (string c in SynthPatch.Categories.Take(all.Count >= 32 ? 8 : 0))
@@ -307,6 +324,7 @@ namespace Sonosthesia.Sound.PlayTests
             if (all.Count >= 32)
                 foreach (string band in SynthPatch.Energies)
                     Assert.That(all.Count(m => m.energy == band), Is.GreaterThanOrEqualTo(MinPerEnergyBand), "patches in the band " + band);
+            return all;
         }
 
         // ---------------------------------------------------------------- the other instruments (M14)

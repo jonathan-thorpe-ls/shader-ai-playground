@@ -33,7 +33,8 @@ sorted by section on the same day: read
 `Assets/Scenes/ReactiveGeometry/Phase1..6`,
 `Assets/TestScenes/ModelImporter` as `Assets/Scenes/ModelImporter`, and
 the sound scenes `Assets/Scenes/<name>.unity` as
-`Assets/Scenes/Sound/<name>.unity`.
+`Assets/Scenes/Sound/PhaseN/<name>.unity` (in phase folders since
+2026-12-25; `Docs/Sound/Demos.md` §2 has the folder of each).
 
 ## Unity packages
 
@@ -579,3 +580,18 @@ packages and asset folders a section owns where it describes the code;
 - **Git.** Work happens on `dev`. Commit or push only when asked.
 - **Unity `.meta` files.** Commit them with their files and delete them
   with their files. Documents under `Docs/` have none.
+- **Keep the computer awake and unlocked during long runs** (test suites,
+  measurements, builds, a phase built in one go). On a sleeping or locked
+  machine the Editor stalls, and live tests fail on late events or measure
+  the wrong thing. The owner asked for this on 2026-12-25.
+  - On the Mac, run the command under `caffeinate -dims <command>`, or for
+    a whole session start `caffeinate -dimsu -t <seconds>` in the
+    background and stop it at the end. `-d` keeps the display on, which is
+    what keeps the screen from locking by itself; `-t` makes sure it ends.
+  - Check before a long run and again when live tests fail: on the Mac the
+    screen is locked when `ioreg -n Root -d1 | grep CGSSessionScreenIsLocked`
+    prints a line ending in `Yes`; on Windows, when a `LogonUI` process
+    runs.
+  - An agent cannot unlock a machine. If it is locked, say so, do the work
+    that needs no live audio, and mark the results of live tests as
+    locked. Do not change the system's energy or lock settings.

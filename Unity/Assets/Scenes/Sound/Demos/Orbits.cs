@@ -302,7 +302,7 @@ namespace Sonosthesia.Sound.Demos
             OrbitImpact impact = impacts[k];
             ResonatorGenerator resonator = impact != null ? impact.Resonator : null;
             if (resonator == null) return;
-            strength *= ResonatorStrikeBound.Scale(resonator.GetParameterTarget(ResonatorParam.DecaySeconds), resonator.GetParameterTarget(ResonatorParam.MasterGainDb));
+            strength *= impact.emitter.StrikeScale;
             impact.Pending = point;
             impact.HasPending = true;
             // A place on the plate that differs from pair to pair.
@@ -318,7 +318,7 @@ namespace Sonosthesia.Sound.Demos
             ResonatorGenerator resonator = impacts[k].Resonator;
             if (resonator == null || resonator.StreamFrame < 0) return false;
             impacts[k].transform.position = point;
-            strength *= ResonatorStrikeBound.Scale(resonator.GetParameterTarget(ResonatorParam.DecaySeconds), resonator.GetParameterTarget(ResonatorParam.MasterGainDb));
+            strength *= impacts[k].emitter.StrikeScale;
             resonator.Strike(0.5f, strength);
             PressStrikes++;
             return true;

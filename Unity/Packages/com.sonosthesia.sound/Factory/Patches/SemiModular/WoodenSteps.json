@@ -1,0 +1,388 @@
+{
+ "name": "Wooden Steps",
+ "formatVersion": 1,
+ "entries": [
+  {
+   "id": "A.Start",
+   "value": 0.0
+  },
+  {
+   "id": "A.Sample",
+   "value": 6.0
+  },
+  {
+   "id": "A.Loop",
+   "value": 1.0
+  },
+  {
+   "id": "A.KeyFollow",
+   "value": 0.7
+  },
+  {
+   "id": "B.Colour",
+   "value": -0.1
+  },
+  {
+   "id": "B.Density",
+   "value": 3000.0
+  },
+  {
+   "id": "B.Kind",
+   "value": 1.0
+  },
+  {
+   "id": "A1.Frequency",
+   "value": 300.0
+  },
+  {
+   "id": "A1.Feedback",
+   "value": 0.45
+  },
+  {
+   "id": "A1.Damping",
+   "value": 3500.0
+  },
+  {
+   "id": "A1.KeyFollow",
+   "value": 0.5
+  },
+  {
+   "id": "A1.Mix",
+   "value": 0.4
+  },
+  {
+   "id": "B1.Cutoff",
+   "value": 1800.0
+  },
+  {
+   "id": "B1.Resonance",
+   "value": 0.5
+  },
+  {
+   "id": "B1.Response",
+   "value": 2.0
+  },
+  {
+   "id": "O1.Time",
+   "value": 0.15
+  },
+  {
+   "id": "O1.Feedback",
+   "value": 0.3
+  },
+  {
+   "id": "O1.Spacing",
+   "value": 0.7
+  },
+  {
+   "id": "O1.HighCut",
+   "value": 3000.0
+  },
+  {
+   "id": "O1.Mix",
+   "value": 0.0
+  },
+  {
+   "id": "O2.Decay",
+   "value": 0.6
+  },
+  {
+   "id": "O2.Damping",
+   "value": 0.6
+  },
+  {
+   "id": "O2.Mix",
+   "value": 0.08
+  },
+  {
+   "id": "LevelA",
+   "value": 1.0
+  },
+  {
+   "id": "LevelB",
+   "value": 0.4
+  },
+  {
+   "id": "Route1Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route1Destination",
+   "value": 3.0
+  },
+  {
+   "id": "Route1Amount",
+   "value": -0.4
+  },
+  {
+   "id": "Route2Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route2Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route2Amount",
+   "value": -0.12
+  },
+  {
+   "id": "Route3Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route3Destination",
+   "value": 7.0
+  },
+  {
+   "id": "Route3Amount",
+   "value": 0.5
+  },
+  {
+   "id": "Route4Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route4Destination",
+   "value": 32.0
+  },
+  {
+   "id": "Route4Amount",
+   "value": 0.1
+  },
+  {
+   "id": "Route5Source",
+   "value": 21.0
+  },
+  {
+   "id": "Route5Destination",
+   "value": 27.0
+  },
+  {
+   "id": "Route5Amount",
+   "value": 0.18
+  },
+  {
+   "id": "Route6Source",
+   "value": 21.0
+  },
+  {
+   "id": "Route6Destination",
+   "value": 67.0
+  },
+  {
+   "id": "Route6Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route7Source",
+   "value": 22.0
+  },
+  {
+   "id": "Route7Destination",
+   "value": 63.0
+  },
+  {
+   "id": "Route7Amount",
+   "value": 0.45
+  },
+  {
+   "id": "Route8Source",
+   "value": 1.0
+  },
+  {
+   "id": "Route8Destination",
+   "value": 32.0
+  },
+  {
+   "id": "Route8Amount",
+   "value": 0.1
+  },
+  {
+   "id": "Route9Source",
+   "value": 3.0
+  },
+  {
+   "id": "Route9Destination",
+   "value": 3.0
+  },
+  {
+   "id": "Route9Amount",
+   "value": 0.03
+  },
+  {
+   "id": "Route10Source",
+   "value": 16.0
+  },
+  {
+   "id": "Route10Destination",
+   "value": 3.0
+  },
+  {
+   "id": "Route10Amount",
+   "value": 0.0833
+  },
+  {
+   "id": "Route11Source",
+   "value": 17.0
+  },
+  {
+   "id": "Route11Destination",
+   "value": 27.0
+  },
+  {
+   "id": "Route11Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route12Source",
+   "value": 3.0
+  },
+  {
+   "id": "Route12Destination",
+   "value": 10.0
+  },
+  {
+   "id": "Route12Amount",
+   "value": 0.4
+  },
+  {
+   "id": "MasterGainDb",
+   "value": -1.0
+  }
+ ],
+ "instrument": "SemiModular",
+ "texts": [
+  {
+   "id": "A",
+   "text": "Sample"
+  },
+  {
+   "id": "A.Sample",
+   "text": "Falling Wood"
+  },
+  {
+   "id": "B",
+   "text": "Noise"
+  },
+  {
+   "id": "A1",
+   "text": "Comb"
+  },
+  {
+   "id": "B1",
+   "text": "Filter"
+  },
+  {
+   "id": "O1",
+   "text": "Echoes"
+  },
+  {
+   "id": "O2",
+   "text": "Reverb"
+  },
+  {
+   "id": "Macro1Name",
+   "text": "Size"
+  },
+  {
+   "id": "Macro2Name",
+   "text": "Click"
+  },
+  {
+   "id": "Macro3Name",
+   "text": "Hollow"
+  },
+  {
+   "id": "Macro4Name",
+   "text": "Bounce"
+  }
+ ],
+ "tags": [
+  "Percussion",
+  "Charged"
+ ],
+ "envelopes": [
+  {
+   "sustain": -1,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.0008,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.22,
+     "level": 0.12,
+     "curve": -0.65,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.1,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": -1,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.001,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.045,
+     "level": 0,
+     "curve": -0.7,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  }
+ ]
+}

@@ -3,20 +3,21 @@
 The architecture of the sound synthesis engine in the repository's Unity
 project, `Unity/` (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 5 (finished 2026-12-18).
+phase 8 (finished 2026-12-25).
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md) and the plans of
-[phase 8](Phase8-ModulesEffectsAndSemiModular.md) and
-[phase 9](Phase9-ModularGraphInstrument.md). No phase is in progress. What
+planned, the [Backlog](Backlog.md) and the plan of
+[phase 9](Phase9-ModularGraphInstrument.md). What
+[phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) (modules, effects and a
+semi-modular instrument, 2026-12-25) built is marked "phase 8". What
 phase 5 (a wavetable instrument and environments, 2026-12-18) built is
 marked "phase 5" with its milestone; its
 [plan and log](Done/Phase5-WavetableInstrumentAndEnvironments.md) has
 its summary at the top of §9, and the owner's decisions for it are in
 [§13.8](#138-taken-by-the-owner-on-2026-12-17-for-phase-5). What
 phase 4 built is marked "phase 4" with its milestone.
-The plans and logs of phases 1 to 5 are in [Done](Done/).
+The plans and logs of phases 1 to 8 are in [Done](Done/).
 
 Sections 4 to 9 began as research written on 2026-12-11, before any code
 existed. They are kept because the decisions rest on them, and each now
@@ -95,14 +96,15 @@ Principles, each with the place that enforces or explains it:
 
 ## 2. What is built
 
-Three instruments on one engine and one host base. A subtractive
+Four instruments on one engine and one host base. A subtractive
 synthesizer of eight voices (phases 1 to 3), with four ways to play it
 and a panel to shape it; a scraped modal resonator with no notes
-(phase 4, [§2.13](#213-the-scraped-resonator)); and a wavetable
+(phase 4, [§2.13](#213-the-scraped-resonator)); a wavetable
 instrument of eight voices in the manner of a modern wavetable
 synthesizer (phase 5, [§2.14](#214-the-wavetable-instrument-phase-5)),
-whose panel is generated from its parameter metadata. Every input plays
-either note instrument. Around them: per-voice control and the state
+whose panel is generated from its parameter metadata; and a semi-modular
+instrument (phase 8, [§2.20](#220-the-semi-modular-instrument-phase-8)).
+Every input plays any of the three that have notes. Around them: per-voice control and the state
 published back to the scene (phase 4), and an environment kit of
 positioned emitters, moods and an energy control on which three
 environments are played by physics (phase 5,
@@ -626,7 +628,19 @@ and the pipe:
   in bursts ([§4.5](#45-gaps), gap 10), and the envelope sits on the
   latest block of each burst, so a frame mapped from "now" has not been
   rendered yet. Each producer keeps the frames it hands out from going
-  back.
+  back. **An engine can stand still**: while its source or the listener
+  is paused, no block of it runs. So the clock goes at most four blocks,
+  and never less than 50 ms, past the last block; and a block that finds
+  the envelope further ahead than that starts it again from itself. What
+  is played during a pause is heard when it ends. Until phase 8 (M7)
+  neither was so, and after a pause of half a second every note sounded
+  half a second late, until the slow fall had made it up.
+- **The pipe reads the same clock** since phase 8 (M7), for its estimate
+  of the engine's frame. It compared `AudioSettings.dspTime` with the
+  pipeline's own time before, and a pause of the listener parts the two
+  for the rest of the session ([§4.9](#49-effects-and-root-outputs-measured)):
+  every event sent by the pipe was then late. `AudioSettings.dspTime`
+  serves only until the first block.
 - **Two rings.** Each is a single-producer, single-consumer ring of 1024
   events in native memory: one for the main thread, one for one other
   thread (`CreateThreadInput`, for MIDI at M8). `Process` drains both
@@ -1588,7 +1602,7 @@ public methods, not a component to reuse.
   pointer's hit point sized by its contact's excitation.
 - **Checked** by `ScrapeTableOfflineTests` (the mappings, and the offsets
   of steps against the frame's start) and three `SceneTests` of
-  `Sonosthesia.Sound.Demos.Tests` ([Demos](Demos.md) §15): a contact
+  `Sonosthesia.Sound.Demos.Tests` ([Demos](Demos.md) §16): a contact
   following a dragged touch, landings struck and flashed, the four
   contacts and the pointer's priority; the strike timing of §9.4; and
   ten seconds live equal to offline.
@@ -2092,7 +2106,7 @@ it; choosing the current scene only closes the list. Leaving a scene
 ends its sound: the generator goes with the scene, and the next scene's
 generator starts its own (checked by `SceneMenuSwitches`, which goes
 round the play scenes: four in phase 4, eight since phase 5, M20, and
-nine with `ShapePlay` since phase 7). Escape, which is the Back key on Android,
+nine with `ShapePlay` since phase 7, ten since phase 8). Escape, which is the Back key on Android,
 closes the list. `SceneMenu.backOpens` makes it open the list too; phase
 4 set it in `VoiceSwarm` and `ScrapeTable`, whose bands then had only
 desktop sizes and a Scenes button of about 2.5 mm on a phone. Since
@@ -2744,6 +2758,9 @@ flowchart LR
     DIR -- "patches, macros" --> EM
     DR --> EM["SoundEmitter x N:<br/>a generator on a positioned AudioSource"]
     EM --> SP["Unity: distance, panning"] --> L["AudioListener on the ListenerRig"]
+    EM -- "SoundSend, as heard" --> BUS["SoundBus: one reverb"] --> OUT["The output"]
+    L --> OUT
+    DIR -- "its decay, its damping" --> BUS
     EM -- "peaks" --> VIS["Visuals, EnvironmentBand"]
     BAND["EnvironmentBand:<br/>moods, energy, pointers"] --> DIR
     BAND --> L
@@ -2788,6 +2805,22 @@ flowchart LR
   reported in `Problems`, logged once, and left out. This is how rule 6
   of the plan holds, energy cannot raise a scene past its patches at
   full macros.
+- **One reverb for the scene** (`EnvironmentReverb`, since phase 8, M17;
+  [§2.19](#219-modules-effects-on-any-source-and-a-shared-bus-phase-8)). Until then every
+  patch ran its own, so each source stood in a room of its own, in mono, at
+  its own place. Now an environment has one `SoundBus` with a reverb in it,
+  and each emitter a `SoundSend`. The factory patches are not edited, since
+  other scenes play them: the director applies a copy without its reverb. A
+  patch's reverb gives `dry · (1 − mix) + reverb(dry) · mix`. The copy keeps
+  the first part, its master gain lowered by `1 − mix` (up to 3.7 dB at a mix
+  of 0.35), and the emitter sends `mix / (1 − mix)` of what is heard, which
+  makes the second. Offline the two add up to the patch as it was
+  (`EnvironmentReverbTests`, within a thousandth of its peak); in the scene
+  the difference is that the reverb is stereo and around the listener. A patch
+  with no reverb sends nothing. The sends add nothing with distance
+  (`farLevelDb` 0), so that the patches' balance is kept. The reverb's decay
+  and damping are values of the mood (`Reverb Decay`, `Reverb Damping`) and
+  ease with its others. Choruses and delays stay in the patches.
 - **`EnvironmentBand`** (`EnvironmentBand.uxml` on a desktop,
   `EnvironmentBandCompact.uxml` on a phone, chosen by
   `SynthLayoutChooser`): the Scenes button, the scene's name, the mood
@@ -2811,7 +2844,9 @@ flowchart LR
   that repeats strikes multiplies their strength by
   `Scale(decay, master)` = min(1, 1.2 s / decay), lowered further when
   the master gain is above the −12 dB it was measured at. It is applied
-  in the scene's mapping, not in the engine.
+  in the scene's mapping, not in the engine. `SoundEmitter.StrikeScale` gives
+  it for the master gain the patch asks for: what is taken from that gain with
+  the reverb must not make the strikes stronger.
 - **Timing**, as in `ScrapeTable` ([§9.4](#94-rate-mismatch), physics
   contacts):
   physics events are stamped from their physics step and sent from
@@ -2824,7 +2859,7 @@ with capture and recording on (the scene's scripts paused meanwhile)
 sounds live as the offline render of the events it was sent, on both
 channels. `EnvironmentKitTests` checks the kit itself in an empty
 scene, and `ResonatorPeriodicBoundTests` the bound
-([Demos](Demos.md) §15).
+([Demos](Demos.md) §16).
 
 ### 2.16 The environments (phase 5)
 
@@ -3033,6 +3068,14 @@ roughness by design. Since phase 7 the scene has a band
 of its own: a centroid of at most 3,600 Hz and a roughness of at most
 0.10.
 
+**On one reverb (phase 8, M17).** The scenes measured again in the same way
+keep their centroid, roughness and peak; the mix is wider, since the reverb is
+stereo now. Placed by Unity's panning, no patch changes its level by more than
+0.5 dB. The bus takes 10 to 11 µs a block with nine to eleven senders, and a
+mood whose patches all had a reverb costs 50 to 60 µs a block less. In a Mac
+player at energy 1 (12 seconds each), a whole scene takes 257 (`Storm`) to 317
+(`Drift`) µs a block, 4.8 to 5.9 % of it, and the bus 8.
+
 ### 2.17 Per-note shape and direct control (phase 6)
 
 Phase 6 was built and finished on 2026-12-19
@@ -3176,10 +3219,233 @@ synth and the resonator (sources computed per sample; phase 3 ramps the
 destinations between control blocks, it does not evaluate sources
 faster; the wavetable instrument has its own, a sine oscillator per
 part with four amounts, built at phase 5's M7,
-[§2.14](#214-the-wavetable-instrument-phase-5)), an `IAudioEffect` host, a root output
-host, hanging plates that swing when struck (`Storm`'s are fixed), and
+[§2.14](#214-the-wavetable-instrument-phase-5)), hanging plates that swing when struck (`Storm`'s are fixed), and
 any bridge to Control Signals. They are in the
 [Backlog](Backlog.md).
+
+### 2.19 Modules, effects on any source, and a shared bus (phase 8)
+
+What the milestones M2 to M7 of phase 8 built. The
+instrument made of modules is in [§2.20](#220-the-semi-modular-instrument-phase-8).
+
+**A module** is a block of sound processing that a slot can hold. Its state
+is a plain struct, its memory is handed to it, and its values are up to
+eight **cells**. `ModuleCatalogue` says what each cell of each module means
+(range, default, smoothing) for the audio thread, and `ModuleInfo` what it
+is called for panels and patches. Adding a module is one struct, one line
+in the enum, its cases in the catalogue and its line in the list; the
+common tests then run on it without being told.
+
+```mermaid
+classDiagram
+    class IStereoModule {
+        Init(lines, sampleRate)
+        Reset()
+        Begin(context)
+        Process(context, left, right, step, n)
+    }
+    class ModuleContext {
+        from[8] to[8]
+        beatSeconds
+        fresh
+    }
+    class EffectSlot {
+        type, on, mix, level
+        fades and swaps
+    }
+    class EffectChain {
+        events, clock
+        limiter
+    }
+    class EffectRealtimeCore {
+        direct path, safety, monitor, report
+    }
+    class EffectHostBase {
+        <<component>>
+        SetModule, SetParameter, StreamParameter
+        ApplyPatch, CapturePatch
+    }
+    IStereoModule ..> ModuleContext
+    EffectSlot --> IStereoModule : through ModuleCatalogue
+    EffectChain *-- "4" EffectSlot
+    EffectRealtimeCore --> EffectChain
+    EffectHostBase <|-- SoundEffects : beside a source
+    EffectHostBase <|-- SoundBus : root output
+    SynthHostBase <|-- EffectHostBase
+    SynthHostBase <|-- SynthGeneratorBase
+    SoundSend --> SoundBus : a buffer each
+    EffectRenderer --> EffectChain : offline
+```
+
+**One switch a block.** Which module runs is decided by a `switch` on its
+type once per control block (32 frames) or part of one, not per sample and
+not by a virtual call, which Burst has none of. The loops inside stay small
+enough to be vectorised, so a voice made of such blocks costs less than the
+hand-written one (measured: 0.81 times, phase 8's M1).
+
+**Changes make no click.** A value ramps across the control block. What
+cannot ramp (another module, a choice such as the number of stages, the
+switch) goes through a fade: out over 5 ms, the change at the next control
+block, in over 5 ms, on smooth curves. What enters a module that has just
+opened fades in too, since its delay lines are empty. A slot owns memory for
+the largest module, so a change allocates nothing.
+
+**The effects.** The chorus, delay, reverb and equaliser are the primitives
+of [§2.10](#210-stereo-and-effects), equal to them sample for sample. Nine
+are new:
+
+| Effect | What it is | Its cells |
+| --- | --- | --- |
+| `Compressor` | Feed-forward, in decibels, one gain for both sides | Threshold, ratio, make-up, attack, release, knee |
+| `Plate` | Dattorro's plate reverberator | Decay, damping, size, pre-delay, diffusion, bandwidth, modulation |
+| `Phaser` | 2 to 12 all-pass stages, their feedback solved without a delay | Centre, feedback, depth, rate, stages, spread |
+| `Flanger` | A delay under 10 ms that sweeps, feedback of either sign | Delay, feedback, depth, rate, spread |
+| `Echoes` | Three taps of one line, the last fed back, in seconds or beats | Time, feedback, spacing, low cut, high cut, width, wobble, unit |
+| `CombBank` | Six tuned combs that ring as a chord | Tune, feedback, spread, damping, chord, width |
+| `Tube` | A waveguide, entered at one point and heard at two | Tune, feedback, damping, input, two pickups, ends |
+| `Bodies` | Three bodies of eight modes, as strings, bars or plates | Size, decay, brightness, shape, spread, drive |
+| `GrainDelay` | Up to 16 grains of the last 2.5 seconds, moved, transposed and fed back | Rate, length, transpose, feedback, delay, jitter, tone, spread |
+
+**The host.** `SynthHostBase` is what everything that runs an engine on the
+audio thread shares: the link and its clock, streams, capture, monitor,
+patches. `SynthGeneratorBase` adds what is about generating. An effect's
+`Process` is given no pipe, so its report goes through the monitor, under a
+version counter as the voice slots do. An effect is not run while its source
+is stopped ([§4.9](#49-effects-and-root-outputs-measured)); when it runs
+again the chain skips the frames it missed, so that its clock is again the
+one the main thread schedules by, and starts from silence.
+
+**A patch of effects** stores a slot's module by its name (`Slot1`:
+`Plate`), and only the values that module has, under the names it gives them
+(`Slot1.Decay`). It can be read by a person, and a module added later
+changes no patch. The tempo is the music's and is not stored.
+
+**The bus.** `SoundSend`, beside a source, copies what is heard of it into a
+buffer of its own. `SoundBus` adds the buffers stamped with its own block
+and runs four effects on the sum, with no delay, since a root output's last
+stage comes after every source. Up to 32 sources send to one bus. A source
+that stops, goes away or is switched off leaves a stamp that is old, which
+counts as silence, so nothing has to be taken off a list while the audio
+thread reads it. The buffers are counted by reference: the bus and its
+senders can be destroyed in any order.
+
+- What is sent has fallen with the source's volume and distance already.
+  `farLevelDb` adds to it between a near and a far distance, because in a
+  room a far sound is mostly reverberation. A send at -60 dB is shut, whatever
+  the distance.
+- The sources are heard already, so in a bus a module starts at a mix of
+  100 %, and a bus with no effect in it is silent.
+- A tail on a bus outlasts its source. A tail in `SoundEffects` ends with it.
+- Volume, the source's or the listener's, acts on what goes into the effects
+  and not on what comes out. A compressor beside a source works less when the
+  source is turned down, and a tail that rings in a bus goes on when the
+  listener is turned down ([§11](#11-known-limitations)).
+- Unity calls the control part of an effect only when it is spoken to, so a
+  sender that has changed its bus asks each frame, until the audio thread has
+  left the old one, for its place there to be given back.
+
+### 2.20 The semi-modular instrument (phase 8)
+
+A fourth instrument, made of the modules of [§2.19](#219-modules-effects-on-any-source-and-a-shared-bus-phase-8)
+and of two more kinds of them, sources and inserts. The places are fixed and
+what is in them is chosen. It is meant for sounds that go on changing for as
+long as a note is held.
+
+```mermaid
+flowchart LR
+    subgraph note["Per note (8 notes, 9 slots)"]
+        direction LR
+        A[Source A] --> A1[Insert] --> A2[Insert] --> PA["Envelope 1, level, pan"]
+        B[Source B] --> B1[Insert] --> B2[Insert] --> PB["Envelope 2, level, pan"]
+        C[Source C] --> C1[Insert] --> C2[Insert] --> PC["Envelope 3, level, pan"]
+        A -. "moves" .-> B
+        A -. "moves" .-> C
+        B -. "moves" .-> C
+        PA & PB & PC --> N1["Note slot 1"] --> N2["Note slot 2"]
+    end
+    N2 --> SUM[Sum of notes] --> O1[Output slot 1] --> O2[Output slot 2] --> O3[Output slot 3] --> M["Master gain, limiter"]
+```
+
+| Type | Role |
+| --- | --- |
+| `SemiModularSynth`, `SemiModularVoice` | The engine and one of its notes |
+| `VoiceModule` | A slot of a note: a source or an insert, its fades and its cells |
+| `SemiModularParameters` | The 382 parameters. What a slot's cells mean depends on its module |
+| `EnvelopeShape`, `EnvelopeRun` | An envelope of up to 64 points as data, and one being played |
+| `SemiModularSynthGenerator`, `SemiModularBank` | The component, and the tables, samples and envelope shapes its instance reads |
+| `SemiModularPatches` | What a patch stores |
+| `SampleAsset`, `SampleSet`, `SampleStore` | Samples, as wavetables are kept |
+
+**Sources.** `Wave`, `Double`, `Fm` and `Ring` have up to four unison
+copies; the others one.
+
+| Source | What it is |
+| --- | --- |
+| `Wave` | The wavetable oscillator, with its position and its warps |
+| `Double` | Two of them an interval apart, one fading into the other |
+| `Fm` | One table shakes the phase of another |
+| `Ring` | Two multiplied |
+| `Cascade` | A wave and up to five quieter copies at whole multiples of its frequency, each from its own band-limited level |
+| `CycleGrains` | Overlapping windowed grains of the wave, one started for each cycle of the note: a formant that stays while the pitch moves |
+| `Noise` | Coloured noise, or sparse impulses |
+| `Sample` | A recording, tuned to the note |
+| `Grains` | Grains of a recording, from a place that can stand still, so that a moment lasts as long as the note |
+
+**Inserts**, on one channel, each with a mix and a level: `Filter`, `Ladder`,
+`Drive`, `Comb`, `LoopFilter` (something else in the feedback: a shaper, a
+shift or a ring modulation), `RingMod`, `FreqShift`, `Shaper`, `TableShaper`
+(a wavetable as the curve) and `InsertPhaser`. A note slot runs one on both
+sides; an output slot takes an insert or an effect.
+
+**Aliasing** is under -60 dB below 10 kHz up to note 84 for every source and
+for the shapers, which was the target. `TableShaper` needed most: it reads a
+smoother level of its table the faster the sound moves.
+
+**Envelopes are data, not parameters.** Eight of 64 points with a curve, a
+macro and an amount each would be thousands of parameters. The main thread
+writes a shape into a free cell of a bank of 32, and an event names the cell.
+A cell is used again only when the audio thread has said that it reads
+another. A shape is in seconds or in beats, with a sustain, a loop or a
+retrigger, and the time or the level of a point can follow a macro. The
+first three are the levels of the channels.
+
+**Modulation.** Twenty-four routes, each a source, a second source that
+scales it, a destination and an amount. Per note: the first four cells of a
+source and three of an insert, each channel's level, pan and pitch, what one
+channel moves of another, the rates of the modulators and the six stage
+factors, all with offsets and absolute values as in
+[§2.17](#217-per-note-shape-and-direct-control-phase-6). The output slots are
+shared by the notes, so only macros, the mod wheel and free modulators reach
+them. A cell whose range spans more than 20 to 1 moves in octaves.
+
+**What a silent part costs.** A channel whose envelope is at 0 is not worked
+out, unless another listens to its source. A note ends when the envelopes of
+all its channels have; its note slots may then ring for up to 4 seconds.
+
+**Reasons.**
+
+- *Fixed places*: the order of processing is known when Burst compiles, a
+  panel can draw it, and a patch is short. An instrument with free
+  connections is phase 9.
+- *Names in patches*: a module can gain cells, and a set of tables can be in
+  another order, without touching a patch. Only the two ends of a route are
+  numbers, so those lists grow at their end alone.
+- *A guard on Burst*: a call that Burst refuses makes the whole engine run
+  as managed code, twenty times slower and with the same sound. It happened
+  during phase 8, and only the cost card showed it. `CompiledEngineTests`
+  now compiles every engine's entry point and fails if one is refused.
+
+**The factory set.** Thirty-two patches in eight categories, in
+`Factory/Patches/SemiModular`, and eight samples in `Factory/Samples`. A
+sample is a recipe: a generator, a seed and a length, rendered when it is
+imported (`SampleGenerators`), so no recording is kept or licensed. The
+patches pass the checks of the wavetable instrument's
+([§10.23](#1023-the-factory-sets-phase-5-m14)) and one more: of a note held
+for 24 seconds, the least distance between a spectrum after the tenth second
+and all those before it. Fifteen come at least 3 dB away. Making them taught
+two things. A macro that raises a layer is heard only if the layer sounds
+from the start of the note. And grains of a sample are 10 to 20 dB quieter
+than an oscillator, so such a patch needs its levels near their top.
 
 ## 3. Findings
 
@@ -3357,7 +3623,9 @@ flowchart LR
   whether storage is planar or interleaved **[doc]**.
 - `RealtimeContext.dspTime` gives the DSP time at which the mix cycle
   began, as a `ulong` **[api]**. Its unit is sample frames: it advances
-  by the block size each block (phase 1, M2).
+  by the block size each block (phase 1, M2). It is not
+  `AudioSettings.dspTime` in another unit: after a pause of the listener
+  the two differ ([§4.9](#49-effects-and-root-outputs-measured)).
 
 Real-time rules stated by Unity: no managed or native allocation, no
 locks, no blocking calls, no logging, no exceptions and no `UnityEngine`
@@ -3650,6 +3918,47 @@ measurement that depends on the control rate sets a target frame rate.
 
 `Unity.Mathematics` is part of the Editor in 6.7
 (`UnityEngine.MathematicsModule`) **[api]**; there is no package to add.
+
+### 4.9 Effects and root outputs, measured
+
+What Unity's manual does not say of `IAudioEffect` and of a root output,
+measured with the installed Editor (6000.7.0f1) at phase 8's M1. The tests
+are explicit and can be run again on another version: `EffectAndBusSpikes`.
+The last two rows of the table were measured in the final mix at M6
+(`SoundBusTests.WhatOfABusIsHeard`), after M1 had drawn the wrong conclusion
+from `GetOutputData`.
+
+| Question | Answer |
+| --- | --- |
+| Where an effect sits | Beside a clip or a generator, **after** the source's volume, pan and distance. It always has two channels in and two out |
+| Several on one object | They run in the order of the components |
+| One that is switched off | Bypassed: its `Process` is not called |
+| Its source is stopped | It is not run. The instance and its state stay, and go on where they were when the source plays again |
+| Its `Process` | Is given no `Pipe`, unlike a generator's, so it cannot send the main thread a message. Reports go through shared memory |
+| Threads | Every source, its effects, and the three stages of a root output run on one thread |
+| Order in a block | A root output's `EarlyProcessing` and `Process`, then every source, then its `EndProcessing` |
+| What a root output is handed | An empty buffer, not the mix of the sources |
+| What it obeys | Nothing of the listener. `AudioListener.volume` acts on each source, **before** its effects, so it scales what a source sends and not what a root output adds; `AudioListener.pause` stops neither it nor the sources' processing |
+| Time across `AudioListener.pause` | `AudioSettings.dspTime` stands still and the pipeline's `dspTime` goes on. They stay apart by the length of the pause for the rest of the session |
+| What `AudioListener.GetOutputData` holds | The sources and their effects, and **not** what a root output adds. `AudioRenderer`, which records the final mix, holds both |
+
+```mermaid
+sequenceDiagram
+    participant U as Unity's audio thread
+    participant B as Root output (the bus)
+    participant S as Each source and its effects
+    U->>B: EarlyProcessing, Process
+    loop every AudioSource that plays
+        U->>S: generator or clip, volume, pan, distance
+        S->>S: effects, in the order of the components
+    end
+    U->>B: EndProcessing: what the sources left is there
+```
+
+One thread and this order are what Unity does today and not what it
+promises. Nothing here rests on the thread: each source writes a buffer of
+its own, stamped with its block. If the order changed, the bus would hear
+silence, and `SoundBusTests` would say so.
 
 ## 5. Alternatives
 
@@ -4129,16 +4438,12 @@ descriptors written before any event names them, M6 to M10).
   array. Used by EditMode tests and to bounce reference files. It has two
   forms: the engine called directly (no Unity audio types), and the same
   generator under a manual control context to test the adapter.
-- **Root output host (later).** For a global effect bus or multi-core
-  voice rendering. It bypasses the mixer and spatialisation, so it suits a
-  master effect or non-diegetic music, not positioned sources.
-- **Effect host (later).** Wraps any Dsp-layer effect as an
-  `IAudioEffect` component beside an `AudioSource`. Available because
-  the project is on 6.7.
-
-**Built:** the generator host and both forms of the offline host.
-**Not built:** the root output host and the effect host. Phase 2 puts
-its effects inside the synth, not in an effect host.
+- **Root output host** (phase 8: `SoundBus`). A chain of effects on what
+  sources send it. It bypasses the mixer and has no place of its own. Voices
+  rendered on several cores would be another use, and are not built.
+- **Effect host** (phase 8: `SoundEffects`). A chain of effects as an
+  `IAudioEffect` component beside an `AudioSource`
+  ([§2.19](#219-modules-effects-on-any-source-and-a-shared-bus-phase-8)).
 
 **A positioned generator** (phase 5, M1, spike 2;
 [§10.16](#1016-instances-and-positioned-generators-phase-5-m1)). Unity
@@ -4233,7 +4538,11 @@ the wavetable and its warps (M2, M3), the breakpoint envelope, the step
 modulator and five LFO shapes (M4), and the comb, the drive filter, the
 shapers, the EQ sections and the noise tilt (M5)
 ([§2.14](#214-the-wavetable-instrument-phase-5)); the rows marked
-**Built** say which. Everything else in the tables below is not built.
+**Built** say which. Phase 8 added a cascade of
+multiples, grains of a cycle and of a sample, a frequency shifter, a filter
+with something in its loop, a table shaper and nine effects
+([§2.19](#219-modules-effects-on-any-source-and-a-shared-bus-phase-8),
+[§2.20](#220-the-semi-modular-instrument-phase-8)). Everything else in the tables below is not built.
 
 ### 8.1 Generators
 
@@ -4316,13 +4625,13 @@ shapers, the EQ sections and the noise tilt (M5)
 | Primitive | Tier | Method and reference |
 | --- | --- | --- |
 | Delay: stereo, ping-pong, tempo-synced, filtered feedback | P2 | Stereo with filtered feedback built: `StereoDelay` ([§2.10](#210-stereo-and-effects)) |
-| Chorus, flanger, ensemble, vibrato | P2 | Modulated fractional delays. Chorus built: `StereoChorus` |
-| Phaser | P2 | All-pass cascade with feedback |
+| Chorus, flanger, ensemble, vibrato | P2 | Modulated fractional delays. Built: `StereoChorus`, `FlangerModule` ([§2.19](#219-modules-effects-on-any-source-and-a-shared-bus-phase-8)) |
+| Phaser | P2 | All-pass cascade with feedback. Built: `PhaserModule` |
 | Tremolo, auto-pan, rotary | P3 | |
-| Algorithmic reverb, plate | P2 | Dattorro, "Effect Design, Part 1" |
+| Algorithmic reverb, plate | P2 | Dattorro, "Effect Design, Part 1". Built: `PlateModule` |
 | Algorithmic reverb, feedback delay network | P2 | Jot; Signalsmith's reverb design write-up. Built: `FdnReverb` |
 | Simple reverb | P1 optional | Freeverb (Schroeder-Moorer) |
-| Shimmer and pitch-shifting feedback | P3 | |
+| Shimmer and pitch-shifting feedback | P3 | Built with grains: `GrainDelayModule` |
 | Convolution reverb | P3 | Partitioned FFT |
 | Parametric EQ | P2 | Biquads or SVF |
 
@@ -6201,11 +6510,34 @@ is 651 ns per note-sample. An insert costs two to three times its primitive meas
 filter less than its own. The machine's pace moves by up to 8 % in a day,
 so compare figures of one session only.
 
+**The effects as modules** (phase 8, M2 to M4, `ModuleTests.EffectCostCard`,
+2026-12-25), slot and limiter included, in ns a stereo sample: `Plate` 47.6,
+`CombBank` 35.4, `Phaser` 29.2, `Echoes` 27.0, `Flanger` 25.1, `Bodies` 24.2,
+`Tube` 22.5, `Compressor` 19.7, `Chorus` 19.2, `Reverb` 16.6, `GrainDelay`
+16.4, `Delay` 11.9, `Equaliser` 9.5; an empty chain 1.1. A block of 256 frames
+lasts 5,333 µs, so four of the dearest take about 1 % of it.
+
+**The semi-modular instrument** (phase 8, M8 to M12, 2026-12-25), eight held
+notes: a patch of three `Double`, two inserts a channel, one note slot and a
+reverb runs 14.0 times faster than real time (186 ns a note-sample); one
+`Wave` alone 155.9 times (16.7); every slot at its dearest 3.0 to 3.6 times
+(720 to 866), which no factory patch comes to: the dearest of the 32, Rising Swarm, runs
+8.5 times faster than real time (308), and half of them more than 25 times. The inserts alone, in ns a
+mono sample: `Filter` 5.0 (24 dB 8.2), `Ladder` 52.4, `Drive` 13.3, `Comb`
+6.6, `LoopFilter` 24.0 (a shift in its loop 41.1), `RingMod` 5.1, `FreqShift`
+19.6, `Shaper` 22.3, `TableShaper` 25.0, `InsertPhaser` 23.5 (twelve stages
+54.3).
+
 ## 11. Known limitations
 
-What the code does today, after phase 7. Work that would lift these is
-in the [Backlog](Backlog.md).
+What the code does today, after phase 8.
+Work that would lift these is in the [Backlog](Backlog.md).
 
+- **The listener's volume does not turn down a tail in a `SoundBus`** (phase
+  8, M6). What enters the bus is scaled, what already rings is not: with
+  `AudioListener.volume` at 0 a long reverberation dies at its own pace.
+  Switching the bus off silences it at once
+  ([§4.9](#49-effects-and-root-outputs-measured)).
 - **The keyboards have a frame of jitter.** On the direct path (the
   default since phase 3, M9) MIDI reaches the engine a constant 8 ms
   after it arrives, but the on-screen and computer keyboards are read
@@ -6475,6 +6807,7 @@ and the [phase 5 log](Done/Phase5-WavetableInstrumentAndEnvironments.md) §9.
 | Android Back is read as Escape through the Input System's `Keyboard.current` | The project's active input handling is the Input System; Unity maps Back to Escape | The legacy `Input.GetKeyDown`, which is off in this project |
 | Page scroll bars 34 units wide without arrow buttons | A target rule for every touch target; a finger scrolls by dragging the page | The default 13-unit bar |
 | The direct path's clock is the upper envelope of (frame − timestamp × rate), falling by at most 1000 ppm (phase 3, M7) | Blocks come in bursts: the envelope sits on each burst's latest block, so a frame mapped from now has not been rendered, and a burst never makes it jump back. The decay follows an audio clock slower than the CPU's | The plan's mapping "smoothed over the last second" (a fit would sit inside the bursts and hand out frames already rendered); `dspTime` (it is the mix cycle's, read on the main thread through the report) |
+| The clock starts again when the engine has stood still, and both input paths read it (phase 8, M7) | A pause stops the engine and not the CPU's timestamps, so an envelope that only falls slowly put every note off by the length of the pause; and `AudioSettings.dspTime` parts from the pipeline's time at each pause, which made the pipe's events late | A faster fall (it would sit inside the bursts); asking to be told of pauses (a source can stop for other reasons, and Unity tells no one); measuring the gap between the two times at each pause (the clock already had the answer) |
 | The clock is published under a sequence lock; readers retry | The audio thread never waits; a reader on any thread gets a consistent pair | A lock; two separate atomic words |
 | Two single-producer rings (main thread, one other thread), drained at every block, events tagged with the instance's generation | A ring per producer needs no compare-and-swap; the generation drops an event stamped for an instance that has ended instead of applying it, at a wrong frame, to the next | One multi-producer queue; clearing the ring when an instance starts, which loses the events written between its creation and its first block |
 | The direct path's shared memory is reference counted and lives as long as the component | A MIDI thread can hold it across a disable and enable of the component and across instances; the last holder frees it, never the audio thread. Released before an assembly reload, which would lose the pointer | Owning it in the control half (freed with each instance, under a producer on another thread); freeing it in `OnDisable` (a producer made earlier would write to a dead link) |
@@ -6519,6 +6852,7 @@ and the [phase 5 log](Done/Phase5-WavetableInstrumentAndEnvironments.md) §9.
 | `Orbits` holds its bodies to rings round a home attractor (a spring, a speed governor and a core) (phase 5, M18) | Free orbits under the attractors' pull collapsed onto them or came to rest in their cores: the physics step loses energy at close passes | Free orbits (Backlog §6, by the plan's stop rule) |
 | `Storm`'s charge rate follows energy squared, and its throw is its own impulse away from the point under an arc (phase 5, M19) | The director's breath alone (±0.06) gave an arc every 3 to 4 s at energy 0; Unity's explosion force at the raised tips pushed balls on the floor down | A linear rate; `AddExplosionForce` |
 | A scene is measured in the player by a component of the demos' assembly that restarts its generators with a block history and sums their times per audio block (`SceneSoundMeasurement`, phase 5, M20) | It must stop the scene's own scripts round the restart, which the package cannot know; Unity renders all generators on one thread, so their times add | A measure in `SynthMeasurement` (the package); measuring each generator alone |
+| An environment's emitters play copies of their patches without the reverb, with the master gain lowered by what the reverb's mix had taken, and send the rest to one bus (phase 8, M17) | The factory patches stay as other scenes play them, the balance is kept to half a decibel, and the peaks the scenes draw and the limiter see what they saw | Turning the reverb off after the patch is applied (a moment with both); lowering the source's volume (the drawn peaks rise by up to 3.7 dB); new patches for the scenes |
 
 ### 13.5 Taken by the owner on 2026-12-14, for phase 3
 
@@ -6627,12 +6961,13 @@ The owner asked for the next two phases to be planned, on four subjects:
 semi-modular instruments, more effects and hosts, ABSYNTH-like instruments,
 and a fully modular instrument based on Graph Toolkit. The order was left to
 the planner, who put the first three in
-[phase 8](Phase8-ModulesEffectsAndSemiModular.md) and the graph in
+[phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) and the graph in
 [phase 9](Phase9-ModularGraphInstrument.md). The owner also decided that
 `Drift`, `Orbits` and `Storm` are updated if they use obsolete components,
 and may sound slightly different: phase 8 moves them from a reverb per
-source to a shared one. Nothing of either is built, and
-the other defaults of their §2.2 are not confirmed.
+source to a shared one. The owner then confirmed the order and the samples
+and grains of the semi-modular instrument, and asked for phase 8 to start.
+The other defaults of the two plans' §2.2 are not confirmed.
 
 ## 14. Sources
 

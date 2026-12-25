@@ -1,0 +1,10 @@
+{
+  "name": "Sung Vowels",
+  "generator": "SungVowels",
+  "seed": 14,
+  "seconds": 8,
+  "root": 55,
+  "loopStart": 38400,
+  "loopEnd": 384000,
+  "crossfade": 0.6
+}

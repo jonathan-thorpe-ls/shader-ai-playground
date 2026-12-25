@@ -63,42 +63,25 @@ namespace Sonosthesia.Sound.Dsp
         int _sustain;
         int _loopStart, _loopEnd;
         public bool endsAtZero;
+        /// <summary>Where it is, and the arithmetic: shared with envelopes whose points are elsewhere (sound phase 8, M11).</summary>
+        EnvelopeRun _run;
 
-        float _updateRate;
-        bool _active, _gate, _waiting;
-        int _target;
-        float _value, _from;
-        int _elapsed, _length, _spent;
-        // What the segment in progress was started with, to see a change.
-        float _aimLevel, _aimCurve;
-        int _aimLength;
-
-        // Stage factors (phase 6, M2): each stage's time scale, the attack's and release's bends, and
-        // the stage of the segment in progress. _factors is clear while all are neutral.
-        float _scaleAttack, _scaleDecay, _scaleRelease;
-        float _bendAttack, _bendRelease;
-        bool _factors;
-        EnvelopeSegmentStage _stage;
-        /// <summary>The segment's length in updates before its stage's time scale: tells a change of the point's time from a change of the scale.</summary>
-        int _aimPointLength;
-
-        public float Value => _value;
-        public bool IsActive => _active;
-        public bool Gate => _gate;
+        public float Value => _run.Value;
+        public bool IsActive => _run.IsActive;
+        public bool Gate => _run.Gate;
         /// <summary>The point the envelope is heading for, or waiting at.</summary>
-        public int TargetPoint => _target;
+        public int TargetPoint => _run.TargetPoint;
         public int Count => _count;
         /// <summary>The stage of the segment in progress (phase 6): attack, decay or release.</summary>
-        public EnvelopeSegmentStage SegmentStage => _stage;
+        public EnvelopeSegmentStage SegmentStage => _run.SegmentStage;
         /// <summary>Whether any stage factor is not neutral.</summary>
-        public bool HasStageFactors => _factors;
-        public float AttackScale => _scaleAttack;
-        public float DecayScale => _scaleDecay;
-        public float ReleaseScale => _scaleRelease;
+        public bool HasStageFactors => _run.HasStageFactors;
+        public float AttackScale => _run.AttackScale;
+        public float DecayScale => _run.DecayScale;
+        public float ReleaseScale => _run.ReleaseScale;
 
         public void Init(float updateRate)
         {
-            _updateRate = updateRate;
             _count = 2;
             _sustain = -1;
             _loopStart = _loopEnd = -1;
@@ -110,60 +93,24 @@ namespace Sonosthesia.Sound.Dsp
             }
             _level[0] = 0f;
             _level[1] = 1f;
-            Reset();
+            _run.Init(updateRate);
         }
 
         /// <summary>Idle at 0, with no stage factor.</summary>
-        public void Reset()
-        {
-            _active = _gate = _waiting = false;
-            _value = 0f;
-            _target = 0;
-            ClearStageFactors();
-        }
+        public void Reset() => _run.Reset();
 
         /// <summary>Every stage factor neutral (phase 6). A segment in progress continues at the speed and curve it then has.</summary>
-        public void ClearStageFactors() => SetStageFactors(0f, 0f, 0f, 0f, 0f);
+        public void ClearStageFactors() => _run.ClearStageFactors();
 
-        /// <summary>
-        /// The note's stage factors (sound phase 6, D3): the attack, decay and release times scaled
-        /// by 2^octaves (each within ±<see cref="MaxTimeOctaves"/>), and bends added to the attack's
-        /// and the release's curves (each within ±<see cref="MaxBend"/>, the sums within ±1). They
-        /// act at the next update, on the segment in progress too, with no jump in the value.
-        /// </summary>
-        public void SetStageFactors(float attackOctaves, float decayOctaves, float releaseOctaves, float attackBend, float releaseBend)
+        /// <summary>The note's stage factors (sound phase 6, D3), as <see cref="EnvelopeRun.SetStageFactors"/> takes them.</summary>
+        public void SetStageFactors(float attackOctaves, float decayOctaves, float releaseOctaves, float attackBend, float releaseBend) =>
+            _run.SetStageFactors(attackOctaves, decayOctaves, releaseOctaves, attackBend, releaseBend);
+
+        EnvelopePoints Points(float* time, float* level, float* curve) => new EnvelopePoints
         {
-            _scaleAttack = Scale(attackOctaves);
-            _scaleDecay = Scale(decayOctaves);
-            _scaleRelease = Scale(releaseOctaves);
-            _bendAttack = math.clamp(attackBend, -MaxBend, MaxBend);
-            _bendRelease = math.clamp(releaseBend, -MaxBend, MaxBend);
-            _factors = _scaleAttack != 1f || _scaleDecay != 1f || _scaleRelease != 1f || _bendAttack != 0f || _bendRelease != 0f;
-        }
-
-        static float Scale(float octaves) => octaves == 0f ? 1f : math.exp2(math.clamp(octaves, -MaxTimeOctaves, MaxTimeOctaves));
-
-        float ScaleOf(EnvelopeSegmentStage stage) =>
-            stage == EnvelopeSegmentStage.Attack ? _scaleAttack : stage == EnvelopeSegmentStage.Release ? _scaleRelease : _scaleDecay;
-
-        /// <summary>The curve of the segment towards <paramref name="point"/> in a stage, its bend added.</summary>
-        float CurveOf(int point, EnvelopeSegmentStage stage)
-        {
-            float curve = _curve[point];
-            if (!_factors) return curve;
-            if (stage == EnvelopeSegmentStage.Attack) return math.clamp(curve + _bendAttack, -1f, 1f);
-            if (stage == EnvelopeSegmentStage.Release) return math.clamp(curve + _bendRelease, -1f, 1f);
-            return curve;
-        }
-
-        /// <summary>The updates of a segment of <paramref name="pointUpdates"/> in a stage, its time scale applied.</summary>
-        int LengthOf(int pointUpdates, float seconds, EnvelopeSegmentStage stage)
-        {
-            if (!_factors) return pointUpdates;
-            float scale = ScaleOf(stage);
-            if (scale == 1f) return pointUpdates;
-            return math.max(1, (int)math.round(math.clamp(seconds, 0f, MaxSeconds) * scale * _updateRate));
-        }
+            time = time, level = level, curve = curve, count = _count, sustain = _sustain,
+            loopStart = _loopStart, loopEnd = _loopEnd, maxSeconds = MaxSeconds, endsAtZero = endsAtZero,
+        };
 
         /// <summary>
         /// The time of the segment towards <paramref name="point"/> in seconds, as this note plays
@@ -171,15 +118,18 @@ namespace Sonosthesia.Sound.Dsp
         /// </summary>
         public float EffectiveTime(int point, EnvelopeSegmentStage stage)
         {
-            int index = math.clamp(point, 0, MaxPoints - 1);
-            float seconds = _time[index];
-            return LengthOf(Updates(seconds), seconds, stage) / _updateRate;
+            fixed (float* t = _time, l = _level, c = _curve)
+                return _run.EffectiveTime(Points(t, l, c), math.clamp(point, 0, MaxPoints - 1), stage);
         }
 
         /// <summary>The curve of the segment towards <paramref name="point"/> as this note plays it in a stage (phase 6).</summary>
-        public float EffectiveCurve(int point, EnvelopeSegmentStage stage) => CurveOf(math.clamp(point, 0, MaxPoints - 1), stage);
+        public float EffectiveCurve(int point, EnvelopeSegmentStage stage)
+        {
+            fixed (float* t = _time, l = _level, c = _curve)
+                return _run.EffectiveCurve(Points(t, l, c), math.clamp(point, 0, MaxPoints - 1), stage);
+        }
 
-        public int Updates(float seconds) => math.max(1, (int)math.round(math.clamp(seconds, 0f, MaxSeconds) * _updateRate));
+        public int Updates(float seconds) => _run.Updates(new EnvelopePoints { maxSeconds = MaxSeconds }, seconds);
 
         public void SetCount(int count) => _count = math.clamp(count, 2, MaxPoints);
 
@@ -204,142 +154,20 @@ namespace Sonosthesia.Sound.Dsp
             else _loopStart = _loopEnd = -1;
         }
 
-        int Last => _count - 1;
-        int Sustain => _sustain >= 1 && _sustain < _count ? _sustain : -1;
-        bool HasLoop => _loopEnd > _loopStart && _loopStart >= 0 && _loopEnd < _count && (Sustain < 0 || _loopEnd <= Sustain);
-
-        float LiveLevel(int point) => endsAtZero && point == Last ? 0f : _level[point];
-
         public void GateOn()
         {
-            if (!_active) _value = _level[0];
-            _active = true;
-            _gate = true;
-            Head(1, _time[1], EnvelopeSegmentStage.Attack);
+            fixed (float* t = _time, l = _level, c = _curve) _run.GateOn(Points(t, l, c));
         }
 
         public void GateOff()
         {
-            if (!_active || !_gate) return;
-            _gate = false;
-            int sustain = Sustain;
-            int after = sustain >= 0 ? sustain + 1 : HasLoop ? _loopEnd + 1 : -1;
-            if (after < 0) return;
-            // The sustain or loop end is the last point: fade to it again (to 0 for the amplitude) over its time.
-            if (after > Last) after = Last;
-            Head(after, _time[after], EnvelopeSegmentStage.Release);
-        }
-
-        void Head(int point, float seconds, EnvelopeSegmentStage stage)
-        {
-            _target = point;
-            _stage = stage;
-            _waiting = false;
-            _from = _value;
-            _elapsed = 0;
-            _spent = 0;
-            _aimPointLength = Updates(seconds);
-            _length = LengthOf(_aimPointLength, seconds, stage);
-            _aimLevel = LiveLevel(point);
-            _aimCurve = CurveOf(point, stage);
-            _aimLength = _length;
-        }
-
-        void Finish()
-        {
-            _value = LiveLevel(Last);
-            _active = false;
-            _waiting = false;
-        }
-
-        static float Shape(float u, float curve)
-        {
-            float k = CurveExponent * curve;
-            // Near zero the curve is a straight line, and exp(k) - 1 loses its precision in floats.
-            if (math.abs(k) < 1e-3f) return u;
-            return (math.exp(k * u) - 1f) / (math.exp(k) - 1f);
+            fixed (float* t = _time, l = _level, c = _curve) _run.GateOff(Points(t, l, c));
         }
 
         /// <summary>Advances one update and returns the new value.</summary>
         public float Next()
         {
-            if (!_active) return _value;
-            if (_waiting)
-            {
-                _value = LiveLevel(_target);
-                return _value;
-            }
-
-            // A change to the point aimed at re-aims the rest of the segment from where it is.
-            float level = LiveLevel(_target), curve = CurveOf(_target, _stage);
-            int pointLength = Updates(_time[_target]);
-            int length = LengthOf(pointLength, _time[_target], _stage);
-            if (level != _aimLevel || curve != _aimCurve || length != _aimLength)
-            {
-                if (level == _aimLevel && curve == _aimCurve && pointLength == _aimPointLength)
-                {
-                    // Only the stage's time scale moved (phase 6): the same place along the same
-                    // curve, the rest played at the new speed.
-                    float ratio = length / (float)_aimLength;
-                    if (_spent == _elapsed)
-                    {
-                        _elapsed = (int)math.round(_elapsed * ratio);
-                        _length = length;
-                    }
-                    else
-                    {
-                        _elapsed = (int)math.round(_elapsed * ratio);
-                        _length = math.max(1, (int)math.round(_length * ratio));
-                    }
-                    _spent = (int)math.round(_spent * ratio);
-                    if (_elapsed >= _length) _elapsed = _length - 1;
-                    _aimLength = length;
-                }
-                else
-                {
-                    _from = _value;
-                    _elapsed = 0;
-                    _length = math.max(1, length - _spent);
-                    _aimLevel = level;
-                    _aimCurve = curve;
-                    _aimLength = length;
-                    _aimPointLength = pointLength;
-                }
-            }
-
-            _elapsed++;
-            _spent++;
-            _value = _elapsed >= _length ? level : _from + (level - _from) * Shape(_elapsed / (float)_length, curve);
-            if (_elapsed < _length) return _value;
-
-            // The point is reached.
-            _value = level;
-            // A loop ending at the sustain point goes round rather than wait there.
-            if (_gate && HasLoop && _target == _loopEnd)
-            {
-                Head(_loopStart, _time[_loopStart], EnvelopeSegmentStage.Decay);
-                return _value;
-            }
-            if (_gate && _target == Sustain)
-            {
-                _waiting = true;
-                return _value;
-            }
-            if (_target >= Last)
-            {
-                Finish();
-                return _value;
-            }
-            Head(_target + 1, _time[_target + 1], _stage == EnvelopeSegmentStage.Release ? EnvelopeSegmentStage.Release : EnvelopeSegmentStage.Decay);
-            return _value;
+            fixed (float* t = _time, l = _level, c = _curve) return _run.Next(Points(t, l, c));
         }
-    }
-
-    /// <summary>The stage a segment of a <see cref="BreakpointEnvelope"/> belongs to (sound phase 6, D2).</summary>
-    public enum EnvelopeSegmentStage : byte
-    {
-        Attack,
-        Decay,
-        Release,
     }
 }

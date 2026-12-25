@@ -38,6 +38,25 @@ namespace Sonosthesia.Sound.Dsp
             Measure(sampleRate, BrightHz, true, out _brightGain, out _brightCorrelation);
         }
 
+        /// <summary>
+        /// The same noise with its gains worked out and not measured, for a noise that starts on the
+        /// audio thread (phase 8, M8). The low-pass answers an impulse with G, then 2 G (1 - G) (1 - 2 G)^n,
+        /// whose squares sum to G; what it leaves out sums to 1 - G. The gains may differ from
+        /// <see cref="Init"/>'s in their last bits.
+        /// </summary>
+        public void InitQuick(float sampleRate, uint seed)
+        {
+            noise.Init(seed);
+            _dark.Init(sampleRate);
+            _dark.SetCutoff(DarkHz);
+            _bright.Init(sampleRate);
+            _bright.SetCutoff(BrightHz);
+            _darkCorrelation = math.sqrt(_dark.Direct);
+            _darkGain = 1f / _darkCorrelation;
+            _brightCorrelation = math.sqrt(1f - _bright.Direct);
+            _brightGain = 1f / _brightCorrelation;
+        }
+
         static void Measure(float sampleRate, float cutoffHz, bool rest, out float gain, out float correlation)
         {
             var probe = new OnePoleLowPass();
@@ -57,9 +76,12 @@ namespace Sonosthesia.Sound.Dsp
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float Next(float colour)
+        public float Next(float colour) => Tilt(noise.Next(), colour);
+
+        /// <summary>The tilt on a noise from elsewhere, as white as <see cref="noise"/>.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public float Tilt(float white, float colour)
         {
-            float white = noise.Next();
             float dark = _dark.Next(white) * _darkGain;
             float bright = (white - _bright.Next(white)) * _brightGain;
             float c = math.clamp(colour, -1f, 1f);

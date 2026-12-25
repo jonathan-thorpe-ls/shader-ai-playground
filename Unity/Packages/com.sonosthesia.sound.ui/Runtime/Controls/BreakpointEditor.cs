@@ -16,7 +16,8 @@ namespace Sonosthesia.Sound.UI
     /// lane sets or clears the sustain point and a drag along the top lane sets the loop (a tap
     /// clears it). <see cref="changed"/> is raised once for each value a gesture changes; setting
     /// a value from outside does not raise it. <see cref="liveLevel"/> draws a line where a held
-    /// note's envelope is. Colours: <c>--envelope-line-color</c>, <c>--envelope-fill-color</c>,
+    /// note's envelope is. A <see cref="detailed"/> one (phase 8, M14) has up to 64 points, a grid of
+    /// its time, a wheel that zooms and a drag of its empty area that scrolls. Colours: <c>--envelope-line-color</c>, <c>--envelope-fill-color</c>,
     /// <c>--envelope-grid-color</c>, <c>--envelope-handle-color</c>, <c>--envelope-active-color</c>,
     /// <c>--envelope-marker-color</c>, shared with <see cref="EnvelopeGraph"/>.
     /// </summary>
@@ -25,7 +26,9 @@ namespace Sonosthesia.Sound.UI
     {
         public const string UssClassName = "sound-breakpoints";
         public const string DraggingUssClassName = UssClassName + "--dragging";
-        const int StepsPerSegment = 24;
+        /// <summary>Steps a segment is drawn in; fewer in an envelope of many.</summary>
+        const int StepsPerSegment = 24, FewSteps = 8, ManyPoints = 16;
+        const float LabelSize = 11f;
 
         readonly CustomStyleProperty<Color> _lineProperty = new CustomStyleProperty<Color>("--envelope-line-color");
         readonly CustomStyleProperty<Color> _fillProperty = new CustomStyleProperty<Color>("--envelope-fill-color");
@@ -45,6 +48,38 @@ namespace Sonosthesia.Sound.UI
 
         /// <summary>A gesture changed one value: which, for which point (-1 for none), and its new value.</summary>
         public event Action<BreakpointChange, float> changed;
+        /// <summary>A gesture changed something: raised once, after <see cref="changed"/> was for each value.</summary>
+        public event Action edited;
+        /// <summary>Another point was selected, or none; only a <see cref="detailed"/> editor selects.</summary>
+        public event Action selectionChanged;
+
+        /// <summary>Up to 64 points, a grid, a wheel that zooms, and a selected point (phase 8, M14).</summary>
+        [UxmlAttribute]
+        public bool detailed
+        {
+            get => _model.Detailed;
+            set
+            {
+                if (_model.Detailed == value) return;
+                _model.Detailed = value;
+                MarkDirtyRepaint();
+            }
+        }
+
+        bool _beats;
+
+        /// <summary>The times are beats: the grid and its numbers count them, and not seconds.</summary>
+        [UxmlAttribute]
+        public bool beats
+        {
+            get => _beats;
+            set
+            {
+                if (_beats == value) return;
+                _beats = value;
+                MarkDirtyRepaint();
+            }
+        }
 
         public BreakpointEditorModel Model => _model;
 
@@ -158,6 +193,7 @@ namespace Sonosthesia.Sound.UI
             RegisterCallback<PointerUpEvent>(e => End(e.pointerId));
             RegisterCallback<PointerCancelEvent>(e => End(e.pointerId));
             RegisterCallback<PointerCaptureOutEvent>(e => End(e.pointerId));
+            RegisterCallback<WheelEvent>(OnWheel);
         }
 
         /// <summary>Sets a point's field (clamped) without raising <see cref="changed"/>, as a binding does.</summary>
@@ -196,14 +232,55 @@ namespace Sonosthesia.Sound.UI
             MarkDirtyRepaint();
             foreach (BreakpointChange c in _changed) changed?.Invoke(c, ValueOf(c));
             _changed.Clear();
+            edited?.Invoke();
+        }
+
+        /// <summary>A wheel zooms about the pointer, and moved sideways it scrolls; otherwise the page has it.</summary>
+        void OnWheel(WheelEvent e)
+        {
+            if (!_model.Detailed || _model.IsDragging) return;
+            if (Mathf.Abs(e.delta.x) > Mathf.Abs(e.delta.y)) _model.ScrollBy(e.delta.x * 0.02f);
+            else _model.ZoomAt(Mathf.Exp(-0.05f * Mathf.Clamp(e.delta.y, -20f, 20f)), e.localMousePosition.x);
+            MarkDirtyRepaint();
+            e.StopPropagation();
+        }
+
+        /// <summary>Zooms about the middle of what is shown: a button's.</summary>
+        public void Zoom(float factor)
+        {
+            _model.ZoomAt(factor, _model.Area.center.x);
+            MarkDirtyRepaint();
+        }
+
+        /// <summary>Shows the whole envelope.</summary>
+        public void ShowAll()
+        {
+            _model.ShowAll();
+            MarkDirtyRepaint();
+        }
+
+        /// <summary>Selects a point, or none (-1).</summary>
+        public void Select(int point)
+        {
+            if (!_model.Select(point)) return;
+            MarkDirtyRepaint();
+            selectionChanged?.Invoke();
+        }
+
+        /// <summary>Sets what a point's time or level follows without raising anything, as a binding does.</summary>
+        public void SetMacroWithoutNotify(int point, bool time, int macro, float amount)
+        {
+            if (_model.SetMacro(point, time, macro, amount)) MarkDirtyRepaint();
         }
 
         void OnPointerDown(PointerDownEvent e)
         {
             _changed.Clear();
+            int selected = _model.Selected;
             if (e.clickCount == 2 && _model.DoubleTap(e.localPosition, _changed))
             {
                 Raise();
+                if (_model.Detailed) selectionChanged?.Invoke();
                 e.StopPropagation();
                 return;
             }
@@ -212,6 +289,7 @@ namespace Sonosthesia.Sound.UI
             AddToClassList(DraggingUssClassName);
             MarkDirtyRepaint();
             Raise();
+            if (_model.Selected != selected) selectionChanged?.Invoke();
             e.StopPropagation();
         }
 
@@ -221,7 +299,7 @@ namespace Sonosthesia.Sound.UI
             _changed.Clear();
             BreakpointGrab grab = _model.Grab;
             _model.Drag(e.pointerId, e.localPosition, _changed);
-            if (grab == BreakpointGrab.Loop) MarkDirtyRepaint();
+            if (grab == BreakpointGrab.Loop || grab == BreakpointGrab.View) MarkDirtyRepaint();
             Raise();
         }
 
@@ -270,7 +348,7 @@ namespace Sonosthesia.Sound.UI
             p.strokeColor = _grid;
             p.lineWidth = 1f;
             p.BeginPath();
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && !m.Detailed; i++)
             {
                 float x = m.PointPosition(i).x;
                 p.MoveTo(new Vector2(x, area.yMin));
@@ -280,6 +358,8 @@ namespace Sonosthesia.Sound.UI
             p.LineTo(new Vector2(area.xMax, area.yMax));
             p.Stroke();
 
+            if (m.Detailed) DrawGrid(context, area);
+
             // Loop: a bar across the loop lane from its start to its end (the pending one while dragged).
             int loopStart = m.Grab == BreakpointGrab.Loop ? m.PendingLoopStart : m.LoopStart;
             int loopEnd = m.Grab == BreakpointGrab.Loop ? m.PendingLoopEnd : m.LoopEnd;
@@ -287,18 +367,21 @@ namespace Sonosthesia.Sound.UI
             {
                 Rect lane = m.LoopLane;
                 float x0 = m.PointPosition(loopStart).x, x1 = m.PointPosition(loopEnd).x;
+                bool startShown = m.InView(x0), endShown = m.InView(x1);
+                x0 = Mathf.Clamp(x0, area.xMin, area.xMax);
+                x1 = Mathf.Clamp(x1, area.xMin, area.xMax);
                 p.strokeColor = m.Grab == BreakpointGrab.Loop ? _active : _marker;
                 p.lineWidth = 3f;
                 p.BeginPath();
-                p.MoveTo(new Vector2(x0, lane.yMax));
+                p.MoveTo(new Vector2(x0, startShown ? lane.yMax : lane.center.y));
                 p.LineTo(new Vector2(x0, lane.center.y));
                 p.LineTo(new Vector2(x1, lane.center.y));
-                p.LineTo(new Vector2(x1, lane.yMax));
+                p.LineTo(new Vector2(x1, endShown ? lane.yMax : lane.center.y));
                 p.Stroke();
             }
 
             // Sustain: a triangle in the sustain lane under its point.
-            if (m.Sustain >= 0 && m.Sustain < count)
+            if (m.Sustain >= 0 && m.Sustain < count && m.InView(m.PointPosition(m.Sustain).x))
             {
                 Rect lane = m.SustainLane;
                 float x = m.PointPosition(m.Sustain).x, h = lane.height * 0.8f;
@@ -312,26 +395,35 @@ namespace Sonosthesia.Sound.UI
             }
 
             // Area under the curve, then the curve.
-            p.fillColor = _fill;
-            p.BeginPath();
-            p.MoveTo(new Vector2(m.PointPosition(0).x, area.yMax));
-            p.LineTo(m.PointPosition(0));
+            _drawn.Clear();
+            int steps = count > ManyPoints ? FewSteps : StepsPerSegment;
             for (int seg = 1; seg < count; seg++)
-                for (int k = 1; k <= StepsPerSegment; k++)
-                    p.LineTo(m.SegmentPoint(seg, k / (float)StepsPerSegment));
-            p.LineTo(new Vector2(m.PointPosition(count - 1).x, area.yMax));
-            p.ClosePath();
-            p.Fill();
+            {
+                if (!m.PartShown(seg, out float from, out float to)) continue;
+                if (_drawn.Count == 0) _drawn.Add(m.SegmentPoint(seg, from));
+                for (int k = 1; k <= steps; k++) _drawn.Add(m.SegmentPoint(seg, Mathf.Lerp(from, to, k / (float)steps)));
+            }
+            if (_drawn.Count > 1)
+            {
+                p.fillColor = _fill;
+                p.BeginPath();
+                p.MoveTo(new Vector2(_drawn[0].x, area.yMax));
+                foreach (Vector2 v in _drawn) p.LineTo(v);
+                p.LineTo(new Vector2(_drawn[_drawn.Count - 1].x, area.yMax));
+                p.ClosePath();
+                p.Fill();
+            }
 
             p.strokeColor = _line;
             p.lineWidth = 2f;
             p.lineJoin = LineJoin.Round;
-            p.BeginPath();
-            p.MoveTo(m.PointPosition(0));
-            for (int seg = 1; seg < count; seg++)
-                for (int k = 1; k <= StepsPerSegment; k++)
-                    p.LineTo(m.SegmentPoint(seg, k / (float)StepsPerSegment));
-            p.Stroke();
+            if (_drawn.Count > 1)
+            {
+                p.BeginPath();
+                p.MoveTo(_drawn[0]);
+                for (int i = 1; i < _drawn.Count; i++) p.LineTo(_drawn[i]);
+                p.Stroke();
+            }
 
             // A held note's level.
             if (!float.IsNaN(m.LiveLevel))
@@ -349,6 +441,7 @@ namespace Sonosthesia.Sound.UI
             p.lineWidth = 1.5f;
             for (int seg = 1; seg < count; seg++)
             {
+                if (!m.HasHandle(seg)) continue;
                 bool active = m.Grab == BreakpointGrab.Curve && m.GrabbedPoint == seg;
                 p.strokeColor = active ? _active : _handle;
                 p.BeginPath();
@@ -357,11 +450,50 @@ namespace Sonosthesia.Sound.UI
             }
             for (int i = 0; i < count; i++)
             {
-                bool active = m.Grab == BreakpointGrab.Point && m.GrabbedPoint == i;
+                Vector2 at = m.PointPosition(i);
+                if (!m.InView(at.x)) continue;
+                bool active = (m.Grab == BreakpointGrab.Point && m.GrabbedPoint == i) || m.Selected == i;
                 p.fillColor = active ? _active : _handle;
                 p.BeginPath();
-                p.Arc(m.PointPosition(i), 6f, Angle.Degrees(0f), Angle.Degrees(360f));
+                p.Arc(at, 6f, Angle.Degrees(0f), Angle.Degrees(360f));
                 p.Fill();
+                if (!m.Detailed || !m.FollowsMacro(i)) continue;
+                // A point that follows a macro has a ring.
+                p.strokeColor = _marker;
+                p.lineWidth = 2f;
+                p.BeginPath();
+                p.Arc(at, 10f, Angle.Degrees(0f), Angle.Degrees(360f));
+                p.Stroke();
+            }
+        }
+
+        readonly List<Vector2> _drawn = new List<Vector2>(256);
+
+        /// <summary>Lines at round times over what is shown, numbered along the top of the curve.</summary>
+        void DrawGrid(MeshGenerationContext context, Rect area)
+        {
+            BreakpointEditorModel m = _model;
+            Painter2D p = context.painter2D;
+            float step = m.GridStep(_beats), start = m.ViewStart, end = start + m.VisibleSpan;
+            if (!(step > 0f)) return;
+            int first = Mathf.CeilToInt(start / step - 1e-3f);
+            p.strokeColor = _grid;
+            p.lineWidth = 1f;
+            p.BeginPath();
+            for (int k = first; k * step <= end && k < first + 20; k++)
+            {
+                float x = m.TimeX(k * step);
+                p.MoveTo(new Vector2(x, area.yMin));
+                p.LineTo(new Vector2(x, area.yMax));
+            }
+            p.Stroke();
+            var dim = new Color(_handle.r, _handle.g, _handle.b, 0.5f);
+            for (int k = first; k * step <= end && k < first + 20; k++)
+            {
+                float x = m.TimeX(k * step);
+                if (x > area.xMax - 40f) break;
+                context.DrawText((k * step).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + (_beats ? "" : " s"),
+                    new Vector2(x + 3f, area.yMin), LabelSize, dim);
             }
         }
     }

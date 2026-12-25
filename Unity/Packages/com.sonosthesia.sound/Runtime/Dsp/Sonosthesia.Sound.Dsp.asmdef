@@ -1,7 +1,9 @@
 {
     "name": "Sonosthesia.Sound.Dsp",
     "rootNamespace": "Sonosthesia.Sound.Dsp",
-    "references": [],
+    "references": [
+        "Unity.Burst"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": true,

@@ -13,10 +13,11 @@ using UnityEngine;
 namespace Sonosthesia.Sound.Editor
 {
     /// <summary>
-    /// Renders every factory patch of the three instruments on its phrases and writes WAV files and
+    /// Renders every factory patch of the four instruments on its phrases and writes WAV files and
     /// the descriptors (phase 5 plan §5.10, D23): <c>Builds/Audition/&lt;instrument&gt;/&lt;patch&gt;-&lt;phrase&gt;.wav</c>
     /// under the project, and <c>descriptors.txt</c> in each instrument's folder, one line a render.
-    /// The note instruments play P1 to P4; the wavetable synth also P5 for each named macro; the
+    /// The note instruments play P1 to P4; the wavetable and semi-modular ones also P5 for each named macro, and
+    /// the semi-modular one a note held 24 s; the
     /// resonator its three phrases.
     /// </summary>
     public static class PatchBounce
@@ -39,6 +40,7 @@ namespace Sonosthesia.Sound.Editor
         {
             var summary = new List<string>();
             WavetableSet set = FactoryWavetables.CreateInMemory();
+            SampleSet samples = FactorySamples.CreateInMemory();
             try
             {
                 summary.Add(BounceInstrument(root, "Subtractive", SynthPatch.SubtractiveInstrument, (p, lines, folder) =>
@@ -51,6 +53,14 @@ namespace Sonosthesia.Sound.Editor
                     for (int m = 0; m < WavetableParameters.Macros; m++)
                         if (p.MacroName(m) != null) Write(folder, p, PatchRenderer.Wavetable(p, set, StandardPhrases.P5(m)), lines);
                 }));
+                summary.Add(BounceInstrument(root, "SemiModular", SynthPatch.SemiModularInstrument, (p, lines, folder) =>
+                {
+                    foreach (Phrase phrase in NotePhrases()) Write(folder, p, PatchRenderer.SemiModular(p, set, samples, phrase), lines);
+                    // What these patches are for takes longer than P1.
+                    Write(folder, p, PatchRenderer.SemiModular(p, set, samples, StandardPhrases.Long()), lines);
+                    for (int m = 0; m < SemiModularParameters.Macros; m++)
+                        if (p.MacroName(m) != null) Write(folder, p, PatchRenderer.SemiModular(p, set, samples, StandardPhrases.P5(m)), lines);
+                }));
                 summary.Add(BounceInstrument(root, "Resonator", SynthPatch.ResonatorInstrument, (p, lines, folder) =>
                 {
                     foreach (ResonatorPhrase phrase in StandardPhrases.ResonatorPhrases()) Write(folder, p, PatchRenderer.Resonator(p, phrase), lines);
@@ -59,6 +69,7 @@ namespace Sonosthesia.Sound.Editor
             finally
             {
                 Object.DestroyImmediate(set);
+                Object.DestroyImmediate(samples);
             }
             return string.Join("; ", summary);
         }

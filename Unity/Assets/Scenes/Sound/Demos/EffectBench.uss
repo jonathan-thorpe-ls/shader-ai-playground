@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (sound phase 8 plan §5.7, M7: the EffectBench scene). */
+
+.effect-bench {
+    flex-grow: 1;
+}
+
+.effect-bench__panel {
+    flex-grow: 1;
+}
+
+.effect-bench__bar {
+    flex-direction: row;
+    align-items: center;
+    height: 72px;
+    padding: 0 24px;
+    background-color: rgba(0, 0, 0, 0.35);
+}
+
+.effect-bench__caption {
+    font-size: 15px;
+    color: rgb(150, 158, 170);
+    margin: 0 14px 0 0;
+}
+
+.effect-bench__sources {
+    flex-direction: row;
+    flex-grow: 1;
+}
+
+.effect-bench__source {
+    height: 42px;
+    padding: 0 18px;
+    margin: 0 8px 0 0;
+    font-size: 15px;
+    border-radius: 6px;
+}
+
+.effect-bench__source--active {
+    border-width: 2px;
+    border-color: rgb(94, 196, 214);
+}
+
+.effect-bench__bypass {
+    margin: 0 28px 0 12px;
+    color: rgb(214, 220, 228);
+    font-size: 15px;
+}
+
+.effect-bench__volume {
+    width: 300px;
+    font-size: 15px;
+    color: rgb(214, 220, 228);
+}
+
+.effect-bench__volume > .unity-label {
+    min-width: 70px;
+    color: rgb(214, 220, 228);
+}

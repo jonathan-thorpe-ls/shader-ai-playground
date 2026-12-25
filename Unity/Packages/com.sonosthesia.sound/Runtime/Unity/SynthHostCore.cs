@@ -242,6 +242,14 @@ namespace Sonosthesia.Sound.Unity
             }
         }
 
+        /// <summary>For an effect, whose reports come through the monitor and not the pipe (phase 8, M5).</summary>
+        public void TakeReport()
+        {
+            if (_monitor == null || !_monitor->ReadReport(out SynthReport report)) return;
+            _latest = report;
+            _reports = report.blockCounter + 1;
+        }
+
         bool Forward<T>(ControlContext context, Pipe pipe, Message message) where T : unmanaged
         {
             if (!message.Is<T>()) return false;

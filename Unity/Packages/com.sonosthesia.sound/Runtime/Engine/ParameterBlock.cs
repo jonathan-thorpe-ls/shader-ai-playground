@@ -40,12 +40,22 @@ namespace Sonosthesia.Sound.Engine
             EngineMemory.Free(_smoothed);
         }
 
-        /// <summary>Gives parameter <paramref name="p"/> its default value and its smoothing. Once per parameter.</summary>
-        public void Define(int p, in ParamSpec spec)
+        /// <summary>
+        /// Gives parameter <paramref name="p"/> its default value and its smoothing. Once per parameter;
+        /// <paramref name="changes"/> for one whose meaning may be changed by <see cref="Redefine"/>.
+        /// </summary>
+        public void Define(int p, in ParamSpec spec, bool changes = false)
         {
             _smoothers[p].Init(_updateRate, spec.smoothingSeconds, spec.defaultValue);
             _values[p] = spec.defaultValue;
-            if (spec.smoothingSeconds > 0f) _smoothed[_smoothedCount++] = p;
+            if (spec.smoothingSeconds > 0f || changes) _smoothed[_smoothedCount++] = p;
+        }
+
+        /// <summary>The parameter means something else from now on (phase 8): its default at once, and its smoothing.</summary>
+        public void Redefine(int p, in ParamSpec spec)
+        {
+            _smoothers[p].Init(_updateRate, spec.smoothingSeconds, spec.defaultValue);
+            _values[p] = spec.defaultValue;
         }
 
         public float Target(int p) => _smoothers[p].Target;

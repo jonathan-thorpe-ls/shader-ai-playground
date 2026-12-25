@@ -1,0 +1,42 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:s="Sonosthesia.Sound.UI">
+    <!--
+        SPDX-License-Identifier: MIT
+        Origin: written for this project (phase 8 plan §5.6, M7).
+        A chain of four effects: the header of the instruments' panels, the chain's gains and tempo,
+        then a column for each slot, which EffectsBinding builds from the slot's module.
+        Laid out at 1920 x 1080; the columns wrap when there is less room.
+    -->
+    <ui:Style src="SubtractiveSynthPanel.uss" />
+    <ui:Style src="ParamPanel.uss" />
+    <ui:Style src="EffectsPanel.uss" />
+    <ui:Style src="SceneMenu.uss" />
+    <ui:VisualElement name="effectsPanel" class="sound-ui synth-panel effects-panel">
+        <ui:VisualElement name="header" class="synth-panel__header">
+            <ui:VisualElement name="bandButtons" class="synth-panel__scene-buttons" />
+            <ui:VisualElement class="synth-panel__identity">
+                <ui:Label name="effectsTitle" text="Effects" class="synth-panel__title" />
+                <ui:VisualElement name="presetBar" class="synth-presets">
+                    <ui:Button name="presetPrevious" text="&lt;" class="synth-presets__step" />
+                    <ui:Label name="patchName" text="Init" class="synth-panel__patch synth-presets__name" />
+                    <ui:Button name="presetNext" text="&gt;" class="synth-presets__step" />
+                </ui:VisualElement>
+                <ui:VisualElement name="presetActions" class="synth-presets__row">
+                    <ui:Button name="presetSave" text="Save" class="synth-presets__action" />
+                    <ui:Button name="presetSaveAs" text="Save as" class="synth-presets__action" />
+                    <ui:Button name="presetRevert" text="Revert" class="synth-presets__action" />
+                    <ui:Button name="presetInit" text="Init" class="synth-presets__action" />
+                </ui:VisualElement>
+                <ui:VisualElement name="presetSaveAsRow" class="synth-presets__row synth-presets--hidden">
+                    <ui:TextField name="presetNameField" max-length="64" class="synth-presets__field" />
+                    <ui:Button name="presetSaveAsOk" text="OK" class="synth-presets__action" />
+                    <ui:Button name="presetSaveAsCancel" text="Cancel" class="synth-presets__action" />
+                </ui:VisualElement>
+                <ui:Label name="presetMessage" class="synth-presets__message" />
+            </ui:VisualElement>
+            <ui:VisualElement name="effectOutput" class="effects-panel__output" />
+            <s:Scope name="scope" window-samples="1024" class="synth-panel__scope" />
+            <s:Meter name="meter" class="synth-panel__meter" />
+        </ui:VisualElement>
+        <ui:VisualElement name="effectSlots" class="effects-panel__slots" />
+    </ui:VisualElement>
+</ui:UXML>

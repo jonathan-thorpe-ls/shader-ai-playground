@@ -1,0 +1,134 @@
+{
+    "name": "Frozen Cloud",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.7
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Rate",
+            "value": 8
+        },
+        {
+            "id": "Slot1.Length",
+            "value": 0.3
+        },
+        {
+            "id": "Slot1.Transpose",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Feedback",
+            "value": 0.95
+        },
+        {
+            "id": "Slot1.Delay",
+            "value": 0.9
+        },
+        {
+            "id": "Slot1.Jitter",
+            "value": 1
+        },
+        {
+            "id": "Slot1.Tone",
+            "value": 5500
+        },
+        {
+            "id": "Slot1.Spread",
+            "value": 1
+        },
+        {
+            "id": "Slot2.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Mix",
+            "value": 0.4
+        },
+        {
+            "id": "Slot2.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot2.Rate",
+            "value": 0.2
+        },
+        {
+            "id": "Slot2.Depth",
+            "value": 0.6
+        },
+        {
+            "id": "Slot3.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot3.Mix",
+            "value": 0.45
+        },
+        {
+            "id": "Slot3.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot3.Decay",
+            "value": 14
+        },
+        {
+            "id": "Slot3.Damping",
+            "value": 0.4
+        },
+        {
+            "id": "Slot3.Size",
+            "value": 1.5
+        },
+        {
+            "id": "Slot3.Predelay",
+            "value": 0.01
+        },
+        {
+            "id": "Slot3.Diffusion",
+            "value": 1.0
+        },
+        {
+            "id": "Slot3.Bandwidth",
+            "value": 10000.0
+        },
+        {
+            "id": "Slot3.Modulation",
+            "value": 0.6
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 5
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "GrainDelay"
+        },
+        {
+            "id": "Slot2",
+            "text": "Chorus"
+        },
+        {
+            "id": "Slot3",
+            "text": "Plate"
+        }
+    ],
+    "tags": []
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Bowed Glass",
+  "generator": "BowedGlass",
+  "seed": 11,
+  "seconds": 6,
+  "root": 60,
+  "loopStart": 38400,
+  "loopEnd": 288000,
+  "crossfade": 0.6
+}

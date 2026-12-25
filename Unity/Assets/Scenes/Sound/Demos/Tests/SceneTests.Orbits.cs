@@ -294,6 +294,7 @@ namespace Sonosthesia.Sound.Demos.Tests
                     float start = Time.realtimeSinceStartup;
                     while (!tap.Full && Time.realtimeSinceStartup - start < Seconds + 5f) yield return null;
                     Assert.That(tap.Full, Is.True, "the mix was not captured");
+                    tap.AddBuses();
                     SoundDescription d = SoundDescriptors.Describe(tap.left, tap.right, null, sampleRate);
                     bool calm = d.roughness < FactoryPatchTests.CalmRoughness && d.centroidHz <= FactoryPatchTests.CalmMaxCentroidHz;
                     bool charged = d.roughness >= FactoryPatchTests.ChargedRoughness || d.centroidHz >= FactoryPatchTests.ChargedMinCentroidHz;
@@ -321,6 +322,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         public IEnumerator OrbitsMoodsHoldTheirBands()
         {
             Open("Orbits");
+            CaptureBuses();
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
             yield return Check(MeasureOrbitsMoods);

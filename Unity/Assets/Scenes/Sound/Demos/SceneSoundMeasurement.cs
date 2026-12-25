@@ -46,7 +46,7 @@ namespace Sonosthesia.Sound.Demos
     /// with a block history (the scene's scripts disabled round the restart, as the environment
     /// kit's checks do), lets the scene play, and reports its generators' cost together. Unity
     /// renders the generators one after another on one thread (phase 5, M1), so for each block of
-    /// the audio thread the generators' times add; the median and the p99 of that sum are read
+    /// the audio thread the generators' times add, and the bus's of a scene that has one; the median and the p99 of that sum are read
     /// against the block's period (D14: at most 20 % of one core, the p99 under half the period).
     /// <c>-soundEnergy &lt;0..1&gt;</c> sets an environment's energy for the run (its busiest is 1).
     /// Also each generator's median, the events late and dropped, and the main thread's frames.
@@ -100,7 +100,7 @@ namespace Sonosthesia.Sound.Demos
             yield return null;
             yield return null;
 
-            SynthGeneratorBase[] generators = FindObjectsByType<SynthGeneratorBase>();
+            SynthHostBase[] generators = FindObjectsByType<SynthHostBase>();
             if (generators.Length == 0)
             {
                 Finish("no generator in " + sceneName);
@@ -116,12 +116,21 @@ namespace Sonosthesia.Sound.Demos
             foreach (MonoBehaviour b in scripts) b.enabled = false;
             yield return null;
             int blocks = (int)((seconds + WarmSeconds + 10f) * config.sampleRate / Math.Max(1, config.dspBufferSize) * 1.2f) + 1000;
-            foreach (SynthGeneratorBase g in generators)
+            foreach (SynthHostBase g in generators)
             {
                 g.captureFrames = 0;
                 g.captureBlocks = blocks;
-                g.Source.Stop();
-                g.Source.Play();
+                if (g is SynthGeneratorBase source)
+                {
+                    source.Source.Stop();
+                    source.Source.Play();
+                }
+                else
+                {
+                    // Effects or a bus begin again when they are switched on again.
+                    g.enabled = false;
+                    g.enabled = true;
+                }
             }
             yield return null;
             yield return null;
@@ -144,7 +153,7 @@ namespace Sonosthesia.Sound.Demos
             float warm = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - warm < WarmSeconds + (director != null ? director.easeSeconds : 0f)) yield return null;
             ulong after = 0;
-            foreach (SynthGeneratorBase g in generators)
+            foreach (SynthHostBase g in generators)
             {
                 if (!g.TryQuery(out SynthQuery q)) continue;
                 SynthBlockRecord[] records = SynthMeasurement.ReadBlocks(q);
@@ -163,7 +172,7 @@ namespace Sonosthesia.Sound.Demos
             var sums = new Dictionary<ulong, double>();
             var counts = new Dictionary<ulong, int>();
             var lines = new List<string>();
-            foreach (SynthGeneratorBase g in generators)
+            foreach (SynthHostBase g in generators)
             {
                 if (!g.TryQuery(out SynthQuery q))
                 {
@@ -212,9 +221,9 @@ namespace Sonosthesia.Sound.Demos
             Finish(_result.eventsLate > 0 ? "events late" : _result.nonFiniteResets > 0 ? "non-finite samples" : null);
         }
 
-        static bool AllStarted(SynthGeneratorBase[] generators)
+        static bool AllStarted(SynthHostBase[] generators)
         {
-            foreach (SynthGeneratorBase g in generators) if (g.StreamFrame < 0) return false;
+            foreach (SynthHostBase g in generators) if (g.StreamFrame < 0) return false;
             return true;
         }
 

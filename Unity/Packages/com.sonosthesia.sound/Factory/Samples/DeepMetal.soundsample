@@ -1,0 +1,10 @@
+{
+  "name": "Deep Metal",
+  "generator": "DeepMetal",
+  "seed": 18,
+  "seconds": 8,
+  "root": 36,
+  "loopStart": 38400,
+  "loopEnd": 384000,
+  "crossfade": 0.6
+}

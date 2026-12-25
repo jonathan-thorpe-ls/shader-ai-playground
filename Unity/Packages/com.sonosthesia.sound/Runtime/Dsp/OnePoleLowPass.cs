@@ -28,6 +28,9 @@ namespace Sonosthesia.Sound.Dsp
 
         public void Reset(float value = 0f) => _s = value;
 
+        /// <summary>The share of a sample that reaches the output at once, 0..1. It is also the power of the impulse response.</summary>
+        public float Direct => _g;
+
         /// <summary>Cutoff in hertz, clamped to [0.01 Hz, 0.49 fs].</summary>
         public void SetCutoff(float cutoffHz)
         {

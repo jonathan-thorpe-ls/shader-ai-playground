@@ -54,6 +54,9 @@ namespace Sonosthesia.Sound.Unity
         int _modeCount;
         long _resonatorFrame;
         int _resonatorVersion;
+        /// <summary>An effect's report (phase 8, M5): its <c>Process</c> is given no pipe to send one through.</summary>
+        SynthReport _report;
+        int _reportVersion;
 
         public static SynthMonitor* Create()
         {
@@ -117,6 +120,13 @@ namespace Sonosthesia.Sound.Unity
             EndBlock(peakLeft, peakRight, clamped);
         }
 
+        /// <summary>Ends a block of the semi-modular synth (phase 8, M13).</summary>
+        public void EndBlock(float peakLeft, float peakRight, long clamped, SemiModularSynth* synth)
+        {
+            if (synth != null) WriteSlots(synth);
+            EndBlock(peakLeft, peakRight, clamped);
+        }
+
         /// <summary>Ends a block, whatever the instrument (phase 4, M13): its peak per channel and the total clamp count.</summary>
         public void EndBlock(float peakLeft, float peakRight, long clamped)
         {
@@ -145,6 +155,15 @@ namespace Sonosthesia.Sound.Unity
             Interlocked.Increment(ref _slotsVersion);
         }
 
+        /// <summary>The semi-modular synth's note slots (phase 8, M13), as <see cref="WriteSlots(SubtractiveSynth*)"/>.</summary>
+        public void WriteSlots(SemiModularSynth* synth)
+        {
+            Interlocked.Increment(ref _slotsVersion);
+            for (int v = 0; v < EngineLimits.SlotCount; v++) _slots[v] = synth->TakeVoiceState(v);
+            _slotsFrame = synth->Frame;
+            Interlocked.Increment(ref _slotsVersion);
+        }
+
         /// <summary>
         /// The resonator's state (phase 4, M13): each contact slot and each mode's peak and
         /// frequency. The contacts' and modes' peaks are taken, which clears them.
@@ -162,6 +181,14 @@ namespace Sonosthesia.Sound.Unity
             _modeCount = resonator->ModeCount;
             _resonatorFrame = resonator->Frame;
             Interlocked.Increment(ref _resonatorVersion);
+        }
+
+        /// <summary>An effect's report of its block (phase 8, M5), under its own version counter.</summary>
+        public void WriteReport(in SynthReport report)
+        {
+            Interlocked.Increment(ref _reportVersion);
+            _report = report;
+            Interlocked.Increment(ref _reportVersion);
         }
 
         void AddEvent(in VoiceEvent e)
@@ -364,6 +391,22 @@ namespace Sonosthesia.Sound.Unity
                 if (Volatile.Read(ref _slotsVersion) == before) break;
             }
             return n;
+        }
+
+        /// <summary>The last report written, whole; false before the first (phase 8, M5).</summary>
+        public bool ReadReport(out SynthReport report)
+        {
+            report = default;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                int before = Volatile.Read(ref _reportVersion);
+                if (before == 0) return false;
+                if ((before & 1) != 0) { Thread.SpinWait(16); continue; }
+                report = _report;
+                Thread.MemoryBarrier();
+                if (Volatile.Read(ref _reportVersion) == before) return true;
+            }
+            return false;
         }
 
         /// <summary>The engine frame at the end of the last block written (0 before one).</summary>

@@ -576,5 +576,53 @@ namespace Sonosthesia.Sound.PlayTests
                 $"kAutoRefresh {autoRefresh}, kAutoRefreshMode {autoRefreshMode}, runInBackground {Application.runInBackground}, ",
                 $"targetFrameRate {Application.targetFrameRate}, vSync {QualitySettings.vSyncCount}, power throttling opt-out {EditorProcessQoS.Describe()}");
         }
+
+        /// <summary>
+        /// A game that pauses its listener and goes on: what is played afterwards is neither late nor
+        /// put off. During the pause the generator is not run, so a clock that went on was ahead of it by
+        /// the length of the pause; and Unity's <c>AudioSettings.dspTime</c> stands still while the
+        /// pipeline's own time does not, so a host that compared the two was late from then on. What is
+        /// played during the pause sounds when it ends.
+        /// </summary>
+        [UnityTest, Category("SoundLive"), Timeout(60000)] // Phase 8, M5
+        public IEnumerator AfterAPauseOfTheListenerNothingIsLate([Values] SynthInputPath path)
+        {
+            LiveSynth.OpenEmptyScene();
+            yield return new EnterPlayMode();
+            Application.targetFrameRate = 60;
+            var (listener, synth, _) = LiveSynth.Create(false, s =>
+            {
+                s.inputPath = path;
+                s.captureMargins = 2000;
+                LiveSynth.WideMargin(s);
+            });
+            yield return LiveSynth.WaitRealtime(0.4f);
+            AudioListener.pause = true;
+            yield return LiveSynth.WaitRealtime(0.8f);
+            int during = synth.NoteOn(60, 0.3f);
+            AudioListener.pause = false;
+            yield return LiveSynth.WaitRealtime(0.3f);
+            bool sounded = synth.GetComponent<AudioSource>().isPlaying && synth.TryQuery(out SynthQuery first) && first.latest.voicesActive > 0;
+            synth.NoteOff(during);
+            yield return LiveSynth.WaitRealtime(0.1f);
+            for (int i = 0; i < 60; i++)
+            {
+                int id = synth.NoteOn(48 + i % 12, 0.3f);
+                yield return null;
+                synth.NoteOff(id);
+            }
+            yield return LiveSynth.WaitRealtime(0.3f);
+            bool queried = synth.TryQuery(out SynthQuery q);
+            long[] margins = queried ? LiveSynth.ReadMargins(q) : new long[0];
+            long late = q.latest.eventsLate;
+            LiveSynth.Destroy(listener, synth);
+            yield return new ExitPlayMode();
+            Assert.That(queried, Is.True);
+            Debug.Log($"P8M5 after a pause of the listener ({path}): {margins.Length} events, margins {(margins.Length > 0 ? margins.Min() : -1)} to {(margins.Length > 0 ? margins.Max() : -1)}, late {late}");
+            Assert.That(sounded, Is.True, "the note played during the pause");
+            Assert.That(margins.Length, Is.EqualTo(122));
+            Assert.That(late, Is.Zero, "events late after the pause");
+            Assert.That(margins.Skip(2).Max(), Is.LessThanOrEqualTo(path == SynthInputPath.Direct ? 768 + 512 : 2112 + 512), "events put off after the pause");
+        }
     }
 }

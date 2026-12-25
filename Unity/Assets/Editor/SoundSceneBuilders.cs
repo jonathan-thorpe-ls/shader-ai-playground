@@ -36,7 +36,6 @@ namespace Sonosthesia.Sound.Builds
         /// <summary>The subtractive synth's factory patches: six of phases 1 and 2, then six more of phase 5 (M14), tagged with a category.</summary>
         const string FactoryPatchNames = "Init,LadderBass,SlowPad,PulseLead,NoisePluck,TouchLead,SubBass,SoftKeys,WidePad,SweepLead,ResonantSweep,NoiseWash";
         const string BandUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SynthBand.uxml";
-        const string MaterialFolder = SceneFolder + "Materials/";
         /// <summary>The starting patch of the VoiceSwarm scene (phase 4, M8).</summary>
         public const string VoiceSwarmPatch = "SlowPad";
         const string TouchSurfaceUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SubtractiveTouchSurface.uxml";
@@ -80,9 +79,23 @@ namespace Sonosthesia.Sound.Builds
             ("Orbits", BuildOrbits),
             ("Storm", BuildStorm),
             ("ShapePlay", BuildShapePlay),
+            ("EffectBench", BuildEffectBench),
+            ("SemiModularPlay", BuildSemiModularPlay),
         };
 
-        public static string ScenePath(string name) => SceneFolder + name + ".unity";
+        public static string ScenePath(string name) => SoundFolders.Scene(name);
+
+        /// <summary>
+        /// Where a material, a physics material or a volume's profile of the demo scenes is: in the
+        /// folder of the phase whose scenes use it. Its name starts with its scene's.
+        /// </summary>
+        static string MaterialFolder(string material)
+        {
+            int phase = material.StartsWith("Swarm") || material.StartsWith("Scrape") ? 4
+                : material.StartsWith("Drift") || material.StartsWith("Orbits") || material.StartsWith("Storm") ? 5
+                : throw new ArgumentException("No phase is given for the material " + material, nameof(material));
+            return SoundFolders.Phase(phase) + "/Materials/";
+        }
 
         /// <summary>
         /// The play scenes (phase 4, M16, D15): the scene menu's list, the same in every scene, and
@@ -101,6 +114,8 @@ namespace Sonosthesia.Sound.Builds
             new SceneMenuEntry("Storm", "Storm", "Electrodes arcing, a hum, debris on plates, electrifying. Hold an electrode, let go; slide the energy."),
             // Phase 7 (F5).
             new SceneMenuEntry("ShapePlay", "Shape play", "A note with envelopes of its own: a touch's height is its attack, the speed of the lift its release. Play the sweep."),
+            // Phase 8 (M17). Not EffectBench: it plays Assets/Music, which may not be passed on in a build.
+            new SceneMenuEntry("SemiModularPlay", "Semi-modular", "Three channels of chosen modules, long envelopes and 32 patches. Hold one note and wait."),
         };
 
         /// <summary>The template scene: kept in the Build Settings, last and disabled, in no build (D15).</summary>
@@ -228,6 +243,58 @@ namespace Sonosthesia.Sound.Builds
             Save(scene, "WavetablePlay");
         }
 
+        /// <summary>The semi-modular instrument's factory patches (phase 8, M15 and M16), in the preset bar's order.</summary>
+        public const string SemiModularPatchNames = "IronRope,RollingFloor,TarPit,UnderIce,ColdWire,PaperReed,SmallVoice,TornSilk," +
+            "BurningField,FarHarbour,LongEvening,MovingFrost,BellJar,ClayHarp,SparkGap,WireAndWater," +
+            "ClockworkRain,MachineSong,TideTable,WalkingVoices,BreathingCave,GlassWeather,PowerStation,SlowMetal," +
+            "GravelHit,IronDrop,SkinDrum,WoodenSteps,BrokenRadio,DeepSignal,RisingSwarm,WaterSpirits";
+        public const string SemiModularPlayPatch = "FarHarbour";
+        const string SemiModularPanelUxml = "Packages/com.sonosthesia.sound.ui/Runtime/Synth/SemiModularSynthPanel.uxml";
+
+        /// <summary>
+        /// The semi-modular instrument with its panel (sound phase 8, M15): the factory tables and
+        /// samples, the factory patches, the on-screen keys, the computer keyboard and MIDI, at
+        /// 1920 x 1080. Its panel has no phone layout.
+        /// </summary>
+        [MenuItem("Sonosthesia/Sound/Scenes/SemiModularPlay")]
+        public static void BuildSemiModularPlay()
+        {
+            Scene scene = NewScene();
+            Camera(new Vector3(0f, 0f, -10f), Quaternion.identity, DarkBackground, listener: true);
+            SemiModularSynthGenerator synth = SemiModular("Semi-Modular Synth", SemiModularPlayPatch, inputs: true);
+
+            var panel = new GameObject("Semi-Modular Panel");
+            var renderer = panel.AddComponent<PanelRenderer>();
+            renderer.panelSettings = Load<PanelSettings>(ScreenPanelSettings);
+            renderer.visualTreeAsset = Load<VisualTreeAsset>(SemiModularPanelUxml);
+            panel.AddComponent<SemiModularSynthPanel>().synth = synth;
+            AddSceneMenu(panel);
+            Save(scene, "SemiModularPlay");
+        }
+
+        /// <summary>The semi-modular instrument on an audio source with the factory tables, samples and patches; with the computer keyboard and MIDI when <paramref name="inputs"/>.</summary>
+        static SemiModularSynthGenerator SemiModular(string name, string patch, bool inputs)
+        {
+            WavetableSet tables = FactoryWavetables.CreateAsset();
+            SampleSet samples = FactorySamples.CreateAsset();
+            var go = new GameObject(name);
+            go.AddComponent<AudioSource>().playOnAwake = false;
+            var synth = go.AddComponent<SemiModularSynthGenerator>();
+            synth.tables = tables;
+            synth.samples = samples;
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.SemiModularPatches + "/" + patch + ".json").text);
+            if (inputs)
+            {
+                go.AddComponent<ComputerKeyboardInput>().synth = synth;
+                go.AddComponent<MidiSynthInput>().synth = synth;
+            }
+            var presets = go.AddComponent<SynthPresets>();
+            presets.factoryPatches.Clear();
+            foreach (string p in SemiModularPatchNames.Split(','))
+                presets.factoryPatches.Add(Load<TextAsset>(SoundFolders.SemiModularPatches + "/" + p + ".json"));
+            return synth;
+        }
+
         /// <summary>The wavetable instrument on an audio source with the factory set and its 32 patches; with the computer keyboard and MIDI when <paramref name="inputs"/>.</summary>
         static WavetableSynthGenerator Wavetable(string name, string patch, bool inputs)
         {
@@ -247,6 +314,68 @@ namespace Sonosthesia.Sound.Builds
             foreach (string p in WavetablePatchNames.Split(','))
                 presets.factoryPatches.Add(Load<TextAsset>(SoundFolders.WavetablePatches + "/" + p + ".json"));
             return synth;
+        }
+
+        /// <summary>The factory patches of the effects (sound phase 8, M7), in the preset bar's order, from the gentlest to the strangest.</summary>
+        public const string EffectPatchNames = "SoftGlue,WideChorus,SlowPhase,MetalSweep,DottedEchoes,BrightPlate,DeepHall,SungChord,LongPipe,StruckMetal,HighHalo,FrozenCloud";
+        const string EffectBenchUxml = SceneFolder + "Demos/EffectBench.uxml";
+        const string MusicFolder = "Assets/Music/";
+
+        /// <summary>The factory patches of the effects, as presets of <paramref name="effects"/>.</summary>
+        static SynthPresets EffectPresets(EffectHostBase effects)
+        {
+            var presets = effects.gameObject.AddComponent<SynthPresets>();
+            presets.host = effects;
+            presets.factoryPatches.Clear();
+            foreach (string p in EffectPatchNames.Split(','))
+                presets.factoryPatches.Add(Load<TextAsset>(SoundFolders.EffectPatches + "/" + p + ".json"));
+            return presets;
+        }
+
+        /// <summary>
+        /// EffectBench (sound phase 8, M7): a chain of effects on a track, a stem or the wavetable
+        /// instrument, with a bypass and the twelve presets. Not in the scene menu, nor in the builds: it
+        /// holds music that is not free to pass on (Assets/Music/README.md).
+        /// </summary>
+        [MenuItem("Sonosthesia/Sound/Scenes/EffectBench")]
+        public static void BuildEffectBench()
+        {
+            Scene scene = NewScene();
+            Camera(new Vector3(0f, 0f, -10f), Quaternion.identity, DarkBackground, listener: true);
+            var go = new GameObject("Bench");
+            go.AddComponent<AudioSource>().playOnAwake = false;
+            var synth = go.AddComponent<WavetableSynthGenerator>();
+            synth.playOnEnable = false;
+            synth.tables = FactoryWavetables.CreateAsset();
+            var sequence = go.AddComponent<SequenceSynthInput>();
+            sequence.synth = synth;
+            sequence.enabled = false;
+            var effects = go.AddComponent<SoundEffects>();
+            effects.initialPatch = SynthPatch.FromJson(Load<TextAsset>(SoundFolders.EffectPatches + "/BrightPlate.json").text);
+            EffectPresets(effects);
+
+            var panel = new GameObject("Effects Panel");
+            var renderer = panel.AddComponent<PanelRenderer>();
+            renderer.panelSettings = Load<PanelSettings>(ScreenPanelSettings);
+            renderer.visualTreeAsset = Load<VisualTreeAsset>(EffectBenchUxml);
+            panel.AddComponent<EffectsPanel>().effects = effects;
+            var bench = panel.AddComponent<EffectBench>();
+            bench.effects = effects;
+            bench.synth = synth;
+            bench.sequence = sequence;
+            BenchSource Clip(string label, string file, float start) => new BenchSource { label = label, clip = Load<AudioClip>(MusicFolder + file), startSeconds = start };
+            BenchSource Patch(string label, string patch) => new BenchSource { label = label, patch = Load<TextAsset>(SoundFolders.WavetablePatches + "/" + patch + ".json") };
+            bench.sources = new System.Collections.Generic.List<BenchSource>
+            {
+                Clip("Track", "Kepler/kepler.mp3", 40f),
+                Clip("Drums", "Wrenched/ES_Wrenched STEMS DRUMS.mp3", 45f),
+                Clip("Melody", "Anubis/Anubis STEMS MELODY.mp3", 45f),
+                Patch("Pluck", "SoftPluck"),
+                Patch("Lead", "SyncLead"),
+                Patch("Pad", "DriftStrings"),
+            };
+            AddSceneMenu(panel);
+            Save(scene, "EffectBench");
         }
 
         /// <summary>The ShapePlay scene's patch (sound phase 6, D11): polyphonic, quick and held, so that every factor is heard both ways.</summary>
@@ -600,11 +729,11 @@ namespace Sonosthesia.Sound.Builds
         /// <summary>A physics material of the demo scenes, in <see cref="MaterialFolder"/>: created when missing, set to these values whenever a scene that uses it is built.</summary>
         static PhysicsMaterial EnsurePhysicsMaterial(string name, float bounciness, float friction)
         {
-            string path = MaterialFolder + name + ".physicMaterial";
+            string path = MaterialFolder(name) + name + ".physicMaterial";
             var material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
             if (material == null)
             {
-                System.IO.Directory.CreateDirectory(MaterialFolder);
+                System.IO.Directory.CreateDirectory(MaterialFolder(name));
                 material = new PhysicsMaterial(name);
                 AssetDatabase.CreateAsset(material, path);
             }
@@ -627,11 +756,11 @@ namespace Sonosthesia.Sound.Builds
         {
             Shader shader = Shader.Find(shaderName);
             if (shader == null) throw new InvalidOperationException("Missing shader " + shaderName);
-            string path = MaterialFolder + name + ".mat";
+            string path = MaterialFolder(name) + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                System.IO.Directory.CreateDirectory(MaterialFolder);
+                System.IO.Directory.CreateDirectory(MaterialFolder(name));
                 material = new Material(shader);
                 AssetDatabase.CreateAsset(material, path);
             }
@@ -664,7 +793,7 @@ namespace Sonosthesia.Sound.Builds
 
         static void Save(Scene scene, string name)
         {
-            System.IO.Directory.CreateDirectory(SceneFolder);
+            System.IO.Directory.CreateDirectory(SoundFolders.Phase(SoundFolders.ScenePhase(name)));
             if (!EditorSceneManager.SaveScene(scene, ScenePath(name)))
                 throw new InvalidOperationException("Could not save " + ScenePath(name));
             Debug.Log("SoundSceneBuilders: built " + ScenePath(name));

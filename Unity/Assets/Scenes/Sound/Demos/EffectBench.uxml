@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!--
+        SPDX-License-Identifier: MIT
+        Origin: written for this project (sound phase 8 plan §5.7, M7: the EffectBench scene).
+        What plays, the bypass and the volume, over the panel of the effects.
+    -->
+    <ui:Template name="EffectsPanel" src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Synth/EffectsPanel.uxml" />
+    <!-- Here and not only in the panel: the list of scenes is laid over the whole page. -->
+    <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Controls/Theme.uss" />
+    <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Synth/SceneMenu.uss" />
+    <ui:Style src="EffectBench.uss" />
+    <ui:VisualElement name="effectBench" class="effect-bench">
+        <ui:Instance template="EffectsPanel" name="panelArea" class="effect-bench__panel" />
+        <ui:VisualElement name="benchBar" class="sound-ui effect-bench__bar">
+            <ui:Label text="Playing" class="effect-bench__caption" />
+            <ui:VisualElement name="benchSources" class="effect-bench__sources" />
+            <ui:Toggle name="benchBypass" label="Bypass" class="param-toggle effect-bench__bypass" />
+            <ui:Slider name="benchVolume" label="Volume" low-value="0" high-value="1" class="effect-bench__volume" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

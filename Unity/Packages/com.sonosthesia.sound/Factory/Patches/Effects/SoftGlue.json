@@ -1,0 +1,58 @@
+{
+    "name": "Soft Glue",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 1
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Threshold",
+            "value": -24
+        },
+        {
+            "id": "Slot1.Ratio",
+            "value": 2.5
+        },
+        {
+            "id": "Slot1.Makeup",
+            "value": 4
+        },
+        {
+            "id": "Slot1.Attack",
+            "value": 0.015
+        },
+        {
+            "id": "Slot1.Release",
+            "value": 0.2
+        },
+        {
+            "id": "Slot1.Knee",
+            "value": 12
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 1.5
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "Compressor"
+        }
+    ],
+    "tags": []
+}

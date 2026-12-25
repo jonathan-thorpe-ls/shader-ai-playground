@@ -1,0 +1,10 @@
+{
+  "name": "Breath",
+  "generator": "Breath",
+  "seed": 15,
+  "seconds": 5,
+  "root": 60,
+  "loopStart": 38400,
+  "loopEnd": 240000,
+  "crossfade": 0.6
+}

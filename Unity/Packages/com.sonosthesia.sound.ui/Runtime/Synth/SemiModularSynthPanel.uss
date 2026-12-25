@@ -1,0 +1,400 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 8 plan §5.6, M14): the patch as a diagram, the chosen
+ * slot beside it, and the envelopes' page, at 1920 x 1080; then the Inspector's sizes. It comes
+ * after WavetableSynthPanel.uss, whose pages, modulators, routes and macros it shares.
+ */
+
+/* ---- The patch ---- */
+
+.synth-panel #diagramSection {
+    width: 720px;
+    padding: 8px 12px;
+}
+
+.synth-panel #slotSection {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 600px;
+    min-height: 424px;
+    margin-right: 0;
+}
+
+.patch-diagram {
+    --patch-wire-color: rgb(112, 122, 138);
+    --patch-cross-color: rgb(255, 179, 71);
+    padding-top: 14px;
+}
+
+.patch-diagram__row {
+    flex-direction: row;
+    margin: 0 0 22px 0;
+}
+
+.patch-diagram__row:last-child {
+    margin-bottom: 0;
+}
+
+.patch-diagram__channel {
+    flex-direction: column;
+}
+
+.patch-diagram__caption {
+    width: 200px;
+    margin: 0;
+    padding: 0;
+    align-self: center;
+    white-space: normal;
+    font-size: 12px;
+    color: var(--sound-text-dim);
+}
+
+.sound-ui .patch-box {
+    width: 206px;
+    height: 58px;
+    margin: 0 30px 0 0;
+    padding: 5px 10px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    border-width: 1px;
+    border-radius: 8px;
+    border-color: var(--sound-border);
+    background-color: var(--sound-surface-raised);
+}
+
+.sound-ui .patch-diagram__channel > .patch-box {
+    margin-bottom: 18px;
+}
+
+.sound-ui .patch-diagram__channel > .patch-box:last-child {
+    margin-bottom: 0;
+}
+
+.sound-ui .patch-box:hover {
+    border-color: var(--sound-text-dim);
+}
+
+.sound-ui .patch-box--shared {
+    background-color: rgb(34, 42, 56);
+}
+
+.sound-ui .patch-box--empty {
+    background-color: rgba(255, 255, 255, 0.02);
+}
+
+.sound-ui .patch-box--chosen {
+    border-width: 2px;
+    border-color: var(--sound-accent);
+    padding: 4px 9px;
+}
+
+.patch-box__head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.patch-box__slot {
+    width: 28px;
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+    color: var(--sound-text-dim);
+}
+
+.patch-box__module {
+    margin: 0;
+    padding: 0;
+    font-size: 16px;
+    color: var(--sound-text);
+}
+
+.patch-box--empty .patch-box__module,
+.patch-box--off .patch-box__module {
+    color: var(--sound-text-dim);
+}
+
+.patch-box--off .patch-box__module {
+    -unity-font-style: italic;
+}
+
+.patch-box__movers {
+    height: 16px;
+    margin: 2px 0 0 28px;
+    padding: 0;
+    font-size: 12px;
+    color: var(--sound-accent-alternate);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: middle-left;
+}
+
+.patch-box--empty .patch-box__movers {
+    display: none;
+}
+
+/* ---- The chosen slot ---- */
+
+.patch-slot__head {
+    flex-direction: row;
+    align-items: center;
+    height: 40px;
+}
+
+.patch-slot__name {
+    width: 44px;
+    margin: 0;
+    padding: 0;
+    font-size: 24px;
+    color: var(--sound-text);
+}
+
+.patch-slot__module {
+    width: 240px;
+    margin: 0 16px 0 0;
+}
+
+.patch-slot__place {
+    margin: 0 0 0 16px;
+    font-size: 13px;
+    color: var(--sound-text-dim);
+}
+
+.patch-slot__summary {
+    margin: 8px 0 10px 0;
+    padding: 0;
+    font-size: 14px;
+    white-space: normal;
+    color: var(--sound-text-dim);
+}
+
+.patch-slot__cells,
+.patch-slot__rest {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.patch-slot__rest {
+    margin: 10px 0 0 0;
+    padding: 10px 0 0 0;
+    border-top-width: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.patch-slot__cells > .sound-knob,
+.patch-slot__rest > .sound-knob {
+    margin: 2px 6px 2px 2px;
+}
+
+.patch-slot__cells > .param-dropdown,
+.patch-slot__rest > .param-dropdown {
+    margin: 4px 16px 6px 4px;
+    width: 160px;
+    flex-shrink: 0;
+}
+
+.patch-slot__routes {
+    margin: 12px 0 0 0;
+    padding: 0;
+    font-size: 13px;
+    white-space: normal;
+    color: var(--sound-accent-alternate);
+}
+
+.patch-slot--off .patch-slot__cells,
+.patch-slot--off .patch-slot__rest {
+    opacity: 0.4;
+}
+
+.patch-route--idle > .param-dropdown,
+.patch-route--idle > .param-slider {
+    opacity: 0.4;
+}
+
+/* ---- The envelopes ---- */
+
+.synth-panel #envelopes {
+    margin-right: 0;
+}
+
+.shape-page__head {
+    flex-direction: row;
+    align-items: flex-end;
+    height: 58px;
+}
+
+.shape-page__head > .synth-choice {
+    margin: 0 24px 0 0;
+}
+
+.shape-page__head > .param-toggle {
+    align-self: flex-end;
+    margin: 0 20px 0 0;
+}
+
+.shape-page__head > .param-dropdown {
+    margin: 0;
+    width: 170px;
+}
+
+.shape-page__zoom {
+    flex-direction: row;
+    flex-grow: 1;
+    justify-content: flex-end;
+}
+
+.sound-ui .shape-page__zoom > .unity-button {
+    min-width: 44px;
+    height: 32px;
+    margin: 0 0 0 6px;
+}
+
+.shape-page__editor {
+    height: 270px;
+    margin: 8px 0;
+}
+
+.shape-page__foot {
+    flex-direction: row;
+    height: 60px;
+}
+
+.shape-page__foot > .synth-envelope__readout {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 300px;
+    white-space: normal;
+}
+
+.shape-page__point {
+    flex-direction: row;
+}
+
+.shape-page__follow {
+    flex-direction: row;
+    align-items: flex-end;
+    margin: 0 0 0 24px;
+}
+
+.shape-page__follow > .param-dropdown {
+    width: 170px;
+    margin: 0;
+}
+
+.shape-page__follow > .param-slider {
+    width: 150px;
+    margin: 0 8px 6px 8px;
+}
+
+.shape-page__follow > .sound-param__readout {
+    width: 56px;
+    margin: 0 0 6px 0;
+    padding: 0;
+    font-size: 13px;
+}
+
+/* As wide as their field, which its longest choice needs: an arrow in reach and no name cut. */
+.patch-slot__cells > .param-dropdown > .unity-base-popup-field__input,
+.patch-slot__rest > .param-dropdown > .unity-base-popup-field__input,
+.shape-page__head > .param-dropdown > .unity-base-popup-field__input,
+.shape-page__follow > .param-dropdown > .unity-base-popup-field__input {
+    align-self: stretch;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.synth-panel.semi-modular-panel .param-section__body > .param-dropdown > .unity-base-popup-field__input {
+    width: 180px;
+}
+
+/* ---- Routes, in three tables, and the rest ---- */
+
+.synth-panel #routes1,
+.synth-panel #routes2,
+.synth-panel #routes3 {
+    width: 612px;
+}
+
+.synth-panel.semi-modular-panel #routes3 {
+    margin-right: 0;
+}
+
+.synth-panel.semi-modular-panel .param-rows__column-0,
+.synth-panel.semi-modular-panel .param-rows__column-1 {
+    width: 128px;
+}
+
+.synth-panel.semi-modular-panel .param-rows__column-2 {
+    width: 150px;
+}
+
+.synth-panel.semi-modular-panel .param-rows__column-3 {
+    width: 76px;
+}
+
+.synth-panel.semi-modular-panel .param-rows__row > .sound-param__readout {
+    width: 52px;
+}
+
+.synth-panel.semi-modular-panel #output {
+    width: 270px;
+}
+
+/* ---- The Inspector: the slot under the diagram, all of it smaller ---- */
+
+.sound-ui .semi-modular-panel--inspector .patch-box {
+    width: 104px;
+    height: 40px;
+    margin-right: 12px;
+    padding: 2px 5px;
+}
+
+.semi-modular-panel--inspector .patch-box__slot {
+    width: 18px;
+    font-size: 10px;
+}
+
+.semi-modular-panel--inspector .patch-box__module {
+    font-size: 11px;
+}
+
+.semi-modular-panel--inspector .patch-box__movers {
+    margin-left: 0;
+    height: 13px;
+    font-size: 9px;
+}
+
+.semi-modular-panel--inspector .patch-diagram__caption {
+    width: 100px;
+    font-size: 10px;
+}
+
+.semi-modular-panel--inspector .patch-slot__name {
+    width: 28px;
+    font-size: 15px;
+}
+
+.semi-modular-panel--inspector .patch-slot__module {
+    width: 120px;
+    margin-right: 6px;
+}
+
+.semi-modular-panel--inspector .patch-slot__place {
+    display: none;
+}
+
+.semi-modular-panel--inspector .shape-page__head,
+.semi-modular-panel--inspector .shape-page__foot,
+.semi-modular-panel--inspector .shape-page__point {
+    height: auto;
+    flex-wrap: wrap;
+}
+
+.semi-modular-panel--inspector .shape-page__editor {
+    height: 180px;
+}
+
+.semi-modular-panel--inspector .shape-page__follow {
+    margin-left: 0;
+}

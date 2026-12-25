@@ -61,6 +61,54 @@ namespace Sonosthesia.Sound.PlayTests
         }
 
         /// <summary>
+        /// The same for the semi-modular instrument (phase 8 plan §7): eight held notes of each of
+        /// its patches, in the first second and in the tenth, when all that enters slowly has entered.
+        /// </summary>
+        [Test, Explicit, Category("SoundPerformance"), Timeout(1200000)]
+        public void EightNotesOfEverySemiModularPatch()
+        {
+            WavetableSet set = FactoryWavetables.CreateInMemory();
+            SampleSet samples = FactorySamples.CreateInMemory();
+            var rows = new List<(string name, double first, double tenth)>();
+            try
+            {
+                foreach (var (_, patch) in FactoryWavetables.FactoryPatches(SynthPatch.SemiModularInstrument))
+                {
+                    double first = double.MaxValue, tenth = double.MaxValue;
+                    var l = new float[PatchRenderer.SampleRate];
+                    var r = new float[PatchRenderer.SampleRate];
+                    for (int run = 0; run < 3; run++)
+                    {
+                        using var player = new SemiModularPlayer(patch, set, samples);
+                        for (int second = 0; second < 10; second++)
+                        {
+                            List<SynthEvent> events = second == 0 ? WavetableSynthTests.EightHeld() : new List<SynthEvent>();
+                            var watch = System.Diagnostics.Stopwatch.StartNew();
+                            player.Render(events, l, r);
+                            double s = watch.Elapsed.TotalSeconds;
+                            if (second == 0) first = Math.Min(first, s);
+                            if (second == 9) tenth = Math.Min(tenth, s);
+                        }
+                    }
+                    rows.Add((patch.name, first, tenth));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(set);
+                Object.DestroyImmediate(samples);
+            }
+            var text = new StringBuilder("patch\tns per note-sample, first second\ttimes real time\tns, tenth second\ttimes real time\n");
+            foreach (var (name, first, tenth) in rows.OrderByDescending(r => Math.Max(r.first, r.tenth)))
+                text.AppendLine(Inv($"{name}\t{first * 1e9 / 48000 / 8:F1}\t{1 / first:F1}\t{tenth * 1e9 / 48000 / 8:F1}\t{1 / tenth:F1}"));
+            Directory.CreateDirectory("Temp/SoundPerformance");
+            File.WriteAllText("Temp/SoundPerformance/semi_modular_patch_costs.tsv", text.ToString());
+            Debug.Log("Cost of eight notes of every semi-modular patch\n" + text);
+            var (slowest, a, b) = rows.OrderByDescending(r => Math.Max(r.first, r.tenth)).First();
+            Assert.That(1 / Math.Max(a, b), Is.GreaterThanOrEqualTo(MinTimesRealTime), slowest);
+        }
+
+        /// <summary>
         /// Where the cost of the four heaviest patches goes (phase 7, M5): each without its
         /// oscillators, without its filters, and without both. Rendering the unison parts in four
         /// lanes could at most take three quarters of what is left without oscillators, whose

@@ -211,10 +211,13 @@ namespace Sonosthesia.Sound.Demos.Tests
             yield return LiveSynth.WaitRealtime(0.5f);
             long sent = storm.Strikes.Sent - sentBefore;
             int hanging = storm.plates.Where(p => !p.floor).Sum(p => p.Strikes) - hangingBefore;
+            // A ball may still be settling: a strike of the last 20 ms has not sounded yet, so the strikes sent by now are checked a moment later.
+            yield return LiveSynth.WaitRealtime(0.25f);
+            int since = (int)(storm.Strikes.Sent - sentBefore - sent);
             // The floor is struck many times a second and holds its last 64 Struck events: check the latest strikes only.
             int checkedStrikes = 0, missed = 0, outside = 0;
             double maxOffset = 0;
-            for (int back = 0; back < Math.Min(sent, 40); back++)
+            for (int back = since; back < since + Math.Min(sent, 40); back++)
             {
                 StepStrikes.Record r = storm.Strikes.Latest(back);
                 if (r.frame < 0) continue;
@@ -380,6 +383,7 @@ namespace Sonosthesia.Sound.Demos.Tests
                     float start = Time.realtimeSinceStartup;
                     while (!tap.Full && Time.realtimeSinceStartup - start < Seconds + 5f) yield return null;
                     Assert.That(tap.Full, Is.True, "the mix was not captured");
+                    tap.AddBuses();
                     SoundDescription d = SoundDescriptors.Describe(tap.left, tap.right, null, sampleRate);
                     bool calm = d.roughness < FactoryPatchTests.CalmRoughness && d.centroidHz <= FactoryPatchTests.CalmMaxCentroidHz;
                     bool charged = d.roughness >= FactoryPatchTests.ChargedRoughness || d.centroidHz >= FactoryPatchTests.ChargedMinCentroidHz;
@@ -408,6 +412,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         public IEnumerator StormMoodsHoldTheirBands()
         {
             Open("Storm");
+            CaptureBuses();
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
             yield return Check(MeasureStormMoods);

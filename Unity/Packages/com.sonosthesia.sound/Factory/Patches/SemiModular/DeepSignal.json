@@ -1,0 +1,576 @@
+{
+ "name": "Deep Signal",
+ "formatVersion": 1,
+ "entries": [
+  {
+   "id": "A.Position",
+   "value": 0.03
+  },
+  {
+   "id": "A.Table",
+   "value": 0.0
+  },
+  {
+   "id": "A.Transpose",
+   "value": 12.0
+  },
+  {
+   "id": "B.Position",
+   "value": 0.2
+  },
+  {
+   "id": "B.Speed",
+   "value": 0.1
+  },
+  {
+   "id": "B.Size",
+   "value": 0.35
+  },
+  {
+   "id": "B.Scatter",
+   "value": 0.15
+  },
+  {
+   "id": "B.Overlap",
+   "value": 8.0
+  },
+  {
+   "id": "B.PitchScatter",
+   "value": 0.05
+  },
+  {
+   "id": "B.Sample",
+   "value": 7.0
+  },
+  {
+   "id": "C.Colour",
+   "value": -0.8
+  },
+  {
+   "id": "C.Density",
+   "value": 1000.0
+  },
+  {
+   "id": "C.Kind",
+   "value": 0.0
+  },
+  {
+   "id": "A1.Cutoff",
+   "value": 1400.0
+  },
+  {
+   "id": "A1.Resonance",
+   "value": 0.2
+  },
+  {
+   "id": "A1.Response",
+   "value": 0.0
+  },
+  {
+   "id": "B1.Cutoff",
+   "value": 350.0
+  },
+  {
+   "id": "B1.Resonance",
+   "value": 0.2
+  },
+  {
+   "id": "B1.Response",
+   "value": 0.0
+  },
+  {
+   "id": "C1.Cutoff",
+   "value": 500.0
+  },
+  {
+   "id": "C1.Resonance",
+   "value": 0.3
+  },
+  {
+   "id": "C1.Response",
+   "value": 0.0
+  },
+  {
+   "id": "O1.Time",
+   "value": 1.1
+  },
+  {
+   "id": "O1.Feedback",
+   "value": 0.55
+  },
+  {
+   "id": "O1.Spacing",
+   "value": 0.6
+  },
+  {
+   "id": "O1.LowCut",
+   "value": 150.0
+  },
+  {
+   "id": "O1.HighCut",
+   "value": 1800.0
+  },
+  {
+   "id": "O1.Wobble",
+   "value": 0.3
+  },
+  {
+   "id": "O1.Mix",
+   "value": 0.35
+  },
+  {
+   "id": "O2.Decay",
+   "value": 9.0
+  },
+  {
+   "id": "O2.Damping",
+   "value": 0.6
+  },
+  {
+   "id": "O2.Size",
+   "value": 1.5
+  },
+  {
+   "id": "O2.Predelay",
+   "value": 0.08
+  },
+  {
+   "id": "O2.Bandwidth",
+   "value": 3000.0
+  },
+  {
+   "id": "O2.Mix",
+   "value": 0.35
+  },
+  {
+   "id": "LevelA",
+   "value": 0.7
+  },
+  {
+   "id": "LevelB",
+   "value": 0.9
+  },
+  {
+   "id": "LevelC",
+   "value": 0.3
+  },
+  {
+   "id": "Modulator1Shape",
+   "value": 6.0
+  },
+  {
+   "id": "Modulator1Rate",
+   "value": 0.11
+  },
+  {
+   "id": "Modulator2Shape",
+   "value": 0.0
+  },
+  {
+   "id": "Modulator2Rate",
+   "value": 0.3
+  },
+  {
+   "id": "Route1Source",
+   "value": 7.0
+  },
+  {
+   "id": "Route1Destination",
+   "value": 32.0
+  },
+  {
+   "id": "Route1Amount",
+   "value": 0.14
+  },
+  {
+   "id": "Route2Source",
+   "value": 7.0
+  },
+  {
+   "id": "Route2Destination",
+   "value": 38.0
+  },
+  {
+   "id": "Route2Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route3Source",
+   "value": 12.0
+  },
+  {
+   "id": "Route3Destination",
+   "value": 38.0
+  },
+  {
+   "id": "Route3Amount",
+   "value": 0.08
+  },
+  {
+   "id": "Route4Source",
+   "value": 12.0
+  },
+  {
+   "id": "Route4Destination",
+   "value": 11.0
+  },
+  {
+   "id": "Route4Amount",
+   "value": 0.7
+  },
+  {
+   "id": "Route5Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route5Destination",
+   "value": 6.0
+  },
+  {
+   "id": "Route5Amount",
+   "value": 0.35
+  },
+  {
+   "id": "Route6Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route6Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route6Amount",
+   "value": 0.1
+  },
+  {
+   "id": "Route7Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route7Destination",
+   "value": 8.0
+  },
+  {
+   "id": "Route7Amount",
+   "value": 0.7
+  },
+  {
+   "id": "Route8Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route8Destination",
+   "value": 38.0
+  },
+  {
+   "id": "Route8Amount",
+   "value": 0.1
+  },
+  {
+   "id": "Route9Source",
+   "value": 21.0
+  },
+  {
+   "id": "Route9Destination",
+   "value": 7.0
+  },
+  {
+   "id": "Route9Amount",
+   "value": 0.4
+  },
+  {
+   "id": "Route10Source",
+   "value": 21.0
+  },
+  {
+   "id": "Route10Destination",
+   "value": 33.0
+  },
+  {
+   "id": "Route10Amount",
+   "value": 0.4
+  },
+  {
+   "id": "Route11Source",
+   "value": 22.0
+  },
+  {
+   "id": "Route11Destination",
+   "value": 63.0
+  },
+  {
+   "id": "Route11Amount",
+   "value": 0.35
+  },
+  {
+   "id": "Route12Source",
+   "value": 16.0
+  },
+  {
+   "id": "Route12Destination",
+   "value": 3.0
+  },
+  {
+   "id": "Route12Amount",
+   "value": 0.0833
+  },
+  {
+   "id": "Route13Source",
+   "value": 17.0
+  },
+  {
+   "id": "Route13Destination",
+   "value": 32.0
+  },
+  {
+   "id": "Route13Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route14Source",
+   "value": 13.0
+  },
+  {
+   "id": "Route14Destination",
+   "value": 3.0
+  },
+  {
+   "id": "Route14Amount",
+   "value": 0.004
+  },
+  {
+   "id": "Route15Source",
+   "value": 13.0
+  },
+  {
+   "id": "Route15Destination",
+   "value": 9.0
+  },
+  {
+   "id": "Route15Amount",
+   "value": 0.4
+  },
+  {
+   "id": "MasterGainDb",
+   "value": -3.5
+  }
+ ],
+ "instrument": "SemiModular",
+ "texts": [
+  {
+   "id": "A",
+   "text": "Wave"
+  },
+  {
+   "id": "A.Table",
+   "text": "Basics"
+  },
+  {
+   "id": "B",
+   "text": "Grains"
+  },
+  {
+   "id": "B.Sample",
+   "text": "Deep Metal"
+  },
+  {
+   "id": "C",
+   "text": "Noise"
+  },
+  {
+   "id": "A1",
+   "text": "Filter"
+  },
+  {
+   "id": "B1",
+   "text": "Filter"
+  },
+  {
+   "id": "C1",
+   "text": "Filter"
+  },
+  {
+   "id": "O1",
+   "text": "Echoes"
+  },
+  {
+   "id": "O2",
+   "text": "Plate"
+  },
+  {
+   "id": "Macro1Name",
+   "text": "Ping"
+  },
+  {
+   "id": "Macro2Name",
+   "text": "Sea"
+  },
+  {
+   "id": "Macro3Name",
+   "text": "Hull"
+  },
+  {
+   "id": "Macro4Name",
+   "text": "Range"
+  }
+ ],
+ "tags": [
+  "Effect",
+  "Flowing"
+ ],
+ "envelopes": [
+  {
+   "sustain": -1,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 8,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.01,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.7,
+     "level": 0,
+     "curve": -0.65,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": 1,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 1.5,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 2.5,
+     "level": 0,
+     "curve": -0.4,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": 2,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 1,
+     "level": 0.5,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 13,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 2,
+     "level": 0,
+     "curve": -0.4,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": -1,
+   "loopStart": 0,
+   "loopEnd": 2,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 15,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 18,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  }
+ ]
+}

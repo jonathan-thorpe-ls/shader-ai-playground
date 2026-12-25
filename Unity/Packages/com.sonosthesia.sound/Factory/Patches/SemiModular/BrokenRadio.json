@@ -1,0 +1,647 @@
+{
+ "name": "Broken Radio",
+ "formatVersion": 1,
+ "entries": [
+  {
+   "id": "A.Amount",
+   "value": 0.9
+  },
+  {
+   "id": "A.Ratio",
+   "value": 1.37
+  },
+  {
+   "id": "A.Position",
+   "value": 0.4
+  },
+  {
+   "id": "A.SecondPosition",
+   "value": 0.2
+  },
+  {
+   "id": "A.Table",
+   "value": 12.0
+  },
+  {
+   "id": "A.SecondTable",
+   "value": 4.0
+  },
+  {
+   "id": "B.Position",
+   "value": 0.3
+  },
+  {
+   "id": "B.Speed",
+   "value": -0.6
+  },
+  {
+   "id": "B.Size",
+   "value": 0.06
+  },
+  {
+   "id": "B.Scatter",
+   "value": 0.3
+  },
+  {
+   "id": "B.Overlap",
+   "value": 3.0
+  },
+  {
+   "id": "B.PitchScatter",
+   "value": 2.0
+  },
+  {
+   "id": "B.Sample",
+   "value": 3.0
+  },
+  {
+   "id": "C.Colour",
+   "value": 0.4
+  },
+  {
+   "id": "C.Density",
+   "value": 600.0
+  },
+  {
+   "id": "C.Kind",
+   "value": 1.0
+  },
+  {
+   "id": "A1.Shift",
+   "value": 70.0
+  },
+  {
+   "id": "A1.Feedback",
+   "value": 0.4
+  },
+  {
+   "id": "A2.Cutoff",
+   "value": 1300.0
+  },
+  {
+   "id": "A2.Resonance",
+   "value": 0.3
+  },
+  {
+   "id": "A2.Response",
+   "value": 2.0
+  },
+  {
+   "id": "B1.Drive",
+   "value": 6.0
+  },
+  {
+   "id": "B1.Rate",
+   "value": 0.3
+  },
+  {
+   "id": "B1.Bits",
+   "value": 6.0
+  },
+  {
+   "id": "B1.Mode",
+   "value": 2.0
+  },
+  {
+   "id": "B2.Cutoff",
+   "value": 1100.0
+  },
+  {
+   "id": "B2.Resonance",
+   "value": 0.2
+  },
+  {
+   "id": "B2.Response",
+   "value": 2.0
+  },
+  {
+   "id": "N1.Frequency",
+   "value": 90.0
+  },
+  {
+   "id": "N1.KeyFollow",
+   "value": 0.0
+  },
+  {
+   "id": "N1.Mix",
+   "value": 0.25
+  },
+  {
+   "id": "N2.Drive",
+   "value": 4.0
+  },
+  {
+   "id": "N2.Mode",
+   "value": 0.0
+  },
+  {
+   "id": "O1.Rate",
+   "value": 18.0
+  },
+  {
+   "id": "O1.Length",
+   "value": 0.09
+  },
+  {
+   "id": "O1.Transpose",
+   "value": 0.0
+  },
+  {
+   "id": "O1.Feedback",
+   "value": 0.45
+  },
+  {
+   "id": "O1.Delay",
+   "value": 0.25
+  },
+  {
+   "id": "O1.Jitter",
+   "value": 0.8
+  },
+  {
+   "id": "O1.Tone",
+   "value": 7000.0
+  },
+  {
+   "id": "O1.Spread",
+   "value": 1.0
+  },
+  {
+   "id": "O1.Mix",
+   "value": 0.25
+  },
+  {
+   "id": "O2.Decay",
+   "value": 2.0
+  },
+  {
+   "id": "O2.Damping",
+   "value": 0.3
+  },
+  {
+   "id": "O2.Mix",
+   "value": 0.12
+  },
+  {
+   "id": "LevelA",
+   "value": 0.9
+  },
+  {
+   "id": "LevelB",
+   "value": 0.5
+  },
+  {
+   "id": "LevelC",
+   "value": 0.12
+  },
+  {
+   "id": "PanA",
+   "value": -0.2
+  },
+  {
+   "id": "Modulator1Shape",
+   "value": 5.0
+  },
+  {
+   "id": "Modulator1Rate",
+   "value": 3.1
+  },
+  {
+   "id": "Modulator2Shape",
+   "value": 6.0
+  },
+  {
+   "id": "Modulator2Rate",
+   "value": 1.1
+  },
+  {
+   "id": "Modulator3Shape",
+   "value": 4.0
+  },
+  {
+   "id": "Modulator3Rate",
+   "value": 5.3
+  },
+  {
+   "id": "Route1Source",
+   "value": 12.0
+  },
+  {
+   "id": "Route1Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route1Amount",
+   "value": 0.03
+  },
+  {
+   "id": "Route2Source",
+   "value": 13.0
+  },
+  {
+   "id": "Route2Destination",
+   "value": 29.0
+  },
+  {
+   "id": "Route2Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route3Source",
+   "value": 12.0
+  },
+  {
+   "id": "Route3Destination",
+   "value": 18.0
+  },
+  {
+   "id": "Route3Amount",
+   "value": 0.4
+  },
+  {
+   "id": "Route4Source",
+   "value": 14.0
+  },
+  {
+   "id": "Route4Destination",
+   "value": 8.0
+  },
+  {
+   "id": "Route4Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route5Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route5Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route5Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route6Source",
+   "value": 19.0
+  },
+  {
+   "id": "Route6Destination",
+   "value": 29.0
+  },
+  {
+   "id": "Route6Amount",
+   "value": 0.15
+  },
+  {
+   "id": "Route7Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route7Destination",
+   "value": 8.0
+  },
+  {
+   "id": "Route7Amount",
+   "value": 0.5
+  },
+  {
+   "id": "Route8Source",
+   "value": 20.0
+  },
+  {
+   "id": "Route8Destination",
+   "value": 23.0
+  },
+  {
+   "id": "Route8Amount",
+   "value": 0.3
+  },
+  {
+   "id": "Route9Source",
+   "value": 21.0
+  },
+  {
+   "id": "Route9Destination",
+   "value": 7.0
+  },
+  {
+   "id": "Route9Amount",
+   "value": 0.5
+  },
+  {
+   "id": "Route10Source",
+   "value": 21.0
+  },
+  {
+   "id": "Route10Destination",
+   "value": 6.0
+  },
+  {
+   "id": "Route10Amount",
+   "value": -0.4
+  },
+  {
+   "id": "Route11Source",
+   "value": 22.0
+  },
+  {
+   "id": "Route11Destination",
+   "value": 63.0
+  },
+  {
+   "id": "Route11Amount",
+   "value": 0.4
+  },
+  {
+   "id": "Route12Source",
+   "value": 22.0
+  },
+  {
+   "id": "Route12Destination",
+   "value": 44.0
+  },
+  {
+   "id": "Route12Amount",
+   "value": 0.4
+  },
+  {
+   "id": "Route13Source",
+   "value": 22.0
+  },
+  {
+   "id": "Route13Destination",
+   "value": 51.0
+  },
+  {
+   "id": "Route13Amount",
+   "value": 0.5
+  },
+  {
+   "id": "Route14Source",
+   "value": 16.0
+  },
+  {
+   "id": "Route14Destination",
+   "value": 26.0
+  },
+  {
+   "id": "Route14Amount",
+   "value": 0.08
+  },
+  {
+   "id": "Route15Source",
+   "value": 17.0
+  },
+  {
+   "id": "Route15Destination",
+   "value": 29.0
+  },
+  {
+   "id": "Route15Amount",
+   "value": 0.2
+  },
+  {
+   "id": "Route16Source",
+   "value": 13.0
+  },
+  {
+   "id": "Route16Destination",
+   "value": 10.0
+  },
+  {
+   "id": "Route16Amount",
+   "value": 0.6
+  },
+  {
+   "id": "MasterGainDb",
+   "value": 0.0
+  }
+ ],
+ "instrument": "SemiModular",
+ "texts": [
+  {
+   "id": "A",
+   "text": "Ring"
+  },
+  {
+   "id": "A.Table",
+   "text": "Bit Steps"
+  },
+  {
+   "id": "A.SecondTable",
+   "text": "Sync Sweep"
+  },
+  {
+   "id": "B",
+   "text": "Grains"
+  },
+  {
+   "id": "B.Sample",
+   "text": "Sung Vowels"
+  },
+  {
+   "id": "C",
+   "text": "Noise"
+  },
+  {
+   "id": "A1",
+   "text": "FreqShift"
+  },
+  {
+   "id": "A2",
+   "text": "Filter"
+  },
+  {
+   "id": "B1",
+   "text": "Shaper"
+  },
+  {
+   "id": "B2",
+   "text": "Filter"
+  },
+  {
+   "id": "N1",
+   "text": "RingMod"
+  },
+  {
+   "id": "N2",
+   "text": "Shaper"
+  },
+  {
+   "id": "O1",
+   "text": "GrainDelay"
+  },
+  {
+   "id": "O2",
+   "text": "Plate"
+  },
+  {
+   "id": "Macro1Name",
+   "text": "Tune"
+  },
+  {
+   "id": "Macro2Name",
+   "text": "Static"
+  },
+  {
+   "id": "Macro3Name",
+   "text": "Voice"
+  },
+  {
+   "id": "Macro4Name",
+   "text": "Storm"
+  }
+ ],
+ "tags": [
+  "Effect",
+  "Charged"
+ ],
+ "envelopes": [
+  {
+   "sustain": 3,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.02,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 3,
+     "level": 0.5,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 9,
+     "level": 0.9,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.6,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": 2,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.3,
+     "level": 0.6,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 5,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.5,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  },
+  {
+   "sustain": 2,
+   "loopStart": -1,
+   "loopEnd": -1,
+   "beats": false,
+   "retriggerBeats": 0.0,
+   "points": [
+    {
+     "time": 0,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.05,
+     "level": 1,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 6,
+     "level": 0.4,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    },
+    {
+     "time": 0.5,
+     "level": 0,
+     "curve": 0.0,
+     "timeMacro": 0,
+     "levelMacro": 0,
+     "timeAmount": 0.0,
+     "levelAmount": 0.0
+    }
+   ]
+  }
+ ]
+}

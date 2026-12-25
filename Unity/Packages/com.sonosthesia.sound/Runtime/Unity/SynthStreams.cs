@@ -133,6 +133,18 @@ namespace Sonosthesia.Sound.Unity
             _pool.Push(n);
         }
 
+        /// <summary>What every note was sent for some destinations (the first from 1) is forgotten: they mean something else from now on (phase 8, M13).</summary>
+        public void ForgetDestinations(int first, int count)
+        {
+            foreach (Note n in _notes.Values)
+                for (int k = first - 1; k < first - 1 + count && k < _offsetCount; k++)
+                {
+                    n.targets[k] = n.absolute[k] = 0f;
+                    n.has[k] = n.hasAbsolute[k] = false;
+                    n.lastSend[k] = -1;
+                }
+        }
+
         /// <summary>Every note is forgotten (an all-notes-off); the global streams' memory stays.</summary>
         public void Clear()
         {

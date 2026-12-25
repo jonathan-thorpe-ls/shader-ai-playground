@@ -1,0 +1,102 @@
+{
+    "name": "Sung Chord",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.55
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Tune",
+            "value": 48
+        },
+        {
+            "id": "Slot1.Feedback",
+            "value": 0.93
+        },
+        {
+            "id": "Slot1.Spread",
+            "value": 9
+        },
+        {
+            "id": "Slot1.Damping",
+            "value": 5000
+        },
+        {
+            "id": "Slot1.Chord",
+            "value": 5
+        },
+        {
+            "id": "Slot1.Width",
+            "value": 1
+        },
+        {
+            "id": "Slot2.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Mix",
+            "value": 0.25
+        },
+        {
+            "id": "Slot2.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot2.Decay",
+            "value": 3.5
+        },
+        {
+            "id": "Slot2.Damping",
+            "value": 0.4
+        },
+        {
+            "id": "Slot2.Size",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Predelay",
+            "value": 0.01
+        },
+        {
+            "id": "Slot2.Diffusion",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Bandwidth",
+            "value": 10000.0
+        },
+        {
+            "id": "Slot2.Modulation",
+            "value": 0.3
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 0
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "CombBank"
+        },
+        {
+            "id": "Slot2",
+            "text": "Plate"
+        }
+    ],
+    "tags": []
+}

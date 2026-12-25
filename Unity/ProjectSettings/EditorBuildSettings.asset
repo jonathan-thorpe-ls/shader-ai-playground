@@ -6,32 +6,35 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/Sound/SynthPlay.unity
+    path: Assets/Scenes/Sound/Phase2/SynthPlay.unity
     guid: 1f2a2fd5510bf3a42a780e52cfba4819
   - enabled: 1
-    path: Assets/Scenes/Sound/WavetablePlay.unity
+    path: Assets/Scenes/Sound/Phase5/WavetablePlay.unity
     guid: 4e286df545af6b642ae094fcefaf9fc1
   - enabled: 1
-    path: Assets/Scenes/Sound/TouchSurface.unity
+    path: Assets/Scenes/Sound/Phase4/TouchSurface.unity
     guid: 65af9afe436c1bc4d920587b1811add2
   - enabled: 1
-    path: Assets/Scenes/Sound/VoiceSwarm.unity
+    path: Assets/Scenes/Sound/Phase4/VoiceSwarm.unity
     guid: 608a77bd8b028274e98b08ab4dff8238
   - enabled: 1
-    path: Assets/Scenes/Sound/ScrapeTable.unity
+    path: Assets/Scenes/Sound/Phase4/ScrapeTable.unity
     guid: 4c5140b3b20c8d14db360cc5b408c35f
   - enabled: 1
-    path: Assets/Scenes/Sound/Drift.unity
+    path: Assets/Scenes/Sound/Phase5/Drift.unity
     guid: d9f59cd4221e8e046b2a717952cc5900
   - enabled: 1
-    path: Assets/Scenes/Sound/Orbits.unity
+    path: Assets/Scenes/Sound/Phase5/Orbits.unity
     guid: d48b636a7eff1844785a2254ab41f1ae
   - enabled: 1
-    path: Assets/Scenes/Sound/Storm.unity
+    path: Assets/Scenes/Sound/Phase5/Storm.unity
     guid: 39b413cac0ebf07498fe6ac03878f07b
   - enabled: 1
-    path: Assets/Scenes/Sound/ShapePlay.unity
+    path: Assets/Scenes/Sound/Phase6/ShapePlay.unity
     guid: 25109891294de4cf9bf3677ef6d3e17c
+  - enabled: 1
+    path: Assets/Scenes/Sound/Phase8/SemiModularPlay.unity
+    guid: 0dce44738948a450a9b2699fb8a3e3c0
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05

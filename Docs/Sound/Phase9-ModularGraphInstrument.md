@@ -4,19 +4,20 @@ The ninth phase of Sound asks whether an instrument can be described as
 data without losing the speed of hand-written code. A sound graph is drawn
 in Unity's Graph Toolkit, compiled to a flat program, and run on the audio
 thread by one Burst-compiled executor, on the modules of
-[phase 8](Phase8-ModulesEffectsAndSemiModular.md). The same graph can be an
+[phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md). The same graph can be an
 instrument, a drone with no notes, or an effect.
 
 **Status: written on 2026-12-25 at the owner's request, not started.** It
-needs phase 8 finished. The defaults of §2.2 are not confirmed. The log goes in §10.
+needs phase 8, which finished the same day. The defaults of §2.2 are not confirmed. The log goes in §10.
 
-**M0 of this phase corrects this plan** from phase 8's hand-over note.
-What it says of modules, slots and costs is phase 8's design, not yet built.
+**M0 of this phase corrects this plan** from phase 8's
+[hand-over note](Done/Phase8-ModulesEffectsAndSemiModular.md) (§10.16).
+What it says of modules, slots and costs was written before they were built.
 
 This document is for the agent, or agents, who will do the work. Read
 first:
 
-- [Phase 8's plan](Phase8-ModulesEffectsAndSemiModular.md), its log and its
+- [Phase 8's plan](Done/Phase8-ModulesEffectsAndSemiModular.md), its log and its
   hand-over note, and phase 7's [hand-over note](Done/Phase7-Consolidation.md)
   (§11.9).
 - [Design.md](Design.md): §2.5, §2.6, §2.9, §2.17, §7.2 to §7.6, §10.27.
@@ -76,7 +77,7 @@ import from other modular formats; any change to another section's package.
 
 ### 2.1 Taken by the owner on 2026-12-25
 
-As [phase 8, §2.1](Phase8-ModulesEffectsAndSemiModular.md#21-taken-by-the-owner-on-2026-12-25):
+As [phase 8, §2.1](Done/Phase8-ModulesEffectsAndSemiModular.md#21-taken-by-the-owner-on-2026-12-25):
 a fully modular instrument based on Graph Toolkit, in the order the planner
 judges best.
 

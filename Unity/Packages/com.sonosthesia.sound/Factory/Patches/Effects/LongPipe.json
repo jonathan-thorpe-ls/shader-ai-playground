@@ -1,0 +1,110 @@
+{
+    "name": "Long Pipe",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.6
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Tune",
+            "value": 73.4
+        },
+        {
+            "id": "Slot1.Feedback",
+            "value": 0.93
+        },
+        {
+            "id": "Slot1.Damping",
+            "value": 3200
+        },
+        {
+            "id": "Slot1.Input",
+            "value": 0.13
+        },
+        {
+            "id": "Slot1.LeftPickup",
+            "value": 0.23
+        },
+        {
+            "id": "Slot1.RightPickup",
+            "value": 0.61
+        },
+        {
+            "id": "Slot1.Ends",
+            "value": 1
+        },
+        {
+            "id": "Slot2.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Mix",
+            "value": 0.2
+        },
+        {
+            "id": "Slot2.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot2.Time",
+            "value": 0.31
+        },
+        {
+            "id": "Slot2.Feedback",
+            "value": 0.35
+        },
+        {
+            "id": "Slot2.Spacing",
+            "value": 0.8
+        },
+        {
+            "id": "Slot2.LowCut",
+            "value": 150
+        },
+        {
+            "id": "Slot2.HighCut",
+            "value": 3500
+        },
+        {
+            "id": "Slot2.Width",
+            "value": 0.8
+        },
+        {
+            "id": "Slot2.Wobble",
+            "value": 0.1
+        },
+        {
+            "id": "Slot2.CountIn",
+            "value": 0.0
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 7
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "Tube"
+        },
+        {
+            "id": "Slot2",
+            "text": "Echoes"
+        }
+    ],
+    "tags": []
+}

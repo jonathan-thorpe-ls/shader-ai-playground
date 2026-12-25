@@ -1,0 +1,74 @@
+{
+    "name": "Wide Chorus",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.5
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Rate",
+            "value": 0.6
+        },
+        {
+            "id": "Slot1.Depth",
+            "value": 0.55
+        },
+        {
+            "id": "Slot2.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot2.Mix",
+            "value": 1
+        },
+        {
+            "id": "Slot2.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot2.Low",
+            "value": -2
+        },
+        {
+            "id": "Slot2.MidFrequency",
+            "value": 900
+        },
+        {
+            "id": "Slot2.Mid",
+            "value": -1.5
+        },
+        {
+            "id": "Slot2.High",
+            "value": 2.5
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 2
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "Chorus"
+        },
+        {
+            "id": "Slot2",
+            "text": "Equaliser"
+        }
+    ],
+    "tags": []
+}

@@ -52,7 +52,7 @@ namespace Sonosthesia.Sound.PlayTests
         {
             _errors.Clear();
             _failure = null;
-            EditorSceneManager.OpenScene(SoundFolders.Scenes + "/" + scene + ".unity", OpenSceneMode.Single);
+            EditorSceneManager.OpenScene(SoundFolders.Scene(scene), OpenSceneMode.Single);
             Application.logMessageReceivedThreaded += OnLog;
         }
 
@@ -538,6 +538,81 @@ namespace Sonosthesia.Sound.PlayTests
             yield return Check(() => AtDesktopSize(() => CheckWavetablePlay("WavetablePlay", false)));
             yield return new ExitPlayMode();
             Close("WavetablePlay");
+        }
+
+        /// <summary>
+        /// SemiModularPlay (phase 8, M15): the instrument reports blocks with its tables and samples
+        /// loaded; its panel shows the patch as the diagram, opens a slot's controls beside it, and
+        /// passes the layout checks on every page; every factory patch can be chosen and sounds.
+        /// </summary>
+        static IEnumerator CheckSemiModularPlay()
+        {
+            const string scene = "SemiModularPlay";
+            var synth = Object.FindAnyObjectByType<SemiModularSynthGenerator>();
+            Assert.That(synth, Is.Not.Null, scene + " has no instrument");
+            Assert.That(synth.tables.Count, Is.EqualTo(16));
+            Assert.That(synth.samples.Count, Is.EqualTo(8));
+            yield return AssertBlocksRise(() => synth.LatestReport.blockCounter, scene + "'s instrument");
+            var panel = Object.FindAnyObjectByType<SemiModularSynthPanel>();
+            Assert.That(panel, Is.Not.Null, scene + " has no panel");
+            Assert.That(panel.Binding, Is.Not.Null, "not bound");
+            Assert.That(panel.Pages.Other, Is.Empty, "the Other section");
+            Assert.That(panel.PresetBar, Is.Not.Null, "the preset bar");
+            var diagram = panel.Root.Q<SemiModularDiagram>(SemiModularPanelLayout.DiagramName);
+            Assert.That(diagram, Is.Not.Null, "no diagram");
+
+            var keyboard = panel.Root.Q<PianoKeyboard>("keyboard");
+            Rect key = keyboard.Model.KeyRect(keyboard.Model.LowestNote);
+            const int pointer = 7;
+            NoteInstance instance = keyboard.Press(pointer, new Vector2(key.center.x, key.yMin + key.height * 0.9f));
+            Assert.That(instance, Is.Not.Null, "the press hit no key");
+            Assert.That(panel.KeyboardInput.VoiceIds.TryGetValue(instance, out int id), Is.True, "the press started no note");
+            yield return AssertNoteSounds(synth, id, "the on-screen keyboard");
+            keyboard.Release(pointer);
+
+            // Every page, and on the first every slot's controls.
+            var problems = new List<string>();
+            var tabs = panel.Pages.Root;
+            foreach (Tab page in tabs.Query<Tab>().ToList())
+            {
+                tabs.activeTab = page;
+                for (int i = 0; i < 3; i++) yield return null;
+                problems.AddRange(PanelLayoutChecks.Problems(panel.Root, false).Select(p => page.name + ": " + p));
+            }
+            tabs.activeTab = tabs.Query<Tab>().First();
+            for (int slot = 0; slot < SemiModularParameters.Slots; slot++)
+            {
+                panel.Binding.Choose(slot);
+                for (int i = 0; i < 3; i++) yield return null;
+                string name = SemiModularPatches.SlotName(slot);
+                problems.AddRange(PanelLayoutChecks.Problems(panel.Root, false).Select(p => "slot " + name + ": " + p));
+                Assert.That(diagram.ModuleShown(slot), Is.Not.Empty, name);
+            }
+            Assert.That(problems, Is.Empty, FormattableString.Invariant($"{scene} at {Screen.width} x {Screen.height}"));
+
+            // Every patch, a note of each.
+            var presets = synth.GetComponent<SynthPresets>();
+            foreach (TextAsset file in presets.factoryPatches)
+            {
+                SynthPatch patch = SynthPatch.FromJson(file.text);
+                Assert.That(synth.ApplyPatch(patch), Is.True, file.name);
+                yield return null;
+                int note = synth.NoteOn(48f, 0.8f);
+                yield return AssertNoteSounds(synth, note, file.name);
+                synth.NoteOff(note);
+            }
+            Assert.That(synth.LatestReport.eventsDropped, Is.Zero, "events dropped");
+        }
+
+        [UnityTest, Category("SoundLive"), Timeout(180000)] // Phase 8, M15
+        public IEnumerator SemiModularPlayWorks()
+        {
+            NeedsAGameView();
+            Open("SemiModularPlay");
+            yield return new EnterPlayMode();
+            yield return Check(() => AtDesktopSize(CheckSemiModularPlay));
+            yield return new ExitPlayMode();
+            Close("SemiModularPlay");
         }
 
         static IEnumerator CheckWavetablePlayCompact()

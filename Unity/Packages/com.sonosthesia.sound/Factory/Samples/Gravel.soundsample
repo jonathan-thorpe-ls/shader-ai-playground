@@ -1,0 +1,10 @@
+{
+  "name": "Gravel",
+  "generator": "Gravel",
+  "seed": 16,
+  "seconds": 4,
+  "root": 60,
+  "loopStart": 0,
+  "loopEnd": 192000,
+  "crossfade": 0.0
+}

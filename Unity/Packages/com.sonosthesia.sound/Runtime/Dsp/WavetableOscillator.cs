@@ -135,6 +135,9 @@ namespace Sonosthesia.Sound.Dsp
             _started = false;
         }
 
+        /// <summary>The highest harmonic frequency read, in hertz: what folds from it lands above the floor of <see cref="Init"/>.</summary>
+        public float LimitHz => _limitRatio * _sampleRate;
+
         /// <summary>
         /// The level coordinate for a frequency with no warp: log2 of the top harmonic's frequency
         /// over the limit, so level ceil(coordinate) holds no harmonic above it.

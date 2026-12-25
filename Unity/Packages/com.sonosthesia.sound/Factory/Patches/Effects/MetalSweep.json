@@ -1,0 +1,54 @@
+{
+    "name": "Metal Sweep",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Slot1.On",
+            "value": 1.0
+        },
+        {
+            "id": "Slot1.Mix",
+            "value": 0.5
+        },
+        {
+            "id": "Slot1.Level",
+            "value": 0
+        },
+        {
+            "id": "Slot1.Delay",
+            "value": 0.0035
+        },
+        {
+            "id": "Slot1.Feedback",
+            "value": 0.72
+        },
+        {
+            "id": "Slot1.Depth",
+            "value": 0.85
+        },
+        {
+            "id": "Slot1.Rate",
+            "value": 0.11
+        },
+        {
+            "id": "Slot1.Spread",
+            "value": 0.7
+        },
+        {
+            "id": "InputGain",
+            "value": 0.0
+        },
+        {
+            "id": "OutputGain",
+            "value": 2.5
+        }
+    ],
+    "instrument": "Effects",
+    "texts": [
+        {
+            "id": "Slot1",
+            "text": "Flanger"
+        }
+    ],
+    "tags": []
+}

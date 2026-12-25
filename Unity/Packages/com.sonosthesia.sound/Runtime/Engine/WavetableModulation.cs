@@ -36,36 +36,42 @@ namespace Sonosthesia.Sound.Engine
             _stepRate = -1f;
         }
 
-        public static ModulatorKind Kind(float* values, int k) => (ModulatorKind)(int)values[(int)WavetableParameters.ModulatorBase(k)];
-        public static ModulatorTrigger Trigger(float* values, int k) => (ModulatorTrigger)(int)values[(int)WavetableParameters.ModulatorBase(k) + 5];
+        // Every method takes a modulator's own twenty-four parameters (phase 8, M11), or an instrument's
+        // values and the modulator's number.
+
+        public static ModulatorKind Kind(float* p) => (ModulatorKind)(int)p[0];
+        public static ModulatorTrigger Trigger(float* p) => (ModulatorTrigger)(int)p[5];
+        public static ModulatorTrigger Trigger(float* values, int k) => Trigger(Of(values, k));
+        static float* Of(float* values, int k) => values + (int)WavetableParameters.ModulatorBase(k);
 
         /// <summary>The step playing, from 0, or -1 for an LFO (phase 7, for a display).</summary>
-        public int PlayingStep(float* values, int k) => Kind(values, k) == ModulatorKind.Steps ? steps.Playing : -1;
+        public int PlayingStep(float* p) => Kind(p) == ModulatorKind.Steps ? steps.Playing : -1;
+        public int PlayingStep(float* values, int k) => PlayingStep(Of(values, k));
 
-        /// <summary>Cycles (an LFO) or steps (a sequence) a second: <c>Rate</c>, or with <c>Sync</c> one division of <c>Tempo</c>; times 2^<paramref name="octaves"/>.</summary>
-        public static float Hz(float* values, int k, float octaves)
+        /// <summary>Cycles (an LFO) or steps (a sequence) a second: <c>Rate</c>, or with <c>Sync</c> one division of <paramref name="tempo"/>; times 2^<paramref name="octaves"/>.</summary>
+        public static float Hz(float* p, float tempo, float octaves)
         {
-            int b = (int)WavetableParameters.ModulatorBase(k);
-            float hz = values[b + 3] >= 0.5f
-                ? SyncDivisions.Hz((SyncDivision)math.clamp((int)values[b + 4], 0, SyncDivisions.Count - 1), values[(int)WavetableParam.Tempo])
-                : values[b + 2];
+            float hz = p[3] >= 0.5f
+                ? SyncDivisions.Hz((SyncDivision)math.clamp((int)p[4], 0, SyncDivisions.Count - 1), tempo)
+                : p[2];
             return octaves == 0f ? hz : hz * math.exp2(octaves);
         }
 
-        /// <summary>Reads modulator <paramref name="k"/>'s settings, sets its rate, returns its value at this update and advances it one update.</summary>
-        public float Next(float* values, int k, float octaves)
+        public float Next(float* values, int k, float octaves) => Next(Of(values, k), values[(int)WavetableParam.Tempo], octaves);
+
+        /// <summary>Reads the modulator's settings, sets its rate, returns its value at this update and advances it one update.</summary>
+        public float Next(float* p, float tempo, float octaves)
         {
-            int b = (int)WavetableParameters.ModulatorBase(k);
-            float hz = Hz(values, k, octaves);
-            if (Kind(values, k) == ModulatorKind.Lfo)
+            float hz = Hz(p, tempo, octaves);
+            if (Kind(p) == ModulatorKind.Lfo)
             {
-                lfo.shape = (LfoShape)math.clamp((int)values[b + 1], 0, (int)LfoShape.SmoothRandom);
+                lfo.shape = (LfoShape)math.clamp((int)p[1], 0, (int)LfoShape.SmoothRandom);
                 lfo.SetRate(hz);
                 return lfo.Next();
             }
-            steps.SetCount((int)values[b + 6]);
-            steps.glide = values[b + 7];
-            for (int s = 0; s < steps.Count; s++) steps.SetStep(s, values[b + WavetableParameters.ModulatorHeader + s]);
+            steps.SetCount((int)p[6]);
+            steps.glide = p[7];
+            for (int s = 0; s < steps.Count; s++) steps.SetStep(s, p[WavetableParameters.ModulatorHeader + s]);
             // A step sequence keeps its place from a count of updates: its rate is set only when it changes.
             if (hz != _stepRate)
             {

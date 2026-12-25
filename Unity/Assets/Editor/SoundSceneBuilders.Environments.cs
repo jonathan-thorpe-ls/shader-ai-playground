@@ -47,11 +47,11 @@ namespace Sonosthesia.Sound.Builds
         /// <summary>A global volume with bloom, its profile in <see cref="MaterialFolder"/> (created when missing, set whenever built).</summary>
         static void NightVolume(string name, float intensity, float threshold, float scatter)
         {
-            string path = MaterialFolder + name + "Volume.asset";
+            string path = MaterialFolder(name) + name + "Volume.asset";
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
             if (profile == null)
             {
-                System.IO.Directory.CreateDirectory(MaterialFolder);
+                System.IO.Directory.CreateDirectory(MaterialFolder(name));
                 profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 AssetDatabase.CreateAsset(profile, path);
             }
@@ -97,6 +97,9 @@ namespace Sonosthesia.Sound.Builds
             light.shadows = LightShadows.None;
         }
 
+        /// <summary>What an emitter starts with: its patch in a mood, without the reverb, which the scene shares.</summary>
+        static SynthPatch DryPatch(EnvironmentMood mood, string role) => EnvironmentReverb.TakeFrom(SynthPatch.FromJson(mood.PatchFor(role).text)).patch;
+
         /// <summary>The generator <typeparamref name="T"/> on its own audio source on <paramref name="go"/>, as an emitter of <paramref name="role"/>.</summary>
         static SoundEmitter AddEmitter<T>(GameObject go, string role, SynthPatch patch) where T : SynthGeneratorBase
         {
@@ -119,6 +122,28 @@ namespace Sonosthesia.Sound.Builds
             emitter.generator = generator;
             emitter.role = role;
             return emitter;
+        }
+
+        /// <summary>
+        /// The one reverb of an environment (phase 8 plan §5.8): a bus, and a send to it on each
+        /// emitter, at the level the first mood's patch asks for. A send adds nothing with distance: the
+        /// patches' own reverbs were heard from where their emitters are, and the balance is theirs.
+        /// </summary>
+        static void AddSharedReverb(EnvironmentDirector director)
+        {
+            EnvironmentMood first = director.moods[0];
+            var bus = new GameObject("Reverb").AddComponent<SoundBus>();
+            first.TryValue(EnvironmentReverb.DecayValue, 0f, out float decay);
+            first.TryValue(EnvironmentReverb.DampingValue, 0f, out float damping);
+            EnvironmentReverb.SetUp(bus, decay, damping);
+            director.bus = bus;
+            foreach (SoundEmitter emitter in director.emitters)
+            {
+                var send = emitter.gameObject.AddComponent<SoundSend>();
+                send.bus = bus;
+                send.farLevelDb = 0f;
+                send.levelDb = EnvironmentReverb.TakeFrom(SynthPatch.FromJson(first.PatchFor(emitter.role).text)).sendDb;
+            }
         }
 
         /// <summary>The band of an environment: the full document on a desktop, the compact one on a phone, the scene menu.</summary>
@@ -168,19 +193,22 @@ namespace Sonosthesia.Sound.Builds
             Mood("Dusk", 50, new[] { 0, 2, 4, 7, 9 },
                 new[] { new Color(1f, 0.55f, 0.2f), new Color(1f, 0.3f, 0.42f), new Color(1f, 0.7f, 0.4f) },
                 new[] { new RolePatch(DriftLanternRole, WavetablePatch("VowelPad")), new RolePatch(DriftChimeRole, ResonatorPatch("WoodenBar")) },
-                new[] { new MoodValue(Drift.SwellValue, 0.03f, 0.35f), new MoodValue(Drift.WindValue, 0f, 1f), new MoodValue(Drift.CurrentValue, 0.03f, 0.25f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 4f), Constant(EnvironmentReverb.DampingValue, 0.3f),
+                        new MoodValue(Drift.SwellValue, 0.03f, 0.35f), new MoodValue(Drift.WindValue, 0f, 1f), new MoodValue(Drift.CurrentValue, 0.03f, 0.25f),
                         Constant(Drift.LanternLowValue, 3f), Constant(Drift.LanternHighValue, 8f), Constant(Drift.ChimeDegreeValue, 5f) },
                 new[] { new MoodMacro(DriftLanternRole, "Macro3", 0.1f, 0.7f) }),
             Mood("Glass", 52, new[] { 0, 2, 4, 7, 9 },
                 new[] { new Color(0.4f, 0.8f, 1f), new Color(0.8f, 0.7f, 1f), new Color(0.7f, 0.9f, 1f) },
                 new[] { new RolePatch(DriftLanternRole, WavetablePatch("GlassChoir")), new RolePatch(DriftChimeRole, ResonatorPatch("BrightChime")) },
-                new[] { new MoodValue(Drift.SwellValue, 0.03f, 0.3f), new MoodValue(Drift.WindValue, 0f, 1f), new MoodValue(Drift.CurrentValue, 0.03f, 0.2f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 5f), Constant(EnvironmentReverb.DampingValue, 0.3f),
+                        new MoodValue(Drift.SwellValue, 0.03f, 0.3f), new MoodValue(Drift.WindValue, 0f, 1f), new MoodValue(Drift.CurrentValue, 0.03f, 0.2f),
                         Constant(Drift.LanternLowValue, 5f), Constant(Drift.LanternHighValue, 10f), Constant(Drift.ChimeDegreeValue, 8f) },
                 new[] { new MoodMacro(DriftLanternRole, "Macro3", 0.2f, 0.75f) }),
             Mood("Deep", 38, new[] { 0, 3, 5, 7, 10 },
                 new[] { new Color(0.15f, 0.3f, 1f), new Color(0.1f, 0.8f, 0.6f), new Color(0.4f, 0.5f, 0.8f) },
                 new[] { new RolePatch(DriftLanternRole, WavetablePatch("DeepGrowl")), new RolePatch(DriftChimeRole, ResonatorPatch("DullStone")) },
-                new[] { new MoodValue(Drift.SwellValue, 0.05f, 0.45f), new MoodValue(Drift.WindValue, 0f, 0.6f), new MoodValue(Drift.CurrentValue, 0.02f, 0.2f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 1.5f), Constant(EnvironmentReverb.DampingValue, 0f),
+                        new MoodValue(Drift.SwellValue, 0.05f, 0.45f), new MoodValue(Drift.WindValue, 0f, 0.6f), new MoodValue(Drift.CurrentValue, 0.02f, 0.2f),
                         Constant(Drift.LanternLowValue, 0f), Constant(Drift.LanternHighValue, 4f), Constant(Drift.ChimeDegreeValue, 5f) },
                 new[] { new MoodMacro(DriftLanternRole, "Macro1", 0.15f, 0.6f) }),
         };
@@ -234,7 +262,7 @@ namespace Sonosthesia.Sound.Builds
                 body.mass = 1f;
                 body.constraints = RigidbodyConstraints.FreezeRotation;
                 body.interpolation = RigidbodyInterpolation.Interpolate;
-                SoundEmitter emitter = AddEmitter<WavetableSynthGenerator>(l, DriftLanternRole, SynthPatch.FromJson(first.PatchFor(DriftLanternRole).text));
+                SoundEmitter emitter = AddEmitter<WavetableSynthGenerator>(l, DriftLanternRole, DryPatch(first, DriftLanternRole));
                 var lantern = l.AddComponent<DriftLantern>();
                 lantern.emitter = emitter;
                 lantern.glow = r;
@@ -288,7 +316,7 @@ namespace Sonosthesia.Sound.Builds
                 joint.highAngularXLimit = new SoftJointLimit { limit = 35f };
                 joint.angularZLimit = new SoftJointLimit { limit = 35f };
                 joint.projectionMode = JointProjectionMode.PositionAndRotation;
-                SoundEmitter emitter = AddEmitter<ResonatorGenerator>(rod, DriftChimeRole, SynthPatch.FromJson(first.PatchFor(DriftChimeRole).text));
+                SoundEmitter emitter = AddEmitter<ResonatorGenerator>(rod, DriftChimeRole, DryPatch(first, DriftChimeRole));
                 rod.AddComponent<ResonatorState>();
                 var chimeRod = rod.AddComponent<ChimeRod>();
                 chimeRod.emitter = emitter;
@@ -338,6 +366,7 @@ namespace Sonosthesia.Sound.Builds
             }
             drift.rings = rings;
 
+            AddSharedReverb(director);
             AddEnvironmentBand("Drift", director, rig, drift);
             Save(scene, "Drift");
         }
@@ -363,19 +392,22 @@ namespace Sonosthesia.Sound.Builds
             Mood("Tidal", 50, new[] { 0, 2, 3, 5, 7, 9, 10 },
                 new[] { new Color(0.3f, 0.6f, 1f), new Color(0.4f, 1f, 0.85f), new Color(0.85f, 0.92f, 1f) },
                 new[] { new RolePatch(OrbitsBodyRole, WavetablePatch("FeedbackChoir")), new RolePatch(OrbitsImpactRole, ResonatorPatch("BronzePlate")) },
-                new[] { new MoodValue(Orbits.AttractionValue, 0.8f, 3f), new MoodValue(Orbits.RadiusValue, 2.2f, 0.9f), new MoodValue(Orbits.SpeedValue, 0.9f, 1.1f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 5f), Constant(EnvironmentReverb.DampingValue, 0.3f),
+                        new MoodValue(Orbits.AttractionValue, 0.8f, 3f), new MoodValue(Orbits.RadiusValue, 2.2f, 0.9f), new MoodValue(Orbits.SpeedValue, 0.9f, 1.1f),
                         Constant(Orbits.StepsValue, 0f), Constant(Orbits.TempoValue, 0f), Constant(Orbits.DegreeValue, 0f) },
                 new[] { new MoodMacro(OrbitsBodyRole, "Macro2", 0.2f, 0.8f) }),
             Mood("Clockwork", 57, new[] { 0, 2, 4, 7, 9 },
                 new[] { new Color(1f, 0.75f, 0.3f), new Color(1f, 0.95f, 0.6f), new Color(1f, 0.85f, 0.5f) },
                 new[] { new RolePatch(OrbitsBodyRole, WavetablePatch("StepSweep")), new RolePatch(OrbitsImpactRole, ResonatorPatch("BronzePlate")) },
-                new[] { new MoodValue(Orbits.AttractionValue, 1f, 3.5f), new MoodValue(Orbits.RadiusValue, 2f, 0.85f), new MoodValue(Orbits.SpeedValue, 0.9f, 1.1f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 4f), Constant(EnvironmentReverb.DampingValue, 0f),
+                        new MoodValue(Orbits.AttractionValue, 1f, 3.5f), new MoodValue(Orbits.RadiusValue, 2f, 0.85f), new MoodValue(Orbits.SpeedValue, 0.9f, 1.1f),
                         Constant(Orbits.StepsValue, 1f), Constant(Orbits.TempoValue, 96f), Constant(Orbits.DegreeValue, 0f) },
                 new[] { new MoodMacro(OrbitsBodyRole, "Macro1", 0.3f, 0.8f) }),
             Mood("Ember", 33, new[] { 0, 3, 5, 7, 10 },
                 new[] { new Color(1f, 0.25f, 0.1f), new Color(1f, 0.6f, 0.15f), new Color(1f, 0.4f, 0.2f) },
                 new[] { new RolePatch(OrbitsBodyRole, WavetablePatch("RingBass")), new RolePatch(OrbitsImpactRole, ResonatorPatch("LowGong")) },
-                new[] { new MoodValue(Orbits.AttractionValue, 1.2f, 4f), new MoodValue(Orbits.RadiusValue, 1.9f, 0.8f), new MoodValue(Orbits.SpeedValue, 0.9f, 1.15f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 6f), Constant(EnvironmentReverb.DampingValue, 0f),
+                        new MoodValue(Orbits.AttractionValue, 1.2f, 4f), new MoodValue(Orbits.RadiusValue, 1.9f, 0.8f), new MoodValue(Orbits.SpeedValue, 0.9f, 1.15f),
                         Constant(Orbits.StepsValue, 0.4f), Constant(Orbits.TempoValue, 0f), Constant(Orbits.DegreeValue, 0f) },
                 new[] { new MoodMacro(OrbitsBodyRole, "Macro2", 0.2f, 0.7f) }),
         };
@@ -453,7 +485,7 @@ namespace Sonosthesia.Sound.Builds
                 trail.sharedMaterial = trailMaterial;
                 trail.shadowCastingMode = ShadowCastingMode.Off;
                 trail.receiveShadows = false;
-                SoundEmitter emitter = AddEmitter<WavetableSynthGenerator>(b, OrbitsBodyRole, SynthPatch.FromJson(first.PatchFor(OrbitsBodyRole).text));
+                SoundEmitter emitter = AddEmitter<WavetableSynthGenerator>(b, OrbitsBodyRole, DryPatch(first, OrbitsBodyRole));
                 var orbitBody = b.AddComponent<OrbitBody>();
                 orbitBody.emitter = emitter;
                 orbitBody.trail = trail;
@@ -477,7 +509,7 @@ namespace Sonosthesia.Sound.Builds
                 r.sharedMaterial = flashMaterial;
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.enabled = false;
-                SoundEmitter emitter = AddEmitter<ResonatorGenerator>(go, OrbitsImpactRole, SynthPatch.FromJson(first.PatchFor(OrbitsImpactRole).text));
+                SoundEmitter emitter = AddEmitter<ResonatorGenerator>(go, OrbitsImpactRole, DryPatch(first, OrbitsImpactRole));
                 go.AddComponent<ResonatorState>();
                 var impact = go.AddComponent<OrbitImpact>();
                 impact.emitter = emitter;
@@ -486,6 +518,7 @@ namespace Sonosthesia.Sound.Builds
                 director.emitters.Add(emitter);
             }
 
+            AddSharedReverb(director);
             AddEnvironmentBand("Orbits", director, rig, orbits);
             Save(scene, "Orbits");
         }
@@ -510,19 +543,22 @@ namespace Sonosthesia.Sound.Builds
             Mood("Static", 64, new[] { 0, 2, 4, 7, 9 },
                 new[] { new Color(0.6f, 0.85f, 1f), new Color(0.9f, 0.85f, 1f), new Color(0.5f, 0.75f, 1f) },
                 new[] { new RolePatch(StormArcRole, WavetablePatch("GlassLead")), new RolePatch(StormHumRole, WavetablePatch("DeepHum")), new RolePatch(StormPlateRole, ResonatorPatch("SmallGlass")) },
-                new[] { new MoodValue(Storm.ChargeRateValue, 0.0012f, 0.5f), new MoodValue(Storm.ThresholdValue, 0.25f, 0.7f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 5f), Constant(EnvironmentReverb.DampingValue, 0.2f),
+                        new MoodValue(Storm.ChargeRateValue, 0.0012f, 0.5f), new MoodValue(Storm.ThresholdValue, 0.25f, 0.7f),
                         Constant(Storm.StepsValue, 0f), Constant(Storm.TempoValue, 0f) },
                 new[] { new MoodMacro(StormArcRole, "Macro1", 0.2f, 0.7f) }),
             Mood("Coil", 57, new[] { 0, 3, 5, 7, 10 },
                 new[] { new Color(0.7f, 0.4f, 1f), new Color(1f, 0.45f, 0.9f), new Color(0.75f, 0.5f, 1f) },
                 new[] { new RolePatch(StormArcRole, WavetablePatch("GateStorm")), new RolePatch(StormHumRole, WavetablePatch("RingDrone")), new RolePatch(StormPlateRole, ResonatorPatch("BronzePlate")) },
-                new[] { new MoodValue(Storm.ChargeRateValue, 0.0015f, 1f), new MoodValue(Storm.ThresholdValue, 0.3f, 1f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 3f), Constant(EnvironmentReverb.DampingValue, 0.2f),
+                        new MoodValue(Storm.ChargeRateValue, 0.0015f, 1f), new MoodValue(Storm.ThresholdValue, 0.3f, 1f),
                         Constant(Storm.StepsValue, 1f), Constant(Storm.TempoValue, 120f) },
                 new[] { new MoodMacro(StormArcRole, "Macro3", 0.2f, 0.8f) }),
             Mood("Overload", 36, new[] { 0, 1, 3, 5, 7, 8, 10 },
                 new[] { new Color(1f, 0.5f, 0.15f), new Color(1f, 0.9f, 0.7f), new Color(1f, 0.6f, 0.3f) },
                 new[] { new RolePatch(StormArcRole, WavetablePatch("MetalSwarm")), new RolePatch(StormHumRole, WavetablePatch("NoisePad")), new RolePatch(StormPlateRole, ResonatorPatch("LowGong")) },
-                new[] { new MoodValue(Storm.ChargeRateValue, 0.002f, 1.4f), new MoodValue(Storm.ThresholdValue, 0.3f, 1f),
+                new[] { Constant(EnvironmentReverb.DecayValue, 3.5f), Constant(EnvironmentReverb.DampingValue, 0.3f),
+                        new MoodValue(Storm.ChargeRateValue, 0.002f, 1.4f), new MoodValue(Storm.ThresholdValue, 0.3f, 1f),
                         Constant(Storm.StepsValue, 0.3f), Constant(Storm.TempoValue, 0f) },
                 new[] { new MoodMacro(StormArcRole, "Macro4", 0.2f, 0.8f) }),
         };
@@ -625,7 +661,7 @@ namespace Sonosthesia.Sound.Builds
                 line.shadowCastingMode = ShadowCastingMode.Off;
                 line.receiveShadows = false;
                 line.enabled = false;
-                SoundEmitter emitter = AddEmitter<WavetableSynthGenerator>(go, StormArcRole, SynthPatch.FromJson(first.PatchFor(StormArcRole).text));
+                SoundEmitter emitter = AddEmitter<WavetableSynthGenerator>(go, StormArcRole, DryPatch(first, StormArcRole));
                 go.AddComponent<NoteSynthState>();
                 var arc = go.AddComponent<StormArc>();
                 arc.emitter = emitter;
@@ -637,7 +673,7 @@ namespace Sonosthesia.Sound.Builds
             // The hum at the centre; its bands light the electrodes.
             var humObject = new GameObject("Hum");
             humObject.transform.position = new Vector3(0f, 0.6f, 0f);
-            SoundEmitter hum = AddEmitter<WavetableSynthGenerator>(humObject, StormHumRole, SynthPatch.FromJson(first.PatchFor(StormHumRole).text));
+            SoundEmitter hum = AddEmitter<WavetableSynthGenerator>(humObject, StormHumRole, DryPatch(first, StormHumRole));
             var humState = humObject.AddComponent<NoteSynthState>();
             humState.bands = true;
             storm.hum = hum;
@@ -697,13 +733,14 @@ namespace Sonosthesia.Sound.Builds
                 storm.balls.Add(ball);
             }
 
+            AddSharedReverb(director);
             AddEnvironmentBand("Storm", director, rig, storm);
             Save(scene, "Storm");
         }
 
         static void AddPlate(Storm storm, EnvironmentDirector director, GameObject go, Collider surface, Renderer glow, bool isFloor, EnvironmentMood first)
         {
-            SoundEmitter emitter = AddEmitter<ResonatorGenerator>(go, StormPlateRole, SynthPatch.FromJson(first.PatchFor(StormPlateRole).text));
+            SoundEmitter emitter = AddEmitter<ResonatorGenerator>(go, StormPlateRole, DryPatch(first, StormPlateRole));
             go.AddComponent<ResonatorState>();
             var plate = go.AddComponent<StormPlate>();
             plate.emitter = emitter;

@@ -21,7 +21,7 @@ namespace Sonosthesia.Sound.Editor
     }
 
     /// <summary>
-    /// Renders a patch of any of the three instruments offline on a phrase (phase 5, M11), as its
+    /// Renders a patch of any of the four instruments offline on a phrase (phase 5, M11), as its
     /// generator would start it: the patch's values as initial values, the limiter on, seed 1,
     /// blocks of 256 frames at 48 kHz. Used by the bounce and the factory patch tests.
     /// </summary>
@@ -71,6 +71,20 @@ namespace Sonosthesia.Sound.Editor
                 UnsafeUtility.Free(slots, Allocator.Persistent);
                 foreach (WavetableAsset a in acquired) WavetableStore.Release(a);
             }
+        }
+
+        /// <summary>The semi-modular instrument on <paramref name="phrase"/> (phase 8, M15); for a macro sweep, the macro moves.</summary>
+        public static PatchRender SemiModular(SynthPatch patch, WavetableSet tables, SampleSet samples, Phrase phrase) =>
+            SemiModular(patch, tables, samples, phrase.name, phrase.Events(phrase.macro >= 0 ? SemiModularParameters.Macro1 + phrase.macro : -1), phrase.frames, phrase.notes);
+
+        /// <summary>The semi-modular instrument on any events.</summary>
+        public static PatchRender SemiModular(SynthPatch patch, WavetableSet tables, SampleSet samples, string phraseName, List<SynthEvent> events, int frames, IReadOnlyList<PhraseNote> notes)
+        {
+            using var player = new SemiModularPlayer(patch, tables, samples);
+            var left = new float[frames];
+            var right = new float[frames];
+            player.Render(events, left, right);
+            return Finish(phraseName, left, right, player.synth->LimitedFrames, notes);
         }
 
         /// <summary>The subtractive synth on <paramref name="phrase"/>.</summary>

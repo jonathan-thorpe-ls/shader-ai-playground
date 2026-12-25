@@ -17,6 +17,7 @@ and its log, "P5" the
 [phase 5 plan](Done/Phase5-WavetableInstrumentAndEnvironments.md) and its log,
 "P6" the [phase 6 plan](Done/Phase6-PerNoteShapeAndDirectControl.md) and its log,
 "P7" the [phase 7 plan](Done/Phase7-Consolidation.md) and its log,
+"P8" the [phase 8 plan](Done/Phase8-ModulesEffectsAndSemiModular.md) and its log,
 "Design" the [Design](Design.md).
 
 ## Contents
@@ -33,6 +34,7 @@ and its log, "P5" the
 
 | Check | From |
 | --- | --- |
+| Play `Drift`, `Orbits` and `Storm` (`Unity/Assets/Scenes/Sound/Phase5`): do their sources now share one space, and is the change slight enough? Then judge phase 8. Recordings from before and after are in `Unity/Builds/Audition/Environments`, `P8M0` and `P8M17` (not in git) | P8, M19 |
 | Read what phase 7 accepted ([Design §11](Design.md#11-known-limitations), the last entry): is there one you do not accept | P7, M9 |
 
 The listening and feel checks of phases 1 to 5 were closed on 2026-12-24,
@@ -47,23 +49,25 @@ latency to the ear, and the pressure of a pen or a screen.
 
 | Decision | Context | From |
 | --- | --- | --- |
-| The defaults of phase 8, D1 to D14 (D10 is decided) | [Phase 8](Phase8-ModulesEffectsAndSemiModular.md) §2.2. D1 (effects and fixed slots before the graph), D8 (short samples) and D9 (the shared reverb) change the most work | Planner, 2026-12-25 |
-| The defaults of phase 9, D1 to D11 | [Phase 9](Phase9-ModularGraphInstrument.md) §2.2. Best read after phase 8 closes | Planner, 2026-12-25 |
+| The defaults of phase 8, D2 to D14 but D8 and D10 | [Phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) §2.2, taken as written. The owner confirmed D1 (the order) and D8 (samples and grains) and decided D10 (the environments) on 2026-12-25. Of the rest, D9 (the shared reverb) changes the most work | Planner, 2026-12-25 |
+| The defaults of phase 9, D1 to D11 | [Phase 9](Phase9-ModularGraphInstrument.md) §2.2. Its M0 corrects the plan first, from the hand-over note of [phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) (§10.16) | Planner, 2026-12-25 |
 | The licence of every package (a question for all sections) | The three sound packages ship `LICENSE.md` and say MIT in `package.json`; no other `com.sonosthesia.*` package names a licence, nor does the repository's root. One choice for all | [Code health](../General/CodeHealth.md) X9, 2026-12-23 |
 
 ## 3. P1: in progress and next
 
-No phase is in progress. Two are planned, written on 2026-12-25 at the
-owner's request and not started:
+No phase is in progress. The next is planned and waits for the owner's word:
 
 | Order | Plan | What it takes from this page |
 | --- | --- | --- |
-| 1 | [Phase 8: modules, effects and a semi-modular instrument](Phase8-ModulesEffectsAndSemiModular.md) | Item 33, the semi-modular instrument; the rest of the effects and hosts (a compressor, a plate, an effect host, a reverb shared by emitters); the instrument in the manner of ABSYNTH |
-| 2 | [Phase 9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | The graph-defined instrument |
+| 1 | [Phase 9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | The graph-defined instrument, on the modules of phase 8 |
 
-Effects and fixed slots come first because the graph is then built on
-modules that are already tested (phase 8, D1). What waits for the owner is
-in [§2](#2-decisions-to-take).
+What waits for the owner is in [§1](#1-checks-only-the-owner-can-make) and
+[§2](#2-decisions-to-take).
+
+Phase 8 (modules, effects, a shared reverb, a semi-modular instrument) was
+finished on 2026-12-25; its plan and log are in
+[Done](Done/Phase8-ModulesEffectsAndSemiModular.md). What it left out is in
+[§5](#what-phases-8-and-9-leave-out) and [§7](#7-small-fixes).
 
 Phase 7, a consolidation, was finished on 2026-12-25; its plan and log are
 in [Done](Done/Phase7-Consolidation.md). What it accepted is in
@@ -73,7 +77,7 @@ changes.
 
 ## 4. P2: soon
 
-Nothing is in this band. Phases 3 to 7 built or settled what was here;
+Nothing is in this band. Phases 3 to 8 built or settled what was here;
 their plans and logs are in [Done](Done/).
 
 ## 5. P3: later
@@ -100,6 +104,17 @@ over eight categories.
   filter is damped at 12 kHz whatever the patch. A parameter for it would be
   appended; wait for a patch that needs a darker comb. The comb of the
   semi-modular instrument has one by plan.
+- **The listener's volume on a bus's tail** (P3, phase 8 M6). It scales what
+  sources send, not what already rings (Design §4.9, §11). A bus could follow
+  it, dividing what is sent by the volume and multiplying what comes out; the
+  two reach the audio thread at different moments, so a volume that jumps up
+  must not make a burst. Wait for a scene that fades the listener.
+- **A phone layout for the semi-modular instrument's panel** (P4, phase 8
+  M14). It is laid out for 1920 x 1080 only. The wavetable instrument's
+  compact layout is the model; the diagram would need a page of its own.
+- **All eight envelopes in a voice's published state** (P4, phase 8 M10).
+  `VoiceState` has room for four, so a panel cannot show where a note is in
+  envelopes 5 to 8.
 - **Voices rendered on several cores**, through a root output. The heaviest
   factory patch takes a thirteenth of a core, so nothing needs it yet.
 - **Mono and legato modes, and breakpoint envelopes, for the subtractive
@@ -178,11 +193,11 @@ source. What is left of the table:
 | Block | What the engine needs |
 | --- | --- |
 | Drag-and-drop routing (a source dragged onto a knob) | A gesture in the generated panel that adds a route; today routes are set in the Routes page |
-| Two master effects chosen from many (the original has dozens) | [Phase 8](Phase8-ModulesEffectsAndSemiModular.md) puts a chain of effects after any instrument. Inside the wavetable instrument's own patch there would still be a chorus, a delay, a reverb and a three-band EQ |
+| Two master effects chosen from many (the original has dozens) | [Phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) puts a chain of effects after any instrument. Inside the wavetable instrument's own patch there would still be a chorus, a delay, a reverb and a three-band EQ |
 | Envelope loops and delays synced to tempo | A tempo source for envelopes and the delay (the step modulators already follow `Tempo`) |
 
 **ABSYNTH (Native Instruments, from 2000)** is the model of the
-semi-modular instrument of [phase 8](Phase8-ModulesEffectsAndSemiModular.md),
+semi-modular instrument of [phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md),
 whose §4.3 lists its blocks, checked against the public user guide, and what
 is left out.
 
@@ -207,5 +222,17 @@ is left out.
 
 ## 7. Small fixes
 
-None. Phase 7 fixed, accepted or found gone every one that was here (its
-§11).
+Found by the tutorial
+[An effect on a sound, and one reverb for several](Tutorials/EffectsAndSharedReverb.md)
+(phase 8, M18). Phase 7 fixed, accepted or found gone every one that was here
+before.
+
+- **Load and save an effect patch in the Inspector** of *Sound Effects* and
+  *Sound Bus*, in Play Mode too. The twelve factory patches are reached by code
+  or through a panel only, and what is found while playing is lost when it
+  stops: a patch saved then would keep it.
+- **Names for cells in code.** `SetCell(0, 0, 3f)` is the decay of a plate, and
+  only the Inspector's order says so. `ModuleInfo` has the names, so
+  `SetCell(0, "Decay", 3f)`, looked up once, would do.
+- **What a send copies, shown in its Inspector**: the effects above it on the
+  object, which are in the copy, and those below, which are not.

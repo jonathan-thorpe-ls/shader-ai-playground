@@ -24,7 +24,7 @@ using Object = UnityEngine.Object;
 namespace Sonosthesia.Sound.Demos.Tests
 {
     /// <summary>
-    /// The demo scenes of phase 4 (plan §5.5), opened from <c>Assets/Scenes/Sound</c> and played:
+    /// The demo scenes of phase 4 (plan §5.5), opened from their folders in <c>Assets/Scenes/Sound</c> and played:
     /// the same frame as <c>Sonosthesia.Sound.PlayTests.SceneTests</c> (no error logged; checks
     /// after 60 frames; a failed check is held until Play Mode is left). Here rather than in the
     /// package's scene tests because the scenes' scripts are in <c>Sonosthesia.Sound.Demos</c>,
@@ -32,7 +32,6 @@ namespace Sonosthesia.Sound.Demos.Tests
     /// </summary>
     public partial class SceneTests
     {
-        const string SceneFolder = SoundFolders.Scenes + "/";
         const int SettleFrames = 60;
 
         readonly List<string> _errors = new List<string>();
@@ -48,7 +47,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         {
             _errors.Clear();
             _failure = null;
-            string path = SceneFolder + scene + ".unity";
+            string path = SoundFolders.Scene(scene);
             if (!System.IO.File.Exists(path)) Assert.Ignore(path + " is missing: run Sonosthesia > Sound > Scenes > " + scene);
             EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
             Application.logMessageReceivedThreaded += OnLog;
@@ -604,7 +603,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         static IEnumerator CheckSceneMenu()
         {
             // Phase 5 (M20, plan §5.15): the play scenes in the menu's order, and back to the first.
-            string[] scenes = { "SynthPlay", "WavetablePlay", "TouchSurface", "VoiceSwarm", "ScrapeTable", "Drift", "Orbits", "Storm", "ShapePlay" };
+            string[] scenes = { "SynthPlay", "WavetablePlay", "TouchSurface", "VoiceSwarm", "ScrapeTable", "Drift", "Orbits", "Storm", "ShapePlay", "SemiModularPlay" };
             string[] order = scenes.Concat(new[] { "SynthPlay" }).ToArray();
             var report = new List<string>();
             var generators = new List<SynthGeneratorBase>();
@@ -726,7 +725,7 @@ namespace Sonosthesia.Sound.Demos.Tests
         /// Phase 4, M16: from SynthPlay, each play scene is loaded through the scene menu, its
         /// generators report blocks, the scene left has no generator left, the list opens over the
         /// document with a row per scene, the current one marked, and Back closes it; and the way back.
-        /// Since phase 5 (M20) round every play scene; nine since phase 7.
+        /// Since phase 5 (M20) round every play scene; ten since phase 8.
         /// </summary>
         [UnityTest, Category("SoundLive"), Timeout(300000)] // Phase 4, M16; phase 5, M20
         public IEnumerator SceneMenuSwitches()

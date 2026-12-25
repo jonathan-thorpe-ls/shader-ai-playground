@@ -71,6 +71,14 @@ namespace Sonosthesia.Sound.Demos.Tests
                 Assert.That(r.eventsDropped, Is.EqualTo(0), scene + ": " + e.name + " dropped events");
                 Assert.That(r.nonFiniteResets, Is.EqualTo(0), scene + ": " + e.name + " had a non-finite sample");
             }
+            // The reverb the scene shares (phase 8, M17): every emitter in it, and nothing late there either.
+            foreach (SoundBus bus in UnityEngine.Object.FindObjectsByType<SoundBus>())
+            {
+                SynthReport r = bus.LatestReport;
+                Assert.That(r.eventsLate + r.eventsDropped + r.nonFiniteResets, Is.EqualTo(0), scene + ": the bus had an event late or dropped, or a non-finite sample");
+                foreach (SoundEmitter e in emitters)
+                    if (e.Send != null) Assert.That(e.Send.Sending, Is.True, scene + ": " + e.name + " does not reach the bus");
+            }
         }
 
         /// <summary>The first emitter of each instrument (subtractive synth, wavetable instrument, resonator), in the list's order.</summary>

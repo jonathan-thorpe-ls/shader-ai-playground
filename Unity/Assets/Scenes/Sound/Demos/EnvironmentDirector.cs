@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 
@@ -25,11 +26,19 @@ namespace Sonosthesia.Sound.Demos
     /// 6); a mood that names another parameter is reported in <see cref="Problems"/> and that range
     /// is left out.
     /// </para>
+    /// <para>
+    /// <b>The reverb.</b> With a <see cref="bus"/>, the emitters that have a <see cref="SoundSend"/> to
+    /// it share its reverb (phase 8 plan §5.8): each patch is applied without its own, at the level
+    /// its mix left the dry sound, and the emitter sends at that mix (<see cref="EnvironmentReverb"/>).
+    /// The reverb's decay and damping are values of the mood and ease with the others.
+    /// </para>
     /// </summary>
     public sealed class EnvironmentDirector : MonoBehaviour
     {
         public List<EnvironmentMood> moods = new List<EnvironmentMood>();
         public List<SoundEmitter> emitters = new List<SoundEmitter>();
+        [Tooltip("The bus whose reverb the emitters share. None: each patch keeps its own.")]
+        public SoundBus bus;
         public int startMood;
         [Range(0f, 1f)] public float energy = 0.5f;
         [Tooltip("How far the energy breathes either side of its setting.")]
@@ -48,10 +57,12 @@ namespace Sonosthesia.Sound.Demos
 
         readonly List<BoundMacro> _macros = new List<BoundMacro>();
         readonly Dictionary<TextAsset, SynthPatch> _patches = new Dictionary<TextAsset, SynthPatch>();
+        readonly Dictionary<TextAsset, EnvironmentReverb> _dry = new Dictionary<TextAsset, EnvironmentReverb>();
         readonly List<string> _problems = new List<string>();
         int _mood = -1, _previous = -1;
         float _changedAt = float.NegativeInfinity;
         double _breath;
+        float _decay = -1f, _damping = -1f;
 
         /// <summary>The mood in force; -1 before the first.</summary>
         public int MoodIndex => _mood;
@@ -98,6 +109,18 @@ namespace Sonosthesia.Sound.Demos
                     patch = SynthPatch.FromJson(patchAsset.text);
                     _patches[patchAsset] = patch;
                 }
+                if (bus != null && emitter.Send != null && emitter.Send.bus == bus)
+                {
+                    if (!_dry.TryGetValue(patchAsset, out EnvironmentReverb dry))
+                    {
+                        dry = EnvironmentReverb.TakeFrom(patch);
+                        _dry[patchAsset] = dry;
+                    }
+                    patch = dry.patch;
+                    emitter.Send.levelDb = dry.sendDb;
+                    emitter.ReverbTrimDb = dry.trimDb;
+                }
+                else emitter.ReverbTrimDb = 0f;
                 if (!emitter.generator.ApplyPatch(patch)) Report($"{mood.name}: the patch {patchAsset.name} is not for {emitter.name}'s instrument");
             }
             BindMacros(mood);
@@ -163,8 +186,20 @@ namespace Sonosthesia.Sound.Demos
         /// <summary>The MIDI note of a degree of the mood's scale.</summary>
         public int Note(int degree) => Mood != null ? Mood.Note(degree) : 60 + degree;
 
+        /// <summary>The mood's decay and damping to the bus's reverb, while they change.</summary>
+        void StreamReverb()
+        {
+            if (bus == null) return;
+            float decay = Value(EnvironmentReverb.DecayValue, -1f), damping = Value(EnvironmentReverb.DampingValue, -1f);
+            if (decay >= 0f && decay != _decay) bus.StreamParameter(EffectChainParameters.Cell(EnvironmentReverb.Slot, EnvironmentReverb.DecayCell), decay);
+            if (damping >= 0f && damping != _damping) bus.StreamParameter(EffectChainParameters.Cell(EnvironmentReverb.Slot, EnvironmentReverb.DampingCell), damping);
+            _decay = decay;
+            _damping = damping;
+        }
+
         void Update()
         {
+            StreamReverb();
             if (breatheSeconds > 0f) _breath += Time.deltaTime / breatheSeconds;
             if (_breath > 1.0) _breath -= Math.Floor(_breath);
             EffectiveEnergy = Mathf.Clamp01(energy + breatheDepth * Mathf.Sin(2f * Mathf.PI * (float)_breath));
