@@ -18,7 +18,8 @@ and its log, "P5" the
 "P6" the [phase 6 plan](Done/Phase6-PerNoteShapeAndDirectControl.md) and its log,
 "P7" the [phase 7 plan](Done/Phase7-Consolidation.md) and its log,
 "P8" the [phase 8 plan](Done/Phase8-ModulesEffectsAndSemiModular.md) and its log,
-"Design" the [Design](Design.md).
+"Design" the [Design](Design.md),
+"NI" the survey of Native Instruments' synthesizers of 2026-12-25 ([§4](#4-p2-soon)).
 
 ## Contents
 
@@ -77,8 +78,278 @@ changes.
 
 ## 4. P2: soon
 
-Nothing is in this band. Phases 3 to 8 built or settled what was here;
-their plans and logs are in [Done](Done/).
+Phases 3 to 8 built or settled what was here before; their plans and logs
+are in [Done](Done/). What follows is new.
+
+### Candidates from Native Instruments' synthesizers
+
+A survey of 2026-12-25, asked for by the owner: what these products do that
+our instruments do not, for **leads, pads, percussion and anything a hand or
+an object can play continuously**. The order is the planner's and is not
+confirmed. C1 to C6 are for soon; C7 to C10 are in [§5](#c7-to-c10-later-candidates).
+
+| # | Candidate | Modelled on | For | New code | Size |
+| --- | --- | --- | --- | --- | --- |
+| C1 | [Struck and sounded bodies](#c1-struck-and-sounded-bodies) | Prism | Percussion, plucks, pads | One module, two engine changes | M |
+| C2 | [Drum voices](#c2-drum-voices) | Maschine's Drum Synths, the kick of TRK-01 | Percussion | None at first, then two modules and a choke | S, then M |
+| C3 | [Morphing between four states](#c3-morphing-between-four-states) | Massive X and XL, FM8, Super\*Saw | All, pads most | A component; no DSP | S, then S |
+| C4 | [A swarm of saws](#c4-a-swarm-of-saws) | Super\*Saw | Leads, pads | One module | S to M |
+| C5 | [A voice with a loop in it](#c5-a-voice-with-a-loop-in-it) | Kontour | Expressive leads, bowed and blown tones | One module | M |
+| C6 | [Mono leads](#c6-mono-leads) | Monark | Leads | None: patches | S |
+| C7 | [A moving place in a sample](#c7-a-moving-place-in-a-sample) | FORM, Skanner XT | Pads, effects | Little | S to M |
+| C8 | [Additive voice](#c8-additive-voice) | Razor | Pads, leads | A new kind of source | L |
+| C9 | [FM with more operators](#c9-fm-with-more-operators) | FM8 | Plucks, bells, keys | Depends on phase 9 | M or L |
+| C10 | [A voice with a mouth](#c10-a-voice-with-a-mouth) | FM8's *Talk Wah*, Massive X and XL, Razor, FORM | Sung pads and leads, later a face | None at first, then one module | S, then S to M |
+
+**Sizes** are of an agent's elapsed time, tests and patches included, the
+owner's listening not. They are guesses, scaled from this repository's
+commits: phase 6 took 1 h 20 min from its plan to its close, phase 8 (some
+thirty modules, two hosts, an instrument, 32 patches) 11 h 20 min with two
+listening stops.
+
+| Size | Means |
+| --- | --- |
+| S | Up to about 2 hours. Smaller than phase 6, or like it |
+| M | About 3 to 6 hours |
+| L | A phase of its own, like phase 8 |
+
+**If they become phases**: C1 and C2 make one of percussion (M to L); C3, C4
+and C6 one of leads and pads (M). C5 can join either. The cheapest things to
+hear first are C6, the first step of C2 and C3, which need no new DSP.
+
+**What we start from.** Of the 64 patches of the wavetable and semi-modular
+instruments, eight are leads, eight pads, eight percussion and eight plucks.
+The resonator has nine more bodies. Voices take offsets, absolute
+values and streams, and every envelope can be shaped per note.
+
+**What holds for all of them:**
+
+- *After phase 9.* It uses the module catalogue as it is. A module added
+  later passes the common tests and should become a graph node with no code
+  of its own.
+- *New modules go in the semi-modular instrument.* Of a module's eight cells
+  a route or a hand can move four in a source and three in an insert, so the
+  expressive ones come first. More movable cells would be costly: 60 of the
+  64 destinations a note can have are taken, and patches store them by number.
+- *Gestures reach the wavetable instrument only.* The rows of Virtual
+  Instrument's `GestureResponse` name `WavetableDestination`. To play C1, C2,
+  C4 or C5 from a contact, that section must let a response name the
+  semi-modular instrument's destinations. It is a small change, and theirs.
+- *Patches are ours.* They aim at a family of sounds, made by ear and checked
+  by descriptors as the factory sets are ([Design §10.23](Design.md#1023-the-factory-sets-phase-5-m14)).
+  No preset, table or sample is copied, and no product is named in code,
+  patches or scenes.
+
+#### C1: Struck and sounded bodies
+
+**The model.** Prism's exciter mixes impulses and noise, filters them and
+feeds a bank of up to 100 partials (200 at most). Controls bend the partials'
+ratios and damp the high ones faster. The sound can return to the exciter
+through a delay.
+
+**Why.** It is the closest match to touch: how hard, how sharp, where, and for
+how long all have a physical meaning. One voice goes from a mallet to a bowed
+pad by holding the exciter. It would also give the *Pitched Layouts* of Virtual
+Instrument real bars, bells and bowls.
+
+**Today.** `ModalBank` does the hard part: 32 modes, measured in tune, inputs
+whose place can move. But it serves the scraped resonator, which has one body
+and no notes, and the `Bodies` effect, which does not follow a note.
+
+**Work (M).**
+- An insert, `Modes`, on `ModalBank`. Movable: strike place, stretch of the
+  ratios, damping. Fixed: shape, number of modes, decay, brightness, key follow.
+- It belongs in a **note slot**, after the channels' envelopes, so the three
+  channels become exciters: a click, a noise burst, a held breath or bow. In a
+  channel it would come before the envelope, which would cut its ring.
+- A note's tail lasts at most 4 seconds (`TailSeconds`); a bell needs a limit
+  that the module sets.
+- A second strike on a sounding note should add to its ring and not take
+  another of the eight voices. This is the riskiest part, as every note
+  instrument shares the allocator.
+- The return to the exciter can wait. `Comb` in the other note slot gives part of it.
+- **Cost**: 32 modes with four scraping contacts take 0.52 % of a block
+  ([Design §10.12](Design.md#1012-the-resonators-primitives-phase-4-m11)). A note slot
+  runs twice, for left and right, so eight notes come to 8 % at the very most.
+
+**Patches (about 12).** Marimba, glass bowl, steel tongue, tubular bell, log
+drum, gong, plucked wire; bowed plate, breathed glass, humming bowl as pads.
+Energy drives level, hardness the click, position the strike place, pressure
+the bow, damping the damping.
+
+#### C2: Drum voices
+
+**The model.** Maschine's Drum Synths have some thirty engines for kick,
+snare, hi-hat, tom and percussion. Most have few controls: tune, decay, bend, impact,
+and one or two of their own. Its manual says that the acoustic ones let
+velocity change many things and the electronic ones mostly the level. TRK-01
+builds a kick from two layers, each with a drive and a filter.
+
+**Why.** Percussion is what collisions make most of, and electronic drums are
+missing: there is no kick, snare, clap or hi-hat patch. Few controls with a
+large effect suit a hand better than a full panel.
+
+**Today.** Most of it can be a patch of the semi-modular instrument. Three
+channels are three layers, envelopes have up to 64 points (enough for a clap's
+bursts), `Fm` and `Drive` exist. One route bends pitch by 24 semitones, so a deep
+kick needs two.
+
+**Work, first step (S): patches only.** Two kicks, FM tom, snare, clap,
+shaker, timpani, zap. This shows what is really missing.
+
+**Work, second step (M).**
+- A source, `MetalBank`: several square waves at fixed inharmonic ratios, for
+  hi-hats and cymbals.
+- A source, `CrossedTones`: three oscillators that modulate one another in
+  frequency and level, as in the product's *Fractal* engine, from pure tone to
+  bell to noise. The most playable of the set: its movable cells are the two
+  amounts and two ratios.
+- A cell in `Shaper` for bias (an asymmetric curve), for a warmer kick.
+- A choke: one sound cuts another, as a closed hi-hat does an open one. Across
+  generators this is a small component.
+- **A kit is one generator per drum**, each placed where the drum is. 24
+  subtractive synths took 15 % of a block; semi-modular ones are to be measured.
+
+**Patches (about 16)** in two sets, one electronic and one organic, and a kit
+scene of Sound's own. Virtual Instrument has a `drum-kit` layout; a kit on it
+would be that section's scene.
+
+#### C3: Morphing between four states
+
+**The model.** Four corners hold four states and a point moves between them.
+Massive X keeps four snapshots of its eight macros. Massive XL can also hold
+the point where it was when a note began, so each note differs. FM8 blends
+frequencies, matrix amounts and filter settings of four sounds, and leaves
+envelopes and modulation alone. Super\*Saw has the same square.
+
+**Why.** The best return for the work. A hand in a volume, or an object's
+place in a room, becomes one control over the whole sound, on every patch that
+has macros. At least four of the products surveyed have it.
+
+**Today.** Nothing morphs, but both large instruments have eight smoothed
+macros that can be streamed every frame.
+
+**Work, first step (S).** A component beside a generator with four snapshots of
+the macros (eight for a cube, which suits a hand in space better than a square),
+a point, and a choice of the macros that follow. Snapshots are saved with the
+patch. A page in the panel with the existing `TouchPad`. No engine change.
+
+**Work, second step (S).** A morph per note: the component works out what the
+macros' routes would add and sends it as that note's offsets. Exact for plain
+routes; a route scaled by a second source follows it only roughly, and what the
+notes share (the effects) cannot differ per note.
+
+**Not proposed**: blending two whole patches. Modules, tables and envelopes are
+choices and do not blend.
+
+**Patches.** Four corners for about twelve existing pads, leads and drones.
+
+#### C4: A swarm of saws
+
+**The model.** Super\*Saw (July 2026): two banks of detuned saws (up to 16 each
+in the press; the maker's own article says 8), with width, retrigger, movement of
+the detune, a glide and an offset for each saw, chords and scales.
+
+**Why.** The wide lead and pad that we lack: unison stops at four. Saws that
+glide apart and gather again are a clear effect to give to two hands or to a
+flock of objects.
+
+**Today.** `PolyBlepOscillator4` runs four clean saws at once. `TableVoices`
+gives four copies of a table.
+
+**Work (S to M).**
+- A source, `Swarm`, of 4 to 16 saws in lanes. Movable: detune, scatter (how far each
+  is from its place), gather time (each saw's own glide), drift. Fixed: number,
+  chord, retrigger. It has its own count, so `MaxUnison` stays at 4.
+- Sources are mono. Stereo comes from two channels with different seeds, panned
+  apart, which is also the two banks of the model. A stereo source would change
+  the contract of every slot and is not proposed.
+- **Measure first**: eight notes of two banks of 16 are 256 oscillators. Stop
+  rule: 4 times real time. The fallback is 8 a bank.
+- Chords as intervals in the patch. Scales stay with Virtual Instrument.
+
+**Patches (about 8).** Wide lead, soft wall, gathering chord, slow choir,
+falling swarm, thin glass lead.
+
+#### C5: A voice with a loop in it
+
+**The model.** Kontour: two sine oscillators that modulate their own and each
+other's phase, a shaper each, a comb filter tuned as a resonator, a state variable
+filter, and a feedback mixer back to the start. Its author wanted an instrument
+that answers to playing dynamics, and says it can drift into chaos.
+
+**Why.** Small movements change the tone a lot, which is what a streamed hand
+needs and a filter sweep does not give. It makes reeds, bowed strings and
+growling leads from a few numbers.
+
+**Today.** The wavetable instrument comes near: phase modulation, a tuned comb
+and a feedback one sample long. It has no oscillator that modulates itself, and its
+comb's damping is fixed ([§5](#what-phases-8-and-9-leave-out)). In the
+semi-modular instrument channels modulate one way only. A graph's feedback waits
+32 frames, too slow for this.
+
+**Work (M).**
+- First, three patches on the wavetable instrument, to learn what is missing.
+- A source, `Loop`, that holds the two oscillators, the shaper and a tuned comb
+  in one loop of a sample. Movable: phase modulation, feedback, comb feedback,
+  damping. Fixed: ratio, shaper drive, comb tuning, sign of the feedback.
+- The comb needs memory per voice, as `CycleGrains` and `Grains` have.
+- **Risks**: pitch that drifts as feedback grows, aliasing, and a loop that must stay
+  bounded at every setting. Reserve half the time for these.
+
+**Patches (about 10).** Reed, bowed wire, overblown pipe, growl, singing
+feedback, soft mallet, breath pad.
+
+#### C6: Mono leads
+
+**The model.** Monark: three oscillators, a ladder filter with a choice of
+slopes, a drive into the filter (*Load*) and feedback from the output to the mixer.
+
+**Why.** A solid bass or lead to play with one hand, and nearly free.
+
+**Today.** The wavetable instrument has all the blocks: three oscillators, the
+24 dB ladder, drive inserts, feedback, mono and legato, glide.
+
+**Work (S): patches only**, about 8 (round, hollow, biting, whistling, driven,
+slow glide, sub, unstable), each with bend, glide and cutoff open to a hand. The
+ladder gets quieter as resonance rises ([Design §11](Design.md#11-known-limitations));
+these patches will show whether it needs correcting. A closer filter model is
+not proposed until it is missed.
+
+#### Looked at and not proposed
+
+| Product | Why |
+| --- | --- |
+| MASSIVE, ABSYNTH | Built, in phases 5 and 8 ([§6](#instruments-modelled-on-known-synthesizers)) |
+| Massive X and XL, beyond their morph | Much of the gain is more table modes and routing, which phase 9 covers. The mode *Gorilla* and one-shot noise transients could be small additions to `Wave` and `Sample`. Making a patch from a recording is a research subject |
+| Reaktor Blocks | Phase 9 is our answer |
+| Rounds, Super 8, the sequencer of TRK-01 | Their point is sequencing sounds. In a scene, objects do that |
+| Flesh, Polyplex, Kontakt libraries | They need recordings to start from, and large sample libraries are out of scope |
+
+#### What the survey read
+
+On 2026-12-25. No product was played or heard, so what they sound like is from
+their makers and reviewers.
+
+- Manuals: [Massive X](https://www.native-instruments.com/fileadmin/ni_media/downloads/manuals/massive_x/Massive_X_manual-en.pdf),
+  [Massive XL](https://docs.native-instruments.com/pdf-guides/Massive_XL_user_guide_English.pdf),
+  [Maschine](https://www.native-instruments.com/fileadmin/ni_media/downloads/manuals/maschine/Maschine_Software_Manual_English_06_12_23.pdf),
+  [FM8](https://www.deepsonic.ch/deep/docs_manuals/native_instruments_fm8_v.1.0_manual.pdf) (version 1.0),
+  [Prism](https://www.manualslib.com/manual/540820/Native-Instruments-Reaktor-Prism.html?page=35) (four pages only).
+- Product pages: [Razor](https://www.native-instruments.com/en/products/komplete/synths/razor/),
+  [Kontour](https://www.native-instruments.com/en/products/komplete/synths/kontour/),
+  [FORM](https://www.native-instruments.com/en/products/komplete/synths/form/),
+  [Skanner XT](https://www.native-instruments.com/en/products/komplete/synths/skanner-xt/),
+  [Rounds](https://www.native-instruments.com/en/products/komplete/synths/rounds/),
+  [TRK-01](https://www.native-instruments.com/en/products/komplete/synths/trk-01/),
+  [Super\*Saw](https://www.native-instruments.com/blogs/blog/super-star-saw).
+- Reviews: [Kontour](https://ra.co/reviews/16907),
+  [Monark](https://www.soundonsound.com/reviews/native-instruments-monark),
+  [FORM](https://www.musicradar.com/reviews/tech/native-instruments-form-644224),
+  Super\*Saw ([1](https://www.synthtopia.com/content/2026/07/16/native-instruments-releases-supersaw-software-synth/),
+  [2](https://synthanatomy.com/2026/07/native-instruments-superstarsaw-a-playground-for-supersaw-synth-sounds.html)).
+- **To check when a plan is written**: the manuals of Kontour, Monark and Razor,
+  which could not be read, and the rest of Prism's.
 
 ## 5. P3: later
 
@@ -97,6 +368,106 @@ and was built there on 2026-12-18; its three criteria are that plan's
 **Done when** 1, 3 and 4: sweeps free of aliasing and stepping by
 machine, a cost per voice (its budgets corrected in phase 7) and 32 patches
 over eight categories.
+
+### C7 to C10: later candidates
+
+From the same survey as [§4](#candidates-from-native-instruments-synthesizers),
+where the sizes and what holds for all are explained.
+
+#### C7: A moving place in a sample
+
+**The model.** FORM draws the path that the playhead takes through a sample.
+Skanner XT reads a sample back and forth with oscillators: a scratch when they
+are slow, a tone when they are fast.
+
+**Why.** A hand that moves through a recording is easy to understand, and
+frozen moments make rich pads.
+
+**Today.** Much of it works. `Grains` can stand still, and its place is a cell
+that an envelope of 64 points, a route or a stream can move. One channel can
+already shake the place read in another's `Sample`.
+
+**Work (S to M).** About eight patches with the place under a hand (S). Then, if they show the
+need, a source `Scan` that reads a stretch of a sample at a place with no playback
+of its own, moved at audio rate (S to M). It comes later because the eight factory
+samples are synthetic: it needs better recordings, whose rights are the owner's
+decision.
+
+#### C8: Additive voice
+
+**The model.** Razor builds everything from up to 320 partials: filters,
+panning of single partials, partials pulled out of tune or towards one
+frequency, reverb and echoes that follow the pitch.
+
+**Why.** Pads and leads that stay clear however far they are moved, with
+controls no filter has: dissonance, ripples, a spectrum spread in space. Each
+partial's level is known, so a scene could draw exactly what is heard.
+
+**Today.** Nothing. *Additive* is in the catalogue ([Design §8.1](Design.md#81-generators))
+and not built. The rotation in `ModalBank` is a good model for a bank of sines.
+
+**Work (L).** A bank of sines with smooth levels, four to a lane; a spectrum
+shaped at the control rate (tilt, comb, formants, ripple, stretch, gather); and a
+stereo output, which sources do not have, so it is an instrument of its own
+rather than a module. Going by the 32 modes of C1, 64 partials would cost
+eight notes about 8 % of a core and 320 about 40 %, so 64 to 128 is realistic.
+A spike on that cost decides whether to go on.
+
+#### C9: FM with more operators
+
+**The model.** FM8: six operators, one more for noise and saturation, one for
+filters, any of them modulating any other or itself, each with its own envelope
+and one of 32 waveforms.
+
+**Why.** Bells, electric pianos, mallets and basses that change with the force of
+a strike. Less urgent: `Fm`, three channels in a chain, and C1 cover part of it.
+
+**Today.** `Fm` is two operators with tables. No operator modulates itself.
+
+**Work.** See phase 9 first: a graph can draw a network of operators, each with
+its envelope, but not feedback within one. If that is enough, about ten patches
+and one small operator with feedback (M). If not, a compact source of four
+operators with a choice of eight layouts (M), or the whole matrix as an instrument
+with its own panel (L).
+
+#### C10: A voice with a mouth
+
+Added when the owner asked which synthesizers have vocal controls that facial
+expressions could drive later.
+
+**The model.** Four of the products surveyed have such controls:
+
+| Product | Control |
+| --- | --- |
+| FM8 | An effect, *Talk Wah*: one knob, *Mouth*, goes from "oooo" through "aah" to "eee", and *Size* sets how large the mouth is |
+| Massive X and XL | A formant mode of the wavetable oscillator: formants stay in place while the pitch moves, or are shifted on their own. Its *Formant* tables imitate the voice |
+| Razor | Formants as an oscillator and as a filter, whose peaks can be shifted, and a vocoder of 34 bands |
+| FORM | The formants of a sample shifted apart from its pitch, or made to follow it |
+
+**Why.** Everybody knows what a mouth does to a sound, so few controls say a lot.
+It suits a hand now and a face later.
+
+**Today.** The `Vowels` table moves through a, e, i, o and u on one line, so an
+open mouth and wide lips cannot move apart. `CycleGrains` keeps one formant in
+place while the pitch moves, and that formant is a cell a hand can move.
+
+**Work.**
+- First (S), patches only: a `CycleGrains` in each of the three channels, for a voice
+  of three formants.
+- Then (S to M) an insert, `Vowel`: a few band-passes side by side. Movable:
+  openness, spread (from "oo" to "ee"), size of the mouth. Fixed: voice type,
+  sharpness of the peaks, how much passes unfiltered.
+- A vocoder is a separate idea ([§6](#other-directions)).
+
+**Patches (about 6).** Sung pad, choir that opens, talking lead, breath with vowels,
+throat drone, robot voice.
+
+**For a face**: jaw opening to openness, lips wide or round to spread. The source is
+[Virtual Instrument's](../VirtualInstrument/Backlog.md), which lists facial expressions
+with no design. A Quest 2 or 3 estimates the face from the microphone, and only a
+Quest Pro from sensors ([Meta](https://developers.meta.com/horizon/documentation/unity/move-face-tracking/)),
+so a silent face would probably need a camera. This is why C10 comes late; nothing in
+the sound waits for it.
 
 ### What phases 8 and 9 leave out
 
@@ -174,9 +545,10 @@ takes per-voice streams, which are what such a bridge would carry.
 
 "Modelled" means reproducing an architecture and its sonic range with
 original code, original wavetables and original presets. Product names
-stay out of shipped code, assets and interfaces. The summaries are from
-memory of the products' manuals and are to be checked against them when
-a study is planned.
+stay out of shipped code, assets and interfaces. The summary of MASSIVE is from
+memory of its manual. The candidates that follow from other products are
+C1 to C10, in [§4](#candidates-from-native-instruments-synthesizers) and
+[§5](#c7-to-c10-later-candidates).
 
 **MASSIVE (Native Instruments, 2007)**. Built as the wavetable
 instrument in [phase 5](Done/Phase5-WavetableInstrumentAndEnvironments.md)
