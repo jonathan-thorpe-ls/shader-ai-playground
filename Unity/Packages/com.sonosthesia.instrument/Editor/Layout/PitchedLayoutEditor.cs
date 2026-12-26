@@ -43,6 +43,10 @@ namespace Sonosthesia.Instrument.Layout.Editor
         private MultiColumnListView _table;
         private ArrangementKind _shownKind = (ArrangementKind)(-1);
 
+        // What the slots, the objects behind and the overlaps were last worked out for: the layout's version and its definition.
+        private (int version, uint hash)? _known;
+        private int _behindCount, _overlapCount;
+
         public override VisualElement CreateInspectorGUI()
         {
             VisualElement root = new();
@@ -69,7 +73,7 @@ namespace Sonosthesia.Instrument.Layout.Editor
             _byPitch.Add(Field("definition.pitches.highest"));
             pitches.Add(_byStep);
             pitches.Add(_byPitch);
-            _summary = new Label { style = { marginTop = 4, marginBottom = 2, whiteSpace = WhiteSpace.Normal } };
+            _summary = new Label { name = "pitch-summary", style = { marginTop = 4, marginBottom = 2, whiteSpace = WhiteSpace.Normal } };
             pitches.Add(_summary);
             pitches.Add(MakeTable());
 
@@ -148,6 +152,7 @@ namespace Sonosthesia.Instrument.Layout.Editor
             root.RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 Layout.Rebuilt += OnRebuilt;
+                _known = null;
                 Refresh();
             });
             root.RegisterCallback<DetachFromPanelEvent>(_ =>
@@ -157,7 +162,7 @@ namespace Sonosthesia.Instrument.Layout.Editor
             return root;
         }
 
-        private void OnRebuilt(PitchedLayout _) => Refresh();
+        private void OnRebuilt(PitchedLayout _) => Refresh(justMade: true);
 
         // ------------------------------------------------------------------ curves from elsewhere
 
@@ -385,14 +390,34 @@ namespace Sonosthesia.Instrument.Layout.Editor
 
         // ------------------------------------------------------------------ refresh
 
-        private void Refresh()
+        /// <summary>
+        /// Shows the layout as it is. A drag comes here twice a step, when the layout is made again
+        /// and when its serialised values are seen to have changed, so nothing is solved that the
+        /// rebuild solved: with many objects that overlap, a solve is what the step costs.
+        /// </summary>
+        private void Refresh(bool justMade = false)
         {
             if (target == null || _table == null) return;
             PitchedLayout layout = Layout;
             serializedObject.Update();
-            int behind = layout.NeedsRebuild ? 0 : layout.CountBehind();
-            PitchSet set = layout.Solve();
             LayoutDefinition d = layout.Definition;
+            bool needsRebuild = layout.NeedsRebuild;
+            (int, uint) now = (layout.Version, PitchedLayout.Hash(d));
+            // An undo changes the definition and not the version.
+            if (justMade || needsRebuild || layout.PitchSet == null || _known != now)
+            {
+                if (justMade) _behindCount = 0;
+                else if (!needsRebuild) _behindCount = layout.CountBehind();
+                else
+                {
+                    _behindCount = 0;
+                    layout.Solve();
+                }
+                _overlapCount = FaceFighting.CountOverlaps(d, layout.Slots);
+                _known = needsRebuild ? null : now;
+            }
+            int behind = _behindCount;
+            PitchSet set = layout.PitchSet;
             _behind.text = $"{behind} object{(behind == 1 ? " is" : "s are")} not as the layout would make {(behind == 1 ? "it" : "them")} now: moved by hand, or made before the library or the layout's rules changed. The next change, or Rebuild, makes them again.";
             _behind.style.display = _rebuild.style.display = behind > 0 ? DisplayStyle.Flex : DisplayStyle.None;
 
@@ -440,7 +465,7 @@ namespace Sonosthesia.Instrument.Layout.Editor
             _problems.text = problems.Count == 0 ? "" : string.Join("\n", problems);
             _problems.style.display = problems.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
 
-            int overlaps = FaceFighting.CountOverlaps(d, layout.Slots);
+            int overlaps = _overlapCount;
             _overlaps.text = $"{overlaps} pair{(overlaps == 1 ? "" : "s")} of objects overlap: one finger there plays two notes.";
             _overlaps.style.display = overlaps > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }

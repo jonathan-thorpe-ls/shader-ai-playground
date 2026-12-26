@@ -300,9 +300,7 @@ namespace Sonosthesia.Instrument.Layout.Splines.Tests
             SceneView view = SceneView.lastActiveSceneView;
             if (view == null) Assert.Ignore("No Scene view is open.");
             Between(TangentMode.AutoSmooth);
-            bool panels = view.overlayCanvas.overlaysEnabled;
-            view.overlayCanvas.overlaysEnabled = false;
-            view.in2DMode = false;
+            using HandlesInView handles = new(view);
             view.LookAt(new Vector3(0f, 0.4f, 0f), Quaternion.Euler(20f, 0f, 0f), 0.8f, false, true);
             SplineContainer high = _splines.SplineB.container;
             LayoutSplinesTools.Edit(_splines, 1);
@@ -319,7 +317,6 @@ namespace Sonosthesia.Instrument.Layout.Splines.Tests
             Undo.IncrementCurrentGroup();
             SceneViewMouse.Drag(view, At(knot), At(knot + Vector3.right * 0.25f) - At(knot));
             for (int i = 0; i < 6; i++) { view.Repaint(); yield return null; }
-            view.overlayCanvas.overlaysEnabled = panels;
             Assert.That(math.distance(high.Spline[1].Position, was), Is.GreaterThan(0.1f), "the knot was dragged");
             // Nothing is called here: the Editor's own update followed it.
             AssertOnTheSplines();

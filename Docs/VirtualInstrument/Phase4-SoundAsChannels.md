@@ -17,8 +17,9 @@ in this plan because nothing else asks for them and each is judged by
 what the later stages do with it (D1). If the owner prefers, they move
 as they stand into a phase of Sound that comes first.
 
-**Sound Phase 9 is not taken into account**, as the owner asked. It is
-in progress in the same working tree and edits some of the same files:
+**Sound Phase 9 is not taken into account**, as the owner asked. It was
+in progress in the same working tree when this was written, edited some
+of the same files, and finished on 2026-12-26:
 §4 says what that means for the start.
 
 This document is written for the agent, or agents, who will do the
@@ -145,7 +146,7 @@ effects and the scene's bus, and that the code is a new package,
 
 | # | Question | Until answered |
 | --- | --- | --- |
-| O1 | **When the phase may start**, given that Sound Phase 9 is in progress and Phase 3 of this section waits at its Checkpoint 3b | Not before the owner says so |
+| O1 | **When the phase may start.** When this was written, Sound Phase 9 was in progress and Phase 3 of this section open; both finished on 2026-12-26 | Not before the owner says so |
 | O2 | Whether stages B and C stay here or become a phase of Sound (D1) | They stay here |
 | O3 | Whether the scenes of phases 1 to 3 move to the new path once it is judged (D15) | They do not |
 

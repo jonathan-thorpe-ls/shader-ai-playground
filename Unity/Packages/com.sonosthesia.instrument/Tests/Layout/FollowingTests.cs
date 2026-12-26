@@ -12,6 +12,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace Sonosthesia.Instrument.Layout.Tests
@@ -412,6 +413,61 @@ namespace Sonosthesia.Instrument.Layout.Tests
             yield return new ExitPlayMode();
             layout = Object.FindAnyObjectByType<PitchedLayout>();
             Assert.That(layout.transform.childCount, Is.EqualTo(6), "not kept when it stops, as in the rest of Unity");
+        }
+
+        /// <summary>
+        /// The Inspector does not solve again what a rebuild solved (M10), so it must notice what
+        /// changes a layout without one: an undo, a redo, an object moved by hand.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheInspectorShowsTheLayoutAsItIsAfterAChangeAnUndoAndARedo()
+        {
+            LayoutDefinition d = ArrangementTests.Definition(ArrangementKind.Line, "ionian", 0, 8);
+            PitchedLayout layout = new GameObject("Layout").AddComponent<PitchedLayout>();
+            layout.Configure(d, ArrangementTests.Library);
+            layout.Rebuild(LayoutEditorHooks.Factory);
+            EditorWindow window = ScriptableObject.CreateInstance<EditorWindow>();
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(layout);
+            try
+            {
+                window.Show();
+                window.rootVisualElement.Add(editor.CreateInspectorGUI());
+                Label summary = window.rootVisualElement.Q<Label>("pitch-summary");
+                HelpBox Box(string part) => window.rootVisualElement.Query<HelpBox>().Where(b => b.text.Contains(part)).First();
+                bool Shows(string part) => Box(part)?.style.display.value == DisplayStyle.Flex;
+                IEnumerator Frames()
+                {
+                    for (int i = 0; i < 20; i++) { window.Repaint(); yield return null; }
+                }
+                yield return Frames();
+                Assert.That(summary.text, Does.StartWith("8 slots"));
+                Assert.That(Shows("overlap"), Is.False);
+
+                LayoutEditorHooks.Change(layout, "Pack", q =>
+                {
+                    q.pitches.stepCount = 12;
+                    q.templates[0].size = new Vector3(0.3f, 0.02f, 0.2f);
+                });
+                Assert.That(summary.text, Does.StartWith("12 slots"), "at once");
+                Assert.That(Shows("overlap"), Is.True);
+                yield return Frames();
+                Assert.That(summary.text, Does.StartWith("12 slots"));
+                Undo.PerformUndo();
+                yield return Frames();
+                Assert.That(summary.text, Does.StartWith("8 slots"), "undone");
+                Assert.That(Shows("overlap"), Is.False);
+                Assert.That(Shows("not as the layout would make"), Is.False);
+                Undo.PerformRedo();
+                yield return Frames();
+                Assert.That(summary.text, Does.StartWith("12 slots"), "redone");
+                Assert.That(Shows("overlap"), Is.True);
+                Assert.That(Shows("not as the layout would make"), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(editor);
+                window.Close();
+            }
         }
     }
 }

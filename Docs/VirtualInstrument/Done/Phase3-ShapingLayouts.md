@@ -8,11 +8,12 @@ handles in the Scene view. Its surfaces never flicker against each
 other. And its objects can be laid out along a Bézier curve, or fitted
 between two.
 
-**Status: in progress since 2026-12-23**, at the owner's request
-(O1). M0 to M9 are built, and layouts on Unity's splines (§5.10). The owner passed Checkpoint 3a the same day,
-and it waits at **Checkpoint 3b** (§9.10, §9.11). O2
-and O4 were not answered: their defaults, and those of §2.2, are taken
-as written and are not confirmed. The log is in §9.
+**Status: finished on 2026-12-26.** Started on 2026-12-23 at the owner's
+request (O1). The owner passed Checkpoint 3a the same day and Checkpoint
+3b on 2026-12-26 ("The splines work as expected, finish the phase"). O2
+and O4 were not answered: their defaults, and those of §2.2, were taken
+as written and are not confirmed ([Backlog](../Backlog.md) §2). The
+summary is at the top of §9.
 
 **The number.** Phase 3 is the next free number. Hands and controllers
 in VR, postponed by the owner on 2026-12-19, still has none.
@@ -20,12 +21,12 @@ in VR, postponed by the owner on 2026-12-19, still has none.
 This document is written for the agent, or agents, who will do the
 implementation. Read these first:
 
-- [Design.md](Design.md) §13 (pitched layouts as built, with their
+- [Design.md](../Design.md) §13 (pitched layouts as built, with their
   measurements) and §11.4 (the decisions taken while building them).
-- [Backlog.md](Backlog.md) §1 and §2: Checkpoint 2b and the defaults of
+- [Backlog.md](../Backlog.md) §1 and §2: Checkpoint 2b and the defaults of
   Phase 2 are still the owner's to check.
-- The root [AGENTS.md](../../AGENTS.md) and
-  [Unity/AGENTS.md](../../Unity/AGENTS.md) (one Editor, the Unity CLI).
+- The root [AGENTS.md](../../../AGENTS.md) and
+  [Unity/AGENTS.md](../../../Unity/AGENTS.md) (one Editor, the Unity CLI).
 - The code this phase changes, all in
   `Unity/Packages/com.sonosthesia.instrument`: `Runtime/Layout`
   (`LayoutDefinition`, `Arrangements`, `LayoutSolver`, `PitchedLayout`,
@@ -88,7 +89,7 @@ scene; new contact fields; any change to a package of another section.
 ### 2.1 Taken by the owner on 2026-12-23
 
 From the request for this plan, and the notes in
-[Docs/General/Next.md](../General/Next.md) ("need gizmo handles to set
+[Docs/General/Next.md](../../General/Next.md) ("need gizmo handles to set
 arc curve, size", "Add auto update in inspector at runtime", "Watch for
 z fight in layout"):
 
@@ -148,7 +149,7 @@ z fight in layout"):
    `Editor/VirtualInstrument`, `Tests/VirtualInstrument`),
    `Docs/VirtualInstrument`, and the lines about this section in the
    two `AGENTS.md` files. What another section lacks goes to
-   [Backlog](Backlog.md) §8.
+   [Backlog](../Backlog.md) §8.
 2. **The tools do not change a scene the user did not change.**
    Opening a scene, selecting a layout and reloading scripts leave it
    clean, also for a scene saved by Phase 2.
@@ -208,7 +209,7 @@ rendered):
 ## 5. Design fixed for this phase
 
 All of this chapter is **not built**. M0 corrects it against the code,
-and each milestone moves what it built into [Design](Design.md) §13.
+and each milestone moves what it built into [Design](../Design.md) §13.
 
 ### 5.1 A layout that follows its properties
 
@@ -484,7 +485,7 @@ M0 details each one.
 | # | Stage | Milestone |
 | --- | --- | --- |
 | M0 | A | Run this section's test assemblies and record what passes. Check §4's *read* rows in the Editor, and ask the owner for any property that did not update for them in Edit Mode. Correct this plan |
-| M1 | A | The four spikes, each result written in [Design](Design.md) §13 |
+| M1 | A | The four spikes, each result written in [Design](../Design.md) §13 |
 | M2 | B | §5.1: old scenes first, then what is compared, Play Mode, imports, one rebuild for many changes, `LayoutPlayer`. The test of every property |
 | M3 | C | §5.2: the arrangement's handles in plain sight, for the seven arrangements |
 | M4 | C | §5.3: the size handles, the shape row, *This One Only*, the sphere and the capsule |
@@ -492,7 +493,7 @@ M0 details each one.
 | M6 | E | §5.5: the curve's mathematics and *Curve*, with its handles and Inspector block |
 | M7 | E | §5.6: *Two Curves*, with its handles, problems and repair |
 | M8 | E | The two presets, written as assets and listed by the window |
-| M9 | E | The two scenes, their builder and tests, [Demos](Demos.md). **Checkpoint 3b: stop** |
+| M9 | E | The two scenes, their builder and tests, [Demos](../Demos.md). **Checkpoint 3b: stop** |
 | M10 | F | Measured, with no budget: a solve and a rebuild of 128 objects with the pass and without, on both curves; a drag at 32 and 128; compared with Design §13.7 |
 | M11 | F | The close, by the root `AGENTS.md`, documentation rule 3: this plan to `Done/`, the four documents and the two `AGENTS.md` brought up to date |
 
@@ -501,7 +502,7 @@ what they built is complete without the curves.
 
 ## 7. Checks only the owner can make
 
-Added to [Backlog](Backlog.md) §1 by the milestone that names each.
+Added to [Backlog](../Backlog.md) §1 by the milestone that names each.
 
 | From | Check |
 | --- | --- |
@@ -523,7 +524,30 @@ Added to [Backlog](Backlog.md) §1 by the milestone that names each.
 
 ## 9. Implementation log
 
-What was built is described in [Design](Design.md) §13.8 to §13.13.
+**Summary.** Built from 2026-12-23 to 26, on the Mac in the shared
+windowed Editor, through both checkpoints:
+
+- A layout follows every change of its properties, in Edit Mode and Play
+  Mode, in one undo step. A scene saved before stays as it was.
+- The handles of an arrangement show whenever a layout is selected. Its
+  objects are sized by dragging a face and shaped from the overlay, all
+  or one. Unity's Move tool on an object moves the arrangement.
+- No two faces flicker, or a problem names the objects.
+- Two arrangements, *Curve* and *Two Curves*, on the layout's own Bézier
+  curves or, at the owner's request, on splines drawn with Unity's tool.
+  Two presets and three scenes.
+- Measured (M10): 128 objects on curves are solved in 0.6 ms and moved
+  in 1.3 ms with the run-time factory; packed so that each overlaps a
+  dozen others, either takes about 10 ms at most. The Inspector no longer solves
+  a dragged layout again.
+
+Left open, all in [Backlog](../Backlog.md): the owner's judgement of the
+phase, O2, O4 and the defaults (§1, §2); the keys, the mouse and the
+overlay's buttons, which no test presses; the cost of a packed layout,
+and what a change allocates, for editing in VR; the costs in a player
+build (§5). Nothing was found for another section.
+
+What was built is described in [Design](../Design.md) §13.8 to §13.15.
 Here: what was run, what differed from the plan, and why.
 
 ### 9.1 M0 (2026-12-23)
@@ -612,7 +636,7 @@ ends with *Pin Pitched Element*. The handles were hidden while a string
 was selected, so nothing showed the other way. Changed the same day:
 Unity's Move tool on an object moves the arrangement, for each kind
 where a parameter follows from it, and the arrangement's points stay in
-sight ([Design](Design.md) §13.9). This was not in §5.2, whose "Unity's
+sight ([Design](../Design.md) §13.9). This was not in §5.2, whose "Unity's
 own Move gizmo still moves the whole layout" speaks of the layout
 selected.
 
@@ -732,7 +756,7 @@ Whether *Fill* should be the default (O4). Whether anything flickers at the fan'
 ### 9.11 On Unity's splines, and what to try (2026-12-24)
 
 **The owner's first answer at Checkpoint 3b** is quoted in §5.10. Built
-the same day, as described in [Design](Design.md) §13.14. `com.unity.splines`
+the same day, as described in [Design](../Design.md) §13.14. `com.unity.splines`
 2.9.2 was added to `Unity/Packages/manifest.json`. What was found on the
 way:
 
@@ -764,3 +788,46 @@ the Scene view do not show what Unity's tool draws.
 
 **To say.** Whether this is the tool that was meant. Whether a layout
 between two curves should begin on splines rather than on its own.
+
+**Passed** on 2026-12-26: "The splines work as expected, finish the
+phase". The other two questions were not answered with it: a layout
+between two curves still begins on its own, and *Fill* is still a choice.
+
+### 9.12 M10: the measurements (2026-12-26)
+
+`ShapingCostTests`, explicit, in the tests of the splines, since it
+measures all three kinds of curve. The results are in
+[Design](../Design.md) §13.15; Phase 2's `LayoutCostTests` was run again
+beside it, and its figures hold.
+
+- *With the pass and without*: the solver has no switch for it, and none
+  was added for a measurement. The pass was timed alone on the same slots
+  and taken from the solve.
+- The drag was measured by the call a handle makes, once a frame, and
+  not by a mouse.
+
+**The handle tests failed at first**: 26 in `Instrument.Layout` and one
+in `Instrument.Layout.Splines`, every one a drag with the mouse. The
+Scene view's *Gizmos* button was off, which it was not when they passed on
+2026-12-24, and Unity then draws no handles, its own included. The tests now switch it
+on, and put it back as it was. The first two runs of the drag were taken
+with it off too, and were thrown away.
+
+**One thing was changed for what was measured.** The runs that replaced
+them showed a drag of 128 packed objects at 26 to 36 ms a step, over the
+33 of spike S1: the Inspector solved the layout four more times a step.
+It now shows what the rebuild solved, and the step takes 12 to 16 ms.
+A test holds that it still follows a change, an undo and a redo.
+
+### 9.13 M11: the close (2026-12-26)
+
+Tests at the close, in the shared windowed Editor on the Mac:
+`Instrument.Layout` 403 passed, `Instrument.Layout.Splines` 69,
+`Instrument.Pitch` 90, `Instrument` 37, `Testing` 153,
+`VirtualInstrument.SceneTests` 55 (all eleven scenes), and
+`XR.Instrument` 80, which uses these layouts. The explicit
+`ShapingSpikes`, `ShapingCostTests` and `LayoutCostTests` passed too.
+Captures of nine of the eleven scenes were looked at.
+
+The documents were brought up to date. After §9.11 nothing changed in the
+runtime; in the Editor, only the Inspector (§9.12).

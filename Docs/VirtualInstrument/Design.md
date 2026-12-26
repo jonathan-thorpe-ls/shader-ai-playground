@@ -18,7 +18,8 @@ Written on 2026-12-19 from the owner's brief
 (§11.2); brought up to date with what Phase 1 built and measured
 (§11.3). [Phase 2: Pitched Layouts](Done/Phase2-PitchedLayouts.md)
 was built and finished on 2026-12-20: what it built is in §2, §6 and
-§13, its decisions in §11.4.
+§13, its decisions in §11.4. [Phase 3: Shaping Layouts](Done/Phase3-ShapingLayouts.md)
+was finished on 2026-12-26: §13.8 to §13.15, its decisions in §11.5.
 
 ## Contents
 
@@ -716,6 +717,21 @@ owner ([Backlog](Backlog.md) §1).
 | The mallets of `3 Kit And Bars` | Swept (*Continuous*) collision, put away 0.3 s after they are let go | A speculative contact began a collision stream on the bars beside the one struck; a bounce fell back on the bar 0.36 s after the drop (§13.6) |
 | How the finger of a scene presses an element | Along the element's own up, to its top face | A pad of a dome faces its centre; pressing down the world's up crossed it edgewise |
 
+### 11.5 Taken while building Phase 3
+
+What a layout on curves is, and that its curves can be Unity's splines,
+the owner decided (2026-12-23 and 24). The rest was taken by the agent,
+logged in the plan's §9, and is not confirmed ([Backlog](Backlog.md) §2).
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| When a layout follows its properties | Always, with no switch | A step of a drag with undo takes 1 to 2 ms for 32 objects and 16 for 128 at the most measured (§13.8, §13.15) |
+| Layouts saved before | Left as they are until their next change; the rule that made them has a number (`PitchedLayout.HashRule`) | Opening a scene must not change it |
+| How two faces are kept from flickering | Each object that shares a plane is made smaller by a fraction of a millimetre, in layers | Lifting neighbours leaves the ends of equal bars in one plane; a depth offset needs a material per layer (§13.11) |
+| What Unity's Move tool does to an object | It moves the arrangement, where a parameter follows from it | The owner pulled one string and expected the arc to move (Checkpoint 3a) |
+| How a layout keeps a spline | As a copy of its segments | The solver, the presets and a player then need no Splines package (§13.14) |
+| Following a spline, and undo | Not recorded | The spline's own undo brings the layout back; a step of its own would be undone and at once made again |
+
 ## 12. Risks and open questions
 
 | Risk or question | Where it is answered |
@@ -741,14 +757,14 @@ tests and measurements. **Not built**: the Inspector does not list
 what reads a layout's channels (the hub lists channels, not their
 readers; [Backlog](Backlog.md) §5).
 
-[Phase 3](Phase3-ShapingLayouts.md), in progress, has added since
-2026-12-23: a layout that follows every change of its properties
+[Phase 3](Done/Phase3-ShapingLayouts.md), finished on 2026-12-26,
+added a layout that follows every change of its properties
 (§13.8), its handles in plain sight (§13.9), the size and shape of its
 objects by hand (§13.10), no faces that flicker (§13.11), and
 arrangements along one Bézier curve and between two (§13.12, §13.13),
 on the layout's own curves or on Unity's splines (§13.14), with two
 presets and three scenes ([Demos](Demos.md) §10 to §12). What the
-curves cost has not been measured.
+curves cost is in §13.15.
 
 ### 13.1 Pitch
 
@@ -1100,6 +1116,10 @@ the steps took 0.6 and 1.2 ms):
 | 32 | 0.9 | 13.2 |
 | 128 | 6.3 | 10.5 |
 
+Measured again at the close, with the handles drawn and the Inspector
+open, which those frames may have been without: 1.5 and 8.6 ms a step,
+12 and 25 ms a frame (§13.15).
+
 So no second path without undo was built for slow drags, and there is
 no switch to turn the following off.
 
@@ -1373,3 +1393,60 @@ flowchart LR
 
 The spline's own curves are drawn by Unity, whichever object is
 selected; the layout draws its copy over them when it is selected.
+
+### 13.15 What a layout on curves costs (M10)
+
+128 bars on curves about 1 m long, Edit Mode on the Mac, median of 21
+(`ShapingCostTests`, explicit, category `InstrumentPerformance`; the
+runs of the day agreed to about a tenth). Each arrangement is measured twice: with
+bars 4 mm wide that do not touch, and with bars 50 mm wide that each
+overlap about a dozen others, the dearest case for the pass against
+flicker (§13.11).
+
+| 128 bars | Pairs that overlap | Solve, ms | Of it the pass, ms | Moved, with undo, ms | Moved, run time, ms | Moved, run time, KB |
+| --- | --- | --- | --- | --- | --- | --- |
+| One curve, apart | 0 | 0.7 | 0.2 | 2.8 | 1.3 | 137 |
+| One curve, packed | 757 | 7.0 | 6.5 | 9.2 | 7.6 | 291 |
+| Two curves, apart | 0 | 0.6 | 0.05 | 2.7 | 1.2 | 140 |
+| Two curves, packed | 868 | 9.7 | 9.2 | 13 | 10.4 | 428 |
+| Two Unity splines, apart | 0 | 0.6 | 0.05 | 1.3 | 1.3 | 145 |
+| Two Unity splines, packed | 747 | 8.1 | 7.6 | 8.8 | 8.9 | 314 |
+
+- **Without the pass a solve takes 0.5 ms on any of the three**, against
+  0.27 for Phase 2's dome (§13.7). Splines of three and four segments
+  cost no more than one segment.
+- **The pass costs only where objects meet**: next to nothing when they
+  are apart, and nearly the whole solve when they are packed.
+- **On splines the Editor saves the undo**, since following is not
+  recorded (§13.14).
+
+A drag of a handle or of a spline's knot, one step a frame, with the
+layout selected, its handles drawn and its Inspector open (median of 40
+steps; the range is over the three kinds of curve and two runs):
+
+| Objects | Step, apart, ms | Step, packed, ms | Whole frame, apart, ms | Whole frame, packed, ms |
+| --- | --- | --- | --- | --- |
+| 32 | 1.4 to 2.4 | 1.7 to 2.0 | 12 to 13 | 11 to 13 |
+| 128 | 2.5 to 3.5 | 12 to 16 | 18 to 20 | 26 to 32 |
+
+Now and then a single step took about 35 ms more; why was not looked
+into.
+
+**The Inspector was the dearest part, and was changed.** It showed the
+layout twice a step, once when it was made again and once when its
+serialised values were seen to change, and solved it twice each time. A
+packed 128 then took 26 to 36 ms a step and 54 to 72 ms a frame, past
+what spike S1 had asked for. It now shows what the rebuild solved, and
+solves again only when the definition is another than the one it shows,
+as after an undo.
+
+**The look at the splines** that the Editor takes in every update costs
+9.4 µs for a layout on two splines that do not move, and allocates
+nothing. A layout on its own curves is not looked at.
+
+**Phase 2's figures (§13.7) hold**: the same test gave 0.98 ms with
+nothing changed (0.87 then), 0.35 ms for a solve (0.27), 5.4 ms and
+194 ms for another arrangement in a player and in the Editor (5.4 and
+182). A change allocates 129 KB at least (123). Packed on curves it
+allocates up to 428 KB, most of it in the pass: it matters to a layout
+reshaped in every frame in VR ([Backlog](Backlog.md) §5).

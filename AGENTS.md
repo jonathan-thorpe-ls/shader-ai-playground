@@ -483,18 +483,18 @@ layout's assembly does not refer to the sound engine. What it found
 for Control Channels (a speculative contact that begins a collision
 stream with no impulse, the touch step measured) is in that section's
 backlog. Its Phase 3, Shaping Layouts
-(`Docs/VirtualInstrument/Phase3-ShapingLayouts.md`: a layout that
-follows its properties in Edit Mode and Play Mode, handles for the
-size and shape of its objects, no z-fighting, and arrangements along
-one Bézier curve or between two), was written on 2026-12-23 and is
-**in progress** since that day, at the owner's request, its defaults
-taken as written and unconfirmed. Its milestones M0 to M9 are built
-(all but its measurements and its close;
-`Docs/VirtualInstrument/Design.md` §13.8 to §13.14; since 2026-12-24,
-at the owner's request, a layout's curves can be splines of Unity's
-Splines package, `com.unity.splines`), with three scenes in
-`Unity/Assets/Scenes/VirtualInstrument/Phase3`. The owner passed its
-Checkpoint 3a, and it waits at its Checkpoint 3b. A field added to
+(`Docs/VirtualInstrument/Done/Phase3-ShapingLayouts.md`, summary at the
+top of its §9: a layout that follows its properties in Edit Mode and
+Play Mode, handles for the size and shape of its objects, no z-fighting,
+and arrangements along one Bézier curve or between two), written on
+2026-12-23, was built and finished on 2026-12-26 at the owner's request,
+its defaults taken as written and unconfirmed. The owner passed its two
+checkpoints; the judgement of the phase is in
+`Docs/VirtualInstrument/Backlog.md` §1. Since 2026-12-24, at the owner's
+request, a layout's curves can be splines of Unity's Splines package,
+`com.unity.splines` (`Docs/VirtualInstrument/Design.md` §13.8 to
+§13.15). It has three scenes in
+`Unity/Assets/Scenes/VirtualInstrument/Phase3`. A field added to
 `LayoutDefinition` raises `PitchedLayout.HashRule`, unless it is the
 block of a new arrangement. Its Phase 4, Sound As Channels
 (`Docs/VirtualInstrument/Phase4-SoundAsChannels.md`: a voice channel and

@@ -49,6 +49,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
             StringBuilder report = new();
             report.AppendLine("S1: a drag of a line's end, a step a frame, undo recorded (median and worst of 40 steps)");
             SceneView view = SceneView.lastActiveSceneView;
+            using HandlesInView handles = view != null ? new HandlesInView(view) : null;
             foreach (int count in new[] { 32, 128 })
             {
                 LayoutDefinition d = ArrangementTests.Definition(ArrangementKind.Line, "", -60, count);
@@ -180,7 +181,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
             Selection.activeGameObject = chosen;
             Tool before = Tools.current;
             Tools.current = Tool.Move;
-            view.in2DMode = false;
+            using HandlesInView handles = new(view);
             view.LookAt(Vector3.zero, Quaternion.Euler(50f, 0f, 0f), 1f, false, true);
             Vector3 dot = new(0.6f, 0f, 0f);
             Vector2 dotAt = default, armAt = default;
@@ -217,6 +218,34 @@ namespace Sonosthesia.Instrument.Layout.Tests
                 Tools.current = before;
                 Write("P3-S3", report);
             }
+        }
+    }
+
+    /// <summary>
+    /// The Scene view as a test of handles needs it, and as it was found once disposed: gizmos on,
+    /// since Unity draws no handles without them, and no panels over it, which would take the
+    /// presses on what is under them.
+    /// </summary>
+    internal sealed class HandlesInView : System.IDisposable
+    {
+        private readonly SceneView _view;
+        private readonly bool _gizmos, _panels, _flat;
+
+        public HandlesInView(SceneView view)
+        {
+            _view = view;
+            (_gizmos, _panels, _flat) = (view.drawGizmos, view.overlayCanvas.overlaysEnabled, view.in2DMode);
+            view.drawGizmos = true;
+            view.overlayCanvas.overlaysEnabled = false;
+            view.in2DMode = false;
+        }
+
+        public void Dispose()
+        {
+            if (_view == null) return;
+            _view.drawGizmos = _gizmos;
+            _view.overlayCanvas.overlaysEnabled = _panels;
+            _view.in2DMode = _flat;
         }
     }
 

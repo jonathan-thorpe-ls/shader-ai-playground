@@ -171,7 +171,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
 
         private PitchedLayout _layout;
         private SceneView _view;
-        private bool _panels;
+        private HandlesInView _handles;
 
         private IEnumerator Open(LayoutDefinition d, float height = 0.5f)
         {
@@ -186,10 +186,7 @@ namespace Sonosthesia.Instrument.Layout.Tests
             _layout.Rebuild(LayoutEditorHooks.Factory);
             Selection.activeGameObject = root;
             Tools.current = Tool.Move;
-            _view.in2DMode = false;
-            // The panels over the view would take the presses on what is under them.
-            _panels = _view.overlayCanvas.overlaysEnabled;
-            _view.overlayCanvas.overlaysEnabled = false;
+            _handles ??= new HandlesInView(_view);
             _view.LookAt(root.transform.position, Quaternion.Euler(50f, 25f, 0f), height, false, true);
             PitchedLayoutHandles.Shown = true;
             PitchedLayoutHandles.ThisOneOnly = false;
@@ -200,7 +197,8 @@ namespace Sonosthesia.Instrument.Layout.Tests
         public void Close()
         {
             Selection.activeObject = null;
-            if (_layout != null) _view.overlayCanvas.overlaysEnabled = _panels;
+            _handles?.Dispose();
+            _handles = null;
             if (_layout != null) EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             _layout = null;
             PitchedLayoutHandles.ThisOneOnly = false;

@@ -9,8 +9,9 @@ built and finished the same day; what it left open is below (source
 "P1"). [Phase 2: Pitched Layouts](Done/Phase2-PitchedLayouts.md),
 written on 2026-12-19, was built and finished on 2026-12-20 at the
 owner's request; what it left open is below (source "P2").
-**[Phase 3: Shaping Layouts](Phase3-ShapingLayouts.md) is in
-progress** since 2026-12-23 and waits at its Checkpoint 3b (§1, §3).
+[Phase 3: Shaping Layouts](Done/Phase3-ShapingLayouts.md), written on
+2026-12-23, was finished on 2026-12-26; what it left open is below
+(source "P3"). No phase is in progress.
 **[Phase 4: Sound As Channels](Phase4-SoundAsChannels.md)**, written on
 2026-12-25, is planned and not started; it took up the subtractive synth
 and the scraped resonator played from gestures, which were in §4.
@@ -19,7 +20,7 @@ Sources: "Brief" is the owner's brief ([Done/Ideas.md](Done/Ideas.md));
 ([Design](Design.md) §11.1); "Design" is [Design.md](Design.md); "P1"
 is the [Phase 1 plan and log](Done/Phase1-ContactsToNotes.md); "P2"
 is the [Phase 2 plan and log](Done/Phase2-PitchedLayouts.md); "P3" is
-the [Phase 3 plan](Phase3-ShapingLayouts.md); "P4" is the
+the [Phase 3 plan and log](Done/Phase3-ShapingLayouts.md); "P4" is the
 [Phase 4 plan](Phase4-SoundAsChannels.md).
 
 ## Contents
@@ -37,9 +38,9 @@ the [Phase 3 plan](Phase3-ShapingLayouts.md); "P4" is the
 
 | From | Check |
 | --- | --- |
-| P3 M9 | **Checkpoint 3b.** What to open and try is in the [plan](Phase3-ShapingLayouts.md) §9.10 and §9.11: from an empty scene, a harp between two curves made by hand, on Unity's splines and on the layout's own curves, then bars along one; then the three scenes, played and listened to. The owner asked for Unity's splines at this checkpoint ("That's nice, keep it. But I was thinking two bezier curves using unity's bezier curves tool"): say whether they are what was meant. Say whether the attach points are where they were meant to be, and whether *Fill* should be the default. The measurements and the close (M10, M11) wait for it |
-| P3 §2.4 | Answer the open questions of Phase 3: what "shape" of an object means (O2; taken as the choice of a primitive), which width objects take between two curves (O4; taken as the template's). Confirm or change its eighteen defaults ([plan](Phase3-ShapingLayouts.md) §2.2) |
-| P4 §2.4 | Say when Phase 4 may start, as Sound Phase 9 is in progress in the same files (O1), and whether its work on the sound engine stays in it or becomes a phase of Sound first (O2). Confirm or change its sixteen defaults ([plan](Phase4-SoundAsChannels.md) §2.2) |
+| P3 M11 | **Judge Phase 3**: can an instrument now be shaped by eye, and is the next step the hand in VR? Say, if you listened, how the three scenes in `Unity/Assets/Scenes/VirtualInstrument/Phase3` sound: only tests are recorded as having heard them |
+| P3 §2.4 | Answer what Phase 3 left open: what "shape" of an object means (O2; taken as the choice of a primitive); which width objects take between two curves (O4; taken as the template's, with *Fill* a choice); whether a layout between two curves should begin on Unity's splines (taken: it begins on its own curves, and a button makes splines of them) |
+| P4 §2.4 | Say when Phase 4 may start (O1; Sound Phase 9, whose files it shares, and Phase 3 of this section both finished on 2026-12-26), and whether its work on the sound engine stays in it or becomes a phase of Sound first (O2). Confirm or change its sixteen defaults ([plan](Phase4-SoundAsChannels.md) §2.2) |
 | P1 §7 | Confirm or change the eighteen defaults of the Phase 1 plan (§2.2). The phase started on 2026-12-19 at the owner's request with them as written; D3 and D5 were corrected while building (P1 §9.1, §9.4) |
 | P2 §7 | Confirm or change the twenty-four defaults of the Phase 2 plan (§2.2). The owner asked for the phase on 2026-12-20; its defaults were taken as written. Two were changed at its M0 and are in its §9.1: the library's folder is `PitchLibrary/`, and the octave of middle C is set per layout, not for the project |
 | P2 M1, M13 | Read what the measurements found ([Design](Design.md) §13.5 to §13.7): 128 touch volumes under 10 actors cost 0.9 ms of each physics step, so a practical touch layout is about 100 elements for two hands, and collision sources cost nothing at rest; making 128 elements again costs under 1 ms when only pitches change, 5 ms for a new arrangement in a player and 180 ms with the Editor's undo, and allocates at least 120 KB |
@@ -50,7 +51,9 @@ the [Phase 3 plan](Phase3-ShapingLayouts.md); "P4" is the
 Checkpoint 3a (a layout that follows its properties, the handles, the
 shapes, no flicker) was passed on 2026-12-23: "the scaling is good", and,
 once an object moved by Unity's Move tool took its arc along, "The arc
-moves as expected now, go on to the curves" (P3 §9.6).
+moves as expected now, go on to the curves" (P3 §9.6). Checkpoint 3b
+(layouts on curves and on Unity's splines) was passed on 2026-12-26:
+"The splines work as expected, finish the phase" (P3 §9.11).
 
 Checkpoint 2a (`1 Keyboard` and `2 Raga Harp`: the pitch field, the
 Inspector, the Scene view, the raga heard on the shruti and on 12
@@ -80,6 +83,8 @@ The documents were written with these. None is confirmed.
 | What Phase 1 decided while building | [Design](Design.md) §11.3 | The runtime on the interaction package; the geometric mean; `surface.x` and `surface.y`; a ramped stream by default; the cut of a stolen note; the held patches' level; scene 4's lanes heard one after the other, and its second mapping |
 | Where the XR setup lives (§4) | [XR Interaction](../XRInteraction/Overview.md) | Settled for the rig, handles, selection and the panel by the owner's brief of 2026-12-24: they are XR Interaction's, started again that day. Which section takes *hands and controllers in VR* (§3) is still open; a proposal is in that section's [Backlog](../XRInteraction/Backlog.md) §1 |
 | The twenty-four defaults of Phase 2 | [P2](Done/Phase2-PitchedLayouts.md) §2.2 | Among them: the three new assemblies (D1); the notations of a pitch (D3); C4 as note 60 (D4); a tuning as a Scala file and a scale as JSON (D8); generated objects that are real objects of the scene, with overrides (D13, D14); the seven arrangements (D12); what the scenes sound like (D21) |
+| The eighteen defaults of Phase 3 | [P3](Done/Phase3-ShapingLayouts.md) §2.2 | Among them: a layout always follows its properties, with no switch (D1); changes made in Play Mode are lost (D5); a size handle changes every object of the template (D8); flicker removed by making objects smaller by a fraction of a millimetre (D9); overlaps allowed and counted (D10); places by distance along a curve (D12) |
+| What Phase 3 decided while building | [Design](Design.md) §11.5 | Unity's Move tool on an object moves the arrangement; a layout keeps a copy of its splines; following a spline is no undo step of its own |
 | What Phase 2 decided while building | [Design](Design.md) §11.4 | The library in `PitchLibrary/`; the octave of middle C per layout; arrangements as an enum and blocks of parameters; a rebuild only when the definition's hash changed; the channel names `layout-touch` and `layout-strike`; a cylinder's collider its mesh; presets made by code and written as assets; the run-time factory in Play Mode; the mallets of scene 3 swept; a finger that presses along an element's up |
 | The cut into phases after the first | [Overview](Overview.md) §4 | The owner chose hands and controllers in VR as Phase 2 on 2026-12-19, then made Pitched Layouts Phase 2 the same day and postponed hands in VR, which has no number. What follows, and its order, are the planner's |
 | Which headset | [Overview](Overview.md) §4 | Answered on 2026-12-24 for [XR Interaction](../XRInteraction/Overview.md) §7: mostly the Toolkit's simulator, and a Quest 2 or 3 over Quest Link on the Windows machine for now, compatible with others as far as OpenXR allows. How a phase of hands in VR is checked across the two machines is for its plan |
@@ -91,7 +96,7 @@ The documents were written with these. None is confirmed.
 | --- | --- | --- |
 | 1 | **Phase 1: Contacts to notes.** The package `com.sonosthesia.instrument`: the `gesture` schema, the gesture map and its mapping asset, a response per patch, the consumer that plays the wavetable instrument, takes, four patches and four scenes of primitives in the Editor | **Finished** on 2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md), its summary at the top of §9). Its defaults are unconfirmed (§2), and the owner's checks of M9 to M11 are in §1 |
 | 2 | **Phase 2: Pitched Layouts.** Tools in the Editor that make and arrange many objects playing one instrument, each with a pitch. Three assemblies in the package: pitch (the notations of a pitch, tunings, scales, pitch sets, a library of data files), layout (seven arrangements, the layout component, elements, overrides, templates, presets, control points) and the layout's Editor (an Inspector, Scene view tools, a window with the library and the presets). Four scenes | **Finished** on 2026-12-20 ([plan and log](Done/Phase2-PitchedLayouts.md), its summary at the top of §9). Its defaults (D1 to D24) are unconfirmed (§2); Checkpoint 2a was passed, Checkpoint 2b and the judgement of the phase are the owner's (§1). Built on [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md); `GesturePitch` was removed for that phase's component |
-| 3 | **Phase 3: Shaping Layouts.** A layout that follows every change of its properties, in Edit Mode and Play Mode; Scene view handles for the size and shape of the objects; no z-fighting; objects laid out along a Bézier curve, or fitted between two. Two presets, two scenes | **In progress** since 2026-12-23 at the owner's request ([plan and log](Phase3-ShapingLayouts.md)). M0 to M9 are built: following, handles, sizes and shapes, no flicker, the two arrangements on curves, the layout's own or Unity's splines, with their presets and scenes. The measurements and the close (M10, M11) wait for Checkpoint 3b (§1) |
+| 3 | **Phase 3: Shaping Layouts.** A layout that follows every change of its properties, in Edit Mode and Play Mode; Scene view handles for the size and shape of the objects; no z-fighting; objects laid out along a Bézier curve, or fitted between two, the layout's own curves or Unity's splines. Two presets, three scenes | **Finished** on 2026-12-26 ([plan and log](Done/Phase3-ShapingLayouts.md), its summary at the top of §9). The owner passed both checkpoints; its defaults are unconfirmed (§2), and the judgement of the phase is the owner's (§1) |
 | 4 | **Phase 4: Sound As Channels.** A voice channel and a shared channel for every synthesizer, in a new bridge package `com.sonosthesia.sound.channels`; rest values, signed macros and macros per voice in the sound engine; seven common words in the factory patches; one mapping for every instrument; four scenes and a tutorial | **Planned** on 2026-12-25 at the owner's request, not started ([plan](Phase4-SoundAsChannels.md)). It waits for the owner's word (§1) |
 | No number | **Hands and controllers in VR.** No plan. Postponed by the owner on 2026-12-19, when Pitched Layouts took the number 2. The same contacts under hands and controllers: the hand's touch actors of `com.sonosthesia.channels.xr` with contact profiles of their own (a fingertip sharp and light, a palm blunt and heavy), the scenes of Phase 1 at a hand's scale, the delay from a hand to its sound | The owner judged Phase 1 not quite ready for a hand: the hand's pose in the touch channel comes first (§4). A PC VR headset from a Windows machine (§2). Control Channels has not had its hand tracking checked on a headset; its thresholds are first guesses |
 
@@ -106,16 +111,16 @@ The documents were written with these. None is confirmed.
 
 | Item | Note | From |
 | --- | --- | --- |
-| **Editing a layout in VR** | Phase 2 builds layouts so that they can be edited while a scene runs: the definition is data, the solver is in a runtime assembly, each arrangement lists its control points, and `PitchedLayout.Change` changes one while the scene plays (tested on `4 Dome And Grid`, no object leaked). The tools are planned in [XR Interaction's Phase 1](../XRInteraction/Phase1-HandlesAndLayouts.md) (2026-12-24, not started): control points as things to grab, a panel to choose a scale and a root, an element moved by hand and pinned. **Left here: the rebuild's allocation**: every rebuild allocates at least 120 KB, 77 KB of it in the solver ([Design](Design.md) §13.7), which a handle dragged every frame would pay each frame. Reusable lists in the solver and the layout, or a move that changes poses without solving again | P2 §5.11, M13 |
+| **Editing a layout in VR** | Phase 2 builds layouts so that they can be edited while a scene runs: the definition is data, the solver is in a runtime assembly, each arrangement lists its control points, and `PitchedLayout.Change` changes one while the scene plays (tested on `4 Dome And Grid`, no object leaked). The tools are planned in [XR Interaction's Phase 1](../XRInteraction/Phase1-HandlesAndLayouts.md) (in progress since 2026-12-24, its handles and panel built): control points as things to grab, a panel to choose a scale and a root, an element moved by hand and pinned. **Left here: the rebuild's allocation**: every rebuild allocates at least 120 KB, 77 KB of it in the solver ([Design](Design.md) §13.7), which a handle dragged every frame would pay each frame. Reusable lists in the solver and the layout, or a move that changes poses without solving again. **And the pass against flicker, for a packed layout** (P3 M10, [Design](Design.md) §13.15): 128 objects that each overlap a dozen others take about 10 ms and up to 428 KB to make again, nearly all of it the pass; apart, 1.3 ms and 140 KB. It could be left out while a handle is held and run at the release | P2 §5.11, M13; P3 M10 |
 | **Allocation of the Phase 2 scenes in a player** | In the Editor in Play Mode every frame allocates about 10 KB with or without the scene, so M12 could not show that the frames between changes allocate nothing ([Design](Design.md) §13.6); it showed it from the structure and from S3. A development player with the Profiler would | P2 M12 |
 | **What reads a layout's channel, in its Inspector** | The plan wanted the Inspector to list what reads each of the layout's channels (a gesture map, a share with the Link hub, a MIDI note output) where the hub allows it. The hub lists channels and not their readers, so it was not built; the layout shows the channel's row and its problems. It needs a way to ask the hub, or a search of the scene for components that name the channel | P2 §5.9 |
-| **The mouse and keys of the Phase 2 scenes** | Each scene can be played with the mouse and keys (1 and 2, R, and Space, S, W, A in scene 4); no test drives them, and only the owner's Checkpoint 2a tried those of scenes 1 and 2 | P2 M9, M11 |
+| **The mouse and keys of the Phase 2 and 3 scenes, and the overlay's buttons** | Each scene can be played with the mouse and keys ([Demos](Demos.md) §6 to §12); no test drives them, and only the owner's Checkpoint 2a tried those of Phase 2's scenes 1 and 2. The tests make the calls of the overlay *Pitched Layout* (shape, *This One Only*) without pressing its buttons | P2 M9, M11; P3 M4, M9 |
 | **Hearing a pitch in Edit Mode** | Click an element, or play a scale up, without entering Play Mode. Offered for Phase 2; the owner left it out on 2026-12-19. Sound in Edit Mode needs a spike first | Owner, 2026-12-19 |
 | Sharpness from the primitive's geometry, with an authored trim | A small sphere is sharp and a large one blunt; a box has a corner, an edge and a face; a capsule an end and a side. Scaling a primitive would then change its sound. The owner chose authored values for Phase 1. It belongs in the collision and touch sources | Answers |
 | One note across both kinds of contact | A strike through the physics collision that becomes a hold through an overlap volume, on one object, as one note. Phase 1 gives an object one kind (P1 D7) | Design §12 |
 | More gestures on the same vocabulary: bowing and rubbing, a continuous surface whose position is the pitch, two bodies on one note | Each needs a scene of its own and may need a field (a grain, a weight apart from energy, a bend). The owner chose ten fields; a thirteen-field list was offered with these three | Answers |
 | A MIDI or MPE note mapped into the gesture channel | So that a keyboard plays the same responses. A mapping from the `note` schema of `com.sonosthesia.midi.channels`; a dependency on that package, for the owner to decide. [Phase 4](Phase4-SoundAsChannels.md) maps a note to its voice channel directly, by field names and with no such dependency, which may make this unnecessary | Design §11.1 |
-| **The cost in a player build** | Phase 1 measured the map and the consumer in the Editor, Edit Mode: about 1.7 µs and 0.25 µs a stream a frame ([Design](Design.md) §10). Measure them in a Release player, with the synth's side, before a hand puts many contacts on at once | P1 M10 |
+| **The cost in a player build** | Phase 1 measured the map and the consumer in the Editor, Edit Mode: about 1.7 µs and 0.25 µs a stream a frame ([Design](Design.md) §10). Measure them in a Release player, with the synth's side, before a hand puts many contacts on at once. A layout made again was measured in the Editor only too ([Design](Design.md) §13.15) | P1 M10; P3 M10 |
 | **A take written by the scene that records it** | Scene 4's take is recorded by scene 1's live test into `Unity/Temp/VirtualInstrument` and copied by hand to `Phase1/Takes`. A menu item that records a scene's pass would keep it in step when scene 1 changes | P1 M9 |
 | Morphing between two drawn envelopes | A patch with a soft and a hard version of each envelope and a morph position per note. Offered as the envelope model and not taken; it belongs to Sound | Answers |
 
@@ -152,13 +157,14 @@ Recorded so that they are not proposed again as new. None has a plan.
 
 ## 8. For other sections
 
-What Phases 1 and 2 found that the sound engine or the channels
-packages lack (their rule 2). Each item was copied to that section's
-backlog when its phase closed: all three below are in Control
-Channels' [Backlog](../ControlChannels/Backlog.md) (the speculative
-contact and `FollowOperation` in its §4, the broad phase in its §5).
-Nothing was found for Sound. After Phase 1's close, the owner's item
-on the hand's pose (§4) was added to Control Channels' backlog too.
+What the phases found that the sound engine or the channels packages
+lack (their rule 2). Each item was copied to that section's backlog when
+its phase closed: all three below are in Control Channels'
+[Backlog](../ControlChannels/Backlog.md) (the speculative contact and
+`FollowOperation` in its §4, the broad phase in its §5). Nothing was
+found for Sound, and Phase 3 found nothing for any section. After Phase
+1's close, the owner's item on the hand's pose (§4) was added to Control
+Channels' backlog too.
 
 | Section | Item | From |
 | --- | --- | --- |

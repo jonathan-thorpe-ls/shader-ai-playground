@@ -1,9 +1,10 @@
 # Virtual Instrument - Demos
 
 The section's demo scenes: the four of Phase 1, finished on
-2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md)), and the
-four of Phase 2, finished on 2026-12-20
-([plan and log](Done/Phase2-PitchedLayouts.md)).
+2026-12-19 ([plan and log](Done/Phase1-ContactsToNotes.md)), the four
+of Phase 2, finished on 2026-12-20
+([plan and log](Done/Phase2-PitchedLayouts.md)), and the three of
+Phase 3.
 
 The scenes are under `Unity/Assets/Scenes/VirtualInstrument`, one
 subfolder per phase, made by a builder in
@@ -12,10 +13,14 @@ scene) and opened by tests in `Unity/Assets/Tests/VirtualInstrument`.
 Their scripts are in `Unity/Assets/Scenes/VirtualInstrument/Demos`
 (`Sonosthesia.VirtualInstrument.Demos`).
 
-[Phase 3](Phase3-ShapingLayouts.md), in progress, has three scenes, of
-layouts on curves (§10 to §12). Its other tools are tried on the four
-scenes of Phase 2, which were built again for it on 2026-12-23: what to
-try is in its §9.6.
+[Phase 3](Done/Phase3-ShapingLayouts.md), finished on 2026-12-26, has
+three scenes, of layouts on curves (§10 to §12). Its other tools are
+tried on the four scenes of Phase 2, which were built again for it on
+2026-12-23: what to try is in its §9.6. The handles show only while the
+Scene view's *Gizmos* button is on, as Unity's own do.
+
+All eleven scenes passed their tests again at the close of Phase 3, on
+2026-12-26, on the Mac in the shared windowed Editor.
 
 ## Contents
 
