@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (phase 9 plan §5.7, M7): the panel made from a graph. */
+
+.graph-panel__output {
+    flex-direction: row;
+    align-items: flex-start;
+    margin: 0 16px 0 16px;
+}
+
+.graph-panel__body {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.graph-panel__groups {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+}
+
+/* A row as wide as its knobs may still be taken for too narrow, by a fraction of a pixel. */
+.synth-panel--screen .graph-group--short > .param-section__body {
+    flex-wrap: nowrap;
+}
+
+.graph-panel__nothing {
+    margin: 24px 8px;
+    font-size: 15px;
+    color: var(--sound-text-dim);
+}
+
+.graph-envelope {
+    flex-grow: 1;
+    flex-basis: 560px;
+    min-width: 260px;
+}
+
+.graph-envelope > .param-section__body {
+    flex-grow: 1;
+}
+
+.graph-envelope__editor {
+    flex-grow: 1;
+    height: 220px;
+}
+
+/* In the Inspector. */
+.graph-panel--inspector .graph-panel__output {
+    margin: 0 0 6px 0;
+}
+
+.graph-panel--inspector .graph-envelope {
+    flex-basis: 260px;
+}
+
+.graph-panel--inspector .graph-envelope__editor {
+    height: 130px;
+}
+
+/* The pad of a drone or an effect, where an instrument has its keys. */
+.graph-pad {
+    flex-direction: row;
+    height: 260px;
+    flex-shrink: 0;
+    margin-top: 10px;
+}
+
+.graph-pad__choices {
+    width: 260px;
+    margin-right: 12px;
+    justify-content: center;
+}
+
+.graph-pad__choice {
+    margin: 6px 0;
+    font-size: 14px;
+}
+
+.graph-pad__choice > .unity-base-field__label {
+    min-width: 64px;
+    color: var(--sound-text-dim);
+}
+
+.graph-pad__pad {
+    flex-grow: 1;
+    height: auto;
+}

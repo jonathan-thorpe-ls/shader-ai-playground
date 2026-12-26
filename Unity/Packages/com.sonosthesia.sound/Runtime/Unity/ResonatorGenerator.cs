@@ -246,7 +246,7 @@ namespace Sonosthesia.Sound.Unity
             _targets.Load(initialPatch.ResolveResonator());
         }
 
-        private protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
+        protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
             GeneratorInstance.CreationParameters creationParameters, SynthControlCore core)
         {
             EnsureTargets();

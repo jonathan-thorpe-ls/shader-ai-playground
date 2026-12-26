@@ -65,7 +65,22 @@ namespace Sonosthesia.Sound.Engine
         /// <summary>An event by its place; after <see cref="SortReady"/> the ready ones are first.</summary>
         public VoiceEvent this[int index] => items[index];
 
-        internal void Add(in VoiceEvent e)
+        /// <summary>An empty buffer in native memory, for an engine to keep; <see cref="Destroy"/> frees it.</summary>
+        public static VoiceEventSink* Create()
+        {
+            VoiceEventSink* sink = EngineMemory.Alloc<VoiceEventSink>(1);
+            sink->items = EngineMemory.Alloc<VoiceEvent>(Capacity);
+            return sink;
+        }
+
+        public static void Destroy(VoiceEventSink* sink)
+        {
+            if (sink == null) return;
+            EngineMemory.Free(sink->items);
+            EngineMemory.Free(sink);
+        }
+
+        public void Add(in VoiceEvent e)
         {
             if (count >= Capacity)
             {
@@ -104,6 +119,12 @@ namespace Sonosthesia.Sound.Engine
                 items[j + 1] = e;
             }
             return ready;
+        }
+
+        /// <summary>Keeps the first <paramref name="n"/> events, in the order they came, and forgets the rest.</summary>
+        public void Truncate(int n)
+        {
+            if (n >= 0 && n < count) count = n;
         }
 
         /// <summary>Removes the first <paramref name="n"/> events.</summary>

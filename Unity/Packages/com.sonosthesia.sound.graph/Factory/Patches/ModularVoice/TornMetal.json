@@ -1,0 +1,54 @@
+{
+    "name": "Torn Metal",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Master.GainDb",
+            "value": -2.0
+        },
+        {
+            "id": "Sweep",
+            "value": 3.0
+        },
+        {
+            "id": "Morph",
+            "value": 0.10000000149011612
+        },
+        {
+            "id": "Cross",
+            "value": 0.800000011920929
+        },
+        {
+            "id": "Index",
+            "value": 5.0
+        },
+        {
+            "id": "Drive",
+            "value": 16.0
+        },
+        {
+            "id": "Cutoff",
+            "value": 2600.0
+        },
+        {
+            "id": "Pace",
+            "value": 3.0
+        },
+        {
+            "id": "Wander",
+            "value": 0.800000011920929
+        }
+    ],
+    "instrument": "Graph:ModularVoice",
+    "texts": [
+        {
+            "id": "Motion",
+            "text": "0 0.2 loop; 0.25 1; 0.35 0.3; 0.4 0.2 back"
+        }
+    ],
+    "tags": [
+        "Motion",
+        "Charged"
+    ],
+    "envelopes": []
+}

@@ -1,0 +1,16 @@
+{
+  "name": "com.sonosthesia.sound.graph",
+  "version": "2.0.0",
+  "displayName": "Sonosthesia Sound Graph",
+  "description": "Instruments, drones and effects drawn as graphs: a model, a builder that checks it and compiles it to a flat program, and an executor for the audio thread on the modules of Sonosthesia Sound. Everything a graph needs is here; the sound packages know nothing of it, and it can be removed (Docs/Sound/Done/Phase9-ModularGraphInstrument.md §5.1).",
+  "unity": "6000.7",
+  "license": "MIT",
+  "author": {
+    "name": "Jonathan Thorpe"
+  },
+  "dependencies": {
+    "com.sonosthesia.sound": "2.0.0",
+    "com.sonosthesia.sound.ui": "2.0.0",
+    "com.unity.burst": "2.0.0"
+  }
+}

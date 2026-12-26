@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: MIT */
+/* Origin: written for this project (sound phase 9 plan §5.9, M13: the GraphPlay scene). */
+
+.graph-play {
+    flex-grow: 1;
+    flex-direction: row;
+}
+
+.graph-play__side {
+    width: 260px;
+    flex-shrink: 0;
+    padding: 16px 0 16px 16px;
+    background-color: var(--sound-background);
+}
+
+.graph-play__list {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.graph-play__panel {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.graph-play__heading {
+    margin: 12px 0 4px 2px;
+    font-size: 13px;
+    color: var(--sound-text-dim);
+}
+
+.sound-ui .graph-play__row {
+    height: 36px;
+    margin: 0 0 4px 0;
+    padding: 0 12px;
+    font-size: 15px;
+    -unity-text-align: middle-left;
+    border-width: 1px;
+}
+
+.sound-ui .graph-play__row--active {
+    border-color: var(--sound-accent);
+    color: var(--sound-accent);
+}
+
+.graph-play__sources {
+    margin: 10px 0 0 18px;
+    color: var(--sound-text-dim);
+}
+
+.graph-play__text {
+    min-height: 96px;
+    margin: 10px 4px 0 2px;
+    font-size: 14px;
+    white-space: normal;
+    color: var(--sound-text);
+}

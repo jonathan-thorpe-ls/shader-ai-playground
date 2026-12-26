@@ -154,7 +154,7 @@ namespace Sonosthesia.Sound.Engine
             return most;
         }
 
-        internal static void InitInsert(ModuleType type, void* state, float* lines, float sampleRate)
+        public static void InitInsert(ModuleType type, void* state, float* lines, float sampleRate)
         {
             switch (type)
             {
@@ -171,7 +171,7 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        internal static void ResetInsert(ModuleType type, void* state)
+        public static void ResetInsert(ModuleType type, void* state)
         {
             switch (type)
             {
@@ -188,7 +188,7 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        internal static void BeginInsert(ModuleType type, void* state, in ModuleContext c)
+        public static void BeginInsert(ModuleType type, void* state, in ModuleContext c)
         {
             switch (type)
             {
@@ -206,7 +206,7 @@ namespace Sonosthesia.Sound.Engine
         }
 
         /// <summary><paramref name="n"/> frames of an insert, in place.</summary>
-        internal static void ProcessInsert(ModuleType type, void* state, in ModuleContext c, float* x, int step, int n)
+        public static void ProcessInsert(ModuleType type, void* state, in ModuleContext c, float* x, int step, int n)
         {
             switch (type)
             {

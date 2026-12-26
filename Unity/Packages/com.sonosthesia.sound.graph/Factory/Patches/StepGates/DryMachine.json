@@ -1,0 +1,41 @@
+{
+    "name": "Dry Machine",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Length",
+            "value": 0.07000000029802322
+        },
+        {
+            "id": "Cutoff",
+            "value": 700.0
+        },
+        {
+            "id": "Sweep",
+            "value": 3.5
+        },
+        {
+            "id": "Master.GainDb",
+            "value": -10.0
+        },
+        {
+            "id": "Resonance",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Ticks",
+            "value": 0.4000000059604645
+        },
+        {
+            "id": "Echo",
+            "value": 0.05000000074505806
+        }
+    ],
+    "instrument": "Graph:StepGates",
+    "texts": [],
+    "tags": [
+        "Motion",
+        "Charged"
+    ],
+    "envelopes": []
+}

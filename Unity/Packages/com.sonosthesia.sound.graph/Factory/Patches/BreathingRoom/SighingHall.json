@@ -1,0 +1,37 @@
+{
+    "name": "Sighing Hall",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Small",
+            "value": 0.699999988079071
+        },
+        {
+            "id": "Large",
+            "value": 1.5
+        },
+        {
+            "id": "LongDecay",
+            "value": 12.0
+        },
+        {
+            "id": "Inhale",
+            "value": 1.5
+        },
+        {
+            "id": "Exhale",
+            "value": 6.0
+        },
+        {
+            "id": "Wet",
+            "value": 0.4000000059604645
+        }
+    ],
+    "instrument": "Graph:BreathingRoom",
+    "texts": [],
+    "tags": [
+        "Effect",
+        "Calm"
+    ],
+    "envelopes": []
+}

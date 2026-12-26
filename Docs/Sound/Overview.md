@@ -27,8 +27,8 @@ electrifying, played by physics from positioned sources.
 | [Design](Design.md) | What is built, the research on Unity's audio pipeline and on other engines, the architecture, the measurements, the decisions |
 | [Demos](Demos.md) | The scenes: what each shows and how to play it |
 | [Backlog](Backlog.md) | Candidate work, by priority, and the checks still owed |
-| [Tutorials](Tutorials/) | Doing it yourself from an empty scene: [an effect on a sound, and one reverb for several](Tutorials/EffectsAndSharedReverb.md) |
-| [Done](Done/) | The plans and logs of phases 1 to 8. A log, not a description of the current state |
+| [Tutorials](Tutorials/) | Doing it yourself from an empty scene: [an effect on a sound, and one reverb for several](Tutorials/EffectsAndSharedReverb.md); [an instrument drawn as a graph](Tutorials/ASoundGraphFromScratch.md) |
+| [Done](Done/) | The plans and logs of phases 1 to 9. A log, not a description of the current state |
 
 Neighbouring sections:
 [Control Signals](../ControlSignals/Overview.md) owns signal
@@ -244,6 +244,12 @@ lamps.
 9. **One reverb serves a scene.** A bus that nine to eleven sources send to
    costs less than two of the reverbs it replaces, and its tail outlasts its
    sources. The level of each environment stayed within about 1 dB.
+10. **An instrument can be drawn, at nearly the cost of code.** The subtractive
+    voice as a graph takes 1.05 to 1.36 times the hand-written one, the
+    semi-modular one 1.01 to 1.07 times, and both sound the same within −100 dB. An edit is heard
+    after some 30 to 45 ms, while notes are held. What is hard is not the speed: loops that
+    must stay in tune, rhythms that must let a note end, and a drawing of fifty nodes
+    that must stay readable.
 
 Every result above is by machine. On 2026-12-24 the owner said that the
 current synth is tested and that its results are satisfying. That
@@ -262,7 +268,7 @@ speaker has not been measured.
 | [6: per-note shape and direct control](Done/Phase6-PerNoteShapeAndDirectControl.md) | Finished 2026-12-19 | A note that carries the shape of its own envelopes (stage factors on every envelope of the wavetable instrument and the subtractive synth), absolute per-voice values, streams without their interval of delay, one scene | Built and finished on 2026-12-19 at the owner's request, its defaults confirmed at its play checkpoint; the scene is `ShapePlay`. A prerequisite of [Virtual Instrument](../VirtualInstrument/Overview.md) Phase 1 |
 | [7: consolidation](Done/Phase7-Consolidation.md) | 2026-12-25 | No instrument and no scene: every known issue investigated, improved within a reasonable effort and settled, the targets that were wrong corrected, and a hand-over note for the modular phase | Finished. The owner confirmed its defaults and passed its play checkpoint ("all three sound good, keep Fold at twice the rate") |
 | [8: modules, effects and a semi-modular instrument](Done/Phase8-ModulesEffectsAndSemiModular.md) | 2026-12-25 | Interchangeable modules; nine new effects; a chain of effects beside any `AudioSource` and a reverb that sources share; a semi-modular instrument in the manner of ABSYNTH, with long envelopes, samples and grains, and 32 patches; a tutorial | Finished. The owner passed its two listening checkpoints ("effects sound good", "patches sound good"); the three environments on their shared reverb are still to be played, and most of its defaults are not confirmed |
-| [9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | Written 2026-12-25 | Instruments, drones and effects drawn in Graph Toolkit, compiled to a program and run on the modules of phase 8, with edits heard while playing | Planned, not started. It is next |
+| [9: a modular graph instrument](Done/Phase9-ModularGraphInstrument.md) | 2026-12-25 to 26 | Instruments, drones and effects drawn in Graph Toolkit, compiled to a program and run on the modules of phase 8, with edits heard while playing; graphs used as nodes of others; twelve example graphs, a scene that plays them, a Mac player, a [tutorial](Tutorials/ASoundGraphFromScratch.md). All in a package that the other instruments know nothing of | Finished. The owner passed the first checkpoint ("the graph looks nice and behaves as expected") and listened to the graphs at the second. Whether graphs are the way to make new instruments is open, and most of its defaults are not confirmed |
 
 What exists today is four instruments. The first is a subtractive synthesizer with two
 oscillators and noise, a state variable or ladder filter, two envelopes,
@@ -278,8 +284,9 @@ bodies, four contacts, strikes and nine factory patches. The third is a
 wavetable instrument of eight voices (§2.4) with 32 factory patches,
 played by the same inputs from a generated panel. The fourth is
 semi-modular, eight voices whose slots take any of nineteen sources and
-inserts, with 32 factory patches. Thirteen effects run beside any
-`AudioSource`, or on a bus that sources share. Ten play scenes
+inserts, with 32 factory patches. Beside them an instrument, a drone or an
+effect can be drawn as a graph, and twelve are there to start from. Thirteen
+effects run beside any `AudioSource`, or on a bus that sources share. Ten play scenes
 play them through the keys, a script, a touch surface and physics
 objects, three of them environments with moods and an energy control;
 one Android build and one Windows player hold the ten play scenes,
@@ -344,10 +351,16 @@ In order:
    modules turned out cheaper than the hand-written one (0.81 times), which is
    what the next phase rests on.
 8. **Instruments described as data**:
-   [phase 9](Phase9-ModularGraphInstrument.md), planned the same day. A
-   graph drawn in Graph Toolkit is compiled to a program, in the manner of
-   the Control Signals executor, and run on the same modules. Its test is
-   to stay within 1.5 times the cost of hand-written code.
+   [phase 9](Done/Phase9-ModularGraphInstrument.md), finished on
+   2026-12-26. A graph drawn in Graph Toolkit is compiled to a program, in the manner
+   of the Control Signals executor, and run on the same modules, in a package
+   that the other instruments know nothing of. It was to stay within 1.5 times
+   the cost of hand-written code, and takes 1.01 to 1.36 times. The program
+   can be exchanged while notes are held, so an instrument is drawn while it is
+   heard.
+9. **What comes next is not decided.** It turns on one question to the owner: are
+   new instruments drawn as graphs from now on, and written by hand only where speed
+   counts? The candidates are in the [Backlog](Backlog.md#4-p2-soon).
 
 Beside that path: the bridge to Control Signals (deferred by the owner,
 and kept out of phase 5, whose scenes are sound only),

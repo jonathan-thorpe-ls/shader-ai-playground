@@ -6,7 +6,7 @@ using Unity.Collections.LowLevel.Unsafe;
 namespace Sonosthesia.Sound.Engine
 {
     /// <summary>The native memory an engine lives in: cleared, aligned for vectors, kept until freed. Control side only.</summary>
-    static unsafe class EngineMemory
+    public static unsafe class EngineMemory
     {
         public static T* Alloc<T>(long count) where T : unmanaged
         {

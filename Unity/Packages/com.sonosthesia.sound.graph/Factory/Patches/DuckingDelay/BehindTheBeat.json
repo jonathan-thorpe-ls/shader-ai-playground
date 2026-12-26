@@ -1,0 +1,37 @@
+{
+    "name": "Behind The Beat",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Time",
+            "value": 0.375
+        },
+        {
+            "id": "Feedback",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Duck",
+            "value": 1.0
+        },
+        {
+            "id": "Return",
+            "value": 0.4000000059604645
+        },
+        {
+            "id": "Echo",
+            "value": 0.8999999761581421
+        },
+        {
+            "id": "Tone",
+            "value": 3000.0
+        }
+    ],
+    "instrument": "Graph:DuckingDelay",
+    "texts": [],
+    "tags": [
+        "Effect",
+        "Flowing"
+    ],
+    "envelopes": []
+}

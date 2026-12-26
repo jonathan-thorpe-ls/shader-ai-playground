@@ -1,0 +1,37 @@
+{
+    "name": "Barber Pole",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Shift",
+            "value": 4.0
+        },
+        {
+            "id": "Time",
+            "value": 0.019999999552965164
+        },
+        {
+            "id": "Feedback",
+            "value": 0.8799999952316284
+        },
+        {
+            "id": "Apart",
+            "value": 0.0
+        },
+        {
+            "id": "Wet",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Tone",
+            "value": 9000.0
+        }
+    ],
+    "instrument": "Graph:SpiralShift",
+    "texts": [],
+    "tags": [
+        "Effect",
+        "Flowing"
+    ],
+    "envelopes": []
+}

@@ -238,7 +238,7 @@ namespace Sonosthesia.Sound.Engine
             return most;
         }
 
-        internal static void Init(ModuleType type, void* state, float* lines, float sampleRate)
+        public static void Init(ModuleType type, void* state, float* lines, float sampleRate)
         {
             switch (type)
             {
@@ -258,7 +258,7 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        internal static void Reset(ModuleType type, void* state)
+        public static void Reset(ModuleType type, void* state)
         {
             switch (type)
             {
@@ -278,7 +278,7 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        internal static void Begin(ModuleType type, void* state, in ModuleContext c)
+        public static void Begin(ModuleType type, void* state, in ModuleContext c)
         {
             switch (type)
             {
@@ -298,7 +298,7 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        internal static void Process(ModuleType type, void* state, in ModuleContext c, float* left, float* right, int step, int n)
+        public static void Process(ModuleType type, void* state, in ModuleContext c, float* left, float* right, int step, int n)
         {
             switch (type)
             {

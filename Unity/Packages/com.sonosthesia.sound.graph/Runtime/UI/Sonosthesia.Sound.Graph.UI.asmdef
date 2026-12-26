@@ -1,0 +1,21 @@
+{
+    "name": "Sonosthesia.Sound.Graph.UI",
+    "rootNamespace": "Sonosthesia.Sound.Graph.UI",
+    "references": [
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.UI",
+        "Sonosthesia.Sound.UI.Synth",
+        "Sonosthesia.Sound.Graph",
+        "Sonosthesia.Sound.Graph.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

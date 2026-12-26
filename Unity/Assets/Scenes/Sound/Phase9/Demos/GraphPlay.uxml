@@ -1,0 +1,17 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!--
+        SPDX-License-Identifier: MIT
+        Origin: written for this project (sound phase 9 plan §5.9, M13: the GraphPlay scene).
+        The list of graphs, beside the panel made from the one that plays. Laid out at 1920 x 1080.
+    -->
+    <ui:Template name="SoundGraphPanel" src="project://database/Packages/com.sonosthesia.sound.graph/Runtime/UI/SoundGraphPanel.uxml" />
+    <ui:Style src="project://database/Packages/com.sonosthesia.sound.ui/Runtime/Controls/Theme.uss" />
+    <ui:Style src="GraphPlay.uss" />
+    <ui:VisualElement name="graphPlay" class="graph-play">
+        <ui:VisualElement class="sound-ui graph-play__side">
+            <ui:ScrollView name="graphList" class="graph-play__list" />
+            <ui:Label name="graphText" class="graph-play__text" />
+        </ui:VisualElement>
+        <ui:Instance template="SoundGraphPanel" name="panelArea" class="graph-play__panel" />
+    </ui:VisualElement>
+</ui:UXML>

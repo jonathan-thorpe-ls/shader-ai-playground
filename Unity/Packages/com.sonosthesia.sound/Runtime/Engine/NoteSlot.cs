@@ -11,7 +11,7 @@ namespace Sonosthesia.Sound.Engine
     /// absolute values, and what the slot publishes (its events, its peak). The voice that holds it
     /// owns the sound: envelopes, oscillators, filters and offsets.
     /// </summary>
-    unsafe struct NoteSlot
+    public unsafe struct NoteSlot
     {
         public int id;
         public bool active;
@@ -220,7 +220,7 @@ namespace Sonosthesia.Sound.Engine
     /// in place of the patch's, in the unit of the parameter it replaces, ramped as an offset is.
     /// Destination 0 is none.
     /// </summary>
-    unsafe struct AbsoluteValues
+    public unsafe struct AbsoluteValues
     {
         /// <summary>Destinations an instrument can have, 0 included: one bit each of <see cref="mask"/>.</summary>
         public const int Capacity = 64;

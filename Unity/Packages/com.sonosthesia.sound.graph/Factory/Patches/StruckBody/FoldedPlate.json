@@ -1,0 +1,45 @@
+{
+    "name": "Folded Plate",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Master.GainDb",
+            "value": 0.0
+        },
+        {
+            "id": "Mallet",
+            "value": 0.00800000037997961
+        },
+        {
+            "id": "GritLevel",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Drive",
+            "value": 26.0
+        },
+        {
+            "id": "Decay",
+            "value": 5.0
+        },
+        {
+            "id": "Damped",
+            "value": 1.5
+        },
+        {
+            "id": "Brightness",
+            "value": 0.8500000238418579
+        },
+        {
+            "id": "Spread",
+            "value": 0.800000011920929
+        }
+    ],
+    "instrument": "Graph:StruckBody",
+    "texts": [],
+    "tags": [
+        "Percussion",
+        "Charged"
+    ],
+    "envelopes": []
+}

@@ -417,7 +417,7 @@ namespace Sonosthesia.Sound.Unity
             }
         }
 
-        private protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
+        protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
             GeneratorInstance.CreationParameters creationParameters, SynthControlCore core)
         {
             EnsureTargets();

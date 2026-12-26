@@ -412,7 +412,7 @@ namespace Sonosthesia.Sound.Unity
 
         // ------------------------------------------------------------------ an instance
 
-        private protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
+        protected override unsafe GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
             GeneratorInstance.CreationParameters creationParameters, SynthControlCore core)
         {
             KeepPerformance(() => Load(initialPatch));

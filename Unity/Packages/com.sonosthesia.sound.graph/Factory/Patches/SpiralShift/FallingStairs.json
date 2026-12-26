@@ -1,0 +1,33 @@
+{
+    "name": "Falling Stairs",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Shift",
+            "value": -90.0
+        },
+        {
+            "id": "Time",
+            "value": 0.3100000023841858
+        },
+        {
+            "id": "Feedback",
+            "value": 0.800000011920929
+        },
+        {
+            "id": "Wet",
+            "value": 0.699999988079071
+        },
+        {
+            "id": "Tone",
+            "value": 7000.0
+        }
+    ],
+    "instrument": "Graph:SpiralShift",
+    "texts": [],
+    "tags": [
+        "Effect",
+        "Charged"
+    ],
+    "envelopes": []
+}

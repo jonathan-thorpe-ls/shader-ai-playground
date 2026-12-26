@@ -1,0 +1,61 @@
+{
+    "name": "Round Bass",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Balance",
+            "value": 0.699999988079071
+        },
+        {
+            "id": "Detune",
+            "value": -12.0
+        },
+        {
+            "id": "Width",
+            "value": 0.5
+        },
+        {
+            "id": "Noise",
+            "value": 0.0
+        },
+        {
+            "id": "Cutoff",
+            "value": 180.0
+        },
+        {
+            "id": "Resonance",
+            "value": 0.3499999940395355
+        },
+        {
+            "id": "FilterEnvelope",
+            "value": 2.200000047683716
+        },
+        {
+            "id": "FilterDecay",
+            "value": 0.25
+        },
+        {
+            "id": "FilterSustain",
+            "value": 0.10000000149011612
+        },
+        {
+            "id": "Sustain",
+            "value": 0.800000011920929
+        },
+        {
+            "id": "Release",
+            "value": 0.11999999731779099
+        },
+        {
+            "id": "Chorus Mix",
+            "value": 0.0
+        }
+    ],
+    "instrument": "Graph:SubtractiveVoice",
+    "texts": [],
+    "tags": [
+        "Bass",
+        "Flowing"
+    ],
+    "envelopes": []
+}

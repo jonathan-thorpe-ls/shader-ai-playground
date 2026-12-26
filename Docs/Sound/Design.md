@@ -3,12 +3,12 @@
 The architecture of the sound synthesis engine in the repository's Unity
 project, `Unity/` (Unity 6000.7.0f1): what is built, the research it rests
 on, and the reasons for its decisions. It describes the code after
-phase 8 (finished 2026-12-25).
+phase 9 (finished 2026-12-26). What that phase built is in
+[§2.21](#221-sound-graphs-phase-9), and in a package of its own.
 
 For the purpose and direction of the section, see the
 [Overview](Overview.md); for the scenes, [Demos](Demos.md); for what is
-planned, the [Backlog](Backlog.md) and the plan of
-[phase 9](Phase9-ModularGraphInstrument.md). What
+planned, the [Backlog](Backlog.md). What
 [phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) (modules, effects and a
 semi-modular instrument, 2026-12-25) built is marked "phase 8". What
 phase 5 (a wavetable instrument and environments, 2026-12-18) built is
@@ -17,7 +17,7 @@ marked "phase 5" with its milestone; its
 its summary at the top of §9, and the owner's decisions for it are in
 [§13.8](#138-taken-by-the-owner-on-2026-12-17-for-phase-5). What
 phase 4 built is marked "phase 4" with its milestone.
-The plans and logs of phases 1 to 8 are in [Done](Done/).
+The plans and logs of phases 1 to 9 are in [Done](Done/).
 
 Sections 4 to 9 began as research written on 2026-12-11, before any code
 existed. They are kept because the decisions rest on them, and each now
@@ -3426,7 +3426,7 @@ all its channels have; its note slots may then ring for up to 4 seconds.
 
 - *Fixed places*: the order of processing is known when Burst compiles, a
   panel can draw it, and a patch is short. An instrument with free
-  connections is phase 9.
+  connections is phase 9 (§2.21).
 - *Names in patches*: a module can gain cells, and a set of tables can be in
   another order, without touching a patch. Only the two ends of a route are
   numbers, so those lists grow at their end alone.
@@ -3446,6 +3446,94 @@ and all those before it. Fifteen come at least 3 dB away. Making them taught
 two things. A macro that raises a layer is heard only if the layer sounds
 from the start of the note. And grains of a sample are 10 to 20 dB quieter
 than an oscillator, so such a patch needs its levels near their top.
+
+### 2.21 Sound graphs (phase 9)
+
+An instrument, a drone or an effect drawn in Graph Toolkit and run by one
+Burst-compiled engine. The measurements are from the log of
+[phase 9](Done/Phase9-ModularGraphInstrument.md) (§10).
+
+**Apart from everything else.** All of it is in `com.sonosthesia.sound.graph`,
+which the other sound packages do not know. The owner asked for this, so that
+the instruments of §2.2 to §2.20 stay as simple as they are. It is built on what
+is public in `com.sonosthesia.sound`, as any other instrument of notes could be:
+`NoteSlot` and `NoteAllocator` (the life of a note), `ParameterBlock`,
+`VoiceEventSink`, `ModuleCatalogue`, and the two cores of a host. These were made
+public for it on 2026-12-25, by the owner's decision that such APIs say nothing of
+graphs. `GraphIsolationTests` and `DependencyTable` keep it so, and it was tried: a
+copy of the project without the package, its scene folder and its two builder files
+compiles, and the tests of the other sound packages pass.
+
+```mermaid
+flowchart LR
+    D[".soundgraph<br/>SoundGraphDrawing"] --> M[SoundGraphModel]
+    S["A script or a test"] --> M
+    M --> B[SoundGraphBuilder]
+    B -- "errors, on the node" --> D
+    B --> P["SoundProgram<br/>flat, versioned"]
+    P --> A[SoundGraphAsset]
+    A --> G[GraphSynthGenerator] --> H[GraphHost]
+    A --> E[SoundGraphEffect] --> H
+    H --> L["GraphPlayer, GraphEngine<br/>audio thread"]
+```
+
+| Assembly | Holds |
+| --- | --- |
+| `Sonosthesia.Sound.Graph` | The model, the catalogue of nodes (`SoundNodeCatalogue`: the modules of §2.19 and the graph's own operations), the builder, the program, the engine |
+| `Sonosthesia.Sound.Graph.Unity` | The asset, the two components, and what they share (`GraphHost`: values, envelopes, patches, the change to another program) |
+| `Sonosthesia.Sound.Graph.UI` | The panel made from a graph's parameters and envelopes, with a pad for two parameters of a drone or an effect |
+| `Sonosthesia.Sound.Graph.Editor` | The drawing, its node classes (written from the catalogue), importer, views, layout, live values, Inspectors, and the factory graphs. The only one that knows Graph Toolkit |
+
+**How a program runs.** The builder orders the nodes, drops what nothing hears,
+gives every wire a place and splits the operations in two lists. `Voice Mix` is
+the border: what is before it runs for each note, what is after it once. The
+engine works through a list, one `switch` an operation and 32 frames at a time,
+with the life of a note, the stealing and the events of the fixed instruments.
+A loop needs a `Feedback` node, which is 34 samples late or more.
+
+**What an edit does.**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Plays
+    Plays --> Plays: only numbers changed, sent as events
+    Plays --> Fades: another shape, a new engine is offered
+    Fades --> Plays: 20 ms later, the old engine is freed
+    Fades --> Fades: more edits wait, the last is taken
+    Plays --> Plays: an error, nothing changes
+```
+
+Held notes begin again on the new engine, with their values and their age. No
+filter or delay line is carried across: two shapes have no common state.
+
+**Parts.** A drawing with inputs or outputs of its own is a part, which others hold
+as a node. `SoundGraphReader` takes parts apart when it reads a drawing, so the
+model is flat and only the editor assembly knows of them.
+
+**Twelve factory graphs**, with two patches each, are in the package's `Factory`
+folder: seven instruments, two drones, three effects ([Demos](Demos.md) §14.2). They
+are written by code (`FactoryGraphs`), so that a change to a node changes them all
+and a test can hold each file to it. To change one by hand, copy it.
+
+**Findings.**
+
+- *Interpreting is cheap at 32 frames.* The subtractive voice as a graph costs
+  1.36 times the hand-written one with its cheapest filter, 1.05 times with the
+  ladder; three patches of the semi-modular instrument 1.01 to 1.07 times. The
+  smaller the work of an operation, the more its `switch` weighs.
+- *Paths must meet in time.* A shaper is 2.48 samples late, and mixed with its
+  own input would cut a notch, so the builder delays the shorter path.
+- *All envelopes on a note's level must end for the note to end.* One that steps start
+  again for ever holds it, so a rhythm needs the key to close its gates.
+- *A loop's filter is late too.* A string of a tuned `Feedback` and a low-pass b octaves
+  above the note is flat by about 4 · 2^−b semitones; made up for, it is within 8 cents
+  up to G5.
+- *A large graph needs its places searched for.* Pushing nodes out of the way of wires,
+  enough for twenty nodes, stretches fifty until they cannot be read.
+- *A swap is an event.* Taken out of the queue in its place, it leaves no doubt
+  about which program a value was meant for.
+- *Levels are measured only while a window shows them*, by one test of a pointer
+  for each operation, and change no sample.
 
 ## 3. Findings
 
@@ -4036,7 +4124,7 @@ Unreal's MetaSounds is the closest shipped analogue of the goal: a sound
 source defined as a node graph, rendered in the audio engine, with
 sample-accurate triggers and audio-rate inputs on many nodes **[web]**.
 Unity has no equivalent; the scriptable pipeline is the substrate on which
-one could be built; a graph-defined instrument ([phase 9](Phase9-ModularGraphInstrument.md), planned) would be
+one could be built. [Sound graphs](#221-sound-graphs-phase-9) (phase 9) are
 the first step in that direction.
 
 ## 6. Open source references
@@ -4308,7 +4396,7 @@ host.
   control block; selected destinations (oscillator phase and frequency,
   filter cutoff) accept audio-rate modulation.
 - Fixed instruments declare their parameters and routes in code. A
-  graph-defined instrument ([phase 9](Phase9-ModularGraphInstrument.md), planned) declares them in
+  graph-defined instrument ([§2.21](#221-sound-graphs-phase-9)) declares them in
   data.
 
 **Built:** the flat table with range, taper and smoothing time
@@ -6530,9 +6618,20 @@ mono sample: `Filter` 5.0 (24 dB 8.2), `Ladder` 52.4, `Drive` 13.3, `Comb`
 
 ## 11. Known limitations
 
-What the code does today, after phase 8.
+What the code does today, after phase 9.
 Work that would lift these is in the [Backlog](Backlog.md).
 
+- **Sound graphs** (phase 9, [§2.21](#221-sound-graphs-phase-9)).
+  - A note whose level is shaped by envelopes that steps start again can sound for
+    ever, when they overlap. The factory graphs avoid it; a graph drawn by hand may not.
+  - A plucked string is up to 12 cents sharp near C6.
+  - The patch *Busy Wires* of `SlowNetwork` loses level in mono.
+  - Held notes start again when a connection changes, and an edit is heard only while
+    its window is drawn.
+  - The builder's estimate of the cost is low, by 17 to 30 % in three graphs measured.
+  - That swaps leak no native memory was seen by counting engines, not by measuring it.
+  - Unity's graph window may call a graph unsaved when nothing in it differs, and ask;
+    the whole Editor waits for the answer. Close graph windows before a test run.
 - **The listener's volume does not turn down a tail in a `SoundBus`** (phase
   8, M6). What enters the bus is scaled, what already rings is not: with
   `AudioListener.volume` at 0 a long reverberation dies at its own pace.
@@ -6962,12 +7061,19 @@ semi-modular instruments, more effects and hosts, ABSYNTH-like instruments,
 and a fully modular instrument based on Graph Toolkit. The order was left to
 the planner, who put the first three in
 [phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) and the graph in
-[phase 9](Phase9-ModularGraphInstrument.md). The owner also decided that
+[phase 9](Done/Phase9-ModularGraphInstrument.md). The owner also decided that
 `Drift`, `Orbits` and `Storm` are updated if they use obsolete components,
 and may sound slightly different: phase 8 moves them from a reverb per
 source to a shared one. The owner then confirmed the order and the samples
 and grains of the semi-modular instrument, and asked for phase 8 to start.
-The other defaults of the two plans' §2.2 are not confirmed.
+The other defaults of the two plans' §2.2 are not confirmed. When asking for
+phase 9 the same day, the owner added that all the complexity of a graph goes in
+assemblies of its own and the static instruments stay untouched (§2.21).
+During that phase the owner tried the graph window and passed it ("the graph looks
+nice and behaves as expected"), and allowed public APIs in `com.sonosthesia.sound` for
+it as long as they say nothing of graphs. At the second checkpoint the owner listened to
+the graphs and asked for the phase to be closed. Whether graphs are now the way to make
+new instruments was asked and is not answered ([Backlog](Backlog.md#2-decisions-to-take)).
 
 ## 14. Sources
 

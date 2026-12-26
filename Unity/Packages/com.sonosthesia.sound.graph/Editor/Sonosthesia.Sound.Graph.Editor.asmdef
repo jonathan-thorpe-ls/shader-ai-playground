@@ -1,0 +1,25 @@
+{
+    "name": "Sonosthesia.Sound.Graph.Editor",
+    "rootNamespace": "Sonosthesia.Sound.Graph.Editor",
+    "references": [
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Editor",
+        "Sonosthesia.Sound.UI",
+        "Sonosthesia.Sound.UI.Synth",
+        "Sonosthesia.Sound.Graph",
+        "Sonosthesia.Sound.Graph.Unity",
+        "Sonosthesia.Sound.Graph.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

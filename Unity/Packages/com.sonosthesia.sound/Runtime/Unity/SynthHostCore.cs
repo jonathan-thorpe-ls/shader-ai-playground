@@ -20,7 +20,7 @@ namespace Sonosthesia.Sound.Unity
     /// band meter and the counters of the report. The instrument's struct holds one and calls it
     /// around its own engine.
     /// </summary>
-    internal unsafe struct SynthRealtimeCore
+    public unsafe struct SynthRealtimeCore
     {
         public const int ScratchFrames = 1024;
         /// <summary>
@@ -30,23 +30,23 @@ namespace Sonosthesia.Sound.Unity
         public const int DrainCapacity = SynthDirectLink.RingCapacity;
         const int MaxPendingStamps = 64;
 
-        internal float* scratch;
-        internal float* scratchRight;
-        internal SynthCapture* capture;
-        internal SynthMonitor* monitor;
+        public float* scratch;
+        public float* scratchRight;
+        public SynthCapture* capture;
+        public SynthMonitor* monitor;
         /// <summary>The direct path (phase 3 plan §5.4): the shared clock and rings, this instance's generation, a drain buffer.</summary>
-        internal SynthDirectLink* link;
-        internal int generation;
-        internal double framesPerTick;
-        internal SynthRingEntry* drain;
+        public SynthDirectLink* link;
+        public int generation;
+        public double framesPerTick;
+        public SynthRingEntry* drain;
         /// <summary>Band energies of the output (phase 4, M7), measured while <see cref="bandsOn"/>.</summary>
-        internal BandEnergyMeter* meter;
-        internal bool bandsOn;
+        public BandEnergyMeter* meter;
+        public bool bandsOn;
 
-        internal long blocks;
-        internal long late;
-        internal long clamped;
-        internal long resets;
+        public long blocks;
+        public long late;
+        public long clamped;
+        public long resets;
         fixed long _stamps[MaxPendingStamps];
         int _stampCount;
 
@@ -170,14 +170,14 @@ namespace Sonosthesia.Sound.Unity
     /// the scratch, the monitor, the meter and the drain it allocates, the reports it keeps, the
     /// messages it forwards and the query it answers.
     /// </summary>
-    internal unsafe struct SynthControlCore
+    public unsafe struct SynthControlCore
     {
-        internal SynthCapture* capture;
+        public SynthCapture* capture;
         /// <summary>One reference to the generator's link, taken in <c>CreateInstance</c> and dropped in <see cref="Dispose"/>.</summary>
-        internal SynthDirectLink* link;
-        internal int generation;
+        public SynthDirectLink* link;
+        public int generation;
         /// <summary>Band energies asked for when the instance was created (phase 4, M7).</summary>
-        internal bool bandsOn;
+        public bool bandsOn;
 
         SynthRingEntry* _drain;
         BandEnergyMeter* _meter;

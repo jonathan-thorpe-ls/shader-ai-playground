@@ -59,6 +59,7 @@ namespace Sonosthesia.Testing.Tests
             ("ProcGeo*", "*", "ProcGeo*", "Procgeo depends on no other section (owner, 2026-12-15; Reactive Geometry Phase 7 and 9)."),
             ("Midi*", "*", "Midi*", "The MIDI core is under Link and the bridges."),
             ("Sound*", "*", "Sound*", "The sound engine knows no other section; its MIDI input is a bridge to the MIDI section (owner, 2026-12-23)."),
+            ("*", "Sound.Graph*", "Sound.Graph*", "The fixed instruments, their panels and every other section know nothing of sound graphs, which can be taken away (owner, 2026-12-25; Sound Phase 9 §5.1)."),
             ("Link*", "*", "Link*|Midi|Midi.Unity|Channels.Runtime", "Link's client is on the MIDI core; its bridge and its graphs on the channels core, never on contacts or sound."),
             ("Instrument.Pitch", "*", "", "Pitch theory refers to no section (owner, 2026-12-19)."),
             ("Instrument.Layout*", "*", "Instrument.Layout*|Instrument.Pitch|Channels*", "A layout knows no sound, no Link and no MIDI, nor the gestures (owner, 2026-12-19)."),
@@ -176,6 +177,11 @@ namespace Sonosthesia.Testing.Tests
                 .Runtime("Sound.UI", "Pitch")
                 .Runtime("Sound.UI.Synth", "Sound.UI", "Sound.Dsp", "Sound.Engine", "Sound.Unity", "Sound.Measure")
                 .Editor("Sound.UI.Editor", "Sound.UI", "Sound.UI.Synth", "Sound.Engine", "Sound.Unity"),
+            Package("sound.graph", Uses("sound", "sound.ui"), "Sound.Tests", "Sound.PlayTests", "Sound.UI.Tests")
+                .Runtime("Sound.Graph", "Sound.Dsp", "Sound.Engine")
+                .Runtime("Sound.Graph.Unity", "Sound.Dsp", "Sound.Engine", "Sound.Unity", "Sound.Graph")
+                .Runtime("Sound.Graph.UI", "Sound.Engine", "Sound.Unity", "Sound.UI", "Sound.UI.Synth", "Sound.Graph", "Sound.Graph.Unity")
+                .Editor("Sound.Graph.Editor", "Sound.Engine", "Sound.Unity", "Sound.Editor", "Sound.UI", "Sound.UI.Synth", "Sound.Graph", "Sound.Graph.Unity", "Sound.Graph.UI"),
             Package("sound.midi", Uses("sound", "midi", "midi.rtmidi"), "Sound.PlayTests", "Sound.Tests")
                 .Runtime("Sound.Midi", "Sound.Engine", "Sound.Unity", "Midi", "Midi.Unity", "Midi.RtMidi"),
 

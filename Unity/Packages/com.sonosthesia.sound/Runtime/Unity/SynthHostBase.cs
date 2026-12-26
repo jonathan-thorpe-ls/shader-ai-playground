@@ -149,7 +149,7 @@ namespace Sonosthesia.Sound.Unity
         /// The part of a new instance that every host shares: the link's reference and its new
         /// generation, and the capture that was asked for. The instance's control struct takes it.
         /// </summary>
-        private protected unsafe SynthControlCore BeginInstance()
+        protected unsafe SynthControlCore BeginInstance()
         {
             var core = new SynthControlCore { bandsOn = _bandRequests > 0 };
             SynthDirectLink* link = EnsureLink();

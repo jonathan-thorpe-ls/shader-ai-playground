@@ -1,0 +1,49 @@
+{
+    "name": "Far Choir",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Master.GainDb",
+            "value": -15.0
+        },
+        {
+            "id": "Force",
+            "value": 0.15000000596046448
+        },
+        {
+            "id": "Height",
+            "value": 250.0
+        },
+        {
+            "id": "Choir",
+            "value": 1.0
+        },
+        {
+            "id": "Root",
+            "value": 45.0
+        },
+        {
+            "id": "Interval",
+            "value": 5.0
+        },
+        {
+            "id": "Breath",
+            "value": 0.9959999918937683
+        },
+        {
+            "id": "Vowel",
+            "value": 0.25
+        },
+        {
+            "id": "Space",
+            "value": 0.699999988079071
+        }
+    ],
+    "instrument": "Graph:WindAndVoices",
+    "texts": [],
+    "tags": [
+        "Drone",
+        "Calm"
+    ],
+    "envelopes": []
+}

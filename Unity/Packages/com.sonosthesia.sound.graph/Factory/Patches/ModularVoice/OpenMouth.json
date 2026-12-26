@@ -1,0 +1,46 @@
+{
+    "name": "Open Mouth",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Morph",
+            "value": 0.550000011920929
+        },
+        {
+            "id": "Cross",
+            "value": 0.05000000074505806
+        },
+        {
+            "id": "Index",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Cutoff",
+            "value": 900.0
+        },
+        {
+            "id": "Wander",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Pace",
+            "value": 0.11999999731779099
+        },
+        {
+            "id": "Space",
+            "value": 0.5
+        }
+    ],
+    "instrument": "Graph:ModularVoice",
+    "texts": [
+        {
+            "id": "Level",
+            "text": "0 0; 0.7 1 0.2; 1 0.8 hold; 2 0 -0.2"
+        }
+    ],
+    "tags": [
+        "Pad",
+        "Flowing"
+    ],
+    "envelopes": []
+}

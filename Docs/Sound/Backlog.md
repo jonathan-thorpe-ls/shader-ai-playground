@@ -18,6 +18,7 @@ and its log, "P5" the
 "P6" the [phase 6 plan](Done/Phase6-PerNoteShapeAndDirectControl.md) and its log,
 "P7" the [phase 7 plan](Done/Phase7-Consolidation.md) and its log,
 "P8" the [phase 8 plan](Done/Phase8-ModulesEffectsAndSemiModular.md) and its log,
+"P9" the [phase 9 plan](Done/Phase9-ModularGraphInstrument.md) and its log,
 "Design" the [Design](Design.md),
 "NI" the survey of Native Instruments' synthesizers of 2026-12-25 ([§4](#4-p2-soon)).
 
@@ -25,7 +26,7 @@ and its log, "P5" the
 
 1. [Checks only the owner can make](#1-checks-only-the-owner-can-make)
 2. [Decisions to take](#2-decisions-to-take)
-3. [P1: in progress and next](#3-p1-in-progress-and-next)
+3. [P1: next](#3-p1-next)
 4. [P2: soon](#4-p2-soon)
 5. [P3: later](#5-p3-later)
 6. [P4: ideas](#6-p4-ideas)
@@ -36,6 +37,8 @@ and its log, "P5" the
 | Check | From |
 | --- | --- |
 | Play `Drift`, `Orbits` and `Storm` (`Unity/Assets/Scenes/Sound/Phase5`): do their sources now share one space, and is the change slight enough? Then judge phase 8. Recordings from before and after are in `Unity/Builds/Audition/Environments`, `P8M0` and `P8M17` (not in git) | P8, M19 |
+| Follow the [tutorial on graphs](Tutorials/ASoundGraphFromScratch.md) with the mouse. An agent added nodes and wires by script, so the *Add Node* list and dragging wires were never tried by the one who wrote it | P9, M14 |
+| Which of the twelve graphs would you use in a scene? (`Unity/Assets/Scenes/Sound/Phase9/GraphPlay.unity`.) You listened to them on 2026-12-25; the answer would say which to make more of, and which to drop | P9, M14 |
 | Read what phase 7 accepted ([Design §11](Design.md#11-known-limitations), the last entry): is there one you do not accept | P7, M9 |
 
 The listening and feel checks of phases 1 to 5 were closed on 2026-12-24,
@@ -51,19 +54,21 @@ latency to the ear, and the pressure of a pen or a screen.
 | Decision | Context | From |
 | --- | --- | --- |
 | The defaults of phase 8, D2 to D14 but D8 and D10 | [Phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) §2.2, taken as written. The owner confirmed D1 (the order) and D8 (samples and grains) and decided D10 (the environments) on 2026-12-25. Of the rest, D9 (the shared reverb) changes the most work | Planner, 2026-12-25 |
-| The defaults of phase 9, D1 to D11 | [Phase 9](Phase9-ModularGraphInstrument.md) §2.2. Its M0 corrects the plan first, from the hand-over note of [phase 8](Done/Phase8-ModulesEffectsAndSemiModular.md) (§10.16) | Planner, 2026-12-25 |
+| **Is a graph now the way to make new instruments**, with hand-written ones for speed only? | The answer sets the direction of the section, and how the candidates of [§4](#4-p2-soon) are built. For: a graph costs 1.01 to 1.36 times the code, needs no compile, is heard while it is drawn, and its panel comes with it. Against: the subtractive synth is 44 nodes, eight notes are the most, and no loop shorter than 34 samples | P9, M15 |
+| The defaults of phase 9, D2 to D11 | [Phase 9](Done/Phase9-ModularGraphInstrument.md) §2.2, taken as written. D1 (a package of its own) is confirmed. D6 (loops) and D8 (edits restart held notes) shape the most | Planner, 2026-12-25 |
 | The licence of every package (a question for all sections) | The three sound packages ship `LICENSE.md` and say MIT in `package.json`; no other `com.sonosthesia.*` package names a licence, nor does the repository's root. One choice for all | [Code health](../General/CodeHealth.md) X9, 2026-12-23 |
 
-## 3. P1: in progress and next
+## 3. P1: next
 
-No phase is in progress. The next is planned and waits for the owner's word:
-
-| Order | Plan | What it takes from this page |
-| --- | --- | --- |
-| 1 | [Phase 9: a modular graph instrument](Phase9-ModularGraphInstrument.md) | The graph-defined instrument, on the modules of phase 8 |
+No phase is in progress, and the next is not decided. It depends on whether new
+instruments are drawn as graphs ([§2](#2-decisions-to-take)).
 
 What waits for the owner is in [§1](#1-checks-only-the-owner-can-make) and
 [§2](#2-decisions-to-take).
+
+Phase 9 (instruments, drones and effects drawn as graphs) was finished on 2026-12-26;
+its plan and log are in [Done](Done/Phase9-ModularGraphInstrument.md). What it left out is
+in [§5](#what-phases-8-and-9-leave-out) and [§7](#7-small-fixes).
 
 Phase 8 (modules, effects, a shared reverb, a semi-modular instrument) was
 finished on 2026-12-25; its plan and log are in
@@ -78,7 +83,7 @@ changes.
 
 ## 4. P2: soon
 
-Phases 3 to 8 built or settled what was here before; their plans and logs
+Phases 3 to 9 built or settled what was here before; their plans and logs
 are in [Done](Done/). What follows is new.
 
 ### Candidates from Native Instruments' synthesizers
@@ -99,7 +104,7 @@ confirmed. C1 to C6 are for soon; C7 to C10 are in [§5](#c7-to-c10-later-candid
 | C7 | [A moving place in a sample](#c7-a-moving-place-in-a-sample) | FORM, Skanner XT | Pads, effects | Little | S to M |
 | C8a | [Additive voice: the cost test](#c8a-the-cost-test) | Razor | Decides C8, and the later steps of C10 | A bank of sines, not an instrument | S |
 | C8 | [Additive voice](#c8-additive-voice) | Razor | Pads, leads | A new kind of source, after C8a | L |
-| C9 | [FM with more operators](#c9-fm-with-more-operators) | FM8 | Plucks, bells, keys | Depends on phase 9 | M or L |
+| C9 | [FM with more operators](#c9-fm-with-more-operators) | FM8 | Plucks, bells, keys | None for a first trial, as a graph | M or L |
 | C10 | [A voice with a mouth](#c10-a-voice-with-a-mouth) | FM8's *Talk Wah*, Massive X and XL, Razor, FORM | Sung pads and leads, later a face | None at first, then one module | S, then S to M |
 
 **Sizes** are of an agent's elapsed time, tests and patches included, the
@@ -126,9 +131,9 @@ values and streams, and every envelope can be shaped per note.
 
 **What holds for all of them:**
 
-- *After phase 9.* It uses the module catalogue as it is. A module added
-  later passes the common tests and should become a graph node with no code
-  of its own.
+- *A module is also a node.* One added to the catalogue passes the common tests and
+  becomes a node of the [graphs](Design.md#221-sound-graphs-phase-9) with no code of its own, once *Write Node
+  Classes* is run. An idea can be tried as a graph before a module is written.
 - *New modules go in the semi-modular instrument.* Of a module's eight cells
   a route or a hand can move four in a source and three in an insert, so the
   expressive ones come first. More movable cells would be costly: 60 of the
@@ -323,8 +328,8 @@ not proposed until it is missed.
 | Product | Why |
 | --- | --- |
 | MASSIVE, ABSYNTH | Built, in phases 5 and 8 ([§6](#instruments-modelled-on-known-synthesizers)) |
-| Massive X and XL, beyond their morph | Much of the gain is more table modes and routing, which phase 9 covers. The mode *Gorilla* and one-shot noise transients could be small additions to `Wave` and `Sample`. Making a patch from a recording is a research subject |
-| Reaktor Blocks | Phase 9 is our answer |
+| Massive X and XL, beyond their morph | Much of the gain is more table modes and routing, which graphs cover (phase 9). The mode *Gorilla* and one-shot noise transients could be small additions to `Wave` and `Sample`. Making a patch from a recording is a research subject |
+| Reaktor Blocks | Phase 9's graphs are our answer |
 | Rounds, Super 8, the sequencer of TRK-01 | Their point is sequencing sounds. In a scene, objects do that |
 | Flesh, Polyplex, Kontakt libraries | They need recordings to start from, and large sample libraries are out of scope |
 
@@ -357,7 +362,7 @@ their makers and reviewers.
 ## 5. P3: later
 
 Proof of concept 5 of the original research, the graph-defined instrument,
-is now the plan of [phase 9](Phase9-ModularGraphInstrument.md).
+was built in [phase 9](Done/Phase9-ModularGraphInstrument.md), finished on 2026-12-26.
 Proof of concept 3, "Fine-grained control" (per-voice parameters and streams, an instrument with no note model,
 the synth's state published to the scene), moved into
 [phase 4](Done/Phase4-FineGrainedControl.md) on 2026-12-15 and was built
@@ -449,7 +454,7 @@ a strike. Less urgent: `Fm`, three channels in a chain, and C1 cover part of it.
 
 **Today.** `Fm` is two operators with tables. No operator modulates itself.
 
-**Work.** See phase 9 first: a graph can draw a network of operators, each with
+**Work.** Try a graph first: it can draw a network of operators, each with
 its envelope, but not feedback within one. If that is enough, about ten patches
 and one small operator with feedback (M). If not, a compact source of four
 operators with a choice of eight layouts (M), or the whole matrix as an instrument
@@ -562,8 +567,13 @@ the sound waits for it.
   wavetable. ABSYNTH's wave page is the model.
 - **Live audio as a source** (a microphone or an interface), and
   multichannel output.
-- **C# generated from a finished sound graph**, if interpreting one proves
-  too slow ([phase 9](Phase9-ModularGraphInstrument.md), D5).
+- **C# generated from a finished sound graph** (P9, D5). Interpreting one is fast
+  enough today: 1.36 times the hand-written code at worst. Wait for a scene that needs
+  more.
+- **What graphs leave out** (P9, §1): editing one in a player or in XR, more than eight
+  notes, a loop of a single sample between nodes, and a bridge to the graphs of Control
+  Signals or Link. A loop of one sample stays inside a module, as in
+  [C5](#c5-a-voice-with-a-loop-in-it).
 
 ### Control beyond phase 4
 
@@ -644,7 +654,7 @@ is left out.
 - The unusual processors of Design §8.7 that phase 8 does not plan:
   spectral processing, a vocoder, further physical models. Each needs a
   design note first. (Phase 8 plans a granular delay, comb and mode
-  banks and a waveguide; phase 9 plans feedback networks.)
+  banks and a waveguide; feedback networks can be drawn as graphs since phase 9.)
 - Scriptable Audio Mixer effects, when Unity ships them.
 - Timeline clips that carry events and parameter curves, with
   deterministic scrubbing.
@@ -659,6 +669,34 @@ is left out.
   the first port of GPL code is wanted.
 
 ## 7. Small fixes
+
+Found by the twelve factory graphs (phase 9, M12;
+[log](Done/Phase9-ModularGraphInstrument.md) §10.10):
+
+- **A note whose rhythm never lets it end.** Envelopes that steps start again, on the
+  level of a note, hold it for ever when they overlap. Either the envelope nearest the
+  output should be enough to end a note, or the builder should warn.
+- **A name on a node.** The window shows a node's type only, so a graph of fifty nodes
+  has a dozen called *Multiply*. The names the code gives them are in an option that
+  only the Inspector shows.
+- **A question that nobody asked for.** With `FirstInstrument` open in a window, Graph
+  Toolkit twice asked, in a run of `UI.Tests`, whether to save changes that were not
+  there, and the Editor stood still. An edit that is undone leaves a window with unsaved
+  changes (found in M14), which is likely the cause and not proved.
+- **From the tutorial on graphs** (`Tutorials/ASoundGraphFromScratch.md` §10):
+  - a patch saved in a panel gets into a project only by way of a folder in the system's library:
+    a button that shows the folder, or saves into `Assets` from the Editor;
+  - patches belong to a graph by its file's name, so a graph renamed loses them;
+  - *Multiply* and *Multiply Audio* are `Times` and `Multiply` in code;
+  - `SoundGraphNode.Set` takes any name, and choices as numbers: a check at once, and an overload
+    for enums;
+  - *Computer Keyboard Input*, *Sequence Synth Input* and *MIDI Synth Input* could take the
+    synthesizer beside them when they are added.
+- **The Android and Windows builds** may leave the two changes in the project that the
+  Mac build of `GraphPlay` now puts back (preloaded XR assets, a flag of
+  `PC_RPAsset`). Look after the next one (phase 9, M13).
+- **The plucked string above C6** is about 12 cents sharp with some settings: few samples in a
+  round, and a filter near the top of its range.
 
 Found by the tutorial
 [An effect on a sound, and one reverb for several](Tutorials/EffectsAndSharedReverb.md)

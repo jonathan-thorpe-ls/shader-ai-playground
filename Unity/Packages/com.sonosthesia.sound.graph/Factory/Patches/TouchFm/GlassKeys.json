@@ -1,0 +1,49 @@
+{
+    "name": "Glass Keys",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Ratio",
+            "value": 3.5
+        },
+        {
+            "id": "Index",
+            "value": 2.200000047683716
+        },
+        {
+            "id": "Hold",
+            "value": 0.0
+        },
+        {
+            "id": "BiteDecay",
+            "value": 0.30000001192092896
+        },
+        {
+            "id": "Decay",
+            "value": 1.100000023841858
+        },
+        {
+            "id": "Sustain",
+            "value": 0.0
+        },
+        {
+            "id": "Release",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Weight",
+            "value": 0.5
+        },
+        {
+            "id": "Space",
+            "value": 0.30000001192092896
+        }
+    ],
+    "instrument": "Graph:TouchFm",
+    "texts": [],
+    "tags": [
+        "Pluck",
+        "Calm"
+    ],
+    "envelopes": []
+}

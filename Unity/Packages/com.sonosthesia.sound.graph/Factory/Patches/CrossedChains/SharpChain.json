@@ -1,0 +1,54 @@
+{
+    "name": "Sharp Chain",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Cross",
+            "value": 0.800000011920929
+        },
+        {
+            "id": "Ring",
+            "value": 0.5
+        },
+        {
+            "id": "IntervalB",
+            "value": 12.0
+        },
+        {
+            "id": "IntervalC",
+            "value": 0.0
+        },
+        {
+            "id": "Attack",
+            "value": 0.004999999888241291
+        },
+        {
+            "id": "Release",
+            "value": 0.30000001192092896
+        },
+        {
+            "id": "Cutoff",
+            "value": 4500.0
+        },
+        {
+            "id": "Sweep",
+            "value": 0.4000000059604645
+        },
+        {
+            "id": "Space",
+            "value": 0.10000000149011612
+        }
+    ],
+    "instrument": "Graph:CrossedChains",
+    "texts": [
+        {
+            "id": "Swell",
+            "text": "0 0.4; 0.15 1; 0.6 0.4 hold; 0.3 0"
+        }
+    ],
+    "tags": [
+        "Lead",
+        "Charged"
+    ],
+    "envelopes": []
+}

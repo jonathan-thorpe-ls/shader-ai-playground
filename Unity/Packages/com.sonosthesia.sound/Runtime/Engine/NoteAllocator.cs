@@ -7,7 +7,7 @@ using Unity.Mathematics;
 namespace Sonosthesia.Sound.Engine
 {
     /// <summary>What a <see cref="NoteAllocator{TVoice}"/> asks of a voice: a <see cref="NoteSlot"/> and the sound around it.</summary>
-    interface INoteVoice
+    public interface INoteVoice
     {
         bool IsActive { get; }
         bool IsFading { get; }
@@ -37,7 +37,7 @@ namespace Sonosthesia.Sound.Engine
     /// giving way, else the oldest, and the mono and legato modes with the notes held. The wavetable
     /// instrument's rules, for a voice of any kind: a generic struct, so Burst calls the voice directly.
     /// </summary>
-    unsafe struct NoteAllocator<TVoice> where TVoice : unmanaged, INoteVoice
+    public unsafe struct NoteAllocator<TVoice> where TVoice : unmanaged, INoteVoice
     {
         const int Slots = EngineLimits.SlotCount;
         /// <summary>Notes held in mono and legato modes, newest last.</summary>

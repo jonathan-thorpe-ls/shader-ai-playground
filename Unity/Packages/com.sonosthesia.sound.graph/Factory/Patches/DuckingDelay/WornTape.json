@@ -1,0 +1,41 @@
+{
+    "name": "Worn Tape",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Time",
+            "value": 0.1599999964237213
+        },
+        {
+            "id": "Feedback",
+            "value": 0.3499999940395355
+        },
+        {
+            "id": "Duck",
+            "value": 0.5
+        },
+        {
+            "id": "Return",
+            "value": 0.11999999731779099
+        },
+        {
+            "id": "Echo",
+            "value": 0.699999988079071
+        },
+        {
+            "id": "Tone",
+            "value": 1800.0
+        },
+        {
+            "id": "Wobble",
+            "value": 0.699999988079071
+        }
+    ],
+    "instrument": "Graph:DuckingDelay",
+    "texts": [],
+    "tags": [
+        "Effect",
+        "Calm"
+    ],
+    "envelopes": []
+}

@@ -216,6 +216,16 @@
         "com.unity.inputsystem": "6.7.0"
       }
     },
+    "com.sonosthesia.sound.graph": {
+      "version": "file:com.sonosthesia.sound.graph",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.sonosthesia.sound": "2.0.0",
+        "com.sonosthesia.sound.ui": "2.0.0",
+        "com.unity.burst": "2.0.0"
+      }
+    },
     "com.sonosthesia.sound.midi": {
       "version": "file:com.sonosthesia.sound.midi",
       "depth": 0,

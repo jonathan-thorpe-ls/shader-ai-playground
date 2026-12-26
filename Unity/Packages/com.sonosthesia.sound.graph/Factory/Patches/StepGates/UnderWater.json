@@ -1,0 +1,45 @@
+{
+    "name": "Under Water",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Length",
+            "value": 0.4000000059604645
+        },
+        {
+            "id": "Cutoff",
+            "value": 160.0
+        },
+        {
+            "id": "Sweep",
+            "value": 2.0
+        },
+        {
+            "id": "Resonance",
+            "value": 0.30000001192092896
+        },
+        {
+            "id": "Leap Range",
+            "value": 24.0
+        },
+        {
+            "id": "Ticks",
+            "value": 0.05000000074505806
+        },
+        {
+            "id": "TickTone",
+            "value": 2500.0
+        },
+        {
+            "id": "Echo",
+            "value": 0.5
+        }
+    ],
+    "instrument": "Graph:StepGates",
+    "texts": [],
+    "tags": [
+        "Motion",
+        "Calm"
+    ],
+    "envelopes": []
+}

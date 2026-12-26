@@ -165,6 +165,18 @@ namespace Sonosthesia.Sound.Unity
         }
 
         /// <summary>
+        /// The note slots of any engine: <see cref="EngineLimits.SlotCount"/> states at
+        /// <paramref name="states"/>, as they are at <paramref name="frame"/>, the end of the block.
+        /// </summary>
+        public void WriteSlots(VoiceState* states, long frame)
+        {
+            Interlocked.Increment(ref _slotsVersion);
+            for (int v = 0; v < EngineLimits.SlotCount; v++) _slots[v] = states[v];
+            _slotsFrame = frame;
+            Interlocked.Increment(ref _slotsVersion);
+        }
+
+        /// <summary>
         /// The resonator's state (phase 4, M13): each contact slot and each mode's peak and
         /// frequency. The contacts' and modes' peaks are taken, which clears them.
         /// </summary>

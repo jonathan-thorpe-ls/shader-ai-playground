@@ -200,7 +200,7 @@ namespace Sonosthesia.Sound.Engine
             return most;
         }
 
-        internal static void InitSource(ModuleType type, void* state, float* lines, float sampleRate)
+        public static void InitSource(ModuleType type, void* state, float* lines, float sampleRate)
         {
             switch (type)
             {
@@ -216,7 +216,7 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        internal static void ResetSource(ModuleType type, void* state, uint seed)
+        public static void ResetSource(ModuleType type, void* state, uint seed)
         {
             switch (type)
             {
@@ -232,7 +232,7 @@ namespace Sonosthesia.Sound.Engine
             }
         }
 
-        internal static void BeginSource(ModuleType type, void* state, in ModuleContext c)
+        public static void BeginSource(ModuleType type, void* state, in ModuleContext c)
         {
             switch (type)
             {
@@ -249,7 +249,7 @@ namespace Sonosthesia.Sound.Engine
         }
 
         /// <summary><paramref name="n"/> frames of a source, written over <paramref name="output"/>.</summary>
-        internal static void ProcessSource(ModuleType type, void* state, in ModuleContext c, float* mod, float* output, int step, int n)
+        public static void ProcessSource(ModuleType type, void* state, in ModuleContext c, float* mod, float* output, int step, int n)
         {
             switch (type)
             {

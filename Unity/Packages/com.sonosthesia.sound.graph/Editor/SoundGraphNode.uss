@@ -1,0 +1,4 @@
+/* Wide enough for "Mod Pitch (note)" beside its number. */
+.ge-node {
+    min-width: 230px;
+}

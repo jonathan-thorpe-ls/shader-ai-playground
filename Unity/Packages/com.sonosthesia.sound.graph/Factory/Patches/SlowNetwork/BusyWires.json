@@ -1,0 +1,49 @@
+{
+    "name": "Busy Wires",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Master.GainDb",
+            "value": -8.0
+        },
+        {
+            "id": "Loudness",
+            "value": 1.0
+        },
+        {
+            "id": "Root",
+            "value": 45.0
+        },
+        {
+            "id": "Density",
+            "value": 260.0
+        },
+        {
+            "id": "Colour",
+            "value": 3200.0
+        },
+        {
+            "id": "Size",
+            "value": 0.25
+        },
+        {
+            "id": "Memory",
+            "value": 0.8999999761581421
+        },
+        {
+            "id": "Chord",
+            "value": 0.05000000074505806
+        },
+        {
+            "id": "Drift",
+            "value": 2.4000000953674316
+        }
+    ],
+    "instrument": "Graph:SlowNetwork",
+    "texts": [],
+    "tags": [
+        "Drone",
+        "Flowing"
+    ],
+    "envelopes": []
+}

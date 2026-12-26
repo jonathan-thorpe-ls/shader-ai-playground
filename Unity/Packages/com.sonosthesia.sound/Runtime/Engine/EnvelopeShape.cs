@@ -95,7 +95,7 @@ namespace Sonosthesia.Sound.Engine
     /// A shape as the notes play it now: in seconds, its macros followed. The engine works it out
     /// once for every note, at a control update, and only when something it depends on has moved.
     /// </summary>
-    unsafe struct PlayedShape
+    public unsafe struct PlayedShape
     {
         fixed float _time[EnvelopeShape.MaxPoints];
         fixed float _level[EnvelopeShape.MaxPoints];

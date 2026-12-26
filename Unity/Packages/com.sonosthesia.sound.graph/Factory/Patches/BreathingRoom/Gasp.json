@@ -1,0 +1,41 @@
+{
+    "name": "Gasp",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Small",
+            "value": 1.5
+        },
+        {
+            "id": "Large",
+            "value": 0.5
+        },
+        {
+            "id": "ShortDecay",
+            "value": 4.0
+        },
+        {
+            "id": "LongDecay",
+            "value": 0.4000000059604645
+        },
+        {
+            "id": "Inhale",
+            "value": 0.05000000074505806
+        },
+        {
+            "id": "Exhale",
+            "value": 0.5
+        },
+        {
+            "id": "Wet",
+            "value": 0.699999988079071
+        }
+    ],
+    "instrument": "Graph:BreathingRoom",
+    "texts": [],
+    "tags": [
+        "Effect",
+        "Charged"
+    ],
+    "envelopes": []
+}

@@ -8,7 +8,7 @@ namespace Sonosthesia.Sound.Engine
     /// An engine's global parameters: their current values and what smooths them. Which parameters
     /// there are, and their ranges, is the instrument's; it clamps a value before it gives it here.
     /// </summary>
-    unsafe struct ParameterBlock
+    public unsafe struct ParameterBlock
     {
         LinearSmoother* _smoothers;
         float* _values;

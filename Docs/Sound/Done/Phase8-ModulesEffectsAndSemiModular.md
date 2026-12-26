@@ -12,7 +12,7 @@ written and are unconfirmed. The log is in §10, with a summary at its top and
 the hand-over note for phase 9 in §10.16.
 
 It is the first of two plans written together. The second,
-[Phase 9](../Phase9-ModularGraphInstrument.md), builds a fully modular
+[Phase 9](Phase9-ModularGraphInstrument.md), builds a fully modular
 instrument drawn in Graph Toolkit, from the modules made here.
 
 This document is for the agent, or agents, who will do the work. Read

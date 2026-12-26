@@ -1,0 +1,49 @@
+{
+    "name": "Deep Cistern",
+    "formatVersion": 1,
+    "entries": [
+        {
+            "id": "Loudness",
+            "value": 1.0
+        },
+        {
+            "id": "Root",
+            "value": 31.0
+        },
+        {
+            "id": "Density",
+            "value": 14.0
+        },
+        {
+            "id": "Colour",
+            "value": 500.0
+        },
+        {
+            "id": "Size",
+            "value": 1.7000000476837158
+        },
+        {
+            "id": "Memory",
+            "value": 0.9300000071525574
+        },
+        {
+            "id": "Chord",
+            "value": 0.6000000238418579
+        },
+        {
+            "id": "Drift",
+            "value": 0.800000011920929
+        },
+        {
+            "id": "Space",
+            "value": 0.5
+        }
+    ],
+    "instrument": "Graph:SlowNetwork",
+    "texts": [],
+    "tags": [
+        "Drone",
+        "Calm"
+    ],
+    "envelopes": []
+}

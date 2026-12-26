@@ -14,11 +14,13 @@ in `PhaseN`, where N is the phase that made it, with the materials it uses in
 `PhaseN/Materials`. The scripts of every scene stay in `Demos`. Code takes a
 scene's path from `SoundFolders.Scene(name)`, where a new scene is one line.
 
-**Status of this page:** 16 scenes: 15 current, 1 that is not a demo.
-Last checked as a whole at the close of phase 8 (2026-12-25, the running
+**Status of this page:** 17 scenes: 16 current, 1 that is not a demo.
+`GraphPlay` was added on 2026-12-25, during phase 9 ([§14.2](#142-graphplay)).
+Last checked as a whole at the close of phase 9 (2026-12-25 to 26, the running
 windowed Editor on the Mac, unlocked): every scene's test passed in three
-whole runs in a row ([§16](#16-tests-that-keep-the-scenes-working)), and a Mac
-player of the ten play scenes was built and measured in `Drift`, `Orbits`,
+whole runs in a row ([§16](#16-tests-that-keep-the-scenes-working)). No scene but `GraphPlay` was
+changed in that phase, and the player of the ten play scenes was not built again: at the
+close of phase 8 (2026-12-25) a Mac player of them was built and measured in `Drift`, `Orbits`,
 `Storm` and `SemiModularPlay`. The rest of this section is the record of
 earlier checks.
 On 2026-12-19, during phase 6 (M8, a headless Editor on the Mac):
@@ -265,6 +267,7 @@ Status values: **Current** (works and shows the present state),
 | `Phase6/ShapePlay.unity` | A note with envelopes of its own (phase 6): the wavetable instrument on keys where the height of a touch sets the attack and the speed of the lift the release; a sweep that plays one note eleven times with one stage factor moving; the patch's amplitude envelope beside the last note's, on one time axis ([§13](#13-shapeplay)) | Mouse or touch on its keys (drag sideways to bend), **Play sweep**, **Predict streams**; the computer keyboard and MIDI (velocity shortens the attack) | Phase 6, M8 | Current. In the scene menu and the builds since phase 7 |
 | `Phase8/EffectBench.unity` | The effects that go beside any `AudioSource` (phase 8): a track, its drums or its melody, or an instrument, through four slots of thirteen effects, with twelve factory patches and a bypass ([§14](#14-effects-on-any-sound)) | Mouse: what plays, the patches, the slots; **Bypass** to compare | Phase 8, M7 | Current. Not in the scene menu or the builds: its music is not free to pass on |
 | `Phase8/SemiModularPlay.unity` | The semi-modular instrument (phase 8): its patch drawn as a diagram, whose boxes are changed and opened; envelopes of up to 64 points, modulators, 24 routes; 32 factory patches in eight categories, fifteen of which go on changing after ten seconds ([§14.1](#141-semimodularplay)) | Mouse, computer keyboard, MIDI | Phase 8, M16 | Current. In the scene menu and the builds since phase 8, M17. It has no phone layout |
+| `Phase9/GraphPlay.unity` | A sound graph (phase 9): the instrument, drone or effect drawn in the graph window, with a panel made from its parameters, and edits heard while it plays ([§14.2](#142-graphplay)) | Mouse, computer keyboard, MIDI; *Listen* in a graph's window opens it | Phase 9, M13 | Current. Not in the scene menu; a Mac player of its own |
 | `SampleScene.unity` | Nothing: the URP template scene | | Project creation | Not a demo. Since phase 4 (M16) it is the last of five scenes in the Build Settings, disabled, in no build; a candidate for removal, on the owner's word |
 
 **Every scene except `SampleScene` is built by code** (phase 3, M2):
@@ -1682,6 +1685,64 @@ looked at in Play Mode at 1784 × 847, and played by its test
 scene (`FactoryPatchTests`). The owner listened to them at phase 8's
 Checkpoint 8b: "patches sound good".
 
+### 14.2 GraphPlay
+
+Sound graphs, played from a list or while they are drawn ([Design](Design.md) §2.21).
+Open `Assets/Scenes/Sound/Phase9/GraphPlay.unity` and enter Play Mode. It starts with
+`FirstInstrument.soundgraph`, beside it, the graph a new instrument starts as.
+
+![The drone Slow Network under a finger: the list, the panel made from the graph, the pad](Images/phase9-graphplay.png)
+
+- **The list** has the twelve graphs of the package, with a line on what to try.
+- **An instrument** is played with the keys on the screen, the computer's or MIDI.
+- **A drone** has a pad: two of its parameters, chosen beside it, under one finger.
+- **An effect** has the pad too, and is heard on a loop, or on the instrument chosen
+  before it.
+- **The arrows** beside the patch's name go through the patches of the graph.
+
+| | |
+| --- | --- |
+| Instruments | `SubtractiveVoice`, `ModularVoice` (both to start from), `TouchFm` (strike softly, then hard), `PluckedLoop`, `StruckBody` (the same), `CrossedChains`, `StepGates` (hold a chord) |
+| Drones | `SlowNetwork`, `WindAndVoices` |
+| Effects | `DuckingDelay`, `SpiralShift`, `BreathingRoom` |
+
+The graphs are in `Packages/com.sonosthesia.sound.graph/Factory/Graphs`. They were
+measured, and the owner listened to them at Checkpoint 9b (2026-12-25). *Sonosthesia > Sound > Graphs > Bounce
+Factory Graphs* renders them, with every patch, to `Builds/Audition/Graphs`. An edit to
+one of these files is lost when *Write Factory Graphs* is used: copy it first.
+
+![The graph window while a note is held: beside each output its value or its level in decibels](Images/phase9-graph-live.png)
+
+**From nothing**, step by step in [a tutorial](Tutorials/ASoundGraphFromScratch.md): *Assets > Create > Sonosthesia > Sound > Sound Graph:
+Instrument* (or *Drone*, *Effect*), a name, then *Listen* in the toolbar of the
+window that opens. The graph is saved and the scene opens and plays it. When the
+open scene already plays that graph, *Listen* stays there.
+
+- **Every edit is heard at once.** Changing a number changes nothing else; a
+  choice or a wire fades into the new sound in 20 ms, and held notes go on.
+- **An error** stands beside its node, and the sound goes on as it was.
+- **A `Parameter` with a name** is a knob of the panel, an `Envelope` with a name
+  a curve in it. What is set in the panel is the patch's, and an edit of the
+  graph no longer moves it.
+- **Edits that are not saved** are heard until the scene stops.
+- An effect is heard on the instrument the scene played before it.
+- **A graph can be a node of others.** *Sound Graph: Part* in the same menu makes one,
+  a filter to begin with. An edit in the part is heard in the graphs that use it.
+  Tested by script only: no one has put one into a graph by hand yet.
+
+![An instrument with a part of its own, Filter Part, before its Amp](Images/phase9-graph-part.png)
+
+Built by *Sonosthesia > Sound > Scenes > GraphPlay*
+(`Assets/Editor/SoundSceneBuilders.Graphs.cs`), which keeps the graph if it is
+there. It is not part of *Build All*, nor in the list of the **Scenes** button. *Sonosthesia >
+Sound > Build GraphPlay for macOS (development)* makes a player of it in
+`Builds/GraphPlay`; with `-graphCheck <file>` it plays every graph by itself and quits.
+Its tests are `GraphPlayWorks`, in `Sonosthesia.Sound.Graph.PlayTests`, and
+`GraphPlayListTests`, in `Sonosthesia.Sound.Graph.Demos.Tests`, which play the whole list. Last checked on 2026-12-25 (the running
+windowed Editor on the Mac, unlocked): the test, and an agent opening a graph,
+pressing *Listen* and editing by script while a note was held. The owner
+tried the window at Checkpoint 9a, the same day, and passed it.
+
 ## 15. The Inspector
 
 ![The generator's Inspector in Play Mode](Images/phase2-inspector.png)
@@ -1713,6 +1774,13 @@ Run from `Unity/` with the Unity command line (`Unity/AGENTS.md`), as the
 [phase 1 log](Done/Phase1-PipelineProbeAndSubtractiveSynth.md) §10 and
 the [phase 2 log](Done/Phase2-PlayableInterfaceAndModulation.md) §11
 describe ("commands that worked").
+
+At the close of phase 9 (M15, 2026-12-25 to 26, the running windowed Editor on the
+Mac, unlocked), three whole runs in a row, with no failure:
+`Sound.Tests` 1213 passed, 2 skipped; `PlayTests` 177; `UI.Tests` 132; `Midi.Tests` 9; `Midi.PlayTests` 6; `SceneTests` 21; `Demos.Tests` 40; `Probe.Tests` 12, 3 skipped (no native DLLs); `Sound.Graph.Tests` 246, `Sound.Graph.Editor.Tests` 190, `Sound.Graph.PlayTests` 21, `Sound.Graph.Demos.Tests` 2.
+Beside them `Testing.Tests.EditMode` 153 and `Instrument.Tests.EditMode` 37 in each, and
+`VirtualInstrument.SceneTests` 55 once. A copy of the project without the graphs' package
+passed `Sound.Tests`, `UI.Tests`, `Midi.Tests` and `Demos.Tests`, the live tests left out.
 
 At the close of phase 8 (M19, 2026-12-25, the running windowed Editor on the
 Mac, unlocked), three whole runs in a row:
@@ -1911,6 +1979,12 @@ in an empty scene:
 | `EnvironmentReverbTests` (phase 8, M17, in `Demos.Tests`) | The shared reverb of `Drift`, `Orbits` and `Storm`: a patch without its reverb and the bus add up to the patch as it was; each placed patch keeps its level within 1 dB; each saved scene has one bus, and every emitter sends to it |
 | `SceneTests.TheSharedReverbAndEachItsOwn`, `TheSharedReverbKeepsTheLevel`, `EnvironmentBaseline` (phase 8, M17, explicit) | The same live: what the bus costs against a reverb per source, exchanged in turns under sounding notes; the level of the mix; thirty seconds of each mood recorded, with its descriptors and cost |
 | `SoundEffectsTests`, `SoundBusTests`, `EffectPatchFactoryTests` (phase 8, M5 to M7, in `PlayTests`) | The effects beside a source and in a bus, live against offline; what of a bus is heard, in the final mix; senders that come, go and change bus; the twelve patches' loudness, peak and decay |
+| `GraphPlaySceneTests.GraphPlayWorks` (phase 9, M10, live, in `Sound.Graph.PlayTests`) | `GraphPlay` played: its instrument heard, then an effect given to it while it plays, then an instrument again, the panel following each |
+| `GraphPlayListTests` (phase 9, M13, live, about 40 s, in `Sound.Graph.Demos.Tests`) | Every graph of the list heard, and each kind with its controls: keys, or a pad |
+| `FactoryGraphTests` (phase 9, M12, in `Sound.Graph.Editor.Tests`) | The twelve graphs and their patches: each file is what its code draws, levels, tails, every knob heard, the same samples at any host block, a golden render each. Explicit, `SoundPerformance`: each at 4 times real time or more |
+| `GraphHostTests`, `GraphLiveEditTests` (phase 9, M6 and M10, live, in `Sound.Graph.PlayTests`) | A graph live against offline, exchanged under held notes, across an audio reset; an edit in the window, or in a part, heard, and in what time |
+| `GraphProofTests`, `SemiModularProofTests` (phase 9, M5, in `Sound.Graph.Tests`) | Two hand-written instruments drawn as graphs sound the same. Explicit, `SoundPerformance`: what each costs beside the original |
+| `GraphIsolationTests` (phase 9, M2, in `Sound.Graph.Tests`) | The earlier sound packages do not name the graph |
 
 The tests do not look at the picture or listen to the sound: whether a
 scene draws and sounds right is still checked by opening it (§16).

@@ -19,7 +19,9 @@ namespace Sonosthesia.Sound.Unity
     /// listed and loaded. Loading a patch applies it through
     /// <see cref="SynthHostBase.ApplyPatch"/>: smoothed parameters ramp and notes or contacts
     /// keep sounding. <see cref="Modified"/> is set when a stored parameter changes after a load or
-    /// a save. Main thread only.
+    /// a save. When the generator becomes another instrument (its
+    /// <see cref="SynthHostBase.PatchInstrument"/> is another), the presets are that instrument's
+    /// from then on, with none of them current (phase 9, M13). Main thread only.
     /// </summary>
     [RequireComponent(typeof(SynthHostBase))]
     [AddComponentMenu("Sonosthesia/Sound/Synth Presets")]
@@ -37,6 +39,7 @@ namespace Sonosthesia.Sound.Unity
 
         SynthHostBase _generator;
         SynthPresetLibrary _library;
+        [NonSerialized] string _instrument;
         bool _applying;
         bool _subscribed;
 
@@ -79,6 +82,7 @@ namespace Sonosthesia.Sound.Unity
         {
             get
             {
+                FollowInstrument();
                 if (_library != null) return _library;
                 var json = new List<string>();
                 foreach (TextAsset asset in factoryPatches)
@@ -112,12 +116,32 @@ namespace Sonosthesia.Sound.Unity
         void Subscribe()
         {
             if (_subscribed || !isActiveAndEnabled) return;
+            FollowInstrument();
             Generator.StoredParameterChanged += OnStoredParameterChanged;
             _subscribed = true;
         }
 
+        /// <summary>Lets go of the library when the generator is another instrument than it was made for. True when it was one before.</summary>
+        bool FollowInstrument()
+        {
+            string now = Generator.PatchInstrument;
+            if (_instrument == now) return false;
+            bool another = _instrument != null;
+            _instrument = now;
+            _library = null;
+            CurrentIndex = -1;
+            Modified = false;
+            _category = "";
+            return another;
+        }
+
         void OnStoredParameterChanged()
         {
+            if (FollowInstrument())
+            {
+                _changed?.Invoke();
+                return;
+            }
             if (_applying || Modified) return;
             Modified = true;
             _changed?.Invoke();

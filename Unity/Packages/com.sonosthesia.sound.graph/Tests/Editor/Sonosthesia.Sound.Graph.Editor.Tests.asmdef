@@ -1,0 +1,33 @@
+{
+    "name": "Sonosthesia.Sound.Graph.Editor.Tests",
+    "rootNamespace": "Sonosthesia.Sound.Graph.Editor.Tests",
+    "references": [
+        "Sonosthesia.Sound.Dsp",
+        "Sonosthesia.Sound.Engine",
+        "Sonosthesia.Sound.Unity",
+        "Sonosthesia.Sound.Graph",
+        "Sonosthesia.Sound.Graph.Unity",
+        "Sonosthesia.Sound.Graph.Editor",
+        "Sonosthesia.Sound.Graph.Tests",
+        "Sonosthesia.Sound.Editor",
+        "Sonosthesia.Sound.PlayTests",
+        "Sonosthesia.Testing",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

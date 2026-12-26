@@ -33,7 +33,7 @@ namespace Sonosthesia.Sound.Unity
             GeneratorInstance.CreationParameters creationParameters) => CreateInstance(context, nestedFormat, creationParameters, BeginInstance());
 
         /// <summary>The instrument's instance, its control struct holding <paramref name="core"/> (the link's reference and the capture are now its own).</summary>
-        private protected abstract GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
+        protected abstract GeneratorInstance CreateInstance(ControlContext context, AudioFormat? nestedFormat,
             GeneratorInstance.CreationParameters creationParameters, SynthControlCore core);
 
         protected override void OnEnable()
