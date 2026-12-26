@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using Sonosthesia.VirtualInstrument.Demos;
 using Sonosthesia.VirtualInstrument.Demos.Editor;
@@ -34,6 +35,50 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
         private static T One<T>(Scene scene) where T : Component =>
             scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<T>(true)).Single();
 
+        private readonly List<Object> _made = new();
+
+        [TearDown]
+        public void DestroyWhatWasMade()
+        {
+            foreach (Object made in _made) Object.DestroyImmediate(made);
+            _made.Clear();
+        }
+
+        private SoundMapping Made(Phase1Patch patch)
+        {
+            SoundMapping made = VirtualInstrumentPhase1Patches.MakeMapping(patch);
+            _made.Add(made);
+            return made;
+        }
+
+        /// <summary>
+        /// A scene plays these patches on the wavetable instrument: its sound map and its instrument
+        /// start with the first, its switch has them all, and nothing between the gestures and the
+        /// voices has a problem.
+        /// </summary>
+        internal static void HasSounds(Scene scene, params Phase1Patch[] patches)
+        {
+            SoundMap map = One<SoundMap>(scene);
+            VoicePlayer voices = One<VoicePlayer>(scene);
+            SoundSwitch sounds = One<SoundSwitch>(scene);
+            Assert.That((map.Input, map.Output, voices.ChannelName), Is.EqualTo((B.Gestures, B.Voices, B.Voices)));
+            Assert.That(map.Mapping, Is.EqualTo(B.Mapping(patches[0])));
+            WavetableSynthGenerator synth = voices.Synth as WavetableSynthGenerator;
+            Assert.That(synth, Is.Not.Null, "the wavetable instrument");
+            Assert.That(synth.tables, Is.Not.Null);
+            Assert.That(synth.initialPatch.name, Is.EqualTo(VirtualInstrumentPhase1Patches.ReadPatch(patches[0]).name));
+            Assert.That((sounds.Map, sounds.Synth), Is.EqualTo((map, (SynthHostBase)synth)));
+            Assert.That(sounds.Count, Is.EqualTo(patches.Length));
+            for (int i = 0; i < patches.Length; i++)
+            {
+                Assert.That(sounds.SoundAt(i).mapping, Is.EqualTo(B.Mapping(patches[i])), $"sound {i + 1}'s mapping");
+                Assert.That(sounds.SoundAt(i).patch, Is.EqualTo(VirtualInstrumentPhase1Patches.LoadPatch(patches[i])), $"sound {i + 1}'s patch");
+                ChannelDeclaration row = One<ControlChannelHub>(scene).Declarations.Single(d => d.name == B.Voices);
+                foreach (string field in SoundMapping.AddedFields(B.Mapping(patches[i])).Split(", "))
+                    Assert.That(row.addedFields, Does.Contain(field.Split(':')[0]), $"sound {i + 1}: a field of its own");
+            }
+        }
+
         [Test]
         public void TheSceneIsBuiltAsTheBuilderSays()
         {
@@ -55,16 +100,12 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 Assert.That(map.Output, Is.EqualTo(B.Gestures));
                 Assert.That(AssetDatabase.GetAssetPath(map.Mapping), Is.EqualTo(B.CollisionMappingPath));
 
-                GestureVoices voices = One<GestureVoices>(scene);
-                Assert.That(voices.Synth, Is.InstanceOf<WavetableSynthGenerator>());
-                Assert.That(voices.Response, Is.EqualTo(B.Response(Phase1Patch.StruckBar)));
-                WavetableSynthGenerator synth = (WavetableSynthGenerator)voices.Synth;
-                Assert.That(synth.tables, Is.Not.Null);
+                Assert.That(rows[B.Voices].schema, Is.EqualTo(SoundVoiceSchema.Name));
+                Assert.That(rows[B.Voices].maximumStrands, Is.EqualTo(8));
+                HasSounds(scene, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
 
                 StrikeBench bench = One<StrikeBench>(scene);
-                Assert.That(bench.ResponseCount, Is.EqualTo(2));
-                Assert.That(bench.ResponseAt(0), Is.EqualTo(B.Response(Phase1Patch.StruckBar)));
-                Assert.That(bench.ResponseAt(1), Is.EqualTo(B.Response(Phase1Patch.PluckedString)));
+                Assert.That(bench.Sounds, Is.EqualTo(One<SoundSwitch>(scene)));
 
                 GameObject bar = One<CollisionChannelSource>(scene).gameObject;
                 Assert.That(bar.GetComponent<InteractionEndpoint>(), Is.Not.Null, "the map finds the bar's pitch through its endpoint");
@@ -72,7 +113,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 Assert.That(One<SceneBounceThreshold>(scene).Threshold, Is.EqualTo(B.BounceThreshold));
                 Assert.That(One<GestureOverlay>(scene), Is.Not.Null);
                 foreach (Phase1Patch patch in VirtualInstrumentPhase1Patches.All)
-                    Assert.That(B.Response(patch).Check(), Is.Empty, $"{patch}'s response");
+                    Assert.That(EditorJsonUtility.ToJson(B.Mapping(patch)), Is.EqualTo(EditorJsonUtility.ToJson(Made(patch))), $"{patch}'s mapping: the asset is the code's");
             }
             finally
             {
@@ -83,12 +124,12 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
         [Test]
         public void TheBenchSweepsOneQuantityAtATime()
         {
-            var plans = Enumerable.Range(0, 2 * StrikeBench.StrikesPerResponse).Select(i => StrikeBench.PlanOf(i, 2)).ToList();
-            Assert.That(plans.Take(StrikeBench.StrikesPerResponse).All(p => p.Response == 0), Is.True);
-            Assert.That(plans.Skip(StrikeBench.StrikesPerResponse).All(p => p.Response == 1), Is.True);
+            var plans = Enumerable.Range(0, 2 * StrikeBench.StrikesPerSound).Select(i => StrikeBench.PlanOf(i, 2)).ToList();
+            Assert.That(plans.Take(StrikeBench.StrikesPerSound).All(p => p.Sound == 0), Is.True);
+            Assert.That(plans.Skip(StrikeBench.StrikesPerSound).All(p => p.Sound == 1), Is.True);
             foreach (StrikeSweep sweep in new[] { StrikeSweep.Incidence, StrikeSweep.Sharpness, StrikeSweep.Momentum })
             {
-                var run = plans.Where(p => p.Response == 0 && p.Sweep == sweep).ToList();
+                var run = plans.Where(p => p.Sound == 0 && p.Sweep == sweep).ToList();
                 Assert.That(run.Count, Is.EqualTo(StrikeBench.StepsPerSweep));
                 Assert.That(run.Select(p => p.AngleDegrees), sweep == StrikeSweep.Incidence ? Is.Ordered.Ascending : Is.All.EqualTo(StrikeBench.NeutralAngle));
                 Assert.That(run.Select(p => p.Sharpness), sweep == StrikeSweep.Sharpness ? Is.Ordered.Ascending : Is.All.EqualTo(StrikeBench.NeutralSharpness));
@@ -144,7 +185,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Application.targetFrameRate = 60;
             StrikeBench bench = Object.FindAnyObjectByType<StrikeBench>();
             ControlChannelHub hub = Object.FindAnyObjectByType<ControlChannelHub>();
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             Assert.That(hub.TryGetChannel(B.Gestures, out ControlChannel gestures), Is.True);
             Gatherer gatherer = new() { Bench = bench };
@@ -153,7 +194,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             ChannelTakeRecorder recorder = new();
             ChannelTake take = null;
 
-            float seconds = bench.LeadIn + StrikeBench.StrikesPerResponse * bench.Period + 0.5f;
+            float seconds = bench.LeadIn + StrikeBench.StrikesPerSound * bench.Period + 0.5f;
             float start = Time.realtimeSinceStartup;
             bool captured = false;
             Directory.CreateDirectory(ResultFolder);
@@ -163,8 +204,8 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 // The take starts a quarter of a second before the first strike of the second sweep.
                 if (!recorder.IsRecording && recorder.Take == null && bench.Strikes == StrikeBench.StepsPerSweep + 1)
                     recorder.Start(contacts, contacts.FrameTime - 0.25);
-                // It stops as the bench turns to the next response, before that strike lands.
-                if (recorder.IsRecording && bench.Strikes > StrikeBench.StrikesPerResponse)
+                // It stops as the bench turns to the next sound, before that strike lands.
+                if (recorder.IsRecording && bench.Strikes > StrikeBench.StrikesPerSound)
                     take = recorder.Stop();
                 if (!captured && bench.Strikes >= 18)
                 {
@@ -180,15 +221,15 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             if (recorder.IsRecording) take = recorder.Stop();
             if (take != null)
             {
-                // A stream still open is the next response's first strike: not of this take.
+                // A stream still open is the next sound's first strike: not of this take.
                 take.streams.RemoveAll(st => !st.Ended);
                 take.notes = "1 Strike Bench, the struck bar: the second and third sweeps (a palm to a nail, then the mass), recorded by StrikeBenchTests.";
                 File.WriteAllText(RecordedTake, take.ToJson(true));
             }
-            int strikes = Mathf.Min(bench.Strikes, StrikeBench.StrikesPerResponse);
-            var run = gatherer.Gestures.Where(g => g.plan.Response == 0).ToList();
-            long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed;
-            var problems = map.Problems.Concat(voices.Problems).ToList();
+            int strikes = Mathf.Min(bench.Strikes, StrikeBench.StrikesPerSound);
+            var run = gatherer.Gestures.Where(g => g.plan.Sound == 0).ToList();
+            long notes = voices.VoicesBegun, notPlayed = voices.VoicesNotPlayed;
+            var problems = map.Problems.Concat(Object.FindAnyObjectByType<SoundMap>().Problems).Concat(voices.Problems).ToList();
             yield return new ExitPlayMode();
 
             StringBuilder report = new();
@@ -213,7 +254,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
 
             Assert.That(problems, Is.Empty, string.Join("; ", problems));
             Assert.That(captured, Is.True, "the capture");
-            Assert.That(strikes, Is.EqualTo(StrikeBench.StrikesPerResponse));
+            Assert.That(strikes, Is.EqualTo(StrikeBench.StrikesPerSound));
             Assert.That(take, Is.Not.Null, "the take");
             Assert.That(take.streams.Count, Is.GreaterThanOrEqualTo(2 * StrikeBench.StepsPerSweep), "a stream a strike of the two sweeps");
             Assert.That(run.Select(g => g.plan.Index).Distinct().Count(), Is.EqualTo(strikes), "every strike made a gesture");

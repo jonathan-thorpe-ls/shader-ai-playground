@@ -3,6 +3,7 @@ using Sonosthesia.Channels;
 using Sonosthesia.Instrument;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.ProcGeo.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEngine;
@@ -15,21 +16,18 @@ namespace Sonosthesia.ProcGeo.DemoTools
     /// <summary>
     /// The Phase 9 scenes that sound (plan §5.7, §5.9): a surface's touches written to a channel by
     /// the bridge, mapped to gestures by the Virtual Instrument's gesture map, and played by the
-    /// wavetable instrument through <see cref="GestureVoices"/>. The patches' responses and the
-    /// mapping are written as assets from <see cref="TouchScenePatches"/>.
+    /// wavetable instrument through <see cref="VoicePlayer"/>. The patches' sound mappings
+    /// and the gesture mapping are written as assets from <see cref="TouchScenePatches"/>.
     /// </summary>
     public static partial class ReactiveGeometryPhase9Builder
     {
-        [MenuItem(Menu + "Write Responses And Mapping")]
+        [MenuItem(Menu + "Write Mappings")]
         public static void WriteSoundAssets()
         {
-            EnsureFolder(TouchScenePatches.ResponseFolder);
+            EnsureFolder(TouchScenePatches.SoundMappingFolder);
             EnsureFolder(System.IO.Path.GetDirectoryName(TouchScenePatches.MappingPath)!.Replace('\\', '/'));
             foreach (TouchPatch patch in TouchScenePatches.All)
-            {
-                TextAsset file = Load<TextAsset>(TouchScenePatches.PatchPath(patch));
-                SaveAsset(TouchScenePatches.MakeResponse(patch, file), TouchScenePatches.ResponsePath(patch));
-            }
+                SaveAsset(TouchScenePatches.MakeSoundMapping(patch), TouchScenePatches.SoundMappingPath(patch));
             SaveAsset(TouchScenePatches.MakeMapping(), TouchScenePatches.MappingPath);
             AssetDatabase.SaveAssets();
         }
@@ -73,7 +71,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
             pitch.Seed = TouchScenes.ChimeSeed;
             pitch.Axis = SurfaceTouchAxis.Y;
             Scale(pitch, TouchScenes.Pentatonic, TouchScenes.ChimeRoot, TouchScenes.ChimeSteps);
-            GestureVoices voices = Voices(hub, "", TouchPatch.Chime);
+            VoicePlayer voices = Voices(hub, "", TouchPatch.Chime);
             Overlay("02 Swarm Chimes: each strike of the swarm a chime, its pitch from a pentatonic scale (R: random, or how high it lands)",
                 new[] { source }, new[] { pitch }, new[] { voices }, SurfaceTouchPitchRule.Random, SurfaceTouchPitchRule.ByPlace);
             Save(scene, TouchScenes.SwarmChimes);
@@ -104,7 +102,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
             string[] letters = { "A", "B", "C" };
             List<SurfaceTouchSource> sources = new();
             List<SurfaceTouchPitch> pitches = new();
-            List<GestureVoices> voices = new();
+            List<VoicePlayer> voices = new();
             ControlChannelHub hub = SoundHub(letters);
             for (int i = 0; i < surfaces.Length; i++)
             {
@@ -169,7 +167,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
             pitch.Stride = TouchScenes.PadStride;
             pitch.Axis = SurfaceTouchAxis.X;
             Scale(pitch, TouchScenes.Major, TouchScenes.PadRoot, TouchScenes.PadSteps);
-            GestureVoices voices = Voices(hub, "", TouchPatch.Knock);
+            VoicePlayer voices = Voices(hub, "", TouchPatch.Knock);
             Overlay("04 Probe Pad: a probe on a beat, the pitch climbing a major scale by thirds",
                 new[] { source }, new[] { pitch }, new[] { voices }, SurfaceTouchPitchRule.Ascending, SurfaceTouchPitchRule.Descending, beat);
             Save(scene, TouchScenes.ProbePad);
@@ -208,7 +206,7 @@ namespace Sonosthesia.ProcGeo.DemoTools
             source.SmallestImpulse = TouchScenes.DenseImpulse;
             pitch.Stride = TouchScenes.DenseStride;
             Scale(pitch, TouchScenes.DenseScale, TouchScenes.DenseRoot, TouchScenes.DenseSteps);
-            GestureVoices voices = Voices(hub, "", TouchPatch.Tom);
+            VoicePlayer voices = Voices(hub, "", TouchPatch.Tom);
             Overlay($"05 Dense Swarm: {TouchScenes.DenseSpheres} spheres on {20 * TouchScenes.DenseFrequency * TouchScenes.DenseFrequency:N0} triangles; " +
                     "a note for the strongest strikes, falling through a minor pentatonic scale (R: random)",
                 new[] { source }, new[] { pitch }, new[] { voices }, SurfaceTouchPitchRule.Descending, SurfaceTouchPitchRule.Random);
@@ -224,15 +222,21 @@ namespace Sonosthesia.ProcGeo.DemoTools
                 camera.gameObject.AddComponent<AudioListener>();
         }
 
-        /// <summary>A scene default hub (game clock) with a touch and a gesture channel for each letter.</summary>
+        /// <summary>
+        /// A scene default hub (game clock) with a touch, a gesture and a voice channel for each letter. The voices have the fields that
+        /// the mapping of any of the patches adds.
+        /// </summary>
         private static ControlChannelHub SoundHub(params string[] letters)
         {
             List<Sonosthesia.Channels.ChannelDeclaration> rows = new();
+            string added = SoundMapping.AddedFields(System.Array.ConvertAll(TouchScenePatches.All, p => Load<SoundMapping>(TouchScenePatches.SoundMappingPath(p))));
             foreach (string letter in letters)
             {
                 rows.Add(new Sonosthesia.Channels.ChannelDeclaration(TouchScenes.Touches + letter, SurfaceTouchSchema.Name, "",
                     8, TouchScenes.TouchStreams, ChannelFullPolicy.StealOldest));
                 rows.Add(new Sonosthesia.Channels.ChannelDeclaration(TouchScenes.Gestures + letter, GestureSchema.Name, "",
+                    TouchScenes.GestureStreams, TouchScenes.GestureStreams, ChannelFullPolicy.StealOldest));
+                rows.Add(new Sonosthesia.Channels.ChannelDeclaration(TouchScenes.Voices + letter, SoundVoiceSchema.Name, added,
                     TouchScenes.GestureStreams, TouchScenes.GestureStreams, ChannelFullPolicy.StealOldest));
             }
             ControlChannelHub hub = Root("Channels").AddComponent<ControlChannelHub>();
@@ -262,24 +266,26 @@ namespace Sonosthesia.ProcGeo.DemoTools
         }
 
         /// <summary>The gesture map (on the hub), the wavetable instrument with the patch, and the voices that play it.</summary>
-        private static GestureVoices Voices(ControlChannelHub hub, string letter, TouchPatch patch)
+        private static VoicePlayer Voices(ControlChannelHub hub, string letter, TouchPatch patch)
         {
             GestureMapping mapping = Load<GestureMapping>(TouchScenePatches.MappingPath);
-            GestureResponse response = Load<GestureResponse>(TouchScenePatches.ResponsePath(patch));
+            SoundMapping sound = Load<SoundMapping>(TouchScenePatches.SoundMappingPath(patch));
             GameObject mapObject = Child(hub.transform, $"Gesture Map {letter}".Trim());
             mapObject.AddComponent<GestureMap>().Configure(TouchScenes.Touches + letter, TouchScenes.Gestures + letter, mapping);
+            GameObject soundObject = Child(hub.transform, $"Sound Map {letter}".Trim());
+            soundObject.AddComponent<SoundMap>().Configure(TouchScenes.Gestures + letter, TouchScenes.Voices + letter, sound);
 
             GameObject synthObject = Root($"Wavetable Synth {patch}");
             synthObject.AddComponent<AudioSource>().playOnAwake = false;
             WavetableSynthGenerator synth = synthObject.AddComponent<WavetableSynthGenerator>();
             synth.tables = Load<WavetableSet>(TouchScenes.FactoryTables);
-            synth.initialPatch = response.Patch.Clone();
-            GestureVoices voices = synthObject.AddComponent<GestureVoices>();
-            voices.Configure(TouchScenes.Gestures + letter, synth, response);
+            synth.initialPatch = SynthPatch.FromJson(Load<TextAsset>(TouchScenePatches.PatchPath(patch)).text);
+            VoicePlayer voices = synthObject.AddComponent<VoicePlayer>();
+            voices.Configure(TouchScenes.Voices + letter, synth);
             return voices;
         }
 
-        private static void Overlay(string title, SurfaceTouchSource[] sources, SurfaceTouchPitch[] pitches, GestureVoices[] voices,
+        private static void Overlay(string title, SurfaceTouchSource[] sources, SurfaceTouchPitch[] pitches, VoicePlayer[] voices,
             SurfaceTouchPitchRule first, SurfaceTouchPitchRule second, ProbePadBeat beat = null) =>
             Root("Overlay").AddComponent<TouchSceneOverlay>().Configure(title, sources, pitches, voices, first, second, beat);
 

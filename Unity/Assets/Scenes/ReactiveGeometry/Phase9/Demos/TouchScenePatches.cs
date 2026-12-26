@@ -1,10 +1,13 @@
 using System;
+using System.Linq;
 using Sonosthesia.Instrument;
 using Sonosthesia.ProcGeo.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using F = Sonosthesia.ProcGeo.Channels.SurfaceTouchSchema.Fields;
+using V = Sonosthesia.Sound.Channels.SoundVoiceSchema.Fields;
 using W = Sonosthesia.Sound.Engine.WavetableDestination;
 
 namespace Sonosthesia.ProcGeo
@@ -21,7 +24,7 @@ namespace Sonosthesia.ProcGeo
     }
 
     /// <summary>
-    /// The mapping from <c>surfaceTouch</c> to a gesture and the responses of the three patches
+    /// The mapping from <c>surfaceTouch</c> to a gesture and the sound mappings of the three patches
     /// (plan §5.7, D21), defined here so that the builder writes them as assets and the tests measure
     /// the same rows. The patches are JSON files in <c>Phase9/Patches</c>, adapted copies of factory
     /// percussion patches with no sustain and a ring of 0.4 s or less. Offsets are in the
@@ -33,13 +36,13 @@ namespace Sonosthesia.ProcGeo
     {
         public const string Folder = "Assets/Scenes/ReactiveGeometry/Phase9";
         public const string PatchFolder = Folder + "/Patches";
-        public const string ResponseFolder = Folder + "/Responses";
+        public const string SoundMappingFolder = Folder + "/SoundMappings";
         public const string MappingPath = Folder + "/Mappings/SurfaceTouch.asset";
 
         public static readonly TouchPatch[] All = (TouchPatch[])Enum.GetValues(typeof(TouchPatch));
 
         public static string PatchPath(TouchPatch patch) => $"{PatchFolder}/Membrane{patch}.json";
-        public static string ResponsePath(TouchPatch patch) => $"{ResponseFolder}/Membrane{patch}.asset";
+        public static string SoundMappingPath(TouchPatch patch) => $"{SoundMappingFolder}/Membrane{patch}.asset";
 
         // The ranges the scenes' spheres and probes give (tuned at M11 against the scenes).
         public const float MomentumFrom = 0.2f, MomentumTo = 12f;
@@ -86,31 +89,42 @@ namespace Sonosthesia.ProcGeo
             return mapping;
         }
 
-        private static W Amp(StageFactor factor) => WavetableParameters.StageDestination(3, factor);
         private static W Env1(StageFactor factor) => WavetableParameters.StageDestination(0, factor);
-        private static GestureResponseRow Row(GestureField field, W destination, float low, float high) => new(field, destination, low, high);
+        private static string Name(W destination) => destination.ToString();
 
         /// <summary>
-        /// The rows of a patch's response (VI Design §7's tendencies): hardness the onset, energy the
+        /// The rows of a patch's sound mapping (VI Design §7's tendencies): hardness the onset, energy the
         /// length of the ring (held short, so a swarm does not smear), brightness the cutoff and the
         /// table's position, damping cuts the ring, position the pan, lift lets it ring a little.
+        /// What no common field says goes to a field of the destination's own name, which the hub row
+        /// of the voices adds.
         /// </summary>
-        public static GestureResponseRow[] Rows(TouchPatch patch)
+        public static SoundMappingRow[] Rows(TouchPatch patch)
         {
             float brightPosition = patch == TouchPatch.Chime ? 0.25f : 0.15f;
             return new[]
             {
-                Row(GestureField.Hardness, Amp(StageFactor.Attack), 4f, -2f),
-                Row(GestureField.Hardness, Env1(StageFactor.Attack), 2f, -1.5f),
-                Row(GestureField.Energy, Amp(StageFactor.Decay), -1f, 0.3f),
-                Row(GestureField.Energy, Env1(StageFactor.Peak), -0.5f, 0.5f),
-                Row(GestureField.Brightness, W.Filter1Cutoff, -1.5f, 1.5f),
-                Row(GestureField.Brightness, W.Position, -0.1f, brightPosition),
-                Row(GestureField.Damping, Amp(StageFactor.Decay), 0f, -2f),
-                Row(GestureField.Damping, W.Level, 0f, -0.3f),
-                Row(GestureField.PositionX, W.Pan, -0.6f, 0.6f),
-                Row(GestureField.Lift, Amp(StageFactor.Decay), 0f, 0.3f),
+                GestureSoundMappings.Row(GestureField.Hardness, V.AttackTime, 4f, -2f),
+                GestureSoundMappings.Row(GestureField.Hardness, Name(Env1(StageFactor.Attack)), 2f, -1.5f),
+                GestureSoundMappings.Row(GestureField.Energy, V.DecayTime, -1f, 0.3f),
+                GestureSoundMappings.Row(GestureField.Energy, Name(Env1(StageFactor.Peak)), -0.5f, 0.5f),
+                GestureSoundMappings.Row(GestureField.Brightness, Name(W.Filter1Cutoff), -1.5f, 1.5f),
+                GestureSoundMappings.Row(GestureField.Brightness, Name(W.Position), -0.1f, brightPosition),
+                GestureSoundMappings.Row(GestureField.Damping, V.DecayTime, 0f, -2f),
+                GestureSoundMappings.Row(GestureField.Damping, V.Level, 0f, -0.3f),
+                GestureSoundMappings.Row(GestureField.PositionX, V.Pan, -0.6f, 0.6f),
+                GestureSoundMappings.Row(GestureField.Lift, V.DecayTime, 0f, 0.3f),
             };
+        }
+
+        /// <summary>A patch's sound mapping, made in memory (the builder saves it; the tests use it as it is).</summary>
+        public static SoundMapping MakeSoundMapping(TouchPatch patch)
+        {
+            SoundMapping mapping = ScriptableObject.CreateInstance<SoundMapping>();
+            mapping.name = $"Membrane{patch}";
+            mapping.Configure(GestureSchema.Name, SoundVoiceSchema.Name, Notes(patch),
+                Rows(patch).Prepend(GestureSoundMappings.Velocity(0.15f, 1f)).ToArray());
+            return mapping;
         }
 
         public static string Notes(TouchPatch patch) => patch switch
@@ -119,14 +133,5 @@ namespace Sonosthesia.ProcGeo
             TouchPatch.Knock => "Membrane knock (from Wood Knock): hardness the click, energy the ring, brightness the cutoff, position the pan.",
             _ => "Membrane tom (from Deep Tom): hardness the onset, energy the ring, brightness the cutoff, position the pan.",
         };
-
-        /// <summary>A patch's response, made in memory from its patch file (the builder saves it; the tests use it as it is).</summary>
-        public static GestureResponse MakeResponse(TouchPatch patch, TextAsset patchFile)
-        {
-            GestureResponse response = ScriptableObject.CreateInstance<GestureResponse>();
-            response.name = $"Membrane{patch}";
-            response.Configure(patchFile, Notes(patch), new Vector2(0.15f, 1f), Rows(patch));
-            return response;
-        }
     }
 }

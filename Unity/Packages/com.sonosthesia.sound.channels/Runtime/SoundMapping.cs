@@ -123,6 +123,39 @@ namespace Sonosthesia.Sound.Channels
         }
 
         /// <summary>
+        /// The fields that mappings write and their output schema lacks, as the hub row of the channel
+        /// written takes them: <c>Position, Env1Attack:fixed</c>. A field changes when an input of any
+        /// of its rows does; otherwise it is fixed when all are, and final when one is known at the end.
+        /// For builders and tools: a channel that several mappings take turns on needs the fields of all.
+        /// </summary>
+        public static string AddedFields(params SoundMapping[] mappings)
+        {
+            List<string> names = new();
+            List<ChannelFieldMode> modes = new();
+            foreach (SoundMapping mapping in mappings)
+            {
+                if (mapping == null || !ChannelSchemas.TryGet(mapping.InputSchema, out ChannelSchema input) || !ChannelSchemas.TryGet(mapping.OutputSchema, out ChannelSchema output)) continue;
+                foreach (SoundMappingRow row in mapping.Rows)
+                {
+                    string name = row?.output?.Trim();
+                    if (string.IsNullOrEmpty(name) || output.HasField(name)) continue;
+                    ChannelSchema.TryParseComponent(row.input, out string field, out _, out _);
+                    if (string.IsNullOrEmpty(field) || !input.TryGetHandle(field, out ChannelFieldHandle from)) continue;
+                    int at = names.IndexOf(name);
+                    if (at < 0)
+                    {
+                        names.Add(name);
+                        modes.Add(from.Mode);
+                    }
+                    else if (from.Mode == ChannelFieldMode.Changing || modes[at] == ChannelFieldMode.Fixed) modes[at] = from.Mode;
+                }
+            }
+            for (int i = 0; i < names.Count; i++)
+                names[i] += modes[i] switch { ChannelFieldMode.Fixed => ":fixed", ChannelFieldMode.Final => ":final", _ => "" };
+            return string.Join(", ", names);
+        }
+
+        /// <summary>
         /// Whether a row can run between two schemas, and where it reads and writes. The same check the
         /// operation makes; for the Inspector and tests too.
         /// </summary>

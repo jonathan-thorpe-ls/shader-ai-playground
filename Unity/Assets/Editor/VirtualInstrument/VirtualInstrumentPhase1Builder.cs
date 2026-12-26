@@ -1,18 +1,21 @@
+using System;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using Unity.Scripting.LifecycleManagement;
 using static Sonosthesia.VirtualInstrument.Demos.Editor.VirtualInstrumentDemoUtility;
+using Object = UnityEngine.Object;
 
 namespace Sonosthesia.VirtualInstrument.Demos.Editor
 {
     /// <summary>
     /// Builds the scenes of Virtual Instrument Phase 1 (plan §5.5) and the assets they use: the
-    /// responses of the four patches, the two default mappings, materials. Change the builder, not
+    /// sound mappings of the four patches, the gesture mappings, materials. Change the builder, not
     /// the scenes. Holds the names and numbers the scene tests read.
     /// </summary>
     [NoAutoStaticsCleanup]
@@ -20,6 +23,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
     {
         public const string Contacts = "collision";
         public const string Gestures = "gestures";
+        public const string Voices = "voices";
         /// <summary>The wavetable instrument plays eight notes: the gesture channel gives up the oldest at the same point (D11).</summary>
         public const int GestureStreams = 8;
         public const int ContactStreams = 16;
@@ -85,12 +89,12 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             CreateMappingComparison();
         }
 
-        [MenuItem("Sonosthesia/Virtual Instrument/Phase 1/Write Responses And Mappings", priority = 20)]
+        [MenuItem("Sonosthesia/Virtual Instrument/Phase 1/Write Mappings", priority = 20)]
         public static void WriteAssets()
         {
             EnsureFolder(Phase1Root);
             foreach (Phase1Patch patch in VirtualInstrumentPhase1Patches.All)
-                Save(VirtualInstrumentPhase1Patches.MakeResponse(patch), VirtualInstrumentPhase1Patches.ResponsePath(patch));
+                Save(VirtualInstrumentPhase1Patches.MakeMapping(patch), VirtualInstrumentPhase1Patches.MappingPath(patch));
             GestureMapping collision = GestureMappings.DefaultCollision();
             collision.name = "DefaultCollision";
             Save(collision, CollisionMappingPath);
@@ -125,38 +129,80 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             return mapping;
         }
 
-        public static GestureResponse Response(Phase1Patch patch) =>
-            AssetDatabase.LoadAssetAtPath<GestureResponse>(VirtualInstrumentPhase1Patches.ResponsePath(patch));
+        public static SoundMapping Mapping(Phase1Patch patch) =>
+            AssetDatabase.LoadAssetAtPath<SoundMapping>(VirtualInstrumentPhase1Patches.MappingPath(patch));
 
-        private static ChannelDeclaration[] Channels(string contacts, string schema, int streams) => new[]
+        /// <summary>A patch and its mapping, as a scene holds them.</summary>
+        public static PlayedSound Sound(Phase1Patch patch) => new(VirtualInstrumentPhase1Patches.LoadPatch(patch), Mapping(patch));
+
+        /// <summary>Writes the assets the scenes use when one is missing. Called before a new scene is made.</summary>
+        internal static void EnsureAssets()
+        {
+            foreach (Phase1Patch patch in VirtualInstrumentPhase1Patches.All)
+                if (Mapping(patch) == null)
+                {
+                    WriteAssets();
+                    return;
+                }
+            foreach (string path in new[] { CollisionMappingPath, TouchMappingPath, HeavyIsDarkMappingPath })
+                if (AssetDatabase.LoadAssetAtPath<GestureMapping>(path) == null)
+                {
+                    WriteAssets();
+                    return;
+                }
+        }
+
+        public static ChannelDeclaration GestureRow(string name = Gestures) =>
+            new(name, GestureSchema.Name, "", GestureStreams, GestureStreams, ChannelFullPolicy.StealOldest);
+
+        /// <summary>The row of the voices: as many as gestures, with the fields that the mappings of the patches add.</summary>
+        public static ChannelDeclaration VoiceRow(string name, params Phase1Patch[] patches) =>
+            new(name, SoundVoiceSchema.Name, SoundMapping.AddedFields(Array.ConvertAll(patches, Mapping)), GestureStreams, GestureStreams, ChannelFullPolicy.StealOldest);
+
+        private static ChannelDeclaration[] Channels(string contacts, string schema, int streams, params Phase1Patch[] patches) => new[]
         {
             new ChannelDeclaration(contacts, schema, "", 8, streams),
-            new ChannelDeclaration(Gestures, GestureSchema.Name, "", GestureStreams, GestureStreams, ChannelFullPolicy.StealOldest),
+            GestureRow(),
+            VoiceRow(Voices, patches),
         };
 
-        /// <summary>The wavetable instrument with the response's patch, the factory tables and a state for the overlay.</summary>
-        private static (WavetableSynthGenerator synth, NoteSynthState state) Synth(Transform parent, GestureResponse response)
+        /// <summary>
+        /// From the gestures to the sound: the sound map on the hub, the wavetable instrument with the
+        /// first patch and a state for the overlay, the voices that play it, and the switch between
+        /// the patches.
+        /// </summary>
+        internal static (VoicePlayer voices, SoundSwitch sounds, NoteSynthState state) Sounds(ControlChannelHub hub, Transform root, params Phase1Patch[] patches)
         {
+            GameObject mapObject = new("Sound Map");
+            mapObject.transform.SetParent(hub.transform, false);
+            SoundMap map = mapObject.AddComponent<SoundMap>();
+            map.Configure(Gestures, Voices, Mapping(patches[0]));
+
             GameObject made = new("Wavetable Synth");
-            made.transform.SetParent(parent, false);
+            made.transform.SetParent(root, false);
             made.AddComponent<AudioSource>().playOnAwake = false;
             WavetableSynthGenerator synth = made.AddComponent<WavetableSynthGenerator>();
             synth.tables = AssetDatabase.LoadAssetAtPath<WavetableSet>(FactoryTables);
-            synth.initialPatch = response.Patch.Clone();
+            synth.initialPatch = VirtualInstrumentPhase1Patches.ReadPatch(patches[0]);
             NoteSynthState state = made.AddComponent<NoteSynthState>();
             state.Generator = synth;
-            return (synth, state);
+
+            GameObject voicesObject = new("Voice Player");
+            voicesObject.transform.SetParent(root, false);
+            VoicePlayer voices = voicesObject.AddComponent<VoicePlayer>();
+            voices.Configure(Voices, synth);
+            SoundSwitch sounds = voicesObject.AddComponent<SoundSwitch>();
+            sounds.Configure(map, synth, Array.ConvertAll(patches, Sound));
+            return (voices, sounds, state);
         }
 
         [MenuItem("Sonosthesia/Virtual Instrument/Phase 1/1 Strike Bench", priority = 40)]
         public static void CreateStrikeBench()
         {
             EnsureFolder(Phase1Root);
-            if (Response(Phase1Patch.StruckBar) == null) WriteAssets();
+            EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Assets are loaded after the new scene: making it unloads assets nothing refers to.
-            GestureResponse bar = Response(Phase1Patch.StruckBar);
-            GestureResponse strung = Response(Phase1Patch.PluckedString);
             GestureMapping mapping = AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath);
             Material wood = Lit(MaterialFolder, "Bar", new Color(0.55f, 0.36f, 0.2f));
             Material steel = Lit(MaterialFolder, "Striker", new Color(0.75f, 0.75f, 0.8f), 0.7f);
@@ -167,7 +213,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             // The bar right of centre, clear of the overlay on the left.
             Camera(root.transform, new Vector3(-0.3f, 0.38f, -1.15f), new Vector3(-0.3f, 0f, 0f));
             Sun(root.transform);
-            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams));
+            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams, Phase1Patch.StruckBar, Phase1Patch.PluckedString));
             root.AddComponent<SceneBounceThreshold>().Configure(BounceThreshold);
 
             GameObject ground = Shape(PrimitiveType.Cube, "Floor", floor, root.transform);
@@ -204,16 +250,12 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             mapObject.transform.SetParent(hub.transform, false);
             mapObject.AddComponent<GestureMap>().Configure(Contacts, Gestures, mapping, BarPitch);
 
-            var (synth, state) = Synth(root.transform, bar);
-            GameObject voicesObject = new("Gesture Voices");
-            voicesObject.transform.SetParent(root.transform, false);
-            GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
-            voices.Configure(Gestures, synth, bar);
+            var (voices, sounds, state) = Sounds(hub, root.transform, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
 
             GameObject benchObject = new("Strike Bench");
             benchObject.transform.SetParent(root.transform, false);
             Demos.StrikeBench bench = benchObject.AddComponent<Demos.StrikeBench>();
-            bench.Configure(body, profile, barObject.GetComponent<BoxCollider>(), voices, new[] { bar, strung });
+            bench.Configure(body, profile, barObject.GetComponent<BoxCollider>(), sounds);
 
             barObject.AddComponent<GestureFlash>().Configure(Gestures, barObject.GetComponent<Renderer>(), wood.GetColor("_BaseColor"), new Color(1f, 0.8f, 0.4f));
 
@@ -229,11 +271,9 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         public static void CreateHoldAndTwist()
         {
             EnsureFolder(Phase1Root);
-            if (Response(Phase1Patch.BowedGlass) == null) WriteAssets();
+            EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Assets are loaded after the new scene: making it unloads assets nothing refers to.
-            GestureResponse glass = Response(Phase1Patch.BowedGlass);
-            GestureResponse breath = Response(Phase1Patch.Breath);
             GestureMapping mapping = AssetDatabase.LoadAssetAtPath<GestureMapping>(TouchMappingPath);
             Material padMaterial = Lit(MaterialFolder, "Pad", new Color(0.22f, 0.3f, 0.36f), 0.6f);
             Material bodyMaterial = Lit(MaterialFolder, "Puck", new Color(0.8f, 0.55f, 0.35f), 0.5f);
@@ -243,7 +283,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             // The pad right of centre, clear of the overlay on the left.
             Camera view = Camera(root.transform, new Vector3(-0.21f, 0.8f, -1.14f), new Vector3(-0.21f, 0f, 0f));
             Sun(root.transform);
-            ControlChannelHub hub = Hub(root.transform, Channels(Touches, ChannelSchemas.TouchName, TouchStreams));
+            ControlChannelHub hub = Hub(root.transform, Channels(Touches, ChannelSchemas.TouchName, TouchStreams, Phase1Patch.BowedGlass, Phase1Patch.Breath));
 
             GameObject ground = Shape(PrimitiveType.Cube, "Floor", floor, root.transform);
             ground.transform.localPosition = new Vector3(0f, -0.05f, 0f);
@@ -266,16 +306,12 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             mapObject.transform.SetParent(hub.transform, false);
             mapObject.AddComponent<GestureMap>().Configure(Touches, Gestures, mapping, PadPitch);
 
-            var (synth, state) = Synth(root.transform, glass);
-            GameObject voicesObject = new("Gesture Voices");
-            voicesObject.transform.SetParent(root.transform, false);
-            GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
-            voices.Configure(Gestures, synth, glass);
+            var (voices, sounds, state) = Sounds(hub, root.transform, Phase1Patch.BowedGlass, Phase1Patch.Breath);
 
             GameObject benchObject = new("Hold Bench");
             benchObject.transform.SetParent(root.transform, false);
             HoldBench bench = benchObject.AddComponent<HoldBench>();
-            bench.Configure(body.transform, pad.transform, 0.5f * PadSize.y, 0.5f * BodySize.y, voices, new[] { glass, breath }, view);
+            bench.Configure(body.transform, pad.transform, 0.5f * PadSize.y, 0.5f * BodySize.y, voices, sounds, view);
             body.transform.position = pad.transform.position + new Vector3(HoldBench.StartX, HoldBench.Above, 0f);
 
             body.AddComponent<GestureFlash>().Configure(Gestures, body.GetComponent<Renderer>(), bodyMaterial.GetColor("_BaseColor"), new Color(1f, 0.85f, 0.5f));
@@ -293,11 +329,9 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         public static void CreateBarsAndStrikers()
         {
             EnsureFolder(Phase1Root);
-            if (Response(Phase1Patch.StruckBar) == null) WriteAssets();
+            EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Assets are loaded after the new scene: making it unloads assets nothing refers to.
-            GestureResponse bar = Response(Phase1Patch.StruckBar);
-            GestureResponse strung = Response(Phase1Patch.PluckedString);
             GestureMapping mapping = AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath);
             Material wood = Lit(MaterialFolder, "Bar", new Color(0.55f, 0.36f, 0.2f));
             Material floor = Lit(MaterialFolder, "Floor", new Color(0.18f, 0.18f, 0.2f));
@@ -307,7 +341,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             GameObject root = new(BarsAndStrikersScene);
             Camera view = Camera(root.transform, new Vector3(-0.22f, 0.72f, -0.95f), new Vector3(-0.2f, 0f, 0.02f));
             Sun(root.transform);
-            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams));
+            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams, Phase1Patch.StruckBar, Phase1Patch.PluckedString));
             root.AddComponent<SceneBounceThreshold>().Configure(BounceThreshold);
 
             GameObject ground = Shape(PrimitiveType.Cube, "Floor", floor, root.transform, collider: true);
@@ -357,16 +391,12 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             mapObject.transform.SetParent(hub.transform, false);
             mapObject.AddComponent<GestureMap>().Configure(Contacts, Gestures, mapping, BarPitch);
 
-            var (synth, state) = Synth(root.transform, bar);
-            GameObject voicesObject = new("Gesture Voices");
-            voicesObject.transform.SetParent(root.transform, false);
-            GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
-            voices.Configure(Gestures, synth, bar);
+            var (voices, sounds, state) = Sounds(hub, root.transform, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
 
             GameObject dropperObject = new("Striker Dropper");
             dropperObject.transform.SetParent(root.transform, false);
             StrikerDropper dropper = dropperObject.AddComponent<StrikerDropper>();
-            dropper.Configure(bodies, names, bars, voices, new[] { bar, strung }, view);
+            dropper.Configure(bodies, names, bars, sounds, view);
 
             GameObject overlayObject = new("Overlay");
             overlayObject.transform.SetParent(root.transform, false);
@@ -378,19 +408,22 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             AssetDatabase.SaveAssets();
         }
 
+        /// <summary>The sounds of scene 4, which its lanes name by their place.</summary>
+        public static readonly Phase1Patch[] ComparisonSounds = { Phase1Patch.StruckBar, Phase1Patch.PluckedString };
+
         /// <summary>Scene 4's lanes: the default mapping on the bar, the heavy-is-dark mapping on the bar, the default mapping on the string.</summary>
         public static ComparisonLane[] ComparisonLanes() => new[]
         {
-            new ComparisonLane("Default, struck bar", AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath), Response(Phase1Patch.StruckBar)),
-            new ComparisonLane("Heavy is dark, struck bar", AssetDatabase.LoadAssetAtPath<GestureMapping>(HeavyIsDarkMappingPath), Response(Phase1Patch.StruckBar)),
-            new ComparisonLane("Default, plucked string", AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath), Response(Phase1Patch.PluckedString)),
+            new ComparisonLane("Default, struck bar", AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath), 0),
+            new ComparisonLane("Heavy is dark, struck bar", AssetDatabase.LoadAssetAtPath<GestureMapping>(HeavyIsDarkMappingPath), 0),
+            new ComparisonLane("Default, plucked string", AssetDatabase.LoadAssetAtPath<GestureMapping>(CollisionMappingPath), 1),
         };
 
         [MenuItem("Sonosthesia/Virtual Instrument/Phase 1/4 Mapping Comparison", priority = 43)]
         public static void CreateMappingComparison()
         {
             EnsureFolder(Phase1Root);
-            if (Response(Phase1Patch.StruckBar) == null || AssetDatabase.LoadAssetAtPath<GestureMapping>(HeavyIsDarkMappingPath) == null) WriteAssets();
+            EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Assets are loaded after the new scene: making it unloads assets nothing refers to.
             TextAsset take = AssetDatabase.LoadAssetAtPath<TextAsset>(StrikeTakePath);
@@ -402,7 +435,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             GameObject root = new(MappingComparisonScene);
             Camera(root.transform, new Vector3(0f, 0.38f, -1.15f), new Vector3(0f, 0f, 0f));
             Sun(root.transform);
-            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams));
+            ControlChannelHub hub = Hub(root.transform, Channels(Contacts, ChannelSchemas.CollisionName, ContactStreams, ComparisonSounds));
 
             GameObject ground = Shape(PrimitiveType.Cube, "Floor", floor, root.transform);
             ground.transform.localPosition = new Vector3(0f, -0.13f, 0f);
@@ -422,21 +455,17 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             GestureMap map = mapObject.AddComponent<GestureMap>();
             map.Configure(Contacts, Gestures, lanes[0].mapping, BarPitch);
 
-            var (synth, state) = Synth(root.transform, lanes[0].response);
-            GameObject voicesObject = new("Gesture Voices");
-            voicesObject.transform.SetParent(root.transform, false);
-            GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
-            voices.Configure(Gestures, synth, lanes[0].response);
+            var (voices, sounds, state) = Sounds(hub, root.transform, ComparisonSounds);
 
             GameObject comparisonObject = new("Mapping Comparison");
             comparisonObject.transform.SetParent(root.transform, false);
             MappingComparison comparison = comparisonObject.AddComponent<MappingComparison>();
-            comparison.Configure(player, map, voices, state, Gestures, lanes);
+            comparison.Configure(player, map, voices, sounds, state, Gestures, lanes);
 
             GameObject overlayObject = new("Overlay");
             overlayObject.transform.SetParent(root.transform, false);
             overlayObject.AddComponent<GestureOverlay>().Configure(
-                "4 Mapping Comparison: one take of the strike bench (a palm to a nail, then the mass), each pass through the next mapping and response",
+                "4 Mapping Comparison: one take of the strike bench (a palm to a nail, then the mass), each pass through the next mapping and sound",
                 Contacts, Gestures, state, comparison);
 
             EditorSceneManager.SaveScene(scene, ScenePath(MappingComparisonScene));

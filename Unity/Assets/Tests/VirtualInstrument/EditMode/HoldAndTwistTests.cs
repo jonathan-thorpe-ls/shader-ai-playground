@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using Sonosthesia.VirtualInstrument.Demos;
 using Sonosthesia.VirtualInstrument.Demos.Editor;
@@ -53,15 +54,12 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 Assert.That(map.Output, Is.EqualTo(B.Gestures));
                 Assert.That(AssetDatabase.GetAssetPath(map.Mapping), Is.EqualTo(B.TouchMappingPath));
 
-                GestureVoices voices = One<GestureVoices>(scene);
-                Assert.That(voices.Synth, Is.InstanceOf<WavetableSynthGenerator>());
-                Assert.That(voices.Response, Is.EqualTo(B.Response(Phase1Patch.BowedGlass)));
+                VoicePlayer voices = One<VoicePlayer>(scene);
+                StrikeBenchTests.HasSounds(scene, Phase1Patch.BowedGlass, Phase1Patch.Breath);
                 Assert.That(voices.StreamMode, Is.EqualTo(Sonosthesia.Sound.Unity.StreamMode.Ramp), "ramped by default (spike S4)");
 
                 HoldBench bench = One<HoldBench>(scene);
-                Assert.That(bench.ResponseCount, Is.EqualTo(2));
-                Assert.That(bench.ResponseAt(0), Is.EqualTo(B.Response(Phase1Patch.BowedGlass)));
-                Assert.That(bench.ResponseAt(1), Is.EqualTo(B.Response(Phase1Patch.Breath)));
+                Assert.That(bench.Sounds, Is.EqualTo(One<SoundSwitch>(scene)));
 
                 TouchSource source = One<TouchSource>(scene);
                 Assert.That(source.ChannelName, Is.EqualTo(B.Touches));
@@ -80,8 +78,8 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
         public void TheBenchHoldsFourGesturesEachLiftedFaster()
         {
             var plans = Enumerable.Range(0, 2 * HoldBench.KindCount).Select(i => HoldBench.PlanOf(i, 2)).ToList();
-            Assert.That(plans.Take(HoldBench.KindCount).All(p => p.Response == 0), Is.True);
-            Assert.That(plans.Skip(HoldBench.KindCount).All(p => p.Response == 1), Is.True);
+            Assert.That(plans.Take(HoldBench.KindCount).All(p => p.Sound == 0), Is.True);
+            Assert.That(plans.Skip(HoldBench.KindCount).All(p => p.Sound == 1), Is.True);
             Assert.That(plans.Take(HoldBench.KindCount).Select(p => p.Kind), Is.EqualTo(new[] { HoldKind.Press, HoldKind.Slide, HoldKind.Twist, HoldKind.Together }));
             Assert.That(plans.Take(HoldBench.KindCount).Select(p => p.LiftSpeed), Is.Ordered.Ascending);
 
@@ -178,7 +176,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Application.targetFrameRate = 60;
             HoldBench bench = Object.FindAnyObjectByType<HoldBench>();
             ControlChannelHub hub = Object.FindAnyObjectByType<ControlChannelHub>();
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             NoteSynthState state = Object.FindAnyObjectByType<NoteSynthState>();
             TouchSource source = Object.FindAnyObjectByType<TouchSource>();
@@ -206,7 +204,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                         Damping = values[(int)GestureField.Damping],
                         PositionX = values[(int)GestureField.PositionX],
                     };
-                    int voice = voices.VoiceOf(held.Strand);
+                    int voice = voices.VoiceOfParent(gestures.View(held.Strand).Id);
                     foreach (var v in state.Voices)
                     {
                         if (voice < 0 || v.voiceId != voice) continue;
@@ -229,9 +227,9 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             }
             gestures.RemoveListener(gatherer);
             int begun = bench.Gestures;
-            long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed, forgotten = voices.VoicesForgotten;
+            long notes = voices.VoicesBegun, notPlayed = voices.VoicesNotPlayed, forgotten = voices.VoicesForgotten;
             long touches = source.StreamsBegun;
-            var problems = map.Problems.Concat(voices.Problems).ToList();
+            var problems = map.Problems.Concat(Object.FindAnyObjectByType<SoundMap>().Problems).Concat(voices.Problems).ToList();
             var run = gatherer.Gestures.ToList();
             yield return new ExitPlayMode();
 
@@ -249,7 +247,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 var right = s.Where(x => x.Twist > 0.9f && x.Voiced).ToList();
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,
                     "{0,-6} {1,-9} {2,6:0.00} {3,5:0.00} {4,6:0.00} | {5,4:0.00}-{6,4:0.00}  {7,6:0.00}  {8,5:0.00}..{9,5:0.00}  {10,7:0.00}  {11,5:0.00}..{12,5:0.00} | {13,4:0.00}  {14,-8} | {15,8:0.000}  {16,9:0.000}  {17,7:0.00} / {18,6:0.00}     {19,6:0.000} / {20,6:0.000}",
-                    g.Plan.Response == 0 ? "glass" : "breath", g.Plan.Kind,
+                    g.Plan.Sound == 0 ? "glass" : "breath", g.Plan.Kind,
                     v[(int)GestureField.Energy], v[(int)GestureField.Hardness], v[(int)GestureField.Brightness],
                     s.Select(x => x.Pressure).DefaultIfEmpty().Min(), s.Select(x => x.Pressure).DefaultIfEmpty().Max(),
                     s.Select(x => x.Motion).DefaultIfEmpty().Max(),
@@ -278,7 +276,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             for (int r = 0; r < 2; r++)
             {
                 string patch = r == 0 ? "glass" : "breath";
-                Held Of(HoldKind kind) => run.Single(g => g.Plan.Response == r && g.Plan.Kind == kind);
+                Held Of(HoldKind kind) => run.Single(g => g.Plan.Sound == r && g.Plan.Kind == kind);
                 Held press = Of(HoldKind.Press), slide = Of(HoldKind.Slide), twist = Of(HoldKind.Twist);
 
                 Assert.That(press.Samples.Max(x => x.Pressure), Is.GreaterThan(0.9f), $"{patch}: pressed to the full depth");
@@ -297,13 +295,13 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 Assert.That(twist.Samples.Min(x => x.Twist), Is.LessThan(-0.9f), $"{patch}: and the other");
                 Assert.That(twist.Samples.Max(x => x.Motion), Is.LessThan(0.1f), $"{patch}: a turn does not slide");
 
-                var lifts = run.Where(g => g.Plan.Response == r).OrderBy(g => g.Plan.Kind).Select(g => g.Lift).ToList();
+                var lifts = run.Where(g => g.Plan.Sound == r).OrderBy(g => g.Plan.Kind).Select(g => g.Lift).ToList();
                 Assert.That(lifts, Is.Ordered.Ascending, $"{patch}: lifted faster each time");
                 Assert.That(lifts[^1], Is.GreaterThan(0.9f), $"{patch}: the last at 2 m/s");
             }
 
             // Twist bends the glass's pitch by a semitone each way.
-            Held glassTwist = run.Single(g => g.Plan.Response == 0 && g.Plan.Kind == HoldKind.Twist);
+            Held glassTwist = run.Single(g => g.Plan.Sound == 0 && g.Plan.Kind == HoldKind.Twist);
             float bentDown = MeanOf(glassTwist.Samples.Where(x => x.Twist < -0.9f && x.Voiced), x => x.Pitch);
             float bentUp = MeanOf(glassTwist.Samples.Where(x => x.Twist > 0.9f && x.Voiced), x => x.Pitch);
             Assert.That(bentUp - bentDown, Is.GreaterThan(1.5f), $"glass: twist bends the pitch ({bentDown:0.00} to {bentUp:0.00})");

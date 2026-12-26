@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.Instrument.Layout.Editor;
 using Sonosthesia.Instrument.Pitch;
@@ -188,7 +189,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             T.OpenSingle(B.ScenePath(B.KitAndBarsScene));
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             LayoutDropper dropper = Object.FindAnyObjectByType<LayoutDropper>();
             ControlChannelHub hub = Object.FindAnyObjectByType<ControlChannelHub>();
@@ -226,9 +227,9 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             }
             strikes.RemoveListener(struck);
             gestures.RemoveListener(played);
-            long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed;
+            long notes = voices.VoicesBegun, notPlayed = voices.VoicesNotPlayed;
             int drops = dropper.Drops;
-            var problems = map.Problems.Concat(voices.Problems).ToList();
+            var problems = map.Problems.Concat(Object.FindAnyObjectByType<SoundMap>().Problems).Concat(voices.Problems).ToList();
             float[] kitPitches = B.Groove.Select(g => Elements(kit).First(p => p.Label == g).Pitch).ToArray();
             HashSet<float> allowed = new(Elements(kit).Concat(Elements(marimba)).Select(e => e.Pitch));
             HashSet<float> marimbaPitches = new(Elements(marimba).Select(e => e.Pitch));
@@ -266,7 +267,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             T.OpenSingle(B.ScenePath(B.DomeAndGridScene));
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             LayoutSwitcher switcher = Object.FindAnyObjectByType<LayoutSwitcher>();
             LayoutPlayer player = Object.FindAnyObjectByType<LayoutPlayer>();
@@ -351,9 +352,9 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             }
             touches.RemoveListener(touched);
             Application.logMessageReceived -= Logged;
-            long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed;
+            long notes = voices.VoicesBegun, notPlayed = voices.VoicesNotPlayed;
             int presses = player.Presses;
-            var problems = map.Problems.Concat(voices.Problems).ToList();
+            var problems = map.Problems.Concat(Object.FindAnyObjectByType<SoundMap>().Problems).Concat(voices.Problems).ToList();
             problems.AddRange(errors.Select(e => "logged: " + e));
 
             // The baseline: the same frames with the whole scene switched off, the Editor alone.

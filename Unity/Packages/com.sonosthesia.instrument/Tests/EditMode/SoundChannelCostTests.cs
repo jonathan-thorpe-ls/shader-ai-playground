@@ -15,8 +15,8 @@ namespace Sonosthesia.Instrument.Tests
 {
     /// <summary>
     /// The cost of the path from gestures to a synthesizer through sound channels (Phase 4 plan M13:
-    /// measured and reported, with no budget), as <see cref="GestureCostTests"/> measures the older
-    /// one. The hub steps on a manual clock with live gestures whose fields change every frame; each
+    /// measured and reported, with no budget); <see cref="GestureCostTests"/> measures the gesture map
+    /// before it. The hub steps on a manual clock with live gestures whose fields change every frame; each
     /// stage adds one part, so the differences are the parts' own. Voices go to a target that only
     /// counts and the pulls to a host with no audio: what the engine costs is not in it.
     /// Explicit: it is a measurement.
@@ -96,7 +96,7 @@ namespace Sonosthesia.Instrument.Tests
             GameObject silent = Made("Synth");
             silent.SetActive(false);
             WavetableSynthGenerator synth = silent.AddComponent<WavetableSynthGenerator>();
-            synth.tables = GestureVoicesTests.Tables();
+            synth.tables = GestureToVoiceTests.Tables();
             Assert.That(synth.ApplyPatch(SynthPatch.FromJson(File.ReadAllText(Patch))), Is.True);
 
             if (stage >= Stage.VoiceMap) AddMap("Voice Map", Voices, GestureSoundMappings.ToVoicePath);

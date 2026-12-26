@@ -1,0 +1,213 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 622e0d9dd8d3a42dfbeb636f62c1afc3, type: 3}
+  m_Name: Breath
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMapping
+  inputSchema: gesture
+  outputSchema: soundVoice
+  notes: 'Breath: energy and pressure open it, brightness and motion move it, lift sets the release.'
+  rows:
+  - input: energy
+    from: 0
+    neutral: 0.6470588
+    to: 1
+    output: velocity
+    atFrom: -0.54999995
+    atTo: 0.3
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: energy
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Filter1Cutoff
+    atFrom: -1
+    atTo: 1
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: pressure
+    from: 0
+    neutral: 0
+    to: 1
+    output: level
+    atFrom: 0
+    atTo: 1
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: pressure
+    from: 0
+    neutral: 0
+    to: 1
+    output: Env4Peak
+    atFrom: 0
+    atTo: 1
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: pressure
+    from: 0
+    neutral: 0
+    to: 1
+    output: Filter1Cutoff
+    atFrom: 0
+    atTo: 1.5
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: pressure
+    from: 0
+    neutral: 0
+    to: 1
+    output: NoiseLevel
+    atFrom: 0
+    atTo: 0.2
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: brightness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Filter1Cutoff
+    atFrom: -1
+    atTo: 1.5
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: brightness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: NoiseColour
+    atFrom: -0.5
+    atTo: 0.8
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: motion
+    from: 0
+    neutral: 0
+    to: 1
+    output: Position
+    atFrom: 0
+    atTo: 0.3
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: motion
+    from: 0
+    neutral: 0
+    to: 1
+    output: NoiseLevel
+    atFrom: 0
+    atTo: 0.15
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: hardness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: attackTime
+    atFrom: 1.5
+    atTo: -2
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: twist
+    from: -1
+    neutral: 0
+    to: 1
+    output: Position
+    atFrom: -0.2
+    atTo: 0.2
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: position.x
+    from: -1
+    neutral: 0
+    to: 1
+    output: pan
+    atFrom: -0.5
+    atTo: 0.5
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: damping
+    from: 0
+    neutral: 0
+    to: 1
+    output: level
+    atFrom: 0
+    atTo: -0.3
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: lift
+    from: 0
+    neutral: 0
+    to: 1
+    output: releaseTime
+    atFrom: 0
+    atTo: 1.5
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4

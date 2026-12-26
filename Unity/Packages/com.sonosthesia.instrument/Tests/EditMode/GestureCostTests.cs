@@ -4,19 +4,15 @@ using System.Globalization;
 using System.Text;
 using NUnit.Framework;
 using Sonosthesia.Channels;
-using Sonosthesia.Sound.Channels;
-using Sonosthesia.Sound.Engine;
-using Sonosthesia.Sound.Unity;
 using C = Sonosthesia.Channels.ChannelSchemas.CollisionFields;
 
 namespace Sonosthesia.Instrument.Tests
 {
     /// <summary>
-    /// The cost of the path from contacts to voices (plan M10, D18: measured and reported, with no
-    /// budget). The hub steps on a manual clock with a number of live contacts whose fields change
-    /// every frame, three ways: the two channels alone, with the gesture map, and with the map and
-    /// the consumer (against a target that only counts, so the synth's own cost is not in it).
-    /// The differences are the map's and the consumer's. Explicit: it is a measurement.
+    /// The cost of the gesture map (measured and reported, with no budget). The hub steps on a manual
+    /// clock with a number of live contacts whose fields change every frame, two ways: the two channels
+    /// alone, and with the map; the difference is the map's. <see cref="SoundChannelCostTests"/> measures
+    /// what follows, from gestures to voices. Explicit: it is a measurement.
     /// </summary>
     [Explicit, Category("InstrumentPerformance")]
     public sealed class GestureCostTests : GestureFixture
@@ -25,28 +21,28 @@ namespace Sonosthesia.Instrument.Tests
         private const int Repeats = 5;
         private static readonly int[] StreamCounts = { 1, 8, 32, 64 };
 
-        private enum Path { Channels, Map, MapAndVoices }
+        private enum Path { Channels, Map }
 
         [Test]
-        public void TheCostOfTheMapAndTheConsumerPerStreamAndPerFrame()
+        public void TheCostOfTheMapPerStreamAndPerFrame()
         {
-            double[,] us = new double[StreamCounts.Length, 3];
+            double[,] us = new double[StreamCounts.Length, 2];
             for (int s = 0; s < StreamCounts.Length; s++)
                 foreach (Path path in Enum.GetValues(typeof(Path)))
                     us[s, (int)path] = Measure(StreamCounts[s], path);
 
             StringBuilder report = new();
-            report.AppendLine($"Gesture path cost: µs per frame (best of {Repeats} runs of {Frames} frames), Editor, Edit Mode");
-            report.AppendLine("streams  channels    map  voices   map/stream  voices/stream");
+            report.AppendLine($"Gesture map cost: µs per frame (best of {Repeats} runs of {Frames} frames), Editor, Edit Mode");
+            report.AppendLine("streams  channels    map   map/stream");
             for (int s = 0; s < StreamCounts.Length; s++)
             {
                 int n = StreamCounts[s];
-                double map = us[s, 1] - us[s, 0], voices = us[s, 2] - us[s, 1];
-                report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,7} {1,9:0.0} {2,6:0.0} {3,7:0.0} {4,12:0.00} {5,14:0.00}",
-                    n, us[s, 0], map, voices, map / n, voices / n));
+                double map = us[s, 1] - us[s, 0];
+                report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,7} {1,9:0.0} {2,6:0.0} {3,12:0.00}",
+                    n, us[s, 0], map, map / n));
             }
             InstrumentReport.Write("Cost", report.ToString());
-            Assert.That(us[StreamCounts.Length - 1, 2], Is.GreaterThan(0));
+            Assert.That(us[StreamCounts.Length - 1, 1], Is.GreaterThan(0));
         }
 
         private double Measure(int streams, Path path)
@@ -77,14 +73,6 @@ namespace Sonosthesia.Instrument.Tests
             {
                 Build(ChannelSchemas.CollisionName, Keep(GestureMappings.DefaultCollision()), capacity);
             }
-            if (path == Path.MapAndVoices)
-            {
-                GestureVoices voices = Add<GestureVoices>("voices");
-                voices.Configure(Gestures, null, Keep(GestureVoicesTests.MakeResponse(GestureVoicesTests.Patch(GestureVoicesTests.ReedLead))));
-                voices.TargetOverride = new CountingTarget();
-                Enable(voices);
-                voices.Refresh();
-            }
 
             ChannelFieldHandle momentum = In(C.Momentum), force = In(C.Force), slide = In(C.SlideSpeed), incidence = In(C.Incidence);
             StreamId[] ids = new StreamId[streams];
@@ -111,18 +99,6 @@ namespace Sonosthesia.Instrument.Tests
                 StepQuiet(Now += Frame);
                 Hub.ManualTime = Now + Frame;
             }
-        }
-
-        private sealed class CountingTarget : IVoiceTarget
-        {
-            private int _next;
-            public int Streamed;
-            public bool IsReady => true;
-            public void BeginStep(double previousStepTime, double stepTime) { }
-            public int NoteOn(double time, float pitch, float velocity, ReadOnlySpan<VoiceOffset> shape) => ++_next;
-            public void Stream(int voice, int destination, float value) => Streamed++;
-            public void NoteOff(double time, int voice, ReadOnlySpan<VoiceOffset> release) { }
-            public bool TryTakeLost(out int voice) { voice = -1; return false; }
         }
     }
 }

@@ -17,6 +17,29 @@ namespace Sonosthesia.Instrument
         public const string ToVoicePath = "Packages/com.sonosthesia.instrument/Mappings/Gesture To Voice.asset";
         public const string ToSharedPath = "Packages/com.sonosthesia.instrument/Mappings/Gesture To Shared.asset";
 
+        /// <summary>
+        /// A row from a gesture field over its whole range: nothing at the field's neutral value,
+        /// <paramref name="atMinimum"/> at its lowest and <paramref name="atMaximum"/> at its highest.
+        /// </summary>
+        public static SoundMappingRow Row(GestureField field, string output, float atMinimum, float atMaximum)
+        {
+            GestureSchema.RangeOf(field, out float minimum, out float maximum);
+            string name = GestureSchema.FieldName(field, out int component);
+            return new SoundMappingRow(component < 0 ? name : name + (component == 0 ? ".x" : ".y"),
+                minimum, GestureSchema.NeutralOf(field), maximum, output, atMinimum, atMaximum);
+        }
+
+        /// <summary>
+        /// A row that makes the velocity a straight line over the energy, from one value at energy 0 to
+        /// another at 1, on either side of a voice's own (<see cref="SoundVoiceSchema.DefaultVelocity"/>).
+        /// </summary>
+        public static SoundMappingRow Velocity(float atZero, float atOne)
+        {
+            const float rest = SoundVoiceSchema.DefaultVelocity;
+            if (atZero > rest || atOne < rest || atZero == atOne) throw new System.ArgumentException($"The velocity goes from at most {rest} to at least {rest}.");
+            return new SoundMappingRow(G.Energy, 0f, (rest - atZero) / (atOne - atZero), 1f, S.Velocity, atZero - rest, atOne - rest);
+        }
+
         /// <summary>A gesture as one voice. A neutral gesture plays the patch as it is, at a medium velocity.</summary>
         public static SoundMapping ToVoice()
         {

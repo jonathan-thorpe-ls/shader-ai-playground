@@ -489,15 +489,15 @@ instrument's pitch library) writes a stream of `surfaceTouch` per
 touch to the channel `surfaceTouches` (32 streams), a `GestureMap`
 under the hub (*Channels*, on the game clock) maps it to the channel
 `gestures` with the mapping `Phase9/Mappings/SurfaceTouch.asset`
-(8 streams, the oldest stolen, as the instrument has eight voices), and
-`GestureVoices` plays the gestures on a `WavetableSynthGenerator` with
-the response of its patch (`Phase9/Responses`). The three patches are
+(8 streams, the oldest stolen, as the instrument has eight voices), a
+`SoundMap` maps that to the channel `voices` with the mapping of the patch
+(`Phase9/SoundMappings`), and a `VoicePlayer` plays it on a
+`WavetableSynthGenerator`. The three patches are
 in `Phase9/Patches` (JSON, adapted copies of factory percussion
 patches with no sustain and a ring of 0.4 s or less): *Membrane Chime*
 (from *Metal Hit*), *Membrane Knock* (*Wood Knock*), *Membrane Tom*
-(*Deep Tom*). The mapping and the responses are written from
-`TouchScenePatches` in `Phase9/Demos` (*Phase 9 > Write Responses And
-Mapping*; *Create Sound Scenes* writes them and the three scenes). The
+(*Deep Tom*). The mappings are written from
+`TouchScenePatches` in `Phase9/Demos` (*Phase 9 > Write Mappings*; *Create Sound Scenes* writes them and the three scenes). The
 camera has the scene's one `AudioListener`. They need the sound
 engine, the instrument package and the factory wavetables
 (`Unity/Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset`); no collider and

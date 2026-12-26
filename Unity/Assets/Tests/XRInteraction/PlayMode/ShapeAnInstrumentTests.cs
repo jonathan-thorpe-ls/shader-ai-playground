@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.XR;
 using Sonosthesia.XR.Instrument;
@@ -33,28 +34,28 @@ namespace Sonosthesia.XRInteraction.SceneTests
         }
 
         /// <summary>The voices of each instrument, in the order of the instruments.</summary>
-        private static GestureVoices[] VoicesOf(LayoutEditing[] instruments)
+        private static VoicePlayer[] VoicesOf(LayoutEditing[] instruments)
         {
-            GestureVoices[] all = Object.FindObjectsByType<GestureVoices>(), found = new GestureVoices[instruments.Length];
+            VoicePlayer[] all = Object.FindObjectsByType<VoicePlayer>(), found = new VoicePlayer[instruments.Length];
             for (int i = 0; i < found.Length; i++)
-                foreach (GestureVoices one in all)
+                foreach (VoicePlayer one in all)
                     if (one.name == instruments[i].name + " Sound") found[i] = one;
             CollectionAssert.AllItemsAreNotNull(found);
             return found;
         }
 
-        private static long Begun(GestureVoices[] voices)
+        private static long Begun(VoicePlayer[] voices)
         {
             long sum = 0;
-            foreach (GestureVoices one in voices) sum += one.NotesBegun;
+            foreach (VoicePlayer one in voices) sum += one.VoicesBegun;
             return sum;
         }
 
-        private static int Sounding(GestureVoices voices)
+        private static int Sounding(VoicePlayer voices)
         {
             int count = 0;
             for (int s = 0; s < voices.Channel.Capacity; s++)
-                if (voices.StateOf(s) == GestureNoteState.Sounding) count++;
+                if (voices.StateOf(s) == SoundVoiceState.Sounding) count++;
             return count;
         }
 
@@ -70,8 +71,8 @@ namespace Sonosthesia.XRInteraction.SceneTests
             XRWorkspace workspace = Object.FindAnyObjectByType<XRWorkspace>();
             Assert.AreEqual(XRMode.Perform, workspace.Mode);
             LayoutEditing[] instruments = Instruments();
-            GestureVoices[] voices = VoicesOf(instruments);
-            foreach (GestureVoices one in voices) CollectionAssert.IsEmpty(one.Problems);
+            VoicePlayer[] voices = VoicesOf(instruments);
+            foreach (VoicePlayer one in voices) CollectionAssert.IsEmpty(one.Problems);
             string[] before = System.Array.ConvertAll(instruments, StateOf);
             foreach (string one in before) TestContext.WriteLine(one);
 
@@ -94,7 +95,7 @@ namespace Sonosthesia.XRInteraction.SceneTests
                     if (mode == XRMode.Edit)
                     {
                         atEdit = Begun(voices);
-                        first ??= System.Array.ConvertAll(voices, v => v.NotesBegun);
+                        first ??= System.Array.ConvertAll(voices, v => v.VoicesBegun);
                         if (turns == 1) for (int i = 0; i < before.Length; i++) Assert.AreEqual(before[i], StateOf(instruments[i]), "Playing moves nothing.");
                     }
                     else inEdit += Begun(voices) - atEdit;
@@ -110,7 +111,7 @@ namespace Sonosthesia.XRInteraction.SceneTests
             }
             Assert.AreEqual(4, turns, "It did not go round.");
             CollectionAssert.AreEqual(new[] { 5L, 5L, 4L }, Sorted(first, instruments), "A note a touch: bars, ring, grid.");
-            CollectionAssert.AreEqual(new[] { 10L, 10L, 8L }, Sorted(System.Array.ConvertAll(voices, v => v.NotesBegun), instruments), "And the same again in their new shapes.");
+            CollectionAssert.AreEqual(new[] { 10L, 10L, 8L }, Sorted(System.Array.ConvertAll(voices, v => v.VoicesBegun), instruments), "And the same again in their new shapes.");
             Assert.AreEqual(0, inEdit, "Nothing sounds in Edit.");
             TestContext.WriteLine(string.Join("\n", steps));
             Assert.AreEqual(5, steps.Count, string.Join(", ", steps));
@@ -122,7 +123,7 @@ namespace Sonosthesia.XRInteraction.SceneTests
             Assert.IsNull(workspace.History.NextUndo);
             for (int i = 0; i < before.Length; i++) Assert.AreEqual(before[i], StateOf(instruments[i]), "All of it was undone.");
             yield return Wait(1f);
-            foreach (GestureVoices one in voices) Assert.AreEqual(0, Sounding(one), one.name);
+            foreach (VoicePlayer one in voices) Assert.AreEqual(0, Sounding(one), one.name);
         }
 
         /// <summary>In the order the show plays them, whatever their order by name.</summary>
@@ -164,7 +165,7 @@ namespace Sonosthesia.XRInteraction.SceneTests
             ScriptedDevices devices = Still().Devices;
             XRWorkspace workspace = XRWorkspace.Of(SceneManager.GetActiveScene());
             LayoutEditing[] instruments = Instruments();
-            GestureVoices[] voices = VoicesOf(instruments);
+            VoicePlayer[] voices = VoicesOf(instruments);
             LayoutEditing pads = instruments[1];
             Assert.AreEqual("Grid", pads.name);
             yield return Wait(0.3f);

@@ -4,10 +4,10 @@ using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
-using W = Sonosthesia.Sound.Engine.WavetableDestination;
 
 namespace Sonosthesia.Instrument.Tests
 {
@@ -29,7 +29,7 @@ namespace Sonosthesia.Instrument.Tests
 
         private static readonly double[] Lengths = { 1.0 / 60, 1.3 / 60, 0.7 / 60, 1.0 / 60, 1.15 / 60, 0.85 / 60 };
 
-        public static TextAsset PlainPatch()
+        private static SynthPatch PlainPatch()
         {
             SynthPatch patch = new() { name = "Plain", instrument = SynthPatch.WavetableInstrument };
             patch.entries.Add(new PatchEntry("Osc1Position", 0f));
@@ -38,7 +38,7 @@ namespace Sonosthesia.Instrument.Tests
             patch.entries.Add(new PatchEntry("Env4Point3Level", 1f));
             patch.entries.Add(new PatchEntry("Env4Point4Time", 0.1f));
             patch.entries.Add(new PatchEntry("MasterGainDb", -12f));
-            return new TextAsset(JsonUtility.ToJson(patch)) { name = "Plain" };
+            return patch;
         }
 
         private static double Gesture(double t) => t < 2.0 ? 0.5 + 0.4 * Math.Sin(2 * Math.PI * 2 * t) : t < 2.5 ? 0.2 : 0.9;
@@ -52,11 +52,22 @@ namespace Sonosthesia.Instrument.Tests
 
         private Outcome Run(StreamMode mode)
         {
-            MakeHub(Row(Gestures, "", 8, 16, ChannelFullPolicy.Refuse, 0f, schema: GestureSchema.Name));
-            GestureResponse response = Keep(ScriptableObject.CreateInstance<GestureResponse>());
-            response.Configure(PlainPatch(), "S4", new Vector2(1f, 1f), new GestureResponseRow(GestureField.Pressure, W.Level, 0f, Depth));
-            GestureVoices voices = Add<GestureVoices>("voices");
-            voices.Configure(Gestures, null, response, mode);
+            const string voiceChannel = "voices";
+            SoundVoiceSchema.EnsureRegistered();
+            MakeHub(Row(Gestures, "", 8, 16, ChannelFullPolicy.Refuse, 0f, schema: GestureSchema.Name),
+                Row(voiceChannel, "", 8, 16, ChannelFullPolicy.Refuse, 0f, schema: SoundVoiceSchema.Name));
+            SoundMapping mapping = Keep(ScriptableObject.CreateInstance<SoundMapping>());
+            mapping.Configure(GestureSchema.Name, SoundVoiceSchema.Name, "S4", GestureSoundMappings.Row(GestureField.Pressure, SoundVoiceSchema.Fields.Level, 0f, Depth));
+            SoundMap map = Add<SoundMap>("map");
+            map.Configure(Gestures, voiceChannel, mapping);
+            Enable(map);
+            GameObject silent = Made("synth");
+            silent.SetActive(false);
+            WavetableSynthGenerator synth = silent.AddComponent<WavetableSynthGenerator>();
+            synth.tables = GestureToVoiceTests.Tables();
+            Assert.That(synth.ApplyPatch(PlainPatch()), Is.True);
+            VoicePlayer voices = Add<VoicePlayer>("voices");
+            voices.Configure(voiceChannel, synth, mode);
             RecordingVoiceTarget target = new() { Mode = mode };
             voices.TargetOverride = target;
             Enable(voices);
@@ -82,7 +93,7 @@ namespace Sonosthesia.Instrument.Tests
             Hub.StepManual(now + 1.0 / 60);
 
             int frames = (int)((now + 0.3) * Sr);
-            var (left, _) = GestureRender.Render(GestureResponse.Parse(PlainPatch()), GestureVoicesTests.Tables(), target.Events, frames);
+            var (left, _) = GestureRender.Render(PlainPatch(), GestureToVoiceTests.Tables(), target.Events, frames);
             return Measure(mode, left);
         }
 

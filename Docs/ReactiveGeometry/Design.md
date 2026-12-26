@@ -1012,9 +1012,11 @@ owner's decision ([Backlog](Backlog.md)).
 [Demos](Demos.md) §11). The channel of `surfaceTouch` is read by the
 Virtual Instrument's `GestureMap`, which copies the stream's `pitch`
 (it copies it from any schema with a float `pitch`), with the mapping
-`Phase9/Mappings/SurfaceTouch.asset`; `GestureVoices` plays the
-gestures on the wavetable instrument with a response per patch. The
-mapping, written from `TouchScenePatches`:
+`Phase9/Mappings/SurfaceTouch.asset`; a `SoundMap` with a sound mapping per
+patch and a `VoicePlayer` play the gestures on the wavetable instrument
+(Virtual Instrument [Design](../VirtualInstrument/Design.md) §7; before
+2026-12-26, that section's gesture voices, since removed). The
+gesture mapping, written from `TouchScenePatches`:
 
 | Gesture | Combine | Terms (range) |
 | --- | --- | --- |
@@ -1031,7 +1033,7 @@ mapping, written from `TouchScenePatches`:
 without its floor, the softest sphere had a hardness of 0 whatever its
 size and incidence (M11). The three patches (*Membrane Chime*, *Knock*,
 *Tom*, from the factory's *Metal Hit*, *Wood Knock* and *Deep Tom*) have
-no sustain and ring 0.22 to 0.32 s. Their responses share one set of
+no sustain and ring 0.22 to 0.32 s. Their sound mappings share one set of
 rows: hardness shortens the attack of the amplitude and of the first
 envelope (the amplitude's from 4 octaves longer at 0 to 2 shorter at 1:
 the chime's attack is 1 ms, and at 2.5 octaves its soft and middle

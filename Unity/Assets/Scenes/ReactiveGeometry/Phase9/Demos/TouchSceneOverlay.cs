@@ -1,6 +1,6 @@
 using System.Text;
-using Sonosthesia.Instrument;
 using Sonosthesia.ProcGeo.Channels;
+using Sonosthesia.Sound.Channels;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -17,7 +17,7 @@ namespace Sonosthesia.ProcGeo
         [SerializeField] private string title;
         [SerializeField] private SurfaceTouchSource[] sources = new SurfaceTouchSource[0];
         [SerializeField] private SurfaceTouchPitch[] pitches = new SurfaceTouchPitch[0];
-        [SerializeField] private GestureVoices[] voices = new GestureVoices[0];
+        [SerializeField] private VoicePlayer[] voices = new VoicePlayer[0];
         [Tooltip("R: the pitch rule switches between this and the second.")]
         [SerializeField] private SurfaceTouchPitchRule firstRule = SurfaceTouchPitchRule.Random;
         [SerializeField] private SurfaceTouchPitchRule secondRule = SurfaceTouchPitchRule.ByPlace;
@@ -27,13 +27,13 @@ namespace Sonosthesia.ProcGeo
         private readonly StringBuilder _text = new();
         private GUIStyle _style;
 
-        public void Configure(string heading, SurfaceTouchSource[] touchSources, SurfaceTouchPitch[] pitchSources, GestureVoices[] gestureVoices,
+        public void Configure(string heading, SurfaceTouchSource[] touchSources, SurfaceTouchPitch[] pitchSources, VoicePlayer[] voicePlayers,
             SurfaceTouchPitchRule first, SurfaceTouchPitchRule second, ProbePadBeat padBeat = null)
         {
             title = heading;
             sources = touchSources;
             pitches = pitchSources;
-            voices = gestureVoices;
+            voices = voicePlayers;
             firstRule = first;
             secondRule = second;
             beat = padBeat;
@@ -88,8 +88,8 @@ namespace Sonosthesia.ProcGeo
                 begun += source.Begun;
                 late += source.Late;
             }
-            foreach (GestureVoices voice in voices)
-                if (voice != null) notes += voice.NotesBegun;
+            foreach (VoicePlayer voice in voices)
+                if (voice != null) notes += voice.VoicesBegun;
             if (sources.Length > 0 && sources[0] != null)
             {
                 SurfaceTouchSource source = sources[0];

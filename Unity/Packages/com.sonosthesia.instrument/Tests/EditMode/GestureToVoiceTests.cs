@@ -13,18 +13,20 @@ using W = Sonosthesia.Sound.Engine.WavetableDestination;
 namespace Sonosthesia.Instrument.Tests
 {
     /// <summary>
-    /// The response and the voice consumer (plan M4), against the recording stand-in for the
-    /// synth: every begin a note-on at its frame with its shape, streams from the next step,
+    /// From a gesture to a voice through a sound map and the voice player, against the recording
+    /// stand-in for the synth: every begin a note-on at its frame with its shape, streams from the next step,
     /// every end a note-off with its release, the reasons, the steal, a voice the synth lost, the
     /// tail; and against an offline render (spike S3).
     /// </summary>
-    public sealed class GestureVoicesTests : GestureFixture
+    public sealed class GestureToVoiceTests : GestureFixture
     {
         public const string ReedLead = "Packages/com.sonosthesia.sound/Factory/Patches/Wavetable/ReedLead.json";
         public const string FactoryTables = "Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset";
 
         private RecordingVoiceTarget _target;
-        private GestureVoices _voices;
+        private const string Voices = "voices";
+        private VoicePlayer _voices;
+        private WavetableSynthGenerator _synth;
         private ChannelWriter _gesture;
 
         private static readonly W Attack = WavetableParameters.StageDestination(3, StageFactor.Attack);
@@ -44,29 +46,42 @@ namespace Sonosthesia.Instrument.Tests
             return set;
         }
 
-        /// <summary>Hardness shortens the attack, pressure raises the level while held, lift lengthens the release.</summary>
-        private GestureResponse Response() => Keep(MakeResponse(Patch(ReedLead)));
-
-        public static GestureResponse MakeResponse(TextAsset patch)
+        /// <summary>Hardness shortens the attack, pressure raises the level while held, lift lengthens the release; motion opens a cutoff, a field only this instrument has.</summary>
+        public static SoundMapping MakeMapping()
         {
-            GestureResponse response = ScriptableObject.CreateInstance<GestureResponse>();
-            response.Configure(patch, "test", new Vector2(0.2f, 1f),
-                new GestureResponseRow(GestureField.Hardness, Attack, 2f, -2f),
-                new GestureResponseRow(GestureField.Pressure, W.Level, 0f, 0.5f),
-                new GestureResponseRow(GestureField.Motion, W.Filter1Cutoff, 0f, 2f),
-                new GestureResponseRow(GestureField.Lift, Release, 0f, 2f));
-            return response;
+            SoundMapping mapping = ScriptableObject.CreateInstance<SoundMapping>();
+            mapping.Configure(GestureSchema.Name, SoundVoiceSchema.Name, "test",
+                GestureSoundMappings.Velocity(0.2f, 1f),
+                GestureSoundMappings.Row(GestureField.Hardness, SoundVoiceSchema.Fields.AttackTime, 2f, -2f),
+                GestureSoundMappings.Row(GestureField.Pressure, SoundVoiceSchema.Fields.Level, 0f, 0.5f),
+                GestureSoundMappings.Row(GestureField.Motion, nameof(W.Filter1Cutoff), 0f, 2f),
+                GestureSoundMappings.Row(GestureField.Lift, SoundVoiceSchema.Fields.ReleaseTime, 0f, 2f));
+            return mapping;
         }
 
-        private void BuildVoices(int maximum = 16, ChannelFullPolicy whenFull = ChannelFullPolicy.Refuse, GestureResponse response = null)
+        /// <summary>From the gestures to the voices: a hub with both channels, the sound map, an instrument that is silent, and the player.</summary>
+        private void BuildVoices(int maximum = 16, ChannelFullPolicy whenFull = ChannelFullPolicy.Refuse, IVoiceTarget target = null)
         {
-            MakeHub(Row(Gestures, "", 8, maximum, whenFull, 0f, schema: GestureSchema.Name));
-            _voices = Add<GestureVoices>("voices");
-            _voices.Configure(Gestures, null, response ?? Response());
+            SoundVoiceSchema.EnsureRegistered();
+            SoundMapping mapping = Keep(MakeMapping());
+            MakeHub(Row(Gestures, "", 8, maximum, whenFull, 0f, schema: GestureSchema.Name),
+                Row(Voices, SoundMapping.AddedFields(mapping), 8, maximum, whenFull, 0f, schema: SoundVoiceSchema.Name));
+            SoundMap map = Add<SoundMap>("sound map");
+            map.Configure(Gestures, Voices, mapping);
+            Enable(map);
+            GameObject silent = Made("synth");
+            silent.SetActive(false);
+            _synth = silent.AddComponent<WavetableSynthGenerator>();
+            _synth.tables = Tables();
+            Assert.That(_synth.ApplyPatch(SynthPatch.FromJson(Patch(ReedLead).text)), Is.True);
+            _voices = Add<VoicePlayer>("voices");
+            _voices.Configure(Voices, _synth);
             _target = new RecordingVoiceTarget();
-            _voices.TargetOverride = _target;
+            _voices.TargetOverride = target ?? _target;
             Enable(_voices);
             _voices.Refresh();
+            Assert.That(map.Problems, Is.Empty, string.Join("; ", map.Problems));
+            Assert.That(_voices.Problems, Is.Empty, string.Join("; ", _voices.Problems));
             _gesture = Writer(Gestures);
             Hub.ManualTime = Now + Frame;
         }
@@ -105,10 +120,16 @@ namespace Sonosthesia.Instrument.Tests
             Assert.That(events.Skip(1).All(e => e.kind == SynthEventKind.VoiceParameter && e.time == note.Start && e.value1 == 0f),
                 "the shape at the note-on's frame, with no ramp");
             Assert.That(note.Streamed, Is.Empty, "nothing streamed in the step of the begin");
-            Assert.That(_voices.StateOf(GestureOf_(id)), Is.EqualTo(GestureNoteState.Sounding));
+            Assert.That(_voices.StateOf(StrandOf(id)), Is.EqualTo(SoundVoiceState.Sounding));
         }
 
-        private int GestureOf_(StreamId id) => Channel(Gestures).TryGetStrand(id, out int strand) ? strand : -1;
+        /// <summary>The strand of the voice begun for a gesture.</summary>
+        private int StrandOf(StreamId gesture)
+        {
+            foreach (int strand in Channel(Voices).ActiveStrands)
+                if (Channel(Voices).View(strand).Parent == gesture) return strand;
+            return -1;
+        }
 
         [Test]
         public void TheChangingFieldsAreStreamedEachStepFromTheNext()
@@ -124,7 +145,7 @@ namespace Sonosthesia.Instrument.Tests
             RecordingVoiceTarget.Note note = _target.Notes[0];
             Assert.That(note.Streamed[(int)W.Level], Is.EqualTo(new[] { 0.125f, 0.25f, 0.375f, 0.5f }).Within(1e-5f));
             Assert.That(note.Streamed[(int)W.Filter1Cutoff], Is.EqualTo(new[] { 0f, 0f, 0f, 0f }), "a streamed destination at its neutral");
-            Assert.That(note.Streamed.ContainsKey((int)Attack), Is.False, "a fixed field's row is not streamed");
+            Assert.That(note.Streamed.ContainsKey((int)Attack), Is.False, "a fixed field is not streamed");
             SynthEvent second = EventsOf(note.Id).Where(e => e.parameter == (int)W.Level && e.time > note.Start).Skip(1).First();
             Assert.That(second.value1, Is.EqualTo(Math.Round(48000 * Frame)).Within(1), "ramped over the step, as the host does");
         }
@@ -146,7 +167,7 @@ namespace Sonosthesia.Instrument.Tests
             Assert.That(events.Last().kind, Is.EqualTo(SynthEventKind.NoteOff));
             Assert.That(events.Where(e => e.time == note.End).Take(events.Count(e => e.time == note.End) - 1)
                 .All(e => e.kind == SynthEventKind.VoiceParameter), "the release's offsets come before the note-off");
-            Assert.That(_voices.StateOf(GestureOf_(id)), Is.EqualTo(GestureNoteState.Releasing));
+            Assert.That(_voices.StateOf(StrandOf(id)), Is.EqualTo(SoundVoiceState.Releasing));
         }
 
         [TestCase(StreamEndReason.Killed)]
@@ -161,8 +182,8 @@ namespace Sonosthesia.Instrument.Tests
             NextFrame();
             RecordingVoiceTarget.Note note = _target.Notes[0];
             Assert.That(note.Release.Keys, Is.EqualTo(new[] { (int)Release }));
-            Assert.That(note.Release[(int)Release], Is.EqualTo(GestureVoices.CutRelease));
-            Assert.That(_voices.NotesCut, Is.EqualTo(1));
+            Assert.That(note.Release[(int)Release], Is.EqualTo(VoicePlayer.CutRelease));
+            Assert.That(_voices.VoicesCut, Is.EqualTo(1));
         }
 
         [Test]
@@ -177,7 +198,7 @@ namespace Sonosthesia.Instrument.Tests
             NextFrame();
             Assert.That(_target.Notes.Count, Is.EqualTo(3));
             Assert.That(_target.Notes[0].End, Is.GreaterThanOrEqualTo(0), "the oldest note ended");
-            Assert.That(_target.Notes[0].Release[(int)Release], Is.EqualTo(GestureVoices.CutRelease));
+            Assert.That(_target.Notes[0].Release[(int)Release], Is.EqualTo(VoicePlayer.CutRelease));
             Assert.That(_target.Notes[1].End, Is.EqualTo(-1));
             Assert.That(_target.Notes[2].End, Is.EqualTo(-1));
         }
@@ -190,15 +211,15 @@ namespace Sonosthesia.Instrument.Tests
             NextFrame();
             NextFrame();
             int voice = _target.Notes[0].Id;
-            int streamed = _target.Notes[0].Streamed[(int)W.Level].Count;
+            int streamed = _target.Notes[0].Streamed[(int)W.Filter1Cutoff].Count;
             _target.Lose(voice);
             NextFrame();
             NextFrame();
-            Assert.That(_voices.StateOf(GestureOf_(id)), Is.EqualTo(GestureNoteState.Forgotten));
-            Assert.That(_target.Notes[0].Streamed[(int)W.Level].Count, Is.EqualTo(streamed), "nothing more is streamed");
+            Assert.That(_voices.StateOf(StrandOf(id)), Is.EqualTo(SoundVoiceState.Forgotten));
+            Assert.That(_target.Notes[0].Streamed[(int)W.Filter1Cutoff].Count, Is.EqualTo(streamed), "nothing more is streamed");
             _gesture.End(id);
             NextFrame();
-            Assert.That(_target.Notes[0].End, Is.EqualTo(-1), "no note-off for a voice that is gone");
+            Assert.That(_target.Notes[0].End, Is.GreaterThanOrEqualTo(0), "its note-off is still sent: the instrument counts the note as held");
             Assert.That(_voices.VoicesForgotten, Is.EqualTo(1));
         }
 
@@ -211,10 +232,10 @@ namespace Sonosthesia.Instrument.Tests
             _gesture.Set(id, G("lift"), 1f);
             _gesture.End(id);
             NextFrame();
-            int strand = GestureOf_(id);
-            float envelope = GestureResponse.EnvelopeSeconds(Response().Patch.ResolveWavetable(), 3);
+            int strand = StrandOf(id);
+            float envelope = SoundTargets.For(_synth).ReleaseSeconds;
             Assert.That(envelope, Is.GreaterThan(0.4f));
-            Assert.That(Channel(Gestures).View(strand).Tail, Is.GreaterThanOrEqualTo(envelope * 4f), "lift 1 is +2 octaves of release");
+            Assert.That(Channel(Voices).View(strand).Tail, Is.GreaterThanOrEqualTo(envelope * 4f), "lift 1 is +2 octaves of release");
         }
 
         [Test]
@@ -234,16 +255,9 @@ namespace Sonosthesia.Instrument.Tests
         }
 
         [Test]
-        public void TheConsumerAllocatesNothingInSteadyState()
+        public void TheMapAndThePlayerAllocateNothingInSteadyState()
         {
-            MakeHub(Row(Gestures, "", 8, 16, ChannelFullPolicy.Refuse, 0f, schema: GestureSchema.Name));
-            _voices = Add<GestureVoices>("voices");
-            _voices.Configure(Gestures, null, Response());
-            _voices.TargetOverride = new NullTarget();
-            Enable(_voices);
-            _voices.Refresh();
-            _gesture = Writer(Gestures);
-            Hub.ManualTime = Now + Frame;
+            BuildVoices(target: new NullTarget());
             for (int i = 0; i < 6; i++) BeginGesture(0.5f, 0.1f * i, 0.1f * i);
             double time = Now;
             long bytes = SteadyBytes(ref time, 60, 200);
@@ -282,7 +296,7 @@ namespace Sonosthesia.Instrument.Tests
                 for (int f = 0; f < 60; f++) NextFrame();
             }
             int frames = (int)Math.Round((Now + 0.5) * 48000);
-            var (left, right) = GestureRender.Render(GestureResponse.Parse(Patch(ReedLead)), Tables(), _target.Events, frames);
+            var (left, right) = GestureRender.Render(SynthPatch.FromJson(Patch(ReedLead).text), Tables(), _target.Events, frames);
             List<GestureNoteMeasure> m = GestureRender.Measure(left, right, _target.Phrase(frames));
             InstrumentReport.Write("S3", "S3: soft onset, hard onset, quick lift, slow lift (ReedLead)\n" + string.Join("\n", m));
             Assert.That(m.Count, Is.EqualTo(4));

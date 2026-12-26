@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.Instrument.Pitch;
 using UnityEngine;
@@ -45,8 +46,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
         [SerializeField, Min(0.01f)] private float speed = 0.35f;
         [Tooltip("Seconds of rest after each layout's run.")]
         [SerializeField, Min(0f)] private float pause = 1.2f;
-        [SerializeField] private GestureVoices voices;
-        [SerializeField] private GestureResponse[] responses = Array.Empty<GestureResponse>();
+        [Tooltip("The sounds the scene plays: a patch and its mapping each.")]
+        [SerializeField] private SoundSwitch sounds;
         [SerializeField] private Camera view;
 
         private readonly List<PitchedElement> _elements = new();
@@ -59,7 +60,6 @@ namespace Sonosthesia.VirtualInstrument.Demos
         private float _runLength;
         private bool _scriptStopped;
         private PitchedElement _current, _mouseOn;
-        private int _response;
 
         public int Runs { get; private set; }
         /// <summary>True between the end of a run and the start of the next.</summary>
@@ -68,15 +68,14 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public PitchedElement Current => _current;
         public IReadOnlyList<PitchedLayout> Layouts => layouts;
 
-        public void Configure(PitchedLayout[] played, Transform scripted, Transform mouse, Gesture kind, GestureVoices consumer,
-            GestureResponse[] patches, Camera camera, float holdSeconds = 0.3f, float sweepSpeed = 0.35f)
+        public void Configure(PitchedLayout[] played, Transform scripted, Transform mouse, Gesture kind, SoundSwitch switched,
+            Camera camera, float holdSeconds = 0.3f, float sweepSpeed = 0.35f)
         {
             layouts = played ?? Array.Empty<PitchedLayout>();
             finger = scripted;
             mouseFinger = mouse;
             gesture = kind;
-            voices = consumer;
-            responses = patches ?? Array.Empty<GestureResponse>();
+            sounds = switched;
             view = camera;
             hold = holdSeconds;
             speed = sweepSpeed;
@@ -344,11 +343,9 @@ namespace Sonosthesia.VirtualInstrument.Demos
             }
         }
 
-        private void Use(int response)
+        private void Use(int sound)
         {
-            if (voices == null || response < 0 || response >= responses.Length || responses[response] == null) return;
-            _response = response;
-            voices.SetResponse(responses[response], applyPatch: true);
+            if (sounds != null) sounds.Use(sound);
         }
 
         public string Status
@@ -356,9 +353,9 @@ namespace Sonosthesia.VirtualInstrument.Demos
             get
             {
                 StringBuilder s = new();
-                string patch = responses.Length > _response && responses[_response] != null ? responses[_response].name : "?";
+                string patch = sounds != null ? sounds.CurrentName : "?";
                 s.Append("Patch: ").Append(patch);
-                if (responses.Length > 1) s.Append(" (1/2 to change)");
+                if (sounds != null && sounds.Count > 1) s.Append(" (1/2 to change)");
                 s.AppendLine();
                 PitchedElement shown = _mouseOn != null ? _mouseOn : _current;
                 if (shown != null && shown.Layout != null)

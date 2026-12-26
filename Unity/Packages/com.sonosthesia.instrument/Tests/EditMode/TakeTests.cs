@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
+using Sonosthesia.Sound.Channels;
+using Sonosthesia.Sound.Unity;
 using UnityEngine;
 using C = Sonosthesia.Channels.ChannelSchemas.CollisionFields;
 
@@ -10,7 +12,7 @@ namespace Sonosthesia.Instrument.Tests
     /// <summary>
     /// Takes and the harness (plan M5, D13): a recorded take plays back as the same streams,
     /// through JSON; a take loops; a take of another schema is refused; the harness plays a take
-    /// through a mapping and a response the same way twice, and its measures follow the take.
+    /// through two mappings the same way twice, and its measures follow the take.
     /// </summary>
     public sealed class TakeTests : GestureFixture
     {
@@ -119,11 +121,12 @@ namespace Sonosthesia.Instrument.Tests
         {
             ChannelTake take = ThreeStrikes(0.03f, 0.2f, 1.5f);
             GestureMapping mapping = Keep(GestureMappings.DefaultCollision());
-            GestureResponse response = Keep(GestureVoicesTests.MakeResponse(GestureVoicesTests.Patch(GestureVoicesTests.ReedLead)));
-            var tables = GestureVoicesTests.Tables();
+            SoundMapping sound = Keep(GestureToVoiceTests.MakeMapping());
+            SynthPatch patch = SynthPatch.FromJson(GestureToVoiceTests.Patch(GestureToVoiceTests.ReedLead).text);
+            var tables = GestureToVoiceTests.Tables();
 
-            GestureHarness.Result one = GestureHarness.Run(take, mapping, response, tables);
-            GestureHarness.Result two = GestureHarness.Run(take, mapping, response, tables);
+            GestureHarness.Result one = GestureHarness.Run(take, mapping, sound, patch, tables);
+            GestureHarness.Result two = GestureHarness.Run(take, mapping, sound, patch, tables);
             InstrumentReport.Write("M5-Harness", "M5: three strikes of momentum 0.03, 0.2, 1.5 (ReedLead, default collision mapping)\n" + string.Join("\n", one.Measures));
 
             Assert.That(one.Problems, Is.Empty, string.Join("; ", one.Problems));

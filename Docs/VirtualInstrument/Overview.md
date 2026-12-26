@@ -9,8 +9,7 @@ The section was started on 2026-12-19 from the owner's brief
 ([Done/Ideas.md](Done/Ideas.md)) and the owner's answers of that day.
 Its first phase, Contacts to Notes, was built and finished the same
 day ([plan and log](Done/Phase1-ContactsToNotes.md)): the package, the
-gesture channel, the mapping and its Inspector, the response, the
-consumer that plays the wavetable instrument, the takes that measure
+gesture channel, the mapping and its Inspector, the takes that measure
 them, four patches made for gestures and four scenes. The owner passed
 its two listening checkpoints; its defaults are unconfirmed.
 Its second phase, [Pitched Layouts](Done/Phase2-PitchedLayouts.md),
@@ -95,8 +94,8 @@ The path from a contact to a sound has a step in the middle.
   damped, how it was let go.
 
 One mapping turns contacts into gestures, and it is the same for every
-patch. Each patch has a response that turns gestures into its own
-parameters. So a new patch needs no new mapping, a new way of touching
+patch. A second mapping turns a gesture into the values of a voice: one that
+fits every instrument, or one made for a patch that reaches its details. So a new patch needs no new mapping, a new way of touching
 needs no new patch, and what a strike "means" can be changed in one
 place.
 
@@ -152,19 +151,22 @@ flowchart LR
         TCH[Touch source] --> K
         PRO[Contact profile:<br/>sharpness, hardness, mass] -.-> COL & TCH
     end
-    subgraph VI["Virtual Instrument (Phase 1)"]
+    subgraph VI["Virtual Instrument"]
         K --> MAP[Gesture map<br/>with a mapping asset]
         PIT[Pitch of the object hit] -.-> MAP
         MAP --> G[gesture channel]
-        G --> GV[Gesture voices<br/>with a response per patch]
+        G --> SM[Sound map<br/>with a mapping asset]
+        SM --> V[voice channel]
+        V --> VP[Voice player]
     end
-    subgraph SND["Sound (Phase 6)"]
-        GV -- "note with its shape,<br/>per-voice streams,<br/>release with its shape" --> SYN[Wavetable instrument]
+    subgraph SND["Sound"]
+        VP -- "note with its shape,<br/>per-voice streams,<br/>release with its shape" --> SYN[any instrument]
     end
 ```
 
-Since Phase 4 there is a second way, which knows no instrument by name and
-plays every synthesizer of the sound engine:
+That is the one way from a contact to a sound. Its second half knows neither
+contacts nor any instrument by name, so anything that writes a channel can play
+every synthesizer of the sound engine, and move the sound that all voices share:
 
 ```mermaid
 flowchart LR
@@ -177,8 +179,9 @@ flowchart LR
 
 A voice and all voices together are moved by the same few words
 (brightness, grit, motion, air, body, ring; space for the room). What is
-pulled returns to the patch's own sound when it is let go. The first way
-stays for the scenes made with it.
+pulled returns to the patch's own sound when it is let go. Phase 1 had a way of its
+own from a gesture to the wavetable instrument; the owner had it removed on
+2026-12-26, so that there is one way to learn and to write.
 
 ## 4. Where it stands
 
@@ -187,7 +190,7 @@ stays for the scenes made with it.
 | [1: Contacts to notes](Done/Phase1-ContactsToNotes.md) | The package `com.sonosthesia.instrument`: the gesture channel, the mapping from contacts, a response per patch, the consumer that plays the wavetable instrument, four scenes of primitives moved by physics and scripts in the Editor | **Finished** on 2026-12-19, its defaults unconfirmed. The owner passed both checkpoints, and after playing with the scenes judged the phase "a good first step, not quite ready for VR hand": before a hand, the touch channel must describe the hand's pose: spread, tension, grasp ([Backlog](Backlog.md) §4) |
 | [2: Pitched layouts](Done/Phase2-PitchedLayouts.md) | Tools in the Editor that make and arrange many objects playing one instrument, each with a pitch: a pitch written as a note number, a note name, a frequency, a ratio or a degree of a scale; tunings and scales of several traditions as data; arrangements as a keyboard, a harp, a grid, a ring, a spiral, a dome or by hand; an Inspector, Scene view tools and a window; built so that a layout can later be edited in VR | **Finished** on 2026-12-20, at the owner's request, its defaults unconfirmed. Built on [Control Channels Phase 7](../ControlChannels/Done/Phase7-PitchedContacts.md) (the pitch component and the pitched schemas, finished 2026-12-20). The owner passed its first checkpoint ("all ok"); the second (a harp and a drum kit made by hand from the window) and the judgement of the phase are in [Backlog](Backlog.md) §1 |
 | [3: Shaping layouts](Done/Phase3-ShapingLayouts.md) | A layout that follows every change of its properties, in Edit Mode and Play Mode; handles for the size and shape of its objects; no z-fighting; objects along a Bézier curve, or fitted between two, the layout's own or Unity's splines | **Finished** on 2026-12-26, its defaults unconfirmed. The owner passed both checkpoints; the judgement of the phase is in [Backlog](Backlog.md) §1 |
-| [4: Sound as channels](Done/Phase4-SoundAsChannels.md) | Two control channels for every synthesizer: one whose streams are its voices, one whose streams pull together on what all voices share, around a rest value they return to. A common vocabulary of seven words (brightness, grit, motion, air, body, ring, space), so that one mapping plays every instrument | **Finished** on 2026-12-26, its defaults confirmed. It has its half in the sound engine, a bridge package, four scenes, Inspectors and a [tutorial](Tutorials/PlayASynthFromAChannel.md). The owner passed both checkpoints, the words and the scenes, and judged it a good basis for the mappings between synths and touches and collisions, to be used in VR next. Whether the older scenes move to it is open ([Backlog](Backlog.md) §1) |
+| [4: Sound as channels](Done/Phase4-SoundAsChannels.md) | Two control channels for every synthesizer: one whose streams are its voices, one whose streams pull together on what all voices share, around a rest value they return to. A common vocabulary of seven words (brightness, grit, motion, air, body, ring, space), so that one mapping plays every instrument | **Finished** on 2026-12-26, its defaults confirmed. It has its half in the sound engine, a bridge package, four scenes, Inspectors and a [tutorial](Tutorials/PlayASynthFromAChannel.md). The owner passed both checkpoints, the words and the scenes, and judged it a good basis for the mappings between synths and touches and collisions, to be used in VR next. The scenes of the earlier phases were moved to it the same day, and the older way was removed |
 | Hands and controllers in VR | The same contacts under hands and controllers on a headset: a fingertip as a nail, a palm as a palm | No plan and no number. The owner chose it as the second phase on 2026-12-19, on a PC VR headset run from a Windows machine, and postponed it the same day for Pitched Layouts |
 | Later | More gestures and instruments (bowing and rubbing, continuous surfaces, the subtractive synth and the scraped resonator); voice from a microphone; facial expressions; Control Signals for what lasts a scene's whole life | No plan. The order is the planner's and not confirmed |
 
@@ -218,8 +221,8 @@ stays for the scenes made with it.
 ## 6. Scope
 
 In scope: the gesture vocabulary; the mapping from contacts to
-gestures; the response of a patch to gestures; the consumers that play
-the sound engine's instruments from a gesture channel; sources of
+gestures; the mapping from gestures to a synthesizer; the players that
+play the sound engine's instruments from channels; sources of
 gestures other than touch (voice, face) when their time comes;
 layouts of pitched objects, the tunings and scales that give them
 their pitches, and the tools that author them; the demo scenes.

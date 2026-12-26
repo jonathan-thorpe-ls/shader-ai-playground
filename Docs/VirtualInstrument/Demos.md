@@ -20,8 +20,11 @@ tried on the four scenes of Phase 2, which were built again for it on
 2026-12-23: what to try is in its §9.6. The handles show only while the
 Scene view's *Gizmos* button is on, as Unity's own do.
 
-All fifteen scenes passed their tests again at the close of Phase 4, on
-2026-12-26, on the Mac in the shared windowed Editor. The owner played the
+All fifteen scenes passed their tests at the close of Phase 4, on
+2026-12-26, on the Mac in the shared windowed Editor. The eleven of phases 1 to 3
+were built again after it, the same day, to play through a sound map and a voice
+player ([Design](Design.md) §7), and all fifteen passed again. They sound as they
+did, by measurement ([Design](Design.md) §15.5); nobody has listened to them since. The owner played the
 four of Phase 4 that day and passed them as they are. To set up such a scene
 yourself, follow the [tutorial](Tutorials/PlayASynthFromAChannel.md).
 
@@ -53,21 +56,20 @@ yourself, follow the [tutorial](Tutorials/PlayASynthFromAChannel.md).
 | Folder or file | Holds |
 | --- | --- |
 | `Patches` | The four patches (JSON), adapted copies of factory patches. Written by hand, not by the builder |
-| `Responses` | The four responses, from `VirtualInstrumentPhase1Patches` |
+| `SoundMappings` | A sound mapping for each of the four patches, from `VirtualInstrumentPhase1Patches` |
 | `Mappings` | `DefaultCollision` and `DefaultTouch`, from `GestureMappings`; `HeavyIsDark`, scene 4's second mapping, from the builder |
 | `Materials` | The scenes' materials |
 | `Takes` | `StrikeBench.json`, the take scene 4 plays: written by the live test of scene 1 (to `Unity/Temp/VirtualInstrument/StrikeBench.take.json`) and copied here by hand, so the builder does not write it |
 | `1 Strike Bench.unity` to `4 Mapping Comparison.unity` | The four scenes |
 
-*Write Responses And Mappings* writes the assets alone; a response or
-a mapping asset keeps its GUID when written again, so an edit made in
+*Write Mappings* writes the assets alone; a mapping asset keeps its GUID when written again, so an edit made in
 its Inspector is lost on the next build: change the code instead.
 
 *Sonosthesia > Virtual Instrument > Phase 2 > Create All* writes
 `1 Keyboard.unity`, `2 Raga Harp.unity`, `3 Kit And Bars.unity` and
 `4 Dome And Grid.unity`, and their `Materials`, in
 `Unity/Assets/Scenes/VirtualInstrument/Phase2`. They use Phase 1's
-responses and mappings (built first if missing), and the pitch
+mappings (built first if missing), and the pitch
 library and presets of the package
 (`Unity/Packages/com.sonosthesia.instrument/PitchLibrary`). Each
 layout in them is made as the Inspector makes one: the component, its
@@ -79,11 +81,16 @@ the presets) with which a layout is made by hand in any scene.
 *Sonosthesia > Virtual Instrument > Phase 3 > Create All* writes
 `1 Bars On A Curve.unity`, `2 Between Two Curves.unity` and
 `3 Between Two Unity Splines.unity` in
-`Unity/Assets/Scenes/VirtualInstrument/Phase3`. They use the responses
-and mappings of Phase 1 and the materials, mallets and fingers of
+`Unity/Assets/Scenes/VirtualInstrument/Phase3`. They use the mappings of Phase 1 and the materials, mallets and fingers of
 Phase 2, and start from the package's two presets on curves.
 
-Every scene plays the wavetable instrument of the sound engine, with
+Every scene of phases 1 to 3 goes the same way from a contact to its sound:
+a gesture map writes the `gestures` channel; a **sound map**, with the mapping of
+the patch, writes the `voices` channel; a **voice player** plays that on the synth.
+A **sound switch** beside the player changes the patch and its mapping
+together (the keys 1 and 2). Below, "the voice player" stands for the last three.
+
+Every such scene plays the wavetable instrument of the sound engine, with
 its hearing safety (it has no switch), at the level of the patch. It
 needs an audio output and the factory wavetables
 (`Unity/Packages/com.sonosthesia.sound/Factory/Wavetables/FactoryWavetables.asset`, written by the
@@ -191,7 +198,7 @@ the **breath**, and so on.
 
 The path: the pad's touch source writes the `touch` channel; the
 gesture map, with the default touch mapping, writes the `gestures`
-channel; the gesture voices play it on the wavetable instrument,
+channel; the voice player plays it on the wavetable instrument,
 streaming the changing fields (pressure, motion, twist, damping,
 position) to the note while it is held. The puck flashes at each
 gesture. The overlay shows the patch, the gesture and its phase, the
@@ -279,7 +286,7 @@ scene lowers the bounce threshold to 0.2 m/s while it plays.
 
 The path is scene 1's, with the default collision mapping: each bar's
 collision source writes the `collision` channel; the gesture map
-gives each gesture the pitch of the bar hit; the gesture voices play
+gives each gesture the pitch of the bar hit; the voice player plays
 it on the **struck bar**. The bar flashes at each gesture. The
 overlay shows the patch, the drop, the latest contact's fields, the
 latest gesture's ten fields and the level of each voice.
@@ -338,16 +345,16 @@ itself.
 strikes recorded from scene 1 (`Takes/StrikeBench.json`: the sweep
 from a palm to a nail, then the mass from 0.02 to 1 kg, 0.7 s apart)
 is played into the `collision` channel again and again, with a gap of
-2 s, and each pass goes through the next lane, a mapping and a
-response, set in the gap:
+2 s, and each pass goes through the next lane, a gesture mapping and a
+sound, set in the gap:
 
 1. **Default, struck bar**: the default collision mapping, the struck
-   bar's response.
+   bar.
 2. **Heavy is dark, struck bar**: the default mapping with brightness
    the mean of the striker's sharpness and the inverse of its mass, so
-   a heavier striker is darker; the same response.
+   a heavier striker is darker; the same sound.
 3. **Default, plucked string**: the default mapping, the plucked
-   string's response.
+   string with its own sound mapping.
 
 There is one synth; the lanes are heard one after the other. The bar
 is only a picture (no collider) and flashes at each gesture. A table
@@ -376,7 +383,7 @@ The energies are the same in every lane, and lane 3's gestures are
 lane 1's.
 
 **Tests** (`BarsAndComparisonTests`): the scene as the builder makes it
-(the take, the lanes' mappings and responses, the second mapping free
+(the take, the lanes' mappings and sounds, the second mapping free
 of problems in its Inspector); the take through each lane offline,
 through the harness: every strike a gesture and a note; lane 1's
 brightness untouched by the mass; lane 2's falling with the mass, at
@@ -406,7 +413,7 @@ actor, sharpness 0.5, hardness 0.4) presses each key that plays in
 rising pitch, held 0.3 s, then comes down again. Each key's
 `ContactPitch` gives the touch its pitch; the gesture map with
 Phase 1's default touch mapping writes the `gestures` channel, and
-the gesture voices play it on the **bowed glass**. The overlay shows
+the voice player plays it on the **bowed glass**. The overlay shows
 the key being played (its label, its note number, note name and
 frequency), the touch's fields and the gesture's.
 

@@ -145,10 +145,10 @@ values and streams, and every envelope can be shaped per note.
   a route or a hand can move four in a source and three in an insert, so the
   expressive ones come first. More movable cells would be costly: 60 of the
   64 destinations a note can have are taken, and patches store them by number.
-- *Gestures reach the wavetable instrument only.* The rows of Virtual
-  Instrument's `GestureResponse` name `WavetableDestination`. To play C1, C2,
-  C4 or C5 from a contact, that section must let a response name the
-  semi-modular instrument's destinations. It is a small change, and theirs.
+- *A gesture reaches every instrument* since Virtual Instrument's Phase 4: a sound
+  mapping names a common field, or a destination of any instrument, the
+  semi-modular one's cells among them ([Design](../VirtualInstrument/Design.md)
+  §15). C1, C2, C4 or C5 can be played from a contact with no code there.
 - *The synth control rules hold for each of them*
   ([Unity/AGENTS.md](../../Unity/AGENTS.md#synth-control-rules), [Design §13.13](Design.md#1313-taken-by-the-owner-on-2026-12-25-for-every-synth-control-by-channels)):
   a voice channel and a shared one, signed macros named with the seven common words wherever one

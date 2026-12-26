@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using Sonosthesia.VirtualInstrument.Demos.Editor;
 using UnityEditor;
@@ -17,7 +18,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
 {
     /// <summary>
     /// The monotonic relations of D14 for each of the four patches of Phase 1 (plan M6): one note
-    /// at a time, every gesture field neutral but one, played through the patch's response into
+    /// at a time, every gesture field neutral but one, played through the patch's sound mapping into
     /// an offline render and measured. More hardness, a faster onset (the note-on to half its
     /// peak); more energy, a higher
     /// level; more brightness, a higher centroid; more lift, a longer fall. Nothing about whether
@@ -96,16 +97,16 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
         {
             WavetableSet tables = AssetDatabase.LoadAssetAtPath<WavetableSet>(VirtualInstrumentDemoUtility.FactoryTables);
             Assert.That(tables, Is.Not.Null, "the factory tables");
-            GestureResponse response = VirtualInstrumentPhase1Patches.MakeResponse(patch);
+            SoundMapping mapping = VirtualInstrumentPhase1Patches.MakeMapping(patch);
             try
             {
-                Assert.That(response.Check(), Is.Empty, "the response checks");
-                Assert.That(response.Patch, Is.Not.Null, "the patch parses as a wavetable patch");
+                SynthPatch sound = VirtualInstrumentPhase1Patches.ReadPatch(patch);
+                Assert.That(sound.IsWavetable, Is.True, "a patch of the wavetable instrument");
                 GestureField field = FieldOf(relation);
                 var measures = new List<GestureNoteMeasure>();
                 foreach (float value in Values)
                 {
-                    GestureHarness.Result result = GestureHarness.Run(OneNote(patch, field, value), null, response, tables,
+                    GestureHarness.Result result = GestureHarness.Run(OneNote(patch, field, value), null, mapping, sound, tables,
                         new GestureHarness.Settings { After = VirtualInstrumentPhase1Patches.IsHeld(patch) ? 7 : 3 });
                     Assert.That(result.Problems, Is.Empty, string.Join("; ", result.Problems));
                     Assert.That(result.Measures.Count, Is.EqualTo(1), $"{field} {value}: one note");
@@ -125,7 +126,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             }
             finally
             {
-                Object.DestroyImmediate(response);
+                Object.DestroyImmediate(mapping);
             }
         }
     }

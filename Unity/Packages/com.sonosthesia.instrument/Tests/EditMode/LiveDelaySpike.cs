@@ -20,12 +20,11 @@ namespace Sonosthesia.Instrument.Tests
 {
     /// <summary>
     /// Spike S1 (plan §5.1), live, in Play Mode: a striker launched onto a bar every 0.5 s of
-    /// physics time, its collisions through the collision source, the gesture map and the voice
-    /// consumer to a live wavetable generator. For each strike: the engine frame playing when the
+    /// physics time, its collisions through the collision source, the gesture map, a sound map and
+    /// the voice player to a live wavetable generator. For each strike: the engine frame playing when the
     /// physics callback ran, the frame the note was sent for, the lead, the offset within the
     /// frame; and the spacing of the notes against the spacing of the strikes in physics time.
-    /// Since Phase 4 (M13) the same strikes go through sound channels too, to be compared: the gesture
-    /// map, a sound map and the voice player. Explicit: it needs an audio device and an unlocked machine.
+    /// Explicit: it needs an audio device and an unlocked machine.
     /// </summary>
     [Explicit, Category("InstrumentSpike")]
     public sealed class LiveDelaySpike
@@ -91,7 +90,7 @@ namespace Sonosthesia.Instrument.Tests
         }
 
         [UnityTest]
-        public IEnumerator S1_TheDelayFromAPhysicsStepToItsNote([Values] bool soundChannels)
+        public IEnumerator S1_TheDelayFromAPhysicsStepToItsNote()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             yield return new EnterPlayMode();
@@ -110,16 +109,13 @@ namespace Sonosthesia.Instrument.Tests
                     new ChannelDeclaration("voices", SoundVoiceSchema.Name, "", 8, 16));
 
                 TextAsset patchFile = AssetDatabase.LoadAssetAtPath<TextAsset>("Packages/com.sonosthesia.sound/Factory/Patches/Wavetable/WoodKnock.json");
-                GestureResponse response = ScriptableObject.CreateInstance<GestureResponse>();
-                made.Add(response);
-                response.Configure(patchFile, "S1", new Vector2(0.4f, 1f));
                 GameObject synthObject = new("Synth");
                 synthObject.SetActive(false);
                 synthObject.transform.SetParent(root.transform);
                 synthObject.AddComponent<AudioSource>().playOnAwake = false;
                 WavetableSynthGenerator synth = synthObject.AddComponent<WavetableSynthGenerator>();
-                synth.tables = GestureVoicesTests.Tables();
-                synth.initialPatch = response.Patch.Clone();
+                synth.tables = GestureToVoiceTests.Tables();
+                synth.initialPatch = SynthPatch.FromJson(patchFile.text);
 
                 GameObject bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 bar.name = "Bar";
@@ -148,22 +144,13 @@ namespace Sonosthesia.Instrument.Tests
                 GameObject voicesObject = new("Voices");
                 voicesObject.transform.SetParent(root.transform);
                 LoggingTarget log = new(new SynthVoiceTarget(synth));
-                if (soundChannels)
-                {
-                    // The player before the map: the order they are made in must not add a frame.
-                    VoicePlayer player = voicesObject.AddComponent<VoicePlayer>();
-                    player.Configure("voices", synth);
-                    player.TargetOverride = log;
-                    GameObject soundMap = new("Sound Map");
-                    soundMap.transform.SetParent(root.transform);
-                    soundMap.AddComponent<SoundMap>().Configure("gestures", "voices", AssetDatabase.LoadAssetAtPath<SoundMapping>(GestureSoundMappings.ToVoicePath));
-                }
-                else
-                {
-                    GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
-                    voices.Configure("gestures", synth, response);
-                    voices.TargetOverride = log;
-                }
+                // The player before the map: the order they are made in must not add a frame.
+                VoicePlayer player = voicesObject.AddComponent<VoicePlayer>();
+                player.Configure("voices", synth);
+                player.TargetOverride = log;
+                GameObject soundMap = new("Sound Map");
+                soundMap.transform.SetParent(root.transform);
+                soundMap.AddComponent<SoundMap>().Configure("gestures", "voices", AssetDatabase.LoadAssetAtPath<SoundMapping>(GestureSoundMappings.ToVoicePath));
 
                 root.SetActive(true);
                 synthObject.SetActive(true);
@@ -204,7 +191,7 @@ namespace Sonosthesia.Instrument.Tests
                         "callback → note: mean {0:0.0} ms, min {1:0.0}, max {2:0.0}, sd {3:0.0}; spacing error: {4} to {5} samples",
                         mean, delays.Min(), delays.Max(), sd, spacing.DefaultIfEmpty().Min(), spacing.DefaultIfEmpty().Max()));
                 }
-                InstrumentReport.Write(soundChannels ? "S1 Sound Channels" : "S1", report.ToString());
+                InstrumentReport.Write("S1", report.ToString());
 
                 Assert.That(hits.Count, Is.GreaterThanOrEqualTo(12), "the striker hit the bar");
                 Assert.That(notes.Count, Is.EqualTo(hits.Count).Within(1), "a note for every strike");

@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using Sonosthesia.VirtualInstrument.Demos;
 using Sonosthesia.VirtualInstrument.Demos.Editor;
@@ -22,7 +23,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
 {
     /// <summary>
     /// Scenes 3 and 4 (plan M9): <c>3 Bars And Strikers</c>, the bars and strikers played by the
-    /// dropper, and <c>4 Mapping Comparison</c>, one take through three mappings and responses,
+    /// dropper, and <c>4 Mapping Comparison</c>, one take through three mappings and sounds,
     /// offline through the harness and live in the scene.
     /// </summary>
     public sealed class BarsAndComparisonTests
@@ -75,7 +76,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 }
                 GestureMap map = One<GestureMap>(scene);
                 Assert.That(AssetDatabase.GetAssetPath(map.Mapping), Is.EqualTo(B.CollisionMappingPath));
-                Assert.That(One<GestureVoices>(scene).Response, Is.EqualTo(B.Response(Phase1Patch.StruckBar)));
+                StrikeBenchTests.HasSounds(scene, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
                 Assert.That(One<SceneBounceThreshold>(scene).Threshold, Is.EqualTo(B.BounceThreshold));
             }
             finally
@@ -138,7 +139,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Application.targetFrameRate = 60;
             StrikerDropper dropper = Object.FindAnyObjectByType<StrikerDropper>();
             ControlChannelHub hub = Object.FindAnyObjectByType<ControlChannelHub>();
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             Assert.That(hub.TryGetChannel(B.Gestures, out ControlChannel gestures), Is.True);
             Assert.That(hub.TryGetChannel(B.Contacts, out ControlChannel contacts), Is.True);
@@ -171,8 +172,8 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             gestures.RemoveListener(gatherer);
             contacts.RemoveListener(gatherer);
             int dropped = dropper.Drops;
-            long notPlayed = voices.NotesNotPlayed, notes = voices.NotesBegun;
-            var problems = map.Problems.Concat(voices.Problems).ToList();
+            long notPlayed = voices.VoicesNotPlayed, notes = voices.VoicesBegun;
+            var problems = map.Problems.Concat(Object.FindAnyObjectByType<SoundMap>().Problems).Concat(voices.Problems).ToList();
             yield return new ExitPlayMode();
 
             // The first contact of the dropped striker after each drop, with its gesture.
@@ -235,8 +236,9 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 for (int l = 0; l < lanes.Length; l++)
                 {
                     Assert.That(comparison.LaneAt(l).mapping, Is.EqualTo(lanes[l].mapping), $"lane {l + 1}'s mapping");
-                    Assert.That(comparison.LaneAt(l).response, Is.EqualTo(lanes[l].response), $"lane {l + 1}'s response");
+                    Assert.That(comparison.LaneAt(l).sound, Is.EqualTo(lanes[l].sound), $"lane {l + 1}'s sound");
                 }
+                StrikeBenchTests.HasSounds(scene, B.ComparisonSounds);
                 Assert.That(GestureMappingEditorProblems(lanes[1].mapping), Is.Empty, "the second mapping resolves");
             }
             finally
@@ -255,7 +257,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             WavetableSet tables = AssetDatabase.LoadAssetAtPath<WavetableSet>(VirtualInstrumentDemoUtility.FactoryTables);
             if (tables == null) Assert.Ignore("No factory wavetables.");
             ComparisonLane[] lanes = B.ComparisonLanes();
-            var results = lanes.Select(l => GestureHarness.Run(take, l.mapping, l.response, tables,
+            var results = lanes.Select(l => GestureHarness.Run(take, l.mapping, B.Mapping(B.ComparisonSounds[l.sound]), VirtualInstrumentPhase1Patches.ReadPatch(B.ComparisonSounds[l.sound]), tables,
                 new GestureHarness.Settings { DefaultPitch = B.BarPitch, After = 1.5 })).ToList();
 
             StringBuilder report = new();
@@ -263,7 +265,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             for (int l = 0; l < lanes.Length; l++)
             {
                 var r = results[l];
-                report.AppendLine($"{l + 1}. {lanes[l].label}: {r.GesturesBegun} gestures, {r.NotesBegun} notes, {r.NotesNotPlayed} not played; {string.Join("; ", r.Problems)}");
+                report.AppendLine($"{l + 1}. {lanes[l].label}: {r.GesturesBegun} gestures, {r.VoicesBegun} notes, {r.VoicesNotPlayed} not played; {string.Join("; ", r.Problems)}");
                 for (int n = 0; n < r.Gestures.Count; n++)
                 {
                     float[] g = r.Gestures[n];
@@ -281,7 +283,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             {
                 Assert.That(r.Problems, Is.Empty, string.Join("; ", r.Problems));
                 Assert.That(r.GesturesBegun, Is.EqualTo(strikes));
-                Assert.That(r.NotesNotPlayed, Is.Zero);
+                Assert.That(r.VoicesNotPlayed, Is.Zero);
                 Assert.That(r.Measures.Count, Is.EqualTo(strikes));
             }
             int sweep = StrikeBench.StepsPerSweep;
@@ -296,7 +298,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 "lane 2: the heaviest strike's centroid is below the lightest's");
             for (int n = 0; n < strikes; n++)
                 Assert.That(results[2].Gestures[n], Is.EqualTo(results[0].Gestures[n]).Within(1e-5f), $"lane 3: the same gestures as lane 1 (strike {n + 1})");
-            // The string's response moves the cutoff from -1.5 to +2 octaves with brightness, the bar's by 1.5 either way.
+            // The string's mapping moves the cutoff from -1.5 to +2 octaves with brightness, the bar's by 1.5 either way.
             double Spread(int lane) => results[lane].Measures[sweep - 1].CentroidHz - results[lane].Measures[0].CentroidHz;
             Assert.That(Spread(2), Is.GreaterThan(Spread(0)), "lane 3: the string's centroid spans more from a palm to a nail than the bar's");
         }
@@ -313,7 +315,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Application.targetFrameRate = 60;
             MappingComparison comparison = Object.FindAnyObjectByType<MappingComparison>();
             TakePlayer player = Object.FindAnyObjectByType<TakePlayer>();
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             int lanes = comparison.LaneCount;
             int strikes = player.Take.streams.Count;
@@ -334,8 +336,8 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 yield return null;
             }
             var readings = Enumerable.Range(0, lanes).Select(l => Enumerable.Range(0, MappingComparison.MaximumNotes).Select(n => comparison.Reading(l, n)).ToList()).ToList();
-            long notPlayed = voices.NotesNotPlayed;
-            var problems = map.Problems.Concat(voices.Problems).ToList();
+            long notPlayed = voices.VoicesNotPlayed;
+            var problems = map.Problems.Concat(Object.FindAnyObjectByType<SoundMap>().Problems).Concat(voices.Problems).ToList();
             int passes = comparison.Pass + 1;
             yield return new ExitPlayMode();
 

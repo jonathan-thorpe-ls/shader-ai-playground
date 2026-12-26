@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.ProcGeo.Channels;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -34,21 +35,21 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
             public void TouchChanged(in ContactTouch touch) { }
             public void TouchEnded(in ContactTouch touch, ContactTouchEnd reason) { }
         }
-        private readonly GestureVoices[] _voices;
+        private readonly VoicePlayer[] _voices;
 
         public TouchNotesProbe()
         {
             _sources = Object.FindObjectsByType<SurfaceTouchSource>();
-            _voices = Object.FindObjectsByType<GestureVoices>();
+            _voices = Object.FindObjectsByType<VoicePlayer>();
             ControlChannelHub hub = Object.FindAnyObjectByType<ControlChannelHub>();
             Assert.That(hub, Is.Not.Null, "the hub");
             Assert.That(_sources, Is.Not.Empty, "touch sources");
             Assert.That(_voices, Has.Length.EqualTo(_sources.Length), "voices per source");
             foreach (SurfaceTouchSource source in _sources)
                 source.Surface.AddTouchListener(_impulses);
-            foreach (GestureVoices voice in _voices)
+            foreach (GestureMap map in Object.FindObjectsByType<GestureMap>())
             {
-                Assert.That(hub.TryGetChannel(voice.ChannelName, out ControlChannel gestures), Is.True, voice.ChannelName);
+                Assert.That(hub.TryGetChannel(map.Output, out ControlChannel gestures), Is.True, map.Output);
                 gestures.AddListener(this);
                 _channels.Add((gestures, (int)GestureField.Pitch));
             }
@@ -85,8 +86,8 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
                 if (source.Surface != null) source.Surface.RemoveTouchListener(_impulses);
             HashSet<float> scale = new();
             List<string> parts = new();
-            long notes = _voices.Sum(v => v.NotesBegun);
-            long notPlayed = _voices.Sum(v => v.NotesNotPlayed);
+            long notes = _voices.Sum(v => v.VoicesBegun);
+            long notPlayed = _voices.Sum(v => v.VoicesNotPlayed);
             long sourceBegun = _sources.Sum(source => source.Begun);
             foreach (SurfaceTouchSource source in _sources)
             {

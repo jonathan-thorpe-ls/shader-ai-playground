@@ -9,107 +9,150 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8200bd09000b544bdab86da9c09676e7, type: 3}
+  m_Script: {fileID: 11500000, guid: 622e0d9dd8d3a42dfbeb636f62c1afc3, type: 3}
   m_Name: MembraneTom
-  m_EditorClassIdentifier: Sonosthesia.Instrument::Sonosthesia.Instrument.GestureResponse
-  patch: {fileID: 4900000, guid: 68c12dc8358294e63b45ab3bf0c30511, type: 3}
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMapping
+  inputSchema: gesture
+  outputSchema: soundVoice
   notes: 'Membrane tom (from Deep Tom): hardness the onset, energy the ring, brightness the cutoff, position the pan.'
-  velocityRange: {x: 0.15, y: 1}
   rows:
-  - field: 2
-    destination: 57
-    low: 4
-    high: -2
+  - input: energy
+    from: 0
+    neutral: 0.6470588
+    to: 1
+    output: velocity
+    atFrom: -0.54999995
+    atTo: 0.3
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 2
-    destination: 39
-    low: 2
-    high: -1.5
+  - input: hardness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: attackTime
+    atFrom: 4
+    atTo: -2
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 1
-    destination: 58
-    low: -1
-    high: 0.3
+  - input: hardness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Env1Attack
+    atFrom: 2
+    atTo: -1.5
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 1
-    destination: 44
-    low: -0.5
-    high: 0.5
+  - input: energy
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: decayTime
+    atFrom: -1
+    atTo: 0.3
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 3
-    destination: 23
-    low: -1.5
-    high: 1.5
+  - input: energy
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Env1Peak
+    atFrom: -0.5
+    atTo: 0.5
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 3
-    destination: 6
-    low: -0.1
-    high: 0.15
+  - input: brightness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Filter1Cutoff
+    atFrom: -1.5
+    atTo: 1.5
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 7
-    destination: 58
-    low: 0
-    high: -2
+  - input: brightness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Position
+    atFrom: -0.1
+    atTo: 0.15
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 7
-    destination: 32
-    low: 0
-    high: -0.3
+  - input: damping
+    from: 0
+    neutral: 0
+    to: 1
+    output: decayTime
+    atFrom: 0
+    atTo: -2
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 8
-    destination: 33
-    low: -0.6
-    high: 0.6
+  - input: damping
+    from: 0
+    neutral: 0
+    to: 1
+    output: level
+    atFrom: 0
+    atTo: -0.3
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 10
-    destination: 58
-    low: 0
-    high: 0.3
+  - input: position.x
+    from: -1
+    neutral: 0
+    to: 1
+    output: pan
+    atFrom: -0.6
+    atTo: 0.6
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: lift
+    from: 0
+    neutral: 0
+    to: 1
+    output: decayTime
+    atFrom: 0
+    atTo: 0.3
     curve:
       serializedVersion: 2
       m_Curve: []

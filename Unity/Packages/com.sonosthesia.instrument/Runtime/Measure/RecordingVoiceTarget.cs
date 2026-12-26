@@ -9,7 +9,7 @@ namespace Sonosthesia.Instrument
 {
     /// <summary>
     /// A stand-in for the wavetable instrument (plan §5.6): it records the events
-    /// <see cref="GestureVoices"/> would send, as the sound engine's events at exact frames, so
+    /// a <see cref="VoicePlayer"/> would send, as the sound engine's events at exact frames, so
     /// that a test can check them and render them offline (<see cref="GestureRender"/>). A begin
     /// or an end is placed at the sample of its time (time × rate, plus a constant lead); a
     /// changing value at the sample of its step, ramped or predicted as the host does

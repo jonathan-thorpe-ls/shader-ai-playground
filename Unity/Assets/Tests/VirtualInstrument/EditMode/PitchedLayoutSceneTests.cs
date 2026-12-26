@@ -7,6 +7,7 @@ using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.Instrument.Layout.Editor;
 using Sonosthesia.Instrument.Pitch;
@@ -74,7 +75,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             GestureMap map = All<GestureMap>(scene).Single();
             Assert.That(map.Input, Is.EqualTo(B.Touches));
             Assert.That(AssetDatabase.GetAssetPath(map.Mapping), Is.EqualTo(P1.TouchMappingPath), "a touch mapping on a pitched touch channel");
-            Assert.That(All<GestureVoices>(scene).Single().Response, Is.EqualTo(P1.Response(Phase1Patch.BowedGlass)));
+            StrikeBenchTests.HasSounds(scene, Phase1Patch.BowedGlass, Phase1Patch.Breath);
             Assert.That(scene.isDirty, Is.False, "and still clean");
         }
 
@@ -120,7 +121,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
         {
             ControlChannelHub hub = All<ControlChannelHub>(scene).Single();
             hub.ClockMode = ChannelClockMode.Manual;
-            foreach (GestureVoices v in All<GestureVoices>(scene)) v.enabled = false;
+            foreach (VoicePlayer v in All<VoicePlayer>(scene)) v.enabled = false;
             LayoutPlayer player = All<LayoutPlayer>(scene).Single();
             TouchSource[] sources = All<TouchSource>(scene).ToArray();
             double time = 0.0;
@@ -211,7 +212,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             OpenSingle(B.ScenePath(scene));
             yield return new EnterPlayMode();
             Application.targetFrameRate = 60;
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             LayoutPlayer player = Object.FindAnyObjectByType<LayoutPlayer>();
             Directory.CreateDirectory(Folder);
@@ -229,9 +230,9 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
                 }
                 yield return null;
             }
-            long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed;
+            long notes = voices.VoicesBegun, notPlayed = voices.VoicesNotPlayed;
             int presses = player.Presses;
-            var problems = map.Problems.Concat(voices.Problems).ToList();
+            var problems = map.Problems.Concat(Object.FindAnyObjectByType<SoundMap>().Problems).Concat(voices.Problems).ToList();
             yield return new ExitPlayMode();
             string text = $"{scene}, played {seconds:0} s: {presses} elements played by the script, {notes} notes begun, {notPlayed} not played; problems: {(problems.Count == 0 ? "none" : string.Join("; ", problems))}";
             File.WriteAllText($"{Folder}/{scene}.txt", text);

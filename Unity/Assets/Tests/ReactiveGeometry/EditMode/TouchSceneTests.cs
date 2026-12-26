@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.Instrument.Pitch;
 using Sonosthesia.ProcGeo.Channels;
@@ -20,7 +21,7 @@ namespace Sonosthesia.ProcGeo.SceneTests
     /// <summary>
     /// The Phase 9 scenes that sound, in Edit Mode (plan §5.8, §5.9): the scale adapter; the
     /// gesture map on <c>surfaceTouch</c>; the whole path offline, a take of touches through the
-    /// mapping and each patch's response; and in each scene, the source, its pitch, the channels
+    /// mapping and each patch's sound mapping; and in each scene, the source, its pitch, the channels
     /// and their limits, the mapping and the patches. What the scenes do when played is in
     /// <c>ReactiveGeometryScenePlayModeTests</c>.
     /// </summary>
@@ -84,9 +85,12 @@ namespace Sonosthesia.ProcGeo.SceneTests
             Assert.That(mapping.Find(GestureField.Twist), Is.Null, "a sphere does not turn: no twist");
             foreach (TouchPatch patch in TouchScenePatches.All)
             {
-                GestureResponse response = AssetDatabase.LoadAssetAtPath<GestureResponse>(TouchScenePatches.ResponsePath(patch));
-                Assert.That(response, Is.Not.Null, $"{patch}: the response asset");
-                Assert.That(response.Patch, Is.Not.Null, $"{patch}: the response's patch");
+                SoundMapping sound = AssetDatabase.LoadAssetAtPath<SoundMapping>(TouchScenePatches.SoundMappingPath(patch));
+                Assert.That(sound, Is.Not.Null, $"{patch}: the sound mapping's asset");
+                SoundMapping code = TouchScenePatches.MakeSoundMapping(patch);
+                Assert.That(EditorJsonUtility.ToJson(sound), Is.EqualTo(EditorJsonUtility.ToJson(code)), $"{patch}: the asset is the code's");
+                Object.DestroyImmediate(code);
+                Assert.That(PatchOf(patch).IsWavetable, Is.True, $"{patch}: its patch");
             }
         }
 
@@ -109,15 +113,17 @@ namespace Sonosthesia.ProcGeo.SceneTests
             return builder.Take;
         }
 
+        private static SynthPatch PatchOf(TouchPatch patch) => SynthPatch.FromJson(AssetDatabase.LoadAssetAtPath<TextAsset>(TouchScenePatches.PatchPath(patch)).text);
+
         private static GestureHarness.Result Play(ChannelTake take, TouchPatch patch)
         {
             GestureMapping mapping = AssetDatabase.LoadAssetAtPath<GestureMapping>(TouchScenePatches.MappingPath);
-            GestureResponse response = AssetDatabase.LoadAssetAtPath<GestureResponse>(TouchScenePatches.ResponsePath(patch));
+            SoundMapping sound = AssetDatabase.LoadAssetAtPath<SoundMapping>(TouchScenePatches.SoundMappingPath(patch));
             WavetableSet tables = AssetDatabase.LoadAssetAtPath<WavetableSet>(TouchScenes.FactoryTables);
             Assert.That(mapping, Is.Not.Null);
-            Assert.That(response, Is.Not.Null);
+            Assert.That(sound, Is.Not.Null);
             Assert.That(tables, Is.Not.Null);
-            GestureHarness.Result result = GestureHarness.Run(take, mapping, response, tables, new GestureHarness.Settings { After = 0.8 });
+            GestureHarness.Result result = GestureHarness.Run(take, mapping, sound, PatchOf(patch), tables, new GestureHarness.Settings { After = 0.8 });
             Assert.That(result.Problems, Is.Empty);
             Assert.That(result.Measures, Has.Count.EqualTo(1), "one note measured");
             return result;
@@ -137,7 +143,7 @@ namespace Sonosthesia.ProcGeo.SceneTests
 
         /// <summary>
         /// §5.8, the whole path offline: three strikes that differ in one quantity, through the
-        /// mapping and the patch's response, rendered and measured. A small hard sphere landing
+        /// mapping and the patch's sound mapping, rendered and measured. A small hard sphere landing
         /// square is the harder; a small one landing at a graze the brighter.
         /// </summary>
         [Test, TestCaseSource(nameof(PathCases))]
@@ -235,7 +241,7 @@ namespace Sonosthesia.ProcGeo.SceneTests
                     Assert.That(touches.MaximumCapacity, Is.EqualTo(TouchScenes.TouchStreams), $"{source.ChannelName}: streams");
                 }
                 GestureMap[] maps = All<GestureMap>();
-                GestureVoices[] voices = All<GestureVoices>();
+                VoicePlayer[] voices = All<VoicePlayer>();
                 Assert.That(maps, Has.Length.EqualTo(sources.Length), "a gesture map per source");
                 Assert.That(voices, Has.Length.EqualTo(sources.Length), "voices per source");
                 foreach (GestureMap map in maps)
@@ -243,14 +249,18 @@ namespace Sonosthesia.ProcGeo.SceneTests
                     Assert.That(map.Mapping, Is.Not.Null, $"{map.name}: its mapping");
                     Assert.That(map.Mapping.InputSchema, Is.EqualTo(SurfaceTouchSchema.Name));
                 }
-                foreach (GestureVoices voice in voices)
+                foreach (VoicePlayer voice in voices)
                 {
-                    Assert.That(hub.TryGetChannel(voice.ChannelName, out ControlChannel gestures), Is.True, voice.ChannelName);
+                    Assert.That(voice.Problems, Is.Empty, $"{voice.name}: problems");
+                    Assert.That(hub.TryGetChannel(voice.ChannelName, out ControlChannel played), Is.True, voice.ChannelName);
+                    SoundMap sound = All<SoundMap>().Single(m => m.Output == voice.ChannelName);
+                    Assert.That(sound.Mapping, Is.Not.Null, $"{voice.name}: its sound mapping");
+                    Assert.That(sound.Problems, Is.Empty, $"{sound.name}: problems");
+                    Assert.That(hub.TryGetChannel(sound.Input, out ControlChannel gestures), Is.True, sound.Input);
                     Assert.That(gestures.Schema.Name, Is.EqualTo(GestureSchema.Name));
+                    Assert.That(played.MaximumCapacity, Is.EqualTo(gestures.MaximumCapacity));
                     Assert.That(gestures.MaximumCapacity, Is.EqualTo(TouchScenes.GestureStreams), "as many gestures as voices");
                     Assert.That(gestures.WhenFull, Is.EqualTo(ChannelFullPolicy.StealOldest));
-                    Assert.That(voice.Response, Is.Not.Null, $"{voice.name}: its response");
-                    Assert.That(voice.Response.Patch, Is.Not.Null, $"{voice.name}: the response's patch");
                     Assert.That(voice.Synth, Is.Not.Null, $"{voice.name}: its instrument");
                 }
                 Assert.That(hub.Problems, Is.Empty, "the hub's problems");

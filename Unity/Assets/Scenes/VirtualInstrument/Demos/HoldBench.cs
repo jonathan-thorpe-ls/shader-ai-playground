@@ -1,5 +1,6 @@
 using System;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -25,16 +26,16 @@ namespace Sonosthesia.VirtualInstrument.Demos
     public readonly struct HoldPlan
     {
         public readonly int Index;
-        /// <summary>Which of the bench's responses plays it.</summary>
-        public readonly int Response;
+        /// <summary>Which of the bench's sounds plays it.</summary>
+        public readonly int Sound;
         public readonly HoldKind Kind;
         /// <summary>The speed at which the body is lifted off the pad, m/s.</summary>
         public readonly float LiftSpeed;
 
-        public HoldPlan(int index, int response, HoldKind kind, float liftSpeed)
+        public HoldPlan(int index, int sound, HoldKind kind, float liftSpeed)
         {
             Index = index;
-            Response = response;
+            Sound = sound;
             Kind = kind;
             LiftSpeed = liftSpeed;
         }
@@ -52,7 +53,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
         Holding,
         Lifting,
         Returning,
-        /// <summary>Between the passes of two responses, so that the last release ends before the patch changes.</summary>
+        /// <summary>Between the passes of two sounds, so that the last release ends before the patch changes.</summary>
         Resting,
     }
 
@@ -61,7 +62,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
     /// (a touch volume) and held there through four gestures, each lifted off faster than the one
     /// before: a press that swells to the full depth and back, a slide along the pad and back, a
     /// turn a quarter turn each way, then the three at once. After the four the bench rests, so the
-    /// last release ends, and plays them again through the next response (the bowed glass, then the
+    /// last release ends, and plays them again through the next sound (the bowed glass, then the
     /// breath). The body's place is a function of the fixed time since the scene started, after a
     /// lead-in of a second for the audio engine to start, so every pass is the same.
     /// <para>
@@ -100,12 +101,14 @@ namespace Sonosthesia.VirtualInstrument.Demos
         [SerializeField] private float top = 0.04f;
         [Tooltip("The body's half height: its centre is this far above its lowest point.")]
         [SerializeField] private float halfHeight = 0.02f;
-        [SerializeField] private GestureVoices voices;
-        [SerializeField] private GestureResponse[] responses = Array.Empty<GestureResponse>();
+        [Tooltip("The sounds the scene plays: a patch and its mapping each.")]
+        [SerializeField] private SoundSwitch sounds;
+        [Tooltip("The voices: P changes how their streamed values move.")]
+        [SerializeField] private VoicePlayer voices;
         [SerializeField] private Camera view;
         [Tooltip("Seconds of one gesture.")]
         [Min(4.6f)] [SerializeField] private float period = 5.5f;
-        [Tooltip("Seconds of rest after the gestures of one response.")]
+        [Tooltip("Seconds of rest after the gestures of one sound.")]
         [Min(0f)] [SerializeField] private float rest = 3.5f;
         [Tooltip("Seconds before the first gesture, for the audio engine to start.")]
         [Min(0f)] [SerializeField] private float leadIn = 1f;
@@ -113,7 +116,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
         private double _origin = double.NaN;
         private bool _restart;
         private int _index = -1;
-        private int _response = -1;
+        private int _sound = -1;
         private float _gestureTime;
         private HoldPhase _phase = HoldPhase.Waiting;
 
@@ -127,10 +130,10 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public float Rest => rest;
         public float LeadIn => leadIn;
         public float PassLength => KindCount * period + rest;
-        public int ResponseCount => responses.Length;
-        public GestureResponse ResponseAt(int i) => responses[i];
-        public GestureVoices Voices => voices;
-        public HoldPlan Current => PlanOf(Math.Max(0, _index), responses.Length);
+        public SoundSwitch Sounds => sounds;
+        private int SoundCount => sounds != null ? sounds.Count : 0;
+        public VoicePlayer Voices => voices;
+        public HoldPlan Current => PlanOf(Math.Max(0, _index), SoundCount);
         /// <summary>Gestures begun by the script.</summary>
         public int Gestures => _index + 1;
         /// <summary>Seconds into the current gesture.</summary>
@@ -141,24 +144,24 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public float PadTop => top;
         public float BodyHalfHeight => halfHeight;
 
-        public void Configure(Transform actor, Transform padFrame, float padTop, float actorHalfHeight, GestureVoices consumer,
-            GestureResponse[] played, Camera camera)
+        public void Configure(Transform actor, Transform padFrame, float padTop, float actorHalfHeight, VoicePlayer player,
+            SoundSwitch played, Camera camera)
         {
             body = actor;
             pad = padFrame;
             top = padTop;
             halfHeight = actorHalfHeight;
-            voices = consumer;
-            responses = played ?? Array.Empty<GestureResponse>();
+            voices = player;
+            sounds = played;
             view = camera;
         }
 
         /// <summary>The gesture of index <paramref name="index"/>.</summary>
-        public static HoldPlan PlanOf(int index, int responseCount)
+        public static HoldPlan PlanOf(int index, int soundCount)
         {
             HoldKind kind = (HoldKind)(index % KindCount);
-            int response = responseCount > 0 ? index / KindCount % responseCount : 0;
-            return new HoldPlan(index, response, kind, LiftSpeeds[(int)kind]);
+            int sound = soundCount > 0 ? index / KindCount % soundCount : 0;
+            return new HoldPlan(index, sound, kind, LiftSpeeds[(int)kind]);
         }
 
         /// <summary>The time at which the lift of a plan ends, seconds from the gesture's start.</summary>
@@ -219,16 +222,14 @@ namespace Sonosthesia.VirtualInstrument.Demos
         {
             _origin = double.NaN;
             _index = -1;
-            _response = -1;
+            _sound = -1;
             _manual = false;
             _held = false;
         }
 
-        private void Use(int response)
+        private void Use(int sound)
         {
-            if (response == _response || response >= responses.Length || voices == null) return;
-            _response = response;
-            voices.SetResponse(responses[response], applyPatch: true);
+            if (sound != _sound && sounds != null && sounds.Use(sound)) _sound = sound;
         }
 
         private void FixedUpdate()
@@ -250,7 +251,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
             double t = now - _origin;
             if (t < 0)
             {
-                Place(LocalAt(PlanOf(0, responses.Length), 0f).Position, 0f);
+                Place(LocalAt(PlanOf(0, SoundCount), 0f).Position, 0f);
                 return;
             }
             int pass = (int)Math.Floor(t / PassLength + 1e-9);
@@ -264,11 +265,11 @@ namespace Sonosthesia.VirtualInstrument.Demos
                 return;
             }
             int index = pass * KindCount + kind;
-            HoldPlan plan = PlanOf(index, responses.Length);
+            HoldPlan plan = PlanOf(index, SoundCount);
             if (index != _index)
             {
                 _index = index;
-                Use(plan.Response);
+                Use(plan.Sound);
             }
             _gestureTime = (float)(within - kind * period);
             _phase = PhaseAt(plan, _gestureTime);
@@ -368,7 +369,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
             get
             {
                 string mode = voices != null ? voices.StreamMode == StreamMode.Ramp ? "ramped" : "predicted" : "-";
-                string patch = _response >= 0 && _response < responses.Length && responses[_response] != null ? responses[_response].name : "-";
+                string patch = _sound >= 0 && sounds != null ? sounds.CurrentName : "-";
                 string line;
                 if (_manual)
                     line = $"Patch: {patch}, played with the mouse ({_phase.ToString().ToLowerInvariant()})";

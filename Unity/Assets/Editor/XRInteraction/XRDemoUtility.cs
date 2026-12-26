@@ -2,6 +2,7 @@ using System;
 using Sonosthesia.Channels;
 using Sonosthesia.Instrument;
 using Sonosthesia.Instrument.Layout;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using Sonosthesia.VirtualInstrument.Demos.Editor;
 using Sonosthesia.XR;
@@ -218,12 +219,13 @@ namespace Sonosthesia.XRInteraction.Demos.Editor
         /// </summary>
         public static LayoutEditing MakeInstrument(ControlChannelHub hub, string title, LayoutDefinition definition, Phase1Patch patch, Vector3 position, float turn, Color color)
         {
-            GestureResponse response = VirtualInstrumentPhase1Builder.Response(patch);
-            if (response == null) throw new InvalidOperationException($"Virtual Instrument's response {patch} is missing: Sonosthesia > Virtual Instrument > Phase 1 > Write Responses And Mappings.");
-            string id = title.ToLowerInvariant().Replace(' ', '-'), touches = id + "-touch", gestures = id + "-gesture";
-            ChannelDeclaration[] rows = new ChannelDeclaration[hub.Declarations.Count + 1];
-            for (int i = 0; i < rows.Length - 1; i++) rows[i] = hub.Declarations[i];
-            rows[^1] = new ChannelDeclaration(gestures, GestureSchema.Name, "", VirtualInstrumentPhase1Builder.GestureStreams, VirtualInstrumentPhase1Builder.GestureStreams, ChannelFullPolicy.StealOldest);
+            SoundMapping mapping = VirtualInstrumentPhase1Builder.Mapping(patch);
+            if (mapping == null) throw new InvalidOperationException($"Virtual Instrument's sound mapping {patch} is missing: Sonosthesia > Virtual Instrument > Phase 1 > Write Mappings.");
+            string id = title.ToLowerInvariant().Replace(' ', '-'), touches = id + "-touch", gestures = id + "-gesture", voices = id + "-voice";
+            ChannelDeclaration[] rows = new ChannelDeclaration[hub.Declarations.Count + 2];
+            for (int i = 0; i < rows.Length - 2; i++) rows[i] = hub.Declarations[i];
+            rows[^2] = VirtualInstrumentPhase1Builder.GestureRow(gestures);
+            rows[^1] = VirtualInstrumentPhase1Builder.VoiceRow(voices, patch);
             hub.SetDeclarations(rows);
 
             definition.channels.touch = touches;
@@ -246,8 +248,9 @@ namespace Sonosthesia.XRInteraction.Demos.Editor
             sound.gameObject.AddComponent<AudioSource>().playOnAwake = false;
             WavetableSynthGenerator synth = sound.gameObject.AddComponent<WavetableSynthGenerator>();
             synth.tables = AssetDatabase.LoadAssetAtPath<WavetableSet>(VirtualInstrumentDemoUtility.FactoryTables);
-            synth.initialPatch = response.Patch.Clone();
-            sound.gameObject.AddComponent<GestureVoices>().Configure(gestures, synth, response);
+            synth.initialPatch = VirtualInstrumentPhase1Patches.ReadPatch(patch);
+            sound.gameObject.AddComponent<SoundMap>().Configure(gestures, voices, mapping);
+            sound.gameObject.AddComponent<VoicePlayer>().Configure(voices, synth);
             return editing;
         }
 

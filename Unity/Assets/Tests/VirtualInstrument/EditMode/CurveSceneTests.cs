@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.Instrument.Layout.Editor;
 using Sonosthesia.Instrument.Layout.Splines;
@@ -166,12 +167,12 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             LayoutDropper dropper = Object.FindAnyObjectByType<LayoutDropper>();
             LayoutShaper shaper = Object.FindAnyObjectByType<LayoutShaper>();
             PitchedLayout bars = shaper.Layout;
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             yield return For(2.5f);
             yield return Capture(B.BarsScene);
             // In the middle of a run: what the keys Space, W and C do.
-            long before = voices.NotesBegun;
+            long before = voices.VoicesBegun;
             int drops = dropper.Drops;
             shaper.Automatic = false;
             shaper.NextCurve();
@@ -184,7 +185,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             string mesh = bars.ElementOf(bars.Slots[0].Id).GetComponent<MeshFilter>().sharedMesh.name;
             float width = bars.ElementOf(bars.Slots[0].Id).transform.localScale.x;
             int objects = bars.transform.childCount, behind = bars.CountBehind();
-            long notes = voices.NotesBegun - before;
+            long notes = voices.VoicesBegun - before;
             drops = dropper.Drops - drops;
             yield return Capture($"{B.BarsScene} - a stair");
             shaper.NextShape();
@@ -197,9 +198,9 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             int changes = shaper.Changes, runs = dropper.Runs;
             for (float until = Time.realtimeSinceStartup + 12f; Time.realtimeSinceStartup < until && dropper.Runs == runs;) yield return null;
             changes = shaper.Changes - changes;
-            long notPlayed = voices.NotesNotPlayed;
+            long notPlayed = voices.VoicesNotPlayed;
             int problems = map.Problems.Count() + voices.Problems.Count();
-            long all = voices.NotesBegun;
+            long all = voices.VoicesBegun;
             int dropped = dropper.Drops;
             yield return new ExitPlayMode();
             Report(B.BarsScene, $"{B.BarsScene}, played until its second run: {dropped} drops, {all} notes, {notPlayed} not played; {drops} drops and {notes} notes in the 2 s after the curve, the width and the shape were changed");
@@ -220,7 +221,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Application.targetFrameRate = 60;
             LayoutPlayer player = Object.FindAnyObjectByType<LayoutPlayer>();
             LayoutShaper shaper = Object.FindAnyObjectByType<LayoutShaper>();
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             GestureMap map = Object.FindAnyObjectByType<GestureMap>();
             yield return For(3f);
             yield return Capture(B.BetweenScene);
@@ -231,7 +232,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             int overlaps = FaceFighting.CountOverlaps(shaper.Layout.Definition, shaper.Layout.Slots);
             yield return Capture($"{B.BetweenScene} - filled");
             yield return For(5f);
-            long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed;
+            long notes = voices.VoicesBegun, notPlayed = voices.VoicesNotPlayed;
             int presses = player.Presses, problems = map.Problems.Count() + voices.Problems.Count();
             yield return new ExitPlayMode();
             Report(B.BetweenScene, $"{B.BetweenScene}, played 12 s: {presses} elements swept, {notes} notes, {notPlayed} not played; {overlaps} overlaps in the fan once filled");
@@ -248,7 +249,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             Application.targetFrameRate = 60;
             LayoutPlayer player = Object.FindAnyObjectByType<LayoutPlayer>();
             LayoutSplines splines = Object.FindAnyObjectByType<LayoutSplines>();
-            GestureVoices voices = Object.FindAnyObjectByType<GestureVoices>();
+            VoicePlayer voices = Object.FindAnyObjectByType<VoicePlayer>();
             yield return For(3f);
             yield return Capture(B.SplinesScene);
             Spline high = splines.SplineB.container.Spline;
@@ -265,7 +266,7 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             bool followed = splines.IsFollowed;
             yield return Capture($"{B.SplinesScene} - shaped");
             yield return For(4f);
-            long notes = voices.NotesBegun, notPlayed = voices.NotesNotPlayed;
+            long notes = voices.VoicesBegun, notPlayed = voices.VoicesNotPlayed;
             int presses = player.Presses;
             yield return new ExitPlayMode();
             Report(B.SplinesScene, $"{B.SplinesScene}: {presses} strings swept, {notes} notes, {notPlayed} not played; made again {made} times while a knot moved for 60 frames");

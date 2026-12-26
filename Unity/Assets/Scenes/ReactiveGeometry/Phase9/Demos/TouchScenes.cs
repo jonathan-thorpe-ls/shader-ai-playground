@@ -18,6 +18,7 @@ namespace Sonosthesia.ProcGeo
         public const string Touches = "surfaceTouches";
         /// <summary>The channel of gestures; a scene with several surfaces adds the surface's letter.</summary>
         public const string Gestures = "gestures";
+        public const string Voices = "voices";
         /// <summary>The surface touches followed at once; a begin beyond it steals the oldest.</summary>
         public const int TouchStreams = 32;
         /// <summary>The wavetable instrument plays eight notes: the gesture channel gives up the oldest at the same point (§5.7).</summary>

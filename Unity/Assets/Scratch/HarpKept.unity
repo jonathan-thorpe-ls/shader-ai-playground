@@ -2684,8 +2684,9 @@ GameObject:
   m_Component:
   - component: {fileID: 739567972}
   - component: {fileID: 739567971}
+  - component: {fileID: 1739567971}
   m_Layer: 0
-  m_Name: Gesture Voices
+  m_Name: Voice Player
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2700,13 +2701,31 @@ MonoBehaviour:
   m_GameObject: {fileID: 739567970}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 32797882c5c664bc7973f7300a1d7d1c, type: 3}
+  m_Script: {fileID: 11500000, guid: f209e24c815a34cd7a1b8823fedcbc64, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Instrument::Sonosthesia.Instrument.GestureVoices
-  channelName: gestures
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.VoicePlayer
+  channelName: voices
   synth: {fileID: 1018254378}
-  response: {fileID: 11400000, guid: 1ce065d7b5df4464d9f48757c58290ca, type: 2}
   streamMode: 0
+--- !u!114 &1739567971
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 739567970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0283d89684d494330b0eeb1cca42707f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundSwitch
+  map: {fileID: 1739567974}
+  synth: {fileID: 1018254378}
+  sounds:
+  - patch: {fileID: 4900000, guid: bfe0483b93c074e94a9fefe81674bb0e, type: 3}
+    mapping: {fileID: 11400000, guid: 71953c36f29ce48718b7ab94ae961a8e, type: 2}
+  - patch: {fileID: 4900000, guid: beee417a5b63e4f8ab5cb178b37aa56e, type: 3}
+    mapping: {fileID: 11400000, guid: 1dde82c1602c1492baa8915ce20bb60a, type: 2}
 --- !u!4 &739567972
 Transform:
   m_ObjectHideFlags: 0
@@ -6508,6 +6527,7 @@ Transform:
   - {fileID: 16147980}
   - {fileID: 1146585134}
   - {fileID: 1755476504}
+  - {fileID: 1739567973}
   m_Father: {fileID: 1817153347}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1738797589
@@ -6526,6 +6546,14 @@ MonoBehaviour:
   - name: gestures
     schema: gesture
     addedFields: 
+    initialStrands: 8
+    maximumStrands: 8
+    whenFull: 1
+    rankingField: 
+    tail: 0
+  - name: voices
+    schema: soundVoice
+    addedFields: Env1Attack:fixed, Filter1Cutoff, Env1Peak:fixed, Position
     initialStrands: 8
     maximumStrands: 8
     whenFull: 1
@@ -7019,10 +7047,7 @@ MonoBehaviour:
   gap: 0.08
   speed: 0.3
   pause: 1.2
-  voices: {fileID: 739567971}
-  responses:
-  - {fileID: 11400000, guid: 1ce065d7b5df4464d9f48757c58290ca, type: 2}
-  - {fileID: 11400000, guid: 0eac0777dbe8e4ebd86aa89a9f355942, type: 2}
+  sounds: {fileID: 1739567971}
   view: {fileID: 1721164910}
 --- !u!4 &1987940463
 Transform:
@@ -7859,6 +7884,54 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2089664271}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1739567972
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1739567973}
+  - component: {fileID: 1739567974}
+  m_Layer: 0
+  m_Name: Sound Map
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1739567974
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1739567972}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef2df827c50414ac6a1c8c2f48a68fb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMap
+  input: gestures
+  output: voices
+  mapping: {fileID: 11400000, guid: 71953c36f29ce48718b7ab94ae961a8e, type: 2}
+  defaultPitch: 60
+--- !u!4 &1739567973
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1739567972}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1738797588}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

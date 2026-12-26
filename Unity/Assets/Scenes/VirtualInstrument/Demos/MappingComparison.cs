@@ -2,35 +2,37 @@ using System;
 using System.Globalization;
 using Sonosthesia.Channels;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
 
 namespace Sonosthesia.VirtualInstrument.Demos
 {
-    /// <summary>One way of hearing a take: a mapping and a response.</summary>
+    /// <summary>One way of hearing a take: a gesture mapping and a sound.</summary>
     [Serializable]
     public sealed class ComparisonLane
     {
         public string label = "";
         public GestureMapping mapping;
-        public GestureResponse response;
+        [Tooltip("Which of the scene's sounds plays it, from 0.")]
+        public int sound;
 
         public ComparisonLane() { }
 
-        public ComparisonLane(string name, GestureMapping gestureMapping, GestureResponse gestureResponse)
+        public ComparisonLane(string name, GestureMapping gestureMapping, int playedSound)
         {
             label = name;
             mapping = gestureMapping;
-            response = gestureResponse;
+            sound = playedSound;
         }
     }
 
     /// <summary>
     /// Scene 4, <c>4 Mapping Comparison</c> (plan §5.5): one take played again and again into the
-    /// contact channel, each pass through the next lane, a mapping and a response, switched in the
+    /// contact channel, each pass through the next lane, a mapping and a sound, switched in the
     /// gap between passes. Each note's fixed gesture fields and its loudest moment are kept per
     /// lane and drawn side by side, the take's notes in rows and the lanes in columns, so that a
-    /// change of mapping or of response can be heard and read on the same contacts.
+    /// change of mapping or of sound can be heard and read on the same contacts.
     /// </summary>
     [AddComponentMenu("Sonosthesia/Virtual Instrument/Demos/Mapping Comparison")]
     public sealed class MappingComparison : MonoBehaviour, IChannelListener, IDemoStatus
@@ -47,7 +49,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
 
         [SerializeField] private TakePlayer player;
         [SerializeField] private GestureMap map;
-        [SerializeField] private GestureVoices voices;
+        [SerializeField] private VoicePlayer voices;
+        [SerializeField] private SoundSwitch sounds;
         [SerializeField] private NoteSynthState synthState;
         [SerializeField] private string gestureChannel = "gestures";
         [SerializeField] private ComparisonLane[] lanes = Array.Empty<ComparisonLane>();
@@ -58,7 +61,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
         private int _pass = -1;
         private int _notesInPass;
         private NoteReading[][] _readings = Array.Empty<NoteReading[]>();
-        private int[] _strandNote = Array.Empty<int>();
+        /// <summary>The gestures of this pass, in order: a voice is found by the gesture it was begun for.</summary>
+        private readonly StreamId[] _noteGestures = new StreamId[MaximumNotes];
         private GUIStyle _style;
 
         public int LaneCount => lanes.Length;
@@ -68,14 +72,15 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public int Pass => _pass;
         public NoteReading Reading(int lane, int note) => _readings[lane][note];
 
-        public void Configure(TakePlayer takePlayer, GestureMap gestureMap, GestureVoices consumer, NoteSynthState state, string gestures, ComparisonLane[] played)
+        public void Configure(TakePlayer takePlayer, GestureMap gestureMap, VoicePlayer consumer, SoundSwitch played, NoteSynthState state, string gestures, ComparisonLane[] compared)
         {
             player = takePlayer;
             map = gestureMap;
             voices = consumer;
+            sounds = played;
             synthState = state;
             gestureChannel = gestures;
-            lanes = played ?? Array.Empty<ComparisonLane>();
+            lanes = compared ?? Array.Empty<ComparisonLane>();
         }
 
         /// <summary>The lane a pass plays through.</summary>
@@ -111,7 +116,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
             _lane = lane;
             ComparisonLane l = lanes[lane];
             if (map != null) map.SetMapping(l.mapping);
-            if (voices != null) voices.SetResponse(l.response, applyPatch: true);
+            if (sounds != null) sounds.Use(l.sound);
         }
 
         private void Update()
@@ -128,18 +133,17 @@ namespace Sonosthesia.VirtualInstrument.Demos
                 _notesInPass = 0;
                 SetLane(LaneOf(pass, lanes.Length));
                 Array.Clear(_readings[_lane], 0, MaximumNotes);
+                Array.Clear(_noteGestures, 0, MaximumNotes);
             }
             // In the gap after the take: the next pass's lane, before its first begin.
             if (take != null && !double.IsNaN(inPass) && inPass > take.duration + 0.05)
                 SetLane(LaneOf(pass + 1, lanes.Length));
 
             // The loudest moment of each note of this pass.
-            if (synthState == null || voices == null || _lane < 0 || _gestures == null) return;
-            for (int s = 0; s < _strandNote.Length && s < _gestures.Capacity; s++)
+            if (synthState == null || voices == null || _lane < 0) return;
+            for (int note = 0; note < MaximumNotes; note++)
             {
-                int note = _strandNote[s];
-                if (note < 0) continue;
-                int voice = voices.VoiceOf(s);
+                int voice = voices.VoiceOfParent(_noteGestures[note]);
                 if (voice < 0) continue;
                 var states = synthState.Voices;
                 for (int v = 0; v < states.Count; v++)
@@ -151,15 +155,9 @@ namespace Sonosthesia.VirtualInstrument.Demos
         void IChannelListener.OnBegin(ControlChannel channel, int strand)
         {
             if (_lane < 0) return;
-            if (_strandNote.Length < channel.Capacity)
-            {
-                int old = _strandNote.Length;
-                Array.Resize(ref _strandNote, channel.Capacity);
-                for (int i = old; i < _strandNote.Length; i++) _strandNote[i] = -1;
-            }
             int note = _notesInPass++;
-            _strandNote[strand] = note < MaximumNotes ? note : -1;
             if (note >= MaximumNotes) return;
+            _noteGestures[note] = channel.View(strand).Id;
             var values = channel.Values(strand);
             _readings[_lane][note] = new NoteReading
             {
@@ -170,11 +168,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
             };
         }
 
-        void IChannelListener.OnFree(ControlChannel channel, int strand)
-        {
-            if (strand < _strandNote.Length) _strandNote[strand] = -1;
-        }
-
+        void IChannelListener.OnFree(ControlChannel channel, int strand) { }
         void IChannelListener.OnCapacityChanged(ControlChannel channel, int capacity) { }
         void IChannelListener.OnEnd(ControlChannel channel, int strand, StreamEndReason reason) { }
         void IChannelListener.OnStepped(ControlChannel channel) { }
@@ -186,7 +180,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
                 if (_lane < 0) return "Starting";
                 ComparisonLane l = lanes[_lane];
                 return $"Pass {_pass + 1}, lane {_lane + 1}/{lanes.Length}: {l.label}\n" +
-                       $"Mapping {(l.mapping != null ? l.mapping.name : "-")}, response {(l.response != null ? l.response.name : "-")}";
+                       $"Mapping {(l.mapping != null ? l.mapping.name : "-")}, sound {(sounds != null ? sounds.CurrentName : "-")}";
             }
         }
 

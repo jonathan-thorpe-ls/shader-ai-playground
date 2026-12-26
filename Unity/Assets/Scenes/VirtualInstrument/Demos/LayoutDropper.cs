@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.Instrument.Pitch;
 using UnityEngine;
@@ -35,8 +36,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
 
         [SerializeField] private Run[] runs = Array.Empty<Run>();
         [SerializeField] private Rigidbody[] mallets = Array.Empty<Rigidbody>();
-        [SerializeField] private GestureVoices voices;
-        [SerializeField] private GestureResponse[] responses = Array.Empty<GestureResponse>();
+        [Tooltip("The sounds the scene plays: a patch and its mapping each.")]
+        [SerializeField] private SoundSwitch sounds;
         [SerializeField] private Camera view;
         [Tooltip("Seconds between two drops.")]
         [Min(0.1f)] [SerializeField] private float period = 0.4f;
@@ -57,7 +58,6 @@ namespace Sonosthesia.VirtualInstrument.Demos
         private int _run = -1;
         private int _index = -1;
         private int _mallet;
-        private int _response;
         private PitchedElement _last;
 
         public int Drops { get; private set; }
@@ -67,12 +67,11 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public bool Resting => _run >= 0 && _clock >= _targets.Count * period;
         public float Period => period;
 
-        public void Configure(Run[] played, Rigidbody[] bodies, GestureVoices consumer, GestureResponse[] patches, Camera camera, float seconds = 0.4f)
+        public void Configure(Run[] played, Rigidbody[] bodies, SoundSwitch switched, Camera camera, float seconds = 0.4f)
         {
             runs = played ?? Array.Empty<Run>();
             mallets = bodies ?? Array.Empty<Rigidbody>();
-            voices = consumer;
-            responses = patches ?? Array.Empty<GestureResponse>();
+            sounds = switched;
             view = camera;
             period = seconds;
         }
@@ -193,11 +192,9 @@ namespace Sonosthesia.VirtualInstrument.Demos
             Drops++;
         }
 
-        private void Use(int response)
+        private void Use(int sound)
         {
-            if (voices == null || response < 0 || response >= responses.Length || responses[response] == null) return;
-            _response = response;
-            voices.SetResponse(responses[response], applyPatch: true);
+            if (sounds != null) sounds.Use(sound);
         }
 
 #if ENABLE_INPUT_SYSTEM
@@ -223,9 +220,9 @@ namespace Sonosthesia.VirtualInstrument.Demos
             get
             {
                 StringBuilder s = new();
-                string patch = responses.Length > _response && responses[_response] != null ? responses[_response].name : "?";
+                string patch = sounds != null ? sounds.CurrentName : "?";
                 s.Append("Patch: ").Append(patch);
-                if (responses.Length > 1) s.Append(" (1/2 to change)");
+                if (sounds != null && sounds.Count > 1) s.Append(" (1/2 to change)");
                 s.AppendLine();
                 if (_last != null && _last.Layout != null)
                 {

@@ -17,6 +17,7 @@
         "UnityEditor.TestRunner",
         "Sonosthesia.XR.Instrument",
         "Sonosthesia.Channels.Runtime",
+        "Sonosthesia.Sound.Channels",
         "Sonosthesia.Instrument",
         "Sonosthesia.Instrument.Layout",
         "Sonosthesia.Instrument.Pitch"

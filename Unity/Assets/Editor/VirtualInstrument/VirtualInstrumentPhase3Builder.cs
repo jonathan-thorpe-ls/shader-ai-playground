@@ -72,18 +72,16 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         {
             EnsureFolder(Phase3Root);
             EnsureFolder(P2.MaterialFolder);
-            if (P1.Response(Phase1Patch.StruckBar) == null) P1.WriteAssets();
+            P1.EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Assets are loaded after the new scene: making it unloads assets nothing refers to.
-            GestureResponse bar = P1.Response(Phase1Patch.StruckBar);
-            GestureResponse plucked = P1.Response(Phase1Patch.PluckedString);
             PhysicsMaterial bouncy = Bouncy(P2.MaterialFolder, "Mallet Bounce", P2.MalletBounce);
             Material head = Lit(P2.MaterialFolder, "Mallet", new Color(0.92f, 0.9f, 0.82f), 0.6f);
 
             GameObject root = new(BarsScene);
             Camera view = Camera(root.transform, new Vector3(-0.17f, 1.6f, -1.05f), new Vector3(-0.17f, 0.5f, -0.03f));
             Sun(root.transform);
-            ControlChannelHub hub = P2.GestureHub(root.transform);
+            ControlChannelHub hub = P2.GestureHub(root.transform, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
             root.AddComponent<SceneBounceThreshold>().Configure(P1.BounceThreshold);
             P2.Floor(root.transform, 0f, collider: true);
 
@@ -91,13 +89,13 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             GameObject mapObject = new("Gesture Map");
             mapObject.transform.SetParent(hub.transform, false);
             mapObject.AddComponent<GestureMap>().Configure(P2.Strikes, P2.Gestures, AssetDatabase.LoadAssetAtPath<GestureMapping>(P1.CollisionMappingPath), 60f);
-            var (voices, state) = P2.Voices(root.transform, bar);
+            var (_, sounds, state) = P1.Sounds(hub, root.transform, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
 
             GameObject dropperObject = new("Layout Dropper");
             dropperObject.transform.SetParent(root.transform, false);
             dropperObject.transform.localPosition = new Vector3(0f, 0f, -0.5f);
             LayoutDropper dropper = dropperObject.AddComponent<LayoutDropper>();
-            dropper.Configure(new[] { new LayoutDropper.Run { layout = bars } }, P2.MakeMallets(root.transform, head, bouncy), voices, new[] { bar, plucked }, view, DropPeriod);
+            dropper.Configure(new[] { new LayoutDropper.Run { layout = bars } }, P2.MakeMallets(root.transform, head, bouncy), sounds, view, DropPeriod);
 
             LayoutShaper shaper = Shaper(root.transform);
             shaper.Configure(bars, dropper, BarCurves(), BarWidths, byItself: true);
@@ -129,16 +127,14 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         {
             EnsureFolder(Phase3Root);
             EnsureFolder(P2.MaterialFolder);
-            if (P1.Response(Phase1Patch.PluckedString) == null) P1.WriteAssets();
+            P1.EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            GestureResponse plucked = P1.Response(Phase1Patch.PluckedString);
-            GestureResponse bar = P1.Response(Phase1Patch.StruckBar);
             Material skin = Lit(P2.MaterialFolder, "Finger", new Color(0.95f, 0.75f, 0.6f), 0.4f);
 
             GameObject root = new(BetweenScene);
             Camera view = Camera(root.transform, new Vector3(-0.33f, 1f, -1.7f), new Vector3(-0.31f, 0.3f, 0.05f));
             Sun(root.transform);
-            ControlChannelHub hub = P2.GestureHub(root.transform);
+            ControlChannelHub hub = P2.GestureHub(root.transform, Phase1Patch.PluckedString, Phase1Patch.StruckBar);
             P2.Floor(root.transform, 0f);
 
             LayoutDefinition strings = LayoutPresets.MakeOrThrow(LayoutPresets.CurvedHarp);
@@ -146,14 +142,14 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             PitchedLayout harp = P2.MakeLayout(HarpLayout, hub.transform, HarpAt, strings);
             PitchedLayout fan = P2.MakeLayout(FanLayout, hub.transform, FanAt, FanDefinition());
             P2.Map(hub);
-            var (voices, state) = P2.Voices(root.transform, plucked);
+            var (_, sounds, state) = P1.Sounds(hub, root.transform, Phase1Patch.PluckedString, Phase1Patch.StruckBar);
 
             Transform finger = P2.Finger(root.transform, "Plectrum", skin);
             Transform mouse = P2.Finger(root.transform, "Mouse Finger", skin);
             GameObject playerObject = new("Layout Player");
             playerObject.transform.SetParent(root.transform, false);
             LayoutPlayer player = playerObject.AddComponent<LayoutPlayer>();
-            player.Configure(new[] { harp, fan }, finger, mouse, LayoutPlayer.Gesture.Sweep, voices, new[] { plucked, bar }, view, sweepSpeed: SweepSpeed);
+            player.Configure(new[] { harp, fan }, finger, mouse, LayoutPlayer.Gesture.Sweep, sounds, view, sweepSpeed: SweepSpeed);
 
             LayoutShaper shaper = Shaper(root.transform);
             shaper.Configure(fan, player, null, FanWidths, byItself: false);
@@ -170,16 +166,14 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         {
             EnsureFolder(Phase3Root);
             EnsureFolder(P2.MaterialFolder);
-            if (P1.Response(Phase1Patch.PluckedString) == null) P1.WriteAssets();
+            P1.EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            GestureResponse plucked = P1.Response(Phase1Patch.PluckedString);
-            GestureResponse bar = P1.Response(Phase1Patch.StruckBar);
             Material skin = Lit(P2.MaterialFolder, "Finger", new Color(0.95f, 0.75f, 0.6f), 0.4f);
 
             GameObject root = new(SplinesScene);
             Camera view = Camera(root.transform, new Vector3(-0.15f, 0.95f, -1.6f), new Vector3(-0.15f, 0.38f, 0f));
             Sun(root.transform);
-            ControlChannelHub hub = P2.GestureHub(root.transform);
+            ControlChannelHub hub = P2.GestureHub(root.transform, Phase1Patch.PluckedString, Phase1Patch.StruckBar);
             P2.Floor(root.transform, 0f);
 
             LayoutDefinition strings = LayoutPresets.MakeOrThrow(LayoutPresets.CurvedHarp);
@@ -191,14 +185,14 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             splines.SplineB = new SplineChoice(Smooth(harp.transform, HighSpline, HighKnots));
             splines.Follow();
             P2.Map(hub);
-            var (voices, state) = P2.Voices(root.transform, plucked);
+            var (_, sounds, state) = P1.Sounds(hub, root.transform, Phase1Patch.PluckedString, Phase1Patch.StruckBar);
 
             Transform finger = P2.Finger(root.transform, "Plectrum", skin);
             Transform mouse = P2.Finger(root.transform, "Mouse Finger", skin);
             GameObject playerObject = new("Layout Player");
             playerObject.transform.SetParent(root.transform, false);
             LayoutPlayer player = playerObject.AddComponent<LayoutPlayer>();
-            player.Configure(new[] { harp }, finger, mouse, LayoutPlayer.Gesture.Sweep, voices, new[] { plucked, bar }, view, sweepSpeed: SweepSpeed);
+            player.Configure(new[] { harp }, finger, mouse, LayoutPlayer.Gesture.Sweep, sounds, view, sweepSpeed: SweepSpeed);
 
             Overlay(root.transform, "3 Between Two Unity Splines: a harp whose strings reach from one spline of the scene to another. Select Low Spline or High Spline and shape it with Unity's spline tool, while it plays or not",
                 P2.Touches, state, player, new[] { "pitch", "approachSpeed", "momentum", "partSpeed", "actorHardness" });

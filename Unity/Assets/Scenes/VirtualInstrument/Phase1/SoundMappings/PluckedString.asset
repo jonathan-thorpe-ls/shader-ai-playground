@@ -9,117 +9,163 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8200bd09000b544bdab86da9c09676e7, type: 3}
+  m_Script: {fileID: 11500000, guid: 622e0d9dd8d3a42dfbeb636f62c1afc3, type: 3}
   m_Name: PluckedString
-  m_EditorClassIdentifier: Sonosthesia.Instrument::Sonosthesia.Instrument.GestureResponse
-  patch: {fileID: 4900000, guid: bfe0483b93c074e94a9fefe81674bb0e, type: 3}
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMapping
+  inputSchema: gesture
+  outputSchema: soundVoice
   notes: 'Plucked string: hardness and brightness set the pluck, position moves the timbre, lift lets it ring, damping stops it, twist bends it.'
-  velocityRange: {x: 0.15, y: 1}
   rows:
-  - field: 2
-    destination: 57
-    low: 2
-    high: -1.5
+  - input: energy
+    from: 0
+    neutral: 0.6470588
+    to: 1
+    output: velocity
+    atFrom: -0.54999995
+    atTo: 0.3
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 2
-    destination: 39
-    low: 1.5
-    high: -1.5
+  - input: hardness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: attackTime
+    atFrom: 2
+    atTo: -1.5
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 3
-    destination: 23
-    low: -1.5
-    high: 2
+  - input: hardness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Env1Attack
+    atFrom: 1.5
+    atTo: -1.5
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 3
-    destination: 44
-    low: -0.5
-    high: 0.5
+  - input: brightness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Filter1Cutoff
+    atFrom: -1.5
+    atTo: 2
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 1
-    destination: 58
-    low: -0.5
-    high: 0.7
+  - input: brightness
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: Env1Peak
+    atFrom: -0.5
+    atTo: 0.5
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 8
-    destination: 6
-    low: -0.25
-    high: 0.25
+  - input: energy
+    from: 0
+    neutral: 0.5
+    to: 1
+    output: decayTime
+    atFrom: -0.5
+    atTo: 0.7
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 9
-    destination: 33
-    low: -0.4
-    high: 0.4
+  - input: position.x
+    from: -1
+    neutral: 0
+    to: 1
+    output: Position
+    atFrom: -0.25
+    atTo: 0.25
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 7
-    destination: 58
-    low: 0
-    high: -3
+  - input: position.y
+    from: -1
+    neutral: 0
+    to: 1
+    output: pan
+    atFrom: -0.4
+    atTo: 0.4
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 7
-    destination: 23
-    low: 0
-    high: -1
+  - input: damping
+    from: 0
+    neutral: 0
+    to: 1
+    output: decayTime
+    atFrom: 0
+    atTo: -3
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 6
-    destination: 1
-    low: -0.5
-    high: 0.5
+  - input: damping
+    from: 0
+    neutral: 0
+    to: 1
+    output: Filter1Cutoff
+    atFrom: 0
+    atTo: -1
     curve:
       serializedVersion: 2
       m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  - field: 10
-    destination: 58
-    low: 0
-    high: 1
+  - input: twist
+    from: -1
+    neutral: 0
+    to: 1
+    output: bend
+    atFrom: -0.5
+    atTo: 0.5
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - input: lift
+    from: 0
+    neutral: 0
+    to: 1
+    output: decayTime
+    atFrom: 0
+    atTo: 1
     curve:
       serializedVersion: 2
       m_Curve: []

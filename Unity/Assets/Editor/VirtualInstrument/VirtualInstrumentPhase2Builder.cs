@@ -103,29 +103,9 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             return finger.transform;
         }
 
-        internal static (GestureVoices voices, NoteSynthState state) Voices(Transform root, GestureResponse response)
-        {
-            GameObject made = new("Wavetable Synth");
-            made.transform.SetParent(root, false);
-            made.AddComponent<AudioSource>().playOnAwake = false;
-            WavetableSynthGenerator synth = made.AddComponent<WavetableSynthGenerator>();
-            synth.tables = AssetDatabase.LoadAssetAtPath<WavetableSet>(FactoryTables);
-            synth.initialPatch = response.Patch.Clone();
-            NoteSynthState state = made.AddComponent<NoteSynthState>();
-            state.Generator = synth;
-            GameObject voicesObject = new("Gesture Voices");
-            voicesObject.transform.SetParent(root, false);
-            GestureVoices voices = voicesObject.AddComponent<GestureVoices>();
-            voices.Configure(Gestures, synth, response);
-            return (voices, state);
-        }
-
-        internal static ControlChannelHub GestureHub(Transform root)
-        {
-            // Only the gesture channel: the layouts add theirs, as the Inspector's button does.
-            ControlChannelHub hub = Hub(root, new ChannelDeclaration(Gestures, GestureSchema.Name, "", P1.GestureStreams, P1.GestureStreams, ChannelFullPolicy.StealOldest));
-            return hub;
-        }
+        internal static ControlChannelHub GestureHub(Transform root, params Phase1Patch[] patches) =>
+            // The gestures and the voices: the layouts add their own channels, as the Inspector's button does.
+            Hub(root, P1.GestureRow(), P1.VoiceRow(P1.Voices, patches));
 
         internal static void Map(ControlChannelHub hub)
         {
@@ -168,29 +148,27 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         {
             EnsureFolder(Phase2Root);
             EnsureFolder(MaterialFolder);
-            if (P1.Response(Phase1Patch.BowedGlass) == null) P1.WriteAssets();
+            P1.EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            GestureResponse glass = P1.Response(Phase1Patch.BowedGlass);
-            GestureResponse breath = P1.Response(Phase1Patch.Breath);
             Material skin = Lit(MaterialFolder, "Finger", new Color(0.95f, 0.75f, 0.6f), 0.4f);
 
             GameObject root = new(KeyboardScene);
             // The keys right of centre, clear of the overlay on the left.
             Camera view = Camera(root.transform, new Vector3(-0.17f, 0.36f, -0.36f), new Vector3(-0.1f, 0f, 0.0f));
             Sun(root.transform);
-            ControlChannelHub hub = GestureHub(root.transform);
+            ControlChannelHub hub = GestureHub(root.transform, Phase1Patch.BowedGlass, Phase1Patch.Breath);
             Floor(root.transform, -0.012f);
 
             PitchedLayout keyboard = MakeLayout(KeyboardLayout, hub.transform, Vector3.zero, KeyboardDefinition());
             Map(hub);
-            var (voices, state) = Voices(root.transform, glass);
+            var (_, sounds, state) = P1.Sounds(hub, root.transform, Phase1Patch.BowedGlass, Phase1Patch.Breath);
 
             Transform finger = Finger(root.transform, "Finger", skin);
             Transform mouse = Finger(root.transform, "Mouse Finger", skin);
             GameObject playerObject = new("Layout Player");
             playerObject.transform.SetParent(root.transform, false);
             LayoutPlayer player = playerObject.AddComponent<LayoutPlayer>();
-            player.Configure(new[] { keyboard }, finger, mouse, LayoutPlayer.Gesture.Press, voices, new[] { glass, breath }, view, KeyboardHold);
+            player.Configure(new[] { keyboard }, finger, mouse, LayoutPlayer.Gesture.Press, sounds, view, KeyboardHold);
 
             GameObject overlayObject = new("Overlay");
             overlayObject.transform.SetParent(root.transform, false);
@@ -234,16 +212,14 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         {
             EnsureFolder(Phase2Root);
             EnsureFolder(MaterialFolder);
-            if (P1.Response(Phase1Patch.PluckedString) == null) P1.WriteAssets();
+            P1.EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            GestureResponse plucked = P1.Response(Phase1Patch.PluckedString);
-            GestureResponse bar = P1.Response(Phase1Patch.StruckBar);
             Material skin = Lit(MaterialFolder, "Finger", new Color(0.95f, 0.75f, 0.6f), 0.4f);
 
             GameObject root = new(HarpScene);
             Camera view = Camera(root.transform, new Vector3(-0.3f, 0.62f, -1.25f), new Vector3(-0.2f, 0.3f, 0.1f));
             Sun(root.transform);
-            ControlChannelHub hub = GestureHub(root.transform);
+            ControlChannelHub hub = GestureHub(root.transform, Phase1Patch.PluckedString, Phase1Patch.StruckBar);
             Floor(root.transform, 0f);
 
             float y = 0.5f * HarpLowestString + 0.05f;
@@ -251,14 +227,14 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             PitchedLayout shruti = MakeLayout(ShrutiHarp, hub.transform, new Vector3(-x, y, 0f), HarpDefinition("shruti-22", "raga-yaman-22"));
             PitchedLayout equal = MakeLayout(EqualHarp, hub.transform, new Vector3(x, y, 0f), HarpDefinition("12-edo", "raga-yaman"));
             Map(hub);
-            var (voices, state) = Voices(root.transform, plucked);
+            var (_, sounds, state) = P1.Sounds(hub, root.transform, Phase1Patch.PluckedString, Phase1Patch.StruckBar);
 
             Transform finger = Finger(root.transform, "Plectrum", skin);
             Transform mouse = Finger(root.transform, "Mouse Finger", skin);
             GameObject playerObject = new("Layout Player");
             playerObject.transform.SetParent(root.transform, false);
             LayoutPlayer player = playerObject.AddComponent<LayoutPlayer>();
-            player.Configure(new[] { shruti, equal }, finger, mouse, LayoutPlayer.Gesture.Sweep, voices, new[] { plucked, bar }, view, sweepSpeed: SweepSpeed);
+            player.Configure(new[] { shruti, equal }, finger, mouse, LayoutPlayer.Gesture.Sweep, sounds, view, sweepSpeed: SweepSpeed);
 
             GameObject overlayObject = new("Overlay");
             overlayObject.transform.SetParent(root.transform, false);
@@ -303,11 +279,9 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         {
             EnsureFolder(Phase2Root);
             EnsureFolder(MaterialFolder);
-            if (P1.Response(Phase1Patch.StruckBar) == null) P1.WriteAssets();
+            P1.EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Assets are loaded after the new scene: making it unloads assets nothing refers to.
-            GestureResponse bar = P1.Response(Phase1Patch.StruckBar);
-            GestureResponse plucked = P1.Response(Phase1Patch.PluckedString);
             GestureMapping mapping = AssetDatabase.LoadAssetAtPath<GestureMapping>(P1.CollisionMappingPath);
             PhysicsMaterial bouncy = Bouncy(MaterialFolder, "Mallet Bounce", MalletBounce);
             Material head = Lit(MaterialFolder, "Mallet", new Color(0.92f, 0.9f, 0.82f), 0.6f);
@@ -315,7 +289,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             GameObject root = new(KitAndBarsScene);
             Camera view = Camera(root.transform, new Vector3(-0.3f, 2.0f, -3.3f), new Vector3(-0.2f, 0.3f, 0.2f));
             Sun(root.transform);
-            ControlChannelHub hub = GestureHub(root.transform);
+            ControlChannelHub hub = GestureHub(root.transform, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
             root.AddComponent<SceneBounceThreshold>().Configure(P1.BounceThreshold);
             Floor(root.transform, 0f, collider: true);
 
@@ -326,7 +300,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             GameObject mapObject = new("Gesture Map");
             mapObject.transform.SetParent(hub.transform, false);
             mapObject.AddComponent<GestureMap>().Configure(Strikes, Gestures, mapping, 60f);
-            var (voices, state) = Voices(root.transform, bar);
+            var (_, sounds, state) = P1.Sounds(hub, root.transform, Phase1Patch.StruckBar, Phase1Patch.PluckedString);
 
             Rigidbody[] bodies = MakeMallets(root.transform, head, bouncy);
 
@@ -338,7 +312,7 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
             {
                 new LayoutDropper.Run { layout = kit, pattern = Groove },
                 new LayoutDropper.Run { layout = marimba },
-            }, bodies, voices, new[] { bar, plucked }, view, DropPeriod);
+            }, bodies, sounds, view, DropPeriod);
 
             GameObject overlayObject = new("Overlay");
             overlayObject.transform.SetParent(root.transform, false);
@@ -383,28 +357,26 @@ namespace Sonosthesia.VirtualInstrument.Demos.Editor
         {
             EnsureFolder(Phase2Root);
             EnsureFolder(MaterialFolder);
-            if (P1.Response(Phase1Patch.BowedGlass) == null) P1.WriteAssets();
+            P1.EnsureAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            GestureResponse glass = P1.Response(Phase1Patch.BowedGlass);
-            GestureResponse breath = P1.Response(Phase1Patch.Breath);
             Material skin = Lit(MaterialFolder, "Finger", new Color(0.95f, 0.75f, 0.6f), 0.4f);
 
             GameObject root = new(DomeAndGridScene);
             Camera view = Camera(root.transform, DomeAt + new Vector3(-0.25f, 0.85f, -1.75f), DomeAt + new Vector3(-0.25f, 0.12f, 0.2f));
             Sun(root.transform);
-            ControlChannelHub hub = GestureHub(root.transform);
+            ControlChannelHub hub = GestureHub(root.transform, Phase1Patch.BowedGlass, Phase1Patch.Breath);
             Floor(root.transform, 0f);
 
             PitchedLayout pads = MakeLayout(DomeLayout, hub.transform, DomeAt, DomeDefinition());
             Map(hub);
-            var (voices, state) = Voices(root.transform, glass);
+            var (_, sounds, state) = P1.Sounds(hub, root.transform, Phase1Patch.BowedGlass, Phase1Patch.Breath);
 
             Transform finger = Finger(root.transform, "Finger", skin);
             Transform mouse = Finger(root.transform, "Mouse Finger", skin);
             GameObject playerObject = new("Layout Player");
             playerObject.transform.SetParent(root.transform, false);
             LayoutPlayer player = playerObject.AddComponent<LayoutPlayer>();
-            player.Configure(new[] { pads }, finger, mouse, LayoutPlayer.Gesture.Press, voices, new[] { glass, breath }, view, DomeHold);
+            player.Configure(new[] { pads }, finger, mouse, LayoutPlayer.Gesture.Press, sounds, view, DomeHold);
 
             GameObject switcherObject = new("Layout Switcher");
             switcherObject.transform.SetParent(root.transform, false);

@@ -89,7 +89,7 @@ nothing sounds, and each can be held:
 Beside the hand stands the value that changes. With the trigger held too, a
 ball leaves its plane: one end of the arc can be lifted. One hold is one step.
 
-**Needs** Virtual Instrument's responses and touch mapping
+**Needs** Virtual Instrument's sound mappings and touch mapping
 (`Assets/Scenes/VirtualInstrument/Phase1`), which the builder reads.
 
 **Last checked** on 2026-12-24, on the Mac, in the Editor:
@@ -125,7 +125,7 @@ as in scene 2, and the page follows.
 in the Game view first. When the scene plays by itself behind another window,
 its sign says so and it leaves out the presses.
 
-**Needs** Virtual Instrument's responses and touch mapping, as scene 2 does.
+**Needs** Virtual Instrument's sound mappings and touch mapping, as scene 2 does.
 
 **Last checked** on 2026-12-24, on the Mac, in the Editor:
 `Sonosthesia.XRInteraction.SceneTests` plays the scene by its own script, with

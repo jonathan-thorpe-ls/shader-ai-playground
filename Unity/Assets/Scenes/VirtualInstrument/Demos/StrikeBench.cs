@@ -1,6 +1,7 @@
 using System;
 using Sonosthesia.Channels.Interaction;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using UnityEngine;
 
 namespace Sonosthesia.VirtualInstrument.Demos
@@ -20,8 +21,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
     public readonly struct StrikePlan
     {
         public readonly int Index;
-        /// <summary>Which of the bench's responses plays it.</summary>
-        public readonly int Response;
+        /// <summary>Which of the bench's sounds plays it.</summary>
+        public readonly int Sound;
         public readonly StrikeSweep Sweep;
         public readonly int Step;
         /// <summary>Where along the sweep, 0..1.</summary>
@@ -31,10 +32,10 @@ namespace Sonosthesia.VirtualInstrument.Demos
         public readonly float Sharpness, Hardness;
         public readonly float Mass, Speed;
 
-        public StrikePlan(int index, int response, StrikeSweep sweep, int step, float amount, float angle, float sharpness, float hardness, float mass, float speed)
+        public StrikePlan(int index, int sound, StrikeSweep sweep, int step, float amount, float angle, float sharpness, float hardness, float mass, float speed)
         {
             Index = index;
-            Response = response;
+            Sound = sound;
             Sweep = sweep;
             Step = step;
             Amount = amount;
@@ -53,7 +54,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
     /// again while a single quantity sweeps, in seven steps: the incidence from grazing to
     /// perpendicular, then the striker from a palm to a nail, then its mass at one speed. The
     /// others stay at their middle. After the three sweeps the bench plays them again through the
-    /// next response (the struck bar, then the plucked string). The striker moves with no gravity,
+    /// next sound (the struck bar, then the plucked string). The striker moves with no gravity,
     /// straight at the bar's top, so every strike is the same each time: a function of the fixed
     /// time since the scene started, after a lead-in of a second for the audio engine to start. It
     /// bounces off and is put away before the next.
@@ -63,7 +64,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
     {
         public const int StepsPerSweep = 7;
         public static readonly int SweepCount = Enum.GetValues(typeof(StrikeSweep)).Length;
-        public static int StrikesPerResponse => StepsPerSweep * SweepCount;
+        public static int StrikesPerSound => StepsPerSweep * SweepCount;
 
         public const float NeutralAngle = 90f, GrazingAngle = 15f;
         public const float NeutralSharpness = 0.5f, NeutralHardness = 0.5f;
@@ -76,8 +77,8 @@ namespace Sonosthesia.VirtualInstrument.Demos
         [SerializeField] private Rigidbody striker;
         [SerializeField] private ContactProfile strikerProfile;
         [SerializeField] private Collider bar;
-        [SerializeField] private GestureVoices voices;
-        [SerializeField] private GestureResponse[] responses = Array.Empty<GestureResponse>();
+        [Tooltip("The sounds the scene plays: a patch and its mapping each.")]
+        [SerializeField] private SoundSwitch sounds;
         [Tooltip("Seconds between two strikes.")]
         [Min(0.2f)] [SerializeField] private float period = 0.7f;
         [Tooltip("Seconds before the first strike, for the audio engine to start.")]
@@ -87,32 +88,30 @@ namespace Sonosthesia.VirtualInstrument.Demos
 
         private double _start = double.NaN;
         private int _index = -1;
-        private int _response = -1;
+        private int _sound = -1;
         private bool _parked = true;
 
         public float Period => period;
         public float LeadIn => leadIn;
-        public int ResponseCount => responses.Length;
-        public GestureResponse ResponseAt(int i) => responses[i];
-        public StrikePlan Current => PlanOf(Math.Max(0, _index), responses.Length);
+        public SoundSwitch Sounds => sounds;
+        private int SoundCount => sounds != null ? sounds.Count : 0;
+        public StrikePlan Current => PlanOf(Math.Max(0, _index), SoundCount);
         public int Strikes => _index + 1;
-        public GestureVoices Voices => voices;
 
-        public void Configure(Rigidbody body, ContactProfile profile, Collider target, GestureVoices consumer, GestureResponse[] played, float seconds = 0.7f)
+        public void Configure(Rigidbody body, ContactProfile profile, Collider target, SoundSwitch played, float seconds = 0.7f)
         {
             striker = body;
             strikerProfile = profile;
             bar = target;
-            voices = consumer;
-            responses = played ?? Array.Empty<GestureResponse>();
+            sounds = played;
             period = seconds;
         }
 
         /// <summary>The strike of index <paramref name="index"/>.</summary>
-        public static StrikePlan PlanOf(int index, int responseCount)
+        public static StrikePlan PlanOf(int index, int soundCount)
         {
-            int within = index % StrikesPerResponse;
-            int response = responseCount > 0 ? index / StrikesPerResponse % responseCount : 0;
+            int within = index % StrikesPerSound;
+            int sound = soundCount > 0 ? index / StrikesPerSound % soundCount : 0;
             StrikeSweep sweep = (StrikeSweep)(within / StepsPerSweep);
             int step = within % StepsPerSweep;
             float amount = step / (float)(StepsPerSweep - 1);
@@ -130,7 +129,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
                     mass = LightMass * Mathf.Pow(HeavyMass / LightMass, amount);
                     break;
             }
-            return new StrikePlan(index, response, sweep, step, amount, angle, sharpness, hardness, mass, Speed);
+            return new StrikePlan(index, sound, sweep, step, amount, angle, sharpness, hardness, mass, Speed);
         }
 
         /// <summary>The striker's path for a plan: its start and its velocity, in the world.</summary>
@@ -161,14 +160,13 @@ namespace Sonosthesia.VirtualInstrument.Demos
             {
                 if (Strikes <= 0) return "Starting";
                 StrikePlan p = Current;
-                GestureResponse r = p.Response < responses.Length ? responses[p.Response] : null;
                 string what = p.Sweep switch
                 {
                     StrikeSweep.Incidence => $"angle {p.AngleDegrees:0}°",
                     StrikeSweep.Sharpness => $"sharpness {p.Sharpness:0.00}, hardness {p.Hardness:0.00}",
                     _ => $"mass {p.Mass:0.000} kg, momentum {p.Momentum:0.000}",
                 };
-                return $"Patch: {(r != null ? r.name : "-")}   strike {p.Index + 1}\nSweep: {p.Sweep}, step {p.Step + 1}/{StepsPerSweep}: {what}";
+                return $"Patch: {(sounds != null ? sounds.CurrentName : "-")}   strike {p.Index + 1}\nSweep: {p.Sweep}, step {p.Step + 1}/{StepsPerSweep}: {what}";
             }
         }
 
@@ -176,7 +174,7 @@ namespace Sonosthesia.VirtualInstrument.Demos
         {
             _start = double.NaN;
             _index = -1;
-            _response = -1;
+            _sound = -1;
             Park();
         }
 
@@ -191,18 +189,14 @@ namespace Sonosthesia.VirtualInstrument.Demos
             if (index != _index)
             {
                 _index = index;
-                Launch(PlanOf(index, responses.Length));
+                Launch(PlanOf(index, SoundCount));
             }
             if (!_parked && t - index * period >= parkAfter) Park();
         }
 
         private void Launch(in StrikePlan plan)
         {
-            if (plan.Response != _response && plan.Response < responses.Length && voices != null)
-            {
-                _response = plan.Response;
-                voices.SetResponse(responses[plan.Response], applyPatch: true);
-            }
+            if (plan.Sound != _sound && sounds != null && sounds.Use(plan.Sound)) _sound = plan.Sound;
             if (strikerProfile != null) strikerProfile.Configure(plan.Sharpness, plan.Hardness);
             PathOf(plan, out Vector3 start, out Vector3 velocity);
             striker.isKinematic = false;

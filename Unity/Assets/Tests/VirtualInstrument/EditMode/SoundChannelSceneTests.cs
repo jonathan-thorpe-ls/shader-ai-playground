@@ -81,7 +81,6 @@ namespace Sonosthesia.VirtualInstrument.SceneTests
             };
             Assert.That(Object.FindObjectsByType<SoundMap>(FindObjectsInactive.Include).Select(m => m.Mapping.name), Is.EquivalentTo(expected));
             Assert.That(Object.FindObjectsByType<VoicePlayer>(FindObjectsInactive.Include).Length, Is.EqualTo(name == B.OneMappingScene ? 4 : 1));
-            Assert.That(Object.FindObjectsByType<GestureVoices>(FindObjectsInactive.Include), Is.Empty, "the old path is not in them");
         }
 
         // ------------------------------------------------------------------ as played

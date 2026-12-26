@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Sonosthesia.Instrument
 {
     /// <summary>
-    /// One value of a gesture, as the mapping writes it and a response reads it (Design §5):
+    /// One value of a gesture, as the gesture mapping writes it and a sound mapping reads it (Design §5):
     /// the ten fields of the <c>gesture</c> schema, with <c>position</c> as its two components.
     /// </summary>
     public enum GestureField

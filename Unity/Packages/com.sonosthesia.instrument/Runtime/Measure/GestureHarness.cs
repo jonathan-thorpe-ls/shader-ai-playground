@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sonosthesia.Channels;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Sound.Engine;
 using Sonosthesia.Sound.Unity;
 using UnityEngine;
@@ -9,15 +10,15 @@ using Object = UnityEngine.Object;
 namespace Sonosthesia.Instrument
 {
     /// <summary>
-    /// The measuring harness (plan M5): a take played through a mapping and a response, offline
-    /// and with no person. A hidden hub on a manual clock declares the take's contact channel and
-    /// the gesture channel; a <see cref="TakePlayer"/> writes the take, a <see cref="GestureMap"/>
-    /// makes the gestures, a <see cref="GestureVoices"/> plays them into a
+    /// The measuring harness: a take played through a gesture mapping and a sound mapping, offline
+    /// and with no person. A hidden hub on a manual clock declares the take's contact channel, the
+    /// gesture channel and the voice channel, with the fields the sound mapping adds; a
+    /// <see cref="TakePlayer"/> writes the take, a <see cref="GestureMap"/> makes the gestures, a
+    /// <see cref="SoundMap"/> the voices, and a <see cref="VoicePlayer"/> plays them into a
     /// <see cref="RecordingVoiceTarget"/>, frame by frame at 60 Hz as Unity would run them. The
-    /// events are then rendered with the response's patch and each note measured. The same take
-    /// through two mappings or two responses gives the comparison the plan asks for (D13). A take
-    /// of the <c>gesture</c> schema is played straight into the gesture channel, with no map: to
-    /// measure a response one gesture field at a time.
+    /// events are then rendered with the patch and each note measured. The same take through two
+    /// mappings gives a comparison. A take of the <c>gesture</c> schema is played straight into the
+    /// gesture channel, with no gesture map: to measure a sound mapping one field at a time.
     /// Allocates: a tool for tests and measurements.
     /// </summary>
     public static class GestureHarness
@@ -25,6 +26,7 @@ namespace Sonosthesia.Instrument
         public const double Frame = 1.0 / 60.0;
         public const string Contacts = "contacts";
         public const string Gestures = "gestures";
+        public const string Voices = "voices";
 
         public sealed class Result
         {
@@ -33,7 +35,7 @@ namespace Sonosthesia.Instrument
             public List<GestureNoteMeasure> Measures = new();
             public float[] Left, Right;
             public long Frames;
-            public long GesturesBegun, NotesBegun, NotesNotPlayed, NotesCut;
+            public long GesturesBegun, VoicesBegun, VoicesNotPlayed, VoicesCut;
             public readonly List<string> Problems = new();
             /// <summary>The gestures as the map wrote them at their begin, in order: the eleven values of <see cref="GestureField"/>.</summary>
             public readonly List<float[]> Gestures = new();
@@ -50,12 +52,14 @@ namespace Sonosthesia.Instrument
             public uint Seed = 1;
         }
 
-        /// <summary>Plays <paramref name="take"/> through <paramref name="mapping"/> and <paramref name="response"/>.</summary>
-        public static Result Run(ChannelTake take, GestureMapping mapping, GestureResponse response, WavetableSet tables, Settings settings = null)
+        /// <summary>Plays <paramref name="take"/> through <paramref name="mapping"/> and <paramref name="sound"/>, and renders it with a patch of the wavetable instrument.</summary>
+        public static Result Run(ChannelTake take, GestureMapping mapping, SoundMapping sound, SynthPatch patch, WavetableSet tables, Settings settings = null)
         {
             if (take == null) throw new ArgumentNullException(nameof(take));
+            if (patch == null || !patch.IsWavetable) throw new ArgumentException("A patch of the wavetable instrument is needed.", nameof(patch));
             settings ??= new Settings();
             GestureSchema.EnsureRegistered();
+            SoundVoiceSchema.EnsureRegistered();
             bool direct = take.schema == GestureSchema.Name;
             Result result = new() { Target = new RecordingVoiceTarget { Mode = settings.Mode } };
             GameObject root = new("Gesture Harness") { hideFlags = HideFlags.HideAndDontSave };
@@ -64,8 +68,9 @@ namespace Sonosthesia.Instrument
             {
                 ControlChannelHub hub = root.AddComponent<ControlChannelHub>();
                 ChannelDeclaration gestureRow = new(Gestures, GestureSchema.Name, "", 8, settings.MaximumStrands);
-                if (direct) hub.Configure(ChannelClockMode.Manual, false, gestureRow);
-                else hub.Configure(ChannelClockMode.Manual, false, new ChannelDeclaration(Contacts, take.schema, "", 8, settings.MaximumStrands), gestureRow);
+                ChannelDeclaration voiceRow = new(Voices, SoundVoiceSchema.Name, SoundMapping.AddedFields(sound), 8, settings.MaximumStrands);
+                if (direct) hub.Configure(ChannelClockMode.Manual, false, gestureRow, voiceRow);
+                else hub.Configure(ChannelClockMode.Manual, false, new ChannelDeclaration(Contacts, take.schema, "", 8, settings.MaximumStrands), gestureRow, voiceRow);
                 TakePlayer player = Child<TakePlayer>(root, "take");
                 GestureMap map = null;
                 if (!direct)
@@ -73,8 +78,15 @@ namespace Sonosthesia.Instrument
                     map = Child<GestureMap>(root, "map");
                     map.Configure(Contacts, Gestures, mapping, settings.DefaultPitch);
                 }
-                GestureVoices voices = Child<GestureVoices>(root, "voices");
-                voices.Configure(Gestures, null, response, settings.Mode);
+                SoundMap soundMap = Child<SoundMap>(root, "sound map");
+                soundMap.Configure(Gestures, Voices, sound);
+                // The instrument is there for the names of its fields; it never plays.
+                WavetableSynthGenerator synth = Child<WavetableSynthGenerator>(root, "synth");
+                synth.gameObject.SetActive(false);
+                synth.tables = tables;
+                synth.ApplyPatch(patch.Clone());
+                VoicePlayer voices = Child<VoicePlayer>(root, "voices");
+                voices.Configure(Voices, synth, settings.Mode);
                 voices.TargetOverride = result.Target;
                 root.SetActive(true);
                 player.Play(take, direct ? Gestures : Contacts);
@@ -98,18 +110,19 @@ namespace Sonosthesia.Instrument
                 }
                 voices.EndAll();
                 result.GesturesBegun = map != null ? map.GesturesBegun : player.StreamsBegun;
-                result.NotesBegun = voices.NotesBegun;
-                result.NotesNotPlayed = voices.NotesNotPlayed;
-                result.NotesCut = voices.NotesCut;
+                result.VoicesBegun = voices.VoicesBegun;
+                result.VoicesNotPlayed = voices.VoicesNotPlayed;
+                result.VoicesCut = voices.VoicesCut;
                 if (player.Problem != null) result.Problems.Add(player.Problem);
                 if (map != null)
                     foreach (string p in map.Problems) result.Problems.Add(p);
+                foreach (string p in soundMap.Problems) result.Problems.Add(p);
                 foreach (string p in voices.Problems) result.Problems.Add(p);
 
                 result.Frames = (long)Math.Ceiling(end * result.Target.SampleRate) + result.Target.LeadFrames;
-                if (settings.Render && response != null && response.Patch != null && tables != null)
+                if (settings.Render && tables != null)
                 {
-                    (result.Left, result.Right) = GestureRender.Render(response.Patch, tables, result.Target.Events, (int)result.Frames, GestureRender.SampleRate, settings.Seed);
+                    (result.Left, result.Right) = GestureRender.Render(patch, tables, result.Target.Events, (int)result.Frames, GestureRender.SampleRate, settings.Seed);
                     result.Measures = GestureRender.Measure(result.Left, result.Right, result.Target.Phrase(result.Frames));
                 }
                 return result;

@@ -3,7 +3,7 @@
   "displayName": "Sonosthesia Virtual Instrument",
   "version": "2.0.0",
   "unity": "6000.7",
-  "description": "Touches and collisions that shape the notes of the sound engine: the 'gesture' schema, the Gesture Map operation and its mapping asset (a contact channel to a gesture channel), the response of a patch, and Gesture Voices, which plays each gesture stream as a note of a note instrument with a shape of its own. Takes of a channel, and an offline harness that measures the notes a take plays.",
+  "description": "Touches and collisions that shape the notes of the sound engine: the 'gesture' schema, the Gesture Map operation and its mapping asset (a contact channel to a gesture channel), and the default mappings from a gesture to the voice and shared channels of com.sonosthesia.sound.channels, which play any synthesizer. Takes of a channel, and an offline harness that measures the notes a take plays.",
   "dependencies": {
     "com.sonosthesia.channels": "2.0.0",
     "com.sonosthesia.channels.interaction": "2.0.0",

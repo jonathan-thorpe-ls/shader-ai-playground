@@ -99,13 +99,13 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
                     ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
                 yield return null;
                 SurfaceTouchSource source = UnityEngine.Object.FindAnyObjectByType<SurfaceTouchSource>();
-                GestureVoices voices = UnityEngine.Object.FindAnyObjectByType<GestureVoices>();
+                VoicePlayer voices = UnityEngine.Object.FindAnyObjectByType<VoicePlayer>();
                 ProbePadBeat beat = UnityEngine.Object.FindAnyObjectByType<ProbePadBeat>();
                 Assert.That(source, Is.Not.Null, "the source");
                 Assert.That(voices, Is.Not.Null, "the voices");
                 Assert.That(beat, Is.Not.Null, "the beat");
                 source.Timing = timing;
-                NoteSynthGeneratorBase synth = voices.Synth;
+                NoteSynthGeneratorBase synth = (NoteSynthGeneratorBase)voices.Synth;
                 LoggingTarget log = new(new SynthVoiceTarget(synth));
                 voices.TargetOverride = log;
                 deliveries = new DeliveryLog { Synth = synth, Surface = source.Surface };
@@ -169,7 +169,7 @@ namespace Sonosthesia.ProcGeo.PlayModeTests
                 report.AppendLine($"age at delivery ms: {Stats(ages)}; in frames: {Stats(ageFrames)}; snapshot frames: " +
                     $"{snapshotFrames.DefaultIfEmpty().Min()} to {snapshotFrames.DefaultIfEmpty().Max()}");
                 report.AppendLine($"strike → note ms: {Stats(delays)}; spacing error: {spacing.DefaultIfEmpty().Min()} to " +
-                    $"{spacing.DefaultIfEmpty().Max()} samples; of which after the delivery: {Stats(afterDelivery)}; the lead: {Stats(leads)}; late {source.Late}, notes not played {voices.NotesNotPlayed}");
+                    $"{spacing.DefaultIfEmpty().Max()} samples; of which after the delivery: {Stats(afterDelivery)}; the lead: {Stats(leads)}; late {source.Late}, notes not played {voices.VoicesNotPlayed}");
                 Directory.CreateDirectory(Path.GetDirectoryName(ReportFile));
                 File.AppendAllText(ReportFile, report + "\n");
                 TestContext.WriteLine(report.ToString());

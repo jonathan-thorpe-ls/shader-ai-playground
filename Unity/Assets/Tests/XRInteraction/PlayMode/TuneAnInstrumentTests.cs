@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using Sonosthesia.Channels;
 using Sonosthesia.Instrument;
+using Sonosthesia.Sound.Channels;
 using Sonosthesia.Instrument.Layout;
 using Sonosthesia.XR;
 using Sonosthesia.XR.Instrument;
@@ -31,7 +32,7 @@ namespace Sonosthesia.XRInteraction.SceneTests
         protected override string ScenePath => "Assets/Scenes/XRInteraction/Phase1/3 Tune An Instrument.unity";
 
         private static LayoutEditing Find(string name) => Object.FindObjectsByType<LayoutEditing>().Single(e => e.name == name);
-        private static GestureVoices VoicesOf(LayoutEditing instrument) => Object.FindObjectsByType<GestureVoices>().Single(v => v.name == instrument.name + " Sound");
+        private static VoicePlayer VoicesOf(LayoutEditing instrument) => Object.FindObjectsByType<VoicePlayer>().Single(v => v.name == instrument.name + " Sound");
         private static string StateOf(LayoutEditing instrument) => $"{instrument.transform.position:F4} {instrument.Layout.Definition.ToJson()}";
 
         private static IEnumerator Wait(float seconds)
@@ -67,7 +68,7 @@ namespace Sonosthesia.XRInteraction.SceneTests
             SimulationDirector director = Object.FindAnyObjectByType<SimulationDirector>();
             XRWorkspace workspace = Object.FindAnyObjectByType<XRWorkspace>();
             LayoutEditing harp = Find("Raga Harp"), keyboard = Find("Keyboard");
-            GestureVoices strings = VoicesOf(harp), glass = VoicesOf(keyboard);
+            VoicePlayer strings = VoicesOf(harp), glass = VoicesOf(keyboard);
             CollectionAssert.IsEmpty(strings.Problems);
             CollectionAssert.IsEmpty(glass.Problems);
             Heard harpHeard = new(), keysHeard = new();

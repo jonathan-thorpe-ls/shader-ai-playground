@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &115585322
+--- !u!1 &106098654
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,181 +127,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 115585324}
-  - component: {fileID: 115585323}
-  m_Layer: 0
-  m_Name: Probe Beat
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &115585323
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 115585322}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b43e6960c92624666921af5947065664, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ReactiveGeometry.Demos.Touch::Sonosthesia.ProcGeo.ProbePadBeat
-  probe: {fileID: 2027665291}
-  membrane: {fileID: 1537405339}
-  points: 8
-  rowHalfLength: 0.4
-  period: 0.5
-  hover: 0.3
-  press: 0.08
-  pointStride: 3
-  beat: 1
---- !u!4 &115585324
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 115585322}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &260996378
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 260996380}
-  - component: {fileID: 260996379}
-  m_Layer: 0
-  m_Name: Overlay
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &260996379
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 260996378}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0eeae7dd6f2a94c8db04d7167f0077ea, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ReactiveGeometry.Demos.Touch::Sonosthesia.ProcGeo.TouchSceneOverlay
-  title: '04 Probe Pad: a probe on a beat, the pitch climbing a major scale by thirds'
-  sources:
-  - {fileID: 1549951704}
-  pitches:
-  - {fileID: 1549951703}
-  voices:
-  - {fileID: 1128767549}
-  firstRule: 1
-  secondRule: 2
-  beat: {fileID: 115585323}
---- !u!4 &260996380
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 260996378}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &901960472
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 901960474}
-  - component: {fileID: 901960473}
-  m_Layer: 0
-  m_Name: Channels
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &901960473
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 901960472}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 97735e3f57188b94d9a8d3a01a218cb4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Channels.Runtime::Sonosthesia.Channels.ControlChannelHub
-  channels:
-  - name: surfaceTouches
-    schema: surfaceTouch
-    addedFields: 
-    initialStrands: 8
-    maximumStrands: 32
-    whenFull: 1
-    rankingField: 
-    tail: 0
-  - name: gestures
-    schema: gesture
-    addedFields: 
-    initialStrands: 8
-    maximumStrands: 8
-    whenFull: 1
-    rankingField: 
-    tail: 0
-  clock: 0
-  sceneDefault: 1
---- !u!4 &901960474
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 901960472}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1230511640}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1128767548
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1128767552}
-  - component: {fileID: 1128767551}
-  - component: {fileID: 1128767550}
-  - component: {fileID: 1128767549}
+  - component: {fileID: 106098658}
+  - component: {fileID: 106098657}
+  - component: {fileID: 106098656}
+  - component: {fileID: 106098655}
   m_Layer: 0
   m_Name: Wavetable Synth Knock
   m_TagString: Untagged
@@ -309,29 +138,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1128767549
+--- !u!114 &106098655
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1128767548}
+  m_GameObject: {fileID: 106098654}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 32797882c5c664bc7973f7300a1d7d1c, type: 3}
+  m_Script: {fileID: 11500000, guid: f209e24c815a34cd7a1b8823fedcbc64, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Instrument::Sonosthesia.Instrument.GestureVoices
-  channelName: gestures
-  synth: {fileID: 1128767550}
-  response: {fileID: 11400000, guid: 0622411089c1544a991fded876fa1feb, type: 2}
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.VoicePlayer
+  channelName: voices
+  synth: {fileID: 106098656}
   streamMode: 0
---- !u!114 &1128767550
+--- !u!114 &106098656
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1128767548}
+  m_GameObject: {fileID: 106098654}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 19f041101ae0ef547baeec24151befe1, type: 3}
@@ -341,13 +169,13 @@ MonoBehaviour:
   inputPath: 1
   directLatencyFrames: 384
   directMarginFrames: 384
-  playOnEnable: 1
-  seed: 1
   captureFrames: 0
   captureBlocks: 0
   captureDelays: 0
   captureMargins: 0
   recordEvents: 0
+  playOnEnable: 1
+  seed: 1
   tables: {fileID: 11400000, guid: 2e93373d53ac83d4ca388d7cd2919414, type: 2}
   initialPatch:
     name: Membrane Knock
@@ -446,13 +274,14 @@ MonoBehaviour:
     tags:
     - Percussion
     - Flowing
---- !u!82 &1128767551
+    envelopes: []
+--- !u!82 &106098657
 AudioSource:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1128767548}
+  m_GameObject: {fileID: 106098654}
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
@@ -543,13 +372,13 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!4 &1128767552
+--- !u!4 &106098658
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1128767548}
+  m_GameObject: {fileID: 106098654}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -558,7 +387,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1230511639
+--- !u!1 &373848676
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -566,47 +395,106 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1230511640}
-  - component: {fileID: 1230511641}
+  - component: {fileID: 373848677}
+  - component: {fileID: 373848679}
+  - component: {fileID: 373848680}
+  - component: {fileID: 373848678}
   m_Layer: 0
-  m_Name: Gesture Map
+  m_Name: Touch Source
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1230511640
+--- !u!4 &373848677
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1230511639}
+  m_GameObject: {fileID: 373848676}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 901960474}
+  m_Father: {fileID: 791236930}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1230511641
+--- !u!114 &373848678
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1230511639}
+  m_GameObject: {fileID: 373848676}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 461555fddbfac4832a8733243f87f598, type: 3}
+  m_Script: {fileID: 11500000, guid: 9967b832b8a734f6fbfa1d15cf84910b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.Instrument::Sonosthesia.Instrument.GestureMap
-  input: surfaceTouches
-  output: gestures
-  mapping: {fileID: 11400000, guid: 21d5fde92e6074419a7b5f2305a25918, type: 2}
+  m_EditorClassIdentifier: Sonosthesia.ReactiveGeometry.Demos.Touch::Sonosthesia.ProcGeo.TouchScaleFromPitchSet
+  library: {fileID: 11400000, guid: 6fc61e778a2e2407cbf34e25530fda58, type: 2}
+  tuning: 12-edo
+  scale: ionian
+  root: 60
+  firstStep: 0
+  steps: 15
+  target: {fileID: 373848679}
+--- !u!114 &373848679
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373848676}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea7d5023d94654196ac4d8c11681e3e9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Channels::Sonosthesia.ProcGeo.Channels.SurfaceTouchPitch
+  scale:
+  - 60
+  - 62
+  - 64
+  - 65
+  - 67
+  - 69
+  - 71
+  - 72
+  - 74
+  - 76
+  - 77
+  - 79
+  - 81
+  - 83
+  - 84
+  rule: 1
+  stride: 2
+  start: 0
+  seed: 1
+  allowRepeat: 1
+  axis: 0
+--- !u!114 &373848680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373848676}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45012de3c2b58423abc12daa8ea81f08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Channels::Sonosthesia.ProcGeo.Channels.SurfaceTouchSource
+  channelName: surfaceTouches
+  surface: {fileID: 791236931}
+  timing: 0
+  delay: 0.05
+  smallestImpulse: 0
+  longestLife: 2
+  pitch: {fileID: 373848679}
   defaultPitch: 60
---- !u!1 &1232238036
+--- !u!1 &380109303
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -614,51 +502,72 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1232238038}
-  - component: {fileID: 1232238037}
+  - component: {fileID: 380109305}
+  - component: {fileID: 380109304}
   m_Layer: 0
-  m_Name: Post Processing
+  m_Name: Channels
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1232238037
+--- !u!114 &380109304
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1232238036}
+  m_GameObject: {fileID: 380109303}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Script: {fileID: 11500000, guid: 97735e3f57188b94d9a8d3a01a218cb4, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
-  m_IsGlobal: 1
-  priority: 0
-  blendDistance: 0
-  weight: 1
-  sharedProfile: {fileID: 11400000, guid: 6f04460095fa7415b87dc5e41d9d8701, type: 2}
-  m_SceneObjectReference:
-    m_OverrideState: 0
-    m_Value: {fileID: 0}
---- !u!4 &1232238038
+  m_EditorClassIdentifier: Sonosthesia.Channels.Runtime::Sonosthesia.Channels.ControlChannelHub
+  channels:
+  - name: surfaceTouches
+    schema: surfaceTouch
+    addedFields: 
+    initialStrands: 8
+    maximumStrands: 32
+    whenFull: 1
+    rankingField: 
+    tail: 0
+  - name: gestures
+    schema: gesture
+    addedFields: 
+    initialStrands: 8
+    maximumStrands: 8
+    whenFull: 1
+    rankingField: 
+    tail: 0
+  - name: voices
+    schema: soundVoice
+    addedFields: Env1Attack:fixed, Env1Peak:fixed, Filter1Cutoff:fixed, Position:fixed
+    initialStrands: 8
+    maximumStrands: 8
+    whenFull: 1
+    rankingField: 
+    tail: 0
+  clock: 0
+  sceneDefault: 1
+--- !u!4 &380109305
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1232238036}
+  m_GameObject: {fileID: 380109303}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 2037998575}
+  - {fileID: 750233415}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1375990879
+--- !u!1 &503128409
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -666,8 +575,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1375990881}
-  - component: {fileID: 1375990880}
+  - component: {fileID: 503128411}
+  - component: {fileID: 503128410}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -675,13 +584,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &1375990880
+--- !u!108 &503128410
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1375990879}
+  m_GameObject: {fileID: 503128409}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -740,13 +649,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &1375990881
+--- !u!4 &503128411
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1375990879}
+  m_GameObject: {fileID: 503128409}
   serializedVersion: 2
   m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -755,7 +664,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1537405338
+--- !u!1 &750233414
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -763,13 +672,61 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1537405339}
-  - component: {fileID: 1537405345}
-  - component: {fileID: 1537405344}
-  - component: {fileID: 1537405341}
-  - component: {fileID: 1537405343}
-  - component: {fileID: 1537405342}
-  - component: {fileID: 1537405340}
+  - component: {fileID: 750233415}
+  - component: {fileID: 750233416}
+  m_Layer: 0
+  m_Name: Sound Map
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &750233415
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 750233414}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 380109305}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &750233416
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 750233414}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef2df827c50414ac6a1c8c2f48a68fb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Sound.Channels::Sonosthesia.Sound.Channels.SoundMap
+  input: gestures
+  output: voices
+  mapping: {fileID: 11400000, guid: bbe46fff89af74874ad9a056e5951922, type: 2}
+  defaultPitch: 60
+--- !u!1 &791236929
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 791236930}
+  - component: {fileID: 791236936}
+  - component: {fileID: 791236935}
+  - component: {fileID: 791236932}
+  - component: {fileID: 791236934}
+  - component: {fileID: 791236933}
+  - component: {fileID: 791236931}
   m_Layer: 0
   m_Name: Pad Membrane
   m_TagString: Untagged
@@ -777,35 +734,35 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1537405339
+--- !u!4 &791236930
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1537405338}
+  m_GameObject: {fileID: 791236929}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1549951701}
+  - {fileID: 373848677}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1537405340
+--- !u!114 &791236931
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1537405338}
+  m_GameObject: {fileID: 791236929}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3af89306e75874b0782de3f0ce0eda0a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ContactSurface
-  target: {fileID: 1537405341}
+  target: {fileID: 791236932}
   settings:
     strikeGain: 0.03
     contactScale: 3
@@ -816,20 +773,20 @@ MonoBehaviour:
     glowGain: 20
     glowLimit: 4
   capacity: 64
---- !u!114 &1537405341
+--- !u!114 &791236932
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1537405338}
+  m_GameObject: {fileID: 791236929}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 011c63f2a44577442994210f401152d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ProceduralMeshRenderer
   generator:
-    rid: 6168461896099823987
+    rid: 6168462041491178075
   autoGenerate: 0
   color: {r: 0.2, g: 0.6, b: 1, a: 1}
   material: {fileID: 2100000, guid: 710b76c152c5746fab0e74317680fee5, type: 2}
@@ -868,7 +825,7 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 6168461896099823987
+    - rid: 6168462041491178075
       type: {class: ParametricGeneratorSettings, ns: Sonosthesia.ProcGeo, asm: Sonosthesia.ProcGeo.Generators}
       data:
         type: 0
@@ -888,38 +845,38 @@ MonoBehaviour:
           knotQ: 3
           curveLength: 4
           lissajousFrequency: {x: 2, y: 3, z: 4}
---- !u!114 &1537405342
+--- !u!114 &791236933
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1537405338}
+  m_GameObject: {fileID: 791236929}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 97d5fc58dd92e41d391058a3f2bc9669, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.SurfaceWaveChannelEffect
-  target: {fileID: 1537405341}
+  target: {fileID: 791236932}
   effectEnabled: 1
   channel: Glow
   blend: 0
   value: {x: 1, y: 1, z: 1, w: 1}
   mode: 0
   gain: 1
---- !u!114 &1537405343
+--- !u!114 &791236934
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1537405338}
+  m_GameObject: {fileID: 791236929}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 497a155803a274a3192ac7c5a10495bf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.SurfaceWave
-  target: {fileID: 1537405341}
+  target: {fileID: 791236932}
   settings:
     deformation:
       speed: 1.2
@@ -938,13 +895,13 @@ MonoBehaviour:
   strikeVertex: 0
   strikeColour: {r: 1, g: 1, b: 1, a: 1}
   strikeContactTime: 0.15
---- !u!23 &1537405344
+--- !u!23 &791236935
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1537405338}
+  m_GameObject: {fileID: 791236929}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -987,15 +944,15 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1537405345
+--- !u!33 &791236936
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1537405338}
+  m_GameObject: {fileID: 791236929}
   m_Mesh: {fileID: 0}
---- !u!1 &1549951700
+--- !u!1 &1043684438
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1003,106 +960,51 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1549951701}
-  - component: {fileID: 1549951703}
-  - component: {fileID: 1549951704}
-  - component: {fileID: 1549951702}
+  - component: {fileID: 1043684440}
+  - component: {fileID: 1043684439}
   m_Layer: 0
-  m_Name: Touch Source
+  m_Name: Probe
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1549951701
+--- !u!114 &1043684439
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1043684438}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 874057df5a1534c8489fc0352e831046, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ContactProbe
+  surface: {fileID: 791236931}
+  radius: 0.08
+  mass: 1
+  softness: 0.4
+  colour: {r: 0.4, g: 1, b: 0.6, a: 1}
+  glow: 1
+  range: 0.5
+  material: {fileID: 2100000, guid: d35a38d79629947f3b6c2e2e353a7b37, type: 2}
+--- !u!4 &1043684440
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1549951700}
+  m_GameObject: {fileID: 1043684438}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -0.4, y: 0.3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1537405339}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1549951702
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1549951700}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9967b832b8a734f6fbfa1d15cf84910b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ReactiveGeometry.Demos.Touch::Sonosthesia.ProcGeo.TouchScaleFromPitchSet
-  library: {fileID: 11400000, guid: 6fc61e778a2e2407cbf34e25530fda58, type: 2}
-  tuning: 12-edo
-  scale: ionian
-  root: 60
-  firstStep: 0
-  steps: 15
-  target: {fileID: 1549951703}
---- !u!114 &1549951703
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1549951700}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ea7d5023d94654196ac4d8c11681e3e9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Channels::Sonosthesia.ProcGeo.Channels.SurfaceTouchPitch
-  scale:
-  - 60
-  - 62
-  - 64
-  - 65
-  - 67
-  - 69
-  - 71
-  - 72
-  - 74
-  - 76
-  - 77
-  - 79
-  - 81
-  - 83
-  - 84
-  rule: 1
-  stride: 2
-  start: 0
-  seed: 1
-  allowRepeat: 1
-  axis: 0
---- !u!114 &1549951704
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1549951700}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45012de3c2b58423abc12daa8ea81f08, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Channels::Sonosthesia.ProcGeo.Channels.SurfaceTouchSource
-  surface: {fileID: 1537405340}
-  channelName: surfaceTouches
-  timing: 0
-  delay: 0.05
-  smallestImpulse: 0
-  longestLife: 2
-  pitch: {fileID: 1549951703}
-  defaultPitch: 60
---- !u!1 &1823538327
+--- !u!1 &1137205474
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1110,10 +1012,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1823538331}
-  - component: {fileID: 1823538330}
-  - component: {fileID: 1823538329}
-  - component: {fileID: 1823538328}
+  - component: {fileID: 1137205478}
+  - component: {fileID: 1137205477}
+  - component: {fileID: 1137205476}
+  - component: {fileID: 1137205475}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -1121,21 +1023,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &1823538328
+--- !u!81 &1137205475
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1823538327}
+  m_GameObject: {fileID: 1137205474}
   m_Enabled: 1
---- !u!114 &1823538329
+--- !u!114 &1137205476
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1823538327}
+  m_GameObject: {fileID: 1137205474}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
@@ -1173,13 +1075,13 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!20 &1823538330
+--- !u!20 &1137205477
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1823538327}
+  m_GameObject: {fileID: 1137205474}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -1224,13 +1126,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &1823538331
+--- !u!4 &1137205478
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1823538327}
+  m_GameObject: {fileID: 1137205474}
   serializedVersion: 2
   m_LocalRotation: {x: 0.3007058, y: 0, z: 0, w: 0.95371693}
   m_LocalPosition: {x: 0, y: 2.2, z: -3.2}
@@ -1239,7 +1141,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2027665290
+--- !u!1 &1460359609
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1247,60 +1149,215 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2027665292}
-  - component: {fileID: 2027665291}
+  - component: {fileID: 1460359611}
+  - component: {fileID: 1460359610}
   m_Layer: 0
-  m_Name: Probe
+  m_Name: Post Processing
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2027665291
+--- !u!114 &1460359610
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2027665290}
+  m_GameObject: {fileID: 1460359609}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 874057df5a1534c8489fc0352e831046, type: 3}
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Sonosthesia.ProcGeo.Runtime.URP::Sonosthesia.ProcGeo.ContactProbe
-  surface: {fileID: 1537405340}
-  radius: 0.08
-  mass: 1
-  softness: 0.4
-  colour: {r: 0.4, g: 1, b: 0.6, a: 1}
-  glow: 1
-  range: 0.5
-  material: {fileID: 2100000, guid: d35a38d79629947f3b6c2e2e353a7b37, type: 2}
---- !u!4 &2027665292
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 0
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: 6f04460095fa7415b87dc5e41d9d8701, type: 2}
+  m_SceneObjectReference:
+    m_OverrideState: 0
+    m_Value: {fileID: 0}
+--- !u!4 &1460359611
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2027665290}
+  m_GameObject: {fileID: 1460359609}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.4, y: 0.3, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1757699840
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1757699842}
+  - component: {fileID: 1757699841}
+  m_Layer: 0
+  m_Name: Probe Beat
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1757699841
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1757699840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b43e6960c92624666921af5947065664, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ReactiveGeometry.Demos.Touch::Sonosthesia.ProcGeo.ProbePadBeat
+  probe: {fileID: 1043684439}
+  membrane: {fileID: 791236930}
+  points: 8
+  rowHalfLength: 0.4
+  period: 0.5
+  hover: 0.3
+  press: 0.08
+  pointStride: 3
+  beat: 1
+--- !u!4 &1757699842
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1757699840}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1869261285
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1869261287}
+  - component: {fileID: 1869261286}
+  m_Layer: 0
+  m_Name: Overlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1869261286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1869261285}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0eeae7dd6f2a94c8db04d7167f0077ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.ReactiveGeometry.Demos.Touch::Sonosthesia.ProcGeo.TouchSceneOverlay
+  title: '04 Probe Pad: a probe on a beat, the pitch climbing a major scale by thirds'
+  sources:
+  - {fileID: 373848680}
+  pitches:
+  - {fileID: 373848679}
+  voices:
+  - {fileID: 106098655}
+  firstRule: 1
+  secondRule: 2
+  beat: {fileID: 1757699841}
+--- !u!4 &1869261287
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1869261285}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2037998574
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2037998575}
+  - component: {fileID: 2037998576}
+  m_Layer: 0
+  m_Name: Gesture Map
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2037998575
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2037998574}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 380109305}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2037998576
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2037998574}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 461555fddbfac4832a8733243f87f598, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Sonosthesia.Instrument::Sonosthesia.Instrument.GestureMap
+  input: surfaceTouches
+  output: gestures
+  mapping: {fileID: 11400000, guid: 21d5fde92e6074419a7b5f2305a25918, type: 2}
+  defaultPitch: 60
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1823538331}
-  - {fileID: 1232238038}
-  - {fileID: 1375990881}
-  - {fileID: 1537405339}
-  - {fileID: 2027665292}
-  - {fileID: 115585324}
-  - {fileID: 901960474}
-  - {fileID: 1128767552}
-  - {fileID: 260996380}
+  - {fileID: 1137205478}
+  - {fileID: 1460359611}
+  - {fileID: 503128411}
+  - {fileID: 791236930}
+  - {fileID: 1043684440}
+  - {fileID: 1757699842}
+  - {fileID: 380109305}
+  - {fileID: 106098658}
+  - {fileID: 1869261287}

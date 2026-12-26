@@ -31,7 +31,7 @@ progress: its Checkpoints 1a and 1b are passed, and it is at M9, a headset
 | Phase 1, M6 | `2 Shape An Instrument`, with the sound on. Only a person can say it: do the three instruments sound right under a fingertip, and is one value beside the hand enough while a shape is pulled? |
 | Phase 1, O1 | Does Phase 1's third stage wait for Virtual Instrument's Checkpoint 3b? It uses the handles that checkpoint is about. Until answered it does not wait |
 | Design §11 | **May a scene ever change a route of the hub?** By the owner's rule for Link it changes nothing there. The brief asks for routings on the panel: to see them needs no decision, to change them does |
-| Overview §4 | After Phase 1, the explorer or hands that play? And which section takes *hands and controllers in VR*, which Virtual Instrument postponed: that one, or this? The proposal: the rig, haptics and gestures here; mappings and responses there; the hand's pose and profiles in Control Channels |
+| Overview §4 | After Phase 1, the explorer or hands that play? And which section takes *hands and controllers in VR*, which Virtual Instrument postponed: that one, or this? The proposal: the rig, haptics and gestures here; mappings there; the hand's pose and profiles in Control Channels |
 
 ## 2. Defaults to confirm
 

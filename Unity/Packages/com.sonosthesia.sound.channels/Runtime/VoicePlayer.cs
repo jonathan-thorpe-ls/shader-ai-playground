@@ -160,6 +160,18 @@ namespace Sonosthesia.Sound.Channels
         /// <summary>The instrument's identifier of a strand's voice, or −1.</summary>
         public int VoiceOf(int strand) => StateOf(strand) is SoundVoiceState.None or SoundVoiceState.Waiting ? -1 : _strands[strand].Voice;
 
+        /// <summary>
+        /// The instrument's identifier of the voice begun for a stream of another channel (its
+        /// <see cref="StreamView.Parent"/>: the gesture a <see cref="SoundMap"/> made it from), or −1.
+        /// </summary>
+        public int VoiceOfParent(StreamId parent)
+        {
+            if (_channel == null || !parent.IsValid) return -1;
+            foreach (int strand in _channel.ActiveStrands)
+                if (_channel.View(strand).Parent == parent) return VoiceOf(strand);
+            return -1;
+        }
+
         /// <summary>Resolves the channel again if a hub changed, and follows it. Called each frame; tests call it.</summary>
         public void Refresh()
         {

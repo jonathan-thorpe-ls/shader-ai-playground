@@ -8,7 +8,7 @@ namespace Sonosthesia.Instrument
     /// <summary>
     /// A source that plays a take into a channel (D13): each stream begins, changes and ends at
     /// the times of the take, on the hub's clock, so the same contacts can be heard again through
-    /// another mapping or another response. Writes the take's values as they were at each step
+    /// another mapping or another sound. Writes the take's values as they were at each step
     /// (no interpolation); fixed fields at the begin only, final fields at the end. Loops if
     /// asked. A function of the time: playing, seeking and replaying give the same streams.
     /// </summary>

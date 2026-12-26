@@ -510,8 +510,11 @@ written on 2026-12-25 and built and finished on 2026-12-26, at the
 owner's request. The owner passed its two checkpoints, confirmed its
 defaults and judged it a good basis for mapping touches and collisions to
 synths, to be used in VR next; instruments drawn as graphs stay out of it.
-Whether the older scenes move to it is open
-(`Docs/VirtualInstrument/Backlog.md` §1). It
+The same day the owner had the older way from a gesture to a synth
+removed (`GestureVoices` and `GestureResponse`, which documents in `Done/`
+still name), and every scene that used it was moved: **a channel plays a
+synth through a `SoundMap` and a `VoicePlayer`, and in no other way**
+(`Docs/VirtualInstrument/Design.md` §7, §8). Phase 4
 changed the sound engine. It built rest values and contributions, signed macros and macros per
 voice in the sound engine, the seven words in the factory patches, the package
 `com.sonosthesia.sound.channels`, its Inspectors, one mapping for every instrument, four
